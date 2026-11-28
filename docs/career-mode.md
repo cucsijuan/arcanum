@@ -217,11 +217,22 @@ shows them and the pointer's position; Ctrl+click copies a point).
   careers, so it lives in one place): the module's `career/season.json` lists changes, each from a day on (to a last
   day, optionally): events added, replaced (same id) or cancelled; the featured set; booster prices; a line of news.
   The season editor plans it (see *Season editor*).
+  - **Rotation** (top-level `rotation`, layout 2): `[{ "from": "<a Monday>", "sets": ["code", ...] }, ...]`. Each rotation
+    runs from its Monday until the next one starts. Week n since its Monday features `sets[n % count]`; the order starts
+    over at the end, and a set may come more than once. Before the first rotation the module's `career.json` `featured`
+    list applies (weeks counted from day 1, so adding a set to that list used to re-shuffle every week). A change's
+    `featured` still wins on its days; the rotation goes on underneath, not shifted.
+  - Parse rejects a rotation that doesn't start on a Monday, has no sets, or is out of order. The check reports rotation
+    sets the store doesn't sell. `ChangedPast` refuses edits to rotations that started by today (a new order starts on
+    a later Monday).
+  - The file is written as `schemaVersion` 2 only when it has a rotation, 1 otherwise, so older games keep reading
+    seasons without one. Games and the service before layout 2 refuse it (a game keeps its last season; the service
+    would fail to load it), so a season with a rotation is published only after a release with this code is deployed.
   `server/Arcanum.CareerService/deploy/publish-season.sh <module dir> [user@host] [season file]` checks it (`tools/SeasonCheck`: everything it
   names exists, and no day already played changes, since careers are replayed with it) and puts it on the service,
   which serves `/career/season/<module id>.json` as a static file. The game downloads it when it changed (at start;
   the screens refresh when it arrives) and keeps it; offline it uses the last one, or the module's own.
-  `schemaVersion`: a file newer than the game understands is ignored (the last one stays).
+  `schemaVersion`: 1 (changes) or 2 (with a `rotation`); a file newer than the game understands is ignored (the last one stays).
 - **Cloud files** (kept by the career service, for every device): cloud copy of the career, so it survives reinstalls
   and moves between devices with the player's account (see *Accounts*). The career's folder (save, career decks, an
   event in progress) goes up as one zip (`career.zip`) a few seconds after each change and when the career opens. The
@@ -247,19 +258,34 @@ shows them and the pointer's position; Ctrl+click copies a point).
 ### Season editor
 
 Started with `tools/season-editor.sh [module dir] [user@host]`, a page on this computer. It plans the season on a
-calendar: store events, the season's changes, cancelled events, featured set, prices and news per day. It starts from
+calendar: store events, the season's changes, cancelled events, featured sets, prices and news per day. It starts from
 the published season and keeps a draft on this computer (`~/.local/share/arcanum-season-editor/<module id>.json`,
-dropped once published). It downloads the season as a file and publishes it; it never writes the module (its
-`career/season.json` is replaced by hand when wanted).
+dropped once published). The draft is saved a moment after each edit; there is no save button. The header shows
+whether the draft is the published season or not published. *Revert to published* throws the draft away. The page
+downloads the season as a file and publishes it; it never writes the module (its `career/season.json` is replaced by
+hand when wanted).
 
+- **Calendar:** a week column shows the week's featured set. It is highlighted when a change features another set than
+  the rotation's; clicking it opens the *Featured sets* tab.
 - **Day tab:** clicking a day lists every event of that day: store events from the module, events changed or added by
   the season, and cancelled ones. Past days are read only.
-- **Store events:** *Edit this day only*, *Edit from this day on*, *Cancel this day* and *Cancel from this day on*.
-  The editor makes a season change for those days, with a copy of the event under the same id, which replaces the
-  store's event.
+- **Store events:** the day panel groups the actions as *Edit: this day only* and *Edit: from this day on*, and
+  *Cancel: this day only* and *Cancel: from this day on*. The editor makes a season change for those days, with a copy
+  of the event under the same id, which replaces the store's event.
 - **Events of a change that hasn't started** are edited in place. A change that has started can't be changed.
 - **Cancelled events** can be restored while their change hasn't started.
-- **All changes tab:** the list of every change.
+- **Event fields:** the rarely used ones (id, days, months, players max, top cut, cut after/points, round minutes,
+  tournament mat, entry by boosters/tokens, reputation, invitational) are under *More options*, open when one is used.
+- **Featured sets tab:**
+  - *Weekly rotation*: the rotation as an ordered list (↑ ↓ ×), a picker to add a set (one already in it can come
+    again), quick-add buttons for the sold sets not in it (added at the end), and how long a round takes. Editing a rotation that has already started makes a new one from the next Monday
+    (its start week can be chosen); *Keep the current order* drops it.
+  - *Coming weeks*: each week's set, with a picker to feature another set for that week only. It writes a change from
+    Monday to Sunday with just `featured`; picking the rotation's set removes it. Weeks also featured by other changes
+    link to them.
+- **All changes tab:** explains what a change is, collapses the played changes, and shows prices and cancellations
+  folded.
+- **Problems:** the problems that stop publishing are a list, each with a *show* link to its change or the rotation.
 - **Formats:** a constructed event has a *Format* selector: *Any cards (casual)*, or one of the module's formats with a
   legality list (Commander and limited formats aren't listed). The season check reports unknown formats, and a format
   on an event that isn't constructed. To switch a format off (for example for security), edit the events that use it

@@ -794,6 +794,57 @@ public partial class CareerTests
     }
 
     [Fact]
+    public void TheSeasonsRotationFeaturesItsSetsWeekByWeekFromItsMonday()
+    {
+        const string season = """
+            {
+              "schemaVersion": 2,
+              "changes": [ { "from": "2026-11-09", "until": "2026-11-15", "featured": "abc" } ],
+              "rotation": [
+                { "from": "2026-10-26", "sets": ["xyz", "abc", "def"] },
+                { "from": "2026-11-23", "sets": ["def", "xyz"] }
+              ]
+            }
+            """;
+        var world = World(season: season);
+        var parsed = world.Season;
+        // Before the first rotation: the content's list.
+        Assert.Equal("abc", world.FeaturedSet(new DateOnly(2026, 10, 25)));
+        // Its Monday features its first set, the next Monday the second, and so on.
+        Assert.Equal("xyz", world.FeaturedSet(new DateOnly(2026, 10, 26)));
+        Assert.Equal("xyz", world.FeaturedSet(new DateOnly(2026, 11, 1)));
+        Assert.Equal("abc", world.FeaturedSet(new DateOnly(2026, 11, 2)));
+        // A change featuring another set wins for its days; the rotation goes on underneath.
+        Assert.Equal("abc", world.FeaturedSet(new DateOnly(2026, 11, 10)));
+        Assert.Equal("def", parsed.RotationSet(world.Content, new DateOnly(2026, 11, 10)));
+        Assert.Equal("xyz", world.FeaturedSet(new DateOnly(2026, 11, 16)));
+        // The next rotation starts over from its own Monday.
+        Assert.Equal("def", world.FeaturedSet(new DateOnly(2026, 11, 23)));
+        Assert.Equal("xyz", world.FeaturedSet(new DateOnly(2026, 12, 1)));
+        Assert.Equal("def", world.FeaturedSet(new DateOnly(2026, 12, 7)));
+
+        // A rotation starts on a Monday, has sets, and the rotations come in order.
+        Assert.Throws<FormatException>(() => CareerSeason.Parse(season.Replace("2026-10-26", "2026-10-27")));
+        Assert.Throws<FormatException>(() => CareerSeason.Parse(season.Replace("[\"def\", \"xyz\"]", "[]")));
+        Assert.Throws<FormatException>(() => CareerSeason.Parse(season.Replace("2026-11-23", "2026-10-19")));
+        // Sets the store doesn't sell are problems.
+        Assert.Contains(parsed.Problems(world.Content, world.Sets, new HashSet<string>()), p => p.StartsWith("rotation from 2026-10-26") && p.Contains("'xyz'"));
+
+        // Played weeks keep their rotation: a new order starts on a later Monday.
+        var today = new DateOnly(2026, 11, 25);
+        var later = parsed with { Rotation = parsed.Rotation.Append(new SeasonRotation(new DateOnly(2026, 11, 30), new[] { "abc" })).ToList() };
+        Assert.Null(parsed.ChangedPast(later, today));
+        var reordered = parsed with { Rotation = new[] { parsed.Rotation[0], parsed.Rotation[1] with { Sets = new[] { "xyz", "def" } } } };
+        Assert.NotNull(parsed.ChangedPast(reordered, today));
+        Assert.Null(parsed.ChangedPast(reordered, new DateOnly(2026, 11, 22)));
+
+        // A season with a rotation is written in the new layout; one without keeps the first (older games read it).
+        Assert.Contains("\"schemaVersion\": 2", parsed.ToJson());
+        Assert.Contains("\"schemaVersion\": 1", (parsed with { Rotation = Array.Empty<SeasonRotation>() }).ToJson());
+        Assert.Equal(parsed.Rotation, CareerSeason.Parse(parsed.ToJson()).Rotation);
+    }
+
+    [Fact]
     public void OnlineEventsPayTheirShareAgainstTheComputerAndPvpOnlyOnesCantBePlayedOffline()
     {
         const string season = """

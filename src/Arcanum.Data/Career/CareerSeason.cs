@@ -8,12 +8,13 @@ namespace Arcanum.Data.Career;
 /// career service serves the current file; the content module has the one it shipped with). Each change applies from
 /// its first day (to its last, when it has one), in the order they are listed. Days already played must never change:
 /// careers are replayed from their journals with the season, so new changes only start in the future
-/// (<see cref="ChangedPast"/> checks a new file against the published one).
+/// (<see cref="ChangedPast"/> checks a new file against the published one). The week's featured set comes from the
+/// season's <see cref="Rotation"/> (from its first Monday on; the content's list before it), unless a change features another.
 /// </summary>
 public sealed record CareerSeason
 {
-    /// <summary>The newest file layout this game understands.</summary>
-    public const int Schema = 1;
+    /// <summary>The newest file layout this game understands (2: the weekly rotation).</summary>
+    public const int Schema = 2;
 
     public static readonly CareerSeason None = new();
 
@@ -22,6 +23,12 @@ public sealed record CareerSeason
 
     /// <summary>Changes in the order they apply.</summary>
     public IReadOnlyList<SeasonChange> Changes { get; init; } = Array.Empty<SeasonChange>();
+
+    /// <summary>
+    /// The weekly rotations of featured sets, oldest first: each runs from its Monday until the next one starts, one set
+    /// a week in its order, starting over at the end.
+    /// </summary>
+    public IReadOnlyList<SeasonRotation> Rotation { get; init; } = Array.Empty<SeasonRotation>();
 
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -41,11 +48,19 @@ public sealed record CareerSeason
             if (change.Events.Any(e => string.IsNullOrWhiteSpace(e.Id) || string.IsNullOrWhiteSpace(e.Name) || string.IsNullOrWhiteSpace(e.When)))
                 throw new FormatException($"An event of the change from {change.From:yyyy-MM-dd} needs an id, a name and when it happens.");
         }
+        for (int i = 0; i < season.Rotation.Count; i++)
+        {
+            var rotation = season.Rotation[i];
+            if (rotation.From.DayOfWeek != DayOfWeek.Monday) throw new FormatException($"The rotation from {rotation.From:yyyy-MM-dd} must start on a Monday.");
+            if (rotation.Sets.Count == 0 || rotation.Sets.Any(string.IsNullOrWhiteSpace)) throw new FormatException($"The rotation from {rotation.From:yyyy-MM-dd} needs its sets.");
+            if (i > 0 && rotation.From <= season.Rotation[i - 1].From) throw new FormatException("The rotations must be in the order they start, each on its own Monday.");
+        }
         return season;
     }
 
     /// <summary>The season as its file (every field written, so it reads back the same).</summary>
-    public string ToJson() => JsonSerializer.Serialize(this, new JsonSerializerOptions(Options)
+    /// A season without a rotation keeps the first layout, so games that don't know rotations still read it.
+    public string ToJson() => JsonSerializer.Serialize(this with { SchemaVersion = Rotation.Count > 0 ? 2 : 1 }, new JsonSerializerOptions(Options)
     {
         WriteIndented = true,
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
@@ -59,6 +74,11 @@ public sealed record CareerSeason
         var problems = new List<string>();
         var known = content.Events.Select(e => e.Id).ToHashSet();
         bool Sold(string set) => content.Sets.Contains(set, StringComparer.OrdinalIgnoreCase) && sets.TryGetValue(set, out var s) && s.Booster is not null;
+        foreach (var rotation in Rotation)
+            foreach (var set in rotation.Sets.Where(s => !Sold(s)).Distinct())
+                problems.Add($"rotation from {rotation.From:yyyy-MM-dd}: the store doesn't sell boosters of '{set}'.");
+        // Every set that can be featured: the content's list (before the first rotation) and the rotations'.
+        var featurable = content.Featured.Concat(Rotation.SelectMany(r => r.Sets)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         foreach (var change in Changes)
         {
             string at = $"change from {change.From:yyyy-MM-dd}";
@@ -97,7 +117,7 @@ public sealed record CareerSeason
                         problems.Add($"{where}: there are no '{item.Set}' {(item.Kind.Length > 0 ? item.Kind + " " : "")}boosters to give.");
                     // The featured set changes week to week: every set that can be featured must have that kind.
                     if (!own && item.Kind.Length > 0)
-                        foreach (var code in content.Featured.Where(c => !(sets.TryGetValue(c, out var f) && f.BoosterOf(item.Kind) is not null)))
+                        foreach (var code in featurable.Where(c => !(sets.TryGetValue(c, out var f) && f.BoosterOf(item.Kind) is not null)))
                             problems.Add($"{where}: '{code}' can be featured but has no {item.Kind} boosters to give.");
                 }
                 if (e.Online is { } online)
@@ -130,9 +150,17 @@ public sealed record CareerSeason
         return events;
     }
 
-    /// <summary>The week's featured set (the content's rotation, weeks from Monday), unless a change features another.</summary>
+    /// <summary>The week's featured set (the rotation's, weeks from Monday), unless a change features another.</summary>
     public string FeaturedSet(CareerContent content, DateOnly day) =>
-        On(day).LastOrDefault(c => c.Featured is { Length: > 0 })?.Featured ?? content.Featured[day.DayNumber / 7 % content.Featured.Count];
+        On(day).LastOrDefault(c => c.Featured is { Length: > 0 })?.Featured ?? RotationSet(content, day);
+
+    /// <summary>The set the rotation features in the week of a day: the season's rotation started by then, else the content's list.</summary>
+    public string RotationSet(CareerContent content, DateOnly day) => RotationOn(day) is { } rotation
+        ? rotation.Sets[(day.DayNumber - rotation.From.DayNumber) / 7 % rotation.Sets.Count]
+        : content.Featured[day.DayNumber / 7 % content.Featured.Count];
+
+    /// <summary>The season's rotation in force on a day (null: the content's list).</summary>
+    public SeasonRotation? RotationOn(DateOnly day) => Rotation.LastOrDefault(r => r.From <= day);
 
     /// <summary>A booster kind's price on a day (null or empty: play or draft boosters).</summary>
     public int BoosterPrice(CareerContent content, string? kind, DateOnly day)
@@ -155,6 +183,9 @@ public sealed record CareerSeason
     /// </summary>
     public string? ChangedPast(CareerSeason next, DateOnly today)
     {
+        // The rotations started by today stay as they were (a new order starts on a later Monday).
+        string Started(CareerSeason season) => JsonSerializer.Serialize(season.Rotation.Where(r => r.From <= today), Options);
+        if (Started(this) != Started(next)) return "The rotation of the weeks already played would change; a new rotation starts on a Monday after today.";
         // Every day up to today must have the same changes in force, in the same order.
         var first = Changes.Concat(next.Changes).Select(c => c.From).DefaultIfEmpty(today).Min();
         for (var day = first; day <= today; day = day.AddDays(1))
@@ -189,4 +220,14 @@ public sealed record SeasonChange(DateOnly From, DateOnly? Until = null)
 
     /// <summary>A line for the store's news while it applies.</summary>
     public string? News { get; init; }
+}
+
+/// <summary>A weekly rotation of featured sets.</summary>
+/// <param name="From">The Monday its first set is featured (UTC).</param>
+/// <param name="Sets">The sets, one a week in this order, starting over at the end (a set may come more than once).</param>
+public sealed record SeasonRotation(DateOnly From, IReadOnlyList<string> Sets)
+{
+    // Compared by its sets, not the list instance (the published season is checked against a new one).
+    public bool Equals(SeasonRotation? other) => other is not null && From == other.From && Sets.SequenceEqual(other.Sets);
+    public override int GetHashCode() => HashCode.Combine(From, Sets.Count);
 }

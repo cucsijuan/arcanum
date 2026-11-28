@@ -84,6 +84,7 @@ app.MapGet("/api/content", () => Results.Json(new
     kinds,
     boosterPrice = content.BoosterPrice,
     boosterPrices = content.BoosterPrices,
+    featured = content.Featured.Select(f => f.ToLowerInvariant()),
     events = content.Events,
     tiers = content.Tiers.Select(t => t.Name),
     decks = decks.OrderBy(d => d),
@@ -150,13 +151,43 @@ app.MapPost("/api/calendar", (JsonObject body) =>
             cancelled,
             featured,
             featuredName = sets.TryGetValue(featured, out var s) ? s.Name : featured,
-            featuredChanged = featured != CareerSeason.None.FeaturedSet(content, day),
+            featuredChanged = featured != season.RotationSet(content, day),
             prices = new[] { (string?)null }.Concat(kinds).ToDictionary(k => k ?? "play", k => season.BoosterPrice(content, k, day)),
             news = season.On(day).Select(c => c.News).OfType<string>(),
             changes = inForce.Select(x => x.i),
         };
     });
     return Results.Json(new { problems = Check(season), days }, web);
+});
+
+// The featured set of each week from a Monday: the rotation's, what the week features (a change may feature another
+// set on some of its days) and the change that features it on the Monday.
+app.MapPost("/api/weeks", (JsonObject body) =>
+{
+    var (season, error) = Read(body["season"]);
+    if (season is null) return Results.Json(new { problems = new[] { error }, weeks = Array.Empty<object>() }, web);
+    var from = DateOnly.Parse(body["from"]!.GetValue<string>());
+    int count = body["weeks"]?.GetValue<int>() ?? 16;
+    var today = Today();
+    string Name(string code) => sets.TryGetValue(code, out var s) ? s.Name : code;
+    var weeks = Enumerable.Range(0, count).Select(i => from.AddDays(7 * i)).Select(monday =>
+    {
+        var days = Enumerable.Range(0, 7).Select(d => monday.AddDays(d)).ToList();
+        var rotation = season.RotationOn(monday);
+        var rotationSet = season.RotationSet(content, monday);
+        return new
+        {
+            monday,
+            started = monday <= today,
+            rotationSet,
+            rotationName = Name(rotationSet),
+            rotationFrom = rotation?.From,
+            featured = days.Select(d => season.FeaturedSet(content, d)).Distinct().Select(code => new { code, name = Name(code) }),
+            pins = season.Changes.Select((c, n) => (c, n)).Where(x => x.c.Featured is { Length: > 0 } && days.Any(d => x.c.From <= d && (x.c.Until is not { } u || d <= u)))
+                .Select(x => x.n),
+        };
+    });
+    return Results.Json(new { weeks }, web);
 });
 
 void SaveDraft(CareerSeason season)
