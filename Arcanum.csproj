@@ -30,4 +30,7 @@
   <ItemGroup Condition="Exists('$(EosSdkDir)/Source/Core/Common.cs')">
     <ProjectReference Include="src/Arcanum.EosSdk/Arcanum.EosSdk.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
 </Project>

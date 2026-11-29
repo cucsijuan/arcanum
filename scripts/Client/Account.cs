@@ -46,7 +46,8 @@ public static class Account
     }
 
     /// <summary>Whether the game can open pages in a browser here (desktop systems); elsewhere it signs in with a code.</summary>
-    public static bool HasBrowser => OS.GetName() is "Windows" or "macOS" or "Linux" or "FreeBSD" or "NetBSD" or "OpenBSD" or "BSD";
+    /// <remarks>ARCANUM_SIGNIN_CODE=1 (testing): signs in with a code, as a device without a browser does.</remarks>
+    public static bool HasBrowser => OS.GetEnvironment("ARCANUM_SIGNIN_CODE") != "1" && OS.GetName() is "Windows" or "macOS" or "Linux" or "FreeBSD" or "NetBSD" or "OpenBSD" or "BSD";
 
     /// <summary>
     /// Opens Discord's sign-in in the browser (or, without one, has <paramref name="showCode"/> show a code to sign in with

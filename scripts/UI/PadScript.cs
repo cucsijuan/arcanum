@@ -12,6 +12,9 @@ namespace Arcanum.UI;
 /// </summary>
 public partial class PadScript : Node
 {
+    /// <summary>The device of the presses made here (not a real controller, so ARCANUM_NO_PAD lets them through).</summary>
+    public const int Scripted = -1;
+
     private readonly string[] _steps;
 
     private PadScript(string[] steps) => _steps = steps;
@@ -51,9 +54,9 @@ public partial class PadScript : Node
             "a" => Mapped("ui_accept"), "b" => Mapped("ui_cancel"), "x" => PadFocus.AltButton,
             _ => throw new ArgumentException($"ARCANUM_PAD_KEYS: {step}?"),
         };
-        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = true });
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = true, Device = Scripted });
         await Wait(0.1);
-        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = false });
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = false, Device = Scripted });
         await Wait(0.6);
     }
 

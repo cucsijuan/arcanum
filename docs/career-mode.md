@@ -311,7 +311,11 @@ across devices and reinstalls.
   - Confirmed (2026-10-11): EOS accepts the access token of the plain OAuth2 flow (the SDK documents the one the
     Discord SDK returns; both are OAuth2 access tokens of the same Discord application).
 - **Device sign-in (no browser):** where the game can't open a browser (`Account.HasBrowser` is false: systems other
-  than Windows, macOS, Linux and the BSDs), it shows a code instead of opening Discord.
+  than Windows, macOS, Linux and the BSDs, or any system with `ARCANUM_SIGNIN_CODE=1`), it shows a code instead of opening Discord.
+  - The code screen also shows a QR code above the code. It holds the link page's address with the code filled in
+    (`<Url>?code=<CODE>`, the `/link?code=` page pre-fills it), so the player scans it and only presses Continue.
+    `AccountPrompt.QrTexture` draws it with the QRCoder package (MIT): eight pixels per module, with mipmaps and smooth
+    filtering, because the screen scale is rarely a whole number.
   - `POST /auth/link` on the career service makes the code (8 characters, shown as `XXXX-XXXX`, without 0, O, 1, I or L),
     the device's own token and a lifetime of 10 minutes. The device asks `POST /auth/link/poll` with its token every 3
     seconds: `202` while the player is still signing in, `200` with the tokens (once), `401` when Discord refused, `404`

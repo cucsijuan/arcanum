@@ -18,12 +18,42 @@ public static class AccountPrompt
     public static Control ShowCode(Control screen, DiscordLinkCode code, CancellationTokenSource cancel)
     {
         var page = code.Url.Replace("https://", "").Replace("http://", "");
+        var content = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        content.AddThemeConstantOverride("separation", 8);
+        // The page opened by the camera has the code filled in: the player only presses Continue there.
+        var qr = new TextureRect
+        {
+            Texture = QrTexture($"{code.Url}?code={Uri.EscapeDataString(code.Code)}"),
+            CustomMinimumSize = new Vector2(260, 260),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            // Scaled smoothly: the screen scale is rarely a whole number, and uneven modules don't scan.
+            TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps,
+        };
+        content.AddChild(qr);
         var shown = BoardStyle.MakeTitle(code.Code, 56);
         shown.HorizontalAlignment = HorizontalAlignment.Center;
+        content.AddChild(shown);
         return MenuKit.Modal(screen, "Sign in with Discord",
-            $"On your phone or computer, open {page} and type this code. The game continues by itself once you've signed in " +
-            $"(the code lasts {code.Lasts.TotalMinutes:0} minutes).", shown,
+            $"Scan this with your phone's camera, or open {page} on your phone or computer and type the code. The game " +
+            $"continues by itself once you've signed in (the code lasts {code.Lasts.TotalMinutes:0} minutes).", content,
             ("Cancel", cancel.Cancel));
+    }
+
+    /// <summary>A QR code of the text: dark modules on white, with its quiet zone, eight pixels per module, with mipmaps.</summary>
+    private static ImageTexture QrTexture(string text)
+    {
+        const int Module = 8;
+        using var generator = new QRCoder.QRCodeGenerator();
+        using var data = generator.CreateQrCode(text, QRCoder.QRCodeGenerator.ECCLevel.M);
+        var rows = data.ModuleMatrix;
+        var image = Image.CreateEmpty(rows.Count * Module, rows.Count * Module, false, Image.Format.L8);
+        image.Fill(Colors.White);
+        for (int y = 0; y < rows.Count; y++)
+        for (int x = 0; x < rows.Count; x++)
+            if (rows[y][x]) image.FillRect(new Rect2I(x * Module, y * Module, Module, Module), Colors.Black);
+        image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
     }
 
     /// <param name="used">After the Discord name became the player's.</param>

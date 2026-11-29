@@ -558,7 +558,7 @@ service seals a career's checked actions, and online career events run through i
 | Client: check-in, table, result, leaderboards | `scripts/Client/CareerService.Online.cs` |
 | Client: the table's unlisted lobby, started when its people are in | `scripts/Client/OnlineService.CareerTable.cs` |
 | Client: EOS ID token (`IdTokenAsync`, `IIdentityTokens`) | `scripts/Client/OnlineService.Directory.cs`, `scripts/Client/Eos/EosOnlineServices.cs`; without the services' library, `scripts/Client/Eos/EosWebIdentity.cs` |
-| Client: Discord sign-in, browser or device code (`DiscordSignIn.LinkAsync`, `Account.HasBrowser`, `AccountPrompt.ShowCode`) | `src/Arcanum.Net/Services/DiscordSignIn.cs`, `scripts/Client/Account.cs`, `scripts/UI/Menu/AccountPrompt.cs` |
+| Client: Discord sign-in, browser or device code with a QR code of the link page (`DiscordSignIn.LinkAsync`, `Account.HasBrowser`, `AccountPrompt.ShowCode`, `AccountPrompt.QrTexture`) | `src/Arcanum.Net/Services/DiscordSignIn.cs`, `scripts/Client/Account.cs`, `scripts/UI/Menu/AccountPrompt.cs` |
 | Client: cloud files on the career service (`CloudAsync`) | `scripts/Client/ServiceCloud.cs`, `scripts/Client/OnlineService.Directory.cs` |
 | Client: file times where the file system can't set them (`file-times.json`) | `scripts/Client/FileTimes.cs` |
 | Client: online event screen and standings | `scripts/UI/Career/EventScreen.Online.cs`, `scripts/UI/Career/CareerScreen.Standings.cs` |

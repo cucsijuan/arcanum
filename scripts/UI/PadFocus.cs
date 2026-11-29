@@ -205,7 +205,7 @@ public partial class PadFocus : CanvasLayer
     public override void _UnhandledInput(InputEvent @event)
     {
         // ARCANUM_NO_PAD=1 (test runs): controllers don't press back, so a stray device (a flight throttle) leaves screens be.
-        if (@event is InputEventJoypadButton or InputEventJoypadMotion && NoPad) return;
+        if (@event is InputEventJoypadButton or InputEventJoypadMotion && NoPad && @event.Device != PadScript.Scripted) return;
         if (!@event.IsActionPressed("ui_cancel") || GetTree().Root.GetEmbeddedSubwindows().Any(w => w.Visible)) return;
         var back = ScreenChoices(Scope()).OfType<BaseButton>().FirstOrDefault(b => b.HasMeta(BackMeta) && !b.Disabled);
         if (back is null) return;
