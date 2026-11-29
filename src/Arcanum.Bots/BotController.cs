@@ -302,12 +302,12 @@ public sealed partial class BotController : IPlayerController
             CardChoicePurpose.DamageSource => request.Options.OrderByDescending(c => c.Controller != _me).ThenByDescending(c => c.Power ?? 0).ThenByDescending(Value).Take(request.Min),
             _ => request.Options.OrderBy(Value).Take(request.Min),
         };
-        // Crew, teamwork: the least valuable creatures, until their total power is enough.
+        // Crew, teamwork, saddle: those that can't attack yet first, then the least valuable creatures, until their total power is enough.
         if (request.MinTotalPower > 0)
         {
             var tapped = new List<CardId>();
             int power = 0;
-            foreach (var c in request.Options.Where(c => (c.Power ?? 0) > 0).OrderBy(Value).ThenByDescending(c => c.Power ?? 0))
+            foreach (var c in request.Options.Where(c => (c.Power ?? 0) > 0).OrderByDescending(c => c.SummoningSick).ThenBy(Value).ThenByDescending(c => c.Power ?? 0))
             {
                 if (power >= request.MinTotalPower) break;
                 tapped.Add(c.Id);
@@ -422,6 +422,7 @@ public sealed partial class BotController : IPlayerController
             if (legal.OfType<UnlockDoor>().FirstOrDefault() is { } unlock) return unlock;
             if (LoyaltyAbility(view, legal) is { } loyalty) return loyalty;
             if (view.Step == Step.PrecombatMain && Equip(view, legal) is { } equip) return equip;
+            if (view.Step == Step.PrecombatMain && Saddle(view, legal) is { } saddle) return saddle;
             if (view.Step == Step.PostcombatMain && UsefulActivation(view, legal) is { } ping) return ping;
             // Mana left over with nothing better to do: the companion comes into the hand.
             if (legal.OfType<PutCompanionIntoHand>().FirstOrDefault() is { } companion) return companion;
@@ -607,6 +608,24 @@ public sealed partial class BotController : IPlayerController
             var ability = Rules(view, activate.Source)?.Abilities.ElementAtOrDefault(activate.Index);
             if (source is null || ability is null || !ability.Effects.Any(e => e is AttachSelf)) continue;
             if (source.AttachedTo is null) return activate; // targets: our best creature (see ChooseTargets)
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Saddle a Mount that can attack this turn when creatures that can't attack yet (summoning sick) are enough to pay for it:
+    /// they cost nothing to tap, and the chooser taps those first.
+    /// </summary>
+    private PlayerAction? Saddle(GameView view, IReadOnlyList<PlayerAction> legal)
+    {
+        foreach (var activate in legal.OfType<ActivateAbility>())
+        {
+            var mount = view.FindCard(activate.Source);
+            if (mount is null || mount.Tapped || mount.SummoningSick
+                || Rules(view, activate.Source)?.Abilities.ElementAtOrDefault(activate.Index) is not ActivatedAbility { Cost.Extra: { Saddle: true } extra }) continue;
+            int idle = view.Battlefield.Where(c => c.Controller == _me && c.Id != mount.Id && (c.Types & CardType.Creature) != 0 && !c.Tapped && c.SummoningSick)
+                .Sum(c => Math.Max(0, c.Power ?? 0));
+            if (idle >= extra.CrewPower) return activate;
         }
         return null;
     }

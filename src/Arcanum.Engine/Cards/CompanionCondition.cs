@@ -21,6 +21,8 @@ public enum LandManaBonusKind
     ChosenColor,
     /// <summary>One mana of any type the land produced (any basic land, any player).</summary>
     SameTypeFromBasic,
+    /// <summary>One mana of any type the land produced (any land, any player).</summary>
+    SameTypeFromAnyLand,
 }
 
 public static class CompanionConditions

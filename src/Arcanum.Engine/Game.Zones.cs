@@ -450,11 +450,14 @@ public sealed partial class Game
     /// What an Aura entering without being cast may enchant (rule 303.4f): what its enchant ability allows, under the player it
     /// enters for, that it isn't protected from, and not anything entering at the same time.
     /// </summary>
+    /// <summary>"Only creatures can be enchanted this way" while an effect returns Auras (Retether).</summary>
+    private bool _aurasEnchantCreaturesOnly;
+
     private List<CardId> AuraHosts(Card aura, Cards.CardDefinition auraDefinition, Abilities.TargetSpec enchant, PlayerId controller)
     {
         var colors = auraDefinition.ColorList;
         return State.Battlefield.Select(State.GetCard)
-            .Where(h => h.Id != aura.Id && !(_enteringTogether?.Contains(h.Id) ?? false) && MatchesKind(h, enchant.Kind)
+            .Where(h => h.Id != aura.Id && !(_enteringTogether?.Contains(h.Id) ?? false) && MatchesKind(h, enchant.Kind) && (!_aurasEnchantCreaturesOnly || h.IsCreature)
                         && enchant.Controller switch
                         {
                             Abilities.ControllerFilter.You => h.Controller == controller,
@@ -538,6 +541,7 @@ public sealed partial class Game
         // A promised gift stays known to the permanent a spell becomes ("when it enters, they draw a card", rule 702.174).
         var giftTo = from == Zone.Stack && to == Zone.Battlefield && card.GiftPromised ? card.GiftTo : null;
         bool castFromGraveyard = from == Zone.Stack && to == Zone.Battlefield && card.CastFromGraveyard;
+        bool castFromExile = from == Zone.Stack && to == Zone.Battlefield && card.CastFromExile;
         // A prepared creature leaving the battlefield stops being prepared: the copy of its prepare spell in exile ceases to exist.
         if (from == Zone.Battlefield) Unprepare(card, announce: false);
         // A face-down spell stays face down as it becomes a permanent (708.4); anywhere else it's turned face up and revealed (708.9).
@@ -558,6 +562,7 @@ public sealed partial class Game
         if (to == Zone.Battlefield && _enteringFaceDown == id) card.FaceDownAs = _enteringFaceDownAs;
         if (wasFaceDown && !staysFaceDown && from is Zone.Stack or Zone.Battlefield) Emit(new CardsRevealed(lastController, new[] { id }));
         card.EnteredCastFromGraveyard = castFromGraveyard;
+        card.EnteredCastFromExile = castFromExile;
         card.GiftPromised = giftTo is not null;
         card.GiftTo = giftTo;
         // A double-faced card enters front face up unless it's put onto the battlefield transformed (rule 712.14).
@@ -638,13 +643,15 @@ public sealed partial class Game
                 if (card.IsCreature && OpponentsCreaturesEnterTapped(card.Controller)) card.Tapped = true;
                 // "Lands you control enter untapped" (it wins over "enters tapped": its controller applies it last, rule 616.1).
                 // "Artifacts and lands enter tapped" (any player's permanent saying so).
-                if ((card.Is(Cards.CardType.Artifact) || card.Is(Cards.CardType.Land))
-                    && State.Battlefield.Select(State.GetCard).Any(c => c.Id != id && c.HasTextAbilities && c.Definition.ArtifactsAndLandsEnterTapped)) card.Tapped = true;
+                if (EntersTappedByOtherPermanents(id, card.Controller, card.Is(Cards.CardType.Artifact), card.IsCreature, card.Is(Cards.CardType.Land))) card.Tapped = true;
                 if (card.Is(Cards.CardType.Land) && Has(card.Controller, Cards.Replacements.YourLandsEnterUntapped)) card.Tapped = false;
                 // Counters it enters with (rule 122.6) are on it before it is announced as entered, so its enters triggers see them.
                 if (card.Definition.EntersWithCounters > 0
                     && (card.Definition.EntersWithCountersIf is not { } cond || Holds(cond, card.Controller, card)))
+                {
                     enterCounters.Add((card.Definition.EntersWithCounterKind, card.Definition.EntersWithCounters));
+                    if (card.Definition.EntersWithMoreCounters is { } more) enterCounters.AddRange(more);
+                }
                 if (card.Definition.EntersWithCountersFrom is { } countFrom)
                     enterCounters.Add((card.Definition.EntersWithCounterKind, // X is the X it was cast with (rule 107.3m)
                         Math.Max(0, Eval(countFrom, new EffectContext(card.Controller, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>(), card.CastX)))));
@@ -712,6 +719,8 @@ public sealed partial class Game
         RecomputeContinuousEffects();
         int leavingVersion = card.Version - 1;
         Emit(new CardMoved(id, card.Owner, from, to, lastController));
+        // An Aura or Equipment that enters attached becomes attached as it enters: its own "whenever this becomes attached" abilities see it.
+        if (to == Zone.Battlefield && card.Zone == Zone.Battlefield && card.AttachedTo is { } enteringHost) Emit(new BecameAttached(id, enteringHost));
         if (to == Zone.Battlefield && card.TurnedFaceDown) State.GetPlayer(card.Controller).FaceDownEnteredTurn = State.TurnNumber;
         // The door a Room spell was cast as is unlocked as it enters: "when you unlock this door" triggers (709.5e).
         if (to == Zone.Battlefield && card.PrintedDefinition.IsRoom)

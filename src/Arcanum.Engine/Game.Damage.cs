@@ -450,6 +450,9 @@ public sealed partial class Game
             foreach (var _ in State.DamageTripled.Where(t => t.Player == controller && t.Turn == State.TurnNumber))
                 result.Add(($"triple:{controller.Value}:{i++}", "Triple it", 3));
         }
+        // "If a source you control would deal damage to a permanent or player, it deals triple that damage … instead."
+        foreach (var c in State.PermanentsControlledBy(controller).Where(c => c.HasTextAbilities && c.Definition.TriplesDamageOfYourSources))
+            result.Add(($"triple:{c.Id}", $"Triple it ({c.Name})", 3));
         // "Double all damage that creatures you control with counters on them would deal."
         bool withCounters = lki is not null ? lki.Counters.Values.Any(n => n > 0) : source.Counters.Values.Any(n => n > 0);
         if (creature && withCounters)
@@ -481,6 +484,11 @@ public sealed partial class Game
         return result;
     }
 
+    /// <summary>"Instant and sorcery spells you control have lifelink": a resolving instant or sorcery spell whose controller controls such a permanent.</summary>
+    private bool SpellHasGrantedLifelink(Card source) =>
+        source.Zone == Zone.Stack && (source.Is(CardType.Instant) || source.Is(CardType.Sorcery))
+        && State.PermanentsControlledBy(source.Controller).Any(p => p.HasTextAbilities && p.Definition.YourInstantSorcerySpellsHaveLifelink);
+
     /// <summary>Deals one part of a damage event (after replacement effects): rules 120.3 and 120.4.</summary>
     private void ApplyDamage(DamagePart part, Dictionary<PlayerId, int> lifelink)
     {
@@ -491,15 +499,17 @@ public sealed partial class Game
         if (part.Combat) source.HasDealtCombatDamage = true;
         void Lifelink()
         {
-            if (!source.Has(Keyword.Lifelink)) return;
+            if (!source.Has(Keyword.Lifelink) && !SpellHasGrantedLifelink(source)) return;
             lifelink[source.Controller] = lifelink.GetValueOrDefault(source.Controller) + amount;
         }
         if (part.ToPlayer is { } player)
         {
             part.Report?.DamagedPlayers.Add(player);
             Emit(new DamageDealt(source.Id, null, player, amount, part.Combat));
-            // Infect: the damage gives the player poison counters instead of making them lose life (rule 120.3b).
-            if (source.Has(Keyword.Infect))
+            // Infect: the damage gives the player poison counters instead of making them lose life (rule 120.3b); "as long as you have
+            // 0 or less life, all damage is dealt to you as though its source had infect".
+            if (source.Has(Keyword.Infect) || (State.GetPlayer(player).Life <= 0
+                    && State.PermanentsControlledBy(player).Any(c => c.HasTextAbilities && c.Definition.DamageToYouAsInfectAtZeroLife)))
             {
                 State.GetPlayer(player).Poison += amount;
                 Emit(new PlayerCountersPut(player, amount, source.Controller));

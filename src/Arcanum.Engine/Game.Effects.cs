@@ -75,6 +75,10 @@ public sealed partial class Game
     private (CardId Card, int Version, int? LeftVersion)? _resolvingSource;
 
     /// <summary>"If this is untapped": as the resolving ability's source last existed on the battlefield if it left (rules 603.4, 608.2h).</summary>
+    /// <summary>Saddled (rule 702.171b): it became saddled this turn as the object it is, and the cleanup step hasn't ended it.</summary>
+    private bool IsSaddled(Card card) =>
+        card.Zone == Zone.Battlefield && State.Saddled.Any(s => s.Mount == card.Id && s.Version == card.Version && s.Turn == State.TurnNumber);
+
     private bool SourceUntappedNow(Card source)
     {
         if (ResolvingVersionOf(source) is not { } version) return source.Zone == Zone.Battlefield && !source.Tapped;
@@ -214,6 +218,9 @@ public sealed partial class Game
         /// <summary>Power and toughness of revealed cards as they were revealed ("draw cards equal to its power").</summary>
         public Dictionary<CardId, (int Power, int Toughness)> FoundStats { get; } = new();
         public List<CardId> Returned { get; } = new();
+
+        /// <summary>The players who controlled a permanent returned to a hand this way, tokens included ("each opponent who controlled a creature returned this way").</summary>
+        public HashSet<PlayerId> ReturnedFromControllers { get; } = new();
         public int Tapped { get; set; }
         public List<CardId> Damaged { get; } = new();
         public int Attached { get; set; }
@@ -238,6 +245,7 @@ public sealed partial class Game
         SubjectKind.Self when SourceOnBattlefield(ctx) => new[] { ctx.Source },
         SubjectKind.ChosenAtRandom when ctx.RandomPick is { } picked => new[] { State.GetCard(picked) },
         SubjectKind.AttackedBySource when State.Combat?.FindAttack(ctx.Source.Id) is { Planeswalker: { } attackedWalker } => new[] { State.GetCard(attackedWalker) },
+        SubjectKind.AttackedByTriggered when ctx.Trigger?.AttackedPlaneswalker is { } attackedWalker2 && State.Battlefield.Contains(attackedWalker2) => new[] { State.GetCard(attackedWalker2) },
         SubjectKind.EachTarget => Enumerable.Range(subject.Index, Math.Max(0, ctx.Targets.Count - ctx.TargetOffset - subject.Index))
             .Select(i => ctx.TargetAt(i)?.Card).Where(c => c is not null).Select(c => State.GetCard(c!.Value))
             // "Each of those creatures you don't control": the targets that match.
@@ -291,6 +299,7 @@ public sealed partial class Game
         SubjectKind.PlayersOtherThanSourceOwner => State.ApnapOrder().Where(p => p != ctx.Source.Owner).ToList(),
         SubjectKind.OtherOpponents => State.ApnapOrder().Where(p => p != ctx.Controller && p != ctx.Trigger?.Player).ToList(),
         SubjectKind.AttackedBySource when State.Combat?.FindAttack(ctx.Source.Id) is { Planeswalker: null } attackedPlayer => new[] { attackedPlayer.Defender },
+        SubjectKind.AttackedByTriggered when ctx.Trigger is { AttackedPlaneswalker: null, Defender: { } attackedPlayer2 } => new[] { attackedPlayer2 },
         SubjectKind.DefendingPlayer when State.Combat?.FindAttack(ctx.Trigger?.Subject ?? ctx.Source.Id) is { } attack => new[] { attack.Defender },
         SubjectKind.DefendingPlayer when ctx.Trigger?.Defender is { } defender => new[] { defender },
         SubjectKind.EachPlayer => State.ApnapOrder().ToList(),
@@ -305,6 +314,7 @@ public sealed partial class Game
         SubjectKind.ChosenPlayer when ctx.Results.ChosenPlayer is { } picked => new[] { picked },
         SubjectKind.PlayersDamagedThisWay => State.ApnapOrder().Where(ctx.Results.DamagedPlayers.Contains).ToList(),
         SubjectKind.PlayersWhoDrewThisWay => State.ApnapOrder().Where(ctx.Results.PlayersWhoDrew.Contains).ToList(),
+        SubjectKind.ActivePlayer => new[] { State.ActivePlayer },
         SubjectKind.EnchantedPlayer => (ctx.Source.Zone == Zone.Battlefield ? ctx.Source.AttachedPlayer : null) is { } enchantedPlayer ? new[] { enchantedPlayer } : Array.Empty<PlayerId>(),
         SubjectKind.OpponentsDamagedBySameName => State.ApnapOrder().Where(o => o != ctx.Controller).Where(o => State.GetPlayer(o).CombatDamagedByNames.Contains(ctx.Source.Name)).ToList(),
         SubjectKind.YouAndChosenPlayer => ctx.Results.ChosenPlayer is { } picked2 ? new[] { ctx.Controller, picked2 } : new[] { ctx.Controller },

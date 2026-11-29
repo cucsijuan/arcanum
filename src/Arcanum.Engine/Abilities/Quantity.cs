@@ -192,6 +192,8 @@ public enum QuantityKind
     OwnedInExile,
     /// <summary>Creatures that died under the controller's control this turn.</summary>
     YourCreaturesDiedThisTurn,
+    /// <summary>"The amount of damage dealt to it this turn": all damage dealt to the source this turn (as it last existed on the battlefield).</summary>
+    DamageDealtToSelfThisTurn,
     /// <summary>"For each creature that attacked this turn".</summary>
     CreaturesAttackedThisTurn,
     /// <summary>Creatures exiled from the battlefield this turn under the controller's opponents' control.</summary>
@@ -350,6 +352,14 @@ public enum QuantityKind
     YourUnlockedDoorNames,
     /// <summary>"The number of card types among cards in your graveyard."</summary>
     CardTypesInYourGraveyard,
+    /// <summary>"The number of permanent types among cards in your graveyard".</summary>
+    PermanentTypesInYourGraveyard,
+    /// <summary>{ "destroyed": filter }: cards destroyed this way matching the filter as they last existed on the battlefield.</summary>
+    DestroyedMatching,
+    /// <summary>"For each opponent who controlled a creature returned this way".</summary>
+    OpponentsWhosePermanentsReturned,
+    /// <summary>"Each card type among permanents you've sacrificed this turn" (as they last existed on the battlefield).</summary>
+    CardTypesYouSacrificedThisTurn,
     /// <summary>"The number of counters on this" (every kind).</summary>
     SourceCountersAll,
     /// <summary>"The power of the creature you chose or the card you revealed" (a behold cost): as it is, or as it last was if it moved.</summary>
@@ -392,6 +402,24 @@ public enum QuantityKind
     YourNontokenCreaturesDestroyedThisWay,
     /// <summary>"The number of permanents you've sacrificed this turn".</summary>
     YouSacrificedThisTurn,
+    /// <summary>"The total mana value of cards you own in exile".</summary>
+    ManaValueOwnedInExile,
+    /// <summary>"The number of cards put into their graveyard from anywhere this turn" (the affected player's, else yours).</summary>
+    CardsPutIntoGraveyardThisTurn,
+    /// <summary>"Half the cards in their hand, rounded up" (the affected player's, else yours).</summary>
+    AffectedHalfHandRoundedUp,
+    /// <summary>"Half the creatures they control, rounded up" (the affected player's, else yours).</summary>
+    AffectedHalfCreaturesRoundedUp,
+    /// <summary>"The number of noncreature spells they've cast this turn" (the player the trigger is about).</summary>
+    TriggeredPlayerNoncreatureSpellsThisTurn,
+    /// <summary>"Equal to its mana value": the mana value of the object the trigger is about, as it last existed.</summary>
+    TriggeredManaValue,
+    /// <summary>"For each creature that crewed it this turn": the different creatures that crewed the source this turn.</summary>
+    CrewersOfSourceThisTurn,
+    /// <summary>"For each of those opponents who didn't discard a card with mana value 4 or greater": the target players none of whose cards discarded this way matches the filter.</summary>
+    TargetPlayersNotDiscarding,
+    /// <summary>"The number of times you chose a mode for that spell": the triggering spell.</summary>
+    TriggeredSpellModeChoices,
 }
 
 /// <summary>

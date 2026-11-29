@@ -248,6 +248,9 @@ public sealed partial record CardDefinition
     /// <summary>"As this enters, choose a color / creature type."</summary>
     public EnterChoice ChooseOnEnter { get; init; }
 
+    /// <summary>"Choose a number between 1 and 10": the range of a <see cref="EnterChoice.Number"/> choice (0 to 99 when the card names none).</summary>
+    public (int Min, int Max) EnterNumberRange { get; init; } = (0, 99);
+
     /// <summary>"As this enters, put a [kind] counter on a [permanent matching the filter] you control" (see <see cref="EnterCounterKind"/>).</summary>
     public ObjectFilter? EnterCounterOn { get; init; }
     public Abilities.CounterKind EnterCounterKind { get; init; }
@@ -281,6 +284,9 @@ public sealed partial record CardDefinition
 
     /// <summary>The <see cref="EntersWithCounters"/> replacement applies only if this holds ("if you attacked this turn", "if it was kicked").</summary>
     public Condition? EntersWithCountersIf { get; init; }
+
+    /// <summary>"Enters with two +1/+1 counters and a lifelink counter on it": counters of other kinds it enters with too (same condition).</summary>
+    public IReadOnlyList<(Abilities.CounterKind Kind, int Count)>? EntersWithMoreCounters { get; init; }
 
     /// <summary>"If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead."</summary>
     public bool OntoBattlefieldIfOpponentMakesYouDiscard { get; init; }
@@ -393,6 +399,15 @@ public sealed partial record CardDefinition
 
     /// <summary>"Creature spells you control can't be countered."</summary>
     public bool YourCreatureSpellsCantBeCountered { get; init; }
+
+    /// <summary>"Enchantment spells you control can't be countered".</summary>
+    public bool YourEnchantmentSpellsCantBeCountered { get; init; }
+
+    /// <summary>"Instant and sorcery spells you control have lifelink."</summary>
+    public bool YourInstantSorcerySpellsHaveLifelink { get; init; }
+
+    /// <summary>"If you controlled a Faerie as you cast this spell": checked as it is cast, read with the "asCastConditionHeld" condition.</summary>
+    public Abilities.Condition? AsCastCondition { get; init; }
 
     /// <summary>
     /// "As an additional cost to cast this spell, you may sacrifice any number of [filter]. This spell costs {1} less to cast for
@@ -539,6 +554,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"This spell costs {N} more to cast for each target beyond the first" (rule 601.2f).</summary>
     public int ExtraTargetCost { get; init; }
+
+    /// <summary>"Spells your opponents cast that target this creature cost an additional 3 life to cast" (an additional cost, rule 601.2f).</summary>
+    public int OpponentSpellsTargetingThisCostLife { get; init; }
 
     /// <summary>Strive (rule 702.112): "this spell costs {2}{R} more to cast for each target beyond the first".</summary>
     public ManaCost? ExtraTargetCostMana { get; init; }
@@ -864,8 +882,17 @@ public sealed partial record CardDefinition
     /// <summary>"If you cast a spell this way [from the top of your library], pay life equal to its mana value rather than pay its mana cost."</summary>
     public bool LibraryTopSpellsForLife { get; init; }
 
+    /// <summary>"If you would pay life while your library has at least that many cards in it, exile that many cards from the top of your library instead."</summary>
+    public bool PayLifeExilesLibraryInstead { get; init; }
+
+    /// <summary>"You may spend mana as though it were mana of any color to activate abilities of creatures you control."</summary>
+    public bool AnyColorForYourCreatureAbilities { get; init; }
+
     /// <summary>"If you tap a permanent for mana, it produces three times as much of that mana instead."</summary>
     public bool TripleManaFromPermanents { get; init; }
+
+    /// <summary>"If you tap a basic land for mana, it produces three times as much of that mana instead."</summary>
+    public bool TripleManaFromBasicLands { get; init; }
 
     /// <summary>"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced."</summary>
     public bool ExtraManaFromNonlandPermanents { get; init; }
@@ -932,6 +959,9 @@ public sealed partial record CardDefinition
 
     /// <summary>With <see cref="LibraryTopPlay"/>: "if you cast a creature spell this way, that creature enters with an additional +1/+1 counter on it."</summary>
     public bool LibraryTopPlayCounter { get; init; }
+
+    /// <summary>With <see cref="LibraryTopPlay"/>: "once each turn, you may cast … from the top of your library".</summary>
+    public bool LibraryTopPlayOncePerTurn { get; init; }
 
     /// <summary>"You may cast spells from the top of your library by sacrificing a nonland permanent in addition to paying their other costs."</summary>
     public Abilities.ExtraCost? LibraryTopExtraCost { get; init; }
@@ -1130,6 +1160,33 @@ public sealed partial record CardDefinition
 
     /// <summary>"Artifacts and lands enter tapped" (every player's, while this is on the battlefield).</summary>
     public bool ArtifactsAndLandsEnterTapped { get; init; }
+
+    /// <summary>"Artifacts and creatures your opponents control enter tapped."</summary>
+    public bool OpponentsArtifactsAndCreaturesEnterTapped { get; init; }
+
+    /// <summary>"Cards in graveyards can't be the targets of spells or abilities."</summary>
+    public bool GraveyardCardsCantBeTargeted { get; init; }
+
+    /// <summary>"If one or more tokens would be created, twice that many of those tokens are created instead" (any player's).</summary>
+    public bool DoublesEveryonesTokens { get; init; }
+
+    /// <summary>"If one or more +1/+1 counters would be put on a creature, twice that many … instead" (any player's creature).</summary>
+    public bool DoublesPlusOneCountersOnAnyCreature { get; init; }
+
+    /// <summary>"If a source you control would deal damage to a permanent or player, it deals triple that damage … instead."</summary>
+    public bool TriplesDamageOfYourSources { get; init; }
+
+    /// <summary>"As long as you have 0 or less life, all damage is dealt to you as though its source had infect."</summary>
+    public bool DamageToYouAsInfectAtZeroLife { get; init; }
+
+    /// <summary>"Creatures don't untap during their controllers' untap steps."</summary>
+    public bool CreaturesDontUntap { get; init; }
+
+    /// <summary>"Whenever you tap a creature for mana, add an additional {G}."</summary>
+    public bool ExtraGreenWhenYouTapCreatureForMana { get; init; }
+
+    /// <summary>"Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast with mana value X or less, where X is the number of time counters on this."</summary>
+    public bool FreeUpToTimeCountersOncePerTurn { get; init; }
 
     /// <summary>"Creatures you control can't have -1/-1 counters put on them."</summary>
     public bool YourCreaturesCantHaveMinusCounters { get; init; }

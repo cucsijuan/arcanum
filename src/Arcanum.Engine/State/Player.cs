@@ -100,6 +100,12 @@ public sealed class Player
     /// <summary>Noncreature spells this player cast this turn (what they were as they were cast).</summary>
     public int NoncreatureSpellsCastThisTurn { get; set; }
 
+    /// <summary>Spells this player cast from their hand this turn.</summary>
+    public int SpellsCastFromHandThisTurn { get; set; }
+
+    /// <summary>Crimes this player committed this turn (targeting an opponent or what an opponent controls or owns in a graveyard).</summary>
+    public int CrimesThisTurn { get; set; }
+
     /// <summary>The mana value each spell of <see cref="SpellsCastThisTurn"/> had on the stack as it was cast (X included), in the same order.</summary>
     public List<int> SpellManaValuesThisTurn { get; } = new();
 
@@ -177,6 +183,9 @@ public sealed class Player
     /// <summary>How many cards left this player's graveyard this turn ("if three or more cards left your graveyard this turn").</summary>
     public int CardsLeftGraveyardThisTurn { get; set; }
 
+    /// <summary>Cards (not tokens) put into this player's graveyard from anywhere this turn.</summary>
+    public int CardsPutIntoGraveyardThisTurn { get; set; }
+
     /// <summary>A permanent card was put into this player's graveyard from anywhere this turn (descend).</summary>
     public bool DescendedThisTurn { get; set; }
 
@@ -191,6 +200,9 @@ public sealed class Player
 
     /// <summary>"The next noncreature spell you cast this turn has affinity for artifacts": how many such instances wait for that spell.</summary>
     public int NextNoncreatureSpellAffinityThisTurn { get; set; }
+
+    /// <summary>"Spells you cast this turn that are black and/or red cost {X} less to cast": the reductions this player has this turn (X fixed on resolution).</summary>
+    public List<SpellCostReductionThisTurn> SpellCostReductionsThisTurn { get; } = new();
 
     /// <summary>"The next spell you cast this turn can't be countered": waiting for that spell.</summary>
     public bool NextSpellUncounterableThisTurn { get; set; }
@@ -286,3 +298,6 @@ public sealed class Player
 
     public override string ToString() => $"{Name} ({Id})";
 }
+
+/// <summary>A reduction that lasts the turn: spells matching <paramref name="Filter"/> the player casts cost <paramref name="Amount"/> less.</summary>
+public sealed record SpellCostReductionThisTurn(Arcanum.Engine.Abilities.ObjectFilter Filter, int Amount);

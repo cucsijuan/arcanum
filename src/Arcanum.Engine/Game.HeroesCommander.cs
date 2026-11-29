@@ -392,7 +392,7 @@ public sealed partial class Game
                     Require(picked.Count == 1 && choices.Any(c => c.Id == picked[0]), "Choose one of the cards.");
                     target = State.GetCard(picked[0]);
                 }
-                else target = CardsFor(becomeCopy.Target, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield);
+                else target = CardsFor(becomeCopy.Target, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield || (becomeCopy.OfGraveyardCard && c.Zone == Zone.Graveyard) || (becomeCopy.OfExiledCard && c.Zone == Zone.Exile));
                 if (target is null) break;
                 var copiable = target.Definition;
                 copiable = copiable with
@@ -694,6 +694,7 @@ public sealed partial class Game
         if (card.Zone != Zone.Exile) return;
         card.PlottedTurn = State.TurnNumber;
         Emit(new ChoiceMade(card.Id, $"{State.GetPlayer(player).Name} plotted {card.Name}"));
+        Emit(new BecamePlotted(card.Id));
     }
 
     /// <summary>Foretelling (702.143a, a special action): the card goes from its owner's hand into exile face down; only its owner may look at it.</summary>
@@ -725,6 +726,10 @@ public sealed partial class Game
             .Count(t => State.Players.Any(p => p.Graveyard.Any(id => State.GetCard(id).Definition.Is(t)))),
         QuantityKind.CardTypesInYourGraveyard => new[] { CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Instant, CardType.Kindred, CardType.Land, CardType.Planeswalker, CardType.Sorcery }
             .Count(t => State.GetPlayer(ctx.Controller).Graveyard.Any(id => State.GetCard(id).Definition.Is(t))),
+        QuantityKind.PermanentTypesInYourGraveyard => new[] { CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Land, CardType.Planeswalker }
+            .Count(t => State.GetPlayer(ctx.Controller).Graveyard.Any(id => State.GetCard(id).Definition.Is(t))),
+        QuantityKind.CardTypesYouSacrificedThisTurn => new[] { CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Kindred, CardType.Land, CardType.Planeswalker }
+            .Count(t => State.GetPlayer(ctx.Controller).SacrificedThisTurn.Select(State.GetCard).Any(c => ((c.LastKnownInfo?.Types ?? c.Definition.Types) & t) != 0)),
         QuantityKind.ColorsAmongYourPermanents => State.PermanentsControlledBy(ctx.Controller).SelectMany(c => c.Colors).Distinct().Count(),
         QuantityKind.CounterKindsOnSource => ctx.Source.Counters.Count(kv => kv.Value > 0),
         QuantityKind.ExiledManaValue => ctx.Results.Exiled.Select(State.GetCard).Sum(ManaValueOf),

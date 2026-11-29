@@ -12,6 +12,10 @@ public sealed record UntilEndOfTurnEffect(CardId Card, int Version, int Power, i
 {
     /// <summary>"Becomes a 3/3 creature": card types added and base power/toughness set (layers 4, 7b).</summary>
     public Cards.CardType AddTypes { get; init; }
+
+    /// <summary>"Become a legendary Equipment artifact named …": the name it gets (layer 4 with types) and the supertypes it gains.</summary>
+    public string? SetName { get; init; }
+    public Cards.Supertype AddSupertypes { get; init; }
     public int? SetPower { get; init; }
     public int? SetToughness { get; init; }
     public IReadOnlyList<string>? AddSubtypes { get; init; }
@@ -114,6 +118,9 @@ public sealed record ControlEffect(CardId Card, int Version, PlayerId NewControl
 
     /// <summary>"For as long as it has a shield counter on it": ends once the permanent has no counter of this kind.</summary>
     public Abilities.CounterKind? WhileCounter { get; init; }
+
+    /// <summary>"For as long as that Aura is attached to it": ends once this Aura leaves or is attached to something else.</summary>
+    public (CardId Card, int Version)? WhileAttached { get; init; }
 }
 
 /// <summary>A card exiled until a source leaves the battlefield.</summary>
@@ -357,6 +364,21 @@ public sealed partial class GameState
     public List<PlayableFromExile> PlayableFromGraveyard { get; } = new();
     public List<PlayableFromExile> FlashbackGranted { get; } = new();
 
+    /// <summary>"Until end of turn, if you would put one or more +1/+1 counters on a creature you control, put that many plus one … instead."</summary>
+    public List<(PlayerId Player, int Turn)> CountersPlusOneThisTurn { get; } = new();
+
+    /// <summary>"Until end of turn, whenever you cast a spell, copy it."</summary>
+    public List<(PlayerId Player, int Turn)> CopyEachSpellThisTurn { get; } = new();
+
+    /// <summary>"If a source you control would deal noncombat damage to a permanent or player this turn, it deals that much damage plus X instead."</summary>
+    public List<(PlayerId Player, CardId Source, int Amount, int Turn)> NoncombatDamageBonusThisTurn { get; } = new();
+
+    /// <summary>
+    /// "For as long as this Equipment remains attached to it, that creature becomes a copy of a creature card exiled with this Equipment":
+    /// the Equipment and the creature as the objects they were, the card copied, and the effect's timestamp.
+    /// </summary>
+    public List<(CardId Attachment, int AttachmentVersion, CardId Host, int HostVersion, CardId Copied, long Timestamp)> AttachedCopies { get; } = new();
+
     /// <summary>"When you next cast an instant or sorcery spell this turn, copy that spell" (player, turn; copies -1: one for each time the player cast their commander from the command zone).</summary>
     public List<(PlayerId Player, int Turn, int Copies, bool AnySpell)> CopyNextInstantOrSorcery { get; } = new();
 
@@ -365,6 +387,15 @@ public sealed partial class GameState
 
     /// <summary>Creatures that crewed a Vehicle this turn ("a Vehicle crewed by [this] this turn").</summary>
     public List<(CardId Vehicle, CardId Crewer, int Turn)> CrewedThisTurn { get; } = new();
+
+    /// <summary>Creatures that saddled a Mount this turn (rule 702.171c: tapped to pay its saddle cost), as the objects they were.</summary>
+    public List<(CardId Mount, CardId Saddler, int SaddlerVersion, int Turn)> SaddledThisTurn { get; } = new();
+
+    /// <summary>
+    /// Each time a Mount became saddled (rule 702.171b): it stays saddled until end of turn (the cleanup step) or until it leaves the
+    /// battlefield (a new object).
+    /// </summary>
+    public List<(CardId Mount, int Version, int Turn)> Saddled { get; } = new();
 
     /// <summary>Each time a permanent became the target of a spell or ability, and that spell's or ability's controller ("for the first time each turn").</summary>
     public List<(CardId Card, int Version, PlayerId By, int Turn)> TargetedThisTurn { get; } = new();
@@ -395,6 +426,9 @@ public sealed partial class GameState
 
     /// <summary>"Once during each of your turns, you may cast … from your graveyard": the permanents (as these objects) whose permission was used, by turn.</summary>
     public HashSet<(CardId Source, int Version, int Turn)> GraveyardCastsUsed { get; } = new();
+
+    /// <summary>The permanents whose "once each turn, you may cast … from the top of your library" was used, by turn.</summary>
+    public HashSet<(CardId Source, int Version, int Turn)> LibraryTopCastsUsed { get; } = new();
 
     /// <summary>Lore counters put on a permanent (object version) during a turn: "during any turn you put a lore counter on this Saga".</summary>
     public HashSet<(CardId Card, int Version, int Turn)> LoreCounterTurns { get; } = new();
@@ -467,6 +501,9 @@ public sealed partial class GameState
 
     /// <summary>Spells exiled with a counter of this kind instead of going to the graveyard as they resolve.</summary>
     public Dictionary<(CardId Card, int Version), Abilities.CounterKind> ExileWithCounterOnResolution { get; } = new();
+
+    /// <summary>"Exile that spell instead of putting it into your graveyard as it resolves. If you do, it becomes plotted."</summary>
+    public HashSet<(CardId Card, int Version)> PlotOnResolution { get; } = new();
 
     /// <summary>Permanents exiled at end of combat ("exile the token at end of combat").</summary>
     public List<(CardId Card, int Version)> ExileAtEndOfCombat { get; } = new();
@@ -624,6 +661,9 @@ public sealed partial class GameState
 
     /// <summary>"Whenever a creature dies this turn, …": delayed triggers of a source for the turn they were made in.</summary>
     public List<(CardId Source, PlayerId Controller, Abilities.TriggeredAbility Ability, int Turn)> CreatureDiesThisTurnTriggers { get; } = new();
+
+    /// <summary>"Whenever a creature you control deals combat damage to that player this turn": the watched player, if any.</summary>
+    public List<(CardId Source, PlayerId Controller, Abilities.TriggeredAbility Ability, int Turn, PlayerId? Player)> CombatDamageThisTurnTriggers { get; } = new();
 
 
     /// <summary>Damage prevention shields that last this turn.</summary>

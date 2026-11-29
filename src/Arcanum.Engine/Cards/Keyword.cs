@@ -141,6 +141,10 @@ public enum Keyword
     Extort,
     /// <summary>Damage it deals to a creature is -1/-1 counters, and to a player poison counters instead of life loss (rules 702.90, 120.3b).</summary>
     Infect,
+    /// <summary>"If enchanted permanent would be destroyed, instead remove all damage marked on it and destroy this Aura" (rule 702.89a).</summary>
+    UmbraArmor,
+    /// <summary>"[Its controller] may have it assign its combat damage as though it weren't blocked" (rule 510.1c).</summary>
+    MayAssignDamageAsThoughUnblocked,
 }
 
 public static class Keywords
@@ -201,6 +205,8 @@ public static class Keywords
         Keyword.CantBecomeUntapped => "Can't become untapped",
         Keyword.CantHaveCounters => "Can't have counters put on it",
         Keyword.HexproofFromItsColors => "Hexproof from each of its colors",
+        Keyword.UmbraArmor => "Umbra armor",
+        Keyword.MayAssignDamageAsThoughUnblocked => "May assign combat damage as though it weren't blocked",
         _ => keyword.ToString(),
     };
 

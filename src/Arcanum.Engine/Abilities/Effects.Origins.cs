@@ -42,7 +42,10 @@ public sealed record RevealTopCastFree(Subject Whose, int Count, ObjectFilter Fi
 /// "At the beginning of the next combat this turn, [effects about that creature]": a delayed ability (rule 603.7) about each object
 /// <see cref="About"/> names as this resolves ("triggered" in its effects). It lapses if no combat begins before the turn ends.
 /// </summary>
-public sealed record AtNextCombatThisTurn(Subject About, TriggeredAbility Ability) : OriginsEffect;
+public sealed record AtNextCombatThisTurn(Subject? About, TriggeredAbility Ability) : OriginsEffect;
+
+/// <summary>"At end of combat, [effects]": a delayed ability (rule 603.7) that triggers at the beginning of the next end of combat step.</summary>
+public sealed record AtEndOfCombatDelayed(TriggeredAbility Ability) : OriginsEffect;
 
 /// <summary>
 /// "Choose a [filter] card name. Search target opponent's graveyard, hand, and library for any number of cards with that name and
@@ -55,6 +58,12 @@ public sealed record NameThenExileFromAllZones(Subject Whose, ObjectFilter NameF
     /// name and exile them. That player shuffles, then draws a card for each card exiled from their hand this way." No name is chosen.
     /// </summary>
     public bool FromOpponentsGraveyardCard { get; init; }
+
+    /// <summary>
+    /// "Exile target creature or planeswalker. Search its controller's graveyard, hand, and library for any number of cards with the same
+    /// name as that permanent and exile them. That player shuffles, then draws a card for each card exiled from their hand this way."
+    /// </summary>
+    public bool FromTargetPermanent { get; init; }
 
     /// <summary>"Up to four cards with that name": the most that may be exiled (all of them when null).</summary>
     public int? MaxCount { get; init; }

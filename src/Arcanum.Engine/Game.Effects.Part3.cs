@@ -32,9 +32,29 @@ public sealed partial class Game
                 break;
             case ReturnToHand r:
                 if (r.What.Kind == SubjectKind.Self && SourceIn(ctx, Zone.Graveyard)) await MoveCardAsync(ctx.Source.Id, Zone.Hand); // "return this card"
-                foreach (var card in CardsFor(r.What, ctx).ToList())
+                var returning = CardsFor(r.What, ctx).ToList();
+                // "You may put one of those cards with mana value 4 or less onto the battlefield instead of putting it into your hand."
+                if (r.OneToBattlefieldFilter is { } oneFilter && (r.OneToBattlefieldIf is not { } oneIf || HoldsIn(oneIf, ctx)))
                 {
+                    var fits = returning.Where(c => Matches(oneFilter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller)).ToList();
+                    if (fits.Count > 0)
+                    {
+                        var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
+                            "Choose a card to put onto the battlefield instead of into your hand, or none", ctx.Source.Id,
+                            fits.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller)).ToList(), 0, 1, CardChoicePurpose.ToBattlefield));
+                        Require(pick.Count <= 1 && pick.All(id => fits.Any(c => c.Id == id)), "Choose one of those cards.");
+                        if (pick.Count == 1)
+                        {
+                            returning.RemoveAll(c => c.Id == pick[0]);
+                            await MoveCardAsync(pick[0], Zone.Battlefield, controller: ctx.Controller);
+                        }
+                    }
+                }
+                foreach (var card in returning)
+                {
+                    var controlledBy = card.Zone == Zone.Battlefield ? card.Controller : (PlayerId?)null;
                     await MoveCardAsync(card.Id, Zone.Hand);
+                    if (controlledBy is { } returnedFrom && State.GetCard(card.Id).Zone != Zone.Battlefield) ctx.Results.ReturnedFromControllers.Add(returnedFrom);
                     if (State.GetCard(card.Id).Zone == Zone.Hand) ctx.Results.Returned.Add(card.Id);
                 }
                 break;
@@ -80,7 +100,8 @@ public sealed partial class Game
                     .Where(c => rg.Filter is null || Matches(rg.Filter with { Controller = ControllerFilter.Any }, c, who, ctx.Source, who))
                     .Select(c => ViewBuilder.Card(State, c.Id, who)).ToList();
                 if (options.Count == 0) break;
-                int max = Math.Min(rg.Count, options.Count);
+                int max = Math.Min(rg.CountFrom is { } countFrom ? Math.Max(0, Eval(countFrom, ctx)) : rg.Count, options.Count);
+                if (max == 0) break;
                 var purpose = rg.To == Zone.Battlefield ? CardChoicePurpose.ToBattlefield : CardChoicePurpose.ToHand;
                 IReadOnlyList<CardId> chosen;
                 if (rg.TotalManaValueAtMost is { } totalAtMost)
@@ -143,10 +164,22 @@ public sealed partial class Game
                 }
                 break;
             case TapIt t:
-                foreach (var card in CardsFor(t.What, ctx).Where(c => !c.Tapped)) Tap(card);
+                foreach (var card in CardsFor(t.What, ctx).Where(c => !c.Tapped)) Tap(card, ctx.Controller);
                 break;
             case UntapIt u:
                 foreach (var card in CardsFor(u.What, ctx).Where(c => c.Tapped)) Untap(card);
+                break;
+            case ExileTopOfLibrary et:
+                foreach (var player in PlayersFor(et.Who, ctx).ToList())
+                {
+                    BeginSimultaneous();
+                    foreach (var id in State.GetPlayer(player).Library.Take(Math.Max(0, Eval(et.Count, ctx with { AffectedPlayer = player }))).ToList())
+                    {
+                        await MoveCardAsync(id, Zone.Exile);
+                        if (State.GetCard(id).Zone == Zone.Exile) ctx.Results.Exiled.Add(id);
+                    }
+                    EndSimultaneous();
+                }
                 break;
             case Mill m:
                 foreach (var player in PlayersFor(m.Who, ctx).ToList())
@@ -379,12 +412,84 @@ public sealed partial class Game
             case Abilities.Blight blight:
                 await ApplyBlightAsync(blight, ctx);
                 break;
+            case BecomePlotted plot:
+                foreach (var card in CardsFor(plot.What, ctx).Where(c => c.Zone == Zone.Exile).ToList())
+                {
+                    card.PlottedTurn = State.TurnNumber;
+                    Emit(new BecamePlotted(card.Id));
+                }
+                break;
+            case CopyExiledWhileAttached:
+            {
+                // The duration is already over if the Equipment isn't attached to that creature any more.
+                if (ctx.Trigger is not { Subject: { } hostId } about || State.GetCard(hostId) is not { Zone: Zone.Battlefield } host || host.Version != about.SubjectVersion
+                    || !SourceOnBattlefield(ctx) || ctx.Source.AttachedTo != host.Id) break;
+                var exiled = CardsFor(new Subject(SubjectKind.ExiledWithSource), ctx).Where(c => c.Zone == Zone.Exile && c.Is(CardType.Creature)).ToList();
+                if (exiled.Count == 0) break;
+                var copied = exiled[0];
+                if (exiled.Count > 1)
+                {
+                    var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
+                        $"{ctx.Source.Name}: choose the card {host.Name} becomes a copy of", ctx.Source.Id,
+                        exiled.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList(), 1, 1, CardChoicePurpose.Keep));
+                    Require(pick.Count == 1 && exiled.Any(c => c.Id == pick[0]), "Choose one of the cards.");
+                    copied = State.GetCard(pick[0]);
+                }
+                State.AttachedCopies.Add((ctx.Source.Id, ctx.Source.Version, host.Id, host.Version, copied.Id, NewTimestamp()));
+                RecomputeContinuousEffects();
+                break;
+            }
+            case NoncombatDamageBonusThisTurn ndb:
+                State.NoncombatDamageBonusThisTurn.Add((ctx.Controller, ctx.Source.Id, Math.Max(0, Eval(ndb.Amount, ctx)), State.TurnNumber));
+                break;
+            case YourCreatureCountersPlusOneThisTurn:
+                State.CountersPlusOneThisTurn.Add((ctx.Controller, State.TurnNumber));
+                break;
+            case PutExiledCardIntoGraveyard pe:
+                foreach (var owner in PlayersFor(pe.Owner, ctx).ToList())
+                {
+                    var exiled = State.GetPlayer(owner).Exile.Select(State.GetCard).Where(c => !c.FaceDown).ToList();
+                    if (exiled.Count == 0) continue;
+                    var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
+                        $"You may put a face-up exiled card {State.GetPlayer(owner).Name} owns into their graveyard", ctx.Source.Id,
+                        exiled.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList(), 0, 1, CardChoicePurpose.Keep));
+                    Require(pick.Count <= 1 && pick.All(id => exiled.Any(c => c.Id == id)), "Choose one of the exiled cards.");
+                    foreach (var id in pick) await MoveCardAsync(id, Zone.Graveyard);
+                }
+                break;
+            case PlotOnResolution por:
+                if (por.What.Kind == SubjectKind.Triggered && ctx.Trigger?.Subject is { } plotSpell && State.GetCard(plotSpell) is { Zone: Zone.Stack } plotCard
+                    && plotCard.Version == ctx.Trigger.SubjectVersion)
+                    State.PlotOnResolution.Add((plotSpell, plotCard.Version));
+                break;
+            case ExileSpell es:
+                if (es.What.Kind == SubjectKind.Target && ctx.TargetAt(es.What.Index)?.Card is { } exiledSpell && State.GetCard(exiledSpell) is { Zone: Zone.Stack } spellToExile)
+                {
+                    State.Stack.RemoveAll(s => s is SpellOnStack sp && sp.Card == exiledSpell);
+                    await MoveCardAsync(exiledSpell, Zone.Exile);
+                    if (spellToExile.Zone == Zone.Exile)
+                    {
+                        ctx.Results.Exiled.Add(exiledSpell);
+                        if (es.Plot)
+                        {
+                            spellToExile.PlottedTurn = State.TurnNumber;
+                            Emit(new BecamePlotted(exiledSpell));
+                        }
+                    }
+                }
+                break;
+            case BecomeSaddled:
+                if (SourceOnBattlefield(ctx))
+                {
+                    State.Saddled.Add((ctx.Source.Id, ctx.Source.Version, State.TurnNumber));
+                    Emit(new BecameSaddled(ctx.Source.Id));
+                }
+                break;
             case AttachSelf a:
                 if (SourceOnBattlefield(ctx))
                     foreach (var card in CardsFor(a.To, ctx).Where(c => !ctx.Source.HasSubtype("Equipment") || c.IsCreature))
                     {
-                        ctx.Source.AttachedTo = card.Id;
-                        ctx.Source.Timestamp = 0; // becoming attached gives it a new timestamp (rule 613.7e)
+                        BecomeAttached(ctx.Source, card.Id); // a new timestamp as it becomes attached (rule 613.7e)
                     }
                 break;
             case LinkedExiledOwnerCreatesToken lo:
@@ -542,7 +647,7 @@ public sealed partial class Game
                     await MoveCardAsync(card.Id, Zone.Graveyard);
                     ctx.Results.Destroyed++;
                     if (card.Zone == Zone.Graveyard) ctx.Results.DestroyedCards.Add(card.Id);
-                    Emit(new PermanentDestroyed(card.Id));
+                    Emit(new PermanentDestroyed(card.Id, ctx.Controller));
                     if (creature) Emit(new CreatureDied(card.Id));
                 }
                 EndSimultaneous();
@@ -712,8 +817,7 @@ public sealed partial class Game
                     if (card.HasSubtype("Equipment") && !host.IsCreature) continue;
                     if (card.Definition.EnchantTarget is { } enchant && !CanEnchant(card, enchant, host)) continue;
                     if (card.AttachedTo == host.Id) continue;
-                    card.AttachedTo = host.Id;
-                    card.Timestamp = 0; // a new timestamp as it becomes attached (rule 613.7e)
+                    BecomeAttached(card, host.Id); // a new timestamp as it becomes attached (rule 613.7e)
                     ctx.Results.Attached++;
                     ctx.Results.AttachedCards.Add(card.Id);
                 }
@@ -730,7 +834,8 @@ public sealed partial class Game
                 {
                     int max = Math.Min(tm.Count, eligible.Count);
                     taken = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(tm.ToTop ? $"Put up to {max} on top of your library" : tm.ToBattlefield ? $"Put up to {max} onto the battlefield" : $"Put up to {max} into your hand", ctx.Source.Id,
-                        eligible.Select(c => ViewBuilder.Card(State, c.Id, who)).ToList(), 0, max, tm.ToBattlefield ? CardChoicePurpose.ToBattlefield : CardChoicePurpose.ToHand));
+                        eligible.Select(c => ViewBuilder.Card(State, c.Id, who)).ToList(), tm.Required ? max : 0, max, tm.ToBattlefield ? CardChoicePurpose.ToBattlefield : CardChoicePurpose.ToHand));
+                    if (tm.Required && taken.Count < max) taken = eligible.Take(max).Select(c => c.Id).ToList();
                     Require(taken.Count <= max && taken.Distinct().Count() == taken.Count && taken.All(id => eligible.Any(c => c.Id == id)), "Choose among the milled cards.");
                 }
                 foreach (var id in taken)
@@ -792,7 +897,8 @@ public sealed partial class Game
             case Blink bl:
             {
                 var blinked = new List<Card>();
-                foreach (var card in CardsFor(bl.What, ctx).Where(c => c.Zone == Zone.Battlefield && (bl.What.Kind != SubjectKind.Self || IsSourceObject(ctx))).ToList())
+                foreach (var card in CardsFor(bl.What, ctx).Where(c => c.Zone == Zone.Battlefield && (bl.What.Kind != SubjectKind.Self || IsSourceObject(ctx)))
+                             .Concat(bl.And is { } also ? CardsFor(also, ctx).Where(c => c.Zone == Zone.Battlefield) : Enumerable.Empty<Card>()).DistinctBy(c => c.Id).ToList())
                 {
                     await MoveCardAsync(card.Id, Zone.Exile);
                     if (card.Zone == Zone.Exile && !card.Definition.IsToken) blinked.Add(card);

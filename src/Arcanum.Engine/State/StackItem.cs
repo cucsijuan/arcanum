@@ -132,6 +132,9 @@ public sealed record TriggerInfo(CardId? Subject = null, int SubjectVersion = 0,
     /// </summary>
     public PlayerId? Defender { get; init; }
 
+    /// <summary>For "whenever a creature attacks": the planeswalker it attacked when the trigger happened, if any.</summary>
+    public CardId? AttackedPlaneswalker { get; init; }
+
     /// <summary>For a "one or more" (batched) trigger: every object of the event, as the objects they are now ("one of them").</summary>
     public List<(CardId Card, int Version)>? Batch { get; init; }
 
@@ -143,4 +146,7 @@ public sealed record TriggerInfo(CardId? Subject = null, int SubjectVersion = 0,
 
     /// <summary>For "whenever players finish voting": every vote cast, in order (voter, choice).</summary>
     public IReadOnlyList<(PlayerId Voter, string Choice)>? Votes { get; init; }
+
+    /// <summary>For "whenever an Aura becomes attached to …": that Aura, as the object it was then.</summary>
+    public (CardId Card, int Version)? Attachment { get; init; }
 }

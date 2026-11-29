@@ -19,6 +19,7 @@ public static partial class CardScriptParser
             return new CopyAbility(ParseSubject(cab), e.TryGetProperty("count", out var cac) ? ParseQuantity(cac) : 1);
         if (e.TryGetProperty("additionalEndStep", out var aes)) return new AdditionalEndStep(aes.ValueKind == JsonValueKind.String && aes.GetString() == "ifFirst");
         if (e.TryGetProperty("additionalUpkeepStep", out _)) return new AdditionalUpkeepStep();
+        if (e.TryGetProperty("additionalUpkeepsAfterPhase", out var aup)) return new AdditionalUpkeepsAfterPhase(ParseQuantity(aup));
         if (e.TryGetProperty("unattachWhenControlLost", out var uwc)) return new UnattachWhenControlLost(ParseSubject(uwc));
         if (e.TryGetProperty("revealAndAlternate", out var raa)) return new RevealAndAlternate(raa.GetInt32());
         if (e.TryGetProperty("rememberChosen", out _)) return new RememberChosen();
@@ -27,6 +28,7 @@ public static partial class CardScriptParser
             {
                 PlayableDuringLoreTurns = e.TryGetProperty("playableDuringLoreTurns", out var pdl) && pdl.GetBoolean(),
                 Linked = e.TryGetProperty("linked", out var etl) && etl.GetBoolean(),
+                FaceDown = e.TryGetProperty("faceDown", out var etfd) && etfd.GetBoolean(),
                 UntilTotalManaValue = e.TryGetProperty("untilTotalManaValue", out var etu) ? etu.GetInt32() : 0,
                 OwnerMayPlayUntilEndOfTheirNextTurn = e.TryGetProperty("ownerMayPlayUntilEndOfNextTurn", out var etop) && etop.GetBoolean(),
             };

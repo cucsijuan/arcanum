@@ -38,148 +38,154 @@ public sealed partial class Game
         copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>, global::System.Int32>)] = GeneratedCopiers.C23;
         copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>>)] = GeneratedCopiers.C24;
         copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Mana.ManaCost>)] = GeneratedCopiers.C25;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Abilities.ExtraCost>)] = GeneratedCopiers.C26;
-        copiers[typeof(global::Arcanum.Engine.Core.CardId[])] = GeneratedCopiers.C27;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::Arcanum.Engine.State.SpellOnStack>)] = GeneratedCopiers.C28;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Game.PendingTrigger>)] = GeneratedCopiers.C29;
-        copiers[typeof(global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::Arcanum.Engine.Core.PlayerId?>>)] = GeneratedCopiers.C30;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.ValueTuple<global::System.Int32, global::Arcanum.Engine.Core.PlayerId?>>)] = GeneratedCopiers.C31;
-        copiers[typeof(global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId>)] = GeneratedCopiers.C32;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.PlayerId, global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>>>)] = GeneratedCopiers.C33;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedTrigger>)] = GeneratedCopiers.C34;
-        copiers[typeof(global::System.Collections.Generic.Queue<global::Arcanum.Engine.State.DelayedTrigger>)] = GeneratedCopiers.C35;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.ValueTuple<global::Arcanum.Engine.State.Zone, global::Arcanum.Engine.Game.MovePlan>>)] = GeneratedCopiers.C36;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Int32>)] = GeneratedCopiers.C37;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::Arcanum.Engine.Cards.CardDefinition>)] = GeneratedCopiers.C38;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>>)] = GeneratedCopiers.C39;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Boolean>>)] = GeneratedCopiers.C40;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId>)] = GeneratedCopiers.C41;
-        copiers[typeof(global::Arcanum.Engine.Core.PlayerId[])] = GeneratedCopiers.C42;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Players.AttackablePlaneswalker>)] = GeneratedCopiers.C43;
-        copiers[typeof(global::Arcanum.Engine.Players.AttackablePlaneswalker[])] = GeneratedCopiers.C44;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Players.AttackForbidden>)] = GeneratedCopiers.C45;
-        copiers[typeof(global::Arcanum.Engine.Players.AttackForbidden[])] = GeneratedCopiers.C46;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Players.AttackRequirement>)] = GeneratedCopiers.C47;
-        copiers[typeof(global::Arcanum.Engine.Players.AttackRequirement[])] = GeneratedCopiers.C48;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.Player>)] = GeneratedCopiers.C49;
-        copiers[typeof(global::Arcanum.Engine.State.Player[])] = GeneratedCopiers.C50;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.State.Card>)] = GeneratedCopiers.C51;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.StackItem>)] = GeneratedCopiers.C52;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.UntilEndOfTurnEffect>)] = GeneratedCopiers.C53;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.ControlEffect>)] = GeneratedCopiers.C54;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.PlayerId, global::System.Int32>)] = GeneratedCopiers.C55;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.LinkedExile>)] = GeneratedCopiers.C56;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedAction>)] = GeneratedCopiers.C57;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.PlayableFromExile>)] = GeneratedCopiers.C58;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.ExiledWithPlayRight>)] = GeneratedCopiers.C59;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Int32, global::System.Boolean>>)] = GeneratedCopiers.C60;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.CardId>>)] = GeneratedCopiers.C61;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.CardId, global::System.Int32>>)] = GeneratedCopiers.C62;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>>)] = GeneratedCopiers.C63;
-        copiers[typeof(global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>>)] = GeneratedCopiers.C64;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32, global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::System.Boolean, global::System.ValueTuple<global::System.Boolean>>>)] = GeneratedCopiers.C65;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>>)] = GeneratedCopiers.C66;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Mana.ManaCost>>)] = GeneratedCopiers.C67;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId>>)] = GeneratedCopiers.C68;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Boolean, global::System.Int32>>)] = GeneratedCopiers.C69;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::Arcanum.Engine.Core.CardId>>)] = GeneratedCopiers.C70;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::System.String, global::System.Int32>>)] = GeneratedCopiers.C71;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.GraveyardCastRight>)] = GeneratedCopiers.C72;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Abilities.ObjectFilter, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>>)] = GeneratedCopiers.C73;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId?, global::System.Int32, global::Arcanum.Engine.Core.PlayerId?, global::Arcanum.Engine.Core.CardId, global::System.Int32>>)] = GeneratedCopiers.C74;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId>>)] = GeneratedCopiers.C75;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Abilities.AbilityDefinition>>)] = GeneratedCopiers.C76;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::Arcanum.Engine.Abilities.CounterKind>)] = GeneratedCopiers.C77;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::System.Int32>>)] = GeneratedCopiers.C78;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.ParadigmTrigger>)] = GeneratedCopiers.C79;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::Arcanum.Engine.Abilities.ObjectFilter, global::System.Int32>>)] = GeneratedCopiers.C80;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId>>)] = GeneratedCopiers.C81;
-        copiers[typeof(global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String>>)] = GeneratedCopiers.C82;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::Arcanum.Engine.Core.PlayerId>>)] = GeneratedCopiers.C83;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Abilities.Effect>, global::Arcanum.Engine.Abilities.Condition, global::System.Int32?>>)] = GeneratedCopiers.C84;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String, global::System.Int32>>)] = GeneratedCopiers.C85;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Boolean>>)] = GeneratedCopiers.C86;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.DamagePrevention>)] = GeneratedCopiers.C87;
-        copiers[typeof(global::Arcanum.Engine.State.CombatState)] = GeneratedCopiers.C88;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::System.Int64>>)] = GeneratedCopiers.C89;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.CardId, global::System.Int32>>)] = GeneratedCopiers.C90;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId?>>)] = GeneratedCopiers.C91;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId>>)] = GeneratedCopiers.C92;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::System.Int32>>)] = GeneratedCopiers.C93;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.PreventionShield>)] = GeneratedCopiers.C94;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.RedirectShield>)] = GeneratedCopiers.C95;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.DamageRecord>)] = GeneratedCopiers.C96;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Int32>>)] = GeneratedCopiers.C97;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.AttackPlaneswalkerRequirement>)] = GeneratedCopiers.C98;
-        copiers[typeof(global::Arcanum.Engine.Game.DamagePart)] = GeneratedCopiers.C99;
-        copiers[typeof(global::Arcanum.Engine.State.Card)] = GeneratedCopiers.C100;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.Effect>)] = GeneratedCopiers.C101;
-        copiers[typeof(global::Arcanum.Engine.Abilities.Effect[])] = GeneratedCopiers.C102;
-        copiers[typeof(global::Arcanum.Engine.State.TriggerInfo)] = GeneratedCopiers.C103;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.ActivatedAbility>)] = GeneratedCopiers.C104;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.AbilityDefinition>)] = GeneratedCopiers.C105;
-        copiers[typeof(global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Cards.Keyword>)] = GeneratedCopiers.C106;
-        copiers[typeof(global::Arcanum.Engine.State.SpellOnStack)] = GeneratedCopiers.C107;
-        copiers[typeof(global::Arcanum.Engine.Game.PendingTrigger)] = GeneratedCopiers.C108;
-        copiers[typeof(global::Arcanum.Engine.State.DelayedTrigger)] = GeneratedCopiers.C109;
-        copiers[typeof(global::Arcanum.Engine.Game.MovePlan)] = GeneratedCopiers.C110;
-        copiers[typeof(global::Arcanum.Engine.Players.AttackablePlaneswalker)] = GeneratedCopiers.C111;
-        copiers[typeof(global::Arcanum.Engine.Players.AttackForbidden)] = GeneratedCopiers.C112;
-        copiers[typeof(global::Arcanum.Engine.Players.AttackRequirement)] = GeneratedCopiers.C113;
-        copiers[typeof(global::Arcanum.Engine.State.Player)] = GeneratedCopiers.C114;
-        copiers[typeof(global::Arcanum.Engine.State.AbilityOnStack)] = GeneratedCopiers.C115;
-        copiers[typeof(global::Arcanum.Engine.State.UntilEndOfTurnEffect)] = GeneratedCopiers.C116;
-        copiers[typeof(global::Arcanum.Engine.State.ControlEffect)] = GeneratedCopiers.C117;
-        copiers[typeof(global::Arcanum.Engine.State.LinkedExile)] = GeneratedCopiers.C118;
-        copiers[typeof(global::Arcanum.Engine.State.DelayedAction)] = GeneratedCopiers.C119;
-        copiers[typeof(global::Arcanum.Engine.State.PlayableFromExile)] = GeneratedCopiers.C120;
-        copiers[typeof(global::Arcanum.Engine.State.ExiledWithPlayRight)] = GeneratedCopiers.C121;
-        copiers[typeof(global::Arcanum.Engine.State.GraveyardCastRight)] = GeneratedCopiers.C122;
-        copiers[typeof(global::Arcanum.Engine.Abilities.AbilityDefinition[])] = GeneratedCopiers.C123;
-        copiers[typeof(global::Arcanum.Engine.State.ParadigmTrigger)] = GeneratedCopiers.C124;
-        copiers[typeof(global::Arcanum.Engine.State.DamagePrevention)] = GeneratedCopiers.C125;
-        copiers[typeof(global::Arcanum.Engine.State.AttackList)] = GeneratedCopiers.C126;
-        copiers[typeof(global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId>>)] = GeneratedCopiers.C127;
-        copiers[typeof(global::Arcanum.Engine.State.PreventionShield)] = GeneratedCopiers.C128;
-        copiers[typeof(global::Arcanum.Engine.State.RedirectShield)] = GeneratedCopiers.C129;
-        copiers[typeof(global::Arcanum.Engine.State.DamageRecord)] = GeneratedCopiers.C130;
-        copiers[typeof(global::Arcanum.Engine.State.AttackPlaneswalkerRequirement)] = GeneratedCopiers.C131;
-        copiers[typeof(global::System.Collections.Generic.HashSet<global::System.String>)] = GeneratedCopiers.C132;
-        copiers[typeof(global::Arcanum.Engine.Game.EffectResults)] = GeneratedCopiers.C133;
-        copiers[typeof(global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>[])] = GeneratedCopiers.C134;
-        copiers[typeof(global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Abilities.TriggeredAbility>)] = GeneratedCopiers.C135;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Mana.ManaType>)] = GeneratedCopiers.C136;
-        copiers[typeof(global::Arcanum.Engine.Mana.ManaType[])] = GeneratedCopiers.C137;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Mana.ManaCost>)] = GeneratedCopiers.C138;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.Int32>)] = GeneratedCopiers.C139;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Abilities.CounterKind, global::System.Int32>)] = GeneratedCopiers.C140;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.Int32, global::System.Int32>)] = GeneratedCopiers.C141;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.ObjectFilter>)] = GeneratedCopiers.C142;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::System.String, global::Arcanum.Engine.Core.CardId>>)] = GeneratedCopiers.C143;
-        copiers[typeof(global::System.String[])] = GeneratedCopiers.C144;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Cards.ManaOption>)] = GeneratedCopiers.C145;
-        copiers[typeof(global::Arcanum.Engine.State.LastKnown)] = GeneratedCopiers.C146;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.Int32, global::Arcanum.Engine.State.LastKnown>)] = GeneratedCopiers.C147;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Abilities.AbilityDefinition, global::System.Int32>)] = GeneratedCopiers.C148;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::System.Int32, global::Arcanum.Engine.Abilities.AbilityDefinition>>)] = GeneratedCopiers.C149;
-        copiers[typeof(global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Abilities.Effect>)] = GeneratedCopiers.C150;
-        copiers[typeof(global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Abilities.AbilityDefinition>)] = GeneratedCopiers.C151;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.CounterKind>)] = GeneratedCopiers.C152;
-        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String>>)] = GeneratedCopiers.C153;
-        copiers[typeof(global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String>[])] = GeneratedCopiers.C154;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.ChosenTarget>)] = GeneratedCopiers.C155;
-        copiers[typeof(global::Arcanum.Engine.State.ChosenTarget[])] = GeneratedCopiers.C156;
-        copiers[typeof(global::System.Int32[])] = GeneratedCopiers.C157;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Game.ZoneReplacement>)] = GeneratedCopiers.C158;
-        copiers[typeof(global::Arcanum.Engine.Game.ZoneReplacement[])] = GeneratedCopiers.C159;
-        copiers[typeof(global::Arcanum.Engine.Mana.ManaPool)] = GeneratedCopiers.C160;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Cards.CardType>)] = GeneratedCopiers.C161;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.Int32>)] = GeneratedCopiers.C162;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Cards.Keyword>)] = GeneratedCopiers.C163;
-        copiers[typeof(global::Arcanum.Engine.Cards.Keyword[])] = GeneratedCopiers.C164;
-        copiers[typeof(global::Arcanum.Engine.State.AttackInfo)] = GeneratedCopiers.C165;
-        copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.ValueTuple<global::System.Int32, global::System.Int32>>)] = GeneratedCopiers.C166;
-        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Mana.ManaUnit>)] = GeneratedCopiers.C167;
+        copiers[typeof(global::Arcanum.Engine.State.SpellOnStack)] = GeneratedCopiers.C26;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Abilities.ExtraCost>)] = GeneratedCopiers.C27;
+        copiers[typeof(global::Arcanum.Engine.Core.CardId[])] = GeneratedCopiers.C28;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::Arcanum.Engine.State.SpellOnStack>)] = GeneratedCopiers.C29;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Game.PendingTrigger>)] = GeneratedCopiers.C30;
+        copiers[typeof(global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::Arcanum.Engine.Core.PlayerId?>>)] = GeneratedCopiers.C31;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.ValueTuple<global::System.Int32, global::Arcanum.Engine.Core.PlayerId?>>)] = GeneratedCopiers.C32;
+        copiers[typeof(global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId>)] = GeneratedCopiers.C33;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.PlayerId, global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>>>)] = GeneratedCopiers.C34;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedTrigger>)] = GeneratedCopiers.C35;
+        copiers[typeof(global::System.Collections.Generic.Queue<global::Arcanum.Engine.State.DelayedTrigger>)] = GeneratedCopiers.C36;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.ValueTuple<global::Arcanum.Engine.State.Zone, global::Arcanum.Engine.Game.MovePlan>>)] = GeneratedCopiers.C37;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Int32>)] = GeneratedCopiers.C38;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::Arcanum.Engine.Cards.CardDefinition>)] = GeneratedCopiers.C39;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>>)] = GeneratedCopiers.C40;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Boolean>>)] = GeneratedCopiers.C41;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId>)] = GeneratedCopiers.C42;
+        copiers[typeof(global::Arcanum.Engine.Core.PlayerId[])] = GeneratedCopiers.C43;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Players.AttackablePlaneswalker>)] = GeneratedCopiers.C44;
+        copiers[typeof(global::Arcanum.Engine.Players.AttackablePlaneswalker[])] = GeneratedCopiers.C45;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Players.AttackForbidden>)] = GeneratedCopiers.C46;
+        copiers[typeof(global::Arcanum.Engine.Players.AttackForbidden[])] = GeneratedCopiers.C47;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Players.AttackRequirement>)] = GeneratedCopiers.C48;
+        copiers[typeof(global::Arcanum.Engine.Players.AttackRequirement[])] = GeneratedCopiers.C49;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.Player>)] = GeneratedCopiers.C50;
+        copiers[typeof(global::Arcanum.Engine.State.Player[])] = GeneratedCopiers.C51;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.State.Card>)] = GeneratedCopiers.C52;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.StackItem>)] = GeneratedCopiers.C53;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.UntilEndOfTurnEffect>)] = GeneratedCopiers.C54;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.ControlEffect>)] = GeneratedCopiers.C55;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.PlayerId, global::System.Int32>)] = GeneratedCopiers.C56;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.LinkedExile>)] = GeneratedCopiers.C57;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedAction>)] = GeneratedCopiers.C58;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.PlayableFromExile>)] = GeneratedCopiers.C59;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.ExiledWithPlayRight>)] = GeneratedCopiers.C60;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>>)] = GeneratedCopiers.C61;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.CardId, global::System.Int64>>)] = GeneratedCopiers.C62;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Int32, global::System.Boolean>>)] = GeneratedCopiers.C63;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.CardId>>)] = GeneratedCopiers.C64;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.CardId, global::System.Int32>>)] = GeneratedCopiers.C65;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>>)] = GeneratedCopiers.C66;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>>)] = GeneratedCopiers.C67;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>>)] = GeneratedCopiers.C68;
+        copiers[typeof(global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>>)] = GeneratedCopiers.C69;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32, global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::System.Boolean, global::System.ValueTuple<global::System.Boolean>>>)] = GeneratedCopiers.C70;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Mana.ManaCost>>)] = GeneratedCopiers.C71;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId>>)] = GeneratedCopiers.C72;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Boolean, global::System.Int32>>)] = GeneratedCopiers.C73;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::Arcanum.Engine.Core.CardId>>)] = GeneratedCopiers.C74;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::System.String, global::System.Int32>>)] = GeneratedCopiers.C75;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.GraveyardCastRight>)] = GeneratedCopiers.C76;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Abilities.ObjectFilter, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>>)] = GeneratedCopiers.C77;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId?, global::System.Int32, global::Arcanum.Engine.Core.PlayerId?, global::Arcanum.Engine.Core.CardId, global::System.Int32>>)] = GeneratedCopiers.C78;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId>>)] = GeneratedCopiers.C79;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Abilities.AbilityDefinition>>)] = GeneratedCopiers.C80;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::Arcanum.Engine.Abilities.CounterKind>)] = GeneratedCopiers.C81;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::System.Int32>>)] = GeneratedCopiers.C82;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.ParadigmTrigger>)] = GeneratedCopiers.C83;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::Arcanum.Engine.Abilities.ObjectFilter, global::System.Int32>>)] = GeneratedCopiers.C84;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId>>)] = GeneratedCopiers.C85;
+        copiers[typeof(global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String>>)] = GeneratedCopiers.C86;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::Arcanum.Engine.Core.PlayerId>>)] = GeneratedCopiers.C87;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Abilities.Effect>, global::Arcanum.Engine.Abilities.Condition, global::System.Int32?>>)] = GeneratedCopiers.C88;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String, global::System.Int32>>)] = GeneratedCopiers.C89;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Boolean>>)] = GeneratedCopiers.C90;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.DamagePrevention>)] = GeneratedCopiers.C91;
+        copiers[typeof(global::Arcanum.Engine.State.CombatState)] = GeneratedCopiers.C92;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::System.Int64>>)] = GeneratedCopiers.C93;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.CardId, global::System.Int32>>)] = GeneratedCopiers.C94;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId?>>)] = GeneratedCopiers.C95;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId>>)] = GeneratedCopiers.C96;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::System.Int32>>)] = GeneratedCopiers.C97;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::System.Int32, global::Arcanum.Engine.Core.PlayerId?>>)] = GeneratedCopiers.C98;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.PreventionShield>)] = GeneratedCopiers.C99;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.RedirectShield>)] = GeneratedCopiers.C100;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.DamageRecord>)] = GeneratedCopiers.C101;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Int32>>)] = GeneratedCopiers.C102;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.AttackPlaneswalkerRequirement>)] = GeneratedCopiers.C103;
+        copiers[typeof(global::Arcanum.Engine.Game.DamagePart)] = GeneratedCopiers.C104;
+        copiers[typeof(global::Arcanum.Engine.State.Card)] = GeneratedCopiers.C105;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.Effect>)] = GeneratedCopiers.C106;
+        copiers[typeof(global::Arcanum.Engine.Abilities.Effect[])] = GeneratedCopiers.C107;
+        copiers[typeof(global::Arcanum.Engine.State.TriggerInfo)] = GeneratedCopiers.C108;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.ActivatedAbility>)] = GeneratedCopiers.C109;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.AbilityDefinition>)] = GeneratedCopiers.C110;
+        copiers[typeof(global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Cards.Keyword>)] = GeneratedCopiers.C111;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.ChosenTarget>)] = GeneratedCopiers.C112;
+        copiers[typeof(global::Arcanum.Engine.State.ChosenTarget[])] = GeneratedCopiers.C113;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.Int32>)] = GeneratedCopiers.C114;
+        copiers[typeof(global::System.Int32[])] = GeneratedCopiers.C115;
+        copiers[typeof(global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>[])] = GeneratedCopiers.C116;
+        copiers[typeof(global::Arcanum.Engine.Game.PendingTrigger)] = GeneratedCopiers.C117;
+        copiers[typeof(global::Arcanum.Engine.State.DelayedTrigger)] = GeneratedCopiers.C118;
+        copiers[typeof(global::Arcanum.Engine.Game.MovePlan)] = GeneratedCopiers.C119;
+        copiers[typeof(global::Arcanum.Engine.Players.AttackablePlaneswalker)] = GeneratedCopiers.C120;
+        copiers[typeof(global::Arcanum.Engine.Players.AttackForbidden)] = GeneratedCopiers.C121;
+        copiers[typeof(global::Arcanum.Engine.Players.AttackRequirement)] = GeneratedCopiers.C122;
+        copiers[typeof(global::Arcanum.Engine.State.Player)] = GeneratedCopiers.C123;
+        copiers[typeof(global::Arcanum.Engine.State.AbilityOnStack)] = GeneratedCopiers.C124;
+        copiers[typeof(global::Arcanum.Engine.State.UntilEndOfTurnEffect)] = GeneratedCopiers.C125;
+        copiers[typeof(global::Arcanum.Engine.State.ControlEffect)] = GeneratedCopiers.C126;
+        copiers[typeof(global::Arcanum.Engine.State.LinkedExile)] = GeneratedCopiers.C127;
+        copiers[typeof(global::Arcanum.Engine.State.DelayedAction)] = GeneratedCopiers.C128;
+        copiers[typeof(global::Arcanum.Engine.State.PlayableFromExile)] = GeneratedCopiers.C129;
+        copiers[typeof(global::Arcanum.Engine.State.ExiledWithPlayRight)] = GeneratedCopiers.C130;
+        copiers[typeof(global::Arcanum.Engine.State.GraveyardCastRight)] = GeneratedCopiers.C131;
+        copiers[typeof(global::Arcanum.Engine.Abilities.AbilityDefinition[])] = GeneratedCopiers.C132;
+        copiers[typeof(global::Arcanum.Engine.State.ParadigmTrigger)] = GeneratedCopiers.C133;
+        copiers[typeof(global::Arcanum.Engine.State.DamagePrevention)] = GeneratedCopiers.C134;
+        copiers[typeof(global::Arcanum.Engine.State.AttackList)] = GeneratedCopiers.C135;
+        copiers[typeof(global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId>>)] = GeneratedCopiers.C136;
+        copiers[typeof(global::Arcanum.Engine.State.PreventionShield)] = GeneratedCopiers.C137;
+        copiers[typeof(global::Arcanum.Engine.State.RedirectShield)] = GeneratedCopiers.C138;
+        copiers[typeof(global::Arcanum.Engine.State.DamageRecord)] = GeneratedCopiers.C139;
+        copiers[typeof(global::Arcanum.Engine.State.AttackPlaneswalkerRequirement)] = GeneratedCopiers.C140;
+        copiers[typeof(global::System.Collections.Generic.HashSet<global::System.String>)] = GeneratedCopiers.C141;
+        copiers[typeof(global::Arcanum.Engine.Game.EffectResults)] = GeneratedCopiers.C142;
+        copiers[typeof(global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Abilities.TriggeredAbility>)] = GeneratedCopiers.C143;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Mana.ManaType>)] = GeneratedCopiers.C144;
+        copiers[typeof(global::Arcanum.Engine.Mana.ManaType[])] = GeneratedCopiers.C145;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Mana.ManaCost>)] = GeneratedCopiers.C146;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Abilities.CounterKind, global::System.Int32>)] = GeneratedCopiers.C147;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.Int32, global::System.Int32>)] = GeneratedCopiers.C148;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.ObjectFilter>)] = GeneratedCopiers.C149;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::System.String, global::Arcanum.Engine.Core.CardId>>)] = GeneratedCopiers.C150;
+        copiers[typeof(global::System.String[])] = GeneratedCopiers.C151;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Cards.ManaOption>)] = GeneratedCopiers.C152;
+        copiers[typeof(global::Arcanum.Engine.State.LastKnown)] = GeneratedCopiers.C153;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::System.Int32, global::Arcanum.Engine.State.LastKnown>)] = GeneratedCopiers.C154;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Abilities.AbilityDefinition, global::System.Int32>)] = GeneratedCopiers.C155;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::System.Int32, global::Arcanum.Engine.Abilities.AbilityDefinition>>)] = GeneratedCopiers.C156;
+        copiers[typeof(global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Abilities.Effect>)] = GeneratedCopiers.C157;
+        copiers[typeof(global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Abilities.AbilityDefinition>)] = GeneratedCopiers.C158;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.CounterKind>)] = GeneratedCopiers.C159;
+        copiers[typeof(global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String>>)] = GeneratedCopiers.C160;
+        copiers[typeof(global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String>[])] = GeneratedCopiers.C161;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Game.ZoneReplacement>)] = GeneratedCopiers.C162;
+        copiers[typeof(global::Arcanum.Engine.Game.ZoneReplacement[])] = GeneratedCopiers.C163;
+        copiers[typeof(global::Arcanum.Engine.Mana.ManaPool)] = GeneratedCopiers.C164;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Cards.CardType>)] = GeneratedCopiers.C165;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.State.SpellCostReductionThisTurn>)] = GeneratedCopiers.C166;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.Int32>)] = GeneratedCopiers.C167;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Cards.Keyword>)] = GeneratedCopiers.C168;
+        copiers[typeof(global::Arcanum.Engine.Cards.Keyword[])] = GeneratedCopiers.C169;
+        copiers[typeof(global::Arcanum.Engine.State.AttackInfo)] = GeneratedCopiers.C170;
+        copiers[typeof(global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.ValueTuple<global::System.Int32, global::System.Int32>>)] = GeneratedCopiers.C171;
+        copiers[typeof(global::System.Collections.Generic.List<global::Arcanum.Engine.Mana.ManaUnit>)] = GeneratedCopiers.C172;
+        copiers[typeof(global::Arcanum.Engine.State.SpellCostReductionThisTurn)] = GeneratedCopiers.C173;
     }
 
     private static class GeneratedCopiers
@@ -224,26 +230,27 @@ public sealed partial class Game
             A34_Game_lastExiledForCost(n) = c.Copy(A34_Game_lastExiledForCost(n));
             A35_Game_lastTappedForCost(n) = c.Copy(A35_Game_lastTappedForCost(n));
             A36_Game_miracleCost(n) = c.Copy(A36_Game_miracleCost(n));
-            A37_Game_castFree(n) = c.Copy(A37_Game_castFree(n));
-            A38_Game_castFreeExtra(n) = c.Copy(A38_Game_castFreeExtra(n));
-            A39_Game_hasteAndSacrificeCasts(n) = c.Copy(A39_Game_hasteAndSacrificeCasts(n));
-            A40_Game_triggeredFound(n) = c.Copy(A40_Game_triggeredFound(n));
-            A41_Game_spellsOnStack(n) = c.Copy(A41_Game_spellsOnStack(n));
-            A42_Game_pendingTriggers(n) = c.Copy(A42_Game_pendingTriggers(n));
-            A43_Game_lookBack(n) = c.Copy(A43_Game_lookBack(n));
-            A44_Game_batchTriggered(n) = c.Copy(A44_Game_batchTriggered(n));
-            A45_Game_enteringTogether(n) = c.Copy(A45_Game_enteringTogether(n));
-            A46_Game_combatDamageDealt(n) = c.Copy(A46_Game_combatDamageDealt(n));
-            A47_Game_hurtThisStep(n) = c.Copy(A47_Game_hurtThisStep(n));
-            A48_Game_combatDamagersThisStep(n) = c.Copy(A48_Game_combatDamagersThisStep(n));
-            A49_Game_extraCombatsAfterMainOnly(n) = c.Copy(A49_Game_extraCombatsAfterMainOnly(n));
-            A50_Game_insertedCombatTriggers(n) = c.Copy(A50_Game_insertedCombatTriggers(n));
-            A51_Game_linkedReturnToHand(n) = c.Copy(A51_Game_linkedReturnToHand(n));
-            A52_Game_movePlans(n) = c.Copy(A52_Game_movePlans(n));
-            A53_Game_pendingReadAhead(n) = c.Copy(A53_Game_pendingReadAhead(n));
-            A54_Game_pendingCopies(n) = c.Copy(A54_Game_pendingCopies(n));
-            A55_Game_pendingCopyOrigins(n) = c.Copy(A55_Game_pendingCopyOrigins(n));
-            A56_Game_deferredEnters(n) = c.Copy(A56_Game_deferredEnters(n));
+            A37_Game_resolvingSpell(n) = c.Copy(A37_Game_resolvingSpell(n));
+            A38_Game_castFree(n) = c.Copy(A38_Game_castFree(n));
+            A39_Game_castFreeExtra(n) = c.Copy(A39_Game_castFreeExtra(n));
+            A40_Game_hasteAndSacrificeCasts(n) = c.Copy(A40_Game_hasteAndSacrificeCasts(n));
+            A41_Game_triggeredFound(n) = c.Copy(A41_Game_triggeredFound(n));
+            A42_Game_spellsOnStack(n) = c.Copy(A42_Game_spellsOnStack(n));
+            A43_Game_pendingTriggers(n) = c.Copy(A43_Game_pendingTriggers(n));
+            A44_Game_lookBack(n) = c.Copy(A44_Game_lookBack(n));
+            A45_Game_batchTriggered(n) = c.Copy(A45_Game_batchTriggered(n));
+            A46_Game_enteringTogether(n) = c.Copy(A46_Game_enteringTogether(n));
+            A47_Game_combatDamageDealt(n) = c.Copy(A47_Game_combatDamageDealt(n));
+            A48_Game_hurtThisStep(n) = c.Copy(A48_Game_hurtThisStep(n));
+            A49_Game_combatDamagersThisStep(n) = c.Copy(A49_Game_combatDamagersThisStep(n));
+            A50_Game_extraCombatsAfterMainOnly(n) = c.Copy(A50_Game_extraCombatsAfterMainOnly(n));
+            A51_Game_insertedCombatTriggers(n) = c.Copy(A51_Game_insertedCombatTriggers(n));
+            A52_Game_linkedReturnToHand(n) = c.Copy(A52_Game_linkedReturnToHand(n));
+            A53_Game_movePlans(n) = c.Copy(A53_Game_movePlans(n));
+            A54_Game_pendingReadAhead(n) = c.Copy(A54_Game_pendingReadAhead(n));
+            A55_Game_pendingCopies(n) = c.Copy(A55_Game_pendingCopies(n));
+            A56_Game_pendingCopyOrigins(n) = c.Copy(A56_Game_pendingCopyOrigins(n));
+            A57_Game_deferredEnters(n) = c.Copy(A57_Game_deferredEnters(n));
             return n;
         }
         internal static object C1(object o, DeepCopier c)
@@ -253,14 +260,14 @@ public sealed partial class Game
         internal static object C3(object o, DeepCopier c)
         {
             var n = (global::Arcanum.Engine.Players.AttackRequest)c.Shallow(o);
-            A57_AttackRequest_Attackers(n) = c.Copy(A57_AttackRequest_Attackers(n));
-            A58_AttackRequest_Defenders(n) = c.Copy(A58_AttackRequest_Defenders(n));
-            A59_AttackRequest_Planeswalkers(n) = c.Copy(A59_AttackRequest_Planeswalkers(n));
-            A60_AttackRequest_Forbidden(n) = c.Copy(A60_AttackRequest_Forbidden(n));
-            A61_AttackRequest_CantAttackAlone(n) = c.Copy(A61_AttackRequest_CantAttackAlone(n));
-            A62_AttackRequest_OneAttackerPlaneswalkers(n) = c.Copy(A62_AttackRequest_OneAttackerPlaneswalkers(n));
-            A63_AttackRequest_Requirements(n) = c.Copy(A63_AttackRequest_Requirements(n));
-            A64_AttackRequest_Taxed(n) = c.Copy(A64_AttackRequest_Taxed(n));
+            A58_AttackRequest_Attackers(n) = c.Copy(A58_AttackRequest_Attackers(n));
+            A59_AttackRequest_Defenders(n) = c.Copy(A59_AttackRequest_Defenders(n));
+            A60_AttackRequest_Planeswalkers(n) = c.Copy(A60_AttackRequest_Planeswalkers(n));
+            A61_AttackRequest_Forbidden(n) = c.Copy(A61_AttackRequest_Forbidden(n));
+            A62_AttackRequest_CantAttackAlone(n) = c.Copy(A62_AttackRequest_CantAttackAlone(n));
+            A63_AttackRequest_OneAttackerPlaneswalkers(n) = c.Copy(A63_AttackRequest_OneAttackerPlaneswalkers(n));
+            A64_AttackRequest_Requirements(n) = c.Copy(A64_AttackRequest_Requirements(n));
+            A65_AttackRequest_Taxed(n) = c.Copy(A65_AttackRequest_Taxed(n));
             return n;
         }
         internal static object C4(object o, DeepCopier c)
@@ -274,100 +281,109 @@ public sealed partial class Game
         internal static object C8(object o, DeepCopier c)
         {
             var n = (global::Arcanum.Engine.State.GameState)c.Shallow(o);
-            A65_GameState_Players(n) = c.Copy(A65_GameState_Players(n));
-            A66_GameState_Cards(n) = c.Copy(A66_GameState_Cards(n));
-            A67_GameState_Battlefield(n) = c.Copy(A67_GameState_Battlefield(n));
-            A68_GameState_Stack(n) = c.Copy(A68_GameState_Stack(n));
-            A69_GameState_UntilEndOfTurn(n) = c.Copy(A69_GameState_UntilEndOfTurn(n));
-            A70_GameState_LastingEffects(n) = c.Copy(A70_GameState_LastingEffects(n));
-            A71_GameState_ExtraTurns(n) = c.Copy(A71_GameState_ExtraTurns(n));
-            A72_GameState_ControlEffects(n) = c.Copy(A72_GameState_ControlEffects(n));
-            A73_GameState_LastTurnOf(n) = c.Copy(A73_GameState_LastTurnOf(n));
-            A74_GameState_LinkedExiles(n) = c.Copy(A74_GameState_LinkedExiles(n));
-            A75_GameState_AtNextEndStep(n) = c.Copy(A75_GameState_AtNextEndStep(n));
-            A76_GameState_PlayableFromExile(n) = c.Copy(A76_GameState_PlayableFromExile(n));
-            A77_GameState_ExiledWithPlayRights(n) = c.Copy(A77_GameState_ExiledWithPlayRights(n));
-            A78_GameState_PlayableFromGraveyard(n) = c.Copy(A78_GameState_PlayableFromGraveyard(n));
-            A79_GameState_FlashbackGranted(n) = c.Copy(A79_GameState_FlashbackGranted(n));
-            A80_GameState_CopyNextInstantOrSorcery(n) = c.Copy(A80_GameState_CopyNextInstantOrSorcery(n));
-            A81_GameState_DamageDoubledAgainst(n) = c.Copy(A81_GameState_DamageDoubledAgainst(n));
-            A82_GameState_CrewedThisTurn(n) = c.Copy(A82_GameState_CrewedThisTurn(n));
-            A83_GameState_TargetedThisTurn(n) = c.Copy(A83_GameState_TargetedThisTurn(n));
-            A84_GameState_AttackersThisTurn(n) = c.Copy(A84_GameState_AttackersThisTurn(n));
-            A85_GameState_FinalityOnEnter(n) = c.Copy(A85_GameState_FinalityOnEnter(n));
-            A86_GameState_SunburstOnEnter(n) = c.Copy(A86_GameState_SunburstOnEnter(n));
-            A87_GameState_EntersTappedFromStack(n) = c.Copy(A87_GameState_EntersTappedFromStack(n));
-            A88_GameState_WhenDiesThisTurn(n) = c.Copy(A88_GameState_WhenDiesThisTurn(n));
-            A89_GameState_HarmonizeGranted(n) = c.Copy(A89_GameState_HarmonizeGranted(n));
-            A90_GameState_AttackTaxesUntilNextTurn(n) = c.Copy(A90_GameState_AttackTaxesUntilNextTurn(n));
-            A91_GameState_CastOnlyFromHand(n) = c.Copy(A91_GameState_CastOnlyFromHand(n));
-            A92_GameState_GraveyardCastsUsed(n) = c.Copy(A92_GameState_GraveyardCastsUsed(n));
-            A93_GameState_LoreCounterTurns(n) = c.Copy(A93_GameState_LoreCounterTurns(n));
-            A94_GameState_NextCreatureSpell(n) = c.Copy(A94_GameState_NextCreatureSpell(n));
-            A95_GameState_UnattachWhenControlLost(n) = c.Copy(A95_GameState_UnattachWhenControlLost(n));
-            A96_GameState_Emblems(n) = c.Copy(A96_GameState_Emblems(n));
-            A97_GameState_EmblemsUntilEndOfTurn(n) = c.Copy(A97_GameState_EmblemsUntilEndOfTurn(n));
-            A98_GameState_EmblemsUntilOwnersNextTurn(n) = c.Copy(A98_GameState_EmblemsUntilOwnersNextTurn(n));
-            A99_GameState_EmblemsUntilEndOfOwnersNextTurn(n) = c.Copy(A99_GameState_EmblemsUntilEndOfOwnersNextTurn(n));
-            A100_GameState_PlaneswalkerAttackBans(n) = c.Copy(A100_GameState_PlaneswalkerAttackBans(n));
-            A101_GameState_PendingEnterChoices(n) = c.Copy(A101_GameState_PendingEnterChoices(n));
-            A102_GameState_ExileIfDies(n) = c.Copy(A102_GameState_ExileIfDies(n));
-            A103_GameState_ExileIfLeaves(n) = c.Copy(A103_GameState_ExileIfLeaves(n));
-            A104_GameState_GraveyardCastRights(n) = c.Copy(A104_GameState_GraveyardCastRights(n));
-            A105_GameState_CantBlockThisTurn(n) = c.Copy(A105_GameState_CantBlockThisTurn(n));
-            A106_GameState_CounterBans(n) = c.Copy(A106_GameState_CounterBans(n));
-            A107_GameState_ExileUncastEntering(n) = c.Copy(A107_GameState_ExileUncastEntering(n));
-            A108_GameState_PhasedOut(n) = c.Copy(A108_GameState_PhasedOut(n));
-            A109_GameState_SacrificeAtEndOfCombat(n) = c.Copy(A109_GameState_SacrificeAtEndOfCombat(n));
-            A110_GameState_CantSacrificeThisTurn(n) = c.Copy(A110_GameState_CantSacrificeThisTurn(n));
-            A111_GameState_ExileInsteadOfGraveyard(n) = c.Copy(A111_GameState_ExileInsteadOfGraveyard(n));
-            A112_GameState_BottomInsteadOfGraveyard(n) = c.Copy(A112_GameState_BottomInsteadOfGraveyard(n));
-            A113_GameState_AbilitiesOnEnter(n) = c.Copy(A113_GameState_AbilitiesOnEnter(n));
-            A114_GameState_SuspendOnResolution(n) = c.Copy(A114_GameState_SuspendOnResolution(n));
-            A115_GameState_ExileWithCounterOnResolution(n) = c.Copy(A115_GameState_ExileWithCounterOnResolution(n));
-            A116_GameState_ExileAtEndOfCombat(n) = c.Copy(A116_GameState_ExileAtEndOfCombat(n));
-            A117_GameState_SpellsForbiddenFor(n) = c.Copy(A117_GameState_SpellsForbiddenFor(n));
-            A118_GameState_NoncreatureSpellsForbiddenFor(n) = c.Copy(A118_GameState_NoncreatureSpellsForbiddenFor(n));
-            A119_GameState_AtNextUpkeep(n) = c.Copy(A119_GameState_AtNextUpkeep(n));
-            A120_GameState_AtEndOfCombat(n) = c.Copy(A120_GameState_AtEndOfCombat(n));
-            A121_GameState_AtNextCombatThisTurn(n) = c.Copy(A121_GameState_AtNextCombatThisTurn(n));
-            A122_GameState_Paradigms(n) = c.Copy(A122_GameState_Paradigms(n));
-            A123_GameState_AtYourNextMainPhase(n) = c.Copy(A123_GameState_AtYourNextMainPhase(n));
-            A124_GameState_WhenDealsCombatDamageThisCombat(n) = c.Copy(A124_GameState_WhenDealsCombatDamageThisCombat(n));
-            A125_GameState_WhenYourCreatureDealsCombatDamageThisTurn(n) = c.Copy(A125_GameState_WhenYourCreatureDealsCombatDamageThisTurn(n));
-            A126_GameState_WhenNextCast(n) = c.Copy(A126_GameState_WhenNextCast(n));
-            A127_GameState_AurasAtDeath(n) = c.Copy(A127_GameState_AurasAtDeath(n));
-            A128_GameState_ResolvedSpellNames(n) = c.Copy(A128_GameState_ResolvedSpellNames(n));
-            A129_GameState_AtNextEndStepTriggers(n) = c.Copy(A129_GameState_AtNextEndStepTriggers(n));
-            A130_GameState_AtNextDeclareAttackers(n) = c.Copy(A130_GameState_AtNextDeclareAttackers(n));
-            A131_GameState_AtNextEndStepEffects(n) = c.Copy(A131_GameState_AtNextEndStepEffects(n));
-            A132_GameState_NextCreatureSpellBonus(n) = c.Copy(A132_GameState_NextCreatureSpellBonus(n));
-            A133_GameState_ExtraCountersOnEnter(n) = c.Copy(A133_GameState_ExtraCountersOnEnter(n));
-            A134_GameState_HasteAndSacrificeOnEnter(n) = c.Copy(A134_GameState_HasteAndSacrificeOnEnter(n));
-            A135_GameState_TokensCreatedOnTurn(n) = c.Copy(A135_GameState_TokensCreatedOnTurn(n));
-            A136_GameState_AtPlayersNextEndStep(n) = c.Copy(A136_GameState_AtPlayersNextEndStep(n));
-            A137_GameState_DamagePreventions(n) = c.Copy(A137_GameState_DamagePreventions(n));
-            A138_GameState_CombatDamagePrevented(n) = c.Copy(A138_GameState_CombatDamagePrevented(n));
-            A139_GameState_Combat(n) = c.Copy(A139_GameState_Combat(n));
-            A140_GameState_CreatureDeathsThisTurn(n) = c.Copy(A140_GameState_CreatureDeathsThisTurn(n));
-            A141_GameState_PendingPlayerControl(n) = c.Copy(A141_GameState_PendingPlayerControl(n));
-            A142_GameState_BlocksThisTurn(n) = c.Copy(A142_GameState_BlocksThisTurn(n));
-            A143_GameState_AttackPlayerRequirements(n) = c.Copy(A143_GameState_AttackPlayerRequirements(n));
-            A144_GameState_AttackPlayerThisCombat(n) = c.Copy(A144_GameState_AttackPlayerThisCombat(n));
-            A145_GameState_AttacksThisCombat(n) = c.Copy(A145_GameState_AttacksThisCombat(n));
-            A146_GameState_NextCombatRules(n) = c.Copy(A146_GameState_NextCombatRules(n));
-            A147_GameState_SkipNextUntap(n) = c.Copy(A147_GameState_SkipNextUntap(n));
-            A148_GameState_Goads(n) = c.Copy(A148_GameState_Goads(n));
-            A149_GameState_GoadsForever(n) = c.Copy(A149_GameState_GoadsForever(n));
-            A150_GameState_OpponentsCreaturesMustAttackOthers(n) = c.Copy(A150_GameState_OpponentsCreaturesMustAttackOthers(n));
-            A151_GameState_CreatureDiesThisTurnTriggers(n) = c.Copy(A151_GameState_CreatureDiesThisTurnTriggers(n));
-            A152_GameState_PreventionShields(n) = c.Copy(A152_GameState_PreventionShields(n));
-            A153_GameState_RedirectShields(n) = c.Copy(A153_GameState_RedirectShields(n));
-            A154_GameState_DamageTripled(n) = c.Copy(A154_GameState_DamageTripled(n));
-            A155_GameState_ExiledUntilOpponentIsMonarch(n) = c.Copy(A155_GameState_ExiledUntilOpponentIsMonarch(n));
-            A156_GameState_DamageLog(n) = c.Copy(A156_GameState_DamageLog(n));
-            A157_GameState_CantAttackThisCombat(n) = c.Copy(A157_GameState_CantAttackThisCombat(n));
-            A158_GameState_AttackPlaneswalkerRequirements(n) = c.Copy(A158_GameState_AttackPlaneswalkerRequirements(n));
+            A66_GameState_Players(n) = c.Copy(A66_GameState_Players(n));
+            A67_GameState_Cards(n) = c.Copy(A67_GameState_Cards(n));
+            A68_GameState_Battlefield(n) = c.Copy(A68_GameState_Battlefield(n));
+            A69_GameState_Stack(n) = c.Copy(A69_GameState_Stack(n));
+            A70_GameState_UntilEndOfTurn(n) = c.Copy(A70_GameState_UntilEndOfTurn(n));
+            A71_GameState_LastingEffects(n) = c.Copy(A71_GameState_LastingEffects(n));
+            A72_GameState_ExtraTurns(n) = c.Copy(A72_GameState_ExtraTurns(n));
+            A73_GameState_ControlEffects(n) = c.Copy(A73_GameState_ControlEffects(n));
+            A74_GameState_LastTurnOf(n) = c.Copy(A74_GameState_LastTurnOf(n));
+            A75_GameState_LinkedExiles(n) = c.Copy(A75_GameState_LinkedExiles(n));
+            A76_GameState_AtNextEndStep(n) = c.Copy(A76_GameState_AtNextEndStep(n));
+            A77_GameState_PlayableFromExile(n) = c.Copy(A77_GameState_PlayableFromExile(n));
+            A78_GameState_ExiledWithPlayRights(n) = c.Copy(A78_GameState_ExiledWithPlayRights(n));
+            A79_GameState_PlayableFromGraveyard(n) = c.Copy(A79_GameState_PlayableFromGraveyard(n));
+            A80_GameState_FlashbackGranted(n) = c.Copy(A80_GameState_FlashbackGranted(n));
+            A81_GameState_CountersPlusOneThisTurn(n) = c.Copy(A81_GameState_CountersPlusOneThisTurn(n));
+            A82_GameState_CopyEachSpellThisTurn(n) = c.Copy(A82_GameState_CopyEachSpellThisTurn(n));
+            A83_GameState_NoncombatDamageBonusThisTurn(n) = c.Copy(A83_GameState_NoncombatDamageBonusThisTurn(n));
+            A84_GameState_AttachedCopies(n) = c.Copy(A84_GameState_AttachedCopies(n));
+            A85_GameState_CopyNextInstantOrSorcery(n) = c.Copy(A85_GameState_CopyNextInstantOrSorcery(n));
+            A86_GameState_DamageDoubledAgainst(n) = c.Copy(A86_GameState_DamageDoubledAgainst(n));
+            A87_GameState_CrewedThisTurn(n) = c.Copy(A87_GameState_CrewedThisTurn(n));
+            A88_GameState_SaddledThisTurn(n) = c.Copy(A88_GameState_SaddledThisTurn(n));
+            A89_GameState_Saddled(n) = c.Copy(A89_GameState_Saddled(n));
+            A90_GameState_TargetedThisTurn(n) = c.Copy(A90_GameState_TargetedThisTurn(n));
+            A91_GameState_AttackersThisTurn(n) = c.Copy(A91_GameState_AttackersThisTurn(n));
+            A92_GameState_FinalityOnEnter(n) = c.Copy(A92_GameState_FinalityOnEnter(n));
+            A93_GameState_SunburstOnEnter(n) = c.Copy(A93_GameState_SunburstOnEnter(n));
+            A94_GameState_EntersTappedFromStack(n) = c.Copy(A94_GameState_EntersTappedFromStack(n));
+            A95_GameState_WhenDiesThisTurn(n) = c.Copy(A95_GameState_WhenDiesThisTurn(n));
+            A96_GameState_HarmonizeGranted(n) = c.Copy(A96_GameState_HarmonizeGranted(n));
+            A97_GameState_AttackTaxesUntilNextTurn(n) = c.Copy(A97_GameState_AttackTaxesUntilNextTurn(n));
+            A98_GameState_CastOnlyFromHand(n) = c.Copy(A98_GameState_CastOnlyFromHand(n));
+            A99_GameState_GraveyardCastsUsed(n) = c.Copy(A99_GameState_GraveyardCastsUsed(n));
+            A100_GameState_LibraryTopCastsUsed(n) = c.Copy(A100_GameState_LibraryTopCastsUsed(n));
+            A101_GameState_LoreCounterTurns(n) = c.Copy(A101_GameState_LoreCounterTurns(n));
+            A102_GameState_NextCreatureSpell(n) = c.Copy(A102_GameState_NextCreatureSpell(n));
+            A103_GameState_UnattachWhenControlLost(n) = c.Copy(A103_GameState_UnattachWhenControlLost(n));
+            A104_GameState_Emblems(n) = c.Copy(A104_GameState_Emblems(n));
+            A105_GameState_EmblemsUntilEndOfTurn(n) = c.Copy(A105_GameState_EmblemsUntilEndOfTurn(n));
+            A106_GameState_EmblemsUntilOwnersNextTurn(n) = c.Copy(A106_GameState_EmblemsUntilOwnersNextTurn(n));
+            A107_GameState_EmblemsUntilEndOfOwnersNextTurn(n) = c.Copy(A107_GameState_EmblemsUntilEndOfOwnersNextTurn(n));
+            A108_GameState_PlaneswalkerAttackBans(n) = c.Copy(A108_GameState_PlaneswalkerAttackBans(n));
+            A109_GameState_PendingEnterChoices(n) = c.Copy(A109_GameState_PendingEnterChoices(n));
+            A110_GameState_ExileIfDies(n) = c.Copy(A110_GameState_ExileIfDies(n));
+            A111_GameState_ExileIfLeaves(n) = c.Copy(A111_GameState_ExileIfLeaves(n));
+            A112_GameState_GraveyardCastRights(n) = c.Copy(A112_GameState_GraveyardCastRights(n));
+            A113_GameState_CantBlockThisTurn(n) = c.Copy(A113_GameState_CantBlockThisTurn(n));
+            A114_GameState_CounterBans(n) = c.Copy(A114_GameState_CounterBans(n));
+            A115_GameState_ExileUncastEntering(n) = c.Copy(A115_GameState_ExileUncastEntering(n));
+            A116_GameState_PhasedOut(n) = c.Copy(A116_GameState_PhasedOut(n));
+            A117_GameState_SacrificeAtEndOfCombat(n) = c.Copy(A117_GameState_SacrificeAtEndOfCombat(n));
+            A118_GameState_CantSacrificeThisTurn(n) = c.Copy(A118_GameState_CantSacrificeThisTurn(n));
+            A119_GameState_ExileInsteadOfGraveyard(n) = c.Copy(A119_GameState_ExileInsteadOfGraveyard(n));
+            A120_GameState_BottomInsteadOfGraveyard(n) = c.Copy(A120_GameState_BottomInsteadOfGraveyard(n));
+            A121_GameState_AbilitiesOnEnter(n) = c.Copy(A121_GameState_AbilitiesOnEnter(n));
+            A122_GameState_SuspendOnResolution(n) = c.Copy(A122_GameState_SuspendOnResolution(n));
+            A123_GameState_ExileWithCounterOnResolution(n) = c.Copy(A123_GameState_ExileWithCounterOnResolution(n));
+            A124_GameState_PlotOnResolution(n) = c.Copy(A124_GameState_PlotOnResolution(n));
+            A125_GameState_ExileAtEndOfCombat(n) = c.Copy(A125_GameState_ExileAtEndOfCombat(n));
+            A126_GameState_SpellsForbiddenFor(n) = c.Copy(A126_GameState_SpellsForbiddenFor(n));
+            A127_GameState_NoncreatureSpellsForbiddenFor(n) = c.Copy(A127_GameState_NoncreatureSpellsForbiddenFor(n));
+            A128_GameState_AtNextUpkeep(n) = c.Copy(A128_GameState_AtNextUpkeep(n));
+            A129_GameState_AtEndOfCombat(n) = c.Copy(A129_GameState_AtEndOfCombat(n));
+            A130_GameState_AtNextCombatThisTurn(n) = c.Copy(A130_GameState_AtNextCombatThisTurn(n));
+            A131_GameState_Paradigms(n) = c.Copy(A131_GameState_Paradigms(n));
+            A132_GameState_AtYourNextMainPhase(n) = c.Copy(A132_GameState_AtYourNextMainPhase(n));
+            A133_GameState_WhenDealsCombatDamageThisCombat(n) = c.Copy(A133_GameState_WhenDealsCombatDamageThisCombat(n));
+            A134_GameState_WhenYourCreatureDealsCombatDamageThisTurn(n) = c.Copy(A134_GameState_WhenYourCreatureDealsCombatDamageThisTurn(n));
+            A135_GameState_WhenNextCast(n) = c.Copy(A135_GameState_WhenNextCast(n));
+            A136_GameState_AurasAtDeath(n) = c.Copy(A136_GameState_AurasAtDeath(n));
+            A137_GameState_ResolvedSpellNames(n) = c.Copy(A137_GameState_ResolvedSpellNames(n));
+            A138_GameState_AtNextEndStepTriggers(n) = c.Copy(A138_GameState_AtNextEndStepTriggers(n));
+            A139_GameState_AtNextDeclareAttackers(n) = c.Copy(A139_GameState_AtNextDeclareAttackers(n));
+            A140_GameState_AtNextEndStepEffects(n) = c.Copy(A140_GameState_AtNextEndStepEffects(n));
+            A141_GameState_NextCreatureSpellBonus(n) = c.Copy(A141_GameState_NextCreatureSpellBonus(n));
+            A142_GameState_ExtraCountersOnEnter(n) = c.Copy(A142_GameState_ExtraCountersOnEnter(n));
+            A143_GameState_HasteAndSacrificeOnEnter(n) = c.Copy(A143_GameState_HasteAndSacrificeOnEnter(n));
+            A144_GameState_TokensCreatedOnTurn(n) = c.Copy(A144_GameState_TokensCreatedOnTurn(n));
+            A145_GameState_AtPlayersNextEndStep(n) = c.Copy(A145_GameState_AtPlayersNextEndStep(n));
+            A146_GameState_DamagePreventions(n) = c.Copy(A146_GameState_DamagePreventions(n));
+            A147_GameState_CombatDamagePrevented(n) = c.Copy(A147_GameState_CombatDamagePrevented(n));
+            A148_GameState_Combat(n) = c.Copy(A148_GameState_Combat(n));
+            A149_GameState_CreatureDeathsThisTurn(n) = c.Copy(A149_GameState_CreatureDeathsThisTurn(n));
+            A150_GameState_PendingPlayerControl(n) = c.Copy(A150_GameState_PendingPlayerControl(n));
+            A151_GameState_BlocksThisTurn(n) = c.Copy(A151_GameState_BlocksThisTurn(n));
+            A152_GameState_AttackPlayerRequirements(n) = c.Copy(A152_GameState_AttackPlayerRequirements(n));
+            A153_GameState_AttackPlayerThisCombat(n) = c.Copy(A153_GameState_AttackPlayerThisCombat(n));
+            A154_GameState_AttacksThisCombat(n) = c.Copy(A154_GameState_AttacksThisCombat(n));
+            A155_GameState_NextCombatRules(n) = c.Copy(A155_GameState_NextCombatRules(n));
+            A156_GameState_SkipNextUntap(n) = c.Copy(A156_GameState_SkipNextUntap(n));
+            A157_GameState_Goads(n) = c.Copy(A157_GameState_Goads(n));
+            A158_GameState_GoadsForever(n) = c.Copy(A158_GameState_GoadsForever(n));
+            A159_GameState_OpponentsCreaturesMustAttackOthers(n) = c.Copy(A159_GameState_OpponentsCreaturesMustAttackOthers(n));
+            A160_GameState_CreatureDiesThisTurnTriggers(n) = c.Copy(A160_GameState_CreatureDiesThisTurnTriggers(n));
+            A161_GameState_CombatDamageThisTurnTriggers(n) = c.Copy(A161_GameState_CombatDamageThisTurnTriggers(n));
+            A162_GameState_PreventionShields(n) = c.Copy(A162_GameState_PreventionShields(n));
+            A163_GameState_RedirectShields(n) = c.Copy(A163_GameState_RedirectShields(n));
+            A164_GameState_DamageTripled(n) = c.Copy(A164_GameState_DamageTripled(n));
+            A165_GameState_ExiledUntilOpponentIsMonarch(n) = c.Copy(A165_GameState_ExiledUntilOpponentIsMonarch(n));
+            A166_GameState_DamageLog(n) = c.Copy(A166_GameState_DamageLog(n));
+            A167_GameState_CantAttackThisCombat(n) = c.Copy(A167_GameState_CantAttackThisCombat(n));
+            A168_GameState_AttackPlaneswalkerRequirements(n) = c.Copy(A168_GameState_AttackPlaneswalkerRequirements(n));
             return n;
         }
         internal static object C9(object o, DeepCopier c)
@@ -408,526 +424,543 @@ public sealed partial class Game
         internal static object C25(object o, DeepCopier c)
             => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Mana.ManaCost>)o, null);
         internal static object C26(object o, DeepCopier c)
-            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Abilities.ExtraCost>)o, null);
-        internal static object C27(object o, DeepCopier c)
-            => c.CopyArray((global::Arcanum.Engine.Core.CardId[])o, null);
-        internal static object C28(object o, DeepCopier c)
-            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::Arcanum.Engine.State.SpellOnStack>)o, static (x, c) => c.Copy(x));
-        internal static object C29(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Game.PendingTrigger>)o, static (x, c) => c.Copy(x));
-        internal static object C30(object o, DeepCopier c)
-            => c.CopyHashSet((global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::Arcanum.Engine.Core.PlayerId?>>)o);
-        internal static object C31(object o, DeepCopier c)
-            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.ValueTuple<global::System.Int32, global::Arcanum.Engine.Core.PlayerId?>>)o, null);
-        internal static object C32(object o, DeepCopier c)
-            => c.CopyHashSet((global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId>)o);
-        internal static object C33(object o, DeepCopier c)
-            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.PlayerId, global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>>>)o, static (x, c) => c.Copy(x));
-        internal static object C34(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedTrigger>)o, static (x, c) => c.Copy(x));
-        internal static object C35(object o, DeepCopier c)
-            => c.CopyQueue((global::System.Collections.Generic.Queue<global::Arcanum.Engine.State.DelayedTrigger>)o, static (x, c) => c.Copy(x));
-        internal static object C36(object o, DeepCopier c)
-            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.ValueTuple<global::Arcanum.Engine.State.Zone, global::Arcanum.Engine.Game.MovePlan>>)o, static (x, c) => S3(x, c));
-        internal static object C37(object o, DeepCopier c)
-            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Int32>)o, null);
-        internal static object C38(object o, DeepCopier c)
-            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::Arcanum.Engine.Cards.CardDefinition>)o, null);
-        internal static object C39(object o, DeepCopier c)
-            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>>)o, null);
-        internal static object C40(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Boolean>>)o, null);
-        internal static object C41(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId>)o, null);
-        internal static object C42(object o, DeepCopier c)
-            => c.CopyArray((global::Arcanum.Engine.Core.PlayerId[])o, null);
-        internal static object C43(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Players.AttackablePlaneswalker>)o, static (x, c) => c.Copy(x));
-        internal static object C44(object o, DeepCopier c)
-            => c.CopyArray((global::Arcanum.Engine.Players.AttackablePlaneswalker[])o, static (x, c) => c.Copy(x));
-        internal static object C45(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Players.AttackForbidden>)o, static (x, c) => c.Copy(x));
-        internal static object C46(object o, DeepCopier c)
-            => c.CopyArray((global::Arcanum.Engine.Players.AttackForbidden[])o, static (x, c) => c.Copy(x));
-        internal static object C47(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Players.AttackRequirement>)o, static (x, c) => c.Copy(x));
-        internal static object C48(object o, DeepCopier c)
-            => c.CopyArray((global::Arcanum.Engine.Players.AttackRequirement[])o, static (x, c) => c.Copy(x));
-        internal static object C49(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.Player>)o, static (x, c) => c.Copy(x));
-        internal static object C50(object o, DeepCopier c)
-            => c.CopyArray((global::Arcanum.Engine.State.Player[])o, static (x, c) => c.Copy(x));
-        internal static object C51(object o, DeepCopier c)
-            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.State.Card>)o, static (x, c) => c.Copy(x));
-        internal static object C52(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.StackItem>)o, static (x, c) => c.Copy(x));
-        internal static object C53(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.UntilEndOfTurnEffect>)o, static (x, c) => c.Copy(x));
-        internal static object C54(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.ControlEffect>)o, static (x, c) => c.Copy(x));
-        internal static object C55(object o, DeepCopier c)
-            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.PlayerId, global::System.Int32>)o, null);
-        internal static object C56(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.LinkedExile>)o, static (x, c) => c.Copy(x));
-        internal static object C57(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedAction>)o, static (x, c) => c.Copy(x));
-        internal static object C58(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.PlayableFromExile>)o, static (x, c) => c.Copy(x));
-        internal static object C59(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.ExiledWithPlayRight>)o, static (x, c) => c.Copy(x));
-        internal static object C60(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Int32, global::System.Boolean>>)o, null);
-        internal static object C61(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.CardId>>)o, null);
-        internal static object C62(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.CardId, global::System.Int32>>)o, null);
-        internal static object C63(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>>)o, null);
-        internal static object C64(object o, DeepCopier c)
-            => c.CopyHashSet((global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>>)o);
-        internal static object C65(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32, global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::System.Boolean, global::System.ValueTuple<global::System.Boolean>>>)o, null);
-        internal static object C66(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>>)o, null);
-        internal static object C67(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Mana.ManaCost>>)o, null);
-        internal static object C68(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId>>)o, null);
-        internal static object C69(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Boolean, global::System.Int32>>)o, null);
-        internal static object C70(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::Arcanum.Engine.Core.CardId>>)o, null);
-        internal static object C71(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::System.String, global::System.Int32>>)o, null);
-        internal static object C72(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.GraveyardCastRight>)o, static (x, c) => c.Copy(x));
-        internal static object C73(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Abilities.ObjectFilter, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>>)o, null);
-        internal static object C74(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId?, global::System.Int32, global::Arcanum.Engine.Core.PlayerId?, global::Arcanum.Engine.Core.CardId, global::System.Int32>>)o, null);
-        internal static object C75(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId>>)o, null);
-        internal static object C76(object o, DeepCopier c)
-            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Abilities.AbilityDefinition>>)o, static (x, c) => c.Copy(x));
-        internal static object C77(object o, DeepCopier c)
-            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::Arcanum.Engine.Abilities.CounterKind>)o, null);
-        internal static object C78(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::System.Int32>>)o, static (x, c) => S4(x, c));
-        internal static object C79(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.ParadigmTrigger>)o, static (x, c) => c.Copy(x));
-        internal static object C80(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::Arcanum.Engine.Abilities.ObjectFilter, global::System.Int32>>)o, static (x, c) => S5(x, c));
-        internal static object C81(object o, DeepCopier c)
-            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId>>)o, static (x, c) => c.Copy(x));
-        internal static object C82(object o, DeepCopier c)
-            => c.CopyHashSet((global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String>>)o);
-        internal static object C83(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::Arcanum.Engine.Core.PlayerId>>)o, static (x, c) => S6(x, c));
-        internal static object C84(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Abilities.Effect>, global::Arcanum.Engine.Abilities.Condition, global::System.Int32?>>)o, static (x, c) => S7(x, c));
-        internal static object C85(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String, global::System.Int32>>)o, null);
-        internal static object C86(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Boolean>>)o, static (x, c) => S8(x, c));
-        internal static object C87(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.DamagePrevention>)o, static (x, c) => c.Copy(x));
-        internal static object C88(object o, DeepCopier c)
-        {
-            var n = (global::Arcanum.Engine.State.CombatState)c.Shallow(o);
-            A159_CombatState_Attacks(n) = c.Copy(A159_CombatState_Attacks(n));
-            A160_CombatState_Unblockable(n) = c.Copy(A160_CombatState_Unblockable(n));
-            A161_CombatState_Declared(n) = c.Copy(A161_CombatState_Declared(n));
-            A162_CombatState_PlayersAttacked(n) = c.Copy(A162_CombatState_PlayersAttacked(n));
-            return n;
-        }
-        internal static object C89(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::System.Int64>>)o, null);
-        internal static object C90(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.CardId, global::System.Int32>>)o, null);
-        internal static object C91(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId?>>)o, null);
-        internal static object C92(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId>>)o, null);
-        internal static object C93(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::System.Int32>>)o, null);
-        internal static object C94(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.PreventionShield>)o, static (x, c) => c.Copy(x));
-        internal static object C95(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.RedirectShield>)o, static (x, c) => c.Copy(x));
-        internal static object C96(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.DamageRecord>)o, static (x, c) => c.Copy(x));
-        internal static object C97(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Int32>>)o, null);
-        internal static object C98(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.AttackPlaneswalkerRequirement>)o, static (x, c) => c.Copy(x));
-        internal static object C99(object o, DeepCopier c)
-        {
-            var n = (global::Arcanum.Engine.Game.DamagePart)c.Shallow(o);
-            A163_DamagePart_Source(n) = c.Copy(A163_DamagePart_Source(n));
-            A164_DamagePart_ToCard(n) = c.Copy(A164_DamagePart_ToCard(n));
-            A165_DamagePart_Applied(n) = c.Copy(A165_DamagePart_Applied(n));
-            A166_DamagePart_Report(n) = c.Copy(A166_DamagePart_Report(n));
-            return n;
-        }
-        internal static object C100(object o, DeepCopier c)
-        {
-            var n = (global::Arcanum.Engine.State.Card)c.Shallow(o);
-            A167_Card_MeldPartner(n) = c.Copy(A167_Card_MeldPartner(n));
-            A168_Card_Beheld(n) = c.Copy(A168_Card_Beheld(n));
-            A169_Card_CombatDamagedPlayers(n) = c.Copy(A169_Card_CombatDamagedPlayers(n));
-            A170_Card_ChosenModes(n) = c.Copy(A170_Card_ChosenModes(n));
-            A171_Card_ActivatedEver(n) = c.Copy(A171_Card_ActivatedEver(n));
-            A172_Card_TriggeredEver(n) = c.Copy(A172_Card_TriggeredEver(n));
-            A173_Card_SpentManaTypes(n) = c.Copy(A173_Card_SpentManaTypes(n));
-            A174_Card_KnownTo(n) = c.Copy(A174_Card_KnownTo(n));
-            A175_Card_GrantedWards(n) = c.Copy(A175_Card_GrantedWards(n));
-            A176_Card_GrantedWardLives(n) = c.Copy(A176_Card_GrantedWardLives(n));
-            A177_Card_Counters(n) = c.Copy(A177_Card_Counters(n));
-            A178_Card_GrantedKeywords(n) = c.Copy(A178_Card_GrantedKeywords(n));
-            A179_Card_LostKeywords(n) = c.Copy(A179_Card_LostKeywords(n));
-            A180_Card_ActivationsThisTurn(n) = c.Copy(A180_Card_ActivationsThisTurn(n));
-            A181_Card_UnblockableBy(n) = c.Copy(A181_Card_UnblockableBy(n));
-            A182_Card_BlockRestrictions(n) = c.Copy(A182_Card_BlockRestrictions(n));
-            A183_Card_CantAttackPlayers(n) = c.Copy(A183_Card_CantAttackPlayers(n));
-            A184_Card_CantBlockCreaturesOf(n) = c.Copy(A184_Card_CantBlockCreaturesOf(n));
-            A185_Card_ProtectedFromPlayers(n) = c.Copy(A185_Card_ProtectedFromPlayers(n));
-            A186_Card_AuraColorProtections(n) = c.Copy(A186_Card_AuraColorProtections(n));
-            A187_Card_StaticGoaders(n) = c.Copy(A187_Card_StaticGoaders(n));
-            A188_Card_CantAttackPlayersAndPlaneswalkers(n) = c.Copy(A188_Card_CantAttackPlayersAndPlaneswalkers(n));
-            A189_Card_GrantedSubtypes(n) = c.Copy(A189_Card_GrantedSubtypes(n));
-            A190_Card_SubtypesOverride(n) = c.Copy(A190_Card_SubtypesOverride(n));
-            A191_Card_ColorsOverride(n) = c.Copy(A191_Card_ColorsOverride(n));
-            A192_Card_GrantedAbilities(n) = c.Copy(A192_Card_GrantedAbilities(n));
-            A193_Card_GrantedManaOptions(n) = c.Copy(A193_Card_GrantedManaOptions(n));
-            A194_Card_HexproofFromColorsThisTurn(n) = S9(A194_Card_HexproofFromColorsThisTurn(n), c);
-            A195_Card_ChosenCreatureTypes(n) = c.Copy(A195_Card_ChosenCreatureTypes(n));
-            A196_Card_LastKnownInfo(n) = c.Copy(A196_Card_LastKnownInfo(n));
-            A197_Card_lastKnownByVersion(n) = c.Copy(A197_Card_lastKnownByVersion(n));
-            A198_Card_ResolvedThisTurn(n) = c.Copy(A198_Card_ResolvedThisTurn(n));
-            A199_Card_ExileGrantedAbilities(n) = c.Copy(A199_Card_ExileGrantedAbilities(n));
-            A200_Card_AddedColors(n) = c.Copy(A200_Card_AddedColors(n));
-            A201_Card_CommanderIdentityTypes(n) = c.Copy(A201_Card_CommanderIdentityTypes(n));
-            A202_Card_OpponentsLandColors(n) = c.Copy(A202_Card_OpponentsLandColors(n));
-            A203_Card_YourLandTypes(n) = c.Copy(A203_Card_YourLandTypes(n));
-            A204_Card_InactiveManaOptions(n) = c.Copy(A204_Card_InactiveManaOptions(n));
-            A205_Card_ColorsAmongYourPermanents(n) = c.Copy(A205_Card_ColorsAmongYourPermanents(n));
-            A206_Card_ColorsAmongGraveyardLegends(n) = c.Copy(A206_Card_ColorsAmongGraveyardLegends(n));
-            A207_Card_NotedTypes(n) = c.Copy(A207_Card_NotedTypes(n));
-            A208_Card_DoneThisTurn(n) = c.Copy(A208_Card_DoneThisTurn(n));
-            A209_Card_CounterPuttersThisTurn(n) = c.Copy(A209_Card_CounterPuttersThisTurn(n));
-            A210_Card_Convokers(n) = c.Copy(A210_Card_Convokers(n));
-            A211_Card_ActivatedThisTurn(n) = c.Copy(A211_Card_ActivatedThisTurn(n));
-            A212_Card_TriggeredThisTurn(n) = c.Copy(A212_Card_TriggeredThisTurn(n));
-            return n;
-        }
-        internal static object C101(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.Effect>)o, null);
-        internal static object C102(object o, DeepCopier c)
-            => c.CopyArray((global::Arcanum.Engine.Abilities.Effect[])o, null);
-        internal static object C103(object o, DeepCopier c)
-        {
-            var n = (global::Arcanum.Engine.State.TriggerInfo)c.Shallow(o);
-            A213_TriggerInfo_CounterKinds(n) = c.Copy(A213_TriggerInfo_CounterKinds(n));
-            A214_TriggerInfo_Batch(n) = c.Copy(A214_TriggerInfo_Batch(n));
-            A215_TriggerInfo_Found(n) = c.Copy(A215_TriggerInfo_Found(n));
-            A216_TriggerInfo_Votes(n) = c.Copy(A216_TriggerInfo_Votes(n));
-            return n;
-        }
-        internal static object C104(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.ActivatedAbility>)o, null);
-        internal static object C105(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.AbilityDefinition>)o, null);
-        internal static object C106(object o, DeepCopier c)
-            => c.CopyHashSet((global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Cards.Keyword>)o);
-        internal static object C107(object o, DeepCopier c)
         {
             var n = (global::Arcanum.Engine.State.SpellOnStack)c.Shallow(o);
-            A217_SpellOnStack_ChosenTargets(n) = c.Copy(A217_SpellOnStack_ChosenTargets(n));
-            A218_StackItem_Targets(n) = c.Copy(A218_StackItem_Targets(n));
-            A219_StackItem_Division(n) = c.Copy(A219_StackItem_Division(n));
-            A220_StackItem_SacrificedForCost(n) = c.Copy(A220_StackItem_SacrificedForCost(n));
-            A221_StackItem_DiscardedForCost(n) = c.Copy(A221_StackItem_DiscardedForCost(n));
-            A222_StackItem_ExiledForCost(n) = c.Copy(A222_StackItem_ExiledForCost(n));
-            A223_StackItem_TappedForCost(n) = c.Copy(A223_StackItem_TappedForCost(n));
+            A169_SpellOnStack_ChosenTargets(n) = c.Copy(A169_SpellOnStack_ChosenTargets(n));
+            A170_StackItem_Targets(n) = c.Copy(A170_StackItem_Targets(n));
+            A171_StackItem_Division(n) = c.Copy(A171_StackItem_Division(n));
+            A172_StackItem_SacrificedForCost(n) = c.Copy(A172_StackItem_SacrificedForCost(n));
+            A173_StackItem_DiscardedForCost(n) = c.Copy(A173_StackItem_DiscardedForCost(n));
+            A174_StackItem_ExiledForCost(n) = c.Copy(A174_StackItem_ExiledForCost(n));
+            A175_StackItem_TappedForCost(n) = c.Copy(A175_StackItem_TappedForCost(n));
             return n;
         }
+        internal static object C27(object o, DeepCopier c)
+            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Abilities.ExtraCost>)o, null);
+        internal static object C28(object o, DeepCopier c)
+            => c.CopyArray((global::Arcanum.Engine.Core.CardId[])o, null);
+        internal static object C29(object o, DeepCopier c)
+            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::Arcanum.Engine.State.SpellOnStack>)o, static (x, c) => c.Copy(x));
+        internal static object C30(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Game.PendingTrigger>)o, static (x, c) => c.Copy(x));
+        internal static object C31(object o, DeepCopier c)
+            => c.CopyHashSet((global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::Arcanum.Engine.Core.PlayerId?>>)o);
+        internal static object C32(object o, DeepCopier c)
+            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.ValueTuple<global::System.Int32, global::Arcanum.Engine.Core.PlayerId?>>)o, null);
+        internal static object C33(object o, DeepCopier c)
+            => c.CopyHashSet((global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId>)o);
+        internal static object C34(object o, DeepCopier c)
+            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.PlayerId, global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>>>)o, static (x, c) => c.Copy(x));
+        internal static object C35(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedTrigger>)o, static (x, c) => c.Copy(x));
+        internal static object C36(object o, DeepCopier c)
+            => c.CopyQueue((global::System.Collections.Generic.Queue<global::Arcanum.Engine.State.DelayedTrigger>)o, static (x, c) => c.Copy(x));
+        internal static object C37(object o, DeepCopier c)
+            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.ValueTuple<global::Arcanum.Engine.State.Zone, global::Arcanum.Engine.Game.MovePlan>>)o, static (x, c) => S3(x, c));
+        internal static object C38(object o, DeepCopier c)
+            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Int32>)o, null);
+        internal static object C39(object o, DeepCopier c)
+            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::Arcanum.Engine.Cards.CardDefinition>)o, null);
+        internal static object C40(object o, DeepCopier c)
+            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>>)o, null);
+        internal static object C41(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Boolean>>)o, null);
+        internal static object C42(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId>)o, null);
+        internal static object C43(object o, DeepCopier c)
+            => c.CopyArray((global::Arcanum.Engine.Core.PlayerId[])o, null);
+        internal static object C44(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Players.AttackablePlaneswalker>)o, static (x, c) => c.Copy(x));
+        internal static object C45(object o, DeepCopier c)
+            => c.CopyArray((global::Arcanum.Engine.Players.AttackablePlaneswalker[])o, static (x, c) => c.Copy(x));
+        internal static object C46(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Players.AttackForbidden>)o, static (x, c) => c.Copy(x));
+        internal static object C47(object o, DeepCopier c)
+            => c.CopyArray((global::Arcanum.Engine.Players.AttackForbidden[])o, static (x, c) => c.Copy(x));
+        internal static object C48(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Players.AttackRequirement>)o, static (x, c) => c.Copy(x));
+        internal static object C49(object o, DeepCopier c)
+            => c.CopyArray((global::Arcanum.Engine.Players.AttackRequirement[])o, static (x, c) => c.Copy(x));
+        internal static object C50(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.Player>)o, static (x, c) => c.Copy(x));
+        internal static object C51(object o, DeepCopier c)
+            => c.CopyArray((global::Arcanum.Engine.State.Player[])o, static (x, c) => c.Copy(x));
+        internal static object C52(object o, DeepCopier c)
+            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.State.Card>)o, static (x, c) => c.Copy(x));
+        internal static object C53(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.StackItem>)o, static (x, c) => c.Copy(x));
+        internal static object C54(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.UntilEndOfTurnEffect>)o, static (x, c) => c.Copy(x));
+        internal static object C55(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.ControlEffect>)o, static (x, c) => c.Copy(x));
+        internal static object C56(object o, DeepCopier c)
+            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.PlayerId, global::System.Int32>)o, null);
+        internal static object C57(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.LinkedExile>)o, static (x, c) => c.Copy(x));
+        internal static object C58(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedAction>)o, static (x, c) => c.Copy(x));
+        internal static object C59(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.PlayableFromExile>)o, static (x, c) => c.Copy(x));
+        internal static object C60(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.ExiledWithPlayRight>)o, static (x, c) => c.Copy(x));
+        internal static object C61(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>>)o, null);
+        internal static object C62(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.CardId, global::System.Int64>>)o, null);
+        internal static object C63(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Int32, global::System.Boolean>>)o, null);
+        internal static object C64(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.CardId>>)o, null);
+        internal static object C65(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.CardId, global::System.Int32>>)o, null);
+        internal static object C66(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>>)o, null);
+        internal static object C67(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>>)o, null);
+        internal static object C68(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>>)o, null);
+        internal static object C69(object o, DeepCopier c)
+            => c.CopyHashSet((global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>>)o);
+        internal static object C70(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32, global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::System.Boolean, global::System.ValueTuple<global::System.Boolean>>>)o, null);
+        internal static object C71(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Mana.ManaCost>>)o, null);
+        internal static object C72(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId>>)o, null);
+        internal static object C73(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Boolean, global::System.Int32>>)o, null);
+        internal static object C74(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::Arcanum.Engine.Core.CardId>>)o, null);
+        internal static object C75(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::System.String, global::System.Int32>>)o, null);
+        internal static object C76(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.GraveyardCastRight>)o, static (x, c) => c.Copy(x));
+        internal static object C77(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Abilities.ObjectFilter, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>>)o, null);
+        internal static object C78(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId?, global::System.Int32, global::Arcanum.Engine.Core.PlayerId?, global::Arcanum.Engine.Core.CardId, global::System.Int32>>)o, null);
+        internal static object C79(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId>>)o, null);
+        internal static object C80(object o, DeepCopier c)
+            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Abilities.AbilityDefinition>>)o, static (x, c) => c.Copy(x));
+        internal static object C81(object o, DeepCopier c)
+            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::Arcanum.Engine.Abilities.CounterKind>)o, null);
+        internal static object C82(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::System.Int32>>)o, static (x, c) => S4(x, c));
+        internal static object C83(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.ParadigmTrigger>)o, static (x, c) => c.Copy(x));
+        internal static object C84(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::Arcanum.Engine.Abilities.ObjectFilter, global::System.Int32>>)o, static (x, c) => S5(x, c));
+        internal static object C85(object o, DeepCopier c)
+            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId>>)o, static (x, c) => c.Copy(x));
+        internal static object C86(object o, DeepCopier c)
+            => c.CopyHashSet((global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String>>)o);
+        internal static object C87(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::Arcanum.Engine.Core.PlayerId>>)o, static (x, c) => S6(x, c));
+        internal static object C88(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Abilities.Effect>, global::Arcanum.Engine.Abilities.Condition, global::System.Int32?>>)o, static (x, c) => S7(x, c));
+        internal static object C89(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String, global::System.Int32>>)o, null);
+        internal static object C90(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Boolean>>)o, static (x, c) => S8(x, c));
+        internal static object C91(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.DamagePrevention>)o, static (x, c) => c.Copy(x));
+        internal static object C92(object o, DeepCopier c)
+        {
+            var n = (global::Arcanum.Engine.State.CombatState)c.Shallow(o);
+            A176_CombatState_Attacks(n) = c.Copy(A176_CombatState_Attacks(n));
+            A177_CombatState_Unblockable(n) = c.Copy(A177_CombatState_Unblockable(n));
+            A178_CombatState_Declared(n) = c.Copy(A178_CombatState_Declared(n));
+            A179_CombatState_PlayersAttacked(n) = c.Copy(A179_CombatState_PlayersAttacked(n));
+            return n;
+        }
+        internal static object C93(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::System.Int64>>)o, null);
+        internal static object C94(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.CardId, global::System.Int32>>)o, null);
+        internal static object C95(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId?>>)o, null);
+        internal static object C96(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId>>)o, null);
+        internal static object C97(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::System.Int32>>)o, null);
+        internal static object C98(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::System.Int32, global::Arcanum.Engine.Core.PlayerId?>>)o, null);
+        internal static object C99(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.PreventionShield>)o, static (x, c) => c.Copy(x));
+        internal static object C100(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.RedirectShield>)o, static (x, c) => c.Copy(x));
+        internal static object C101(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.DamageRecord>)o, static (x, c) => c.Copy(x));
+        internal static object C102(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Int32>>)o, null);
+        internal static object C103(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.AttackPlaneswalkerRequirement>)o, static (x, c) => c.Copy(x));
+        internal static object C104(object o, DeepCopier c)
+        {
+            var n = (global::Arcanum.Engine.Game.DamagePart)c.Shallow(o);
+            A180_DamagePart_Source(n) = c.Copy(A180_DamagePart_Source(n));
+            A181_DamagePart_ToCard(n) = c.Copy(A181_DamagePart_ToCard(n));
+            A182_DamagePart_Applied(n) = c.Copy(A182_DamagePart_Applied(n));
+            A183_DamagePart_Report(n) = c.Copy(A183_DamagePart_Report(n));
+            return n;
+        }
+        internal static object C105(object o, DeepCopier c)
+        {
+            var n = (global::Arcanum.Engine.State.Card)c.Shallow(o);
+            A184_Card_MeldPartner(n) = c.Copy(A184_Card_MeldPartner(n));
+            A185_Card_Beheld(n) = c.Copy(A185_Card_Beheld(n));
+            A186_Card_CombatDamagedPlayers(n) = c.Copy(A186_Card_CombatDamagedPlayers(n));
+            A187_Card_ChosenModes(n) = c.Copy(A187_Card_ChosenModes(n));
+            A188_Card_ActivatedEver(n) = c.Copy(A188_Card_ActivatedEver(n));
+            A189_Card_TriggeredEver(n) = c.Copy(A189_Card_TriggeredEver(n));
+            A190_Card_SpentManaTypes(n) = c.Copy(A190_Card_SpentManaTypes(n));
+            A191_Card_KnownTo(n) = c.Copy(A191_Card_KnownTo(n));
+            A192_Card_GrantedWards(n) = c.Copy(A192_Card_GrantedWards(n));
+            A193_Card_GrantedWardLives(n) = c.Copy(A193_Card_GrantedWardLives(n));
+            A194_Card_Counters(n) = c.Copy(A194_Card_Counters(n));
+            A195_Card_GrantedKeywords(n) = c.Copy(A195_Card_GrantedKeywords(n));
+            A196_Card_LostKeywords(n) = c.Copy(A196_Card_LostKeywords(n));
+            A197_Card_ActivationsThisTurn(n) = c.Copy(A197_Card_ActivationsThisTurn(n));
+            A198_Card_UnblockableBy(n) = c.Copy(A198_Card_UnblockableBy(n));
+            A199_Card_BlockRestrictions(n) = c.Copy(A199_Card_BlockRestrictions(n));
+            A200_Card_CantAttackPlayers(n) = c.Copy(A200_Card_CantAttackPlayers(n));
+            A201_Card_CantBlockCreaturesOf(n) = c.Copy(A201_Card_CantBlockCreaturesOf(n));
+            A202_Card_ProtectedFromPlayers(n) = c.Copy(A202_Card_ProtectedFromPlayers(n));
+            A203_Card_AuraColorProtections(n) = c.Copy(A203_Card_AuraColorProtections(n));
+            A204_Card_StaticGoaders(n) = c.Copy(A204_Card_StaticGoaders(n));
+            A205_Card_CantAttackPlayersAndPlaneswalkers(n) = c.Copy(A205_Card_CantAttackPlayersAndPlaneswalkers(n));
+            A206_Card_GrantedSubtypes(n) = c.Copy(A206_Card_GrantedSubtypes(n));
+            A207_Card_SubtypesOverride(n) = c.Copy(A207_Card_SubtypesOverride(n));
+            A208_Card_ColorsOverride(n) = c.Copy(A208_Card_ColorsOverride(n));
+            A209_Card_GrantedAbilities(n) = c.Copy(A209_Card_GrantedAbilities(n));
+            A210_Card_GrantedManaOptions(n) = c.Copy(A210_Card_GrantedManaOptions(n));
+            A211_Card_HexproofFromColorsThisTurn(n) = S9(A211_Card_HexproofFromColorsThisTurn(n), c);
+            A212_Card_ChosenCreatureTypes(n) = c.Copy(A212_Card_ChosenCreatureTypes(n));
+            A213_Card_LastKnownInfo(n) = c.Copy(A213_Card_LastKnownInfo(n));
+            A214_Card_lastKnownByVersion(n) = c.Copy(A214_Card_lastKnownByVersion(n));
+            A215_Card_ResolvedThisTurn(n) = c.Copy(A215_Card_ResolvedThisTurn(n));
+            A216_Card_ExileGrantedAbilities(n) = c.Copy(A216_Card_ExileGrantedAbilities(n));
+            A217_Card_AddedColors(n) = c.Copy(A217_Card_AddedColors(n));
+            A218_Card_CommanderIdentityTypes(n) = c.Copy(A218_Card_CommanderIdentityTypes(n));
+            A219_Card_OpponentsLandColors(n) = c.Copy(A219_Card_OpponentsLandColors(n));
+            A220_Card_YourLandTypes(n) = c.Copy(A220_Card_YourLandTypes(n));
+            A221_Card_InactiveManaOptions(n) = c.Copy(A221_Card_InactiveManaOptions(n));
+            A222_Card_ColorsAmongYourPermanents(n) = c.Copy(A222_Card_ColorsAmongYourPermanents(n));
+            A223_Card_ColorsAmongGraveyardLegends(n) = c.Copy(A223_Card_ColorsAmongGraveyardLegends(n));
+            A224_Card_NotedTypes(n) = c.Copy(A224_Card_NotedTypes(n));
+            A225_Card_DoneThisTurn(n) = c.Copy(A225_Card_DoneThisTurn(n));
+            A226_Card_CounterPuttersThisTurn(n) = c.Copy(A226_Card_CounterPuttersThisTurn(n));
+            A227_Card_Convokers(n) = c.Copy(A227_Card_Convokers(n));
+            A228_Card_ActivatedThisTurn(n) = c.Copy(A228_Card_ActivatedThisTurn(n));
+            A229_Card_TriggeredThisTurn(n) = c.Copy(A229_Card_TriggeredThisTurn(n));
+            return n;
+        }
+        internal static object C106(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.Effect>)o, null);
+        internal static object C107(object o, DeepCopier c)
+            => c.CopyArray((global::Arcanum.Engine.Abilities.Effect[])o, null);
         internal static object C108(object o, DeepCopier c)
         {
-            var n = (global::Arcanum.Engine.Game.PendingTrigger)c.Shallow(o);
-            A224_PendingTrigger_Info(n) = c.Copy(A224_PendingTrigger_Info(n));
+            var n = (global::Arcanum.Engine.State.TriggerInfo)c.Shallow(o);
+            A230_TriggerInfo_CounterKinds(n) = c.Copy(A230_TriggerInfo_CounterKinds(n));
+            A231_TriggerInfo_Batch(n) = c.Copy(A231_TriggerInfo_Batch(n));
+            A232_TriggerInfo_Found(n) = c.Copy(A232_TriggerInfo_Found(n));
+            A233_TriggerInfo_Votes(n) = c.Copy(A233_TriggerInfo_Votes(n));
             return n;
         }
         internal static object C109(object o, DeepCopier c)
-        {
-            var n = (global::Arcanum.Engine.State.DelayedTrigger)c.Shallow(o);
-            return n;
-        }
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.ActivatedAbility>)o, null);
         internal static object C110(object o, DeepCopier c)
-        {
-            var n = (global::Arcanum.Engine.Game.MovePlan)c.Shallow(o);
-            A225_MovePlan_Applied(n) = c.Copy(A225_MovePlan_Applied(n));
-            return n;
-        }
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.AbilityDefinition>)o, null);
         internal static object C111(object o, DeepCopier c)
-        {
-            var n = (global::Arcanum.Engine.Players.AttackablePlaneswalker)c.Shallow(o);
-            return n;
-        }
+            => c.CopyHashSet((global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Cards.Keyword>)o);
         internal static object C112(object o, DeepCopier c)
-        {
-            var n = (global::Arcanum.Engine.Players.AttackForbidden)c.Shallow(o);
-            return n;
-        }
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.ChosenTarget>)o, null);
         internal static object C113(object o, DeepCopier c)
-        {
-            var n = (global::Arcanum.Engine.Players.AttackRequirement)c.Shallow(o);
-            return n;
-        }
+            => c.CopyArray((global::Arcanum.Engine.State.ChosenTarget[])o, null);
         internal static object C114(object o, DeepCopier c)
-        {
-            var n = (global::Arcanum.Engine.State.Player)c.Shallow(o);
-            A226_Player_Library(n) = c.Copy(A226_Player_Library(n));
-            A227_Player_Hand(n) = c.Copy(A227_Player_Hand(n));
-            A228_Player_Graveyard(n) = c.Copy(A228_Player_Graveyard(n));
-            A229_Player_Exile(n) = c.Copy(A229_Player_Exile(n));
-            A230_Player_Command(n) = c.Copy(A230_Player_Command(n));
-            A231_Player_Outside(n) = c.Copy(A231_Player_Outside(n));
-            A232_Player_ManaPool(n) = c.Copy(A232_Player_ManaPool(n));
-            A233_Player_InstantLoyaltySubtypes(n) = c.Copy(A233_Player_InstantLoyaltySubtypes(n));
-            A234_Player_SpellsCastThisTurn(n) = c.Copy(A234_Player_SpellsCastThisTurn(n));
-            A235_Player_SpellManaValuesThisTurn(n) = c.Copy(A235_Player_SpellManaValuesThisTurn(n));
-            A236_Player_SpellTypesThisTurn(n) = c.Copy(A236_Player_SpellTypesThisTurn(n));
-            A237_Player_DrawnThisTurn(n) = c.Copy(A237_Player_DrawnThisTurn(n));
-            A238_Player_TokenDoublingsThisTurn(n) = c.Copy(A238_Player_TokenDoublingsThisTurn(n));
-            A239_Player_SacrificedThisTurn(n) = c.Copy(A239_Player_SacrificedThisTurn(n));
-            A240_Player_PlayersAttackedThisTurn(n) = c.Copy(A240_Player_PlayersAttackedThisTurn(n));
-            A241_Player_PlayersAttackedDuringLastTurn(n) = c.Copy(A241_Player_PlayersAttackedDuringLastTurn(n));
-            A242_Player_CombatDamageSourcesThisTurn(n) = c.Copy(A242_Player_CombatDamageSourcesThisTurn(n));
-            A243_Player_CombatDamagedByNames(n) = c.Copy(A243_Player_CombatDamagedByNames(n));
-            A244_Player_EnteredThisTurn(n) = c.Copy(A244_Player_EnteredThisTurn(n));
-            A245_Player_HexproofFromColorsThisTurn(n) = S9(A245_Player_HexproofFromColorsThisTurn(n), c);
-            A246_Player_CommanderCasts(n) = c.Copy(A246_Player_CommanderCasts(n));
-            A247_Player_CommanderDamageTaken(n) = c.Copy(A247_Player_CommanderDamageTaken(n));
-            return n;
-        }
+            => c.CopyList((global::System.Collections.Generic.List<global::System.Int32>)o, null);
         internal static object C115(object o, DeepCopier c)
-        {
-            var n = (global::Arcanum.Engine.State.AbilityOnStack)c.Shallow(o);
-            A248_AbilityOnStack_ChosenTargets(n) = c.Copy(A248_AbilityOnStack_ChosenTargets(n));
-            A249_AbilityOnStack_Trigger(n) = c.Copy(A249_AbilityOnStack_Trigger(n));
-            A218_StackItem_Targets(n) = c.Copy(A218_StackItem_Targets(n));
-            A219_StackItem_Division(n) = c.Copy(A219_StackItem_Division(n));
-            A220_StackItem_SacrificedForCost(n) = c.Copy(A220_StackItem_SacrificedForCost(n));
-            A221_StackItem_DiscardedForCost(n) = c.Copy(A221_StackItem_DiscardedForCost(n));
-            A222_StackItem_ExiledForCost(n) = c.Copy(A222_StackItem_ExiledForCost(n));
-            A223_StackItem_TappedForCost(n) = c.Copy(A223_StackItem_TappedForCost(n));
-            return n;
-        }
+            => c.CopyArray((global::System.Int32[])o, null);
         internal static object C116(object o, DeepCopier c)
-        {
-            var n = (global::Arcanum.Engine.State.UntilEndOfTurnEffect)c.Shallow(o);
-            A250_UntilEndOfTurnEffect_Keywords(n) = c.Copy(A250_UntilEndOfTurnEffect_Keywords(n));
-            A251_UntilEndOfTurnEffect_AddSubtypes(n) = c.Copy(A251_UntilEndOfTurnEffect_AddSubtypes(n));
-            A252_UntilEndOfTurnEffect_SetSubtypes(n) = c.Copy(A252_UntilEndOfTurnEffect_SetSubtypes(n));
-            A253_UntilEndOfTurnEffect_SetColors(n) = c.Copy(A253_UntilEndOfTurnEffect_SetColors(n));
-            A254_UntilEndOfTurnEffect_AddColors(n) = c.Copy(A254_UntilEndOfTurnEffect_AddColors(n));
-            A255_UntilEndOfTurnEffect_Abilities(n) = c.Copy(A255_UntilEndOfTurnEffect_Abilities(n));
-            A256_UntilEndOfTurnEffect_LoseKeywords(n) = c.Copy(A256_UntilEndOfTurnEffect_LoseKeywords(n));
-            A257_UntilEndOfTurnEffect_GrantsMana(n) = c.Copy(A257_UntilEndOfTurnEffect_GrantsMana(n));
-            A258_UntilEndOfTurnEffect_ProtectionFromPlayers(n) = c.Copy(A258_UntilEndOfTurnEffect_ProtectionFromPlayers(n));
-            return n;
-        }
+            => c.CopyArray((global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>[])o, null);
         internal static object C117(object o, DeepCopier c)
         {
-            var n = (global::Arcanum.Engine.State.ControlEffect)c.Shallow(o);
+            var n = (global::Arcanum.Engine.Game.PendingTrigger)c.Shallow(o);
+            A234_PendingTrigger_Info(n) = c.Copy(A234_PendingTrigger_Info(n));
             return n;
         }
         internal static object C118(object o, DeepCopier c)
         {
-            var n = (global::Arcanum.Engine.State.LinkedExile)c.Shallow(o);
+            var n = (global::Arcanum.Engine.State.DelayedTrigger)c.Shallow(o);
             return n;
         }
         internal static object C119(object o, DeepCopier c)
         {
-            var n = (global::Arcanum.Engine.State.DelayedAction)c.Shallow(o);
+            var n = (global::Arcanum.Engine.Game.MovePlan)c.Shallow(o);
+            A235_MovePlan_Applied(n) = c.Copy(A235_MovePlan_Applied(n));
             return n;
         }
         internal static object C120(object o, DeepCopier c)
         {
-            var n = (global::Arcanum.Engine.State.PlayableFromExile)c.Shallow(o);
+            var n = (global::Arcanum.Engine.Players.AttackablePlaneswalker)c.Shallow(o);
             return n;
         }
         internal static object C121(object o, DeepCopier c)
         {
-            var n = (global::Arcanum.Engine.State.ExiledWithPlayRight)c.Shallow(o);
+            var n = (global::Arcanum.Engine.Players.AttackForbidden)c.Shallow(o);
             return n;
         }
         internal static object C122(object o, DeepCopier c)
         {
-            var n = (global::Arcanum.Engine.State.GraveyardCastRight)c.Shallow(o);
+            var n = (global::Arcanum.Engine.Players.AttackRequirement)c.Shallow(o);
             return n;
         }
         internal static object C123(object o, DeepCopier c)
-            => c.CopyArray((global::Arcanum.Engine.Abilities.AbilityDefinition[])o, null);
+        {
+            var n = (global::Arcanum.Engine.State.Player)c.Shallow(o);
+            A236_Player_Library(n) = c.Copy(A236_Player_Library(n));
+            A237_Player_Hand(n) = c.Copy(A237_Player_Hand(n));
+            A238_Player_Graveyard(n) = c.Copy(A238_Player_Graveyard(n));
+            A239_Player_Exile(n) = c.Copy(A239_Player_Exile(n));
+            A240_Player_Command(n) = c.Copy(A240_Player_Command(n));
+            A241_Player_Outside(n) = c.Copy(A241_Player_Outside(n));
+            A242_Player_ManaPool(n) = c.Copy(A242_Player_ManaPool(n));
+            A243_Player_InstantLoyaltySubtypes(n) = c.Copy(A243_Player_InstantLoyaltySubtypes(n));
+            A244_Player_SpellsCastThisTurn(n) = c.Copy(A244_Player_SpellsCastThisTurn(n));
+            A245_Player_SpellManaValuesThisTurn(n) = c.Copy(A245_Player_SpellManaValuesThisTurn(n));
+            A246_Player_SpellTypesThisTurn(n) = c.Copy(A246_Player_SpellTypesThisTurn(n));
+            A247_Player_DrawnThisTurn(n) = c.Copy(A247_Player_DrawnThisTurn(n));
+            A248_Player_TokenDoublingsThisTurn(n) = c.Copy(A248_Player_TokenDoublingsThisTurn(n));
+            A249_Player_SacrificedThisTurn(n) = c.Copy(A249_Player_SacrificedThisTurn(n));
+            A250_Player_PlayersAttackedThisTurn(n) = c.Copy(A250_Player_PlayersAttackedThisTurn(n));
+            A251_Player_PlayersAttackedDuringLastTurn(n) = c.Copy(A251_Player_PlayersAttackedDuringLastTurn(n));
+            A252_Player_CombatDamageSourcesThisTurn(n) = c.Copy(A252_Player_CombatDamageSourcesThisTurn(n));
+            A253_Player_SpellCostReductionsThisTurn(n) = c.Copy(A253_Player_SpellCostReductionsThisTurn(n));
+            A254_Player_CombatDamagedByNames(n) = c.Copy(A254_Player_CombatDamagedByNames(n));
+            A255_Player_EnteredThisTurn(n) = c.Copy(A255_Player_EnteredThisTurn(n));
+            A256_Player_HexproofFromColorsThisTurn(n) = S9(A256_Player_HexproofFromColorsThisTurn(n), c);
+            A257_Player_CommanderCasts(n) = c.Copy(A257_Player_CommanderCasts(n));
+            A258_Player_CommanderDamageTaken(n) = c.Copy(A258_Player_CommanderDamageTaken(n));
+            return n;
+        }
         internal static object C124(object o, DeepCopier c)
         {
-            var n = (global::Arcanum.Engine.State.ParadigmTrigger)c.Shallow(o);
+            var n = (global::Arcanum.Engine.State.AbilityOnStack)c.Shallow(o);
+            A259_AbilityOnStack_ChosenTargets(n) = c.Copy(A259_AbilityOnStack_ChosenTargets(n));
+            A260_AbilityOnStack_Trigger(n) = c.Copy(A260_AbilityOnStack_Trigger(n));
+            A170_StackItem_Targets(n) = c.Copy(A170_StackItem_Targets(n));
+            A171_StackItem_Division(n) = c.Copy(A171_StackItem_Division(n));
+            A172_StackItem_SacrificedForCost(n) = c.Copy(A172_StackItem_SacrificedForCost(n));
+            A173_StackItem_DiscardedForCost(n) = c.Copy(A173_StackItem_DiscardedForCost(n));
+            A174_StackItem_ExiledForCost(n) = c.Copy(A174_StackItem_ExiledForCost(n));
+            A175_StackItem_TappedForCost(n) = c.Copy(A175_StackItem_TappedForCost(n));
             return n;
         }
         internal static object C125(object o, DeepCopier c)
         {
-            var n = (global::Arcanum.Engine.State.DamagePrevention)c.Shallow(o);
+            var n = (global::Arcanum.Engine.State.UntilEndOfTurnEffect)c.Shallow(o);
+            A261_UntilEndOfTurnEffect_Keywords(n) = c.Copy(A261_UntilEndOfTurnEffect_Keywords(n));
+            A262_UntilEndOfTurnEffect_AddSubtypes(n) = c.Copy(A262_UntilEndOfTurnEffect_AddSubtypes(n));
+            A263_UntilEndOfTurnEffect_SetSubtypes(n) = c.Copy(A263_UntilEndOfTurnEffect_SetSubtypes(n));
+            A264_UntilEndOfTurnEffect_SetColors(n) = c.Copy(A264_UntilEndOfTurnEffect_SetColors(n));
+            A265_UntilEndOfTurnEffect_AddColors(n) = c.Copy(A265_UntilEndOfTurnEffect_AddColors(n));
+            A266_UntilEndOfTurnEffect_Abilities(n) = c.Copy(A266_UntilEndOfTurnEffect_Abilities(n));
+            A267_UntilEndOfTurnEffect_LoseKeywords(n) = c.Copy(A267_UntilEndOfTurnEffect_LoseKeywords(n));
+            A268_UntilEndOfTurnEffect_GrantsMana(n) = c.Copy(A268_UntilEndOfTurnEffect_GrantsMana(n));
+            A269_UntilEndOfTurnEffect_ProtectionFromPlayers(n) = c.Copy(A269_UntilEndOfTurnEffect_ProtectionFromPlayers(n));
             return n;
         }
         internal static object C126(object o, DeepCopier c)
+        {
+            var n = (global::Arcanum.Engine.State.ControlEffect)c.Shallow(o);
+            return n;
+        }
+        internal static object C127(object o, DeepCopier c)
+        {
+            var n = (global::Arcanum.Engine.State.LinkedExile)c.Shallow(o);
+            return n;
+        }
+        internal static object C128(object o, DeepCopier c)
+        {
+            var n = (global::Arcanum.Engine.State.DelayedAction)c.Shallow(o);
+            return n;
+        }
+        internal static object C129(object o, DeepCopier c)
+        {
+            var n = (global::Arcanum.Engine.State.PlayableFromExile)c.Shallow(o);
+            return n;
+        }
+        internal static object C130(object o, DeepCopier c)
+        {
+            var n = (global::Arcanum.Engine.State.ExiledWithPlayRight)c.Shallow(o);
+            return n;
+        }
+        internal static object C131(object o, DeepCopier c)
+        {
+            var n = (global::Arcanum.Engine.State.GraveyardCastRight)c.Shallow(o);
+            return n;
+        }
+        internal static object C132(object o, DeepCopier c)
+            => c.CopyArray((global::Arcanum.Engine.Abilities.AbilityDefinition[])o, null);
+        internal static object C133(object o, DeepCopier c)
+        {
+            var n = (global::Arcanum.Engine.State.ParadigmTrigger)c.Shallow(o);
+            return n;
+        }
+        internal static object C134(object o, DeepCopier c)
+        {
+            var n = (global::Arcanum.Engine.State.DamagePrevention)c.Shallow(o);
+            return n;
+        }
+        internal static object C135(object o, DeepCopier c)
         {
             var s = (global::Arcanum.Engine.State.AttackList)o;
             var n = new global::Arcanum.Engine.State.AttackList();
             c.Remember(o, n);
             c.FillList(s, n, static (x, c) => c.Copy(x));
-            A259_AttackList_AnyEver(n) = A259_AttackList_AnyEver(s);
+            A270_AttackList_AnyEver(n) = A270_AttackList_AnyEver(s);
             return n;
         }
-        internal static object C127(object o, DeepCopier c)
+        internal static object C136(object o, DeepCopier c)
             => c.CopyHashSet((global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId>>)o);
-        internal static object C128(object o, DeepCopier c)
+        internal static object C137(object o, DeepCopier c)
         {
             var n = (global::Arcanum.Engine.State.PreventionShield)c.Shallow(o);
             return n;
         }
-        internal static object C129(object o, DeepCopier c)
+        internal static object C138(object o, DeepCopier c)
         {
             var n = (global::Arcanum.Engine.State.RedirectShield)c.Shallow(o);
             return n;
         }
-        internal static object C130(object o, DeepCopier c)
+        internal static object C139(object o, DeepCopier c)
         {
             var n = (global::Arcanum.Engine.State.DamageRecord)c.Shallow(o);
             return n;
         }
-        internal static object C131(object o, DeepCopier c)
+        internal static object C140(object o, DeepCopier c)
         {
             var n = (global::Arcanum.Engine.State.AttackPlaneswalkerRequirement)c.Shallow(o);
             return n;
         }
-        internal static object C132(object o, DeepCopier c)
+        internal static object C141(object o, DeepCopier c)
             => c.CopyHashSet((global::System.Collections.Generic.HashSet<global::System.String>)o);
-        internal static object C133(object o, DeepCopier c)
+        internal static object C142(object o, DeepCopier c)
         {
             var n = (global::Arcanum.Engine.Game.EffectResults)c.Shallow(o);
-            A260_EffectResults_Sacrificed(n) = c.Copy(A260_EffectResults_Sacrificed(n));
-            A261_EffectResults_Milled(n) = c.Copy(A261_EffectResults_Milled(n));
-            A262_EffectResults_DestroyedCards(n) = c.Copy(A262_EffectResults_DestroyedCards(n));
-            A263_EffectResults_Exiled(n) = c.Copy(A263_EffectResults_Exiled(n));
-            A264_EffectResults_Proliferated(n) = c.Copy(A264_EffectResults_Proliferated(n));
-            A265_EffectResults_PutIntoGraveyard(n) = c.Copy(A265_EffectResults_PutIntoGraveyard(n));
-            A266_EffectResults_Created(n) = c.Copy(A266_EffectResults_Created(n));
-            A267_EffectResults_Discarded(n) = c.Copy(A267_EffectResults_Discarded(n));
-            A268_EffectResults_ExiledForCost(n) = c.Copy(A268_EffectResults_ExiledForCost(n));
-            A269_EffectResults_TappedForCost(n) = c.Copy(A269_EffectResults_TappedForCost(n));
-            A270_EffectResults_HandDiscarders(n) = c.Copy(A270_EffectResults_HandDiscarders(n));
-            A271_EffectResults_Found(n) = c.Copy(A271_EffectResults_Found(n));
-            A272_EffectResults_Entered(n) = c.Copy(A272_EffectResults_Entered(n));
-            A273_EffectResults_AttachedCards(n) = c.Copy(A273_EffectResults_AttachedCards(n));
-            A274_EffectResults_PlayersWhoDrew(n) = c.Copy(A274_EffectResults_PlayersWhoDrew(n));
-            A275_EffectResults_Surveilled(n) = c.Copy(A275_EffectResults_Surveilled(n));
-            A276_EffectResults_FoundStats(n) = c.Copy(A276_EffectResults_FoundStats(n));
-            A277_EffectResults_Returned(n) = c.Copy(A277_EffectResults_Returned(n));
-            A278_EffectResults_Damaged(n) = c.Copy(A278_EffectResults_Damaged(n));
-            A279_EffectResults_Votes(n) = c.Copy(A279_EffectResults_Votes(n));
-            A280_EffectResults_Chosen(n) = c.Copy(A280_EffectResults_Chosen(n));
-            A281_EffectResults_ChosenElsewhere(n) = c.Copy(A281_EffectResults_ChosenElsewhere(n));
-            A282_EffectResults_ControlGained(n) = c.Copy(A282_EffectResults_ControlGained(n));
-            A283_EffectResults_Countered(n) = c.Copy(A283_EffectResults_Countered(n));
-            A284_EffectResults_DamagedPlayers(n) = c.Copy(A284_EffectResults_DamagedPlayers(n));
+            A271_EffectResults_Sacrificed(n) = c.Copy(A271_EffectResults_Sacrificed(n));
+            A272_EffectResults_Milled(n) = c.Copy(A272_EffectResults_Milled(n));
+            A273_EffectResults_DestroyedCards(n) = c.Copy(A273_EffectResults_DestroyedCards(n));
+            A274_EffectResults_Exiled(n) = c.Copy(A274_EffectResults_Exiled(n));
+            A275_EffectResults_Proliferated(n) = c.Copy(A275_EffectResults_Proliferated(n));
+            A276_EffectResults_PutIntoGraveyard(n) = c.Copy(A276_EffectResults_PutIntoGraveyard(n));
+            A277_EffectResults_Created(n) = c.Copy(A277_EffectResults_Created(n));
+            A278_EffectResults_Discarded(n) = c.Copy(A278_EffectResults_Discarded(n));
+            A279_EffectResults_ExiledForCost(n) = c.Copy(A279_EffectResults_ExiledForCost(n));
+            A280_EffectResults_TappedForCost(n) = c.Copy(A280_EffectResults_TappedForCost(n));
+            A281_EffectResults_HandDiscarders(n) = c.Copy(A281_EffectResults_HandDiscarders(n));
+            A282_EffectResults_Found(n) = c.Copy(A282_EffectResults_Found(n));
+            A283_EffectResults_Entered(n) = c.Copy(A283_EffectResults_Entered(n));
+            A284_EffectResults_AttachedCards(n) = c.Copy(A284_EffectResults_AttachedCards(n));
+            A285_EffectResults_PlayersWhoDrew(n) = c.Copy(A285_EffectResults_PlayersWhoDrew(n));
+            A286_EffectResults_Surveilled(n) = c.Copy(A286_EffectResults_Surveilled(n));
+            A287_EffectResults_FoundStats(n) = c.Copy(A287_EffectResults_FoundStats(n));
+            A288_EffectResults_Returned(n) = c.Copy(A288_EffectResults_Returned(n));
+            A289_EffectResults_ReturnedFromControllers(n) = c.Copy(A289_EffectResults_ReturnedFromControllers(n));
+            A290_EffectResults_Damaged(n) = c.Copy(A290_EffectResults_Damaged(n));
+            A291_EffectResults_Votes(n) = c.Copy(A291_EffectResults_Votes(n));
+            A292_EffectResults_Chosen(n) = c.Copy(A292_EffectResults_Chosen(n));
+            A293_EffectResults_ChosenElsewhere(n) = c.Copy(A293_EffectResults_ChosenElsewhere(n));
+            A294_EffectResults_ControlGained(n) = c.Copy(A294_EffectResults_ControlGained(n));
+            A295_EffectResults_Countered(n) = c.Copy(A295_EffectResults_Countered(n));
+            A296_EffectResults_DamagedPlayers(n) = c.Copy(A296_EffectResults_DamagedPlayers(n));
             return n;
         }
-        internal static object C134(object o, DeepCopier c)
-            => c.CopyArray((global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>[])o, null);
-        internal static object C135(object o, DeepCopier c)
-            => c.CopyHashSet((global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Abilities.TriggeredAbility>)o);
-        internal static object C136(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Mana.ManaType>)o, null);
-        internal static object C137(object o, DeepCopier c)
-            => c.CopyArray((global::Arcanum.Engine.Mana.ManaType[])o, null);
-        internal static object C138(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Mana.ManaCost>)o, null);
-        internal static object C139(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.Int32>)o, null);
-        internal static object C140(object o, DeepCopier c)
-            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Abilities.CounterKind, global::System.Int32>)o, null);
-        internal static object C141(object o, DeepCopier c)
-            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.Int32, global::System.Int32>)o, null);
-        internal static object C142(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.ObjectFilter>)o, null);
         internal static object C143(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::System.String, global::Arcanum.Engine.Core.CardId>>)o, null);
+            => c.CopyHashSet((global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Abilities.TriggeredAbility>)o);
         internal static object C144(object o, DeepCopier c)
-            => c.CopyArray((global::System.String[])o, null);
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Mana.ManaType>)o, null);
         internal static object C145(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Cards.ManaOption>)o, null);
+            => c.CopyArray((global::Arcanum.Engine.Mana.ManaType[])o, null);
         internal static object C146(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Mana.ManaCost>)o, null);
+        internal static object C147(object o, DeepCopier c)
+            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Abilities.CounterKind, global::System.Int32>)o, null);
+        internal static object C148(object o, DeepCopier c)
+            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.Int32, global::System.Int32>)o, null);
+        internal static object C149(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.ObjectFilter>)o, null);
+        internal static object C150(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::System.String, global::Arcanum.Engine.Core.CardId>>)o, null);
+        internal static object C151(object o, DeepCopier c)
+            => c.CopyArray((global::System.String[])o, null);
+        internal static object C152(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Cards.ManaOption>)o, null);
+        internal static object C153(object o, DeepCopier c)
         {
             var n = (global::Arcanum.Engine.State.LastKnown)c.Shallow(o);
-            A285_LastKnown_Counters(n) = c.Copy(A285_LastKnown_Counters(n));
-            A286_LastKnown_Subtypes(n) = c.Copy(A286_LastKnown_Subtypes(n));
-            A287_LastKnown_Abilities(n) = c.Copy(A287_LastKnown_Abilities(n));
-            A288_LastKnown_Colors(n) = c.Copy(A288_LastKnown_Colors(n));
-            A289_LastKnown_Keywords(n) = c.Copy(A289_LastKnown_Keywords(n));
+            A297_LastKnown_Counters(n) = c.Copy(A297_LastKnown_Counters(n));
+            A298_LastKnown_Subtypes(n) = c.Copy(A298_LastKnown_Subtypes(n));
+            A299_LastKnown_Abilities(n) = c.Copy(A299_LastKnown_Abilities(n));
+            A300_LastKnown_Colors(n) = c.Copy(A300_LastKnown_Colors(n));
+            A301_LastKnown_Keywords(n) = c.Copy(A301_LastKnown_Keywords(n));
             return n;
         }
-        internal static object C147(object o, DeepCopier c)
-            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.Int32, global::Arcanum.Engine.State.LastKnown>)o, static (x, c) => c.Copy(x));
-        internal static object C148(object o, DeepCopier c)
-            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Abilities.AbilityDefinition, global::System.Int32>)o, null);
-        internal static object C149(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::System.Int32, global::Arcanum.Engine.Abilities.AbilityDefinition>>)o, null);
-        internal static object C150(object o, DeepCopier c)
-            => c.CopyHashSet((global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Abilities.Effect>)o);
-        internal static object C151(object o, DeepCopier c)
-            => c.CopyHashSet((global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Abilities.AbilityDefinition>)o);
-        internal static object C152(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.CounterKind>)o, null);
-        internal static object C153(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String>>)o, null);
         internal static object C154(object o, DeepCopier c)
-            => c.CopyArray((global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String>[])o, null);
+            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::System.Int32, global::Arcanum.Engine.State.LastKnown>)o, static (x, c) => c.Copy(x));
         internal static object C155(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.ChosenTarget>)o, null);
+            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Abilities.AbilityDefinition, global::System.Int32>)o, null);
         internal static object C156(object o, DeepCopier c)
-            => c.CopyArray((global::Arcanum.Engine.State.ChosenTarget[])o, null);
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::System.Int32, global::Arcanum.Engine.Abilities.AbilityDefinition>>)o, null);
         internal static object C157(object o, DeepCopier c)
-            => c.CopyArray((global::System.Int32[])o, null);
+            => c.CopyHashSet((global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Abilities.Effect>)o);
         internal static object C158(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Game.ZoneReplacement>)o, static (x, c) => S10(x, c));
+            => c.CopyHashSet((global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Abilities.AbilityDefinition>)o);
         internal static object C159(object o, DeepCopier c)
-            => c.CopyArray((global::Arcanum.Engine.Game.ZoneReplacement[])o, static (x, c) => S10(x, c));
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.CounterKind>)o, null);
         internal static object C160(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String>>)o, null);
+        internal static object C161(object o, DeepCopier c)
+            => c.CopyArray((global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String>[])o, null);
+        internal static object C162(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Game.ZoneReplacement>)o, static (x, c) => S10(x, c));
+        internal static object C163(object o, DeepCopier c)
+            => c.CopyArray((global::Arcanum.Engine.Game.ZoneReplacement[])o, static (x, c) => S10(x, c));
+        internal static object C164(object o, DeepCopier c)
         {
             var n = (global::Arcanum.Engine.Mana.ManaPool)c.Shallow(o);
-            A290_ManaPool_amounts(n) = c.Copy(A290_ManaPool_amounts(n));
-            A291_ManaPool_special(n) = c.Copy(A291_ManaPool_special(n));
-            A292_ManaPool_untilEndOfTurn(n) = c.Copy(A292_ManaPool_untilEndOfTurn(n));
+            A302_ManaPool_amounts(n) = c.Copy(A302_ManaPool_amounts(n));
+            A303_ManaPool_special(n) = c.Copy(A303_ManaPool_special(n));
+            A304_ManaPool_untilEndOfTurn(n) = c.Copy(A304_ManaPool_untilEndOfTurn(n));
             return n;
         }
-        internal static object C161(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Cards.CardType>)o, null);
-        internal static object C162(object o, DeepCopier c)
-            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.Int32>)o, null);
-        internal static object C163(object o, DeepCopier c)
-            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Cards.Keyword>)o, null);
-        internal static object C164(object o, DeepCopier c)
-            => c.CopyArray((global::Arcanum.Engine.Cards.Keyword[])o, null);
         internal static object C165(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Cards.CardType>)o, null);
+        internal static object C166(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.State.SpellCostReductionThisTurn>)o, static (x, c) => c.Copy(x));
+        internal static object C167(object o, DeepCopier c)
+            => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.Int32>)o, null);
+        internal static object C168(object o, DeepCopier c)
+            => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Cards.Keyword>)o, null);
+        internal static object C169(object o, DeepCopier c)
+            => c.CopyArray((global::Arcanum.Engine.Cards.Keyword[])o, null);
+        internal static object C170(object o, DeepCopier c)
         {
             var n = (global::Arcanum.Engine.State.AttackInfo)c.Shallow(o);
-            A293_AttackInfo_Blockers(n) = c.Copy(A293_AttackInfo_Blockers(n));
+            A305_AttackInfo_Blockers(n) = c.Copy(A305_AttackInfo_Blockers(n));
             return n;
         }
-        internal static object C166(object o, DeepCopier c)
+        internal static object C171(object o, DeepCopier c)
             => c.CopyDictionary((global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.ValueTuple<global::System.Int32, global::System.Int32>>)o, null);
-        internal static object C167(object o, DeepCopier c)
+        internal static object C172(object o, DeepCopier c)
             => c.CopyList((global::System.Collections.Generic.List<global::Arcanum.Engine.Mana.ManaUnit>)o, null);
+        internal static object C173(object o, DeepCopier c)
+        {
+            var n = (global::Arcanum.Engine.State.SpellCostReductionThisTurn)c.Shallow(o);
+            return n;
+        }
         private static global::System.ValueTuple<global::Arcanum.Engine.State.Card, global::System.Int32> S0(global::System.ValueTuple<global::Arcanum.Engine.State.Card, global::System.Int32> v, DeepCopier c)
         {
             v.Item1 = c.Copy(v.Item1);
@@ -982,7 +1015,7 @@ public sealed partial class Game
         }
         private static global::Arcanum.Engine.Game.ZoneReplacement S10(global::Arcanum.Engine.Game.ZoneReplacement v, DeepCopier c)
         {
-            A294_ZoneReplacement_By(ref v) = c.Copy(A294_ZoneReplacement_By(ref v));
+            A306_ZoneReplacement_By(ref v) = c.Copy(A306_ZoneReplacement_By(ref v));
             return v;
         }
         [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_freeFromExileUsed")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>> A0_Game_freeFromExileUsed(global::Arcanum.Engine.Game o);
@@ -1022,263 +1055,275 @@ public sealed partial class Game
         [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_lastExiledForCost")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A34_Game_lastExiledForCost(global::Arcanum.Engine.Game o);
         [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_lastTappedForCost")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A35_Game_lastTappedForCost(global::Arcanum.Engine.Game o);
         [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_miracleCost")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Mana.ManaCost> A36_Game_miracleCost(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_castFree")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.CardId> A37_Game_castFree(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_castFreeExtra")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Abilities.ExtraCost> A38_Game_castFreeExtra(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_hasteAndSacrificeCasts")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.CardId> A39_Game_hasteAndSacrificeCasts(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_triggeredFound")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.CardId> A40_Game_triggeredFound(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_spellsOnStack")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::Arcanum.Engine.State.SpellOnStack> A41_Game_spellsOnStack(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_pendingTriggers")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Game.PendingTrigger> A42_Game_pendingTriggers(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_lookBack")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A43_Game_lookBack(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_batchTriggered")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::Arcanum.Engine.Core.PlayerId?>> A44_Game_batchTriggered(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_enteringTogether")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A45_Game_enteringTogether(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_combatDamageDealt")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.ValueTuple<global::System.Int32, global::Arcanum.Engine.Core.PlayerId?>> A46_Game_combatDamageDealt(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_hurtThisStep")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A47_Game_hurtThisStep(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_combatDamagersThisStep")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.PlayerId, global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>>> A48_Game_combatDamagersThisStep(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_extraCombatsAfterMainOnly")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedTrigger> A49_Game_extraCombatsAfterMainOnly(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_insertedCombatTriggers")] private static extern ref global::System.Collections.Generic.Queue<global::Arcanum.Engine.State.DelayedTrigger> A50_Game_insertedCombatTriggers(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_linkedReturnToHand")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.CardId> A51_Game_linkedReturnToHand(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_movePlans")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.ValueTuple<global::Arcanum.Engine.State.Zone, global::Arcanum.Engine.Game.MovePlan>> A52_Game_movePlans(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_pendingReadAhead")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Int32> A53_Game_pendingReadAhead(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_pendingCopies")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::Arcanum.Engine.Cards.CardDefinition> A54_Game_pendingCopies(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_pendingCopyOrigins")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A55_Game_pendingCopyOrigins(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_deferredEnters")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Boolean>> A56_Game_deferredEnters(global::Arcanum.Engine.Game o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Attackers>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.CardId> A57_AttackRequest_Attackers(global::Arcanum.Engine.Players.AttackRequest o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Defenders>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.PlayerId> A58_AttackRequest_Defenders(global::Arcanum.Engine.Players.AttackRequest o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Planeswalkers>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Players.AttackablePlaneswalker> A59_AttackRequest_Planeswalkers(global::Arcanum.Engine.Players.AttackRequest o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Forbidden>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Players.AttackForbidden> A60_AttackRequest_Forbidden(global::Arcanum.Engine.Players.AttackRequest o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CantAttackAlone>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.CardId> A61_AttackRequest_CantAttackAlone(global::Arcanum.Engine.Players.AttackRequest o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<OneAttackerPlaneswalkers>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.CardId> A62_AttackRequest_OneAttackerPlaneswalkers(global::Arcanum.Engine.Players.AttackRequest o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Requirements>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Players.AttackRequirement> A63_AttackRequest_Requirements(global::Arcanum.Engine.Players.AttackRequest o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Taxed>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.PlayerId> A64_AttackRequest_Taxed(global::Arcanum.Engine.Players.AttackRequest o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Players>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.State.Player> A65_GameState_Players(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Cards>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.State.Card> A66_GameState_Cards(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Battlefield>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A67_GameState_Battlefield(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Stack>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.StackItem> A68_GameState_Stack(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<UntilEndOfTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.UntilEndOfTurnEffect> A69_GameState_UntilEndOfTurn(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<LastingEffects>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.UntilEndOfTurnEffect> A70_GameState_LastingEffects(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExtraTurns>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId> A71_GameState_ExtraTurns(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ControlEffects>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.ControlEffect> A72_GameState_ControlEffects(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<LastTurnOf>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.PlayerId, global::System.Int32> A73_GameState_LastTurnOf(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<LinkedExiles>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.LinkedExile> A74_GameState_LinkedExiles(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AtNextEndStep>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedAction> A75_GameState_AtNextEndStep(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PlayableFromExile>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.PlayableFromExile> A76_GameState_PlayableFromExile(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExiledWithPlayRights>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.ExiledWithPlayRight> A77_GameState_ExiledWithPlayRights(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PlayableFromGraveyard>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.PlayableFromExile> A78_GameState_PlayableFromGraveyard(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<FlashbackGranted>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.PlayableFromExile> A79_GameState_FlashbackGranted(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CopyNextInstantOrSorcery>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Int32, global::System.Boolean>> A80_GameState_CopyNextInstantOrSorcery(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DamageDoubledAgainst>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.CardId>> A81_GameState_DamageDoubledAgainst(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CrewedThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.CardId, global::System.Int32>> A82_GameState_CrewedThisTurn(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<TargetedThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A83_GameState_TargetedThisTurn(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AttackersThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>> A84_GameState_AttackersThisTurn(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<FinalityOnEnter>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A85_GameState_FinalityOnEnter(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SunburstOnEnter>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A86_GameState_SunburstOnEnter(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<EntersTappedFromStack>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A87_GameState_EntersTappedFromStack(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<WhenDiesThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32, global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::System.Boolean, global::System.ValueTuple<global::System.Boolean>>> A88_GameState_WhenDiesThisTurn(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<HarmonizeGranted>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>> A89_GameState_HarmonizeGranted(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AttackTaxesUntilNextTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Mana.ManaCost>> A90_GameState_AttackTaxesUntilNextTurn(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CastOnlyFromHand>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId>> A91_GameState_CastOnlyFromHand(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GraveyardCastsUsed>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>> A92_GameState_GraveyardCastsUsed(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<LoreCounterTurns>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>> A93_GameState_LoreCounterTurns(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<NextCreatureSpell>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Boolean, global::System.Int32>> A94_GameState_NextCreatureSpell(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<UnattachWhenControlLost>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::Arcanum.Engine.Core.CardId>> A95_GameState_UnattachWhenControlLost(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Emblems>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A96_GameState_Emblems(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<EmblemsUntilEndOfTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A97_GameState_EmblemsUntilEndOfTurn(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<EmblemsUntilOwnersNextTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A98_GameState_EmblemsUntilOwnersNextTurn(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<EmblemsUntilEndOfOwnersNextTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A99_GameState_EmblemsUntilEndOfOwnersNextTurn(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PlaneswalkerAttackBans>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::System.String, global::System.Int32>> A100_GameState_PlaneswalkerAttackBans(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PendingEnterChoices>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A101_GameState_PendingEnterChoices(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExileIfDies>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A102_GameState_ExileIfDies(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExileIfLeaves>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A103_GameState_ExileIfLeaves(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GraveyardCastRights>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.GraveyardCastRight> A104_GameState_GraveyardCastRights(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CantBlockThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Abilities.ObjectFilter, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A105_GameState_CantBlockThisTurn(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CounterBans>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId?, global::System.Int32, global::Arcanum.Engine.Core.PlayerId?, global::Arcanum.Engine.Core.CardId, global::System.Int32>> A106_GameState_CounterBans(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExileUncastEntering>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Abilities.ObjectFilter, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A107_GameState_ExileUncastEntering(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PhasedOut>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId>> A108_GameState_PhasedOut(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SacrificeAtEndOfCombat>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A109_GameState_SacrificeAtEndOfCombat(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CantSacrificeThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A110_GameState_CantSacrificeThisTurn(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExileInsteadOfGraveyard>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A111_GameState_ExileInsteadOfGraveyard(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<BottomInsteadOfGraveyard>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A112_GameState_BottomInsteadOfGraveyard(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AbilitiesOnEnter>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Abilities.AbilityDefinition>> A113_GameState_AbilitiesOnEnter(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SuspendOnResolution>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Int32> A114_GameState_SuspendOnResolution(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExileWithCounterOnResolution>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::Arcanum.Engine.Abilities.CounterKind> A115_GameState_ExileWithCounterOnResolution(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExileAtEndOfCombat>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A116_GameState_ExileAtEndOfCombat(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SpellsForbiddenFor>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A117_GameState_SpellsForbiddenFor(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<NoncreatureSpellsForbiddenFor>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A118_GameState_NoncreatureSpellsForbiddenFor(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AtNextUpkeep>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedTrigger> A119_GameState_AtNextUpkeep(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AtEndOfCombat>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedTrigger> A120_GameState_AtEndOfCombat(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AtNextCombatThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::System.Int32>> A121_GameState_AtNextCombatThisTurn(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Paradigms>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.ParadigmTrigger> A122_GameState_Paradigms(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AtYourNextMainPhase>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedTrigger> A123_GameState_AtYourNextMainPhase(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<WhenDealsCombatDamageThisCombat>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::System.Int32>> A124_GameState_WhenDealsCombatDamageThisCombat(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<WhenYourCreatureDealsCombatDamageThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::System.Int32>> A125_GameState_WhenYourCreatureDealsCombatDamageThisTurn(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<WhenNextCast>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::Arcanum.Engine.Abilities.ObjectFilter, global::System.Int32>> A126_GameState_WhenNextCast(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AurasAtDeath>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId>> A127_GameState_AurasAtDeath(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ResolvedSpellNames>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String>> A128_GameState_ResolvedSpellNames(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AtNextEndStepTriggers>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedTrigger> A129_GameState_AtNextEndStepTriggers(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AtNextDeclareAttackers>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::Arcanum.Engine.Core.PlayerId>> A130_GameState_AtNextDeclareAttackers(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AtNextEndStepEffects>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Abilities.Effect>, global::Arcanum.Engine.Abilities.Condition, global::System.Int32?>> A131_GameState_AtNextEndStepEffects(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<NextCreatureSpellBonus>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String, global::System.Int32>> A132_GameState_NextCreatureSpellBonus(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExtraCountersOnEnter>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Int32> A133_GameState_ExtraCountersOnEnter(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<HasteAndSacrificeOnEnter>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A134_GameState_HasteAndSacrificeOnEnter(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<TokensCreatedOnTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.PlayerId, global::System.Int32> A135_GameState_TokensCreatedOnTurn(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AtPlayersNextEndStep>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Boolean>> A136_GameState_AtPlayersNextEndStep(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DamagePreventions>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.DamagePrevention> A137_GameState_DamagePreventions(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CombatDamagePrevented>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A138_GameState_CombatDamagePrevented(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Combat>k__BackingField")] private static extern ref global::Arcanum.Engine.State.CombatState A139_GameState_Combat(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CreatureDeathsThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A140_GameState_CreatureDeathsThisTurn(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PendingPlayerControl>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::System.Int64>> A141_GameState_PendingPlayerControl(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<BlocksThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.CardId, global::System.Int32>> A142_GameState_BlocksThisTurn(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AttackPlayerRequirements>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A143_GameState_AttackPlayerRequirements(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AttackPlayerThisCombat>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A144_GameState_AttackPlayerThisCombat(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AttacksThisCombat>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>> A145_GameState_AttacksThisCombat(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<NextCombatRules>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A146_GameState_NextCombatRules(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SkipNextUntap>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId?>> A147_GameState_SkipNextUntap(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Goads>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId>> A148_GameState_Goads(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GoadsForever>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId>> A149_GameState_GoadsForever(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<OpponentsCreaturesMustAttackOthers>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId> A150_GameState_OpponentsCreaturesMustAttackOthers(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CreatureDiesThisTurnTriggers>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::System.Int32>> A151_GameState_CreatureDiesThisTurnTriggers(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PreventionShields>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.PreventionShield> A152_GameState_PreventionShields(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<RedirectShields>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.RedirectShield> A153_GameState_RedirectShields(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DamageTripled>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A154_GameState_DamageTripled(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExiledUntilOpponentIsMonarch>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId>> A155_GameState_ExiledUntilOpponentIsMonarch(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DamageLog>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.DamageRecord> A156_GameState_DamageLog(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CantAttackThisCombat>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Int32>> A157_GameState_CantAttackThisCombat(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AttackPlaneswalkerRequirements>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.AttackPlaneswalkerRequirement> A158_GameState_AttackPlaneswalkerRequirements(global::Arcanum.Engine.State.GameState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Attacks>k__BackingField")] private static extern ref global::Arcanum.Engine.State.AttackList A159_CombatState_Attacks(global::Arcanum.Engine.State.CombatState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Unblockable>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A160_CombatState_Unblockable(global::Arcanum.Engine.State.CombatState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Declared>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A161_CombatState_Declared(global::Arcanum.Engine.State.CombatState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PlayersAttacked>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId>> A162_CombatState_PlayersAttacked(global::Arcanum.Engine.State.CombatState o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Source>k__BackingField")] private static extern ref global::Arcanum.Engine.State.Card A163_DamagePart_Source(global::Arcanum.Engine.Game.DamagePart o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ToCard>k__BackingField")] private static extern ref global::Arcanum.Engine.State.Card A164_DamagePart_ToCard(global::Arcanum.Engine.Game.DamagePart o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Applied>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlySet<global::System.String> A165_DamagePart_Applied(global::Arcanum.Engine.Game.DamagePart o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Report>k__BackingField")] private static extern ref global::Arcanum.Engine.Game.EffectResults A166_DamagePart_Report(global::Arcanum.Engine.Game.DamagePart o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<MeldPartner>k__BackingField")] private static extern ref global::Arcanum.Engine.State.Card A167_Card_MeldPartner(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Beheld>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A168_Card_Beheld(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CombatDamagedPlayers>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A169_Card_CombatDamagedPlayers(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ChosenModes>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.Int32> A170_Card_ChosenModes(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ActivatedEver>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.Int32> A171_Card_ActivatedEver(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<TriggeredEver>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Abilities.TriggeredAbility> A172_Card_TriggeredEver(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SpentManaTypes>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Mana.ManaType> A173_Card_SpentManaTypes(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<KnownTo>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A174_Card_KnownTo(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GrantedWards>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Mana.ManaCost> A175_Card_GrantedWards(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GrantedWardLives>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.Int32> A176_Card_GrantedWardLives(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Counters>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Abilities.CounterKind, global::System.Int32> A177_Card_Counters(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GrantedKeywords>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Cards.Keyword> A178_Card_GrantedKeywords(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<LostKeywords>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Cards.Keyword> A179_Card_LostKeywords(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ActivationsThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.Int32, global::System.Int32> A180_Card_ActivationsThisTurn(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<UnblockableBy>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A181_Card_UnblockableBy(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<BlockRestrictions>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.ObjectFilter> A182_Card_BlockRestrictions(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CantAttackPlayers>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A183_Card_CantAttackPlayers(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CantBlockCreaturesOf>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A184_Card_CantBlockCreaturesOf(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ProtectedFromPlayers>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A185_Card_ProtectedFromPlayers(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AuraColorProtections>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::System.String, global::Arcanum.Engine.Core.CardId>> A186_Card_AuraColorProtections(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<StaticGoaders>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A187_Card_StaticGoaders(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CantAttackPlayersAndPlaneswalkers>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A188_Card_CantAttackPlayersAndPlaneswalkers(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GrantedSubtypes>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.String> A189_Card_GrantedSubtypes(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SubtypesOverride>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.String> A190_Card_SubtypesOverride(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ColorsOverride>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.String> A191_Card_ColorsOverride(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GrantedAbilities>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.AbilityDefinition> A192_Card_GrantedAbilities(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GrantedManaOptions>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Cards.ManaOption> A193_Card_GrantedManaOptions(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<HexproofFromColorsThisTurn>k__BackingField")] private static extern ref global::System.ValueTuple<global::System.Int32, global::System.Collections.Generic.IReadOnlyList<global::System.String>> A194_Card_HexproofFromColorsThisTurn(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ChosenCreatureTypes>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyCollection<global::System.String> A195_Card_ChosenCreatureTypes(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<LastKnownInfo>k__BackingField")] private static extern ref global::Arcanum.Engine.State.LastKnown A196_Card_LastKnownInfo(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_lastKnownByVersion")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.Int32, global::Arcanum.Engine.State.LastKnown> A197_Card_lastKnownByVersion(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ResolvedThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Abilities.AbilityDefinition, global::System.Int32> A198_Card_ResolvedThisTurn(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExileGrantedAbilities>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::System.Int32, global::Arcanum.Engine.Abilities.AbilityDefinition>> A199_Card_ExileGrantedAbilities(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AddedColors>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.String> A200_Card_AddedColors(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CommanderIdentityTypes>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Mana.ManaType> A201_Card_CommanderIdentityTypes(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<OpponentsLandColors>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Mana.ManaType> A202_Card_OpponentsLandColors(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<YourLandTypes>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Mana.ManaType> A203_Card_YourLandTypes(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<InactiveManaOptions>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.Int32> A204_Card_InactiveManaOptions(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ColorsAmongYourPermanents>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Mana.ManaType> A205_Card_ColorsAmongYourPermanents(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ColorsAmongGraveyardLegends>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Mana.ManaType> A206_Card_ColorsAmongGraveyardLegends(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<NotedTypes>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.String> A207_Card_NotedTypes(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DoneThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Abilities.Effect> A208_Card_DoneThisTurn(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CounterPuttersThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A209_Card_CounterPuttersThisTurn(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Convokers>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A210_Card_Convokers(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ActivatedThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.Int32> A211_Card_ActivatedThisTurn(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<TriggeredThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Abilities.AbilityDefinition> A212_Card_TriggeredThisTurn(global::Arcanum.Engine.State.Card o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CounterKinds>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.CounterKind> A213_TriggerInfo_CounterKinds(global::Arcanum.Engine.State.TriggerInfo o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Batch>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A214_TriggerInfo_Batch(global::Arcanum.Engine.State.TriggerInfo o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Found>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.CardId> A215_TriggerInfo_Found(global::Arcanum.Engine.State.TriggerInfo o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Votes>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String>> A216_TriggerInfo_Votes(global::Arcanum.Engine.State.TriggerInfo o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ChosenTargets>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.State.ChosenTarget> A217_SpellOnStack_ChosenTargets(global::Arcanum.Engine.State.SpellOnStack o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Targets>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.State.ChosenTarget> A218_StackItem_Targets(global::Arcanum.Engine.State.StackItem o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Division>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.Int32> A219_StackItem_Division(global::Arcanum.Engine.State.StackItem o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SacrificedForCost>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.CardId> A220_StackItem_SacrificedForCost(global::Arcanum.Engine.State.StackItem o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DiscardedForCost>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.CardId> A221_StackItem_DiscardedForCost(global::Arcanum.Engine.State.StackItem o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExiledForCost>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.CardId> A222_StackItem_ExiledForCost(global::Arcanum.Engine.State.StackItem o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<TappedForCost>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A223_StackItem_TappedForCost(global::Arcanum.Engine.State.StackItem o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Info>k__BackingField")] private static extern ref global::Arcanum.Engine.State.TriggerInfo A224_PendingTrigger_Info(global::Arcanum.Engine.Game.PendingTrigger o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Applied>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Game.ZoneReplacement> A225_MovePlan_Applied(global::Arcanum.Engine.Game.MovePlan o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Library>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A226_Player_Library(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Hand>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A227_Player_Hand(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Graveyard>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A228_Player_Graveyard(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Exile>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A229_Player_Exile(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Command>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A230_Player_Command(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Outside>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A231_Player_Outside(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ManaPool>k__BackingField")] private static extern ref global::Arcanum.Engine.Mana.ManaPool A232_Player_ManaPool(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<InstantLoyaltySubtypes>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.String> A233_Player_InstantLoyaltySubtypes(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SpellsCastThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A234_Player_SpellsCastThisTurn(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SpellManaValuesThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.Int32> A235_Player_SpellManaValuesThisTurn(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SpellTypesThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Cards.CardType> A236_Player_SpellTypesThisTurn(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DrawnThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A237_Player_DrawnThisTurn(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<TokenDoublingsThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.Int32> A238_Player_TokenDoublingsThisTurn(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SacrificedThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A239_Player_SacrificedThisTurn(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PlayersAttackedThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A240_Player_PlayersAttackedThisTurn(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PlayersAttackedDuringLastTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A241_Player_PlayersAttackedDuringLastTurn(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CombatDamageSourcesThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A242_Player_CombatDamageSourcesThisTurn(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CombatDamagedByNames>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.String> A243_Player_CombatDamagedByNames(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<EnteredThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A244_Player_EnteredThisTurn(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<HexproofFromColorsThisTurn>k__BackingField")] private static extern ref global::System.ValueTuple<global::System.Int32, global::System.Collections.Generic.IReadOnlyList<global::System.String>> A245_Player_HexproofFromColorsThisTurn(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CommanderCasts>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.Int32> A246_Player_CommanderCasts(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CommanderDamageTaken>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.Int32> A247_Player_CommanderDamageTaken(global::Arcanum.Engine.State.Player o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ChosenTargets>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.State.ChosenTarget> A248_AbilityOnStack_ChosenTargets(global::Arcanum.Engine.State.AbilityOnStack o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Trigger>k__BackingField")] private static extern ref global::Arcanum.Engine.State.TriggerInfo A249_AbilityOnStack_Trigger(global::Arcanum.Engine.State.AbilityOnStack o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Keywords>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Cards.Keyword> A250_UntilEndOfTurnEffect_Keywords(global::Arcanum.Engine.State.UntilEndOfTurnEffect o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AddSubtypes>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.String> A251_UntilEndOfTurnEffect_AddSubtypes(global::Arcanum.Engine.State.UntilEndOfTurnEffect o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SetSubtypes>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.String> A252_UntilEndOfTurnEffect_SetSubtypes(global::Arcanum.Engine.State.UntilEndOfTurnEffect o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SetColors>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.String> A253_UntilEndOfTurnEffect_SetColors(global::Arcanum.Engine.State.UntilEndOfTurnEffect o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AddColors>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.String> A254_UntilEndOfTurnEffect_AddColors(global::Arcanum.Engine.State.UntilEndOfTurnEffect o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Abilities>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Abilities.AbilityDefinition> A255_UntilEndOfTurnEffect_Abilities(global::Arcanum.Engine.State.UntilEndOfTurnEffect o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<LoseKeywords>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Cards.Keyword> A256_UntilEndOfTurnEffect_LoseKeywords(global::Arcanum.Engine.State.UntilEndOfTurnEffect o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GrantsMana>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Mana.ManaType> A257_UntilEndOfTurnEffect_GrantsMana(global::Arcanum.Engine.State.UntilEndOfTurnEffect o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ProtectionFromPlayers>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.PlayerId> A258_UntilEndOfTurnEffect_ProtectionFromPlayers(global::Arcanum.Engine.State.UntilEndOfTurnEffect o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AnyEver>k__BackingField")] private static extern ref global::System.Boolean A259_AttackList_AnyEver(global::Arcanum.Engine.State.AttackList o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Sacrificed>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A260_EffectResults_Sacrificed(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Milled>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A261_EffectResults_Milled(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DestroyedCards>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A262_EffectResults_DestroyedCards(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Exiled>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A263_EffectResults_Exiled(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Proliferated>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A264_EffectResults_Proliferated(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PutIntoGraveyard>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A265_EffectResults_PutIntoGraveyard(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Created>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A266_EffectResults_Created(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Discarded>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A267_EffectResults_Discarded(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExiledForCost>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A268_EffectResults_ExiledForCost(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<TappedForCost>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A269_EffectResults_TappedForCost(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<HandDiscarders>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId> A270_EffectResults_HandDiscarders(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Found>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A271_EffectResults_Found(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Entered>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A272_EffectResults_Entered(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AttachedCards>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A273_EffectResults_AttachedCards(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PlayersWhoDrew>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId> A274_EffectResults_PlayersWhoDrew(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Surveilled>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A275_EffectResults_Surveilled(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<FoundStats>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.ValueTuple<global::System.Int32, global::System.Int32>> A276_EffectResults_FoundStats(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Returned>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A277_EffectResults_Returned(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Damaged>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A278_EffectResults_Damaged(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Votes>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String>> A279_EffectResults_Votes(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Chosen>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A280_EffectResults_Chosen(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ChosenElsewhere>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A281_EffectResults_ChosenElsewhere(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ControlGained>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A282_EffectResults_ControlGained(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Countered>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A283_EffectResults_Countered(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DamagedPlayers>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId> A284_EffectResults_DamagedPlayers(global::Arcanum.Engine.Game.EffectResults o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Counters>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyDictionary<global::Arcanum.Engine.Abilities.CounterKind, global::System.Int32> A285_LastKnown_Counters(global::Arcanum.Engine.State.LastKnown o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Subtypes>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.String> A286_LastKnown_Subtypes(global::Arcanum.Engine.State.LastKnown o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Abilities>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Abilities.AbilityDefinition> A287_LastKnown_Abilities(global::Arcanum.Engine.State.LastKnown o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Colors>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.String> A288_LastKnown_Colors(global::Arcanum.Engine.State.LastKnown o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Keywords>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlySet<global::Arcanum.Engine.Cards.Keyword> A289_LastKnown_Keywords(global::Arcanum.Engine.State.LastKnown o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_amounts")] private static extern ref global::System.Int32[] A290_ManaPool_amounts(global::Arcanum.Engine.Mana.ManaPool o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_special")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Mana.ManaUnit> A291_ManaPool_special(global::Arcanum.Engine.Mana.ManaPool o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_untilEndOfTurn")] private static extern ref global::System.Int32[] A292_ManaPool_untilEndOfTurn(global::Arcanum.Engine.Mana.ManaPool o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Blockers>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A293_AttackInfo_Blockers(global::Arcanum.Engine.State.AttackInfo o);
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<By>k__BackingField")] private static extern ref global::Arcanum.Engine.State.Card A294_ZoneReplacement_By(ref global::Arcanum.Engine.Game.ZoneReplacement o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_resolvingSpell")] private static extern ref global::Arcanum.Engine.State.SpellOnStack A37_Game_resolvingSpell(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_castFree")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.CardId> A38_Game_castFree(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_castFreeExtra")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Abilities.ExtraCost> A39_Game_castFreeExtra(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_hasteAndSacrificeCasts")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.CardId> A40_Game_hasteAndSacrificeCasts(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_triggeredFound")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.CardId> A41_Game_triggeredFound(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_spellsOnStack")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::Arcanum.Engine.State.SpellOnStack> A42_Game_spellsOnStack(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_pendingTriggers")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Game.PendingTrigger> A43_Game_pendingTriggers(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_lookBack")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A44_Game_lookBack(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_batchTriggered")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::Arcanum.Engine.Core.PlayerId?>> A45_Game_batchTriggered(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_enteringTogether")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A46_Game_enteringTogether(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_combatDamageDealt")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.ValueTuple<global::System.Int32, global::Arcanum.Engine.Core.PlayerId?>> A47_Game_combatDamageDealt(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_hurtThisStep")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A48_Game_hurtThisStep(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_combatDamagersThisStep")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.PlayerId, global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>>> A49_Game_combatDamagersThisStep(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_extraCombatsAfterMainOnly")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedTrigger> A50_Game_extraCombatsAfterMainOnly(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_insertedCombatTriggers")] private static extern ref global::System.Collections.Generic.Queue<global::Arcanum.Engine.State.DelayedTrigger> A51_Game_insertedCombatTriggers(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_linkedReturnToHand")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.CardId> A52_Game_linkedReturnToHand(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_movePlans")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.ValueTuple<global::Arcanum.Engine.State.Zone, global::Arcanum.Engine.Game.MovePlan>> A53_Game_movePlans(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_pendingReadAhead")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Int32> A54_Game_pendingReadAhead(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_pendingCopies")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::Arcanum.Engine.Cards.CardDefinition> A55_Game_pendingCopies(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_pendingCopyOrigins")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A56_Game_pendingCopyOrigins(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_deferredEnters")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Boolean>> A57_Game_deferredEnters(global::Arcanum.Engine.Game o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Attackers>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.CardId> A58_AttackRequest_Attackers(global::Arcanum.Engine.Players.AttackRequest o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Defenders>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.PlayerId> A59_AttackRequest_Defenders(global::Arcanum.Engine.Players.AttackRequest o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Planeswalkers>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Players.AttackablePlaneswalker> A60_AttackRequest_Planeswalkers(global::Arcanum.Engine.Players.AttackRequest o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Forbidden>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Players.AttackForbidden> A61_AttackRequest_Forbidden(global::Arcanum.Engine.Players.AttackRequest o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CantAttackAlone>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.CardId> A62_AttackRequest_CantAttackAlone(global::Arcanum.Engine.Players.AttackRequest o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<OneAttackerPlaneswalkers>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.CardId> A63_AttackRequest_OneAttackerPlaneswalkers(global::Arcanum.Engine.Players.AttackRequest o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Requirements>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Players.AttackRequirement> A64_AttackRequest_Requirements(global::Arcanum.Engine.Players.AttackRequest o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Taxed>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.PlayerId> A65_AttackRequest_Taxed(global::Arcanum.Engine.Players.AttackRequest o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Players>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.State.Player> A66_GameState_Players(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Cards>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.State.Card> A67_GameState_Cards(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Battlefield>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A68_GameState_Battlefield(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Stack>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.StackItem> A69_GameState_Stack(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<UntilEndOfTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.UntilEndOfTurnEffect> A70_GameState_UntilEndOfTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<LastingEffects>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.UntilEndOfTurnEffect> A71_GameState_LastingEffects(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExtraTurns>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId> A72_GameState_ExtraTurns(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ControlEffects>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.ControlEffect> A73_GameState_ControlEffects(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<LastTurnOf>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.PlayerId, global::System.Int32> A74_GameState_LastTurnOf(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<LinkedExiles>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.LinkedExile> A75_GameState_LinkedExiles(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AtNextEndStep>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedAction> A76_GameState_AtNextEndStep(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PlayableFromExile>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.PlayableFromExile> A77_GameState_PlayableFromExile(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExiledWithPlayRights>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.ExiledWithPlayRight> A78_GameState_ExiledWithPlayRights(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PlayableFromGraveyard>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.PlayableFromExile> A79_GameState_PlayableFromGraveyard(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<FlashbackGranted>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.PlayableFromExile> A80_GameState_FlashbackGranted(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CountersPlusOneThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A81_GameState_CountersPlusOneThisTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CopyEachSpellThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A82_GameState_CopyEachSpellThisTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<NoncombatDamageBonusThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>> A83_GameState_NoncombatDamageBonusThisTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AttachedCopies>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.CardId, global::System.Int64>> A84_GameState_AttachedCopies(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CopyNextInstantOrSorcery>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Int32, global::System.Boolean>> A85_GameState_CopyNextInstantOrSorcery(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DamageDoubledAgainst>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.CardId>> A86_GameState_DamageDoubledAgainst(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CrewedThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.CardId, global::System.Int32>> A87_GameState_CrewedThisTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SaddledThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>> A88_GameState_SaddledThisTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Saddled>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>> A89_GameState_Saddled(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<TargetedThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A90_GameState_TargetedThisTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AttackersThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>> A91_GameState_AttackersThisTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<FinalityOnEnter>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A92_GameState_FinalityOnEnter(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SunburstOnEnter>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A93_GameState_SunburstOnEnter(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<EntersTappedFromStack>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A94_GameState_EntersTappedFromStack(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<WhenDiesThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32, global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::System.Boolean, global::System.ValueTuple<global::System.Boolean>>> A95_GameState_WhenDiesThisTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<HarmonizeGranted>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>> A96_GameState_HarmonizeGranted(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AttackTaxesUntilNextTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Mana.ManaCost>> A97_GameState_AttackTaxesUntilNextTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CastOnlyFromHand>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId>> A98_GameState_CastOnlyFromHand(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GraveyardCastsUsed>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>> A99_GameState_GraveyardCastsUsed(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<LibraryTopCastsUsed>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>> A100_GameState_LibraryTopCastsUsed(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<LoreCounterTurns>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>> A101_GameState_LoreCounterTurns(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<NextCreatureSpell>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Boolean, global::System.Int32>> A102_GameState_NextCreatureSpell(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<UnattachWhenControlLost>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::Arcanum.Engine.Core.CardId>> A103_GameState_UnattachWhenControlLost(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Emblems>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A104_GameState_Emblems(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<EmblemsUntilEndOfTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A105_GameState_EmblemsUntilEndOfTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<EmblemsUntilOwnersNextTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A106_GameState_EmblemsUntilOwnersNextTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<EmblemsUntilEndOfOwnersNextTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A107_GameState_EmblemsUntilEndOfOwnersNextTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PlaneswalkerAttackBans>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::System.String, global::System.Int32>> A108_GameState_PlaneswalkerAttackBans(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PendingEnterChoices>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A109_GameState_PendingEnterChoices(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExileIfDies>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A110_GameState_ExileIfDies(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExileIfLeaves>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A111_GameState_ExileIfLeaves(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GraveyardCastRights>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.GraveyardCastRight> A112_GameState_GraveyardCastRights(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CantBlockThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Abilities.ObjectFilter, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A113_GameState_CantBlockThisTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CounterBans>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId?, global::System.Int32, global::Arcanum.Engine.Core.PlayerId?, global::Arcanum.Engine.Core.CardId, global::System.Int32>> A114_GameState_CounterBans(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExileUncastEntering>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Abilities.ObjectFilter, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A115_GameState_ExileUncastEntering(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PhasedOut>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId>> A116_GameState_PhasedOut(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SacrificeAtEndOfCombat>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A117_GameState_SacrificeAtEndOfCombat(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CantSacrificeThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A118_GameState_CantSacrificeThisTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExileInsteadOfGraveyard>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A119_GameState_ExileInsteadOfGraveyard(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<BottomInsteadOfGraveyard>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A120_GameState_BottomInsteadOfGraveyard(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AbilitiesOnEnter>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Abilities.AbilityDefinition>> A121_GameState_AbilitiesOnEnter(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SuspendOnResolution>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Int32> A122_GameState_SuspendOnResolution(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExileWithCounterOnResolution>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::Arcanum.Engine.Abilities.CounterKind> A123_GameState_ExileWithCounterOnResolution(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PlotOnResolution>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A124_GameState_PlotOnResolution(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExileAtEndOfCombat>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A125_GameState_ExileAtEndOfCombat(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SpellsForbiddenFor>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A126_GameState_SpellsForbiddenFor(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<NoncreatureSpellsForbiddenFor>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A127_GameState_NoncreatureSpellsForbiddenFor(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AtNextUpkeep>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedTrigger> A128_GameState_AtNextUpkeep(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AtEndOfCombat>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedTrigger> A129_GameState_AtEndOfCombat(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AtNextCombatThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::System.Int32>> A130_GameState_AtNextCombatThisTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Paradigms>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.ParadigmTrigger> A131_GameState_Paradigms(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AtYourNextMainPhase>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedTrigger> A132_GameState_AtYourNextMainPhase(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<WhenDealsCombatDamageThisCombat>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::System.Int32>> A133_GameState_WhenDealsCombatDamageThisCombat(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<WhenYourCreatureDealsCombatDamageThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::System.Int32>> A134_GameState_WhenYourCreatureDealsCombatDamageThisTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<WhenNextCast>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::Arcanum.Engine.Abilities.ObjectFilter, global::System.Int32>> A135_GameState_WhenNextCast(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AurasAtDeath>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId>> A136_GameState_AurasAtDeath(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ResolvedSpellNames>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String>> A137_GameState_ResolvedSpellNames(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AtNextEndStepTriggers>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.DelayedTrigger> A138_GameState_AtNextEndStepTriggers(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AtNextDeclareAttackers>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::Arcanum.Engine.Core.PlayerId>> A139_GameState_AtNextDeclareAttackers(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AtNextEndStepEffects>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Abilities.Effect>, global::Arcanum.Engine.Abilities.Condition, global::System.Int32?>> A140_GameState_AtNextEndStepEffects(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<NextCreatureSpellBonus>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String, global::System.Int32>> A141_GameState_NextCreatureSpellBonus(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExtraCountersOnEnter>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>, global::System.Int32> A142_GameState_ExtraCountersOnEnter(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<HasteAndSacrificeOnEnter>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A143_GameState_HasteAndSacrificeOnEnter(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<TokensCreatedOnTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.PlayerId, global::System.Int32> A144_GameState_TokensCreatedOnTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AtPlayersNextEndStep>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.State.DelayedTrigger, global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Boolean>> A145_GameState_AtPlayersNextEndStep(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DamagePreventions>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.DamagePrevention> A146_GameState_DamagePreventions(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CombatDamagePrevented>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A147_GameState_CombatDamagePrevented(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Combat>k__BackingField")] private static extern ref global::Arcanum.Engine.State.CombatState A148_GameState_Combat(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CreatureDeathsThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A149_GameState_CreatureDeathsThisTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PendingPlayerControl>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::System.Int64>> A150_GameState_PendingPlayerControl(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<BlocksThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.CardId, global::System.Int32>> A151_GameState_BlocksThisTurn(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AttackPlayerRequirements>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A152_GameState_AttackPlayerRequirements(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AttackPlayerThisCombat>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A153_GameState_AttackPlayerThisCombat(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AttacksThisCombat>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::System.Int32>> A154_GameState_AttacksThisCombat(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<NextCombatRules>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A155_GameState_NextCombatRules(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SkipNextUntap>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId?>> A156_GameState_SkipNextUntap(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Goads>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId>> A157_GameState_Goads(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GoadsForever>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId>> A158_GameState_GoadsForever(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<OpponentsCreaturesMustAttackOthers>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId> A159_GameState_OpponentsCreaturesMustAttackOthers(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CreatureDiesThisTurnTriggers>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::System.Int32>> A160_GameState_CreatureDiesThisTurnTriggers(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CombatDamageThisTurnTriggers>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Abilities.TriggeredAbility, global::System.Int32, global::Arcanum.Engine.Core.PlayerId?>> A161_GameState_CombatDamageThisTurnTriggers(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PreventionShields>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.PreventionShield> A162_GameState_PreventionShields(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<RedirectShields>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.RedirectShield> A163_GameState_RedirectShields(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DamageTripled>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.Int32>> A164_GameState_DamageTripled(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExiledUntilOpponentIsMonarch>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32, global::Arcanum.Engine.Core.PlayerId>> A165_GameState_ExiledUntilOpponentIsMonarch(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DamageLog>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.DamageRecord> A166_GameState_DamageLog(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CantAttackThisCombat>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId, global::System.Int32, global::System.Int32>> A167_GameState_CantAttackThisCombat(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AttackPlaneswalkerRequirements>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.AttackPlaneswalkerRequirement> A168_GameState_AttackPlaneswalkerRequirements(global::Arcanum.Engine.State.GameState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ChosenTargets>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.State.ChosenTarget> A169_SpellOnStack_ChosenTargets(global::Arcanum.Engine.State.SpellOnStack o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Targets>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.State.ChosenTarget> A170_StackItem_Targets(global::Arcanum.Engine.State.StackItem o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Division>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.Int32> A171_StackItem_Division(global::Arcanum.Engine.State.StackItem o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SacrificedForCost>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.CardId> A172_StackItem_SacrificedForCost(global::Arcanum.Engine.State.StackItem o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DiscardedForCost>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.CardId> A173_StackItem_DiscardedForCost(global::Arcanum.Engine.State.StackItem o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExiledForCost>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.CardId> A174_StackItem_ExiledForCost(global::Arcanum.Engine.State.StackItem o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<TappedForCost>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A175_StackItem_TappedForCost(global::Arcanum.Engine.State.StackItem o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Attacks>k__BackingField")] private static extern ref global::Arcanum.Engine.State.AttackList A176_CombatState_Attacks(global::Arcanum.Engine.State.CombatState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Unblockable>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A177_CombatState_Unblockable(global::Arcanum.Engine.State.CombatState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Declared>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A178_CombatState_Declared(global::Arcanum.Engine.State.CombatState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PlayersAttacked>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::Arcanum.Engine.Core.PlayerId>> A179_CombatState_PlayersAttacked(global::Arcanum.Engine.State.CombatState o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Source>k__BackingField")] private static extern ref global::Arcanum.Engine.State.Card A180_DamagePart_Source(global::Arcanum.Engine.Game.DamagePart o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ToCard>k__BackingField")] private static extern ref global::Arcanum.Engine.State.Card A181_DamagePart_ToCard(global::Arcanum.Engine.Game.DamagePart o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Applied>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlySet<global::System.String> A182_DamagePart_Applied(global::Arcanum.Engine.Game.DamagePart o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Report>k__BackingField")] private static extern ref global::Arcanum.Engine.Game.EffectResults A183_DamagePart_Report(global::Arcanum.Engine.Game.DamagePart o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<MeldPartner>k__BackingField")] private static extern ref global::Arcanum.Engine.State.Card A184_Card_MeldPartner(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Beheld>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A185_Card_Beheld(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CombatDamagedPlayers>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A186_Card_CombatDamagedPlayers(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ChosenModes>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.Int32> A187_Card_ChosenModes(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ActivatedEver>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.Int32> A188_Card_ActivatedEver(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<TriggeredEver>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Abilities.TriggeredAbility> A189_Card_TriggeredEver(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SpentManaTypes>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Mana.ManaType> A190_Card_SpentManaTypes(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<KnownTo>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A191_Card_KnownTo(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GrantedWards>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Mana.ManaCost> A192_Card_GrantedWards(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GrantedWardLives>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.Int32> A193_Card_GrantedWardLives(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Counters>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Abilities.CounterKind, global::System.Int32> A194_Card_Counters(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GrantedKeywords>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Cards.Keyword> A195_Card_GrantedKeywords(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<LostKeywords>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Cards.Keyword> A196_Card_LostKeywords(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ActivationsThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.Int32, global::System.Int32> A197_Card_ActivationsThisTurn(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<UnblockableBy>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A198_Card_UnblockableBy(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<BlockRestrictions>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.ObjectFilter> A199_Card_BlockRestrictions(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CantAttackPlayers>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A200_Card_CantAttackPlayers(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CantBlockCreaturesOf>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A201_Card_CantBlockCreaturesOf(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ProtectedFromPlayers>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A202_Card_ProtectedFromPlayers(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AuraColorProtections>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::System.String, global::Arcanum.Engine.Core.CardId>> A203_Card_AuraColorProtections(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<StaticGoaders>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A204_Card_StaticGoaders(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CantAttackPlayersAndPlaneswalkers>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A205_Card_CantAttackPlayersAndPlaneswalkers(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GrantedSubtypes>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.String> A206_Card_GrantedSubtypes(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SubtypesOverride>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.String> A207_Card_SubtypesOverride(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ColorsOverride>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.String> A208_Card_ColorsOverride(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GrantedAbilities>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.AbilityDefinition> A209_Card_GrantedAbilities(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GrantedManaOptions>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Cards.ManaOption> A210_Card_GrantedManaOptions(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<HexproofFromColorsThisTurn>k__BackingField")] private static extern ref global::System.ValueTuple<global::System.Int32, global::System.Collections.Generic.IReadOnlyList<global::System.String>> A211_Card_HexproofFromColorsThisTurn(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ChosenCreatureTypes>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyCollection<global::System.String> A212_Card_ChosenCreatureTypes(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<LastKnownInfo>k__BackingField")] private static extern ref global::Arcanum.Engine.State.LastKnown A213_Card_LastKnownInfo(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_lastKnownByVersion")] private static extern ref global::System.Collections.Generic.Dictionary<global::System.Int32, global::Arcanum.Engine.State.LastKnown> A214_Card_lastKnownByVersion(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ResolvedThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Abilities.AbilityDefinition, global::System.Int32> A215_Card_ResolvedThisTurn(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExileGrantedAbilities>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::System.Int32, global::Arcanum.Engine.Abilities.AbilityDefinition>> A216_Card_ExileGrantedAbilities(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AddedColors>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.String> A217_Card_AddedColors(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CommanderIdentityTypes>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Mana.ManaType> A218_Card_CommanderIdentityTypes(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<OpponentsLandColors>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Mana.ManaType> A219_Card_OpponentsLandColors(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<YourLandTypes>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Mana.ManaType> A220_Card_YourLandTypes(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<InactiveManaOptions>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.Int32> A221_Card_InactiveManaOptions(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ColorsAmongYourPermanents>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Mana.ManaType> A222_Card_ColorsAmongYourPermanents(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ColorsAmongGraveyardLegends>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Mana.ManaType> A223_Card_ColorsAmongGraveyardLegends(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<NotedTypes>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.String> A224_Card_NotedTypes(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DoneThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Abilities.Effect> A225_Card_DoneThisTurn(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CounterPuttersThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A226_Card_CounterPuttersThisTurn(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Convokers>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A227_Card_Convokers(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ActivatedThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.Int32> A228_Card_ActivatedThisTurn(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<TriggeredThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Abilities.AbilityDefinition> A229_Card_TriggeredThisTurn(global::Arcanum.Engine.State.Card o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CounterKinds>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Abilities.CounterKind> A230_TriggerInfo_CounterKinds(global::Arcanum.Engine.State.TriggerInfo o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Batch>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A231_TriggerInfo_Batch(global::Arcanum.Engine.State.TriggerInfo o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Found>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.CardId> A232_TriggerInfo_Found(global::Arcanum.Engine.State.TriggerInfo o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Votes>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String>> A233_TriggerInfo_Votes(global::Arcanum.Engine.State.TriggerInfo o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Info>k__BackingField")] private static extern ref global::Arcanum.Engine.State.TriggerInfo A234_PendingTrigger_Info(global::Arcanum.Engine.Game.PendingTrigger o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Applied>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Game.ZoneReplacement> A235_MovePlan_Applied(global::Arcanum.Engine.Game.MovePlan o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Library>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A236_Player_Library(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Hand>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A237_Player_Hand(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Graveyard>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A238_Player_Graveyard(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Exile>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A239_Player_Exile(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Command>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A240_Player_Command(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Outside>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A241_Player_Outside(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ManaPool>k__BackingField")] private static extern ref global::Arcanum.Engine.Mana.ManaPool A242_Player_ManaPool(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<InstantLoyaltySubtypes>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.String> A243_Player_InstantLoyaltySubtypes(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SpellsCastThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A244_Player_SpellsCastThisTurn(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SpellManaValuesThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.Int32> A245_Player_SpellManaValuesThisTurn(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SpellTypesThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Cards.CardType> A246_Player_SpellTypesThisTurn(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DrawnThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A247_Player_DrawnThisTurn(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<TokenDoublingsThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.Int32> A248_Player_TokenDoublingsThisTurn(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SacrificedThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A249_Player_SacrificedThisTurn(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PlayersAttackedThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A250_Player_PlayersAttackedThisTurn(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PlayersAttackedDuringLastTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A251_Player_PlayersAttackedDuringLastTurn(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CombatDamageSourcesThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A252_Player_CombatDamageSourcesThisTurn(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SpellCostReductionsThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.State.SpellCostReductionThisTurn> A253_Player_SpellCostReductionsThisTurn(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CombatDamagedByNames>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::System.String> A254_Player_CombatDamagedByNames(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<EnteredThisTurn>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A255_Player_EnteredThisTurn(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<HexproofFromColorsThisTurn>k__BackingField")] private static extern ref global::System.ValueTuple<global::System.Int32, global::System.Collections.Generic.IReadOnlyList<global::System.String>> A256_Player_HexproofFromColorsThisTurn(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CommanderCasts>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.Int32> A257_Player_CommanderCasts(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<CommanderDamageTaken>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.Int32> A258_Player_CommanderDamageTaken(global::Arcanum.Engine.State.Player o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ChosenTargets>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.State.ChosenTarget> A259_AbilityOnStack_ChosenTargets(global::Arcanum.Engine.State.AbilityOnStack o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Trigger>k__BackingField")] private static extern ref global::Arcanum.Engine.State.TriggerInfo A260_AbilityOnStack_Trigger(global::Arcanum.Engine.State.AbilityOnStack o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Keywords>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Cards.Keyword> A261_UntilEndOfTurnEffect_Keywords(global::Arcanum.Engine.State.UntilEndOfTurnEffect o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AddSubtypes>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.String> A262_UntilEndOfTurnEffect_AddSubtypes(global::Arcanum.Engine.State.UntilEndOfTurnEffect o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SetSubtypes>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.String> A263_UntilEndOfTurnEffect_SetSubtypes(global::Arcanum.Engine.State.UntilEndOfTurnEffect o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<SetColors>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.String> A264_UntilEndOfTurnEffect_SetColors(global::Arcanum.Engine.State.UntilEndOfTurnEffect o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AddColors>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.String> A265_UntilEndOfTurnEffect_AddColors(global::Arcanum.Engine.State.UntilEndOfTurnEffect o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Abilities>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Abilities.AbilityDefinition> A266_UntilEndOfTurnEffect_Abilities(global::Arcanum.Engine.State.UntilEndOfTurnEffect o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<LoseKeywords>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Cards.Keyword> A267_UntilEndOfTurnEffect_LoseKeywords(global::Arcanum.Engine.State.UntilEndOfTurnEffect o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<GrantsMana>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Mana.ManaType> A268_UntilEndOfTurnEffect_GrantsMana(global::Arcanum.Engine.State.UntilEndOfTurnEffect o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ProtectionFromPlayers>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Core.PlayerId> A269_UntilEndOfTurnEffect_ProtectionFromPlayers(global::Arcanum.Engine.State.UntilEndOfTurnEffect o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AnyEver>k__BackingField")] private static extern ref global::System.Boolean A270_AttackList_AnyEver(global::Arcanum.Engine.State.AttackList o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Sacrificed>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A271_EffectResults_Sacrificed(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Milled>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A272_EffectResults_Milled(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DestroyedCards>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A273_EffectResults_DestroyedCards(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Exiled>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A274_EffectResults_Exiled(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Proliferated>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A275_EffectResults_Proliferated(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PutIntoGraveyard>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A276_EffectResults_PutIntoGraveyard(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Created>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A277_EffectResults_Created(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Discarded>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A278_EffectResults_Discarded(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ExiledForCost>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A279_EffectResults_ExiledForCost(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<TappedForCost>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A280_EffectResults_TappedForCost(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<HandDiscarders>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId> A281_EffectResults_HandDiscarders(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Found>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A282_EffectResults_Found(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Entered>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A283_EffectResults_Entered(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<AttachedCards>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A284_EffectResults_AttachedCards(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<PlayersWhoDrew>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId> A285_EffectResults_PlayersWhoDrew(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Surveilled>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A286_EffectResults_Surveilled(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<FoundStats>k__BackingField")] private static extern ref global::System.Collections.Generic.Dictionary<global::Arcanum.Engine.Core.CardId, global::System.ValueTuple<global::System.Int32, global::System.Int32>> A287_EffectResults_FoundStats(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Returned>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A288_EffectResults_Returned(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ReturnedFromControllers>k__BackingField")] private static extern ref global::System.Collections.Generic.HashSet<global::Arcanum.Engine.Core.PlayerId> A289_EffectResults_ReturnedFromControllers(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Damaged>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A290_EffectResults_Damaged(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Votes>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.PlayerId, global::System.String>> A291_EffectResults_Votes(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Chosen>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A292_EffectResults_Chosen(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ChosenElsewhere>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A293_EffectResults_ChosenElsewhere(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<ControlGained>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A294_EffectResults_ControlGained(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Countered>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::System.ValueTuple<global::Arcanum.Engine.Core.CardId, global::System.Int32>> A295_EffectResults_Countered(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<DamagedPlayers>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.PlayerId> A296_EffectResults_DamagedPlayers(global::Arcanum.Engine.Game.EffectResults o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Counters>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyDictionary<global::Arcanum.Engine.Abilities.CounterKind, global::System.Int32> A297_LastKnown_Counters(global::Arcanum.Engine.State.LastKnown o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Subtypes>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.String> A298_LastKnown_Subtypes(global::Arcanum.Engine.State.LastKnown o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Abilities>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::Arcanum.Engine.Abilities.AbilityDefinition> A299_LastKnown_Abilities(global::Arcanum.Engine.State.LastKnown o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Colors>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlyList<global::System.String> A300_LastKnown_Colors(global::Arcanum.Engine.State.LastKnown o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Keywords>k__BackingField")] private static extern ref global::System.Collections.Generic.IReadOnlySet<global::Arcanum.Engine.Cards.Keyword> A301_LastKnown_Keywords(global::Arcanum.Engine.State.LastKnown o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_amounts")] private static extern ref global::System.Int32[] A302_ManaPool_amounts(global::Arcanum.Engine.Mana.ManaPool o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_special")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Mana.ManaUnit> A303_ManaPool_special(global::Arcanum.Engine.Mana.ManaPool o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_untilEndOfTurn")] private static extern ref global::System.Int32[] A304_ManaPool_untilEndOfTurn(global::Arcanum.Engine.Mana.ManaPool o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Blockers>k__BackingField")] private static extern ref global::System.Collections.Generic.List<global::Arcanum.Engine.Core.CardId> A305_AttackInfo_Blockers(global::Arcanum.Engine.State.AttackInfo o);
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<By>k__BackingField")] private static extern ref global::Arcanum.Engine.State.Card A306_ZoneReplacement_By(ref global::Arcanum.Engine.Game.ZoneReplacement o);
     }
 }

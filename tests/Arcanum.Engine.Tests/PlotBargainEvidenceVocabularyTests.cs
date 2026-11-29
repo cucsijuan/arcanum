@@ -142,6 +142,56 @@ public class PlotBargainEvidenceVocabularyTests
         Assert.Equal(2, damage);
     }
 
+    /// <summary>
+    /// A Treasure chosen as the bargain sacrifice isn't also sacrificed for the spell's mana: the land pays, the Treasure is
+    /// sacrificed for the bargain.
+    /// </summary>
+    [Fact]
+    public async Task ATreasureChosenForBargainIsNotSacrificedForTheSpellsMana()
+    {
+        var spell = Spell("Test Bargain Bolt", "{R}", new TargetSpec(TargetKind.Creature, ControllerFilter.Opponent),
+            new IfThen(new AdditionalCostWasPaid(), new Effect[] { new DealDamage(3, Subject.TargetAt(0)) }, new Effect[] { new DealDamage(2, Subject.TargetAt(0)) })) with
+        {
+            OptionalAdditionalCost = BargainCost(),
+        };
+        var s = Quiet();
+        var bolt = s.InHand(P0, spell);
+        var treasure = s.Add(P0, PredefinedTokens.Treasure);
+        var wall = s.Add(P1, Creature("Test Wall", 1, 3));
+        s.Attacker.Act = (_, legal) => legal.OfType<CastSpell>().FirstOrDefault(c => c.Card == bolt) as PlayerAction ?? PassPriority.Instance;
+        var mountain = s.Add(P0, GenericCards.Mountain);
+        s.Attacker.YesNo = (_, _) => true;
+        await s.RunUntilTurn(2);
+        Assert.Equal(Zone.Graveyard, s.Card(bolt).Zone);
+        Assert.DoesNotContain(treasure, s.Game.State.Battlefield);
+        Assert.DoesNotContain(wall, s.Game.State.Battlefield); // bargained: three damage to a 1/3
+        Assert.Contains(s.Game.Log, e => e is TappedForMana t && t.Source == mountain);
+    }
+
+    /// <summary>
+    /// With a Treasure as the only mana source and the only thing to bargain, the spell can't be both bargained and paid for:
+    /// casting it doesn't fail halfway, and it isn't bargained.
+    /// </summary>
+    [Fact]
+    public async Task ATreasureCantPayBothTheManaAndTheBargain()
+    {
+        var spell = Spell("Test Bargain Bolt", "{R}", new TargetSpec(TargetKind.Creature, ControllerFilter.Opponent),
+            new IfThen(new AdditionalCostWasPaid(), new Effect[] { new DealDamage(3, Subject.TargetAt(0)) }, new Effect[] { new DealDamage(2, Subject.TargetAt(0)) })) with
+        {
+            OptionalAdditionalCost = BargainCost(),
+        };
+        var s = Quiet();
+        var bolt = s.InHand(P0, spell);
+        var treasure = s.Add(P0, PredefinedTokens.Treasure);
+        var wall = s.Add(P1, Creature("Test Wall", 1, 3));
+        s.Attacker.Act = (_, legal) => legal.OfType<CastSpell>().FirstOrDefault(c => c.Card == bolt) as PlayerAction ?? PassPriority.Instance;
+        s.Attacker.YesNo = (_, _) => true;
+        await s.RunUntilTurn(2);
+        Assert.DoesNotContain(treasure, s.Game.State.Battlefield);
+        Assert.Equal(Zone.Graveyard, s.Card(bolt).Zone);
+        Assert.Contains(s.Game.Log, e => e is DamageDealt d && d.TargetCard == wall && d.Amount == 2);
+    }
+
     // ------------------------------------------------------------------ collect evidence (701.59)
 
     [Fact]

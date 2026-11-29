@@ -51,10 +51,16 @@ public sealed partial class Game
         SacrificedMatches sm => ctx.Results.Sacrificed.Select(State.GetCard)
             .Any(c => Matches(sm.Filter with { Controller = ControllerFilter.Any }, c, c.LastKnownInfo?.Controller ?? c.Owner, ctx.Source, ctx.Controller, lastKnown: true)),
         Not { Inner: SacrificedMatches } n => !HoldsIn(n.Inner, ctx),
+        ChosenMatches cm => ctx.Results.Chosen.Select(State.GetCard)
+            .Any(c => Matches(cm.Filter with { Controller = ControllerFilter.Any }, c, c.LastKnownInfo?.Controller ?? c.Owner, ctx.Source, ctx.Controller, lastKnown: true)),
+        Not { Inner: ChosenMatches } n => !HoldsIn(n.Inner, ctx),
+        TargetHasGreatestPower g => ctx.ChosenAt(g.Index)?.Card is { } strongest && State.GetCard(strongest) is { Zone: Zone.Battlefield, IsCreature: true } top
+                                    && State.Battlefield.Select(State.GetCard).All(o => o.Id == strongest || !o.IsCreature || o.Power <= top.Power),
         MoreVotes mv => VotesFor(ctx, mv.Option) is var mine && VotesIn(ctx).Select(v => v.Choice).Distinct().Where(c => c != mv.Option.ToString())
             .All(c => VotesIn(ctx).Count(v => v.Choice == c) < mine) && mine > 0,
         TriggeredPlayerHasMostLife => ctx.Trigger?.Player is { } attacked && State.GetPlayer(attacked).Life >= State.LivingPlayers.Max(p => p.Life),
         TriggeredPlayerIsYou => ctx.Trigger?.Player == ctx.Controller,
+        CreatedHas ch => ctx.Results.Created.Select(State.GetCard).Any(c => c.Zone == Zone.Battlefield && Matches(ch.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller)),
         FoundHas fh => ctx.Results.Found.Select(State.GetCard).Any(c => Matches(fh.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller)),
         TriggeredAbilityCostHasX => ctx.Trigger?.Amount is { } activated && State.Stack.FirstOrDefault(s => s.Id == activated) is AbilityOnStack { Ability: ActivatedAbility withX }
                                     && withX.Cost.Mana?.XCount > 0,
@@ -92,7 +98,7 @@ public sealed partial class Game
         static bool AboutTrigger(Quantity q) => q.Parts?.Any(AboutTrigger) == true || q.Kind is QuantityKind.ManaSpent or QuantityKind.TriggerAmount or QuantityKind.TriggeredPower or QuantityKind.TriggeredToughness or QuantityKind.TriggeredColors or QuantityKind.TriggeredPlayerAttackers or QuantityKind.TriggeredPlayerAttackersAtYou or QuantityKind.TriggeredPlayerHandSize or QuantityKind.SpellsCastBeforeTriggered;
         return condition switch
         {
-            TriggeredAttacksPlayerAlone or TriggeredAttacksPlayer or TriggeredMatches or TriggeredPlayerHasMostLife or TriggeredHadCounters or TriggeredPlayerIsYou or DefenderHasMoreLifeThanAnotherOpponent or TriggeredAbilityCostHasX or FoundHas or TriggeredPlayerFirstLossThisTurn or TriggeredPlayerFirstLossOnTheirTurn or TriggeredCrewedBySource or Evolves or TriggeredPlayerHasMoreLands or AttackersMatchChosenNumber or TriggeredPlayerIsActive or TriggeredBlockedAttackingYourOpponent or BatchHas => HoldsIn(condition, ctx),
+            TriggeredAttacksPlayerAlone or TriggeredAttacksPlayer or TriggeredMatches or TriggeredPlayerHasMostLife or TriggeredHadCounters or TriggeredPlayerIsYou or DefenderHasMoreLifeThanAnotherOpponent or TriggeredAbilityCostHasX or FoundHas or CreatedHas or TriggeredPlayerFirstLossThisTurn or TriggeredPlayerFirstLossOnTheirTurn or TriggeredCrewedBySource or Evolves or TriggeredPlayerHasMoreLands or AttackersMatchChosenNumber or TriggeredPlayerIsActive or TriggeredBlockedAttackingYourOpponent or BatchHas => HoldsIn(condition, ctx),
             QuantityAtLeast qa when AboutTrigger(qa.Quantity) => HoldsIn(condition, ctx),
             IncrementHolds => source.Zone == Zone.Battlefield && source.IsCreature && info?.SpellManaSpent is { } spent && (spent > source.Power || spent > source.Toughness),
             // "When this enters, if X is 5 or more": the X it was cast with (107.3m).
@@ -124,6 +130,7 @@ public sealed partial class Game
                 || Matches(g.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), controller, source, controller)) >= g.AtLeast,
             AttackingCreatures a => (State.Combat?.Attacks.Count(x => State.GetCard(x.Attacker).Controller == controller) ?? 0) >= a.AtLeast,
             YouControl y => State.Battlefield.Select(State.GetCard).Count(c => Matches(y.Filter, c, c.Controller, source, controller)) >= y.AtLeast,
+            AsCastConditionHeld => source is not null && source.AsCastConditionHeld,
             SourceEnteredThisTurn => source is { Zone: Zone.Battlefield } && source.ZoneChangedTurn == State.TurnNumber,
             FaceDownActivityThisTurn => State.GetPlayer(controller).FaceDownEnteredTurn == State.TurnNumber || State.GetPlayer(controller).TurnedFaceUpTurn == State.TurnNumber,
             SourcePowerParity sp => source is not null && (Math.Abs(source.Power) % 2 == 1) == sp.Odd,
@@ -144,9 +151,12 @@ public sealed partial class Game
                                 && Matches(top.Filter with { Controller = ControllerFilter.Any }, State.GetCard(player.Library[0]), controller, source, controller),
             OpponentLostLifeThisTurn => State.OpponentsOf(controller).Any(o => State.GetPlayer(o).LifeLostThisTurn > 0),
             YourTurn => State.ActivePlayer == controller,
+            NoSpellFromHandThisTurn => State.GetPlayer(controller).SpellsCastFromHandThisTurn == 0,
+            CommittedCrimeThisTurn => State.GetPlayer(controller).CrimesThisTurn > 0,
             YouAttackedWithCommanderThisTurn => player.AttackedWithCommanderThisTurn,
             // A source that left the battlefield is judged as it last existed there (rules 603.4, 608.2h).
             SourceUntapped => source is not null && SourceUntappedNow(source),
+            SourceSaddled => source is not null && IsSaddled(source),
             HasEnduringStory => player.HasEnduringStory,
             HasCitysBlessing => player.HasCitysBlessing,
             OpponentHasMostLife => State.OpponentsOf(controller).Select(o => State.GetPlayer(o).Life).DefaultIfEmpty(int.MinValue).Max() >= player.Life,
@@ -253,7 +263,7 @@ public sealed partial class Game
                 .Any(o => od.LastTurn ? o.NoncombatDamageTakenLastTurn > 0 : o.DamageTakenThisTurn > o.CombatDamageTakenThisTurn),
             SourceFrontFaceUp => source is { Zone: Zone.Battlefield, Transformed: false, IsDoubleFaced: true },
             ExertedThisTurn => source is not null && source.ExertedTurn == State.TurnNumber,
-            TriggeredPlayerHasMostLife or TriggeredPlayerIsYou or DefenderHasMoreLifeThanAnotherOpponent or TriggeredAbilityCostHasX or FoundHas or BatchHas or CastThisWay => true, // checked where known
+            TriggeredPlayerHasMostLife or TriggeredPlayerIsYou or DefenderHasMoreLifeThanAnotherOpponent or TriggeredAbilityCostHasX or FoundHas or CreatedHas or BatchHas or CastThisWay => true, // checked where known
             EnteredThisTurn et => player.EnteredThisTurn.Count(e => State.GetCard(e.Card) is var c
                 && (c.Version == e.Version && c.Zone == Zone.Battlefield
                     ? Matches(et.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, source, controller)

@@ -163,6 +163,9 @@ public sealed class Card
     /// <summary>Modes of its abilities already chosen ("choose one that hasn't been chosen").</summary>
     public HashSet<int> ChosenModes { get; } = new();
 
+    /// <summary>Times a mode was chosen for it as the spell it last was (kept after it leaves the stack).</summary>
+    public int ModeChoices { get; set; }
+
     /// <summary>Activated abilities with "Activate only once" already used.</summary>
     public HashSet<int> ActivatedEver { get; } = new();
 
@@ -181,8 +184,14 @@ public sealed class Card
     /// <summary>As a permanent: the spell it was had been cast from a graveyard.</summary>
     public bool EnteredCastFromGraveyard { get; set; }
 
+    /// <summary>As a permanent: the spell it was had been cast from exile.</summary>
+    public bool EnteredCastFromExile { get; set; }
+
     /// <summary>As a spell: the greatest power among creatures its controller controlled as it was cast.</summary>
     public int GreatestPowerAsCast { get; set; }
+
+    /// <summary>Whether its definition's "as you cast this spell" condition held as it was cast.</summary>
+    public bool AsCastConditionHeld { get; set; }
 
     /// <summary>As a spell: cast from exile ("if this spell was cast from exile").</summary>
     public bool CastFromExile { get; set; }
@@ -249,7 +258,9 @@ public sealed class Card
 
     /// <summary>
     /// One more mana of a type it produced whenever this land is tapped for mana, for each tapped permanent saying so ("whenever a player taps
-    /// a land for mana, if this creature is tapped, that player adds one mana of any type that land produced").
+    /// a land for mana, if this creature is tapped, that player adds one mana of any type that land produced"), and whenever this artifact
+    /// token is tapped for mana, for each permanent its controller controls saying so ("whenever you tap an artifact token for mana, add one
+    /// mana of any type that artifact token produced").
     /// </summary>
     internal int ExtraWhileWatchersTapped { get; set; }
 

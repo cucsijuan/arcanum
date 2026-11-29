@@ -428,6 +428,13 @@ public sealed partial class Game
                 continue;
             }
 
+            // "May have it assign its combat damage as though it weren't blocked": all of it to the player or planeswalker it attacks (510.1c).
+            if (attacker.Has(Keyword.MayAssignDamageAsThoughUnblocked) && await ControllerOf(attacker.Controller).ChooseYesNoAsync(ViewFor(attacker.Controller),
+                    new YesNoRequest($"Have {attacker.Name} assign its combat damage as though it weren't blocked?", attacker.Id)))
+            {
+                ToDefender(attacker, attack, power);
+                continue;
+            }
             var blockers = attack.Blockers.Select(State.GetCard).Where(b => b.Zone == Zone.Battlefield).ToList();
             bool trample = attacker.Has(Keyword.Trample);
             if (blockers.Count == 0)
@@ -529,6 +536,22 @@ public sealed partial class Game
         if (power > 0 && trample) return new DamageAssignment(split, power);
         if (power > 0) split[blockers[^1].Id] += power;
         return new DamageAssignment(split);
+    }
+
+    /// <summary>
+    /// A player pays life (rule 119.4). "If you would pay life while your library has at least that many cards in it, exile that many cards from
+    /// the top of your library instead": a replacement of the payment (whether the player can pay is still decided by their life total).
+    /// </summary>
+    private void PayLife(PlayerId playerId, int amount)
+    {
+        if (amount <= 0) return;
+        var player = State.GetPlayer(playerId);
+        if (player.Library.Count >= amount && State.PermanentsControlledBy(playerId).Any(p => p.HasTextAbilities && p.Definition.PayLifeExilesLibraryInstead))
+        {
+            foreach (var id in player.Library.Take(amount).ToList()) MoveCard(id, Zone.Exile);
+            return;
+        }
+        ChangeLife(playerId, -amount);
     }
 
     private void ChangeLife(PlayerId playerId, int delta)

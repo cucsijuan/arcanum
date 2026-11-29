@@ -29,7 +29,7 @@ public sealed partial class Game
                         new YesNoRequest($"{(cu.Extra is { } wardCost ? DescribeCost(wardCost) : "Pay")} {(cu.Mana.ManaValue > 0 ? cu.Mana.ToString() : "")}{(cu.Mana.ManaValue > 0 && cu.Life > 0 ? " and " : "")}{(cu.Life > 0 ? $"{cu.Life} life" : "")} so {State.GetCard(item.SourceCard).Name} isn't countered?", ctx.Source.Id)))
                 {
                     paid = cu.Mana.ManaValue == 0 || await PayManaAsync(payer, item.SourceCard, cu.Mana, null);
-                    if (paid && cu.Life > 0) ChangeLife(item.Controller, -cu.Life);
+                    if (paid && cu.Life > 0) PayLife(item.Controller, cu.Life);
                     if (paid && cu.Extra is { } extraCost) await PayExtraAsync(item.Controller, extraCost, item.SourceCard);
                 }
                 if (paid)
@@ -96,7 +96,7 @@ public sealed partial class Game
                         await MoveCardAsync(card.Id, Zone.Graveyard);
                         ctx.Results.Destroyed++;
                         if (card.Zone == Zone.Graveyard) ctx.Results.DestroyedCards.Add(card.Id);
-                        Emit(new PermanentDestroyed(card.Id));
+                        Emit(new PermanentDestroyed(card.Id, ctx.Controller));
                         if (creature) Emit(new CreatureDied(card.Id));
                     }
                 }
@@ -548,12 +548,14 @@ public sealed partial class Game
             case ExileFromOwnHand eh:
                 foreach (var player in State.ApnapOrder().Where(PlayersFor(eh.Who, ctx).Contains).ToList())
                 {
-                    var hand = State.GetPlayer(player).Hand.ToList();
+                    var hand = State.GetPlayer(player).Hand
+                        .Where(id => eh.Filter is not { } ehf || Matches(ehf with { Controller = ControllerFilter.Any }, State.GetCard(id), player, ctx.Source, ctx.Controller)).ToList();
                     int n = Math.Min(Eval(eh.Count, ctx), hand.Count);
                     if (n == 0) continue;
-                    var picked = await ControllerOf(player).ChooseCardsAsync(ViewFor(player), new CardChoiceRequest($"Exile {n} from your hand", ctx.Source.Id,
-                        hand.Select(id => ViewBuilder.Card(State, id, player)).ToList(), n, n, CardChoicePurpose.Discard));
-                    Require(picked.Count == n && picked.Distinct().Count() == n && picked.All(hand.Contains), "Choose cards from your hand.");
+                    int least = eh.UpTo ? 0 : n;
+                    var picked = await ControllerOf(player).ChooseCardsAsync(ViewFor(player), new CardChoiceRequest(eh.UpTo ? $"Exile up to {n} from your hand" : $"Exile {n} from your hand", ctx.Source.Id,
+                        hand.Select(id => ViewBuilder.Card(State, id, player)).ToList(), least, n, CardChoicePurpose.Discard));
+                    Require(picked.Count >= least && picked.Count <= n && picked.Distinct().Count() == picked.Count && picked.All(hand.Contains), "Choose cards from your hand.");
                     foreach (var id in picked)
                     {
                         await MoveCardAsync(id, Zone.Exile);
@@ -640,7 +642,7 @@ public sealed partial class Game
                 foreach (var card in (gf.EachInYourGraveyard is { } each
                              ? State.GetPlayer(ctx.Controller).Graveyard.Select(State.GetCard).Where(c => Matches(each, c, c.Owner, ctx.Source, ctx.Controller)).ToList()
                              : CardsFor(gf.What, ctx)).Where(c => c.Zone == Zone.Graveyard).ToList())
-                    State.FlashbackGranted.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, State.TurnNumber));
+                    State.FlashbackGranted.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, State.TurnNumber) { AltCost = gf.Cost });
                 break;
             case PlayableFromGraveyardThisTurn pg:
             {
@@ -663,7 +665,7 @@ public sealed partial class Game
                     bool stats = !b.PowerOnlyIfCreature || card.IsCreature;
                     var becomes = new UntilEndOfTurnEffect(card.Id, card.Version, 0, 0, b.Keywords ?? (IReadOnlyList<Keyword>)Array.Empty<Keyword>())
                     {
-                        AddTypes = b.AddTypes, SetPower = stats ? power : null, SetToughness = stats ? toughness : null, UntilTurnOf = b.UntilYourNextTurn ? ctx.Controller : null, AddSubtypes = b.AddSubtypes, SetSubtypes = b.SetSubtypes, SetColors = b.SetColors, AddColors = b.AddColors,
+                        AddTypes = b.AddTypes, SetName = b.SetName, AddSupertypes = b.AddSupertypes, SetPower = stats ? power : null, SetToughness = stats ? toughness : null, UntilTurnOf = b.UntilYourNextTurn ? ctx.Controller : null, AddSubtypes = b.AddSubtypes, SetSubtypes = b.SetSubtypes, SetColors = b.SetColors, AddColors = b.AddColors,
                         SetPowerFrom = b.Continuous ? b.PowerFrom : null, SetToughnessFrom = b.Continuous ? b.ToughnessFrom : null,
                         Abilities = b.Abilities?.Select(a => BindGranter(a, ctx.Controller)).ToList(),
                         WhileSource = b.WhileSourceRemains ? (ctx.Source.Id, ctx.Source.Version) : null,
@@ -757,7 +759,23 @@ public sealed partial class Game
                     .Concat(PlayersFor(dp.To, ctx).Select(p => new DamagePart(biter, null, p, power, false))).ToList());
                 break;
             }
+            case AurasOntoCreated:
+                foreach (var host in ctx.Results.Created.Select(State.GetCard).Where(h => h.Zone == Zone.Battlefield).ToList())
+                {
+                    var player = State.GetPlayer(ctx.Controller);
+                    var options = player.Hand.Concat(player.Graveyard).Select(State.GetCard)
+                        .Where(a => a.Definition.Subtypes.Contains("Aura") && a.Definition.EnchantTarget is { } enchant && AuraHosts(a, a.Definition, enchant, ctx.Controller).Contains(host.Id))
+                        .ToList();
+                    if (options.Count == 0) continue;
+                    var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
+                        $"You may put an Aura card from your hand or graveyard onto the battlefield attached to {host.Name}", ctx.Source.Id,
+                        options.Select(a => ViewBuilder.Card(State, a.Id, ctx.Controller, reveal: true)).ToList(), 0, 1, CardChoicePurpose.ToBattlefield));
+                    Require(pick.Count <= 1 && pick.All(id => options.Any(a => a.Id == id)), "Choose one of the Aura cards.");
+                    if (pick.Count == 1) await MoveCardAsync(pick[0], Zone.Battlefield, controller: ctx.Controller, attachTo: host.Id);
+                }
+                break;
             case ReanimateAll ra:
+                _aurasEnchantCreaturesOnly = ra.AurasEnchantCreaturesOnly;
                 BeginEnteringTogether();
                 foreach (var player in PlayersFor(ra.Who, ctx).ToList())
                     foreach (var card in State.GetPlayer(player).Graveyard.Select(State.GetCard)
@@ -769,6 +787,7 @@ public sealed partial class Game
                         if (ra.As is { } becomes && card.Zone == Zone.Battlefield) BecomeAsItEnters(card, becomes, ctx);
                     }
                 EndEnteringTogether();
+                _aurasEnchantCreaturesOnly = false;
                 break;
             case BounceAll ba:
             {
@@ -902,6 +921,9 @@ public sealed partial class Game
                 if (g.WhileSourceRemains && !SourceOnBattlefield(ctx)) break;
                 PlayerId? whileMonarch = g.WhileTriggeredPlayerIsMonarch ? ctx.Trigger?.Player : null;
                 if (g.WhileTriggeredPlayerIsMonarch && (whileMonarch is null || State.Monarch != whileMonarch)) break; // already over
+                var whileAttached = g.WhileTriggeringAttachmentAttached ? ctx.Trigger?.Attachment : null;
+                if (g.WhileTriggeringAttachmentAttached && (whileAttached is not { } aura || State.GetCard(aura.Card) is not { Zone: Zone.Battlefield } auraNow
+                    || auraNow.Version != aura.Version || CardsFor(g.What, ctx).All(c => auraNow.AttachedTo != c.Id))) break; // already over
                 long stamp = NewTimestamp();
                 ctx.Results.ControlGained.AddRange(CardsFor(g.What, ctx).Select(c => c.Id));
                 foreach (var card in CardsFor(g.What, ctx).ToList())
@@ -914,6 +936,7 @@ public sealed partial class Game
                         WhileSourceRemainsOnly = g.WhileSourceRemains,
                         WhileMonarch = whileMonarch,
                         WhileCounter = g.WhileCounter,
+                        WhileAttached = whileAttached,
                     });
                 RecomputeContinuousEffects();
             }
@@ -1116,7 +1139,7 @@ public sealed partial class Game
                     await MoveCardAsync(card.Id, Zone.Graveyard);
                     ctx.Results.Destroyed++;
                     if (card.Zone == Zone.Graveyard) ctx.Results.DestroyedCards.Add(card.Id);
-                    Emit(new PermanentDestroyed(card.Id));
+                    Emit(new PermanentDestroyed(card.Id, ctx.Controller));
                     if (creature) Emit(new CreatureDied(card.Id));
                 }
                 EndSimultaneous();
@@ -1136,6 +1159,8 @@ public sealed partial class Game
                     if (x.Linked && card.Zone == Zone.Exile) card.ExiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
                     if (x.PlayableThisTurn && card.Zone == Zone.Exile) State.PlayableFromExile.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, State.TurnNumber));
                     if (x.OwnerMayPlayUntilEndOfTheirNextTurn && card.Zone == Zone.Exile) OwnerMayPlayUntilEndOfTheirNextTurn(card);
+                    if (x.OwnerMayPlay && State.GetCard(card.Id) is { Zone: Zone.Exile } playable)
+                        State.PlayableFromExile.Add(new PlayableFromExile(playable.Id, playable.Version, playable.Owner, int.MaxValue) { MadeOnTurn = State.TurnNumber });
                     if (x.Airbend && card.Zone == Zone.Exile)
                         State.PlayableFromExile.Add(new PlayableFromExile(card.Id, card.Version, card.Owner, int.MaxValue) { AltCost = AirbendCost, CastOnly = true });
                     if (x.CastThisTurnAnyManaExileInstead && card.Zone == Zone.Exile)

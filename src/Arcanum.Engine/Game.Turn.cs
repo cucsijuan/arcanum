@@ -24,6 +24,9 @@ public sealed partial class Game
     /// <summary>Additional end steps still to come after this one, and how many end steps this turn has had ("if it's the first end step of the turn").</summary>
     private int _extraEndSteps, _endStepsThisTurn, _extraUpkeeps, _upkeepsThisTurn;
 
+    /// <summary>"You get that many additional upkeep steps after this phase": inserted once the current phase ends.</summary>
+    private int _upkeepsAfterPhase;
+
     /// <summary>The player whose turn ran last, whose attacks become "during their last turn".</summary>
     private Core.PlayerId? _previousTurnPlayer;
 
@@ -103,6 +106,13 @@ public sealed partial class Game
                 _extraCombatsAfterMainOnly.Clear();
                 _skipCombatDamageSteps = false;
             }
+            // "You get that many additional upkeep steps after this phase" (rule 500.8).
+            if (_upkeepsAfterPhase > 0 && !_endTurnRequested
+                && (_stepIndex + 1 >= _turnOrder.Count || _turnOrder[_stepIndex + 1].GetPhase() != step.GetPhase()))
+            {
+                _turnOrder.InsertRange(_stepIndex + 1, Enumerable.Repeat(Step.Upkeep, _upkeepsAfterPhase));
+                _upkeepsAfterPhase = 0;
+            }
             // "There is an additional end step after this step" (rule 500.8).
             if (step == Step.End && _extraEndSteps > 0 && !_endTurnRequested)
             {
@@ -180,6 +190,7 @@ public sealed partial class Game
             player.MilledThisTurn = 0;
             player.NextSpellUncounterableThisTurn = false;
             player.NextNoncreatureSpellAffinityThisTurn = 0;
+            player.SpellCostReductionsThisTurn.Clear();
             player.CreatureSpellsUncounterableThisTurn = false;
             player.TreasureSpellsThisTurn = 0;
             player.NoLegendRuleThisTurn = false;
@@ -193,6 +204,7 @@ public sealed partial class Game
             player.CombatDamagedByDragonThisTurn = false;
             player.CardLeftGraveyardThisTurn = false;
             player.CardsLeftGraveyardThisTurn = 0;
+            player.CardsPutIntoGraveyardThisTurn = 0;
             player.DescendedThisTurn = false;
             player.CreaturesExiledThisTurn = 0;
             player.PutCounterOnCreatureThisTurn = false;
@@ -208,6 +220,8 @@ public sealed partial class Game
             player.SpellsCastLastTurn = player.SpellsCastThisTurn.Count;
             player.SpellsCastThisTurn.Clear();
             player.NoncreatureSpellsCastThisTurn = 0;
+            player.SpellsCastFromHandThisTurn = 0;
+            player.CrimesThisTurn = 0;
             player.SpellManaValuesThisTurn.Clear();
             player.SpellTypesThisTurn.Clear();
             player.ModifiedCreatureDiedThisTurn = false;
@@ -262,6 +276,7 @@ public sealed partial class Game
         _extraEndSteps = 0;
         _endStepsThisTurn = 0;
         _extraUpkeeps = 0;
+        _upkeepsAfterPhase = 0;
         _upkeepsThisTurn = 0;
         _turnOrder = StepExtensions.TurnOrder.ToList();
         _stepIndex = 0;
@@ -327,7 +342,10 @@ public sealed partial class Game
                             if (permanent.CounterCount(Abilities.CounterKind.Stun) > 0) RemoveCountersFrom(permanent, Abilities.CounterKind.Stun, 1);
                             else Untap(permanent);
                         }
-                foreach (var permanent in State.PermanentsControlledBy(State.ActivePlayer).Where(c => c.Tapped && !(c.Definition.DoesntUntap && c.HasTextAbilities) && !c.Has(Cards.Keyword.DoesntUntap) && !exerted.Contains(c)).ToList())
+                // "Creatures don't untap during their controllers' untap steps" (a permanent on the battlefield says so).
+                bool creaturesStayTapped = State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.CreaturesDontUntap);
+                foreach (var permanent in State.PermanentsControlledBy(State.ActivePlayer).Where(c => c.Tapped && !(c.Definition.DoesntUntap && c.HasTextAbilities) && !c.Has(Cards.Keyword.DoesntUntap)
+                             && !(creaturesStayTapped && c.IsCreature) && !exerted.Contains(c)).ToList())
                 {
                     // A stun counter is removed instead of untapping (rule 122.1d).
                     if (permanent.CounterCount(Abilities.CounterKind.Stun) > 0)
@@ -448,7 +466,11 @@ public sealed partial class Game
                 $"Must discard exactly {excess} distinct cards from hand.");
             foreach (var card in chosen) await DiscardCardAsync(active.Id, card, null); // discarding to hand size is discarding (514.1)
         }
-        // Damage wears off and "until end of turn" effects end at the same time (rule 514.2).
+        // Damage wears off and "until end of turn" effects end at the same time (rule 514.2); so does being saddled (702.171b).
+        State.Saddled.Clear();
+        State.SaddledThisTurn.RemoveAll(s => s.Turn != State.TurnNumber);
+        State.CombatDamageThisTurnTriggers.Clear();
+        State.NoncombatDamageBonusThisTurn.Clear();
         foreach (var permanent in State.Battlefield.Select(State.GetCard))
         {
             if ((permanent.Replaces & Cards.Replacements.DamageNotRemovedInCleanup) == 0) permanent.Damage = 0;

@@ -52,7 +52,7 @@ public sealed partial class Game
     /// <summary>The subject names players (a chosen player, "each opponent"), not objects.</summary>
     private static bool IsPlayerSubject(Subject subject) =>
         subject.Kind is SubjectKind.You or SubjectKind.TriggeredController or SubjectKind.EachOpponent or SubjectKind.EachPlayer or SubjectKind.Target
-            or SubjectKind.TriggeredPlayer or SubjectKind.OtherOpponents or SubjectKind.AttackedBySource
+            or SubjectKind.TriggeredPlayer or SubjectKind.OtherOpponents or SubjectKind.AttackedBySource or SubjectKind.AttackedByTriggered
             or SubjectKind.SourceOwner or SubjectKind.PlayersOtherThanSourceOwner;
 
     private void PutCounters(Card card, CounterKind kind, int count, PlayerId? placedBy = null)
@@ -72,7 +72,7 @@ public sealed partial class Game
         // "Creatures you control can't have -1/-1 counters put on them."
         if (kind == CounterKind.MinusOneMinusOne && card.Zone == Zone.Battlefield && card.IsCreature
             && State.PermanentsControlledBy(card.Controller).Any(p => p.HasTextAbilities && p.Definition.YourCreaturesCantHaveMinusCounters)) return null;
-        int plusOnes = ExtraCounterInstances(card, kind), doublings = CounterDoublings(card, kind, placedBy);
+        int plusOnes = ExtraCounterInstances(card, kind, placedBy), doublings = CounterDoublings(card, kind, placedBy);
         if (plusOnes > 0 && doublings > 0)
         {
             _pendingCounters.Add((card.Id, card.Version, kind, count, placedBy));
@@ -127,7 +127,7 @@ public sealed partial class Game
     /// </summary>
     private async Task<int> OrderedCounterCountAsync(Card card, CounterKind kind, int count, PlayerId? placedBy)
     {
-        int plusOnes = ExtraCounterInstances(card, kind), doublings = CounterDoublings(card, kind, placedBy);
+        int plusOnes = ExtraCounterInstances(card, kind, placedBy), doublings = CounterDoublings(card, kind, placedBy);
         while (plusOnes > 0 || doublings > 0)
         {
             bool plusFirst = doublings == 0 || (plusOnes > 0 && await ControllerOf(card.Controller).ChooseOptionAsync(ViewFor(card.Controller),
@@ -146,7 +146,7 @@ public sealed partial class Game
         // Every counter it enters with is put on at once ("one or more counters" triggers once, learning each kind).
         _counterPlacements++;
         BeginSimultaneous();
-        foreach (var (kind, amount) in placed) Emit(new CountersPlaced(card.Id, kind, amount, card.Controller));
+        foreach (var (kind, amount) in placed) Emit(new CountersPlaced(card.Id, kind, amount, card.Controller) { Total = card.CounterCount(kind) });
         EndSimultaneous();
     }
 
@@ -155,7 +155,7 @@ public sealed partial class Game
         if (kind == CounterKind.Lore && count > 0) State.LoreCounterTurns.Add((card.Id, card.Version, State.TurnNumber));
         card.Counters[kind] = card.CounterCount(kind) + count;
         _counterPlacements++;
-        Emit(new CountersPlaced(card.Id, kind, count, placedBy));
+        Emit(new CountersPlaced(card.Id, kind, count, placedBy) { Total = card.CounterCount(kind) });
     }
 
     /// <summary>Counter placements so far: the kinds a single placement puts on a permanent count as one event for it.</summary>
@@ -167,15 +167,19 @@ public sealed partial class Game
         Instances(card.Controller, Replacements.DoubleCounters) + (placedBy is { } by ? CountersYouPutDoublings(by) : 0)
         + State.PermanentsControlledBy(card.Controller).Count(c => c.HasTextAbilities && c.Definition.DoublesCountersOnYour is { } on
             && Matches(on with { Controller = ControllerFilter.Any }, card, card.Controller, c, card.Controller))
-        + (kind == CounterKind.PlusOnePlusOne && card.IsCreature ? Instances(card.Controller, Replacements.DoubleCreaturePlusOneCounters) : 0);
+        + (kind == CounterKind.PlusOnePlusOne && card.IsCreature ? Instances(card.Controller, Replacements.DoubleCreaturePlusOneCounters)
+            + State.Battlefield.Select(State.GetCard).Count(c => c.HasTextAbilities && c.Definition.DoublesPlusOneCountersOnAnyCreature) : 0);
 
     /// <summary>"If you would put one or more counters on a permanent or player, put twice that many of each of those kinds of counters on that permanent or player instead."</summary>
     private int CountersYouPutDoublings(PlayerId player) =>
         State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.DoublesCountersYouPut);
 
     /// <summary>"That many plus one +1/+1 counters are put on it instead" effects that apply (Armies, Goblins and Orcs you control).</summary>
-    private int ExtraCounterInstances(Card card, CounterKind kind) =>
-        (kind == CounterKind.PlusOnePlusOne && card.IsCreature && (card.HasSubtype("Army") || card.HasSubtype("Goblin") || card.HasSubtype("Orc"))
+    private int ExtraCounterInstances(Card card, CounterKind kind, PlayerId? placedBy = null) =>
+        // "Until end of turn, if you would put one or more +1/+1 counters on a creature you control, put that many plus one … instead."
+        (kind == CounterKind.PlusOnePlusOne && card.IsCreature && (placedBy ?? card.Controller) == card.Controller
+            ? State.CountersPlusOneThisTurn.Count(x => x.Player == card.Controller && x.Turn == State.TurnNumber) : 0)
+        + (kind == CounterKind.PlusOnePlusOne && card.IsCreature && (card.HasSubtype("Army") || card.HasSubtype("Goblin") || card.HasSubtype("Orc"))
             ? Instances(card.Controller, Replacements.ExtraCounterOnArmiesGoblinsOrcs) : 0)
         // "If one or more +1/+1 counters would be put on a creature you control, that many plus one +1/+1 counters are put on it instead."
         + (kind == CounterKind.PlusOnePlusOne && card.IsCreature
@@ -209,6 +213,16 @@ public sealed partial class Game
     private bool Has(PlayerId player, Replacements replacement) =>
         State.PermanentsControlledBy(player).Any(c => (c.Replaces & replacement) != 0)
         || State.Emblems.Select(State.GetCard).Any(e => e.Owner == player && (e.Replaces & replacement) != 0);
+
+    /// <summary>
+    /// "Artifacts and lands enter tapped" (any player's permanent saying so) and "Artifacts and creatures your opponents
+    /// control enter tapped", for a permanent entering under <paramref name="controller"/>'s control.
+    /// </summary>
+    private bool EntersTappedByOtherPermanents(CardId id, PlayerId controller, bool artifact, bool creature, bool land) =>
+        State.Battlefield.Select(State.GetCard).Any(c => c.Id != id && c.HasTextAbilities
+            && ((c.Definition.ArtifactsAndLandsEnterTapped && (artifact || land))
+                || (c.Definition.OpponentsArtifactsAndCreaturesEnterTapped && (artifact || creature)
+                    && State.OpponentsOf(c.Controller).Contains(controller))));
 
     private bool OpponentsCreaturesEnterTapped(PlayerId controller) =>
         State.OpponentsOf(controller).Any(o => Has(o, Replacements.OpponentsCreaturesEnterTapped));

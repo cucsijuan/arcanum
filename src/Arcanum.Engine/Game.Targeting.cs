@@ -118,7 +118,7 @@ public sealed partial class Game
                 // Any card in a graveyard ("nonland" is about the permanents).
                 foreach (var player in State.Players)
                     foreach (var id in player.Graveyard)
-                        yield return Target.Of(id);
+                        if (!GraveyardCardsCantBeTargeted()) yield return Target.Of(id);
                 break; // and permanents below
             case TargetKind.SpellOrAbility:
                 foreach (var item in State.Stack.Where(s => ControllerOk(s.Controller) && (!spec.SingleTargetOnly || s.Targets.Count == 1)))
@@ -136,7 +136,7 @@ public sealed partial class Game
             case TargetKind.GraveyardCard:
                 foreach (var player in State.Players.Where(p => ControllerOk(p.Id)))
                     foreach (var id in player.Graveyard)
-                        if (FilterOk(State.GetCard(id))) yield return Target.Of(id);
+                        if (FilterOk(State.GetCard(id)) && !GraveyardCardsCantBeTargeted()) yield return Target.Of(id);
                 yield break;
             case TargetKind.ExiledCard:
                 foreach (var player in State.Players.Where(p => ControllerOk(p.Id)))
@@ -146,7 +146,7 @@ public sealed partial class Game
             case TargetKind.GraveyardOrExiledCard:
                 foreach (var player in State.Players.Where(p => ControllerOk(p.Id)))
                     foreach (var id in player.Graveyard.Concat(player.Exile))
-                        if (FilterOk(State.GetCard(id))) yield return Target.Of(id);
+                        if (FilterOk(State.GetCard(id)) && !(State.GetCard(id).Zone == Zone.Graveyard && GraveyardCardsCantBeTargeted())) yield return Target.Of(id);
                 yield break;
         }
 
@@ -166,6 +166,10 @@ public sealed partial class Game
             yield return Target.Of(card.Id);
         }
     }
+
+    /// <summary>"Cards in graveyards can't be the targets of spells or abilities" (a permanent on the battlefield says so).</summary>
+    private bool GraveyardCardsCantBeTargeted() =>
+        State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.GraveyardCardsCantBeTargeted);
 
     /// <summary>
     /// Protection (rule 702.16): from everything, or from a color of <paramref name="source"/> (a source that left the
@@ -389,6 +393,7 @@ public sealed partial class Game
             : t.Target.Card is { } c && State.GetCard(c) is var aimed
               && (aimed.Zone is Zone.Battlefield or Zone.Stack ? opponents.Contains(aimed.Controller) : aimed.Zone == Zone.Graveyard && opponents.Contains(aimed.Owner)));
         if (!crime) return;
+        State.GetPlayer(item.Controller).CrimesThisTurn++;
         foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == item.Controller).ToList())
             foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.YouCommitCrime))
                 AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(Player: item.Controller));
@@ -463,7 +468,7 @@ public sealed partial class Game
                 : HasLegalTargets(modes[i].AsAbility() with { TargetRule = modes[i].TargetRule }, player, source))
             .Where(i => !(ability.ModesOncePerObject || ability.ModesOncePerTurn) || !sourceCard.ChosenModes.Contains(i))
             .ToList();
-        int min = ability.UpToModes ? 1 : Math.Min(ability.ModeCount, possible.Count);
+        int min = ability.ZeroModesAllowed ? 0 : ability.UpToModes ? 1 : Math.Min(ability.ModeCount, possible.Count);
         int max = Math.Min(ability.ModeCount, possible.Count);
         if (possible.Count == 0) return null;
         // "You may choose two": choosing none removes the ability from the stack.
@@ -534,6 +539,7 @@ public sealed partial class Game
             Require(answer.Count >= min && answer.Count <= max && answer.Distinct().Count() == answer.Count && answer.All(possible.Contains),
                 $"Choose {min}–{max} of the possible modes.");
             chosen = answer.OrderBy(i => i).ToList();
+            if (chosen.Count == 0) return null; // no mode chosen: the triggered ability is removed from the stack (rule 603.3c)
         }
         if (ability.ModesOncePerObject || ability.ModesOncePerTurn) sourceCard.ChosenModes.UnionWith(chosen);
         return ability.WithModes(chosen);

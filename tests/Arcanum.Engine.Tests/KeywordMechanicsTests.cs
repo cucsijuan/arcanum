@@ -451,4 +451,72 @@ public class KeywordMechanicsTests
         await s.RunUntilTurn();
         Assert.Equal(25, Life(s, P1));
     }
+
+    // ------------------------------------------------------------------ umbra armor (702.89a)
+
+    private static CardDefinition UmbraAura(string name) => new()
+    {
+        Name = name, ManaCost = ManaCost.Parse("{1}"), Types = CardType.Enchantment, Subtypes = new[] { "Aura" },
+        Keywords = new[] { Keywords.DisplayName(Keyword.UmbraArmor) }.ToList(),
+    };
+
+    private static CardDefinition KillSpell => new()
+    {
+        Name = "Kill", ManaCost = ManaCost.Parse("{R}"), Types = CardType.Sorcery,
+        Spell = new SpellAbility { Targets = new[] { new TargetSpec(TargetKind.Creature) }, Effects = new Effect[] { new Destroy(Subject.TargetAt(0)) { CantBeRegenerated = true } } },
+    };
+
+    [Fact]
+    public async Task UmbraArmorDestroysTheAuraInsteadEvenWhenItCantBeRegenerated()
+    {
+        var s = Casting("Kill");
+        s.Lands(P0, 1);
+        var bear = s.Add(P0, Creature("Bear", 2, 2));
+        var umbra = s.Add(P0, UmbraAura("Ward Shroud"));
+        s.Card(umbra).AttachedTo = bear;
+        s.InHand(P0, KillSpell);
+        await s.RunUntilTurn();
+        Assert.Equal(Zone.Battlefield, s.Card(bear).Zone);
+        Assert.Equal(Zone.Graveyard, s.Card(umbra).Zone);
+        Assert.False(s.Card(bear).Tapped); // not regeneration: nothing taps it
+    }
+
+    [Fact]
+    public async Task UmbraArmorRemovesLethalDamage()
+    {
+        var s = Casting("Bolt");
+        s.Lands(P0, 1);
+        var bear = s.Add(P0, Creature("Bear", 2, 2));
+        var umbra = s.Add(P0, UmbraAura("Ward Shroud"));
+        s.Card(umbra).AttachedTo = bear;
+        s.InHand(P0, new CardDefinition
+        {
+            Name = "Bolt", ManaCost = ManaCost.Parse("{R}"), Types = CardType.Instant,
+            Spell = new SpellAbility { Targets = new[] { new TargetSpec(TargetKind.Creature) }, Effects = new Effect[] { new DealDamage(3, Subject.TargetAt(0)) } },
+        });
+        await s.RunUntilTurn();
+        Assert.Equal(Zone.Battlefield, s.Card(bear).Zone);
+        Assert.Equal(0, s.Card(bear).Damage);
+        Assert.Equal(Zone.Graveyard, s.Card(umbra).Zone);
+    }
+
+    [Fact]
+    public async Task WithTwoUmbrasTheControllerChoosesWhichAuraIsDestroyed()
+    {
+        var s = Casting("Kill");
+        s.Lands(P0, 1);
+        var bear = s.Add(P0, Creature("Bear", 2, 2));
+        var first = s.Add(P0, UmbraAura("First Shroud"));
+        var second = s.Add(P0, UmbraAura("Second Shroud"));
+        s.Card(first).AttachedTo = bear;
+        s.Card(second).AttachedTo = bear;
+        string[]? offered = null;
+        s.Attacker.Option = (_, r) => { offered = r.Options.ToArray(); return 1; };
+        s.InHand(P0, KillSpell);
+        await s.RunUntilTurn();
+        Assert.Equal(new[] { "Umbra armor: destroy First Shroud", "Umbra armor: destroy Second Shroud" }, offered);
+        Assert.Equal(Zone.Battlefield, s.Card(bear).Zone);
+        Assert.Equal(Zone.Battlefield, s.Card(first).Zone);
+        Assert.Equal(Zone.Graveyard, s.Card(second).Zone);
+    }
 }

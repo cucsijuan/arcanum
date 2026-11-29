@@ -20,7 +20,7 @@ public sealed partial class Game
     /// <summary>Airbend's cost (rule 701.65a: "for {2} rather than its mana cost").</summary>
     private static readonly ManaCost AirbendCost = ManaCost.Parse("{2}");
 
-    private enum CastingWayKind { ManaCost, Dash, Warp, Alternative, WithoutPaying, PayLife, Overload, Blitz, Foretold, Impending, FaceDown, Escape, Evoke, Harmonize, RuleAlternative, FreeFromExile, LifeOncePerTurn, Bestow, Sneak }
+    private enum CastingWayKind { ManaCost, Dash, Warp, Alternative, WithoutPaying, PayLife, Overload, Blitz, Foretold, Impending, FaceDown, Escape, Evoke, Harmonize, RuleAlternative, FreeFromExile, LifeOncePerTurn, Bestow, Sneak, FreeUpToTimeCounters }
 
     /// <summary>
     /// One way to pay for casting a card: the cost it's cast for (its mana cost, or the flashback or miracle cost it's being
@@ -76,11 +76,25 @@ public sealed partial class Game
         card.Zone == Zone.Graveyard && !card.Definition.NoManaCost && ((card.Is(CardType.Enchantment) && HasRule(card.Owner, ExtraRules.GraveyardEnchantmentsHaveEscape))
             || (!card.Is(CardType.Land) && HasRule(card.Owner, ExtraRules.GraveyardNonlandCardsHaveEscape))) ? card.Definition.ManaCost : null;
 
+    /// <summary>A "once each turn" top-of-library permission already used this turn.</summary>
+    private bool LibraryTopOnceUsed(Card permanent) =>
+        permanent.Definition.LibraryTopPlayOncePerTurn && State.LibraryTopCastsUsed.Contains((permanent.Id, permanent.Version, State.TurnNumber));
+
+    /// <summary>The once-per-turn permission a cast from the top of the library uses: null when another permission lets the card be cast from there.</summary>
+    private Card? OnlyOncePerTurnLibraryTopPermission(Card card, PlayerId caster)
+    {
+        var holders = State.PermanentsControlledBy(caster).Where(p => p.HasTextAbilities && p.Definition.LibraryTopPlay is { } plays && !LibraryTopOnceUsed(p)
+            && (p.Definition.LibraryTopPlayIf is not { } playIf || Holds(playIf, caster, p)) && Matches(plays with { Controller = ControllerFilter.Any }, card, caster, p, caster)).ToList();
+        bool otherPermission = holders.Any(h => !h.Definition.LibraryTopPlayOncePerTurn) || LibraryTopPermissions(caster).Any()
+            || ((Has(caster, Replacements.CreaturesFromLibraryTop) || Has(caster, Replacements.CastCreaturesFromLibraryTop)) && card.Is(CardType.Creature));
+        return otherPermission ? null : holders.FirstOrDefault(h => h.Definition.LibraryTopPlayOncePerTurn);
+    }
+
     /// <summary>The permanent whose "cast spells from the top of your library by [cost]" is the only permission letting the card be cast from there.</summary>
     private Card? LibraryTopCostHolder(Card card, PlayerId caster)
     {
         if (State.GetPlayer(caster).Library.FirstOrDefault() != card.Id) return null;
-        var holders = State.PermanentsControlledBy(caster).Where(p => p.HasTextAbilities && p.Definition.LibraryTopPlay is { } plays
+        var holders = State.PermanentsControlledBy(caster).Where(p => p.HasTextAbilities && p.Definition.LibraryTopPlay is { } plays && !LibraryTopOnceUsed(p)
             && (p.Definition.LibraryTopPlayIf is not { } playIf || Holds(playIf, caster, p)) && Matches(plays with { Controller = ControllerFilter.Any }, card, caster, p, caster)).ToList();
         bool otherPermission = holders.Any(h => h.Definition.LibraryTopExtraCost is null) || LibraryTopPermissions(caster).Any()
             || ((Has(caster, Replacements.CreaturesFromLibraryTop) || Has(caster, Replacements.CastCreaturesFromLibraryTop)) && card.Is(CardType.Creature));
@@ -94,6 +108,11 @@ public sealed partial class Game
     private Card? FreeFromExileSource(PlayerId caster) =>
         State.PermanentsControlledBy(caster).FirstOrDefault(c => c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.FreeFromExileOncePerTurn) != 0
             && !_freeFromExileUsed.Contains((c.Id, c.Version, State.TurnNumber)));
+
+    /// <summary>A permanent of the caster's that still lets them pay {0} for this spell this turn (its mana value is at most its time counters).</summary>
+    private Card? FreeUpToTimeCountersSource(Card card, PlayerId caster) =>
+        State.PermanentsControlledBy(caster).FirstOrDefault(c => c.HasTextAbilities && c.Definition.FreeUpToTimeCountersOncePerTurn
+            && !_freeFromExileUsed.Contains((c.Id, c.Version, State.TurnNumber)) && card.ManaValue <= c.CounterCount(CounterKind.Time));
 
     /// <summary>A permanent of the caster's that still lets them cast this card by paying life equal to its mana value this turn.</summary>
     private Card? LifeOncePerTurnSource(Card card, PlayerId caster) =>
@@ -155,6 +174,10 @@ public sealed partial class Game
                 flashback = flashback.MinusGeneric(Math.Max(0, Eval(reduction, new EffectContext(caster, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))));
             return new() { new(CastingWayKind.ManaCost, flashback) };
         }
+        // Flashback granted with its own cost ("gains flashback {0} until end of turn"): that cost, not the card's mana cost.
+        if (card.Zone == Zone.Graveyard && !State.PlayableFromGraveyard.Any(p => p.Card == card.Id && p.Version == card.Version)
+            && State.FlashbackGranted.LastOrDefault(p => p.Card == card.Id && p.Version == card.Version && p.AltCost is not null) is { AltCost: { } grantedCost })
+            return new() { new(CastingWayKind.ManaCost, grantedCost) };
         var sneaks = SneakCosts(card, caster);
         // "You may cast creature spells from your graveyard using their sneak abilities": only that way, unless something else allows it.
         if (card.Zone == Zone.Graveyard && sneaks.Count > 0 && !GraveyardCastByOtherPermission(card) && OncePerTurnGraveyardPermissions(card, caster).Count == 0
@@ -221,6 +244,9 @@ public sealed partial class Game
         // "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast from exile."
         if (card.Zone == Zone.Exile && FreeFromExileSource(caster) is not null) ways.Add(new(CastingWayKind.FreeFromExile, ManaCost.Zero));
         if (FreeFromHandOrTopSource(card, caster) is not null) ways.Add(new(CastingWayKind.FreeFromExile, ManaCost.Zero));
+        // "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast with mana value X or less, where X is the number
+        // of time counters on this enchantment."
+        if (FreeUpToTimeCountersSource(card, caster) is not null) ways.Add(new(CastingWayKind.FreeUpToTimeCounters, ManaCost.Zero));
         // "Once during each of your turns, you may cast a spell from your hand / an enchantment spell by paying life equal to its mana value."
         if (LifeOncePerTurnSource(card, caster) is not null) ways.Add(new(CastingWayKind.LifeOncePerTurn, ManaCost.Zero, card.ManaValue));
         if (card.Zone == Zone.Hand && Has(caster, Replacements.CastFromHandFree)) ways.Add(new(CastingWayKind.WithoutPaying, ManaCost.Zero));
@@ -269,6 +295,7 @@ public sealed partial class Game
             foreach (var increase in taxer.Abilities.OfType<SpellCostIncrease>())
                 // "Spells your opponents cast cost {1} more": only an opponent of the taxer's controller pays it.
                 if (Matches(increase.Spells with { Controller = ControllerFilter.Any }, card, caster, taxer, taxer.Controller)
+                    && (increase.While is not { } taxWhile || Holds(taxWhile, taxer.Controller, taxer))
                     && (increase.Spells.Controller != ControllerFilter.Opponent || State.OpponentsOf(taxer.Controller).Contains(caster))) cost = cost.PlusGeneric(increase.Amount);
         // "Each spell cast this way costs {1} more": a card only that kind of permission lets its caster play.
         if (card.Zone == Zone.Exile && State.PlayableFromExile.Where(p => p.Card == card.Id && p.Version == card.Version && p.Player == caster).ToList() is { Count: > 0 } exilePerms
@@ -280,7 +307,8 @@ public sealed partial class Game
             for (int extra = targets.Count(t => !t.Target.IsNone) - 1; extra > 0; extra--) cost = cost.Plus(strive);
         int genericBefore = cost.Generic;
         int harmonized = c.HarmonizeTapped is { } tapped ? Math.Max(0, State.GetCard(tapped).Power) : 0;
-        cost = MinusColoredReductions(cost.MinusGeneric(CostReductionFor(card, caster, targets) + (card.Definition.SacrificeAnyNoReduction ? 0 : c.SacrificeAnyCount) + harmonized), card, caster, targets);
+        int ifPaid = card.Definition.SelfCostReduction is { IfAdditionalCostPaid: true } paidReduction && c.AdditionalCostPaid ? paidReduction.Amount : 0;
+        cost = MinusColoredReductions(cost.MinusGeneric(CostReductionFor(card, caster, targets) + ifPaid + (card.Definition.SacrificeAnyNoReduction ? 0 : c.SacrificeAnyCount) + harmonized), card, caster, targets);
         // "Spend only black mana on X": the X part of the generic mana (what reductions left of it) is paid with that type only.
         if (card.Definition.XManaType is { } xType && c.X > 0 && c.Way.Mana.XCount > 0)
         {
@@ -366,12 +394,12 @@ public sealed partial class Game
     /// Whether the caster can pay everything the announcements commit to (601.2g-h): the total mana cost (delve exiling
     /// cards from the graveyard for generic mana), life, conspire and every non-mana cost.
     /// </summary>
-    private bool CanPayCastingCost(Card card, PlayerId caster, CastingChoices c, ManaCost total)
+    private bool CanPayCastingCost(Card card, PlayerId caster, CastingChoices c, ManaCost total, int targetingLife = 0)
     {
         var player = State.GetPlayer(caster);
         var extras = NonManaCastingCosts(card, c);
         if (!extras.All(e => CanPayExtra(caster, e, card.Id))) return false;
-        int life = c.Way.Life + extras.Sum(e => e.PayLife) + (card.Definition.PayXLife ? c.X : 0);
+        int life = c.Way.Life + extras.Sum(e => e.PayLife) + (card.Definition.PayXLife ? c.X : 0) + targetingLife;
         if (life > 0 && (life > player.Life || player.CantLoseLifeNow(State.TurnNumber))) return false; // rule 119.4, 119.8
         int graveyard = player.Graveyard.Count(id => id != card.Id) - extras.Sum(e => e.ExileFromGraveyard);
         if (graveyard < 0) return false;
@@ -440,7 +468,16 @@ public sealed partial class Game
 
     /// <summary>Whether the announcements can be paid for, with the targets chosen (or, before that, the best legal ones).</summary>
     private bool CanPayToCast(Card card, PlayerId caster, CastingChoices c, IReadOnlyList<ChosenTarget>? targets = null) =>
-        CanPayCastingCost(card, caster, c, TotalCastingCost(card, caster, c, targets));
+        CanPayCastingCost(card, caster, c, TotalCastingCost(card, caster, c, targets), TargetingLifeTax(caster, targets));
+
+    /// <summary>
+    /// "Spells your opponents cast that target this creature cost an additional 3 life to cast": the life a spell with these
+    /// targets costs its caster on top (each such permanent targeted counts once).
+    /// </summary>
+    private int TargetingLifeTax(PlayerId caster, IReadOnlyList<ChosenTarget>? targets) =>
+        targets is null ? 0 : targets.Select(t => t.Target.Card).OfType<CardId>().Distinct().Select(State.GetCard)
+            .Where(t => t.Zone == Zone.Battlefield && t.HasTextAbilities && t.Definition.OpponentSpellsTargetingThisCostLife > 0 && State.OpponentsOf(t.Controller).Contains(caster))
+            .Sum(t => t.Definition.OpponentSpellsTargetingThisCostLife);
 
     /// <summary>
     /// The ways the caster could pay for casting the card now with nothing optional announced and X = 0: one for each way
@@ -576,7 +613,9 @@ public sealed partial class Game
            && HasRule(caster, Cards.ExtraRules.YouCantCastPermanentSpells)
         // "Each player can't cast more than one noncreature spell each turn."
         || !card.Is(CardType.Creature) && State.GetPlayer(caster).NoncreatureSpellsCastThisTurn > 0
-           && State.Players.Any(p => HasRule(p.Id, Cards.ExtraRules.EachPlayerOneNoncreatureSpellPerTurn));
+           && State.Players.Any(p => HasRule(p.Id, Cards.ExtraRules.EachPlayerOneNoncreatureSpellPerTurn))
+        // "Each player can't cast more than one spell each turn."
+        || State.GetPlayer(caster).SpellsCastThisTurn.Count > 0 && State.Players.Any(p => HasRule(p.Id, Cards.ExtraRules.EachPlayerOneSpellPerTurn));
 
     /// <summary>"You can't cast this spell during your first, second, or third turns of the game."</summary>
     /// <summary>The permanent letting <paramref name="caster"/> cast this card exiled with it ("as long as …, you may cast the exiled card"), if any.</summary>
@@ -630,9 +669,9 @@ public sealed partial class Game
     {
         var usable = UsableFor(card, isAbility: false, costHasX: card.Definition.ManaCost.XCount > 0);
         var reserved = new HashSet<CardId>();
-        foreach (var extra in new[] { card.Definition.AdditionalCost, c.Option?.Extra })
+        foreach (var extra in NonManaCastingCosts(card, c))
         {
-            if (extra?.Sacrifice is not { } filter) continue;
+            if (extra.Sacrifice is not { } filter) continue;
             var candidates = SacrificeCandidates(caster, filter, card.Id);
             var selfSacrificing = candidates.Where(s => s.Definition.SacrificeForMana).ToList();
             if (candidates.Count - selfSacrificing.Count < extra.SacrificeCount) reserved.UnionWith(selfSacrificing.Select(s => s.Id));

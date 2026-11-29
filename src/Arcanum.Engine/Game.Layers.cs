@@ -13,6 +13,11 @@ namespace Arcanum.Engine;
 public sealed partial class Game
 {
     /// <summary>Mana value; a spell on the stack counts the X chosen for it (rule 202.3e).</summary>
+    /// <summary>The number of times a mode was chosen for this spell (rule 700.2): its modal ability on the stack, or as it was cast.</summary>
+    private int ModeChoicesOf(Card spell) =>
+        State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == spell.Id) is { Ability: { } narrowed }
+            ? narrowed.Effects.Count(x => x is ModeEffects) : spell.ModeChoices;
+
     private int ManaValueOf(Card card)
     {
         int value = card.ManaValue;
@@ -64,6 +69,8 @@ public sealed partial class Game
             var names = obj.PrintedDefinition.SplitHalves?.Select(h => h.Name).ToList() ?? new List<string> { obj.Name };
             if (State.PermanentsControlledBy(sourceController).Any(r => r.HasSubtype("Room") && names.Any(n => HasName(r, n)))) return false;
         }
+        if (filter.NotNamedLikeYourTokens && State.PermanentsControlledBy(sourceController).Any(t => t.Definition.IsToken && t.Id != obj.Id && t.Name == obj.Name)) return false;
+        if (filter.NotNamedLikeYourOtherPermanents && State.PermanentsControlledBy(sourceController).Any(p => p.Id != obj.Id && p.Name == obj.Name)) return false;
         if (filter.NotAttachedToSource && source is not null
             && (source.Zone == Zone.Battlefield || source.LastKnownInfo is null ? source.AttachedTo : source.LastKnownInfo.AttachedTo) == obj.Id) return false;
         if (filter.Supertype != 0 && (supertypes & filter.Supertype) == 0) return false;
@@ -84,10 +91,18 @@ public sealed partial class Game
         if (filter.AttackingYou && State.Combat?.FindAttack(obj.Id)?.Defender != sourceController) return false;
         if (filter.AttackingYouDirectly && (State.Combat?.FindAttack(obj.Id) is not { } direct || direct.Defender != sourceController || direct.Planeswalker is not null)) return false;
         if (filter.CrewedSourceThisTurn && (source is null || !State.CrewedThisTurn.Any(c => c.Vehicle == source.Id && c.Crewer == obj.Id && c.Turn == State.TurnNumber))) return false;
+        if (filter.SaddledSourceThisTurn && (source is null || !State.SaddledThisTurn.Any(c => c.Mount == source.Id && c.Saddler == obj.Id && c.SaddlerVersion == obj.Version && c.Turn == State.TurnNumber))) return false;
         if (filter.AttackingYourOpponent && (State.Combat?.FindAttack(obj.Id) is not { } onOpponent || onOpponent.Planeswalker is not null
                                              || onOpponent.Defender == sourceController || !State.OpponentsOf(sourceController).Contains(onOpponent.Defender))) return false;
         if (filter.FromGraveyard && !(obj.Zone == Zone.Stack ? obj.CastFromGraveyard : obj.EnteredFrom == Zone.Graveyard)) return false;
         if (filter.EnteredOrCastFromGraveyard && !(obj.EnteredFrom == Zone.Graveyard || obj.EnteredCastFromGraveyard)) return false;
+        if (filter.CastWithMana && !(obj.WasCast && obj.ManaSpent > 0)) return false;
+        if (filter.Modal && (obj.Zone == Zone.Stack ? ModeChoicesOf(obj) == 0 : obj.Definition.Spell?.Modes is null)) return false;
+        // Its cost is worked out where it is cast from (before it moves to the stack) or on the stack.
+        if (filter.CastFromGraveyardOrExile && !(obj.Zone is Zone.Graveyard or Zone.Exile || obj.Zone == Zone.Stack && (obj.CastFromGraveyard || obj.CastFromExile))) return false;
+        if (filter.ManaValuePowerOrToughnessIsChosenNumber && (source?.ChosenNumber is not { } chosenNumber
+            || !(ManaValueOf(obj) == chosenNumber || (obj.IsCreature && (obj.Power == chosenNumber || obj.Toughness == chosenNumber))))) return false;
+        if (filter.EnteredOrCastFromExile && !(obj.EnteredFrom == Zone.Exile || obj.EnteredCastFromExile)) return false;
         if (filter.CastFromHand && !obj.CastFromHand) return false;
         if (filter.NotCastFromHand && (obj.CastFromHand || obj.Zone == Zone.Hand)) return false;
         if (filter.BasePower is { } basePower && obj.BasePower != basePower) return false;
@@ -110,6 +125,7 @@ public sealed partial class Game
         if (filter.DamagedThisTurnByRemembered && !DamagedByRemembered(obj, source, lastKnown)) return false;
         if (filter.Transformed is { } transformed && !(obj.Zone == Zone.Battlefield && obj.IsDoubleFaced && obj.Transformed == transformed)) return false;
         // An Aura that left the battlefield in the same event as its creature still sees it die, attached as it last was (603.10a).
+        if (filter.AttachedToSourcesHost && (source?.AttachedTo is not { } sourceHost || attachedTo != sourceHost)) return false;
         if (filter.AttachedToSource && (source is null
                 || (source.Zone == Zone.Battlefield || source.LastKnownInfo is null ? source.AttachedTo : source.LastKnownInfo.AttachedTo) != obj.Id)) return false;
         if (filter.DamagedBySource && (source is null || !DamagedThisTurnBy(obj, lastKnown, (r, _) => r.Source == source.Id && r.SourceVersion == DamageSourceVersion(source)))) return false;
@@ -117,6 +133,7 @@ public sealed partial class Game
         if (filter.TargetsMatching is { } targeted && !(obj.Zone == Zone.Stack && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == obj.Id) is { } targeting
                 && targeting.Targets.Any(t => t.Target.Card is { } tc && State.GetCard(tc) is { Zone: Zone.Battlefield } tcard
                                               && Matches(targeted, tcard, tcard.Controller, source, sourceController)))) return false;
+        if (filter.AttachedToYourPermanent && !(attachedTo is { } yourHost && State.GetCard(yourHost) is { Zone: Zone.Battlefield } yh && yh.Controller == sourceController)) return false;
         if (filter.AttachedToCreature && !(attachedTo is { } host && State.GetCard(host) is { Zone: Zone.Battlefield, IsCreature: true })) return false;
         if (filter.MaxManaValueSourcePower && source is not null
             && obj.ManaValue > (source.Zone == Zone.Battlefield || source.LastKnownInfo is null ? source.Power : source.LastKnownInfo.Power)) return false;
@@ -130,6 +147,7 @@ public sealed partial class Game
         if (filter.WithoutCounterKind is { } noCounterKind && (lk is null ? obj.CounterCount(noCounterKind) : lk.Counters.GetValueOrDefault(noCounterKind)) > 0) return false;
         if (filter.HasCounters is { } hasCounters && ((lk is null ? obj.CounterCount(CounterKind.PlusOnePlusOne) : lk.Counters.GetValueOrDefault(CounterKind.PlusOnePlusOne)) > 0) != hasCounters) return false;
         if (filter.Enchanted is { } enchanted && HasAttached(obj, "Aura") != enchanted) return false;
+        if (filter.EnchantedByAnotherAura && !State.Battlefield.Select(State.GetCard).Any(c => c.AttachedTo == obj.Id && c.HasSubtype("Aura") && c.Id != source?.Id)) return false;
         if (filter.Equipped is { } equipped && HasAttached(obj, "Equipment") != equipped) return false;
         if (filter.Commander is { } commander && obj.IsCommander != commander) return false;
         if (filter.InHand is { } inHand && (obj.Zone == Zone.Hand) != inHand) return false;
@@ -157,6 +175,8 @@ public sealed partial class Game
         if (filter.DamagedThisTurnByYourSpider && !DamagedThisTurnBy(obj, lastKnown, (r, d) =>
                 d.Version == r.SourceVersion && d.Zone == Zone.Battlefield ? d.HasSubtype("Spider") && d.Controller == sourceController
                 : d.LastKnownOf(r.SourceVersion) is { } was && was.HasSubtype("Spider") && was.Controller == sourceController)) return false;
+        if (filter.PowerGreaterThan is { } above && power <= Eval(above, new EffectContext(sourceController, source ?? obj, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))) return false;
+        if (filter.PowerLessThan is { } below && power >= Eval(below, new EffectContext(sourceController, source ?? obj, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))) return false;
         if (filter.LesserPowerThanSource && (source is null || power >= SourcePowerOrLastKnown(source))) return false;
         if (filter.ToughnessLessThanSourcePower && (source is null || toughness >= SourcePowerOrLastKnown(source))) return false;
         if (filter.SharesColorWithYourLegendaryCreature && !State.PermanentsControlledBy(sourceController)
@@ -222,9 +242,12 @@ public sealed partial class Game
                                                                               || (e.WhileCounter is { } kind && c.CounterCount(kind) == 0))
                                             || (e.WhileSource is { } ws && (SourceGone(ws.Card, ws.Version)
                                                 || (e.WhileControlledBy is { } holder && State.GetCard(ws.Card).Controller != holder))));
+        // "For as long as this Equipment remains attached to it": ends once either leaves or the Equipment is attached elsewhere.
+        State.AttachedCopies.RemoveAll(a => SourceGone(a.Attachment, a.AttachmentVersion) || SourceGone(a.Host, a.HostVersion) || State.GetCard(a.Attachment).AttachedTo != a.Host);
         // Control effects end with their object; "for as long as you control …" ones once that stops, for good.
         State.ControlEffects.RemoveAll(e => SourceGone(e.Card, e.Version) || (e.WhileMonarch is { } monarchHolder && State.Monarch != monarchHolder)
                                             || (e.WhileCounter is { } held && State.GetCard(e.Card).CounterCount(held) == 0)
+                                            || (e.WhileAttached is { } aura && (SourceGone(aura.Card, aura.Version) || State.GetCard(aura.Card).AttachedTo != e.Card))
                                             || (e.WhileSource is { } src && (SourceGone(src.Card, src.Version) || (!e.WhileSourceRemainsOnly && State.GetCard(src.Card).Controller != e.NewController))));
         var controllersBefore = battlefield.ToDictionary(c => c.Id, c => c.Controller);
         State.DamagePreventions.RemoveAll(d => SourceGone(d.Card, d.Version) || SourceGone(d.Source, d.SourceVersion));
@@ -245,6 +268,7 @@ public sealed partial class Game
             card.GrantedSupertypes = State.GetPlayer(card.Controller).RingBearer is { } bearer && bearer.Card == card.Id && bearer.Version == card.Version
                 ? Supertype.Legendary : 0;
             card.IsRingBearerNow = card.GrantedSupertypes != 0;
+            foreach (var gains in effects.Where(e => e.AddSupertypes != 0 && e.Card == card.Id && e.Version == card.Version)) card.GrantedSupertypes |= gains.AddSupertypes;
             if (card.CounterCount(CounterKind.Shadow) > 0) card.GrantedSubtypes.Add("Wraith"); // "as long as it has a shadow counter, it's a Wraith"
             card.TypesOverride = null;
             card.EffectEveryCreatureType = false;
@@ -300,7 +324,20 @@ public sealed partial class Game
                         affected.EffectCopy = values with { IsToken = affected.PrintedDefinition.IsToken, Foil = affected.PrintedDefinition.Foil };
                 },
             };
-        }).ToList(), card => card.EffectCopy, (card, saved) => card.EffectCopy = (CardDefinition?)saved);
+        }).Concat(State.AttachedCopies.Select((copy, i) => new LayerEffect
+        {
+            // "That creature becomes a copy of a creature card exiled with this Equipment": the card's copiable values, as printed.
+            Key = new EffectKey(AttachedCopyEffectKind, copy.Host, i),
+            Timestamp = copy.Timestamp,
+            Writes = Aspect.All,
+            Targets = () => battlefield.Where(c => c.Id == copy.Host && c.Version == copy.HostVersion).ToList(),
+            Apply = targets =>
+            {
+                var values = State.GetCard(copy.Copied).PrintedDefinition;
+                foreach (var affected in targets)
+                    affected.EffectCopy = values with { IsToken = affected.PrintedDefinition.IsToken, Foil = affected.PrintedDefinition.Foil };
+            },
+        })).ToList(), card => card.EffectCopy, (card, saved) => card.EffectCopy = (CardDefinition?)saved);
 
         // "Enchanted land is the chosen type" (rule 305.7) removes the abilities from the land's rules text, so it applies before any
         // effect those abilities would generate (rule 613.8a(c) dependency): an Aura making a land an Island, on a land whose ability
@@ -430,7 +467,8 @@ public sealed partial class Game
             };
         }
 
-        ApplyLayer(() => typeStatics.Where(c => NamePart(c.Ability)).Select(c => TypeEffect(c, Aspect.Name, t => t.Name = c.Ability.SetName)).ToList(),
+        ApplyLayer(() => typeStatics.Where(c => NamePart(c.Ability)).Select(c => TypeEffect(c, Aspect.Name, t => t.Name = c.Ability.SetName))
+                .Concat(effects.Select((e, i) => (e, i)).Where(x => x.e.SetName is not null).Select(x => LastingTypeEffect(x.i, Aspect.Name, t => t.Name = x.e.SetName))).ToList(),
             SaveTypes, RestoreTypes);
 
         ApplyLayer(() =>
@@ -751,7 +789,8 @@ public sealed partial class Game
     {
         // "Whenever you tap a permanent for {C}, add an additional {C}": the extra mana of abilities that add only {C}.
         foreach (var card in battlefield)
-            card.ManaMultiplier = (int)Math.Pow(3, battlefield.Count(c => c.Controller == card.Controller && c.HasTextAbilities && c.Definition.TripleManaFromPermanents));
+            card.ManaMultiplier = (int)Math.Pow(3, battlefield.Count(c => c.Controller == card.Controller && c.HasTextAbilities
+                && (c.Definition.TripleManaFromPermanents || (c.Definition.TripleManaFromBasicLands && card.Is(CardType.Land) && (card.Supertypes & Supertype.Basic) != 0))));
         foreach (var card in battlefield)
             card.ExtraColorless = battlefield.Count(c => c.Controller == card.Controller && ((c.Replaces & Replacements.ExtraColorlessWhenTappedForColorless) != 0
                 || (card.Is(CardType.Land) && (c.Replaces & Replacements.ExtraColorlessWhenLandTappedForColorless) != 0)));
@@ -767,7 +806,10 @@ public sealed partial class Game
                 ? battlefield.Count(c => c.Controller == card.Controller && c.HasTextAbilities && c.Definition.YourSwampsExtraBlack) : 0;
         int tappedWatchers = battlefield.Count(c => c.Tapped && c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.LandsTappedAddOneAndDamageWhileTapped) != 0);
         foreach (var card in battlefield)
-            card.ExtraWhileWatchersTapped = card.Is(CardType.Land) ? tappedWatchers : 0;
+            card.ExtraWhileWatchersTapped = (card.Is(CardType.Land) ? tappedWatchers : 0)
+                // "Whenever you tap an artifact token for mana, add one mana of any type that artifact token produced."
+                + (card.Definition.IsToken && card.Is(CardType.Artifact)
+                    ? battlefield.Count(c => c.Controller == card.Controller && c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.ArtifactTokensTappedAddOne) != 0) : 0);
         foreach (var card in battlefield.Where(c => c.Definition.ExtraManaOptions.Count > 0))
         {
             card.InactiveManaOptions.Clear();

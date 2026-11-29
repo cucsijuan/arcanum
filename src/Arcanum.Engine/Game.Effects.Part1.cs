@@ -383,6 +383,13 @@ public sealed partial class Game
             case WheneverCreatureDiesThisTurn wcd:
                 State.CreatureDiesThisTurnTriggers.Add((ctx.Source.Id, ctx.Controller, wcd.Ability, State.TurnNumber));
                 break;
+            case WheneverCreatureDealsCombatDamageThisTurn wcd:
+            {
+                PlayerId? watched = wcd.Player is { } wp ? PlayersFor(wp, ctx).Cast<PlayerId?>().FirstOrDefault() : null;
+                if (wcd.Player is not null && watched is null) break;
+                State.CombatDamageThisTurnTriggers.Add((ctx.Source.Id, ctx.Controller, wcd.Ability, State.TurnNumber, watched));
+                break;
+            }
             case AttacksRandomOpponent:
             {
                 var opponents = State.OpponentsOf(ctx.Controller).Where(p => !State.GetPlayer(p).HasLost).ToList();
@@ -901,6 +908,9 @@ public sealed partial class Game
             case CounterTriggeringUnlessPays ctu:
                 if (ctx.Trigger is { } aimedAt) await ApplyAsync(new CounterUnlessPays(aimedAt.Amount, ctu.Mana, 0), ctx); // amount: the stack object
                 break;
+            case CopyNextInstantOrSorcery { EachThisTurn: true }:
+                State.CopyEachSpellThisTurn.Add((ctx.Controller, State.TurnNumber));
+                break;
             case CopyNextInstantOrSorcery cn:
                 State.CopyNextInstantOrSorcery.Add((ctx.Controller, State.TurnNumber, cn.PerCommanderCast ? -1 : cn.Copies, cn.AnySpell));
                 break;
@@ -943,7 +953,7 @@ public sealed partial class Game
                 {
                     if (await SurvivesDestructionAsync(card)) continue;
                     await MoveCardAsync(card.Id, Zone.Graveyard);
-                    Emit(new PermanentDestroyed(card.Id));
+                    Emit(new PermanentDestroyed(card.Id, ctx.Controller));
                 }
                 break;
             case AddManaUntilEndOfTurn mu2:

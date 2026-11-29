@@ -121,6 +121,7 @@ public sealed partial class Game
             QuantityKind.CardsInAllHands => State.LivingPlayers.Sum(p => p.Hand.Count),
             QuantityKind.OtherCreaturesSharingTypeWithAffected => ctx.AffectedCard is { } affectedCard
                 ? State.Battlefield.Select(State.GetCard).Count(c => c.IsCreature && c.Id != affectedCard.Id && SharesCreatureType(c, affectedCard)) : 0,
+            QuantityKind.CardsPutIntoGraveyardThisTurn => State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).CardsPutIntoGraveyardThisTurn,
             QuantityKind.HalfLibrary => State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).Library.Count / 2,
             QuantityKind.HalfLibraryUp => (State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).Library.Count + 1) / 2,
             QuantityKind.DamageTakenThisTurn => ctx.ChosenAt(q.Index)?.Player is { } hurt ? State.GetPlayer(hurt).DamageTakenThisTurn : 0,
@@ -148,6 +149,7 @@ public sealed partial class Game
             QuantityKind.AffectedHandSize => State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).Hand.Count,
             QuantityKind.OpponentsCreaturesExiledThisTurn => State.OpponentsOf(ctx.Controller).Sum(o => State.GetPlayer(o).CreaturesExiledThisTurn),
             QuantityKind.YourCreaturesDiedThisTurn => State.GetPlayer(ctx.Controller).CreaturesDiedThisTurn,
+            QuantityKind.DamageDealtToSelfThisTurn => DamageDealtThisTurnTo(ctx.Source),
             QuantityKind.CreaturesAttackedThisTurn => State.AttackersThisTurn.Count(a => a.Turn == State.TurnNumber),
             QuantityKind.OwnedInExile => State.Cards.Values.Count(c => c.Zone == Zone.Exile && c.Owner == ctx.Controller
                 && (q.Filter is null || Matches(q.Filter with { Controller = ControllerFilter.Any }, c, ctx.Controller, ctx.Source, ctx.Controller))),
@@ -170,6 +172,10 @@ public sealed partial class Game
             QuantityKind.MilledThisWay => ctx.Results.Milled.Count(id => q.Filter is null
                 || Matches(q.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), State.GetCard(id).Owner, ctx.Source, ctx.Controller)),
             QuantityKind.DestroyedThisWay => ctx.Results.Destroyed,
+            QuantityKind.ManaValueOwnedInExile => State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.Owner == ctx.Controller).Sum(ManaValueOf),
+            QuantityKind.OpponentsWhosePermanentsReturned => ctx.Results.ReturnedFromControllers.Count(p => State.OpponentsOf(ctx.Controller).Contains(p)),
+            QuantityKind.DestroyedMatching => ctx.Results.DestroyedCards.Select(State.GetCard)
+                .Count(c => Matches(q.Filter!, c, c.LastKnownInfo?.Controller ?? c.Owner, ctx.Source, ctx.Controller, lastKnown: true)),
             QuantityKind.DamagedThisWay => ctx.Results.Damaged.Distinct().Count(),
             QuantityKind.PutIntoGraveyardThisWay => q.Filter is { } putFilter
                 ? ctx.Results.PutIntoGraveyard.Select(State.GetCard).Count(c => Matches(putFilter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller))
@@ -222,8 +228,10 @@ public sealed partial class Game
                 or QuantityKind.TwoToThe or QuantityKind.AffectedHalfLifeRoundedDown or QuantityKind.AffectedHalfHandRoundedDown
                 or QuantityKind.AffectedHalfPermanentsRoundedDown or QuantityKind.TriggeredSpellColorsSpent or QuantityKind.TargetHandSize
                 or QuantityKind.DifferentlyNamedYouControl or QuantityKind.PermanentsPutIntoGraveyardThisTurn
-                or QuantityKind.YourNontokenCreaturesDestroyedThisWay => EvalAcademy(q, ctx),
-            QuantityKind.Difference or QuantityKind.Per or QuantityKind.CardTypesInAllGraveyards or QuantityKind.CardTypesInYourGraveyard or QuantityKind.ColorsAmongYourPermanents or QuantityKind.CounterKindsOnSource or QuantityKind.ExiledManaValue
+                or QuantityKind.YourNontokenCreaturesDestroyedThisWay or QuantityKind.AffectedHalfHandRoundedUp
+                or QuantityKind.AffectedHalfCreaturesRoundedUp or QuantityKind.TriggeredPlayerNoncreatureSpellsThisTurn
+                or QuantityKind.TriggeredManaValue or QuantityKind.CrewersOfSourceThisTurn or QuantityKind.TargetPlayersNotDiscarding or QuantityKind.TriggeredSpellModeChoices => EvalAcademy(q, ctx),
+            QuantityKind.Difference or QuantityKind.Per or QuantityKind.CardTypesInAllGraveyards or QuantityKind.CardTypesInYourGraveyard or QuantityKind.PermanentTypesInYourGraveyard or QuantityKind.CardTypesYouSacrificedThisTurn or QuantityKind.ColorsAmongYourPermanents or QuantityKind.CounterKindsOnSource or QuantityKind.ExiledManaValue
                 or QuantityKind.PlayersWhoLostLifeThisTurn or QuantityKind.OpponentsWhoLostLifeThisTurn or QuantityKind.OpponentsCombatDamagedBySourceOrDragon or QuantityKind.GreatestPowerAsCast or QuantityKind.TriggeredCounterCount or QuantityKind.SacrificedManaValue
                 or QuantityKind.EnteredThisTurnCount or QuantityKind.EnteredThisTurnEver or QuantityKind.OpponentsControlling or QuantityKind.TriggeredPlusOneCounters
                 => EvalHeroesCommander(q, ctx),

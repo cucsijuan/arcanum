@@ -72,7 +72,8 @@ public sealed partial class Game
         var all = new List<CardId>();
         if (count <= 0) return (originals, all);
         var batch = new List<(CardDefinition Token, int Count, bool Original)> { (token, count, true) };
-        int doublings = Instances(player, Replacements.DoubleTokens) + State.GetPlayer(player).TokenDoublingsThisTurn.Count(t => t == State.TurnNumber);
+        int doublings = Instances(player, Replacements.DoubleTokens) + State.GetPlayer(player).TokenDoublingsThisTurn.Count(t => t == State.TurnNumber)
+            + State.Battlefield.Select(State.GetCard).Count(c => c.HasTextAbilities && c.Definition.DoublesEveryonesTokens); // "if one or more tokens would be created"
         int angels = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.CreatureTokensBecomeAngels);
         int extraFoods = Instances(player, Replacements.ExtraFoodWithTokens);
         int extraFrogs = Instances(player, Replacements.ExtraFrogWithTokens);
@@ -219,7 +220,8 @@ public sealed partial class Game
         var card = new Card(id, token, controller) { Zone = Zone.Battlefield, Transformed = backFaceUp && token.BackFace is not null };
         // "If a creature would enter and it wasn't cast, exile it instead": the token is exiled and ceases to exist (rule 111.7).
         if (TokenExiledInsteadOfEntering(card)) return null;
-        card.Tapped = (tapped || card.Definition.EntersTapped || (card.Definition.IsCreature() && OpponentsCreaturesEnterTapped(controller)))
+        card.Tapped = (tapped || card.Definition.EntersTapped || (card.Definition.IsCreature() && OpponentsCreaturesEnterTapped(controller))
+                       || EntersTappedByOtherPermanents(id, controller, card.Definition.Is(CardType.Artifact), card.Definition.IsCreature(), card.Definition.Is(CardType.Land)))
                       && !(card.Definition.Is(CardType.Land) && Has(controller, Replacements.YourLandsEnterUntapped));
         State.Cards.Add(id, card);
         State.Battlefield.Add(id);
@@ -315,7 +317,23 @@ public sealed partial class Game
             var request = new CardChoiceRequest($"Search your library: choose up to {search.Count} to put {where}", source.Id, options, 0,
                 Math.Min(search.Count, options.Count), purpose);
             IReadOnlyList<CardId> chosen;
-            if (search.DifferentNames && search.Count > 1)
+            if (search.Each is { } each)
+            {
+                // "A Forest card and a Plains card": one at a time, each among the cards matching that part and not picked yet.
+                var picked = new List<CardId>();
+                foreach (var part in each)
+                {
+                    var partFilter = part with { Controller = ControllerFilter.Any };
+                    var left = options.Where(o => !picked.Contains(o.Id) && Matches(partFilter, State.GetCard(o.Id), who, source, who)).ToList();
+                    if (left.Count == 0) continue;
+                    var one = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
+                        $"Search your library: choose {(part.Subtype is { } partName ? $"a {partName}" : "a matching")} card to put {where}", source.Id, left, 0, 1, purpose));
+                    Require(one.Count <= 1 && one.All(id => left.Any(o => o.Id == id)), "Choose among the matching cards.");
+                    if (one.Count == 1) picked.Add(one[0]);
+                }
+                chosen = picked;
+            }
+            else if (search.DifferentNames && search.Count > 1)
             {
                 // "With different names": one at a time, each among the names not chosen yet.
                 var picked = new List<CardId>();
@@ -388,7 +406,9 @@ public sealed partial class Game
                     to = await ControllerOf(who).ChooseOptionAsync(ViewFor(who), new OptionRequest($"{source.Name}: put {State.GetCard(id).Name} into your hand or graveyard?",
                         id, new[] { "Hand", "Graveyard" }, OptionKind.Other)) == 1 ? Zone.Graveyard : Zone.Hand;
                 await MoveCardAsync(id, to, controller: who, tapped: search.Tapped || (toBattlefield is not null && !untappedInstead),
-                    withCounters: search.EntersWithCounter is { } enterKind && to == Zone.Battlefield ? new[] { (enterKind, search.EntersWithCounterCount) } : null);
+                    withCounters: search.EntersWithCounter is { } enterKind && to == Zone.Battlefield ? new[] { (enterKind, search.EntersWithCounterCount) } : null,
+                    faceDown: search.FaceDown && to == Zone.Exile);
+                if (search.FaceDown && to == Zone.Exile) Look(who, new[] { id });
             }
             EndEnteringTogether();
             Shuffle(player);
@@ -510,7 +530,7 @@ public sealed partial class Game
         && !(spell.Definition.CantBeCounteredIf is { } uncounterableIf && Holds(uncounterableIf, spell.Controller, spell)) // spell mastery: "this spell can't be countered"
         && !(spell.Definition.CantBeCounteredIfXAtLeast is { } xLimit && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == spell.Id)?.X >= xLimit) // "if X is 5 or more, this spell can't be countered"
         && !((spell.Is(CardType.Instant) || spell.Is(CardType.Sorcery)) && Has(spell.Controller, Replacements.YourInstantsAndSorceriesCantBeCountered))
-        && !State.PermanentsControlledBy(spell.Controller).Any(p => p.HasTextAbilities && (p.Definition.YourSpellsCantBeCountered || (spell.IsCreature && p.Definition.YourCreatureSpellsCantBeCountered)))
+        && !State.PermanentsControlledBy(spell.Controller).Any(p => p.HasTextAbilities && (p.Definition.YourSpellsCantBeCountered || (spell.IsCreature && p.Definition.YourCreatureSpellsCantBeCountered) || (spell.Is(CardType.Enchantment) && p.Definition.YourEnchantmentSpellsCantBeCountered)))
         && !State.Battlefield.Select(State.GetCard).Any(p => p.HasTextAbilities && p.Definition.SpellsCantBeCountered) // "Spells can't be countered."
         && State.GetPlayer(spell.Controller).SpellsCantBeCounteredTurn != State.TurnNumber; // "Spells you control can't be countered this turn."
 
@@ -584,11 +604,32 @@ public sealed partial class Game
             Emit(new LookedAtTop(who, top.Count, chosen.Count, Scry: false));
             return;
         }
+        // "Put up to two of them back on top of your library in any order": the player orders the cards kept on top.
+        if (look.TakeTo == Zone.Library && chosen.Count > 1)
+        {
+            foreach (var id in chosen) player.Library.Remove(id);
+            var ordered = await OrderAsync(who, chosen.ToList(), "Choose the card to put on top next", source);
+            player.Library.InsertRange(0, ordered);
+            PlacedInUnseenOrder(ordered, who);
+        }
         var rest = top.Where(id => !chosen.Contains(id)).ToList();
         if (look.RestToHand)
         {
             foreach (var id in rest) await MoveCardAsync(id, Zone.Hand);
             Emit(new LookedAtTop(who, top.Count, top.Count, Scry: false));
+            return;
+        }
+        if (look.RestMayBottom)
+        {
+            int bottomed = 0;
+            foreach (var id in rest)
+                if (await ControllerOf(who).ChooseYesNoAsync(ViewFor(who), new YesNoRequest($"Put {State.GetCard(id).Name} on the bottom of your library?", source.Id)))
+                {
+                    player.Library.Remove(id);
+                    player.Library.Add(id);
+                    bottomed++;
+                }
+            Emit(new LookedAtTop(who, top.Count, bottomed, Scry: false));
             return;
         }
         if (look.RestOnTop)
@@ -817,6 +858,14 @@ public sealed partial class Game
             : PowerOrLastKnown(source);
 
     /// <summary>Whether a permanent with the given subtype (an Aura, an Equipment) is attached to <paramref name="obj"/>.</summary>
+    /// <summary>Attaches it to the host: a new timestamp (rule 613.7e), and "whenever [it] becomes attached" triggers.</summary>
+    private void BecomeAttached(Card attachment, CardId host)
+    {
+        attachment.AttachedTo = host;
+        attachment.Timestamp = 0;
+        Emit(new BecameAttached(attachment.Id, host));
+    }
+
     private bool HasAttached(Card obj, string subtype) =>
         State.Battlefield.Select(State.GetCard).Any(c => c.AttachedTo == obj.Id && c.HasSubtype(subtype));
 

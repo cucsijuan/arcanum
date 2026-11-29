@@ -35,14 +35,25 @@ public static partial class CardScriptParser
             };
         // "Exile a card from an opponent's graveyard. Then search its owner's graveyard, hand, and library for any number of cards with
         // that name and exile them. That player shuffles, then draws a card for each card exiled from their hand this way."
+        if (e.TryGetProperty("exileTargetThenNamesakes", out var etn) && etn.GetBoolean())
+            return new NameThenExileFromAllZones(Subject.TargetAt(0), ObjectFilter.Anything) { FromTargetPermanent = true };
         if (e.TryGetProperty("exileFromOpponentsGraveyardThenNamesakes", out var efo) && efo.GetBoolean())
             return new NameThenExileFromAllZones(Subject.Self, ObjectFilter.Anything) { FromOpponentsGraveyardCard = true }; // the searched player is the exiled card's owner
         // { "atNextCombatThisTurn": subject, "effects": [...], "text": "..." }: "at the beginning of the next combat this turn, …" about that object.
         if (e.TryGetProperty("atNextCombatThisTurn", out var anc))
-            return new AtNextCombatThisTurn(ParseSubject(anc), new TriggeredAbility
+            return new AtNextCombatThisTurn(anc.ValueKind == JsonValueKind.True ? null : ParseSubject(anc), new TriggeredAbility
             {
                 Trigger = TriggerEvent.NextUpkeep, Effects = EffectList(e.GetProperty("effects")),
+                Targets = e.TryGetProperty("targets", out var anctg) ? anctg.EnumerateArray().Select(ParseTarget).ToList() : Array.Empty<TargetSpec>(),
+                TargetRule = e.TryGetProperty("targetRule", out var anctr) ? Enum.Parse<TargetRule>(anctr.GetString()!, ignoreCase: true) : TargetRule.None,
                 Text = e.TryGetProperty("text", out var anct) ? anct.GetString() ?? "" : "",
+            });
+        // { "atEndOfCombat": true, "effects": [...], "text": "..." }: "at end of combat, …" (a delayed ability).
+        if (e.TryGetProperty("atEndOfCombat", out var aeoc) && aeoc.ValueKind == JsonValueKind.True)
+            return new AtEndOfCombatDelayed(new TriggeredAbility
+            {
+                Trigger = TriggerEvent.NextUpkeep, Effects = EffectList(e.GetProperty("effects")),
+                Text = e.TryGetProperty("text", out var aeoct) ? aeoct.GetString() ?? "" : "",
             });
         if (e.TryGetProperty("nameAndExile", out var nae))
             return new NameThenExileFromAllZones(ParseSubject(nae),

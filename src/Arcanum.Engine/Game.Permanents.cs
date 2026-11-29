@@ -8,11 +8,11 @@ namespace Arcanum.Engine;
 public sealed partial class Game
 {
     /// <summary>Taps a permanent that is untapped, announcing it. Nothing happens if it is already tapped.</summary>
-    private void Tap(Card card)
+    private void Tap(Card card, Core.PlayerId? by = null)
     {
         if (card.Tapped) return;
         card.Tapped = true;
-        Emit(new PermanentTapped(card.Id));
+        Emit(new PermanentTapped(card.Id) { By = by });
         if (WatchesLandsWhileTapped(card)) RecomputeContinuousEffects();
     }
 

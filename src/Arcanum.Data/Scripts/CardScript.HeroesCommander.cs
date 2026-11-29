@@ -59,6 +59,8 @@ public static partial class CardScriptParser
                 Keywords = e.TryGetProperty("keywords", out var bck) ? bck.EnumerateArray().Select(k => k.GetString()!).ToList() : Array.Empty<string>(),
                 KeepThisAbility = e.TryGetProperty("keepThisAbility", out var bca) && bca.GetBoolean(),
                 MayChooseAmong = e.TryGetProperty("mayChooseAmong", out var bcm) ? ParseFilter(bcm, ControllerFilter.Any) : null,
+                OfGraveyardCard = e.TryGetProperty("ofGraveyardCard", out var bcg) && bcg.GetBoolean(),
+                OfExiledCard = e.TryGetProperty("ofExiledCard", out var bce) && bce.GetBoolean(),
             };
         return null;
     }
@@ -74,6 +76,10 @@ public static partial class CardScriptParser
                 "colorsAmongYourPermanents" => new Quantity(0, QuantityKind.ColorsAmongYourPermanents),
                 "cardTypesInAllGraveyards" => new Quantity(0, QuantityKind.CardTypesInAllGraveyards),
                 "cardTypesInGraveyard" => new Quantity(0, QuantityKind.CardTypesInYourGraveyard),
+                "opponentsWhosePermanentsReturned" => new Quantity(0, QuantityKind.OpponentsWhosePermanentsReturned),
+                "manaValueOwnedInExile" => new Quantity(0, QuantityKind.ManaValueOwnedInExile),
+                "permanentTypesInGraveyard" => new Quantity(0, QuantityKind.PermanentTypesInYourGraveyard),
+                "cardTypesYouSacrificedThisTurn" => new Quantity(0, QuantityKind.CardTypesYouSacrificedThisTurn),
                 "counterKindsOnSelf" => new Quantity(0, QuantityKind.CounterKindsOnSource),
                 "playersWhoLostLifeThisTurn" => new Quantity(0, QuantityKind.PlayersWhoLostLifeThisTurn),
                 "opponentsWhoLostLifeThisTurn" => new Quantity(0, QuantityKind.OpponentsWhoLostLifeThisTurn),

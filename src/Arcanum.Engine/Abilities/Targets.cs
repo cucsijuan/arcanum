@@ -84,6 +84,9 @@ public sealed record TargetSpec(TargetKind Kind, ControllerFilter Controller = C
     /// <summary>A target the spell has only if a gift was promised as it was cast ("if the gift was promised, return target …").</summary>
     public bool OnlyIfGiftPromised { get; init; }
 
+    /// <summary>A target the spell has only if its optional additional cost was paid ("If this spell was bargained, target land you control …").</summary>
+    public bool OnlyIfAdditionalCostPaid { get; init; }
+
     /// <summary>"If you cast this spell during your main phase, you may [also target] …": the target exists only then.</summary>
     public bool OnlyIfCastDuringYourMainPhase { get; init; }
 
@@ -244,6 +247,10 @@ public enum SubjectKind
     PlayersOtherThanSourceOwner,
     /// <summary>The owners of the cards exiled with the source ("the exiled card's owner").</summary>
     ExiledWithSourceOwners,
+    /// <summary>"That player" for the player whose turn it is.</summary>
+    ActivePlayer,
+    /// <summary>"The player or planeswalker that creature is attacking", for the creature of a "whenever a creature attacks" trigger, as it was when it triggered.</summary>
+    AttackedByTriggered,
 }
 
 public sealed record Subject(SubjectKind Kind, int Index = 0, ObjectFilter? Filter = null)

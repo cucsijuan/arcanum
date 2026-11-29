@@ -98,6 +98,13 @@ public sealed partial class Game
         return State.DamageLog.Any(r => r.Turn == State.TurnNumber && r.TargetCard == obj.Id && r.TargetVersion == version && by(r, State.GetCard(r.Source)));
     }
 
+    /// <summary>The total damage dealt this turn to this permanent (as it last existed on the battlefield, once it has left).</summary>
+    private int DamageDealtThisTurnTo(Card obj)
+    {
+        int version = obj.Zone != Zone.Battlefield && obj.LastKnownInfo is { } lki ? lki.Version : obj.Version;
+        return State.DamageLog.Where(r => r.Turn == State.TurnNumber && r.TargetCard == obj.Id && r.TargetVersion == version).Sum(r => r.Amount);
+    }
+
     /// <summary>"If a player cast two or more spells last turn".</summary>
     private bool AnyPlayerCastLastTurn(int atLeast) => State.Players.Any(p => p.SpellsCastLastTurn >= atLeast);
 }

@@ -54,7 +54,7 @@ public sealed partial class Game
         public override int GetHashCode() => HashCode.Combine(_kind, _card, _index, _ability is null ? 0 : RuntimeHelpers.GetHashCode(_ability));
     }
 
-    private const int StaticEffectKind = 0, LastingEffectKind = 1, ImpendingEffectKind = 2, HoneEffectKind = 3, DefinedEffectKind = 4, ControlEffectKind = 5;
+    private const int StaticEffectKind = 0, LastingEffectKind = 1, ImpendingEffectKind = 2, HoneEffectKind = 3, DefinedEffectKind = 4, ControlEffectKind = 5, AttachedCopyEffectKind = 6;
 
     /// <summary>One continuous effect, as it applies in one layer or sublayer.</summary>
     private sealed class LayerEffect

@@ -24,6 +24,17 @@ public sealed partial class Game
         QuantityKind.AffectedHalfLifeRoundedDown => Math.Max(0, State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).Life) / 2,
         QuantityKind.AffectedHalfHandRoundedDown => State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).Hand.Count / 2,
         QuantityKind.AffectedHalfPermanentsRoundedDown => State.PermanentsControlledBy(ctx.AffectedPlayer ?? ctx.Controller).Count() / 2,
+        QuantityKind.AffectedHalfHandRoundedUp => (State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).Hand.Count + 1) / 2,
+        QuantityKind.AffectedHalfCreaturesRoundedUp => (State.PermanentsControlledBy(ctx.AffectedPlayer ?? ctx.Controller).Count(c => c.IsCreature) + 1) / 2,
+        QuantityKind.TriggeredManaValue => ctx.Trigger?.Subject is { } about && State.GetCard(about) is var aboutCard
+            ? aboutCard.LastKnownInfo is { } aboutLast && aboutLast.Version == ctx.Trigger.SubjectVersion ? aboutLast.ManaValue : ManaValueOf(aboutCard) : 0,
+        QuantityKind.TargetPlayersNotDiscarding => ctx.Targets.Select(t => t.Target.Player).OfType<PlayerId>().Distinct()
+            .Count(p => !ctx.Results.Discarded.Select(State.GetCard).Any(c => c.Owner == p
+                && (q.Filter is null || Matches(q.Filter with { Controller = ControllerFilter.Any }, c, p, ctx.Source, ctx.Controller)))),
+        QuantityKind.TriggeredSpellModeChoices => ctx.Trigger?.Subject is { } modal && State.GetCard(modal) is var modalSpell
+            ? modalSpell.Zone == Zone.Stack ? ModeChoicesOf(modalSpell) : modalSpell.ModeChoices : 0,
+        QuantityKind.CrewersOfSourceThisTurn => State.CrewedThisTurn.Where(c => c.Vehicle == ctx.Source.Id && c.Turn == State.TurnNumber).Select(c => c.Crewer).Distinct().Count(),
+        QuantityKind.TriggeredPlayerNoncreatureSpellsThisTurn => ctx.Trigger?.Player is { } caster ? State.GetPlayer(caster).NoncreatureSpellsCastThisTurn : 0,
         QuantityKind.TriggeredSpellColorsSpent => ctx.Trigger?.Subject is { } cast
             ? State.GetCard(cast).SpentManaTypes.Where(t => t is Mana.ManaType.White or Mana.ManaType.Blue or Mana.ManaType.Black or Mana.ManaType.Red or Mana.ManaType.Green).Distinct().Count()
             : 0,
@@ -183,8 +194,7 @@ public sealed partial class Game
                 if (card.Zone != Zone.Graveyard) break;
                 await MoveCardAsync(card.Id, Zone.Battlefield, controller: ctx.Controller);
                 if (card.Zone != Zone.Battlefield || ctx.Source.Zone != Zone.Battlefield) break;
-                ctx.Source.AttachedTo = card.Id;
-                ctx.Source.Timestamp = 0; // a new timestamp as it becomes attached (rule 613.7e)
+                BecomeAttached(ctx.Source, card.Id); // a new timestamp as it becomes attached (rule 613.7e)
                 ctx.Source.Animated = (ctx.Source.Version, card.Id, card.Version);
                 break;
             }

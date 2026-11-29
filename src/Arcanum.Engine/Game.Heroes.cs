@@ -53,6 +53,9 @@ public sealed partial class Game
             case AdditionalEndStep extra:
                 if (!extra.OnlyIfFirst || (State.Step == Step.End && _endStepsThisTurn == 1)) _extraEndSteps++;
                 break;
+            case AdditionalUpkeepsAfterPhase aup:
+                _upkeepsAfterPhase += Math.Max(0, Eval(aup.Count, ctx));
+                break;
             case AdditionalUpkeepStep:
                 if (State.Step == Step.Upkeep) _extraUpkeeps++;
                 break;
@@ -97,7 +100,7 @@ public sealed partial class Game
                 foreach (var player in PlayersFor(et.Who, ctx).ToList())
                     foreach (var id in State.GetPlayer(player).Library.Take(Math.Max(0, Eval(et.Count, ctx with { AffectedPlayer = player }))).ToList())
                     {
-                        await MoveCardAsync(id, Zone.Exile);
+                        await MoveCardAsync(id, Zone.Exile, faceDown: et.FaceDown);
                         if (State.GetCard(id).Zone != Zone.Exile) continue;
                         ctx.Results.Exiled.Add(id);
                         if (et.OwnerMayPlayUntilEndOfTheirNextTurn) OwnerMayPlayUntilEndOfTheirNextTurn(State.GetCard(id));
@@ -208,8 +211,7 @@ public sealed partial class Game
                 foreach (var id in picked)
                 {
                     var card = State.GetCard(id);
-                    card.AttachedTo = host.Id;
-                    card.Timestamp = 0; // a new timestamp as it becomes attached (rule 613.7e)
+                    BecomeAttached(card, host.Id); // a new timestamp as it becomes attached (rule 613.7e)
                     ctx.Results.Attached++;
                     ctx.Results.AttachedCards.Add(id);
                 }
@@ -448,8 +450,7 @@ public sealed partial class Game
                     Require(chosen.Count == 1 && options.Any(c => c.Id == chosen[0]), "Choose one of the listed permanents.");
                     pick = State.GetCard(chosen[0]);
                 }
-                pick.AttachedTo = host.Id;
-                pick.Timestamp = 0; // a new timestamp as it becomes attached (rule 613.7e)
+                BecomeAttached(pick, host.Id); // a new timestamp as it becomes attached (rule 613.7e)
                 ctx.Results.Attached++;
                 break;
             }
@@ -733,12 +734,12 @@ public sealed partial class Game
     /// <summary>A permanent of the caster lets it cast this top card of its library by paying life equal to its mana value.</summary>
     private bool LibraryTopLifePermission(Card card, PlayerId caster) =>
         State.GetPlayer(caster).Library.FirstOrDefault() == card.Id
-        && State.PermanentsControlledBy(caster).Any(p => p.HasTextAbilities && p.Definition.LibraryTopSpellsForLife && p.Definition.LibraryTopPlay is { } plays
+        && State.PermanentsControlledBy(caster).Any(p => p.HasTextAbilities && p.Definition.LibraryTopSpellsForLife && p.Definition.LibraryTopPlay is { } plays && !LibraryTopOnceUsed(p)
             && (p.Definition.LibraryTopPlayIf is not { } playIf || Holds(playIf, caster, p)) && Matches(plays with { Controller = ControllerFilter.Any }, card, caster, p, caster));
 
     /// <summary>Another permanent of the caster lets it cast this top card of its library paying its costs as usual.</summary>
     private bool LibraryTopManaPermission(Card card, PlayerId caster) =>
-        State.PermanentsControlledBy(caster).Any(p => p.HasTextAbilities && !p.Definition.LibraryTopSpellsForLife && p.Definition.LibraryTopPlay is { } plays
+        State.PermanentsControlledBy(caster).Any(p => p.HasTextAbilities && !p.Definition.LibraryTopSpellsForLife && p.Definition.LibraryTopPlay is { } plays && !LibraryTopOnceUsed(p)
             && (p.Definition.LibraryTopPlayIf is not { } playIf || Holds(playIf, caster, p)) && Matches(plays with { Controller = ControllerFilter.Any }, card, caster, p, caster));
 
     /// <summary>Unblocked attackers the player controls (once blockers are declared, rule 509.1h).</summary>

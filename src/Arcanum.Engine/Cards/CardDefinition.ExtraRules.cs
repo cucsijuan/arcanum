@@ -70,6 +70,12 @@ public enum ExtraRules : long
     EachPlayerOneNoncreatureSpellPerTurn = 1073741824,
     /// <summary>"Each nonland card in your graveyard has escape. The escape cost is equal to the card's mana cost plus exile three other cards from your graveyard."</summary>
     GraveyardNonlandCardsHaveEscape = 2147483648,
+    /// <summary>"Each player can't cast more than one spell each turn."</summary>
+    EachPlayerOneSpellPerTurn = 4294967296,
+    /// <summary>"Whenever you tap an artifact token for mana, add one mana of any type that artifact token produced" (a triggered mana ability).</summary>
+    ArtifactTokensTappedAddOne = 8589934592,
+    /// <summary>"The top card of your library has plot. The plot cost is equal to its mana cost. You may plot nonland cards from the top of your library."</summary>
+    LibraryTopHasPlot = 17179869184,
 }
 
 public sealed partial record CardDefinition

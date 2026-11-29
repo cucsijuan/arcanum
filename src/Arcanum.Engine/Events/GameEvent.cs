@@ -25,7 +25,11 @@ public sealed record LibraryShuffled(PlayerId Player) : GameEvent;
 public sealed record LandPlayed(PlayerId Player, CardId Card) : GameEvent;
 public sealed record SpellCast(PlayerId Player, CardId Card) : GameEvent;
 public sealed record SpellResolved(CardId Card) : GameEvent;
-public sealed record PermanentTapped(CardId Card) : GameEvent;
+public sealed record PermanentTapped(CardId Card) : GameEvent
+{
+    /// <summary>The player whose spell or ability tapped it ("whenever you tap an untapped creature an opponent controls"), if any.</summary>
+    public PlayerId? By { get; init; }
+}
 public sealed record PermanentUntapped(CardId Card) : GameEvent;
 public sealed record ManaAdded(PlayerId Player, ManaType Type, CardId? Source) : GameEvent;
 
@@ -37,6 +41,15 @@ public sealed record DamageDealt(CardId Source, CardId? TargetCard, PlayerId? Ta
 public sealed record AbilityActivated(PlayerId Player, CardId Source, string Text) : GameEvent;
 /// <summary>A permanent was tapped to activate a mana ability ("whenever a player taps an artifact for mana").</summary>
 public sealed record TappedForMana(PlayerId Player, CardId Source) : GameEvent;
+
+/// <summary>An Aura, Equipment or Fortification became attached to a permanent (also as it entered attached).</summary>
+public sealed record BecameAttached(CardId Attachment, CardId Host) : GameEvent;
+
+/// <summary>A Mount became saddled (rule 702.171b).</summary>
+public sealed record BecameSaddled(CardId Mount) : GameEvent;
+
+/// <summary>A card became plotted (rule 702.170a: plotted by its owner, or by an effect).</summary>
+public sealed record BecamePlotted(CardId Card) : GameEvent;
 public sealed record AbilityTriggered(PlayerId Controller, CardId Source, string Text) : GameEvent;
 public sealed record AbilityResolved(CardId Source, string Text) : GameEvent;
 /// <summary>A spell or ability whose targets all became illegal does nothing (rule 608.2b).</summary>
@@ -47,7 +60,11 @@ public sealed record SpellCountered(CardId Card) : GameEvent;
 /// <param name="By">The player whose spell, ability or cost put them (null: not known).</param>
 /// <summary>Counters were removed from a permanent.</summary>
 public sealed record CountersRemoved(CardId Card, Abilities.CounterKind Kind, int Count) : GameEvent;
-public sealed record CountersPlaced(CardId Card, Abilities.CounterKind Kind, int Count, PlayerId? By = null) : GameEvent;
+public sealed record CountersPlaced(CardId Card, Abilities.CounterKind Kind, int Count, PlayerId? By = null) : GameEvent
+{
+    /// <summary>How many counters of that kind it has right after this placement.</summary>
+    public int Total { get; init; } = -1;
+}
 /// <summary>Cards shown to every player ("reveal it").</summary>
 public sealed record CardsRevealed(PlayerId Player, IReadOnlyList<CardId> Cards) : GameEvent;
 public sealed record TokenCreated(CardId Card, PlayerId Controller) : GameEvent;
@@ -55,7 +72,8 @@ public sealed record TokenCreated(CardId Card, PlayerId Controller) : GameEvent;
 public sealed record TurnedFaceUp(CardId Card, PlayerId Player) : GameEvent;
 /// <summary>The tokens one effect created together, after each <see cref="TokenCreated"/>.</summary>
 public sealed record TokensCreated(IReadOnlyList<CardId> Cards, PlayerId Controller) : GameEvent;
-public sealed record PermanentDestroyed(CardId Card) : GameEvent;
+/// <param name="By">The controller of the spell or ability that destroyed it (null when a rule or a replacement did).</param>
+public sealed record PermanentDestroyed(CardId Card, PlayerId? By = null) : GameEvent;
 public sealed record CommanderReturned(CardId Card, PlayerId Owner) : GameEvent;
 public sealed record LifeChanged(PlayerId Player, int OldLife, int NewLife) : GameEvent;
 public sealed record CreatureDied(CardId Card) : GameEvent;

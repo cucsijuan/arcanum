@@ -167,6 +167,12 @@ public sealed record CastExiledFreeAnyNumber(bool OwnersLoseLife) : HeroesComman
 public sealed record BecomeCopy(Subject What, Subject Target, string? ExceptName = null) : HeroesCommanderEffect
 {
     public bool Lasting { get; init; }
+
+    /// <summary>"Becomes a copy of target creature card in your graveyard": the target is a card in a graveyard, not a permanent.</summary>
+    public bool OfGraveyardCard { get; init; }
+
+    /// <summary>"Become a copy of that card" where the card was exiled by an earlier part of the effect.</summary>
+    public bool OfExiledCard { get; init; }
     public IReadOnlyList<string> Keywords { get; init; } = Array.Empty<string>();
     public bool KeepThisAbility { get; init; }
 

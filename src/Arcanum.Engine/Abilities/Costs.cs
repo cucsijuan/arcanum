@@ -79,6 +79,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>Teamwork N: with <see cref="CrewPower"/>, tapping creatures with total power N or more is a spell's cost, not crewing.</summary>
     public bool Teamwork { get; init; }
 
+    /// <summary>Saddle N (rule 702.171a): with <see cref="CrewPower"/>, tapping other creatures with total power N or more saddles the source (plain power, not crewing).</summary>
+    public bool Saddle { get; init; }
+
     /// <summary>The exiled cards must match this ("exile a creature card from your graveyard").</summary>
     public ObjectFilter? ExileFromGraveyardFilter { get; init; }
 
@@ -126,6 +129,9 @@ public sealed record CostReduction(int Amount, Condition? Condition = null, Obje
     /// <summary>"Costs {X} less, where X is the total power of creatures you control" (those matching <see cref="PowerFilter"/>).</summary>
     public bool ByTotalPower { get; init; }
     public ObjectFilter? PowerFilter { get; init; }
+
+    /// <summary>"This spell costs {N} less to cast if it's bargained": only when its optional additional cost is paid (rule 601.2f).</summary>
+    public bool IfAdditionalCostPaid { get; init; }
 }
 
 /// <summary>One way to pay a cost when there are alternatives ("sacrifice a creature or pay {3}{B}").</summary>

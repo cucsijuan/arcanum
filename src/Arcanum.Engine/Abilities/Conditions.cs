@@ -58,6 +58,12 @@ public sealed record OpponentLostLifeThisTurn : Condition;
 /// <summary>"If it's your turn" / "during your turn".</summary>
 public sealed record YourTurn : Condition;
 
+/// <summary>"If you haven't cast a spell from your hand this turn".</summary>
+public sealed record NoSpellFromHandThisTurn : Condition;
+
+/// <summary>"If you've committed a crime this turn".</summary>
+public sealed record CommittedCrimeThisTurn : Condition;
+
 /// <summary>"If the source has N or more +1/+1 counters on it".</summary>
 public sealed record SourceHasCounters(int AtLeast, CounterKind Kind = CounterKind.PlusOnePlusOne) : Condition;
 
@@ -224,6 +230,9 @@ public sealed record YourTurnNumberAtMost(int Turns) : Condition;
 /// <summary>"A Vehicle crewed by [this] this turn": the object the trigger is about was crewed by the source this turn.</summary>
 public sealed record TriggeredCrewedBySource : Condition;
 
+/// <summary>"While saddled" / "if this creature is saddled": the source is saddled (rule 702.171b).</summary>
+public sealed record SourceSaddled : Condition;
+
 /// <summary>"If a player was dealt 6 or more combat damage this turn."</summary>
 public sealed record PlayerDealtCombatDamage(int AtLeast) : Condition;
 
@@ -275,6 +284,9 @@ public sealed record TriggeredAbilityCostHasX : Condition;
 /// <summary>"If an Equipment is put onto the battlefield this way": a card the effect found (took, revealed) matches the filter.</summary>
 public sealed record FoundHas(ObjectFilter Filter) : Condition;
 
+/// <summary>"If the token is an Aura": a token created by this effect matches the filter.</summary>
+public sealed record CreatedHas(ObjectFilter Filter) : Condition;
+
 /// <summary>"If an opponent has cast a [blue or black] spell this turn" (the spell's characteristics as it is now, or last were on the stack).</summary>
 public sealed record OpponentCastSpellThisTurn(ObjectFilter Filter) : Condition;
 
@@ -286,6 +298,12 @@ public sealed record EquippedInCombatWith(ObjectFilter Filter) : Condition;
 
 /// <summary>"If you control a creature with the greatest power among creatures on the battlefield" (ties included).</summary>
 public sealed record YouControlGreatestPower : Condition;
+
+/// <summary>"if no other creature has greater power": the target creature is on the battlefield and no other creature's power exceeds its.</summary>
+public sealed record TargetHasGreatestPower(int Index) : Condition;
+
+/// <summary>"If another Desert was returned this way": a card chosen earlier in the effect matched the filter as it last existed ("other": not the source).</summary>
+public sealed record ChosenMatches(ObjectFilter Filter) : Condition;
 
 /// <summary>"If you have two or more opponents".</summary>
 public sealed record OpponentsAtLeast(int Count) : Condition;
@@ -304,6 +322,9 @@ public sealed record YouDiscardedThisWay : Condition;
 
 /// <summary>"As long as this [permanent] entered this turn."</summary>
 public sealed record SourceEnteredThisTurn : Condition;
+
+/// <summary>The spell's <see cref="Cards.CardDefinition.AsCastCondition"/> held as it was cast.</summary>
+public sealed record AsCastConditionHeld : Condition;
 
 /// <summary>"If you control a prime number of lands" (2, 3, 5, 7, …).</summary>
 public sealed record PrimeLandCount : Condition;

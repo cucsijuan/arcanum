@@ -33,6 +33,9 @@ public sealed record AdditionalEndStep(bool OnlyIfFirst) : HeroesEffect;
 /// <summary>"[The active player] gets an additional upkeep step after this step" (rule 500.8): added only while it's an upkeep step.</summary>
 public sealed record AdditionalUpkeepStep : HeroesEffect;
 
+/// <summary>"You get that many additional upkeep steps after this phase."</summary>
+public sealed record AdditionalUpkeepsAfterPhase(Quantity Count) : HeroesEffect;
+
 /// <summary>
 /// "When you lose control of [it] this turn, if it's attached to a creature you control, unattach it": a delayed triggered ability
 /// (rule 603.7) watching that object.
@@ -55,6 +58,9 @@ public sealed record RememberChosen : HeroesEffect;
 /// <summary>"[Player] exiles the top N cards of their library" (not playable; the cards are "exiled this way").</summary>
 public sealed record ExileTop(Quantity Count, Subject Who) : HeroesEffect
 {
+    /// <summary>"Exile the top card of your library face down" (no one may look at it).</summary>
+    public bool FaceDown { get; init; }
+
     /// <summary>"During any turn you put a lore counter on this Saga, you may play that card."</summary>
     public bool PlayableDuringLoreTurns { get; init; }
 

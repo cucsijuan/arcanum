@@ -104,33 +104,57 @@ public sealed partial class Game
     }
 
     /// <summary>
-    /// Regeneration (701.19): if the permanent has a regeneration shield, the destruction is replaced: it's tapped, all damage is
-    /// removed from it and it's removed from combat. Returns true if that happened.
-    /// </summary>
-    /// <summary>
-    /// Whether a destruction of <paramref name="card"/> is replaced: a regeneration shield is used (701.19), or, when an effect destroys it
-    /// (<paramref name="byEffect"/>), a shield counter is removed instead (rule 122.1c). When both could apply, its controller chooses which (616.1).
+    /// Whether a destruction of <paramref name="card"/> doesn't happen: it already left the battlefield (an earlier replacement in the same
+    /// event destroyed it, as umbra armor destroys its Aura), or a replacement applies instead. The replacements are a regeneration shield
+    /// (701.19: tap it, remove all damage, remove it from combat), a shield counter when an effect destroys it (<paramref name="byEffect"/>,
+    /// rule 122.1c), and umbra armor on each Aura attached to it (702.89a: "If enchanted permanent would be destroyed, instead remove all
+    /// damage marked on it and destroy this Aura"; "can't be regenerated" doesn't stop it). When more than one could apply, its controller
+    /// chooses which (616.1).
     /// </summary>
     private async Task<bool> SurvivesDestructionAsync(Card card, bool canBeRegenerated = true, bool byEffect = true)
     {
-        if (card.Zone != Zone.Battlefield) return false;
+        if (card.Zone != Zone.Battlefield) return true;
+        var umbras = State.Battlefield.Select(State.GetCard).Where(a => a.AttachedTo == card.Id && a.Has(Keyword.UmbraArmor)).ToList();
         bool shield = byEffect && card.CounterCount(CounterKind.Shield) > 0, regenerate = canBeRegenerated && card.RegenerationShields > 0;
-        if (shield && regenerate)
-            shield = await ControllerOf(card.Controller).ChooseOptionAsync(ViewFor(card.Controller), new OptionRequest($"{card.Name} would be destroyed: which applies?",
-                card.Id, new[] { "Remove a shield counter", "Regenerate" }, OptionKind.Other)) == 0;
-        if (shield)
+        var options = new List<string>();
+        if (shield) options.Add("Remove a shield counter");
+        if (regenerate) options.Add("Regenerate");
+        options.AddRange(umbras.Select(a => $"Umbra armor: destroy {a.Name}"));
+        if (options.Count == 0) return false;
+        int pick = options.Count == 1 ? 0 : await ControllerOf(card.Controller).ChooseOptionAsync(ViewFor(card.Controller),
+            new OptionRequest($"{card.Name} would be destroyed: which applies?", card.Id, options, OptionKind.Other));
+        pick = Math.Clamp(pick, 0, options.Count - 1);
+        if (shield && pick == 0)
         {
             RemoveCountersFrom(card, CounterKind.Shield, 1);
             Emit(new ChoiceMade(card.Id, "a shield counter was removed instead"));
             return true;
         }
-        if (!regenerate) return false;
-        card.RegenerationShields--;
+        if (shield) pick--;
+        if (regenerate && pick == 0)
+        {
+            card.RegenerationShields--;
+            card.Damage = 0;
+            card.DamagedByDeathtouch = false;
+            State.Combat?.Remove(card.Id);
+            Tap(card);
+            Emit(new ChoiceMade(card.Id, "regenerated"));
+            return true;
+        }
+        if (regenerate) pick--;
+        var aura = umbras[pick];
         card.Damage = 0;
         card.DamagedByDeathtouch = false;
-        State.Combat?.Remove(card.Id);
-        Tap(card);
-        Emit(new ChoiceMade(card.Id, "regenerated"));
+        Emit(new ChoiceMade(card.Id, $"umbra armor: {aura.Name} is destroyed instead"));
+        // Destroying the Aura is a destruction of its own: indestructible or its own replacements may stop it, and the permanent is
+        // still saved (the replacement was applied).
+        if (!aura.Has(Keyword.Indestructible) && !await SurvivesDestructionAsync(aura))
+        {
+            bool creature = aura.IsCreature;
+            await MoveCardAsync(aura.Id, Zone.Graveyard);
+            Emit(new PermanentDestroyed(aura.Id));
+            if (creature) Emit(new CreatureDied(aura.Id));
+        }
         return true;
     }
 

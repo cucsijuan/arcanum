@@ -32,8 +32,20 @@ public sealed partial class Game
             case NameThenExileFromAllZones ne:
                 await NameThenExileFromAllZonesAsync(ne, ctx);
                 break;
-            case AtNextCombatThisTurn next:
-                foreach (var card in CardsFor(next.About, ctx).Where(c => c.Zone == Zone.Battlefield).ToList()) // a creature that left is a new object (rule 400.7)
+            case AtNextCombatThisTurn { About: null } unrelated: // "at the beginning of the next combat phase this turn, target creature …"
+                State.AtNextCombatThisTurn.Add((new DelayedTrigger(ctx.Source.Id, unrelated.Ability, ctx.Controller, 0)
+                {
+                    SourceVersion = ExpectedSourceVersion(ctx), SourceTransforms = ctx.Source.TransformCount,
+                }, State.TurnNumber));
+                break;
+            case AtEndOfCombatDelayed endOfCombat:
+                State.AtEndOfCombat.Add(new DelayedTrigger(ctx.Source.Id, endOfCombat.Ability, ctx.Controller, 0)
+                {
+                    SourceVersion = ExpectedSourceVersion(ctx), SourceTransforms = ctx.Source.TransformCount,
+                });
+                break;
+            case AtNextCombatThisTurn { About: { } about } next:
+                foreach (var card in CardsFor(about, ctx).Where(c => c.Zone == Zone.Battlefield).ToList()) // a creature that left is a new object (rule 400.7)
                     State.AtNextCombatThisTurn.Add((new DelayedTrigger(ctx.Source.Id, next.Ability, ctx.Controller, 0)
                     {
                         SourceVersion = ExpectedSourceVersion(ctx), SourceTransforms = ctx.Source.TransformCount, AboutCard = (card.Id, card.Version),
@@ -167,7 +179,18 @@ public sealed partial class Game
         var who = ctx.Controller;
         string name;
         IEnumerable<PlayerId> searched;
-        if (ne.FromOpponentsGraveyardCard)
+        if (ne.FromTargetPermanent)
+        {
+            // The target permanent is exiled; its name (as it last existed) is searched for in its controller's zones.
+            var aimed = CardsFor(ne.Whose, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield);
+            if (aimed is null) return;
+            name = aimed.Name;
+            var controller = aimed.Controller;
+            await MoveCardAsync(aimed.Id, Zone.Exile);
+            if (aimed.Zone == Zone.Exile) ctx.Results.Exiled.Add(aimed.Id);
+            searched = new[] { controller };
+        }
+        else if (ne.FromOpponentsGraveyardCard)
         {
             // "Exile a card from an opponent's graveyard": chosen, not targeted; its name is the one searched for, in its owner's zones.
             var graveyardCards = State.OpponentsOf(who).SelectMany(o => State.GetPlayer(o).Graveyard).ToList();
@@ -224,7 +247,7 @@ public sealed partial class Game
             }
             // "That player shuffles", "then draws a card for each card exiled from their hand this way".
             Shuffle(player);
-            if (ne.FromOpponentsGraveyardCard && fromHand > 0) await DrawAsync(p, fromHand);
+            if ((ne.FromOpponentsGraveyardCard || ne.FromTargetPermanent) && fromHand > 0) await DrawAsync(p, fromHand);
         }
     }
 

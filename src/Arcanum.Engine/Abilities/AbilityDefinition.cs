@@ -52,6 +52,9 @@ public abstract record AbilityDefinition
     /// <summary>"Choose one or more" / "choose one or both": fewer modes than <see cref="ModeCount"/> may be picked.</summary>
     public bool UpToModes { get; init; }
 
+    /// <summary>"Choose up to one —" / "choose any number —" on a triggered ability: no mode may be chosen (the ability is then removed, rule 603.3c).</summary>
+    public bool ZeroModesAllowed { get; init; }
+
     /// <summary>"You may choose two": exactly <see cref="ModeCount"/> modes or none, and with none the ability does nothing (603.3c).</summary>
     public bool MayChooseModes { get; init; }
 
@@ -279,6 +282,9 @@ public sealed record ActivatedAbility : AbilityDefinition
 
     /// <summary>"This ability costs {N} less to activate if [condition]."</summary>
     public Condition? CostReductionIf { get; init; }
+
+    /// <summary>"Spend only mana of the chosen color to activate this ability": its generic mana is paid with the source's chosen color.</summary>
+    public bool OnlyChosenColorMana { get; init; }
     public int CostReductionAmount { get; init; }
 
     /// <summary>"This ability costs {X} less to activate, where X is …": generic mana less by this quantity.</summary>
@@ -289,6 +295,9 @@ public sealed record ActivatedAbility : AbilityDefinition
 /// <summary>"Activated abilities of Foods you control cost {1} less to activate" / "Equip abilities you activate cost {1} less" (generic mana only).</summary>
 public sealed record AbilityCostReduction(ObjectFilter Sources, int Amount, bool EquipOnly) : AbilityDefinition
 {
+    /// <summary>"Plotting cards from your hand costs {2} less": only the plot special action (rule 702.170a).</summary>
+    public bool PlotOnly { get; init; }
+
     /// <summary>"Equip abilities you activate that target [this] cost {2} less": only when the ability targets the reducer itself.</summary>
     public bool TargetingSelf { get; init; }
 
@@ -297,10 +306,30 @@ public sealed record AbilityCostReduction(ObjectFilter Sources, int Amount, bool
     /// activator controls, on their turn, and be the first such activation that turn.
     /// </summary>
     public bool FirstTargetingYourCreatureOnYourTurn { get; init; }
+
+    /// <summary>"Cost {X} less, where X is [this creature]'s power": the amount, worked out for the reducer (instead of <see cref="Amount"/>).</summary>
+    public Quantity? AmountFrom { get; init; }
+
+    /// <summary>"This effect can't reduce the mana in that cost to less than one mana."</summary>
+    public bool LeavesOneMana { get; init; }
 }
 
 /// <summary>"[Spells matching the filter] cost {N} more to cast" (every player's, while the source is on the battlefield).</summary>
-public sealed record SpellCostIncrease(ObjectFilter Spells, int Amount) : AbilityDefinition;
+public sealed record SpellCostIncrease(ObjectFilter Spells, int Amount) : AbilityDefinition
+{
+    /// <summary>"During your turn, …": the increase applies only while this holds for the source's controller.</summary>
+    public Condition? While { get; init; }
+}
+
+/// <summary>
+/// "Abilities your opponents activate cost {1} more to activate unless they're mana abilities": activated abilities other than
+/// mana abilities whose activator is an opponent of the source's controller (or any player, without <see cref="OpponentsOnly"/>).
+/// </summary>
+public sealed record AbilityCostIncrease(int Amount) : AbilityDefinition
+{
+    public bool OpponentsOnly { get; init; }
+    public Condition? While { get; init; }
+}
 
 public sealed record SpellCostReduction(ObjectFilter Spells, int Amount) : AbilityDefinition
 {
@@ -670,6 +699,24 @@ public enum TriggerEvent
     EnchantedPlayersFirstUpkeep,
     /// <summary>"Whenever an opponent searches their library" (rule 701.23; the player is that opponent).</summary>
     OpponentSearchesLibrary,
+    /// <summary>"Whenever an Aura you control becomes attached to a creature you control": Filter is the attachment, AttachedToFilter the host.</summary>
+    BecomesAttached,
+    /// <summary>"Whenever you tap an untapped creature an opponent controls" (with a spell or ability you control).</summary>
+    YouTapOpponentsCreature,
+    /// <summary>"Whenever an instant or sorcery spell you control that targets only a single creature deals damage to that creature" (the amount is the damage).</summary>
+    YourSpellDamagesItsOnlyCreatureTarget,
+    /// <summary>"Whenever enchanted creature deals damage to an opponent" (combat or noncombat; an opponent of the Aura's controller).</summary>
+    EnchantedDealsDamageToOpponent,
+    /// <summary>"Whenever a creature is dealt damage" (the filter says which; the amount is the damage, the player its controller).</summary>
+    CreatureDealtDamage,
+    /// <summary>"Whenever a spell or ability an opponent controls destroys a permanent you control" (the filter says which; the player is that opponent).</summary>
+    OpponentDestroysYourPermanent,
+    /// <summary>"Whenever this creature becomes saddled" (with "nth": 1, "for the first time each turn").</summary>
+    BecomesSaddled,
+    /// <summary>"When this card becomes plotted" (it triggers in exile).</summary>
+    BecomesPlotted,
+    /// <summary>"Whenever a source you control deals noncombat damage to a creature equal to that creature's toughness".</summary>
+    YourSourceNoncombatDamageEqualToToughness,
 }
 
 /// <summary>"When/Whenever/At [event], [effect]." (rule 603).</summary>
@@ -680,6 +727,9 @@ public sealed record TriggeredAbility : AbilityDefinition
 
     /// <summary>For cast triggers: the spell may instead target an opponent ("a spell that targets an opponent or a creature an opponent controls").</summary>
     public bool SpellTargetsOpponent { get; init; }
+
+    /// <summary>For "whenever you activate an ability": only an ability that targets a creature or a player ("an ability that targets a creature or player").</summary>
+    public bool ActivatedTargetsCreatureOrPlayer { get; init; }
 
     /// <summary>With <see cref="SpellTargets"/>: "a spell that targets only a single [filter]" (one target in all, matching).</summary>
     public bool SpellTargetsOnlyOne { get; init; }
@@ -694,6 +744,15 @@ public sealed record TriggeredAbility : AbilityDefinition
 
     /// <summary>Which objects the event must involve, for events about other objects (creature enters, spell cast...).</summary>
     public ObjectFilter? Filter { get; init; }
+
+    /// <summary>With <see cref="TriggerEvent.BecomesAttached"/>: what the attachment became attached to.</summary>
+    public ObjectFilter? AttachedToFilter { get; init; }
+
+    /// <summary>With <see cref="TriggerEvent.BecomesAttached"/>: "with mana value less than or equal to that Aura's mana value".</summary>
+    public bool AttachedToManaValueAtMostAttachment { get; init; }
+
+    /// <summary>"When the twelfth hour counter is put on [this]": a counters-placed trigger only for the placement that reaches this many.</summary>
+    public int? ReachesCount { get; init; }
 
     /// <summary>
     /// A condition of the trigger event itself ("whenever you attack with three or more creatures", "attacks while you
@@ -838,6 +897,12 @@ public sealed record ObjectFilter(
     /// <summary>"A Room card that doesn't have the same name as a Room you control" (the filter's controller's Rooms).</summary>
     public bool NotNamedLikeYourRooms { get; init; }
 
+    /// <summary>"That doesn't have the same name as a token you control" (the filter's controller's tokens).</summary>
+    public bool NotNamedLikeYourTokens { get; init; }
+
+    /// <summary>"That doesn't have the same name as another permanent you control".</summary>
+    public bool NotNamedLikeYourOtherPermanents { get; init; }
+
     /// <summary>"Each creature with power of the chosen quality": its power has the parity the source chose.</summary>
     public bool PowerParityChosen { get; init; }
 
@@ -874,6 +939,12 @@ public sealed record ObjectFilter(
     /// <summary>Power less than the source's ("with lesser power").</summary>
     public bool LesserPowerThanSource { get; init; }
 
+    /// <summary>"Each creature with power greater than the number of cards in your hand": power above this quantity (for the source's controller).</summary>
+    public Quantity? PowerGreaterThan { get; init; }
+
+    /// <summary>"Each creature with power less than the number of cards in your hand".</summary>
+    public Quantity? PowerLessThan { get; init; }
+
     /// <summary>Power greater than the source's ("with greater power").</summary>
     public bool GreaterPowerThanSource { get; init; }
 
@@ -895,6 +966,9 @@ public sealed record ObjectFilter(
     /// <summary>"Target creature that crewed it this turn": a creature tapped to pay a crew cost of the source this turn.</summary>
     public bool CrewedSourceThisTurn { get; init; }
 
+    /// <summary>"A creature that saddled it this turn": a creature tapped to pay a saddle cost of the source this turn (rule 702.171c).</summary>
+    public bool SaddledSourceThisTurn { get; init; }
+
     /// <summary>"With mana value less than or equal to the number of counters among permanents you control."</summary>
     public bool MaxManaValueYourCounters { get; init; }
 
@@ -903,6 +977,21 @@ public sealed record ObjectFilter(
 
     /// <summary>A permanent that entered from a graveyard or was cast from a graveyard.</summary>
     public bool EnteredOrCastFromGraveyard { get; init; }
+
+    /// <summary>A permanent that was cast with mana spent to cast it (Satoru: "if none of them were cast or no mana was spent to cast them").</summary>
+    public bool CastWithMana { get; init; }
+
+    /// <summary>"A modal spell": a spell with modes chosen as it was cast (or, off the stack, a card whose spell has modes).</summary>
+    public bool Modal { get; init; }
+
+    /// <summary>A spell being cast from a graveyard or from exile ("spells you cast from your graveyard or from exile cost {2} less").</summary>
+    public bool CastFromGraveyardOrExile { get; init; }
+
+    /// <summary>A permanent that entered from exile or was cast from exile.</summary>
+    public bool EnteredOrCastFromExile { get; init; }
+
+    /// <summary>"A spell with mana value, power, or toughness equal to the chosen number" (the source's chosen number).</summary>
+    public bool ManaValuePowerOrToughnessIsChosenNumber { get; init; }
 
     /// <summary>A spell cast from its owner's hand.</summary>
     public bool CastFromHand { get; init; }
@@ -1063,6 +1152,15 @@ public sealed record ObjectFilter(
     /// <summary>"[An Aura] that's attached to a creature".</summary>
     public bool AttachedToCreature { get; init; }
 
+    /// <summary>"Auras attached to permanents you control": attached to a permanent the source's controller controls.</summary>
+    public bool AttachedToYourPermanent { get; init; }
+
+    /// <summary>"Enchant creature with another Aura attached to it": an Aura other than the source is attached to it.</summary>
+    public bool EnchantedByAnotherAura { get; init; }
+
+    /// <summary>"For each Aura and Equipment attached to it" on an Aura: attached to the same permanent as the source.</summary>
+    public bool AttachedToSourcesHost { get; init; }
+
     /// <summary>A spell on the stack that targets a permanent matching this ("an Aura spell that targets a modified permanent you control").</summary>
     public ObjectFilter? TargetsMatching { get; init; }
 
@@ -1088,6 +1186,9 @@ public sealed record ObjectFilter(
 
     /// <summary>Has flashback (printed or given by an effect).</summary>
     public bool HasFlashback { get; init; }
+
+    /// <summary>"A card that has an Adventure" (rule 715.1: an adventurer card; an Omen card doesn't count).</summary>
+    public bool HasAdventure { get; init; }
 
     /// <summary>Has none of these subtypes ("each creature that isn't a Kraken, Leviathan, Merfolk, Octopus, or Serpent").</summary>
     public IReadOnlyList<string>? NotSubtypes { get; init; }

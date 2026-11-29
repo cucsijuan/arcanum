@@ -114,6 +114,14 @@ public sealed partial class Game
                 int n = b.Amount;
                 yield return new DamageModifier($"plus{n}", $"bonus:{c.Id.Value}:{i}", $"That much plus {n} ({c.Name})", d => d + n);
             }
+        // Bonuses from resolved abilities that last this turn: each is its own replacement effect.
+        if (!part.Combat)
+            for (int i = 0; i < State.NoncombatDamageBonusThisTurn.Count; i++)
+                if (State.NoncombatDamageBonusThisTurn[i] is var tb && tb.Turn == State.TurnNumber && tb.Player == controller)
+                {
+                    int n = tb.Amount;
+                    yield return new DamageModifier($"plus{n}", $"turnBonus:{i}", $"That much plus {n} ({State.GetCard(tb.Source).Name})", d => d + n);
+                }
     }
 
     // ------------------------------------------------------------------ entering (rule 614.1)

@@ -192,3 +192,34 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
 
 /// <summary>Attach the source Aura/Equipment to a permanent ("Equip {2}").</summary>
 public sealed record AttachSelf(Subject To) : Effect;
+
+/// <summary>"This permanent becomes saddled until end of turn" (saddle, rule 702.171a).</summary>
+public sealed record BecomeSaddled : Effect;
+
+/// <summary>"It becomes plotted" (702.170): an exiled card becomes plotted; its owner may cast it on a later turn without paying its mana cost.</summary>
+public sealed record BecomePlotted(Subject What) : Effect;
+
+/// <summary>"Exile that spell instead of putting it into your graveyard as it resolves. If you do, it becomes plotted." (the spell the trigger is about)</summary>
+public sealed record PlotOnResolution(Subject What) : Effect;
+
+/// <summary>"Until end of turn, if you would put one or more +1/+1 counters on a creature you control, put that many plus one +1/+1 counters on it instead."</summary>
+public sealed record YourCreatureCountersPlusOneThisTurn : Effect;
+
+/// <summary>"If a source you control would deal noncombat damage to a permanent or player this turn, it deals that much damage plus X instead."</summary>
+public sealed record NoncombatDamageBonusThisTurn(Quantity Amount) : Effect;
+
+/// <summary>
+/// "Whenever this Equipment becomes attached to a creature, for as long as this Equipment remains attached to it, that creature becomes a
+/// copy of a creature card exiled with this Equipment": about the creature the trigger names.
+/// </summary>
+public sealed record CopyExiledWhileAttached : Effect;
+
+/// <summary>"You may put a face-up exiled card they own into their graveyard": the controller picks one (or none) of the player's face-up exiled cards.</summary>
+public sealed record PutExiledCardIntoGraveyard(Subject Owner) : Effect;
+
+/// <summary>"Exile target spell. It becomes plotted.": the spell leaves the stack for exile without being countered (a copy ceases to exist).</summary>
+public sealed record ExileSpell(Subject What) : Effect
+{
+    /// <summary>"It becomes plotted" (its owner may cast it as a sorcery on a later turn without paying its mana cost).</summary>
+    public bool Plot { get; init; }
+}
