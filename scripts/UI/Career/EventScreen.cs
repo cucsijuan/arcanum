@@ -253,6 +253,8 @@ public partial class EventScreen : Control
         {
             int opponent = match.Opponent(me)!.Value;
             box.AddChild(CareerStyle.Text($"Your match: {ev.Seats[opponent].Name}", 30, CareerStyle.PaperEdge));
+            if (!ev.Seats[opponent].IsHuman)
+                box.AddChild(CareerStyle.Text($"{CareerScreen.LevelStars(ev.Seats[opponent].Level)}  {CareerScreen.LevelName(ev.Seats[opponent].Level)}", 20, CareerStyle.TitleBar));
             box.AddChild(CareerStyle.Text($"Games {match.WinsOf(me)}-{match.WinsOf(opponent)}{(ev.BestOf > 1 ? $" · best of {ev.BestOf}" : "")} · your record {wins}-{losses}{(draws > 0 ? $"-{draws}" : "")}", 20, CareerStyle.InkDim));
             if (spec.Days > 1)
             {
@@ -427,7 +429,8 @@ public partial class EventScreen : Control
         {
             var deck = i == 0 ? DeckList.Parse(entry.Deck) : Career.World!.Deck(pod.Decks[i]);
             var commander = string.Join(" & ", deck.Commander.Select(c => c.Name));
-            list.AddChild(CareerStyle.Text($"{pod.Names[i]}: {(commander.Length > 0 ? commander : "no commander")} · {pod.Winners.Count(w => w == i)} won", 19, i == 0 ? CareerStyle.Good : CareerStyle.Ink, wrap: true));
+            var level = i > 0 && i < pod.Levels.Count ? $" · {CareerScreen.LevelStars(pod.Levels[i])}" : "";
+            list.AddChild(CareerStyle.Text($"{pod.Names[i]}{level}: {(commander.Length > 0 ? commander : "no commander")} · {pod.Winners.Count(w => w == i)} won", 19, i == 0 ? CareerStyle.Good : CareerStyle.Ink, wrap: true));
         }
         body.AddChild(players);
     }

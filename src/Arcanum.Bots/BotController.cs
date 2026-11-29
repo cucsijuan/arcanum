@@ -40,7 +40,7 @@ public sealed partial class BotController : IPlayerController
     {
         if (!_controlled.TryGetValue(view.Viewer, out var bot))
         {
-            bot = new BotController(view.Viewer) { AlwaysKeep = AlwaysKeep, Pace = Pace };
+            bot = new BotController(view.Viewer) { AlwaysKeep = AlwaysKeep, Pace = Pace, Level = Level };
             bot.UseCardRules(_definitions);
             _controlled[view.Viewer] = bot;
         }
@@ -80,7 +80,7 @@ public sealed partial class BotController : IPlayerController
         if (view.Viewer != _me) return For(view).KeepHandAsync(view, mulligansTaken);
         var hand = view.Self.Hand;
         int lands = hand.Count(c => (c.Types & CardType.Land) != 0);
-        bool keep = AlwaysKeep || mulligansTaken >= 2 || (lands >= 2 && lands <= hand.Count - 2 && (!Uses(PlanParts.Mulligan) || HandHasColors(view)));
+        bool keep = AlwaysKeep || mulligansTaken >= 2 || SloppyKeep(view) || (lands >= 2 && lands <= hand.Count - 2 && (!Uses(PlanParts.Mulligan) || HandHasColors(view)));
         return Task.FromResult(keep);
     }
 
@@ -408,7 +408,7 @@ public sealed partial class BotController : IPlayerController
 
         // Respond to an opponent's spell: counter it if it matters.
         if (!emptyStack && view.Stack[^1].Controller != _me)
-            return CounterIfWorthIt(view, legal) ?? PassPriority.Instance;
+            return CounterIfWorthIt(view, legal) is { } counter && !Slips() ? counter : PassPriority.Instance;
 
         if (myTurn && view.Step.IsMain() && emptyStack)
         {
@@ -417,7 +417,7 @@ public sealed partial class BotController : IPlayerController
             if (legal.OfType<PlayLand>().OrderBy(l => l.Back).FirstOrDefault() is { } land) return land;
             // A face-down creature it can turn face up: before combat, so it attacks as what it really is.
             if (view.Step == Step.PrecombatMain && legal.OfType<TurnFaceUp>().FirstOrDefault() is { } faceUp) return faceUp;
-            if (BestSpell(view, legal, mainPhase: true) is { } spell) return spell;
+            if (BestSpell(view, legal, mainPhase: true) is { } spell) return SlipSpell(view, legal, spell);
             // Mana left after its spells: a locked door of one of its Rooms.
             if (legal.OfType<UnlockDoor>().FirstOrDefault() is { } unlock) return unlock;
             if (LoyaltyAbility(view, legal) is { } loyalty) return loyalty;
@@ -429,11 +429,12 @@ public sealed partial class BotController : IPlayerController
         }
 
         // Combat tricks once blocks are known.
-        if (view.Step == Step.DeclareBlockers && CombatTrick(view, legal) is { } trick) return trick;
+        if (view.Step == Step.DeclareBlockers && CombatTrick(view, legal) is { } trick && !Slips()) return trick;
 
         // End of the opponent's turn: use instant-speed removal and pingers we held back.
         if (!myTurn && view.Step == Step.End && emptyStack)
-            return BestSpell(view, legal, mainPhase: false) ?? UsefulActivation(view, legal) ?? (PlayerAction)PassPriority.Instance;
+            return (BestSpell(view, legal, mainPhase: false) is { } removal && !Slips() ? removal : null)
+                   ?? UsefulActivation(view, legal) ?? (PlayerAction)PassPriority.Instance;
 
         return PassPriority.Instance;
     }
@@ -955,8 +956,10 @@ public sealed partial class BotController : IPlayerController
         }
         if (damage > 0)
         {
-            var killable = creatures.Where(x => damage >= RemainingToughness(x.Card) && !Has(x.Card, "Indestructible"))
-                .OrderByDescending(x => Weight(x.Card)).FirstOrDefault();
+            var killables = creatures.Where(x => damage >= RemainingToughness(x.Card) && !Has(x.Card, "Indestructible"))
+                .OrderByDescending(x => Weight(x.Card)).ToList();
+            // A slip: another creature it kills than the one that matters most.
+            var killable = killables.Count > 1 && Slips() ? SlipPick(killables) : killables.FirstOrDefault();
             if (killable.Card is not null && CreatureValue(killable.Card) >= 2) return killable.Target;
             // To the face: a player it finishes off first, otherwise the biggest threat.
             var face = options.Where(t => t.Player is { } p && p != _me)
@@ -966,7 +969,8 @@ public sealed partial class BotController : IPlayerController
             if (face.Player is not null) return face;
             return killable.Card is not null ? killable.Target : null;
         }
-        var best = creatures.OrderByDescending(x => x.Card.Power is null ? PermanentValue(x.Card) + OnBoardSynergy(view, x.Card) : Weight(x.Card)).FirstOrDefault();
+        var best = creatures.Count > 1 && Slips() ? SlipPick(creatures)
+            : creatures.OrderByDescending(x => x.Card.Power is null ? PermanentValue(x.Card) + OnBoardSynergy(view, x.Card) : Weight(x.Card)).FirstOrDefault();
         if (best.Card is not null) return best.Target;
         var opponent = options.FirstOrDefault(t => t.Player is { } pl && pl != _me);
         return opponent.Player is not null ? opponent : null;
@@ -991,7 +995,7 @@ public sealed partial class BotController : IPlayerController
         GameView view, IReadOnlyList<CardId> possibleAttackers, IReadOnlyList<PlayerId> defenders)
     {
         if (view.Viewer != _me) return await For(view).DeclareAttackersAsync(view, possibleAttackers, defenders);
-        var planned = await HeuristicAttacksAsync(view, possibleAttackers, defenders);
+        var planned = SlipAttacks(view, possibleAttackers, defenders, await HeuristicAttacksAsync(view, possibleAttackers, defenders));
         return Search is null ? planned : await SearchAttacksAsync(view, possibleAttackers, defenders, planned);
     }
 
@@ -1156,6 +1160,7 @@ public sealed partial class BotController : IPlayerController
         var blocks = PlanBlocks(view, request);
         // Requirements (lures, "must be blocked") and restrictions: the closest legal declaration to the plan (rule 509.1c).
         if (!request.IsLegal(blocks, out _)) blocks = request.Complete(blocks).ToList();
+        blocks = SlipBlocks(view, request, blocks);
         // A block tax: only as many blocking creatures as can be paid for, kept in the plan's order (then made legal again).
         if (request.TaxPerBlocker is not null && blocks.Select(b => b.Blocker).Distinct().Count() > request.AffordableBlockers)
         {

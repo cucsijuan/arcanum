@@ -19,8 +19,9 @@ namespace Arcanum.Client;
 public sealed class GameSession : IBoardSession
 {
     /// <param name="IsBot">Played by the computer instead of a person on this device.</param>
+    /// <param name="Level">How well the computer plays this seat (<see cref="Arcanum.Bots.BotLevel"/>; the strongest by default).</param>
     public sealed record Seat(string Name, IReadOnlyList<CardDefinition> Deck, bool IsBot = false, IReadOnlyList<CardDefinition>? Commanders = null,
-        IReadOnlyList<CardDefinition>? Sideboard = null);
+        IReadOnlyList<CardDefinition>? Sideboard = null, int Level = Arcanum.Bots.BotLevel.Expert);
 
     private readonly GameConfig _config;
     private readonly IReadOnlyList<Seat> _seats;
@@ -69,7 +70,8 @@ public sealed class GameSession : IBoardSession
         {
             if (s.IsBot)
             {
-                var bot = new Arcanum.Bots.BotController(new PlayerId(i)) { Pace = BotPaceAsync, AlwaysKeep = setup is not null };
+                var bot = new Arcanum.Bots.BotController(new PlayerId(i)) { Pace = BotPaceAsync, AlwaysKeep = setup is not null, Level = s.Level };
+                bot.SeedSlips(config.Seed);
                 bots.Add(bot);
                 bot.KnowDeck(s.Deck, s.Commanders);
                 return new PlayerSetup(s.Name, bot, s.Deck, s.Commanders, s.Sideboard);
@@ -80,15 +82,22 @@ public sealed class GameSession : IBoardSession
         }).ToList();
         // Bots that think ahead copy or rebuild this game from every seat's recorded answers to try their options.
         var search = SearchSettings(() => LimitedSet);
-        bool searching = bots.Count > 0 && search is not null;
+        bool searching = bots.Any(b => Arcanum.Bots.BotLevel.Searches(b.Level)) && search is not null;
         Arcanum.Bots.Simulation.GameRecording? recording = null;
         if (search is not null && searching)
         {
             var (made, recorded) = Arcanum.Bots.Simulation.GameRecording.Record(config, setups, setup, search.Candidates);
             recording = made;
             setups = recorded.ToList();
-            foreach (var bot in bots)
-                bot.Search = new Arcanum.Bots.Simulation.Simulator(made, bot.Player) { Budget = search.Budget, Rollouts = search.Rollouts, Horizon = search.Horizon };
+            // Only the levels that think ahead do; the lower of them for half the time and games.
+            foreach (var bot in bots.Where(b => Arcanum.Bots.BotLevel.Searches(b.Level)))
+            {
+                double share = Arcanum.Bots.BotLevel.SearchShare(bot.Level);
+                bot.Search = new Arcanum.Bots.Simulation.Simulator(made, bot.Player)
+                {
+                    Budget = search.Budget * share, Rollouts = Math.Max(1, (int)Math.Round(search.Rollouts * share)), Horizon = search.Horizon,
+                };
+            }
         }
         Game = new Game(config, setups);
         if (recording is not null) recording.Live = () => Game; // copied at the bots' decisions where it can be

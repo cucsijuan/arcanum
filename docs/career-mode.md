@@ -32,7 +32,8 @@ day starts (real day, UTC reset)
 ### Daily matches
 
 - 2 per real day, reset at 00:00 UTC (one reset time for everyone, so online events and dailies line up).
-- Opponent from the store's roster (see *Opponents*), deck strength scaled to the player's reputation tier.
+- Opponent from the store's roster (see *Opponents*), deck strength scaled to the player's reputation tier. With
+  matchmaking (see *Matchmaking*), the opponent is picked by level and the player's rating.
 - Reward chosen before the match ("cash" or "booster of the featured set"), so the choice is visible.
 - Missed days are not banked (keeps it a daily habit, not a backlog).
 
@@ -85,6 +86,7 @@ Every event is defined by data (built-in default schedule in the content module,
 | `kind` | constructed (format id), commander pod, draft, sealed, prerelease |
 | `format` | constructed events: a module format id (`standard`, `modern`…); empty: any cards (casual). Commander events use the Commander format |
 | `decks` | module decks the computer players bring: the visitors' decks in a constructed event (empty: the store's preconstructed decks), the commander decks in a Commander event |
+| `field` | the computer players of the player's own run: weights of their levels and deck powers, the share of seats the regulars take (see *Matchmaking*); absent: the middle level with the set decks |
 | `set` | set code for limited events / featured set |
 | `entry` | cash, boosters, or a qualification token |
 | `prizes` | by place or by record (3-0, 2-1…): cash, boosters, promo, qualification token, rank points, reputation; `sealed` (boosters of another set or kind: `set` a code, `featured` or `event`; `kind`; `count`); `minPlayers` (only with that attendance); `qualifies` (an event id: invites the player to that event's next run) |
@@ -137,9 +139,61 @@ hook: new content → new event.
   enthusiast, collector) and a deck per tier, built from the same card pool.
 - **Rivals:** a few regulars keep their own small collection and improve their decks over the season (they "buy" cards
   too), so the local meta changes and beating a rival feels earned.
-- Strength comes from deck quality first (the bot is the same), plus bot settings as they become available.
-- **Drafting:** in a career draft the computer seats draft with a skill: regulars 0.4 to 0.9 by the tier it takes to meet
-  them (rivals +0.1), visitors 0.25. Skill sets how far they follow the module's draft statistics and how often they
+
+## Matchmaking
+
+Matchmaking applies from the content's `matchmaking.since` day on (see *Content keys*). Before that day every regular is
+at the store, and daily opponents are picked at random, so careers that started earlier replay as they were.
+
+- **Levels:** each computer player plays at a level from 1 (newcomer) to 5 (top player). The bot plays a level 1 to 3
+  with slips (see `BotLevel` in `engine-map.md`, *Computer players*); levels 4 and 5 think ahead when *Computer thinks
+  ahead* is on. The level shows as stars on the daily match page, on the event's match and commander table, and on the
+  regulars page.
+- **Rating:** each career has a hidden rating, from 1000, that moves with every match and event result (Elo, K 32).
+  A regular's strength is their level's rating plus their deck's power: a starter deck is power 1, a set's deck 2, a
+  tournament deck 3. Event results are measured against the average strength of the event's field.
+- **Daily matches:** 9 in 10 are against a regular of level 3, with a deck of power 1 or 2. For a player rated 1300 or
+  more, these are against a level 4 regular, with any of their decks. The rest are against a random level (the nearest
+  regular at the store). On a second daily of a day, the opponent is not the first one's regular when there is a choice.
+- **Lineup:** `lineup` is how many regulars are at the store at once (0: all of them). The core regulars and the rivals
+  are always among them; the others rotate, and the set changes every `lineupWeeks` weeks. The draw comes from the
+  career's seed. The regulars page shows the next change.
+- **Event fields:** an event with a `field` seats its computer players from it. Each seat gets a level (weights of
+  `levels`) and a deck power (weights of `powers`). About `regulars` of the seats (default 0.75, only regulars of
+  `minRegularLevel` or more) go to store regulars, once each, of about that level; the rest are visitors. A visitor
+  of level 1 or 2 in a casual (no format) constructed event brings a homebrew version of its deck: a third of the
+  spells are swapped for random cards of the same colors and about the same mana value. Commander pods take their
+  levels from the same draw.
+- **Where it applies:** the field seats the computer players of the player's own run (offline). Online tables don't use
+  the field; their seats are as before.
+- **Regulars page:** *The regulars* on the career website lists who is at the store and the next lineup change. For each
+  regular the player has met it shows the level, the style, the record, the deck colors seen and the cards they play most
+  (hover a card to see it). The record and the decks come from daily, practice and ante matches, and from events (the
+  event's result names the regulars the player met and their decks).
+
+### Content keys
+
+The matchmaking keys are in the module's `career/career.json`. Keys are camel case, as the other content keys.
+
+| Key | Where | Meaning |
+|---|---|---|
+| `matchmaking.since` | block | a date (`YYYY-MM-DD`): matchmaking applies from that day; absent: never |
+| `matchmaking.lineup`, `lineupWeeks` | block | regulars at the store at once (0: all); weeks between changes of the others (default 4) |
+| `matchmaking.levelRatings` | block | rating of a level 1 to 5 (default 800, 950, 1100, 1250, 1400) |
+| `matchmaking.powerRatings` | block | what a deck's power 1 to 3 adds (default −100, 0, 100) |
+| `matchmaking.deckPower` | block | deck name prefixes and their power; the longest prefix that fits wins, other decks are power 2 |
+| `matchmaking.k`, `dailyMiddle`, `dailyLevel`, `highRating` | block | the Elo K factor (32); the share of middle daily matches (0.9); their level (3); the rating from which the daily level goes up (1300) |
+| `opponents[].level` | regular | how well they play, 1 to 5 (default 3) |
+| `opponents[].core` | regular | always at the store (rivals always are) |
+| `events[].field.levels`, `powers` | event | weights of the computer players' levels (1 to 5) and deck powers (1 to 3) |
+| `events[].field.regulars` | event | the share of seats the store's regulars take (default 0.75) |
+| `events[].field.minRegularLevel` | event | the lowest level of a regular who comes (default 1) |
+| `events[].field.homebrew` | event | whether the two lowest levels' visitors bring a homebrew deck (default true; casual constructed events only) |
+- Strength comes from the regular's level (how well the bot plays them, 1 to 5) and the power of their deck. See
+  *Matchmaking*.
+- **Drafting:** in a career draft the computer seats draft with a skill. With an event field (see *Matchmaking*) it is
+  the seat's level: 0.25 at level 1, 0.9 at level 5. Otherwise regulars are 0.4 to 0.9 by the tier it takes to meet
+  them (rivals +0.1). Visitors are 0.25. Skill sets how far they follow the module's draft statistics and how often they
   misjudge a pick. Their colours and decks stay playable at any skill.
 - **Draft grades:** in career drafts the player sees each card's grade and in-hand win rate from the module's draft
   statistics, with the credit line (`DraftRatingsForPlayers` in `CareerService.cs` switches this off; the computer

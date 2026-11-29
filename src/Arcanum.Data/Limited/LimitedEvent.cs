@@ -21,6 +21,15 @@ public sealed class EventSeat
     /// <summary>The skill of computer players that have none of their own (quick events, online seats).</summary>
     public const double DefaultSkill = 0.6;
 
+    /// <summary>How well a computer player plays its games, 1 (a newcomer) to 5 (the strongest, the default).</summary>
+    public int Level { get; init; } = 5;
+
+    /// <summary>The career regular in this seat (their id); empty for anyone else.</summary>
+    public string Regular { get; init; } = "";
+
+    /// <summary>The module deck a computer player brought to a constructed event (empty otherwise).</summary>
+    public string DeckName { get; init; } = "";
+
     /// <summary>Every card the player opened or drafted.</summary>
     public List<PoolCard> Pool { get; init; } = new();
 

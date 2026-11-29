@@ -397,7 +397,7 @@ public partial class CareerScreen
         threads.AddRange(CareerRules.EventsOn(World, today).Select(e => new ForumThread($"event:{e.Id}", ThreadKind.Event, $"[TODAY!] {e.Name}", store, Event: e)));
 
         var forum = World.Content.Forum;
-        var regulars = CareerRules.Opponents(State, World);
+        var regulars = CareerRules.Opponents(State, World, today);
         uint seed = StableHash($"{State.Seed}/{today.DayNumber}/{State.AntesPlayed}/{State.PracticePlayed}/{State.Wins + State.Losses}");
         var random = new Random((int)seed);
         IEnumerable<OpponentSpec> Posters(int count)

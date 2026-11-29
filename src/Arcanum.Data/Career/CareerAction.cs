@@ -69,10 +69,11 @@ public sealed record EnterEvent(DateTime Utc, string Event, string Pay, string? 
 /// The event entered is over: the player's record, their place among the players, and in a draft the cards they
 /// drafted (they keep them). Played online: <paramref name="Table"/> is the career service's table, whose confirmed
 /// result this must be (the service checks it), <paramref name="Players"/> its seats, and <paramref name="Pvp"/> whether
-/// another person played at it (then the prizes are the online ones).
+/// another person played at it (then the prizes are the online ones). <paramref name="Met"/>: the store's regulars the
+/// player played in it, each "id|module deck|1" for a match won ("0" lost), for the player's record against them.
 /// </summary>
 public sealed record FinishEvent(DateTime Utc, int Wins, int Losses, int Draws, int Place, IReadOnlyList<string>? Pool = null,
-    string? Table = null, int Players = 0, bool Pvp = false) : CareerAction(Utc);
+    string? Table = null, int Players = 0, bool Pvp = false, IReadOnlyList<string>? Met = null) : CareerAction(Utc);
 
 /// <summary>Takes one of today's offers at the store (its index among them).</summary>
 public sealed record TakeOffer(DateTime Utc, int Offer) : CareerAction(Utc);

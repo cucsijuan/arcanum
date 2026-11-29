@@ -487,7 +487,7 @@ public sealed partial class CareerService
         var title = pending.Kind switch { CareerRules.Practice => "Practice match", CareerRules.Ante => "Ante match", _ => "Daily match" };
         // Testing: ARCANUM_SANDBOX=1 starts the match from the sandbox board.
         return new MatchSetup(new[] { new GameSession.Seat(playerName, mine, Sideboard: deck.ResolveSideboard(cards)),
-                new GameSession.Seat(opponent.Name, theirs, IsBot: true, Sideboard: theirList.ResolveSideboard(cards)) }, 20,
+                new GameSession.Seat(opponent.Name, theirs, IsBot: true, Sideboard: theirList.ResolveSideboard(cards), Level: opponent.Level) }, 20,
             Sandbox: OS.GetEnvironment("ARCANUM_SANDBOX") == "1")
         {
             Event = new EventHook(winner => Finish(winner == 0), App.CareerScene, title) { ReturnText = "Back home" },
@@ -560,6 +560,9 @@ public sealed partial class CareerService
     /// <summary>How well visitors draft: casual players.</summary>
     private const double VisitorSkill = 0.25;
 
+    /// <summary>How well a computer player of a level drafts (0.25 to 0.9).</summary>
+    private static double DraftSkill(int level) => 0.25 + 0.65 * (Math.Clamp(level, 1, 5) - 1) / 4.0;
+
     /// <summary>How well a regular drafts: better the higher the reputation tier it takes to meet them (0.4 to 0.9), rivals a bit more.</summary>
     private double DraftSkill(OpponentSpec regular)
     {
@@ -571,15 +574,18 @@ public sealed partial class CareerService
     private void Begin(EventSpec spec, EventEntry entry)
     {
         var me = new EventSeat { Name = Settings.PlayerName, IsHuman = true, Deck = spec.Kind == CareerRules.Constructed ? DeckList.Parse(entry.Deck) : null };
-        var (ev, random) = BuildEvent(spec, entry, new[] { me }, CareerRules.Attendance(spec, entry.Seed), entry.Seed);
+        var (ev, random) = BuildEvent(spec, entry, new[] { me }, CareerRules.Attendance(spec, entry.Seed), entry.Seed, matched: true);
         Events.Begin(ev, random);
     }
 
     /// <summary>
     /// An event's seats and rounds: <paramref name="people"/> first, then the computer's players (the store's regulars,
     /// then visitors) up to <paramref name="players"/>; everything random comes from <paramref name="seed"/>.
+    /// <paramref name="matched"/>: the career's own run, whose computer players are the event's field for this career
+    /// (<see cref="CareerRules.Field"/>, when matchmaking applies); an online table seats the same players for everyone.
     /// </summary>
-    private (LimitedEvent Event, Random Random) BuildEvent(EventSpec spec, EventEntry entry, IReadOnlyList<EventSeat> people, int players, ulong seed)
+    private (LimitedEvent Event, Random Random) BuildEvent(EventSpec spec, EventEntry entry, IReadOnlyList<EventSeat> people, int players, ulong seed,
+        bool matched = false)
     {
         var world = World!;
         var random = new Random((int)(seed & 0x7FFFFFFF));
@@ -599,12 +605,27 @@ public sealed partial class CareerService
             var legal = names.Where(n => world.Deck(n) is { } d && CareerRules.LegalIn(d, format, world)).ToList();
             return legal.Count > 0 ? legal : names.ToList();
         }
+        var field = matched ? CareerRules.Field(State, world, spec, entry, players - people.Count, visitors, Legal) : null;
+        if (field is not null)
+            foreach (var f in field)
+            {
+                var regular = world.Content.Opponents.FirstOrDefault(o => o.Id == f.Regular);
+                DeckList? deck = null;
+                if (f.Deck is { } name0)
+                {
+                    deck = f.Homebrew != 0 ? CareerRules.Homebrew(world, name0, f.Homebrew)
+                        : regular is not null ? CareerRules.OpponentDeck(State, world, regular.Id, name0) : world.Deck(name0);
+                    // A rival's improved deck must still be legal; otherwise the deck as it was.
+                    if (format is not null && !string.IsNullOrEmpty(spec.Format) && !CareerRules.LegalIn(deck, format, world) && world.Deck(name0) is { } plain) deck = plain;
+                }
+                seats.Add(new EventSeat { Name = f.Name, Deck = deck, Skill = DraftSkill(f.Level), Level = f.Level, Regular = f.Regular, DeckName = f.Deck ?? "" });
+            }
         // Visitors bring the event's decks, or the store's preconstructed decks when it lists none.
         var preconDecks = Legal(spec.Decks.Count > 0 ? spec.Decks.ToList() : world.Content.Precons.Select(p => p.Deck).ToList());
-        for (int i = people.Count; i < players; i++)
+        for (int i = field is null ? people.Count : players; i < players; i++)
         {
             DeckList? deck = null;
-            string name;
+            string name, deckName = "";
             double skill = VisitorSkill;
             int c = i - people.Count; // the computer's c-th player
             if (c < regulars.Count)
@@ -616,6 +637,7 @@ public sealed partial class CareerService
                 {
                     var theirs = Legal(regular.Decks);
                     var name0 = theirs[random.Next(theirs.Count)];
+                    deckName = name0;
                     deck = CareerRules.OpponentDeck(State, world, regular.Id, name0);
                     // A rival's improved deck must still be legal; otherwise the deck as it was.
                     if (format is not null && !string.IsNullOrEmpty(spec.Format) && !CareerRules.LegalIn(deck, format, world) && world.Deck(name0) is { } plain) deck = plain;
@@ -628,7 +650,7 @@ public sealed partial class CareerService
                 if (spec.Kind == CareerRules.Constructed && preconDecks.Count > 0)
                     deck = world.Deck(preconDecks[random.Next(preconDecks.Count)]);
             }
-            seats.Add(new EventSeat { Name = name, Deck = deck, Skill = skill });
+            seats.Add(new EventSeat { Name = name, Deck = deck, Skill = skill, Regular = c < regulars.Count ? regulars[c].Id : "", DeckName = deckName });
         }
         // A constructed event's decks are registered as brought: between games they change only with these cards.
         foreach (var seat in seats.Where(s => s.Deck is not null && spec.Kind == CareerRules.Constructed)) seat.Registered = DeckList.Parse(seat.Deck!.Export());
@@ -641,6 +663,22 @@ public sealed partial class CareerService
             BoostersPerPlayer = spec.Kind == CareerRules.Draft ? world.Sets[entry.Set].BoostersPerPlayer : 0,
         };
         return (ev, random);
+    }
+
+    /// <summary>The store's regulars the person played in an event, with the deck each brought and who won (see <see cref="FinishEvent.Met"/>).</summary>
+    private static List<string>? Met(LimitedEvent ev)
+    {
+        int me = ev.HumanSeat;
+        var met = new List<string>();
+        foreach (var m in ev.Rounds.SelectMany(r => r).Where(m => m.Done && m.Involves(me) && m.SeatB is not null))
+        {
+            int other = m.Opponent(me)!.Value;
+            var them = ev.Seats[other];
+            int mine = m.WinsOf(me), theirs = m.WinsOf(other);
+            if (them.Regular.Length == 0 || mine == theirs) continue;
+            met.Add($"{them.Regular}|{(them.DeckName.Length > 0 ? them.DeckName : "draft")}|{(mine > theirs ? 1 : 0)}");
+        }
+        return met.Count > 0 ? met : null;
     }
 
     /// <summary>The player's record in the running event: wins, losses, draws (byes are wins).</summary>
@@ -686,7 +724,7 @@ public sealed partial class CareerService
             ? (ev.Stage == EventStage.Drafting ? Events.Draft?.Picks[ev.HumanSeat] ?? new List<Arcanum.Data.Limited.PoolCard>() : ev.Seats[ev.HumanSeat].Pool)
                 .Select(c => CardKey.Of(c).ToString()).ToList()
             : null;
-        var result = Do(new FinishEvent(Now, wins, losses, draws, place, pool));
+        var result = Do(new FinishEvent(Now, wins, losses, draws, place, pool, Met: Met(ev)));
         Events.Abandon();
         return result;
     }
@@ -699,6 +737,9 @@ public sealed partial class CareerService
         public List<string> Names { get; set; } = new();
         public List<string> Decks { get; set; } = new();
         public List<int> Winners { get; set; } = new();
+
+        /// <summary>How well each computer player plays (the person's first entry is unused); empty in older pods: the strongest.</summary>
+        public List<int> Levels { get; set; } = new();
     }
 
     private CommanderPod? _pod;
@@ -720,10 +761,13 @@ public sealed partial class CareerService
         _pod.Names.Add(Settings.PlayerName);
         _pod.Decks.Add("");
         int players = CareerRules.Attendance(spec, entry.Seed);
+        var field = CareerRules.Field(State, World!, spec, entry, players - 1, World!.Content.Visitors.OrderBy(_ => random.Next()).ToList(), names => names);
+        _pod.Levels.Add(0);
         for (int i = 1; i < players; i++)
         {
-            _pod.Names.Add(i - 1 < regulars.Count ? regulars[i - 1].Name : $"Visitor {i}");
+            _pod.Names.Add(field is not null ? field[i - 1].Name : i - 1 < regulars.Count ? regulars[i - 1].Name : $"Visitor {i}");
             _pod.Decks.Add(decks.Count == 0 ? "" : decks[(i - 1) % decks.Count]);
+            _pod.Levels.Add(field is not null ? field[i - 1].Level : Arcanum.Bots.BotLevel.Expert);
         }
         SavePod();
         return _pod;
@@ -746,7 +790,8 @@ public sealed partial class CareerService
         {
             var deck = i == 0 ? DeckList.Parse(entry.Deck) : World!.Deck(pod.Decks[i]);
             var (main, _) = deck.Resolve(cards);
-            seats.Add(new GameSession.Seat(pod.Names[i], main, IsBot: i > 0, deck.ResolveCommanders(cards), deck.ResolveCompanions(cards)));
+            seats.Add(new GameSession.Seat(pod.Names[i], main, IsBot: i > 0, deck.ResolveCommanders(cards), deck.ResolveCompanions(cards),
+                Level: i < pod.Levels.Count && i > 0 ? pod.Levels[i] : Arcanum.Bots.BotLevel.Expert));
         }
         return new MatchSetup(seats, World!.CommanderFormat.StartingLife, Commander: true)
         {

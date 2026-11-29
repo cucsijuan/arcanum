@@ -91,6 +91,7 @@ public static partial class CareerRules
     {
         var day = DayOf(utc) > state.Day ? DayOf(utc) : state.Day;
         int played = DayOf(utc) > state.Day ? 0 : state.DailiesPlayed;
+        if (Matchmaking(world, day)) return MatchedDaily(state, world, day, played);
         var random = CareerRandom.For(state.Seed, "daily", day.DayNumber, played);
         var opponents = Opponents(state, world);
         var opponent = opponents[random.Next(opponents.Count)];
@@ -123,11 +124,15 @@ public static partial class CareerRules
     }
 
     /// <summary>The regulars the player can meet at their tier (all of them if the content gives none for it).</summary>
-    public static IReadOnlyList<OpponentSpec> Opponents(CareerState state, CareerWorld world)
+    public static IReadOnlyList<OpponentSpec> Opponents(CareerState state, CareerWorld world) => Opponents(state, world, state.Day);
+
+    /// <summary>The regulars at the store on a day the player can meet at their tier (all of those if none is of it).</summary>
+    public static IReadOnlyList<OpponentSpec> Opponents(CareerState state, CareerWorld world, DateOnly day)
     {
         int tier = Tier(state, world);
-        var met = world.Content.Opponents.Where(o => o.Tier <= tier).ToList();
-        return met.Count > 0 ? met : world.Content.Opponents;
+        var there = AtTheStore(state, world, day);
+        var met = there.Where(o => o.Tier <= tier).ToList();
+        return met.Count > 0 ? met : there;
     }
 
     /// <summary>Paid practice matches left today.</summary>
@@ -236,6 +241,7 @@ public static partial class CareerRules
         if (daily.Deck is not null) PlayableDeck(daily.Deck, state, world);
         var (opponent, deck) = NextDailyOpponent(state, world, daily.Utc);
         state.DailiesPlayed++;
+        state.LastDailyOpponent = opponent.Id;
         state.Pending = new PendingMatch(opponent.Id, deck, daily.Reward) { Set = world.FeaturedSet(state.Day).ToLowerInvariant(), PlayerDeck = daily.Deck ?? "" };
         return new CareerResult(Array.Empty<PoolCard>(), 0);
     }
@@ -263,7 +269,7 @@ public static partial class CareerRules
     /// </summary>
     public static AnteOffer AnteOfferOf(CareerState state, CareerWorld world, string opponentId, DateOnly day)
     {
-        var opponent = Opponents(state, world).FirstOrDefault(o => o.Id == opponentId) ?? throw new CareerRuleException("You can't play that regular yet.");
+        var opponent = Opponents(state, world, day).FirstOrDefault(o => o.Id == opponentId) ?? throw new CareerRuleException("You can't play that regular yet.");
         int played = day > state.Day ? 0 : state.AntesPlayed;
         long id = opponent.Id.Aggregate(17L, (h, c) => h * 31 + c);
         var random = CareerRandom.For(state.Seed, Ante, day.DayNumber, played, id);
@@ -360,7 +366,10 @@ public static partial class CareerRules
     {
         var pending = state.Pending ?? throw new CareerRuleException("No match is in progress.");
         state.Pending = null;
-        var name = world.Content.Opponents.FirstOrDefault(o => o.Id == pending.OpponentId)?.Name ?? pending.OpponentId;
+        var regular = world.Content.Opponents.FirstOrDefault(o => o.Id == pending.OpponentId);
+        var name = regular?.Name ?? pending.OpponentId;
+        RateMatch(state, world, regular, pending.Deck, result.Won);
+        Meet(state, pending.OpponentId, pending.Deck, result.Won);
         var outcome = pending.Kind switch
         {
             Practice => EndPractice(state, result, world, name),
@@ -491,7 +500,7 @@ public static partial class CareerRules
     {
         var offers = new List<CareerOffer>();
         var random = CareerRandom.For(state.Seed, "offers", day.DayNumber);
-        var opponents = world.Content.Opponents;
+        var opponents = AtTheStore(state, world, day);
         var sets = world.Content.Sets.Where(world.SellsBoosters).ToList();
         if (sets.Count == 0 || opponents.Count == 0) return offers;
 
@@ -747,6 +756,10 @@ public static partial class CareerRules
         state.Event = null;
         state.Wins += finish.Wins;
         state.Losses += finish.Losses;
+        RateEvent(state, world, e, finish);
+        foreach (var met in finish.Met ?? Array.Empty<string>())
+            if (met.Split('|') is [var id, var deck, var outcome and ("0" or "1")] && world.Content.Opponents.Any(o => o.Id == id) && deck.Length > 0)
+                Meet(state, id, deck, outcome == "1");
         // The event's wins count for the week's "win matches" challenges.
         foreach (var challenge in WeekChallenges(state, world, state.Day).Where(c => c.Kind == "winMatch"))
             for (int i = 0; i < finish.Wins; i++) AdvanceChallenge(state, world, finish.Utc, challenge);

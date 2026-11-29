@@ -14,7 +14,8 @@ public class BotMatchupTests
     /// <see cref="RealCardData"/>), the bot that plays by its deck plan meets the bot without one on the module's 60-card
     /// decks whose names start with ARCANUM_MATCHUP (empty: "all"). Each pairing is played ARCANUM_MATCHUP_GAMES times
     /// (default 2) in each seat order with the same seeds, so only the bot differs. Prints the plan bot's share of the wins,
-    /// overall and per deck. ARCANUM_MATCHUP_SAME=1 gives both seats the same bot (the measure's own noise).
+    /// overall and per deck. ARCANUM_MATCHUP_SAME=1 gives both seats the same bot (the measure's own noise);
+    /// ARCANUM_MATCHUP_LEVELS=a:b measures a bot of level a against one of level b instead.
     /// </summary>
     [Fact]
     public async Task PlanBotAgainstPlainBotWhenProvided()
@@ -94,6 +95,14 @@ public class BotMatchupTests
                                 var (planDeck, plainDeck) = pa ? (decks[ia], decks[ib]) : (decks[ib], decks[ia]);
                                 var plan = new BotController(new PlayerId(pf ? 0 : 1)) { Parts = parts };
                                 var plain = new BotController(new PlayerId(pf ? 1 : 0)) { UsePlan = same };
+                                // ARCANUM_MATCHUP_LEVELS=<a>:<b>: the measured bot plays at level a, the other at level b (BotLevel).
+                                if (Environment.GetEnvironmentVariable("ARCANUM_MATCHUP_LEVELS")?.Split(':') is [var la, var lb])
+                                {
+                                    plan.Level = int.Parse(la);
+                                    plain.Level = int.Parse(lb);
+                                    plan.SeedSlips(seed);
+                                    plain.SeedSlips(seed);
+                                }
                                 var seats = pf
                                     ? new[] { new PlayerSetup("P", plan, planDeck.Cards), new PlayerSetup("Q", plain, plainDeck.Cards) }
                                     : new[] { new PlayerSetup("Q", plain, plainDeck.Cards), new PlayerSetup("P", plan, planDeck.Cards) };

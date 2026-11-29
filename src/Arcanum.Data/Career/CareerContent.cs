@@ -91,6 +91,9 @@ public sealed record CareerContent
     /// <summary>The store's regulars, the daily matches' opponents.</summary>
     public IReadOnlyList<OpponentSpec> Opponents { get; init; } = Array.Empty<OpponentSpec>();
 
+    /// <summary>Who the player meets and how strong they are (see <see cref="MatchmakingSpec"/>).</summary>
+    public MatchmakingSpec Matchmaking { get; init; } = new();
+
     private static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -300,6 +303,9 @@ public sealed record EventSpec(string Id, string Name, string When, string Kind,
     /// <summary>Played online at set times too (null: only against the computer, any time of its day).</summary>
     public OnlineSpec? Online { get; init; }
 
+    /// <summary>The computer players it draws, with matchmaking (null: the middle level, set decks).</summary>
+    public FieldSpec? Field { get; init; }
+
     /// <summary>
     /// Constructed events: the id of the module format the decks must be legal in ("standard", "modern"…); empty: any cards (casual).
     /// Commander events always use the Commander format.
@@ -401,4 +407,10 @@ public sealed record PreconSpec(string Deck, int Price = 0)
 public sealed record OpponentSpec(string Id, string Name, string Style = "", IReadOnlyList<string>? Decks = null, int Tier = 0, bool Rival = false)
 {
     public IReadOnlyList<string> Decks { get; init; } = Decks ?? Array.Empty<string>();
+
+    /// <summary>How well they play, 1 (a newcomer) to 5 (the strongest).</summary>
+    public int Level { get; init; } = 3;
+
+    /// <summary>Always at the store (with matchmaking, the others come and go; rivals are always there).</summary>
+    public bool Core { get; init; }
 }

@@ -192,6 +192,15 @@ public sealed class CareerState
     public int Losses { get; set; }
     public int Reputation { get; set; }
 
+    /// <summary>The player's hidden rating (see <see cref="MatchmakingSpec"/>): how strong their results say they are.</summary>
+    public int Rating { get; set; } = 1000;
+
+    /// <summary>The regular of the last daily match started (so the next one is someone else).</summary>
+    public string LastDailyOpponent { get; set; } = "";
+
+    /// <summary>The player's matches against each regular (by id): their record and the decks the regular played.</summary>
+    public SortedDictionary<string, RegularRecord> Regulars { get; set; } = new(StringComparer.Ordinal);
+
     public List<CareerNote> Notes { get; set; } = new();
 
     [JsonIgnore]
