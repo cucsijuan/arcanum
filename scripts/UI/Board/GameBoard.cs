@@ -1581,7 +1581,10 @@ public partial class GameBoard : Control
                     // The compact board shows it large (card and whole text).
                     bool large = _compact;
                     var caster = view.Players[top.Controller.Value].Name;
-                    _actionExtra.AddChild(BoardStyle.MakeLabel($"{caster}: {name}{(top.AbilityText is null ? "" : " (ability)")}", large ? 26 : 15, BoardStyle.Text, bold: true));
+                    var title = BoardStyle.MakeLabel($"{caster}: {name}{(top.AbilityText is null ? "" : " (ability)")}", large ? 26 : 15, BoardStyle.Text, bold: true);
+                    // Large: a long name wraps instead of widening the panel over the card beside it.
+                    if (large) title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                    _actionExtra.AddChild(title);
                     var rules = top.AbilityText ?? top.Card.OracleText;
                     if (rules.Length > 0)
                     {
@@ -2950,6 +2953,7 @@ public partial class GameBoard : Control
         var lines = text.Split('\n', 2);
         _gameOverText.Text = lines[0];
         _gameOverReasons.Text = lines.Length > 1 ? lines[1] : "";
+        bool shown = _gameOver.Visible;
         _gameOver.Visible = true;
         _actionPanel.Visible = false;
         bool inEvent = _match?.Event is not null || (_online is not null && App.Instance.Online.EventSession is not null);
@@ -2959,5 +2963,9 @@ public partial class GameBoard : Control
             _backToEventButton.Visible = inEvent;
             if (_match?.Event is { } hook) _backToEventButton.Text = hook.ReturnText;
         }
+        // It covers the table: the controller's arrows reach only its buttons, its main one first.
+        if (shown) return;
+        Control? first = _backToEventButton is { Visible: true } ? _backToEventButton : _newGameButton is { Visible: true } ? _newGameButton : null;
+        Arcanum.UI.PadFocus.Cover(_gameOver, first);
     }
 }

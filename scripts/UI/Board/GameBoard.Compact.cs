@@ -390,7 +390,7 @@ public partial class GameBoard
     private readonly Button _panelTab = BoardStyle.MakeButton("", 15, compact: true, plain: true);
 
     /// <summary>In the panel's corner: puts it away.</summary>
-    private readonly Button _panelHide = BoardStyle.MakeButton("–", 22, compact: true, plain: true);
+    private readonly Button _panelHide = BoardStyle.MakeButton("–", 16, compact: true, plain: true);
 
     private readonly Control _panelTabBox = new() { MouseFilter = MouseFilterEnum.Ignore };
     private string _panelTabText = "";
@@ -398,7 +398,7 @@ public partial class GameBoard
     private void BuildPanelTab()
     {
         _panelHide.Visible = false;
-        _panelHide.CustomMinimumSize = new Vector2(44, 36);
+        _panelHide.CustomMinimumSize = new Vector2(30, 24);
         _panelHide.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
         _panelHide.SizeFlagsVertical = SizeFlags.ShrinkBegin;
         _panelHide.TooltipText = "See the board";
@@ -496,14 +496,19 @@ public partial class GameBoard
     /// <summary>
     /// Places the action panel for the view in use. The full board keeps it at the right of the bottom half. The compact
     /// board stands it on the bottom edge left of the step column, so it grows upward and never leaves the screen, with a
-    /// thin frame and bigger text. With a spell or ability on the stack it is half the screen wide and the top of the
-    /// stack's card stands big at its left.
+    /// thin frame and bigger text. With a spell or ability on the stack it is half the screen wide (wider when its text
+    /// needs it) and the top of the stack's card stands big at its left, always a gap away from it: when the card would
+    /// get too small to read, the panel's text gets smaller first, then the card.
     /// </summary>
     private void PlaceActionPanel()
     {
         _actionPanel.AddThemeStyleboxOverride("panel", _compact ? CompactPanelBox : _actionPanelBox);
         _prompt.AddThemeFontSizeOverride("font_size", _compact ? 20 : 15);
         _stepLabel.AddThemeFontSizeOverride("font_size", _compact ? 24 : 20);
+        // Kept for both boards' sizes (ScalePanelText starts from these).
+        _prompt.SetMeta(PanelFontSize, _compact ? 20 : 15);
+        _stepLabel.SetMeta(PanelFontSize, _compact ? 24 : 20);
+        ScalePanelText(1);
         if (!_compact)
         {
             _actionCard.Visible = false;
@@ -516,28 +521,66 @@ public partial class GameBoard
             return;
         }
         const float margin = 12;
-        // Half the screen wide with a card to show beside it; otherwise as wide as its text.
-        float right = -_stepTrack.Size.X - 16, width = _actionCard.Visible ? Size.X / 2 : 0;
+        // Between the card and the panel.
+        const float gap = 16;
+        float right = -_stepTrack.Size.X - 16;
         _actionPanel.AnchorLeft = _actionPanel.AnchorRight = 1;
         _actionPanel.AnchorTop = _actionPanel.AnchorBottom = 1;
         _actionPanel.GrowHorizontal = GrowDirection.Begin;
         _actionPanel.GrowVertical = GrowDirection.Begin;
         _actionPanel.OffsetRight = right;
-        _actionPanel.OffsetLeft = right - width;
         _actionPanel.OffsetTop = _actionPanel.OffsetBottom = -margin;
-        if (!_actionCard.Visible) return;
+        if (!_actionCard.Visible)
+        {
+            _actionPanel.OffsetLeft = right; // as wide as its text
+            return;
+        }
 
-        // The card: as big as the room left of the panel allows (clear of the list of players), its foot on the same line.
-        float roomX = Size.X + right - width - margin - (PlayerListRight + margin);
-        float height = Mathf.Min(Size.Y - 2 * margin, roomX * BoardStyle.PreviewSize.Y / BoardStyle.PreviewSize.X);
+        // The room from the list of players to the step column, shared by the card, the gap and the panel. The panel takes
+        // half the screen, or what its text needs; the card the rest. A card shorter than this is hard to read: the
+        // panel's text gets smaller (down to the last step) before the card does.
+        float room = Size.X + right - (PlayerListRight + margin);
+        float tallest = Size.Y - 2 * margin, readable = tallest * 0.6f;
+        float CardHeight(float panelWidth) => Mathf.Min(tallest, (room - panelWidth - gap) * BoardStyle.PreviewSize.Y / BoardStyle.PreviewSize.X);
+        float width = 0;
+        foreach (var scale in new[] { 1f, 0.9f, 0.8f, 0.7f })
+        {
+            ScalePanelText(scale);
+            // Its own width, as its text lays out now (the panel is never narrower than that, whatever its offsets say).
+            float needed = _actionPanel.GetCombinedMinimumSize().X;
+            width = Mathf.Max(needed, Mathf.Min(Size.X / 2, room - gap - readable * BoardStyle.PreviewSize.X / BoardStyle.PreviewSize.Y));
+            if (CardHeight(width) >= readable) break;
+        }
+        _actionPanel.OffsetLeft = right - width;
+
+        // The card: as big as the room left of the panel allows, its foot on the same line.
+        float height = Mathf.Max(0, CardHeight(width));
         var size = new Vector2(height * BoardStyle.PreviewSize.X / BoardStyle.PreviewSize.Y, height);
         _actionCard.AnchorLeft = _actionCard.AnchorRight = 1;
         _actionCard.AnchorTop = _actionCard.AnchorBottom = 1;
-        _actionCard.OffsetRight = right - width - margin;
+        _actionCard.OffsetRight = right - width - gap;
         _actionCard.OffsetLeft = _actionCard.OffsetRight - size.X;
         _actionCard.OffsetBottom = -margin;
         _actionCard.OffsetTop = -margin - size.Y;
         _actionCard.Size = size;
         if (_actionCardView is { } shown) _actionCard.Setup(shown, showCostPips: false); // after sizing: its sharp picture is made at this size
+    }
+
+    /// <summary>The size a control of the action panel was made with (see <see cref="ScalePanelText"/>).</summary>
+    private const string PanelFontSize = "panel_font_size";
+
+    /// <summary>
+    /// Sizes the action panel's text (labels and buttons) to <paramref name="scale"/> of the size it was made with
+    /// (kept on each control the first time, so scaling again starts from it).
+    /// </summary>
+    private void ScalePanelText(float scale)
+    {
+        foreach (var node in _actionBox.FindChildren("*", "", true, false))
+        {
+            if (node is not (Label or Button) || node is not Control control) continue;
+            if (!control.HasMeta(PanelFontSize)) control.SetMeta(PanelFontSize, control.GetThemeFontSize("font_size"));
+            int size = control.GetMeta(PanelFontSize).AsInt32();
+            control.AddThemeFontSizeOverride("font_size", Mathf.Max(10, Mathf.RoundToInt(size * scale)));
+        }
     }
 }
