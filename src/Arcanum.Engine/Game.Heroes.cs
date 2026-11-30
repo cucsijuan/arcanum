@@ -211,7 +211,7 @@ public sealed partial class Game
                 foreach (var id in picked)
                 {
                     var card = State.GetCard(id);
-                    BecomeAttached(card, host.Id); // a new timestamp as it becomes attached (rule 613.7e)
+                    BecomeAttached(card, host.Id); await ChooseCopiedOnAttachAsync(card); // a new timestamp as it becomes attached (rule 613.7e)
                     ctx.Results.Attached++;
                     ctx.Results.AttachedCards.Add(id);
                 }
@@ -450,7 +450,7 @@ public sealed partial class Game
                     Require(chosen.Count == 1 && options.Any(c => c.Id == chosen[0]), "Choose one of the listed permanents.");
                     pick = State.GetCard(chosen[0]);
                 }
-                BecomeAttached(pick, host.Id); // a new timestamp as it becomes attached (rule 613.7e)
+                BecomeAttached(pick, host.Id); await ChooseCopiedOnAttachAsync(pick); // a new timestamp as it becomes attached (rule 613.7e)
                 ctx.Results.Attached++;
                 break;
             }
@@ -669,6 +669,16 @@ public sealed partial class Game
     /// "If a creature you control dealing combat damage to a player causes a triggered ability of a permanent you control to trigger, that
     /// ability triggers an additional time": a permanent's ability triggered by that damage, when its controller controlled the creature.
     /// </summary>
+    private int ExtraTriggersFromYourCreatureDamaged(Card source, TriggeredAbility ability, TriggerInfo? info)
+    {
+        if (source.Zone != Zone.Battlefield || ability.Trigger is not (TriggerEvent.DealtDamage or TriggerEvent.CreatureDealtDamage or TriggerEvent.AttachedDealtDamage)
+            || info?.Subject is not { } damagedId) return 0;
+        var damaged = State.GetCard(damagedId);
+        bool creature = damaged.Zone == Zone.Battlefield ? damaged.IsCreature : (damaged.LastKnownInfo?.Types & CardType.Creature) != 0;
+        var damagedController = damaged.Zone == Zone.Battlefield ? damaged.Controller : damaged.LastKnownInfo?.Controller ?? damaged.Controller;
+        return creature && damagedController == source.Controller ? RuleInstances(source.Controller, ExtraRules.ExtraTriggersFromYourCreaturesDamaged) : 0;
+    }
+
     private int ExtraTriggersFromCombatDamageToPlayer(Card source)
     {
         if (_combatDamagerToPlayer is not { } dealer || source.Zone != Zone.Battlefield) return 0;
@@ -759,6 +769,7 @@ public sealed partial class Game
 
     /// <summary>Another permanent of the caster lets it cast this top card of its library paying its costs as usual.</summary>
     private bool LibraryTopManaPermission(Card card, PlayerId caster) =>
+        State.GetPlayer(caster).PlayFromLibraryTopTurn == State.TurnNumber ||
         State.PermanentsControlledBy(caster).Any(p => p.HasTextAbilities && !p.Definition.LibraryTopSpellsForLife && p.Definition.LibraryTopPlay is { } plays && !LibraryTopOnceUsed(p)
             && (p.Definition.LibraryTopPlayIf is not { } playIf || Holds(playIf, caster, p)) && Matches(plays with { Controller = ControllerFilter.Any }, card, caster, p, caster));
 

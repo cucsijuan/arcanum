@@ -69,6 +69,8 @@ public sealed partial class Game
             foreach (var ability in TriggerAbilitiesOf(damager).Where(a => a.Trigger == TriggerEvent.DealsDamageToCreature))
                 if (Matches(ability.Filter ?? ObjectFilter.Anything, State.GetCard(hurtId), State.GetCard(hurtId).Controller, damager, damager.Controller, lastKnown: true))
                     AddPending(damager.Id, ability, damager.Controller, About(State.GetCard(hurtId), State.GetCard(hurtId).Controller, damageToCreature.Amount));
+        if (e is DamageDealt { TargetPlayer: { } batchVictim } toAPlayer && State.GetCard(toAPlayer.Source) is { } batchDealer)
+            _damageToPlayersBatch.Add((batchDealer.Id, batchDealer.Version, SourceController(batchDealer), batchVictim));
         // "Whenever this creature deals damage to an opponent" (combat or noncombat damage).
         if (e is DamageDealt { TargetPlayer: { } victim } toPlayer && State.GetCard(toPlayer.Source) is { } dealer
             && State.OpponentsOf(SourceController(dealer)).Contains(victim))
@@ -236,7 +238,7 @@ public sealed partial class Game
                 // "Whenever you … copy a spell": the player who made the copy controls it (rule 707.10c).
                 var copy = State.GetCard(copied.Copy);
                 foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == copied.Controller))
-                    foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.YouCastOrCopySpell))
+                    foreach (var ability in abilities.Where(a => a.Trigger is TriggerEvent.YouCastOrCopySpell or TriggerEvent.YouCopySpell))
                         if (Matches((ability.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, copy, copied.Controller, observer, observer.Controller))
                             for (int times = 1 + InstantSorceryExtraTriggers(observer, copy, copied.Controller); times > 0; times--)
                                 AddPending(observer.Id, ability, observer.Controller, About(copy, copied.Controller, ManaValueOf(copy)));
@@ -335,6 +337,8 @@ public sealed partial class Game
                     Queue(card.Id, TriggerEvent.YouGainLife, l.Player, new TriggerInfo(Player: l.Player, Amount: l.NewLife - l.OldLife));
                     Queue(card.Id, TriggerEvent.YouGainOrLoseLife, l.Player, new TriggerInfo(Player: l.Player, Amount: l.NewLife - l.OldLife));
                 }
+                foreach (var card in State.Battlefield.Select(State.GetCard).Where(c => c.Controller != l.Player && State.OpponentsOf(c.Controller).Contains(l.Player)).ToList())
+                    Queue(card.Id, TriggerEvent.OpponentGainsLife, card.Controller, new TriggerInfo(Player: l.Player, Amount: l.NewLife - l.OldLife));
                 break;
             case MonarchChanged mc:
                 foreach (var card in State.Battlefield.Select(State.GetCard).ToList())
@@ -500,6 +504,17 @@ public sealed partial class Game
             }
             case PermanentTapped t when State.GetCard(t.Card).Zone == Zone.Battlefield:
                 Queue(t.Card, TriggerEvent.BecomesTapped, State.GetCard(t.Card).Controller);
+                {
+                    var tapped = State.GetCard(t.Card);
+                    foreach (var (observer, abilities) in Observers().ToList())
+                        foreach (var watching in abilities.Where(a => a.Trigger == TriggerEvent.PermanentBecomesTapped
+                                     && Matches(a.Filter ?? ObjectFilter.Anything, tapped, tapped.Controller, observer, observer.Controller)))
+                            AddPending(observer.Id, watching, observer.Controller, new TriggerInfo(tapped.Id, tapped.Version, tapped.Controller));
+                    // "Until your next turn, whenever a creature becomes tapped, destroy it."
+                    foreach (var delayed in State.UntilYourNextTurnTriggers.Where(d => d.Ability.Trigger == TriggerEvent.PermanentBecomesTapped).ToList())
+                        if (Matches(delayed.Ability.Filter ?? ObjectFilter.Anything, tapped, tapped.Controller, State.GetCard(delayed.Source), delayed.Controller))
+                            AddPending(delayed.Source, delayed.Ability, delayed.Controller, new TriggerInfo(tapped.Id, tapped.Version, tapped.Controller));
+                }
                 if (t.By is { } tapper && State.GetCard(t.Card) is { IsCreature: true } tappedCreature && State.OpponentsOf(tapper).Contains(tappedCreature.Controller))
                     foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == tapper))
                         foreach (var watching in abilities.Where(a => a.Trigger == TriggerEvent.YouTapOpponentsCreature))
@@ -740,6 +755,11 @@ public sealed partial class Game
                         SourceTransforms = delayed.SourceTransforms, SourceVersion = delayed.SourceVersion ?? -1,
                     });
                 }
+                foreach (var later in State.AtNextEndStepTargeted.ToList())
+                {
+                    State.AtNextEndStepTargeted.Remove(later);
+                    _pendingTriggers.Add(new PendingTrigger(later.Source, later.Ability, later.Controller, new TriggerInfo(later.About, later.AboutVersion)) { SourceTransforms = later.SourceTransforms });
+                }
                 foreach (var later in State.AtNextEndStepEffects.ToList())
                 {
                     State.AtNextEndStepEffects.Remove(later);
@@ -763,7 +783,8 @@ public sealed partial class Game
                 foreach (var delayed in State.AtNextEndStep.ToList())
                 {
                     State.AtNextEndStep.Remove(delayed);
-                    var delayedAbility = !delayed.Return ? SacrificeAtEndStep
+                    var delayedAbility = delayed.ToHand ? ReturnToHandAtEndStep
+                        : !delayed.Return ? SacrificeAtEndStep
                         : delayed.Counters is { } c ? ReturnAtEndStep with { Effects = new Effect[] { new PutOntoBattlefield(Subject.Triggered, delayed.Tapped) { Counters = c.Count, CounterKind = c.Kind } } }
                         : delayed.Tapped ? ReturnAtEndStep with { Effects = new Effect[] { new PutOntoBattlefield(Subject.Triggered, Tapped: true) } }
                         : ReturnAtEndStep;
@@ -882,7 +903,7 @@ public sealed partial class Game
     {
         info ??= new TriggerInfo(subject.Id, subject.Version, subjectController);
         // A creature that died is judged as it last existed on the battlefield (rule 603.10a).
-        bool lastKnown = trigger is TriggerEvent.CreatureDies or TriggerEvent.PermanentDies or TriggerEvent.PermanentLeaves or TriggerEvent.CreatureDiesOrExiled;
+        bool lastKnown = trigger is TriggerEvent.CreatureDies or TriggerEvent.PermanentDies or TriggerEvent.PermanentLeaves or TriggerEvent.CreatureDiesOrExiled or TriggerEvent.CreatureExploits;
         foreach (var (observer, abilities) in Observers())
         {
             // "While this card is in your graveyard": a card that got there in this same event (the dying creature itself, or one leaving the
@@ -985,7 +1006,7 @@ public sealed partial class Game
         for (int i = ExtraTriggersFor(State.GetCard(source)) + ExtraTriggersFromMoving(State.GetCard(source), ability, controller, info)
                      + ExtraTriggersFromLandsAndBirds(State.GetCard(source), ability, info) + ExtraTriggersFromDying(State.GetCard(source), ability, info)
                      + ExtraTriggersFromAttack(State.GetCard(source), ability, info) + ExtraTriggersFromDrawing(State.GetCard(source), ability)
-                     + ExtraTriggersFromCombatDamageToPlayer(State.GetCard(source)); i > 0; i--)
+                     + ExtraTriggersFromCombatDamageToPlayer(State.GetCard(source)) + ExtraTriggersFromYourCreatureDamaged(State.GetCard(source), ability, info); i > 0; i--)
             _pendingTriggers.Add(pending);
     }
 
@@ -1113,6 +1134,7 @@ public sealed partial class Game
         if (entering.Evoked && entering.Definition.Evoke is null) AddPending(id, GrantedEvokeSacrifice, entering.Controller);
         if (entering.IsCreature) QueueObservers(TriggerEvent.CreatureEnters, entering, entering.Controller);
         if (entering.IsCreature) QueueEvolve(entering);
+        if (entering.IsCreature && entering.Has(Keyword.Exploit)) AddPending(id, ExploitOnEnter, entering.Controller); // 702.110a
         // "Whenever a nontoken creature an opponent controls enters this turn" (a delayed triggered ability made by a resolved spell).
         if (entering.IsCreature)
             foreach (var delayed in State.CreatureDiesThisTurnTriggers.Where(d => d.Turn == State.TurnNumber && d.Ability.Trigger == TriggerEvent.CreatureEnters
@@ -1130,6 +1152,25 @@ public sealed partial class Game
 
     /// <summary>Players dealt combat damage in the current damage step ("whenever one or more creatures deal combat damage to you").</summary>
     private readonly HashSet<PlayerId> _hurtThisStep = new();
+
+    /// <summary>Damage dealt to players since triggers were last put on the stack ("whenever one or more Pirates you control deal damage to your opponents").</summary>
+    private readonly List<(CardId Card, int Version, PlayerId Controller, PlayerId Victim)> _damageToPlayersBatch = new();
+
+    private void FlushDamageToPlayersBatch()
+    {
+        if (_damageToPlayersBatch.Count == 0) return;
+        var batch = _damageToPlayersBatch.ToList();
+        _damageToPlayersBatch.Clear();
+        foreach (var watcher in State.Battlefield.Select(State.GetCard).ToList())
+            foreach (var ability in TriggerAbilitiesOf(watcher).Where(a => a.Trigger is TriggerEvent.YourSourcesDealDamageToOpponents or TriggerEvent.YourSourcesDealDamageToPlayers))
+            {
+                var hits = batch.Where(d => d.Controller == watcher.Controller && (ability.Trigger == TriggerEvent.YourSourcesDealDamageToPlayers || State.OpponentsOf(watcher.Controller).Contains(d.Victim))
+                    && Matches(ability.Filter ?? ObjectFilter.Anything, State.GetCard(d.Card), d.Controller, watcher, watcher.Controller, lastKnown: true)).ToList();
+                if (hits.Count == 0) continue;
+                AddPending(watcher.Id, ability, watcher.Controller, new TriggerInfo(Player: hits[0].Victim)
+                    { Batch = hits.Select(h => (h.Card, h.Version)).Distinct().ToList(), Players = hits.Select(h => h.Victim).Distinct().ToList() });
+            }
+    }
 
     /// <summary>The creatures that dealt combat damage to each player in the current damage step ("those creatures").</summary>
     private readonly Dictionary<PlayerId, List<(CardId Card, int Version)>> _combatDamagersThisStep = new();
@@ -1229,6 +1270,13 @@ public sealed partial class Game
         Trigger = TriggerEvent.EachEndStep,
         Effects = new Effect[] { new PutOntoBattlefield(Subject.Triggered) },
         Text = "Return it to the battlefield.",
+    };
+
+    private static readonly TriggeredAbility ReturnToHandAtEndStep = new()
+    {
+        Trigger = TriggerEvent.EachEndStep,
+        Effects = new Effect[] { new ReturnToHand(Subject.Triggered) },
+        Text = "Return that creature to its owner's hand at the beginning of the next end step.",
     };
 
     private static readonly TriggeredAbility SacrificeAtEndStep = new()
@@ -1373,6 +1421,7 @@ public sealed partial class Game
                 if (!_pendingTriggers.Any(p => p.Source == watcher.Id && p.Ability.Text == ability.Text)
                     && !State.Stack.OfType<AbilityOnStack>().Any(s => s.Source == watcher.Id && s.Ability is TriggeredAbility { Trigger: TriggerEvent.StateTrigger } t && t.Text == ability.Text))
                     AddPending(watcher.Id, ability, watcher.Controller);
+        FlushDamageToPlayersBatch();
         if (_pendingTriggers.Count == 0) return false;
         var pending = _pendingTriggers.ToList();
         _pendingTriggers.Clear();

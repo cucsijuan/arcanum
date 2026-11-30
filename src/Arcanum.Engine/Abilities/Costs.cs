@@ -97,6 +97,10 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>Forage (rule 701.61a): "exile three cards from your graveyard or sacrifice a Food", the player's choice.</summary>
     public bool Forage { get; init; }
 
+    /// <summary>"Reveal a Dinosaur card from your hand or pay {1}": the card to reveal, and the generic mana paid instead (<see cref="RevealOrPay"/>).</summary>
+    public ObjectFilter? RevealFromHandOrPay { get; init; }
+    public int RevealOrPay { get; init; }
+
     /// <summary>Blight N (a keyword action): "put N -1/-1 counters on a creature you control", the creature chosen as the cost is paid.</summary>
     public int Blight { get; init; }
 
@@ -117,6 +121,28 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
 
     /// <summary>"Sacrifice a Swamp and a Forest": with <see cref="Sacrifice"/> (matching any of them), one different permanent for each of these.</summary>
     public IReadOnlyList<ObjectFilter>? SacrificeEachOf { get; init; }
+
+    /// <summary>Craft's materials (rule 702.167a): exiled from among other permanents you control and/or cards in your graveyard.</summary>
+    public CraftMaterials? Craft { get; init; }
+}
+
+/// <summary>
+/// "Craft with [materials]" (rule 702.167): <see cref="Count"/> objects matching <see cref="Filter"/> ("two creatures"), or at
+/// least that many with <see cref="OrMore"/> ("one or more Dinosaurs"), or one different object for each of <see cref="EachOf"/>
+/// ("a Dinosaur, a Merfolk, a Pirate, and a Vampire"). Each is another permanent you control or a card in your graveyard
+/// (rule 702.167b). <see cref="ShareCardType"/>: the chosen objects share a card type ("two that share a card type").
+/// </summary>
+public sealed record CraftMaterials(ObjectFilter Filter, int Count = 1)
+{
+    public bool OrMore { get; init; }
+    public IReadOnlyList<ObjectFilter>? EachOf { get; init; }
+    public bool ShareCardType { get; init; }
+
+    /// <summary>The materials as the card names them ("an artifact", "two creatures").</summary>
+    public string Text { get; init; } = "the materials";
+
+    /// <summary>The fewest objects that pay it.</summary>
+    public int Least => EachOf?.Count ?? Count;
 }
 
 /// <summary>

@@ -60,6 +60,9 @@ public sealed record BlockRequest(
     /// <summary>With a block tax: how many blocking creatures the player can pay for now.</summary>
     public int AffordableBlockers { get; init; } = int.MaxValue;
 
+    /// <summary>"Can't block with more than one creature this combat": at most one creature blocks.</summary>
+    public bool OneBlockingCreature { get; init; }
+
     private int? _maxRequirements;
 
     /// <summary>The most requirements any legal declaration obeys.</summary>
@@ -134,6 +137,11 @@ public sealed record BlockRequest(
             reason = "That creature can't block alone.";
             return false;
         }
+        if (OneBlockingCreature && blocking.Count > 1)
+        {
+            reason = "No more than one creature can block this combat.";
+            return false;
+        }
         return true;
     }
 
@@ -159,6 +167,7 @@ public sealed record BlockRequest(
 
     private (int Requirements, IReadOnlyList<BlockDeclaration> Blocks) Search(IReadOnlyList<BlockDeclaration> wanted)
     {
+        if (OneBlockingCreature) return SearchOneBlocker(wanted);
         // Without requirements, legality is only the restrictions: repairing what the player wanted is enough.
         if (!HasRequirements) return (0, Repair(wanted));
         if ((wanted.Count == 0 ? ExactWithoutWanted() : new Searcher(this, wanted).Run()) is { } found) return found;
@@ -174,6 +183,29 @@ public sealed record BlockRequest(
         // so the engine never rejects its own repair.
         if (exact is null) _maxRequirements = _maxRequirements is { } known ? Math.Min(known, obeyed) : obeyed;
         return (obeyed, pick);
+    }
+
+    /// <summary>
+    /// With <see cref="OneBlockingCreature"/>: every declaration with at most one blocking creature, best by requirements obeyed
+    /// and then by closeness to the wanted blocks. A creature able to block many attackers tries its twelve likeliest.
+    /// </summary>
+    private (int Requirements, IReadOnlyList<BlockDeclaration> Blocks) SearchOneBlocker(IReadOnlyList<BlockDeclaration> wanted)
+    {
+        var candidates = new List<IReadOnlyList<BlockDeclaration>> { Array.Empty<BlockDeclaration>() };
+        foreach (var blocker in Blockers.Distinct())
+        {
+            var able = Attackers.Distinct().Where(a => Able(blocker, a))
+                .OrderByDescending(a => MustBeBlocked.Contains(a) || Lures.Contains(a)).ThenByDescending(a => wanted.Contains(new BlockDeclaration(blocker, a))).Take(12).ToList();
+            int most = Math.Min(Capacity(blocker), able.Count);
+            for (int mask = 1; mask < 1 << able.Count; mask++)
+            {
+                if (System.Numerics.BitOperations.PopCount((uint)mask) > most) continue;
+                var blocks = able.Where((_, i) => (mask & (1 << i)) != 0).Select(a => new BlockDeclaration(blocker, a)).ToList();
+                if (ObeysRestrictions(blocks, out _)) candidates.Add(blocks);
+            }
+        }
+        var pick = candidates.OrderByDescending(ObeyedRequirements).ThenByDescending(c => Closeness(c, wanted)).First();
+        return (ObeyedRequirements(pick), pick);
     }
 
     /// <summary>How close a declaration is to the wanted one: each wanted block kept counts 2, each other block -3.</summary>

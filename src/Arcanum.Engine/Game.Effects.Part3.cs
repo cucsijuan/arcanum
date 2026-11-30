@@ -66,6 +66,10 @@ public sealed partial class Game
                 var lifeFrom = mp.LifeFrom is { } lf ? Eval(lf, ctx) : 0;
                 if (mp.LifeFrom is not null && lifeFrom <= 0 && !mp.PayZero) { if (mp.Else is { } none) await ApplyAllAsync(none, ctx); break; }
                 var ways = (mp.Options ?? new[] { new CostOption(mp.Mana, mp.LifeFrom is not null ? (mp.Extra ?? new ExtraCost()) with { PayLife = lifeFrom } : mp.Extra) })
+                    .Select(o => o.Extra is { Sacrifice: { NotGranter: true } notGranter } granted
+                        ? o with { Extra = granted with { Sacrifice = notGranter with { NotCard = ctx.GrantedBy } } }
+                        : o.Extra is { Sacrifice: { IsGranter: true } isGranter } own
+                            ? o with { Extra = own with { Sacrifice = isGranter with { OnlyCard = ctx.GrantedBy } } } : o)
                     .Where(o => (o.Mana is null || Payable(ctx.Controller, o.Mana, null)) && CanPayExtra(ctx.Controller, o.Extra, ctx.Source.Id)).ToList();
                 CostOption? way = null;
                 if (ways.Count > 0)
@@ -345,6 +349,12 @@ public sealed partial class Game
                 {
                     State.Stack.Remove(counteredAbility);
                     Emit(new AbilityCountered(counteredAbility.SourceCard));
+                    if (c.AbilitySourceLosesAbilities && SourceOnBattlefield(ctx) && State.GetCard(counteredAbility.SourceCard) is { Zone: Zone.Battlefield } abilitySource
+                        && (abilitySource.IsCreature || abilitySource.Is(CardType.Artifact) || abilitySource.Is(CardType.Planeswalker)))
+                        State.LastingEffects.Add(new UntilEndOfTurnEffect(abilitySource.Id, abilitySource.Version, 0, 0, Array.Empty<Keyword>())
+                        {
+                            LosesAbilities = true, WhileSource = (ctx.Source.Id, ctx.Source.Version), Timestamp = NewTimestamp(),
+                        });
                 }
                 break;
             case CounterSpell c:
@@ -494,7 +504,7 @@ public sealed partial class Game
                 if (SourceOnBattlefield(ctx))
                     foreach (var card in CardsFor(a.To, ctx).Where(c => !ctx.Source.HasSubtype("Equipment") || c.IsCreature))
                     {
-                        BecomeAttached(ctx.Source, card.Id); // a new timestamp as it becomes attached (rule 613.7e)
+                        BecomeAttached(ctx.Source, card.Id); await ChooseCopiedOnAttachAsync(ctx.Source); // a new timestamp as it becomes attached (rule 613.7e)
                     }
                 break;
             case LinkedExiledOwnerCreatesToken lo:
@@ -504,13 +514,63 @@ public sealed partial class Game
                     ctx.Results.Created.AddRange((await CreateTokenEventAsync(card.Owner, lo.Token with { Power = card.ManaValue, Toughness = card.ManaValue }, 1, false, ctx.Source)).Originals);
                 break;
             }
-            case ReturnLinkedExiled:
+            case ReturnOtherExiledWithThisToGraveyard:
+            {
+                var justExiled = ctx.Results.Exiled.Where(id => State.GetCard(id).Zone == Zone.Exile).ToHashSet();
+                if (justExiled.Count == 0) break;
+                var others = State.Cards.Values.Where(c => c.Zone == Zone.Exile && !justExiled.Contains(c.Id)
+                    && c.ExiledWith == (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version)).Select(c => c.Id).ToList();
+                BeginSimultaneous();
+                foreach (var id in others) await MoveCardAsync(id, Zone.Graveyard);
+                EndSimultaneous();
+                break;
+            }
+            case ChangeCreatureTypeText ctt:
+                foreach (var changed in CardsFor(ctt.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
+                {
+                    // Any creature type may be chosen; one its text doesn't mention changes nothing, so those mentioned are offered.
+                    var known = CreatureTypeOptions(ctx.Controller).Concat(changed.CurrentSubtypes.Where(IsCreatureType));
+                    var types = Rules.TextChange.CreatureTypesMentioned(changed.Definition, known.Where(IsCreatureType))
+                        .Where(t => !t.Equals(ctt.To, StringComparison.OrdinalIgnoreCase)).ToList();
+                    if (types.Count == 0) continue;
+                    int pick = types.Count == 1 ? 0 : await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller), new OptionRequest(
+                        $"{ctx.Source.Name}: choose the creature type to replace with {ctt.To} in the text of {changed.Name}", ctx.Source.Id, types, OptionKind.CreatureType));
+                    Require(pick >= 0 && pick < types.Count, "Choose one of the creature types.");
+                    changed.TextChanges.Add((types[pick], ctt.To));
+                    Emit(new ChoiceMade(ctx.Source.Id, types[pick]));
+                }
+                break;
+            case PutFromHandOfAttacking pfh:
+            {
+                if (PlayersFor(pfh.Whose, ctx).Cast<PlayerId?>().FirstOrDefault() is not { } victim) break;
+                var hand = State.GetPlayer(victim).Hand.ToList();
+                var options = hand.Where(id => Matches(pfh.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), victim, ctx.Source, ctx.Controller)).ToList();
+                if (options.Count == 0) break;
+                var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
+                    $"{ctx.Source.Name}: you may put a creature card from this hand onto the battlefield tapped and attacking", ctx.Source.Id,
+                    options.Select(id => ViewBuilder.Card(State, id, ctx.Controller, reveal: true)).ToList(), 0, 1, CardChoicePurpose.ToBattlefield));
+                Require(pick.Count <= 1 && pick.All(options.Contains), "Choose a creature card from that hand.");
+                if (pick.Count == 0) break;
+                await MoveCardAsync(pick[0], Zone.Battlefield, controller: ctx.Controller, tapped: true);
+                var stolen = State.GetCard(pick[0]);
+                if (stolen.Zone != Zone.Battlefield) break;
+                ctx.Results.Found.Add(stolen.Id);
+                if (State.Combat is { } stolenCombat && stolen.IsCreature) stolenCombat.Attacks.Add(new AttackInfo { Attacker = stolen.Id, Defender = victim });
+                State.AtNextEndStep.Add(new DelayedAction(stolen.Id, stolen.Version, Return: false, ctx.Controller) { ToHand = true });
+                break;
+            }
+            case LinkExiledToCreated:
+                if (ctx.Results.Created.FirstOrDefault() is { } holderId && State.GetCard(holderId) is { Zone: Zone.Battlefield } holder)
+                    foreach (var id in ctx.Results.Exiled.Where(id => State.GetCard(id).Zone == Zone.Exile))
+                        State.GetCard(id).ExiledWith = (holder.Id, holder.Version);
+                break;
+            case ReturnLinkedExiled linkedReturn:
             {
                 // The object that exiled them, as it was on the battlefield (this ability triggered as it left).
                 int version = (ctx.SourceVersion ?? ctx.Source.Version) - (ctx.Source.Zone == Zone.Battlefield ? 0 : 1);
                 BeginEnteringTogether();
                 foreach (var card in State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == ctx.Source.Id && w.Version == version).ToList())
-                    await MoveCardAsync(card.Id, Zone.Battlefield, controller: card.Owner);
+                    await MoveCardAsync(card.Id, Zone.Battlefield, controller: card.Owner, tapped: linkedReturn.Tapped);
                 EndEnteringTogether();
                 break;
             }
@@ -836,7 +896,7 @@ public sealed partial class Game
                     if (card.HasSubtype("Equipment") && !host.IsCreature) continue;
                     if (card.Definition.EnchantTarget is { } enchant && !CanEnchant(card, enchant, host)) continue;
                     if (card.AttachedTo == host.Id) continue;
-                    BecomeAttached(card, host.Id); // a new timestamp as it becomes attached (rule 613.7e)
+                    BecomeAttached(card, host.Id); await ChooseCopiedOnAttachAsync(card); // a new timestamp as it becomes attached (rule 613.7e)
                     ctx.Results.Attached++;
                     ctx.Results.AttachedCards.Add(card.Id);
                 }

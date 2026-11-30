@@ -147,6 +147,8 @@ public enum Keyword
     MayAssignDamageAsThoughUnblocked,
     /// <summary>Desertwalk (rule 702.14): can't be blocked as long as the defending player controls a Desert.</summary>
     Desertwalk,
+    /// <summary>"When this creature enters, you may sacrifice a creature" (rule 702.110a).</summary>
+    Exploit,
 }
 
 public static class Keywords

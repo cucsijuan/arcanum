@@ -74,7 +74,11 @@ public sealed record NoSpellFromHandThisTurn : Condition;
 public sealed record CommittedCrimeThisTurn : Condition;
 
 /// <summary>"If the source has N or more +1/+1 counters on it".</summary>
-public sealed record SourceHasCounters(int AtLeast, CounterKind Kind = CounterKind.PlusOnePlusOne) : Condition;
+public sealed record SourceHasCounters(int AtLeast, CounterKind Kind = CounterKind.PlusOnePlusOne) : Condition
+{
+    /// <summary>And no more than this many ("LEVEL 2-3" on a leveler, rule 711.2a).</summary>
+    public int? AtMost { get; init; }
+}
 
 /// <summary>"If there are twenty or more counters on it": counters of every kind together.</summary>
 public sealed record SourceHasCountersOfAnyKind(int AtLeast) : Condition;
@@ -355,6 +359,18 @@ public sealed record TriggeredPlayerFirstLossOnTheirTurn : Condition;
 
 /// <summary>"Whenever you lose life for the first time each turn": the trigger's life loss is all that player lost this turn.</summary>
 public sealed record TriggeredPlayerFirstLossThisTurn : Condition;
+
+/// <summary>"If it's not their turn": the triggering player isn't the active player.</summary>
+public sealed record NotTriggeredPlayersTurn : Condition;
+
+/// <summary>"While you have the most life or are tied for most life".</summary>
+public sealed record YouHaveMostLife : Condition;
+
+/// <summary>"If a player has N or fewer cards in hand".</summary>
+public sealed record APlayerHandAtMost(int Count) : Condition;
+
+/// <summary>"If you put a Cave onto the battlefield this way": a permanent that entered through this ability matches.</summary>
+public sealed record EnteredThisWayMatches(ObjectFilter Filter) : Condition;
 
 /// <summary>"If a modified creature died under your control this turn".</summary>
 public sealed record ModifiedCreatureDiedThisTurn : Condition;

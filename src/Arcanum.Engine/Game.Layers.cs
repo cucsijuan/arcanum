@@ -47,6 +47,12 @@ public sealed partial class Game
         if (filter.Controller == ControllerFilter.You && objController != sourceController) return false;
         if (filter.Controller == ControllerFilter.Opponent && objController == sourceController) return false;
         if (filter.Other && source is not null && obj.Id == source.Id) return false;
+        if (filter.NotCard is { } notCard && obj.Id == notCard) return false;
+        if (filter.OnlyCard is { } onlyCard && obj.Id != onlyCard) return false;
+        if (filter.IsGranter && filter.OnlyCard is null) return false;
+        if (filter.HasActivatedAbility && !obj.Abilities.Any(a => a is ActivatedAbility) && !obj.ManaOptions.Any()) return false;
+        if (filter.DoubleFaced && !obj.IsDoubleFaced) return false;
+        if (filter.CastWithManaFromSource && (source is null || !obj.ManaSourcesSpent.Contains(source.Id))) return false;
         if (filter.MaxManaValueSourceX && (source is null || ManaValueOf(obj) > source.CastX)) return false;
         if (filter.EnchantedByYours && !State.Battlefield.Select(State.GetCard).Any(c => c.AttachedTo == obj.Id && c.HasSubtype("Aura") && c.Controller == sourceController)) return false;
         if (filter.MinPower is { } min && power < min) return false;
@@ -87,6 +93,7 @@ public sealed partial class Game
         if (filter.CastForWarp && !obj.CastForWarp) return false;
         if (filter.MaxManaValueColorsSpentOnSource && (source is null || ManaValueOf(obj) > source.SpentManaTypes
                 .Where(t => t is Mana.ManaType.White or Mana.ManaType.Blue or Mana.ManaType.Black or Mana.ManaType.Red or Mana.ManaType.Green).Distinct().Count())) return false;
+        if (filter.MaxManaValueControllersGraveyard && ManaValueOf(obj) > State.GetPlayer(obj.Controller).Graveyard.Count) return false;
         if (filter.OwnedByYou && obj.Owner != sourceController) return false;
         if (filter.PutIntoZoneThisTurn && obj.ZoneChangedTurn != State.TurnNumber) return false;
         if (filter.AttackingYou && State.Combat?.FindAttack(obj.Id)?.Defender != sourceController) return false;
@@ -108,6 +115,13 @@ public sealed partial class Game
         if (filter.NotCastFromHand && (obj.CastFromHand || obj.Zone == Zone.Hand)) return false;
         if (filter.BasePower is { } basePower && obj.BasePower != basePower) return false;
         if (filter.BasePowerOrToughness is { } baseStat && obj.BasePower != baseStat && obj.BaseToughness != baseStat) return false;
+        if (filter.PowerAboveBase && !(obj.IsCreature && obj.Power > obj.BasePower)) return false;
+        if (filter.ControlledByMonarch && State.Monarch != objController) return false;
+        if (filter.DiscardedOrMilledThisTurn && !(obj.Zone == Zone.Graveyard && (obj.DiscardedTurn == State.TurnNumber || obj.FromLibraryToGraveyardTurn == State.TurnNumber))) return false;
+        if (filter.ControllerCombatDamagedBySubtype is { } hurtBy
+            && State.GetPlayer(objController).CombatDamageSourceSubtypesThisTurn.Where(s => string.Equals(s.Subtype, hurtBy, StringComparison.OrdinalIgnoreCase)).Select(s => (s.Card, s.Version)).Distinct().Count() < filter.ControllerCombatDamagedBySubtypeCount) return false;
+        if (filter.MaxManaValueGraveyardCount is { } yardFilter && obj.ManaValue > State.GetPlayer(sourceController).Graveyard.Select(State.GetCard)
+                .Count(c => Matches(yardFilter with { Controller = ControllerFilter.Any }, c, c.Owner, source, sourceController))) return false;
         if (filter.WasCast is { } wasCast && obj.WasCast != wasCast) return false;
         if (filter.NotPutByThis && source is not null && obj.PutOntoBattlefieldBy == source.Id) return false;
         if (filter.FromExile && !(obj.Zone == Zone.Stack ? obj.CastFromExile : obj.EnteredFrom == Zone.Exile)) return false;
@@ -118,6 +132,7 @@ public sealed partial class Game
         if (filter.IsSource && (source is null || obj.Id != source.Id)) return false;
         if (!MatchesOriginsFilters(filter, obj, power, toughness, HasKeyword, sourceController)) return false;
         if (filter.ChosenName && (source?.ChosenName is not { } chosenName || (lk?.Name ?? obj.Name) != chosenName)) return false;
+        if (filter.SharesCreatureTypeWithYourCreature && !State.PermanentsControlledBy(sourceController).Any(c => c.IsCreature && c.Id != obj.Id && SharesCreatureType(obj, c))) return false;
         if (filter.SharesCreatureTypeWithTriggered && !(_triggeredSubject is { } sharedWith && SharesCreatureType(obj, State.GetCard(sharedWith)))) return false;
         if (filter.Renowned && !obj.Renowned) return false;
         if (filter.PreparedSpell && !obj.CastPrepared) return false;
@@ -250,7 +265,7 @@ public sealed partial class Game
         State.UntilEndOfTurn.RemoveAll(e => State.GetCard(e.Card).Version != e.Version);
         bool SourceGone(CardId id, int version) => State.GetCard(id) is var s && (s.Version != version || s.Zone != Zone.Battlefield);
         State.LastingEffects.RemoveAll(e => State.GetCard(e.Card) is var c && (c.Version != e.Version || c.Zone != Zone.Battlefield
-                                                                              || (e.WhileCounter is { } kind && c.CounterCount(kind) == 0))
+                                                                              || (e.WhileCounter is { } kind && c.CounterCount(kind) == 0) || (e.WhileTapped && !c.Tapped))
                                             || (e.WhileExiled is { } we && State.GetCard(we.Card) is var encoded && (encoded.Version != we.Version || encoded.Zone != Zone.Exile))
                                             || (e.WhileSource is { } ws && (SourceGone(ws.Card, ws.Version)
                                                 || (e.WhileControlledBy is { } holder && State.GetCard(ws.Card).Controller != holder))));
@@ -830,7 +845,7 @@ public sealed partial class Game
                 if (options[i].While is { } condition && !Holds(condition, card.Controller, card)) card.InactiveManaOptions.Add(i);
             if (options.Any(o => o.CommanderIdentity)) card.CommanderIdentityTypes = CommanderIdentityTypes(card.Controller);
         }
-        var watchers = battlefield.Where(c => c.Definition.ExtraManaOptions.Any(o => o.ColorsOpponentsLandsCouldProduce || o.TypesYourLandsCouldProduce)).ToList();
+        var watchers = battlefield.Where(c => c.Definition.ExtraManaOptions.Any(o => o.ColorsOpponentsLandsCouldProduce || o.TypesYourLandsCouldProduce || o.ColorsYourBasicLandsCouldProduce)).ToList();
         if (watchers.Count == 0) return;
         foreach (var card in watchers)
         {
@@ -842,11 +857,13 @@ public sealed partial class Game
         {
             var byPlayer = State.Players.ToDictionary(p => p.Id, p => lands.Where(l => l.Controller == p.Id)
                 .SelectMany(l => l.ManaOptions.Where(o => o.Produces > 0).SelectMany(o => o.Types)).ToHashSet());
+            var basicByPlayer = State.Players.ToDictionary(p => p.Id, p => lands.Where(l => l.Controller == p.Id && l.Supertypes.HasFlag(Supertype.Basic))
+                .SelectMany(l => l.ManaOptions.Where(o => o.Produces > 0).SelectMany(o => o.Types)).Where(t => t != ManaType.Colorless).ToHashSet());
             bool changed = false;
             foreach (var card in watchers)
             {
                 var opponents = State.OpponentsOf(card.Controller).SelectMany(o => byPlayer[o]).Where(t => t != ManaType.Colorless).Distinct().OrderBy(t => t).ToList();
-                var yours = byPlayer[card.Controller].OrderBy(t => t).ToList();
+                var yours = (card.Definition.ExtraManaOptions.Any(o => o.ColorsYourBasicLandsCouldProduce) ? basicByPlayer : byPlayer)[card.Controller].OrderBy(t => t).ToList();
                 if (!opponents.SequenceEqual(card.OpponentsLandColors) || !yours.SequenceEqual(card.YourLandTypes)) changed = true;
                 card.OpponentsLandColors = opponents;
                 card.YourLandTypes = yours;
@@ -956,7 +973,7 @@ public sealed partial class Game
     private List<LayerEffect> AbilityEffects(LayerContext context, List<UntilEndOfTurnEffect> effects, EffectLocks? locks)
     {
         var changes = new List<LayerEffect>();
-        foreach (var candidate in StaticCandidates(context, a => a.LosesAllAbilities || a.Keywords is { Count: > 0 } || a.GrantedKeywords.Count > 0
+        foreach (var candidate in StaticCandidates(context, a => a.LosesAllAbilities || a.Keywords is { Count: > 0 } || a.GrantedKeywords.Count > 0 || a.KeywordsFromExiled is not null
                                                        || a.GrantsAbilities is not null || a.GrantsMana is not null || a.GrantsWard is not null || a.GrantsWardLife > 0
                                                        || a.GrantsGraveyardAbilities is not null || a.GrantsYourCreaturesAbilities is not null || a.GrantsExiledCreatureAbilities || a.GrantsExiledCardAbilities is not null || a.CantAttackYou || a.CantAttackYouOrPlaneswalkers || a.CantBlockYourCreatures || a.Goads || a.ProtectionFromRingBearers || a.ProtectionFromTypes != 0 || a.ProtectionFromChosenColor || a.ProtectionFromColorsOutsideCommanderIdentity
                                                        || a.LosesKeywords is not null || a.PreventsDamage != StaticDamagePrevention.None || a.CantActivateAbilities || a.CantBeSacrificed
@@ -966,7 +983,7 @@ public sealed partial class Game
             var writes = Aspect.Other;
             if (ability.LosesAllAbilities || ability.GrantsAbilities is not null || ability.GrantsGraveyardAbilities is not null || ability.GrantsYourCreaturesAbilities is not null
                 || ability.GrantsExiledCreatureAbilities || ability.GrantsExiledCardAbilities is not null) writes |= Aspect.Abilities;
-            if (ability.LosesAllAbilities || ability.GrantedKeywords.Count > 0 || ability.LosesKeywords is not null) writes |= Aspect.Keywords;
+            if (ability.LosesAllAbilities || ability.GrantedKeywords.Count > 0 || ability.LosesKeywords is not null || ability.KeywordsFromExiled is not null) writes |= Aspect.Keywords;
             if (ability.LosesAllAbilities || ability.GrantedKeywords.Contains(Keyword.Changeling) || ability.LosesKeywords?.Contains(Keyword.Changeling) == true) writes |= Aspect.Changeling;
             // "Has all activated abilities of [filter] creatures you control that don't have the same name as this creature": the creatures
             // it takes them from now (one that lost its abilities gives none).
@@ -978,6 +995,14 @@ public sealed partial class Game
                 if (ability.LosesAllAbilities) LoseAllAbilities(card);
                 card.GrantedKeywords.UnionWith(ability.GrantedKeywords);
                 card.LostKeywords.ExceptWith(ability.GrantedKeywords); // a later grant gives back a keyword lost earlier (timestamps, rule 613.7)
+                if (ability.KeywordsFromExiled is { } fromExiled)
+                {
+                    var had = CardsExiledWith(source).SelectMany(c => c.PrintedDefinition.KeywordAbilities)
+                        .Where(k => fromExiled.Contains(k) || ability.KeywordsFromExiledProtection && (k.ToString().StartsWith("Protection") || k.ToString().StartsWith("Hexproof")))
+                        .ToList();
+                    card.GrantedKeywords.UnionWith(had);
+                    card.LostKeywords.ExceptWith(had);
+                }
                 if (ability.LosesKeywords is { } loses) { card.LostKeywords.UnionWith(loses); card.GrantedKeywords.ExceptWith(loses); }
                 card.StaticDamagePrevention |= ability.PreventsDamage;
                 if (ability.CantActivateAbilities) card.AbilitiesCantBeActivated = true;
@@ -1025,8 +1050,8 @@ public sealed partial class Game
                     var linked = State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == source.Id && w.Version == source.Version
                                                                && Matches(exiledFilter with { Controller = ControllerFilter.Any }, c, c.Owner, source, source.Controller)).ToList();
                     card.GrantedAbilities.AddRange(linked.SelectMany(c => c.Definition.Abilities.OfType<ActivatedAbility>().Where(a => !a.Cost.FromGraveyard && !a.Cost.FromHand))
-                        .Select(a => a with { GrantedBy = source.Id }));
-                    card.GrantedManaOptions.AddRange(linked.SelectMany(c => c.PrintedManaOptions()));
+                        .Select(a => a with { GrantedBy = source.Id, OncePerTurn = a.OncePerTurn || ability.GrantsOncePerTurn }));
+                    card.GrantedManaOptions.AddRange(linked.SelectMany(c => c.PrintedManaOptions()).Select(o => ability.GrantsOncePerTurn ? o with { OncePerTurn = true } : o));
                 }
             },
             does: ability.GrantsYourCreaturesAbilities is null ? null : targets => targets.SelectMany(t => Lenders(t).Select(c => c.Id.Value).Append(-1)).ToArray(),
@@ -1037,7 +1062,7 @@ public sealed partial class Game
         {
             var effect = effects[i];
             if (!effect.LosesAbilities && effect.Keywords.Count == 0 && effect.Abilities is null && effect.LoseKeywords is null && !effect.CantAttackOwner
-                && effect.CantAttackPlayerAndPlaneswalkers is null && effect.GrantsMana is null) continue;
+                && effect.CantAttackPlayerAndPlaneswalkers is null && effect.GrantsMana is null && !effect.CantActivateAbilities) continue;
             var card = State.GetCard(effect.Card);
             var only = new[] { card };
             var writes = Aspect.Other;
@@ -1060,6 +1085,7 @@ public sealed partial class Game
                     if (effect.LoseKeywords is { } lost) { card.LostKeywords.UnionWith(lost); card.GrantedKeywords.ExceptWith(lost); }
                     if (effect.Abilities is { } abilities) card.GrantedAbilities.AddRange(abilities);
                     if (effect.CantAttackOwner) card.CantAttackOwner = true;
+                    if (effect.CantActivateAbilities) card.AbilitiesCantBeActivated = true;
                     if (effect.CantAttackPlayerAndPlaneswalkers is { } barred) card.CantAttackPlayersAndPlaneswalkers.Add(barred);
                 },
             });

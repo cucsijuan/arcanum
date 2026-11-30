@@ -159,8 +159,20 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>"Have all activated abilities of all land cards exiled with this creature": those cards' activated and mana abilities.</summary>
     public ObjectFilter? GrantsExiledCardAbilities { get; init; }
 
+    /// <summary>"You may activate each of those abilities only once each turn": the abilities <see cref="GrantsExiledCardAbilities"/> grants.</summary>
+    public bool GrantsOncePerTurn { get; init; }
+
     /// <summary>Keywords the affected permanents lose ("loses flying", layer 6).</summary>
     public IReadOnlyList<Keyword>? LosesKeywords { get; init; }
+
+    /// <summary>
+    /// "Has flying as long as an exiled card used to craft it has flying. The same is true for …": these keywords, when a card exiled with
+    /// the source has them (with <see cref="KeywordsFromExiledProtection"/>, every kind of protection and hexproof from too).
+    /// </summary>
+    public IReadOnlyList<Keyword>? KeywordsFromExiled { get; init; }
+
+    /// <summary>Protection (and hexproof from) of any kind is among <see cref="KeywordsFromExiled"/>.</summary>
+    public bool KeywordsFromExiledProtection { get; init; }
 
     /// <summary>"Prevent all [noncombat] damage that would be dealt to [affected permanents]".</summary>
     public StaticDamagePrevention PreventsDamage { get; init; }

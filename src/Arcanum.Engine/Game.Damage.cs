@@ -344,11 +344,31 @@ public sealed partial class Game
                     redirected.Add(new DamagePart(part.Source, host, null, n, part.Combat) { Applied = new HashSet<string>(applied) { $"pariah:{aura.Id}" }, Unpreventable = part.Unpreventable });
                     return 0;
                 }));
+        // "If a source would deal damage to another Dinosaur you control, prevent all but 1 of that damage."
+        if (preventable && part.ToCard is { Zone: Zone.Battlefield } guardedCard)
+            foreach (var temple in State.PermanentsControlledBy(guardedCard.Controller).Where(c => c.Id != guardedCard.Id && c.HasTextAbilities
+                         && c.Definition.PreventAllButOneToYourOthers is { } guarded && Matches(guarded, guardedCard, guardedCard.Controller, c, c.Controller)).ToList())
+                Add(new DamageModifier($"allButOne:{temple.Id}", $"allButOne:{temple.Id}", $"Prevent all but 1 of it ({temple.Name})", n =>
+                {
+                    if (n <= 1) return n;
+                    notePrevented(n - 1);
+                    return 1;
+                }) { PlainPrevention = true });
         // "Prevent N of that damage" to you, and "that much damage plus N" (each instance once, rule 614.5).
         foreach (var extra in DamageToYouReductionsFor(part, preventable, notePrevented).Concat(DamageBonusesFor(part))) Add(extra);
         // Replacement effects that double or triple it.
         foreach (var (id, label, factor) in DamageMultipliers(source, part.ToCard, part.ToPlayer, part.Combat))
             Add(new DamageModifier($"x{factor}", id, label, n => n * factor));
+        // "If a red source you control would deal an amount of noncombat damage less than [this]'s power to an opponent, that source deals
+        // damage equal to [its] power instead."
+        if (!part.Combat && part.ToPlayer is { } hitPlayer && source.Colors.Contains("R"))
+        {
+            var sourceController = SourceController(source);
+            if (State.OpponentsOf(sourceController).Contains(hitPlayer))
+                foreach (var god in State.PermanentsControlledBy(sourceController).Where(c => c.HasTextAbilities && c.Definition.RedNoncombatDamageAtLeastPower).ToList())
+                    Add(new DamageModifier("atLeastPower", $"atLeastPower:{god.Id}", $"Damage equal to {god.Name}'s power",
+                        n => n > 0 && n < god.Power ? god.Power : n));
+        }
         return list;
     }
 

@@ -146,7 +146,7 @@ public sealed partial class Game
         return new AttackRequest(possible, defenders)
         {
             Planeswalkers = defenders.SelectMany(d => State.PermanentsControlledBy(d).Where(p => p.Is(CardType.Planeswalker)
-                    && !State.PlaneswalkerAttackBans.Any(b => b.Attacker == active && b.Protected == d && b.Turn == State.TurnNumber && p.HasSubtype(b.Subtype)))
+                    && !State.PlaneswalkerAttackBans.Any(b => b.Attacker == active && b.Protected == d && b.Turn == State.TurnNumber && (b.Subtype == "" || p.HasSubtype(b.Subtype))))
                 .Select(p => new AttackablePlaneswalker(p.Id, d))).ToList(),
             Forbidden = possible.SelectMany(id => defenders
                     .Where(d => AttackForbidden(State.GetCard(id), d) || AttackForbiddenWithPlaneswalkers(State.GetCard(id), d))
@@ -157,6 +157,7 @@ public sealed partial class Game
                 .ToList(),
             CantAttackAlone = possible.Where(id => State.GetCard(id).Has(Keyword.CantAttackAlone)).ToList(),
             OneAttackerPlaneswalkers = defenders.SelectMany(d => State.PermanentsControlledBy(d).Where(p => p.Is(CardType.Planeswalker) && p.Has(Keyword.OneAttackerAtMost)).Select(p => p.Id)).ToList(),
+            OneAttackerPlayers = defenders.Where(d => State.PermanentsControlledBy(d).Any(p => p.HasTextAbilities && p.Definition.OneAttackerAgainstYouWhile is { } one && Holds(one, d, p))).ToList(),
             Requirements = requirements,
             Taxed = defenders.Where(d => AttackTax(d) is not null).ToList(),
         };
@@ -336,6 +337,7 @@ public sealed partial class Game
                 CanBlockAny = possible.Where(id => State.GetCard(id).Has(Keyword.CanBlockAnyNumber)).ToList(),         // 509.1a
                 CanBlockAdditional = possible.Where(id => State.GetCard(id).Has(Keyword.CanBlockAdditional)).ToList(), // 509.1a
                 CantBlockAlone = possible.Where(id => State.GetCard(id).Has(Keyword.CantBlockAlone)).ToList(),         // 506.5
+                OneBlockingCreature = State.OneBlockerThisCombat.Any(o => o.Player == defender && o.Combat == State.CombatSerial),
             };
             request = WithBlockTax(request, defender);
 
@@ -552,13 +554,18 @@ public sealed partial class Game
             foreach (var id in player.Library.Take(amount).ToList()) MoveCard(id, Zone.Exile);
             return;
         }
-        ChangeLife(playerId, -amount);
+        ChangeLife(playerId, -amount, paying: true);
     }
 
-    private void ChangeLife(PlayerId playerId, int delta)
+    private void ChangeLife(PlayerId playerId, int delta, bool paying = false)
     {
         var player = State.GetPlayer(playerId);
         if (delta < 0 && player.CantLoseLifeNow(State.TurnNumber)) return; // "you can't lose life this turn"
+        // "If an opponent would lose life during your turn, they lose twice that much life instead" (each such permanent doubles it again;
+        // paying life is a cost, not changed by replacement effects).
+        if (delta < 0 && !paying && State.OpponentsOf(State.ActivePlayer).Contains(playerId))
+            foreach (var _ in State.PermanentsControlledBy(State.ActivePlayer).Where(c => c.HasTextAbilities && c.Definition.OpponentsLoseDoubleLifeDuringYourTurn))
+                delta *= 2;
         if (player.LifeCantChange) return; // "their life total can't change"
         int old = player.Life;
         player.Life += delta;

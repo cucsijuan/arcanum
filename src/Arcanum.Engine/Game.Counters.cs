@@ -22,6 +22,12 @@ public sealed partial class Game
         // "Each creature you control enters with an additional +1/+1 counter on it for each mana from an artifact source spent to cast it."
         + State.PermanentsControlledBy(entering.Controller).Count(c => c.Definition.CountersPerArtifactManaSpent && c.HasTextAbilities) * entering.ArtifactManaSpent;
 
+    /// <summary>"For each kind of counter on this, each other [filter] you control enters with a counter of that kind on it."</summary>
+    private List<(CounterKind Kind, int Count)> CounterKindsFromOthers(Card entering) =>
+        State.PermanentsControlledBy(entering.Controller).Where(c => c.Id != entering.Id && c.HasTextAbilities && c.Definition.OthersEnterWithCounterKindsOfThis is { } kinds
+                && Matches(kinds with { Controller = ControllerFilter.Any }, entering, entering.Controller, c, c.Controller))
+            .SelectMany(c => c.Counters.Where(kv => kv.Value > 0).Select(kv => (kv.Key, 1))).ToList();
+
     /// <summary>Puts counters on a permanent (doubled by "twice that many counters" effects of its controller).</summary>
     /// <summary>A counter kind as players read it ("first strike", "+1/+1").</summary>
     private static string CounterName(CounterKind kind) => kind switch
@@ -40,6 +46,16 @@ public sealed partial class Game
         (CounterKind.Deathtouch, Keyword.Deathtouch), (CounterKind.Flying, Keyword.Flying), (CounterKind.Haste, Keyword.Haste),
         (CounterKind.Hexproof, Keyword.Hexproof), (CounterKind.Menace, Keyword.Menace), (CounterKind.Reach, Keyword.Reach),
         (CounterKind.Vigilance, Keyword.Vigilance), (CounterKind.Decayed, Keyword.Decayed),
+    };
+
+    /// <summary>The keyword counters a discarded card's keywords give (flying, first strike, double strike, deathtouch, hexproof, haste,
+    /// indestructible, lifelink, menace, reach, trample and vigilance).</summary>
+    private static readonly (CounterKind Counter, Keyword Keyword)[] DiscardKeywordCounters =
+    {
+        (CounterKind.Flying, Keyword.Flying), (CounterKind.FirstStrike, Keyword.FirstStrike), (CounterKind.DoubleStrike, Keyword.DoubleStrike),
+        (CounterKind.Deathtouch, Keyword.Deathtouch), (CounterKind.Hexproof, Keyword.Hexproof), (CounterKind.Haste, Keyword.Haste),
+        (CounterKind.Indestructible, Keyword.Indestructible), (CounterKind.Lifelink, Keyword.Lifelink), (CounterKind.Menace, Keyword.Menace),
+        (CounterKind.Reach, Keyword.Reach), (CounterKind.Trample, Keyword.Trample), (CounterKind.Vigilance, Keyword.Vigilance),
     };
 
     /// <summary>Whether an effect keeps counters from being put on this permanent, or given to this player, while its source remains.</summary>
@@ -222,7 +238,8 @@ public sealed partial class Game
         State.Battlefield.Select(State.GetCard).Any(c => c.Id != id && c.HasTextAbilities
             && ((c.Definition.ArtifactsAndLandsEnterTapped && (artifact || land))
                 || (c.Definition.OpponentsArtifactsAndCreaturesEnterTapped && (artifact || creature)
-                    && State.OpponentsOf(c.Controller).Contains(controller))));
+                    && State.OpponentsOf(c.Controller).Contains(controller))
+                || (c.Definition.OpponentsArtifactsEnterTapped && artifact && State.OpponentsOf(c.Controller).Contains(controller))));
 
     private bool OpponentsCreaturesEnterTapped(PlayerId controller) =>
         State.OpponentsOf(controller).Any(o => Has(o, Replacements.OpponentsCreaturesEnterTapped));

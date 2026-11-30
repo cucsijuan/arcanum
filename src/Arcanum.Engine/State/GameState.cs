@@ -87,6 +87,12 @@ public sealed record UntilEndOfTurnEffect(CardId Card, int Version, int Power, i
     /// <summary>It has "This creature can't attack its owner" (layer 6).</summary>
     public bool CantAttackOwner { get; init; }
 
+    /// <summary>Its activated abilities can't be activated (layer 6).</summary>
+    public bool CantActivateAbilities { get; init; }
+
+    /// <summary>Ends once the permanent is untapped ("for as long as it remains tapped").</summary>
+    public bool WhileTapped { get; init; }
+
     /// <summary>Protection from these card types (layer 6).</summary>
     public Cards.CardType ProtectionFromTypes { get; init; }
 
@@ -137,7 +143,14 @@ public sealed record LinkedExile(CardId Source, int SourceVersion, CardId Exiled
 /// "Until end of turn, you may play cards exiled with [this]. Spells you cast this way cost {N} less to cast": every card exiled with that
 /// object (rule 607.2a), including ones it exiles later that turn.
 /// </summary>
-public sealed record ExiledWithPlayRight(CardId Source, int SourceVersion, PlayerId Player, int Turn, int CostLess);
+public sealed record ExiledWithPlayRight(CardId Source, int SourceVersion, PlayerId Player, int Turn, int CostLess)
+{
+    /// <summary>"You may cast spells from among them": lands can't be played this way.</summary>
+    public bool CastOnly { get; init; }
+
+    /// <summary>"You may spend mana as though it were mana of any color to cast those spells".</summary>
+    public bool AnyColor { get; init; }
+}
 
 /// <summary>A card in exile <paramref name="Player"/> may play until turn <paramref name="UntilTurn"/> ends (free when <paramref name="WithoutPaying"/>).</summary>
 public sealed record PlayableFromExile(CardId Card, int Version, PlayerId Player, int UntilTurn, bool WithoutPaying = false)
@@ -307,6 +320,9 @@ public sealed record DelayedAction(CardId Card, int Version, bool Return, Player
 
     /// <summary>It returns tapped ("return it to the battlefield tapped").</summary>
     public bool Tapped { get; init; }
+
+    /// <summary>With <see cref="Return"/> false: "return it to its owner's hand" instead of sacrificing it.</summary>
+    public bool ToHand { get; init; }
 }
 
 /// <summary>Damage dealt by a source (object as it was then) to a permanent (object) or a player during a turn.</summary>
@@ -324,6 +340,9 @@ public sealed record GraveyardCastRight(PlayerId Player, int Turn, Abilities.Obj
 {
     public Abilities.ExtraCost? Extra { get; init; }
     public bool Finality { get; init; }
+
+    /// <summary>A creature cast this way is these creature types in addition to its other types.</summary>
+    public IReadOnlyList<string>? AddSubtypes { get; init; }
 }
 
 /// <summary>Complete, authoritative state of a game. Only the engine mutates it.</summary>
@@ -475,6 +494,9 @@ public sealed partial class GameState
     /// <summary>Objects that are exiled instead if they would die this turn.</summary>
     public HashSet<(CardId Card, int Version)> ExileIfDies { get; } = new();
 
+    /// <summary>Players whose opponents' creatures are exiled instead if they would die this turn.</summary>
+    public HashSet<PlayerId> OpponentsCreaturesExileIfDie { get; } = new();
+
     /// <summary>Permanents (card, version) that are exiled instead if they would leave the battlefield, for as long as they stay.</summary>
     public HashSet<(CardId Card, int Version)> ExileIfLeaves { get; } = new();
 
@@ -513,6 +535,9 @@ public sealed partial class GameState
 
     /// <summary>Spells (card, version on the stack) that have these abilities once they enter ("if you do, it gains '…'").</summary>
     public Dictionary<(CardId Card, int Version), IReadOnlyList<Abilities.AbilityDefinition>> AbilitiesOnEnter { get; } = new();
+
+    /// <summary>Spells that will be these creature types in addition to their other types once they enter (by their version on the stack).</summary>
+    public Dictionary<(CardId Card, int Version), IReadOnlyList<string>> SubtypesOnEnter { get; } = new();
 
     /// <summary>Spells (card, version) exiled with time counters instead of going to the graveyard as they resolve, gaining suspend.</summary>
     public Dictionary<(CardId Card, int Version), int> SuspendOnResolution { get; } = new();
@@ -661,6 +686,9 @@ public sealed partial class GameState
     /// <summary>"Attacks this combat if able": the creature and the combat (<see cref="CombatSerial"/>).</summary>
     public List<(CardId Card, int Version, int Combat)> AttacksThisCombat { get; } = new();
 
+    /// <summary>"Can't block with more than one creature this combat": the player and the combat (<see cref="CombatSerial"/>).</summary>
+    public List<(PlayerId Player, int Combat)> OneBlockerThisCombat { get; } = new();
+
     /// <summary>Combats begun this game, numbering each one.</summary>
     public int CombatSerial { get; set; }
 
@@ -673,6 +701,9 @@ public sealed partial class GameState
     /// </summary>
     public List<(CardId Card, int Version, PlayerId? Player)> SkipNextUntap { get; } = new();
 
+    /// <summary>"Doesn't untap during its controller's untap step for as long as you control [source]": the permanent, the source and the player who must keep controlling it.</summary>
+    public List<(CardId Card, int Version, CardId Source, int SourceVersion, PlayerId Controller)> DoesntUntapWhileControlled { get; } = new();
+
     /// <summary>Goaded creatures (card, version) and who goaded them, until that player's next turn (rule 701.15).</summary>
     public List<(CardId Card, int Version, PlayerId Goader)> Goads { get; } = new();
 
@@ -684,6 +715,12 @@ public sealed partial class GameState
 
     /// <summary>"Whenever a creature dies this turn, …": delayed triggers of a source for the turn they were made in.</summary>
     public List<(CardId Source, PlayerId Controller, Abilities.TriggeredAbility Ability, int Turn)> CreatureDiesThisTurnTriggers { get; } = new();
+
+    /// <summary>"Until your next turn, whenever …": delayed triggered abilities, ended as their controller's next turn begins.</summary>
+    public List<(CardId Source, PlayerId Controller, Abilities.TriggeredAbility Ability)> UntilYourNextTurnTriggers { get; } = new();
+
+    /// <summary>"At the beginning of the next end step, target … [does something to] that creature": the delayed ability (with its targets) and the object it's about.</summary>
+    public List<(CardId Source, PlayerId Controller, CardId About, int AboutVersion, Abilities.TriggeredAbility Ability, int SourceTransforms)> AtNextEndStepTargeted { get; } = new();
 
     /// <summary>"Whenever a creature you control deals combat damage to that player this turn": the watched player, if any.</summary>
     public List<(CardId Source, PlayerId Controller, Abilities.TriggeredAbility Ability, int Turn, PlayerId? Player)> CombatDamageThisTurnTriggers { get; } = new();

@@ -13,6 +13,9 @@ public sealed record ManaOption(IReadOnlyList<ManaType> Types, int Amount = 1, O
     /// <summary>Adds one mana of each of <see cref="Types"/> at once instead of <see cref="Amount"/> mana of one type.</summary>
     public bool OneOfEach { get; init; }
 
+    /// <summary>"You may activate each of those abilities only once each turn": used at most once a turn (Card.ManaOptionsUsedThisTurn).</summary>
+    public bool OncePerTurn { get; init; }
+
     /// <summary>The source's additional {R}/{G}/{B} for being tapped for mana is already among <see cref="Types"/> (Card.ManaOptions).</summary>
     public bool ExtrasIncluded { get; init; }
 
@@ -52,6 +55,9 @@ public sealed record ManaOption(IReadOnlyList<ManaType> Types, int Amount = 1, O
 
     /// <summary>Its types are the types (colorless included) a land its controller controls could produce.</summary>
     public bool TypesYourLandsCouldProduce { get; init; }
+
+    /// <summary>Its types are the colors a basic land its controller controls could produce.</summary>
+    public bool ColorsYourBasicLandsCouldProduce { get; init; }
 
     /// <summary>"This land deals 1 damage to you": damage its source deals to its controller when activated.</summary>
     public int DamageToController { get; init; }

@@ -516,7 +516,8 @@ public sealed partial class Game
                         State.UntilEndOfTurn.Add(new UntilEndOfTurnEffect(ctx.Source.Id, ctx.Source.Version, 0, 0, Array.Empty<Keyword>())
                             { SetColors = new[] { ColorLetters[Array.IndexOf(allColors, type)] }, Timestamp = NewTimestamp() });
                     if (anyColor.SourceBecomesThatColor) RecomputeContinuousEffects();
-                    int count = anyColor.DevotionToThatColor ? DevotionTo(adder, new[] { ColorLetters[Array.IndexOf(allColors, type)] }) : anyColor.Count;
+                    int count = anyColor.DevotionToThatColor ? DevotionTo(adder, new[] { ColorLetters[Array.IndexOf(allColors, type)] })
+                        : anyColor.CountFrom is { } manaCount ? Eval(manaCount, ctx) : anyColor.Count;
                     for (int n = 0; n < count; n++)
                     {
                         if (anyColor.Rider != ManaRider.None) State.GetPlayer(adder).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, null, true, anyColor.Rider) { FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
@@ -746,6 +747,7 @@ public sealed partial class Game
             {
                 // "For as long as this remains on the battlefield": nothing happens if it already left (or left and came back as a new object).
                 if (b.WhileSourceRemains && !SourceOnBattlefield(ctx)) break;
+                if (b.WhileYouControlSource && (!SourceOnBattlefield(ctx) || ctx.Source.Controller != ctx.Controller)) break;
                 int? power = b.Power ?? (b.PowerFrom is { } pf && !b.Continuous ? Eval(pf, ctx) : null);
                 int? toughness = b.Toughness ?? (b.ToughnessFrom is { } tf && !b.Continuous ? Eval(tf, ctx) : null);
                 foreach (var card in CardsFor(b.What, ctx).ToList())
@@ -756,14 +758,15 @@ public sealed partial class Game
                         AddTypes = b.AddTypes, SetName = b.SetName, AddSupertypes = b.AddSupertypes, SetPower = stats ? power : null, SetToughness = stats ? toughness : null, UntilTurnOf = b.UntilYourNextTurn ? ctx.Controller : null, AddSubtypes = b.AddSubtypes, SetSubtypes = b.SetSubtypes, SetColors = b.SetColors, AddColors = b.AddColors,
                         SetPowerFrom = b.Continuous ? b.PowerFrom : null, SetToughnessFrom = b.Continuous ? b.ToughnessFrom : null,
                         Abilities = b.Abilities?.Select(a => BindGranter(a, ctx.Controller)).ToList(),
-                        WhileSource = b.WhileSourceRemains ? (ctx.Source.Id, ctx.Source.Version) : null,
+                        WhileSource = b.WhileSourceRemains || b.WhileYouControlSource ? (ctx.Source.Id, ctx.Source.Version) : null,
+                        WhileControlledBy = b.WhileYouControlSource ? ctx.Controller : null,
                         LosesAbilities = b.LosesAbilities, AddsEveryCreatureType = b.EveryCreatureType, SetTypes = b.SetTypes,
                         WhileCounter = b.WhileCounter,
                         LosesLandTypes = b.LosesLandTypes,
                         GrantsMana = b.GrantsMana,
                         Timestamp = NewTimestamp(),
                     };
-                    (b.Permanent || b.WhileSourceRemains || b.WhileCounter is not null || b.UntilYourNextTurn ? State.LastingEffects : State.UntilEndOfTurn).Add(becomes);
+                    (b.Permanent || b.WhileSourceRemains || b.WhileYouControlSource || b.WhileCounter is not null || b.UntilYourNextTurn ? State.LastingEffects : State.UntilEndOfTurn).Add(becomes);
                 }
                 break;
             }
@@ -812,8 +815,9 @@ public sealed partial class Game
                 break;
             case AddManaColorsAmong amc:
             {
-                var colors = State.PermanentsControlledBy(ctx.Controller).Where(p => Matches(amc.Filter with { Controller = ControllerFilter.Any }, p, p.Controller, ctx.Source, ctx.Controller))
-                    .SelectMany(p => p.Colors).Distinct()
+                var colors = (amc.ExiledWithSource ? CardsExiledWith(ctx.Source).SelectMany(c => c.Definition.Colors)
+                        : State.PermanentsControlledBy(ctx.Controller).Where(p => Matches(amc.Filter with { Controller = ControllerFilter.Any }, p, p.Controller, ctx.Source, ctx.Controller))
+                            .SelectMany(p => p.Colors)).Distinct()
                     .Select(c => Mana.ManaTypeExtensions.TryParse(c[0], out var t) ? t : (ManaType?)null).OfType<ManaType>().OrderBy(t => t).ToList();
                 foreach (var type in colors)
                 {
@@ -919,6 +923,7 @@ public sealed partial class Game
                     // (rule 614.1c), on it before anything sees it enter.
                     var withCounters = new List<(CounterKind Kind, int Count)>();
                     if (p.Counters > 0) withCounters.Add((p.CounterKind, p.Counters));
+                    if (p.CountersFrom is { } countersFrom && Eval(countersFrom, ctx) is > 0 and var counted) withCounters.Add((p.CounterKind, counted));
                     if (p.CounterKinds is { } kinds) withCounters.AddRange(kinds.Select(k => (k, 1)));
                     bool faceDown = p.FaceDown || (p.FaceDownChoice && await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller),
                         new OptionRequest($"{card.Name}: return it face up or face down?", card.Id, new[] { "Face up", "Face down" }, OptionKind.Other)) == 1);
@@ -936,6 +941,33 @@ public sealed partial class Game
                     RecomputeContinuousEffects();
                 }
                 EndEnteringTogether();
+                break;
+            }
+            case CantAttackYouOrPlaneswalkersThisTurn cay:
+                foreach (var player in PlayersFor(cay.Who, ctx).Where(p => p != ctx.Controller).ToList())
+                {
+                    State.CantAttackThisCombat.Add((player, ctx.Controller, State.TurnNumber, -1));
+                    State.PlaneswalkerAttackBans.Add((player, ctx.Controller, "", State.TurnNumber)); // "" bans every planeswalker
+                }
+                break;
+            case CantActivateWhileTapped cwt:
+                foreach (var card in CardsFor(cwt.What, ctx).Where(c => c.Zone == Zone.Battlefield && c.Tapped))
+                    State.LastingEffects.Add(new UntilEndOfTurnEffect(card.Id, card.Version, 0, 0, Array.Empty<Keyword>())
+                        { CantActivateAbilities = true, WhileTapped = true, Timestamp = NewTimestamp() });
+                RecomputeContinuousEffects();
+                break;
+            case ReturnCrafted:
+            {
+                var card = ctx.Source;
+                if (card.Zone != Zone.Exile || !IsSourceObject(ctx) || !card.IsDoubleFaced) break; // rule 712.14a: a single-faced card stays in exile
+                var materials = ctx.Results.ExiledForCost.Select(State.GetCard).Where(m => m.Zone == Zone.Exile).ToList();
+                // Linked before it enters, so its "as it enters" choices and its enters triggers see them (rule 702.167c).
+                foreach (var m in materials) m.ExiledWith = (card.Id, card.Version + 1);
+                await MoveCardAsync(card.Id, Zone.Battlefield, controller: card.Owner, transformed: true);
+                if (card.Zone != Zone.Battlefield) break;
+                foreach (var m in materials.Where(m => m.Zone == Zone.Exile)) m.ExiledWith = (card.Id, card.Version);
+                ctx.Results.Entered.Add(card.Id);
+                RecomputeContinuousEffects();
                 break;
             }
             case SearchLibrary sl:
@@ -985,6 +1017,7 @@ public sealed partial class Game
                 var placed = new List<(CardId Card, PlayerId Owner, bool Bottom)>();
                 foreach (var card in (pl.What.Kind == SubjectKind.Self && (SourceIn(ctx, Zone.Graveyard) || SourceIn(ctx, Zone.Exile)) ? new[] { ctx.Source } : CardsFor(pl.What, ctx)).ToList())
                 {
+                    if (pl.What.Kind == SubjectKind.Found && card.Zone == Zone.Stack) continue;
                     if (pl.Position > 0 && pl.OrBottom && await ControllerOf(card.Owner).ChooseYesNoAsync(ViewFor(card.Owner),
                             new YesNoRequest($"Put {card.Name} on the bottom of your library? (No: {OrdinalPosition(pl.Position)} from the top)", card.Id)))
                     {
@@ -1048,8 +1081,12 @@ public sealed partial class Game
             case Surveil sv:
             {
                 var graveyardBefore = State.GetPlayer(ctx.Controller).Graveyard.ToHashSet();
-                await LookAtTopAsync(ctx.Controller, sv.CountFrom is { } svFrom ? Math.Max(0, Eval(svFrom, ctx)) : sv.Count, CardChoicePurpose.SurveilToGraveyard, ctx.Source);
+                int surveilCount = sv.CountFrom is { } svFrom ? Math.Max(0, Eval(svFrom, ctx)) : sv.Count;
+                int lookedAt = Math.Min(surveilCount, State.GetPlayer(ctx.Controller).Library.Count);
+                await LookAtTopAsync(ctx.Controller, surveilCount, CardChoicePurpose.SurveilToGraveyard, ctx.Source);
+                int surveilledNow = State.GetPlayer(ctx.Controller).Graveyard.Count(id => !graveyardBefore.Contains(id));
                 ctx.Results.Surveilled.AddRange(State.GetPlayer(ctx.Controller).Graveyard.Where(id => !graveyardBefore.Contains(id)));
+                ctx.Results.SurveilKeptOnTop += Math.Max(0, lookedAt - surveilledNow);
                 break;
             }
             case SurveilledToHand sh:

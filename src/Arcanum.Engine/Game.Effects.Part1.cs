@@ -699,6 +699,16 @@ public sealed partial class Game
                     else await ApplyAllAsync(ust.Otherwise, ctx with { Trigger = (ctx.Trigger ?? new TriggerInfo()) with { Player = owner } });
                 }
                 break;
+            case UnlessTapsIt uti:
+                foreach (var it in CardsFor(uti.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
+                {
+                    var holder = it.Controller;
+                    bool tapped = !it.Tapped
+                        && await ControllerOf(holder).ChooseYesNoAsync(ViewFor(holder), new YesNoRequest($"Tap {it.Name}? (Otherwise: {ctx.Source.Name})", it.Id));
+                    if (tapped) Tap(it);
+                    else await ApplyAllAsync(uti.Otherwise, ctx with { Trigger = (ctx.Trigger ?? new TriggerInfo()) with { Player = holder } });
+                }
+                break;
             case TargetControllerChoosesOne tco:
             {
                 var pair = Enumerable.Range(0, Math.Min(2, ctx.Targets.Count)).Where(i => ctx.TargetLegal[i] && ctx.Targets[i].Target.Card is { } id && State.GetCard(id).Zone == Zone.Battlefield).ToList();
@@ -772,6 +782,13 @@ public sealed partial class Game
                 await ProliferateAsync(ctx);
                 if (proliferate.ThenPhaseOutChosen) await PhaseOutChosenProliferatedAsync(ctx);
                 break;
+            case DiscoverCards { Who: { } discoverers } discover:
+            {
+                int discoverValue = Eval(discover.ManaValue, ctx);
+                foreach (var discoverer in PlayersFor(discoverers, ctx).Distinct().ToList())
+                    await DiscoverAsync(discover with { Who = null, ManaValue = new Quantity(discoverValue) }, ctx with { Controller = discoverer });
+                break;
+            }
             case DiscoverCards discover:
                 await DiscoverAsync(discover, ctx);
                 break;
@@ -813,6 +830,9 @@ public sealed partial class Game
                 break;
             case ExtraTurn et:
                 foreach (var player in PlayersFor(et.Who, ctx)) State.ExtraTurns.Add(player);
+                break;
+            case CrossoverEffect crossover:
+                await ApplyCrossoverAsync(crossover, ctx);
                 break;
             case HeroesCommanderEffect heroesCommander:
                 await ApplyHeroesCommanderAsync(heroesCommander, ctx);
@@ -1023,6 +1043,22 @@ public sealed partial class Game
                     if (yours) ctx.Results.YouSacrificed = true;
                 }
                 break;
+            case GainsRebound gr:
+                foreach (var spell in CardsFor(gr.What, ctx).Where(c => c.Zone == Zone.Stack)) spell.GainedRebound = true;
+                break;
+            case PlayFromLibraryTopThisTurn:
+                State.GetPlayer(ctx.Controller).PlayFromLibraryTopTurn = State.TurnNumber;
+                break;
+            case CountersForPowerAboveBase:
+            {
+                var raised = State.PermanentsControlledBy(ctx.Controller).Where(c => c.IsCreature && c.Power > c.BasePower)
+                    .Select(c => (Card: c, By: c.Power - c.BasePower)).ToList();
+                foreach (var (card, by) in raised) PutCounters(card, CounterKind.PlusOnePlusOne, by, ctx.Controller);
+                break;
+            }
+            case OpponentsCreaturesExiledIfDieThisTurn:
+                State.OpponentsCreaturesExileIfDie.Add(ctx.Controller);
+                break;
             case ExileIfDiesThisTurn ed:
                 foreach (var card in CardsFor(ed.What, ctx)) State.ExileIfDies.Add((card.Id, card.Version));
                 break;
@@ -1062,7 +1098,7 @@ public sealed partial class Game
                 State.GetPlayer(ctx.Controller).IgnoresHexproofTurn = State.TurnNumber;
                 break;
             case MayCastFromGraveyardThisTurn mc:
-                State.GraveyardCastRights.Add(new GraveyardCastRight(ctx.Controller, State.TurnNumber, mc.Filter) { Extra = mc.Extra, Finality = mc.Finality });
+                State.GraveyardCastRights.Add(new GraveyardCastRight(ctx.Controller, State.TurnNumber, mc.Filter) { Extra = mc.Extra, Finality = mc.Finality, AddSubtypes = mc.AddSubtypes });
                 break;
             case CounterTriggeringUnlessPays ctu:
                 if (ctx.Trigger is { } aimedAt) await ApplyAsync(new CounterUnlessPays(aimedAt.Amount, ctu.Mana, 0), ctx); // amount: the stack object

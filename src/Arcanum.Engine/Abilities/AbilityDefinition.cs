@@ -187,11 +187,17 @@ public sealed record AbilityCost(ManaCost Mana, bool Tap = false, bool Sacrifice
     /// <summary>"Return this [permanent] to its owner's hand" as a cost.</summary>
     public bool ReturnSelfToHand { get; init; }
 
+    /// <summary>"Put this creature on the bottom of its owner's library" as a cost.</summary>
+    public bool SelfToLibraryBottom { get; init; }
+
     /// <summary>"Tap [the permanent that granted this ability]" as a cost ("Tap this equipment").</summary>
     public bool TapGranter { get; init; }
 
     /// <summary>"Exile [the permanent that granted this ability]" as a cost (an Equipment's granted "Exile [this Equipment]: …").</summary>
     public bool ExileGranter { get; init; }
+
+    /// <summary>"Sacrifice [the permanent that granted this ability]" as a cost (an Equipment's granted "{3}, {T}, Sacrifice [this Equipment]: …").</summary>
+    public bool SacrificeGranter { get; init; }
 
     /// <summary>Activated from the hand by discarding this card (cycling, rule 702.29).</summary>
     public bool FromHand { get; init; }
@@ -281,10 +287,17 @@ public sealed record ActivatedAbility : AbilityDefinition
     /// then the sacrifice must have mana value X and the target mana value X plus <see cref="TargetManaValueOffset"/>.
     /// </summary>
     public bool XFromSacrificedManaValue { get; init; }
+
+    /// <summary>"Exile one or more other [ExileYouControl] you control with total mana value X": X is the total of the permanents chosen to exile;
+    /// its targets have mana value X or less.</summary>
+    public bool XFromExiledManaValue { get; init; }
     public int TargetManaValueOffset { get; init; }
 
     /// <summary>"This ability costs {N} less to activate if [condition]."</summary>
     public Condition? CostReductionIf { get; init; }
+
+    /// <summary>"This ability costs {N} less to activate if it targets two creatures you control" (N is <c>CostReductionAmount</c>).</summary>
+    public bool CostReductionIfTargetsTwoOfYours { get; init; }
 
     /// <summary>"Spend only mana of the chosen color to activate this ability": its generic mana is paid with the source's chosen color.</summary>
     public bool OnlyChosenColorMana { get; init; }
@@ -322,6 +335,17 @@ public sealed record SpellCostIncrease(ObjectFilter Spells, int Amount) : Abilit
 {
     /// <summary>"During your turn, …": the increase applies only while this holds for the source's controller.</summary>
     public Condition? While { get; init; }
+}
+
+/// <summary>
+/// "Spells your opponents cast that target a [filter] you control cost {N} more to cast" (<see cref="Spells"/>) and "abilities your
+/// opponents activate that target a [filter] you control cost {N} more to activate" (<see cref="Abilities"/>): once per spell or ability,
+/// however many such permanents it targets.
+/// </summary>
+public sealed record TargetingCostIncrease(ObjectFilter Targeted, int Amount) : AbilityDefinition
+{
+    public bool Spells { get; init; }
+    public bool Abilities { get; init; }
 }
 
 /// <summary>
@@ -507,6 +531,20 @@ public enum TriggerEvent
     CardPutIntoAnyGraveyard,
     /// <summary>"Whenever you surveil."</summary>
     YouSurveil,
+    /// <summary>"Whenever you discover" (the amount is the discover value).</summary>
+    YouDiscover,
+    /// <summary>"Whenever a creature you control explores" (the filter says which; the subject is the explorer).</summary>
+    CreatureExplores,
+    /// <summary>"Whenever a creature you control explores a land card".</summary>
+    CreatureExploresLand,
+    /// <summary>"Whenever a creature you control explores a nonland card".</summary>
+    CreatureExploresNonland,
+    /// <summary>"When this is exiled from the battlefield while you're activating a craft ability" (it triggers from exile, looking back).</summary>
+    ExiledForCraft,
+    /// <summary>"Whenever you untap one or more permanents during your untap step" (the amount is how many).</summary>
+    YouUntapDuringUntapStep,
+    /// <summary>"Whenever [a permanent matching the filter] becomes tapped" (with batched: "one or more … become tapped").</summary>
+    PermanentBecomesTapped,
     /// <summary>"Whenever you scry or surveil": one event for either.</summary>
     YouScryOrSurveil,
     /// <summary>"Whenever you activate a loyalty ability" (amount: loyalty counters removed to activate it).</summary>
@@ -521,6 +559,12 @@ public enum TriggerEvent
     AttachedBecomesTapped,
     /// <summary>"Whenever an opponent gains control of a permanent from you": the permanent is "triggered", that opponent "triggeredPlayer".</summary>
     OpponentGainsControlFromYou,
+    /// <summary>"Whenever an opponent gains life".</summary>
+    OpponentGainsLife,
+    /// <summary>"Whenever a creature you control exploits a creature": the exploited (sacrificed) creature is "triggered", as it last existed.</summary>
+    CreatureExploits,
+    /// <summary>"Whenever you copy a spell": the copies you make (not the spells you cast).</summary>
+    YouCopySpell,
     /// <summary>"Whenever this deals damage": once for each damage event it deals damage in, with the total dealt ("that much").</summary>
     DealsDamage,
     /// <summary>"When the chosen creature leaves the battlefield" (the creature this permanent remembers, <c>rememberChosen</c>).</summary>
@@ -545,6 +589,10 @@ public enum TriggerEvent
     OpponentsDealtCombatDamageDuringYourTurn,
     /// <summary>"Whenever your opponents are dealt combat damage" (any turn): once per combat damage step; batch: the creatures that dealt it.</summary>
     OpponentsDealtCombatDamage,
+    /// <summary>"Whenever one or more [filter] you control deal damage to your opponents" (once per batch of damage; the trigger's players are those opponents).</summary>
+    YourSourcesDealDamageToOpponents,
+    /// <summary>"Whenever one or more [filter] you control deal damage to a player" (once per batch of damage).</summary>
+    YourSourcesDealDamageToPlayers,
     /// <summary>"Whenever the final chapter ability of a Saga you control resolves".</summary>
     FinalChapterResolved,
     /// <summary>"Whenever the Ring tempts you".</summary>
@@ -918,6 +966,30 @@ public sealed record ObjectFilter(
     /// <summary>"Other than enchanted creature": not the object the source is attached to.</summary>
     public bool NotAttachedToSource { get; init; }
 
+    /// <summary>
+    /// In a granted ability: not the permanent that granted it ("an artifact other than [this Equipment]" in what an Equipment
+    /// grants). A cost a granted ability pays turns it into <see cref="NotCard"/>.
+    /// </summary>
+    public bool NotGranter { get; init; }
+
+    /// <summary>In a granted ability: the permanent that granted it ("you may sacrifice [this Equipment]"); a cost turns it into <see cref="OnlyCard"/>.</summary>
+    public bool IsGranter { get; init; }
+
+    /// <summary>Only this object.</summary>
+    public Core.CardId? OnlyCard { get; init; }
+
+    /// <summary>Not this object.</summary>
+    public Core.CardId? NotCard { get; init; }
+
+    /// <summary>"With activated abilities": it has an activated ability (mana abilities included).</summary>
+    public bool HasActivatedAbility { get; init; }
+
+    /// <summary>"Double-faced": a transforming or modal double-faced card (rule 712.1).</summary>
+    public bool DoubleFaced { get; init; }
+
+    /// <summary>"Using mana produced by [this]": a spell cast with mana from the source.</summary>
+    public bool CastWithManaFromSource { get; init; }
+
     /// <summary>"A face-down permanent" (true) or a face-up one (false; rule 708).</summary>
     public bool? FaceDown { get; init; }
 
@@ -1011,6 +1083,23 @@ public sealed record ObjectFilter(
     /// <summary>"With base power or toughness 1".</summary>
     public int? BasePowerOrToughness { get; init; }
 
+    /// <summary>"With power greater than its base power".</summary>
+    public bool PowerAboveBase { get; init; }
+
+    /// <summary>"Controlled by a player who was dealt combat damage by three or more Pirates this turn": the subtype and how many sources.</summary>
+    public string? ControllerCombatDamagedBySubtype { get; init; }
+
+    public int ControllerCombatDamagedBySubtypeCount { get; init; } = 1;
+
+    /// <summary>"Creatures the monarch controls".</summary>
+    public bool ControlledByMonarch { get; init; }
+
+    /// <summary>"A card in a graveyard that was discarded or put there from a library this turn".</summary>
+    public bool DiscardedOrMilledThisTurn { get; init; }
+
+    /// <summary>"With mana value less than or equal to the number of [filter] cards in your graveyard".</summary>
+    public ObjectFilter? MaxManaValueGraveyardCount { get; init; }
+
     /// <summary>"If it wasn't cast" (false) / "if it was cast" (true): a permanent that entered as a cast spell resolved.</summary>
     public bool? WasCast { get; init; }
 
@@ -1028,6 +1117,9 @@ public sealed record ObjectFilter(
 
     /// <summary>Shares a creature type with the object a trigger is about.</summary>
     public bool SharesCreatureTypeWithTriggered { get; init; }
+
+    /// <summary>"That shares a creature type with a creature you control".</summary>
+    public bool SharesCreatureTypeWithYourCreature { get; init; }
 
     /// <summary>Renowned ("a renowned creature").</summary>
     public bool Renowned { get; init; }
@@ -1136,6 +1228,9 @@ public sealed record ObjectFilter(
 
     /// <summary>"With mana value less than or equal to the number of colors of mana spent to cast this creature."</summary>
     public bool MaxManaValueColorsSpentOnSource { get; init; }
+
+    /// <summary>"With mana value less than or equal to the number of cards in its controller's graveyard" (a spell's or a permanent's controller).</summary>
+    public bool MaxManaValueControllersGraveyard { get; init; }
 
     /// <summary>"With mana value X or less, where X is the amount of life you gained this turn" (the ability's controller).</summary>
     public bool MaxManaValueLifeGainedThisTurn { get; init; }

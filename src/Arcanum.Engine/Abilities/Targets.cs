@@ -63,6 +63,9 @@ public sealed record TargetSpec(TargetKind Kind, ControllerFilter Controller = C
     /// <summary>For abilities on the stack: only triggered ones ("counter target triggered ability or colorless spell").</summary>
     public bool TriggeredAbilitiesOnly { get; init; }
 
+    /// <summary>A spell or ability "that targets you or a creature you control" (the controller of the ability choosing).</summary>
+    public bool TargetsYouOrYourCreature { get; init; }
+
     /// <summary>The controller must be the player the trigger event was about ("that player controls").</summary>
     public bool ControlledByTriggeredPlayer { get; init; }
 
@@ -164,6 +167,8 @@ public enum SubjectKind
     Triggered,
     /// <summary>The player the trigger event was about ("that player").</summary>
     TriggeredPlayer,
+    /// <summary>The players the trigger event was about ("each of those opponents").</summary>
+    TriggeredPlayers,
     /// <summary>The permanent the source Aura/Equipment is attached to ("enchanted creature", "equipped creature").</summary>
     Attached,
     /// <summary>Every chosen target (from <see cref="Subject.Index"/> on): "each of those creatures".</summary>
@@ -286,6 +291,7 @@ public sealed record Subject(SubjectKind Kind, int Index = 0, ObjectFilter? Filt
     public static Subject Each(ObjectFilter filter) => new(SubjectKind.Each, Filter: filter);
     public static readonly Subject Triggered = new(SubjectKind.Triggered);
     public static readonly Subject TriggeredPlayer = new(SubjectKind.TriggeredPlayer);
+    public static readonly Subject TriggeredPlayers = new(SubjectKind.TriggeredPlayers);
     public static readonly Subject Attached = new(SubjectKind.Attached);
 
     public static readonly Subject You = new(SubjectKind.You);

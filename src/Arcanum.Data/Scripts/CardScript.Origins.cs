@@ -22,7 +22,7 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("shuffleIntoLibraries", out var sil))
             return new ShuffleIntoLibraries(ParseSubject(sil), Flag("hand"), Flag("graveyard"), Flag("permanents")) { DrawThatMany = Flag("drawThatMany") };
         if (e.TryGetProperty("eachPutsFromHand", out var eph))
-            return new EachPutsFromHand(Who("who", "everyone"), ParseFilter(eph, ControllerFilter.Any));
+            return new EachPutsFromHand(Who("who", "everyone"), ParseFilter(eph, ControllerFilter.Any)) { Max = e.TryGetProperty("max", out var ephm) ? ephm.GetInt32() : 0 };
         if (e.TryGetProperty("revealTopCastFree", out var rtc))
             return new RevealTopCastFree(Who("of", "you"), rtc.GetInt32(),
                 e.TryGetProperty("filter", out var rtf) ? ParseFilter(rtf, ControllerFilter.Any) : ObjectFilter.Anything,

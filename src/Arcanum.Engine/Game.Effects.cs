@@ -215,6 +215,9 @@ public sealed partial class Game
         /// <summary>Cards a surveil of this spell or ability put into the graveyard.</summary>
         public List<CardId> Surveilled { get; } = new();
 
+        /// <summary>Cards a surveil of this spell or ability left on top of the library ("for each card you put on top of your library").</summary>
+        public int SurveilKeptOnTop { get; set; }
+
         /// <summary>The card discovered (or found by an exile-until effect) and its mana value as it was exiled, and the N it was discovered for.</summary>
         public (CardId Card, int ManaValue)? Discovered { get; set; }
         public int DiscoverTarget { get; set; }
@@ -320,6 +323,7 @@ public sealed partial class Game
         SubjectKind.TargetController when ctx.ChosenAt(subject.Index)?.Card is { } c => new[] { ControllerOrLastKnown(State.GetCard(c), ctx.ChosenVersionAt(subject.Index)) },
         SubjectKind.TargetOwner when ctx.ChosenAt(subject.Index)?.Card is { } c => new[] { State.GetCard(c).Owner },
         SubjectKind.TriggeredPlayer when ctx.Trigger?.Player is { } p => new[] { p },
+        SubjectKind.TriggeredPlayers when ctx.Trigger?.Players is { } ps => State.ApnapOrder().Where(ps.Contains).ToList(),
         SubjectKind.FixedPlayer when subject.Player is { } fixedPlayer => new[] { fixedPlayer },
         SubjectKind.EachTarget => Enumerable.Range(subject.Index, Math.Max(0, ctx.Targets.Count - ctx.TargetOffset - subject.Index))
             .Select(i => ctx.TargetAt(i)?.Player).Where(p => p is not null).Select(p => p!.Value).ToList(),

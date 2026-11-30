@@ -154,6 +154,9 @@ public sealed class Player
     /// <summary>Players this player attacked this turn (with creatures attacking them, not their planeswalkers).</summary>
     public HashSet<Core.PlayerId> PlayersAttackedThisTurn { get; } = new();
 
+    /// <summary>Players this player attacked this turn, or whose planeswalkers they attacked.</summary>
+    public HashSet<Core.PlayerId> PlayersOrPlaneswalkersAttackedThisTurn { get; } = new();
+
     /// <summary>"During any turn you attacked with a commander": a commander attacked under this player's control this turn.</summary>
     public bool AttackedWithCommanderThisTurn { get; set; }
 
@@ -180,6 +183,15 @@ public sealed class Player
     public HashSet<(CardId Card, int Version)> CombatDamageSourcesThisTurn { get; } = new();
     public bool CombatDamagedByDragonThisTurn { get; set; }
 
+    /// <summary>Each creature subtype of each source that dealt combat damage to this player this turn, with the source.</summary>
+    public HashSet<(CardId Card, int Version, string Subtype)> CombatDamageSourceSubtypesThisTurn { get; } = new();
+
+    /// <summary>Creature types of the creatures this player controlled that dealt combat damage to a player this turn, as they dealt it (prowl).</summary>
+    public HashSet<string> ProwlTypesThisTurn { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>One of those creatures had every creature type (prowl works for any creature spell).</summary>
+    public bool ProwlEveryTypeThisTurn { get; set; }
+
     /// <summary>A card left this player's graveyard this turn.</summary>
     public bool CardLeftGraveyardThisTurn { get; set; }
 
@@ -192,8 +204,17 @@ public sealed class Player
     /// <summary>A permanent card was put into this player's graveyard from anywhere this turn (descend).</summary>
     public bool DescendedThisTurn { get; set; }
 
+    /// <summary>"The number of times you descended this turn": permanent cards put into your graveyard from anywhere this turn.</summary>
+    public int TimesDescendedThisTurn { get; set; }
+
     /// <summary>Creatures exiled from the battlefield this turn while this player controlled them.</summary>
     public int CreaturesExiledThisTurn { get; set; }
+
+    /// <summary>Creatures that left the battlefield under this player's control this turn.</summary>
+    public int CreaturesLeftThisTurn { get; set; }
+
+    /// <summary>Noncombat damage red sources this player controlled dealt this turn.</summary>
+    public int RedNoncombatDamageThisTurn { get; set; }
 
     /// <summary>Scried or surveilled this turn.</summary>
     public bool ScriedOrSurveilledThisTurn { get; set; }
@@ -206,6 +227,15 @@ public sealed class Player
 
     /// <summary>"Rather than pay the mana cost of the next spell you cast this turn, you may pay life equal to that spell's mana value."</summary>
     public bool NextSpellMayPayLifeThisTurn { get; set; }
+
+    /// <summary>"The next spell of the chosen type you cast this turn can be cast as though it had flash": the creature types still waiting for their spell.</summary>
+    public List<string> NextSpellOfSubtypeFlashThisTurn { get; } = new();
+
+    /// <summary>"Until end of turn, each creature card in your graveyard gains escape": which cards, the escape cost and how many other cards it exiles.</summary>
+    public List<(Abilities.ObjectFilter Filter, Mana.ManaCost Cost, int Exile, int Turn)> EscapeGrantsThisTurn { get; } = new();
+
+    /// <summary>"The next spell you cast this turn of the chosen type can be cast without paying its mana cost": the types, one entry per permission.</summary>
+    public List<Cards.CardType> NextSpellOfTypeFreeThisTurn { get; } = new();
 
     /// <summary>"Spells you cast this turn that are black and/or red cost {X} less to cast": the reductions this player has this turn (X fixed on resolution).</summary>
     public List<SpellCostReductionThisTurn> SpellCostReductionsThisTurn { get; } = new();
@@ -274,6 +304,9 @@ public sealed class Player
 
     public int CoinFlipTurn { get; set; } = -1;
     public int CantLoseGameTurn { get; set; } = -1;
+
+    /// <summary>The turn this player may look at and play the top card of their library (until end of turn).</summary>
+    public int PlayFromLibraryTopTurn { get; set; } = -1;
 
     /// <summary>The turn this player's spells and abilities can target hexproof opponents and their hexproof creatures ("as though they didn't have hexproof").</summary>
     public int IgnoresHexproofTurn { get; set; } = -1;

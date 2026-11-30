@@ -193,7 +193,10 @@ public sealed partial class Game
         // Descend: "you descended if a permanent card was put into your graveyard from anywhere" this turn.
         if (e is CardMoved { To: Zone.Graveyard } descended && State.GetCard(descended.Card) is { Definition.IsToken: false } descender
             && (descender.Definition.Types & (CardType.Artifact | CardType.Creature | CardType.Enchantment | CardType.Land | CardType.Planeswalker | CardType.Battle)) != 0)
+        {
             State.GetPlayer(descender.Owner).DescendedThisTurn = true;
+            State.GetPlayer(descender.Owner).TimesDescendedThisTurn++;
+        }
         if (e is DamageDealt damage)
         {
             LogDamage(damage);
@@ -206,6 +209,7 @@ public sealed partial class Game
                 State.CreatureDeathsThisTurn.Add(m.Card);
                 if (!State.GetCard(m.Card).Definition.IsToken) State.NontokenCreaturesDiedThisTurn++;
                 State.GetPlayer(m.LastController).CreaturesDiedThisTurn++;
+                State.GetPlayer(m.LastController).CreaturesLeftThisTurn++;
                 State.GetPlayer(m.LastController).PermanentLeftThisTurn = true;
                 break;
             case CardMoved { From: Zone.Hand, To: Zone.Graveyard } discardedOrMilled:
@@ -213,6 +217,7 @@ public sealed partial class Game
                 break;
             case DamageDealt { TargetPlayer: { } hurtPlayer } dealt:
                 State.GetPlayer(hurtPlayer).DamageTakenThisTurn += dealt.Amount;
+                NoteRedNoncombatDamage(dealt);
                 if (dealt.IsCombat)
                 {
                     State.GetPlayer(hurtPlayer).CombatDamageTakenThisTurn += dealt.Amount;
@@ -221,20 +226,35 @@ public sealed partial class Game
                     var damager = State.GetCard(dealt.Source);
                     State.GetPlayer(hurtPlayer).CombatDamageSourcesThisTurn.Add((damager.Id, damager.Version));
                     if (damager.HasSubtype("Dragon")) State.GetPlayer(hurtPlayer).CombatDamagedByDragonThisTurn = true;
+                    foreach (var sub in damager.CurrentSubtypes) State.GetPlayer(hurtPlayer).CombatDamageSourceSubtypesThisTurn.Add((damager.Id, damager.Version, sub));
+                    if (damager.HasSubtype("Pirate")) State.GetPlayer(hurtPlayer).CombatDamageSourceSubtypesThisTurn.Add((damager.Id, damager.Version, "Pirate"));
+                    if (damager.IsCreature)
+                    {
+                        var prowler = State.GetPlayer(damager.Controller);
+                        prowler.ProwlTypesThisTurn.UnionWith(damager.CurrentSubtypes.Where(IsCreatureType));
+                        if (damager.Has(Keyword.Changeling) || damager.EveryCreatureType || damager.EffectEveryCreatureType) prowler.ProwlEveryTypeThisTurn = true;
+                        if (prowler.ProwlEveryTypeThisTurn && prowler.ProwlTypesThisTurn.Count == 0) prowler.ProwlTypesThisTurn.Add("Shapeshifter");
+                    }
                 }
                 if (dealt.IsCombat && State.GetCard(dealt.Source).IsCreature) State.GetPlayer(hurtPlayer).CombatDamagedByNames.Add(State.GetCard(dealt.Source).Name);
+                break;
+            case DamageDealt { IsCombat: false } dealtToObject:
+                NoteRedNoncombatDamage(dealtToObject);
                 break;
             case CardMoved { To: Zone.Battlefield } entered:
                 State.GetPlayer(State.GetCard(entered.Card).Controller).EnteredThisTurn.Add((entered.Card, State.GetCard(entered.Card).Version));
                 break;
             case CardMoved { From: Zone.Battlefield } left:
                 State.GetPlayer(left.LastController).PermanentLeftThisTurn = true;
+                if (State.GetCard(left.Card).LastKnownInfo is { } leftCreature && (leftCreature.Types & CardType.Creature) != 0)
+                    State.GetPlayer(left.LastController).CreaturesLeftThisTurn++;
                 if (State.GetCard(left.Card).LastKnownInfo is { } leftLki && (leftLki.Types & CardType.Land) == 0) State.NonlandPermanentLeftThisTurn = true;
                 if (left.To == Zone.Exile && State.GetCard(left.Card).LastKnownInfo is { } exiledLki && (exiledLki.Types & CardType.Creature) != 0)
                     State.GetPlayer(left.LastController).CreaturesExiledThisTurn++;
                 break;
             case CardMoved { From: Zone.Library, To: Zone.Graveyard } milled:
                 State.GetPlayer(milled.Owner).MilledThisTurn++;
+                if (State.GetCard(milled.Card).Zone == Zone.Graveyard) State.GetCard(milled.Card).FromLibraryToGraveyardTurn = State.TurnNumber;
                 State.GetPlayer(milled.Owner).CardsToGraveyardFromHandOrLibraryThisTurn++;
                 break;
             case CardMoved { From: Zone.Graveyard } fromGraveyard:
@@ -272,6 +292,8 @@ public sealed partial class Game
             case AttackerDeclared ad:
                 State.GetCard(ad.Attacker).AttacksThisTurn++;
                 State.AttackersThisTurn.Add((ad.Attacker, State.GetCard(ad.Attacker).Version, State.TurnNumber));
+                if (State.Combat?.FindAttack(ad.Attacker) is { } anyAttack)
+                    State.GetPlayer(State.GetCard(ad.Attacker).Controller).PlayersOrPlaneswalkersAttackedThisTurn.Add(anyAttack.Defender);
                 if (State.Combat?.FindAttack(ad.Attacker) is { Planeswalker: null } attacked)
                 {
                     State.GetPlayer(State.GetCard(ad.Attacker).Controller).PlayersAttackedThisTurn.Add(attacked.Defender);
@@ -442,5 +464,12 @@ public sealed partial class Game
     private static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidDecisionException(message);
+    }
+
+    /// <summary>"Red sources you controlled dealt 4 or more noncombat damage this turn".</summary>
+    private void NoteRedNoncombatDamage(DamageDealt dealt)
+    {
+        if (dealt.IsCombat || dealt.Amount <= 0 || !State.Cards.TryGetValue(dealt.Source, out var source) || !source.Colors.Contains("R")) return;
+        State.GetPlayer(SourceController(source)).RedNoncombatDamageThisTurn += dealt.Amount;
     }
 }

@@ -52,9 +52,13 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("exileOneFromEachGraveyard", out var eoeg))
             return new ExileOneFromEachGraveyard(ParseFilter(eoeg, ControllerFilter.Any));
         if (e.TryGetProperty("playExiledWithThisThisTurn", out var pewt) && pewt.GetBoolean())
-            return new PlayExiledWithThisThisTurn(e.TryGetProperty("costLess", out var pewc) ? pewc.GetInt32() : 0);
+            return new PlayExiledWithThisThisTurn(e.TryGetProperty("costLess", out var pewc) ? pewc.GetInt32() : 0)
+            {
+                CastOnly = e.TryGetProperty("castOnly", out var pewo) && pewo.GetBoolean(),
+                AnyColor = e.TryGetProperty("anyColorMana", out var pewa) && pewa.GetBoolean(),
+            };
         if (e.TryGetProperty("becomeCopy", out var bc))
-            return new BecomeCopy(ParseSubject(bc), e.TryGetProperty("target", out var bct) ? ParseSubject(bct.GetString()) : Subject.TargetAt(0),
+            return new BecomeCopy(ParseSubject(bc), e.TryGetProperty("target", out var bct) ? ParseSubject(bct) : Subject.TargetAt(0),
                 e.TryGetProperty("exceptName", out var bcn) ? bcn.GetString() : null)
             {
                 Lasting = e.TryGetProperty("lasting", out var bcl) && bcl.GetBoolean(),
@@ -90,6 +94,7 @@ public static partial class CardScriptParser
                 "greatestPowerAsCast" => new Quantity(0, QuantityKind.GreatestPowerAsCast),
                 "triggeredCounterCount" => new Quantity(0, QuantityKind.TriggeredCounterCount),
                 "sacrificedManaValue" => new Quantity(0, QuantityKind.SacrificedManaValue),
+                "damageToOpponentsThisTurn" => new Quantity(0, QuantityKind.DamageToOpponentsThisTurn),
                 "opponentsCombatDamagedBySelfOrDragon" => new Quantity(0, QuantityKind.OpponentsCombatDamagedBySourceOrDragon),
                 _ => null,
             };

@@ -383,7 +383,7 @@ public sealed partial class Game
                     });
                 break;
             case PlayExiledWithThisThisTurn playExiled:
-                State.ExiledWithPlayRights.Add(new ExiledWithPlayRight(ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version, ctx.Controller, State.TurnNumber, playExiled.CostLess));
+                State.ExiledWithPlayRights.Add(new ExiledWithPlayRight(ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version, ctx.Controller, State.TurnNumber, playExiled.CostLess) { CastOnly = playExiled.CastOnly, AnyColor = playExiled.AnyColor });
                 break;
             case BecomeCopy becomeCopy:
             {
@@ -400,7 +400,7 @@ public sealed partial class Game
                     Require(picked.Count == 1 && choices.Any(c => c.Id == picked[0]), "Choose one of the cards.");
                     target = State.GetCard(picked[0]);
                 }
-                else target = CardsFor(becomeCopy.Target, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield || (becomeCopy.OfGraveyardCard && c.Zone == Zone.Graveyard) || (becomeCopy.OfExiledCard && c.Zone == Zone.Exile));
+                else target = CardsFor(becomeCopy.Target, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield || c.Zone == Zone.Stack || (becomeCopy.OfGraveyardCard && c.Zone == Zone.Graveyard) || (becomeCopy.OfExiledCard && c.Zone == Zone.Exile));
                 if (target is null) break;
                 var copiable = target.Definition;
                 copiable = copiable with
@@ -444,6 +444,27 @@ public sealed partial class Game
 
     private async Task ExploreAsync(Card explorer, PlayerId controller, EffectContext ctx)
     {
+        // Each such permanent replaces each explore with two (rule 616: the new explores can be replaced by the others).
+        int doublers = explorer.IsCreature ? State.PermanentsControlledBy(controller).Count(c => c.HasTextAbilities && c.Definition.YourCreaturesExploreTwice) : 0;
+        for (int i = 0; i < 1 << Math.Min(doublers, 6); i++) await ExploreOnceAsync(explorer, controller, ctx);
+    }
+
+    private async Task ExploreOnceAsync(Card explorer, PlayerId controller, EffectContext ctx)
+    {
+        // "If a creature you control would explore, instead you scry 1, then that creature explores" (each such permanent once).
+        foreach (var _ in State.PermanentsControlledBy(controller).Where(c => c.HasTextAbilities && c.Definition.ScryBeforeExplore && explorer.IsCreature).ToList())
+            await ApplyAsync(new Scry(1), ctx with { Controller = controller });
+        bool? land = await ExploreActionAsync(explorer, controller);
+        // "Whenever a creature you control explores [a land / nonland card]" (rule 701.44b: it explores even if it left or no card was revealed).
+        foreach (var (observer, abilities) in Observers().ToList())
+            foreach (var watching in abilities.Where(a => (a.Trigger == TriggerEvent.CreatureExplores
+                             || (a.Trigger == TriggerEvent.CreatureExploresLand && land == true) || (a.Trigger == TriggerEvent.CreatureExploresNonland && land == false))
+                         && Matches(a.Filter ?? ObjectFilter.Anything, explorer, controller, observer, observer.Controller)))
+                AddPending(observer.Id, watching, observer.Controller, new TriggerInfo(explorer.Id, explorer.Version, controller));
+    }
+
+    private async Task<bool?> ExploreActionAsync(Card explorer, PlayerId controller)
+    {
         int version = explorer.Version;
         var player = State.GetPlayer(controller);
         Card? top = player.Library.Count > 0 ? State.GetCard(player.Library[0]) : null;
@@ -452,13 +473,14 @@ public sealed partial class Game
         {
             await MoveCardAsync(top.Id, Zone.Hand);
             Emit(new ChoiceMade(explorer.Id, $"explored: {top.Name} into the hand"));
-            return;
+            return true;
         }
         if (explorer.Version == version && StillThere(explorer, controller)) PutCounters(explorer, CounterKind.PlusOnePlusOne, 1, controller);
         Emit(new ChoiceMade(explorer.Id, top is null ? "explored: no card revealed" : $"explored: revealed {top.Name}"));
         if (top is not null && top.Zone == Zone.Library
             && await ControllerOf(controller).ChooseYesNoAsync(ViewFor(controller), new YesNoRequest($"Explore: put {top.Name} into your graveyard?", top.Id)))
             await MoveCardAsync(top.Id, Zone.Graveyard);
+        return top is null ? null : false;
     }
 
     private async Task ConniveAsync(Card conniver, PlayerId controller, EffectContext ctx)
@@ -617,7 +639,7 @@ public sealed partial class Game
     /// </summary>
     private async Task<bool> ReboundAsync(Card spell)
     {
-        if (!spell.CastFromHand || !spell.Definition.Keywords.Contains("Rebound", StringComparer.OrdinalIgnoreCase)) return false;
+        if (!spell.CastFromHand || !(spell.GainedRebound || spell.Definition.Keywords.Contains("Rebound", StringComparer.OrdinalIgnoreCase))) return false;
         var caster = spell.Controller;
         await MoveCardAsync(spell.Id, Zone.Exile);
         if (spell.Zone == Zone.Exile)
@@ -757,6 +779,7 @@ public sealed partial class Game
         QuantityKind.OpponentsControlling => State.OpponentsOf(ctx.Controller).Count(o => State.PermanentsControlledBy(o)
             .Any(c => Matches((q.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, c, o, ctx.Source, ctx.Controller))),
         QuantityKind.SacrificedManaValue => ctx.Results.Sacrificed.Select(State.GetCard).Sum(c => c.LastKnownInfo?.ManaValue ?? ManaValueOf(c)),
+        QuantityKind.DamageToOpponentsThisTurn => State.OpponentsOf(ctx.Controller).Sum(o => State.GetPlayer(o).DamageTakenThisTurn),
         QuantityKind.TriggeredPlusOneCounters => TriggeredCounters(ctx).GetValueOrDefault(CounterKind.PlusOnePlusOne),
         QuantityKind.TriggeredCounterCount => ctx.Trigger is { Subject: { } about } info
             ? (State.GetCard(about) is var c && c.Version == info.SubjectVersion && c.Zone == Zone.Battlefield ? c.Counters.Values.Sum()

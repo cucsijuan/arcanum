@@ -181,6 +181,7 @@ public sealed partial class Game
             player.TokensCreatedThisTurn = 0;
             player.CardsToGraveyardFromHandOrLibraryThisTurn = 0;
             player.PlayersAttackedThisTurn.Clear();
+            player.PlayersOrPlaneswalkersAttackedThisTurn.Clear();
             player.AttackedWithCommanderThisTurn = false;
             player.SacrificedThisTurn.Clear();
             player.PermanentLeftThisTurn = false;
@@ -191,6 +192,8 @@ public sealed partial class Game
             player.NextSpellUncounterableThisTurn = false;
             player.NextNoncreatureSpellAffinityThisTurn = 0;
             player.NextSpellMayPayLifeThisTurn = false;
+            player.NextSpellOfSubtypeFlashThisTurn.Clear();
+            player.NextSpellOfTypeFreeThisTurn.Clear();
             player.SpellCostReductionsThisTurn.Clear();
             player.CreatureSpellsUncounterableThisTurn = false;
             player.TreasureSpellsThisTurn = 0;
@@ -203,11 +206,17 @@ public sealed partial class Game
             player.CombatDamagedByLegendaryThisTurn = false;
             player.CombatDamageSourcesThisTurn.Clear();
             player.CombatDamagedByDragonThisTurn = false;
+            player.CombatDamageSourceSubtypesThisTurn.Clear();
+            player.ProwlTypesThisTurn.Clear();
+            player.ProwlEveryTypeThisTurn = false;
             player.CardLeftGraveyardThisTurn = false;
             player.CardsLeftGraveyardThisTurn = 0;
             player.CardsPutIntoGraveyardThisTurn = 0;
             player.DescendedThisTurn = false;
+            player.TimesDescendedThisTurn = 0;
             player.CreaturesExiledThisTurn = 0;
+            player.CreaturesLeftThisTurn = 0;
+            player.RedNoncombatDamageThisTurn = 0;
             player.PutCounterOnCreatureThisTurn = false;
             player.AttackedThisTurn = false;
             player.ActivatedLoyaltyThisTurn = false;
@@ -250,6 +259,7 @@ public sealed partial class Game
         foreach (var card in State.Cards.Values)
         {
             card.ActivatedThisTurn.Clear();
+            card.ManaOptionsUsedThisTurn.Clear();
             card.ActivationsThisTurn.Clear();
             card.TriggeredThisTurn.Clear();
             card.DoneThisTurn.Clear();
@@ -269,6 +279,7 @@ public sealed partial class Game
                                                    // that player's next turn has ended (not the one starting now)
                                                    && last != State.TurnNumber));
         State.DamageDoubledAgainst.RemoveAll(d => d.Until == active.Id); // "until your next turn"
+        State.UntilYourNextTurnTriggers.RemoveAll(d => d.Controller == active.Id);
         Emit(new TurnBegan(State.TurnNumber, active.Id));
 
         _skipCombatDamageSteps = false;
@@ -348,8 +359,12 @@ public sealed partial class Game
                         }
                 // "Creatures don't untap during their controllers' untap steps" (a permanent on the battlefield says so).
                 bool creaturesStayTapped = State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.CreaturesDontUntap);
+                State.DoesntUntapWhileControlled.RemoveAll(l => State.GetCard(l.Card) is not { Zone: Zone.Battlefield } held || held.Version != l.Version
+                    || State.GetCard(l.Source) is not { Zone: Zone.Battlefield } src || src.Version != l.SourceVersion || src.Controller != l.Controller);
+                var lockedTapped = State.DoesntUntapWhileControlled.Select(l => l.Card).ToHashSet();
+                int untappedThisStep = 0;
                 foreach (var permanent in State.PermanentsControlledBy(State.ActivePlayer).Where(c => c.Tapped && !(c.Definition.DoesntUntap && c.HasTextAbilities) && !c.Has(Cards.Keyword.DoesntUntap)
-                             && !(creaturesStayTapped && c.IsCreature) && !exerted.Contains(c)).ToList())
+                             && !(creaturesStayTapped && c.IsCreature) && !exerted.Contains(c) && !lockedTapped.Contains(c.Id)).ToList())
                 {
                     // A stun counter is removed instead of untapping (rule 122.1d).
                     if (permanent.CounterCount(Abilities.CounterKind.Stun) > 0)
@@ -364,7 +379,11 @@ public sealed partial class Game
                         RemoveCountersFrom(permanent, Abilities.CounterKind.PlusOnePlusOne, 1);
                     }
                     Untap(permanent);
+                    if (!permanent.Tapped) untappedThisStep++;
                 }
+                if (untappedThisStep > 0)
+                    foreach (var watcher in State.PermanentsControlledBy(State.ActivePlayer).ToList())
+                        Queue(watcher.Id, Abilities.TriggerEvent.YouUntapDuringUntapStep, State.ActivePlayer, new TriggerInfo(Player: State.ActivePlayer, Amount: untappedThisStep));
                 givesPriority = false; // rule 502.4
                 break;
             case Step.Draw:
@@ -492,6 +511,7 @@ public sealed partial class Game
         State.ControlEffects.RemoveAll(c => c.UntilEndOfTurn
                                             || (c.UntilEndOfNextTurnOf is { } who && who == State.ActivePlayer && State.TurnNumber > c.MadeOnTurn));
         State.ExileIfDies.Clear();
+        State.OpponentsCreaturesExileIfDie.Clear();
         State.CombatDamagePrevented.Clear();
         foreach (var emblem in State.EmblemsUntilEndOfTurn)
         {

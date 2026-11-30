@@ -93,6 +93,9 @@ public sealed record SourceAttachedToCreature : Condition;
 /// <summary>The player the trigger is about is the active player ("if it isn't that player's turn": its negation).</summary>
 public sealed record TriggeredPlayerIsActive : Condition;
 
+/// <summary>"An opponent who controls an artifact named [card name]": the player of the trigger controls a matching permanent.</summary>
+public sealed record TriggeredPlayerControls(ObjectFilter Filter) : Condition;
+
 /// <summary>"If an opponent has N or more cards in their graveyard".</summary>
 public sealed record OpponentGraveyardAtLeast(int Count) : Condition;
 
@@ -212,7 +215,11 @@ public sealed record ReturnTappedAttackingUnblockable : HeroesCommanderEffect;
 public sealed record AdventureFromGraveyardUntilYourNextTurn(Subject What) : HeroesCommanderEffect;
 
 /// <summary>"Until end of turn, you may play cards exiled with [this]. Spells you cast this way cost {N} less to cast" (<see cref="ExiledWithPlayRight"/>).</summary>
-public sealed record PlayExiledWithThisThisTurn(int CostLess) : HeroesCommanderEffect;
+public sealed record PlayExiledWithThisThisTurn(int CostLess) : HeroesCommanderEffect
+{
+    public bool CastOnly { get; init; }
+    public bool AnyColor { get; init; }
+}
 
 /// <summary>"If this spell was cast from exile" (foretold cards, rule 702.143).</summary>
 public sealed record WasCastFromExile : Condition;

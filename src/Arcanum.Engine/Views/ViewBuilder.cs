@@ -92,8 +92,11 @@ public static class ViewBuilder
 
     /// <summary>"You may look at the top card of your library any time" (a permanent the player controls says so).</summary>
     public static bool MayLookAtLibraryTop(GameState state, PlayerId player) =>
+        state.GetPlayer(player).PlayFromLibraryTopTurn == state.TurnNumber ||
         state.PermanentsControlledBy(player).Any(c => (c.Replaces & (Cards.Replacements.CreaturesFromLibraryTop
-            | Cards.Replacements.CastCreaturesFromLibraryTop | Cards.Replacements.LookAtLibraryTop)) != 0);
+            | Cards.Replacements.CastCreaturesFromLibraryTop | Cards.Replacements.LookAtLibraryTop)) != 0)
+        || state.Battlefield.Select(state.GetCard).Any(e => e.HasTextAbilities && e.Definition.EquippedLooksAtLibraryTop && e.AttachedTo is { } host
+            && state.GetCard(host) is { Zone: State.Zone.Battlefield, IsCreature: true } equipped && equipped.Controller == player);
 
     /// <summary>
     /// The permanent a card in exile is held under: the one it was exiled by "until this leaves the battlefield", while

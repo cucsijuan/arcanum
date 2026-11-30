@@ -19,7 +19,11 @@ public sealed record ShuffleIntoLibraries(Subject Who, bool Hand, bool Graveyard
 /// "Each player may put any number of [filter] cards from their hand onto the battlefield": each player chooses in turn order
 /// (rule 101.4), then all the chosen cards enter at the same time, each under the control of the player who put it there.
 /// </summary>
-public sealed record EachPutsFromHand(Subject Who, ObjectFilter Filter) : OriginsEffect;
+public sealed record EachPutsFromHand(Subject Who, ObjectFilter Filter) : OriginsEffect
+{
+    /// <summary>"May put a [filter] card": at most this many each (0: any number).</summary>
+    public int Max { get; init; }
+}
 
 /// <summary>
 /// "[Player] reveals the top N cards of their library. You may cast [filter] spells from among them without paying their mana

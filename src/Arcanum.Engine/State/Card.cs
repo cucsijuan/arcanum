@@ -14,7 +14,25 @@ public sealed class Card
     public CardDefinition PrintedDefinition { get; }
 
     /// <summary>Its characteristics now: those of its Adventure while it is cast as one (rule 715.3), otherwise the printed card's.</summary>
-    public CardDefinition Definition => TurnedFaceDown ? FaceDownAs ?? FaceDownCreature : EffectCopy ?? CopiedDefinition ?? (MeldPartner is not null && PrintedDefinition.MeldResult is { } melded ? melded
+    public CardDefinition Definition => TextChanges.Count == 0 || TurnedFaceDown ? UnchangedDefinition : TextChanged(UnchangedDefinition);
+
+    /// <summary>Text-changing effects on it (rule 612), in timestamp order: each replaces one creature type with another.</summary>
+    public List<(string From, string To)> TextChanges { get; } = new();
+
+    private CardDefinition? _textChangedFrom;
+    private CardDefinition? _textChangedResult;
+    private int _textChangedCount;
+
+    private CardDefinition TextChanged(CardDefinition unchanged)
+    {
+        if (ReferenceEquals(_textChangedFrom, unchanged) && _textChangedCount == TextChanges.Count && _textChangedResult is { } cached) return cached;
+        var result = Rules.TextChange.Apply(unchanged, TextChanges);
+        (_textChangedFrom, _textChangedResult, _textChangedCount) = (unchanged, result, TextChanges.Count);
+        return result;
+    }
+
+    /// <summary>Its characteristics before text-changing effects.</summary>
+    public CardDefinition UnchangedDefinition => TurnedFaceDown ? FaceDownAs ?? FaceDownCreature : EffectCopy ?? CopiedDefinition ?? (MeldPartner is not null && PrintedDefinition.MeldResult is { } melded ? melded
         : Transformed && BackFaceDefinition is { } back ? back
         : AsAdventure && PrintedDefinition.Adventure is { } adventure ? adventure
         : CastHalf is { } half && PrintedDefinition.SplitHalves is { } halves ? (half == CardDefinition.FusedHalves ? PrintedDefinition.AsFused() : halves[half])
@@ -208,14 +226,23 @@ public sealed class Card
     /// <summary>The turn this card was discarded, as this object in the graveyard (mayhem); -1 when it wasn't.</summary>
     public int DiscardedTurn { get; set; } = -1;
 
+    /// <summary>The turn this card was put into a graveyard from a library, as this object in the graveyard; -1 when it wasn't.</summary>
+    public int FromLibraryToGraveyardTurn { get; set; } = -1;
+
     /// <summary>As a spell: the mana spent to cast it.</summary>
     public int ManaSpent { get; set; }
 
     /// <summary>As a spell, and kept as it becomes a permanent: how much of the mana spent to cast it was from artifact sources.</summary>
     public int ArtifactManaSpent { get; set; }
 
+    /// <summary>The artifact and Desert sources whose mana was spent to cast it ("using mana produced by [this]").</summary>
+    public HashSet<Core.CardId> ManaSourcesSpent { get; } = new();
+
     /// <summary>As a spell: how much of the mana spent to cast it was from Deserts.</summary>
     public int DesertManaSpent { get; set; }
+
+    /// <summary>As a spell: how much of the mana spent to cast it was from Caves.</summary>
+    public int CaveManaSpent { get; set; }
 
     /// <summary>The mana spent to cast it, by type: as a spell, and kept as it becomes a permanent ("if {W}{W} was spent to cast it").</summary>
     public IReadOnlyList<Mana.ManaType> SpentManaTypes { get; set; } = Array.Empty<Mana.ManaType>();
@@ -531,6 +558,9 @@ public sealed class Card
     /// <summary>Was cast from its owner's hand (for "if you cast it from your hand").</summary>
     public bool CastFromHand { get; set; }
 
+    /// <summary>As a spell: it gained rebound ("it gains rebound").</summary>
+    public bool GainedRebound { get; set; }
+
     public Card(CardId id, CardDefinition definition, PlayerId owner)
     {
         Id = id;
@@ -696,7 +726,7 @@ public sealed class Card
             : o.ColorsAmongLegendaryCreatureCardsInGraveyard ? o with { Types = ColorsAmongGraveyardLegends }
             : o.CommanderIdentity ? o with { Types = CommanderIdentityTypes }
             : o.ColorsOpponentsLandsCouldProduce ? o with { Types = OpponentsLandColors }
-            : o.TypesYourLandsCouldProduce ? o with { Types = YourLandTypes }
+            : o.TypesYourLandsCouldProduce || o.ColorsYourBasicLandsCouldProduce ? o with { Types = YourLandTypes }
             : o.ChosenColorMana ? o with { Types = ChosenColor is { } chosen && Mana.ManaTypeExtensions.TryParse(chosen[0], out var chosenType) ? new[] { chosenType } : Array.Empty<Mana.ManaType>() }
             : o;
         // "Remove any number of [kind] counters: add one mana for each": at most as many as it has now.
@@ -790,7 +820,7 @@ public sealed class Card
                                    EquipOnly: false, AbilitiesOnly: false, AnyAbility: false, ForUnlock: false, ForFaceUp: false, CantPayGeneric: false,
                                    XCostsOnly: false, ChosenColorMana: false, ColorsAmongYourPermanents: false, ColorsAmongMatching: null,
                                    ColorsAmongLegendaryCreatureCardsInGraveyard: false, CommanderIdentity: false, ColorsOpponentsLandsCouldProduce: false,
-                                   TypesYourLandsCouldProduce: false, WhenNextCast: null } || o.Types.Count != 1) continue;
+                                   TypesYourLandsCouldProduce: false, ColorsYourBasicLandsCouldProduce: false, WhenNextCast: null } || o.Types.Count != 1) continue;
                     var types = new List<Mana.ManaType> { o.Types[0] };
                     if (o.Types[0] != Mana.ManaType.Red) types.AddRange(Enumerable.Repeat(Mana.ManaType.Red, ExtraRed));
                     if (o.Types[0] != Mana.ManaType.Green) types.AddRange(Enumerable.Repeat(Mana.ManaType.Green, ExtraGreen));
@@ -898,6 +928,9 @@ public sealed class Card
 
     /// <summary>Indices of "activate only once each turn" abilities already activated this turn.</summary>
     public HashSet<int> ActivatedThisTurn { get; } = new();
+
+    /// <summary>Its once-each-turn mana abilities used this turn (<see cref="Cards.ManaOption.OncePerTurn"/>).</summary>
+    public HashSet<Cards.ManaOption> ManaOptionsUsedThisTurn { get; } = new();
 
     /// <summary>A loyalty ability of this planeswalker was activated this turn (one per turn, rule 606.3).</summary>
     public bool LoyaltyActivatedThisTurn { get; set; }
@@ -1016,6 +1049,7 @@ public sealed class Card
         UnlockedDoors = 0;
         Resolutions = (-1, 0);
         OnAdventure = false;
+        GainedRebound = false;
         PreparedCopy = null;
         PreparedSpellOf = null;
         CastPrepared = false;
@@ -1026,9 +1060,13 @@ public sealed class Card
         ForetoldTurn = -1;
         PlottedTurn = -1;
         DiscardedTurn = -1;
+        FromLibraryToGraveyardTurn = -1;
+        TextChanges.Clear();
         ManaSpent = 0;
         ArtifactManaSpent = 0;
+        ManaSourcesSpent.Clear();
         DesertManaSpent = 0;
+        CaveManaSpent = 0;
         SpentManaTypes = Array.Empty<Mana.ManaType>();
         Bestowed = false;
         FormerHost = null;

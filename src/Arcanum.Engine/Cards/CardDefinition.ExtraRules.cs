@@ -91,6 +91,12 @@ public enum ExtraRules : long
     OpponentsCantCastOrActivateDuringYourTurn = 1099511627776,
     /// <summary>"If you would create one or more artifact tokens, instead create those tokens plus an additional Map token."</summary>
     ExtraMapWithArtifactTokens = 2199023255552,
+    /// <summary>"You may spend mana as though it were mana of any color" (its controller, for every cost).</summary>
+    SpendManaAsAnyColor = 4398046511104,
+    /// <summary>"If a creature you control being dealt damage causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."</summary>
+    ExtraTriggersFromYourCreaturesDamaged = 8796093022208,
+    /// <summary>"Each Dinosaur card in your graveyard has escape. The escape cost is equal to the card's mana cost plus exile three other cards from your graveyard."</summary>
+    GraveyardDinosaursHaveEscape = 17592186044416,
 }
 
 public sealed partial record CardDefinition

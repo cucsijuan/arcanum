@@ -75,6 +75,7 @@ public sealed partial class Game
         int doublings = Instances(player, Replacements.DoubleTokens) + State.GetPlayer(player).TokenDoublingsThisTurn.Count(t => t == State.TurnNumber)
             + State.Battlefield.Select(State.GetCard).Count(c => c.HasTextAbilities && c.Definition.DoublesEveryonesTokens); // "if one or more tokens would be created"
         int angels = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.CreatureTokensBecomeAngels);
+        int triplings = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.TriplesYourCreatureTokens);
         int extraFoods = Instances(player, Replacements.ExtraFoodWithTokens);
         int extraFrogs = Instances(player, Replacements.ExtraFrogWithTokens);
         int extraMutagens = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.ExtraMutagenWithTokens);
@@ -102,6 +103,12 @@ public sealed partial class Game
             int foods = batch.Where(b => b.Token.Subtypes.Contains("Food")).Sum(b => b.Count);
             var choices = new List<(string Label, Action Apply)>();
             if (doublings > 0) choices.Add(("Twice that many tokens", () => { batch = batch.Select(b => (b.Token, b.Count * 2, b.Original)).ToList(); doublings--; }));
+            if (triplings > 0 && batch.Any(b => b.Token.Types.HasFlag(CardType.Creature)))
+                choices.Add(("Three times that many creature tokens", () =>
+                {
+                    batch = batch.Select(b => b.Token.Types.HasFlag(CardType.Creature) ? (b.Token, b.Count * 3, b.Original) : b).ToList();
+                    triplings--;
+                }));
             if (angels > 0 && batch.Any(b => b.Token.Types.HasFlag(CardType.Creature) && b.Token.Name != AngelToken.Name))
                 choices.Add(("That many 4/4 white Angels with flying and vigilance instead of the creature tokens", () =>
                 {
@@ -233,6 +240,7 @@ public sealed partial class Game
         var entering = new List<(CounterKind Kind, int Count)>();
         if (enterCounters > 0) entering.Add((CounterKind.PlusOnePlusOne, enterCounters)); // "a token with N +1/+1 counters on it"
         if (card.IsCreature && ExtraEnterCounters(card) is var extra and > 0) entering.Add((CounterKind.PlusOnePlusOne, extra));
+        entering.AddRange(CounterKindsFromOthers(card));
         var placed = PlaceEnterCounters(card, entering, await OrderEnterCountersAsync(card, entering));
         Emit(new TokenCreated(id, controller));
         Emit(new CardMoved(id, controller, Zone.Exile, Zone.Battlefield, controller));
@@ -503,6 +511,7 @@ public sealed partial class Game
         : cost.ProcessOpponentsExiled ? "Put a card an opponent owns from exile into that player's graveyard"
         : cost.CollectEvidence > 0 ? $"Collect evidence {cost.CollectEvidence} (exile cards with total mana value {cost.CollectEvidence} or more from your graveyard)"
         : cost.ExileYouControl is not null ? "Exile a permanent you control"
+        : cost.Craft is { } craft ? $"Craft with {craft.Text}"
         : cost.ExileFromHand is { } fromHand ? $"Exile {(fromHand.Colors is { Count: 1 } colors ? (colors[0] switch { "W" => "a white", "U" => "a blue", "B" => "a black", "R" => "a red", "G" => "a green", _ => "a" }) : "a")} card from your hand"
         : cost.Blight > 0 ? $"Blight {cost.Blight} (put {CountersText(cost.Blight)} on a creature you control)"
         : cost.Forage ? "Forage (exile three cards from your graveyard or sacrifice a Food)" : "Pay";
@@ -565,6 +574,21 @@ public sealed partial class Game
                 if (one.Count == 0) break;
                 Require(one.Count == 1 && fits.Contains(one[0]), "Choose one of the cards that fit.");
                 picked.Add(one[0]);
+            }
+            chosen = picked;
+        }
+        else if (look.EachOf is { } eachOf)
+        {
+            // "A creature card and/or a land card": up to one for each kind, different cards.
+            var picked = new List<CardId>();
+            foreach (var kind in eachOf)
+            {
+                var fits = top.Where(id => !picked.Contains(id) && Matches(kind with { Controller = ControllerFilter.Any }, State.GetCard(id), who, source, who)).ToList();
+                if (fits.Count == 0) continue;
+                var one = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest($"Look at the top {top.Count}: choose up to one", source.Id,
+                    options.Where(o => fits.Contains(o.Id)).ToList(), 0, 1, look.TakeTo == Zone.Battlefield ? CardChoicePurpose.ToBattlefield : CardChoicePurpose.ToHand));
+                Require(one.Count <= 1 && one.All(fits.Contains), "Choose one of the matching cards.");
+                picked.AddRange(one);
             }
             chosen = picked;
         }
@@ -873,6 +897,35 @@ public sealed partial class Game
         attachment.AttachedTo = host;
         attachment.Timestamp = 0;
         Emit(new BecameAttached(attachment.Id, host));
+    }
+
+    /// <summary>
+    /// "As this Equipment becomes attached to a creature, choose an exiled creature card used to craft this Equipment. Equipped creature is a
+    /// copy of the last chosen card": the choice as it becomes attached (with none to choose, the last chosen card stays), then the copy.
+    /// </summary>
+    private async Task ChooseCopiedOnAttachAsync(Card attachment)
+    {
+        if (!attachment.Definition.CopyChosenExiledWhenAttached || attachment.Zone != Zone.Battlefield
+            || attachment.AttachedTo is not { } hostId || State.GetCard(hostId) is not { Zone: Zone.Battlefield } host) return;
+        var exiled = CardsExiledWith(attachment).Where(c => c.Is(CardType.Creature)).ToList();
+        if (exiled.Count > 0)
+        {
+            var copied = exiled[0];
+            if (exiled.Count > 1)
+            {
+                var pick = await ControllerOf(attachment.Controller).ChooseCardsAsync(ViewFor(attachment.Controller), new CardChoiceRequest(
+                    $"{attachment.Name}: choose the card {host.Name} is a copy of", attachment.Id,
+                    exiled.Select(c => ViewBuilder.Card(State, c.Id, attachment.Controller, reveal: true)).ToList(), 1, 1, CardChoicePurpose.Keep));
+                Require(pick.Count == 1 && exiled.Any(c => c.Id == pick[0]), "Choose one of the cards.");
+                copied = State.GetCard(pick[0]);
+            }
+            attachment.ChosenCreature = (copied.Id, copied.Version);
+            Emit(new ChoiceMade(copied.Id, $"chosen for {attachment.Name}"));
+        }
+        if (attachment.ChosenCreature is not { } last) return;
+        State.AttachedCopies.RemoveAll(a => a.Attachment == attachment.Id);
+        State.AttachedCopies.Add((attachment.Id, attachment.Version, host.Id, host.Version, last.Card, NewTimestamp()));
+        RecomputeContinuousEffects();
     }
 
     private bool HasAttached(Card obj, string subtype) =>

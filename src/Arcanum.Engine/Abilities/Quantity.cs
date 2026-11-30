@@ -69,6 +69,8 @@ public enum QuantityKind
     HandSize,
     /// <summary>The amount the trigger event was about ("that much life", "that many counters").</summary>
     TriggerAmount,
+    /// <summary>How many players the trigger event was about ("for each opponent dealt damage").</summary>
+    TriggeredPlayers,
     /// <summary>The power of the object the trigger event was about.</summary>
     TriggeredPower,
     /// <summary>The number of matching permanents among the attacking creatures ("for each attacking creature").</summary>
@@ -82,6 +84,10 @@ public enum QuantityKind
     /// <summary>Toughness / power of the permanent sacrificed by this spell or ability (cost or effect).</summary>
     SacrificedToughness,
     SacrificedPower,
+    /// <summary>"The number of times you descended this turn."</summary>
+    TimesDescendedThisTurn,
+    /// <summary>"For each card you put on top of your library" by a surveil of this spell or ability.</summary>
+    SurveilKeptOnTop,
     /// <summary>
     /// Power of the permanents tapped to pay this ability's costs ("the tapped creature's power", station, rule 702.184a),
     /// as each is when the ability resolves, or as it last existed on the battlefield if it left (rule 608.2h).
@@ -161,6 +167,16 @@ public enum QuantityKind
     RingBearerPower,
     /// <summary>The sum of <see cref="Quantity.Parts"/> ("the number of creatures you control plus the number of Foods you control").</summary>
     Sum,
+    /// <summary>The greatest of <see cref="Quantity.Parts"/> ("2 or the greatest power among Dinosaurs you control, whichever is greater").</summary>
+    MaxOf,
+    /// <summary>The total power of the objects in the triggering batch ("the total power of those creatures", as they last existed).</summary>
+    BatchTotalPower,
+    /// <summary>Noncombat damage red sources you controlled dealt this turn.</summary>
+    RedNoncombatDamageThisTurn,
+    /// <summary>Creatures that left the battlefield under your control this turn.</summary>
+    CreaturesLeftYourControlThisTurn,
+    /// <summary>As a spell: how much of the mana spent to cast it was from Caves.</summary>
+    CaveManaSpentOnSource,
     /// <summary>The number of opponents the controller has.</summary>
     OpponentCount,
     /// <summary>How many different opponents you attacked this turn (attacking their planeswalkers or battles doesn't count).</summary>
@@ -202,6 +218,12 @@ public enum QuantityKind
     CardTypesExiledWithSource,
     /// <summary>Cards exiled with the source (as it is now): "if three or more cards have been exiled with this artifact".</summary>
     CardsExiledWithSource,
+    /// <summary>The total power of the cards exiled with the source ("the total power of the exiled cards used to craft it").</summary>
+    PowerExiledWithSource,
+    /// <summary>The total mana value of the cards exiled with the source ("the mana value of the exiled card used to craft it").</summary>
+    ManaValueExiledWithSource,
+    /// <summary>The colors among the cards exiled with the source (0 to 5).</summary>
+    ColorsExiledWithSource,
     /// <summary>"The number of differently named tokens you control".</summary>
     DifferentlyNamedTokens,
     /// <summary>Opponents who lost life this turn ("for each opponent who lost life this turn").</summary>
@@ -299,6 +321,8 @@ public enum QuantityKind
     TriggeredCounterCount,
     /// <summary>The total mana value of the permanents sacrificed by this spell or ability (as they last existed).</summary>
     SacrificedManaValue,
+    /// <summary>The damage dealt to the controller's opponents this turn (bloodthirst X).</summary>
+    DamageToOpponentsThisTurn,
     /// <summary>Permanents matching the filter that entered the battlefield under your control this turn (and are still those objects there).</summary>
     EnteredThisTurnCount,
     /// <summary>Permanents matching the filter that entered under the controller's control this turn, also those no longer there (as they last existed).</summary>

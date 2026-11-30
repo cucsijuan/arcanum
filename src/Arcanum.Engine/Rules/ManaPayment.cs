@@ -25,11 +25,13 @@ public static class ManaPayment
     /// <summary>Mana abilities usable here that their controller can also afford (life costs, rule 119.4).</summary>
     public static OptionUsable Affordable(GameState state, OptionUsable? usable) =>
         (source, option) => (usable ?? Unrestricted)(source, option) && option.LifeCost <= state.GetPlayer(source.Controller).Life
+                            && !(option.OncePerTurn && source.ManaOptionsUsedThisTurn.Contains(option))
                             && (option.LifeCost == 0 || state.GetPlayer(source.Controller).CantLoseLifeTurn != state.TurnNumber); // rule 119.8
 
     /// <summary>Indices of the source's mana abilities usable here.</summary>
     public static List<int> UsableOptions(Card source, OptionUsable? usable) =>
-        Enumerable.Range(0, source.ManaOptions.Count).Where(i => (usable ?? Unrestricted)(source, source.ManaOptions[i]) && source.ManaOptions[i].Produces > 0).ToList();
+        Enumerable.Range(0, source.ManaOptions.Count).Where(i => (usable ?? Unrestricted)(source, source.ManaOptions[i]) && source.ManaOptions[i].Produces > 0
+            && !(source.ManaOptions[i].OncePerTurn && source.ManaOptionsUsedThisTurn.Contains(source.ManaOptions[i]))).ToList();
 
     /// <param name="exclude">A permanent that can't be tapped for mana here (it is tapping for an ability's cost).</param>
     public static IEnumerable<Card> AvailableSources(GameState state, PlayerId player, CardId? exclude = null, OptionUsable? usable = null) =>

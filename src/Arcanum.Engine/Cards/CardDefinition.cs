@@ -221,6 +221,15 @@ public sealed partial record CardDefinition
     /// <summary>"Whenever you tap a land for mana, add {G}."</summary>
     public bool YourLandsExtraGreen { get; init; }
 
+    /// <summary>"Whenever you tap a land for mana while you're the monarch, add an additional one mana of any color" (a triggered mana ability).</summary>
+    public bool YourLandsExtraAnyColorWhileMonarch { get; init; }
+
+    /// <summary>"If a source would deal damage to another [filter] you control, prevent all but 1 of that damage."</summary>
+    public ObjectFilter? PreventAllButOneToYourOthers { get; init; }
+
+    /// <summary>"If a creature you control would explore, instead it explores, then it explores again."</summary>
+    public bool YourCreaturesExploreTwice { get; init; }
+
     /// <summary>"If a creature dying causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."</summary>
     public bool YourDyingTriggersExtra { get; init; }
 
@@ -244,6 +253,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"Choose artifact, creature, enchantment, instant, or sorcery": the card types offered for <see cref="EnterChoice.CardType"/> (all when null).</summary>
     public IReadOnlyList<CardType>? ChoosableCardTypes { get; init; }
+
+    /// <summary>"Choose a card type shared among two exiled cards used to craft it": the types offered are those two or more of them have.</summary>
+    public bool ChooseCardTypeSharedByExiled { get; init; }
 
     /// <summary>"As this enters, choose a color / creature type."</summary>
     public EnterChoice ChooseOnEnter { get; init; }
@@ -788,6 +800,9 @@ public sealed partial record CardDefinition
     /// <summary>"You may cast this card from your graveyard as long as [condition]" (no extra cost).</summary>
     public Condition? GraveyardCastIf { get; init; }
 
+    /// <summary>"Merfolk and Druid cards in your graveyard have retrace": the cards of its controller's graveyard that match (rule 702.81).</summary>
+    public ObjectFilter? GrantsRetraceInGraveyard { get; init; }
+
     /// <summary>"If you do [cast it from your graveyard this way], it enters with a finality counter on it."</summary>
     public bool GraveyardCastFinality { get; init; }
 
@@ -900,6 +915,21 @@ public sealed partial record CardDefinition
 
     /// <summary>Your opponents can't cast spells during your turn.</summary>
     public bool OpponentsCantCastDuringYourTurn { get; init; }
+
+    /// <summary>"Each opponent who attacked you or a planeswalker you control this turn can't cast spells."</summary>
+    public bool OpponentsWhoAttackedYouCantCast { get; init; }
+
+    /// <summary>
+    /// "As this Equipment becomes attached to a creature, choose an exiled creature card used to craft this Equipment. Equipped creature is a
+    /// copy of the last chosen card."
+    /// </summary>
+    public bool CopyChosenExiledWhenAttached { get; init; }
+
+    /// <summary>"If an opponent would lose life during your turn, they lose twice that much life instead."</summary>
+    public bool OpponentsLoseDoubleLifeDuringYourTurn { get; init; }
+
+    /// <summary>"Equipped creature has 'You may look at the top card of your library any time'": the equipped creature's controller may.</summary>
+    public bool EquippedLooksAtLibraryTop { get; init; }
 
     /// <summary>"This creature can't attack a player it has already attacked this turn."</summary>
     public bool CantAttackPlayerAttackedThisTurn { get; init; }
@@ -1190,6 +1220,39 @@ public sealed partial record CardDefinition
     /// </summary>
     public Abilities.ObjectFilter? CastExiledWithThis { get; init; }
     public bool CastExiledWithThisYourTurn { get; init; }
+
+    /// <summary>"During each player's turn, that player may cast a spell from among the cards they don't own exiled with this": for every
+    /// player on their own turn, cards they don't own (not the controller's own cards).</summary>
+    public bool CastExiledWithThisEachPlayerNotOwned { get; init; }
+
+    /// <summary>"Mana of any type can be spent to cast it" (a spell cast through <see cref="CastExiledWithThis"/>).</summary>
+    public bool CastExiledWithThisAnyMana { get; init; }
+
+    /// <summary>Emerge (rule 702.119): cast it by sacrificing a creature and paying this cost reduced by that creature's mana value.</summary>
+    public ManaCost? Emerge { get; init; }
+
+    /// <summary>"As long as [condition], no more than one creature can attack you each combat" (you, not your planeswalkers).</summary>
+    public Abilities.Condition? OneAttackerAgainstYouWhile { get; init; }
+
+    /// <summary>With <see cref="CastSacrificeAny"/>: how much generic mana each sacrifice takes off the cost (1 unless the card says more).</summary>
+    public int SacrificeAnyReductionEach { get; init; } = 1;
+
+    /// <summary>"[Filter] spells you cast have prowl [cost]" (rule 702.76): the spells (see <see cref="GrantedProwlCost"/>).</summary>
+    public ObjectFilter? ProwlGrantedTo { get; init; }
+
+    public ManaCost? GrantedProwlCost { get; init; }
+
+    /// <summary>"For each kind of counter on this, each other [filter] you control enters with a counter of that kind on it."</summary>
+    public ObjectFilter? OthersEnterWithCounterKindsOfThis { get; init; }
+
+    /// <summary>
+    /// "As this enters, discard any number of [filter] cards. It enters with a flying counter on it if a card discarded this way has
+    /// flying. The same is true for first strike, …" (each keyword counter kind a discarded card's keyword names).
+    /// </summary>
+    public ObjectFilter? EntersDiscardingForKeywordCounters { get; init; }
+
+    /// <summary>A spell cast through <see cref="CastExiledWithThis"/> enters with a finality counter.</summary>
+    public bool CastExiledWithThisFinality { get; init; }
     public Abilities.ExtraCost? CastExiledWithThisExtra { get; init; }
     /// <summary>"You may play cards exiled with this": lands too (a land play), not only spells.</summary>
     public bool CastExiledWithThisPlay { get; init; }
@@ -1202,11 +1265,23 @@ public sealed partial record CardDefinition
     /// <summary>"Artifacts and creatures your opponents control enter tapped."</summary>
     public bool OpponentsArtifactsAndCreaturesEnterTapped { get; init; }
 
+    /// <summary>"Artifacts your opponents control enter tapped."</summary>
+    public bool OpponentsArtifactsEnterTapped { get; init; }
+
     /// <summary>"Cards in graveyards can't be the targets of spells or abilities."</summary>
     public bool GraveyardCardsCantBeTargeted { get; init; }
 
     /// <summary>"If one or more tokens would be created, twice that many of those tokens are created instead" (any player's).</summary>
     public bool DoublesEveryonesTokens { get; init; }
+
+    /// <summary>"If a red source you control would deal an amount of noncombat damage less than this creature's power to an opponent, that source deals damage equal to its power instead."</summary>
+    public bool RedNoncombatDamageAtLeastPower { get; init; }
+
+    /// <summary>"If a creature you control would explore, instead you scry 1, then that creature explores."</summary>
+    public bool ScryBeforeExplore { get; init; }
+
+    /// <summary>"If one or more creature tokens would be created under your control, three times that many of those tokens are created instead."</summary>
+    public bool TriplesYourCreatureTokens { get; init; }
 
     /// <summary>"If one or more +1/+1 counters would be put on a creature, twice that many … instead" (any player's creature).</summary>
     public bool DoublesPlusOneCountersOnAnyCreature { get; init; }

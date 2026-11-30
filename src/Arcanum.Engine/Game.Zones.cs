@@ -78,7 +78,9 @@ public sealed partial class Game
             list.Add(new(ZoneReplacementKind.CommandZone));
         if (to == Zone.Graveyard)
         {
-            if (from == Zone.Battlefield && State.ExileIfDies.Contains((card.Id, card.Version))) list.Add(new(ZoneReplacementKind.ExileIfDies));
+            if (from == Zone.Battlefield && (State.ExileIfDies.Contains((card.Id, card.Version))
+                                             || (card.IsCreature && State.OpponentsCreaturesExileIfDie.Any(p => State.OpponentsOf(p).Contains(card.Controller)))))
+                list.Add(new(ZoneReplacementKind.ExileIfDies));
             if (from == Zone.Battlefield && card.IsCreature && (card.Replaces & Cards.Replacements.ExileInsteadOfDying) != 0)
                 list.Add(new(ZoneReplacementKind.ExileInsteadOfDying));
             if (from == Zone.Battlefield && card.CounterCount(Abilities.CounterKind.Finality) > 0) list.Add(new(ZoneReplacementKind.Finality));
@@ -303,6 +305,8 @@ public sealed partial class Game
         var ordered = await OrderEnterCountersAsync(move.Card, move.EnterCounters);
         foreach (var returning in FinishMove(move, ordered))
             await MoveCardAsync(returning, _linkedReturnToHand.Remove(returning) ? Zone.Hand : Zone.Battlefield, controller: State.GetCard(returning).Owner);
+        if (to == Zone.Battlefield && State.GetCard(id) is { Zone: Zone.Battlefield, AttachedTo: not null } enteredAttached)
+            await ChooseCopiedOnAttachAsync(enteredAttached); // "as this Equipment becomes attached to a creature, choose …"
         await GainPendingLifeAsync();
     }
 
@@ -675,6 +679,9 @@ public sealed partial class Game
                 // Replacement effects that modify how the permanent enters (rule 614.1c).
                 if (tapped || enteredTappedAsCopy || card.Definition.EntersTapped || (from == Zone.Stack && State.EntersTappedFromStack.Remove((id, card.Version - 1)))) card.Tapped = true;
                 // "If you do, it gains '…'" (cast with a permission that grants abilities): for as long as it stays on the battlefield.
+                if (from == Zone.Stack && State.SubtypesOnEnter.Remove((id, card.Version - 1), out var typesOnEnter))
+                    State.LastingEffects.Add(new UntilEndOfTurnEffect(id, card.Version, 0, 0, Array.Empty<Cards.Keyword>())
+                        { AddSubtypes = typesOnEnter.ToList(), Timestamp = NewTimestamp() });
                 if (from == Zone.Stack && State.AbilitiesOnEnter.Remove((id, card.Version - 1), out var gainedOnEnter))
                     State.LastingEffects.Add(new UntilEndOfTurnEffect(id, card.Version, 0, 0, Array.Empty<Cards.Keyword>())
                     {
@@ -727,7 +734,9 @@ public sealed partial class Game
                 // "This creature enters prepared": prepared as it enters, so its enters abilities see it prepared.
                 if (card.Definition.EntersPrepared) Prepare(card, announce: false);
                 if (card.IsCreature && ExtraEnterCounters(card) is var extraCounters and > 0) enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, extraCounters));
-                if (card.Definition.ChooseOnEnter != Cards.EnterChoice.None || card.Definition.Devour > 0 || card.Definition.EntersRemovingCountersFrom is not null || RiotInstances(card) > 0)
+                enterCounters.AddRange(CounterKindsFromOthers(card));
+                if (card.Definition.ChooseOnEnter != Cards.EnterChoice.None || card.Definition.Devour > 0 || card.Definition.EntersRemovingCountersFrom is not null || RiotInstances(card) > 0
+                    || card.Definition.EntersDiscardingForKeywordCounters is not null)
                     State.PendingEnterChoices.Add((id, card.Version));
                 break;
             case Zone.Stack:

@@ -24,7 +24,7 @@ public static partial class CardFactory
     };
 
     // A meld card is a card with one face; the combined back face is a record of its own (linked by CardDatabase).
-    private static readonly HashSet<string> SingleFaceLayouts = new(StringComparer.Ordinal) { "normal", "token", "saga", "meld", "class", "case" };
+    private static readonly HashSet<string> SingleFaceLayouts = new(StringComparer.Ordinal) { "normal", "token", "saga", "meld", "class", "case", "leveler" };
 
     /// <summary>
     /// Keyword actions and ability words the card source lists as keywords but that only label rules text a card
@@ -38,6 +38,9 @@ public static partial class CardFactory
         "Revolt", "Delirium", "Battalion", "Fateful hour", "Spell mastery", "Addendum", "Regenerate", "Triple", "Populate", "Exert",
         "Secret council", "Will of the council", "Council's dilemma", "Tempting offer", "Transform",
         "Afterlife", // the script's dies trigger creating the Spirit tokens (rule 702.135a)
+        "Emerge", // the script's "emerge" cost (rule 702.119)
+        "Bloodthirst", // the script's "entersWithCounters" (and "entersWithCountersIf" for a number) (rule 702.54)
+        "Prowl", // the script's "spellsHaveProwl" (rule 702.76)
         "Lieutenant", "Enrage", "Celebration", "Pack tactics", "Imprint", "Living weapon", "Backup", "Proliferate", "Discover", "Read ahead",
         "Endure", // a keyword action: the script's "endure" effect
         "Role token", // the script's Aura token with the Role subtype (one Role per controller on a permanent, rule 303.7)
@@ -58,6 +61,9 @@ public static partial class CardFactory
         "Clash", // the script's "clash" effect with "ifWin" / "else"
         "Champion", // the script's "champion" enters trigger, its "returnLinkedExiled" leaves trigger and "championed" triggers
         "Blight", // the script's "blight" cost or effect (put N -1/-1 counters on a creature you control)
+        "Craft", // the script's "craft" ability (rule 702.167)
+        "Descend", "Fathomless descent", // ability words: conditions and quantities over the permanent cards in your graveyard
+        "Level up", // the script's level up ability (a level counter as a sorcery) and its level statics (rule 711)
         "Blitz", // the script's "blitz" cost (with "blitzExtra", "blitzFromGraveyard")
         // Keywords a script turns on with a card-wide rule ("multikicker": "{2}", "storm": true …).
         "Dethrone", "Hideaway", "Heal", "Aftermath", "Fuse",
@@ -463,6 +469,17 @@ public static partial class CardFactory
             var line = WithoutLabel(labelled);
             if (line == "Job select") abilities.Add(JobSelect());
             var equip = EquipLine().Match(line);
+            if (TypedEquipLine().Match(line) is { Success: true } typed)
+                abilities.Add(new Engine.Abilities.ActivatedAbility
+                {
+                    Cost = new Engine.Abilities.AbilityCost(ManaCost.Parse(typed.Groups["cost"].Value)),
+                    SorcerySpeed = true,
+                    Targets = new[] { new Engine.Abilities.TargetSpec(Engine.Abilities.TargetKind.Creature, Engine.Abilities.ControllerFilter.You,
+                        new Engine.Abilities.ObjectFilter(Subtype: typed.Groups["type"].Value)) },
+                    Effects = new Engine.Abilities.Effect[] { new Engine.Abilities.AttachSelf(Engine.Abilities.Subject.TargetAt(0)) },
+                    Text = labelled,
+                    IsEquip = true,
+                });
             if (equip.Success)
             {
                 abilities.Add(new Engine.Abilities.ActivatedAbility
@@ -922,6 +939,9 @@ public static partial class CardFactory
 
     [GeneratedRegex(@"^Equip ((\{[0-9WUBRGC]+\})+)$")]
     private static partial Regex EquipLine();
+
+    [GeneratedRegex(@"^Equip (?<type>[A-Z][a-z]+) (?<cost>(\{[0-9WUBRGC]+\})+)$")]
+    private static partial Regex TypedEquipLine();
 
     [GeneratedRegex(@"^Enchant (creature|land|artifact|enchantment|permanent|player|opponent)( you control)?$")]
     private static partial Regex EnchantLine();

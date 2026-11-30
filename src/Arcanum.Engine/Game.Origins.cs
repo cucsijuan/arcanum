@@ -100,8 +100,11 @@ public sealed partial class Game
             var options = State.GetPlayer(p).Hand.Select(State.GetCard)
                 .Where(c => Matches(ep.Filter with { Controller = ControllerFilter.Any }, c, p, ctx.Source, p)).ToList();
             if (options.Count == 0) continue;
-            var pick = await ControllerOf(p).ChooseCardsAsync(ViewFor(p), new CardChoiceRequest($"{ctx.Source.Name}: put any number onto the battlefield", ctx.Source.Id,
-                options.Select(c => ViewBuilder.Card(State, c.Id, p)).ToList(), 0, options.Count, CardChoicePurpose.ToBattlefield));
+            int most = ep.Max > 0 ? Math.Min(ep.Max, options.Count) : options.Count;
+            var pick = await ControllerOf(p).ChooseCardsAsync(ViewFor(p), new CardChoiceRequest(ep.Max == 1 ? $"{ctx.Source.Name}: you may put one onto the battlefield"
+                    : ep.Max > 1 ? $"{ctx.Source.Name}: put up to {ep.Max} onto the battlefield" : $"{ctx.Source.Name}: put any number onto the battlefield", ctx.Source.Id,
+                options.Select(c => ViewBuilder.Card(State, c.Id, p)).ToList(), 0, most, CardChoicePurpose.ToBattlefield));
+            Require(pick.Count <= most, $"Choose at most {most}.");
             Require(pick.Distinct().Count() == pick.Count && pick.All(id => options.Any(c => c.Id == id)), "Choose among the listed cards in your hand.");
             chosen.AddRange(pick.Select(id => (p, id)));
         }

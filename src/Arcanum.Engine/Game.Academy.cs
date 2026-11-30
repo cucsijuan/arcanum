@@ -195,7 +195,7 @@ public sealed partial class Game
                 if (card.Zone != Zone.Graveyard) break;
                 await MoveCardAsync(card.Id, Zone.Battlefield, controller: ctx.Controller);
                 if (card.Zone != Zone.Battlefield || ctx.Source.Zone != Zone.Battlefield) break;
-                BecomeAttached(ctx.Source, card.Id); // a new timestamp as it becomes attached (rule 613.7e)
+                BecomeAttached(ctx.Source, card.Id); await ChooseCopiedOnAttachAsync(ctx.Source); // a new timestamp as it becomes attached (rule 613.7e)
                 ctx.Source.Animated = (ctx.Source.Version, card.Id, card.Version);
                 break;
             }
@@ -362,14 +362,14 @@ public sealed partial class Game
             UntilEndOfNextTurnOf = card.Owner, MadeOnTurn = State.TurnNumber,
         });
 
-    /// <summary>Casts up to <paramref name="most"/> spells from among these exiled cards without paying their mana costs, one at a time, as the player chooses.</summary>
+    /// <summary>Casts up to <paramref name="most"/> spells from among these exiled (or revealed top-of-library) cards without paying their mana costs, one at a time, as the player chooses.</summary>
     private async Task CastAnyNumberFreeAsync(EffectContext ctx, IReadOnlyList<CardId> cards, int most, string from)
     {
         var caster = State.GetPlayer(ctx.Controller);
         var backedOut = new HashSet<CardId>();
         for (int cast = 0; cast < most;)
         {
-            var castable = cards.Select(State.GetCard).Where(c => c.Zone == Zone.Exile && !backedOut.Contains(c.Id) && !c.Is(Cards.CardType.Land)
+            var castable = cards.Select(State.GetCard).Where(c => (c.Zone == Zone.Exile || (c.Zone == Zone.Library && State.GetPlayer(c.Owner).Library.FirstOrDefault() == c.Id)) && !backedOut.Contains(c.Id) && !c.Is(Cards.CardType.Land)
                                                                   && CastableFreeNow(c, ctx.Controller)).ToList();
             if (castable.Count == 0) break;
             var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(

@@ -50,6 +50,9 @@ public sealed record AttackRequest(IReadOnlyList<CardId> Attackers, IReadOnlyLis
     /// <summary>Planeswalkers no more than one creature can attack each combat.</summary>
     public IReadOnlyList<CardId> OneAttackerPlaneswalkers { get; init; } = Array.Empty<CardId>();
 
+    /// <summary>Players no more than one creature can attack each combat (the players themselves, not their planeswalkers).</summary>
+    public IReadOnlyList<PlayerId> OneAttackerPlayers { get; init; } = Array.Empty<PlayerId>();
+
     public IReadOnlyList<AttackRequirement> Requirements { get; init; } = Array.Empty<AttackRequirement>();
 
     /// <summary>Defending players that cost something to attack (their planeswalkers too).</summary>
@@ -64,6 +67,7 @@ public sealed record AttackRequest(IReadOnlyList<CardId> Attackers, IReadOnlyLis
         Forbidden = Forbidden.Concat(Attackers.SelectMany(a => Taxed.Select(d => new AttackForbidden(a, d, true)))).ToList(),
         CantAttackAlone = CantAttackAlone,
         OneAttackerPlaneswalkers = OneAttackerPlaneswalkers,
+        OneAttackerPlayers = OneAttackerPlayers,
         Requirements = Requirements,
     };
 
@@ -102,6 +106,11 @@ public sealed record AttackRequest(IReadOnlyList<CardId> Attackers, IReadOnlyLis
         if (OneAttackerPlaneswalkers.Any(pw => declared.Count(d => d.Planeswalker == pw) > 1))
         {
             reason = "No more than one creature can attack that planeswalker.";
+            return false;
+        }
+        if (OneAttackerPlayers.Any(p => declared.Count(d => d.Planeswalker is null && d.Defender == p) > 1))
+        {
+            reason = "No more than one creature can attack that player.";
             return false;
         }
         if (declared.Count == 1 && CantAttackAlone.Contains(declared[0].Attacker))
@@ -152,7 +161,8 @@ public sealed record AttackRequest(IReadOnlyList<CardId> Attackers, IReadOnlyLis
 
         // State: how many creatures attack (0, 1, 2+), whether one that can't attack alone does (rule 506.5), and which
         // planeswalkers that only one creature can attack are already attacked (a bit each).
-        int Bit(AttackDeclaration? d) => d?.Planeswalker is { } pw && OneAttackerPlaneswalkers.ToList().IndexOf(pw) is var i and >= 0 ? 1 << i : 0;
+        int Bit(AttackDeclaration? d) => d?.Planeswalker is { } pw ? (OneAttackerPlaneswalkers.ToList().IndexOf(pw) is var i and >= 0 ? 1 << i : 0)
+            : d is not null && OneAttackerPlayers.ToList().IndexOf(d.Defender) is var j and >= 0 ? 1 << (OneAttackerPlaneswalkers.Count + j) : 0;
         var memo = new Dictionary<(int, int, bool, int), ((int Req, int Kept) Score, int Choice)>();
         (int Req, int Kept) Best(int index, int count, bool alone, int used)
         {

@@ -138,6 +138,9 @@ public sealed record TriggerInfo(CardId? Subject = null, int SubjectVersion = 0,
     /// <summary>For a "one or more" (batched) trigger: every object of the event, as the objects they are now ("one of them").</summary>
     public List<(CardId Card, int Version)>? Batch { get; init; }
 
+    /// <summary>For a trigger about several players at once ("those opponents").</summary>
+    public List<PlayerId>? Players { get; init; }
+
     /// <summary>For a reflexive ability: the cards the effect that created it found ("one of them").</summary>
     public IReadOnlyList<CardId>? Found { get; init; }
 

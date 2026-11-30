@@ -121,7 +121,9 @@ public sealed partial class Game
                         if (!GraveyardCardsCantBeTargeted()) yield return Target.Of(id);
                 break; // and permanents below
             case TargetKind.SpellOrAbility:
-                foreach (var item in State.Stack.Where(s => ControllerOk(s.Controller) && (!spec.SingleTargetOnly || s.Targets.Count == 1)))
+                foreach (var item in State.Stack.Where(s => ControllerOk(s.Controller) && (!spec.SingleTargetOnly || s.Targets.Count == 1)
+                             && (!spec.TargetsYouOrYourCreature || s.Targets.Any(t => t.Target.Player == controller
+                                 || (t.Target.Card is { } aimed && State.GetCard(aimed) is { Zone: Zone.Battlefield, IsCreature: true } mine && mine.Controller == controller)))))
                 {
                     if (item is SpellOnStack sp && sp.Card != source && FilterOk(State.GetCard(sp.Card))) yield return Target.Of(sp.Card);
                     else if (item is AbilityOnStack ab && (!spec.TriggeredAbilitiesOnly || ab.Ability is TriggeredAbility)) yield return Target.OfStack(item.Id);
