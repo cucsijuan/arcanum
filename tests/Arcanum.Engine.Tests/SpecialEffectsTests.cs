@@ -60,7 +60,7 @@ public class SpecialEffectsTests
     {
         var s = new Scenario();
         s.Lands(P0, 1);
-        var spell = s.InHand(P0, Make("Gold Rush", "Sorcery", """{ "spell": { "effects": [{ "tokens": 1, "token": "Gold" }] } }""", "{1}"));
+        var spell = s.InHand(P0, Make("Gilded Windfall", "Sorcery", """{ "spell": { "effects": [{ "tokens": 1, "token": "Gold" }] } }""", "{1}"));
         CastFirst(s, spell);
         await s.RunUntilTurn();
         var gold = Assert.Single(s.Game.State.Battlefield.Select(s.Card).Where(c => c.Name == "Gold"));

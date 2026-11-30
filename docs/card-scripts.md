@@ -2536,3 +2536,150 @@ Each of these flags is read from the card while it is on the battlefield, and ap
   controller may have it assign all its combat damage to the player or planeswalker it attacks (rule 510.1c).
 - `"Afterlife"` is a scripted keyword: the keyword does nothing by itself. The script's dies trigger creates the Spirit tokens
   (rule 702.135a).
+
+## Commander, special-guest and bonus-sheet vocabulary
+
+Keys that are not listed in the earlier sections of this file.
+
+### Root keys
+- `"madness": "{1}{R}"`: Madness (rule 702.35). A card with this key that is discarded is exiled instead of going to the graveyard.
+  Its owner may cast it for the madness cost. If they don't, it goes to the graveyard.
+- `"cleave": "{2}{W}"` with `"cleaved": { "targets": […], "effects": […], "text": "…" }`: Cleave (rule 702.148). The spell may be cast
+  for the cleave cost. Then it uses the `"cleaved"` ability: its text with the words in square brackets removed.
+- `"spectacle": "{1}{R}"`: Spectacle (rule 702.137). The spell may be cast for this cost instead of its mana cost, if an opponent
+  lost life this turn.
+- `"minX": 1`: the smallest X that can be announced as the spell is cast ("X can't be 0"). Kicker {X} uses the same minimum.
+- `"protectionFromManaValueAtLeast": 3`: protection from sources with that mana value or more (rule 702.16).
+- `"graveyardCardsHaveEncore": filter`: each card in your graveyard that matches the filter has encore {X}, where X is its mana value.
+- `"entersAsCopy": filter` with `"entersAsCopyExilingTwo": true`: as it enters, you may exile two cards from graveyards that match the
+  filter. If you do, it enters as a copy of one of them, with +1/+1 counters equal to the power of the other.
+- `"doublesDamageOfYourSources": true`: damage dealt by sources you control is doubled (card-wide).
+- `"cantAttackPlayerAttackedThisTurn": true`: the creature can't attack a player it already attacked this turn. The record is kept
+  per creature and cleared at the start of each turn.
+
+### Effects
+- `"copy": subject` with `"for": subject`: each player named by `"for"` creates one token copy of the subject, once each, in turn
+  order from the active player.
+- `"copy": "triggered"`: a copy of the triggered permanent. If it has left the battlefield, the copy uses its last known copiable
+  values (rule 608.2h).
+- `"gainControlOfSpell": "target"`: you gain control of the target spell. You may choose new targets for it.
+- `"counter": "target"` with `"battlefieldInsteadIf": filter`: if the countered spell's card matches the filter (its controller
+  part is ignored), that card goes onto the battlefield under the countering spell's controller's control instead of into its
+  owner's graveyard. Tokens and spells that are not on the stack are not affected.
+- `"revealUntilPerDestroyed": filter`: for each permanent destroyed this way, its controller reveals cards from the top of their
+  library until one matches the filter, and exiles it. The exiled cards go onto the battlefield, then the libraries are shuffled.
+- `"millTwoWhileSharingColor": "target"`: the player mills two cards. If two cards that share a color were milled, repeat this.
+- `"chooseEffect": [ … ]` with `"atRandom": true`: the option is chosen at random, not by the player.
+- `"eachExilesTopPlayableUntilYourNextTurn": 2`: each player exiles the top 2 cards of their library. Until your next turn, players
+  may play the cards they exiled this way, and they can't play cards from their hand.
+- `"putRandomExiledWithThis": {}` (optional `"tapped": true`): a random card exiled with this permanent goes onto the battlefield,
+  tapped if `"tapped"` is true.
+- `"lookAtTopExileOneFaceDown": 3` with `"of": subject`: look at the top 3 cards of that library, and exile one of them face down. You
+  may cast that card for as long as it stays exiled, and mana of any type may be spent to cast it. The others go in a random order to
+  the bottom of the library. `"rest": "graveyard"` puts them in the graveyard instead. `"castOnly": true` allows casting only, and
+  `"anyColorMana": true` allows any type of mana to be spent as though it were any color.
+- `"eachOpponentChooses": [ "fame", "fortune" ]` with `"then": [ [ effects ], [ effects ] ]`: each opponent chooses an option, in turn
+  order. Then each option's effects happen once for each player who chose it, and that player is the chosen player.
+- `"mayRemoveCounterFromExiled": "hit"` with `"then": [ … ]`: you may remove a counter of that kind from a card that the `"ownedBy"`
+  subject (default you) owns in exile. If you do, the `"then"` effects happen.
+- `"castFromHandOfFree": subject` with `"theyChoose": quantity`: look at that player's hand, and you may cast a spell from among those
+  cards without paying its mana cost. With `"theyChoose"`, that player first chooses that many cards from their hand, and you choose
+  from those.
+- `"putExiledOntoBattlefield": filter` with `"ownedBy": subject`: you may put any number of matching cards that the `"ownedBy"` subject
+  (default you) owns from exile onto the battlefield under your control.
+- `"castCopiesOfExiledFree": 6`: copy the cards exiled this way. You may cast any number of the copies with total mana value 6 or less
+  without paying their mana costs. The copies not cast cease to exist. `"castCopiesOfExiledFree": "exiledWithThis"` uses the cards
+  exiled with this permanent, with no mana value limit.
+- `"exileRandomFromGraveyard": 1` with `"filter": f` (and `"linked": true`): exile that many cards at random from your graveyard that
+  match the filter. Linked, they stay linked to the source.
+- `"exileMostVoted": true`: exile each permanent with the most votes, or tied for the most.
+- `"exile": subject` with `"youMayPlayAnyMana": true`: for each card exiled this way, you may play it for as long as it stays exiled, and
+  mana of any type may be spent to cast it.
+- `"exile": subject` with `"alsoSameName": true`: also exile every other permanent with the same name, at the same time.
+- `"exileSpell": "target"` with `"linked": true`: the spell is exiled, linked to the source.
+- `"nextSpellThisTurnHas": "storm"` (or `"cascade"`) with `"filter": f`: the next spell you cast this turn that matches the filter has
+  that keyword.
+- `"spellsCostLessThisTurn": { "filter": f, "amount": quantity, "next": true }`: spells you cast this turn that match the filter cost
+  that much less. With `"next"`, only the next such spell is reduced, and the reduction is used up when it is cast.
+- `"nextSpellMayPayLife": true`: rather than pay the mana cost of the next spell you cast this turn, you may pay life equal to its
+  mana value.
+- `"playersCantGainLifeThisTurn": true`: no player gains life this turn.
+- `"addManaOneColor": 1` with `"onlyFor": filter` and `"abilitiesToo": true`: that mana may also pay for activated abilities of the
+  matching sources, not only spells.
+- `"addManaColorsAmong": filter`: a mana ability. Add one mana of each color among the matching permanents you control.
+- `"manifest": 1` with `"of": subject`: that many top cards of that subject's library are manifested.
+- `"exileTopPlayable"` with `"oneOfThemThisTurn": true`: until end of turn, you may play one of the cards exiled this way.
+- `{ "atYourNextFirstMainPhase": { "effects": […], "text": "…" }, "amount": quantity }`: as `atYourNextMainPhase`, but only at your
+  next precombat main phase.
+- `"castExiledFreeAnyNumber": true` with `"filter": f`, `"rest": "graveyard"` and `"among": subject`: cast any number of the matching
+  cards among those the subject gives, without paying their mana costs. The rest go to the graveyard.
+- `"moveCounters": { "to": subject, "fromEach": filter, "kind": "+1/+1" }` (`"from"` is optional, and `"then"` sits on the effect): you
+  choose how many counters of each kind (or of `"kind"` only) to move from each matching permanent other than the target onto the target.
+- `"copySpell": "castThisWay"`: copies each spell that an earlier part of the same ability cast (see the subject below).
+- `"mayPayX": "…"` (the prompt) with `"eachTime": "{2}{R}"`: you may pay the `"eachTime"` cost any number of times, and X is the number
+  of times it is paid, all at once.
+
+### Subjects
+- `"triggeredOwner"`: the owner of the triggered object.
+- `"triggeredControllerOpponents"`: the opponents of the triggered object's controller (last known, if it has left).
+- `"castThisWay"`: the spells that an earlier part of the same ability cast and that are still on the stack.
+- `"attackersBlockedByTarget"`: the attacking creatures blocked by the target creature.
+
+### Quantities
+- `{ "count": filter, "controlledBy": "defendingPlayer" }`: the permanents the defending player controls that match the filter.
+- `"distinctManaValuesInGraveyard": filter`: the number of different mana values among matching cards in your graveyard.
+- `"cardTypesInOpponentsGraveyards"`: the number of card types among cards in your opponents' graveyards.
+- `"enteredThisWay"`: the number of objects that entered the battlefield this way.
+- `"greatestDiscardedByAPlayer"`: the most cards that one player discarded this way.
+- `"desertManaSpent"`: one for each mana from a Desert spent to cast this spell.
+- `"affectedThirdLifeRoundedUp"`: a third of the affected player's life, rounded up (or yours, if there is no affected player).
+
+### Conditions
+- `"alternativeCostPaid"` (a string): the spell was cast for an alternative cost.
+- `"opponentSearchedLibraryThisTurn"` (a string): an opponent searched a library this turn.
+- `{ "opponentCastSpellsThisTurn": 2 }`: an opponent cast at least that many spells this turn.
+
+### Filters
+- `"targetsYouOrYourPermanent": true`: the target is you or a permanent you control.
+- `"notNamedLikeSource": true`: the matching object does not have the source's name.
+
+### Costs
+- `"exileFromHandCount": 2` with `"exileFromHand": filter`: the cost exiles that many matching cards from your hand. The default is 1.
+- `"processExiled"` (a cost token, like `"sacrifice:"`): put a card an opponent owns from exile into that player's graveyard.
+- `"sacrificeDifferentNames": true` with `"sacrificeFilter"` (activated abilities): the sacrificed permanents must have different names.
+- `"costReductionPer": { … }`: a filter with `"zone": "graveyard"` counts the matching cards in that zone.
+- `"manaRider": "MayExileSmallInstantOrSorceryWithSource"` (root): when the spell is cast, its controller may exile an instant or
+  sorcery with the source as it resolves.
+- Static `"grantsMana": "{C}"` with `"grantsManaSacrifice": true`: the granted mana ability sacrifices its source as part of its cost.
+
+### Rules flags
+Names for the root's `"rules"` array:
+- `"PlayDesertsFromGraveyard"`: you may play Desert lands from your graveyard.
+- `"ExtraTriggersFromLandsEntering"`: if a land entering causes a triggered ability of a permanent you control to trigger, that ability
+  triggers one more time.
+- `"ExtraTriggersFromCombatDamageToPlayer"`: the same, for a creature you control dealing combat damage to a player.
+- `"YourLandCardsOffBattlefieldAreDeserts"`: land cards you own that are not on the battlefield are Deserts too.
+- `"RedirectYourDamageToEnchanted"`: damage that would be dealt to you is dealt to the enchanted creature instead.
+- `"OpponentsCantCastOrActivateDuringYourTurn"`: during your turn, your opponents can't cast spells or activate abilities of
+  artifacts, creatures or enchantments.
+- `"ExtraMapWithArtifactTokens"`: if you would create one or more artifact tokens, you create those plus one more Map token.
+
+### Triggers
+- `"youSacrifice"` also sees the sacrificed permanent itself, and the other permanents that leave at the same time (rule 603.10a).
+- A delayed trigger from `"atNextEndStepAbout"` keeps the battlefield version of a card that has left the battlefield.
+- An enters trigger sees the X that the spell was cast with (rule 107.3m).
+
+### Keywords
+- `Cipher`: a keyword in the card's keyword list. When the spell resolves, you may exile it encoded on a creature you control. That
+  creature then has a combat damage trigger that casts a copy of the card without paying its mana cost, for as long as the card stays
+  in exile and the creature stays on the battlefield (rule 702.99a).
+- `Madness`, `Cleave` and `Spectacle`: the `"madness"`, `"cleave"` and `"spectacle"` root keys above. The keywords are listed in the
+  card's keyword list, as the rules text gives them.
+- `Jump-start` (rule 702.133): the card may be cast from its owner's graveyard by paying its mana cost and discarding a card. It is
+  exiled as it leaves the stack.
+- `Desertwalk` (rule 702.14): the creature can't be blocked as long as the defending player controls a Desert.
+- `Kicker {X}`: read from the rules text ("Kicker {X}", optionally followed by ". X can't be 0"). X is announced as the spell is cast,
+  and the kicker cost includes it.
+
+### Counter kinds
+- `hit` and `bounty` are counter kinds (`"hit"` and `"bounty"` where the script takes a kind).

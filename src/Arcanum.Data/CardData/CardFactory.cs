@@ -61,7 +61,7 @@ public static partial class CardFactory
         "Blitz", // the script's "blitz" cost (with "blitzExtra", "blitzFromGraveyard")
         // Keywords a script turns on with a card-wide rule ("multikicker": "{2}", "storm": true …).
         "Dethrone", "Hideaway", "Heal", "Aftermath", "Fuse",
-        "Devour", "Multikicker", "Replicate", "Escalate", "Improvise", "Myriad", "Squad", "Dash", "Warp", "Sneak", "Splice", "Miracle", "Storm", "Undaunted", "Delve", "Conspire",
+        "Devour", "Multikicker", "Replicate", "Escalate", "Improvise", "Myriad", "Squad", "Dash", "Warp", "Sneak", "Splice", "Miracle", "Madness", "Cleave", "Storm", "Undaunted", "Delve", "Conspire",
         // Pairing rules for two commanders (deck construction); "Partner with" also has a trigger derived below.
         "Partner", "Partner with", "Friends forever", "Choose a background", "Doctor's companion",
     };
@@ -69,7 +69,7 @@ public static partial class CardFactory
     /// <summary>Keywords the engine implements. Grows as keyword support lands.</summary>
     /// <remarks>Includes keywords whose rules this factory derives from rules text (Equip, Enchant).</remarks>
     public static ISet<string> SupportedKeywords { get; } =
-        new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Casualty", "Devoid", "Echo", "Gravestorm", "Bestow", "Station", "Sunburst", "Modular", "Saddle" }).Concat(ScriptedKeywords),
+        new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Jump-start", "Jump", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Casualty", "Devoid", "Echo", "Gravestorm", "Bestow", "Station", "Sunburst", "Modular", "Saddle", "Cipher" }).Concat(ScriptedKeywords),
             StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Why <see cref="Create"/> finds the card unsupported (for tools): each failed requirement, by face.</summary>
@@ -172,6 +172,7 @@ public static partial class CardFactory
             Devoid = record.Keywords.Contains("Devoid", StringComparer.OrdinalIgnoreCase),
             Gravestorm = KeywordInstances(record.OracleText, "Gravestorm"),
             Paradigm = record.Keywords.Contains("Paradigm", StringComparer.OrdinalIgnoreCase),
+            Cipher = record.Keywords.Contains("Cipher", StringComparer.OrdinalIgnoreCase),
             Evoke = KeywordLineCost(record.OracleText, EvokeLine()) ?? (EvokeExileColor(record.OracleText) is not null ? ManaCost.Zero : null),
             EvokeExtra = EvokeExileColor(record.OracleText) is { } evokeColor
                 ? new Engine.Abilities.ExtraCost { ExileFromHand = new Engine.Abilities.ObjectFilter(Colors: new[] { evokeColor }, Controller: Engine.Abilities.ControllerFilter.Any) } : null,
@@ -345,6 +346,7 @@ public static partial class CardFactory
         bool IsProtection(Engine.Cards.Keyword k) => k.ToString().StartsWith("Protection", StringComparison.OrdinalIgnoreCase);
         return !(definition.KeywordAbilities.Any(IsProtection)
                  || definition.ProtectionFromSubtypes.Count > 0
+                 || definition.ProtectionFromManaValueAtLeast is not null
                  || definition.Abilities.OfType<Engine.Abilities.StaticAbility>().Any(a =>
                         a.Affects.Scope == Engine.Abilities.AffectedScope.Self && (a.ProtectionFromRingBearers || (a.Keywords ?? Array.Empty<Engine.Cards.Keyword>()).Any(IsProtection))));
     }
@@ -924,7 +926,7 @@ public static partial class CardFactory
     [GeneratedRegex(@"^Enchant (creature|land|artifact|enchantment|permanent|player|opponent)( you control)?$")]
     private static partial Regex EnchantLine();
 
-    [GeneratedRegex(@"^Kicker ((\{[0-9WUBRGC]+\})+)$")]
+    [GeneratedRegex(@"^Kicker ((\{[0-9WUBRGCX]+\})+)(\. X can't be 0)?$")]
     private static partial Regex KickerLine();
 
     [GeneratedRegex(@"^Foretell ((\{[0-9WUBRGC]+\})+)$")]

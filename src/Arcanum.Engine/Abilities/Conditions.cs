@@ -38,6 +38,9 @@ public sealed record WasKicked : Condition;
 /// <summary>"If this spell's additional cost was paid": its optional additional cost (<see cref="Cards.CardDefinition.OptionalAdditionalCost"/>).</summary>
 public sealed record AdditionalCostWasPaid : Condition;
 
+/// <summary>"If the {1}{B} cost was paid": the spell was cast for its alternative cost (<see cref="Cards.CardDefinition.AlternativeCost"/>).</summary>
+public sealed record AlternativeCostWasPaid : Condition;
+
 /// <summary>"If its evoke cost was paid" (rule 702.74a): the permanent was cast for its evoke cost.</summary>
 public sealed record WasEvoked : Condition;
 
@@ -57,6 +60,12 @@ public sealed record OpponentLostLifeThisTurn : Condition;
 
 /// <summary>"If it's your turn" / "during your turn".</summary>
 public sealed record YourTurn : Condition;
+
+/// <summary>"If an opponent searched their library this turn."</summary>
+public sealed record OpponentSearchedLibraryThisTurn : Condition;
+
+/// <summary>"If an opponent cast [N] or more spells this turn."</summary>
+public sealed record OpponentCastSpellsThisTurnAtLeast(int Count) : Condition;
 
 /// <summary>"If you haven't cast a spell from your hand this turn".</summary>
 public sealed record NoSpellFromHandThisTurn : Condition;

@@ -89,6 +89,9 @@ public sealed record ManaOption(IReadOnlyList<ManaType> Types, int Amount = 1, O
     /// <summary>"{T}, Exile this artifact: Add {U}": exiling its source is part of the cost.</summary>
     public bool ExileSelf { get; init; }
 
+    /// <summary>"{T}, Sacrifice this creature: Add three mana of any one color": sacrificing its source is part of the cost.</summary>
+    public bool SacrificeSelf { get; init; }
+
     /// <summary>"… When you next cast an instant or sorcery spell this turn, copy that spell": the delayed ability it creates as it resolves.</summary>
     public bool CopyNextInstantOrSorcery { get; init; }
 

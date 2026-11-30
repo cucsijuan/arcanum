@@ -190,6 +190,7 @@ public sealed partial class Game
             player.MilledThisTurn = 0;
             player.NextSpellUncounterableThisTurn = false;
             player.NextNoncreatureSpellAffinityThisTurn = 0;
+            player.NextSpellMayPayLifeThisTurn = false;
             player.SpellCostReductionsThisTurn.Clear();
             player.CreatureSpellsUncounterableThisTurn = false;
             player.TreasureSpellsThisTurn = 0;
@@ -242,6 +243,8 @@ public sealed partial class Game
         State.LastingEffects.RemoveAll(e => e.UntilTurnOf == active.Id);
         State.AttackTaxesUntilNextTurn.RemoveAll(t => t.Protected == active.Id);
         State.CastOnlyFromHand.RemoveAll(r => r.Until == active.Id);
+        State.NoPlaysFromHandUntil.RemoveAll(u => u == active.Id);
+        State.PlayableFromExile.RemoveAll(p => p.UntilTurnOf == active.Id);
         active.Protected = false; // "protection from everything until your next turn"
         active.LifeCantChange = false; // "their life total can't change" until their next turn
         foreach (var card in State.Cards.Values)
@@ -254,6 +257,7 @@ public sealed partial class Game
             card.ResolvedThisTurn.Clear();
             card.CombatDamagedPlayers.Clear();
             card.AttacksThisTurn = 0;
+            card.PlayersAttackedThisTurn.Clear();
         }
         State.PlayableFromGraveyard.RemoveAll(p => p.UntilTurn < State.TurnNumber
                                                    || (p.UntilEndOfNextTurnOf is { } owner && State.LastTurnOf.TryGetValue(owner, out var ownerLast) && ownerLast > p.MadeOnTurn

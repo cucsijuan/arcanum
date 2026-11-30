@@ -25,6 +25,9 @@ public static partial class CardScriptParser
             return new CastExiledFreeAnyNumber(e.TryGetProperty("ownersLoseLife", out var oll) && oll.GetBoolean())
             {
                 MaxManaValue = e.TryGetProperty("maxManaValue", out var cemv) ? ParseQuantity(cemv) : null,
+                Filter = e.TryGetProperty("filter", out var cef) ? ParseFilter(cef, ControllerFilter.Any) : null,
+                RestToGraveyard = e.TryGetProperty("rest", out var cer) && cer.GetString() == "graveyard",
+                Among = e.TryGetProperty("among", out var cea) ? ParseSubject(cea) : null,
             };
         if (e.TryGetProperty("chooseOneOf", out var coo)) return new ChooseOneOf(ParseSubject(coo)) { Filter = e.TryGetProperty("filter", out var coof) ? ParseFilter(coof, ControllerFilter.You) : null };
         if (e.TryGetProperty("exileWithSameNameTokens", out var ewsn)) return new ExileWithSameNameTokens(ParseSubject(ewsn));
@@ -75,6 +78,7 @@ public static partial class CardScriptParser
             {
                 "colorsAmongYourPermanents" => new Quantity(0, QuantityKind.ColorsAmongYourPermanents),
                 "cardTypesInAllGraveyards" => new Quantity(0, QuantityKind.CardTypesInAllGraveyards),
+                "cardTypesInOpponentsGraveyards" => new Quantity(0, QuantityKind.CardTypesInOpponentsGraveyards),
                 "cardTypesInGraveyard" => new Quantity(0, QuantityKind.CardTypesInYourGraveyard),
                 "opponentsWhosePermanentsReturned" => new Quantity(0, QuantityKind.OpponentsWhosePermanentsReturned),
                 "manaValueOwnedInExile" => new Quantity(0, QuantityKind.ManaValueOwnedInExile),

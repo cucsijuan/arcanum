@@ -364,7 +364,11 @@ public sealed partial class Game
                     // paying its mana cost for as long as it remains exiled."
                     bool exilePlayable = c.ExilePlayable && !countered.Definition.IsToken;
                     if (exilePlayable) State.ExileInsteadOfGraveyard.Add((spellCard, countered.Version));
+                    bool toYourBattlefield = c.BattlefieldInsteadIf is { } bif && countered.Zone == Zone.Stack && !countered.Definition.IsToken
+                                             && Matches(bif with { Controller = ControllerFilter.Any }, countered, countered.Controller, ctx.Source, ctx.Controller);
+                    if (toYourBattlefield) State.BattlefieldInsteadOfGraveyard[(spellCard, countered.Version)] = ctx.Controller;
                     await CounterSpellOnStackAsync(spellCard);
+                    State.BattlefieldInsteadOfGraveyard.Remove((spellCard, countered.Version));
                     if (exilePlayable && countered.Zone == Zone.Exile)
                         State.PlayableFromExile.Add(new PlayableFromExile(spellCard, countered.Version, ctx.Controller, int.MaxValue, WithoutPaying: true));
                     if (c.ExilePermanentPlayable && permanent && countered.Zone != Zone.Exile)
@@ -470,6 +474,7 @@ public sealed partial class Game
                     if (spellToExile.Zone == Zone.Exile)
                     {
                         ctx.Results.Exiled.Add(exiledSpell);
+                        if (es.Linked) spellToExile.ExiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
                         if (es.Plot)
                         {
                             spellToExile.PlottedTurn = State.TurnNumber;
@@ -687,6 +692,20 @@ public sealed partial class Game
                 if (opponent is not { } chooser) break;
                 bool yes = await ControllerOf(chooser).ChooseYesNoAsync(ViewFor(chooser), new YesNoRequest($"{ctx.Source.Name}: {oc.Prompt}", ctx.Source.Id));
                 await ApplyAllAsync(yes ? oc.IfYes : oc.IfNo, ctx with { Trigger = new TriggerInfo(Player: chooser) });
+                break;
+            }
+            case MayExileTriggeredSpellWithSource:
+            {
+                if (ctx.Trigger is { Subject: { } exileSpellId } exileAbout && State.GetCard(exileSpellId) is { Zone: Zone.Stack } exileSpell && exileSpell.Version == exileAbout.SubjectVersion)
+                    State.ExileWithSourceOnResolution[(exileSpellId, exileSpell.Version)] = (ctx.Source.Id, ctx.Source.Version, ctx.Controller);
+                break;
+            }
+            case CastEncodedCopy ec:
+            {
+                if (State.GetCard(ec.Card) is not { Zone: Zone.Exile } encoded || encoded.Version != ec.Version) break;
+                var single = ctx with { Results = new EffectResults() };
+                single.Results.Found.Add(ec.Card);
+                await ApplyAsync(new CastCopyOfExiled(new Subject(SubjectKind.Found)), single);
                 break;
             }
             case CastCopyOfExiled cc when cc.What.Kind == SubjectKind.ExiledThisWay:
@@ -1236,7 +1255,7 @@ public sealed partial class Game
                 {
                     // "If that spell would be put into a graveyard, exile it instead."
                     bool castNow = await CastSpellAsync(player, card.Id, faceAllowed: Fits);
-                    if (castNow) ctx.Results.CastThisWay = true;
+                    if (castNow) { ctx.Results.CastThisWay = true; ctx.Results.CastCards.Add(card.Id); }
                     if (castNow && !cg.NoExile && !cg.FromExile) State.ExileInsteadOfGraveyard.Add((card.Id, card.Version));
                 }
                 finally

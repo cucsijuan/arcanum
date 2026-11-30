@@ -334,6 +334,16 @@ public sealed partial class Game
                 redirected.Add(new DamagePart(part.Source, sponge, null, n, part.Combat) { Applied = new HashSet<string>(applied) { $"sponge:{sponge.Id}" }, Unpreventable = part.Unpreventable });
                 return 0;
             }));
+        // "All damage that would be dealt to you is dealt to enchanted creature instead."
+        if (part.ToPlayer is { } you)
+            foreach (var aura in State.PermanentsControlledBy(you).Where(c => c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.RedirectYourDamageToEnchanted) != 0
+                         && c.AttachedTo is { } host && State.GetCard(host) is { Zone: Zone.Battlefield, IsCreature: true }))
+                Add(new DamageModifier($"pariah:{aura.Id}", $"pariah:{aura.Id}", $"Deal it to {State.GetCard(aura.AttachedTo!.Value).Name} instead", n =>
+                {
+                    if (aura.Zone != Zone.Battlefield || aura.AttachedTo is not { } hostId || State.GetCard(hostId) is not { Zone: Zone.Battlefield, IsCreature: true } host) return n;
+                    redirected.Add(new DamagePart(part.Source, host, null, n, part.Combat) { Applied = new HashSet<string>(applied) { $"pariah:{aura.Id}" }, Unpreventable = part.Unpreventable });
+                    return 0;
+                }));
         // "Prevent N of that damage" to you, and "that much damage plus N" (each instance once, rule 614.5).
         foreach (var extra in DamageToYouReductionsFor(part, preventable, notePrevented).Concat(DamageBonusesFor(part))) Add(extra);
         // Replacement effects that double or triple it.
@@ -453,6 +463,8 @@ public sealed partial class Game
         // "If a source you control would deal damage to a permanent or player, it deals triple that damage … instead."
         foreach (var c in State.PermanentsControlledBy(controller).Where(c => c.HasTextAbilities && c.Definition.TriplesDamageOfYourSources))
             result.Add(($"triple:{c.Id}", $"Triple it ({c.Name})", 3));
+        foreach (var c in State.PermanentsControlledBy(controller).Where(c => c.HasTextAbilities && c.Definition.DoublesDamageOfYourSources))
+            result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
         // "Double all damage that creatures you control with counters on them would deal."
         bool withCounters = lki is not null ? lki.Counters.Values.Any(n => n > 0) : source.Counters.Values.Any(n => n > 0);
         if (creature && withCounters)

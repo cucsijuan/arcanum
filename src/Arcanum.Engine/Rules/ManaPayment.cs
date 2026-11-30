@@ -34,7 +34,7 @@ public static class ManaPayment
     /// <param name="exclude">A permanent that can't be tapped for mana here (it is tapping for an ability's cost).</param>
     public static IEnumerable<Card> AvailableSources(GameState state, PlayerId player, CardId? exclude = null, OptionUsable? usable = null) =>
         state.PermanentsControlledBy(player)
-            .Where(c => !c.Tapped && c.Id != exclude && !c.AbilitiesCantBeActivated && UsableOptions(c, Affordable(state, usable)).Count > 0)
+            .Where(c => !c.Tapped && c.Id != exclude && !c.AbilitiesCantBeActivated && !state.ActivationLockedFor(c, player) && UsableOptions(c, Affordable(state, usable)).Count > 0)
             // Creatures can't use {T} abilities while summoning sick (rule 302.6), unless they may as though they had haste.
             .Where(c => !c.IsSummoningSick || state.PermanentsControlledBy(player).Any(p => p.HasTextAbilities && p.Definition.YourCreaturesActivateAsThoughHaste));
 
@@ -109,7 +109,7 @@ public static class ManaPayment
         // others (one mana per activation, from any of their usable abilities) pay what is left with the pip solver.
         var multi = all.Where(c => UsableOptions(c, usable).Any(i => c.ManaOptions[i].Produces > 1 || c.ManaOptions[i].CantPayGeneric)).ToList();
         var single = all.Except(multi)
-            .OrderBy(c => c.Definition.SacrificeForMana || c.ManaOptions.Any(o => o.ExileSelf)) // keep one-shot sources (Treasure) for last
+            .OrderBy(c => c.Definition.SacrificeForMana || c.ManaOptions.Any(o => o.ExileSelf || o.SacrificeSelf)) // keep one-shot sources (Treasure) for last
             .ThenBy(c => SingleTypes(c, usable).Count)
             .ThenBy(c => c.Id.Value)
             .ToList();

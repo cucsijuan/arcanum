@@ -176,11 +176,15 @@ public sealed partial class Game
         public bool YouSacrificed { get; set; }
         /// <summary>A spell was cast by this effect ("if you do, you can't cast additional spells this turn").</summary>
         public bool CastThisWay { get; set; }
+        /// <summary>The cards this effect cast as spells, in the order cast.</summary>
+        public List<CardId> CastCards { get; } = new();
         public int LifeLost { get; set; }
         public List<CardId> Milled { get; } = new();
         public int Destroyed { get; set; }
         /// <summary>The cards this effect destroyed that went to a graveyard ("a creature card put into your graveyard this way").</summary>
         public List<CardId> DestroyedCards { get; } = new();
+        /// <summary>The controller of each permanent destroyed, once per permanent ("its controller reveals ...").</summary>
+        public List<PlayerId> DestroyedControllers { get; } = new();
         public int ExcessDamage { get; set; }
         public List<CardId> Exiled { get; } = new();
 
@@ -257,6 +261,10 @@ public sealed partial class Game
             .Where(c => c.Zone == Zone.Battlefield && (subject.Filter is null || Matches(subject.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller))).ToList(),
         SubjectKind.RingBearer when RingBearerOf(ctx.Controller) is { } bearer => new[] { bearer },
         SubjectKind.ControlGainedThisWay => ctx.Results.ControlGained.Select(State.GetCard).Where(c => c.Zone == Zone.Battlefield).ToList(),
+        SubjectKind.AttackersBlockedByTarget => State.Combat is { } blockCombat && ctx.ChosenAt(0)?.Card is { } blockerId
+            ? blockCombat.Attacks.Where(a => a.BlockedBy.Contains(blockerId)).Select(a => State.GetCard(a.Attacker)).Where(c => c.Zone == Zone.Battlefield).ToList()
+            : new List<Card>(),
+        SubjectKind.CastThisWay => ctx.Results.CastCards.Select(State.GetCard).Where(c => c.Zone == Zone.Stack).ToList(),
         SubjectKind.ExiledThisWay => ctx.Results.Exiled.Select(State.GetCard).Where(c => c.Zone == Zone.Exile).ToList(),
         SubjectKind.ExiledWithSource => State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith == (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version)
                 && (subject.Filter is null || Matches(subject.Filter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller)))
@@ -297,6 +305,11 @@ public sealed partial class Game
         SubjectKind.SourceOwner => new[] { ctx.Source.Owner },
         SubjectKind.ExiledWithSourceOwners => CardsFor(new Subject(SubjectKind.ExiledWithSource), ctx).Select(c => c.Owner).Distinct().ToList(),
         SubjectKind.PlayersOtherThanSourceOwner => State.ApnapOrder().Where(p => p != ctx.Source.Owner).ToList(),
+        SubjectKind.PlayersOtherThanTargetController when ctx.ChosenAt(subject.Index)?.Card is { } aimedAt
+            => State.ApnapOrder().Where(p => p != ControllerOrLastKnown(State.GetCard(aimedAt), ctx.ChosenVersionAt(subject.Index))).ToList(),
+        SubjectKind.TriggeredOwner when ctx.Trigger is { Subject: { } towned } => new[] { State.GetCard(towned).Owner },
+        SubjectKind.TriggeredControllerOpponents when ctx.Trigger is { Subject: { } toc } tio
+            => State.ApnapOrder().Where(p => p != ControllerOrLastKnown(State.GetCard(toc), tio.SubjectVersion)).ToList(),
         SubjectKind.OtherOpponents => State.ApnapOrder().Where(p => p != ctx.Controller && p != ctx.Trigger?.Player).ToList(),
         SubjectKind.AttackedBySource when State.Combat?.FindAttack(ctx.Source.Id) is { Planeswalker: null } attackedPlayer => new[] { attackedPlayer.Defender },
         SubjectKind.AttackedByTriggered when ctx.Trigger is { AttackedPlaneswalker: null, Defender: { } attackedPlayer2 } => new[] { attackedPlayer2 },

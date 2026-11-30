@@ -157,6 +157,15 @@ public sealed record CastExiledFreeAnyNumber(bool OwnersLoseLife) : HeroesComman
 {
     /// <summary>"Spells with mana value X or less".</summary>
     public Quantity? MaxManaValue { get; init; }
+
+    /// <summary>"Instant and sorcery spells …": only these.</summary>
+    public ObjectFilter? Filter { get; init; }
+
+    /// <summary>"Then put all cards exiled this way that weren't cast into your graveyard."</summary>
+    public bool RestToGraveyard { get; init; }
+
+    /// <summary>Among these cards rather than those exiled earlier by this effect ("from among cards exiled with this artifact").</summary>
+    public Subject? Among { get; init; }
 }
 
 /// <summary>

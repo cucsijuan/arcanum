@@ -145,6 +145,8 @@ public enum Keyword
     UmbraArmor,
     /// <summary>"[Its controller] may have it assign its combat damage as though it weren't blocked" (rule 510.1c).</summary>
     MayAssignDamageAsThoughUnblocked,
+    /// <summary>Desertwalk (rule 702.14): can't be blocked as long as the defending player controls a Desert.</summary>
+    Desertwalk,
 }
 
 public static class Keywords

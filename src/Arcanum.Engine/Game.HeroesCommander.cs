@@ -290,7 +290,8 @@ public sealed partial class Game
                 int maxValue = cef.MaxManaValue is { } maxQuantity ? Eval(maxQuantity, ctx) : int.MaxValue; // worked out once, as the effect begins
                 while (true)
                 {
-                    var castable = ctx.Results.Exiled.Select(State.GetCard).Where(c => c.Zone == Zone.Exile && !c.Is(CardType.Land) && cast.All(x => x.Card != c) && ManaValueOf(c) <= maxValue
+                    var castable = (cef.Among is { } among ? CardsFor(among, ctx).ToList() : ctx.Results.Exiled.Select(State.GetCard).ToList()).Where(c => c.Zone == Zone.Exile && !c.Is(CardType.Land) && cast.All(x => x.Card != c) && ManaValueOf(c) <= maxValue
+                        && (cef.Filter is not { } castFilter || Matches(castFilter with { Controller = ControllerFilter.Any }, c, ctx.Controller, ctx.Source, ctx.Controller))
                         && HasLegalTargets(CastingTargets(c.Definition), ctx.Controller, c.Id)).ToList();
                     if (castable.Count == 0) break;
                     var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
@@ -302,6 +303,13 @@ public sealed partial class Game
                     int value = ManaValueOf(card);
                     if (await CastNowWithoutPayingAsync(State.GetPlayer(ctx.Controller), card.Id)) cast.Add((card, card.Owner, value));
                     else break;
+                }
+                if (cef.RestToGraveyard)
+                {
+                    var rest = ctx.Results.Exiled.Distinct().Where(id => State.GetCard(id).Zone == Zone.Exile && cast.All(x => x.Card.Id != id)).ToList();
+                    BeginSimultaneous();
+                    foreach (var id in rest) await MoveCardAsync(id, Zone.Graveyard);
+                    EndSimultaneous();
                 }
                 // "Then each player who owns a spell you cast this way loses life equal to its mana value."
                 if (cef.OwnersLoseLife)
@@ -724,6 +732,8 @@ public sealed partial class Game
         QuantityKind.Per => q.Value > 0 ? Math.Max(0, Eval(q.Parts![0], ctx)) / q.Value : 0,
         QuantityKind.CardTypesInAllGraveyards => new[] { CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Instant, CardType.Kindred, CardType.Land, CardType.Planeswalker, CardType.Sorcery }
             .Count(t => State.Players.Any(p => p.Graveyard.Any(id => State.GetCard(id).Definition.Is(t)))),
+        QuantityKind.CardTypesInOpponentsGraveyards => new[] { CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Instant, CardType.Kindred, CardType.Land, CardType.Planeswalker, CardType.Sorcery }
+            .Count(t => State.OpponentsOf(ctx.Controller).Any(p => State.GetPlayer(p).Graveyard.Any(id => State.GetCard(id).Definition.Is(t)))),
         QuantityKind.CardTypesInYourGraveyard => new[] { CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Instant, CardType.Kindred, CardType.Land, CardType.Planeswalker, CardType.Sorcery }
             .Count(t => State.GetPlayer(ctx.Controller).Graveyard.Any(id => State.GetCard(id).Definition.Is(t))),
         QuantityKind.PermanentTypesInYourGraveyard => new[] { CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Land, CardType.Planeswalker }

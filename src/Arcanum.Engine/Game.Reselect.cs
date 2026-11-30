@@ -34,6 +34,7 @@ public sealed partial class Game
             if (pick == current) continue;
             var moved = new AttackInfo { Attacker = attack.Attacker, Defender = choices[pick].Player, Planeswalker = choices[pick].Walker, IsBlocked = attack.IsBlocked };
             moved.Blockers.AddRange(attack.Blockers);
+            moved.BlockedBy.UnionWith(attack.BlockedBy);
             combat.Attacks[combat.Attacks.IndexOf(attack)] = moved;
             Emit(new Events.ChoiceMade(creature.Id, $"attacks {choices[pick].Label}"));
         }

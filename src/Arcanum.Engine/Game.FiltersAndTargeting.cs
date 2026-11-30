@@ -49,6 +49,9 @@ public sealed partial class Game
         if (filter.MaxToughnessX && (_announcedX < 0 || obj.Toughness > _announcedX)) return false;
         if (filter.TargetsYou && !(obj.Zone == Zone.Stack && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == obj.Id) is { } spell
                                    && spell.Targets.Any(t => t.Target.Player == sourceController))) return false;
+        if (filter.TargetsYouOrYourPermanent && !(obj.Zone == Zone.Stack && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == obj.Id) is { } yours
+                                   && yours.Targets.Any(t => t.Target.Player == sourceController
+                                       || (t.Target.Card is { } tc && State.GetCard(tc) is { Zone: Zone.Battlefield } tp && tp.Controller == sourceController)))) return false;
         return true;
     }
 

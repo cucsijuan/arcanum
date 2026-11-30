@@ -404,6 +404,16 @@ public sealed partial class Game
                     foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.YouSacrifice))
                         if (Matches(ability.Filter ?? ObjectFilter.Anything, gone, sacrificer, observer, observer.Controller, lastKnown: true))
                             AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(gone.Id, gone.Version, sacrificer));
+                // The sacrificed permanent, and others that left with it, see it happen ("whenever you sacrifice this artifact or another
+                // artifact", "whenever you sacrifice a permanent"): leaves-the-battlefield abilities look back in time (rule 603.10a).
+                foreach (var leftId in (_lookBack ?? new List<CardId>()).Append(gone.Id).Distinct().ToList())
+                {
+                    var leftCard = State.GetCard(leftId);
+                    if (leftCard.Zone == Zone.Battlefield || leftCard.LastKnownInfo is not { } leftLki || leftLki.Controller != sacrificer) continue;
+                    foreach (var ability in leftLki.Abilities.OfType<TriggeredAbility>().Where(a => a.Trigger == TriggerEvent.YouSacrifice && !a.FromGraveyard))
+                        if (Matches(ability.Filter ?? ObjectFilter.Anything, gone, sacrificer, leftCard, leftLki.Controller, lastKnown: true))
+                            AddPending(leftId, ability, leftLki.Controller, new TriggerInfo(gone.Id, gone.Version, sacrificer));
+                }
                 foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller != sacrificer))
                     foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.OpponentSacrifices))
                         if (Matches((ability.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, gone, sacrificer, observer, observer.Controller, lastKnown: true))
@@ -643,6 +653,7 @@ public sealed partial class Game
             {
                 NoteCombatDamage(State.GetCard(d.Source), hurt, d.Amount);
                 var source = State.GetCard(d.Source);
+                _combatDamagerToPlayer = source.IsCreature || (source.LastKnownInfo?.Types ?? 0).HasFlag(CardType.Creature) ? source : null;
                 QueueMonarchTaken(source, hurt);
                 TriggerWhenDealsCombatDamage(source, hurt, d.Amount);
                 Queue(d.Source, TriggerEvent.DealsCombatDamageToPlayer, source.Controller, About(source, hurt, d.Amount));
@@ -654,18 +665,19 @@ public sealed partial class Game
                     AddPending(delayed.Source, delayed.Ability, delayed.Controller, About(source, hurt, d.Amount));
                 foreach (var gear in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo == source.Id && c.HasSubtype("Equipment")).ToList())
                     Queue(gear.Id, TriggerEvent.EquippedCombatDamageToPlayer, gear.Controller, About(source, hurt, d.Amount));
+                _combatDamagerToPlayer = null;
                 break;
             }
             case StepBegan { Step: Step.PrecombatMain } s:
                 CountMainPhase();
-                ReleaseAtYourNextMainPhase(s.ActivePlayer);
+                ReleaseAtYourNextMainPhase(s.ActivePlayer, precombat: true);
                 foreach (var card in PermanentsAndEmblemsOf(s.ActivePlayer)) Queue(card.Id, TriggerEvent.YourPrecombatMain, s.ActivePlayer);
                 foreach (var paradigm in State.Paradigms.Where(p => p.Controller == s.ActivePlayer).ToList())
                     _pendingTriggers.Add(new PendingTrigger(paradigm.Source, ParadigmAbility(paradigm.Spell), paradigm.Controller));
                 foreach (var card in PermanentsAndEmblemsOf(s.ActivePlayer)) Queue(card.Id, TriggerEvent.YourMainPhase, s.ActivePlayer);
                 break;
             case StepBegan { Step: Step.PostcombatMain } s:
-                ReleaseAtYourNextMainPhase(s.ActivePlayer);
+                ReleaseAtYourNextMainPhase(s.ActivePlayer, precombat: false);
                 foreach (var card in PermanentsAndEmblemsOf(s.ActivePlayer)) Queue(card.Id, TriggerEvent.YourPostcombatMain, s.ActivePlayer);
                 foreach (var card in PermanentsAndEmblemsOf(s.ActivePlayer)) Queue(card.Id, TriggerEvent.YourMainPhase, s.ActivePlayer);
                 if (CountMainPhase() == 2)
@@ -972,7 +984,8 @@ public sealed partial class Game
         // "If a triggered ability of [this] triggers, that ability triggers an additional time."
         for (int i = ExtraTriggersFor(State.GetCard(source)) + ExtraTriggersFromMoving(State.GetCard(source), ability, controller, info)
                      + ExtraTriggersFromLandsAndBirds(State.GetCard(source), ability, info) + ExtraTriggersFromDying(State.GetCard(source), ability, info)
-                     + ExtraTriggersFromAttack(State.GetCard(source), ability, info) + ExtraTriggersFromDrawing(State.GetCard(source), ability); i > 0; i--)
+                     + ExtraTriggersFromAttack(State.GetCard(source), ability, info) + ExtraTriggersFromDrawing(State.GetCard(source), ability)
+                     + ExtraTriggersFromCombatDamageToPlayer(State.GetCard(source)); i > 0; i--)
             _pendingTriggers.Add(pending);
     }
 
@@ -981,6 +994,7 @@ public sealed partial class Game
 
     /// <summary>Whether a "everything is the chosen color too" effect applied at the last recompute (to clear it once it ends).</summary>
     private bool _everythingColored;
+    private bool _offBattlefieldDeserts;
 
     /// <summary>
     /// "If a legendary permanent or an artifact entering or leaving the battlefield causes a triggered ability of a permanent
@@ -1389,8 +1403,9 @@ public sealed partial class Game
                 var ability = await ChooseModesAsync(player, trigger.Ability, trigger.Source, canCancel: false);
                 if (ability is null) continue;
                 // "When this enters, tap X target creatures": X is the one paid as it was cast.
-                ability = WithRepeatedTargets(ability, player, State.GetCard(trigger.Source), trigger.Info,
-                    trigger.Ability.Trigger == TriggerEvent.EntersBattlefield ? State.GetCard(trigger.Source).CastX : 0);
+                // "When this enters, …": X is the value paid as it was cast (rule 107.3m).
+                int enteredX = trigger.Ability.Trigger == TriggerEvent.EntersBattlefield ? State.GetCard(trigger.Source).CastX : 0;
+                ability = WithRepeatedTargets(ability, player, State.GetCard(trigger.Source), trigger.Info, enteredX);
                 _triggeredPlayer = trigger.Info?.Player;
                 // "X target creatures" with fewer than X to choose from: the targets can't all be chosen (rule 603.3d).
                 if (!ReferenceEquals(ability, trigger.Ability) && !HasLegalTargets(ability, player, trigger.Source))
@@ -1398,7 +1413,15 @@ public sealed partial class Game
                     Emit(new TriggerRemovedNoTargets(player, trigger.Source, trigger.Ability.Text));
                     continue;
                 }
-                var targets = (await ChooseTargetsAsync(player, ability, trigger.Source, ability.Text, canCancel: false))!;
+                int savedX = _announcedX;
+                if (enteredX > 0) _announcedX = enteredX; // "target artifact with mana value X or less"
+                IReadOnlyList<ChosenTarget> targets;
+                try
+                {
+                    targets = (await ChooseTargetsAsync(player, ability, trigger.Source, ability.Text, canCancel: false,
+                        chooser: ability.TargetsChosenByTriggeredPlayer && trigger.Info?.Player is { } choosing && !State.GetPlayer(choosing).HasLost ? choosing : null))!;
+                }
+                finally { _announcedX = savedX; }
                 var division = await ChooseDivisionAsync(player, ability, trigger.Source, targets); // rule 603.3d
                 Emit(new AbilityTriggered(player, trigger.Source, ability.Text));
                 any = true;
@@ -1406,6 +1429,7 @@ public sealed partial class Game
                 {
                     Trigger = trigger.Info, SourceVersion = trigger.SourceVersion >= 0 ? trigger.SourceVersion : State.GetCard(trigger.Source).Version,
                     Division = division, SourceTransforms = trigger.SourceTransforms ?? State.GetCard(trigger.Source).TransformCount,
+                    X = enteredX,
                 });
             }
         }

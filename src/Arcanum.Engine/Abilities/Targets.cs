@@ -251,6 +251,16 @@ public enum SubjectKind
     ActivePlayer,
     /// <summary>"The player or planeswalker that creature is attacking", for the creature of a "whenever a creature attacks" trigger, as it was when it triggered.</summary>
     AttackedByTriggered,
+    /// <summary>"Each of its controller's opponents": the opponents of the controller of the trigger's object, as it last existed, in turn order.</summary>
+    TriggeredControllerOpponents,
+    /// <summary>"Its owner": the owner of the object the trigger is about.</summary>
+    TriggeredOwner,
+    /// <summary>"Those spells": the spells this effect cast, still on the stack.</summary>
+    CastThisWay,
+    /// <summary>"Creatures that were blocked by that creature this combat": the attackers the first target blocked in the current combat.</summary>
+    AttackersBlockedByTarget,
+    /// <summary>"Each player other than its controller": every player except the first target's controller (as it last existed), in turn order.</summary>
+    PlayersOtherThanTargetController,
 }
 
 public sealed record Subject(SubjectKind Kind, int Index = 0, ObjectFilter? Filter = null)

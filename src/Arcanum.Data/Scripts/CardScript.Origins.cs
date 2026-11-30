@@ -35,6 +35,8 @@ public static partial class CardScriptParser
             };
         // "Exile a card from an opponent's graveyard. Then search its owner's graveyard, hand, and library for any number of cards with
         // that name and exile them. That player shuffles, then draws a card for each card exiled from their hand this way."
+        if (e.TryGetProperty("namesakesOfTargetGraveyardCard", out var ntg) && ntg.GetBoolean())
+            return new NameThenExileFromAllZones(Subject.TargetAt(0), ObjectFilter.Anything) { FromTargetGraveyardCard = true };
         if (e.TryGetProperty("exileTargetThenNamesakes", out var etn) && etn.GetBoolean())
             return new NameThenExileFromAllZones(Subject.TargetAt(0), ObjectFilter.Anything) { FromTargetPermanent = true };
         if (e.TryGetProperty("exileFromOpponentsGraveyardThenNamesakes", out var efo) && efo.GetBoolean())

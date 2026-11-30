@@ -8,7 +8,11 @@ public abstract record AcademyEffect : Effect;
 /// "At the beginning of your next main phase, [effects]": a delayed ability that triggers as the controller's next main phase begins
 /// (precombat or postcombat, whichever comes first). <paramref name="Amount"/> is worked out now and read as "triggerAmount".
 /// </summary>
-public sealed record AtYourNextMainPhase(TriggeredAbility Ability, Quantity? Amount = null) : AcademyEffect;
+public sealed record AtYourNextMainPhase(TriggeredAbility Ability, Quantity? Amount = null) : AcademyEffect
+{
+    /// <summary>"At the beginning of your next first main phase": only a precombat main phase.</summary>
+    public bool FirstMainOnly { get; init; }
+}
 
 /// <summary>
 /// "Return enchanted creature card to the battlefield under your control and attach this Aura to it" (the Aura then enchants only that creature);

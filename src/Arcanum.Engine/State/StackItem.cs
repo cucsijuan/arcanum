@@ -144,6 +144,9 @@ public sealed record TriggerInfo(CardId? Subject = null, int SubjectVersion = 0,
     /// <summary>For a cast trigger: the mana spent to cast the spell ("if at least four mana was spent to cast it"), as it was cast.</summary>
     public int? SpellManaSpent { get; init; }
 
+    /// <summary>"When you cast this spell": the spell's X, remembered if the spell leaves the stack before the trigger resolves.</summary>
+    public int? SpellX { get; init; }
+
     /// <summary>For "whenever players finish voting": every vote cast, in order (voter, choice).</summary>
     public IReadOnlyList<(PlayerId Voter, string Choice)>? Votes { get; init; }
 

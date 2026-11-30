@@ -264,7 +264,7 @@ public sealed partial class Game
 
     private static readonly (Keyword Keyword, string Land)[] Landwalks =
     {
-        (Keyword.Islandwalk, "Island"), (Keyword.Swampwalk, "Swamp"), (Keyword.Forestwalk, "Forest"), (Keyword.Mountainwalk, "Mountain"), (Keyword.Plainswalk, "Plains"),
+        (Keyword.Islandwalk, "Island"), (Keyword.Swampwalk, "Swamp"), (Keyword.Forestwalk, "Forest"), (Keyword.Mountainwalk, "Mountain"), (Keyword.Plainswalk, "Plains"), (Keyword.Desertwalk, "Desert"),
     };
 
     /// <summary>
@@ -346,6 +346,7 @@ public sealed partial class Game
             {
                 var attack = combat.FindAttack(b.Attacker)!;
                 attack.Blockers.Add(b.Blocker);
+                attack.BlockedBy.Add(b.Blocker);
                 if (!attack.IsBlocked) newlyBlocked.Add(b.Attacker);
                 attack.IsBlocked = true;
                 State.BlocksThisTurn.Add((b.Blocker, State.GetCard(b.Blocker).Version, b.Attacker, State.GetCard(b.Attacker).Version));

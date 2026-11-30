@@ -88,6 +88,9 @@ public abstract record AbilityDefinition
     /// <summary>"Any number of target creature cards with total power 10 or less".</summary>
     public int? TargetsTotalPowerAtMost { get; init; }
 
+    /// <summary>"Target nonland permanent of that player's choice": the player the trigger is about chooses the targets (still legal for the ability's controller).</summary>
+    public bool TargetsChosenByTriggeredPlayer { get; init; }
+
     /// <summary>What this spell does when kicked, when that changes its targets ("instead any number of target creatures").</summary>
     public AbilityDefinition? WhenKicked { get; init; }
 
@@ -897,6 +900,9 @@ public sealed record ObjectFilter(
     /// <summary>"A Room card that doesn't have the same name as a Room you control" (the filter's controller's Rooms).</summary>
     public bool NotNamedLikeYourRooms { get; init; }
 
+    /// <summary>"Not named [this card]": a different name from the source's.</summary>
+    public bool NotNamedLikeSource { get; init; }
+
     /// <summary>"That doesn't have the same name as a token you control" (the filter's controller's tokens).</summary>
     public bool NotNamedLikeYourTokens { get; init; }
 
@@ -1166,6 +1172,9 @@ public sealed record ObjectFilter(
 
     /// <summary>A spell or ability on the stack with the ability's controller among its targets ("spell that targets you").</summary>
     public bool TargetsYou { get; init; }
+
+    /// <summary>"Spell that targets you or a permanent you control": a spell on the stack with that player or one of their permanents among its targets.</summary>
+    public bool TargetsYouOrYourPermanent { get; init; }
     /// <summary>Dealt damage this turn by the object the source remembers ("a creature dealt damage by that creature this turn"), by object (rule 400.7).</summary>
     public bool DamagedThisTurnByRemembered { get; init; }
 

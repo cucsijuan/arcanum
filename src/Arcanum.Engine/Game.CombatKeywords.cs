@@ -5,6 +5,7 @@ using Arcanum.Engine.Core;
 using Arcanum.Engine.Events;
 using Arcanum.Engine.Players;
 using Arcanum.Engine.State;
+using Arcanum.Engine.Views;
 
 namespace Arcanum.Engine;
 
@@ -103,5 +104,35 @@ public sealed partial class Game
         card.Counters[CounterKind.Time] = card.CounterCount(CounterKind.Time) + s.TimeCounters;
         card.Suspended = true;
         Emit(new ChoiceMade(card.Id, $"{State.GetPlayer(card.Owner).Name} suspended {card.Name} with {s.TimeCounters} time counter{(s.TimeCounters == 1 ? "" : "s")}"));
+    }
+
+    /// <summary>
+    /// Cipher (rule 702.99a): "you may exile this spell card encoded on a creature you control". The creature then has "Whenever this creature
+    /// deals combat damage to a player, its controller may cast a copy of the encoded card without paying its mana cost" for as long as the card
+    /// stays in exile and the creature on the battlefield (rule 702.99c), a layer 6 effect with the timestamp of the encoding.
+    /// </summary>
+    private async Task CipherAsync(Card card, PlayerId controller)
+    {
+        var creatures = State.Battlefield.Select(State.GetCard).Where(c => c.Controller == controller && c.Is(CardType.Creature)).ToList();
+        if (creatures.Count == 0) return;
+        var pick = await ControllerOf(controller).ChooseCardsAsync(ViewFor(controller), new CardChoiceRequest(
+            $"Cipher: you may exile {card.Name} encoded on a creature you control", card.Id,
+            creatures.Select(c => ViewBuilder.Card(State, c.Id, controller)).ToList(), 0, 1, CardChoicePurpose.Keep));
+        if (pick.Count != 1 || creatures.All(c => c.Id != pick[0])) return;
+        var creature = State.GetCard(pick[0]);
+        await MoveCardAsync(card.Id, Zone.Exile);
+        if (card.Zone != Zone.Exile) return;
+        var trigger = new TriggeredAbility
+        {
+            Trigger = TriggerEvent.DealsCombatDamageToPlayer,
+            Effects = new Effect[] { new CastEncodedCopy(card.Id, card.Version) },
+            Text = $"Whenever this creature deals combat damage to a player, you may cast a copy of the encoded card ({card.Name}) without paying its mana cost.",
+        };
+        State.LastingEffects.Add(new UntilEndOfTurnEffect(creature.Id, creature.Version, 0, 0, Array.Empty<Keyword>())
+        {
+            Abilities = new AbilityDefinition[] { trigger }, WhileExiled = (card.Id, card.Version), Timestamp = NewTimestamp(),
+        });
+        Emit(new ChoiceMade(card.Id, $"{State.GetPlayer(controller).Name} encoded {card.Name} on {creature.Name}"));
+        RecomputeContinuousEffects();
     }
 }

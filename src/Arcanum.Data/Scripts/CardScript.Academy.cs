@@ -20,6 +20,7 @@ public static partial class CardScriptParser
                 "manaSpentOnThis" => new Quantity(0, QuantityKind.ManaSpentOnSource),
                 "manaSpentOnTarget" => new Quantity(0, QuantityKind.ManaSpentOnTarget),
                 "affectedHalfLifeRoundedDown" => new Quantity(0, QuantityKind.AffectedHalfLifeRoundedDown),
+                "affectedThirdLifeRoundedUp" => new Quantity(0, QuantityKind.AffectedThirdLifeRoundedUp),
                 "affectedHalfHandRoundedDown" => new Quantity(0, QuantityKind.AffectedHalfHandRoundedDown),
                 "affectedHalfPermanentsRoundedDown" => new Quantity(0, QuantityKind.AffectedHalfPermanentsRoundedDown),
                 "affectedHalfHandRoundedUp" => new Quantity(0, QuantityKind.AffectedHalfHandRoundedUp),
@@ -47,14 +48,14 @@ public static partial class CardScriptParser
     /// </summary>
     private static Effect? ParseAcademyEffect(JsonElement e)
     {
-        if (e.TryGetProperty("atYourNextMainPhase", out var next))
+        if (e.TryGetProperty("atYourNextMainPhase", out var next) || e.TryGetProperty("atYourNextFirstMainPhase", out next))
             return new AtYourNextMainPhase(new TriggeredAbility
                 {
                     Trigger = TriggerEvent.NextUpkeep,
                     Effects = EffectList(next.GetProperty("effects")),
                     Text = next.TryGetProperty("text", out var t) ? t.GetString() ?? "" : "",
                 },
-                e.TryGetProperty("amount", out var amount) ? ParseQuantity(amount) : null);
+                e.TryGetProperty("amount", out var amount) ? ParseQuantity(amount) : null) { FirstMainOnly = e.TryGetProperty("atYourNextFirstMainPhase", out _) };
         // { "whenDealsCombatDamageThisCombat": subject, "effects": [...], "text": "..." }: "whenever that creature deals combat damage to a player this combat".
         if (e.TryGetProperty("whenDealsCombatDamageThisCombat", out var wdc))
             return new WhenDealsCombatDamageThisCombat(ParseSubject(wdc), new TriggeredAbility

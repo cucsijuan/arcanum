@@ -20,7 +20,7 @@ public sealed partial class Game
     /// <summary>Airbend's cost (rule 701.65a: "for {2} rather than its mana cost").</summary>
     private static readonly ManaCost AirbendCost = ManaCost.Parse("{2}");
 
-    private enum CastingWayKind { ManaCost, Dash, Warp, Alternative, WithoutPaying, PayLife, Overload, Blitz, Foretold, Impending, FaceDown, Escape, Evoke, Harmonize, RuleAlternative, FreeFromExile, LifeOncePerTurn, Bestow, Sneak, FreeUpToTimeCounters }
+    private enum CastingWayKind { ManaCost, Dash, Warp, Alternative, WithoutPaying, PayLife, Overload, Blitz, Foretold, Impending, FaceDown, Escape, Evoke, Harmonize, RuleAlternative, FreeFromExile, LifeOncePerTurn, Bestow, Sneak, FreeUpToTimeCounters, Cleave, Spectacle }
 
     /// <summary>
     /// One way to pay for casting a card: the cost it's cast for (its mana cost, or the flashback or miracle cost it's being
@@ -235,6 +235,10 @@ public sealed partial class Game
             ways.Add(new(CastingWayKind.Alternative, fromGraveyard));
         }
         if (card.Definition.Overload is { } overload) ways.Add(new(CastingWayKind.Overload, overload)); // 702.96a
+        if (card.Definition.Cleave is { } cleave) ways.Add(new(CastingWayKind.Cleave, cleave)); // 702.148a
+        // Spectacle (702.137a): "you may cast this spell for its spectacle cost rather than its mana cost if an opponent lost life this turn."
+        if (card.Definition.Spectacle is { } spectacle && State.OpponentsOf(caster).Any(o => State.GetPlayer(o).LifeLostThisTurn > 0))
+            ways.Add(new(CastingWayKind.Spectacle, spectacle));
         if (card.Definition.Impending is { } impending) ways.Add(new(CastingWayKind.Impending, impending)); // 702.176a
         if (card.PrintedDefinition.Bestow is { } bestow && !card.TurnedFaceDown) ways.Add(new(CastingWayKind.Bestow, bestow)); // 702.103a
         if (card.Zone == Zone.Hand && card.PrintedDefinition.Morph is not null) ways.Add(new(CastingWayKind.FaceDown, FaceDownCastCost)); // 702.37c
@@ -249,6 +253,8 @@ public sealed partial class Game
         if (FreeUpToTimeCountersSource(card, caster) is not null) ways.Add(new(CastingWayKind.FreeUpToTimeCounters, ManaCost.Zero));
         // "Once during each of your turns, you may cast a spell from your hand / an enchantment spell by paying life equal to its mana value."
         if (LifeOncePerTurnSource(card, caster) is not null) ways.Add(new(CastingWayKind.LifeOncePerTurn, ManaCost.Zero, card.ManaValue));
+        // "Rather than pay the mana cost of the next spell you cast this turn, you may pay life equal to that spell's mana value."
+        if (State.GetPlayer(caster).NextSpellMayPayLifeThisTurn && !card.Definition.NoManaCost) ways.Add(new(CastingWayKind.PayLife, ManaCost.Zero, card.ManaValue));
         if (card.Zone == Zone.Hand && Has(caster, Replacements.CastFromHandFree)) ways.Add(new(CastingWayKind.WithoutPaying, ManaCost.Zero));
         // "The first spell each player casts during each of their turns may be cast without paying its mana cost" (any player's permanent).
         else if (caster == State.ActivePlayer && State.GetPlayer(caster).SpellsCastThisTurn.Count == 0
@@ -281,7 +287,7 @@ public sealed partial class Game
             && targets.Any(t => t.Target.Card is { } tc && State.GetCard(tc) is var tcard && Matches(dearer with { Controller = ControllerFilter.Any }, tcard, tcard.Controller, card, caster)))
             cost = cost.PlusGeneric(card.Definition.CostIncreaseIfTargets);
         if (c.Option?.Mana is { } optionMana) cost = cost.Plus(optionMana);
-        if (c.Kicked && card.Definition.Kicker is { } kicker) cost = cost.Plus(kicker);
+        if (c.Kicked && card.Definition.Kicker is { } kicker) cost = cost.Plus(kicker.WithX(c.X)); // "Kicker {X}"
         for (int i = 0; i < c.KickCount; i++) cost = cost.Plus(card.Definition.Multikicker!);
         for (int i = 0; i < c.ReplicateCount; i++) cost = cost.Plus(card.Definition.Replicate!);
         for (int i = 0; i < c.SquadCount; i++) cost = cost.Plus(card.Definition.Squad!);
@@ -349,9 +355,10 @@ public sealed partial class Game
 
     /// <summary>Cast with flashback (from the graveyard, exiled when it leaves the stack, 702.34a).</summary>
     private bool IsFlashbackCast(Card card) =>
-        card.Zone == Zone.Graveyard
-        && (card.Definition.Flashback is not null || HasGrantedFlashback(card))
-        && !State.PlayableFromGraveyard.Any(p => p.Card == card.Id && p.Version == card.Version);
+        (card.Zone == Zone.Graveyard
+         && (card.Definition.Flashback is not null || HasGrantedFlashback(card))
+         && !State.PlayableFromGraveyard.Any(p => p.Card == card.Id && p.Version == card.Version))
+        || IsJumpStartCast(card); // exiled as it leaves the stack too (702.133a)
 
     /// <summary>The non-mana costs the announcements commit to (601.2b): additional costs and those of casting from the graveyard.</summary>
     private List<ExtraCost> NonManaCastingCosts(Card card, CastingChoices c)
@@ -600,14 +607,29 @@ public sealed partial class Game
 
     private bool CanBeCastWith(Card card, PlayerId caster, List<CastingChoices> payable) =>
         LegendarySpellAllowed(card, caster) && !CastForbiddenByName(card, caster) && !CastForbiddenThisEarly(card, caster) && !NoncreatureForbidden(card, caster)
-        && payable.Any(w => w.Way.Kind == CastingWayKind.Overload
-            ? HasLegalTargets(card.Definition.Overloaded, caster, card.Id) : HasLegalTargets(CastingTargets(card.Definition), caster, card.Id));
+        && payable.Any(w => WithLargestX(card, caster, w.Way, () => w.Way.Kind == CastingWayKind.Overload ? HasLegalTargets(card.Definition.Overloaded, caster, card.Id)
+            : w.Way.Kind == CastingWayKind.Cleave && card.Definition.Cleaved is { } cleaved ? HasLegalTargets(cleaved, caster, card.Id)
+            : HasLegalTargets(CastingTargets(card.Definition), caster, card.Id)));
+
+    /// <summary>
+    /// Before X is announced (rule 601.2b comes before targets, 601.2c), "with mana value X or less" targets are checked with the largest X the
+    /// caster could pay for this way: those requirements only get wider as X grows.
+    /// </summary>
+    private bool WithLargestX(Card card, PlayerId caster, CastingWay way, Func<bool> check)
+    {
+        if (_announcedX >= 0 || way.Mana.XCount == 0) return check();
+        _announcedX = MaxAffordableX(caster, way.Mana, card.Id);
+        try { return check(); }
+        finally { _announcedX = -1; }
+    }
 
     /// <summary>"Your opponents can't cast noncreature spells this turn."</summary>
     private bool NoncreatureForbidden(Card card, PlayerId caster) =>
         !card.Is(CardType.Creature) && State.NoncreatureSpellsForbiddenFor.Contains((caster, State.TurnNumber))
         // "Can't cast spells from anywhere other than their hands."
         || card.Zone != Zone.Hand && State.CastOnlyFromHand.Any(r => r.Restricted == caster)
+        // "Players can't play cards from their hand" (until a player's next turn).
+        || card.Zone == Zone.Hand && State.NoPlaysFromHandUntil.Count > 0
         // "You can't cast permanent spells."
         || (card.Is(CardType.Creature) || card.Is(CardType.Artifact) || card.Is(CardType.Enchantment) || card.Is(CardType.Planeswalker) || card.Is(CardType.Battle))
            && HasRule(caster, Cards.ExtraRules.YouCantCastPermanentSpells)
@@ -701,6 +723,8 @@ public sealed partial class Game
                 CastingWayKind.Blitz => $"Cast {card.Name} for its blitz cost {BlitzCostText(card)}?",
                 CastingWayKind.Evoke => $"Cast {card.Name} for its evoke cost {EvokeCostText(card, ways[1].Mana)} (it's sacrificed when it enters)?",
                 CastingWayKind.Overload => $"Cast {card.Name} for its overload cost {ways[1].Mana}?",
+                CastingWayKind.Spectacle => $"Cast {card.Name} for its spectacle cost {ways[1].Mana}?",
+                CastingWayKind.Cleave => $"Cast {card.Name} for its cleave cost {ways[1].Mana} (without the words in square brackets)?",
                 CastingWayKind.Impending => $"Cast {card.Name} for its impending cost {ways[1].Mana}?",
                 CastingWayKind.Bestow => $"Cast {card.Name} bestowed (as an Aura) for {ways[1].Mana}?",
                 CastingWayKind.Escape => $"Cast {card.Name} for its escape cost {EscapeCostText(card)}?",
@@ -721,6 +745,8 @@ public sealed partial class Game
             CastingWayKind.Evoke => $"Evoke {EvokeCostText(card, w.Mana)}",
             CastingWayKind.Foretold => $"Foretell cost {w.Mana}",
             CastingWayKind.Overload => $"Overload {w.Mana}",
+            CastingWayKind.Cleave => $"Cleave {w.Mana}",
+            CastingWayKind.Spectacle => $"Spectacle {w.Mana}",
             CastingWayKind.Impending => $"Impending {w.Mana}",
             CastingWayKind.Bestow => $"Bestow {w.Mana}",
             CastingWayKind.Escape => $"Escape {EscapeCostText(card)}",

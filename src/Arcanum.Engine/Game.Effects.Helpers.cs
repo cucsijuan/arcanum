@@ -78,6 +78,7 @@ public sealed partial class Game
         int extraFoods = Instances(player, Replacements.ExtraFoodWithTokens);
         int extraFrogs = Instances(player, Replacements.ExtraFrogWithTokens);
         int extraMutagens = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.ExtraMutagenWithTokens);
+        int extraMaps = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.ExtraMapWithArtifactTokens) != 0);
         int treasures = Instances(player, Replacements.FoodAlsoTreasure);
         int dragons = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.ArtifactTokensBecomeDragons);
         int eachOfThree = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.ClueFoodTreasureEach);
@@ -109,6 +110,8 @@ public sealed partial class Game
                 }));
             if (extraFoods > 0) choices.Add(("Those tokens plus an additional Food", () => { batch.Add((PredefinedTokens.Food, 1, false)); extraFoods--; }));
             if (extraFrogs > 0) choices.Add(("Those tokens plus a 1/1 green Frog", () => { batch.Add((FrogToken, 1, false)); extraFrogs--; }));
+            if (extraMaps > 0 && batch.Any(b => b.Token.Types.HasFlag(CardType.Artifact)))
+                choices.Add(("Those tokens plus an additional Map", () => { batch.Add((PredefinedTokens.Map, 1, false)); extraMaps--; }));
             if (extraMutagens > 0) choices.Add(("Those tokens plus a Mutagen", () => { batch.Add((PredefinedTokens.Mutagen, 1, false)); extraMutagens--; }));
             if (treasures > 0 && foods > 0) choices.Add(("A Treasure for each Food", () => { batch.Add((PredefinedTokens.Treasure, foods, false)); treasures--; }));
             if (dragons > 0 && batch.Any(b => b.Token.Types.HasFlag(CardType.Artifact)))
@@ -290,6 +293,7 @@ public sealed partial class Game
     /// <summary>A player searched their own library (rule 701.23): "whenever an opponent searches their library" triggers.</summary>
     private void SearchedOwnLibrary(PlayerId searcher)
     {
+        State.GetPlayer(searcher).SearchedLibraryTurn = State.TurnNumber;
         foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller != searcher && State.OpponentsOf(o.Card.Controller).Contains(searcher)))
             foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.OpponentSearchesLibrary))
                 AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(Player: searcher));
@@ -496,6 +500,7 @@ public sealed partial class Game
         : cost.Sacrifice is { } s ? $"Sacrifice {(cost.SacrificeCount > 1 ? cost.SacrificeCount.ToString() : "a")} {(s.Subtype is { } st ? st : s.Token == true ? "token" : s.Types == CardType.Creature ? "creature" : "permanent")}{(cost.SacrificeCount > 1 ? "s" : "")}"
         : cost.PayLife > 0 ? $"Pay {cost.PayLife} life"
         : cost.ExileFromGraveyard > 0 ? $"Exile {cost.ExileFromGraveyard} cards from your graveyard"
+        : cost.ProcessOpponentsExiled ? "Put a card an opponent owns from exile into that player's graveyard"
         : cost.CollectEvidence > 0 ? $"Collect evidence {cost.CollectEvidence} (exile cards with total mana value {cost.CollectEvidence} or more from your graveyard)"
         : cost.ExileYouControl is not null ? "Exile a permanent you control"
         : cost.ExileFromHand is { } fromHand ? $"Exile {(fromHand.Colors is { Count: 1 } colors ? (colors[0] switch { "W" => "a white", "U" => "a blue", "B" => "a black", "R" => "a red", "G" => "a green", _ => "a" }) : "a")} card from your hand"
@@ -719,6 +724,7 @@ public sealed partial class Game
         var discarded = State.GetCard(card);
         bool byOpponent = causedBy is { } cause && State.OpponentsOf(who).Contains(cause);
         // "If an effect causes you to discard a card, … you may put it on top of your library instead of into your graveyard."
+        bool madness = false;
         if (byEffect && HasRule(who, Cards.ExtraRules.EffectDiscardsMayGoOnTop)
             && await ControllerOf(who).ChooseYesNoAsync(ViewFor(who), new YesNoRequest($"Put the discarded {discarded.Name} on top of your library instead of into your graveyard?", card)))
         {
@@ -726,10 +732,13 @@ public sealed partial class Game
         }
         else
         {
-            var plan = await PlanMoveAsync(discarded, Zone.Graveyard, discardedByOpponent: byOpponent);
+            var plan = await PlanMoveAsync(discarded, Zone.Graveyard, discardedByOpponent: byOpponent, discarded: true);
             _movePlans[(card, discarded.Version)] = (Zone.Graveyard, plan);
+            madness = plan.Applied.Any(r => r.Kind == ZoneReplacementKind.Madness);
         }
         await MoveCardAsync(card, Zone.Graveyard);
+        // Madness (rule 702.35a): "When this card is exiled this way, its owner may cast it by paying [cost] rather than paying its mana cost."
+        if (madness && discarded.Zone == Zone.Exile) AddPending(card, MadnessTrigger, discarded.Owner, new TriggerInfo(card, discarded.Version, discarded.Owner));
         if (discarded.Zone == Zone.Graveyard) discarded.DiscardedTurn = State.TurnNumber;
         Emit(new CardDiscarded(who, card));
         State.GetPlayer(who).CardsDiscardedThisTurn++;
@@ -787,7 +796,7 @@ public sealed partial class Game
 
     /// <summary>An effect that only adds mana (or a choice among ways to add mana: "Add {G}{G}, {G}{U}, or {U}{U}").</summary>
     private static bool AddsManaOnly(Effect effect) =>
-        effect is AddMana or AddManaOfAnyColor or AddManaInAnyCombination or AddManaOfOneColor
+        effect is AddMana or AddManaOfAnyColor or AddManaInAnyCombination or AddManaOfOneColor or AddManaColorsAmong
         || effect is ChooseOneEffect choose && choose.Choices.All(c => c.Effects.Count > 0 && c.Effects.All(AddsManaOnly));
 
     /// <summary>"Up to X target …": the requirement repeated X times, all optional and different (X worked out now).</summary>

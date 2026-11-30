@@ -190,6 +190,13 @@ public sealed partial class Game
             if (aimed.Zone == Zone.Exile) ctx.Results.Exiled.Add(aimed.Id);
             searched = new[] { controller };
         }
+        else if (ne.FromTargetGraveyardCard)
+        {
+            var chosen = CardsFor(ne.Whose, ctx).FirstOrDefault(c => c.Zone == Zone.Graveyard);
+            if (chosen is null) return;
+            name = chosen.Name;
+            searched = new[] { chosen.Owner };
+        }
         else if (ne.FromOpponentsGraveyardCard)
         {
             // "Exile a card from an opponent's graveyard": chosen, not targeted; its name is the one searched for, in its owner's zones.

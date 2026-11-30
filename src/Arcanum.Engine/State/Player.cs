@@ -94,6 +94,9 @@ public sealed class Player
     /// <summary>Experience counters (rule 122.1e): they stay for the rest of the game.</summary>
     public int Experience { get; set; }
 
+    /// <summary>The last turn this player searched their own library (-1: never).</summary>
+    public int SearchedLibraryTurn { get; set; } = -1;
+
     /// <summary>Spells this player cast this turn, in order.</summary>
     public List<CardId> SpellsCastThisTurn { get; } = new();
 
@@ -201,6 +204,9 @@ public sealed class Player
     /// <summary>"The next noncreature spell you cast this turn has affinity for artifacts": how many such instances wait for that spell.</summary>
     public int NextNoncreatureSpellAffinityThisTurn { get; set; }
 
+    /// <summary>"Rather than pay the mana cost of the next spell you cast this turn, you may pay life equal to that spell's mana value."</summary>
+    public bool NextSpellMayPayLifeThisTurn { get; set; }
+
     /// <summary>"Spells you cast this turn that are black and/or red cost {X} less to cast": the reductions this player has this turn (X fixed on resolution).</summary>
     public List<SpellCostReductionThisTurn> SpellCostReductionsThisTurn { get; } = new();
 
@@ -300,4 +306,5 @@ public sealed class Player
 }
 
 /// <summary>A reduction that lasts the turn: spells matching <paramref name="Filter"/> the player casts cost <paramref name="Amount"/> less.</summary>
-public sealed record SpellCostReductionThisTurn(Arcanum.Engine.Abilities.ObjectFilter Filter, int Amount);
+/// <param name="Next">Only the next matching spell this turn ("the next instant or sorcery spell you cast this turn costs {X} less").</param>
+public sealed record SpellCostReductionThisTurn(Arcanum.Engine.Abilities.ObjectFilter Filter, int Amount, bool Next = false);

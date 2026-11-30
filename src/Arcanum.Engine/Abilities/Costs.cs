@@ -12,6 +12,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>"Discard a card at random": the cards are picked at random, not chosen.</summary>
     public bool DiscardAtRandom { get; init; }
 
+    /// <summary>"Sacrifice three artifact tokens with different names": the sacrificed permanents must have different names.</summary>
+    public bool SacrificeDifferentNames { get; init; }
+
     /// <summary>"Tap N untapped [filter] you control" (e.g. ten Elves).</summary>
     public ObjectFilter? TapCreatures { get; init; }
     public int TapCount { get; init; }
@@ -85,6 +88,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>The exiled cards must match this ("exile a creature card from your graveyard").</summary>
     public ObjectFilter? ExileFromGraveyardFilter { get; init; }
 
+    /// <summary>"Put a card an opponent owns from exile into that player's graveyard" (processors).</summary>
+    public bool ProcessOpponentsExiled { get; init; }
+
     /// <summary>"Put a [filter] card exiled with [this] into its owner's graveyard".</summary>
     public ObjectFilter? ReturnExiledWithSource { get; init; }
 
@@ -99,6 +105,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
 
     /// <summary>"Exile a green card from your hand": one matching card other than the spell being cast, revealed as it is exiled.</summary>
     public ObjectFilter? ExileFromHand { get; init; }
+
+    /// <summary>How many such cards ("exile two blue cards from your hand").</summary>
+    public int ExileFromHandCount { get; init; } = 1;
 
     /// <summary>"Discard your hand": every card in the hand (an empty hand pays it too).</summary>
     public bool DiscardHand { get; init; }
@@ -147,4 +156,7 @@ public sealed record AlternativeCost(Mana.ManaCost Cost, Condition? If = null)
 /// <summary>Riders on mana from a source (rule 106.6): what happens when it's spent on matching spells.</summary>
 public enum ManaRider { None, HasteForDragonCreatureSpells, CopyRedInstantOrSorcery, LegendaryUncounterable, Uncounterable, InstantOrSorceryUncounterable, ScryIfSharesTypeWithCommander, CommanderEntersWithCastCountCounters,
     /// <summary>"When you spend this mana to cast your commander, scry X, where X is the number of times it's been cast from the command zone this game."</summary>
-    ScryCommanderCasts }
+    ScryCommanderCasts,
+    /// <summary>"When you spend this mana to cast an instant or sorcery spell with mana value 3 or less, you may exile that spell instead of putting
+    /// it into its owner's graveyard as it resolves" (exiled with the mana's source).</summary>
+    MayExileSmallInstantOrSorceryWithSource }

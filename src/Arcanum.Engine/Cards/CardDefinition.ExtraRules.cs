@@ -76,6 +76,21 @@ public enum ExtraRules : long
     ArtifactTokensTappedAddOne = 8589934592,
     /// <summary>"The top card of your library has plot. The plot cost is equal to its mana cost. You may plot nonland cards from the top of your library."</summary>
     LibraryTopHasPlot = 17179869184,
+    /// <summary>"You may play Desert lands from your graveyard."</summary>
+    PlayDesertsFromGraveyard = 34359738368,
+    /// <summary>"If a land entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."</summary>
+    ExtraTriggersFromLandsEntering = 68719476736,
+    /// <summary>"If a creature you control dealing combat damage to a player causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."</summary>
+    ExtraTriggersFromCombatDamageToPlayer = 137438953472,
+
+    /// <summary>"Land cards you own that aren't on the battlefield are Deserts in addition to their other types."</summary>
+    YourLandCardsOffBattlefieldAreDeserts = 274877906944,
+    /// <summary>"All damage that would be dealt to you is dealt to enchanted creature instead."</summary>
+    RedirectYourDamageToEnchanted = 549755813888,
+    /// <summary>"During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments."</summary>
+    OpponentsCantCastOrActivateDuringYourTurn = 1099511627776,
+    /// <summary>"If you would create one or more artifact tokens, instead create those tokens plus an additional Map token."</summary>
+    ExtraMapWithArtifactTokens = 2199023255552,
 }
 
 public sealed partial record CardDefinition

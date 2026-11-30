@@ -377,6 +377,13 @@ public sealed partial record CardDefinition
     public bool Paradigm { get; init; }
 
     /// <summary>
+    /// Cipher (rule 702.99a): as the spell's last instruction, if it's represented by a card, its controller may exile it encoded on a creature
+    /// they control; that creature has "Whenever this creature deals combat damage to a player, you may cast a copy of the encoded card without
+    /// paying its mana cost" for as long as the card stays in exile and the creature on the battlefield.
+    /// </summary>
+    public bool Cipher { get; init; }
+
+    /// <summary>
     /// For a Class whose card-wide rules (replacement effects, damage bonuses and the like) are printed in a level section: that
     /// level (rule 716.2c). Below it the permanent has none of them. 0: they always apply.
     /// </summary>
@@ -612,6 +619,12 @@ public sealed partial record CardDefinition
     /// <summary>"Enter as a copy of any land card in a graveyard": the cards to copy are in graveyards, not on the battlefield.</summary>
     public bool EntersAsCopyFromGraveyards { get; init; }
 
+    /// <summary>
+    /// "As this enters, you may exile two [EntersAsCopyOf] cards from graveyards. If you do, it enters as a copy of one of those cards with a
+    /// number of additional +1/+1 counters on it equal to the power of the other card."
+    /// </summary>
+    public bool EntersAsCopyExilingTwo { get; init; }
+
     /// <summary>"Except his name is [this card's name]": the copy keeps this card's name (rule 707.9b).</summary>
     public bool EntersAsCopyKeepName { get; init; }
 
@@ -661,6 +674,15 @@ public sealed partial record CardDefinition
 
     /// <summary>Protection from these creature types ("protection from Demons and from Dragons", rule 702.16): from sources with any of them.</summary>
     public IReadOnlyList<string> ProtectionFromSubtypes { get; init; } = Array.Empty<string>();
+
+    /// <summary>"Protection from mana value 3 or greater" (rule 702.16): from sources with at least this mana value.</summary>
+    public int? ProtectionFromManaValueAtLeast { get; init; }
+
+    /// <summary>"Each outlaw creature card in your graveyard has encore {X}, where X is its mana value": which cards.</summary>
+    public Abilities.ObjectFilter? GraveyardCardsHaveEncore { get; init; }
+
+    /// <summary>"X can't be 0": the smallest X that can be announced as it's cast (also for "Kicker {X}").</summary>
+    public int MinX { get; init; }
 
     /// <summary>"As long as this card is in your graveyard, each [filter] you control enters with an additional +1/+1 counter."</summary>
     public ObjectFilter? GraveyardEnterBonus { get; init; }
@@ -879,6 +901,9 @@ public sealed partial record CardDefinition
     /// <summary>Your opponents can't cast spells during your turn.</summary>
     public bool OpponentsCantCastDuringYourTurn { get; init; }
 
+    /// <summary>"This creature can't attack a player it has already attacked this turn."</summary>
+    public bool CantAttackPlayerAttackedThisTurn { get; init; }
+
     /// <summary>"If you cast a spell this way [from the top of your library], pay life equal to its mana value rather than pay its mana cost."</summary>
     public bool LibraryTopSpellsForLife { get; init; }
 
@@ -927,6 +952,19 @@ public sealed partial record CardDefinition
     /// <summary>"Overload {cost}" (rule 702.96): cast for this cost, the spell is <see cref="Overloaded"/> ("target" becomes "each").</summary>
     public Mana.ManaCost? Overload { get; init; }
     public Abilities.SpellAbility? Overloaded { get; init; }
+
+    /// <summary>"Cleave {cost}" (rule 702.148): cast for this cost, the spell is <see cref="Cleaved"/> (its text without the words in square brackets).</summary>
+    public Mana.ManaCost? Cleave { get; init; }
+    public Abilities.SpellAbility? Cleaved { get; init; }
+
+    /// <summary>
+    /// "Madness {cost}" (rule 702.35): discarded, it's exiled instead of put into the graveyard, and its owner may then cast it for this cost
+    /// (or puts it into their graveyard).
+    /// </summary>
+    public Mana.ManaCost? Madness { get; init; }
+
+    /// <summary>"Spectacle {cost}" (rule 702.137): castable for this cost rather than its mana cost if an opponent lost life this turn.</summary>
+    public Mana.ManaCost? Spectacle { get; init; }
 
     /// <summary>Ninjutsu / commander ninjutsu cost (rule 702.49): put it onto the battlefield tapped and attacking by returning an unblocked attacker.</summary>
     public Mana.ManaCost? Ninjutsu { get; init; }
@@ -1175,6 +1213,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"If a source you control would deal damage to a permanent or player, it deals triple that damage … instead."</summary>
     public bool TriplesDamageOfYourSources { get; init; }
+
+    /// <summary>"If a source you control would deal damage to a permanent or player, it deals double that damage to that permanent or player instead."</summary>
+    public bool DoublesDamageOfYourSources { get; init; }
 
     /// <summary>"As long as you have 0 or less life, all damage is dealt to you as though its source had infect."</summary>
     public bool DamageToYouAsInfectAtZeroLife { get; init; }

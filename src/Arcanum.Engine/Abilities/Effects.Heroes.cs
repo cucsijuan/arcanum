@@ -181,6 +181,9 @@ public sealed record AddManaOfOneColor(Quantity Count, bool Optional) : HeroesEf
 {
     /// <summary>"Spend this mana only to cast spells with mana value 4 or greater": the spells it can pay for.</summary>
     public ObjectFilter? OnlyFor { get; init; }
+
+    /// <summary>"… or activate abilities of [OnlyFor] sources".</summary>
+    public bool AbilitiesToo { get; init; }
 }
 
 /// <summary>"Roll a d20" (rule 706): the result is "rolled".</summary>

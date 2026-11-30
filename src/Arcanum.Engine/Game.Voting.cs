@@ -52,12 +52,13 @@ public sealed partial class Game
                     label = State.GetPlayer(players[pick]).Name;
                     break;
                 }
-                case VoteFor.Creature:
+                case VoteFor.Creature or VoteFor.Permanent:
                 {
-                    var filter = (vote.CreatureFilter ?? new ObjectFilter(CardType.Creature, Controller: ControllerFilter.Any));
-                    var options = State.Battlefield.Select(State.GetCard).Where(c => c.IsCreature && Matches(filter, c, c.Controller, ctx.Source, ctx.Controller)).ToList();
+                    bool creature = vote.For == VoteFor.Creature;
+                    var filter = (vote.CreatureFilter ?? new ObjectFilter(creature ? CardType.Creature : 0, Controller: ControllerFilter.Any));
+                    var options = State.Battlefield.Select(State.GetCard).Where(c => (!creature || c.IsCreature) && Matches(filter, c, c.Controller, ctx.Source, ctx.Controller)).ToList();
                     if (options.Count == 0) break;
-                    var pick = await ControllerOf(voter).ChooseCardsAsync(ViewFor(voter), new CardChoiceRequest($"{ctx.Source.Name}: vote for a creature{(vote.Secret ? " (secretly)" : "")}",
+                    var pick = await ControllerOf(voter).ChooseCardsAsync(ViewFor(voter), new CardChoiceRequest($"{ctx.Source.Name}: vote for a {(creature ? "creature" : "permanent")}{(vote.Secret ? " (secretly)" : "")}",
                         ctx.Source.Id, options.Select(c => ViewBuilder.Card(State, c.Id, voter)).ToList(), 1, 1, CardChoicePurpose.Keep));
                     Require(pick.Count == 1 && options.Any(c => c.Id == pick[0]), "Vote for one of the creatures.");
                     choice = $"c{pick[0].Value}";
@@ -92,6 +93,22 @@ public sealed partial class Game
         return State.OpponentsOf(ctx.Controller)
             .Where(o => agreeing ? votes.Any(v => v.Voter == o && mine.Contains(v.Choice)) : votes.Any(v => v.Voter == o && !mine.Contains(v.Choice)))
             .ToList();
+    }
+
+    /// <summary>"Exile each permanent with the most votes or tied for most votes" (they're exiled at the same time).</summary>
+    private async Task ExileMostVotedAsync(EffectContext ctx)
+    {
+        var tally = VotesIn(ctx).Where(v => v.Choice.StartsWith('c')).GroupBy(v => v.Choice).Select(g => (Card: new CardId(int.Parse(g.Key[1..])), Votes: g.Count())).ToList();
+        if (tally.Count == 0) return;
+        int most = tally.Max(t => t.Votes);
+        var exiled = tally.Where(t => t.Votes == most).Select(t => State.GetCard(t.Card)).Where(c => c.Zone == Zone.Battlefield).ToList();
+        BeginSimultaneous();
+        foreach (var card in exiled)
+        {
+            await MoveCardAsync(card.Id, Zone.Exile);
+            if (State.GetCard(card.Id).Zone == Zone.Exile) ctx.Results.Exiled.Add(card.Id);
+        }
+        EndSimultaneous();
     }
 
     private async Task StunVotedCreaturesAsync(EffectContext ctx)

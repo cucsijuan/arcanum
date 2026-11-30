@@ -26,7 +26,8 @@ public sealed partial class Game
     /// </summary>
     private async Task GainLifeAsync(PlayerId player, int amount)
     {
-        if (amount <= 0 || State.GetPlayer(player).HasLost || State.GetPlayer(player).LifeCantChange || State.GetPlayer(player).CantGainLifeForRestOfGame) return;
+        if (amount <= 0 || State.GetPlayer(player).HasLost || State.GetPlayer(player).LifeCantChange || State.GetPlayer(player).CantGainLifeForRestOfGame
+            || State.PlayersCantGainLifeTurn == State.TurnNumber) return;
         // "Enchanted player can't gain life."
         if (State.Battlefield.Select(State.GetCard).Any(c => c.AttachedPlayer == player && c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.EnchantedPlayerCantGainLife) != 0)) return;
         if (State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && (c.Definition.PlayersCantGainLife || (c.Definition.OpponentsCantGainLife && c.Controller != player)))) return;

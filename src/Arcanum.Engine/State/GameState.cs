@@ -69,6 +69,9 @@ public sealed record UntilEndOfTurnEffect(CardId Card, int Version, int Power, i
     /// <summary>Ends when this card (id, version, in exile) is cast ("until this card is cast from exile").</summary>
     public (CardId Card, int Version)? UntilCastFromExile { get; init; }
 
+    /// <summary>Ends once this card (id, version) leaves exile ("for as long as the encoded card remains in exile", cipher).</summary>
+    public (CardId Card, int Version)? WhileExiled { get; init; }
+
     /// <summary>Ends when this permanent (id, version) leaves the battlefield ("for as long as this Saga remains").</summary>
     public (CardId Card, int Version)? WhileSource { get; init; }
 
@@ -195,6 +198,9 @@ public sealed record PlayableFromExile(CardId Card, int Version, PlayerId Player
     /// <summary>"A spell with mana value less than or equal to [quantity]" (evaluated for the source in <see cref="WhileControlling"/>, as cast).</summary>
     public Abilities.Quantity? MaxManaValue { get; init; }
 
+    /// <summary>"Until your next turn": the permission ends as this player's next turn begins.</summary>
+    public PlayerId? UntilTurnOf { get; init; }
+
     /// <summary>"When you play a card this way": the source and its ability that triggers then.</summary>
     public (CardId Source, Abilities.TriggeredAbility Ability)? WhenPlayed { get; init; }
 
@@ -271,6 +277,9 @@ public sealed record ParadigmTrigger(CardId Source, PlayerId Controller, Cards.C
 
 public sealed record DelayedTrigger(CardId Source, Abilities.TriggeredAbility Ability, PlayerId Controller, int Amount)
 {
+    /// <summary>"Your next first main phase": released only as a precombat main phase begins.</summary>
+    public bool FirstMainOnly { get; init; }
+
     /// <summary>Only at this player's upkeep ("your next upkeep").</summary>
     public PlayerId? OnlyAtUpkeepOf { get; init; }
 
@@ -370,6 +379,9 @@ public sealed partial class GameState
     /// <summary>"Until end of turn, whenever you cast a spell, copy it."</summary>
     public List<(PlayerId Player, int Turn)> CopyEachSpellThisTurn { get; } = new();
 
+    /// <summary>"The next instant or sorcery spell you cast this turn has storm" / "… has cascade": used up by the first matching spell.</summary>
+    public List<(PlayerId Player, int Turn, Abilities.ObjectFilter Spells, bool Cascade)> NextSpellGrants { get; } = new();
+
     /// <summary>"If a source you control would deal noncombat damage to a permanent or player this turn, it deals that much damage plus X instead."</summary>
     public List<(PlayerId Player, CardId Source, int Amount, int Turn)> NoncombatDamageBonusThisTurn { get; } = new();
 
@@ -423,6 +435,9 @@ public sealed partial class GameState
 
     /// <summary>"Until your next turn, your opponents can't cast spells from anywhere other than their hands": the restricted player and whose next turn ends it.</summary>
     public List<(PlayerId Restricted, PlayerId Until)> CastOnlyFromHand { get; } = new();
+
+    /// <summary>"Until your next turn, players can't play cards from their hand": one entry per such effect, the player whose next turn ends it.</summary>
+    public List<PlayerId> NoPlaysFromHandUntil { get; } = new();
 
     /// <summary>"Once during each of your turns, you may cast … from your graveyard": the permanents (as these objects) whose permission was used, by turn.</summary>
     public HashSet<(CardId Source, int Version, int Turn)> GraveyardCastsUsed { get; } = new();
@@ -490,6 +505,9 @@ public sealed partial class GameState
     /// <summary>Objects (card, version) that are exiled instead if they would be put into a graveyard ("if that spell would be put into a graveyard, exile it instead").</summary>
     public HashSet<(CardId Card, int Version)> ExileInsteadOfGraveyard { get; } = new();
 
+    /// <summary>"If [that spell] is countered this way, put that card onto the battlefield under your control instead of into its owner's graveyard."</summary>
+    public Dictionary<(CardId Card, int Version), PlayerId> BattlefieldInsteadOfGraveyard { get; } = new();
+
     /// <summary>Spells cast with "if that spell would be put into a graveyard, put it on the bottom of its owner's library instead".</summary>
     public HashSet<(CardId Card, int Version)> BottomInsteadOfGraveyard { get; } = new();
 
@@ -504,6 +522,9 @@ public sealed partial class GameState
 
     /// <summary>"Exile that spell instead of putting it into your graveyard as it resolves. If you do, it becomes plotted."</summary>
     public HashSet<(CardId Card, int Version)> PlotOnResolution { get; } = new();
+
+    /// <summary>"You may exile that spell instead of putting it into its owner's graveyard as it resolves": the permanent it's exiled with and who chooses.</summary>
+    public Dictionary<(CardId Card, int Version), (CardId Source, int SourceVersion, PlayerId Chooser)> ExileWithSourceOnResolution { get; } = new();
 
     /// <summary>Permanents exiled at end of combat ("exile the token at end of combat").</summary>
     public List<(CardId Card, int Version)> ExileAtEndOfCombat { get; } = new();
@@ -628,6 +649,8 @@ public sealed partial class GameState
 
     /// <summary>The turn during which damage can't be prevented.</summary>
     public int DamageCantBePreventedTurn { get; set; } = -1;
+    /// <summary>"Players can't gain life this turn": the turn it applies to.</summary>
+    public int PlayersCantGainLifeTurn { get; set; } = -1;
 
     /// <summary>"[Creature] attacks [player] this turn if able": the creature (card, version), the player and the turn.</summary>
     public List<(CardId Card, int Version, PlayerId Player, int Turn)> AttackPlayerRequirements { get; } = new();
@@ -711,6 +734,15 @@ public sealed partial class GameState
 
     public IEnumerable<Card> PermanentsControlledBy(PlayerId player) =>
         Battlefield.Select(GetCard).Where(c => c.Controller == player);
+
+    /// <summary>"During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments": <paramref name="player"/> is such an opponent now.</summary>
+    public bool OpponentLockedDuringActiveTurn(PlayerId player) =>
+        player != ActivePlayer && OpponentsOf(ActivePlayer).Contains(player)
+        && PermanentsControlledBy(ActivePlayer).Any(c => c.HasTextAbilities && (c.Definition.ExtraRules & global::Arcanum.Engine.Cards.ExtraRules.OpponentsCantCastOrActivateDuringYourTurn) != 0);
+
+    /// <summary><paramref name="player"/> can't activate this permanent's abilities now (an artifact, creature or enchantment, during the turn of a player who forbids it).</summary>
+    public bool ActivationLockedFor(Card source, PlayerId player) =>
+        source.Zone == Zone.Battlefield && (source.IsArtifact || source.IsCreature || source.Is(global::Arcanum.Engine.Cards.CardType.Enchantment)) && OpponentLockedDuringActiveTurn(player);
 
     /// <summary>Next living player after <paramref name="from"/> in turn order.</summary>
     public PlayerId NextLivingPlayer(PlayerId from)

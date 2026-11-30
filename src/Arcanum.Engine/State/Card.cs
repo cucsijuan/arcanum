@@ -157,6 +157,9 @@ public sealed class Card
     /// <summary>Times it attacked this turn.</summary>
     public int AttacksThisTurn { get; set; }
 
+    /// <summary>The players this creature has attacked this turn ("can't attack a player it has already attacked this turn").</summary>
+    public HashSet<PlayerId> PlayersAttackedThisTurn { get; } = new();
+
     /// <summary>The latest combat (<see cref="GameState.CombatSerial"/>) it attacked a player in, and that player.</summary>
     public (int Combat, Core.PlayerId Player)? LastPlayerAttacked { get; set; }
 
@@ -210,6 +213,9 @@ public sealed class Card
 
     /// <summary>As a spell, and kept as it becomes a permanent: how much of the mana spent to cast it was from artifact sources.</summary>
     public int ArtifactManaSpent { get; set; }
+
+    /// <summary>As a spell: how much of the mana spent to cast it was from Deserts.</summary>
+    public int DesertManaSpent { get; set; }
 
     /// <summary>The mana spent to cast it, by type: as a spell, and kept as it becomes a permanent ("if {W}{W} was spent to cast it").</summary>
     public IReadOnlyList<Mana.ManaType> SpentManaTypes { get; set; } = Array.Empty<Mana.ManaType>();
@@ -873,6 +879,9 @@ public sealed class Card
     /// <summary>Its sneak cost was paid: as a spell, and as the permanent it became, until it leaves the battlefield.</summary>
     public bool Sneaked { get; set; }
 
+    /// <summary>Cast for its own alternative cost (<see cref="Cards.CardDefinition.AlternativeCost"/>), for "if the {1}{B} cost was paid".</summary>
+    public bool CastWithAlternativeCost { get; set; }
+
     /// <summary>As a spell: the creatures tapped to pay for it with convoke (rule 702.51c), as the objects they were.</summary>
     public List<(CardId Card, int Version)> Convokers { get; set; } = new();
 
@@ -972,6 +981,7 @@ public sealed class Card
         AdditionalCostPaid = false;
         CastForetold = false;
         Sneaked = false;
+        CastWithAlternativeCost = false;
         TimesKicked = 0;
         SquadPaid = 0;
         Renowned = false;
@@ -998,6 +1008,7 @@ public sealed class Card
         TriggeredEver.Clear();
         ChosenName = null;
         AttacksThisTurn = 0;
+        PlayersAttackedThisTurn.Clear();
         HasDealtDamage = false;
         HasDealtCombatDamage = false;
         AsAdventure = false;
@@ -1017,6 +1028,7 @@ public sealed class Card
         DiscardedTurn = -1;
         ManaSpent = 0;
         ArtifactManaSpent = 0;
+        DesertManaSpent = 0;
         SpentManaTypes = Array.Empty<Mana.ManaType>();
         Bestowed = false;
         FormerHost = null;

@@ -22,6 +22,7 @@ public sealed partial class Game
         // 2ˣ, capped where it no longer fits (no library holds that many cards).
         QuantityKind.TwoToThe => q.Parts is [var exponent] && Eval(exponent, ctx) is var power and >= 0 ? power >= 30 ? 1 << 30 : 1 << power : 0,
         QuantityKind.AffectedHalfLifeRoundedDown => Math.Max(0, State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).Life) / 2,
+        QuantityKind.AffectedThirdLifeRoundedUp => (Math.Max(0, State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).Life) + 2) / 3,
         QuantityKind.AffectedHalfHandRoundedDown => State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).Hand.Count / 2,
         QuantityKind.AffectedHalfPermanentsRoundedDown => State.PermanentsControlledBy(ctx.AffectedPlayer ?? ctx.Controller).Count() / 2,
         QuantityKind.AffectedHalfHandRoundedUp => (State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).Hand.Count + 1) / 2,
@@ -171,7 +172,7 @@ public sealed partial class Game
             case AtYourNextMainPhase next:
                 State.AtYourNextMainPhase.Add(new DelayedTrigger(ctx.Source.Id, next.Ability, ctx.Controller, next.Amount is { } amount ? Eval(amount, ctx) : 0)
                 {
-                    SourceVersion = ExpectedSourceVersion(ctx), SourceTransforms = ctx.Source.TransformCount,
+                    SourceVersion = ExpectedSourceVersion(ctx), SourceTransforms = ctx.Source.TransformCount, FirstMainOnly = next.FirstMainOnly,
                 });
                 break;
             case WhenDealsCombatDamageThisCombat whenDamage:
@@ -396,9 +397,9 @@ public sealed partial class Game
     }
 
     /// <summary>"At the beginning of your next main phase": the delayed abilities of the player whose main phase begins.</summary>
-    private void ReleaseAtYourNextMainPhase(PlayerId active)
+    private void ReleaseAtYourNextMainPhase(PlayerId active, bool precombat)
     {
-        foreach (var delayed in State.AtYourNextMainPhase.Where(d => d.Controller == active).ToList())
+        foreach (var delayed in State.AtYourNextMainPhase.Where(d => d.Controller == active && (precombat || !d.FirstMainOnly)).ToList())
         {
             State.AtYourNextMainPhase.Remove(delayed);
             _pendingTriggers.Add(new PendingTrigger(delayed.Source, delayed.Ability, delayed.Controller, new TriggerInfo(Amount: delayed.Amount))

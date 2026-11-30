@@ -175,7 +175,7 @@ public sealed partial class Game
     /// Protection (rule 702.16): from everything, or from a color of <paramref name="source"/> (a source that left the
     /// battlefield has the colors it last had there).
     /// </summary>
-    internal static bool ProtectedFrom(Card card, Card? source)
+    internal bool ProtectedFrom(Card card, Card? source)
     {
         if (card.Has(Keyword.ProtectionFromEverything)) return true;
         if (source is null) return false;
@@ -186,6 +186,9 @@ public sealed partial class Game
         // Protection from a creature type ("from Demons and from Dragons"): sources with that subtype, as they last existed.
         if (card.HasTextAbilities && card.Definition.ProtectionFromSubtypes.Any(t =>
                 source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lks ? lks.HasSubtype(t) : source.HasSubtype(t))) return true;
+        // "Protection from mana value 3 or greater": a spell's X counts on the stack (rule 202.3e).
+        if (card.HasTextAbilities && card.Definition.ProtectionFromManaValueAtLeast is { } leastValue
+            && (source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lkm ? lkm.ManaValue : ManaValueOf(source)) >= leastValue) return true;
         var colors = source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lki ? lki.Colors : source.Colors;
         if (colors.Count >= 2 && card.Has(Keyword.ProtectionFromMulticolored)) return true;
         if (card.AuraColorProtections.Any(p => p.Aura != source.Id && colors.Contains(p.Color))) return true;
@@ -247,7 +250,7 @@ public sealed partial class Game
     /// <param name="affordable">For a single-target spell or ability whose cost depends on its target: the targets it can still be paid with.</param>
     private async Task<IReadOnlyList<ChosenTarget>?> ChooseTargetsAsync(
         PlayerId player, AbilityDefinition? ability, CardId source, string text, bool canCancel, Func<Target, bool>? affordable = null,
-        int? maxCount = null, int? exactCount = null)
+        int? maxCount = null, int? exactCount = null, PlayerId? chooser = null)
     {
         if (ability is null || ability.Targets.Count == 0) return Array.Empty<ChosenTarget>();
         var legal = ability.Targets.Select(spec => (IReadOnlyList<Target>)LegalTargets(spec, player, source)
@@ -262,7 +265,9 @@ public sealed partial class Game
                 : (index, candidate, before) => TargetAllowed(ability, index, candidate, before),
         };
 
-        var chosen = await ControllerOf(player).ChooseTargetsAsync(ViewFor(player), request);
+        // "Of that player's choice": another player picks among the targets legal for the ability's controller.
+        var picker = chooser ?? player;
+        var chosen = await ControllerOf(picker).ChooseTargetsAsync(ViewFor(picker), request);
         if (chosen is null)
         {
             Require(canCancel, "These targets must be chosen.");

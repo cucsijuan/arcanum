@@ -52,8 +52,8 @@ public sealed partial class Game
     /// <summary>The subject names players (a chosen player, "each opponent"), not objects.</summary>
     private static bool IsPlayerSubject(Subject subject) =>
         subject.Kind is SubjectKind.You or SubjectKind.TriggeredController or SubjectKind.EachOpponent or SubjectKind.EachPlayer or SubjectKind.Target
-            or SubjectKind.TriggeredPlayer or SubjectKind.OtherOpponents or SubjectKind.AttackedBySource or SubjectKind.AttackedByTriggered
-            or SubjectKind.SourceOwner or SubjectKind.PlayersOtherThanSourceOwner;
+            or SubjectKind.TriggeredPlayer or SubjectKind.OtherOpponents or SubjectKind.TriggeredControllerOpponents or SubjectKind.TriggeredOwner or SubjectKind.AttackedBySource or SubjectKind.AttackedByTriggered
+            or SubjectKind.SourceOwner or SubjectKind.PlayersOtherThanSourceOwner or SubjectKind.PlayersOtherThanTargetController;
 
     private void PutCounters(Card card, CounterKind kind, int count, PlayerId? placedBy = null)
     {

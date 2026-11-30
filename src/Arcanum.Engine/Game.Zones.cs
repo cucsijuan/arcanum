@@ -40,6 +40,10 @@ public sealed partial class Game
         Finality,
         /// <summary>An opponent's "if a card would be put into an opponent's graveyard from anywhere, exile it instead" (<see cref="ZoneReplacement.By"/>; linked to it with <see cref="Cards.ExtraRules.OpponentsCardsExiledWithThis"/>).</summary>
         ExiledInsteadOfOpponentsGraveyard,
+        /// <summary>Madness (rule 702.35a): a discarded card with madness is exiled instead of put into its owner's graveyard.</summary>
+        Madness,
+        /// <summary>A countered spell put onto the battlefield under the countering spell's controller's control instead of into its owner's graveyard.</summary>
+        BattlefieldInsteadOfGraveyard,
     }
 
     /// <summary>One replacement effect that would modify where a card goes (rule 614.1a).</summary>
@@ -66,7 +70,7 @@ public sealed partial class Game
     /// <paramref name="discardedByOpponent"/>: the move is a discard that a spell or ability an opponent of the card's owner controls caused.
     /// </summary>
     private List<ZoneReplacement> ZoneReplacements(Card card, Zone from, Zone to, IReadOnlyList<ZoneReplacement> applied, bool discardedByOpponent = false,
-        bool transformed = false, PlayerId? enteringController = null)
+        bool transformed = false, PlayerId? enteringController = null, bool discarded = false)
     {
         var list = new List<ZoneReplacement>();
         if (from == Zone.Battlefield && to != Zone.Exile && State.ExileIfLeaves.Contains((card.Id, card.Version))) list.Add(new(ZoneReplacementKind.ExileIfLeaves));
@@ -79,6 +83,7 @@ public sealed partial class Game
                 list.Add(new(ZoneReplacementKind.ExileInsteadOfDying));
             if (from == Zone.Battlefield && card.CounterCount(Abilities.CounterKind.Finality) > 0) list.Add(new(ZoneReplacementKind.Finality));
             if ((card.Replaces & Cards.Replacements.ShuffleIntoLibraryInsteadOfGraveyard) != 0) list.Add(new(ZoneReplacementKind.ShuffleIntoLibrary));
+            if (discarded && from == Zone.Hand && card.Definition.Madness is not null && card.HasTextAbilities) list.Add(new(ZoneReplacementKind.Madness));
             if (discardedByOpponent && from == Zone.Hand && card.Definition.OntoBattlefieldIfOpponentMakesYouDiscard)
                 list.Add(new(ZoneReplacementKind.OntoBattlefieldInsteadOfDiscard));
             if (from == Zone.Battlefield && card.IsCreature)
@@ -87,6 +92,7 @@ public sealed partial class Game
                         || (!card.Definition.IsToken && (c.Replaces & (Cards.Replacements.OpponentsNontokenCreaturesExiledInsteadOfDying | Cards.Replacements.OpponentsNontokenCreaturesExiledGainTwoLife)) != 0)))
                     .Select(c => new ZoneReplacement(ZoneReplacementKind.ExiledByOpponentsPermanent, c)));
             if (State.ExileInsteadOfGraveyard.Contains((card.Id, card.Version))) list.Add(new(ZoneReplacementKind.ExileInsteadOfGraveyard));
+            if (State.BattlefieldInsteadOfGraveyard.ContainsKey((card.Id, card.Version))) list.Add(new(ZoneReplacementKind.BattlefieldInsteadOfGraveyard));
             if (State.BottomInsteadOfGraveyard.Contains((card.Id, card.Version))) list.Add(new(ZoneReplacementKind.BottomInsteadOfGraveyard));
             // A card (not a token or a copy of a spell) going to the graveyard of an opponent of that permanent's controller.
             if (!card.Definition.IsToken)
@@ -125,7 +131,7 @@ public sealed partial class Game
     {
         ZoneReplacementKind.ShuffleIntoLibrary or ZoneReplacementKind.BottomInsteadOfGraveyard => Zone.Library,
         ZoneReplacementKind.CommandZone => Zone.Command,
-        ZoneReplacementKind.OntoBattlefieldInsteadOfDiscard => Zone.Battlefield,
+        ZoneReplacementKind.OntoBattlefieldInsteadOfDiscard or ZoneReplacementKind.BattlefieldInsteadOfGraveyard => Zone.Battlefield,
         _ => Zone.Exile,
     };
 
@@ -146,6 +152,8 @@ public sealed partial class Game
         ZoneReplacementKind.ExileInsteadOfDying => $"Exile it ({card.Name} would die)",
         ZoneReplacementKind.Finality => $"Exile it ({card.Name} has a finality counter)",
         ZoneReplacementKind.ExiledInsteadOfOpponentsGraveyard => $"Exile it ({replacement.By!.Name}, {State.GetPlayer(replacement.By.Controller).Name})",
+        ZoneReplacementKind.Madness => $"Exile it (madness: {card.Name} may then be cast for {card.Definition.Madness})",
+        ZoneReplacementKind.BattlefieldInsteadOfGraveyard => "Put it onto the battlefield (the spell that countered it)",
         _ => "Put it into the command zone",
     };
 
@@ -156,14 +164,14 @@ public sealed partial class Game
     /// Without <paramref name="canAsk"/> the move must need no choice; it then completes synchronously.
     /// </summary>
     private async Task<MovePlan> PlanMoveAsync(Card card, Zone to, bool canAsk = true, bool discardedByOpponent = false, bool transformed = false,
-        PlayerId? enteringController = null)
+        PlayerId? enteringController = null, bool discarded = false)
     {
         var from = card.Zone;
         var chooser = from is Zone.Battlefield or Zone.Stack ? card.Controller : card.Owner;
         var applied = new List<ZoneReplacement>();
         var declined = new List<ZoneReplacement>();
         bool shuffle = false;
-        while (ZoneReplacements(card, from, to, applied.Concat(declined).ToList(), discardedByOpponent, transformed, enteringController) is { Count: > 0 } options)
+        while (ZoneReplacements(card, from, to, applied.Concat(declined).ToList(), discardedByOpponent, transformed, enteringController, discarded) is { Count: > 0 } options)
         {
             ZoneReplacement? pick = options[0];
             if (options.Count > 1 || options[0].Optional)
@@ -262,6 +270,8 @@ public sealed partial class Game
             var newController = controller ?? card.Owner;
             // "You may have this creature enter as a copy of …": chosen as it enters, so it enters with the copy's characteristics.
             if (await ChooseCopyAsync(card, newController, transformed) is { } copied) _pendingCopies[(id, card.Version)] = copied;
+            if (_pendingCopyCounters.Remove((id, card.Version), out int copyCounters))
+                withCounters = (withCounters ?? Array.Empty<(Abilities.CounterKind, int)>()).Append((Abilities.CounterKind.PlusOnePlusOne, copyCounters)).ToList();
             // Read ahead (702.155): as the Saga enters, its controller chooses the chapter it starts on.
             if (EnteringFace(card, transformed) is { ReadAhead: true, FinalChapter: > 1 and var lastChapter })
             {
@@ -382,6 +392,9 @@ public sealed partial class Game
     /// <summary>The card each pending copy copies, when entering as that copy triggers "when you do, exile that card".</summary>
     private readonly Dictionary<(CardId Card, int Version), (CardId Original, int Version)> _pendingCopyOrigins = new();
 
+    /// <summary>The additional +1/+1 counters a card entering as a copy enters with ("equal to the power of the other card").</summary>
+    private readonly Dictionary<(CardId Card, int Version), int> _pendingCopyCounters = new();
+
     private static readonly Abilities.TriggeredAbility CopyExileOriginalTrigger = new()
     {
         Trigger = Abilities.TriggerEvent.Reflexive,
@@ -419,12 +432,39 @@ public sealed partial class Game
         if (EnteringFace(card, transformed).EntersAsCopyOf is not { } filter) return null;
         var candidates = CopyCandidates(card, filter, controller);
         if (candidates.Count == 0) return null;
-        var chosen = await ControllerOf(controller).ChooseCardsAsync(ViewFor(controller), new Players.CardChoiceRequest(
-            $"{card.Name}: choose what to enter as a copy of (or none)", card.Id,
-            candidates.Select(c => ViewBuilder.Card(State, c.Id, controller)).ToList(), 0, 1, Players.CardChoicePurpose.ToBattlefield));
-        Require(chosen.Count <= 1 && chosen.All(c => candidates.Any(x => x.Id == c)), "Choose one of them, or none.");
-        if (chosen.Count == 0) return null;
-        var original = State.GetCard(chosen[0]);
+        Card original;
+        if (EnteringFace(card, transformed).EntersAsCopyExilingTwo)
+        {
+            // "You may exile two creature cards from graveyards. If you do, it enters as a copy of one of those cards with a number of
+            // additional +1/+1 counters on it equal to the power of the other card."
+            if (candidates.Count < 2) return null;
+            var pair = await ControllerOf(controller).ChooseCardsAsync(ViewFor(controller), new Players.CardChoiceRequest(
+                $"{card.Name}: you may exile two cards from graveyards (or none)", card.Id,
+                candidates.Select(c => ViewBuilder.Card(State, c.Id, controller)).ToList(), 0, 2, Players.CardChoicePurpose.Keep));
+            Require(pair.Count is 0 or 2 && pair.Distinct().Count() == pair.Count && pair.All(c => candidates.Any(x => x.Id == c)), "Choose two of them, or none.");
+            if (pair.Count == 0) return null;
+            var copiedPick = await ControllerOf(controller).ChooseCardsAsync(ViewFor(controller), new Players.CardChoiceRequest(
+                $"{card.Name}: choose the card to enter as a copy of (the other's power is its number of +1/+1 counters)", card.Id,
+                pair.Select(c => ViewBuilder.Card(State, c, controller)).ToList(), 1, 1, Players.CardChoicePurpose.ToBattlefield));
+            Require(copiedPick.Count == 1 && pair.Contains(copiedPick[0]), "Choose one of the two.");
+            original = State.GetCard(copiedPick[0]);
+            var other = State.GetCard(pair.First(c => c != copiedPick[0]));
+            int otherPower = other.Power;
+            BeginSimultaneous();
+            foreach (var id in pair) await MoveCardAsync(id, Zone.Exile);
+            EndSimultaneous();
+            if (original.Zone != Zone.Exile || other.Zone != Zone.Exile) return null; // "if you do"
+            if (otherPower > 0) _pendingCopyCounters[(card.Id, card.Version)] = otherPower;
+        }
+        else
+        {
+            var chosen = await ControllerOf(controller).ChooseCardsAsync(ViewFor(controller), new Players.CardChoiceRequest(
+                $"{card.Name}: choose what to enter as a copy of (or none)", card.Id,
+                candidates.Select(c => ViewBuilder.Card(State, c.Id, controller)).ToList(), 0, 1, Players.CardChoicePurpose.ToBattlefield));
+            Require(chosen.Count <= 1 && chosen.All(c => candidates.Any(x => x.Id == c)), "Choose one of them, or none.");
+            if (chosen.Count == 0) return null;
+            original = State.GetCard(chosen[0]);
+        }
         Emit(new ChoiceMade(card.Id, $"a copy of {original.Name}"));
         // The copiable values are the original's own (with any copy effect on it), not counters or other effects (rule 707.2);
         // being a card (or a token) stays the copy's own.
@@ -506,6 +546,7 @@ public sealed partial class Game
         foreach (var applied in plan.Applied)
         {
             if (applied.Kind == ZoneReplacementKind.ExileInsteadOfGraveyard) State.ExileInsteadOfGraveyard.Remove((id, card.Version));
+            if (applied.Kind == ZoneReplacementKind.BattlefieldInsteadOfGraveyard && State.BattlefieldInsteadOfGraveyard.Remove((id, card.Version), out var taker)) controller = taker;
             if (applied.Kind == ZoneReplacementKind.BottomInsteadOfGraveyard)
             {
                 State.BottomInsteadOfGraveyard.Remove((id, card.Version));

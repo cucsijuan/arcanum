@@ -72,6 +72,7 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("addManaOneColor", out var amo1)) return new AddManaOfOneColor(ParseQuantity(amo1), e.TryGetProperty("optional", out var amop) && amop.GetBoolean())
             {
                 OnlyFor = e.TryGetProperty("onlyFor", out var amof) ? CardScriptParser.ParseFilter(amof, ControllerFilter.Any) : null,
+                AbilitiesToo = e.TryGetProperty("abilitiesToo", out var amat) && amat.GetBoolean(),
             };
         if (e.TryGetProperty("rollDie", out var rd)) return new RollDie(rd.GetInt32());
         if (e.TryGetProperty("exileUntilLesserCastFree", out var eul))

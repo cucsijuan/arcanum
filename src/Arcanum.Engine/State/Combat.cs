@@ -26,6 +26,9 @@ public sealed class AttackInfo
     /// <summary>Blockers in damage assignment order.</summary>
     public List<CardId> Blockers { get; } = new();
 
+    /// <summary>Every creature that blocked it this combat, also those that have since left combat ("creatures that were blocked by that creature this combat").</summary>
+    public HashSet<CardId> BlockedBy { get; } = new();
+
     /// <summary>Stays true even if every blocker later leaves combat (rule 509.1h).</summary>
     public bool IsBlocked { get; set; }
 }

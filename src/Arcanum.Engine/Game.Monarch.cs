@@ -161,5 +161,6 @@ public sealed partial class Game
     /// <summary>Whether <paramref name="attacker"/> may attack <paramref name="defender"/> this combat (restrictions only).</summary>
     private bool AttackForbidden(Card attacker, PlayerId defender) =>
         State.CantAttackThisCombat.Any(r => r.Attacker == attacker.Controller && r.Protected == defender && r.Turn == State.TurnNumber && (r.Combat == State.CombatsThisTurn || r.Combat == -1))
-        || attacker.CantAttackPlayers.Contains(defender) || (attacker.CantAttackOwner && attacker.Owner == defender);
+        || attacker.CantAttackPlayers.Contains(defender) || (attacker.CantAttackOwner && attacker.Owner == defender)
+        || (attacker.HasTextAbilities && attacker.Definition.CantAttackPlayerAttackedThisTurn && attacker.PlayersAttackedThisTurn.Contains(defender));
 }

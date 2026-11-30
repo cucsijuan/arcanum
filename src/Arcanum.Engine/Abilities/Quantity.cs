@@ -420,6 +420,22 @@ public enum QuantityKind
     TargetPlayersNotDiscarding,
     /// <summary>"The number of times you chose a mode for that spell": the triggering spell.</summary>
     TriggeredSpellModeChoices,
+    /// <summary>"A third of their life, rounded up": the affected player's (else your) life divided by three, rounded up.</summary>
+    AffectedThirdLifeRoundedUp,
+    /// <summary>"Create that many …": the cards an earlier part of this effect put onto the battlefield.</summary>
+    EnteredThisWay,
+    /// <summary>"The greatest number of cards a player discarded this way".</summary>
+    GreatestDiscardedByAPlayerThisWay,
+    /// <summary>"The number of card types among cards in your opponents' graveyards".</summary>
+    CardTypesInOpponentsGraveyards,
+    /// <summary>"For each mana from a Desert spent to cast this spell".</summary>
+    DesertManaSpentOnSource,
+    /// <summary>"For each different mana value among instant and sorcery cards in your graveyard".</summary>
+    DistinctManaValuesInYourGraveyard,
+    /// <summary>"The number of card types among other nonland permanents you control" (<see cref="Quantity.Filter"/>).</summary>
+    CardTypesAmongPermanents,
+    /// <summary>"Creatures with different powers": the number of different powers among matching permanents you control.</summary>
+    DistinctPowers,
 }
 
 /// <summary>
@@ -452,6 +468,9 @@ public sealed record Quantity(int Value, QuantityKind Kind = QuantityKind.Fixed,
 
     /// <summary>With <see cref="QuantityKind.PermanentCount"/>: permanents controlled by the controller of the permanent the source is attached to.</summary>
     public bool ControlledByAttachedController { get; init; }
+
+    /// <summary>Count permanents the defending player controls ("the number of artifacts they control", of a creature that attacks).</summary>
+    public bool ControlledByDefendingPlayer { get; init; }
 
     /// <summary>For <see cref="QuantityKind.OpponentsWithMore"/>: what is compared ("life", "creatures", "lands", "cards").</summary>
     public string? Measure { get; init; }

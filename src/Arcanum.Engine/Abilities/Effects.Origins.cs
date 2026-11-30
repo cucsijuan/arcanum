@@ -65,6 +65,12 @@ public sealed record NameThenExileFromAllZones(Subject Whose, ObjectFilter NameF
     /// </summary>
     public bool FromTargetPermanent { get; init; }
 
+    /// <summary>
+    /// "Choose target card in a graveyard … Search its owner's graveyard, hand, and library for any number of cards with the same name as that
+    /// card and exile them. Then that player shuffles." The target itself is one of the cards found (no draw).
+    /// </summary>
+    public bool FromTargetGraveyardCard { get; init; }
+
     /// <summary>"Up to four cards with that name": the most that may be exiled (all of them when null).</summary>
     public int? MaxCount { get; init; }
 }

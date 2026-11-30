@@ -31,6 +31,9 @@ public sealed record ManaUnit(ManaType Type, Core.CardId Source, Abilities.Objec
 
     /// <summary>Produced by an artifact source ("for each mana from an artifact source spent to cast it"), otherwise plain mana.</summary>
     public bool FromArtifact { get; init; }
+
+    /// <summary>Produced by a Desert ("for each mana from a Desert spent to cast this spell").</summary>
+    public bool FromDesert { get; init; }
 }
 
 public sealed class ManaPool

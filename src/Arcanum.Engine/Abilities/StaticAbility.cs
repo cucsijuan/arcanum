@@ -90,6 +90,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     public IReadOnlyList<Mana.ManaType>? GrantsMana { get; init; }
     public int GrantsManaAmount { get; init; } = 1;
 
+    /// <summary>The granted mana ability also sacrifices the permanent as part of its cost ("{T}, Sacrifice this creature: Add …").</summary>
+    public bool GrantsManaSacrifice { get; init; }
+
     /// <summary>The granted mana's spending restriction ("Spend this mana only to cast a creature spell").</summary>
     public ObjectFilter? GrantsManaOnlyFor { get; init; }
 
@@ -222,4 +225,7 @@ public sealed record ExileSpell(Subject What) : Effect
 {
     /// <summary>"It becomes plotted" (its owner may cast it as a sorcery on a later turn without paying its mana cost).</summary>
     public bool Plot { get; init; }
+
+    /// <summary>"Exile target spell" for a later "the exiled card" / "a card exiled with it": linked to the source.</summary>
+    public bool Linked { get; init; }
 }

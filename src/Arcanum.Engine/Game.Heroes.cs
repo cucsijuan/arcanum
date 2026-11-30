@@ -318,7 +318,7 @@ public sealed partial class Game
                 Require(i >= 0 && i < 5, "Choose a color.");
                 for (int k = 0; k < n; k++)
                 {
-                    if (am.OnlyFor is { } only) State.GetPlayer(ctx.Controller).ManaPool.AddSpecial(new ManaUnit(colors[i], ctx.Source.Id, only, false, ManaRider.None) { FromArtifact = ctx.Source.IsArtifact });
+                    if (am.OnlyFor is { } only) State.GetPlayer(ctx.Controller).ManaPool.AddSpecial(new ManaUnit(colors[i], ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
                     else AddPoolMana(State.GetPlayer(ctx.Controller), colors[i], ctx.Source);
                     Emit(new ManaAdded(ctx.Controller, colors[i], ctx.Source.Id));
                 }
@@ -653,7 +653,27 @@ public sealed partial class Game
         int extra = Instances(source.Controller, Replacements.ExtraTriggersFromPermanentsEntering);
         if (entering.Controller == source.Controller && (entering.Is(CardType.Land) || entering.HasSubtype("Bird")))
             extra += Instances(source.Controller, Replacements.ExtraTriggersFromLandsAndBirdsEntering);
+        // "If a land entering causes ...": any land, whoever controls it.
+        if (entering.Is(CardType.Land)) extra += RuleInstances(source.Controller, ExtraRules.ExtraTriggersFromLandsEntering);
         return extra;
+    }
+
+    /// <summary>How many permanents the player controls have the rule (each one adds its effect, e.g. one more trigger).</summary>
+    private int RuleInstances(PlayerId player, ExtraRules rule) =>
+        State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && (c.Definition.ExtraRules & rule) != 0);
+
+    /// <summary>The creature whose combat damage to a player the triggers being queued are about (null otherwise).</summary>
+    private Card? _combatDamagerToPlayer;
+
+    /// <summary>
+    /// "If a creature you control dealing combat damage to a player causes a triggered ability of a permanent you control to trigger, that
+    /// ability triggers an additional time": a permanent's ability triggered by that damage, when its controller controlled the creature.
+    /// </summary>
+    private int ExtraTriggersFromCombatDamageToPlayer(Card source)
+    {
+        if (_combatDamagerToPlayer is not { } dealer || source.Zone != Zone.Battlefield) return 0;
+        var dealerController = dealer.Zone == Zone.Battlefield ? dealer.Controller : dealer.LastKnownInfo?.Controller ?? dealer.Controller;
+        return dealerController == source.Controller ? RuleInstances(source.Controller, ExtraRules.ExtraTriggersFromCombatDamageToPlayer) : 0;
     }
 
     /// <summary>"You have protection from each of your opponents": nothing they control can target or damage that player (rule 702.16j).</summary>

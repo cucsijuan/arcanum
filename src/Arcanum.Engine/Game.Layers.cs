@@ -64,6 +64,7 @@ public sealed partial class Game
         if (filter.TwoOrMoreCardTypes && System.Numerics.BitOperations.PopCount((uint)(obj.Types & ~CardType.Kindred)) + (obj.Is(CardType.Kindred) ? 1 : 0) < 2) return false;
         if (filter.ManaValueParityChosen && (source?.ChosenParity is not { } mvParity || (obj.ManaValue % 2 == 0 ? "even" : "odd") != mvParity)) return false;
         if (filter.PowerParityChosen && (source?.ChosenParity is not { } powerParity || (obj.Power % 2 == 0 ? "even" : "odd") != powerParity)) return false;
+        if (filter.NotNamedLikeSource && source is not null && HasName(obj, source.Name)) return false;
         if (filter.NotNamedLikeYourRooms)
         {
             var names = obj.PrintedDefinition.SplitHalves?.Select(h => h.Name).ToList() ?? new List<string> { obj.Name };
@@ -229,6 +230,16 @@ public sealed partial class Game
         if (everythingColors.Count > 0 || _everythingColored)
             foreach (var card in State.Cards.Values) card.AddedColors = everythingColors.Count > 0 ? everythingColors : null;
         _everythingColored = everythingColors.Count > 0;
+        // "Land cards you own that aren't on the battlefield are Deserts in addition to their other types."
+        var desertOwners = State.Battlefield.Select(State.GetCard)
+            .Where(c => c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.YourLandCardsOffBattlefieldAreDeserts) != 0).Select(c => c.Controller).ToHashSet();
+        if (desertOwners.Count > 0 || _offBattlefieldDeserts)
+            foreach (var card in State.Cards.Values.Where(c => c.Zone != Zone.Battlefield))
+            {
+                if (desertOwners.Contains(card.Owner) && card.Is(CardType.Land)) card.GrantedSubtypes.Add("Desert");
+                else card.GrantedSubtypes.Remove("Desert");
+            }
+        _offBattlefieldDeserts = desertOwners.Count > 0;
         var battlefield = State.Battlefield.Select(State.GetCard).ToList();
         var sources = battlefield.Concat(State.Emblems.Select(State.GetCard)).ToList();
         // Cards whose static abilities work from their owner's graveyard ("as long as this card is in your graveyard").
@@ -240,6 +251,7 @@ public sealed partial class Game
         bool SourceGone(CardId id, int version) => State.GetCard(id) is var s && (s.Version != version || s.Zone != Zone.Battlefield);
         State.LastingEffects.RemoveAll(e => State.GetCard(e.Card) is var c && (c.Version != e.Version || c.Zone != Zone.Battlefield
                                                                               || (e.WhileCounter is { } kind && c.CounterCount(kind) == 0))
+                                            || (e.WhileExiled is { } we && State.GetCard(we.Card) is var encoded && (encoded.Version != we.Version || encoded.Zone != Zone.Exile))
                                             || (e.WhileSource is { } ws && (SourceGone(ws.Card, ws.Version)
                                                 || (e.WhileControlledBy is { } holder && State.GetCard(ws.Card).Controller != holder))));
         // "For as long as this Equipment remains attached to it": ends once either leaves or the Equipment is attached elsewhere.
@@ -971,7 +983,7 @@ public sealed partial class Game
                 if (ability.CantActivateAbilities) card.AbilitiesCantBeActivated = true;
                 if (ability.CantBeSacrificed) card.StaticCantBeSacrificed = true;
                 if (ability.GrantsAbilities is { } granted) card.GrantedAbilities.AddRange(granted.Select(g => g with { GrantedBy = source.Id }));
-                if (ability.GrantsMana is { } mana) card.GrantedManaOptions.Add(new ManaOption(mana, ability.GrantsManaAmount, ability.GrantsManaOnlyFor));
+                if (ability.GrantsMana is { } mana) card.GrantedManaOptions.Add(new ManaOption(mana, ability.GrantsManaAmount, ability.GrantsManaOnlyFor) { SacrificeSelf = ability.GrantsManaSacrifice });
                 if (ability.GrantsDyingTriggerBonus) card.DyingTriggerBonus++;
                 if (ability.GrantsWard is { } ward) card.GrantedWards.Add(ward);
                 if (ability.GrantsWardLife > 0) card.GrantedWardLives.Add(ability.GrantsWardLife);
