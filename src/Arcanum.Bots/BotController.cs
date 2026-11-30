@@ -115,6 +115,7 @@ public sealed partial class BotController : IPlayerController
         if (request.Suggested is { } suggested) return Task.FromResult(suggested);
         if (request.Kind == OptionKind.CardName) return Task.FromResult(ChooseCardName(view, request));
         if (request.Kind == OptionKind.Other && CostChoice(view, request) is { } way) return Task.FromResult(way);
+        if (TapOrUntapChoice(view, request) is { } tapOrNot) return Task.FromResult(tapOrNot);
         // A card type to have protection from: creatures are what attacks and blocks.
         if (request.Prompt.Contains("card type", StringComparison.OrdinalIgnoreCase)
             && request.Options.ToList().FindIndex(o => o.Equals("Creature", StringComparison.OrdinalIgnoreCase)) is var creature and >= 0)
@@ -489,6 +490,7 @@ public sealed partial class BotController : IPlayerController
             var card = view.FindCard(cast.Card);
             if (rules is null || card is null) continue;
             var cost = CastCost(view, cast);
+            int spent = ManaValue(cost);
             double score = 0;
             if (rules is { Spell: { } lifeSpell, PayXLife: true })
             {
@@ -508,11 +510,18 @@ public sealed partial class BotController : IPlayerController
             }
             else if (mainPhase && rules.Types.IsPermanent())
             {
-                score = 1 + ManaValue(cost) + (rules.Is(CardType.Creature) ? 1 : 0);
-                if (rules.EnchantTarget is not null) score = AuraScore(view, rules, ManaValue(cost));
+                // A creature that enters with X counters waits for a big X, and is cast with all the mana it can get.
+                if (rules.EntersWithXCounters && cost?.Contains("{X}") == true)
+                {
+                    int x = AffordableX(view, cost);
+                    if (x < SmallestXWorthIt(view, cost)) continue;
+                    spent += (x - 1) * XCount(cost);
+                }
+                score = 1 + spent + (rules.Is(CardType.Creature) ? 1 : 0);
+                if (rules.EnchantTarget is not null) score = AuraScore(view, rules, spent);
             }
             if (score > 0) score += PlanBonus(view, rules, mainPhase);
-            if (score > 0.5) scored.Add((cast, score, ManaValue(cost)));
+            if (score > 0.5) scored.Add((cast, score, spent));
             if (score > bestScore) { bestScore = score; best = cast; }
         }
         if (Uses(PlanParts.Curve) && mainPhase && scored.Count > 1) return BestUseOfMana(view, scored) ?? best;
@@ -876,7 +885,8 @@ public sealed partial class BotController : IPlayerController
                 continue;
             }
             Target pick;
-            if (ability is not null && TargetIsHarmed(ability, specIndex(i)))
+            if (ability is not null && TapOrUntap(ability, specIndex(i)) is not null) pick = TapOrUntapTarget(view, real);
+            else if (ability is not null && TargetIsHarmed(ability, specIndex(i)))
             {
                 // What a combat trick was cast for, else the best opposing target, else any opposing one. With only our own
                 // things to aim it at, a spell being cast is called off; anything else hits the one we'd miss least (a "you may"

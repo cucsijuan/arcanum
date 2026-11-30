@@ -83,7 +83,8 @@ public sealed partial class BotController
     {
         if (!Slips()) return planned;
         var others = legal.OfType<CastSpell>()
-            .Where(c => c != planned && SpellRules(view, c) is { Spell: null } rules && rules.Types.IsPermanent() && rules.EnchantTarget is null)
+            .Where(c => c != planned && SpellRules(view, c) is { Spell: null } rules && rules.Types.IsPermanent() && rules.EnchantTarget is null
+                        && !(rules.EntersWithXCounters && CastCost(view, c) is { } cost && cost.Contains("{X}") && AffordableX(view, cost) == 0))
             .ToList();
         // A newcomer (half the time) or a casual player (a quarter) may also hold the card for later: the rest of this main phase goes by.
         if (_level <= BotLevel.Casual && (others.Count == 0 || _slips.Next(_level == BotLevel.Newcomer ? 2 : 4) == 0)) return PassPriority.Instance;
