@@ -98,12 +98,16 @@ public sealed partial class BotController : IPlayerController
         if (view.Viewer != _me) return For(view).ChooseModesAsync(view, request);
         var rules = Rules(view, request.Source) ?? _definitions(request.Source);
         var ability = rules?.Spell?.Modes is not null ? rules.Spell : rules?.Abilities.FirstOrDefault(a => a.Modes is not null);
+        var scores = request.Possible.ToDictionary(i => i, i => ability?.Modes is { } modes ? SpellScore(view, modes[i].AsAbility()) : 1);
         var ranked = request.Possible
             .Where(i => !request.Modes[i].Contains("lose the game", StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(i => ability?.Modes is { } modes ? SpellScore(view, modes[i].AsAbility()) : 0)
+            .OrderByDescending(i => scores[i])
             .ToList();
         if (ranked.Count < request.Min) ranked = request.Possible.ToList();
-        var chosen = ranked.Take(Math.Max(request.Min, Math.Min(request.Max, ranked.Count))).OrderBy(i => i).ToList();
+        // The modes it must choose, then the optional ones only when they do something for it ("one or both" with
+        // nothing worth the second mode is cast with one).
+        int count = Math.Max(request.Min, Math.Min(request.Max, ranked.Count(i => scores[i] > 0)));
+        var chosen = ranked.Take(Math.Min(count, ranked.Count)).OrderBy(i => i).ToList();
         _lastModes[request.Source] = chosen;
         return Task.FromResult<IReadOnlyList<int>?>(chosen);
     }
@@ -868,12 +872,14 @@ public sealed partial class BotController : IPlayerController
             if (extra && !request.CanAddMore(i)) break;
             var allowed = request.LegalAt(i).Where(t => request.IsAllowed(i, t, chosen)).ToList();
             var real = allowed.Where(t => !t.IsNone).ToList();
+            // A modal spell's target is judged by the effects of the mode it belongs to.
+            var (part, at) = ModePart(ability, specIndex(i));
             if (extra)
             {
                 // Helpful "any number" effects take everything useful; harmful ones spread over a few of the best targets.
-                bool harmful = ability is not null && TargetIsHarmed(ability, specIndex(i));
+                bool harmful = part is not null && TargetIsHarmed(part, at);
                 if (real.Count == 0 || (harmful && chosen.Count >= 3)) break;
-                var next = harmful ? BestHarmTarget(view, ability!, specIndex(i), real) : BestHelpTarget(view, real) ?? real[0];
+                var next = harmful ? BestHarmTarget(view, part!, at, real) : BestHelpTarget(view, real) ?? real[0];
                 if (next is not { } n || (harmful && n.Player is not null)) break;
                 chosen.Add(n);
                 continue;
@@ -885,8 +891,8 @@ public sealed partial class BotController : IPlayerController
                 continue;
             }
             Target pick;
-            if (ability is not null && TapOrUntap(ability, specIndex(i)) is not null) pick = TapOrUntapTarget(view, real);
-            else if (ability is not null && TargetIsHarmed(ability, specIndex(i)))
+            if (part is not null && TapOrUntap(part, at) is not null) pick = TapOrUntapTarget(view, real);
+            else if (part is not null && TargetIsHarmed(part, at))
             {
                 // What a combat trick was cast for, else the best opposing target, else any opposing one. With only our own
                 // things to aim it at, a spell being cast is called off; anything else hits the one we'd miss least (a "you may"
@@ -894,13 +900,13 @@ public sealed partial class BotController : IPlayerController
                 var planned = _plannedHarm.Remove(request.Source, out var p) && real.Contains(Target.Of(p)) ? Target.Of(p) : (Target?)null;
                 var opposing = real.Where(t => !Ours(view, t))
                     .OrderByDescending(t => t.Card is { } c && view.FindCard(c) is { Zone: Zone.Battlefield } card ? PermanentValue(card) : 0).ToList();
-                var harm = planned ?? BestHarmTarget(view, ability, specIndex(i), real) ?? (opposing.Count > 0 ? opposing[0] : null);
+                var harm = planned ?? BestHarmTarget(view, part, at, real) ?? (opposing.Count > 0 ? opposing[0] : null);
                 if (harm is null && request.CanCancel) return null;
                 pick = harm ?? real.OrderBy(t => t.Card is { } c && view.FindCard(c) is { } own ? PermanentValue(own) : double.MaxValue).First();
             }
             else
             {
-                var pump = ability?.Effects.OfType<PumpUntilEndOfTurn>().FirstOrDefault(p => RefersToTarget(p, specIndex(i)));
+                var pump = part?.Effects.OfType<PumpUntilEndOfTurn>().FirstOrDefault(p => RefersToTarget(p, at));
                 pick = (pump is not null ? FightToWin(view, pump) is { } fighter && real.Contains(Target.Of(fighter.Id)) ? Target.Of(fighter.Id) : (Target?)null : null)
                        ?? BestHelpTarget(view, real) ?? real[0];
             }
@@ -909,6 +915,23 @@ public sealed partial class BotController : IPlayerController
         }
         if (ability is not null) _lastTargets[request.Source] = (ability, chosen);
         return chosen;
+    }
+
+    /// <summary>
+    /// The part of an ability that target <paramref name="index"/> belongs to, and its index there: for a modal spell with
+    /// its modes chosen, the chosen mode's effects and targets (their indices start at the mode's offset); otherwise the
+    /// ability itself.
+    /// </summary>
+    private static (AbilityDefinition? Part, int Index) ModePart(AbilityDefinition? ability, int index)
+    {
+        if (ability is null) return (null, index);
+        var modes = ability.Effects.OfType<ModeEffects>().ToList();
+        if (modes.Count == 0) return (ability, index);
+        int m = modes.FindLastIndex(x => x.TargetOffset <= index);
+        if (m < 0) return (ability, index);
+        int offset = modes[m].TargetOffset, end = m + 1 < modes.Count ? modes[m + 1].TargetOffset : ability.Targets.Count;
+        var part = ability with { Effects = modes[m].Effects, Targets = ability.Targets.Skip(offset).Take(Math.Max(0, end - offset)).ToList() };
+        return (part, index - offset);
     }
 
     /// <summary>The creature each combat trick that shrinks was cast for (by the spell's card), for its target.</summary>

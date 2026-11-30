@@ -33,6 +33,7 @@ public static class Evaluation
     public static bool IsHarmful(Effect effect) => effect switch
     {
         DealDamage or Destroy or ExileIt or TapIt or CounterSpell or LoseLife or Mill => true,
+        ExileIfDiesThisTurn => true, // removal's rider: what would die is lost for good
         DealDamageDivided or DealDamageDividedEvenly or DestroyOneAtRandom => true,
         Discard => true,
         ReturnToHand => true,

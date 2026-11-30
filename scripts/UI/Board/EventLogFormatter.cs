@@ -31,6 +31,7 @@ public static class EventLogFormatter
             DamageDealt { TargetPlayer: { } p } d => $"{C(d.Source)} deals {d.Amount} to {P(p)}.",
             DamageDealt { TargetCard: { } c } d => $"{C(d.Source)} deals {d.Amount} to {C(c)}.",
             CreatureDied d => $"{C(d.Card)} dies.",
+            CardMoved { From: Zone.Battlefield, To: Zone.Exile } x => $"{C(x.Card)} is exiled.",
             AbilityActivated a => $"{P(a.Player)} activates {C(a.Source)}: {a.Text}",
             AbilityTriggered t => $"{C(t.Source)} triggers: {t.Text}",
             FizzledOnResolution f => $"{C(f.Source)} does nothing (no legal targets).",

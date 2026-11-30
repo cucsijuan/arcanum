@@ -153,7 +153,7 @@ public sealed partial class Game
             bool creature = aura.IsCreature;
             await MoveCardAsync(aura.Id, Zone.Graveyard);
             Emit(new PermanentDestroyed(aura.Id));
-            if (creature) Emit(new CreatureDied(aura.Id));
+            if (creature && aura.Zone == Zone.Graveyard) Emit(new CreatureDied(aura.Id));
         }
         return true;
     }

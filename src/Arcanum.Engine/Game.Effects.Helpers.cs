@@ -483,7 +483,7 @@ public sealed partial class Game
         bool creature = card.IsCreature;
         await MoveCardAsync(id, Zone.Graveyard);
         Emit(new PermanentSacrificed(id));
-        if (creature) Emit(new CreatureDied(id));
+        if (creature && card.Zone == Zone.Graveyard) Emit(new CreatureDied(id));
     }
 
     /// <summary>Replaces "the granter" in a granted ability's effects with the player who granted it.</summary>

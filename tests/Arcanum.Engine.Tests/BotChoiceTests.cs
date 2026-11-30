@@ -7,6 +7,7 @@ using Arcanum.Engine.Abilities;
 using Arcanum.Engine.Cards;
 using Arcanum.Engine.Core;
 using Arcanum.Engine.Events;
+using Arcanum.Engine.Mana;
 using Arcanum.Engine.Players;
 using Arcanum.Engine.State;
 
@@ -38,6 +39,20 @@ public class BotChoiceTests
            { "text": "Untap it", "effects": [{ "untap": "target" }] },
            { "text": "Neither", "effects": [] } ] } ],
          "text": "When this creature enters, you may tap or untap target creature." } ] }
+       """);
+
+    /// <summary>{R} instant: "Choose one or both — 3 damage to target creature (exiled if it would die this turn); destroy target artifact token."</summary>
+    private static CardDefinition AcornVolley() => Scripted(new CardRecord
+    {
+        OracleId = "o-acorn-volley", Name = "Acorn Volley", Layout = "normal", TypeLine = "Instant", ManaCost = "{R}",
+        OracleText = "Choose one or both —\n• Acorn Volley deals 3 damage to target creature. If that creature would die this turn, exile it instead.\n• Destroy target artifact token.",
+    }, """
+       { "spell": { "chooseCount": 2, "upTo": true, "text": "Choose one or both —", "modes": [
+           { "text": "Acorn Volley deals 3 damage to target creature. If that creature would die this turn, exile it instead.",
+             "targets": ["creature"], "effects": [ { "exileIfDies": "target" }, { "damage": 3, "to": "target" } ] },
+           { "text": "Destroy target artifact token.",
+             "targets": [ { "kind": "artifact", "filter": { "token": true }, "text": "target artifact token" } ],
+             "effects": [ { "destroy": "target" } ] } ] } }
        """);
 
     private static async Task<Game> RunFirstTurn(Action<Game> setup)
@@ -113,5 +128,30 @@ public class BotChoiceTests
             Assert.DoesNotContain(wall, tapped);
             Assert.DoesNotContain(krasis, tapped);
         }
+    }
+
+    /// <summary>
+    /// A "one or both" removal spell (damage with "exiled if it would die"): the damage goes to the opponent's creature,
+    /// never to the bot's own, and the optional second mode isn't chosen when its only target is the bot's own token.
+    /// </summary>
+    [Fact]
+    public async Task ModalRemovalHitsTheOpponentsCreatureAndSkipsAUselessMode()
+    {
+        CardId mine = default, theirs = default, food = default, volley = default;
+        var game = await RunFirstTurn(g =>
+        {
+            g.SetupPermanent(Scenario.P0, GenericCards.Mountain);
+            mine = g.SetupPermanent(Scenario.P0, Scenario.Creature("Pony Herd", 2, 2));
+            food = g.SetupPermanent(Scenario.P0, new CardDefinition { Name = "Snack", ManaCost = ManaCost.Zero, Types = CardType.Artifact, IsToken = true });
+            theirs = g.SetupPermanent(Scenario.P1, Scenario.Creature("Cave Spider", 2, 1));
+            volley = g.SetupInHand(Scenario.P0, AcornVolley());
+        });
+        Assert.Equal(Zone.Graveyard, game.State.GetCard(volley).Zone);
+        var hit = game.Log.OfType<DamageDealt>().Where(d => !d.IsCombat).Select(d => d.TargetCard).ToList();
+        Assert.DoesNotContain((CardId?)mine, hit);
+        Assert.Contains((CardId?)theirs, hit);
+        Assert.Equal(Zone.Exile, game.State.GetCard(theirs).Zone);
+        Assert.DoesNotContain(game.Log.OfType<CreatureDied>(), d => d.Card == theirs); // exiled instead: it didn't die
+        Assert.True(game.State.Cards.ContainsKey(food) && game.State.GetCard(food).Zone == Zone.Battlefield);
     }
 }

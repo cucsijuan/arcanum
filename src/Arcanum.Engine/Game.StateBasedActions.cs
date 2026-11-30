@@ -138,7 +138,7 @@ public sealed partial class Game
         {
             if (card.Zone != Zone.Battlefield) continue;
             await MoveCardAsync(card.Id, Zone.Graveyard);
-            if (died.Contains(card)) Emit(new CreatureDied(card.Id));
+            if (died.Contains(card) && card.Zone == Zone.Graveyard) Emit(new CreatureDied(card.Id)); // not when exiled instead
             any = true;
         }
         foreach (var saga in sagasDone.Where(c => c.Zone == Zone.Battlefield))

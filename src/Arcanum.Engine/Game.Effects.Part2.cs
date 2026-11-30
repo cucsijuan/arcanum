@@ -120,7 +120,7 @@ public sealed partial class Game
                         ctx.Results.Destroyed++;
                         if (card.Zone == Zone.Graveyard) ctx.Results.DestroyedCards.Add(card.Id);
                         Emit(new PermanentDestroyed(card.Id, ctx.Controller));
-                        if (creature) Emit(new CreatureDied(card.Id));
+                        if (creature && card.Zone == Zone.Graveyard) Emit(new CreatureDied(card.Id));
                     }
                 }
                 break;
@@ -1279,7 +1279,7 @@ public sealed partial class Game
                     ctx.Results.Destroyed++;
                     if (card.Zone == Zone.Graveyard) ctx.Results.DestroyedCards.Add(card.Id);
                     Emit(new PermanentDestroyed(card.Id, ctx.Controller));
-                    if (creature) Emit(new CreatureDied(card.Id));
+                    if (creature && card.Zone == Zone.Graveyard) Emit(new CreatureDied(card.Id));
                 }
                 EndSimultaneous();
                 break;
