@@ -533,6 +533,8 @@ public partial class GameBoard : Control
         _phaseBar.OffsetTop = 8;
         _phaseBar.GrowVertical = GrowDirection.End;
         _phaseBar.ZIndex = BoardStyle.Z.PhaseBar;
+        _phaseBar.Resized += QueueClearPhaseBar;
+        _phaseBar.VisibilityChanged += QueueClearPhaseBar;
         AddChild(_phaseBar);
 
         // A tournament's broadcast overlay: the round's clock and the players' plates.
@@ -782,11 +784,36 @@ public partial class GameBoard : Control
             area.CardHoverStarted += HoverStarted;
             area.CardHoverEnded += HoverEnded;
             area.GroupLiftChanged += OnGroupLifted;
+            area.Resized += QueueClearPhaseBar;
             AddChild(area);
             MoveChild(area, 1 + i); // above the background, below arrows and overlays
             _areas.Add(area);
         }
         ApplyPlaymats();
+    }
+
+    private bool _clearPhaseBarQueued;
+
+    private void QueueClearPhaseBar()
+    {
+        if (_clearPhaseBarQueued) return;
+        _clearPhaseBarQueued = true;
+        Callable.From(ClearPhaseBar).CallDeferred();
+    }
+
+    /// <summary>Tells each side how much of its left column the phase bar covers, so its commander damage shows below it.</summary>
+    private void ClearPhaseBar()
+    {
+        _clearPhaseBarQueued = false;
+        var bar = _phaseBar.GetGlobalRect();
+        foreach (var area in _areas)
+        {
+            if (!IsInstanceValid(area) || area.IsQueuedForDeletion()) continue;
+            var rect = area.GetGlobalRect();
+            bool covers = _phaseBar.IsVisibleInTree() && bar.Position.Y >= rect.Position.Y && bar.Position.Y < rect.End.Y
+                && bar.Position.X < rect.Position.X + 320 && bar.End.X > rect.Position.X;
+            area.LeftCovered = covers ? (area.GetGlobalTransform().AffineInverse() * bar.End).Y : 0;
+        }
     }
 
     /// <summary>

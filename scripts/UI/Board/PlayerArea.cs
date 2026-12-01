@@ -61,6 +61,22 @@ public partial class PlayerArea : Control
     /// </summary>
     public bool FacesDown { get; set; }
 
+    /// <summary>
+    /// How far down from this side's top edge something drawn over it (the phase bar along the divider) covers its left
+    /// column; the commander damage lines start below it. 0 when nothing does.
+    /// </summary>
+    public float LeftCovered
+    {
+        get => _leftCovered;
+        set
+        {
+            if (Mathf.IsEqualApprox(_leftCovered, value)) return;
+            _leftCovered = value;
+            LayoutStatic();
+        }
+    }
+    private float _leftCovered;
+
     /// <summary>Top of a rectangle <paramref name="fromMiddle"/> pixels from the middle-facing side of this half (the top side in the bottom half, the bottom side in the top half).</summary>
     private float FlipY(float fromMiddle, float height) => FacesDown ? Size.Y - fromMiddle - height : fromMiddle;
     private readonly List<CardNode> _handOrder = new();
@@ -322,7 +338,9 @@ public partial class PlayerArea : Control
         if (_grid.Material is ShaderMaterial gridMaterial) gridMaterial.SetShaderParameter("rect_size", Size);
         _lifeBox.Position = new Vector2(6, FlipY(6, _lifeBox.Size.Y));
         _pool.Position = new Vector2(8, FlipY(58, _pool.GetCombinedMinimumSize().Y));
-        _commanderDamage.Position = new Vector2(8, FlipY(_poolShown ? 84 : 58, _commanderDamage.GetCombinedMinimumSize().Y));
+        float damageAt = _poolShown ? 84 : 58;
+        if (!FacesDown) damageAt = Math.Max(damageAt, _leftCovered + 4);
+        _commanderDamage.Position = new Vector2(8, FlipY(damageAt, _commanderDamage.GetCombinedMinimumSize().Y));
         _nameBadge.Position = new Vector2((Size.X - _nameBadge.Size.X) / 2, FlipY(6, _nameBadge.Size.Y));
         _tags.ResetSize();
         _tags.Position = new Vector2(_nameBadge.Position.X + _nameBadge.Size.X + 6, _nameBadge.Position.Y + (_nameBadge.Size.Y - _tags.Size.Y) / 2);

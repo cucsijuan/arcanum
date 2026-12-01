@@ -22,6 +22,14 @@ public partial class MulliganView : Control
     /// <summary>Around the rows of the large view (the cards' glow isn't cut by the scrolling).</summary>
     private const float RowMargin = 12;
 
+    /// <summary>
+    /// The smallest a card gets in the row across the board's lower half; a choice among more cards than fit at this size
+    /// (searching a whole library) is shown in a window instead, its cards as large as the graveyard's, scrolling.
+    /// </summary>
+    private const float MinRowWidth = 120;
+    private static readonly Vector2 WindowCardSize = BoardStyle.HandCardSize * 1.25f;
+    private const float WindowGap = 8;
+
     private readonly ColorRect _shade = new() { Color = new Color(0, 0, 0, 0.55f), MouseFilter = MouseFilterEnum.Stop };
     private readonly Label _title = BoardStyle.MakeTitle("", 26, BoardStyle.Text);
     private readonly Control _row = new() { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -30,6 +38,16 @@ public partial class MulliganView : Control
         HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true, ClipContents = false, MouseFilter = MouseFilterEnum.Pass,
     };
     private readonly HBoxContainer _answers = new() { Alignment = BoxContainer.AlignmentMode.Center, Visible = false };
+
+    // The window for a choice among many cards (as the graveyard's viewer looks).
+    private readonly PanelContainer _window = new() { Visible = false, MouseFilter = MouseFilterEnum.Stop };
+    private readonly Label _windowTitle = BoardStyle.MakeTitle("", 18, BoardStyle.Text);
+    private readonly Label _windowHint = BoardStyle.MakeLabel("", 13, BoardStyle.TextDim);
+    private readonly ScrollContainer _windowScroll = new()
+    {
+        HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true, SizeFlagsVertical = SizeFlags.ExpandFill,
+    };
+    private readonly HFlowContainer _windowGrid = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
 
     /// <summary>
     /// The whole screen, for small screens (the compact board): the screen darkened, the hand as large as it fits in the
@@ -106,6 +124,19 @@ public partial class MulliganView : Control
         AddChild(_scroll);
         _answers.AddThemeConstantOverride("separation", 48);
         AddChild(_answers);
+
+        _window.AddThemeStyleboxOverride("panel", BoardStyle.DialogBox(PanelKind.Board, new Color(0.06f, 0.06f, 0.07f, 0.97f), 10, BoardStyle.PanelBorder, 1, artPadding: 10));
+        var box = new VBoxContainer();
+        box.AddThemeConstantOverride("separation", 8);
+        _window.AddChild(box);
+        _windowTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        box.AddChild(_windowTitle);
+        box.AddChild(_windowHint);
+        _windowGrid.AddThemeConstantOverride("h_separation", (int)WindowGap);
+        _windowGrid.AddThemeConstantOverride("v_separation", (int)WindowGap);
+        _windowScroll.AddChild(_windowGrid);
+        box.AddChild(_windowScroll);
+        AddChild(_window);
     }
 
     /// <param name="selected">Cards picked so far (bottom selection); highlighted.</param>
@@ -138,6 +169,8 @@ public partial class MulliganView : Control
         _title.AddThemeFontSizeOverride("font_size", choosing ? 26 : _large ? 34 : 26);
         if (choosing)
         {
+            _window.Visible = false;
+            _title.Visible = _scroll.Visible = true;
             if (opening) _scroll.ScrollVertical = 0;
             ShowChoice(hand, selected);
             if (_answers.Visible) PadFocus.Offer(_answers, _main);
@@ -157,11 +190,22 @@ public partial class MulliganView : Control
             }
             return;
         }
+        int n = Math.Max(1, hand.Count);
+        bool window = !_large && (Size.X - LeftRoom - RightRoom - Gap * (n - 1)) / n < MinRowWidth;
+        AnchorTop = _large || window ? 0 : 0.5f;
+        _window.Visible = window;
+        _title.Visible = _scroll.Visible = !window;
+        if (window)
+        {
+            if (opening) _windowScroll.ScrollVertical = 0;
+            ShowWindow(hand, title, selected, selectable);
+            if (PlaceFocus(hand, focused, opening, complete, startOnCards) is { } first) PadFocus.Prefer(first);
+            return;
+        }
         _scroll.Position = Vector2.Zero;
         _scroll.Size = Size;
         _row.CustomMinimumSize = Vector2.Zero;
 
-        int n = Math.Max(1, hand.Count);
         // Large: the whole width but a margin, and room above for the title and below for the answers.
         float left = _large ? 32 : LeftRoom, right = _large ? 32 : RightRoom;
         float available = Size.X - left - right;
@@ -184,10 +228,38 @@ public partial class MulliganView : Control
         if (_answers.Visible) PadFocus.Offer(_answers, _main);
     }
 
-    private void AddCard(CardView view, Vector2 size, Vector2 position, ISet<CardId> selected, bool selectable)
+    /// <summary>
+    /// A choice among more cards than fit across the board: a window centered between the preview's room and the action
+    /// panel's, with the cards at the graveyard viewer's size, in rows that scroll.
+    /// </summary>
+    private void ShowWindow(IReadOnlyList<CardView> cards, string title, ISet<CardId> selected, bool selectable)
+    {
+        float keep = _windowScroll.ScrollVertical;
+        foreach (var child in _windowGrid.GetChildren()) child.QueueFree();
+        _windowTitle.Text = title;
+        _windowHint.Text = $"{cards.Count} cards. Scroll to see them all; hover a card to see it large.";
+        foreach (var view in cards) AddCard(view, WindowCardSize, Vector2.Zero, selected, selectable, _windowGrid);
+
+        var frame = _window.GetThemeStylebox("panel").GetMinimumSize();
+        const float ScrollBar = 20;
+        float room = Size.X - LeftRoom - RightRoom;
+        int perRow = Math.Clamp((int)((room - frame.X - ScrollBar + WindowGap) / (WindowCardSize.X + WindowGap)), 4, 10);
+        float width = perRow * (WindowCardSize.X + WindowGap) + frame.X + ScrollBar;
+        _windowTitle.CustomMinimumSize = new Vector2(width - frame.X, 0);
+        float above = _windowTitle.GetCombinedMinimumSize().Y + _windowHint.GetCombinedMinimumSize().Y + 2 * 8;
+        int rows = Math.Max(1, (cards.Count + perRow - 1) / perRow);
+        float height = Math.Min(Size.Y * 0.85f, rows * (WindowCardSize.Y + WindowGap) + above + frame.Y);
+        _window.Size = new Vector2(width, height);
+        _window.Position = new Vector2(LeftRoom + (room - width) / 2, (Size.Y - height) / 2);
+        // The cards just put back would be scrolled to the top: keep the player's place.
+        Callable.From(() => _windowScroll.ScrollVertical = (int)keep).CallDeferred();
+    }
+
+    private void AddCard(CardView view, Vector2 size, Vector2 position, ISet<CardId> selected, bool selectable, Container? grid = null)
     {
         var card = new CardNode { Size = size, Position = position };
-        _row.AddChild(card);
+        if (grid is not null) card.CustomMinimumSize = size;
+        ((Control?)grid ?? _row).AddChild(card);
         card.Setup(view, showCostPips: false);
         card.SetHighlight(selected.Contains(view.Id) ? CardHighlight.Selected : selectable ? CardHighlight.Playable : CardHighlight.None);
         if (selectable) PadFocus.Reachable(card); // a controller's arrows reach the cards to pick
@@ -252,7 +324,7 @@ public partial class MulliganView : Control
 
     /// <summary>The shown card with this id, if it's shown.</summary>
     public CardNode? FindCard(CardId id) =>
-        Visible ? _row.GetChildren().OfType<CardNode>().FirstOrDefault(c => !c.IsQueuedForDeletion() && c.Id == id) : null;
+        Visible ? (_window.Visible ? _windowGrid : _row).GetChildren().OfType<CardNode>().FirstOrDefault(c => !c.IsQueuedForDeletion() && c.Id == id) : null;
 
     public void HideHand()
     {
@@ -261,5 +333,7 @@ public partial class MulliganView : Control
         _about = null;
         _placing = null;
         foreach (var child in _row.GetChildren()) child.QueueFree();
+        foreach (var child in _windowGrid.GetChildren()) child.QueueFree();
+        _window.Visible = false;
     }
 }
