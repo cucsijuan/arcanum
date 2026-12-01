@@ -15,12 +15,14 @@ public sealed partial class Game
     /// <summary>"Each other creature you control enters with additional +1/+1 counters equal to …" of the entering creature's controller's permanents, and the like.</summary>
     private int ExtraEnterCounters(Card entering) =>
         State.PermanentsControlledBy(entering.Controller).Where(c => c.Id != entering.Id && c.Definition.OthersEnterWithCounters is not null && c.HasTextAbilities
+                && (entering.IsCreature || c.Definition.OthersEnterAnyType)
                 && (c.Definition.OthersEnterWithCountersFilter is not { } only || Matches(only with { Controller = ControllerFilter.Any }, entering, entering.Controller, c, c.Controller)))
-            .Sum(c => Math.Max(0, Eval(c.Definition.OthersEnterWithCounters!, new EffectContext(c.Controller, c, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))))
-        + State.GetPlayer(entering.Controller).Graveyard.Select(State.GetCard)
+            .Sum(c => c.Definition.OthersEnterManaValueAbove is { } above && entering.ManaValue > above ? c.Definition.OthersEnterCountersAbove
+                : Math.Max(0, Eval(c.Definition.OthersEnterWithCounters!, new EffectContext(c.Controller, c, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))))
+        + (!entering.IsCreature ? 0 : State.GetPlayer(entering.Controller).Graveyard.Select(State.GetCard)
             .Count(g => g.Definition.GraveyardEnterBonus is { } bonus && Matches(bonus with { Controller = ControllerFilter.Any }, entering, entering.Controller, g, entering.Controller))
         // "Each creature you control enters with an additional +1/+1 counter on it for each mana from an artifact source spent to cast it."
-        + State.PermanentsControlledBy(entering.Controller).Count(c => c.Definition.CountersPerArtifactManaSpent && c.HasTextAbilities) * entering.ArtifactManaSpent;
+        + State.PermanentsControlledBy(entering.Controller).Count(c => c.Definition.CountersPerArtifactManaSpent && c.HasTextAbilities) * entering.ArtifactManaSpent);
 
     /// <summary>"For each kind of counter on this, each other [filter] you control enters with a counter of that kind on it."</summary>
     private List<(CounterKind Kind, int Count)> CounterKindsFromOthers(Card entering) =>
@@ -67,7 +69,7 @@ public sealed partial class Game
 
     /// <summary>The subject names players (a chosen player, "each opponent"), not objects.</summary>
     private static bool IsPlayerSubject(Subject subject) =>
-        subject.Kind is SubjectKind.You or SubjectKind.TriggeredController or SubjectKind.EachOpponent or SubjectKind.EachPlayer or SubjectKind.Target
+        subject.Kind is SubjectKind.You or SubjectKind.TriggeredController or SubjectKind.EachOpponent or SubjectKind.EachPlayer or SubjectKind.PlayersWithoutMaxSpeed or SubjectKind.Target
             or SubjectKind.TriggeredPlayer or SubjectKind.OtherOpponents or SubjectKind.TriggeredControllerOpponents or SubjectKind.TriggeredOwner or SubjectKind.AttackedBySource or SubjectKind.AttackedByTriggered
             or SubjectKind.SourceOwner or SubjectKind.PlayersOtherThanSourceOwner or SubjectKind.PlayersOtherThanTargetController;
 

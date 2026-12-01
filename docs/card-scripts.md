@@ -2569,6 +2569,15 @@ Keys that are not listed in the earlier sections of this file.
   enters with one counter for each keyword kind (flying, first strike, …) that a discarded card has.
 - `"oneAttackerAgainstYou": condition`: while the condition holds, no more than one creature can attack you each combat.
 - `"sacrificeAnyReduction": N` (with `"additionalSacrificeAny"`): each permanent sacrificed takes {N} off the cost instead of {1}.
+- `"entersAsCopyIfEmbalmed": true` (with `"entersAsCopy"`): if the card was embalmed, the copy has no mana cost, is white, and is a
+  Zombie as well as its other types. A token made by an effect offers its `"entersAsCopy"` choice as it enters too, so an embalmed
+  or eternalized copy can copy another permanent.
+- `"asEntersExileFromGraveyard": { "filter": f, "countersEach": 3 }`: as it enters, you may exile up to X cards from your graveyard
+  that match the filter (X is the spell's X). They are linked to it, and it enters with `"countersEach"` +1/+1 counters for each card
+  exiled this way.
+- `"cantBeAttackedWhileAttached": true`: a planeswalker that is also an Equipment can't be attacked while it is attached to a creature.
+- `"crewsWithToughness": true`: this creature crews Vehicles with its toughness, not its power. `"crewsAsThoughPowerGreater"` still adds
+  to that number.
 
 ### Effects
 - `"copy": subject` with `"for": subject`: each player named by `"for"` creates one token copy of the subject, once each, in turn
@@ -2639,12 +2648,32 @@ Keys that are not listed in the earlier sections of this file.
 - `"copySpell": "castThisWay"`: copies each spell that an earlier part of the same ability cast (see the subject below).
 - `"mayPayX": "…"` (the prompt) with `"eachTime": "{2}{R}"`: you may pay the `"eachTime"` cost any number of times, and X is the number
   of times it is paid, all at once.
+- `"grantEmbalm": "target"`: the target creature card in your graveyard gains embalm until end of turn. Its embalm cost is its mana cost.
+- `{ "eachPlayerChoosesToDestroy": filter, "startWithYou": true, "may": true }`: each player chooses a permanent matching the filter that you (the controller) don't control,
+  and the chosen permanents are destroyed. Without `"startWithYou"`, the choosing starts with the next opponent in turn order. `"may"`
+  lets each player choose none.
+- `{ "atBeginningOfEachCombatThisTurn": [ … ], "text": "…" }`: a delayed trigger. At the beginning of each combat this turn, its
+  effects happen.
+- `{ "addManaOneColor": 2, "who": subject }`: the mana goes to that player (default: you).
+- `{ "exileFromHand": 2, "upTo": true, "filter": f, "linked": true }`: `"upTo"` lets each player exile fewer cards. `"filter"` limits
+  the cards to those that match. `"linked"` links the exiled cards to the source.
+- `{ "getEnergy": 2 }` (or a quantity): you get that many energy counters.
+- `"increaseSpeed": true`: your speed goes up by 1, up to 4, and only for a player who has speed.
+- `{ "reduceSpeedIfFastest": subject }`: that player's speed goes down by 1 if it is greater than each other player's speed, not below 1.
+- `{ "doublePlayerCounters": subject }`: each kind of counter that player has (poison, experience, energy) is doubled.
+- `{ "becomeSaddled": subject }`: that Mount becomes saddled until end of turn.
+- `"copyNextExhaustThisTurn": true`: when you next activate an exhaust ability that isn't a mana ability this turn, copy it. You may
+  choose new targets for the copy.
+- `becomeCopy` with `"addTypes"`, `"setPower"` and `"setToughness"`: the copy also has those card types, and that power and toughness.
+- `search` with `"manaValueIs": quantity`: the cards it finds must have exactly that mana value.
+- `extraMana` option `"colorsAmongExiledWithThis": true`: one mana of any color among the cards exiled with this permanent.
 
 ### Subjects
 - `"triggeredOwner"`: the owner of the triggered object.
 - `"triggeredControllerOpponents"`: the opponents of the triggered object's controller (last known, if it has left).
 - `"castThisWay"`: the spells that an earlier part of the same ability cast and that are still on the stack.
 - `"attackersBlockedByTarget"`: the attacking creatures blocked by the target creature.
+- `"playersWithoutMaxSpeed"`: the players whose speed is below 4.
 
 ### Quantities
 - `{ "count": filter, "controlledBy": "defendingPlayer" }`: the permanents the defending player controls that match the filter.
@@ -2655,16 +2684,23 @@ Keys that are not listed in the earlier sections of this file.
 - `"desertManaSpent"`: one for each mana from a Desert spent to cast this spell.
 - `"affectedThirdLifeRoundedUp"`: a third of the affected player's life, rounded up (or yours, if there is no affected player).
 - `"damageToOpponentsThisTurn"`: the total damage dealt to your opponents this turn.
+- `"energy"`: the controller's energy counters. `"speed"`: the controller's speed.
+- `{ "quantity": …, "offset": n }`: the wrapper's offset is added to the inner quantity's own offset, so both apply.
 
 ### Conditions
 - `"alternativeCostPaid"` (a string): the spell was cast for an alternative cost.
 - `"opponentSearchedLibraryThisTurn"` (a string): an opponent searched a library this turn.
 - `{ "opponentCastSpellsThisTurn": 2 }`: an opponent cast at least that many spells this turn.
+- `"maxSpeed"` (a string): the controller's speed is 4.
+- `{ "cardsInExile": 5 }`: at least that many cards are in exile, counting every player's exile zone together.
+- `{ "playerCombatDamagedBy": "Subtype" }`: some player was dealt combat damage this turn by a source with that subtype.
 
 ### Filters
 - `"targetsYouOrYourPermanent": true`: the target is you or a permanent you control.
 - `"notNamedLikeSource": true`: the matching object does not have the source's name.
 - `"maxManaValueControllersGraveyard": true`: mana value at most the number of cards in its controller's graveyard.
+- `"attackedThisCombat": true`: the object attacked in the current combat.
+- `"notOwnedByController": true`: the object's owner is not its controller.
 
 ### Costs
 - `"exileFromHandCount": 2` with `"exileFromHand": filter`: the cost exiles that many matching cards from your hand. The default is 1.
@@ -2674,6 +2710,13 @@ Keys that are not listed in the earlier sections of this file.
 - `"manaRider": "MayExileSmallInstantOrSorceryWithSource"` (root): when the spell is cast, its controller may exile an instant or
   sorcery with the source as it resolves.
 - Static `"grantsMana": "{C}"` with `"grantsManaSacrifice": true`: the granted mana ability sacrifices its source as part of its cost.
+- Cost token `energy:N` (comma-separated, like `crew:3`): pay N energy counters ({E}).
+- Cost token `exert`: "Exert this creature" as part of the cost. The permanent is exerted as the cost is paid.
+- Cost token `sacrifice:Food*X` (also `sacrifice:creature*X`): "Sacrifice X Foods". X is announced as the ability is activated, and
+  the sacrifice count is X. The ability's `"minX"` sets the smallest X.
+- `"mayPay"` with `"energyFrom": quantity`: the payment is that many energy counters.
+- `"mayPayX"` with `"energy": true`: X is paid in energy counters, not mana.
+- `{ "abilityCost": { "sources": filter, "amount": N, "exhaustOnly": true } }`: the reduction applies only to exhaust abilities.
 
 ### Rules flags
 Names for the root's `"rules"` array:
@@ -2695,6 +2738,9 @@ Names for the root's `"rules"` array:
 - `"youCopySpell"`: you copy a spell. Only copies count, unlike `"castOrCopy"`, which also counts casts.
 - A delayed trigger from `"atNextEndStepAbout"` keeps the battlefield version of a card that has left the battlefield.
 - An enters trigger sees the X that the spell was cast with (rule 107.3m).
+- `"crewsOrSaddles"`: whenever this creature saddles a Mount or crews a Vehicle. The trigger is about that Mount or Vehicle.
+- `"exiledFromGraveyardOrBattlefield"`: a card is exiled from a graveyard or the battlefield. The trigger is about that card.
+- `"youActivateExhaust"`: whenever you activate an exhaust ability (mana abilities too).
 
 ### Keywords
 - `Cipher`: a keyword in the card's keyword list. When the spell resolves, you may exile it encoded on a creature you control. That
@@ -2709,6 +2755,14 @@ Names for the root's `"rules"` array:
 - `Desertwalk` (rule 702.14): the creature can't be blocked as long as the defending player controls a Desert.
 - `Kicker {X}`: read from the rules text ("Kicker {X}", optionally followed by ". X can't be 0"). X is announced as the spell is cast,
   and the kicker cost includes it.
+- `Start your engines!` (rule 702.179): in the card's keyword list. A player who controls a permanent with it and has no speed gets
+  speed 1. Speed goes up to 4. While a player's speed is below 4, it rises by 1 whenever an opponent loses life during that player's
+  turn, once each turn.
+- `"maxSpeed": true` on an ability: a "Max speed —" ability (rule 702.178). It works only while its controller's speed is 4.
+- `"exhaust": true` on an activated ability, or text that starts with "Exhaust —": an exhaust ability (rule 702.177). It can be
+  activated only once, and `"youActivateExhaust"` triggers on it.
+- `Blocks each combat if able` (rule 509.1c): in the card's keyword list. The creature must block in each combat if it can. Like other
+  block requirements, the block must satisfy it as far as the other requirements allow.
 
 ### Counter kinds
 - `hit` and `bounty` are counter kinds (`"hit"` and `"bounty"` where the script takes a kind).

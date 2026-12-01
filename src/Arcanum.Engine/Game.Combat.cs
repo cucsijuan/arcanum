@@ -41,7 +41,7 @@ public sealed partial class Game
             Require(declared.Select(d => d.Attacker).Distinct().Count() == declared.Count, "A creature can attack only once.");
             Require(declared.All(d => possible.Contains(d.Attacker) && defenders.Contains(d.Defender)), "Illegal attacker or defender.");
             Require(declared.All(d => d.Planeswalker is not { } pw
-                                      || State.GetCard(pw) is { Zone: Zone.Battlefield } w && w.Is(CardType.Planeswalker) && w.Controller == d.Defender),
+                                      || State.GetCard(pw) is { Zone: Zone.Battlefield } w && w.Is(CardType.Planeswalker) && w.Controller == d.Defender && CanBeAttacked(w)),
                 "A planeswalker can only be attacked through its controller.");
             // Restrictions are never broken and requirements are obeyed as far as possible (508.1c-d): a declaration that
             // doesn't is illegal, like an illegal block (the request's Complete makes one legal, keeping as much of it as
@@ -145,7 +145,7 @@ public sealed partial class Game
         }
         return new AttackRequest(possible, defenders)
         {
-            Planeswalkers = defenders.SelectMany(d => State.PermanentsControlledBy(d).Where(p => p.Is(CardType.Planeswalker)
+            Planeswalkers = defenders.SelectMany(d => State.PermanentsControlledBy(d).Where(p => p.Is(CardType.Planeswalker) && CanBeAttacked(p)
                     && !State.PlaneswalkerAttackBans.Any(b => b.Attacker == active && b.Protected == d && b.Turn == State.TurnNumber && (b.Subtype == "" || p.HasSubtype(b.Subtype))))
                 .Select(p => new AttackablePlaneswalker(p.Id, d))).ToList(),
             Forbidden = possible.SelectMany(id => defenders
@@ -337,6 +337,7 @@ public sealed partial class Game
                 CanBlockAny = possible.Where(id => State.GetCard(id).Has(Keyword.CanBlockAnyNumber)).ToList(),         // 509.1a
                 CanBlockAdditional = possible.Where(id => State.GetCard(id).Has(Keyword.CanBlockAdditional)).ToList(), // 509.1a
                 CantBlockAlone = possible.Where(id => State.GetCard(id).Has(Keyword.CantBlockAlone)).ToList(),         // 506.5
+                MustBlock = possible.Where(id => State.GetCard(id).Has(Keyword.BlocksEachCombat)).ToList(),            // 509.1c
                 OneBlockingCreature = State.OneBlockerThisCombat.Any(o => o.Player == defender && o.Combat == State.CombatSerial),
             };
             request = WithBlockTax(request, defender);
@@ -571,4 +572,8 @@ public sealed partial class Game
         player.Life += delta;
         Emit(new LifeChanged(playerId, old, player.Life));
     }
+
+    /// <summary>A planeswalker that "can't be attacked" now (attached to a creature, for one that says so).</summary>
+    private bool CanBeAttacked(Card planeswalker) =>
+        !(planeswalker.Definition.CantBeAttackedWhileAttached && planeswalker.HasTextAbilities && planeswalker.AttachedTo is { } host && State.GetCard(host) is { IsCreature: true });
 }

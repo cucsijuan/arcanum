@@ -13,7 +13,9 @@ public enum EnterChoice { None, Color, CreatureType, CardName, OddOrEven, PayLif
     /// <summary>"As this enters, choose a number."</summary>
     Number,
     /// <summary>"As this enters, choose a card type."</summary>
-    CardType }
+    CardType,
+    /// <summary>"As this enters, choose a nonland card name."</summary>
+    NonlandCardName }
 
 /// <summary>Replacement and rule-changing effects a permanent has while on the battlefield (rule 614).</summary>
 [Flags]
@@ -462,6 +464,9 @@ public sealed partial record CardDefinition
     /// <summary>"The first spell each player casts during each of their turns may be cast without paying its mana cost."</summary>
     public bool FirstSpellEachTurnFree { get; init; }
 
+    /// <summary>"You may pay N {E} rather than pay the mana cost for permanent spells you cast" (0: no).</summary>
+    public int PermanentSpellsForEnergy { get; init; }
+
     /// <summary>"Artifact cards and red creature cards in your hand have warp {2}{R}": the cards in its controller's hand it gives warp, and the cost.</summary>
     public (ObjectFilter Cards, ManaCost Cost)? GrantsWarp { get; init; }
 
@@ -640,8 +645,27 @@ public sealed partial record CardDefinition
     /// <summary>"Except his name is [this card's name]": the copy keeps this card's name (rule 707.9b).</summary>
     public bool EntersAsCopyKeepName { get; init; }
 
+    /// <summary>"Except if this creature was embalmed, the token has no mana cost, it's white, and it's a Zombie in addition to its other types."</summary>
+    public bool EntersAsCopyIfEmbalmed { get; init; }
+
+    /// <summary>"As long as this is attached to a creature, it can't be attacked" (a planeswalker that's also an Equipment).</summary>
+    public bool CantBeAttackedWhileAttached { get; init; }
+
+    /// <summary>
+    /// "As this enters, exile up to X creature cards from your graveyard. It enters with three +1/+1 counters on it for each creature card
+    /// exiled this way": the cards that may be exiled (X is the spell's X), exiled with it, and the counters for each.
+    /// </summary>
+    public Abilities.ObjectFilter? AsEntersExileFromGraveyard { get; init; }
+    public int AsEntersExileCountersEach { get; init; }
+
+    /// <summary>A token created by an embalm ability (not copiable in practice: a copy of it sets this anew).</summary>
+    public bool Embalmed { get; init; }
+
     /// <summary>"This token saddles Mounts and crews Vehicles as though its power were 2 greater": added to its power when it crews.</summary>
     public int CrewPowerBonus { get; init; }
+
+    /// <summary>"This creature saddles Mounts and crews Vehicles using its toughness rather than its power."</summary>
+    public bool CrewsWithToughness { get; init; }
 
     /// <summary>"Except he's a 4/4": the copy's power and toughness (rule 707.9b).</summary>
     public int? EntersAsCopyPower { get; init; }
@@ -889,6 +913,9 @@ public sealed partial record CardDefinition
     /// <summary>"If one or more tokens would be created under your control, those tokens plus a Mutagen token are created instead."</summary>
     public bool ExtraMutagenWithTokens { get; init; }
 
+    /// <summary>"If one or more artifact tokens would be created under your control, those tokens plus an additional 1/1 colorless Thopter artifact creature token with flying are created instead."</summary>
+    public bool ExtraThopterWithArtifactTokens { get; init; }
+
     /// <summary>"If damage would be dealt to another creature you control, prevent that damage. Put a +1/+1 counter on that creature for each 1 damage prevented this way."</summary>
     public bool PreventsDamageToYourOtherCreaturesForCounters { get; init; }
 
@@ -976,6 +1003,9 @@ public sealed partial record CardDefinition
     /// <summary>"If a creature attacking causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."</summary>
     public bool ExtraTriggersFromAttacking { get; init; }
 
+    /// <summary>"If an artifact or creature entering the battlefield causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."</summary>
+    public bool ExtraTriggersFromArtifactOrCreatureEntering { get; init; }
+
     /// <summary>Only while this option was chosen as it entered ("• Mardu — If a creature attacking causes …").</summary>
     public string? ExtraTriggersFromAttackingOption { get; init; }
 
@@ -1057,6 +1087,15 @@ public sealed partial record CardDefinition
 
     /// <summary>Only creatures matching this get <see cref="OthersEnterWithCounters"/> ("each Dragon you control", "of the chosen type").</summary>
     public ObjectFilter? OthersEnterWithCountersFilter { get; init; }
+
+    /// <summary>
+    /// "Each other Vehicle and creature you control enters with an additional +1/+1 counter on it if its mana value is 4 or less. Otherwise, it
+    /// enters with three additional +1/+1 counters": noncreature permanents matching <see cref="OthersEnterWithCountersFilter"/> get them too,
+    /// and an entering permanent with mana value above <see cref="OthersEnterManaValueAbove"/> gets <see cref="OthersEnterCountersAbove"/> instead.
+    /// </summary>
+    public bool OthersEnterAnyType { get; init; }
+    public int? OthersEnterManaValueAbove { get; init; }
+    public int OthersEnterCountersAbove { get; init; }
 
     /// <summary>Cascade instances (rule 702.85).</summary>
     public int Cascade { get; init; }

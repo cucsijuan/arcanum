@@ -65,7 +65,9 @@ public sealed partial class Game
                 // The ways to pay: one cost, or a choice among several ("sacrifice a Food or pay {2}{W}").
                 var lifeFrom = mp.LifeFrom is { } lf ? Eval(lf, ctx) : 0;
                 if (mp.LifeFrom is not null && lifeFrom <= 0 && !mp.PayZero) { if (mp.Else is { } none) await ApplyAllAsync(none, ctx); break; }
-                var ways = (mp.Options ?? new[] { new CostOption(mp.Mana, mp.LifeFrom is not null ? (mp.Extra ?? new ExtraCost()) with { PayLife = lifeFrom } : mp.Extra) })
+                var energyFrom = mp.EnergyFrom is { } ef ? Math.Max(0, Eval(ef, ctx)) : 0;
+                var ways = (mp.Options ?? new[] { new CostOption(mp.Mana, mp.LifeFrom is not null ? (mp.Extra ?? new ExtraCost()) with { PayLife = lifeFrom }
+                        : mp.EnergyFrom is not null ? (mp.Extra ?? new ExtraCost()) with { Energy = energyFrom } : mp.Extra) })
                     .Select(o => o.Extra is { Sacrifice: { NotGranter: true } notGranter } granted
                         ? o with { Extra = granted with { Sacrifice = notGranter with { NotCard = ctx.GrantedBy } } }
                         : o.Extra is { Sacrifice: { IsGranter: true } isGranter } own
@@ -493,6 +495,13 @@ public sealed partial class Game
                     }
                 }
                 break;
+            case BecomeSaddled { Who: { } saddleWho }:
+                foreach (var mount in CardsFor(saddleWho, ctx).Where(c => c.Zone == Zone.Battlefield && c.HasSubtype("Mount")).ToList())
+                {
+                    State.Saddled.Add((mount.Id, mount.Version, State.TurnNumber));
+                    Emit(new BecameSaddled(mount.Id));
+                }
+                break;
             case BecomeSaddled:
                 if (SourceOnBattlefield(ctx))
                 {
@@ -659,15 +668,22 @@ public sealed partial class Game
                 if (cf.LesserSharingTypeWithTriggered && spell is null) break;
                 if (spell is not null)
                     max = Math.Min(max, (spell.Zone != Zone.Stack && spell.LastOnStack is { } lastSpell ? lastSpell.ManaValue : ManaValueOf(spell)) - 1);
-                var options = State.GetPlayer(who).Hand.Select(State.GetCard)
-                    .Where(c => !c.Is(CardType.Land) && c.ManaValue <= max && Matches(cf.Filter with { Controller = ControllerFilter.Any }, c, who, ctx.Source, who)
-                                && (spell is null || (c.Definition.Types & spell.Definition.Types) != 0)
-                                && HasLegalTargets(CastingTargets(c.Definition), who, c.Id)).ToList();
-                if (options.Count == 0) break;
-                var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest($"You may cast a spell with mana value {max} or less from your hand for free", ctx.Source.Id,
-                    options.Select(c => ViewBuilder.Card(State, c.Id, who)).ToList(), 0, 1, CardChoicePurpose.ToBattlefield));
-                if (pick.Count != 1 || options.All(c => c.Id != pick[0])) break;
-                if (await CastNowWithoutPayingAsync(State.GetPlayer(who), pick[0])) ctx.Results.CastThisWay = true;
+                while (true)
+                {
+                    var options = State.GetPlayer(who).Hand.Select(State.GetCard)
+                        .Where(c => !c.Is(CardType.Land) && c.ManaValue <= max && Matches(cf.Filter with { Controller = ControllerFilter.Any }, c, who, ctx.Source, who)
+                                    && (spell is null || (c.Definition.Types & spell.Definition.Types) != 0)
+                                    && HasLegalTargets(CastingTargets(c.Definition), who, c.Id)).ToList();
+                    if (options.Count == 0) break;
+                    var prompt = cf.AnyNumber ? "You may cast a spell from your hand for free (any number, one at a time)"
+                        : $"You may cast a spell with mana value {max} or less from your hand for free";
+                    var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(prompt, ctx.Source.Id,
+                        options.Select(c => ViewBuilder.Card(State, c.Id, who)).ToList(), 0, 1, CardChoicePurpose.ToBattlefield));
+                    if (pick.Count != 1 || options.All(c => c.Id != pick[0])) break;
+                    if (await CastNowWithoutPayingAsync(State.GetPlayer(who), pick[0])) ctx.Results.CastThisWay = true;
+                    else break;
+                    if (!cf.AnyNumber) break;
+                }
                 break;
             }
             case PutFromHand ph:
@@ -939,6 +955,7 @@ public sealed partial class Game
                     var p = State.GetPlayer(player);
                     p.Poison = 0;
                     p.Experience = 0;
+                    p.Energy = 0;
                 }
                 break;
             case RevealTopPutOntoBattlefield rtp:

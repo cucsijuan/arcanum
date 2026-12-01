@@ -61,6 +61,7 @@ public static partial class CardFactory
         "Clash", // the script's "clash" effect with "ifWin" / "else"
         "Champion", // the script's "champion" enters trigger, its "returnLinkedExiled" leaves trigger and "championed" triggers
         "Blight", // the script's "blight" cost or effect (put N -1/-1 counters on a creature you control)
+        "Afflict", // the script's "becomesBlocked" trigger: the defending player loses N life (rule 702.130a)
         "Craft", // the script's "craft" ability (rule 702.167)
         "Descend", "Fathomless descent", // ability words: conditions and quantities over the permanent cards in your graveyard
         "Level up", // the script's level up ability (a level counter as a sorcery) and its level statics (rule 711)
@@ -804,7 +805,7 @@ public static partial class CardFactory
                 new Engine.Abilities.CreateTokenCopy(Engine.Abilities.Subject.Self, 1)
                 {
                     SetPower = eternalize ? 4 : null, SetToughness = eternalize ? 4 : null, SetColors = new[] { eternalize ? "B" : "W" },
-                    AddSubtypes = new[] { "Zombie" }, NoManaCost = true,
+                    AddSubtypes = new[] { "Zombie" }, NoManaCost = true, Embalm = !eternalize,
                 },
             },
             Text = eternalize

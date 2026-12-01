@@ -184,6 +184,12 @@ public sealed record AddManaOfOneColor(Quantity Count, bool Optional) : HeroesEf
 
     /// <summary>"… or activate abilities of [OnlyFor] sources".</summary>
     public bool AbilitiesToo { get; init; }
+
+    /// <summary>"… or activate abilities" (any ability).</summary>
+    public bool AnyAbility { get; init; }
+
+    /// <summary>"Target player adds …": the player who gets the mana (you choose the color).</summary>
+    public Subject? Who { get; init; }
 }
 
 /// <summary>"Roll a d20" (rule 706): the result is "rolled".</summary>

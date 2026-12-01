@@ -26,6 +26,9 @@ public sealed record BlockRequest(
     /// <summary>Attackers that must be blocked if able: one requirement each, obeyed when it is blocked.</summary>
     public IReadOnlyList<CardId> MustBeBlocked { get; init; } = Array.Empty<CardId>();
 
+    /// <summary>Creatures that block if able: one requirement each, obeyed when it blocks any attacker.</summary>
+    public IReadOnlyList<CardId> MustBlock { get; init; } = Array.Empty<CardId>();
+
     /// <summary>Attackers that can't be blocked by more than this many creatures.</summary>
     public IReadOnlyDictionary<CardId, int> MaximumBlockers { get; init; } = new Dictionary<CardId, int>();
 
@@ -69,14 +72,15 @@ public sealed record BlockRequest(
     public int MaxRequirements => _maxRequirements ??= Search(Array.Empty<BlockDeclaration>()).Requirements;
 
     /// <summary>Whether this declaration has requirements to obey at all.</summary>
-    public bool HasRequirements => MustBeBlocked.Count > 0 || Lures.Any(a => Blockers.Any(b => Able(b, a)));
+    public bool HasRequirements => MustBeBlocked.Count > 0 || Lures.Any(a => Blockers.Any(b => Able(b, a))) || MustBlock.Any(b => Attackers.Any(a => Able(b, a)));
 
     private bool Able(CardId blocker, CardId attacker) => CanBlock.TryGetValue(blocker, out var a) && a.Contains(attacker);
 
     /// <summary>Requirements a declaration obeys: blocked "must be blocked" attackers, and blocks of lures by creatures able to block them.</summary>
     public int ObeyedRequirements(IReadOnlyList<BlockDeclaration> blocks) =>
         MustBeBlocked.Distinct().Count(a => blocks.Any(b => b.Attacker == a))
-        + blocks.Distinct().Count(b => Lures.Contains(b.Attacker) && Able(b.Blocker, b.Attacker));
+        + blocks.Distinct().Count(b => Lures.Contains(b.Attacker) && Able(b.Blocker, b.Attacker))
+        + MustBlock.Distinct().Count(m => blocks.Any(b => b.Blocker == m));
 
     /// <summary>Kept for callers that only add blockers for requirements: same as <see cref="Complete"/>.</summary>
     public IReadOnlyList<BlockDeclaration> WithRequirements(IReadOnlyList<BlockDeclaration> blocks) => Complete(blocks);
@@ -92,7 +96,7 @@ public sealed record BlockRequest(
         if (!ObeysRestrictions(blocks, out reason)) return false;
         if (HasRequirements && ObeyedRequirements(blocks) < MaxRequirements)
         {
-            reason = Lures.Count > 0 ? "Creatures able to block must block as required." : "Some attackers must be blocked if able.";
+            reason = Lures.Count > 0 || MustBlock.Count > 0 ? "Creatures able to block must block as required." : "Some attackers must be blocked if able.";
             return false;
         }
         return true;
@@ -257,6 +261,15 @@ public sealed record BlockRequest(
         // Attackers that fewer creatures can block first.
         foreach (var attacker in MustBeBlocked.Distinct().OrderBy(a => Blockers.Count(b => Able(b, a)))) Add(attacker, false);
         foreach (var attacker in Lures.Distinct()) Add(attacker, true);
+        // Creatures that must block: an attacker they can block, where the block stays legal.
+        foreach (var blocker in MustBlock.Distinct().Where(m => !blocks.Any(b => b.Blocker == m)))
+            foreach (var attacker in Attackers.Distinct().Where(a => Free(blocks, blocker, a)))
+            {
+                var trial = blocks.Append(new BlockDeclaration(blocker, attacker)).ToList();
+                if (!ObeysRestrictions(trial, out _)) continue;
+                blocks = trial;
+                break;
+            }
         return Repair(blocks);
     }
 
@@ -290,7 +303,7 @@ public sealed record BlockRequest(
 
         private readonly HashSet<BlockDeclaration> _wanted;
         private readonly CardId[] _blockers;
-        private readonly bool[] _any, _alone;
+        private readonly bool[] _any, _alone, _mustBlock;
 
         // Groups of interchangeable tracked attackers.
         private readonly int _groups;
@@ -301,6 +314,7 @@ public sealed record BlockRequest(
         // declaration never blocks more than two of them (dropping a third one's blocks keeps two blocking creatures and is
         // closer to the wanted one), so the search never touches a third.
         private readonly bool[] _inert;
+        private readonly bool[] _mustBlockable; // [group]: a creature that must block can block it
         private readonly bool[][] _able, _wantedBy; // [blocker][group]
 
         // Other attackers (no count restriction, not "must be blocked"): plain attackers and lures.
@@ -338,6 +352,8 @@ public sealed record BlockRequest(
             var lureSet = r.Lures.ToHashSet();
             _any = _blockers.Select(anySet.Contains).ToArray();
             _alone = _blockers.Select(aloneSet.Contains).ToArray();
+            var mustBlockSet = r.MustBlock.ToHashSet();
+            _mustBlock = _blockers.Select(mustBlockSet.Contains).ToArray();
 
             var attackers = r.Attackers.Distinct().ToList();
             bool Tracked(CardId a) => mustSet.Contains(a) || r.MinimumBlockers.GetValueOrDefault(a, 1) > 1 || r.MaximumBlockers.ContainsKey(a);
@@ -361,7 +377,10 @@ public sealed record BlockRequest(
             _lure = _members.Select(g => lureSet.Contains(g[0])).ToArray();
             _able = _blockers.Select(b => _members.Select(g => r.Able(b, g[0])).ToArray()).ToArray();
             _wantedBy = _blockers.Select(b => _members.Select(g => _wanted.Contains(new BlockDeclaration(b, g[0]))).ToArray()).ToArray();
-            _inert = Enumerable.Range(0, _groups).Select(g => !_must[g] && !_lure[g] && _wantedBy.All(w => !w[g])).ToArray();
+            // A creature that must block may need any attacker it can block (and others' blocks of it, for a minimum), so a group
+            // it can block is never inert, nor a block of it dominated by blocking a lure.
+            _mustBlockable = Enumerable.Range(0, _groups).Select(g => Enumerable.Range(0, _blockers.Length).Any(i => _mustBlock[i] && _able[i][g])).ToArray();
+            _inert = Enumerable.Range(0, _groups).Select(g => !_must[g] && !_lure[g] && _wantedBy.All(w => !w[g]) && !_mustBlockable[g]).ToArray();
             _level = Enumerable.Range(0, _groups).Select(g => { var l = new int[_cap[g] + 1]; l[0] = _size[g]; return l; }).ToArray();
 
             var others = attackers.Where(a => !Tracked(a)).ToList();
@@ -467,7 +486,7 @@ public sealed record BlockRequest(
                     // Blocking a lure (one more requirement) beats blocking a group with no requirement, unless this creature
                     // can't block alone: dropping that block (and the group's other blocks, if it falls under its minimum)
                     // loses no requirement and keeps this creature blocking.
-                    if (!_must[g] && !_lure[g] && _bestOtherReq[i] > 0 && _bestOther[i] is not null && !_alone[i]) continue;
+                    if (!_must[g] && !_lure[g] && !_mustBlockable[g] && _bestOtherReq[i] > 0 && _bestOther[i] is not null && !_alone[i]) continue;
                     bool fresh = !_inert[g] || _size[g] - levels[0] < 2;
                     // A block that leaves the counts as they are (past the minimum, no maximum) and brings no requirement is
                     // no better than blocking another attacker.
@@ -591,6 +610,8 @@ public sealed record BlockRequest(
                 Apply(move, true);
                 if (req == Unreachable) continue;
                 req += settled + move.Req;
+                // A creature that must block obeys its requirement once its whole decision has it blocking.
+                if (_mustBlock[_steps[step].Blocker] && _steps[step].Group < 0 && (current || move.Blocks)) req++;
                 kept += move.Kept;
                 if (choice < 0 || Better(req, kept, bestReq, bestKept)) (bestReq, bestKept, choice) = (req, kept, m);
             }

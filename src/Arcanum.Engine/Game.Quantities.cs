@@ -71,6 +71,8 @@ public sealed partial class Game
                     .Count(t => t.Target.Player is not null || (t.Target.Card is { } tc && State.GetCard(tc).Zone == Zone.Battlefield)) ?? 0 : 0,
             QuantityKind.GreatestOtherToughness => State.PermanentsControlledBy(ctx.Controller).Where(c => c.IsCreature && c.Id != ctx.Source.Id).Select(c => c.Toughness).DefaultIfEmpty(0).Max(),
             QuantityKind.ExperienceCounters => State.GetPlayer(ctx.Controller).Experience,
+            QuantityKind.EnergyCounters => State.GetPlayer(ctx.Controller).Energy,
+            QuantityKind.Speed => State.GetPlayer(ctx.Controller).Speed,
             QuantityKind.DestroyedToughness => ctx.Results.DestroyedCards.Sum(id => State.GetCard(id).LastKnownInfo?.Toughness ?? 0),
             QuantityKind.TotalToughness => State.PermanentsControlledBy(ctx.Controller).Where(c => c.IsCreature).Sum(c => c.Toughness),
             QuantityKind.LifeLostThisTurn => State.GetPlayer(ctx.Controller).LifeLostThisTurn,

@@ -53,6 +53,8 @@ public sealed partial class Game
         if (filter.HasActivatedAbility && !obj.Abilities.Any(a => a is ActivatedAbility) && !obj.ManaOptions.Any()) return false;
         if (filter.DoubleFaced && !obj.IsDoubleFaced) return false;
         if (filter.CastWithManaFromSource && (source is null || !obj.ManaSourcesSpent.Contains(source.Id))) return false;
+        if (filter.NoAbilities && !(obj.Zone == Zone.Battlefield && obj.LosesAbilities)
+            && !(string.IsNullOrWhiteSpace(obj.Definition.OracleText) && (obj.Zone != Zone.Battlefield || !obj.Abilities.Any()))) return false;
         if (filter.MaxManaValueSourceX && (source is null || ManaValueOf(obj) > source.CastX)) return false;
         if (filter.EnchantedByYours && !State.Battlefield.Select(State.GetCard).Any(c => c.AttachedTo == obj.Id && c.HasSubtype("Aura") && c.Controller == sourceController)) return false;
         if (filter.MinPower is { } min && power < min) return false;
@@ -233,6 +235,14 @@ public sealed partial class Game
     /// apply in timestamp order, except that an effect waits for those it depends on (rules 613.7 and 613.8, ApplyLayer).
     /// </summary>
     private void RecomputeContinuousEffects()
+    {
+        RefreshMaxSpeed();
+        RecomputeContinuousEffectsOnce();
+        // A control change in this pass can change whose speed counts for a "Max speed —" ability (rule 702.178a): once more with it.
+        if (RefreshMaxSpeed()) RecomputeContinuousEffectsOnce();
+    }
+
+    private void RecomputeContinuousEffectsOnce()
     {
         RecomputeEveryCreatureType();
         // "… and permanent spells you control are enchantments in addition to their other types."
@@ -600,6 +610,9 @@ public sealed partial class Game
         foreach (var card in battlefield.Where(c => c.Definition.ExtraManaOptions.Any(o => o.ColorsAmongLegendaryCreatureCardsInGraveyard)))
             card.ColorsAmongGraveyardLegends = State.GetPlayer(card.Controller).Graveyard.Select(State.GetCard)
                 .Where(c => c.Definition.IsCreature() && (c.Definition.Supertypes & Supertype.Legendary) != 0).SelectMany(c => c.Definition.Colors).Distinct()
+                .Select(c => Mana.ManaTypeExtensions.TryParse(c[0], out var t) ? t : (ManaType?)null).OfType<ManaType>().OrderBy(t => t).ToList();
+        foreach (var card in battlefield.Where(c => c.Definition.ExtraManaOptions.Any(o => o.ColorsAmongExiledWithThis)))
+            card.ColorsAmongExiledWithThis = CardsExiledWith(card).SelectMany(c => c.Definition.Colors).Distinct()
                 .Select(c => Mana.ManaTypeExtensions.TryParse(c[0], out var t) ? t : (ManaType?)null).OfType<ManaType>().OrderBy(t => t).ToList();
         // "For each color among permanents you control" mana abilities follow the colors settled above.
         foreach (var card in battlefield.Where(c => c.Definition.ExtraManaOptions.Any(o => o.ColorsAmongYourPermanents)))

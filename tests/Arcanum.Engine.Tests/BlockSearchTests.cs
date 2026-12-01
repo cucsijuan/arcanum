@@ -28,6 +28,7 @@ public class BlockSearchTests
             Lures = attackers.Where(_ => rng.Next(4) == 0).ToList(),
             CanBlockAny = blockers.Where(_ => rng.Next(5) == 0).ToList(),
             CantBlockAlone = blockers.Where(_ => rng.Next(4) == 0).ToList(),
+            MustBlock = blockers.Where(_ => rng.Next(4) == 0).ToList(),
         };
     }
 

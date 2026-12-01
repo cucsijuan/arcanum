@@ -733,6 +733,10 @@ public sealed partial class Game
                              : CardsFor(gf.What, ctx)).Where(c => c.Zone == Zone.Graveyard).ToList())
                     State.FlashbackGranted.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, State.TurnNumber) { AltCost = gf.Cost });
                 break;
+            case GrantEmbalm ge:
+                foreach (var card in CardsFor(ge.What, ctx).Where(c => c.Zone == Zone.Graveyard).ToList())
+                    State.EmbalmGranted.Add((card.Id, card.Version, ctx.Source.Id, State.TurnNumber));
+                break;
             case PlayableFromGraveyardThisTurn pg:
             {
                 int group = pg.OneOnly ? ++_playGroups : 0;
@@ -831,7 +835,7 @@ public sealed partial class Game
                 for (int n = am.Times is { } times ? Eval(times, ctx) : 1; n > 0; n--)
                     foreach (var type in am.Types)
                     {
-                        if (am.OnlyFor is { } only) State.GetPlayer(ctx.Controller).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, only, false, ManaRider.None) { ForUnlock = am.ForUnlock, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
+                        if (am.OnlyFor is { } only) State.GetPlayer(ctx.Controller).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, only, false, ManaRider.None) { ForUnlock = am.ForUnlock, AnyAbility = am.AnyAbility, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
                         else AddPoolMana(State.GetPlayer(ctx.Controller), type, ctx.Source);
                         Emit(new ManaAdded(ctx.Controller, type, ctx.Source.Id));
                     }
@@ -976,6 +980,7 @@ public sealed partial class Game
                     if (sl.Optional && !await ControllerOf(searcher).ChooseYesNoAsync(ViewFor(searcher), new YesNoRequest("Search your library?", ctx.Source.Id))) continue;
                     var search = sl.MaxManaValueX ? sl with { Filter = sl.Filter with { MaxManaValue = ctx.X } } : sl;
                     if (sl.CountFrom is { } countFrom) search = search with { Count = Eval(countFrom, ctx) };
+                    if (sl.ManaValueIs is { } exactValue && Eval(exactValue, ctx) is var exact) search = search with { Filter = search.Filter with { MinManaValue = exact, MaxManaValue = exact } };
                     if (search.Count <= 0) continue;
                     _searchWithExiled = sl.WithExiled ? ctx.Results.Exiled.ToList() : new List<CardId>();
                     ctx.Results.Found.AddRange(await SearchLibraryAsync(searcher, search, ctx.Source));

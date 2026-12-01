@@ -209,7 +209,11 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
 public sealed record AttachSelf(Subject To) : Effect;
 
 /// <summary>"This permanent becomes saddled until end of turn" (saddle, rule 702.171a).</summary>
-public sealed record BecomeSaddled : Effect;
+public sealed record BecomeSaddled : Effect
+{
+    /// <summary>"Target Mount … becomes saddled until end of turn": these Mounts instead of the source (permanents that aren't Mounts are skipped).</summary>
+    public Subject? Who { get; init; }
+}
 
 /// <summary>"It becomes plotted" (702.170): an exiled card becomes plotted; its owner may cast it on a later turn without paying its mana cost.</summary>
 public sealed record BecomePlotted(Subject What) : Effect;

@@ -175,6 +175,9 @@ public sealed class Card
     /// <summary>Times it attacked this turn.</summary>
     public int AttacksThisTurn { get; set; }
 
+    /// <summary>The latest combat (<see cref="GameState.CombatSerial"/>) it was declared as an attacker in (-1: none).</summary>
+    public int AttackedCombat { get; set; } = -1;
+
     /// <summary>The players this creature has attacked this turn ("can't attack a player it has already attacked this turn").</summary>
     public HashSet<PlayerId> PlayersAttackedThisTurn { get; } = new();
 
@@ -590,6 +593,12 @@ public sealed class Card
     /// </summary>
     internal List<(int Version, AbilityDefinition Ability)> ExileGrantedAbilities { get; } = new();
 
+    /// <summary>
+    /// Whether the player whose speed counts for its "Max speed —" abilities has max speed (rule 702.178a): set by the game
+    /// (<c>RefreshMaxSpeed</c>) for cards with such abilities.
+    /// </summary>
+    public bool HasMaxSpeed { get; set; }
+
     /// <summary>Its class level (rule 716.3): 1 as it enters the battlefield, raised by its level abilities; 0 elsewhere.</summary>
     public int ClassLevel { get; set; }
 
@@ -597,8 +606,8 @@ public sealed class Card
     private IReadOnlyList<AbilityDefinition> AtClassLevel(IReadOnlyList<AbilityDefinition> abilities)
     {
         bool above = false;
-        foreach (var a in abilities) if (a.ClassLevel > 1 && a.ClassLevel > ClassLevel) { above = true; break; }
-        return above ? abilities.Where(a => a.ClassLevel <= 1 || a.ClassLevel <= ClassLevel).ToList() : abilities;
+        foreach (var a in abilities) if ((a.ClassLevel > 1 && a.ClassLevel > ClassLevel) || (a.MaxSpeed && !HasMaxSpeed)) { above = true; break; }
+        return above ? abilities.Where(a => (a.ClassLevel <= 1 || a.ClassLevel <= ClassLevel) && (!a.MaxSpeed || HasMaxSpeed)).ToList() : abilities;
     }
 
     /// <summary>Colors now (W, U, B, R, G).</summary>
@@ -724,6 +733,7 @@ public sealed class Card
     {
         var resolved = o.ColorsAmongYourPermanents ? o with { Types = ColorsAmongYourPermanents }
             : o.ColorsAmongLegendaryCreatureCardsInGraveyard ? o with { Types = ColorsAmongGraveyardLegends }
+            : o.ColorsAmongExiledWithThis ? o with { Types = ColorsAmongExiledWithThis }
             : o.CommanderIdentity ? o with { Types = CommanderIdentityTypes }
             : o.ColorsOpponentsLandsCouldProduce ? o with { Types = OpponentsLandColors }
             : o.TypesYourLandsCouldProduce || o.ColorsYourBasicLandsCouldProduce ? o with { Types = YourLandTypes }
@@ -851,6 +861,9 @@ public sealed class Card
 
     /// <summary>Colors among legendary creature cards in its controller's graveyard (worked out with continuous effects).</summary>
     internal IReadOnlyList<Mana.ManaType> ColorsAmongGraveyardLegends { get; set; } = Array.Empty<Mana.ManaType>();
+
+    /// <summary>The colors of the cards exiled with it, for a "mana of any of the exiled card's colors" ability (worked out with the layers).</summary>
+    internal IReadOnlyList<Mana.ManaType> ColorsAmongExiledWithThis { get; set; } = Array.Empty<Mana.ManaType>();
 
     /// <summary>Creature types noted for this permanent ("a creature type that hasn't been noted for this Saga").</summary>
     public List<string> NotedTypes { get; } = new();
@@ -1041,6 +1054,7 @@ public sealed class Card
         TriggeredEver.Clear();
         ChosenName = null;
         AttacksThisTurn = 0;
+        AttackedCombat = -1;
         PlayersAttackedThisTurn.Clear();
         HasDealtDamage = false;
         HasDealtCombatDamage = false;

@@ -149,6 +149,10 @@ public enum Keyword
     Desertwalk,
     /// <summary>"When this creature enters, you may sacrifice a creature" (rule 702.110a).</summary>
     Exploit,
+    /// <summary>Start your engines! (rule 702.179a): a player who controls a permanent with it and has no speed gets speed 1 (704.5z).</summary>
+    StartYourEngines,
+    /// <summary>"Blocks each combat if able" (rule 509.1c), or "blocks this turn if able" when given until end of turn.</summary>
+    BlocksEachCombat,
 }
 
 public static class Keywords
@@ -194,6 +198,7 @@ public static class Keywords
         Keyword.UntapsByRemovingCounter => "Untaps only by removing a +1/+1 counter",
         Keyword.AssignsDamageByToughness => "Assigns combat damage equal to its toughness",
         Keyword.AttacksEachCombat => "Attacks each combat if able",
+        Keyword.BlocksEachCombat => "Blocks each combat if able",
         Keyword.SplitSecond => "Split second",
         Keyword.BattleCry => "Battle cry",
         Keyword.HexproofFromMonocolored => "Hexproof from monocolored",
@@ -211,6 +216,7 @@ public static class Keywords
         Keyword.HexproofFromItsColors => "Hexproof from each of its colors",
         Keyword.UmbraArmor => "Umbra armor",
         Keyword.MayAssignDamageAsThoughUnblocked => "May assign combat damage as though it weren't blocked",
+        Keyword.StartYourEngines => "Start your engines!",
         _ => keyword.ToString(),
     };
 

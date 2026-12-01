@@ -462,6 +462,21 @@ public sealed record SourceHasAnyCounters : Condition;
 /// <summary>"If you're the monarch".</summary>
 public sealed record IsMonarch : Condition;
 
+/// <summary>"If you have max speed" (rule 702.179e: a player with speed 4 has max speed).</summary>
+public sealed record HasMaxSpeed : Condition;
+
+/// <summary>"If there are seven or more cards in exile" (all players' exile).</summary>
+public sealed record CardsInExile(int Count) : Condition;
+
+/// <summary>"If a player was dealt combat damage by a Zombie this turn".</summary>
+public sealed record PlayerCombatDamagedBySubtype(string Subtype) : Condition;
+
+/// <summary>"If it has an even number of counters on it" (zero is even) / odd: all kinds counted together.</summary>
+public sealed record SourceCountersParity(bool Even) : Condition;
+
+/// <summary>"If your speed is less than 4": the intervening "if" of the inherent speed ability (rule 702.179d); a player with no speed has no such ability.</summary>
+public sealed record SpeedBelowMax : Condition;
+
 /// <summary>"If there is no monarch".</summary>
 public sealed record NoMonarch : Condition;
 

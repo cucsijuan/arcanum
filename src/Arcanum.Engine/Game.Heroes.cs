@@ -316,11 +316,13 @@ public sealed partial class Game
                 int i = await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller),
                     new OptionRequest("Choose the color", ctx.Source.Id, new[] { "White", "Blue", "Black", "Red", "Green" }, OptionKind.Color));
                 Require(i >= 0 && i < 5, "Choose a color.");
+                PlayerId? receiverOrNone = am.Who is { } manaWho ? PlayersFor(manaWho, ctx).Cast<PlayerId?>().FirstOrDefault() : ctx.Controller;
+                if (receiverOrNone is not { } receiver) break;
                 for (int k = 0; k < n; k++)
                 {
-                    if (am.OnlyFor is { } only) State.GetPlayer(ctx.Controller).ManaPool.AddSpecial(new ManaUnit(colors[i], ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
-                    else AddPoolMana(State.GetPlayer(ctx.Controller), colors[i], ctx.Source);
-                    Emit(new ManaAdded(ctx.Controller, colors[i], ctx.Source.Id));
+                    if (am.OnlyFor is { } only) State.GetPlayer(receiver).ManaPool.AddSpecial(new ManaUnit(colors[i], ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { AnyAbility = am.AnyAbility, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
+                    else AddPoolMana(State.GetPlayer(receiver), colors[i], ctx.Source);
+                    Emit(new ManaAdded(receiver, colors[i], ctx.Source.Id));
                 }
                 ctx.Source.DoneThisTurn.Add(am);
                 break;
@@ -780,6 +782,12 @@ public sealed partial class Game
             : new List<AttackInfo>();
 
     /// <summary>The 1/1 green Frog creature token "those tokens plus a 1/1 green Frog creature token" adds.</summary>
+    private static readonly CardDefinition ThopterToken = new()
+    {
+        Name = "Thopter", Types = CardType.Artifact | CardType.Creature, Subtypes = new[] { "Thopter" }, Power = 1, Toughness = 1, Colors = Array.Empty<string>(),
+        Keywords = new[] { "Flying" }, IsToken = true,
+    };
+
     private static readonly CardDefinition FrogToken = new()
     {
         Name = "Frog", Types = CardType.Creature, Subtypes = new[] { "Frog" }, Power = 1, Toughness = 1, Colors = new[] { "G" }, IsToken = true,

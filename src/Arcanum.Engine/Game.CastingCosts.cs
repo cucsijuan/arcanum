@@ -20,13 +20,17 @@ public sealed partial class Game
     /// <summary>Airbend's cost (rule 701.65a: "for {2} rather than its mana cost").</summary>
     private static readonly ManaCost AirbendCost = ManaCost.Parse("{2}");
 
-    private enum CastingWayKind { ManaCost, Dash, Warp, Alternative, WithoutPaying, PayLife, Overload, Blitz, Foretold, Impending, FaceDown, Escape, Evoke, Harmonize, RuleAlternative, FreeFromExile, LifeOncePerTurn, Bestow, Sneak, FreeUpToTimeCounters, Cleave, Spectacle, Emerge, Prowl }
+    private enum CastingWayKind { ManaCost, Dash, Warp, Alternative, WithoutPaying, PayLife, Overload, Blitz, Foretold, Impending, FaceDown, Escape, Evoke, Harmonize, RuleAlternative, FreeFromExile, LifeOncePerTurn, Bestow, Sneak, FreeUpToTimeCounters, Cleave, Spectacle, Emerge, Prowl, PayEnergy }
 
     /// <summary>
     /// One way to pay for casting a card: the cost it's cast for (its mana cost, or the flashback or miracle cost it's being
     /// cast with, or one alternative cost) as mana and life, before additional costs, increases and reductions.
     /// </summary>
-    private sealed record CastingWay(CastingWayKind Kind, ManaCost Mana, int Life = 0);
+    private sealed record CastingWay(CastingWayKind Kind, ManaCost Mana, int Life = 0)
+    {
+        /// <summary>Energy paid instead of the mana cost (<see cref="CastingWayKind.PayEnergy"/>).</summary>
+        public int Energy { get; init; }
+    }
 
     /// <summary>Everything announced for a spell (601.2b) that changes what casting it costs.</summary>
     private sealed record CastingChoices(CastingWay Way)
@@ -262,6 +266,11 @@ public sealed partial class Game
         if (card.PrintedDefinition.Bestow is { } bestow && !card.TurnedFaceDown) ways.Add(new(CastingWayKind.Bestow, bestow)); // 702.103a
         if (card.Zone == Zone.Hand && card.PrintedDefinition.Morph is not null) ways.Add(new(CastingWayKind.FaceDown, FaceDownCastCost)); // 702.37c
         if (card.Definition.AlternativeCost is { } alt && (alt.If is null || Holds(alt.If, caster, card))) ways.Add(new(CastingWayKind.Alternative, alt.Cost));
+        // "You may pay eight {E} rather than pay the mana cost for permanent spells you cast": one way per amount (the cheapest is enough).
+        if (card.Types.IsPermanent() && !card.Definition.NoManaCost
+            && State.PermanentsControlledBy(caster).Where(p => p.HasTextAbilities && p.Definition.PermanentSpellsForEnergy > 0)
+                .Select(p => p.Definition.PermanentSpellsForEnergy).DefaultIfEmpty(0).Min() is > 0 and var energyCost)
+            ways.Add(new(CastingWayKind.PayEnergy, ManaCost.Zero) { Energy = energyCost });
         // "You may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast."
         if (HasRule(caster, ExtraRules.YourSpellsForFiveColors)) ways.Add(new(CastingWayKind.RuleAlternative, FiveColors));
         // "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast from exile."
@@ -401,6 +410,7 @@ public sealed partial class Game
             && !State.PlayableFromExile.Any(p => p.Card == card.Id && p.Version == card.Version && p.Player == card.Owner))
             costs.Add(holder.Definition.CastExiledWithThisExtra);
         if (c.Way.Kind == CastingWayKind.Alternative) costs.Add(card.Definition.AlternativeCost?.Extra);
+        if (c.Way.Energy > 0) costs.Add(new ExtraCost { Energy = c.Way.Energy });
         // Cast from the top of the library through a permission with an additional cost (and no other permission for it).
         if (card.Zone == Zone.Library && LibraryTopCostHolder(card, card.Owner) is { } pit) costs.Add(pit.Definition.LibraryTopExtraCost);
         if (c.Way.Kind == CastingWayKind.WithoutPaying && _castFreeExtra.TryGetValue(card.Id, out var freeExtra)) costs.Add(freeExtra);
@@ -811,6 +821,7 @@ public sealed partial class Game
                 CastingWayKind.Prowl => $"Cast {card.Name} for its prowl cost {ways[1].Mana}?",
                 CastingWayKind.Sneak => $"Cast {card.Name} for its sneak cost {ways[1].Mana} (returning an unblocked attacker you control to its owner's hand)?",
                 CastingWayKind.FaceDown => $"Cast {card.Name} face down as a 2/2 creature for {ways[1].Mana}?",
+                CastingWayKind.PayEnergy => $"Cast {card.Name} by paying {ways[1].Energy} energy rather than its mana cost?",
                 CastingWayKind.WithoutPaying => card.Definition.ManaCost.XCount > 0 ? $"Cast {card.Name} without paying its mana cost (X = 0)?" : $"Cast {card.Name} without paying its mana cost?",
                 _ => $"Pay {ways[1].Mana} instead of the mana cost?",
             };
@@ -836,6 +847,7 @@ public sealed partial class Game
             CastingWayKind.Sneak => $"Sneak {w.Mana}, return an unblocked attacker",
             CastingWayKind.FaceDown => $"Face down for {w.Mana}",
             CastingWayKind.WithoutPaying => "Without paying its mana cost",
+            CastingWayKind.PayEnergy => $"Pay {w.Energy} energy",
             _ => $"Pay {w.Mana} instead of the mana cost",
         }).ToList();
         int pick = await ControllerOf(player).ChooseOptionAsync(ViewFor(player), new OptionRequest($"{card.Name}: choose how to pay for it", card.Id, labels, OptionKind.Other));

@@ -274,6 +274,34 @@ public sealed partial class Game
             if (await ChooseCopyAsync(card, newController, transformed) is { } copied) _pendingCopies[(id, card.Version)] = copied;
             if (_pendingCopyCounters.Remove((id, card.Version), out int copyCounters))
                 withCounters = (withCounters ?? Array.Empty<(Abilities.CounterKind, int)>()).Append((Abilities.CounterKind.PlusOnePlusOne, copyCounters)).ToList();
+            // "As this enters, exile up to X creature cards from your graveyard. It enters with three +1/+1 counters for each one" (rule 614.1c).
+            if (EnteringFace(card, transformed).AsEntersExileFromGraveyard is { } asEntersExile
+                && (_enteringCastX is { } enteringX && enteringX.Card == id ? enteringX.X : 0) is var exileUpTo and > 0)
+            {
+                var exilable = State.GetPlayer(newController).Graveyard.Select(State.GetCard)
+                    .Where(c => c.Id != id && Matches(asEntersExile with { Controller = Abilities.ControllerFilter.Any }, c, c.Owner, card, newController)).ToList();
+                if (exilable.Count > 0)
+                {
+                    int most = Math.Min(exileUpTo, exilable.Count);
+                    var picked = await ControllerOf(newController).ChooseCardsAsync(ViewFor(newController), new Players.CardChoiceRequest(
+                        $"{card.Name}: exile up to {most} card{(most == 1 ? "" : "s")} from your graveyard", id,
+                        exilable.Select(c => ViewBuilder.Card(State, c.Id, newController)).ToList(), 0, most, Players.CardChoicePurpose.Keep));
+                    Require(picked.Count <= most && picked.Distinct().Count() == picked.Count && picked.All(p => exilable.Any(c => c.Id == p)), $"Choose up to {most} of them.");
+                    int enteringVersion = card.Version + 1;
+                    BeginSimultaneous();
+                    foreach (var p in picked) await MoveCardAsync(p, Zone.Exile);
+                    EndSimultaneous();
+                    int exiledCount = 0;
+                    foreach (var p in picked.Where(p => State.GetCard(p).Zone == Zone.Exile))
+                    {
+                        State.GetCard(p).ExiledWith = (id, enteringVersion);
+                        exiledCount++;
+                    }
+                    int each = EnteringFace(card, transformed).AsEntersExileCountersEach;
+                    if (exiledCount > 0 && each > 0)
+                        withCounters = (withCounters ?? Array.Empty<(Abilities.CounterKind, int)>()).Append((Abilities.CounterKind.PlusOnePlusOne, exiledCount * each)).ToList();
+                }
+            }
             // Read ahead (702.155): as the Saga enters, its controller chooses the chapter it starts on.
             if (EnteringFace(card, transformed) is { ReadAhead: true, FinalChapter: > 1 and var lastChapter })
             {
@@ -483,6 +511,8 @@ public sealed partial class Game
         if (entering.EntersAsCopyAddAbilities is { } extraAbilities) values = values with { Abilities = values.Abilities.Concat(extraAbilities).ToList() };
         // "Except his name is Superior …, and he's a 4/4": copiable values of the copy (rule 707.9b).
         if (entering.EntersAsCopyKeepName) values = values with { Name = entering.Name };
+        if (entering.EntersAsCopyIfEmbalmed && card.PrintedDefinition.Embalmed)
+            values = values with { ManaCost = Mana.ManaCost.Zero, NoManaCost = true, Colors = new[] { "W" }, Subtypes = values.Subtypes.Append("Zombie").Distinct().ToList() };
         if (entering.EntersAsCopyPower is { } copyPower) values = values with { Power = copyPower };
         if (entering.EntersAsCopyToughness is { } copyToughness) values = values with { Toughness = copyToughness };
         // "When you do, exile that card": triggers once it has entered as the copy.
@@ -733,7 +763,7 @@ public sealed partial class Game
                 State.Battlefield.Add(id);
                 // "This creature enters prepared": prepared as it enters, so its enters abilities see it prepared.
                 if (card.Definition.EntersPrepared) Prepare(card, announce: false);
-                if (card.IsCreature && ExtraEnterCounters(card) is var extraCounters and > 0) enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, extraCounters));
+                if (ExtraEnterCounters(card) is var extraCounters and > 0) enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, extraCounters));
                 enterCounters.AddRange(CounterKindsFromOthers(card));
                 if (card.Definition.ChooseOnEnter != Cards.EnterChoice.None || card.Definition.Devour > 0 || card.Definition.EntersRemovingCountersFrom is not null || RiotInstances(card) > 0
                     || card.Definition.EntersDiscardingForKeywordCounters is not null)
@@ -852,7 +882,8 @@ public sealed partial class Game
         }
         var doublers = depth > 8 ? new List<Card>() : State.PermanentsControlledBy(playerId).Where(c => !applied.Contains(c.Id)
             && ((!firstInDrawStep && (c.Replaces & Cards.Replacements.DrawTwoExceptFirstInDrawStep) != 0)
-                || (player.Hand.Count == 0 && (c.Replaces & Cards.Replacements.DrawTwoWithEmptyHand) != 0))).ToList();
+                || (player.Hand.Count == 0 && (c.Replaces & Cards.Replacements.DrawTwoWithEmptyHand) != 0)
+                || (c.HasTextAbilities && c.Definition.DrawTwoInstead && (c.Definition.DrawTwoInsteadWhile is not { } drawWhile || Holds(drawWhile, playerId, c))))).ToList();
         var thief = firstInDrawStep || depth > 8 ? null
             : State.Battlefield.Select(State.GetCard).FirstOrDefault(c => c.Controller != playerId && !applied.Contains(c.Id)
                 && (c.Replaces & Cards.Replacements.StealsOpponentsExtraDraws) != 0);

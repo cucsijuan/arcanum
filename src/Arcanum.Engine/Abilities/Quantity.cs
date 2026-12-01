@@ -39,6 +39,10 @@ public enum QuantityKind
     DestroyedToughness,
     /// <summary>The controller's experience counters.</summary>
     ExperienceCounters,
+    /// <summary>The controller's energy counters.</summary>
+    EnergyCounters,
+    /// <summary>The controller's speed (0 without speed).</summary>
+    Speed,
     /// <summary>The number of targets of the spell the trigger is about.</summary>
     TriggeredSpellTargets,
     /// <summary>The greatest toughness among the controller's creatures other than the source.</summary>

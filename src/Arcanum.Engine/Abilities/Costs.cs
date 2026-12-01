@@ -101,6 +101,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     public ObjectFilter? RevealFromHandOrPay { get; init; }
     public int RevealOrPay { get; init; }
 
+    /// <summary>"Pay {E}{E}" (rule 107.14): remove that many energy counters from the payer.</summary>
+    public int Energy { get; init; }
+
     /// <summary>Blight N (a keyword action): "put N -1/-1 counters on a creature you control", the creature chosen as the cost is paid.</summary>
     public int Blight { get; init; }
 

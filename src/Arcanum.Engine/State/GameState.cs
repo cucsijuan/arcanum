@@ -392,6 +392,9 @@ public sealed partial class GameState
     public List<PlayableFromExile> PlayableFromGraveyard { get; } = new();
     public List<PlayableFromExile> FlashbackGranted { get; } = new();
 
+    /// <summary>"Target creature card in your graveyard gains embalm until end of turn": the card, the granting permanent and the turn.</summary>
+    public List<(CardId Card, int Version, CardId Granter, int Turn)> EmbalmGranted { get; } = new();
+
     /// <summary>"Until end of turn, if you would put one or more +1/+1 counters on a creature you control, put that many plus one … instead."</summary>
     public List<(PlayerId Player, int Turn)> CountersPlusOneThisTurn { get; } = new();
 

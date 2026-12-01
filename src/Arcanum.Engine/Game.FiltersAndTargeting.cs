@@ -28,8 +28,10 @@ public sealed partial class Game
             && !HasGrantedFlashback(obj)) return false;
         if (filter.PowerNotEqualToughness && power == toughness) return false;
         if (filter.NotOwnedByYou && obj.Owner == sourceController) return false;
+        if (filter.NotOwnedByItsController && obj.Owner == obj.Controller) return false;
         if (filter.OwnedByYou && obj.Owner != sourceController) return false;
         if (filter.AttackedThisTurn && obj.AttacksThisTurn == 0) return false;
+        if (filter.AttackedThisCombat && (obj.AttackedCombat != State.CombatSerial || State.Combat is null)) return false;
         if (filter.AmongFound && !(_triggeredFound?.Contains(obj.Id) ?? false)) return false;
         if (filter.EnteredThisTurn && !(obj.Zone == Zone.Battlefield && obj.ZoneChangedTurn == State.TurnNumber)) return false;
         if (filter.OpponentOf is { } fixedPlayer && !State.OpponentsOf(fixedPlayer).Contains(obj.Controller)) return false;

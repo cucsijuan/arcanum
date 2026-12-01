@@ -110,6 +110,7 @@ public sealed partial class Game
                 var b = c.Definition.DamageBonuses[i];
                 if (!Matches(b.Sources, source, controller, c, c.Controller, lastKnown: SourceLeftBattlefield(source))) continue;
                 if (b.NoncombatOnly && part.Combat) continue;
+                if (b.While is { } bonusWhile && !Holds(bonusWhile, c.Controller, c)) continue;
                 if (b.ToOpponentsOnly && !State.OpponentsOf(c.Controller).Contains(part.ToPlayer ?? part.ToCard!.Controller)) continue;
                 if (b.ToOpponentPlayersOnly && !(part.ToPlayer is { } hurt && State.OpponentsOf(c.Controller).Contains(hurt))) continue;
                 int n = b.Amount;

@@ -177,6 +177,12 @@ public sealed record PlayerView
     /// <summary>Experience counters.</summary>
     public int Experience { get; init; }
 
+    /// <summary>Energy counters.</summary>
+    public int Energy { get; init; }
+
+    /// <summary>Speed (0: none; 4 is max speed).</summary>
+    public int Speed { get; init; }
+
     /// <summary>Has no maximum hand size for the rest of the game.</summary>
     public bool NoMaximumHandSize { get; init; }
 

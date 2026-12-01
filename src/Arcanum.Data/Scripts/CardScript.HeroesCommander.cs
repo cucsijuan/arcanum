@@ -63,6 +63,9 @@ public static partial class CardScriptParser
             {
                 Lasting = e.TryGetProperty("lasting", out var bcl) && bcl.GetBoolean(),
                 AddLegendary = e.TryGetProperty("addLegendary", out var bcal) && bcal.GetBoolean(),
+                AddTypes = e.TryGetProperty("addTypes", out var bcat) ? CardScriptParser.ParseTypes(bcat) : 0,
+                SetPower = e.TryGetProperty("setPower", out var bcsp) ? bcsp.GetInt32() : null,
+                SetToughness = e.TryGetProperty("setToughness", out var bcst) ? bcst.GetInt32() : null,
                 Keywords = e.TryGetProperty("keywords", out var bck) ? bck.EnumerateArray().Select(k => k.GetString()!).ToList() : Array.Empty<string>(),
                 KeepThisAbility = e.TryGetProperty("keepThisAbility", out var bca) && bca.GetBoolean(),
                 MayChooseAmong = e.TryGetProperty("mayChooseAmong", out var bcm) ? ParseFilter(bcm, ControllerFilter.Any) : null,

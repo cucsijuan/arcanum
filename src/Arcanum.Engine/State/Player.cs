@@ -94,6 +94,27 @@ public sealed class Player
     /// <summary>Experience counters (rule 122.1e): they stay for the rest of the game.</summary>
     public int Experience { get; set; }
 
+    /// <summary>Energy counters (rule 122.1b, the {E} symbol, 107.14): got and paid by effects and costs.</summary>
+    public int Energy { get; set; }
+
+    /// <summary>
+    /// The player's speed (rule 702.179): 0 while they have none, otherwise 1 to 4. It stays for the rest of the game, even after the
+    /// permanents with "Start your engines!" leave.
+    /// </summary>
+    public int Speed { get; set; }
+
+    /// <summary>The last turn this player's inherent speed ability triggered ("This ability triggers only once each turn"; -1: never).</summary>
+    public int SpeedTriggeredTurn { get; set; } = -1;
+
+    /// <summary>The object that names this player's inherent speed ability on the stack (made the first time it triggers).</summary>
+    public Core.CardId? SpeedDesignation { get; set; }
+
+    /// <summary>The last turn this player activated an exhaust ability (-1: never).</summary>
+    public int ExhaustActivatedTurn { get; set; } = -1;
+
+    /// <summary>"When you next activate an exhaust ability that isn't a mana ability this turn, copy it": the source and the turn.</summary>
+    public (Core.CardId Source, int Turn)? CopyNextExhaust { get; set; }
+
     /// <summary>The last turn this player searched their own library (-1: never).</summary>
     public int SearchedLibraryTurn { get; set; } = -1;
 

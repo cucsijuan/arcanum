@@ -155,6 +155,8 @@ public enum SubjectKind
     You,
     EachOpponent,
     EachPlayer,
+    /// <summary>Each player who doesn't have max speed (speed below 4, rule 702.179e).</summary>
+    PlayersWithoutMaxSpeed,
     /// <summary>The source object itself ("this creature").</summary>
     Self,
     /// <summary>The controller of the Nth target ("its controller").</summary>

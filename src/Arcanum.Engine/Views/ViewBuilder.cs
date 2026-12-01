@@ -50,6 +50,8 @@ public static class ViewBuilder
                 Protected = p.Protected,
                 Poison = p.Poison,
                 Experience = p.Experience,
+                Energy = p.Energy,
+                Speed = p.Speed,
                 NoMaximumHandSize = p.NoMaximumHandSize,
                 Emblems = state.Emblems.Select(state.GetCard).Where(e => e.Owner == p.Id)
                     .Select(e => new EmblemView(e.Name, e.Definition.OracleText, state.EmblemsUntilEndOfTurn.Contains(e.Id))).ToList(),

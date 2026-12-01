@@ -367,6 +367,9 @@ public sealed record SearchLibrary(ObjectFilter Filter, int Count, State.Zone To
     /// <summary>"With mana value X or less" (the X of the spell or ability).</summary>
     public bool MaxManaValueX { get; init; }
 
+    /// <summary>"With mana value equal to 1 plus the sacrificed artifact's mana value": worked out on resolution.</summary>
+    public Quantity? ManaValueIs { get; init; }
+
     /// <summary>"Basic land cards that share a land type".</summary>
     public bool ShareLandType { get; init; }
 
@@ -496,6 +499,9 @@ public sealed record CreateTokenCopy(Subject Of, Quantity Count, bool Haste = fa
 
     /// <summary>"With no mana cost" (embalm, eternalize): the copy's mana cost is none, so its colors are only those it's given.</summary>
     public bool NoManaCost { get; init; }
+
+    /// <summary>The token is made by embalm ("if this creature was embalmed").</summary>
+    public bool Embalm { get; init; }
 
     /// <summary>"Except it's a Nightmare in addition to its other types."</summary>
     public IReadOnlyList<string>? AddSubtypes { get; init; }
@@ -806,6 +812,24 @@ public sealed record ReturnToCommandZone(Subject What) : Effect;
 /// <summary>"You get an experience counter."</summary>
 public sealed record GetExperienceCounter : Effect;
 
+/// <summary>"You get {E}{E}" (rule 107.14): the player gets that many energy counters.</summary>
+public sealed record GetEnergy(Quantity Amount) : Effect;
+
+/// <summary>"Your speed increases by 1" (rule 702.179d): up to 4, only for a player who has speed.</summary>
+public sealed record IncreaseSpeed : Effect;
+
+/// <summary>"Double the number of each kind of counter you have" (poison, experience, energy).</summary>
+public sealed record DoublePlayerCounters(Subject Who) : Effect;
+
+/// <summary>"When you next activate an exhaust ability that isn't a mana ability this turn, copy it. You may choose new targets for the copy."</summary>
+public sealed record CopyNextExhaustThisTurn : Effect;
+
+/// <summary>
+/// "If that opponent's speed is greater than each other player's speed, reduce that opponent's speed by 1. This effect can't reduce their
+/// speed below 1." The player is the subject (the targeted permanent's controller as the ability resolves).
+/// </summary>
+public sealed record ReduceSpeedIfFastest(Subject Who) : Effect;
+
 /// <summary>
 /// "Choose target creature card in your graveyard. If that card's mana value is less than or equal to [quantity], return it to the battlefield.
 /// Otherwise, put it into your hand."
@@ -842,6 +866,9 @@ public sealed record AddMana(IReadOnlyList<Mana.ManaType> Types) : Effect
     /// <summary>"Spend this mana only to cast Room spells and unlock doors": the spells it may pay for, and whether it may pay to unlock a door.</summary>
     public ObjectFilter? OnlyFor { get; init; }
     public bool ForUnlock { get; init; }
+
+    /// <summary>"… or activate abilities": it may also pay for any activated ability ("Spend this mana only to activate abilities": nothing in OnlyFor).</summary>
+    public bool AnyAbility { get; init; }
 }
 
 /// <summary>The subject (a creature) deals damage equal to its power to the other subject ("bite").</summary>
@@ -890,6 +917,9 @@ public sealed record MayPay(string Prompt, Mana.ManaCost? Mana, ExtraCost? Extra
 
     /// <summary>"You may pay X life, where X is …": the life, worked out as it resolves.</summary>
     public Quantity? LifeFrom { get; init; }
+
+    /// <summary>"You may pay an amount of {E} equal to …": the energy, worked out as it resolves.</summary>
+    public Quantity? EnergyFrom { get; init; }
 }
 
 /// <summary>"You may reveal the top card of your library. If it's a [filter] card, [effects]" (the card is "found").</summary>
@@ -950,6 +980,9 @@ public sealed record MayPayX(string Prompt, IReadOnlyList<Effect> Effects) : Eff
 
     /// <summary>"You may pay {2}{R} any number of times": X is the number of times this cost is paid (all of it at once).</summary>
     public Mana.ManaCost? EachTime { get; init; }
+
+    /// <summary>"You may pay one or more {E}": X is paid in energy counters (1 or more), not mana.</summary>
+    public bool Energy { get; init; }
 }
 
 /// <summary>"You have no maximum hand size for the rest of the game."</summary>
@@ -1447,6 +1480,9 @@ public sealed record GrantFlashback(Subject What) : Effect
     public Mana.ManaCost? Cost { get; init; }
 }
 
+/// <summary>"Target creature card in your graveyard gains embalm until end of turn. The embalm cost is equal to its mana cost."</summary>
+public sealed record GrantEmbalm(Subject What) : Effect;
+
 /// <summary>"You may cast the target card from your graveyard this turn."</summary>
 public sealed record PlayableFromGraveyardThisTurn(Subject What) : Effect
 {
@@ -1587,6 +1623,15 @@ public sealed record ExileCardsFromHand(Quantity Count, Subject Who) : Effect
 
     /// <summary>With <see cref="OwnerMayPlay"/>: "each land played this way enters tapped".</summary>
     public bool LandsEnterTapped { get; init; }
+
+    /// <summary>Only cards that match ("a nonartifact, nonland card").</summary>
+    public ObjectFilter? Filter { get; init; }
+
+    /// <summary>"You may exile …": up to that many.</summary>
+    public bool UpTo { get; init; }
+
+    /// <summary>The exiled cards are linked to the source ("imprint", rule 607.2).</summary>
+    public bool Linked { get; init; }
 }
 
 /// <summary>
@@ -1790,6 +1835,9 @@ public sealed record CastFromHandFree(ObjectFilter Filter, Quantity MaxManaValue
 {
     /// <summary>"A spell with lesser mana value that shares a card type with it": compared with the triggering spell.</summary>
     public bool LesserSharingTypeWithTriggered { get; init; }
+
+    /// <summary>"You may cast any number of spells from your hand without paying their mana costs": one at a time until the player stops.</summary>
+    public bool AnyNumber { get; init; }
 }
 
 /// <summary>"Put any number of [filter] cards from your hand onto the battlefield."</summary>
@@ -2532,7 +2580,17 @@ public sealed record PutOwnedExiledOntoBattlefield(ObjectFilter Filter, Subject 
 public sealed record ManifestFromHand : Effect;
 
 /// <summary>"Starting with the next opponent in turn order, each player chooses a creature you don't control. Destroy the chosen creatures."</summary>
-public sealed record EachPlayerChoosesYourOpponentsCreatureToDestroy : Effect;
+public sealed record EachPlayerChoosesYourOpponentsCreatureToDestroy : Effect
+{
+    /// <summary>What is chosen instead of a creature ("an artifact or enchantment you don't control").</summary>
+    public ObjectFilter? Filter { get; init; }
+
+    /// <summary>"Starting with you": you choose first.</summary>
+    public bool StartWithYou { get; init; }
+
+    /// <summary>"Each player may choose": a player may choose nothing.</summary>
+    public bool Optional { get; init; }
+}
 
 /// <summary>"Look at the top three cards of your library. Put one of those cards into your hand, one on top of your library, and one on the bottom."</summary>
 public sealed record HandTopBottom : Effect;

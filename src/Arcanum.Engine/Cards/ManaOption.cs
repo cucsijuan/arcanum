@@ -47,6 +47,9 @@ public sealed record ManaOption(IReadOnlyList<ManaType> Types, int Amount = 1, O
     /// <summary>Its types are the colors among legendary creature cards in its controller's graveyard.</summary>
     public bool ColorsAmongLegendaryCreatureCardsInGraveyard { get; init; }
 
+    /// <summary>Its types are the colors of the cards exiled with this permanent ("any of the exiled card's colors", imprint).</summary>
+    public bool ColorsAmongExiledWithThis { get; init; }
+
     /// <summary>Its types are the colors in its controller's commander's color identity (none without a commander, rule 903.4f).</summary>
     public bool CommanderIdentity { get; init; }
 

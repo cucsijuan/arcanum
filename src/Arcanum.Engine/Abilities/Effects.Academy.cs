@@ -64,7 +64,11 @@ public sealed record EachExilesUntilNonlandOpponentPicks(int Casts) : AcademyEff
 public sealed record DoubleTriggeredSpellX : AcademyEffect;
 
 /// <summary>"Whenever that creature deals combat damage to a player this combat, [effects]": a delayed ability about each creature of <paramref name="About"/>.</summary>
-public sealed record WhenDealsCombatDamageThisCombat(Subject About, TriggeredAbility Ability) : AcademyEffect;
+public sealed record WhenDealsCombatDamageThisCombat(Subject About, TriggeredAbility Ability) : AcademyEffect
+{
+    /// <summary>"…this turn" instead of "this combat": it lasts through every combat of the turn.</summary>
+    public bool ThisTurn { get; init; }
+}
 
 /// <summary>"Whenever a creature you control deals combat damage to a player this turn, [effects]": the ability is about the first object of <paramref name="About"/> ("copy the exiled card").</summary>
 public sealed record WhenYourCreatureDealsCombatDamageThisTurn(Subject About, TriggeredAbility Ability) : AcademyEffect;

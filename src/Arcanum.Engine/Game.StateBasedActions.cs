@@ -38,6 +38,7 @@ public sealed partial class Game
         foreach (var player in State.Players) player.AttemptedDrawFromEmptyLibrary = false;
         if (losers.Count > 0) { LoseAll(losers); any = true; }
         if (State.IsGameOver) return any;
+        if (StartEngines()) any = true; // 704.5z
 
         var permanents = State.Battlefield.Select(State.GetCard).ToList();
         var toGraveyard = new List<Card>();

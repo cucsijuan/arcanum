@@ -407,6 +407,9 @@ public sealed partial class Game
                 {
                     Name = becomeCopy.ExceptName ?? copiable.Name,
                     Supertypes = becomeCopy.AddLegendary ? copiable.Supertypes | Supertype.Legendary : copiable.Supertypes,
+                    Types = copiable.Types | becomeCopy.AddTypes,
+                    Power = becomeCopy.SetPower ?? copiable.Power,
+                    Toughness = becomeCopy.SetToughness ?? copiable.Toughness,
                     Keywords = copiable.Keywords.Concat(becomeCopy.Keywords.Where(k => !copiable.Keywords.Contains(k))).ToList(),
                     Abilities = becomeCopy.KeepThisAbility && ctx.Ability is { } self ? copiable.Abilities.Append(self).ToList() : copiable.Abilities,
                 };

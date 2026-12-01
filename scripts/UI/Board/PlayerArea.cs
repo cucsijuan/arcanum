@@ -499,6 +499,9 @@ public partial class PlayerArea : Control
         foreach (var emblem in me.Emblems)
             AddTag($"Emblem: {emblem.Name}", new Color("e89ad8"), $"{me.Name}'s emblem{(emblem.UntilEndOfTurn ? " (until end of turn)" : "")}:\n{emblem.Text}");
         if (me.Experience > 0) AddTag($"Experience {me.Experience}", new Color("d9b45a"), $"{me.Name} has {me.Experience} experience counter{(me.Experience == 1 ? "" : "s")}.");
+        if (me.Energy > 0) AddTag($"Energy {me.Energy}", new Color("e8c341"), $"{me.Name} has {me.Energy} energy counter{(me.Energy == 1 ? "" : "s")} ({{E}}).");
+        if (me.Speed > 0) AddTag(me.Speed >= 4 ? "Max speed" : $"Speed {me.Speed}", me.Speed >= 4 ? new Color("ff7a3d") : new Color("e0905a"),
+            me.Speed >= 4 ? $"{me.Name} has max speed (4)." : $"{me.Name}'s speed is {me.Speed}. It goes up by 1 (once each turn, up to 4) when an opponent loses life during {me.Name}'s turn.");
         if (me.Poison > 0) AddTag($"Poison {me.Poison}/10", new Color("8fd14f"), $"{me.Name} has {me.Poison} poison counter{(me.Poison == 1 ? "" : "s")}; ten or more loses the game.");
         // Rebuilt only when they change: the board refreshes all the time, and removing controls with tooltips each time
         // floods the log with the engine's complaints.

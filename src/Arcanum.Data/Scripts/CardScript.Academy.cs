@@ -56,6 +56,14 @@ public static partial class CardScriptParser
                     Text = next.TryGetProperty("text", out var t) ? t.GetString() ?? "" : "",
                 },
                 e.TryGetProperty("amount", out var amount) ? ParseQuantity(amount) : null) { FirstMainOnly = e.TryGetProperty("atYourNextFirstMainPhase", out _) };
+        // { "whenDealsCombatDamageThisTurn": subject, … }: "whenever that creature deals combat damage to a player this turn".
+        if (e.TryGetProperty("whenDealsCombatDamageThisTurn", out var wdtx))
+            return new WhenDealsCombatDamageThisCombat(ParseSubject(wdtx), new TriggeredAbility
+            {
+                Trigger = TriggerEvent.DealsCombatDamageToPlayer,
+                Effects = EffectList(e.GetProperty("effects")),
+                Text = e.TryGetProperty("text", out var wdtt) ? wdtt.GetString() ?? "" : "",
+            }) { ThisTurn = true };
         // { "whenDealsCombatDamageThisCombat": subject, "effects": [...], "text": "..." }: "whenever that creature deals combat damage to a player this combat".
         if (e.TryGetProperty("whenDealsCombatDamageThisCombat", out var wdc))
             return new WhenDealsCombatDamageThisCombat(ParseSubject(wdc), new TriggeredAbility

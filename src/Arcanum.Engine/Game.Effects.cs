@@ -319,6 +319,7 @@ public sealed partial class Game
         SubjectKind.DefendingPlayer when State.Combat?.FindAttack(ctx.Trigger?.Subject ?? ctx.Source.Id) is { } attack => new[] { attack.Defender },
         SubjectKind.DefendingPlayer when ctx.Trigger?.Defender is { } defender => new[] { defender },
         SubjectKind.EachPlayer => State.ApnapOrder().ToList(),
+        SubjectKind.PlayersWithoutMaxSpeed => State.ApnapOrder().Where(p => State.GetPlayer(p).Speed < 4).ToList(),
         SubjectKind.Target when ctx.TargetAt(subject.Index)?.Player is { } p => new[] { p },
         SubjectKind.TargetController when ctx.ChosenAt(subject.Index)?.Card is { } c => new[] { ControllerOrLastKnown(State.GetCard(c), ctx.ChosenVersionAt(subject.Index)) },
         SubjectKind.TargetOwner when ctx.ChosenAt(subject.Index)?.Card is { } c => new[] { State.GetCard(c).Owner },

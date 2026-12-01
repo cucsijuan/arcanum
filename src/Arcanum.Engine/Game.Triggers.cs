@@ -36,6 +36,8 @@ public sealed partial class Game
         // "Whenever a creature card leaves your graveyard" (wherever it goes).
         if (e is CardMoved { From: Zone.Graveyard } left) AsInGraveyard(State.GetCard(left.Card), card => QueueObservers(TriggerEvent.LeavesGraveyard, card, left.Owner));
         if (e is CardMoved { From: Zone.Library or Zone.Graveyard, To: Zone.Exile } exiledFromZone) QueueObservers(TriggerEvent.ExiledFromLibraryOrGraveyard, State.GetCard(exiledFromZone.Card), exiledFromZone.Owner);
+        if (e is CardMoved { From: Zone.Graveyard or Zone.Battlefield, To: Zone.Exile } exiledCard && !State.GetCard(exiledCard.Card).PrintedDefinition.IsToken)
+            QueueObservers(TriggerEvent.ExiledFromGraveyardOrBattlefield, State.GetCard(exiledCard.Card), exiledCard.Owner);
         if (e is CardMoved { From: Zone.Battlefield, To: not Zone.Graveyard } leaving)
         {
             Queue(leaving.Card, TriggerEvent.LeavesBattlefield, leaving.LastController);
@@ -345,6 +347,7 @@ public sealed partial class Game
                     if (card.Controller != mc.Player) Queue(card.Id, TriggerEvent.OpponentBecomesMonarch, card.Controller, new TriggerInfo(Player: mc.Player));
                 break;
             case LifeChanged l when l.NewLife < l.OldLife:
+                QueueSpeedIncrease(l.Player);
                 foreach (var card in State.Battlefield.Select(State.GetCard).ToList())
                 {
                     if (card.Controller != l.Player) Queue(card.Id, TriggerEvent.OpponentLosesLife, card.Controller, new TriggerInfo(Player: l.Player, Amount: l.OldLife - l.NewLife));
@@ -614,6 +617,8 @@ public sealed partial class Game
                     foreach (var ability in card.Definition.Abilities.OfType<TriggeredAbility>().Where(a => a.FromGraveyard && a.Trigger == TriggerEvent.YourBeginCombat))
                         AddPending(card.Id, ability, s.ActivePlayer);
                 foreach (var card in State.Battlefield.Select(State.GetCard).ToList()) Queue(card.Id, TriggerEvent.EachBeginCombat, card.Controller, new TriggerInfo(Player: s.ActivePlayer));
+                foreach (var delayed in State.CreatureDiesThisTurnTriggers.Where(d => d.Turn == State.TurnNumber && d.Ability.Trigger == TriggerEvent.EachBeginCombat).ToList())
+                    AddPending(delayed.Source, delayed.Ability, delayed.Controller, new TriggerInfo(Player: s.ActivePlayer));
                 break;
             case StepBegan { Step: Step.DeclareAttackers } declare:
                 foreach (var (delayed, _) in State.AtNextDeclareAttackers.Where(d => d.Whose == declare.ActivePlayer).ToList())
@@ -952,7 +957,7 @@ public sealed partial class Game
     private static ObjectFilter DefaultFilter(TriggerEvent trigger) => trigger switch
     {
         TriggerEvent.LandEnters => new ObjectFilter(CardType.Land),
-        TriggerEvent.PermanentEnters or TriggerEvent.LeavesGraveyard or TriggerEvent.ExiledFromLibraryOrGraveyard or TriggerEvent.PermanentDies or TriggerEvent.PermanentLeaves or TriggerEvent.YourPermanentTurnedFaceUp => new ObjectFilter(),
+        TriggerEvent.PermanentEnters or TriggerEvent.LeavesGraveyard or TriggerEvent.ExiledFromLibraryOrGraveyard or TriggerEvent.ExiledFromGraveyardOrBattlefield or TriggerEvent.PermanentDies or TriggerEvent.PermanentLeaves or TriggerEvent.YourPermanentTurnedFaceUp => new ObjectFilter(),
         _ => ObjectFilter.YourCreatures,
     };
 
@@ -1006,6 +1011,7 @@ public sealed partial class Game
         for (int i = ExtraTriggersFor(State.GetCard(source)) + ExtraTriggersFromMoving(State.GetCard(source), ability, controller, info)
                      + ExtraTriggersFromLandsAndBirds(State.GetCard(source), ability, info) + ExtraTriggersFromDying(State.GetCard(source), ability, info)
                      + ExtraTriggersFromAttack(State.GetCard(source), ability, info) + ExtraTriggersFromDrawing(State.GetCard(source), ability)
+                     + ExtraTriggersFromEntering(State.GetCard(source), ability, info)
                      + ExtraTriggersFromCombatDamageToPlayer(State.GetCard(source)) + ExtraTriggersFromYourCreatureDamaged(State.GetCard(source), ability, info); i > 0; i--)
             _pendingTriggers.Add(pending);
     }
@@ -1021,6 +1027,18 @@ public sealed partial class Game
     /// "If a legendary permanent or an artifact entering or leaving the battlefield causes a triggered ability of a permanent
     /// you control to trigger, that ability triggers an additional time."
     /// </summary>
+    /// <summary>One more for each permanent of the source's controller saying an artifact or creature entering makes its abilities trigger again.</summary>
+    private int ExtraTriggersFromEntering(Card source, TriggeredAbility ability, TriggerInfo? info)
+    {
+        if (source.Zone != Zone.Battlefield) return 0;
+        bool selfEvent = ability.Trigger == TriggerEvent.EntersBattlefield;
+        bool observedEvent = ability.Trigger is TriggerEvent.CreatureEnters or TriggerEvent.PermanentEnters;
+        if (!selfEvent && !observedEvent) return 0;
+        var entering = selfEvent ? source : info?.Subject is { } subject ? State.GetCard(subject) : null;
+        if (entering is null || (!entering.Is(CardType.Artifact) && !entering.Is(CardType.Creature))) return 0;
+        return State.PermanentsControlledBy(source.Controller).Count(c => c.HasTextAbilities && c.Definition.ExtraTriggersFromArtifactOrCreatureEntering);
+    }
+
     private int ExtraTriggersFromMoving(Card source, TriggeredAbility ability, PlayerId controller, TriggerInfo? info)
     {
         bool selfEvent = ability.Trigger is TriggerEvent.EntersBattlefield or TriggerEvent.LeavesBattlefield or TriggerEvent.LeavesWithoutDying or TriggerEvent.Dies or TriggerEvent.PutIntoGraveyard or TriggerEvent.DiesOrExiled;

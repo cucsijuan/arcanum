@@ -33,10 +33,11 @@ public sealed partial class Game
                 withCounters.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller)).ToList(), 0, withCounters.Count, CardChoicePurpose.Keep));
             Require(chosen.Distinct().Count() == chosen.Count && chosen.All(id => withCounters.Any(c => c.Id == id)), "Choose permanents with counters.");
         }
+        // Players with counters (poison, experience, energy; rule 701.34a): each chosen one gets another counter of each kind they have.
         var poisoned = new List<Core.PlayerId>();
-        foreach (var player in State.ApnapOrder().Where(p => State.GetPlayer(p).Poison > 0).ToList())
+        foreach (var player in State.ApnapOrder().Where(p => PlayerCounterKinds(State.GetPlayer(p)).Count > 0).ToList())
             if (await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller),
-                    new YesNoRequest($"Proliferate: give {State.GetPlayer(player).Name} another poison counter?", ctx.Source.Id)))
+                    new YesNoRequest($"Proliferate: give {State.GetPlayer(player).Name} another {string.Join(", ", PlayerCounterKinds(State.GetPlayer(player)))} counter?", ctx.Source.Id)))
                 poisoned.Add(player);
         BeginSimultaneous();
         foreach (var card in chosen.Select(State.GetCard).Where(c => c.Zone == Arcanum.Engine.State.Zone.Battlefield))
@@ -48,10 +49,27 @@ public sealed partial class Game
         EndSimultaneous();
         foreach (var player in poisoned)
         {
-            State.GetPlayer(player).Poison++;
-            Emit(new PoisonGiven(player, 1));
-            Emit(new PlayerCountersPut(player, 1, ctx.Controller));
+            var p = State.GetPlayer(player);
+            int kinds = PlayerCounterKinds(p).Count;
+            if (p.Poison > 0)
+            {
+                p.Poison++;
+                Emit(new PoisonGiven(player, 1));
+            }
+            if (p.Experience > 0) p.Experience++;
+            if (p.Energy > 0) p.Energy++;
+            Emit(new PlayerCountersPut(player, kinds, ctx.Controller));
         }
+    }
+
+    /// <summary>The kinds of counters a player has.</summary>
+    private static List<string> PlayerCounterKinds(Player p)
+    {
+        var kinds = new List<string>();
+        if (p.Poison > 0) kinds.Add("poison");
+        if (p.Experience > 0) kinds.Add("experience");
+        if (p.Energy > 0) kinds.Add("energy");
+        return kinds;
     }
 
     /// <summary>Phases out permanents, with anything attached to them (indirect phasing, rule 702.26g); a permanent phases out only once.</summary>

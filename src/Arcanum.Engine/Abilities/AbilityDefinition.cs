@@ -28,6 +28,12 @@ public abstract record AbilityDefinition
     public int ClassLevel { get; init; }
 
     /// <summary>
+    /// "Max speed — [ability]" (rule 702.178a): "As long as you have max speed, this object has [ability]." The object has it only while
+    /// the player whose speed counts (its controller, or its owner outside the battlefield and the stack) has speed 4.
+    /// </summary>
+    public bool MaxSpeed { get; init; }
+
+    /// <summary>
     /// A Class's abilities with each level section after the lower ones (stable otherwise), so the abilities it has at any
     /// level are a prefix of its printed list and activation indices mean the same in both.
     /// </summary>
@@ -190,6 +196,9 @@ public sealed record AbilityCost(ManaCost Mana, bool Tap = false, bool Sacrifice
     /// <summary>"Put this creature on the bottom of its owner's library" as a cost.</summary>
     public bool SelfToLibraryBottom { get; init; }
 
+    /// <summary>"Exert this creature" as a cost: it won't untap during its controller's next untap step (rule 701.39).</summary>
+    public bool ExertSelf { get; init; }
+
     /// <summary>"Tap [the permanent that granted this ability]" as a cost ("Tap this equipment").</summary>
     public bool TapGranter { get; init; }
 
@@ -251,6 +260,9 @@ public sealed record ActivatedAbility : AbilityDefinition
 
     /// <summary>"Activate only once" (for as long as the permanent stays on the battlefield).</summary>
     public bool OnlyOnce { get; init; }
+
+    /// <summary>An exhaust ability (rule 702.177a): activated only once (<see cref="OnlyOnce"/>), and "exhaust ability" for the cards that refer to them.</summary>
+    public bool Exhaust { get; init; }
 
     /// <summary>
     /// Power-up: "This ability costs {X} less to activate, where X is this permanent's mana cost, if it entered the battlefield this turn.
@@ -314,6 +326,9 @@ public sealed record AbilityCostReduction(ObjectFilter Sources, int Amount, bool
     /// <summary>"Plotting cards from your hand costs {2} less": only the plot special action (rule 702.170a).</summary>
     public bool PlotOnly { get; init; }
 
+    /// <summary>"Exhaust abilities of other permanents you control cost {2} less to activate": only exhaust abilities.</summary>
+    public bool ExhaustOnly { get; init; }
+
     /// <summary>"Equip abilities you activate that target [this] cost {2} less": only when the ability targets the reducer itself.</summary>
     public bool TargetingSelf { get; init; }
 
@@ -356,6 +371,12 @@ public sealed record AbilityCostIncrease(int Amount) : AbilityDefinition
 {
     public bool OpponentsOnly { get; init; }
     public Condition? While { get; init; }
+
+    /// <summary>
+    /// "Activated abilities of sources with the chosen name cost {2} more to activate": only abilities of matching sources, mana
+    /// abilities included (without it, mana abilities are left alone).
+    /// </summary>
+    public ObjectFilter? Sources { get; init; }
 }
 
 public sealed record SpellCostReduction(ObjectFilter Spells, int Amount) : AbilityDefinition
@@ -664,6 +685,10 @@ public enum TriggerEvent
     CreaturesAttackMatching,
     /// <summary>"Whenever you activate an ability that isn't a mana ability" (amount: the ability's stack object).</summary>
     YouActivateNonManaAbility,
+    /// <summary>"Whenever you activate an exhaust ability" (mana abilities too; the trigger's amount is the ability's stack object, 0 for a mana ability).</summary>
+    YouActivateExhaust,
+    /// <summary>"Whenever this creature saddles a Mount or crews a Vehicle" (rules 702.171c, 702.122d; the trigger is about that Mount or Vehicle).</summary>
+    CrewsOrSaddles,
     /// <summary>"At the beginning of the upkeep of enchanted creature's controller" (that player is the triggered player).</summary>
     EnchantedControllersUpkeep,
     /// <summary>"Whenever this creature deals damage to an opponent" (combat or noncombat; player: that opponent, amount: the damage).</summary>
@@ -768,6 +793,8 @@ public enum TriggerEvent
     BecomesPlotted,
     /// <summary>"Whenever a source you control deals noncombat damage to a creature equal to that creature's toughness".</summary>
     YourSourceNoncombatDamageEqualToToughness,
+    /// <summary>"Whenever one or more cards are put into exile from graveyards and/or the battlefield" (batched; the filter says whose).</summary>
+    ExiledFromGraveyardOrBattlefield,
 }
 
 /// <summary>"When/Whenever/At [event], [effect]." (rule 603).</summary>
@@ -1169,6 +1196,9 @@ public sealed record ObjectFilter(
     /// <summary>Owned by a player other than the ability's controller ("a permanent owned by another player").</summary>
     public bool NotOwnedByYou { get; init; }
 
+    /// <summary>"A spell they don't own": its owner isn't its controller.</summary>
+    public bool NotOwnedByItsController { get; init; }
+
     /// <summary>Controlled by an opponent of this player (a filter fixed when an effect is created: "creatures your opponents control").</summary>
     public Core.PlayerId? OpponentOf { get; init; }
 
@@ -1180,6 +1210,9 @@ public sealed record ObjectFilter(
 
     /// <summary>Attacked this turn ("a creature … that attacked this turn").</summary>
     public bool AttackedThisTurn { get; init; }
+
+    /// <summary>Attacked this combat ("if a Pirate and a Vehicle attacked this combat"), even if it has left combat since.</summary>
+    public bool AttackedThisCombat { get; init; }
 
     /// <summary>Modified (rule 700.9): it has a counter on it, or is equipped, or is enchanted by an Aura its controller controls.</summary>
     public bool Modified { get; init; }
@@ -1243,6 +1276,9 @@ public sealed record ObjectFilter(
 
     /// <summary>"Of the chosen type", where the source's choice is a card type ("Spells you cast of the chosen type").</summary>
     public bool ChosenCardType { get; init; }
+
+    /// <summary>"With no abilities": no rules text in other zones; on the battlefield, none left (lost) or none at all.</summary>
+    public bool NoAbilities { get; init; }
 
     /// <summary>Mana value X or less, X being the one the source permanent was cast with ("when this creature enters, destroy … with mana value X or less").</summary>
     public bool MaxManaValueSourceX { get; init; }

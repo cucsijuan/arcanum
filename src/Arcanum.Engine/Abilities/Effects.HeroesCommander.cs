@@ -191,6 +191,13 @@ public sealed record BecomeCopy(Subject What, Subject Target, string? ExceptName
     /// <summary>"And it's legendary in addition to its other types".</summary>
     public bool AddLegendary { get; init; }
 
+    /// <summary>"Except it's an artifact in addition to its other types".</summary>
+    public Cards.CardType AddTypes { get; init; }
+
+    /// <summary>"Except it's 0/0": the copy's printed power and toughness.</summary>
+    public int? SetPower { get; init; }
+    public int? SetToughness { get; init; }
+
     /// <summary>"You may have it become a copy of an artifact or creature card from among those cards": the controller may choose one of
     /// <see cref="Target"/> matching this, wherever it is now.</summary>
     public ObjectFilter? MayChooseAmong { get; init; }

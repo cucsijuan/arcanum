@@ -79,6 +79,7 @@ public sealed partial class Game
         int extraFoods = Instances(player, Replacements.ExtraFoodWithTokens);
         int extraFrogs = Instances(player, Replacements.ExtraFrogWithTokens);
         int extraMutagens = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.ExtraMutagenWithTokens);
+        int extraThopters = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.ExtraThopterWithArtifactTokens);
         int extraMaps = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.ExtraMapWithArtifactTokens) != 0);
         int treasures = Instances(player, Replacements.FoodAlsoTreasure);
         int dragons = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.ArtifactTokensBecomeDragons);
@@ -119,6 +120,8 @@ public sealed partial class Game
             if (extraFrogs > 0) choices.Add(("Those tokens plus a 1/1 green Frog", () => { batch.Add((FrogToken, 1, false)); extraFrogs--; }));
             if (extraMaps > 0 && batch.Any(b => b.Token.Types.HasFlag(CardType.Artifact)))
                 choices.Add(("Those tokens plus an additional Map", () => { batch.Add((PredefinedTokens.Map, 1, false)); extraMaps--; }));
+            if (extraThopters > 0 && batch.Any(b => b.Token.Types.HasFlag(CardType.Artifact)))
+                choices.Add(("Those tokens plus a 1/1 Thopter with flying", () => { batch.Add((ThopterToken, 1, false)); extraThopters--; }));
             if (extraMutagens > 0) choices.Add(("Those tokens plus a Mutagen", () => { batch.Add((PredefinedTokens.Mutagen, 1, false)); extraMutagens--; }));
             if (treasures > 0 && foods > 0) choices.Add(("A Treasure for each Food", () => { batch.Add((PredefinedTokens.Treasure, foods, false)); treasures--; }));
             if (dragons > 0 && batch.Any(b => b.Token.Types.HasFlag(CardType.Artifact)))
@@ -233,17 +236,26 @@ public sealed partial class Game
         card.Tapped = (tapped || card.Definition.EntersTapped || (card.Definition.IsCreature() && OpponentsCreaturesEnterTapped(controller))
                        || EntersTappedByOtherPermanents(id, controller, card.Definition.Is(CardType.Artifact), card.Definition.IsCreature(), card.Definition.Is(CardType.Land)))
                       && !(card.Definition.Is(CardType.Land) && Has(controller, Replacements.YourLandsEnterUntapped));
+        // A token that "may enter as a copy of" something chooses as it enters too (a token copy of a clone, an embalmed one).
+        if (await ChooseCopyAsync(card, controller, card.Transformed) is { } copiedAs)
+        {
+            card.CopyEndsAtCleanup = card.Definition.EntersAsCopyUntilEndOfTurn;
+            card.CopiedDefinition = copiedAs;
+        }
         State.Cards.Add(id, card);
         State.Battlefield.Add(id);
         State.GetPlayer(controller).CreatedTokenThisTurn = true;
         // It enters with the counters other permanents give it (rule 614.1c), so they are there when its enters triggers are collected.
         var entering = new List<(CounterKind Kind, int Count)>();
         if (enterCounters > 0) entering.Add((CounterKind.PlusOnePlusOne, enterCounters)); // "a token with N +1/+1 counters on it"
-        if (card.IsCreature && ExtraEnterCounters(card) is var extra and > 0) entering.Add((CounterKind.PlusOnePlusOne, extra));
+        if (_pendingCopyCounters.Remove((id, card.Version), out int copyCounters)) entering.Add((CounterKind.PlusOnePlusOne, copyCounters));
+        if (ExtraEnterCounters(card) is var extra and > 0) entering.Add((CounterKind.PlusOnePlusOne, extra));
         entering.AddRange(CounterKindsFromOthers(card));
         var placed = PlaceEnterCounters(card, entering, await OrderEnterCountersAsync(card, entering));
         Emit(new TokenCreated(id, controller));
         Emit(new CardMoved(id, controller, Zone.Exile, Zone.Battlefield, controller));
+        if (_pendingCopyOrigins.Remove((id, card.Version), out var copyOrigin))
+            _pendingTriggers.Add(new PendingTrigger(id, CopyExileOriginalTrigger, controller, new TriggerInfo(copyOrigin.Original, copyOrigin.Version)));
         AnnounceEnterCounters(card, placed);
         return id;
     }
@@ -507,6 +519,7 @@ public sealed partial class Game
         : cost.Discard > 0 ? $"Discard {cost.Discard} card{(cost.Discard > 1 ? "s" : "")}{(cost.DiscardAtRandom ? " at random" : "")}"
         : cost.Sacrifice is { } s ? $"Sacrifice {(cost.SacrificeCount > 1 ? cost.SacrificeCount.ToString() : "a")} {(s.Subtype is { } st ? st : s.Token == true ? "token" : s.Types == CardType.Creature ? "creature" : "permanent")}{(cost.SacrificeCount > 1 ? "s" : "")}"
         : cost.PayLife > 0 ? $"Pay {cost.PayLife} life"
+        : cost.Energy > 0 ? $"Pay {EnergyText(cost.Energy)}"
         : cost.ExileFromGraveyard > 0 ? $"Exile {cost.ExileFromGraveyard} cards from your graveyard"
         : cost.ProcessOpponentsExiled ? "Put a card an opponent owns from exile into that player's graveyard"
         : cost.CollectEvidence > 0 ? $"Collect evidence {cost.CollectEvidence} (exile cards with total mana value {cost.CollectEvidence} or more from your graveyard)"

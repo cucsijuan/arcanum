@@ -273,6 +273,7 @@ public sealed partial class Game
                                                    || (p.UntilEndOfNextTurnOf is { } owner && State.LastTurnOf.TryGetValue(owner, out var ownerLast) && ownerLast > p.MadeOnTurn
                                                        && ownerLast != State.TurnNumber));
         State.FlashbackGranted.RemoveAll(p => p.UntilTurn < State.TurnNumber);
+        State.EmbalmGranted.RemoveAll(g => g.Turn < State.TurnNumber);
         State.ExiledWithPlayRights.RemoveAll(r => r.Turn < State.TurnNumber);
         State.PlayableFromExile.RemoveAll(p => p.UntilTurn < State.TurnNumber
                                                || (p.UntilEndOfNextTurnOf is { } who && State.LastTurnOf.TryGetValue(who, out var last) && last > p.MadeOnTurn
@@ -419,7 +420,7 @@ public sealed partial class Game
                 foreach (var (card, version) in State.ExileAtEndOfCombat.ToList())
                     if (State.GetCard(card) is { Zone: Zone.Battlefield } gone && gone.Version == version) await MoveCardAsync(card, Zone.Exile);
                 State.ExileAtEndOfCombat.Clear();
-                State.WhenDealsCombatDamageThisCombat.Clear(); // "this combat" is over
+                State.WhenDealsCombatDamageThisCombat.RemoveAll(w => w.Combat != -State.TurnNumber); // "this combat" is over ("this turn" stays)
                 break;
             case Step.Cleanup:
                 // Normally no player gets priority in the cleanup step (514.3). If state-based actions apply or abilities

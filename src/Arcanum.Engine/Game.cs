@@ -291,6 +291,7 @@ public sealed partial class Game
                 break;
             case AttackerDeclared ad:
                 State.GetCard(ad.Attacker).AttacksThisTurn++;
+                State.GetCard(ad.Attacker).AttackedCombat = State.CombatSerial;
                 State.AttackersThisTurn.Add((ad.Attacker, State.GetCard(ad.Attacker).Version, State.TurnNumber));
                 if (State.Combat?.FindAttack(ad.Attacker) is { } anyAttack)
                     State.GetPlayer(State.GetCard(ad.Attacker).Controller).PlayersOrPlaneswalkersAttackedThisTurn.Add(anyAttack.Defender);

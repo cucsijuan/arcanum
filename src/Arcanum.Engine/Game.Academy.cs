@@ -180,7 +180,7 @@ public sealed partial class Game
                     State.WhenDealsCombatDamageThisCombat.Add((new DelayedTrigger(ctx.Source.Id, whenDamage.Ability, ctx.Controller, 0)
                     {
                         SourceVersion = ExpectedSourceVersion(ctx), SourceTransforms = ctx.Source.TransformCount, AboutCard = (creature.Id, creature.Version),
-                    }, State.CombatSerial));
+                    }, whenDamage.ThisTurn ? -State.TurnNumber : State.CombatSerial)); // this turn: the negative turn number
                 break;
             case AnimateEnchantedCard { Sacrifice: true }:
                 // The Aura that animated it, as it left the battlefield (its next version), or still there.
@@ -389,7 +389,7 @@ public sealed partial class Game
             foreach (var (delayed, _) in State.WhenYourCreatureDealsCombatDamageThisTurn.Where(w => w.Turn == State.TurnNumber && w.Trigger.Controller == source.Controller).ToList())
                 _pendingTriggers.Add(new PendingTrigger(delayed.Source, delayed.Ability, delayed.Controller,
                     delayed.AboutCard is { } about ? new TriggerInfo(about.Card, about.Version, hurt, amount) : new TriggerInfo(Player: hurt, Amount: amount)));
-        foreach (var (delayed, _) in State.WhenDealsCombatDamageThisCombat.Where(w => w.Combat == State.CombatSerial && w.Trigger.AboutCard == (source.Id, source.Version)).ToList())
+        foreach (var (delayed, _) in State.WhenDealsCombatDamageThisCombat.Where(w => (w.Combat == State.CombatSerial || w.Combat == -State.TurnNumber) && w.Trigger.AboutCard == (source.Id, source.Version)).ToList())
             _pendingTriggers.Add(new PendingTrigger(delayed.Source, delayed.Ability, delayed.Controller, new TriggerInfo(source.Id, source.Version, hurt, amount))
             {
                 SourceTransforms = delayed.SourceTransforms, SourceVersion = delayed.SourceVersion ?? -1,

@@ -71,6 +71,32 @@ public sealed partial class Game
                 Emit(new PlayerCountersPut(ctx.Controller, 1, ctx.Controller));
                 Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(ctx.Controller).Name} gets an experience counter ({State.GetPlayer(ctx.Controller).Experience})"));
                 break;
+            case GetEnergy ge:
+                GiveEnergy(ctx.Controller, Eval(ge.Amount, ctx), ctx.Source.Id);
+                break;
+            case CopyNextExhaustThisTurn:
+                State.GetPlayer(ctx.Controller).CopyNextExhaust = (ctx.Source.Id, State.TurnNumber);
+                break;
+            case DoublePlayerCounters dpc:
+                foreach (var pid in PlayersFor(dpc.Who, ctx).ToList())
+                {
+                    var p = State.GetPlayer(pid);
+                    if (p.Poison > 0)
+                    {
+                        int more = p.Poison;
+                        p.Poison += more;
+                        Emit(new PoisonGiven(pid, more));
+                    }
+                    if (p.Experience > 0) p.Experience *= 2;
+                    if (p.Energy > 0) GiveEnergy(pid, p.Energy, ctx.Source.Id);
+                }
+                break;
+            case IncreaseSpeed:
+                IncreaseSpeedOf(ctx.Controller);
+                break;
+            case ReduceSpeedIfFastest rs:
+                foreach (var player in PlayersFor(rs.Who, ctx).ToList()) ReduceSpeedIfFastestOf(player, ctx.Source.Id);
+                break;
             case ReturnToBattlefieldOrHandByManaValue rbm:
             {
                 int max = Eval(rbm.MaxManaValue, ctx);
@@ -200,16 +226,20 @@ public sealed partial class Game
                 int n = Eval(ech.Count, ctx);
                 foreach (var who in PlayersFor(ech.Who, ctx).ToList())
                 {
-                    var hand = State.GetPlayer(who).Hand.ToList();
+                    var hand = State.GetPlayer(who).Hand
+                        .Where(id => ech.Filter is not { } handFilter || Matches(handFilter with { Controller = ControllerFilter.Any }, State.GetCard(id), who, ctx.Source, ctx.Controller)).ToList();
                     int take = Math.Min(n, hand.Count);
                     if (take <= 0) continue;
-                    var pick = take == hand.Count ? hand : (await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest($"Exile {take} card(s) from your hand", ctx.Source.Id,
-                        hand.Select(id => ViewBuilder.Card(State, id, who)).ToList(), take, take, CardChoicePurpose.Discard))).ToList();
-                    Require(pick.Count == take && pick.Distinct().Count() == take && pick.All(hand.Contains), "Choose cards from your hand.");
+                    int least = ech.UpTo ? 0 : take;
+                    var pick = take == hand.Count && !ech.UpTo ? hand : (await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
+                        ech.UpTo ? $"{ctx.Source.Name}: you may exile {(take == 1 ? "a card" : $"up to {take} cards")} from your hand" : $"Exile {take} card(s) from your hand", ctx.Source.Id,
+                        hand.Select(id => ViewBuilder.Card(State, id, who)).ToList(), least, take, CardChoicePurpose.Discard))).ToList();
+                    Require(pick.Count >= least && pick.Count <= take && pick.Distinct().Count() == pick.Count && pick.All(hand.Contains), "Choose cards from your hand.");
                     foreach (var id in pick)
                     {
                         await MoveCardAsync(id, Zone.Exile);
                         ctx.Results.Exiled.Add(id);
+                        if (ech.Linked && State.GetCard(id) is { Zone: Zone.Exile } imprinted) imprinted.ExiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
                         if (ech.OwnerMayPlay && State.GetCard(id) is { Zone: Zone.Exile } exiled)
                             State.PlayableFromExile.Add(new PlayableFromExile(id, exiled.Version, exiled.Owner, int.MaxValue)
                                 { CostMore = ech.PlayCostMore, LandEntersTapped = ech.LandsEnterTapped, MadeOnTurn = State.TurnNumber });
@@ -501,19 +531,23 @@ public sealed partial class Game
                 if (await ManifestAsync(ctx.Controller, pick[0]) is { } made) ctx.Results.Created.Add(made);
                 break;
             }
-            case EachPlayerChoosesYourOpponentsCreatureToDestroy:
+            case EachPlayerChoosesYourOpponentsCreatureToDestroy eachChooses:
             {
                 var order = State.ApnapOrder().ToList();
                 int start = order.IndexOf(ctx.Controller);
                 var chosen = new List<CardId>();
-                for (int i = 1; i <= order.Count; i++)
+                string what = eachChooses.Filter is null ? "a creature" : "an artifact or enchantment";
+                for (int i = eachChooses.StartWithYou ? 0 : 1; i < (eachChooses.StartWithYou ? order.Count : order.Count + 1); i++)
                 {
                     var chooser = order[(start + i) % order.Count];
-                    var options = State.Battlefield.Select(State.GetCard).Where(c => c.IsCreature && c.Controller != ctx.Controller).ToList();
+                    var options = State.Battlefield.Select(State.GetCard).Where(c => c.Controller != ctx.Controller
+                        && (eachChooses.Filter is { } only ? Matches(only with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller) : c.IsCreature)).ToList();
                     if (options.Count == 0) continue;
-                    var pick = await ControllerOf(chooser).ChooseCardsAsync(ViewFor(chooser), new CardChoiceRequest($"{ctx.Source.Name}: choose a creature {State.GetPlayer(ctx.Controller).Name} doesn't control",
-                        ctx.Source.Id, options.Select(c => ViewBuilder.Card(State, c.Id, chooser)).ToList(), 1, 1, CardChoicePurpose.Sacrifice));
-                    Require(pick.Count == 1 && options.Any(c => c.Id == pick[0]), "Choose one of the listed creatures.");
+                    int least = eachChooses.Optional ? 0 : 1;
+                    var pick = await ControllerOf(chooser).ChooseCardsAsync(ViewFor(chooser), new CardChoiceRequest($"{ctx.Source.Name}: choose {what} {State.GetPlayer(ctx.Controller).Name} doesn't control",
+                        ctx.Source.Id, options.Select(c => ViewBuilder.Card(State, c.Id, chooser)).ToList(), least, 1, CardChoicePurpose.Sacrifice));
+                    Require(pick.Count >= least && pick.Count <= 1 && pick.All(p => options.Any(c => c.Id == p)), "Choose one of the listed permanents.");
+                    if (pick.Count == 0) continue;
                     chosen.Add(pick[0]);
                     Emit(new ChoiceMade(pick[0], "chosen"));
                 }
@@ -905,6 +939,8 @@ public sealed partial class Game
                         ImageByName = face.ImageByName || (!face.IsToken && face.ImageKey is null),
                         Supertypes = tc.NotLegendary ? face.Supertypes & ~Supertype.Legendary : tc.AddLegendary ? face.Supertypes | Supertype.Legendary : face.Supertypes,
                         ManaCost = tc.NoManaCost ? ManaCost.Zero : face.ManaCost,
+                        NoManaCost = tc.NoManaCost || face.NoManaCost,
+                        Embalmed = tc.Embalm,
                         Keywords = tc.Haste ? face.Keywords.Append("Haste").ToList() : face.Keywords,
                         Subtypes = tc.AddSubtypes is { } extra ? face.Subtypes.Concat(extra).Distinct().ToList() : face.Subtypes,
                         Abilities = tc.SacrificeAtEndStep ? face.Abilities.Append(SacrificeThisAtEndStep).ToList() : face.Abilities,
@@ -1080,6 +1116,19 @@ public sealed partial class Game
                 ManaCost XCost(int n) => mx.EachTime is { } each ? Enumerable.Range(0, n).Aggregate(ManaCost.Zero, (sum, _) => sum.Plus(each))
                     : mx.ManaType is { } only ? new ManaCost(0, Enumerable.Repeat(only, n).ToList()) : new ManaCost(n, Array.Empty<ManaType>());
                 int max;
+                if (mx.Energy)
+                {
+                    // "You may pay one or more {E}": X is 1 to the energy the player has.
+                    max = State.GetPlayer(ctx.Controller).Energy;
+                    if (mx.Max is { } energyCap) max = Math.Min(max, Eval(energyCap, ctx));
+                    if (max <= 0) break;
+                    int paid = await ControllerOf(ctx.Controller).ChooseNumberAsync(ViewFor(ctx.Controller), new NumberRequest(mx.Prompt, ctx.Source.Id, 0, max));
+                    Require(paid >= 0 && paid <= max, $"Pay between 0 and {max} energy.");
+                    if (paid == 0) break;
+                    PayEnergy(ctx.Controller, paid, ctx.Source.Id);
+                    await ApplyAllAsync(mx.Effects, ctx with { X = paid });
+                    break;
+                }
                 if (mx.EachTime is not null) for (max = 0; max < 99 && Payable(ctx.Controller, XCost(max + 1), null); max++) { }
                 else if (mx.ManaType is null) max = MaxAffordableX(ctx.Controller, ManaCost.Parse("{X}"), null);
                 else for (max = 0; max < 99 && Payable(ctx.Controller, XCost(max + 1), null); max++) { }

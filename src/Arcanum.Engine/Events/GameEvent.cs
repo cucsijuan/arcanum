@@ -76,6 +76,12 @@ public sealed record TokensCreated(IReadOnlyList<CardId> Cards, PlayerId Control
 public sealed record PermanentDestroyed(CardId Card, PlayerId? By = null) : GameEvent;
 public sealed record CommanderReturned(CardId Card, PlayerId Owner) : GameEvent;
 public sealed record LifeChanged(PlayerId Player, int OldLife, int NewLife) : GameEvent;
+
+/// <summary>A player's speed changed (rule 702.179): got speed 1, increased, or was reduced by an effect of <c>Source</c>.</summary>
+public sealed record SpeedChanged(PlayerId Player, int OldSpeed, int NewSpeed, CardId? Source) : GameEvent;
+
+/// <summary>A player got (<c>Amount</c> &gt; 0) or paid (&lt; 0) energy counters; <c>Total</c> is what they have now.</summary>
+public sealed record EnergyChanged(PlayerId Player, int Amount, int Total, CardId? Source) : GameEvent;
 public sealed record CreatureDied(CardId Card) : GameEvent;
 public sealed record AbilityCountered(CardId Source) : GameEvent;
 public sealed record SpellCopied(CardId Copy, CardId Original, PlayerId Controller) : GameEvent;

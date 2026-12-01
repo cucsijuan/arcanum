@@ -18,6 +18,9 @@ public sealed record DamageBonus(ObjectFilter Sources, int Amount)
 
     /// <summary>Only damage to an opponent (a player, not their permanents).</summary>
     public bool ToOpponentPlayersOnly { get; init; }
+
+    /// <summary>Only while this condition holds for the permanent's controller ("Max speed — …").</summary>
+    public Condition? While { get; init; }
 }
 
 /// <summary>
@@ -30,6 +33,18 @@ public sealed partial record CardDefinition
 {
     /// <summary>Damage replacement effects of this permanent that add to damage its controller's sources deal.</summary>
     public IReadOnlyList<DamageBonus>? DamageBonuses { get; init; }
+
+    /// <summary>
+    /// "During your turn, as long as you haven't activated an exhaust ability this turn, you may activate exhaust abilities as though they
+    /// haven't been activated."
+    /// </summary>
+    public bool ExhaustAsThoughNotActivated { get; init; }
+
+    /// <summary>"If you would draw a card, draw two cards instead" (a replacement effect of its controller's draws).</summary>
+    public bool DrawTwoInstead { get; init; }
+
+    /// <summary>The condition <see cref="DrawTwoInstead"/> applies under (null: always), e.g. "Max speed — …".</summary>
+    public Condition? DrawTwoInsteadWhile { get; init; }
 
     /// <summary>Prevention effects of this permanent that reduce damage dealt to its controller.</summary>
     public IReadOnlyList<DamageToYouReduction>? DamageToYouReductions { get; init; }
