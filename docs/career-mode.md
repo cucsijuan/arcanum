@@ -35,7 +35,8 @@ day starts (real day, UTC reset)
 - 2 per real day, reset at 00:00 UTC (one reset time for everyone, so online events and dailies line up).
 - Opponent from the store's roster (see *Opponents*), deck strength scaled to the player's reputation tier. With
   matchmaking (see *Matchmaking*), the opponent is picked by level and the player's rating.
-- Reward chosen before the match ("cash" or "booster of the featured set"), so the choice is visible.
+- Each daily match is a challenge in the mailbox (see *Mailbox*). The reward is chosen there before the match ("cash" or
+  "booster of the featured set"), so the choice is visible.
 - Missed days are not banked (keeps it a daily habit, not a backlog).
 
 ### Grinding (the "a little" part)
@@ -166,8 +167,8 @@ at the store, and daily opponents are picked at random, so careers that started 
 
 - **Levels:** each computer player plays at a level from 1 (newcomer) to 5 (top player). The bot plays a level 1 to 3
   with slips (see `BotLevel` in `engine-map.md`, *Computer players*); levels 4 and 5 think ahead when *Computer thinks
-  ahead* is on. The level shows as stars on the daily match page, on the event's match and commander table, and on the
-  regulars page.
+  ahead* is on. The level shows as stars on the daily challenge in the mailbox, on the event's match and commander table,
+  and on the regulars page.
 - **Rating:** each career has a hidden rating, from 1000, that moves with every match and event result (Elo, K 32).
   A regular's strength is their level's rating plus their deck's power: a starter deck is power 1, a set's deck 2, a
   tournament deck 3. Event results are measured against the average strength of the event's field.
@@ -237,16 +238,73 @@ printings and their real-world prices are in `career/mart.json.gz`, which the mo
 | `mart.noise`, `most` | the cheapest seller's markup (up to 5%) and the most the other sellers ask, as a multiple of the base (3) |
 | `mart.nicknames` | seller names besides the store's regulars and visitors |
 
+## Mailbox
+
+The computer's browser has a first tab, the mailbox. It shows before a career exists too. Its name is `mail.service`
+(on the tab and the page), and the tab shows the unread count.
+
+- **Before a career:** the store owner's welcome mail (`mail.owner`, `welcomeSubject`, the `welcome` paragraphs) ends
+  with a button, `welcomeLink`, to the store site's sign-up page: a shelf of the starter decks (`starter.decks`). Each
+  tile shows the deck's key card, its name, its style and its difficulty (Easy, Medium or Advanced). Clicking a tile
+  opens a window over the screen: the key card large, "style · colors · difficulty", the pitch text, the deck's summary,
+  the cards under *Also in the deck*, and the buttons *Take this deck* and *Look at the others*.
+- **Taking a deck** starts the career, marks the welcome mail read and the gift mail (`giftSubject`, `gift`) arrives. The
+  owner's guided tour starts too (see *Guided tour*).
+- **Daily matches:** each daily match is a regular's challenge mail (`challengeSubjects`, `challenges`: one subject and
+  one text, picked by the day and the match). The current one has the reply: the regular's level, style and deck, a deck
+  picker, the prize, and *Play*. A played match stays as "You played this match." until the next day. The challenges
+  come one at a time, the next after the current one is played. When none are left, the inbox says when new ones come.
+  The daily challenges are gone the next day.
+- **Read state** (which mails are read), the challenges received and the tours seen are kept on the device, in
+  `settings.json` and not in the career. Each is keyed by the career's seed.
+- **Placeholders** in the mail texts: `{owner}`, `{store}`, `{forum}`, `{mart}`, `{player}`, `{cash}`, `{boosters}`,
+  `{featured}`, `{perDay}`, `{win}`, `{winBoosters}`. A challenge's text also has `{name}` (the regular), `{style}` and
+  `{colors}` (their deck's).
+- **Testing:** `ARCANUM_CAREER_PAGE=welcome` (the welcome mail), `signup` (the sign-up page) or `pick:<deck>` (that deck's
+  window), before a career. With a career, `mail` opens the mailbox, `mail:<id>` one of its mails (`welcome`, `gift`, or
+  `daily` for today's challenge), and `tour` starts the guided tour.
+
+### Content keys: the mailbox and tour
+
+The mailbox's keys are in the module's `career/career.json`: `mail` (camel case, as the other content keys), `tour`, and
+`starter.pitches`.
+
+| Key | Meaning |
+|---|---|
+| `mail.service` | the mail service's name (default `Mail`) |
+| `mail.owner` | the store owner's name: the welcome, the gift and the tour are theirs |
+| `mail.welcomeSubject`, `welcome`, `welcomeLink` | the welcome mail: its subject, its paragraphs, and the text of the link to choose a deck |
+| `mail.giftSubject`, `gift` | the mail with the starting cash and boosters |
+| `mail.challengeSubjects`, `challenges` | a daily match's challenge: a subject and a text, picked for that day's match |
+| `starter.pitches` | by starter deck name: `keyCard` (a card of the deck), `text` (how it wins), `style`, `difficulty` (1 to 3) and `also` (a few more cards of the deck, beside the key card). A deck without a pitch shows its most valuable card as the key card |
+| `tour` | the guided tour: a list of `{target, text}` steps, in order (see *Guided tour*) |
+
+## Guided tour
+
+The store owner shows a new career around once: the mailbox, the store's website, the room and the store. Each step goes
+to where it shows, darkens the screen around the target and lights its edge with a pulsing gold outline. The owner's
+bubble has their portrait (`kit/career/owner.png` in the art pack, else their initial in a circle) and the text, typed
+out. Esc only finishes the typing; *Next* goes on; *Skip the tour* ends it. The bubble shows the step count. The screen
+under it can't be used until the tour ends.
+
+- **Targets** (`target` of a step): `mail`, `tab:mail`, `tab:store`, `tab:mart`, `web:forum`, `web:regulars`,
+  `web:challenges`, `web:standings`, `web:cards`, `room:<spot>`, `store:<spot>`, or `""` for a step that lights nothing.
+- **When:** it starts when a career starts (*Take this deck*). A career that hasn't seen it on this device is offered it
+  once, as a question (*Show me around*, *Not now*). Seen or skipped, it isn't offered again on this device for that career.
+- **Testing:** `ARCANUM_CAREER_PAGE=tour` starts it; `ARCANUM_TOUR_STEP=<n>` starts it at step `n`.
+
 ## Look
 
 Pixel-art, warm and cozy, on pictures that fill the window (not the menus of the other modes), with a pixel font.
 The art is in the private art pack under `kit/career/`, each picture with a `.json` of its hotspots (F3 in the game
 shows them and the pointer's position; Ctrl+click copies a point).
 
-- **The room (home):** `room.jpg`. The computer opens the store's website, drawn crisp over the dimmed room (an old
-  monitor growing from where it stands): daily matches, events, the forum's buy and sell board, the "my log" page (unopened
+- **The room (home):** `room.jpg`. The computer opens its browser, drawn crisp over the dimmed room (an old
+  monitor growing from where it stands): the mailbox (the first tab, see *Mailbox*), the store's website with the forum
+  (events, the buy and sell board), the regulars, the challenges, the standings and the "my log" page (unopened
   boosters, news), and signing up for a new career. Once the market is open, the browser's second tab is CardMart (see
-  *The market site*). The boxes of cards on the shelf open the decks; the stack on the desk
+  *The market site*). A "N new mails" tag above the computer opens it; clicking the computer opens on the mailbox while
+  there is unread mail. The boxes of cards on the shelf open the decks; the stack on the desk
   opens "my cards", the collection in the desk's collection mode (every owned printing with its copies and price, scenes,
   and right-click to sell on the forum).
 - **The market site:** once the market is open, the computer's browser has a second tab beside the store's website.

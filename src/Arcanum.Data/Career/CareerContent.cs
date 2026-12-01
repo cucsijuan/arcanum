@@ -97,6 +97,12 @@ public sealed record CareerContent
     /// <summary>Who the player meets and how strong they are (see <see cref="MatchmakingSpec"/>).</summary>
     public MatchmakingSpec Matchmaking { get; init; } = new();
 
+    /// <summary>The player's mailbox on the computer: the store owner's mails and the daily matches' challenges.</summary>
+    public MailSpec Mail { get; init; } = new();
+
+    /// <summary>The store owner's guided tour of the career, shown once a new career starts.</summary>
+    public IReadOnlyList<GuideStep> Tour { get; init; } = GuideStep.DefaultTour;
+
     private static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -121,6 +127,76 @@ public sealed record CareerContent
 public sealed record StarterSpec(int Cash = 1000, int Boosters = 3, IReadOnlyList<string>? Decks = null)
 {
     public IReadOnlyList<string> Decks { get; init; } = Decks ?? Array.Empty<string>();
+
+    /// <summary>How each starter deck is shown to a new player choosing one (by deck name; a deck without one is shown plainly).</summary>
+    public IReadOnlyDictionary<string, DeckPitch> Pitches { get; init; } = new Dictionary<string, DeckPitch>();
+}
+
+/// <summary>A starter deck as a new player sees it when choosing: its signature card and what it is about.</summary>
+/// <param name="KeyCard">The card that stands for the deck's theme (a card of the deck: its printing there is shown).</param>
+/// <param name="Text">How the deck wins, in plain words.</param>
+/// <param name="Style">One or two words: "Aggressive", "Flyers"...</param>
+/// <param name="Difficulty">1 (easy to play) to 3 (for players who know the game).</param>
+/// <param name="Also">A few more of the deck's cards shown beside the key card.</param>
+public sealed record DeckPitch(string KeyCard, string Text = "", string Style = "", int Difficulty = 1, IReadOnlyList<string>? Also = null)
+{
+    public IReadOnlyList<string> Also { get; init; } = Also ?? Array.Empty<string>();
+}
+
+/// <summary>
+/// The mailbox. Texts may hold {owner}, {store}, {forum}, {mart}, {player}, {cash}, {boosters}, {featured}, {perDay},
+/// {win}, {winBoosters}; a challenge's also {name} (the regular), {style} and {colors} (their deck's).
+/// </summary>
+public sealed record MailSpec
+{
+    /// <summary>The mail service's name, shown on the browser's tab and the mailbox page.</summary>
+    public string Service { get; init; } = "Mail";
+
+    /// <summary>The store owner's name: the welcome, the gift and the tour are theirs.</summary>
+    public string Owner { get; init; } = "The owner";
+
+    public string WelcomeSubject { get; init; } = "Welcome to {store}";
+
+    /// <summary>The first mail, read before the career starts: its paragraphs, then a link to choose a deck.</summary>
+    public IReadOnlyList<string> Welcome { get; init; } = new[] { "Come and play at {store}. Pick a deck to start with:" };
+
+    public string WelcomeLink { get; init; } = "Choose your deck";
+
+    public string GiftSubject { get; init; } = "Your welcome gift";
+
+    /// <summary>The mail that comes with the starting cash and boosters.</summary>
+    public IReadOnlyList<string> Gift { get; init; } = new[] { "You get {cash} and {boosters} boosters of {featured}. They are on the \"My log\" page." };
+
+    /// <summary>A daily match's challenge: one subject and one body at random (fixed for that day's match).</summary>
+    public IReadOnlyList<string> ChallengeSubjects { get; init; } = new[] { "{name} challenges you" };
+
+    public IReadOnlyList<string> Challenges { get; init; } = new[] { "Up for a game today? I'm playing {colors}." };
+}
+
+/// <summary>
+/// A step of a guided tour: what the owner says while showing a target. Targets: "mail", "web:&lt;page&gt;" (forum,
+/// regulars, challenges, standings, cards), "tab:mart", "room", "room:&lt;spot&gt;" (computer, decks, collection,
+/// door), "store", "store:&lt;spot&gt;" (boosters, precons, counter, offers, mats); "" says it with nothing shown.
+/// </summary>
+public sealed record GuideStep(string Target, string Text)
+{
+    public static readonly IReadOnlyList<GuideStep> DefaultTour = new GuideStep[]
+    {
+        new("mail", "This is your mailbox: the regulars send their challenges for the daily matches here."),
+        new("web:forum", "The forum has the day's events and the players' posts."),
+        new("web:regulars", "The regulars: who plays at the store."),
+        new("web:challenges", "This week's challenges."),
+        new("web:standings", "The standings."),
+        new("web:cards", "Your log: unopened boosters and news."),
+        new("room:decks", "Your decks."),
+        new("room:collection", "Your cards."),
+        new("room:door", "The way to the store."),
+        new("store:boosters", "Boosters."),
+        new("store:precons", "Preconstructed decks."),
+        new("store:counter", "The counter buys your cards."),
+        new("store:mats", "Playmats."),
+        new("mail", "Your first challenge is in your mailbox. Good luck!"),
+    };
 }
 
 /// <param name="PerDay">Daily matches each real day (UTC); unplayed ones are lost.</param>

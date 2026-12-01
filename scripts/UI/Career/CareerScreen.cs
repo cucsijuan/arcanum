@@ -67,7 +67,7 @@ public partial class CareerScreen : Control
     private bool _webFitQueued;
     private int _webFits; // fits worked out since the page was shown or the monitor changed size
     private Control? _note;
-    private WebPage _webPage = WebPage.Matches;
+    private WebPage _webPage = WebPage.Forum;
     private string _reward = CareerRules.CashReward;
     private int _deckIndex, _commanderDeckIndex;
     private bool _deckPicked, _commanderDeckPicked; // the player chose one; until then the first playable deck is shown
@@ -144,6 +144,19 @@ public partial class CareerScreen : Control
             MenuKit.Toast(this, $"The {(pending.Kind == CareerRules.Ante ? "ante" : pending.Kind)} match against {OpponentName(pending.OpponentId)} wasn't finished: it counts as a loss.");
         }
 
+        if (!Career.HasCareer && OS.GetEnvironment("ARCANUM_CAREER_PAGE") is { Length: > 0 } before && OS.GetEnvironment("ARCANUM_CAREER_START").Length == 0)
+        {
+            // Testing, before a career starts: a starter deck's window (pick:<deck>), the sign-up page (signup), the welcome mail (welcome).
+            OpenWeb(before == "welcome" ? WebPage.Matches : WebPage.Forum, instant: true);
+            if (before.StartsWith("pick:")) ShowDeckWindow(before[5..]);
+            if (before == "welcome")
+            {
+                _mailOpen = "welcome";
+                MarkRead("welcome");
+                ShowWebPage();
+            }
+            return;
+        }
         if (RunTestHooks()) return;
         var open = OpenOn;
         OpenOn = null;
@@ -157,6 +170,7 @@ public partial class CareerScreen : Control
             Career.AnteResult = null;
             ShowAnteResult(ante.Card, ante.Won, ante.Opponent);
         }
+        else if (open is null) OfferTour();
     }
 
     private static Texture2D? Picture(string file) => ScenePictures.Load(Kit + file);
@@ -222,7 +236,7 @@ public partial class CareerScreen : Control
                 _site = Site.Mart;
                 _martQuery = mart.Contains(':') ? test[(test.IndexOf(':') + 1)..] : "";
                 if (mart.StartsWith("martcard:") && MartSearch(Today).Found is [var first, ..]) _martCard = (first.Printing.Key, first.Foil);
-                OpenWeb(WebPage.Matches, instant: true);
+                OpenWeb(WebPage.Forum, instant: true);
                 return true;
             case var buy when buy.StartsWith("buy:"):
                 var precon = World.Deck(test[4..]);
@@ -269,6 +283,14 @@ public partial class CareerScreen : Control
                 ShowAnteResult(shown, test == "antewon", World.Content.Opponents[0].Id);
                 return true;
             case "store": GoTo(Place.Store); return true;
+            case "tour": StartTour(); return true;
+            case "mail": OpenWeb(WebPage.Matches, instant: true); return true;
+            case var mail when mail.StartsWith("mail:"):
+                // A mail of the mailbox: welcome, gift, daily (today's current challenge).
+                OpenWeb(WebPage.Matches, instant: true);
+                _mailOpen = mail[5..] == "daily" ? Mails().First(m => m.Id.StartsWith("daily:")).Id : mail[5..];
+                ShowWebPage();
+                return true;
             case "boosters" or "precons" or "counter" or "offers": GoTo(Place.Store); OnStore(test.ToLowerInvariant()); return true;
             case "opening" when State.Sealed.Count > 0: OpenBooster(State.Sealed.Keys.First()); return true;
         }
@@ -314,6 +336,28 @@ public partial class CareerScreen : Control
         _cloudTag.OffsetTop = 74;
         _cloudTag.Visible = false;
         _hud.AddChild(_cloudTag);
+        // New mail: a tag over the computer that opens it.
+        var mailRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        mailRow.AddThemeConstantOverride("separation", 8);
+        mailRow.AddChild(new TextureRect { Texture = Icon(MailIconSvg, 30), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(30, 30), MouseFilter = MouseFilterEnum.Ignore });
+        mailRow.AddChild(_mailCount);
+        _mailTag = BackTag(mailRow, OpenComputer);
+        _mailTag.Visible = false;
+        _hud.AddChild(_mailTag);
+        _room.ViewChanged += PlaceMailTag;
+        _room.Resized += PlaceMailTag;
+    }
+
+    private PanelContainer? _mailTag;
+    private readonly Label _mailCount = CareerStyle.Text("", 20, new Color(1f, 0.95f, 0.85f));
+
+    /// <summary>The new mail tag just above the computer in the room, bobbing a little.</summary>
+    private void PlaceMailTag()
+    {
+        if (_mailTag is null || _room.Spot("computer") is not { } spot) return;
+        var rect = _room.ScreenRect(spot);
+        var size = _mailTag.GetCombinedMinimumSize();
+        _mailTag.Position = new Vector2(rect.GetCenter().X - size.X / 2, Math.Max(10, rect.Position.Y - size.Y - 10));
     }
 
     private async void UpdateCloudTag()
@@ -337,7 +381,7 @@ public partial class CareerScreen : Control
         if (IsInstanceValid(this) && shown == _cloudShown) _cloudTag.Visible = false;
     }
 
-    private static PanelContainer BackTag(Label text, Action pressed)
+    private static PanelContainer BackTag(Control text, Action pressed)
     {
         var tag = CareerStyle.Tag(text);
         tag.Position = new Vector2(20, 20);
@@ -378,6 +422,13 @@ public partial class CareerScreen : Control
     {
         Presence.ShowCareer(_web is not null ? "Looking at the PC" : _place == Place.Store ? "At the LGS" : "In their room");
         _back.Text = _note is not null || _web is not null ? "Close" : _place == Place.Store ? "Back home" : "Exit";
+        if (_mailTag is not null)
+        {
+            int unread = UnreadMail();
+            _mailCount.Text = unread == 1 ? "1 new mail" : $"{unread} new mails";
+            _mailTag.Visible = unread > 0 && _web is null && _note is null && _place == Place.Room;
+            PlaceMailTag();
+        }
         if (!Career.HasCareer)
         {
             _money.Text = World.Content.StoreName;
@@ -404,12 +455,12 @@ public partial class CareerScreen : Control
     {
         if (!Career.HasCareer && id != "computer")
         {
-            MenuKit.Toast(this, "Sign up on the store's website first: click the computer.");
+            MenuKit.Toast(this, "You have mail: click the computer.");
             return;
         }
         switch (id)
         {
-            case "computer": OpenWeb(_webPage); break;
+            case "computer": OpenComputer(); break;
             case "decks": OpenDeckBuilder(); break;
             case "collection": OpenCollection(); break;
             case "door": GoTo(Place.Store); break;
@@ -441,8 +492,19 @@ public partial class CareerScreen : Control
 
     // ---------------------------------------------------------------- the website
 
+    /// <summary>The computer, on the mailbox when there is new mail, else where it was left.</summary>
+    private void OpenComputer() => OpenWeb(UnreadMail() > 0 ? WebPage.Matches : _webPage);
+
+    /// <summary>Opens the computer on a page; <see cref="WebPage.Matches"/> is the mailbox (where the daily matches are).</summary>
     private void OpenWeb(WebPage page, bool instant = false)
     {
+        if (page == WebPage.Matches)
+        {
+            _site = Site.Mail;
+            _mailOpen = null;
+            page = _webPage == WebPage.Matches ? WebPage.Forum : _webPage;
+        }
+        else if (_site == Site.Mail) _site = Site.Store;
         _webPage = page;
         _room.Interactive = false;
         if (_monitor is not null)
@@ -584,9 +646,10 @@ public partial class CareerScreen : Control
         var barRow = new HBoxContainer();
         var url = World.Content.StoreName.ToLowerInvariant().Replace(" & ", "and").Replace(' ', '-').Replace("'", "");
         bool mart = _site == Site.Mart && Career.HasCareer && CareerMart.Open(World, CareerRules.DayOf(Career.Now));
-        if (!mart) _site = Site.Store;
+        if (!mart && _site == Site.Mart) _site = Site.Store;
         var martName = World.Content.Mart.Name;
-        var title = CareerStyle.Text(mart ? $"{martName}  —  www.{martName.ToLowerInvariant().Replace(' ', '-')}.com" : $"{World.Content.StoreName}  —  www.{url}.com", 20, Colors.White);
+        var title = CareerStyle.Text(_site == Site.Mail ? $"{World.Content.Mail.Service}  —  Inbox"
+            : mart ? $"{martName}  —  www.{martName.ToLowerInvariant().Replace(' ', '-')}.com" : $"{World.Content.StoreName}  —  www.{url}.com", 20, Colors.White);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         title.ClipText = true;
         title.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
@@ -596,12 +659,18 @@ public partial class CareerScreen : Control
         barRow.AddChild(close);
         bar.AddChild(barRow);
         column.AddChild(bar);
-        if (Career.HasCareer) column.AddChild(BrowserTabs());
+        _marks.Clear();
+        column.AddChild(BrowserTabs());
         // Below the title bar and the tabs, which keep their size, the page's area: only the page is drawn smaller
         // when it needs more room than the screen has.
         _webArea = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true };
         _webArea.Resized += FitWebWindow;
         column.AddChild(_webArea);
+        if (_site == Site.Mail)
+        {
+            MailSite();
+            return;
+        }
         if (mart)
         {
             MartSite();
@@ -624,11 +693,12 @@ public partial class CareerScreen : Control
         // The links wrap onto a second line on a narrow screen instead of widening the page past the monitor.
         var nav = new HFlowContainer();
         nav.AddThemeConstantOverride("h_separation", 18);
-        // Selling moved: to the store at its counter, to other players on the forum.
-        var current = _webPage is WebPage.Practice or WebPage.Events or WebPage.Chat or WebPage.Market ? WebPage.Forum : _webPage;
-        foreach (var (p, text) in new[] { (WebPage.Matches, "Daily matches"), (WebPage.Forum, World.Content.Forum.Name), (WebPage.Regulars, "The regulars"), (WebPage.Challenges, "Challenges"), (WebPage.Standings, "Standings"), (WebPage.Cards, "My log") })
+        // Selling moved: to the store at its counter, to other players on the forum. The daily matches are in the mailbox.
+        var current = _webPage is WebPage.Practice or WebPage.Events or WebPage.Chat or WebPage.Market or WebPage.Matches ? WebPage.Forum : _webPage;
+        foreach (var (p, text) in new[] { (WebPage.Forum, World.Content.Forum.Name), (WebPage.Regulars, "The regulars"), (WebPage.Challenges, "Challenges"), (WebPage.Standings, "Standings"), (WebPage.Cards, "My log") })
         {
             var link = CareerStyle.LinkButton(text, p == current);
+            _marks["web:" + p.ToString().ToLowerInvariant()] = link;
             if (p == current) PadFocus.Prefer(link);
             link.Pressed += () => { _webPage = p; _forumThread = null; ShowWebPage(); };
             nav.AddChild(link);
@@ -651,7 +721,7 @@ public partial class CareerScreen : Control
             case WebPage.Cards: CardsPage(content); break;
             case WebPage.Standings: StandingsPage(content); break;
             case WebPage.Regulars: RegularsPage(content); break;
-            default: MatchesPage(content); break;
+            default: ForumPage(content); break;
         }
     }
 
@@ -709,48 +779,32 @@ public partial class CareerScreen : Control
         window.Size = screen / scale;
     }
 
+    /// <summary>The store's sign-up page (the welcome mail's link): the starter decks on a shelf, each opening its window.</summary>
     private void SignUpPage(VBoxContainer body)
     {
-        body.AddChild(CareerStyle.Text("Join the store's league", 28, CareerStyle.Ink));
+        body.AddChild(CareerStyle.Text("Join the store's league: choose your deck", 28, CareerStyle.Ink));
         if (Career.Problem is { } problem) body.AddChild(CareerStyle.Text(problem + " You can start a new career.", 20, CareerStyle.Bad, wrap: true));
         body.AddChild(CareerStyle.Text($"Members play {World.Content.Dailies.PerDay} free daily matches every day against the store's regulars, for cash or boosters. "
             + $"New members get {CareerRules.Money(World.Content.Starter.Cash)} and {World.Content.Starter.Boosters} boosters of this week's featured set "
-            + $"({World.SetName(World.FeaturedSet(CareerRules.DayOf(Career.Now)))}). Choose the deck you start with:", 20, CareerStyle.InkDim, wrap: true));
+            + $"({World.SetName(World.FeaturedSet(Today))}). Click a deck to see what it is about:", 20, CareerStyle.InkDim, wrap: true));
         var flow = new HFlowContainer();
-        flow.AddThemeConstantOverride("h_separation", 10);
-        flow.AddThemeConstantOverride("v_separation", 10);
+        flow.AddThemeConstantOverride("h_separation", 14);
+        flow.AddThemeConstantOverride("v_separation", 14);
+        Control? first = null;
         foreach (var deck in World.Content.Starter.Decks)
         {
-            var title = DeckTitle(deck);
-            var button = CareerStyle.Button(title, () => MenuKit.Modal(this, title, $"Start a career with this deck?\n{DeckSummary(World.Deck(deck))}", null,
-                ("Cancel", () => { }), ("Start", () => Try(() =>
-                {
-                    Career.Start(deck, title);
-                    _webPage = WebPage.Cards;
-                    MenuKit.Toast(this, "Welcome! Your boosters are waiting on the “My log” page.");
-                }))), 18);
-            button.TooltipText = DeckSummary(World.Deck(deck));
-            flow.AddChild(button);
+            var tile = StarterTile(deck);
+            first ??= tile;
+            flow.AddChild(tile);
         }
         body.AddChild(Scrolled(flow));
+        PadFocus.Prefer(first);
     }
 
-    private void MatchesPage(VBoxContainer page)
+    /// <summary>The challenge mail's answer: who the regular is, the deck to play and the prize, and the button that plays.</summary>
+    private void ChallengeReply(VBoxContainer page, OpponentSpec opponent, string deck)
     {
-        var now = Career.Now;
-        var day = CareerRules.DayOf(now);
-        var featured = World.FeaturedSet(day);
-        int left = CareerRules.DailiesLeft(State, World, now);
-        page.AddChild(CareerStyle.Text($"{day:dddd, MMMM d}  ·  {left} of {World.Content.Dailies.PerDay} daily matches left  ·  featured set: {World.SetName(featured)}", 20, CareerStyle.InkDim, wrap: true));
-        if (left == 0)
-        {
-            var tomorrow = DateTime.SpecifyKind(day.AddDays(1).ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc) - now;
-            page.AddChild(CareerStyle.Text($"That's all for today. New daily matches in {(int)tomorrow.TotalHours} h {tomorrow.Minutes} min (midnight UTC).", 24, CareerStyle.Ink, wrap: true));
-            Record(page);
-            return;
-        }
-        var (opponent, deck) = CareerRules.NextDailyOpponent(State, World, now);
-        page.AddChild(CareerStyle.Text($"Today you play {opponent.Name}", 30, CareerStyle.Ink));
+        var featured = World.FeaturedSet(Today);
         page.AddChild(CareerStyle.Text($"{LevelStars(opponent.Level)}  {LevelName(opponent.Level)}", 20, CareerStyle.TitleBar));
         page.AddChild(CareerStyle.Text($"{opponent.Style}  Plays {DeckColors(CareerRules.OpponentDeck(State, World, opponent.Id, deck))}.{(opponent.Rival ? " A rival: their decks get better every week." : "")}", 20, CareerStyle.InkDim, wrap: true));
 
@@ -783,7 +837,7 @@ public partial class CareerScreen : Control
         play.Disabled = problems.Count > 0;
         play.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         page.AddChild(play);
-        Record(page);
+        PadFocus.Prefer(play.Disabled ? null : play);
     }
 
     private static void Record(VBoxContainer page)
@@ -1631,7 +1685,7 @@ public partial class CareerScreen : Control
         }).ToList();
 
     /// <summary>The career's day now (the day the website shows).</summary>
-    private static DateOnly Today => CareerRules.DayOf(Career.Now) is var now && now > State.Day ? now : State.Day;
+    private static DateOnly Today => CareerRules.DayOf(Career.Now) is var now && (!Career.HasCareer || now > State.Day) ? now : State.Day;
 
     private static int SellPrice(CardKey card) => CareerMarket.SellPrice(State, World, card, Today);
 

@@ -615,7 +615,7 @@ rules run in the client and in the career service (the same library), so they ar
 | Event field: `Field` seats the computer players of an event run (regulars once each, visitors; levels and powers by weight), `Homebrew` (a third of the spells swapped for same-color cards of about the same mana value) | `src/Arcanum.Data/Career/CareerMatchmaking.cs` (`FieldSeat`) |
 | Rating and what the player has seen: `CareerState.Rating` (from 1000), `CareerState.Regulars` (`RegularRecord`: record and decks per regular), `RateMatch`, `RateEvent`, `Meet`; `FinishEvent.Met` entries `id|deck|1/0` | `src/Arcanum.Data/Career/CareerState.cs`, `src/Arcanum.Data/Career/CareerMatchmaking.cs`, `src/Arcanum.Data/Career/CareerAction.cs` |
 | Event seats: `EventSeat.Level`, `Regular`, `DeckName`; the field is used for the player's own run (offline) and for commander pods (`CommanderPod.Levels`); draft skill from the level (`DraftSkill`) | `src/Arcanum.Data/Limited/LimitedEvent.cs`, `scripts/Client/CareerService.cs` |
-| Stars and level names at the pairings (`LevelStars`, `LevelName`): the daily match page and the event's match and commander table | `scripts/UI/Career/CareerScreen.cs`, `scripts/UI/Career/EventScreen.cs`, `scripts/UI/Career/CareerScreen.Regulars.cs` |
+| Stars and level names at the pairings (`LevelStars`, `LevelName`): the daily challenge in the mailbox and the event's match and commander table | `scripts/UI/Career/CareerScreen.cs`, `scripts/UI/Career/CareerScreen.Mail.cs`, `scripts/UI/Career/EventScreen.cs`, `scripts/UI/Career/CareerScreen.Regulars.cs` |
 | The regulars page (*The regulars*: lineup, next change, each regular met with their record and decks) | `scripts/UI/Career/CareerScreen.Regulars.cs` (`RegularsPage`) |
 | Tests: rating, lineup, daily and field rules (`CareerTests.Matchmaking`); the module's `career.json` (optional, `ARCANUM_MODULE_PATH`: keys read, every named deck exists, levels 1 to 5, field weight counts) | `tests/Arcanum.Data.Tests/CareerTests.Matchmaking.cs`, `tests/Arcanum.Data.Tests/ModuleCareerTests.cs` |
 
@@ -636,6 +636,21 @@ printing, and the printings come from the module's `career/mart.json.gz`.
 | Test hook: `ARCANUM_CAREER_PAGE=mart`, `mart:<search>`, `martcard:<search>` | `scripts/UI/Career/CareerScreen.cs` (`RunTestHooks`) |
 | Tests | `tests/Arcanum.Data.Tests/CareerTests.Mart.cs` |
 | Printings and real-world prices (module repository): built by `tools/mart_prices.py`, run before each release | module repository: `tools/mart_prices.py`, `career/mart.json.gz` |
+
+## Career mailbox and guided tour
+
+The computer's first tab (the mailbox: welcome, gift, daily challenges, the starter decks' shelf and window) and the
+owner's guided tour. Product rules are in [career-mode.md](career-mode.md), *Mailbox* and *Guided tour*.
+
+| Piece | Where |
+|---|---|
+| Content: `MailSpec` (`service`, `owner`, `welcome...`, `gift...`, `challenge...`), `GuideStep` (`Tour`, default steps), `DeckPitch` (`StarterSpec.Pitches`) | `src/Arcanum.Data/Career/CareerContent.cs` |
+| Mailbox screen: the inbox, the mails (texts filled from the placeholders), the daily challenges of the day (`CareerChallenges`), the starter decks' shelf and window, the "N new mails" tag over the computer | `scripts/UI/Career/CareerScreen.Mail.cs`, `scripts/UI/Career/CareerScreen.cs` (`OpenComputer`, `PlaceMailTag`, `WebPage.Matches` opens the mailbox) |
+| Read state, challenges received and tours seen, kept per device by career seed | `scripts/Client/Settings.cs` (`CareerMailRead`, `CareerChallenges`, `CareerTours`) |
+| Guided tour: the owner's offer, the steps, where each target is (`CareerScreen.Tour`, targets as the page builds them in `_marks`) | `scripts/UI/Career/CareerScreen.Tour.cs`, `scripts/UI/Career/CareerScreen.Mail.cs` |
+| The tour's overlay: the darkened screen, the lit target with its pulsing edge, the bubble with the portrait and the typed text | `scripts/UI/Career/CareerGuide.cs` |
+| Tests: pitches name cards of their deck, tour targets are known (module's `career.json`) | `tests/Arcanum.Data.Tests/ModuleCareerTests.cs` |
+| Test hooks: `ARCANUM_CAREER_PAGE` (`welcome`, `signup`, `pick:<deck>`, `mail`, `mail:<id>`, `tour`), `ARCANUM_TOUR_STEP` | `scripts/UI/Career/CareerScreen.cs` (`RunTestHooks`), `scripts/UI/Career/CareerScreen.Tour.cs` |
 
 ## Career service and online career events
 

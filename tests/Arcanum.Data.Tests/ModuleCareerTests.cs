@@ -31,6 +31,17 @@ public class ModuleCareerTests
             Assert.Equal(5, e.Field!.Levels.Count);
             Assert.Equal(3, e.Field.Powers.Count);
         }
+        // A starter deck's pitch shows cards of that deck; the owner's tour shows places and pages there are.
+        foreach (var (deck, pitch) in content.Starter.Pitches)
+        {
+            Assert.Contains(deck, content.Starter.Decks);
+            var cards = module.SharedDeck(deck).Main.Select(e => e.Name).ToHashSet();
+            Assert.Empty(pitch.Also.Prepend(pitch.KeyCard).Where(c => !cards.Contains(c)));
+            Assert.InRange(pitch.Difficulty, 1, 3);
+        }
+        string[] targets = { "", "mail", "tab:mail", "tab:store", "tab:mart", "web:forum", "web:regulars", "web:challenges", "web:standings", "web:cards",
+            "room:computer", "room:decks", "room:collection", "room:door", "store:boosters", "store:precons", "store:counter", "store:offers", "store:mats" };
+        Assert.Empty(content.Tour.Select(t => t.Target).Where(t => !targets.Contains(t)));
     }
 
     /// <summary>

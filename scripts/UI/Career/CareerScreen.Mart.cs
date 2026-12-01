@@ -13,7 +13,7 @@ namespace Arcanum.UI.Career;
 /// </summary>
 public partial class CareerScreen
 {
-    private enum Site { Store, Mart }
+    private enum Site { Mail, Store, Mart }
 
     private static readonly Color MartBlue = new("1457b8");
     private static readonly Color MartNavy = new("0b2a5b");
@@ -26,7 +26,7 @@ public partial class CareerScreen
     private (string Key, bool Foil)? _martCard; // the card's page open, or null for the results
     private (string Query, int Day, List<(MartPrinting Printing, bool Foil)> Found, IReadOnlyList<string> Warnings)? _martFound;
 
-    /// <summary>The browser's tabs under its title bar: the store's website and the market.</summary>
+    /// <summary>The browser's tabs under its title bar: the mailbox, the store's website and the market.</summary>
     private Control BrowserTabs()
     {
         var bar = new PanelContainer();
@@ -35,9 +35,11 @@ public partial class CareerScreen
         row.AddThemeConstantOverride("separation", 6);
         // The store's tab has the short name ("Corner Cards" of "Corner Cards & Games"), leaving room for its icon.
         string store = World.Content.StoreName.Split(" & ")[0];
-        foreach (var (site, text) in new[] { (Site.Store, store), (Site.Mart, World.Content.Mart.Name) })
+        int unread = UnreadMail();
+        var mail = World.Content.Mail.Service + (unread > 0 ? $" ({unread})" : "");
+        foreach (var (site, text) in new[] { (Site.Mail, mail), (Site.Store, store), (Site.Mart, World.Content.Mart.Name) })
         {
-            if (site == Site.Mart && !CareerMart.Open(World, CareerRules.DayOf(Career.Now))) continue;
+            if (site == Site.Mart && (!Career.HasCareer || !CareerMart.Open(World, CareerRules.DayOf(Career.Now)))) continue;
             bool current = site == _site;
             var tab = new Button { Text = text, FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand, ClipText = true };
             tab.CustomMinimumSize = new Vector2(230, 0);
@@ -51,8 +53,14 @@ public partial class CareerScreen
             foreach (var name in new[] { "normal", "hover", "pressed", "focus" }) tab.AddThemeStyleboxOverride(name, face);
             foreach (var name in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color" })
                 tab.AddThemeColorOverride(name, current ? CareerStyle.Ink : CareerStyle.InkDim);
-            tab.Icon = Icon(site == Site.Mart ? MartLogoSvg : StoreIconSvg, 30);
-            tab.Pressed += () => { _site = site; ShowWebPage(); };
+            tab.Icon = Icon(site switch { Site.Mart => MartLogoSvg, Site.Mail => MailIconSvg, _ => StoreIconSvg }, 30);
+            tab.Pressed += () =>
+            {
+                if (site == Site.Mail && _site == Site.Mail) _mailOpen = null; // the mailbox's tab goes back to the inbox
+                _site = site;
+                ShowWebPage();
+            };
+            _marks["tab:" + site.ToString().ToLowerInvariant()] = tab;
             row.AddChild(tab);
         }
         bar.AddChild(row);

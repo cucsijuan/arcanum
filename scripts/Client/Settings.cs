@@ -19,6 +19,13 @@ public sealed class SettingsData
     /// <summary>The seat (token) of an unfinished online game the player chose not to get back into: not offered again.</summary>
     public string RejoinDeclined { get; set; } = "";
 
+    /// <summary>Career mails read on this device ("&lt;career seed&gt;:&lt;mail id&gt;").</summary>
+    public string[] CareerMailRead { get; set; } = Array.Empty<string>();
+    /// <summary>Daily challenges received on this device ("&lt;career seed&gt;:&lt;day&gt;:&lt;match&gt;:&lt;regular's id&gt;"), the current day's only.</summary>
+    public string[] CareerChallenges { get; set; } = Array.Empty<string>();
+    /// <summary>Career guided tours seen or skipped on this device ("&lt;career seed&gt;:&lt;tour&gt;").</summary>
+    public string[] CareerTours { get; set; } = Array.Empty<string>();
+
     /// <summary>The mode last chosen on the Play screen: a format id, "draft" or "sealed".</summary>
     public string PlayMode { get; set; } = "casual";
     /// <summary>Address of the last online game joined.</summary>
