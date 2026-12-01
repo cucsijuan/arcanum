@@ -97,6 +97,14 @@ public enum ExtraRules : long
     ExtraTriggersFromYourCreaturesDamaged = 8796093022208,
     /// <summary>"Each Dinosaur card in your graveyard has escape. The escape cost is equal to the card's mana cost plus exile three other cards from your graveyard."</summary>
     GraveyardDinosaursHaveEscape = 17592186044416,
+    /// <summary>"Permanents your opponents control can't be turned face up during your turn."</summary>
+    OpponentsCantTurnFaceUpDuringYourTurn = 1L << 45,
+    /// <summary>"Enchanted creature can't become suspected."</summary>
+    EnchantedCantBecomeSuspected = 1L << 46,
+    /// <summary>"Solved — If one or more tokens would be created under your control, those tokens plus a Clue token are created instead."</summary>
+    ExtraClueWithTokensWhileSolved = 1L << 47,
+    /// <summary>"Solved — You may look at the top card of your library any time."</summary>
+    LookAtLibraryTopWhileSolved = 1L << 48,
 }
 
 public sealed partial record CardDefinition

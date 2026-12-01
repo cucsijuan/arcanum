@@ -18,10 +18,11 @@ public sealed partial class Game
     /// chooses top or bottom for theirs, then both are put there (rule 101.4). The controller wins if their card's mana value is
     /// greater than the opponent's; a player with an empty library reveals nothing, which any card beats.
     /// </summary>
-    private async Task<bool> ClashAsync(EffectContext ctx)
+    private async Task<bool> ClashAsync(EffectContext ctx, PlayerId? with = null)
     {
-        if (!State.OpponentsOf(ctx.Controller).Any()) return false;
-        var opponent = await ChooseOpponentAsync(ctx.Controller, ctx.Source, "Choose the opponent to clash with") ?? State.OpponentsOf(ctx.Controller).First();
+        if (with is { } w && State.GetPlayer(w).HasLost) return false;
+        if (with is null && !State.OpponentsOf(ctx.Controller).Any()) return false;
+        var opponent = with ?? await ChooseOpponentAsync(ctx.Controller, ctx.Source, "Choose the opponent to clash with") ?? State.OpponentsOf(ctx.Controller).First();
         var clashers = new[] { ctx.Controller, opponent };
         var revealed = clashers.ToDictionary(p => p, p => State.GetPlayer(p).Library.Count > 0 ? State.GetPlayer(p).Library[0] : (CardId?)null);
         foreach (var (player, card) in revealed)
@@ -45,6 +46,9 @@ public sealed partial class Game
             library.Remove(card);
             library.Add(card);
         }
+        // "Whenever you win a clash" (rule 701.30c: the winner is the player whose card had the greater mana value).
+        if (winner is { } won)
+            foreach (var card in State.PermanentsControlledBy(won).ToList()) Queue(card.Id, TriggerEvent.YouWinClash, won, new TriggerInfo(Player: won));
         return winner == ctx.Controller;
     }
 }

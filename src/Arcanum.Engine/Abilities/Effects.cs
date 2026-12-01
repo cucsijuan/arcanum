@@ -176,6 +176,8 @@ public sealed record AddCounters(Quantity Count, Subject What, CounterKind Kind 
 /// <param name="Tapped">The tokens enter tapped.</param>
 public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject Controller, bool Tapped = false) : Effect
 {
+    /// <summary>"Investigate" (701.16a): each Clue is one investigation, which "whenever you investigate" sees.</summary>
+    public bool Investigate { get; init; }
     /// <summary>"For each opponent, create … tapped and attacking that player or a planeswalker they control."</summary>
     public bool AttackingEachOpponent { get; init; }
 
@@ -214,7 +216,7 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
 }
 
 public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divinity, Revival, Page, Wish, Soul, Incubation, Fellowship, Bait, Stash, Lore, Hone, Quest, Trample, Indestructible, Lifelink, Shadow, Hope, Influence, Burden,
-    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore }
+    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty }
 
 /// <summary>Look at the top N cards of your library; put any number on the bottom, the rest back on top (rule 701.22).</summary>
 public sealed record Scry(int Count) : Effect
@@ -313,6 +315,9 @@ public sealed record PutOntoBattlefield(Subject What, bool Tapped = false, bool 
 
     /// <summary>"If it would leave the battlefield, exile it instead of putting it anywhere else" (rule 614.1a), for as long as it stays.</summary>
     public bool ExileIfLeaves { get; init; }
+
+    /// <summary>"If it's a permanent card": an instant or sorcery card stays where it is.</summary>
+    public bool PermanentCardsOnly { get; init; }
 
     /// <summary>"It's a 1/1 Spirit creature … in addition to its other types": card types it gets.</summary>
     public CardType AddTypes { get; init; }
@@ -592,6 +597,8 @@ public sealed record LookAtTopTake(int Count, ObjectFilter? Filter, int Take, St
 
     /// <summary>"Put all land cards revealed this way onto the battlefield tapped and put all creature cards revealed this way into your hand": taken lands go onto the battlefield tapped instead.</summary>
     public bool LandsToBattlefieldTapped { get; init; }
+    /// <summary>"Cloak N of them": the cards taken are cloaked (put onto the battlefield face down as 2/2 creatures with ward {2}).</summary>
+    public bool Cloak { get; init; }
 
     /// <summary>"And the rest into your hand."</summary>
     public bool RestToHand { get; init; }
@@ -646,6 +653,9 @@ public sealed record LookAtTopTake(int Count, ObjectFilter? Filter, int Take, St
 
     /// <summary>The taken card may go onto the battlefield if it's the player's turn; otherwise (or if they don't) into their hand.</summary>
     public bool BattlefieldIfYourTurnElseHand { get; init; }
+
+    /// <summary>"If that card has mana value 2 or less, you may put it onto the battlefield. If you didn't, put it into your hand."</summary>
+    public ObjectFilter? BattlefieldIfElseHand { get; init; }
 
     /// <summary>"Any number of [filter] cards with total mana value N or less": chosen one at a time among those that still fit.</summary>
     public int MaxTotalManaValue { get; init; }
@@ -950,11 +960,70 @@ public sealed record DamageCantBePreventedThisTurn : Effect;
 /// <summary>"Players can't gain life this turn."</summary>
 public sealed record PlayersCantGainLifeThisTurn : Effect;
 
+/// <summary>"Until end of turn, you may look at face-down creatures you don't control any time" (the ability's controller).</summary>
+public sealed record LookAtFaceDownThisTurn : Effect;
+
+/// <summary>"Each creature you control is no longer goaded": the goad effects on them end.</summary>
+public sealed record Ungoad(Subject What) : Effect;
+
+/// <summary>
+/// "Each player may put two +1/+1 counters on a creature they control" (in turn order). <see cref="GoadThem"/>: "goad each creature that had
+/// counters put on it this way"; <see cref="CantAttackYou"/>: "if a player does, creatures that player controls can't attack you or
+/// planeswalkers you control until your next turn".
+/// </summary>
+public sealed record EachPlayerMayPutCounters(int Count) : Effect
+{
+    public bool GoadThem { get; init; }
+    public bool CantAttackYou { get; init; }
+}
+
+/// <summary>"You may put a creature card exiled this way onto the battlefield": up to one matching card exiled by this effect, under your control (it becomes the found card).</summary>
+public sealed record PutOneExiledOntoBattlefield(ObjectFilter Filter) : Effect;
+
+/// <summary>
+/// "Turn this creature face up. If you can't, exile it, then you may cast the exiled card without paying its mana cost."
+/// It can't be turned face up if something says so or if it's an instant or sorcery card.
+/// </summary>
+public sealed record TurnFaceUpElseExileCast(Subject What) : Effect;
+
+/// <summary>"Suspect [it]" (rule 701.60a): it becomes suspected (menace and can't block, 701.60c). With <see cref="No"/>: "it's no longer suspected".</summary>
+public sealed record Suspect(Subject What, bool No = false) : Effect;
+
+/// <summary>"[Who] cloaks the top card of their library" (rule 701.58a), <see cref="Count"/> times: face down as a 2/2 creature with ward {2}.</summary>
+public sealed record Cloak(Subject Who, int Count = 1) : Effect
+{
+    /// <summary>"Cloak the top card of that player's library": whose library (the cloaking player's own when null).</summary>
+    public Subject? FromLibraryOf { get; init; }
+    /// <summary>"Cloak a card from your hand": the player chooses the card(s) from their hand.</summary>
+    public bool FromHand { get; init; }
+}
+
+/// <summary>"Cloak [those cards]": the given cards are cloaked by the ability's controller, one at a time (rule 701.58a).</summary>
+/// <summary>"Turn this enchantment face down. (It becomes a 2/2 creature.)" (rule 708.2).</summary>
+public sealed record TurnFaceDown(Subject What) : Effect;
+
+public sealed record CloakCards(Subject What) : Effect;
+
 /// <summary>"Goad target creature" (rule 701.15): it attacks each combat if able, and a player other than the goader if able, until the goader's next turn.</summary>
 public sealed record Goad(Subject What) : Effect
 {
     /// <summary>"They're goaded for the rest of the game" (not only until the goader's next turn).</summary>
     public bool ForRestOfGame { get; init; }
+
+    /// <summary>"As long as this [permanent] remains on the battlefield, that creature is also goaded."</summary>
+    public bool WhileSource { get; init; }
+}
+
+/// <summary>
+/// "For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control"
+/// (<see cref="WhileCounter"/>; without it, for as long as it stays on the battlefield).
+/// </summary>
+public sealed record LingeringRestrict(Subject What) : Effect
+{
+    public bool Goad { get; init; }
+    public bool CantAttackYou { get; init; }
+    public bool CantBlockYourCreatures { get; init; }
+    public CounterKind? WhileCounter { get; init; }
 }
 
 /// <summary>"For each of those permanents, choose a different opponent. Each opponent gains control of the permanent for which they were chosen."</summary>
@@ -1191,6 +1260,9 @@ public sealed record Become(Subject What, int? Power = null, int? Toughness = nu
 
     /// <summary>"For as long as you control this Saga": ends once the source leaves or another player gains control of it.</summary>
     public bool WhileYouControlSource { get; init; }
+
+    /// <summary>"For as long as this creature remains tapped": ends once the source leaves or untaps (nothing happens if it's already untapped).</summary>
+    public bool WhileSourceTapped { get; init; }
 
     /// <summary>Replaces its creature types ("becomes a Human Faerie Detective").</summary>
     public IReadOnlyList<string>? SetSubtypes { get; init; }
@@ -1435,6 +1507,15 @@ public sealed record CantAttackYouOrPlaneswalkersThisTurn(Subject Who) : Effect;
 /// <summary>"Its activated abilities can't be activated for as long as it remains tapped": the subject's permanents, while each stays tapped.</summary>
 public sealed record CantActivateWhileTapped(Subject What) : Effect;
 
+/// <summary>"Its activated abilities can't be activated this turn."</summary>
+public sealed record CantActivateThisTurn(Subject What) : Effect;
+
+/// <summary>"That spell gains deathtouch and lifelink": keywords for a spell on the stack.</summary>
+public sealed record SpellGains(Subject What, IReadOnlyList<Cards.Keyword> Keywords) : Effect;
+
+/// <summary>"Target creature blocks that creature this combat if able."</summary>
+public sealed record BlocksThisCombatIfAble(Subject Blocker, Subject Attacker) : Effect;
+
 /// <summary>
 /// Craft's effect: "Return this card to the battlefield transformed under its owner's control" (rule 702.167a). The cards exiled to
 /// pay the craft cost become the "exiled cards used to craft it" of the permanent it returns as (rule 702.167c): cards exiled with it.
@@ -1541,6 +1622,12 @@ public sealed record ChangeTarget(Subject What) : Effect
     /// </summary>
     public bool ToSource { get; init; }
 }
+
+/// <summary>
+/// "You may choose new targets for any number of other spells and/or abilities" (rule 115.7d): for each one on the stack with targets, the
+/// controller of this effect may choose new targets, each legal for that spell or ability (an unchanged target may stay).
+/// </summary>
+public sealed record ChooseNewTargetsForOthers : Effect;
 
 /// <summary>"Counter it unless its controller pays [cost]" for the stack object <paramref name="StackObject"/> (ward).</summary>
 public sealed record CounterUnlessPays(int StackObject, Mana.ManaCost Mana, int Life) : Effect
@@ -1728,6 +1815,9 @@ public sealed record ShuffleLibrary(Subject Who) : Effect;
 /// <summary>"You can't cast additional spells this turn."</summary>
 public sealed record YouCantCastSpellsThisTurn : Effect;
 
+/// <summary>"You can't cast spells until your next turn."</summary>
+public sealed record YouCantCastSpellsUntilYourNextTurn : Effect;
+
 /// <summary>"Until your next turn, your opponents can't cast spells from anywhere other than their hands."</summary>
 public sealed record OpponentsCastOnlyFromHandUntilYourNextTurn : Effect;
 
@@ -1755,7 +1845,17 @@ public sealed record AtNextUpkeep(TriggeredAbility Ability, Quantity? Amount = n
 }
 
 /// <summary>"Choose a creature type": the source remembers it (for "creatures of that type").</summary>
-public sealed record ChooseCreatureType : Effect;
+public sealed record ChooseCreatureType : Effect
+{
+    /// <summary>"Choose Human, Merfolk, or Goblin": only these (null: any creature type).</summary>
+    public IReadOnlyList<string>? Options { get; init; }
+
+    /// <summary>"Secretly choose": the opponents don't see the choice until it's revealed.</summary>
+    public bool Secret { get; init; }
+}
+
+/// <summary>"Reveal the creature type you chose": the secretly chosen type is shown to everyone.</summary>
+public sealed record RevealChosenType : Effect;
 
 /// <summary>Reveal the top N cards, put a random matching one into <paramref name="To"/>, the rest on the bottom in a random order.</summary>
 public sealed record RevealTopPutRandom(int Count, ObjectFilter Filter, State.Zone To) : Effect;
@@ -1979,6 +2079,15 @@ public sealed record PreventDamageThisTurn(bool CombatOnly, Subject? DealtBy = n
     /// <summary>"… and creatures you control": also damage to creatures the controller controls when it would be dealt (later ones too).</summary>
     public bool ToYourCreatures { get; init; }
 
+    /// <summary>"… and planeswalkers you control".</summary>
+    public bool ToYourPlaneswalkers { get; init; }
+
+    /// <summary>"By sources you don't control".</summary>
+    public bool SourcesNotYours { get; init; }
+
+    /// <summary>With <see cref="WhenPrevented"/>: "If damage … is prevented this way, [effects]" happen right after that damage event, not as a trigger.</summary>
+    public bool Immediately { get; init; }
+
     /// <summary>"Prevent all damage that would be dealt to [it] this turn": only damage to these objects (each as the object it is now).</summary>
     public Subject? To { get; init; }
 
@@ -2017,7 +2126,16 @@ public sealed record CantLoseThisTurn : Effect;
 public sealed record OwnersGainControl(ObjectFilter Filter) : Effect;
 
 /// <summary>What players vote for (rule 701.38).</summary>
-public enum VoteFor { Options, Player, Creature, Permanent }
+public enum VoteFor { Options, Player, Creature, Permanent, AnotherPlayer }
+
+/// <summary>
+/// "Each opponent secretly chooses silence or snitch, then the choices are revealed" (not a vote): the choices are kept like votes, by option index,
+/// for <see cref="AllChose"/> and <see cref="PlayerChose"/>.
+/// </summary>
+/// <summary>"All damage that would be dealt this turn to you and permanents you control is dealt to the chosen permanent instead (if it's still on the battlefield)."</summary>
+public sealed record DamageToYouGoesTo(Subject What) : Effect;
+
+public sealed record SecretlyChoose(Subject Who, IReadOnlyList<string> Options) : Effect;
 
 /// <summary>
 /// "Starting with you, each player votes for …" (rule 701.38); secret council votes are made secretly, then revealed. The votes
@@ -2142,7 +2260,11 @@ public sealed record ControlPlayerNextTurn(Subject Player) : Effect;
 /// <summary>"Switch [its] power and toughness until end of turn" (layer 7d).</summary>
 public sealed record SwitchPowerToughness(Subject What) : Effect;
 
-public sealed record ShuffleHandIntoLibrary(Subject Who, bool WithGraveyard = false) : Effect;
+/// <summary>"[Players] shuffle their hand (and graveyard) into their library"; with <see cref="DrawThatMany"/>, "then draws that many cards" (each player the number of cards from their own hand).</summary>
+public sealed record ShuffleHandIntoLibrary(Subject Who, bool WithGraveyard = false) : Effect
+{
+    public bool DrawThatMany { get; init; }
+}
 
 /// <summary>"Creature spells you cast this turn can't be countered."</summary>
 public sealed record CreatureSpellsUncounterableThisTurn : Effect;
@@ -2245,6 +2367,9 @@ public sealed record ExileTopFaceDown(Subject Whose) : Effect
 {
     /// <summary>"Look at the top card of your library. You may exile it face down": the player chooses after looking.</summary>
     public bool Optional { get; init; }
+
+    /// <summary>"Exile the top card of your library face down" with no look: nobody sees the card.</summary>
+    public bool Unseen { get; init; }
 }
 
 /// <summary>"Until end of turn, you may play a card exiled with [this] without paying its mana cost" (one of them).</summary>
@@ -2326,6 +2451,9 @@ public sealed record ExileChosenFromGraveyard(ObjectFilter Filter) : Effect
 
     /// <summary>"Then you may exile a card from a graveyard": any graveyard, and none at all may be chosen.</summary>
     public bool UpToOneFromAnyGraveyard { get; init; }
+
+    /// <summary>"Exile a card from a graveyard": exactly one, from any graveyard (if there is one).</summary>
+    public bool OneFromAnyGraveyard { get; init; }
 }
 
 /// <summary>"Return all [filter] cards from your graveyard to your hand."</summary>
@@ -2336,6 +2464,9 @@ public sealed record ChooseAnOpponent : Effect
 {
     /// <summary>"Choose an opponent at random."</summary>
     public bool AtRandom { get; init; }
+
+    /// <summary>"Secretly choose an opponent": the choice isn't shown to the other players (until revealed).</summary>
+    public bool Secret { get; init; }
 }
 
 /// <summary>"[Chooser] chooses a [filter]": the chosen objects are "the chosen [objects]" for the effects after it.</summary>
@@ -2670,7 +2801,11 @@ public sealed record RevealFaceDown(Subject What) : Effect;
 /// <summary>"[Who] can't gain life for the rest of the game."</summary>
 public sealed record CantGainLifeForRestOfGame(Subject Who) : Effect;
 
-public sealed record Clash(IReadOnlyList<Effect> IfWin, IReadOnlyList<Effect>? Else = null) : Effect;
+public sealed record Clash(IReadOnlyList<Effect> IfWin, IReadOnlyList<Effect>? Else = null) : Effect
+{
+    /// <summary>"Clash with defending player" (an attack trigger): that player, not one the controller chooses.</summary>
+    public bool WithDefendingPlayer { get; init; }
+}
 
 /// <summary>A permanent's promised gift, given as it enters (rule 702.174): to the opponent it was promised to.</summary>
 public sealed record GivePromisedGift : Effect;

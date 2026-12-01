@@ -2764,6 +2764,12 @@ public partial class GameBoard : Control
             case Manifested mf:
                 _announcer.Enqueue(new($"{PlayerName(mf.Player)} manifests a card face down", ViewOf(ev, mf.Card), 1.5));
                 break;
+            case Cloaked ck:
+                _announcer.Enqueue(new($"{PlayerName(ck.Player)} cloaks a card (face down, ward {{2}})", ViewOf(ev, ck.Card), 1.5));
+                break;
+            case Suspected su:
+                _announcer.Enqueue(new(su.No ? $"{ev.Name(su.Card)} is no longer suspected" : $"{PlayerName(su.By)} suspects {ev.Name(su.Card)} (menace, can't block)", ViewOf(ev, su.Card), 1.5));
+                break;
             case ManifestedDread md when md.ToGraveyard.Count > 0:
                 _announcer.Enqueue(new($"{PlayerName(md.Player)} manifests dread and puts {string.Join(", ", md.ToGraveyard.Select(ev.Name))} into their graveyard", ViewOf(ev, md.ToGraveyard[0]), 1.5));
                 break;

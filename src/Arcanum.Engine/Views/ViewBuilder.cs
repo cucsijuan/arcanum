@@ -79,8 +79,11 @@ public static class ViewBuilder
         Zone.Library => state.GetPlayer(card.Owner).Library is { Count: > 0 } library && library[0] == card.Id
                         && Revealing(state, card.Owner, Cards.Replacements.PlayWithTopCardRevealed),
         // "You may look at face-down creatures your opponents control any time."
-        Zone.Battlefield => card.TurnedFaceDown && card.IsCreature && state.OpponentsOf(viewer).Contains(card.Controller) && !state.GetPlayer(viewer).HasLost
-                            && state.PermanentsControlledBy(viewer).Any(c => c.HasTextAbilities && (c.Definition.ExtraRules & Cards.ExtraRules.LookAtOpponentsFaceDownCreatures) != 0),
+        Zone.Battlefield => card.TurnedFaceDown && card.IsCreature && !state.GetPlayer(viewer).HasLost
+                            && ((state.OpponentsOf(viewer).Contains(card.Controller)
+                                 && state.PermanentsControlledBy(viewer).Any(c => c.HasTextAbilities && (c.Definition.ExtraRules & Cards.ExtraRules.LookAtOpponentsFaceDownCreatures) != 0))
+                                // "Until end of turn, you may look at face-down creatures you don't control any time."
+                                || (card.Controller != viewer && state.GetPlayer(viewer).LooksAtFaceDownTurn == state.TurnNumber)),
         _ => false,
     };
 
@@ -96,7 +99,8 @@ public static class ViewBuilder
     public static bool MayLookAtLibraryTop(GameState state, PlayerId player) =>
         state.GetPlayer(player).PlayFromLibraryTopTurn == state.TurnNumber ||
         state.PermanentsControlledBy(player).Any(c => (c.Replaces & (Cards.Replacements.CreaturesFromLibraryTop
-            | Cards.Replacements.CastCreaturesFromLibraryTop | Cards.Replacements.LookAtLibraryTop)) != 0)
+            | Cards.Replacements.CastCreaturesFromLibraryTop | Cards.Replacements.LookAtLibraryTop)) != 0
+            || (c.Solved && c.HasTextAbilities && (c.Definition.ExtraRules & Cards.ExtraRules.LookAtLibraryTopWhileSolved) != 0))
         || state.Battlefield.Select(state.GetCard).Any(e => e.HasTextAbilities && e.Definition.EquippedLooksAtLibraryTop && e.AttachedTo is { } host
             && state.GetCard(host) is { Zone: State.Zone.Battlefield, IsCreature: true } equipped && equipped.Controller == player);
 
@@ -187,7 +191,7 @@ public static class ViewBuilder
             OtherCounters = card.Counters.Where(kv => kv.Value > 0 && kv.Key is not (Abilities.CounterKind.PlusOnePlusOne or Abilities.CounterKind.MinusOneMinusOne or Abilities.CounterKind.Loyalty))
                 .ToDictionary(kv => kv.Key.ToString(), kv => kv.Value),
             ChosenColor = card.ChosenColor,
-            ChosenType = card.ChosenType,
+            ChosenType = card.ChosenTypeSecret && card.Controller != viewer ? null : card.ChosenType,
             AdventureName = card.PrintedDefinition.Adventure?.Name,
             AdventureCost = card.PrintedDefinition.Adventure?.ManaCost.ToString(),
             AdventureText = card.PrintedDefinition.Adventure?.OracleText,

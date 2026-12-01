@@ -315,11 +315,26 @@ public sealed class Card
     /// <summary>Put onto the battlefield face down by a manifest (rule 701.40a): a creature card can be turned face up for its mana cost.</summary>
     public bool Manifested { get; set; }
 
+    /// <summary>Put onto the battlefield face down by cloaking (rule 701.58a): a 2/2 with ward {2}; a creature card can be turned face up for its mana cost (701.58b).</summary>
+    public bool Cloaked { get; set; }
+
+    /// <summary>The turn it was last turned face up on the battlefield (0: not since it got there).</summary>
+    public int TurnedFaceUpOnTurn { get; set; }
+
+    /// <summary>The X paid to turn it face up (a disguise cost with {X}).</summary>
+    public int TurnedFaceUpX { get; set; }
+
+    /// <summary>Suspected (rule 701.60c): it has menace and "This creature can't block" for as long as it's suspected; it stops being suspected when it leaves the battlefield.</summary>
+    public bool Suspected { get; set; }
+
     /// <summary>The characteristics of a face-down spell or permanent (rule 708.2a).</summary>
     /// <summary>A face-down permanent with other characteristics than a 2/2 creature ("face down … It's a Forest land").</summary>
     internal CardDefinition? FaceDownAs { get; set; }
 
     public static readonly CardDefinition FaceDownCreature = new() { Name = "Face-down creature", Types = CardType.Creature, Power = 2, Toughness = 2 };
+
+    /// <summary>A face-down spell cast with disguise, or a cloaked permanent: a 2/2 creature with ward {2} (rules 702.168a, 701.58a).</summary>
+    public static readonly CardDefinition FaceDownWardCreature = new() { Name = "Face-down creature", Types = CardType.Creature, Power = 2, Toughness = 2, WardMana = Mana.ManaCost.Parse("{2}") };
 
     /// <summary>
     /// Players who know this card although where it is hides it from them: in a hand (besides its owner), in a library,
@@ -408,6 +423,12 @@ public sealed class Card
 
     /// <summary>Blockers matching one of these can't block it ("can't be blocked by creatures with power 2 or less"), from effects.</summary>
     internal List<Abilities.ObjectFilter> BlockRestrictions { get; } = new();
+
+    /// <summary>Attackers matching one of these it can't block ("can't block Detectives"), from static abilities.</summary>
+    internal List<Abilities.ObjectFilter> CantBlockMatching { get; } = new();
+
+    /// <summary>Keywords this spell gained on the stack ("that spell gains deathtouch and lifelink").</summary>
+    public HashSet<Keyword> SpellKeywords { get; } = new();
 
     /// <summary>Players it can't attack ("can't attack you"), from static abilities.</summary>
     internal HashSet<Core.PlayerId> CantAttackPlayers { get; } = new();
@@ -728,6 +749,9 @@ public sealed class Card
     /// <summary>Creature type chosen as it entered.</summary>
     public string? ChosenType { get; set; }
 
+    /// <summary>The creature type was chosen secretly: only its controller sees it until it's revealed.</summary>
+    public bool ChosenTypeSecret { get; set; }
+
     /// <summary>A mana ability as this permanent has it: colors worked out from its controller's permanents and the like.</summary>
     private ManaOption Resolve(ManaOption o)
     {
@@ -922,6 +946,9 @@ public sealed class Card
     /// <summary>Its sneak cost was paid: as a spell, and as the permanent it became, until it leaves the battlefield.</summary>
     public bool Sneaked { get; set; }
 
+    /// <summary>Cast as though it had flash at a time a sorcery couldn't have been cast (as a spell, and as the permanent it became).</summary>
+    public bool CastAtInstantSpeed { get; set; }
+
     /// <summary>Cast for its own alternative cost (<see cref="Cards.CardDefinition.AlternativeCost"/>), for "if the {1}{B} cost was paid".</summary>
     public bool CastWithAlternativeCost { get; set; }
 
@@ -959,12 +986,14 @@ public sealed class Card
     /// <summary>Clears per-object status when the card changes zones (rule 400.7: it becomes a new object).</summary>
     internal void ResetStatus()
     {
+        SpellKeywords.Clear();
         if (Zone == Zone.Battlefield)
         {
             var subtypes = (SubtypesOverride ?? Definition.Subtypes).Concat(GrantedSubtypes).Where(t => TypesOverride is null || SubtypeFitsTypes(t)).ToList();
             LastKnownInfo = new LastKnown(Power, Toughness, Controller, new Dictionary<CounterKind, int>(Counters), subtypes, Abilities.ToList(), Types)
             {
                 Name = Name,
+                ChosenType = ChosenType,
                 Colors = Colors.ToList(),
                 Keywords = Enum.GetValues<Keyword>().Where(Has).ToHashSet(),
                 Tapped = Tapped,
@@ -978,6 +1007,8 @@ public sealed class Card
                 CopiableValues = !IsCopy && IsDoubleFaced ? PrintedDefinition : Definition,
                 CopiableBackFaceUp = !IsCopy && IsDoubleFaced && Transformed,
                 Renowned = Renowned,
+                Suspected = Suspected,
+                TurnedFaceDown = TurnedFaceDown,
                 Blitzed = Blitzed,
                 Evoked = Evoked,
                 OffspringPaid = OffspringPaid,
@@ -1027,6 +1058,7 @@ public sealed class Card
         AdditionalCostPaid = false;
         CastForetold = false;
         Sneaked = false;
+        CastAtInstantSpeed = false;
         CastWithAlternativeCost = false;
         TimesKicked = 0;
         SquadPaid = 0;
@@ -1043,6 +1075,7 @@ public sealed class Card
         RegenerationShields = 0;
         ChosenColor = null;
         ChosenType = null;
+        ChosenTypeSecret = false;
         ActivatedThisTurn.Clear();
         ActivationsThisTurn.Clear();
         StaticDamagePrevention = StaticDamagePrevention.None;
@@ -1095,6 +1128,9 @@ public sealed class Card
         TurnedFaceDown = false;
         FaceDownAs = null;
         Manifested = false;
+        Cloaked = false;
+        TurnedFaceUpOnTurn = 0;
+        Suspected = false;
         KnownTo.Clear();
         Uncounterable = false;
         GrantedWards.Clear();
@@ -1120,6 +1156,14 @@ public sealed record LastKnown(int Power, int Toughness, Core.PlayerId Controlle
     public IReadOnlyList<string> Colors { get; init; } = Array.Empty<string>();
     public IReadOnlySet<Keyword> Keywords { get; init; } = new HashSet<Keyword>();
     public bool Tapped { get; init; }
+    /// <summary>It was suspected as it left the battlefield (rule 701.60).</summary>
+    public bool Suspected { get; init; }
+
+    /// <summary>It was face down as it left the battlefield ("whenever a face-down creature you control dies").</summary>
+    public bool TurnedFaceDown { get; init; }
+
+    /// <summary>The creature type chosen for it ("sacrifice this, reveal the creature type you chose").</summary>
+    public string? ChosenType { get; init; }
     public bool Attacking { get; init; }
     public bool Blocking { get; init; }
 

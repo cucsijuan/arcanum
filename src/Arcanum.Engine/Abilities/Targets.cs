@@ -37,6 +37,8 @@ public enum TargetKind
     ExiledCard,
     /// <summary>A card in a graveyard or in exile ("target instant or sorcery card from your graveyard or exiled card with flashback you own").</summary>
     GraveyardOrExiledCard,
+    /// <summary>"Target creatures from the battlefield and/or creature cards from graveyards" (a filter applies to both).</summary>
+    CreatureOrGraveyardCreatureCard,
 }
 
 /// <summary>Restriction on who controls the target ("target creature you control", "target opponent"...).</summary>
@@ -232,6 +234,8 @@ public enum SubjectKind
     Sacrificers,
     /// <summary>The players dealt damage by this spell or ability so far ("each player dealt damage this way"), in turn order.</summary>
     PlayersDamagedThisWay,
+    /// <summary>"For each land destroyed this way, its controller …": the controllers of the permanents destroyed this way, once each destroyed permanent.</summary>
+    ControllersOfDestroyed,
     /// <summary>"Each player who drew a card this way".</summary>
     PlayersWhoDrewThisWay,
     /// <summary>The player the source Aura enchants.</summary>
@@ -277,6 +281,9 @@ public sealed record Subject(SubjectKind Kind, int Index = 0, ObjectFilter? Filt
 
     /// <summary>With <see cref="SubjectKind.Each"/>: only permanents the chosen player ("choose an opponent") controls.</summary>
     public bool ControlledByChosenPlayer { get; init; }
+
+    /// <summary>With <see cref="SubjectKind.Each"/>: only permanents the triggering player ("that player") controls.</summary>
+    public bool ControlledByTriggeredPlayer { get; init; }
 
     /// <summary>For <see cref="SubjectKind.Each"/>: leaves out the chosen targets ("each other creature you control").</summary>
     public bool ExceptTargets { get; init; }

@@ -622,6 +622,7 @@ public sealed partial class Game
         // A face-down spell stays face down as it becomes a permanent (708.4); anywhere else it's turned face up and revealed (708.9).
         bool wasFaceDown = card.TurnedFaceDown;
         bool staysFaceDown = wasFaceDown && ((from == Zone.Hand && to == Zone.Stack) || (from == Zone.Stack && to == Zone.Battlefield));
+        var stayingFaceDownAs = staysFaceDown ? card.FaceDownAs : null; // a disguised spell keeps its ward {2} as it resolves (708.2a)
         var spentToCast = from == Zone.Stack && to == Zone.Battlefield ? card.SpentManaTypes : null; // what paid for the spell stays known (rule 601.2h)
         int manaSpentToCast = spentToCast is not null ? card.ManaSpent : 0;
         int artifactManaSpentToCast = spentToCast is not null ? card.ArtifactManaSpent : 0;
@@ -635,6 +636,7 @@ public sealed partial class Game
         card.Bestowed = staysBestowed;
         card.TurnedFaceDown = staysFaceDown || (to == Zone.Battlefield && _enteringFaceDown == id);
         if (to == Zone.Battlefield && _enteringFaceDown == id) card.FaceDownAs = _enteringFaceDownAs;
+        else if (staysFaceDown) card.FaceDownAs = stayingFaceDownAs;
         if (wasFaceDown && !staysFaceDown && from is Zone.Stack or Zone.Battlefield) Emit(new CardsRevealed(lastController, new[] { id }));
         card.EnteredCastFromGraveyard = castFromGraveyard;
         card.EnteredCastFromExile = castFromExile;
@@ -766,7 +768,7 @@ public sealed partial class Game
                 if (ExtraEnterCounters(card) is var extraCounters and > 0) enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, extraCounters));
                 enterCounters.AddRange(CounterKindsFromOthers(card));
                 if (card.Definition.ChooseOnEnter != Cards.EnterChoice.None || card.Definition.Devour > 0 || card.Definition.EntersRemovingCountersFrom is not null || RiotInstances(card) > 0
-                    || card.Definition.EntersDiscardingForKeywordCounters is not null)
+                    || card.Definition.EntersDiscardingForKeywordCounters is not null || UnleashInstances(card) > 0)
                     State.PendingEnterChoices.Add((id, card.Version));
                 break;
             case Zone.Stack:
@@ -891,6 +893,9 @@ public sealed partial class Game
         // "If you would draw a card while your library has no cards in it, you win the game instead."
         var maniac = player.Library.Count == 0 ? State.PermanentsControlledBy(playerId).FirstOrDefault(c => c.HasTextAbilities && c.Definition.WinsDrawingFromEmptyLibrary && !applied.Contains(c.Id)) : null;
         if (maniac is not null) options.Add((maniac, $"{maniac.Name}: win the game instead"));
+        // "If you would draw a card while your library has no cards in it, skip that draw instead."
+        var skipper = player.Library.Count == 0 ? State.PermanentsControlledBy(playerId).FirstOrDefault(c => c.HasTextAbilities && c.Definition.SkipsDrawingFromEmptyLibrary && !applied.Contains(c.Id)) : null;
+        if (skipper is not null) options.Add((skipper, $"{skipper.Name}: skip this draw"));
         if (thief is not null) options.Add((thief, $"{thief.Name}: skip this draw ({State.GetPlayer(thief.Controller).Name} draws instead)"));
         options.AddRange(doublers.Select(d => (d, $"{d.Name}: draw two cards instead")));
         if (options.Count > 0)
@@ -908,6 +913,11 @@ public sealed partial class Game
                         if (!CantLose(opponent)) Lose(opponent, $"{player.Name} won the game ({maniac.Name})");
                 return;
             }
+            if (chosen == skipper)
+            {
+                Emit(new Events.ChoiceMade(skipper.Id, $"{player.Name} skips a draw"));
+                return;
+            }
             if (chosen == thief)
             {
                 Emit(new Events.ChoiceMade(thief.Id, $"{player.Name} skips a draw"));
@@ -920,6 +930,14 @@ public sealed partial class Game
         {
             if (player.Library.Count == 0)
             {
+                if (State.PermanentsControlledBy(playerId).Any(c => c.HasTextAbilities && c.Definition.WinInsteadOfEmptyLibraryDraw))
+                {
+                    // "… you win the game instead": the draw is replaced (it doesn't happen), even if this player can't win.
+                    if (!CantWin(playerId))
+                        foreach (var opponent in State.OpponentsOf(playerId).ToList())
+                            if (!CantLose(opponent)) Lose(opponent, $"{player.Name} won the game");
+                    return;
+                }
                 player.AttemptedDrawFromEmptyLibrary = true; // loses at next SBA check (rule 704.5b)
                 return;
             }

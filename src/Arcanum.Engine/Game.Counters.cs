@@ -14,9 +14,7 @@ public sealed partial class Game
 {
     /// <summary>"Each other creature you control enters with additional +1/+1 counters equal to …" of the entering creature's controller's permanents, and the like.</summary>
     private int ExtraEnterCounters(Card entering) =>
-        State.PermanentsControlledBy(entering.Controller).Where(c => c.Id != entering.Id && c.Definition.OthersEnterWithCounters is not null && c.HasTextAbilities
-                && (entering.IsCreature || c.Definition.OthersEnterAnyType)
-                && (c.Definition.OthersEnterWithCountersFilter is not { } only || Matches(only with { Controller = ControllerFilter.Any }, entering, entering.Controller, c, c.Controller)))
+        OthersGivingEnterCounters(entering).Where(c => c.Definition.OthersEnterCounterKind is null or CounterKind.PlusOnePlusOne)
             .Sum(c => c.Definition.OthersEnterManaValueAbove is { } above && entering.ManaValue > above ? c.Definition.OthersEnterCountersAbove
                 : Math.Max(0, Eval(c.Definition.OthersEnterWithCounters!, new EffectContext(c.Controller, c, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))))
         + (!entering.IsCreature ? 0 : State.GetPlayer(entering.Controller).Graveyard.Select(State.GetCard)
@@ -24,11 +22,21 @@ public sealed partial class Game
         // "Each creature you control enters with an additional +1/+1 counter on it for each mana from an artifact source spent to cast it."
         + State.PermanentsControlledBy(entering.Controller).Count(c => c.Definition.CountersPerArtifactManaSpent && c.HasTextAbilities) * entering.ArtifactManaSpent);
 
+    /// <summary>The permanents of the entering object's controller whose "each other … you control enters with counters" applies to it.</summary>
+    private IEnumerable<Card> OthersGivingEnterCounters(Card entering) =>
+        State.PermanentsControlledBy(entering.Controller).Where(c => c.Id != entering.Id && c.Definition.OthersEnterWithCounters is not null && c.HasTextAbilities
+            && (entering.IsCreature || c.Definition.OthersEnterAnyType)
+            && (c.Definition.OthersEnterWithCountersFilter is not { } only || Matches(only with { Controller = ControllerFilter.Any }, entering, entering.Controller, c, c.Controller)));
+
     /// <summary>"For each kind of counter on this, each other [filter] you control enters with a counter of that kind on it."</summary>
     private List<(CounterKind Kind, int Count)> CounterKindsFromOthers(Card entering) =>
         State.PermanentsControlledBy(entering.Controller).Where(c => c.Id != entering.Id && c.HasTextAbilities && c.Definition.OthersEnterWithCounterKindsOfThis is { } kinds
                 && Matches(kinds with { Controller = ControllerFilter.Any }, entering, entering.Controller, c, c.Controller))
-            .SelectMany(c => c.Counters.Where(kv => kv.Value > 0).Select(kv => (kv.Key, 1))).ToList();
+            .SelectMany(c => c.Counters.Where(kv => kv.Value > 0).Select(kv => (kv.Key, 1)))
+            // "Face-down creatures you control enter with a flying counter on them."
+            .Concat(OthersGivingEnterCounters(entering).Where(c => c.Definition.OthersEnterCounterKind is { } kind && kind != CounterKind.PlusOnePlusOne)
+                .Select(c => (c.Definition.OthersEnterCounterKind!.Value, Math.Max(0, Eval(c.Definition.OthersEnterWithCounters!, new EffectContext(c.Controller, c, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))))))
+            .Where(k => k.Item2 > 0).ToList();
 
     /// <summary>Puts counters on a permanent (doubled by "twice that many counters" effects of its controller).</summary>
     /// <summary>A counter kind as players read it ("first strike", "+1/+1").</summary>

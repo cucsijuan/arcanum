@@ -290,6 +290,14 @@ public sealed partial class Game
             if (part.ToPlayer is { } player && State.OpponentsOf(player).Contains(SourceController(source)))
                 foreach (var seraph in State.PermanentsControlledBy(player).Where(c => (c.Replaces & Replacements.PreventOneDamageFromOpponentsSources) != 0))
                     Add(new DamageModifier("prevent1", $"prevent1:{seraph.Id}", $"Prevent 1 of it ({seraph.Name})", n => { notePrevented(Math.Min(1, n)); return n - 1; }) { PlainPrevention = true });
+            // "If a source would deal damage to you or a permanent you control, prevent half that damage, rounded up."
+            foreach (var halver in State.PermanentsControlledBy(part.ToPlayer ?? part.ToCard!.Controller).Where(c => c.HasTextAbilities && c.Definition.PreventsHalfDamageToYou))
+                Add(new DamageModifier("preventHalf", $"preventHalf:{halver.Id}", $"Prevent half of it, rounded up ({halver.Name})", n =>
+                {
+                    int prevented = (n + 1) / 2;
+                    notePrevented(prevented);
+                    return n - prevented;
+                }) { PlainPrevention = true });
             // A shield counter (rule 122.1c): "If damage would be dealt to this permanent, prevent that damage and remove a shield counter from it."
             if (part.ToCard is { } shielded && shielded.CounterCount(CounterKind.Shield) > 0)
                 Add(new DamageModifier("shield", $"shield:{shielded.Id}", $"Prevent it and remove a shield counter ({shielded.Name})", n =>
@@ -332,6 +340,14 @@ public sealed partial class Game
             {
                 if (sponge.Zone != Zone.Battlefield || !sponge.IsCreature) return n;
                 redirected.Add(new DamagePart(part.Source, sponge, null, n, part.Combat) { Applied = new HashSet<string>(applied) { $"sponge:{sponge.Id}" }, Unpreventable = part.Unpreventable });
+                return 0;
+            }));
+        // "All damage that would be dealt this turn to you and permanents you control is dealt to the chosen permanent instead."
+        foreach (var (owner, spongeId, spongeVersion, _) in State.DamageSpongesThisTurn.Where(s => s.Turn == State.TurnNumber && s.Controller == victim && s.Card != part.ToCard?.Id).ToList())
+            Add(new DamageModifier($"chosenSponge:{spongeId}", $"chosenSponge:{spongeId}", $"Deal it to {State.GetCard(spongeId).Name} instead", n =>
+            {
+                if (State.GetCard(spongeId) is not { Zone: Zone.Battlefield } chosen || chosen.Version != spongeVersion) return n;
+                redirected.Add(new DamagePart(part.Source, chosen, null, n, part.Combat) { Applied = new HashSet<string>(applied) { $"chosenSponge:{spongeId}" }, Unpreventable = part.Unpreventable });
                 return 0;
             }));
         // "All damage that would be dealt to you is dealt to enchanted creature instead."
@@ -450,11 +466,13 @@ public sealed partial class Game
         if (shield.SourceOpponentsOf is { } opponentsOf && !State.OpponentsOf(opponentsOf).Contains(SourceController(source))) return false;
         if (shield.ToObject is { } to && !(targetCard is not null && targetCard.Id == to.Card && targetCard.Version == to.Version)) return false;
         if (shield.SourceFilter is { } f && !Matches(f with { Controller = ControllerFilter.Any }, source, source.Controller, null, shield.FilterController)) return false;
-        if (shield.ToPlayer is not null || shield.ToCreaturesOf is not null)
+        if (shield.SourceNotControlledBy is { } notBy && SourceController(source) == notBy) return false;
+        if (shield.ToPlayer is not null || shield.ToCreaturesOf is not null || shield.ToPlaneswalkersOf is not null)
         {
             bool toPlayer = shield.ToPlayer is { } shielded && targetPlayer == shielded;
             bool toCreature = shield.ToCreaturesOf is { } owner && targetCard is { IsCreature: true } && targetCard.Controller == owner;
-            if (!toPlayer && !toCreature) return false;
+            bool toPlaneswalker = shield.ToPlaneswalkersOf is { } pwOwner && targetCard is not null && targetCard.Is(CardType.Planeswalker) && targetCard.Controller == pwOwner;
+            if (!toPlayer && !toCreature && !toPlaneswalker) return false;
         }
         return true;
     }
@@ -509,6 +527,10 @@ public sealed partial class Game
             foreach (var c in State.PermanentsControlledBy(controller).Where(c => c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.YourNoncombatDamageDoubledWithDelirium) != 0
                          && Holds(new CardTypesInGraveyard(4), controller, c)))
                 result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
+        // "If a source would deal damage to an opponent [or a permanent an opponent controls], it deals double that damage instead" (any source).
+        foreach (var c in State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities && c.Definition.DoublesDamageToOpponents
+                     && State.OpponentsOf(c.Controller).Contains(victim) && (targetPlayer is not null || c.Definition.DoublesDamageToOpponentsPermanents)))
+            result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
         // "Until your next turn, if a source would deal damage to that player or a permanent that player controls, it deals double that damage instead."
         int s = 0;
         foreach (var stagger in State.DamageDoubledAgainst.Where(d => d.Victim == victim))
@@ -518,8 +540,11 @@ public sealed partial class Game
 
     /// <summary>"Instant and sorcery spells you control have lifelink": a resolving instant or sorcery spell whose controller controls such a permanent.</summary>
     private bool SpellHasGrantedLifelink(Card source) =>
-        source.Zone == Zone.Stack && (source.Is(CardType.Instant) || source.Is(CardType.Sorcery))
-        && State.PermanentsControlledBy(source.Controller).Any(p => p.HasTextAbilities && p.Definition.YourInstantSorcerySpellsHaveLifelink);
+        source.Zone == Zone.Stack && (source.SpellKeywords.Contains(Keyword.Lifelink) || (source.Is(CardType.Instant) || source.Is(CardType.Sorcery))
+        && State.PermanentsControlledBy(source.Controller).Any(p => p.HasTextAbilities && p.Definition.YourInstantSorcerySpellsHaveLifelink));
+
+    /// <summary>Deathtouch of a damage source, also one a spell gained on the stack.</summary>
+    private static bool HasDeathtouch(Card source) => source.Has(Keyword.Deathtouch) || (source.Zone == Zone.Stack && source.SpellKeywords.Contains(Keyword.Deathtouch));
 
     /// <summary>Deals one part of a damage event (after replacement effects): rules 120.3 and 120.4.</summary>
     private void ApplyDamage(DamagePart part, Dictionary<PlayerId, int> lifelink)
@@ -576,13 +601,13 @@ public sealed partial class Game
         }
         // Lethal damage is 1 from a deathtouch source (rule 702.2c).
         int lethalBefore = target.DamagedByDeathtouch ? 0 : Math.Max(0, target.Toughness - target.Damage);
-        if (source.Has(Keyword.Deathtouch) && lethalBefore > 0) lethalBefore = 1;
+        if (HasDeathtouch(source) && lethalBefore > 0) lethalBefore = 1;
         // Wither and infect: the damage is -1/-1 counters the source's controller puts on the creature instead of marked damage (rule 120.3d).
         // "All damage is dealt as though its source had wither."
         bool wither = source.Has(Keyword.Wither) || source.Has(Keyword.Infect) || State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.AllDamageWither);
         if (wither) PutCounters(target, CounterKind.MinusOneMinusOne, amount, source.Controller);
         else target.Damage += amount;
-        if (source.Has(Keyword.Deathtouch)) target.DamagedByDeathtouch = true;
+        if (HasDeathtouch(source)) target.DamagedByDeathtouch = true;
         if (part.Report is { } report)
         {
             report.Damaged.Add(target.Id);

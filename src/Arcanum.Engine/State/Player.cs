@@ -69,6 +69,9 @@ public sealed class Player
     /// <summary>Abilities activated this turn (their own turn) that targeted a creature they control (for "the first … costs less").</summary>
     public int OwnCreatureAbilityActivationsThisTurn { get; set; }
 
+    /// <summary>Activated abilities of artifacts (mana abilities included) this player activated this turn.</summary>
+    public int ArtifactAbilityActivationsThisTurn { get; set; }
+
     /// <summary>The first card of this turn's draw step has been drawn.</summary>
     public bool DrewInDrawStep { get; set; }
 
@@ -222,6 +225,9 @@ public sealed class Player
     /// <summary>Cards (not tokens) put into this player's graveyard from anywhere this turn.</summary>
     public int CardsPutIntoGraveyardThisTurn { get; set; }
 
+    /// <summary>Creature cards (not tokens) put into this player's graveyard from anywhere this turn.</summary>
+    public int CreatureCardsPutIntoGraveyardThisTurn { get; set; }
+
     /// <summary>A permanent card was put into this player's graveyard from anywhere this turn (descend).</summary>
     public bool DescendedThisTurn { get; set; }
 
@@ -239,6 +245,10 @@ public sealed class Player
 
     /// <summary>Scried or surveilled this turn.</summary>
     public bool ScriedOrSurveilledThisTurn { get; set; }
+    /// <summary>Times this player surveilled this turn ("whenever you surveil for the first time each turn").</summary>
+    public int SurveilledThisTurn { get; set; }
+    /// <summary>Times this player investigated this turn ("whenever you investigate for the first time each turn").</summary>
+    public int InvestigatedThisTurn { get; set; }
 
     /// <summary>Cards put into this player's graveyard from their library this turn.</summary>
     public int MilledThisTurn { get; set; }
@@ -248,6 +258,12 @@ public sealed class Player
 
     /// <summary>"Rather than pay the mana cost of the next spell you cast this turn, you may pay life equal to that spell's mana value."</summary>
     public bool NextSpellMayPayLifeThisTurn { get; set; }
+
+    /// <summary>"Until end of turn, you may look at face-down creatures you don't control any time": the turn it applies to (0: none).</summary>
+    public int LooksAtFaceDownTurn { get; set; }
+
+    /// <summary>"You can't cast spells until your next turn": ends as this player's next turn begins.</summary>
+    public bool CantCastSpellsUntilNextTurn { get; set; }
 
     /// <summary>"The next spell of the chosen type you cast this turn can be cast as though it had flash": the creature types still waiting for their spell.</summary>
     public List<string> NextSpellOfSubtypeFlashThisTurn { get; } = new();

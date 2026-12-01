@@ -76,6 +76,18 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>Collect evidence N (rule 701.59a): exile any number of cards from your graveyard with total mana value N or greater.</summary>
     public int CollectEvidence { get; init; }
 
+    /// <summary>"Collect evidence X, where X is the total mana value of the permanents this spell targets": set once the targets are chosen.</summary>
+    public bool CollectEvidenceTargetsManaValue { get; init; }
+
+    /// <summary>"You may collect evidence X": the payer chooses X as they pay (the X is what "this deals X damage" counts).</summary>
+    public bool CollectEvidenceX { get; init; }
+
+    /// <summary>The cards exiled from the graveyard for this cost are linked to the source ("cards exiled with it", rule 607.2).</summary>
+    public bool ExileLinked { get; init; }
+
+    /// <summary>"Reveal the player you chose": only once a player was (secretly) chosen; the choice is shown to all as the cost is paid.</summary>
+    public bool RevealChosenPlayer { get; init; }
+
     /// <summary>Bargain (rule 702.166a): the optional sacrifice of an artifact, enchantment, or token, named so in prompts.</summary>
     public bool Bargain { get; init; }
 

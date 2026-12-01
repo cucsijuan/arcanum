@@ -61,6 +61,18 @@ public sealed record OpponentLostLifeThisTurn : Condition;
 /// <summary>"If it's your turn" / "during your turn".</summary>
 public sealed record YourTurn : Condition;
 
+/// <summary>"During each opponent's end step".</summary>
+public sealed record OpponentsEndStep : Condition;
+
+/// <summary>"If you control eight or more artifacts with the same name as one another".</summary>
+public sealed record SameNameAtLeast(ObjectFilter Filter, int Count) : Condition;
+
+/// <summary>"If two or more players have lost the game".</summary>
+public sealed record PlayersLostAtLeast(int Count) : Condition;
+
+/// <summary>"While it's exiled": the source is in exile.</summary>
+public sealed record SourceInExile : Condition;
+
 /// <summary>"If an opponent searched their library this turn."</summary>
 public sealed record OpponentSearchedLibraryThisTurn : Condition;
 
@@ -285,6 +297,9 @@ public sealed record BatchHas(ObjectFilter Filter) : Condition;
 /// <summary>The player the event happened to is you ("deals combat damage to you").</summary>
 public sealed record TriggeredPlayerIsYou : Condition;
 
+/// <summary>The player the trigger is about is one of your opponents ("deals combat damage to an opponent").</summary>
+public sealed record TriggeredPlayerIsOpponent : Condition;
+
 /// <summary>"If that opponent has more life than another of your opponents" (that opponent: the trigger's defending player).</summary>
 public sealed record DefenderHasMoreLifeThanAnotherOpponent : Condition;
 
@@ -330,6 +345,9 @@ public sealed record APlayerLifeAtMost(int Life) : Condition;
 /// <summary>"If a player's life total is less than or equal to half their starting life total."</summary>
 public sealed record APlayerLifeAtMostHalfStarting : Condition;
 
+/// <summary>"As long as an opponent's life total is less than half their starting life total."</summary>
+public sealed record OpponentBelowHalfStartingLife : Condition;
+
 /// <summary>"If you discarded a card this way" (the resolving effect made its controller discard).</summary>
 public sealed record YouDiscardedThisWay : Condition;
 
@@ -353,6 +371,8 @@ public sealed record SourcePowerParity(bool Odd) : Condition;
 
 /// <summary>"If a permanent entered the battlefield face down under your control this turn or you turned a permanent face up this turn."</summary>
 public sealed record FaceDownActivityThisTurn : Condition;
+/// <summary>"If a face-down creature entered the battlefield under your control this turn."</summary>
+public sealed record FaceDownEnteredThisTurn : Condition;
 
 /// <summary>"Whenever an opponent loses life for the first time during each of their turns": the life-losing player's first loss this turn, on their turn.</summary>
 public sealed record TriggeredPlayerFirstLossOnTheirTurn : Condition;
@@ -380,6 +400,12 @@ public sealed record DefendingPlayerControls(ObjectFilter Filter) : Condition;
 
 /// <summary>"If [option] gets more votes": strictly more than each other option.</summary>
 public sealed record MoreVotes(int Option) : Condition;
+
+/// <summary>"If each opponent chose silence": every choice made (there is at least one) is this option.</summary>
+public sealed record AllChose(int Option) : Condition;
+
+/// <summary>"Each opponent who chose silence": the player (the one each player's effect is about) chose this option.</summary>
+public sealed record PlayerChose(int Option) : Condition;
 
 /// <summary>"Each player who received no votes" (the player being affected).</summary>
 public sealed record ReceivedNoVotes : Condition;
@@ -420,6 +446,12 @@ public sealed record LibraryEmpty : Condition;
 /// <summary>"If you created a token this turn".</summary>
 public sealed record CreatedTokenThisTurn : Condition;
 
+/// <summary>"If you played a land this turn".</summary>
+public sealed record PlayedLandThisTurn : Condition;
+
+/// <summary>"Each player who controls the most creatures" (ties included).</summary>
+public sealed record YouControlMostCreatures : Condition;
+
 /// <summary>"At the beginning of enchanted player's end step": it's the turn of the player this Aura enchants.</summary>
 public sealed record EnchantedPlayersTurn : Condition;
 
@@ -449,6 +481,9 @@ public sealed record CardTypesInGraveyard(int AtLeast) : Condition;
 
 /// <summary>"If an opponent has more life / controls more creatures / lands / has more cards in hand than you".</summary>
 public sealed record OpponentHasMore(string What) : Condition;
+
+/// <summary>"If that player controls more creatures than you": the player the trigger is about has more of <paramref name="What"/>.</summary>
+public sealed record TriggeredPlayerHasMore(string What) : Condition;
 
 /// <summary>"If you cast this spell during your main phase" (addendum).</summary>
 public sealed record CastDuringYourMainPhase : Condition;

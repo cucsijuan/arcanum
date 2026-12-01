@@ -36,6 +36,8 @@ public sealed partial class Game
             QuantityKind.PermanentCount when q.ControlledByAttachedController => ctx.Source.AttachedTo is { } host
                 ? State.PermanentsControlledBy(State.GetCard(host).Controller).Count(c => Matches((q.Filter ?? ObjectFilter.YourCreatures) with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller))
                 : 0,
+            QuantityKind.PermanentCount when q.ControlledByEachTarget => ctx.Targets.Where((t, i) => i < ctx.TargetLegal.Length && ctx.TargetLegal[i]).Select(t => t.Target.Player).OfType<PlayerId>().Distinct()
+                .Sum(owner => State.PermanentsControlledBy(owner).Count(c => Matches((q.Filter ?? ObjectFilter.YourCreatures) with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller))),
             QuantityKind.PermanentCount when q.ControlledByTarget => ctx.TargetAt(q.Index)?.Player is { } owner
                 ? State.PermanentsControlledBy(owner).Count(c => Matches((q.Filter ?? ObjectFilter.YourCreatures) with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller))
                 : 0,
@@ -61,6 +63,19 @@ public sealed partial class Game
                 .Where(c => q.Filter is null || Matches(q.Filter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller))
                 .Select(c => c.ManaValue).Distinct().Count(),
             QuantityKind.GreatestDiscardedByAPlayerThisWay => ctx.Results.Discarded.GroupBy(id => State.GetCard(id).Owner).Select(g => g.Count()).DefaultIfEmpty(0).Max(),
+            QuantityKind.EvidenceX => ctx.Results.EvidenceX,
+            QuantityKind.CreatureCardsPutIntoGraveyardsThisTurn => State.Players.Sum(p => p.CreatureCardsPutIntoGraveyardThisTurn),
+            QuantityKind.YourSourcesThatDealtDamageThisTurn => State.DamageLog.Where(d => d.Turn == State.TurnNumber && d.Amount > 0 && d.SourceController == ctx.Controller)
+                .Select(d => (d.Source, d.SourceVersion)).Distinct().Count(),
+            QuantityKind.OpponentsWhoDrewTwoThisTurn => State.OpponentsOf(ctx.Controller).Count(o => State.GetPlayer(o).CardsDrawnThisTurn >= 2),
+            QuantityKind.OpponentsWithTwoLandsEnteredThisTurn => State.OpponentsOf(ctx.Controller).Count(o => State.GetPlayer(o).EnteredThisTurn
+                .Count(e => State.GetCard(e.Card) is var land && (land.Version == e.Version ? land.Is(CardType.Land) : land.LastKnownInfo is { } lk && lk.Version == e.Version && lk.Types.HasFlag(CardType.Land))) >= 2),
+            QuantityKind.OpponentsBelowHalfStartingLife => State.OpponentsOf(ctx.Controller).Count(o => State.GetPlayer(o).Life * 2 < Config.StartingLife),
+            QuantityKind.TargetsTotalPower => ctx.Targets.Where((t, i) => i < ctx.TargetLegal.Length && ctx.TargetLegal[i]).Select(t => t.Target.Card).OfType<CardId>()
+                .Distinct().Select(State.GetCard).Where(c => c.Zone == Zone.Battlefield && c.IsCreature).Sum(c => Math.Max(0, c.Power)),
+            QuantityKind.ColorPairsAmongYourPermanents => State.PermanentsControlledBy(ctx.Controller).Select(p => p.Colors.Distinct().OrderBy(c => c).ToList())
+                .Where(c => c.Count == 2).Select(c => c[0] + c[1]).Distinct().Count(),
+            QuantityKind.GreatestManaValueDiscardedThisWay => ctx.Results.Discarded.Select(id => State.GetCard(id).ManaValue).DefaultIfEmpty(0).Max(),
             QuantityKind.AttachedPower => ctx.Source.Zone == Zone.Battlefield && ctx.Source.AttachedTo is { } host ? State.GetCard(host).Power : 0,
             QuantityKind.GreatestPower => State.PermanentsControlledBy(ctx.Controller).Where(c => c.IsCreature).Select(c => c.Power).DefaultIfEmpty(0).Max(),
             QuantityKind.AttackersOfAffectedPlayer => State.Combat?.Attacks.Count(a => a.Defender == (ctx.AffectedPlayer ?? ctx.Controller) && a.Planeswalker is null) ?? 0,
@@ -136,6 +151,8 @@ public sealed partial class Game
             QuantityKind.OtherCreaturesSharingTypeWithAffected => ctx.AffectedCard is { } affectedCard
                 ? State.Battlefield.Select(State.GetCard).Count(c => c.IsCreature && c.Id != affectedCard.Id && SharesCreatureType(c, affectedCard)) : 0,
             QuantityKind.CardsPutIntoGraveyardThisTurn => State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).CardsPutIntoGraveyardThisTurn,
+            QuantityKind.CreatureCardsPutIntoGraveyardThisTurn => State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).CreatureCardsPutIntoGraveyardThisTurn,
+            QuantityKind.ArtifactsPutIntoGraveyardThisTurn => State.ArtifactsPutIntoGraveyardThisTurn,
             QuantityKind.HalfLibrary => State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).Library.Count / 2,
             QuantityKind.HalfLibraryUp => (State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).Library.Count + 1) / 2,
             QuantityKind.DamageTakenThisTurn => ctx.ChosenAt(q.Index)?.Player is { } hurt ? State.GetPlayer(hurt).DamageTakenThisTurn : 0,
@@ -161,6 +178,7 @@ public sealed partial class Game
             QuantityKind.VotesReceived => VotesIn(ctx).Count(v => v.Choice == $"p{(ctx.AffectedPlayer ?? ctx.Controller).Value}"),
             QuantityKind.OpponentsVotedOtherwise => OpponentsByVote(ctx, agreeing: false).Count(),
             QuantityKind.AffectedHandSize => State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).Hand.Count,
+            QuantityKind.AffectedCardsDrawnThisTurn => State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).CardsDrawnThisTurn,
             QuantityKind.OpponentsCreaturesExiledThisTurn => State.OpponentsOf(ctx.Controller).Sum(o => State.GetPlayer(o).CreaturesExiledThisTurn),
             QuantityKind.YourCreaturesDiedThisTurn => State.GetPlayer(ctx.Controller).CreaturesDiedThisTurn,
             QuantityKind.DamageDealtToSelfThisTurn => DamageDealtThisTurnTo(ctx.Source),
@@ -305,8 +323,8 @@ public sealed partial class Game
     private static bool DependsOnTargets(Quantity q) => q.Kind is QuantityKind.TargetPower or QuantityKind.TargetToughness or QuantityKind.TargetManaValue
         or QuantityKind.X or QuantityKind.TriggerAmount or QuantityKind.TriggeredPower or QuantityKind.TriggeredToughness or QuantityKind.SacrificedPower or QuantityKind.SacrificedToughness or QuantityKind.TappedForCostPower
         or QuantityKind.LifeLostThisWay or QuantityKind.MilledThisWay or QuantityKind.DestroyedThisWay or QuantityKind.ExcessDamage or QuantityKind.ExiledThisWay
-        or QuantityKind.DiscardedThisWay or QuantityKind.ReturnedThisWay or QuantityKind.EnteredThisWay or QuantityKind.GreatestDiscardedByAPlayerThisWay or QuantityKind.MilledManaValue or QuantityKind.TappedThisWay or QuantityKind.ManaSpent
-        || q.ControlledByTarget || q.ControlledByTriggeredPlayer;
+        or QuantityKind.DiscardedThisWay or QuantityKind.ReturnedThisWay or QuantityKind.EnteredThisWay or QuantityKind.GreatestDiscardedByAPlayerThisWay or QuantityKind.GreatestManaValueDiscardedThisWay or QuantityKind.EvidenceX or QuantityKind.TargetsTotalPower or QuantityKind.MilledManaValue or QuantityKind.TappedThisWay or QuantityKind.ManaSpent
+        || q.ControlledByTarget || q.ControlledByEachTarget || q.ControlledByTriggeredPlayer;
 
     /// <summary>The amount a pending trigger is about, while its targets are chosen and checked ("with equal or lesser mana value than that spell").</summary>
     private int _triggeredAmount;

@@ -329,6 +329,9 @@ public sealed record AbilityCostReduction(ObjectFilter Sources, int Amount, bool
     /// <summary>"Exhaust abilities of other permanents you control cost {2} less to activate": only exhaust abilities.</summary>
     public bool ExhaustOnly { get; init; }
 
+    /// <summary>"The first activated ability of an artifact you activate each turn costs {2} less to activate."</summary>
+    public bool FirstOfArtifactEachTurn { get; init; }
+
     /// <summary>"Equip abilities you activate that target [this] cost {2} less": only when the ability targets the reducer itself.</summary>
     public bool TargetingSelf { get; init; }
 
@@ -568,6 +571,9 @@ public enum TriggerEvent
     PermanentBecomesTapped,
     /// <summary>"Whenever you scry or surveil": one event for either.</summary>
     YouScryOrSurveil,
+
+    /// <summary>"Whenever you win a clash" (any clash, whoever started it).</summary>
+    YouWinClash,
     /// <summary>"Whenever you activate a loyalty ability" (amount: loyalty counters removed to activate it).</summary>
     YouActivateLoyaltyAbility,
     /// <summary>"Whenever an opponent activates a loyalty ability" (the triggered player is that opponent).</summary>
@@ -795,6 +801,14 @@ public enum TriggerEvent
     YourSourceNoncombatDamageEqualToToughness,
     /// <summary>"Whenever one or more cards are put into exile from graveyards and/or the battlefield" (batched; the filter says whose).</summary>
     ExiledFromGraveyardOrBattlefield,
+    /// <summary>"Whenever you collect evidence".</summary>
+    YouCollectEvidence,
+    /// <summary>"Whenever you investigate".</summary>
+    YouInvestigate,
+    /// <summary>"Whenever you're dealt damage" (Amount = the damage).</summary>
+    YouAreDealtDamage,
+    /// <summary>"Whenever you solve a Case".</summary>
+    YouSolveCase,
 }
 
 /// <summary>"When/Whenever/At [event], [effect]." (rule 603).</summary>
@@ -893,6 +907,9 @@ public sealed record TriggeredAbility : AbilityDefinition
     /// <summary>With <see cref="Batched"/>: once per player the simultaneous events are about ("whenever one or more creatures you control deal combat damage to a player").</summary>
     public bool BatchedPerPlayer { get; init; }
 
+    /// <summary>With <see cref="Batched"/>: once per controller of the objects in the simultaneous events ("whenever one or more creatures an opponent controls deal combat damage …": once for each such opponent).</summary>
+    public bool BatchedPerController { get; init; }
+
     /// <summary>For counter triggers: counters of any kind ("one or more counters").</summary>
     public bool AnyCounterKind { get; init; }
 
@@ -968,6 +985,21 @@ public sealed record ObjectFilter(
 
     /// <summary>"A goaded creature": goaded by anyone (rule 701.15).</summary>
     public bool Goaded { get; init; }
+
+    /// <summary>"A suspected creature" (true) or "if it's not suspected" (false), rule 701.60.</summary>
+    public bool? Suspected { get; init; }
+    /// <summary>"That was turned face up this turn."</summary>
+    public bool TurnedFaceUpThisTurn { get; init; }
+    /// <summary>"That dealt damage this turn" (as a source).</summary>
+    public bool DealtDamageThisTurn { get; init; }
+
+    /// <summary>"That dealt damage to you this turn": to the player the filter is for (the ability's controller).</summary>
+    public bool DealtDamageToYouThisTurn { get; init; }
+
+    /// <summary>"If it's controlled by the chosen player": the player the source chose (as it entered).</summary>
+    public bool ControlledByChosenPlayer { get; init; }
+    /// <summary>"With disguise" (its printed card has a disguise cost).</summary>
+    public bool HasDisguise { get; init; }
 
     /// <summary>"A card with two or more card types."</summary>
     public bool TwoOrMoreCardTypes { get; init; }
@@ -1053,6 +1085,9 @@ public sealed record ObjectFilter(
     /// <summary>Power greater than the source's ("with greater power").</summary>
     public bool GreaterPowerThanSource { get; init; }
 
+    /// <summary>"Its toughness is greater than this creature's toughness".</summary>
+    public bool GreaterToughnessThanSource { get; init; }
+
     /// <summary>Blocked, or was blocked by, a legendary creature this turn.</summary>
     public bool BlockedOrBlockedByLegendaryThisTurn { get; init; }
 
@@ -1106,6 +1141,9 @@ public sealed record ObjectFilter(
 
     /// <summary>"With base power 1" (base power and toughness after copy and setting effects, before modifications).</summary>
     public int? BasePower { get; init; }
+
+    /// <summary>"With base toughness 1".</summary>
+    public int? BaseToughness { get; init; }
 
     /// <summary>"With base power or toughness 1".</summary>
     public int? BasePowerOrToughness { get; init; }

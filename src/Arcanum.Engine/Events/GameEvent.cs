@@ -121,10 +121,20 @@ public sealed record ChosenFromHand(PlayerId Chooser, PlayerId Player, IReadOnly
 public sealed record PermanentSacrificed(CardId Card) : GameEvent;
 /// <summary>A player foraged (rule 701.61a: exiled three cards from their graveyard or sacrificed a Food).</summary>
 public sealed record Foraged(PlayerId Player) : GameEvent;
+/// <summary>A player investigated (the Nth time this turn).</summary>
+public sealed record Investigated(PlayerId Player, int TimesThisTurn) : GameEvent;
+/// <summary>A player solved a Case.</summary>
+public sealed record CaseSolved(CardId Case, PlayerId Player) : GameEvent;
+/// <summary>A player collected evidence (exiled cards with enough total mana value from their graveyard to pay that cost).</summary>
+public sealed record EvidenceCollected(PlayerId Player, int Amount) : GameEvent;
 /// <summary>A player blighted: put that many -1/-1 counters on a creature they control.</summary>
 public sealed record Blighted(PlayerId Player, CardId Card, int Count) : GameEvent;
 /// <summary>A player manifested a card: it entered the battlefield face down as a 2/2 creature.</summary>
 public sealed record Manifested(PlayerId Player, CardId Card) : GameEvent;
+/// <summary>A player cloaked a card (rule 701.58a): it entered the battlefield face down as a 2/2 creature with ward {2}.</summary>
+public sealed record Cloaked(PlayerId Player, CardId Card) : GameEvent;
+/// <summary>A creature became suspected (rule 701.60a), or stopped being suspected when <paramref name="No"/>.</summary>
+public sealed record Suspected(CardId Card, PlayerId By, bool No = false) : GameEvent;
 /// <summary>A player manifested dread (rule 701.62a): looked at the top two cards, manifested one and put the rest into their graveyard.</summary>
 public sealed record ManifestedDread(PlayerId Player, CardId? Card, IReadOnlyList<CardId> ToGraveyard) : GameEvent;
 /// <summary>A player unlocked a door of a Room (rule 709.5): <paramref name="Door"/> 0 is the left one; <paramref name="Fully"/> when both are unlocked now.</summary>

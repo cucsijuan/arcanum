@@ -113,6 +113,7 @@ public sealed partial class Game
                 {
                     ctx.Source.Solved = true;
                     Emit(new ChoiceMade(ctx.Source.Id, "solved"));
+                    Emit(new CaseSolved(ctx.Source.Id, ctx.Source.Controller));
                 }
                 break;
             case CastFreeNow castNow:
@@ -188,6 +189,21 @@ public sealed partial class Game
                     && State.GetCard(animated.Creature) is { Zone: Zone.Battlefield } doomed && doomed.Version == animated.CreatureVersion)
                     await SacrificePermanentAsync(doomed.Id);
                 break;
+            case BecomeAuraAnimatingTarget baat:
+            {
+                if (ctx.Source.Zone != Zone.Battlefield || !IsSourceObject(ctx)) break;
+                // It becomes an Aura (for as long as it stays on the battlefield).
+                State.LastingEffects.Add(new UntilEndOfTurnEffect(ctx.Source.Id, ctx.Source.Version, 0, 0, Array.Empty<Cards.Keyword>())
+                    { AddSubtypes = new[] { "Aura" }, Timestamp = NewTimestamp() });
+                RecomputeContinuousEffects();
+                var card = CardsFor(baat.What, ctx).FirstOrDefault(c => c.Zone == Zone.Graveyard);
+                if (card is null) break;
+                await MoveCardAsync(card.Id, Zone.Battlefield, controller: ctx.Controller);
+                if (card.Zone != Zone.Battlefield || ctx.Source.Zone != Zone.Battlefield) break;
+                BecomeAttached(ctx.Source, card.Id); await ChooseCopiedOnAttachAsync(ctx.Source);
+                ctx.Source.Animated = (ctx.Source.Version, card.Id, card.Version);
+                break;
+            }
             case AnimateEnchantedCard:
             {
                 if (ctx.Source.Zone != Zone.Battlefield || !IsSourceObject(ctx) || ctx.Source.AttachedTo is not { } enchanted) break;
@@ -221,6 +237,28 @@ public sealed partial class Game
                 foreach (var exiledCard in CardsFor(castExiled.What, ctx).Where(c => c.Zone == Zone.Exile && !c.Is(Cards.CardType.Land)).ToList())
                     State.PlayableFromExile.Add(new PlayableFromExile(exiledCard.Id, exiledCard.Version, ctx.Controller, State.TurnNumber, WithoutPaying: true) { BottomInsteadOfGraveyard = true });
                 break;
+            case CopyForEachOtherCreatureItCouldTarget { PayEach: > 0 } paying:
+            {
+                if (ctx.Trigger?.Subject is not { } payId || State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == payId) is not { } paidSpell) break;
+                var paidCard = State.GetCard(payId);
+                if (paidCard.Version != ctx.Trigger.SubjectVersion) break;
+                if ((paidSpell.Ability ?? CastingTargets(paidCard.Definition)) is not { Targets: [var paidRequirement] }) break;
+                var couldTarget = LegalTargets(paidRequirement, paidSpell.Controller, payId).ToList();
+                var others = State.Battlefield.Select(State.GetCard).Where(c => c.IsCreature && c.Id != ctx.Source.Id && couldTarget.Contains(Target.Of(c.Id))).ToList();
+                int affordable = 0;
+                while (affordable < others.Count && Payable(ctx.Controller, Mana.ManaCost.Parse($"{{{paying.PayEach * (affordable + 1)}}}"), null)) affordable++;
+                if (affordable == 0) break;
+                var picked = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
+                    $"{ctx.Source.Name}: choose creatures to copy the spell for ({{{paying.PayEach}}} each)", ctx.Source.Id,
+                    others.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller)).ToList(), 0, affordable, CardChoicePurpose.Keep));
+                Require(picked.Count <= affordable && picked.Distinct().Count() == picked.Count && picked.All(id => others.Any(c => c.Id == id)), "Choose among the listed creatures.");
+                if (picked.Count == 0) break;
+                if (!await PayManaAsync(State.GetPlayer(ctx.Controller), ctx.Source.Id, Mana.ManaCost.Parse($"{{{paying.PayEach * picked.Count}}}"), null)) break;
+                foreach (var id in picked)
+                    if (State.GetCard(id) is { Zone: Zone.Battlefield } aimed)
+                        await CopySpellAsync(paidSpell, ctx.Controller, fixedTargets: new[] { new ChosenTarget(Target.Of(aimed.Id), aimed.Version) });
+                break;
+            }
             case CopyForEachOtherCreatureItCouldTarget:
             {
                 if (ctx.Trigger?.Subject is not { } spellId || State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == spellId) is not { } spell) break;

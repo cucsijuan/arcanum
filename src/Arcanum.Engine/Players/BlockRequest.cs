@@ -29,6 +29,11 @@ public sealed record BlockRequest(
     /// <summary>Creatures that block if able: one requirement each, obeyed when it blocks any attacker.</summary>
     public IReadOnlyList<CardId> MustBlock { get; init; } = Array.Empty<CardId>();
 
+    /// <summary>
+    /// "Target creature blocks that creature this combat if able": one requirement each, obeyed when that blocker blocks that attacker.
+    /// </summary>
+    public IReadOnlyList<BlockDeclaration> MustBlockPairs { get; init; } = Array.Empty<BlockDeclaration>();
+
     /// <summary>Attackers that can't be blocked by more than this many creatures.</summary>
     public IReadOnlyDictionary<CardId, int> MaximumBlockers { get; init; } = new Dictionary<CardId, int>();
 
@@ -72,7 +77,10 @@ public sealed record BlockRequest(
     public int MaxRequirements => _maxRequirements ??= Search(Array.Empty<BlockDeclaration>()).Requirements;
 
     /// <summary>Whether this declaration has requirements to obey at all.</summary>
-    public bool HasRequirements => MustBeBlocked.Count > 0 || Lures.Any(a => Blockers.Any(b => Able(b, a))) || MustBlock.Any(b => Attackers.Any(a => Able(b, a)));
+    public bool HasRequirements => MustBeBlocked.Count > 0 || Lures.Any(a => Blockers.Any(b => Able(b, a))) || MustBlock.Any(b => Attackers.Any(a => Able(b, a)))
+                                   || HasPairs;
+
+    private bool HasPairs => MustBlockPairs.Any(p => Able(p.Blocker, p.Attacker));
 
     private bool Able(CardId blocker, CardId attacker) => CanBlock.TryGetValue(blocker, out var a) && a.Contains(attacker);
 
@@ -80,7 +88,8 @@ public sealed record BlockRequest(
     public int ObeyedRequirements(IReadOnlyList<BlockDeclaration> blocks) =>
         MustBeBlocked.Distinct().Count(a => blocks.Any(b => b.Attacker == a))
         + blocks.Distinct().Count(b => Lures.Contains(b.Attacker) && Able(b.Blocker, b.Attacker))
-        + MustBlock.Distinct().Count(m => blocks.Any(b => b.Blocker == m));
+        + MustBlock.Distinct().Count(m => blocks.Any(b => b.Blocker == m))
+        + MustBlockPairs.Distinct().Count(p => blocks.Contains(p));
 
     /// <summary>Kept for callers that only add blockers for requirements: same as <see cref="Complete"/>.</summary>
     public IReadOnlyList<BlockDeclaration> WithRequirements(IReadOnlyList<BlockDeclaration> blocks) => Complete(blocks);
@@ -174,6 +183,7 @@ public sealed record BlockRequest(
         if (OneBlockingCreature) return SearchOneBlocker(wanted);
         // Without requirements, legality is only the restrictions: repairing what the player wanted is enough.
         if (!HasRequirements) return (0, Repair(wanted));
+        if (HasPairs && Exhaustive(wanted) is { } all) return all;
         if ((wanted.Count == 0 ? ExactWithoutWanted() : new Searcher(this, wanted).Run()) is { } found) return found;
 
         // Safety net (a board too large for the exact search): the better of the wanted blocks repaired with requirements
@@ -210,6 +220,50 @@ public sealed record BlockRequest(
         }
         var pick = candidates.OrderByDescending(ObeyedRequirements).ThenByDescending(c => Closeness(c, wanted)).First();
         return (ObeyedRequirements(pick), pick);
+    }
+
+    /// <summary>
+    /// With "blocks that creature if able" requirements (rare, which the grouped search doesn't model): every declaration, each
+    /// creature blocking nothing or a set of attackers it can block within its capacity, best by requirements obeyed and then by
+    /// closeness to the wanted blocks. Null when the board is too large (then the greedy safety net decides).
+    /// </summary>
+    private (int Requirements, IReadOnlyList<BlockDeclaration> Blocks)? Exhaustive(IReadOnlyList<BlockDeclaration> wanted)
+    {
+        var blockers = Blockers.Distinct().ToList();
+        var options = blockers.Select(b =>
+        {
+            var able = Attackers.Distinct().Where(a => Able(b, a)).Take(12).ToList();
+            int most = Math.Min(Capacity(b), able.Count);
+            var sets = new List<BlockDeclaration[]> { Array.Empty<BlockDeclaration>() };
+            for (int mask = 1; mask < 1 << able.Count; mask++)
+                if (System.Numerics.BitOperations.PopCount((uint)mask) <= most)
+                    sets.Add(able.Where((_, i) => (mask & (1 << i)) != 0).Select(a => new BlockDeclaration(b, a)).ToArray());
+            return sets;
+        }).ToList();
+        double states = options.Aggregate(1.0, (n, o) => n * o.Count);
+        if (states > StateBudget) return null;
+        (int Requirements, int Closeness, IReadOnlyList<BlockDeclaration> Blocks)? best = null;
+        var current = new List<BlockDeclaration>();
+        void Visit(int i)
+        {
+            if (i == options.Count)
+            {
+                if (!ObeysRestrictions(current, out _)) return;
+                int req = ObeyedRequirements(current), close = Closeness(current, wanted);
+                if (best is not { } b || req > b.Requirements || (req == b.Requirements && close > b.Closeness)) best = (req, close, current.ToList());
+                return;
+            }
+            foreach (var set in options[i])
+            {
+                current.AddRange(set);
+                Visit(i + 1);
+                current.RemoveRange(current.Count - set.Length, set.Length);
+            }
+        }
+        Visit(0);
+        if (best is not { } found) return null;
+        _maxRequirements ??= found.Requirements;
+        return (found.Requirements, found.Blocks);
     }
 
     /// <summary>How close a declaration is to the wanted one: each wanted block kept counts 2, each other block -3.</summary>
@@ -258,6 +312,9 @@ public sealed record BlockRequest(
             if (take <= 0 || have + take < minimum) return;
             blocks.AddRange(free.Take(take).Select(b => new BlockDeclaration(b, attacker)));
         }
+        // "Blocks that creature if able": that block, where it stays legal.
+        foreach (var pair in MustBlockPairs.Distinct().Where(p => !blocks.Contains(p) && Free(blocks, p.Blocker, p.Attacker)))
+            if (ObeysRestrictions(blocks.Append(pair).ToList(), out _)) blocks.Add(pair);
         // Attackers that fewer creatures can block first.
         foreach (var attacker in MustBeBlocked.Distinct().OrderBy(a => Blockers.Count(b => Able(b, a)))) Add(attacker, false);
         foreach (var attacker in Lures.Distinct()) Add(attacker, true);

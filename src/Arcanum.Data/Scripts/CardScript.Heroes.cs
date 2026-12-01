@@ -20,6 +20,8 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("additionalEndStep", out var aes)) return new AdditionalEndStep(aes.ValueKind == JsonValueKind.String && aes.GetString() == "ifFirst");
         if (e.TryGetProperty("additionalUpkeepStep", out _)) return new AdditionalUpkeepStep();
         if (e.TryGetProperty("additionalUpkeepsAfterPhase", out var aup)) return new AdditionalUpkeepsAfterPhase(ParseQuantity(aup));
+        if (e.TryGetProperty("additionalBeginningPhase", out _)) return new AdditionalBeginningPhase();
+        if (e.TryGetProperty("ownerMayCastWhileExiled", out var omc)) return new OwnerMayCastWhileExiled(ParseSubject(omc));
         if (e.TryGetProperty("unattachWhenControlLost", out var uwc)) return new UnattachWhenControlLost(ParseSubject(uwc));
         if (e.TryGetProperty("revealAndAlternate", out var raa)) return new RevealAndAlternate(raa.GetInt32());
         if (e.TryGetProperty("rememberChosen", out _)) return new RememberChosen();
@@ -50,6 +52,7 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("eachDealsDamageEqualToPower", out var edp)) return new EachDealsDamageEqualToPower(ParseSubject(edp), e.TryGetProperty("to", out var edt) && edt.GetString() != "itself" ? ParseSubject(edt) : Subject.TargetAt(0))
             {
                 ToItself = e.TryGetProperty("to", out var edi) && edi.GetString() == "itself",
+                Amount = e.TryGetProperty("amount", out var eda) ? eda.GetInt32() : null,
             };
         if (e.TryGetProperty("doublePower", out var dpw)) return new MultiplyPower(ParseSubject(dpw), 2, false);
         if (e.TryGetProperty("triplePowerAndToughness", out var tpt)) return new MultiplyPower(ParseSubject(tpt), 3, true);
@@ -62,6 +65,7 @@ public static partial class CardScriptParser
             {
                 OneOf = e.TryGetProperty("oneOf", out var ceo) ? ParseFilter(ceo, ControllerFilter.Any) : null,
                 AnyMana = e.TryGetProperty("anyMana", out var cea) && cea.GetBoolean(),
+                BottomInstead = e.TryGetProperty("bottomInstead", out var ceb) && ceb.GetBoolean(),
             };
         if (e.TryGetProperty("playableThisTurn", out var ptt))
             return new PlayableThisTurn(ParseSubject(ptt), e.TryGetProperty("anyMana", out var pam) && pam.GetBoolean());
@@ -74,6 +78,7 @@ public static partial class CardScriptParser
                 OnlyFor = e.TryGetProperty("onlyFor", out var amof) ? CardScriptParser.ParseOnlyFor(amof) : null,
                 AbilitiesToo = e.TryGetProperty("abilitiesToo", out var amat) && amat.GetBoolean(),
                 AnyAbility = e.TryGetProperty("anyAbility", out var amaa) && amaa.GetBoolean(),
+                UntilEndOfTurn = e.TryGetProperty("untilEndOfTurn", out var amue) && amue.GetBoolean(),
                 Who = e.TryGetProperty("who", out var amw) ? ParseSubject(amw) : null,
             };
         if (e.TryGetProperty("rollDie", out var rd)) return new RollDie(rd.GetInt32());

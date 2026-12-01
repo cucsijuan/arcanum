@@ -467,6 +467,9 @@ public sealed partial record CardDefinition
     /// <summary>"You may pay N {E} rather than pay the mana cost for permanent spells you cast" (0: no).</summary>
     public int PermanentSpellsForEnergy { get; init; }
 
+    /// <summary>"You may collect evidence N rather than pay the mana cost for spells you cast" (0: no).</summary>
+    public int SpellsForEvidence { get; init; }
+
     /// <summary>"Artifact cards and red creature cards in your hand have warp {2}{R}": the cards in its controller's hand it gives warp, and the cost.</summary>
     public (ObjectFilter Cards, ManaCost Cost)? GrantsWarp { get; init; }
 
@@ -494,6 +497,22 @@ public sealed partial record CardDefinition
 
     /// <summary>Megamorph (702.37b): <see cref="Morph"/> is its megamorph cost; turned face up for it, it gets a +1/+1 counter.</summary>
     public bool Megamorph { get; init; }
+
+    /// <summary>
+    /// Disguise [cost] (702.168a): "You may cast this card as a 2/2 face-down creature with ward {2}, no name, no subtypes, and no mana cost
+    /// by paying {3} rather than paying its mana cost" and "You may turn this permanent face up any time you have priority by paying this cost".
+    /// </summary>
+    public ManaCost? Disguise { get; init; }
+
+    /// <summary>The cost that turns it face up as a special action: its morph cost or its disguise cost (702.37e, 702.168d).</summary>
+    public ManaCost? TurnFaceUpCost => Morph ?? Disguise;
+
+    /// <summary>"As this creature is turned face up, put N +1/+1 counters on it" (a replacement on turning it face up, so its
+    /// turned-face-up triggers see them).</summary>
+    public Quantity? AsTurnedFaceUpCounters { get; init; }
+
+    /// <summary>"[Disguise cost]. This cost is reduced by {1} for each ...": generic mana less to turn it face up.</summary>
+    public Quantity? TurnFaceUpReduction { get; init; }
     public int ImpendingCount { get; init; }
 
     /// <summary>
@@ -773,6 +792,9 @@ public sealed partial record CardDefinition
     /// <summary>"This creature doesn't untap during your untap step."</summary>
     public bool DoesntUntap { get; init; }
 
+    /// <summary>"You may choose not to untap this creature during your untap step."</summary>
+    public bool MayNotUntap { get; init; }
+
     /// <summary>"Hexproof from instants" and similar: card types of opponents' sources that can't target it.</summary>
     public CardType HexproofFromTypes { get; init; }
 
@@ -784,6 +806,12 @@ public sealed partial record CardDefinition
 
     /// <summary>"You may cast this spell as though it had flash if you pay {2} more to cast it."</summary>
     public ManaCost? FlashExtraCost { get; init; }
+
+    /// <summary>"If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step."</summary>
+    public bool SacrificeAtCleanupIfFlashed { get; init; }
+
+    /// <summary>"If you would draw a card while your library has no cards in it, you win the game instead." (a replacement effect, 614.1a)</summary>
+    public bool WinInsteadOfEmptyLibraryDraw { get; init; }
 
     /// <summary>"You may cast this spell as though it had flash if you [non-mana cost] as an additional cost to cast it."</summary>
     public ExtraCost? FlashExtraCostExtra { get; init; }
@@ -850,6 +878,9 @@ public sealed partial record CardDefinition
     /// <summary>"If you would draw a card while your library has no cards in it, you win the game instead."</summary>
     public bool WinsDrawingFromEmptyLibrary { get; init; }
 
+    /// <summary>"If you would draw a card while your library has no cards in it, skip that draw instead."</summary>
+    public bool SkipsDrawingFromEmptyLibrary { get; init; }
+
     /// <summary>"You may play N additional lands on each of your turns."</summary>
     public int ExtraLandPlays { get; init; }
 
@@ -903,6 +934,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"Nontoken creatures you control have riot" (they choose a +1/+1 counter or haste as they enter, rule 614.12).</summary>
     public bool NontokenCreaturesHaveRiot { get; init; }
+
+    /// <summary>"Other Dogs you control have unleash": the creature type it gives unleash to (they choose as they enter, rule 614.12).</summary>
+    public string? OtherSubtypeHaveUnleash { get; init; }
 
     /// <summary>"Each creature you control enters with an additional +1/+1 counter on it for each mana from an artifact source spent to cast it."</summary>
     public bool CountersPerArtifactManaSpent { get; init; }
@@ -970,6 +1004,9 @@ public sealed partial record CardDefinition
     /// <summary>"You may spend mana as though it were mana of any color to activate abilities of creatures you control."</summary>
     public bool AnyColorForYourCreatureAbilities { get; init; }
 
+    /// <summary>"You may spend mana as though it were mana of any color to cast [these] spells."</summary>
+    public Abilities.ObjectFilter? AnyColorForSpells { get; init; }
+
     /// <summary>"If you tap a permanent for mana, it produces three times as much of that mana instead."</summary>
     public bool TripleManaFromPermanents { get; init; }
 
@@ -1005,6 +1042,8 @@ public sealed partial record CardDefinition
 
     /// <summary>"If an artifact or creature entering the battlefield causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."</summary>
     public bool ExtraTriggersFromArtifactOrCreatureEntering { get; init; }
+    /// <summary>"If turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."</summary>
+    public bool ExtraTriggersFromTurningFaceUp { get; init; }
 
     /// <summary>Only while this option was chosen as it entered ("• Mardu — If a creature attacking causes …").</summary>
     public string? ExtraTriggersFromAttackingOption { get; init; }
@@ -1084,6 +1123,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"Each other creature you control enters with additional +1/+1 counters equal to …".</summary>
     public Quantity? OthersEnterWithCounters { get; init; }
+
+    /// <summary>The kind of those counters ("face-down creatures you control enter with a flying counter"); +1/+1 when not set.</summary>
+    public Abilities.CounterKind? OthersEnterCounterKind { get; init; }
 
     /// <summary>Only creatures matching this get <see cref="OthersEnterWithCounters"/> ("each Dragon you control", "of the chosen type").</summary>
     public ObjectFilter? OthersEnterWithCountersFilter { get; init; }
@@ -1241,6 +1283,9 @@ public sealed partial record CardDefinition
     /// <summary>"The first time you would create one or more tokens each turn, you may instead create that many tokens that are copies of enchanted permanent."</summary>
     public bool FirstTokensCopyEnchanted { get; init; }
 
+    /// <summary>"The first time you would create one or more tokens during each of your turns, you may instead choose a creature other than this and create that many tokens that are copies of that creature."</summary>
+    public bool FirstTokensCopyChosenCreatureOnYourTurn { get; init; }
+
     /// <summary>"If you would proliferate, proliferate twice instead."</summary>
     public bool ProliferateTwice { get; init; }
 
@@ -1330,6 +1375,21 @@ public sealed partial record CardDefinition
 
     /// <summary>"If a source you control would deal damage to a permanent or player, it deals double that damage to that permanent or player instead."</summary>
     public bool DoublesDamageOfYourSources { get; init; }
+
+    /// <summary>"If a source would deal damage to an opponent, it deals double that damage to that player instead" (any source).</summary>
+    public bool DoublesDamageToOpponents { get; init; }
+
+    /// <summary>"You may look at an additional N cards each time you surveil."</summary>
+    public int SurveilExtraCards { get; init; }
+
+    /// <summary>"You may play lands and cast spells from among cards in your graveyard you've surveilled this turn. If you cast a spell this way, you pay life equal to its mana value rather than paying its mana cost."</summary>
+    public bool PlaySurveilledForLife { get; init; }
+
+    /// <summary>With <see cref="DoublesDamageToOpponents"/>: "… to an opponent or a permanent an opponent controls".</summary>
+    public bool DoublesDamageToOpponentsPermanents { get; init; }
+
+    /// <summary>"If a source would deal damage to you or a permanent you control, prevent half that damage, rounded up."</summary>
+    public bool PreventsHalfDamageToYou { get; init; }
 
     /// <summary>"As long as you have 0 or less life, all damage is dealt to you as though its source had infect."</summary>
     public bool DamageToYouAsInfectAtZeroLife { get; init; }

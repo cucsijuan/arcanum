@@ -260,6 +260,8 @@ public enum QuantityKind
     AffectedManaValue,
     /// <summary>"For each time it has attacked this turn": of the object a static ability affects.</summary>
     AffectedAttacksThisTurn,
+    /// <summary>The number of cards the affected player ("that player") has drawn this turn.</summary>
+    AffectedCardsDrawnThisTurn,
     /// <summary>The life the player being affected (or else the controller) lost this turn.</summary>
     AffectedLifeLostThisTurn,
     /// <summary>The most poison counters an opponent has ("as long as an opponent has three or more poison counters").</summary>
@@ -434,6 +436,10 @@ public enum QuantityKind
     ManaValueOwnedInExile,
     /// <summary>"The number of cards put into their graveyard from anywhere this turn" (the affected player's, else yours).</summary>
     CardsPutIntoGraveyardThisTurn,
+    /// <summary>"The number of creature cards put into your graveyard from anywhere this turn" (the affected player's, else yours).</summary>
+    CreatureCardsPutIntoGraveyardThisTurn,
+    /// <summary>"The number of artifacts that were put into graveyards from the battlefield this turn" (tokens too).</summary>
+    ArtifactsPutIntoGraveyardThisTurn,
     /// <summary>"Half the cards in their hand, rounded up" (the affected player's, else yours).</summary>
     AffectedHalfHandRoundedUp,
     /// <summary>"Half the creatures they control, rounded up" (the affected player's, else yours).</summary>
@@ -454,6 +460,24 @@ public enum QuantityKind
     EnteredThisWay,
     /// <summary>"The greatest number of cards a player discarded this way".</summary>
     GreatestDiscardedByAPlayerThisWay,
+    /// <summary>"The greatest mana value among cards discarded this way".</summary>
+    GreatestManaValueDiscardedThisWay,
+    /// <summary>The X of "collect evidence X" paid by this effect.</summary>
+    EvidenceX,
+    /// <summary>"Creature cards were put into graveyards from anywhere this turn" (all players).</summary>
+    CreatureCardsPutIntoGraveyardsThisTurn,
+    /// <summary>"Sources you controlled dealt damage this turn": how many different ones.</summary>
+    YourSourcesThatDealtDamageThisTurn,
+    /// <summary>"The number of different color pairs among permanents you control that are exactly two colors".</summary>
+    ColorPairsAmongYourPermanents,
+    /// <summary>"The total power of creatures goaded this way": the legal target creatures still on the battlefield.</summary>
+    TargetsTotalPower,
+    /// <summary>"For each opponent whose life total is less than half their starting life total".</summary>
+    OpponentsBelowHalfStartingLife,
+    /// <summary>"For each opponent who drew two or more cards this turn".</summary>
+    OpponentsWhoDrewTwoThisTurn,
+    /// <summary>"For each opponent who had two or more lands enter the battlefield under their control this turn".</summary>
+    OpponentsWithTwoLandsEnteredThisTurn,
     /// <summary>"The number of card types among cards in your opponents' graveyards".</summary>
     CardTypesInOpponentsGraveyards,
     /// <summary>"For each mana from a Desert spent to cast this spell".</summary>
@@ -475,6 +499,9 @@ public sealed record Quantity(int Value, QuantityKind Kind = QuantityKind.Fixed,
 {
     /// <summary>For <see cref="QuantityKind.PermanentCount"/>: count only what the target player at <see cref="Index"/> controls.</summary>
     public bool ControlledByTarget { get; init; }
+
+    /// <summary>For <see cref="QuantityKind.PermanentCount"/>: count what all the target players control ("the total number of creatures those players control").</summary>
+    public bool ControlledByEachTarget { get; init; }
 
     /// <summary>For <see cref="QuantityKind.PermanentCount"/>: count only what the player the trigger was about controls.</summary>
     public bool ControlledByTriggeredPlayer { get; init; }

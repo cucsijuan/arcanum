@@ -41,9 +41,11 @@ public sealed partial class Game
                     label = vote.Options[pick];
                     break;
                 }
-                case VoteFor.Player:
+                case VoteFor.Player or VoteFor.AnotherPlayer:
                 {
-                    var players = State.LivingPlayers.Select(p => p.Id).ToList();
+                    // "Each player secretly votes for another player": not themselves.
+                    var players = State.LivingPlayers.Select(p => p.Id).Where(p => vote.For != VoteFor.AnotherPlayer || p != voter).ToList();
+                    if (players.Count == 0) break;
                     int pick = await ControllerOf(voter).ChooseOptionAsync(ViewFor(voter),
                         new OptionRequest($"{ctx.Source.Name}: vote for a player{(vote.Secret ? " (secretly)" : "")}", ctx.Source.Id,
                             players.Select(p => State.GetPlayer(p).Name).ToList(), OptionKind.Other));
@@ -77,6 +79,22 @@ public sealed partial class Game
         // "Whenever players finish voting".
         var info = new TriggerInfo(Player: ctx.Controller) { Votes = votes };
         foreach (var card in State.Battlefield.Select(State.GetCard).ToList()) Queue(card.Id, TriggerEvent.PlayersFinishVoting, card.Controller, info);
+    }
+
+    /// <summary>Each of the players secretly chooses one of the options (in turn order); then the choices are revealed.</summary>
+    private async Task SecretlyChooseAsync(SecretlyChoose sc, EffectContext ctx)
+    {
+        var choices = new List<(PlayerId Voter, string Choice)>();
+        foreach (var player in State.ApnapOrder().Where(PlayersFor(sc.Who, ctx).ToList().Contains).Where(p => !State.GetPlayer(p).HasLost).ToList())
+        {
+            int pick = await ControllerOf(player).ChooseOptionAsync(ViewFor(player),
+                new OptionRequest($"{ctx.Source.Name}: choose secretly", ctx.Source.Id, sc.Options, OptionKind.Other));
+            Require(pick >= 0 && pick < sc.Options.Count, "Choose one of the options.");
+            choices.Add((player, pick.ToString()));
+        }
+        foreach (var (player, choice) in choices) Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(player).Name} chose {sc.Options[int.Parse(choice)]}"));
+        ctx.Results.Votes.Clear();
+        ctx.Results.Votes.AddRange(choices);
     }
 
     /// <summary>The votes an effect looks at: those of the vote this spell or ability held, or those its trigger is about.</summary>

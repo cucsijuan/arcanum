@@ -79,6 +79,32 @@ public sealed partial class Game
                 Emit(new ChoiceMade(taken.Id, $"now controlled by {State.GetPlayer(ctx.Controller).Name}"));
                 break;
             }
+            case ChooseNewTargetsForOthers:
+                foreach (var item in State.Stack.Where(s => s.Targets.Count > 0).ToList())
+                {
+                    var itemAbility = item switch
+                    {
+                        SpellOnStack sp => sp.Ability ?? CastingTargets(State.GetCard(sp.Card).Definition),
+                        AbilityOnStack ab => ab.Ability,
+                        _ => null,
+                    };
+                    if (itemAbility is null || itemAbility.Targets.Count == 0) continue;
+                    string itemName = State.GetCard(item.SourceCard).Name;
+                    if (!await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest($"Choose new targets for {itemName}?", ctx.Source.Id))) continue;
+                    var savedPlayer = _triggeredPlayer;
+                    _triggeredPlayer = (item as AbilityOnStack)?.Trigger?.Player;
+                    IReadOnlyList<ChosenTarget>? fresh;
+                    try { fresh = await ChooseTargetsAsync(item.Controller, itemAbility, item.SourceCard, itemName, canCancel: true, exactCount: item.Targets.Count, chooser: ctx.Controller); }
+                    finally { _triggeredPlayer = savedPlayer; }
+                    if (fresh is null || State.Stack.IndexOf(item) is var at && at < 0) continue;
+                    // An unchanged target keeps the object it was (a target that is the same object stays as chosen).
+                    var kept = fresh.Select((t, i) => i < item.Targets.Count && item.Targets[i].Target == t.Target ? item.Targets[i] : t).ToList();
+                    State.Stack[at] = item with { Targets = kept };
+                    if (State.Stack[at] is SpellOnStack retargetedSpell) _spellsOnStack[(retargetedSpell.Card, State.GetCard(retargetedSpell.Card).Version)] = retargetedSpell;
+                    var newlyAimed = kept.Where((t, i) => !(i < item.Targets.Count && item.Targets[i].Target == t.Target)).Select(t => t.Target.Card).OfType<CardId>().ToList();
+                    if (newlyAimed.Count > 0) QueueBecameTarget(State.Stack[at], newlyAimed);
+                }
+                break;
             case ChangeTarget ct:
             {
                 var target = ct.What.Kind == SubjectKind.Target ? ctx.TargetAt(ct.What.Index) : null;
@@ -359,9 +385,12 @@ public sealed partial class Game
                 var top = player.Library.Take(pl.Count).ToList();
                 if (top.Count == 0) break;
                 Look(ctx.Controller, top);
+                // "Reveal the top five cards of your library and separate them into two piles": both piles are face up.
+                if (pl.Revealed) { RevealToAll(top); Emit(new CardsRevealed(ctx.Controller, top)); }
                 var options = top.Select(id => ViewBuilder.Card(State, id, ctx.Controller, reveal: true)).ToList();
                 var faceUp = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller),
-                    new CardChoiceRequest("Choose the cards for the face-up pile (the rest go face down)", ctx.Source.Id, options, 0, top.Count, CardChoicePurpose.ToHand));
+                    new CardChoiceRequest(pl.Revealed ? "Separate the revealed cards into two piles: choose the first pile" : "Choose the cards for the face-up pile (the rest go face down)",
+                        ctx.Source.Id, options, 0, top.Count, CardChoicePurpose.ToHand));
                 Require(faceUp.All(top.Contains) && faceUp.Distinct().Count() == faceUp.Count, "Choose among the top cards.");
                 RevealToAll(faceUp); // the face-up pile is seen by everyone
                 var faceDown = top.Where(id => !faceUp.Contains(id)).ToList();
@@ -369,13 +398,17 @@ public sealed partial class Game
                 var labels = new[]
                 {
                     $"Face-up pile ({faceUp.Count}): {string.Join(", ", faceUp.Select(id => State.GetCard(id).Name))}",
-                    $"Face-down pile ({faceDown.Count} cards)",
+                    pl.Revealed ? $"Other pile ({faceDown.Count}): {string.Join(", ", faceDown.Select(id => State.GetCard(id).Name))}" : $"Face-down pile ({faceDown.Count} cards)",
                 };
                 int chosen = await ControllerOf(opponent).ChooseOptionAsync(ViewFor(opponent),
                     new OptionRequest($"Choose the pile {player.Name} puts into their hand", ctx.Source.Id, labels, OptionKind.Other));
                 var toHand = chosen == 0 ? faceUp : faceDown;
                 foreach (var id in toHand) await MoveCardAsync(id, Zone.Hand);
-                foreach (var id in top.Where(id => !toHand.Contains(id))) await MoveCardAsync(id, Zone.Graveyard);
+                foreach (var id in top.Where(id => !toHand.Contains(id)).ToList())
+                {
+                    await MoveCardAsync(id, Zone.Graveyard);
+                    if (State.GetCard(id).Zone == Zone.Graveyard) ctx.Results.PutIntoGraveyard.Add(id);
+                }
                 break;
             }
             case WinGame:
@@ -752,6 +785,7 @@ public sealed partial class Game
                 // "For as long as this remains on the battlefield": nothing happens if it already left (or left and came back as a new object).
                 if (b.WhileSourceRemains && !SourceOnBattlefield(ctx)) break;
                 if (b.WhileYouControlSource && (!SourceOnBattlefield(ctx) || ctx.Source.Controller != ctx.Controller)) break;
+                if (b.WhileSourceTapped && (!SourceOnBattlefield(ctx) || !ctx.Source.Tapped)) break;
                 int? power = b.Power ?? (b.PowerFrom is { } pf && !b.Continuous ? Eval(pf, ctx) : null);
                 int? toughness = b.Toughness ?? (b.ToughnessFrom is { } tf && !b.Continuous ? Eval(tf, ctx) : null);
                 foreach (var card in CardsFor(b.What, ctx).ToList())
@@ -762,7 +796,8 @@ public sealed partial class Game
                         AddTypes = b.AddTypes, SetName = b.SetName, AddSupertypes = b.AddSupertypes, SetPower = stats ? power : null, SetToughness = stats ? toughness : null, UntilTurnOf = b.UntilYourNextTurn ? ctx.Controller : null, AddSubtypes = b.AddSubtypes, SetSubtypes = b.SetSubtypes, SetColors = b.SetColors, AddColors = b.AddColors,
                         SetPowerFrom = b.Continuous ? b.PowerFrom : null, SetToughnessFrom = b.Continuous ? b.ToughnessFrom : null,
                         Abilities = b.Abilities?.Select(a => BindGranter(a, ctx.Controller)).ToList(),
-                        WhileSource = b.WhileSourceRemains || b.WhileYouControlSource ? (ctx.Source.Id, ctx.Source.Version) : null,
+                        WhileSource = b.WhileSourceRemains || b.WhileYouControlSource || b.WhileSourceTapped ? (ctx.Source.Id, ctx.Source.Version) : null,
+                        WhileSourceTapped = b.WhileSourceTapped,
                         WhileControlledBy = b.WhileYouControlSource ? ctx.Controller : null,
                         LosesAbilities = b.LosesAbilities, AddsEveryCreatureType = b.EveryCreatureType, SetTypes = b.SetTypes,
                         WhileCounter = b.WhileCounter,
@@ -770,7 +805,7 @@ public sealed partial class Game
                         GrantsMana = b.GrantsMana,
                         Timestamp = NewTimestamp(),
                     };
-                    (b.Permanent || b.WhileSourceRemains || b.WhileYouControlSource || b.WhileCounter is not null || b.UntilYourNextTurn ? State.LastingEffects : State.UntilEndOfTurn).Add(becomes);
+                    (b.Permanent || b.WhileSourceRemains || b.WhileYouControlSource || b.WhileSourceTapped || b.WhileCounter is not null || b.UntilYourNextTurn ? State.LastingEffects : State.UntilEndOfTurn).Add(becomes);
                 }
                 break;
             }
@@ -923,6 +958,7 @@ public sealed partial class Game
                 foreach (var card in cards)
                 {
                     if (p.Transformed && !card.IsDoubleFaced) continue; // a card that isn't double-faced stays where it is (rule 712.14a)
+                    if (p.PermanentCardsOnly && !card.PrintedDefinition.Types.IsPermanent()) continue;
                     // "With two +1/+1 counters on it", "with a vigilance counter and a lifelink counter on it": counters it enters with
                     // (rule 614.1c), on it before anything sees it enter.
                     var withCounters = new List<(CounterKind Kind, int Count)>();
@@ -958,6 +994,21 @@ public sealed partial class Game
                 foreach (var card in CardsFor(cwt.What, ctx).Where(c => c.Zone == Zone.Battlefield && c.Tapped))
                     State.LastingEffects.Add(new UntilEndOfTurnEffect(card.Id, card.Version, 0, 0, Array.Empty<Keyword>())
                         { CantActivateAbilities = true, WhileTapped = true, Timestamp = NewTimestamp() });
+                RecomputeContinuousEffects();
+                break;
+            case BlocksThisCombatIfAble bta:
+                foreach (var blocker in CardsFor(bta.Blocker, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
+                    foreach (var attacker in CardsFor(bta.Attacker, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
+                        State.BlockRequirementsThisCombat.Add((blocker.Id, blocker.Version, attacker.Id, attacker.Version, State.CombatSerial));
+                break;
+            case SpellGains sg:
+                foreach (var spell in CardsFor(sg.What, ctx).Where(c => c.Zone == Zone.Stack))
+                    spell.SpellKeywords.UnionWith(sg.Keywords);
+                break;
+            case CantActivateThisTurn cat:
+                foreach (var card in CardsFor(cat.What, ctx).Where(c => c.Zone == Zone.Battlefield))
+                    State.UntilEndOfTurn.Add(new UntilEndOfTurnEffect(card.Id, card.Version, 0, 0, Array.Empty<Keyword>())
+                        { CantActivateAbilities = true, Timestamp = NewTimestamp() });
                 RecomputeContinuousEffects();
                 break;
             case ReturnCrafted:
@@ -1237,7 +1288,7 @@ public sealed partial class Game
                 if (d.To.Kind != SubjectKind.Triggered)
                     // "Equal to the number of cards in that player's hand": the amount worked out for each player dealt damage.
                     foreach (var player in PlayersFor(d.To, ctx))
-                        parts.Add(new DamagePart(dealer, null, player, d.Amount.Kind == QuantityKind.AffectedHandSize ? Eval(d.Amount, ctx with { AffectedPlayer = player }) : amount, false)
+                        parts.Add(new DamagePart(dealer, null, player, d.Amount.Kind is QuantityKind.AffectedHandSize or QuantityKind.AffectedCardsDrawnThisTurn ? Eval(d.Amount, ctx with { AffectedPlayer = player }) : amount, false)
                             { Report = ctx.Results, Unpreventable = d.Unpreventable });
                 await DealDamageEventAsync(parts);
             }

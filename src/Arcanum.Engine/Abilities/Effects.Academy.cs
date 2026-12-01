@@ -21,6 +21,12 @@ public sealed record AtYourNextMainPhase(TriggeredAbility Ability, Quantity? Amo
 public sealed record AnimateEnchantedCard(bool Sacrifice = false) : AcademyEffect;
 
 /// <summary>
+/// "If it's on the battlefield, it becomes an Aura with 'enchant creature put onto the battlefield with [this].' Put target creature card from a graveyard
+/// onto the battlefield under your control and attach this enchantment to it."
+/// </summary>
+public sealed record BecomeAuraAnimatingTarget(Subject What) : AcademyEffect;
+
+/// <summary>
 /// "You and target opponent each reveal the top card of your library. You each lose life equal to the mana value of the card revealed by the
 /// other player. You each put the card you revealed into your hand."
 /// </summary>
@@ -39,7 +45,14 @@ public sealed record CastExiledFreeThisTurnBottomInstead(Subject What) : Academy
 /// "That player copies that spell for each other creature they control that the spell could target. Each copy targets a different one of
 /// those creatures" (the spell the trigger is about, which targets only this creature).
 /// </summary>
-public sealed record CopyForEachOtherCreatureItCouldTarget : AcademyEffect;
+public sealed record CopyForEachOtherCreatureItCouldTarget : AcademyEffect
+{
+    /// <summary>
+    /// "You may choose any number of other creatures that spell could target and pay {N} for each of those creatures. If you do, for each of those
+    /// creatures, copy that spell" (the source's controller copies it, for creatures of any controller).
+    /// </summary>
+    public int PayEach { get; init; }
+}
 
 /// <summary>
 /// "Exile the top N cards of your library in a face-down pile, then exile the top N cards of your library in a face-up pile. An opponent

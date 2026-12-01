@@ -146,7 +146,8 @@ public sealed partial class Game
         return new AttackRequest(possible, defenders)
         {
             Planeswalkers = defenders.SelectMany(d => State.PermanentsControlledBy(d).Where(p => p.Is(CardType.Planeswalker) && CanBeAttacked(p)
-                    && !State.PlaneswalkerAttackBans.Any(b => b.Attacker == active && b.Protected == d && b.Turn == State.TurnNumber && (b.Subtype == "" || p.HasSubtype(b.Subtype))))
+                    && !State.PlaneswalkerAttackBans.Any(b => b.Attacker == active && b.Protected == d && b.Turn == State.TurnNumber && (b.Subtype == "" || p.HasSubtype(b.Subtype)))
+                    && !State.CantAttackUntilProtectedsTurn.Contains((active, d)))
                 .Select(p => new AttackablePlaneswalker(p.Id, d))).ToList(),
             Forbidden = possible.SelectMany(id => defenders
                     .Where(d => AttackForbidden(State.GetCard(id), d) || AttackForbiddenWithPlaneswalkers(State.GetCard(id), d))
@@ -261,7 +262,8 @@ public sealed partial class Game
         && !(attacker.Definition.CantBeBlockedBy is { } restriction && attacker.HasTextAbilities
              && Matches(restriction with { Controller = Abilities.ControllerFilter.Any }, blocker, blocker.Controller, attacker, attacker.Controller))
         // "Can't be blocked by creatures with power 2 or less" / "can't be blocked except by Spirits" from an effect.
-        && !attacker.BlockRestrictions.Any(r => Matches(r with { Controller = Abilities.ControllerFilter.Any }, blocker, blocker.Controller, attacker, attacker.Controller));
+        && !attacker.BlockRestrictions.Any(r => Matches(r with { Controller = Abilities.ControllerFilter.Any }, blocker, blocker.Controller, attacker, attacker.Controller))
+        && !blocker.CantBlockMatching.Any(r => Matches(r with { Controller = Abilities.ControllerFilter.Any }, attacker, attacker.Controller, blocker, blocker.Controller));
 
     private static readonly (Keyword Keyword, string Land)[] Landwalks =
     {
@@ -339,6 +341,9 @@ public sealed partial class Game
                 CantBlockAlone = possible.Where(id => State.GetCard(id).Has(Keyword.CantBlockAlone)).ToList(),         // 506.5
                 MustBlock = possible.Where(id => State.GetCard(id).Has(Keyword.BlocksEachCombat)).ToList(),            // 509.1c
                 OneBlockingCreature = State.OneBlockerThisCombat.Any(o => o.Player == defender && o.Combat == State.CombatSerial),
+                MustBlockPairs = State.BlockRequirementsThisCombat.Where(r => r.Combat == State.CombatSerial && possible.Contains(r.Blocker)
+                        && State.GetCard(r.Blocker).Version == r.BlockerVersion && attackers.Any(a => a.Id == r.Attacker && a.Version == r.AttackerVersion))
+                    .Select(r => new BlockDeclaration(r.Blocker, r.Attacker)).ToList(),
             };
             request = WithBlockTax(request, defender);
 

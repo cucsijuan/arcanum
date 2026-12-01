@@ -120,6 +120,11 @@ public sealed partial class Game
                     foreach (var id in player.Graveyard)
                         if (!GraveyardCardsCantBeTargeted()) yield return Target.Of(id);
                 break; // and permanents below
+            case TargetKind.CreatureOrGraveyardCreatureCard:
+                foreach (var player in State.Players.Where(p => ControllerOk(p.Id)))
+                    foreach (var id in player.Graveyard)
+                        if (State.GetCard(id).Definition.IsCreature() && FilterOk(State.GetCard(id)) && !GraveyardCardsCantBeTargeted()) yield return Target.Of(id);
+                break; // and creatures below
             case TargetKind.SpellOrAbility:
                 foreach (var item in State.Stack.Where(s => ControllerOk(s.Controller) && (!spec.SingleTargetOnly || s.Targets.Count == 1)
                              && (!spec.TargetsYouOrYourCreature || s.Targets.Any(t => t.Target.Player == controller
@@ -223,7 +228,8 @@ public sealed partial class Game
         (card.Definition.HexproofFromColors.Count > 0 && card.HasTextAbilities && ColorsOf(source).Any(card.Definition.HexproofFromColors.Contains))
         // "Hexproof from each of its colors": the colors it has now.
         || (card.Has(Keyword.HexproofFromItsColors) && ColorsOf(source).Any(card.Colors.Contains))
-        || (card.Has(Keyword.HexproofFromMonocolored) && ColorsOf(source).Distinct().Count() == 1);
+        || (card.Has(Keyword.HexproofFromMonocolored) && ColorsOf(source).Distinct().Count() == 1)
+        || (card.Has(Keyword.HexproofFromMulticolored) && ColorsOf(source).Distinct().Count() > 1);
 
     /// <summary>
     /// Whether an Aura can be attached to that permanent: everything its enchant ability says ("enchant tapped creature",
@@ -239,7 +245,7 @@ public sealed partial class Game
     {
         TargetKind.Any or TargetKind.Creature => card.IsCreature || (kind == TargetKind.Any && card.Is(CardType.Planeswalker)),
         TargetKind.Permanent or TargetKind.SpellOrPermanent or TargetKind.SpellPermanentOrGraveyardCard => true,
-        TargetKind.SpellOrCreature => card.IsCreature,
+        TargetKind.SpellOrCreature or TargetKind.CreatureOrGraveyardCreatureCard => card.IsCreature,
         TargetKind.Artifact => card.Is(CardType.Artifact),
         TargetKind.Enchantment => card.Is(CardType.Enchantment),
         TargetKind.Land => card.Is(CardType.Land),
@@ -252,7 +258,7 @@ public sealed partial class Game
     /// <param name="affordable">For a single-target spell or ability whose cost depends on its target: the targets it can still be paid with.</param>
     private async Task<IReadOnlyList<ChosenTarget>?> ChooseTargetsAsync(
         PlayerId player, AbilityDefinition? ability, CardId source, string text, bool canCancel, Func<Target, bool>? affordable = null,
-        int? maxCount = null, int? exactCount = null, PlayerId? chooser = null)
+        int? maxCount = null, int? exactCount = null, PlayerId? chooser = null, Func<Target, IReadOnlyList<Target>, bool>? alsoAllowed = null)
     {
         if (ability is null || ability.Targets.Count == 0) return Array.Empty<ChosenTarget>();
         var legal = ability.Targets.Select(spec => (IReadOnlyList<Target>)LegalTargets(spec, player, source)
@@ -263,8 +269,8 @@ public sealed partial class Game
         {
             MaxCount = max,
             Allowed = ability.TargetRule == TargetRule.None && ability.TargetsTotalPowerAtMost is null && ability.Targets.All(t => t.AttachedToTarget is null && t.OwnedByTarget is null && t.ModeRule == TargetRule.None)
-                ? null
-                : (index, candidate, before) => TargetAllowed(ability, index, candidate, before),
+                ? (alsoAllowed is null ? null : (_, candidate, before) => alsoAllowed(candidate, before))
+                : (index, candidate, before) => TargetAllowed(ability, index, candidate, before) && (alsoAllowed?.Invoke(candidate, before) ?? true),
         };
 
         // "Of that player's choice": another player picks among the targets legal for the ability's controller.

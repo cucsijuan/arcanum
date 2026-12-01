@@ -187,9 +187,17 @@ public sealed partial class Game
             upkeeper.PreviousUpkeepStamp = upkeeper.UpkeepStamp;
             upkeeper.UpkeepStamp = NewTimestamp();
         }
-        if (e is CardMoved { From: Zone.Battlefield, To: Zone.Graveyard }) State.PermanentsPutIntoGraveyardThisTurn++;
+        if (e is CardMoved { From: Zone.Battlefield, To: Zone.Graveyard } fromField)
+        {
+            State.PermanentsPutIntoGraveyardThisTurn++;
+            var left = State.GetCard(fromField.Card);
+            if ((left.LastKnownInfo?.Types ?? left.Definition.Types).HasFlag(Cards.CardType.Artifact)) State.ArtifactsPutIntoGraveyardThisTurn++;
+        }
         if (e is CardMoved { To: Zone.Graveyard } toAnyYard && State.GetCard(toAnyYard.Card) is { Definition.IsToken: false } yardBound)
+        {
             State.GetPlayer(yardBound.Owner).CardsPutIntoGraveyardThisTurn++;
+            if (yardBound.Definition.IsCreature()) State.GetPlayer(yardBound.Owner).CreatureCardsPutIntoGraveyardThisTurn++;
+        }
         // Descend: "you descended if a permanent card was put into your graveyard from anywhere" this turn.
         if (e is CardMoved { To: Zone.Graveyard } descended && State.GetCard(descended.Card) is { Definition.IsToken: false } descender
             && (descender.Definition.Types & (CardType.Artifact | CardType.Creature | CardType.Enchantment | CardType.Land | CardType.Planeswalker | CardType.Battle)) != 0)

@@ -37,7 +37,7 @@ public sealed partial class Game
         if (e is CardMoved { From: Zone.Graveyard } left) AsInGraveyard(State.GetCard(left.Card), card => QueueObservers(TriggerEvent.LeavesGraveyard, card, left.Owner));
         if (e is CardMoved { From: Zone.Library or Zone.Graveyard, To: Zone.Exile } exiledFromZone) QueueObservers(TriggerEvent.ExiledFromLibraryOrGraveyard, State.GetCard(exiledFromZone.Card), exiledFromZone.Owner);
         if (e is CardMoved { From: Zone.Graveyard or Zone.Battlefield, To: Zone.Exile } exiledCard && !State.GetCard(exiledCard.Card).PrintedDefinition.IsToken)
-            QueueObservers(TriggerEvent.ExiledFromGraveyardOrBattlefield, State.GetCard(exiledCard.Card), exiledCard.Owner);
+            QueueObservers(TriggerEvent.ExiledFromGraveyardOrBattlefield, State.GetCard(exiledCard.Card), exiledCard.From == Zone.Battlefield ? exiledCard.LastController : exiledCard.Owner);
         if (e is CardMoved { From: Zone.Battlefield, To: not Zone.Graveyard } leaving)
         {
             Queue(leaving.Card, TriggerEvent.LeavesBattlefield, leaving.LastController);
@@ -146,10 +146,14 @@ public sealed partial class Game
         if (e is DamageDealt { TargetPlayer: { } hurtPlayer } auraDamage)
             foreach (var aura in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedPlayer == hurtPlayer).ToList())
                 Queue(aura.Id, TriggerEvent.EnchantedPlayerDealtDamage, aura.Controller, new TriggerInfo(Player: hurtPlayer, Amount: auraDamage.Amount));
+        // "Whenever you're dealt damage."
+        if (e is DamageDealt { TargetPlayer: { } dealtPlayer } youDamage && youDamage.Amount > 0)
+            foreach (var card in PermanentsAndEmblemsOf(dealtPlayer).ToList())
+                Queue(card.Id, TriggerEvent.YouAreDealtDamage, dealtPlayer, new TriggerInfo(Player: dealtPlayer, Amount: youDamage.Amount));
         // "When this is turned face up"; "whenever a permanent you control is turned face up" (the filter says whose).
         if (e is TurnedFaceUp faceUp && State.GetCard(faceUp.Card) is { Zone: Zone.Battlefield } turned)
         {
-            Queue(turned.Id, TriggerEvent.TurnedFaceUp, turned.Controller, About(turned, turned.Controller));
+            Queue(turned.Id, TriggerEvent.TurnedFaceUp, turned.Controller, About(turned, turned.Controller) with { Amount = turned.TurnedFaceUpX });
             QueueObservers(TriggerEvent.YourPermanentTurnedFaceUp, turned, turned.Controller);
         }
         // "Whenever you manifest dread": the subject is the card put into the graveyard this way, if any.
@@ -170,6 +174,18 @@ public sealed partial class Game
         if (e is Foraged foraged)
             foreach (var card in State.PermanentsControlledBy(foraged.Player).ToList())
                 Queue(card.Id, TriggerEvent.YouForage, foraged.Player, new TriggerInfo(Player: foraged.Player));
+        // "Whenever you investigate" ("nth": 1 for the first time each turn).
+        if (e is Investigated investigated)
+            foreach (var card in State.PermanentsControlledBy(investigated.Player).ToList())
+                Queue(card.Id, TriggerEvent.YouInvestigate, investigated.Player, new TriggerInfo(Player: investigated.Player, Amount: investigated.TimesThisTurn));
+        // "Whenever you solve a Case".
+        if (e is CaseSolved solved)
+            foreach (var card in State.PermanentsControlledBy(solved.Player).ToList())
+                Queue(card.Id, TriggerEvent.YouSolveCase, solved.Player, About(State.GetCard(solved.Case), solved.Player));
+        // "Whenever you collect evidence".
+        if (e is EvidenceCollected collected)
+            foreach (var card in State.PermanentsControlledBy(collected.Player).ToList())
+                Queue(card.Id, TriggerEvent.YouCollectEvidence, collected.Player, new TriggerInfo(Player: collected.Player, Amount: collected.Amount));
         if (e is PhasedIn phasedIn) QueueObservers(TriggerEvent.PhasesIn, State.GetCard(phasedIn.Card), State.GetCard(phasedIn.Card).Controller);
         // An Aura enchanting a player: an attack between its controller and that player (or their planeswalkers), either way.
         if (e is AttacksDeclared enchantedAttack && State.Combat is { } enchantedCombat)
@@ -990,7 +1006,8 @@ public sealed partial class Game
         if (ability.NthOfTurn is { } nth && NthOfTurnFor(ability, State.GetCard(source), controller, info) != nth) return;
         if (ability.ExceptFirstInDrawStep && info?.Player is { } drawer && State.Step == Step.Draw && State.ActivePlayer == drawer
             && State.GetPlayer(drawer).CardsDrawnThisTurn == 1) return; // the first card drawn in their own draw step
-        if (ability.Batched && _lookBack is not null && !_batchTriggered.Add((source, ability, ability.BatchedPerPlayer ? info?.Player : null)))
+        if (ability.Batched && _lookBack is not null && !_batchTriggered.Add((source, ability, ability.BatchedPerPlayer ? info?.Player
+                : ability.BatchedPerController && info?.Subject is { } batchSubject ? State.GetCard(batchSubject).Controller : null)))
         {
             // "One or more": once per simultaneous event; it still learns every kind of counter put on ("those kinds").
             if (info?.CounterKinds is { } kinds && _pendingTriggers.LastOrDefault(p => p.Source == source && p.Ability == ability)?.Info?.CounterKinds is { } seen)
@@ -1011,7 +1028,7 @@ public sealed partial class Game
         for (int i = ExtraTriggersFor(State.GetCard(source)) + ExtraTriggersFromMoving(State.GetCard(source), ability, controller, info)
                      + ExtraTriggersFromLandsAndBirds(State.GetCard(source), ability, info) + ExtraTriggersFromDying(State.GetCard(source), ability, info)
                      + ExtraTriggersFromAttack(State.GetCard(source), ability, info) + ExtraTriggersFromDrawing(State.GetCard(source), ability)
-                     + ExtraTriggersFromEntering(State.GetCard(source), ability, info)
+                     + ExtraTriggersFromEntering(State.GetCard(source), ability, info) + ExtraTriggersFromTurningFaceUp(State.GetCard(source), ability)
                      + ExtraTriggersFromCombatDamageToPlayer(State.GetCard(source)) + ExtraTriggersFromYourCreatureDamaged(State.GetCard(source), ability, info); i > 0; i--)
             _pendingTriggers.Add(pending);
     }
@@ -1028,6 +1045,11 @@ public sealed partial class Game
     /// you control to trigger, that ability triggers an additional time."
     /// </summary>
     /// <summary>One more for each permanent of the source's controller saying an artifact or creature entering makes its abilities trigger again.</summary>
+    private int ExtraTriggersFromTurningFaceUp(Card source, TriggeredAbility ability) =>
+        source.Zone == Zone.Battlefield && ability.Trigger is TriggerEvent.TurnedFaceUp or TriggerEvent.YourPermanentTurnedFaceUp
+            ? State.PermanentsControlledBy(source.Controller).Count(c => c.HasTextAbilities && c.Definition.ExtraTriggersFromTurningFaceUp)
+            : 0;
+
     private int ExtraTriggersFromEntering(Card source, TriggeredAbility ability, TriggerInfo? info)
     {
         if (source.Zone != Zone.Battlefield) return 0;
@@ -1089,6 +1111,7 @@ public sealed partial class Game
     {
         TriggerEvent.YouDrawCard => State.GetPlayer(player).CardsDrawnThisTurn,
         TriggerEvent.YouGainLife => State.GetPlayer(player).LifeGainsThisTurn,
+        TriggerEvent.YouSurveil => State.GetPlayer(player).SurveilledThisTurn,
         _ => 1,
     };
 
@@ -1107,6 +1130,8 @@ public sealed partial class Game
         TriggerEvent.OpponentCastsSpell or TriggerEvent.YouCastSpell or TriggerEvent.AnyPlayerCastsSpell when info?.Player is { } caster
             => State.GetPlayer(caster).SpellsCastThisTurn.Select(State.GetCard)
                 .Count(c => Matches((ability.Filter ?? new ObjectFilter()) with { Controller = ControllerFilter.Any }, c, caster, source, controller)),
+        // "Whenever you investigate for the first time each turn": the event says which time this was.
+        TriggerEvent.YouInvestigate when info is { } inv => inv.Amount,
         _ => NthOfTurn(ability.Trigger, controller),
     };
 
@@ -1404,6 +1429,13 @@ public sealed partial class Game
         Trigger = TriggerEvent.YourUpkeep,
         Effects = new Effect[] { new SacrificeIt(Subject.Self) },
         Text = "Vanishing: the last time counter was removed — sacrifice this permanent.",
+    };
+
+    private static readonly TriggeredAbility SacrificeAtCleanup = new()
+    {
+        Trigger = TriggerEvent.Reflexive,
+        Effects = new Effect[] { new SacrificeIt(Subject.Self) },
+        Text = "At the beginning of the next cleanup step, sacrifice this permanent.",
     };
 
     private static readonly TriggeredAbility SuspendUpkeep = new()

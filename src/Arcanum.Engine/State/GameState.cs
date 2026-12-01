@@ -93,6 +93,9 @@ public sealed record UntilEndOfTurnEffect(CardId Card, int Version, int Power, i
     /// <summary>Ends once the permanent is untapped ("for as long as it remains tapped").</summary>
     public bool WhileTapped { get; init; }
 
+    /// <summary>With <see cref="WhileSource"/>: ends once that source is untapped ("for as long as this creature remains tapped").</summary>
+    public bool WhileSourceTapped { get; init; }
+
     /// <summary>Protection from these card types (layer 6).</summary>
     public Cards.CardType ProtectionFromTypes { get; init; }
 
@@ -160,6 +163,9 @@ public sealed record PlayableFromExile(CardId Card, int Version, PlayerId Player
 
     /// <summary>Cast by paying life equal to its mana value rather than its mana cost.</summary>
     public bool PayLife { get; init; }
+
+    /// <summary>A permission kept in step with "play cards in your graveyard you've surveilled this turn" (<see cref="Cards.CardDefinition.PlaySurveilledForLife"/>).</summary>
+    public bool FromSurveilled { get; init; }
 
     /// <summary>Cast for this cost rather than its mana cost (airbend: "its owner may cast it for {2}"); only spells, no land play.</summary>
     public Mana.ManaCost? AltCost { get; init; }
@@ -249,6 +255,12 @@ public sealed record PreventionShield(int Turn, bool CombatOnly)
     /// <summary>"… and creatures you control": also damage to creatures this player controls when it would be dealt.</summary>
     public PlayerId? ToCreaturesOf { get; init; }
 
+    /// <summary>"… and planeswalkers you control": also damage to planeswalkers this player controls.</summary>
+    public PlayerId? ToPlaneswalkersOf { get; init; }
+
+    /// <summary>"By sources you don't control": only damage from sources this player doesn't control.</summary>
+    public PlayerId? SourceNotControlledBy { get; init; }
+
     /// <summary>Identifies the shield among the others (a replacement option is applied once per damage part).</summary>
     public long Id { get; init; }
 
@@ -336,6 +348,20 @@ public sealed record DamageRecord(int Turn, CardId Source, int SourceVersion, Ca
 /// "You may cast [filter] spells from your graveyard" (this turn, or for as long as a permanent says so): with an extra cost to pay ("by
 /// paying 1 life", "by foraging") and whether a creature cast this way enters with a finality counter.
 /// </summary>
+/// <summary>
+/// Restrictions on one permanent that last as long as something stays true ("as long as this enchantment remains on the battlefield, that
+/// creature is also goaded"; "for as long as that creature has a duty counter on it, it is goaded, can't attack you …"). <see cref="Player"/> is
+/// the goader, and the player it can't attack or whose creatures it can't block.
+/// </summary>
+public sealed record LingeringRestriction(CardId Card, int Version, PlayerId Player)
+{
+    public bool Goad { get; init; }
+    public bool CantAttack { get; init; }
+    public bool CantBlockCreatures { get; init; }
+    public (CardId Card, int Version)? WhileSource { get; init; }
+    public Abilities.CounterKind? WhileCounter { get; init; }
+}
+
 public sealed record GraveyardCastRight(PlayerId Player, int Turn, Abilities.ObjectFilter Filter)
 {
     public Abilities.ExtraCost? Extra { get; init; }
@@ -669,6 +695,9 @@ public sealed partial class GameState
     /// <summary>Permanents (tokens too) put into a graveyard from the battlefield this turn: gravestorm (rule 702.69a).</summary>
     public int PermanentsPutIntoGraveyardThisTurn { get; set; }
 
+    /// <summary>Artifacts (tokens too) put into graveyards from the battlefield this turn.</summary>
+    public int ArtifactsPutIntoGraveyardThisTurn { get; set; }
+
     /// <summary>Cards (not tokens or copies) put into exile from anywhere this turn: "if one or more cards were put into exile this turn".</summary>
     public int CardsPutIntoExileThisTurn { get; set; }
 
@@ -691,6 +720,9 @@ public sealed partial class GameState
 
     /// <summary>"Can't block with more than one creature this combat": the player and the combat (<see cref="CombatSerial"/>).</summary>
     public List<(PlayerId Player, int Combat)> OneBlockerThisCombat { get; } = new();
+
+    /// <summary>"Target creature blocks that creature this combat if able": the blocker, the attacker and the combat.</summary>
+    public List<(CardId Blocker, int BlockerVersion, CardId Attacker, int AttackerVersion, int Combat)> BlockRequirementsThisCombat { get; } = new();
 
     /// <summary>Combats begun this game, numbering each one.</summary>
     public int CombatSerial { get; set; }
@@ -734,6 +766,9 @@ public sealed partial class GameState
 
     /// <summary>Damage redirection shields that last this turn.</summary>
     public List<RedirectShield> RedirectShields { get; } = new();
+
+    /// <summary>"All damage that would be dealt this turn to you and permanents you control is dealt to the chosen permanent instead (if it's still on the battlefield)".</summary>
+    public List<(PlayerId Controller, CardId Card, int Version, int Turn)> DamageSpongesThisTurn { get; } = new();
     public int NextRedirectShieldId { get; set; } = 1;
 
     /// <summary>"If a source you control would deal damage this turn to an opponent or a permanent an opponent controls, it deals triple that damage instead."</summary>
@@ -757,6 +792,18 @@ public sealed partial class GameState
 
     /// <summary>"[Attacking player] can't attack [protected player] this combat" (turn, combat number).</summary>
     public List<(PlayerId Attacker, PlayerId Protected, int Turn, int Combat)> CantAttackThisCombat { get; } = new();
+
+    /// <summary>"Creatures that player controls can't attack you or planeswalkers you control until your next turn": ends as the protected player's turn begins.</summary>
+    public List<(PlayerId Attacker, PlayerId Protected)> CantAttackUntilProtectedsTurn { get; } = new();
+
+    /// <summary>Cards put into a graveyard by a surveil (with their version there, and the turn): "cards in your graveyard you've surveilled this turn".</summary>
+    public List<(CardId Card, int Version, int Turn)> SurveilledIntoGraveyard { get; } = new();
+
+    /// <summary>Restrictions lasting while a source remains or a counter stays (<see cref="LingeringRestriction"/>).</summary>
+    public List<LingeringRestriction> LingeringRestrictions { get; } = new();
+
+    /// <summary>Permanents their controller sacrifices at the beginning of the next cleanup step.</summary>
+    public List<(CardId Card, int Version)> SacrificeAtNextCleanup { get; } = new();
 
     public bool IsGameOver { get; set; }
     public PlayerId? Winner { get; set; }

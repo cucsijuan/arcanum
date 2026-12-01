@@ -332,12 +332,7 @@ public sealed partial class Game
             }
             case TurnFaceUpFree tfu:
                 foreach (var card in CardsFor(tfu.What, ctx).Where(c => c.Zone == Zone.Battlefield && c.TurnedFaceDown && !CantBeTurnedFaceUp(c)).ToList())
-                {
-                    card.TurnedFaceDown = false;
-                    RecomputeContinuousEffects();
-                    Emit(new TurnedFaceUp(card.Id, ctx.Controller));
-                    State.GetPlayer(ctx.Controller).TurnedFaceUpTurn = State.TurnNumber;
-                }
+                    TurnFaceUpNow(card, ctx.Controller);
                 break;
             case OpponentsCreaturesMustAttackOthers:
                 State.OpponentsCreaturesMustAttackOthers.Add(ctx.Controller);
@@ -807,7 +802,7 @@ public sealed partial class Game
                         if (await ManifestTopAsync(player) is { } made) ctx.Results.Created.Add(made);
                 break;
             case Clash clash:
-                await ApplyAllAsync(await ClashAsync(ctx) ? clash.IfWin : clash.Else ?? Array.Empty<Effect>(), ctx);
+                await ApplyAllAsync(await ClashAsync(ctx, clash.WithDefendingPlayer ? DefendingPlayerOfTriggered() : null) ? clash.IfWin : clash.Else ?? Array.Empty<Effect>(), ctx);
                 break;
             case Myriad myriad:
                 await MyriadAsync(ctx, myriad);

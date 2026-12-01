@@ -153,6 +153,10 @@ public enum Keyword
     StartYourEngines,
     /// <summary>"Blocks each combat if able" (rule 509.1c), or "blocks this turn if able" when given until end of turn.</summary>
     BlocksEachCombat,
+    /// <summary>"You may have this permanent enter with an additional +1/+1 counter on it" and "This permanent can't block as long as it has a +1/+1 counter on it" (rule 702.98a).</summary>
+    Unleash,
+    /// <summary>"Hexproof from multicolored": opponents' multicolored spells and abilities from multicolored sources can't target it (rule 702.11d).</summary>
+    HexproofFromMulticolored,
 }
 
 public static class Keywords
@@ -202,6 +206,7 @@ public static class Keywords
         Keyword.SplitSecond => "Split second",
         Keyword.BattleCry => "Battle cry",
         Keyword.HexproofFromMonocolored => "Hexproof from monocolored",
+        Keyword.HexproofFromMulticolored => "Hexproof from multicolored",
         Keyword.Lure => "All creatures able to block it do so",
         Keyword.CanBlockAnyNumber => "Can block any number of creatures",
         Keyword.CantAttackAlone => "Can't attack alone",

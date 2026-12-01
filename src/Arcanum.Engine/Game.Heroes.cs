@@ -53,6 +53,13 @@ public sealed partial class Game
             case AdditionalEndStep extra:
                 if (!extra.OnlyIfFirst || (State.Step == Step.End && _endStepsThisTurn == 1)) _extraEndSteps++;
                 break;
+            case OwnerMayCastWhileExiled omc:
+                foreach (var card in CardsFor(omc.What, ctx).Where(c => c.Zone == Zone.Exile && !c.Is(Cards.CardType.Land)).ToList())
+                    State.PlayableFromExile.Add(new PlayableFromExile(card.Id, card.Version, card.Owner, int.MaxValue) { CastOnly = true });
+                break;
+            case AdditionalBeginningPhase:
+                _beginningPhasesAfterPhase++;
+                break;
             case AdditionalUpkeepsAfterPhase aup:
                 _upkeepsAfterPhase += Math.Max(0, Eval(aup.Count, ctx));
                 break;
@@ -128,8 +135,8 @@ public sealed partial class Game
                 var to = CardsFor(each.To, ctx).FirstOrDefault();
                 var toPlayer = to is null ? PlayersFor(each.To, ctx).Cast<PlayerId?>().FirstOrDefault() : null;
                 if (to is null && toPlayer is null) break;
-                var parts = CardsFor(each.Sources, ctx).Where(c => c.IsCreature && c.Power > 0)
-                    .Select(c => new DamagePart(c, to, toPlayer, c.Power, false) { Report = ctx.Results }).ToList();
+                var parts = CardsFor(each.Sources, ctx).Where(c => c.IsCreature && (each.Amount ?? c.Power) > 0)
+                    .Select(c => new DamagePart(c, to, toPlayer, each.Amount ?? c.Power, false) { Report = ctx.Results }).ToList();
                 if (parts.Count > 0) await DealDamageEventAsync(parts);
                 break;
             }
@@ -320,7 +327,8 @@ public sealed partial class Game
                 if (receiverOrNone is not { } receiver) break;
                 for (int k = 0; k < n; k++)
                 {
-                    if (am.OnlyFor is { } only) State.GetPlayer(receiver).ManaPool.AddSpecial(new ManaUnit(colors[i], ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { AnyAbility = am.AnyAbility, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
+                    if (am.UntilEndOfTurn) State.GetPlayer(receiver).ManaPool.AddUntilEndOfTurn(colors[i]);
+                    else if (am.OnlyFor is { } only) State.GetPlayer(receiver).ManaPool.AddSpecial(new ManaUnit(colors[i], ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { AnyAbility = am.AnyAbility, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
                     else AddPoolMana(State.GetPlayer(receiver), colors[i], ctx.Source);
                     Emit(new ManaAdded(receiver, colors[i], ctx.Source.Id));
                 }
@@ -401,7 +409,7 @@ public sealed partial class Game
                 }
                 foreach (var card in exiled)
                 {
-                    var permission = new PlayableFromExile(card.Id, card.Version, ctx.Controller, State.TurnNumber) { CastOnly = true, AnyManaType = ce.AnyMana };
+                    var permission = new PlayableFromExile(card.Id, card.Version, ctx.Controller, State.TurnNumber) { CastOnly = true, AnyManaType = ce.AnyMana, BottomInsteadOfGraveyard = ce.BottomInstead };
                     State.PlayableFromExile.Add(permission);
                     try
                     {

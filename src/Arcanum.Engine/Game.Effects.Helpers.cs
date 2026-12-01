@@ -78,6 +78,7 @@ public sealed partial class Game
         int triplings = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.TriplesYourCreatureTokens);
         int extraFoods = Instances(player, Replacements.ExtraFoodWithTokens);
         int extraFrogs = Instances(player, Replacements.ExtraFrogWithTokens);
+        int extraClues = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Solved && (c.Definition.ExtraRules & ExtraRules.ExtraClueWithTokensWhileSolved) != 0);
         int extraMutagens = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.ExtraMutagenWithTokens);
         int extraThopters = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.ExtraThopterWithArtifactTokens);
         int extraMaps = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.ExtraMapWithArtifactTokens) != 0);
@@ -93,11 +94,26 @@ public sealed partial class Game
         bool firstThisTurn = State.TokensCreatedOnTurn.GetValueOrDefault(player, -1) != State.TurnNumber;
         State.TokensCreatedOnTurn[player] = State.TurnNumber;
         var crowns = new List<Card>();
+        // "… you may instead choose a creature other than [this]": the creature chosen as it applies.
+        var chosenModels = new Dictionary<CardId, (CardId Card, int Version)>();
         if (firstThisTurn)
             foreach (var crown in State.PermanentsControlledBy(player).Where(CopiesHost).ToList())
                 if (await ControllerOf(player).ChooseYesNoAsync(ViewFor(player), new YesNoRequest(
                         $"{crown.Name}: create copies of {State.GetCard(crown.AttachedTo!.Value).Name} instead?", crown.Id)))
                     crowns.Add(crown);
+        if (firstThisTurn && State.ActivePlayer == player)
+            foreach (var esix in State.PermanentsControlledBy(player).Where(c => c.HasTextAbilities && c.Definition.FirstTokensCopyChosenCreatureOnYourTurn).ToList())
+            {
+                var models = State.Battlefield.Select(State.GetCard).Where(c => c.IsCreature && c.Id != esix.Id).ToList();
+                if (models.Count == 0) continue;
+                var model = await ControllerOf(player).ChooseCardsAsync(ViewFor(player), new CardChoiceRequest(
+                    $"{esix.Name}: you may choose a creature to create copies of instead", esix.Id,
+                    models.Select(c => ViewBuilder.Card(State, c.Id, player)).ToList(), 0, 1, CardChoicePurpose.Keep));
+                Require(model.Count <= 1 && model.All(id => models.Any(c => c.Id == id)), "Choose one of the creatures, or none.");
+                if (model.Count == 0) continue;
+                chosenModels[esix.Id] = (model[0], State.GetCard(model[0]).Version);
+                crowns.Add(esix);
+            }
         static bool ClueFoodOrTreasure(CardDefinition t) => t.Types.HasFlag(CardType.Artifact) && (t.Subtypes.Contains("Clue") || t.Subtypes.Contains("Food") || t.Subtypes.Contains("Treasure"));
         while (true)
         {
@@ -117,6 +133,7 @@ public sealed partial class Game
                     angels--;
                 }));
             if (extraFoods > 0) choices.Add(("Those tokens plus an additional Food", () => { batch.Add((PredefinedTokens.Food, 1, false)); extraFoods--; }));
+            if (extraClues > 0) choices.Add(("Those tokens plus a Clue", () => { batch.Add((PredefinedTokens.Clue, 1, false)); extraClues--; }));
             if (extraFrogs > 0) choices.Add(("Those tokens plus a 1/1 green Frog", () => { batch.Add((FrogToken, 1, false)); extraFrogs--; }));
             if (extraMaps > 0 && batch.Any(b => b.Token.Types.HasFlag(CardType.Artifact)))
                 choices.Add(("Those tokens plus an additional Map", () => { batch.Add((PredefinedTokens.Map, 1, false)); extraMaps--; }));
@@ -147,11 +164,21 @@ public sealed partial class Game
                     replacements.Remove(r);
                 }));
             foreach (var crown in crowns.ToList())
-                choices.Add((crown.Definition.FirstTokensCopyEnchanted ? "That many copies of the enchanted permanent instead" : "That many copies of the equipped creature instead", () =>
+                choices.Add((chosenModels.TryGetValue(crown.Id, out var named) ? $"That many copies of {State.GetCard(named.Card).Name} instead"
+                    : crown.Definition.FirstTokensCopyEnchanted ? "That many copies of the enchanted permanent instead" : "That many copies of the equipped creature instead", () =>
                 {
                     crowns.Remove(crown);
-                    if (!CopiesHost(crown)) return;
-                    var equipped = State.GetCard(crown.AttachedTo!.Value);
+                    Card equipped;
+                    if (chosenModels.TryGetValue(crown.Id, out var model))
+                    {
+                        if (State.GetCard(model.Card) is not { Zone: Zone.Battlefield } m || m.Version != model.Version) return;
+                        equipped = m;
+                    }
+                    else
+                    {
+                        if (!CopiesHost(crown)) return;
+                        equipped = State.GetCard(crown.AttachedTo!.Value);
+                    }
                     var (copied, copiedBackFaceUp) = CopiableForToken(equipped);
                     CardDefinition AsToken(CardDefinition face) => face with { IsToken = true, ImageByName = face.ImageByName || (!face.IsToken && face.ImageKey is null) };
                     var copyToken = AsToken(copied) with { BackFace = copied.BackFace is { } back ? AsToken(back) : null };
@@ -265,12 +292,22 @@ public sealed partial class Game
     {
         var player = State.GetPlayer(who);
         if (count <= 0) return; // scry 0 / surveil 0: no event, nothing triggers (rules 701.22b, 701.25c)
-        var top = player.Library.Take(count).ToList();
         bool scry = purpose == CardChoicePurpose.ScryToBottom;
+        // "You may look at an additional two cards each time you surveil": the player may look at fewer (that many more at most).
+        int extra = scry ? 0 : State.PermanentsControlledBy(who).Where(c => c.HasTextAbilities).Sum(c => c.Definition.SurveilExtraCards);
+        if (extra > 0)
+        {
+            var more = await ControllerOf(who).ChooseNumberAsync(ViewFor(who), new NumberRequest(
+                $"Surveil {count}: how many additional cards do you look at?", source.Id, 0, extra));
+            Require(more >= 0 && more <= extra, "Choose a number in range.");
+            count += more;
+        }
+        var top = player.Library.Take(count).ToList();
         // With an empty library nothing is looked at, but the player still scried or surveilled (rules 701.22d, 701.25d).
         if (top.Count > 0) await LookAtTopCardsAsync(who, top, count, scry, purpose, source);
         var happened = scry ? TriggerEvent.YouScry : TriggerEvent.YouSurveil;
         player.ScriedOrSurveilledThisTurn = true;
+        if (!scry) player.SurveilledThisTurn++;
         foreach (var card in State.PermanentsControlledBy(who).ToList()) Queue(card.Id, happened, who, new TriggerInfo(Player: who, Amount: top.Count));
         foreach (var card in State.PermanentsControlledBy(who).ToList()) Queue(card.Id, TriggerEvent.YouScryOrSurveil, who, new TriggerInfo(Player: who, Amount: top.Count));
         foreach (var card in player.Graveyard.Select(State.GetCard).ToList())
@@ -301,6 +338,8 @@ public sealed partial class Game
             {
                 player.Library.Insert(0, id); // briefly back on top so it moves from the library
                 await MoveCardAsync(id, Zone.Graveyard);
+                if (State.GetCard(id) is { Zone: Zone.Graveyard } surveilled)
+                    State.SurveilledIntoGraveyard.Add((id, surveilled.Version, State.TurnNumber));
             }
         // The cards go back face down: only the player who looked follows them, unless a single one stays in the library.
         PlacedInUnseenOrder(top, who);
@@ -619,11 +658,18 @@ public sealed partial class Game
         {
             if (look.TakeTo == Zone.Library) continue; // stays on top
             // "You may put it onto the battlefield if it's your turn. If you don't, put it into your hand."
-            if (look.BattlefieldIfYourTurnElseHand)
+            if (look.BattlefieldIfYourTurnElseHand || look.BattlefieldIfElseHand is not null)
             {
-                bool onto = State.ActivePlayer == who && await ControllerOf(who).ChooseYesNoAsync(ViewFor(who), new YesNoRequest($"Put {State.GetCard(id).Name} onto the battlefield?", source.Id));
+                bool onto = (!look.BattlefieldIfYourTurnElseHand || State.ActivePlayer == who)
+                            && (look.BattlefieldIfElseHand is not { } ontoIf || Matches(ontoIf with { Controller = ControllerFilter.Any }, State.GetCard(id), who, source, who))
+                            && await ControllerOf(who).ChooseYesNoAsync(ViewFor(who), new YesNoRequest($"Put {State.GetCard(id).Name} onto the battlefield?", source.Id));
                 await MoveCardAsync(id, onto ? Zone.Battlefield : Zone.Hand, controller: who);
                 results?.Found.Add(id);
+                continue;
+            }
+            if (look.Cloak)
+            {
+                if (await CloakAsync(who, id) is { } cloaked) results?.Found.Add(cloaked);
                 continue;
             }
             if (look.LandsToBattlefieldTapped && State.GetCard(id).Is(CardType.Land))
@@ -898,6 +944,11 @@ public sealed partial class Game
     /// The power of a resolving ability's source: the object that put it on the stack, as it last existed if it has left the
     /// battlefield, even when the card has come back since as a new object (rules 400.7, 608.2h).
     /// </summary>
+    private int SourceToughnessOrLastKnown(Card source) =>
+        ResolvingVersionOf(source) is { } version && (source.Version != version || source.Zone != Zone.Battlefield) && ResolvingSourceLastKnown(source, version) is { } lki
+            ? lki.Toughness
+            : source.Zone == Zone.Battlefield || source.LastKnownInfo is null ? source.Toughness : source.LastKnownInfo.Toughness;
+
     private int SourcePowerOrLastKnown(Card source) =>
         ResolvingVersionOf(source) is { } version && (source.Version != version || source.Zone != Zone.Battlefield) && ResolvingSourceLastKnown(source, version) is { } lki
             ? lki.Power

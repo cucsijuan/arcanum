@@ -34,18 +34,32 @@ public sealed partial class Game
         bool Affordable(ManaCost cost) => AffordableForSpecialAction(playerId, cost, unlock: false);
         foreach (var c in State.PermanentsControlledBy(playerId).Where(c => c.TurnedFaceDown && !CantBeTurnedFaceUp(c)).ToList())
         {
-            if (c.PrintedDefinition.Morph is { } morph && Affordable(morph)) yield return new TurnFaceUp(c.Id);
+            if (TurnFaceUpCostOf(c) is { } morph && Affordable(morph)) yield return new TurnFaceUp(c.Id);
             if (ManifestTurnUpCost(c) is { } cost && Affordable(cost)) yield return new TurnFaceUp(c.Id, ForManaCost: true);
         }
     }
 
     /// <summary>An Aura on it says "as long as enchanted creature is face down, it can't be turned face up".</summary>
     private bool CantBeTurnedFaceUp(Card card) =>
-        State.Battlefield.Select(State.GetCard).Any(a => a.AttachedTo == card.Id && a.HasTextAbilities && (a.Definition.ExtraRules & Cards.ExtraRules.EnchantedCantBeTurnedFaceUp) != 0);
+        State.Battlefield.Select(State.GetCard).Any(a => a.AttachedTo == card.Id && a.HasTextAbilities && (a.Definition.ExtraRules & Cards.ExtraRules.EnchantedCantBeTurnedFaceUp) != 0)
+        // "Permanents your opponents control can't be turned face up during your turn."
+        || (card.Controller != State.ActivePlayer && State.OpponentsOf(card.Controller).Contains(State.ActivePlayer)
+            && State.PermanentsControlledBy(State.ActivePlayer).Any(w => w.HasTextAbilities && (w.Definition.ExtraRules & Cards.ExtraRules.OpponentsCantTurnFaceUpDuringYourTurn) != 0));
 
-    /// <summary>A manifested creature card's mana cost, which turns it face up (701.40b; X is 0); null for any other card.</summary>
+    /// <summary>An Aura on it says "enchanted creature can't become suspected".</summary>
+    private bool CantBecomeSuspected(Card card) =>
+        State.Battlefield.Select(State.GetCard).Any(a => a.AttachedTo == card.Id && a.HasTextAbilities && (a.Definition.ExtraRules & Cards.ExtraRules.EnchantedCantBecomeSuspected) != 0);
+
+    /// <summary>What turning it face up for its morph or disguise cost costs: "this cost is reduced by {1} for each ...".</summary>
+    private ManaCost? TurnFaceUpCostOf(Card card) =>
+        card.PrintedDefinition.TurnFaceUpCost is not { } cost ? null
+        : card.PrintedDefinition.TurnFaceUpReduction is { } less
+            ? cost.MinusGeneric(Math.Max(0, Eval(less, new EffectContext(card.Controller, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))))
+            : cost;
+
+    /// <summary>A manifested or cloaked creature card's mana cost, which turns it face up (701.40b, 701.58b; X is 0); null for any other card.</summary>
     private static ManaCost? ManifestTurnUpCost(Card card) =>
-        card.Manifested && card.PrintedDefinition.IsCreature() ? card.PrintedDefinition.ManaCost.WithX(0) : null;
+        (card.Manifested || card.Cloaked) && card.PrintedDefinition.IsCreature() ? card.PrintedDefinition.ManaCost.WithX(0) : null;
 
     /// <summary>
     /// Manifest (rule 701.40a): the player puts the top card of their library onto the battlefield face down as a 2/2 creature.
@@ -96,24 +110,66 @@ public sealed partial class Game
     }
 
     /// <summary>
+    /// Cloak (rule 701.58a): the card goes onto the battlefield face down as a 2/2 creature with ward {2} under the player's control.
+    /// It can be turned face up for its mana cost if it's a creature card (701.58b), or for its disguise cost (701.58c).
+    /// </summary>
+    private async Task<CardId?> CloakAsync(PlayerId player, CardId cardId)
+    {
+        _enteringFaceDown = cardId;
+        _enteringFaceDownAs = Card.FaceDownWardCreature;
+        try { await MoveCardAsync(cardId, Zone.Battlefield, controller: player); }
+        finally { _enteringFaceDown = null; _enteringFaceDownAs = null; }
+        var card = State.GetCard(cardId);
+        if (card.Zone != Zone.Battlefield) return null;
+        card.Cloaked = true;
+        Emit(new Cloaked(player, cardId));
+        return cardId;
+    }
+
+    /// <summary>
     /// Turning a face-down permanent face up: pay its morph cost, then it has its own characteristics (702.37e). This doesn't use the
     /// stack; the permanent stays the same object, with its counters, damage and status.
     /// </summary>
     private async Task<bool> TurnFaceUpAsync(Player player, TurnFaceUp action)
     {
         var card = State.GetCard(action.Card);
-        var cost = action.ForManaCost ? ManifestTurnUpCost(card) : card.PrintedDefinition.Morph;
+        var cost = action.ForManaCost ? ManifestTurnUpCost(card) : TurnFaceUpCostOf(card);
         Require(card.Zone == Zone.Battlefield && card.TurnedFaceDown && card.Controller == player.Id && cost is not null && !CantBeTurnedFaceUp(card),
             action.ForManaCost ? "Only a manifested creature card you control can be turned face up for its mana cost."
-                : "Only a face-down permanent you control with morph can be turned face up.");
+                : "Only a face-down permanent you control with morph or disguise can be turned face up.");
+        // A cost with {X} (disguise {X}{3}{W}): X is chosen now, as large as the player can pay.
+        card.TurnedFaceUpX = 0;
+        if (!action.ForManaCost && cost!.XCount > 0)
+        {
+            int most = 0;
+            while (most < 40 && AffordableForSpecialAction(player.Id, cost.WithX(most + 1), unlock: false)) most++;
+            int x = await ControllerOf(player.Id).ChooseNumberAsync(ViewFor(player.Id), new NumberRequest($"Turn {card.PrintedDefinition.Name} face up: choose X", card.Id, 0, most));
+            Require(x >= 0 && x <= most, "Choose an X you can pay.");
+            cost = cost.WithX(x);
+            card.TurnedFaceUpX = x;
+        }
         if (!await PayForSpecialActionAsync(player, card.Id, cost!, unlock: false)) return false;
-        card.TurnedFaceDown = false;
         // Megamorph: as it's turned face up, if its megamorph cost was paid, it gets a +1/+1 counter (702.37b).
-        if (!action.ForManaCost && card.PrintedDefinition.Megamorph) PutCounters(card, Abilities.CounterKind.PlusOnePlusOne, 1, player.Id);
-        RecomputeContinuousEffects();
-        Emit(new TurnedFaceUp(card.Id, player.Id));
-        player.TurnedFaceUpTurn = State.TurnNumber;
+        TurnFaceUpNow(card, player.Id, megamorph: !action.ForManaCost && card.PrintedDefinition.Megamorph);
         return true;
+    }
+
+    /// <summary>
+    /// A face-down permanent becomes face up: it gets its own characteristics, with what happens "as it's turned face up" (the megamorph
+    /// counter, "put N +1/+1 counters on it") done before it's announced, so its turned-face-up triggers see them.
+    /// </summary>
+    private void TurnFaceUpNow(Card card, PlayerId by, bool megamorph = false)
+    {
+        card.TurnedFaceDown = false;
+        RecomputeContinuousEffects();
+        if (megamorph) PutCounters(card, Abilities.CounterKind.PlusOnePlusOne, 1, card.Controller);
+        if (card.Definition.AsTurnedFaceUpCounters is { } asUp
+            && Math.Max(0, Eval(asUp, new EffectContext(card.Controller, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))) is var n and > 0)
+            PutCounters(card, Abilities.CounterKind.PlusOnePlusOne, n, card.Controller);
+        card.TurnedFaceUpOnTurn = State.TurnNumber;
+        RecomputeContinuousEffects();
+        Emit(new TurnedFaceUp(card.Id, by));
+        State.GetPlayer(by).TurnedFaceUpTurn = State.TurnNumber;
     }
 
     /// <summary>"Reveal target face-down permanent. If it's a creature card, you may turn it face up" (without paying a cost).</summary>
@@ -125,10 +181,7 @@ public sealed partial class Game
             Emit(new CardsRevealed(card.Controller, new[] { card.Id }));
             if (!card.PrintedDefinition.IsCreature() || CantBeTurnedFaceUp(card)) continue;
             if (!await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest($"Turn {card.PrintedDefinition.Name} face up?", card.Id))) continue;
-            card.TurnedFaceDown = false;
-            RecomputeContinuousEffects();
-            Emit(new TurnedFaceUp(card.Id, ctx.Controller));
-            State.GetPlayer(ctx.Controller).TurnedFaceUpTurn = State.TurnNumber;
+            TurnFaceUpNow(card, ctx.Controller);
         }
     }
 }

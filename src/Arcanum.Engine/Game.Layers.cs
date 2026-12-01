@@ -68,7 +68,7 @@ public sealed partial class Game
         if (filter.Keyword is { } keyword && !HasKeyword(keyword)) return false;
         if (filter.WithoutKeyword is { } without && HasKeyword(without)) return false;
         if (filter.Tapped is { } tapped && (lk?.Tapped ?? obj.Tapped) != tapped) return false;
-        if (filter.FaceDown is { } faceDown && obj.TurnedFaceDown != faceDown) return false;
+        if (filter.FaceDown is { } faceDown && (lk?.TurnedFaceDown ?? obj.TurnedFaceDown) != faceDown) return false;
         if (filter.TwoOrMoreCardTypes && System.Numerics.BitOperations.PopCount((uint)(obj.Types & ~CardType.Kindred)) + (obj.Is(CardType.Kindred) ? 1 : 0) < 2) return false;
         if (filter.ManaValueParityChosen && (source?.ChosenParity is not { } mvParity || (obj.ManaValue % 2 == 0 ? "even" : "odd") != mvParity)) return false;
         if (filter.PowerParityChosen && (source?.ChosenParity is not { } powerParity || (obj.Power % 2 == 0 ? "even" : "odd") != powerParity)) return false;
@@ -116,6 +116,7 @@ public sealed partial class Game
         if (filter.CastFromHand && !obj.CastFromHand) return false;
         if (filter.NotCastFromHand && (obj.CastFromHand || obj.Zone == Zone.Hand)) return false;
         if (filter.BasePower is { } basePower && obj.BasePower != basePower) return false;
+        if (filter.BaseToughness is { } baseToughness && obj.BaseToughness != baseToughness) return false;
         if (filter.BasePowerOrToughness is { } baseStat && obj.BasePower != baseStat && obj.BaseToughness != baseStat) return false;
         if (filter.PowerAboveBase && !(obj.IsCreature && obj.Power > obj.BasePower)) return false;
         if (filter.ControlledByMonarch && State.Monarch != objController) return false;
@@ -158,7 +159,7 @@ public sealed partial class Game
         if (filter.LessManaValueThanSourcePower && source is not null
             && obj.ManaValue >= (source.Zone == Zone.Battlefield || source.LastKnownInfo is null ? source.Power : source.LastKnownInfo.Power)) return false;
         if (filter.ChosenColor && (source?.ChosenColor is not { } color || !colors.Contains(color))) return false;
-        if (filter.ChosenType && (source?.ChosenType is not { } type || !HasSubtype(type))) return false;
+        if (filter.ChosenType && ((source?.ChosenType ?? (source is { Zone: not Zone.Battlefield } ? source.LastKnownInfo?.ChosenType : null)) is not { } type || !HasSubtype(type))) return false;
         if (filter.ChosenCardType && !(source?.ChosenType is { } chosenCardType && Enum.TryParse<CardType>(chosenCardType, out var cardType) && (types & cardType) != 0)) return false;
         if (filter.AnyOf is { Count: > 0 } anyOf && !anyOf.Any(f => Matches(f with { Controller = ControllerFilter.Any }, obj, objController, source, sourceController, lastKnown))) return false;
         if (filter.WithCounterKind is { } counterKind && (lk is null ? obj.CounterCount(counterKind) : lk.Counters.GetValueOrDefault(counterKind)) <= 0) return false;
@@ -187,7 +188,14 @@ public sealed partial class Game
         if (filter.MaxManaValueTriggerAmount && ManaValueOf(obj) > _triggeredAmount) return false;
         if (filter.MaxManaValueLifeLostThisTurn && ManaValueOf(obj) > State.GetPlayer(sourceController).LifeLostThisTurn) return false;
         if (filter.MaxManaValueLifeGainedThisTurn && ManaValueOf(obj) > State.GetPlayer(sourceController).LifeGainedThisTurn) return false;
-        if (filter.Goaded && !State.Goads.Any(g => g.Card == obj.Id && g.Version == obj.Version) && !State.GoadsForever.Any(g => g.Card == obj.Id && g.Version == obj.Version)) return false;
+        if (filter.Suspected is { } suspected && (lk?.Suspected ?? obj.Suspected) != suspected) return false;
+        if (filter.TurnedFaceUpThisTurn && obj.TurnedFaceUpOnTurn != State.TurnNumber) return false;
+        if (filter.DealtDamageThisTurn && DamageDealtThisTurnBy(obj.Id, obj.Version) <= 0) return false;
+        if (filter.DealtDamageToYouThisTurn && !State.DamageLog.Any(d => d.Turn == State.TurnNumber && d.Amount > 0 && d.Source == obj.Id && d.SourceVersion == obj.Version && d.TargetPlayer == sourceController)) return false;
+        if (filter.ControlledByChosenPlayer && (source?.ChosenPlayer is not { } chosenOne || objController != chosenOne)) return false;
+        if (filter.HasDisguise && (obj.TurnedFaceDown || obj.PrintedDefinition.Disguise is null)) return false;
+        if (filter.Goaded && !State.Goads.Any(g => g.Card == obj.Id && g.Version == obj.Version) && !State.GoadsForever.Any(g => g.Card == obj.Id && g.Version == obj.Version)
+            && obj.StaticGoaders.Count == 0) return false;
         if (filter.MaxPowerTriggered && (_triggeredSubject is not { } about || power > TriggeredPowerOf(State.GetCard(about), _triggeredSubjectVersion))) return false;
         if (filter.PowerIsX && _announcedX >= 0 && power != _announcedX) return false; // before X is announced, any power can still be X
         if (filter.DamagedThisTurnByYourSpider && !DamagedThisTurnBy(obj, lastKnown, (r, d) =>
@@ -203,6 +211,7 @@ public sealed partial class Game
                 .Any(c => (lk?.Subtypes ?? obj.CurrentSubtypes).Any(t => c.HasSubtype(t) && IsCreatureType(t)) || (obj.Has(Keyword.Changeling) && c.CurrentSubtypes.Any(IsCreatureType))
                           || (c.Has(Keyword.Changeling) && (lk?.Subtypes ?? obj.CurrentSubtypes).Any(IsCreatureType)))) return false;
         if (filter.GreaterPowerThanSource && (source is null || power <= SourcePowerOrLastKnown(source))) return false;
+        if (filter.GreaterToughnessThanSource && (source is null || toughness <= SourceToughnessOrLastKnown(source))) return false;
         if (filter.BlockedOrBlockedByLegendaryThisTurn && !State.BlocksThisTurn.Any(b =>
                 (b.Blocker == obj.Id && b.BlockerVersion == obj.Version && WasLegendary(b.Attacker, b.AttackerVersion))
                 || (b.Attacker == obj.Id && b.AttackerVersion == obj.Version && WasLegendary(b.Blocker, b.BlockerVersion)))) return false;
@@ -277,7 +286,7 @@ public sealed partial class Game
         State.LastingEffects.RemoveAll(e => State.GetCard(e.Card) is var c && (c.Version != e.Version || c.Zone != Zone.Battlefield
                                                                               || (e.WhileCounter is { } kind && c.CounterCount(kind) == 0) || (e.WhileTapped && !c.Tapped))
                                             || (e.WhileExiled is { } we && State.GetCard(we.Card) is var encoded && (encoded.Version != we.Version || encoded.Zone != Zone.Exile))
-                                            || (e.WhileSource is { } ws && (SourceGone(ws.Card, ws.Version)
+                                            || (e.WhileSource is { } ws && (SourceGone(ws.Card, ws.Version) || (e.WhileSourceTapped && !State.GetCard(ws.Card).Tapped)
                                                 || (e.WhileControlledBy is { } holder && State.GetCard(ws.Card).Controller != holder))));
         // "For as long as this Equipment remains attached to it": ends once either leaves or the Equipment is attached elsewhere.
         State.AttachedCopies.RemoveAll(a => SourceGone(a.Attachment, a.AttachmentVersion) || SourceGone(a.Host, a.HostVersion) || State.GetCard(a.Attachment).AttachedTo != a.Host);
@@ -924,6 +933,7 @@ public sealed partial class Game
             card.LostKeywords.Clear();
             card.UnblockableBy.Clear();
             card.BlockRestrictions.Clear();
+            card.CantBlockMatching.Clear();
             card.CantAttackPlayers.Clear();
             card.CantBlockCreaturesOf.Clear();
             card.CantAttackOwner = false;
@@ -945,11 +955,28 @@ public sealed partial class Game
             if (PlayerProtectionFromTypes(player) is var shielded and not CardType.None)
                 foreach (var creature in State.PermanentsControlledBy(player).Where(c => c.IsCreature)) creature.ProtectionFromTypes |= shielded;
         foreach (var effect in effects.Where(e => e.ProtectionFromPlayers is not null)) State.GetCard(effect.Card).ProtectedFromPlayers.UnionWith(effect.ProtectionFromPlayers!);
+        foreach (var r in State.LingeringRestrictions)
+        {
+            if (State.GetCard(r.Card) is not { Zone: Zone.Battlefield } restricted || restricted.Version != r.Version) continue;
+            if (r.WhileSource is { } ws && !(State.GetCard(ws.Card) is { Zone: Zone.Battlefield } holder && holder.Version == ws.Version)) continue;
+            if (r.WhileCounter is { } wc && restricted.CounterCount(wc) == 0) continue;
+            if (r.Goad) restricted.StaticGoaders.Add(r.Player);
+            if (r.CantAttack) restricted.CantAttackPlayersAndPlaneswalkers.Add(r.Player);
+            if (r.CantBlockCreatures) restricted.CantBlockCreaturesOf.Add(r.Player);
+        }
         // Keyword counters give their keyword (rule 122.1b).
         foreach (var card in battlefield)
         {
             foreach (var (counter, keyword) in KeywordCounters)
                 if (card.CounterCount(counter) > 0) card.GrantedKeywords.Add(keyword);
+            // A suspected permanent has menace and "This creature can't block" for as long as it's suspected (701.60c).
+            if (card.Suspected) { card.GrantedKeywords.Add(Keyword.Menace); card.GrantedKeywords.Add(Keyword.CantBlock); }
+            // "Other [subtype] creatures you control have unleash."
+            if (card.IsCreature && battlefield.Any(o => o.Id != card.Id && o.Controller == card.Controller && o.HasTextAbilities
+                    && o.Definition.OtherSubtypeHaveUnleash is { } unleashed && card.HasSubtype(unleashed)))
+                card.GrantedKeywords.Add(Keyword.Unleash);
+            // Unleash: "This permanent can't block as long as it has a +1/+1 counter on it" (702.98a).
+            if (card.Has(Keyword.Unleash) && card.CounterCount(CounterKind.PlusOnePlusOne) > 0) card.GrantedKeywords.Add(Keyword.CantBlock);
         }
         bool preliminary = locks is null;
         if (preliminary) _preliminaryLosses = new();
@@ -990,7 +1017,7 @@ public sealed partial class Game
                                                        || a.GrantsAbilities is not null || a.GrantsMana is not null || a.GrantsWard is not null || a.GrantsWardLife > 0
                                                        || a.GrantsGraveyardAbilities is not null || a.GrantsYourCreaturesAbilities is not null || a.GrantsExiledCreatureAbilities || a.GrantsExiledCardAbilities is not null || a.CantAttackYou || a.CantAttackYouOrPlaneswalkers || a.CantBlockYourCreatures || a.Goads || a.ProtectionFromRingBearers || a.ProtectionFromTypes != 0 || a.ProtectionFromChosenColor || a.ProtectionFromColorsOutsideCommanderIdentity
                                                        || a.LosesKeywords is not null || a.PreventsDamage != StaticDamagePrevention.None || a.CantActivateAbilities || a.CantBeSacrificed
-                                                       || a.GrantsCantBeBlockedBy is not null || a.GrantsDyingTriggerBonus, locks))
+                                                       || a.GrantsCantBeBlockedBy is not null || a.GrantsCantBlock is not null || a.GrantsDyingTriggerBonus, locks))
         {
             var (source, ability, _) = candidate;
             var writes = Aspect.Other;
@@ -1026,6 +1053,7 @@ public sealed partial class Game
                 if (ability.GrantsWard is { } ward) card.GrantedWards.Add(ward);
                 if (ability.GrantsWardLife > 0) card.GrantedWardLives.Add(ability.GrantsWardLife);
                 if (ability.GrantsCantBeBlockedBy is { } unblockable) card.BlockRestrictions.Add(unblockable);
+                if (ability.GrantsCantBlock is { } cantBlock) card.CantBlockMatching.Add(cantBlock);
                 if (ability.CantAttackYou) card.CantAttackPlayers.Add(source.Controller);
                 if (ability.CantBlockYourCreatures) card.CantBlockCreaturesOf.Add(source.Controller);
                 if (ability.CantAttackYouOrPlaneswalkers) card.CantAttackPlayersAndPlaneswalkers.Add(source.Controller);
@@ -1119,7 +1147,7 @@ public sealed partial class Game
         private readonly ManaOption[] _manaOptions = card.GrantedManaOptions.ToArray();
         private readonly ManaCost[] _wards = card.GrantedWards.ToArray();
         private readonly int[] _wardLives = card.GrantedWardLives.ToArray();
-        private readonly ObjectFilter[] _blockRestrictions = card.BlockRestrictions.ToArray();
+        private readonly ObjectFilter[] _blockRestrictions = card.BlockRestrictions.ToArray(), _cantBlockMatching = card.CantBlockMatching.ToArray();
         private readonly PlayerId[] _cantAttack = card.CantAttackPlayers.ToArray(), _cantBlockCreaturesOf = card.CantBlockCreaturesOf.ToArray(), _cantAttackOrPlaneswalkers = card.CantAttackPlayersAndPlaneswalkers.ToArray(),
             _goaders = card.StaticGoaders.ToArray();
         private readonly (string Color, CardId Aura)[] _colorProtections = card.AuraColorProtections.ToArray();
@@ -1141,6 +1169,7 @@ public sealed partial class Game
             Put(card.GrantedWards, _wards);
             Put(card.GrantedWardLives, _wardLives);
             Put(card.BlockRestrictions, _blockRestrictions);
+            Put(card.CantBlockMatching, _cantBlockMatching);
             Put(card.CantAttackPlayers, _cantAttack);
             Put(card.CantBlockCreaturesOf, _cantBlockCreaturesOf);
             Put(card.CantAttackPlayersAndPlaneswalkers, _cantAttackOrPlaneswalkers);

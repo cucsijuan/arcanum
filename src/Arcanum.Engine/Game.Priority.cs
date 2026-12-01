@@ -106,6 +106,11 @@ public sealed partial class Game
         + (card.IsCreature && !card.Definition.IsToken
             ? State.PermanentsControlledBy(card.Controller).Count(c => c.Id != card.Id && c.HasTextAbilities && c.Definition.NontokenCreaturesHaveRiot) : 0);
 
+    /// <summary>Unleash instances it enters with: its own and "other Dogs you control have unleash" (rule 702.98b).</summary>
+    private int UnleashInstances(Card card) =>
+        card.Definition.KeywordAbilities.Count(k => k == Keyword.Unleash)
+        + State.PermanentsControlledBy(card.Controller).Count(c => c.Id != card.Id && c.HasTextAbilities && c.Definition.OtherSubtypeHaveUnleash is { } dogs && card.HasSubtype(dogs));
+
     /// <summary>"As this enters, choose a color / creature type" (rule 614.12), made before anything else happens.</summary>
     private async Task ResolveEnterChoicesAsync()
     {
@@ -125,6 +130,13 @@ public sealed partial class Game
                 if (counter) PutCounters(card, CounterKind.PlusOnePlusOne, 1, who);
                 else State.LastingEffects.Add(new UntilEndOfTurnEffect(card.Id, card.Version, 0, 0, new[] { Keyword.Haste }) { Timestamp = NewTimestamp() });
                 Emit(new ChoiceMade(card.Id, counter ? "a +1/+1 counter" : "haste"));
+            }
+            // Unleash (702.98a): "You may have this permanent enter with an additional +1/+1 counter on it"; each instance is separate (702.98b).
+            for (int unleash = UnleashInstances(card); unleash > 0; unleash--)
+            {
+                bool counter = await ControllerOf(who).ChooseYesNoAsync(ViewFor(who), new YesNoRequest($"Unleash: {card.Name} enters with a +1/+1 counter? (It can't block while it has one.)", id));
+                if (counter) PutCounters(card, CounterKind.PlusOnePlusOne, 1, who);
+                Emit(new ChoiceMade(card.Id, counter ? "unleashed: a +1/+1 counter" : "not unleashed"));
             }
             await ResolvePendingCountersAsync();
             if (card.Definition.ChooseOnEnter == EnterChoice.None && card.Definition.Devour == 0 && card.Definition.EntersRemovingCountersFrom is null
@@ -417,6 +429,7 @@ public sealed partial class Game
 
     public IReadOnlyList<PlayerAction> GetLegalActions(PlayerId playerId)
     {
+        SyncSurveilledPermissions();
         var player = State.GetPlayer(playerId);
         var actions = new List<PlayerAction> { PassPriority.Instance };
         // Split second (702.61): only mana abilities while such a spell is on the stack.
@@ -471,6 +484,10 @@ public sealed partial class Game
                          && State.PlayableFromExile.Where(p => p.Card == card.Id && p.Version == card.Version && p.Player == playerId).All(p => p.CastOnly)
                          && !card.OnAdventure))
                     actions.Add(new PlayLand(card.Id, back));
+                // A land with morph or disguise: cast face down as a 2/2 creature spell (rule 702.37c, 702.168a).
+                if (card.Zone == Zone.Hand && card.PrintedDefinition.TurnFaceUpCost is not null && !back && !SpellsForbidden(playerId) && !splitSecond
+                    && CanCast(card, playerId, sorcerySpeed))
+                    actions.Add(new CastSpell(card.Id));
             }
             else if (SpellsForbidden(playerId) || splitSecond) return;
             else if (card.PrintedDefinition.SplitHalves is { } halves)
@@ -589,7 +606,8 @@ public sealed partial class Game
 
     private bool SpellsForbidden(PlayerId player) =>
         CombatLockdown() || OpponentsCantCastNow(player) || AttackedALockingOpponent(player) ||
-        State.SpellsForbiddenTurn == State.TurnNumber || State.SpellsForbiddenFor.Contains((player, State.TurnNumber)) || ForbiddenDuringEquippersTurn(player);
+        State.SpellsForbiddenTurn == State.TurnNumber || State.SpellsForbiddenFor.Contains((player, State.TurnNumber)) || ForbiddenDuringEquippersTurn(player)
+        || State.GetPlayer(player).CantCastSpellsUntilNextTurn;
 
     /// <summary>Lands the player may play this turn.</summary>
     private int LandsAllowed(PlayerId playerId) =>
@@ -623,9 +641,24 @@ public sealed partial class Game
         // The spell being cast is counted once its costs are paid, so the spells counted are those cast before it.
         && (reduction.NthOfTurn is not { } nth || State.GetPlayer(caster).SpellsCastThisTurn.Count == nth - 1);
 
-    /// <summary>Cast from exile by paying life equal to its mana value ("rather than pay its mana cost").</summary>
+    /// <summary>
+    /// "You may play lands and cast spells from among cards in your graveyard you've surveilled this turn" (for life): the graveyard
+    /// permissions it gives right now, from a permanent each owner controls.
+    /// </summary>
+    private void SyncSurveilledPermissions()
+    {
+        State.PlayableFromGraveyard.RemoveAll(p => p.FromSurveilled);
+        State.SurveilledIntoGraveyard.RemoveAll(s => s.Turn != State.TurnNumber);
+        foreach (var (id, version, _) in State.SurveilledIntoGraveyard)
+            if (State.GetCard(id) is { Zone: Zone.Graveyard } card && card.Version == version
+                && State.PermanentsControlledBy(card.Owner).Any(c => c.HasTextAbilities && c.Definition.PlaySurveilledForLife))
+                State.PlayableFromGraveyard.Add(new PlayableFromExile(id, version, card.Owner, State.TurnNumber) { PayLife = true, FromSurveilled = true });
+    }
+
+    /// <summary>Cast from exile (or from the graveyard through a permission saying so) by paying life equal to its mana value ("rather than pay its mana cost").</summary>
     private bool PaysLife(Card card) =>
-        card.Zone == Zone.Exile && (State.PlayableFromExile.Any(p => p.Card == card.Id && p.Version == card.Version && p.PayLife)
+        card.Zone == Zone.Graveyard && State.PlayableFromGraveyard.Any(p => p.Card == card.Id && p.Version == card.Version && p.PayLife)
+        || card.Zone == Zone.Exile && (State.PlayableFromExile.Any(p => p.Card == card.Id && p.Version == card.Version && p.PayLife)
                                     || (State.ExiledWithPlayRights.All(r => card.ExiledWith is not { } w || r.Source != w.Source)
                                         && PlaysExiledForLife(card, State.ActivePlayer) is { } lifeHolder
                                         && (lifeHolder.Definition.ExtraRules & Cards.ExtraRules.PlayExiledWithThisOnYourTurnForLife) != 0));
@@ -1040,6 +1073,7 @@ public sealed partial class Game
             foreach (var r in reducer.Abilities.OfType<AbilityCostReduction>())
                 if ((!r.EquipOnly || ability.IsEquip) && (!r.ExhaustOnly || ability.Exhaust) && (!r.PlotOnly || ability.Cost is { Plot: true, FromHand: true }) && Matches(r.Sources with { Controller = ControllerFilter.Any }, source, source.Controller, reducer, player)
                     && (!r.FirstTargetingYourCreatureOnYourTurn || FirstTargetingOwnCreatureApplies(source, ability, player, targets))
+                    && (!r.FirstOfArtifactEachTurn || (source.IsArtifact && State.GetPlayer(player).ArtifactAbilityActivationsThisTurn == 0))
                     && (!r.TargetingSelf || (targets is not null ? targets.Any(t => t.Target.Card == reducer.Id)
                         : ability.Targets.Any(spec => LegalTargets(spec, player, source.Id).Any(t => t.Card == reducer.Id)))))
                 {
@@ -1139,6 +1173,7 @@ public sealed partial class Game
     /// <returns>False if the action was cancelled and nothing happened.</returns>
     private async Task<bool> PerformAsync(PlayerId playerId, PlayerAction action)
     {
+        SyncSurveilledPermissions();
         var player = State.GetPlayer(playerId);
         switch (action)
         {
@@ -1148,12 +1183,13 @@ public sealed partial class Game
                 await NoteExilePlayAsync(State.GetCard(play.Card), playerId);
                 player.LandsPlayedThisTurn++;
                 // A land played from the graveyard uses up that type's permission, unless a permission without that limit covers it.
+                bool surveilledLand = State.PlayableFromGraveyard.Any(p => p.Card == play.Card && p.Version == State.GetCard(play.Card).Version && p.FromSurveilled);
                 if (State.GetCard(play.Card).Zone == Zone.Graveyard && !Has(playerId, Replacements.LandsFromGraveyard) && !PlaysLandsFromGraveyard(playerId)
-                    && !LandTypePlayableFromGraveyard(playerId, State.GetCard(play.Card))) player.GraveyardTypesUsedThisTurn |= CardType.Land;
+                    && !LandTypePlayableFromGraveyard(playerId, State.GetCard(play.Card)) && !surveilledLand) player.GraveyardTypesUsedThisTurn |= CardType.Land;
                 // Played with a once-per-turn permission ("play a land from your graveyard or cast …"), when nothing else lets it be played.
                 var landPermission = State.GetCard(play.Card).Zone == Zone.Graveyard && !Has(playerId, Replacements.LandsFromGraveyard) && !PlaysLandsFromGraveyard(playerId)
                                      && !HadesPermission(playerId) && !Has(playerId, Replacements.PermanentsFromGraveyard)
-                                     && !LandTypePlayableFromGraveyard(playerId, State.GetCard(play.Card))
+                                     && !LandTypePlayableFromGraveyard(playerId, State.GetCard(play.Card)) && !surveilledLand
                     ? OncePerTurnGraveyardPermissions(State.GetCard(play.Card), playerId).FirstOrDefault() : null;
                 if (landPermission is not null) State.GraveyardCastsUsed.Add((landPermission.Id, landPermission.Version, State.TurnNumber));
                 // "Each land played this way enters tapped": when only that kind of permission lets it be played.
@@ -1342,7 +1378,12 @@ public sealed partial class Game
         // The mana cost or an alternative cost (118.9), such as dash or "without paying its mana cost".
         var way = await ChooseCastingWayAsync(player.Id, card, payable.Select(c => c.Way).Distinct().ToList());
         // Cast face down: from here on it's the face-down spell (702.37c, 708.4), known only to its caster.
-        if (way.Kind == CastingWayKind.FaceDown) card.TurnedFaceDown = true;
+        if (way.Kind == CastingWayKind.FaceDown)
+        {
+            card.TurnedFaceDown = true;
+            // Cast with disguise, it's a 2/2 face-down creature spell with ward {2} (702.168a, 708.2a).
+            if (card.PrintedDefinition.Morph is null && card.PrintedDefinition.Disguise is not null) card.FaceDownAs = Card.FaceDownWardCreature;
+        }
         // Cast bestowed: from here on it's an Aura spell with enchant creature (702.103b), so its target is a creature.
         if (way.Kind == CastingWayKind.Bestow) card.Bestowed = true;
         // Additional cost with alternatives: the caster picks one that can be paid.
@@ -1557,9 +1598,18 @@ public sealed partial class Game
             while (most < 100 && CanPayToCast(card, player.Id, choices, Some(most + 1))) most++;
             maxTargets = most;
         }
+        // "Collect evidence X, where X is the total mana value of the permanents this spell targets": no targets whose total is
+        // more than the cards in the graveyard could pay for.
+        Func<Abilities.Target, IReadOnlyList<Abilities.Target>, bool>? evidenceBudget = null;
+        if (NonManaCastingCosts(card, choices).FirstOrDefault(e => e.CollectEvidenceTargetsManaValue) is { } byTargets)
+        {
+            int pool = ExilableFromGraveyard(player, byTargets, cardId).Sum(id => State.GetCard(id).ManaValue);
+            evidenceBudget = (candidate, before) => candidate.IsNone || before.Append(candidate)
+                .Where(t => !t.IsNone && t.Card is not null).Select(t => State.GetCard(t.Card!.Value)).Where(t => t.Zone == Zone.Battlefield).Sum(ManaValueOf) <= pool;
+        }
         _announcedX = x;
         // "X target creatures" with X above the number there are: the spell can't be cast with that X (rule 601.2c).
-        try { targets = HasLegalTargets(ability, player.Id, cardId) ? await ChooseTargetsAsync(player.Id, ability, cardId, card.Name, canCancel: true, affordable, maxTargets) : null; }
+        try { targets = HasLegalTargets(ability, player.Id, cardId) ? await ChooseTargetsAsync(player.Id, ability, cardId, card.Name, canCancel: true, affordable, maxTargets, alsoAllowed: evidenceBudget) : null; }
         finally { _announcedX = -1; }
         if (targets is null) return false;
         // 601.2d: how damage or counters are divided among the targets.
@@ -1573,6 +1623,14 @@ public sealed partial class Game
         int targetingLife = TargetingLifeTax(player.Id, targets);
         if (!CanPayCastingCost(card, player.Id, choices, cost, targetingLife)) return false; // the targets chosen don't allow what was announced
         var nonMana = NonManaCastingCosts(card, choices);
+        // "Collect evidence X, where X is the total mana value of the permanents this spell targets": the targets are chosen by now.
+        if (nonMana.Any(e => e.CollectEvidenceTargetsManaValue))
+        {
+            int total = targets.Where(t => t.Target.Card is not null).Select(t => State.GetCard(t.Target.Card!.Value))
+                .Where(t => t.Zone == Zone.Battlefield).Sum(ManaValueOf);
+            nonMana = nonMana.Select(e => e.CollectEvidenceTargetsManaValue ? e with { CollectEvidenceTargetsManaValue = false, CollectEvidence = total } : e).ToList();
+            if (nonMana.Any(e => !CanPayExtra(player.Id, e, cardId))) return false;
+        }
         // What the additional costs will sacrifice, discard, ...: chosen first, while backing out still changes nothing.
         var extraPicks = new List<ExtraPicks>();
         foreach (var extra in nonMana)
@@ -1823,6 +1881,9 @@ public sealed partial class Game
         card.Kicked = kicked;
         card.CastForetold = choices.Way.Kind == CastingWayKind.Foretold;
         card.Sneaked = choices.Way.Kind == CastingWayKind.Sneak;
+        // "If you cast it any time a sorcery couldn't have been cast": not the caster's main phase with an empty stack (this spell aside).
+        card.CastAtInstantSpeed = !(player.Id == State.ActivePlayer && State.Step.IsMain()
+            && State.Stack.All(item => item is SpellOnStack own && own.Card == card.Id));
         card.CastWithAlternativeCost = choices.Way.Kind == CastingWayKind.Alternative && card.Zone != Zone.Graveyard
             && card.Definition.AlternativeCost?.Cost.Equals(choices.Way.Mana) == true;
         if (choices.Way.Kind == CastingWayKind.LifeOncePerTurn && State.PermanentsControlledBy(player.Id).FirstOrDefault(c => c.HasTextAbilities
@@ -2210,6 +2271,7 @@ public sealed partial class Game
         }
         if (ability.IsEquip) player.EquipsThisTurn++;
         if (State.ActivePlayer == player.Id && targets.Any(t => IsCreatureOf(t.Target, player.Id))) player.OwnCreatureAbilityActivationsThisTurn++;
+        if (source.IsArtifact) player.ArtifactAbilityActivationsThisTurn++;
         (PlayerId Defender, CardId? Planeswalker)? ninjaAttack = null;
         if (ability.Cost.Ninjutsu)
         {
@@ -2417,6 +2479,7 @@ public sealed partial class Game
         if (extra.CollectEvidence > 0 && ExilableFromGraveyard(player, extra, source).Sum(id => State.GetCard(id).ManaValue) < extra.CollectEvidence) return false;
         if (extra.ReturnExiledWithSource is { } exiledFilter && !ExiledWith(State.GetCard(source), exiledFilter).Any()) return false;
         if (extra.ProcessOpponentsExiled && !OpponentsExiledCards(playerId).Any()) return false;
+        if (extra.RevealChosenPlayer && State.GetCard(source).ChosenPlayer is null) return false;
         if (extra.Sacrifice is { } filter && SacrificeCandidates(playerId, filter, source).Count < extra.SacrificeCount) return false;
         if (extra.SacrificeDifferentNames && extra.Sacrifice is { } namedFilter
             && SacrificeCandidates(playerId, namedFilter, source).Select(c => c.Name).Distinct().Count() < extra.SacrificeCount) return false;
@@ -2739,6 +2802,8 @@ public sealed partial class Game
             extra = Foraging(extra, sacrificeFood);
         }
         var player = State.GetPlayer(playerId);
+        if (extra.RevealChosenPlayer && State.GetCard(source).ChosenPlayer is { } revealed)
+            Emit(new ChoiceMade(source, $"chose {State.GetPlayer(revealed).Name}"));
         async Task<IReadOnlyList<CardId>> Choose(ExtraChoice kind)
         {
             var choice = ExtraChoiceFor(playerId, extra, source, kind)!.Value;
@@ -2752,9 +2817,19 @@ public sealed partial class Game
         if (extra.ExileFromGraveyard > 0 || extra.CollectEvidence > 0)
         {
             var exiled = await Choose(ExtraChoice.Exile);
-            foreach (var id in exiled) await MoveCardAsync(id, Zone.Exile);
+            var linkedTo = State.GetCard(source);
+            foreach (var id in exiled)
+            {
+                await MoveCardAsync(id, Zone.Exile);
+                if (extra.ExileLinked && State.GetCard(id).Zone == Zone.Exile)
+                    State.GetCard(id).ExiledWith = (source, linkedTo.Version + (linkedTo.Zone == Zone.Stack ? 1 : 0));
+            }
             _lastExiledForCost.AddRange(exiled);
-            if (extra.CollectEvidence > 0) Emit(new ChoiceMade(source, $"collected evidence {extra.CollectEvidence}"));
+            if (extra.CollectEvidence > 0)
+            {
+                Emit(new ChoiceMade(source, $"collected evidence {extra.CollectEvidence}"));
+                Emit(new EvidenceCollected(playerId, extra.CollectEvidence));
+            }
         }
         if (extra.ProcessOpponentsExiled)
         {
@@ -3065,6 +3140,7 @@ public sealed partial class Game
     private async Task TapForManaAsync(Player player, ManaTap tap)
     {
         var source = State.GetCard(tap.Source);
+        if (source.IsArtifact) player.ArtifactAbilityActivationsThisTurn++; // a mana ability is an activated ability too
         Tap(source);
         Emit(new TappedForMana(player.Id, tap.Source));
         var option = tap.Option < source.ManaOptions.Count ? source.ManaOptions[tap.Option] : null;
@@ -3461,12 +3537,15 @@ public sealed partial class Game
                 if (_enteringSneaked is not null) State.EntersTappedFromStack.Add((card.Id, card.Version));
                 _enteringFewerLoyalty = spell.CompleatedFewer > 0 ? (spell.Card, spell.CompleatedFewer) : null;
                 _enteringCastX = (spell.Card, spell.X);
+                bool castAtInstantSpeed = card.CastAtInstantSpeed; // the move gives it a new object without that history
                 await MoveCardAsync(spell.Card, card.Types.IsPermanent() ? Zone.Battlefield : discard, controller: spell.Controller, attachTo: attachTo,
                     kicked: spell.Kicked && card.Types.IsPermanent(), castFromHand: card.CastFromHand && card.Types.IsPermanent(),
                     wasCast: card.Types.IsPermanent() && !card.Definition.IsToken, timesKicked: spell.KickCount, squadPaid: spell.SquadCount,
                     withCounters: EnteringCounters(card, spell),
                     // It enters with the face up that was up on the stack (rule 712.13).
                     transformed: card.Transformed && card.PrintedDefinition.IsModalDoubleFaced && card.Types.IsPermanent());
+                if (card.Zone == Zone.Battlefield && castAtInstantSpeed && card.HasTextAbilities && card.Definition.SacrificeAtCleanupIfFlashed)
+                    State.SacrificeAtNextCleanup.Add((card.Id, card.Version));
                 _enteringImpended = null;
                 _enteringOffspring = null;
                 _enteringEvoked = null;

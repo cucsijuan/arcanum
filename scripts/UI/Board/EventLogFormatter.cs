@@ -44,6 +44,8 @@ public static class EventLogFormatter
             CompanionRevealed cr => $"{P(cr.Player)} reveals {C(cr.Card)} as their companion.",
             CompanionPutIntoHand ch => $"{P(ch.Player)} pays {{3}} and puts their companion {C(ch.Card)} into their hand.",
             Manifested mf => $"{P(mf.Player)} manifests a card (a face-down 2/2 creature).",
+            Cloaked ck => $"{P(ck.Player)} cloaks a card (a face-down 2/2 creature with ward {{2}}).",
+            Suspected su => su.No ? $"{C(su.Card)} is no longer suspected." : $"{P(su.By)} suspects {C(su.Card)}: it has menace and can't block.",
             ManifestedDread md => $"{P(md.Player)} manifests dread{(md.ToGraveyard.Count > 0 ? $", putting {string.Join(", ", md.ToGraveyard.Select(C))} into their graveyard" : "")}.",
             DoorUnlocked du => $"{P(du.Player)} unlocks {du.DoorName}{(du.Fully ? " (the Room is fully unlocked)" : "")}.",
             DoorLocked dl => $"{P(dl.Player)} locks {dl.DoorName}.",

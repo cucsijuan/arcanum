@@ -173,6 +173,8 @@ public sealed partial class Game
     private sealed class EffectResults
     {
         public List<CardId> Sacrificed { get; } = new();
+        /// <summary>The X of "collect evidence X" paid by this effect.</summary>
+        public int EvidenceX { get; set; }
         public bool YouSacrificed { get; set; }
         /// <summary>A spell was cast by this effect ("if you do, you can't cast additional spells this turn").</summary>
         public bool CastThisWay { get; set; }
@@ -290,6 +292,7 @@ public sealed partial class Game
         SubjectKind.Each when subject.Filter is { } filter =>
             State.Battlefield.Select(State.GetCard).Where(c => Matches(filter, c, c.Controller, ctx.Source, ctx.Controller)
                                                                && (!subject.ControlledByChosenPlayer || ctx.Results.ChosenPlayer == c.Controller)
+                                                               && (!subject.ControlledByTriggeredPlayer || ctx.Trigger?.Player == c.Controller)
                                                                && (!subject.ControlledByTarget || (ctx.TargetAt(subject.Index)?.Player ?? (ctx.ChosenAt(subject.Index)?.Card is { } held ? ControllerOrLastKnown(State.GetCard(held), ctx.ChosenVersionAt(subject.Index)) : (PlayerId?)null)) == c.Controller)
                                                                && (!subject.ExceptTargets || ctx.Targets.All(t => t.Target.Card != c.Id))
                                                                && (!subject.ExceptChosen || !ctx.Results.Chosen.Contains(c.Id))
@@ -330,6 +333,7 @@ public sealed partial class Game
             .Select(i => ctx.TargetAt(i)?.Player).Where(p => p is not null).Select(p => p!.Value).ToList(),
         SubjectKind.Triggered when ctx.Trigger?.Subject is { } c => new[] { State.GetCard(c).Controller },
         SubjectKind.ChosenPlayer when ctx.Results.ChosenPlayer is { } picked => new[] { picked },
+        SubjectKind.ControllersOfDestroyed => State.ApnapOrder().Where(ctx.Results.DestroyedControllers.Contains).ToList(),
         SubjectKind.PlayersDamagedThisWay => State.ApnapOrder().Where(ctx.Results.DamagedPlayers.Contains).ToList(),
         SubjectKind.PlayersWhoDrewThisWay => State.ApnapOrder().Where(ctx.Results.PlayersWhoDrew.Contains).ToList(),
         SubjectKind.ActivePlayer => new[] { State.ActivePlayer },

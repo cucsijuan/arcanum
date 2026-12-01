@@ -625,12 +625,27 @@ Triggers: `dealtNoncombatDamage`, `becomesBlocked`, `youScry`, `combatDamageToYo
 - **Attack restrictions**: static `"cantAttackYou": true`, effects `{ "cantAttackYouThisCombat": "triggeredPlayer" }`,
   `{ "cantAttackPlayerThisTurn": "target" }`, `{ "playerMayPay": quantity, "who": subject, "ifNot": [ … ] }` ("may pay {X}. If they
   don't, …"); card-wide `"cantAttackIfPowerAboveHandSize"`. The keyword `Attacks each combat` can be granted.
+- **Lingering restrictions** (effect `restrict`): `{ "restrict": subject, "goad": true, "cantAttackYou": true, "cantBlockYourCreatures": true }`.
+  When it resolves, each permanent on the battlefield that the subject matches is goaded by you, can't attack you or planeswalkers you
+  control, and/or can't block creatures you control, for as long as it stays on the battlefield. With `"whileCounter": "duty"` (a counter
+  kind) the restrictions last only while it has a counter of that kind.
+- **Goad while the source stays**: `{ "goad": "target", "whileSource": true }`: the goad lasts as long as the source stays on the
+  battlefield, not until your next turn.
+- **Counters and goads** (effect `eachPlayerMayPutCounters`): `{ "eachPlayerMayPutCounters": 1, "goadThem": true, "cantAttackYou": true }`.
+  In APNAP order, each player who controls a creature may choose one of their creatures to put that many +1/+1 counters on. With
+  `"goadThem"`, the creatures that got counters are goaded by you until your next turn. With `"cantAttackYou"`, each other player who put
+  counters can't attack you until your next turn.
 - **Voting** (rule 701.38): `{ "vote": ["option a", "option b"], "secret": true }`, or `"vote": "player"` / `"vote": "creature"` (with
   `"filter"`). After it: condition `{ "moreVotes": 0 }` (strictly more votes than every other option), quantity `{ "votes": 1 }`,
   `"votesReceived"` (for the player being affected), `"opponentsVotedOtherwise"`, subjects `opponentsWhoVotedWithYou` and
   `youAndOpponentsWhoVotedWithYou`, effects `{ "stunVoted": true }` and `{ "votersGiveCreatures": 0 }`. Trigger
   `playersFinishVoting` (it knows every vote). Effect `{ "gainVotersPermanents": 1 }` (after a `vote`): for each vote for option 1,
   the spell's controller chooses a permanent the voter owns (whoever controls it) and gains control of it indefinitely.
+- `"vote": "anotherPlayer"`: like `"vote": "player"`, but each voter votes for a player other than themselves.
+- **Secret choices** (effect `secretlyChoose`): `{ "secretlyChoose": ["option a", "option b"], "who": "opponents" }` (`who` defaults to
+  `"opponents"`). Each player in APNAP order picks an option that the others don't see. Once all have picked, every pick is shown, and the
+  picks count as votes, so conditions `{ "allChose": 0 }` (every voter picked the option with index 0; the first option is 0) and
+  `{ "playerChose": 1 }` (the affected player picked option 1) can read them.
 - `{ "eachPlayer": [ … ], "who": subject, "onlyIf": condition }`: each player does the effects as "you"; with a single `may`, every
   player decides first. `{ "repeat": quantity, "effects": [ … ] }` ("for each …, do this"). `{ "chooseOpponent": true }` then subjects
   `chosenPlayer` / `youAndChosenPlayer`; `{ "choose": filter, "chooser": subject }` then subject `chosen`.
@@ -891,6 +906,16 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - **Prevent N of the damage to you** (card-wide): `"preventDamageToYou": { "sources": filter, "amount": 1 }` ("if a creature would deal
   damage to you, prevent 1 of that damage": `"sources": { "types": ["creature"] }`; the controller defaults to `any`). It applies once to
   each source's damage in each damage event.
+- **Prevention options**: `preventDamage` also takes `"toYourPlaneswalkers": true` ("… and planeswalkers you control"), `"fromOthers": true`
+  (only damage from sources you don't control) and `"immediately": true`. With `"whenPrevented"`, `"immediately"` makes those effects
+  happen right after that damage event, not as a reflexive trigger.
+- **Damage to you goes to one permanent**: `{ "damageToYouGoesTo": "target" }` (the subject's permanent on the battlefield, if any): for the
+  rest of the turn, damage that would be dealt to you or to a permanent you control is dealt to it instead.
+- **Damage doubled to opponents** (card-wide): `"doublesDamageToOpponents": true`: a source deals double damage to an opponent of this
+  permanent's controller, whoever controls the source. `"doublesDamageToOpponentsAndTheirPermanents": true`: the same for permanents those
+  opponents control.
+- **Damage halved to you** (card-wide): `"preventsHalfDamageToYou": true`: if a source would deal damage to you or a permanent you control,
+  prevent half that damage, rounded up.
 - These, the damage doublers and the other prevention effects are ordered by the player being dealt damage (or the damaged permanent's
   controller) when more than one applies (rule 616.1); each applies once (rule 614.5).
 - **Life gain replacements** (`replaces`): `DoubleLifeGain` ("if you would gain life, you gain twice that much life instead"),
@@ -924,6 +949,8 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - **Batching per player**: `"batchedPerPlayer": true` instead of `"batched": true` ("whenever one or more artifact creatures you
   control deal combat damage to a player"): once for each player the simultaneous events are about. `"batched"` alone stays once per
   event ("… to one or more players").
+- **Batching per controller**: `"batchedPerController": true` instead of `"batched": true`: once for each controller of the card that
+  the simultaneous events are about (the trigger's subject).
 - **Conditions**: `{ "spellsCastLastTurn": 2 }` (a player cast that many spells during the previous turn, whoever's turn it was; usable
   as an intervening `"if"`), `{ "dealtDamageThisTurn": 3 }` (the source has dealt that much damage this turn, all of it after prevention
   and replacement, combat or not; counted for the object it is: an ability resolving after its source left counts what that object
@@ -1046,6 +1073,10 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   card, castable free only within the mana value, and `"restStaysExiled": true` leaves the others in exile; quantity `"discoverShortfall"`);
   `{ "discardAnyNumber": true }` (then `{ "discarded": {} }` counts them); `exileTopPlayable` takes `"untilYourNextEndStep": true` and
   `"damagePerStillExiled": 2` (at your next end step, that much damage to each opponent for each of the cards still exiled).
+- `{ "additionalBeginningPhase": true }` (effect): there is an additional beginning phase after the current one, with untap, upkeep and
+  draw steps (rule 500.8). The steps are inserted once the current phase ends.
+- `{ "ownerMayCastWhileExiled": subject }` (effect): for as long as each matching nonland card stays in exile, its owner may cast it, paying
+  its costs as usual. Lands can't be played this way.
 - **Card-wide**: `"readAhead": true` (a Saga's controller chooses its starting chapter as it enters; earlier chapters don't trigger),
   `"chooseOnEnter": "option"` with `"enterOptions": ["Khans", "Dragons"]` and condition `{ "chosenOption": "Khans" }`,
   `"castFromLibraryTop": filter` with `"castFromLibraryTopHaste": true` ("you may cast creature spells with power 4 or greater from the top of
@@ -1655,6 +1686,9 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   scry). The greater mana value wins; a tie runs `else`. An empty library reveals nothing, which any card beats.
   `"repeatProcess": true` in `ifWin` repeats the spell's or ability's effects from the start, so the clash happens again.
   The board shows "X clashes with Y: A vs B — X wins".
+  `"with": "defendingPlayer"` in the clash effect: the clash is against the defending player of the attack that triggered the ability,
+  not an opponent the controller chooses (with no such player, the controller chooses as usual). If that player has lost, there is no
+  clash and the `else` effects run. Trigger `youWinClash` (see the triggers below): each permanent the winner controls triggers.
 - **Manifest**: effect `{ "manifest": N, "who": subject }` (`who` defaults to `"you"`, e.g. `"targetController"`). The top card
   of that library goes onto the battlefield face down as a 2/2 creature. A manifested creature card can be turned face up
   for its mana cost (X = 0) as a special action, besides morph if it has morph. No other card can be turned face up this way.
@@ -1816,6 +1850,7 @@ Numbers in effects can also be these strings:
 - `castFromHandFree` with `"lesserSharingTypeWithTriggered": true`: the spell cast free has a lesser mana value and shares a card
   type with the triggering spell.
 - `youCantCastSpellsThisTurn`: "You can't cast additional spells this turn." (flag)
+- `"youCantCastSpellsUntilYourNextTurn": true`: you can't cast spells until your next turn begins (the restriction ends as your turn starts).
 - `doubleTokensThisTurn`: until end of turn, each time tokens would be created under your control, twice that many are created
   instead (flag).
 - `mayChooseModes`: on a modal ability with `"chooseCount": 2`, "you may choose two": exactly that many modes, or none. With none,
@@ -2214,6 +2249,8 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
   goes to your graveyard. You may cast a spell from the other pile without paying its mana cost; the rest go to your hand.
 - `{ "copyForEachOtherCreatureItCouldTarget": true }`: the player who controls the spell copies it for each other creature they
   control that the spell could target. Each copy targets a different one of those creatures.
+- `"payEach": 2` with `"copyForEachOtherCreatureItCouldTarget"` (same effect object): the effect's controller chooses which of those
+  creatures to copy the spell for, as many as they can pay for, and pays that much mana for each copy.
 - `{ "castExiledFreeThisTurnBottomInstead": subject }`: you may cast the exiled card this turn without paying its mana cost. If it
   would go to a graveyard, it goes to the bottom of its owner's library instead.
 - `{ "returnCopiedCardToGraveyard": true }`: on a token copy of an exiled card: when the token leaves the battlefield, the card it
@@ -2224,6 +2261,9 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
   your control, and attach the Aura to it. `{ "sacrificeAnimated": true }` (an Aura's ability): sacrifice the creature that Aura
   returned, if it is still that card. Root `"aura": { "kind": "graveyardCard", … }` lets an Aura enchant a creature card in a
   graveyard; it stays attached while that card is there.
+- `{ "becomeAuraAnimating": subject }` (an enchantment's ability): the first card matching the subject in a graveyard goes onto the
+  battlefield under your control, and this enchantment becomes an Aura attached to it. If that creature isn't on the battlefield when
+  state-based actions are checked, the enchantment goes to its owner's graveyard.
 - `{ "chooseLandCardName": true }`: choose a land card name; the source remembers it, as for "as this enters, choose".
 - `{ "flipCoinsSkipTurns": 5, "who": subject }`: flip five coins; the subject (default: the target) skips that many of its next turns,
   one for each heads.
@@ -2366,7 +2406,8 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
   `"landsEnterTapped": true`.
 - `proliferate` with `"thenPhaseOutChosen": true`: then the chosen permanents that had counters put on them phase out.
 - `discardAnyNumber` with `"filter"`: only cards matching it can be discarded.
-- `shuffleHandIntoLibrary` with `"withGraveyard": true`: the graveyard goes into the library too.
+- `shuffleHandIntoLibrary` with `"withGraveyard": true`: the graveyard goes into the library too. With `"drawThatMany": true`, then
+  each player draws as many cards as they shuffled from their hand.
 - `surveil` takes a quantity as well as a number (`{ "surveil": quantity }`).
 - `revealUntil` with `"castThisTurn": true`: the cards stay exiled, and you may cast the matching card this turn.
 
@@ -2578,6 +2619,18 @@ Keys that are not listed in the earlier sections of this file.
 - `"cantBeAttackedWhileAttached": true`: a planeswalker that is also an Equipment can't be attacked while it is attached to a creature.
 - `"crewsWithToughness": true`: this creature crews Vehicles with its toughness, not its power. `"crewsAsThoughPowerGreater"` still adds
   to that number.
+- `"surveilExtraCards": 2`: while this permanent is on the battlefield, its controller may look at up to that many more cards each time
+  they surveil (they choose how many, from 0 up). Scry isn't affected.
+- `"playSurveilledForLife": true`: while you control this permanent, cards you own that you surveilled this turn can be played from your
+  graveyard this turn: lands and spells. A spell is cast by paying life equal to its mana value instead of its mana cost.
+- `"sacrificeAtCleanupIfFlashed": true`: a permanent with this, cast at a time a sorcery couldn't have been cast (at instant speed), is
+  sacrificed in the next cleanup step.
+- `"winInsteadOfEmptyLibraryDraw": true`: while this permanent is on the battlefield, its controller wins the game when they would draw
+  from an empty library: each opponent loses, and the draw doesn't happen.
+- `"firstTokensCopyChosenCreatureOnYourTurn": true`: on your turn, the first time tokens would be created under your control that turn,
+  you may choose a creature on the battlefield other than this one. Those tokens are copies of it instead.
+- `"otherSubtypeHaveUnleash": "Dog"`: a creature of that subtype that you control and that enters gets one unleash instance (rule 702.98b)
+  for each other permanent you control with this key.
 
 ### Effects
 - `"copy": subject` with `"for": subject`: each player named by `"for"` creates one token copy of the subject, once each, in turn
@@ -2585,6 +2638,8 @@ Keys that are not listed in the earlier sections of this file.
 - `"copy": "triggered"`: a copy of the triggered permanent. If it has left the battlefield, the copy uses its last known copiable
   values (rule 608.2h).
 - `"gainControlOfSpell": "target"`: you gain control of the target spell. You may choose new targets for it.
+- `"chooseNewTargetsForOthers": true`: for each spell and ability on the stack that has targets, you are asked whether to choose new
+  targets for it. If yes, you choose them.
 - `"counter": "target"` with `"battlefieldInsteadIf": filter`: if the countered spell's card matches the filter (its controller
   part is ignored), that card goes onto the battlefield under the countering spell's controller's control instead of into its
   owner's graveyard. Tokens and spells that are not on the stack are not affected.
@@ -2599,6 +2654,7 @@ Keys that are not listed in the earlier sections of this file.
 - `{ "atNextEndStepAbout": subject, "targets": [ … ], "effects": [ … ], "text": "…" }`: the delayed end-step ability can have its own
   targets.
 - `{ "chooseOpponent": true, "atRandom": true }`: the opponent is chosen at random, not by the player.
+- `{ "chooseOpponent": true, "secret": true }`: the player chooses secretly; the board doesn't show the chosen opponent.
 - `{ "become": subject, "whileYouControlSource": true }`: the effect lasts while you control the source.
 - `{ "opponentsBlockWithOneThisCombat": true }`: each opponent can't block with more than one creature this combat.
 - `"putRandomExiledWithThis": {}` (optional `"tapped": true`): a random card exiled with this permanent goes onto the battlefield,
@@ -2686,6 +2742,13 @@ Keys that are not listed in the earlier sections of this file.
 - `"damageToOpponentsThisTurn"`: the total damage dealt to your opponents this turn.
 - `"energy"`: the controller's energy counters. `"speed"`: the controller's speed.
 - `{ "quantity": …, "offset": n }`: the wrapper's offset is added to the inner quantity's own offset, so both apply.
+- `"targetsTotalPower"`: the total power of the distinct creatures among the legal targets that are still on the battlefield (a negative
+  power counts as 0).
+- `"opponentsBelowHalfStartingLife"`: the number of opponents with less than half their starting life.
+- `"opponentsWhoDrewTwoThisTurn"`: the number of opponents who have drawn at least two cards this turn.
+- `"opponentsWithTwoLandsEnteredThisTurn"`: the number of opponents who have had at least two lands enter the battlefield this turn.
+- `"affectedCardsDrawnThisTurn"`: the number of cards the affected player has drawn this turn. In a damage effect, the affected player is
+  each player dealt that damage.
 
 ### Conditions
 - `"alternativeCostPaid"` (a string): the spell was cast for an alternative cost.
@@ -2694,6 +2757,13 @@ Keys that are not listed in the earlier sections of this file.
 - `"maxSpeed"` (a string): the controller's speed is 4.
 - `{ "cardsInExile": 5 }`: at least that many cards are in exile, counting every player's exile zone together.
 - `{ "playerCombatDamagedBy": "Subtype" }`: some player was dealt combat damage this turn by a source with that subtype.
+- `{ "playersLostAtLeast": 2 }`: at least that many players have lost the game (any players, you included).
+- `"sourceInExile"`: the source is in exile.
+- `"opponentsEndStep"`: it is the end step of an opponent's turn.
+- `"opponentBelowHalfStartingLife"`: an opponent has less than half their starting life.
+- `{ "sameNameAtLeast": 3, "filter": f }`: you control at least that many permanents that match the filter and share a name.
+- `{ "triggeredPlayerHasMore": "life" }`: the player the trigger is about has more of the measure than you. The measures are `"life"`,
+  `"creatures"`, `"lands"` and `"cards"` (in hand).
 
 ### Filters
 - `"targetsYouOrYourPermanent": true`: the target is you or a permanent you control.
@@ -2701,6 +2771,8 @@ Keys that are not listed in the earlier sections of this file.
 - `"maxManaValueControllersGraveyard": true`: mana value at most the number of cards in its controller's graveyard.
 - `"attackedThisCombat": true`: the object attacked in the current combat.
 - `"notOwnedByController": true`: the object's owner is not its controller.
+- `"dealtDamageToYouThisTurn": true`: the object dealt damage this turn to you (the controller of the ability or static ability).
+- `"controlledByChosenPlayer": true`: the object is controlled by the player the source chose.
 
 ### Costs
 - `"exileFromHandCount": 2` with `"exileFromHand": filter`: the cost exiles that many matching cards from your hand. The default is 1.
@@ -2717,6 +2789,10 @@ Keys that are not listed in the earlier sections of this file.
 - `"mayPay"` with `"energyFrom": quantity`: the payment is that many energy counters.
 - `"mayPayX"` with `"energy": true`: X is paid in energy counters, not mana.
 - `{ "abilityCost": { "sources": filter, "amount": N, "exhaustOnly": true } }`: the reduction applies only to exhaust abilities.
+- `{ "abilityCost": { "amount": N, "firstOfArtifactEachTurn": true } }`: the first activated ability of an artifact that you activate each
+  turn costs that much less. Mana abilities count as activations for this too.
+- `"revealChosenPlayer": true` (on an activated ability, next to its `"cost"`): the ability can be activated only while its source has a
+  chosen player, and activating it shows that player's name on the board.
 
 ### Rules flags
 Names for the root's `"rules"` array:
@@ -2741,6 +2817,8 @@ Names for the root's `"rules"` array:
 - `"crewsOrSaddles"`: whenever this creature saddles a Mount or crews a Vehicle. The trigger is about that Mount or Vehicle.
 - `"exiledFromGraveyardOrBattlefield"`: a card is exiled from a graveyard or the battlefield. The trigger is about that card.
 - `"youActivateExhaust"`: whenever you activate an exhaust ability (mana abilities too).
+- `"youWinClash"`: whenever you win a clash (the `clash` effect, see the Blight, evoke, encore, clash section). Each permanent you control
+  triggers, and you are the triggered player.
 
 ### Keywords
 - `Cipher`: a keyword in the card's keyword list. When the spell resolves, you may exile it encoded on a creature you control. That
@@ -2766,3 +2844,5 @@ Names for the root's `"rules"` array:
 
 ### Counter kinds
 - `hit` and `bounty` are counter kinds (`"hit"` and `"bounty"` where the script takes a kind).
+- `duty` is a counter kind (`"duty"` where the script takes a kind). A `restrict` effect with `"whileCounter": "duty"` lasts while the
+  permanent has a duty counter.

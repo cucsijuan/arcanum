@@ -36,6 +36,12 @@ public sealed record AdditionalUpkeepStep : HeroesEffect;
 /// <summary>"You get that many additional upkeep steps after this phase."</summary>
 public sealed record AdditionalUpkeepsAfterPhase(Quantity Count) : HeroesEffect;
 
+/// <summary>"There is an additional beginning phase after this phase" (rule 500.8: its untap, upkeep and draw steps).</summary>
+public sealed record AdditionalBeginningPhase : HeroesEffect;
+
+/// <summary>"For as long as that card remains exiled, its owner may cast it" (paying its costs as usual).</summary>
+public sealed record OwnerMayCastWhileExiled(Subject What) : HeroesEffect;
+
 /// <summary>
 /// "When you lose control of [it] this turn, if it's attached to a creature you control, unattach it": a delayed triggered ability
 /// (rule 603.7) watching that object.
@@ -104,6 +110,9 @@ public sealed record EachDealsDamageEqualToPower(Subject Sources, Subject To) : 
 {
     /// <summary>"Each creature deals damage to itself equal to its power" (<see cref="To"/> is ignored).</summary>
     public bool ToItself { get; init; }
+
+    /// <summary>"Each creature you control deals 1 damage to that creature": this much instead of each one's power.</summary>
+    public int? Amount { get; init; }
 }
 
 /// <summary>"Double [its] power until end of turn" / "triple [its] power and toughness": +X/+0 or +2X/+2Y (rule 701.10d-e).</summary>
@@ -126,6 +135,9 @@ public sealed record CastExiledNow(Subject What, IReadOnlyList<Effect> Else) : H
 
     /// <summary>"… and mana of any type can be spent to cast that spell".</summary>
     public bool AnyMana { get; init; }
+
+    /// <summary>"If that spell would be put into a graveyard, put it on the bottom of its owner's library instead."</summary>
+    public bool BottomInstead { get; init; }
 }
 
 /// <summary>"You may play [the exiled card] this turn[, and mana of any type can be spent to cast it]."</summary>
@@ -179,6 +191,9 @@ public sealed record DamageRandomOpponent(Quantity Amount) : HeroesEffect;
 /// <summary>"You may add X mana of any one color."</summary>
 public sealed record AddManaOfOneColor(Quantity Count, bool Optional) : HeroesEffect
 {
+    /// <summary>"Until end of turn, you don't lose this mana as steps and phases end."</summary>
+    public bool UntilEndOfTurn { get; init; }
+
     /// <summary>"Spend this mana only to cast spells with mana value 4 or greater": the spells it can pay for.</summary>
     public ObjectFilter? OnlyFor { get; init; }
 

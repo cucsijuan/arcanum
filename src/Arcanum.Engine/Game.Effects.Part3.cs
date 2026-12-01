@@ -86,6 +86,15 @@ public sealed partial class Game
                         way = pick < ways.Count ? ways[pick] : null;
                     }
                 }
+                // "You may collect evidence X": X is chosen now, at most the total mana value the graveyard can give.
+                if (way?.Extra is { CollectEvidenceX: true } evidenceX)
+                {
+                    int most = ExilableFromGraveyard(payer, evidenceX, ctx.Source.Id).Sum(id => State.GetCard(id).ManaValue);
+                    int x = await ControllerOf(ctx.Controller).ChooseNumberAsync(ViewFor(ctx.Controller), new NumberRequest("Collect evidence X: choose X", ctx.Source.Id, 0, most));
+                    Require(x >= 0 && x <= most, "Choose an X the graveyard can pay for.");
+                    way = way with { Extra = evidenceX with { CollectEvidenceX = false, CollectEvidence = x } };
+                    ctx.Results.EvidenceX = x;
+                }
                 if (way is not null && (way.Mana is not { } mana || await PayManaAsync(payer, ctx.Source.Id, mana, null)))
                 {
                     if (mp.OncePerTurn) ctx.Source.DoneThisTurn.Add(mp);
@@ -1184,6 +1193,9 @@ public sealed partial class Game
                 foreach (var opponent in State.OpponentsOf(ctx.Controller).ToList())
                     (oc.NoncreatureOnly ? State.NoncreatureSpellsForbiddenFor : State.SpellsForbiddenFor).Add((opponent, State.TurnNumber));
                 break;
+            case YouCantCastSpellsUntilYourNextTurn:
+                State.GetPlayer(ctx.Controller).CantCastSpellsUntilNextTurn = true;
+                break;
             case YouCantCastSpellsThisTurn:
                 State.SpellsForbiddenFor.Add((ctx.Controller, State.TurnNumber));
                 break;
@@ -1211,13 +1223,22 @@ public sealed partial class Game
                     SourceTransforms = ctx.Source.TransformCount,
                 });
                 break;
-            case ChooseCreatureType:
+            case ChooseCreatureType chooseType:
             {
-                var types = CreatureTypeOptions(ctx.Controller);
-                int i = await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller), new OptionRequest($"{ctx.Source.Name}: choose a creature type", ctx.Source.Id, types, OptionKind.CreatureType));
+                var types = chooseType.Options ?? CreatureTypeOptions(ctx.Controller);
+                int i = await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller), new OptionRequest(
+                    $"{ctx.Source.Name}: {(chooseType.Secret ? "secretly " : "")}choose a creature type", ctx.Source.Id, types, chooseType.Options is null ? OptionKind.CreatureType : OptionKind.Other));
                 Require(i >= 0 && i < types.Count, "Choose one of the creature types.");
                 ctx.Source.ChosenType = types[i];
-                Emit(new ChoiceMade(ctx.Source.Id, types[i]));
+                ctx.Source.ChosenTypeSecret = chooseType.Secret;
+                Emit(new ChoiceMade(ctx.Source.Id, chooseType.Secret ? "chose a creature type secretly" : types[i]));
+                break;
+            }
+            case RevealChosenType:
+            {
+                var chosen = ctx.Source.ChosenType ?? ctx.Source.LastKnownInfo?.ChosenType;
+                ctx.Source.ChosenTypeSecret = false;
+                if (chosen is not null) Emit(new ChoiceMade(ctx.Source.Id, $"revealed the chosen creature type: {chosen}"));
                 break;
             }
             case RevealTopPutRandom rr:

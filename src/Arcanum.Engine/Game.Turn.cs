@@ -27,6 +27,9 @@ public sealed partial class Game
     /// <summary>"You get that many additional upkeep steps after this phase": inserted once the current phase ends.</summary>
     private int _upkeepsAfterPhase;
 
+    /// <summary>"There is an additional beginning phase after this phase" (untap, upkeep and draw steps): inserted once the current phase ends.</summary>
+    private int _beginningPhasesAfterPhase;
+
     /// <summary>The player whose turn ran last, whose attacks become "during their last turn".</summary>
     private Core.PlayerId? _previousTurnPlayer;
 
@@ -113,6 +116,12 @@ public sealed partial class Game
                 _turnOrder.InsertRange(_stepIndex + 1, Enumerable.Repeat(Step.Upkeep, _upkeepsAfterPhase));
                 _upkeepsAfterPhase = 0;
             }
+            if (_beginningPhasesAfterPhase > 0 && !_endTurnRequested
+                && (_stepIndex + 1 >= _turnOrder.Count || _turnOrder[_stepIndex + 1].GetPhase() != step.GetPhase()))
+            {
+                for (; _beginningPhasesAfterPhase > 0; _beginningPhasesAfterPhase--)
+                    _turnOrder.InsertRange(_stepIndex + 1, new[] { Step.Untap, Step.Upkeep, Step.Draw });
+            }
             // "There is an additional end step after this step" (rule 500.8).
             if (step == Step.End && _extraEndSteps > 0 && !_endTurnRequested)
             {
@@ -150,6 +159,8 @@ public sealed partial class Game
             State.ActivePlayerControlledBy = latest.Controller;
             Emit(new PlayerControlled(State.ActivePlayer, latest.Controller));
         }
+        State.GetPlayer(State.ActivePlayer).CantCastSpellsUntilNextTurn = false;
+        State.CantAttackUntilProtectedsTurn.RemoveAll(r => r.Protected == State.ActivePlayer);
         // "Until your next turn": those emblems of the player whose turn begins end now.
         foreach (var emblem in State.EmblemsUntilOwnersNextTurn.Where(e => State.GetCard(e).Owner == State.ActivePlayer).ToList())
         {
@@ -166,6 +177,7 @@ public sealed partial class Game
         State.PermanentsSacrificedThisTurn = 0;
         State.CardsPutIntoExileThisTurn = 0;
         State.PermanentsPutIntoGraveyardThisTurn = 0;
+        State.ArtifactsPutIntoGraveyardThisTurn = 0;
         State.BlocksThisTurn.Clear();
         State.CombatsThisTurn = 0;
         State.SpellsCastThisTurnCount = 0;
@@ -188,6 +200,8 @@ public sealed partial class Game
             player.EnteredThisTurn.Clear();
             player.NoncombatDamageTakenLastTurn = player.DamageTakenThisTurn - player.CombatDamageTakenThisTurn;
             player.ScriedOrSurveilledThisTurn = false;
+            player.SurveilledThisTurn = 0;
+            player.InvestigatedThisTurn = 0;
             player.MilledThisTurn = 0;
             player.NextSpellUncounterableThisTurn = false;
             player.NextNoncreatureSpellAffinityThisTurn = 0;
@@ -212,6 +226,7 @@ public sealed partial class Game
             player.CardLeftGraveyardThisTurn = false;
             player.CardsLeftGraveyardThisTurn = 0;
             player.CardsPutIntoGraveyardThisTurn = 0;
+            player.CreatureCardsPutIntoGraveyardThisTurn = 0;
             player.DescendedThisTurn = false;
             player.TimesDescendedThisTurn = 0;
             player.CreaturesExiledThisTurn = 0;
@@ -241,6 +256,7 @@ public sealed partial class Game
             player.AttackersThisTurn = 0;
             player.EquipsThisTurn = 0;
             player.OwnCreatureAbilityActivationsThisTurn = 0;
+            player.ArtifactAbilityActivationsThisTurn = 0;
             player.DrewInDrawStep = false;
             player.GraveyardTypesUsedThisTurn = 0;
         }
@@ -293,6 +309,7 @@ public sealed partial class Game
         _endStepsThisTurn = 0;
         _extraUpkeeps = 0;
         _upkeepsAfterPhase = 0;
+        _beginningPhasesAfterPhase = 0;
         _upkeepsThisTurn = 0;
         _turnOrder = StepExtensions.TurnOrder.ToList();
         _stepIndex = 0;
@@ -373,6 +390,10 @@ public sealed partial class Game
                         RemoveCountersFrom(permanent, Abilities.CounterKind.Stun, 1);
                         continue;
                     }
+                    // "You may choose not to untap this creature during your untap step."
+                    if (permanent.HasTextAbilities && permanent.Definition.MayNotUntap
+                        && !await ControllerOf(State.ActivePlayer).ChooseYesNoAsync(ViewFor(State.ActivePlayer), new YesNoRequest($"Untap {permanent.Name}?", permanent.Id)))
+                        continue;
                     if (permanent.Has(Cards.Keyword.UntapsByRemovingCounter))
                     {
                         // "Remove a +1/+1 counter from it instead. If you do, untap it. (Otherwise, it doesn't untap.)"
@@ -426,6 +447,11 @@ public sealed partial class Game
                 // Normally no player gets priority in the cleanup step (514.3). If state-based actions apply or abilities
                 // trigger during it, they're handled and players get priority; then another cleanup step follows (514.3a).
                 await ModeStepAsync(step);
+                // "… sacrifices it at the beginning of the next cleanup step" (a delayed triggered ability).
+                foreach (var (doomedId, doomedVersion) in State.SacrificeAtNextCleanup.ToList())
+                    if (State.GetCard(doomedId) is { Zone: Zone.Battlefield } doomed && doomed.Version == doomedVersion)
+                        _pendingTriggers.Add(new PendingTrigger(doomedId, SacrificeAtCleanup, doomed.Controller));
+                State.SacrificeAtNextCleanup.Clear();
                 for (int rounds = 0; rounds < 20 && !State.IsGameOver; rounds++)
                 {
                     await CleanupAsync();

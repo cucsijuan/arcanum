@@ -32,7 +32,7 @@ public static partial class CardFactory
     /// </summary>
     private static readonly string[] ScriptedKeywords =
     {
-        "Scry", "Surveil", "Collect evidence", "Earthbend", "Airbend", "Fight", "Mill", "Treasure", "Food", "Investigate",
+        "Scry", "Surveil", "Collect evidence", "Cloak", "Suspect", "Earthbend", "Airbend", "Fight", "Mill", "Treasure", "Food", "Investigate",
         "Raid", "Landfall", "Morbid", "Threshold", "Ferocious", "Hexproof from", "Affinity", "Double", "Formidable", "Alliance", "Crew", "Protection", "Vivid",
         "Amass", "Recruit", "Gift", "Behold", "Landwalk", "Goad",
         "Revolt", "Delirium", "Battalion", "Fateful hour", "Spell mastery", "Addendum", "Regenerate", "Triple", "Populate", "Exert",
@@ -76,7 +76,7 @@ public static partial class CardFactory
     /// <summary>Keywords the engine implements. Grows as keyword support lands.</summary>
     /// <remarks>Includes keywords whose rules this factory derives from rules text (Equip, Enchant).</remarks>
     public static ISet<string> SupportedKeywords { get; } =
-        new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Jump-start", "Jump", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Casualty", "Devoid", "Echo", "Gravestorm", "Bestow", "Station", "Sunburst", "Modular", "Saddle", "Cipher" }).Concat(ScriptedKeywords),
+        new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Jump-start", "Jump", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Disguise", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Casualty", "Devoid", "Echo", "Gravestorm", "Bestow", "Station", "Sunburst", "Modular", "Saddle", "Cipher" }).Concat(ScriptedKeywords),
             StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Why <see cref="Create"/> finds the card unsupported (for tools): each failed requirement, by face.</summary>
@@ -167,6 +167,7 @@ public static partial class CardFactory
                 : KeywordLineNumber(record.OracleText, TeamworkLine()) is int teamwork and > 0 ? new Engine.Abilities.ExtraCost { CrewPower = teamwork, Teamwork = true } : null,
             Morph = KeywordLineCost(record.OracleText, MorphLine()) ?? KeywordLineCost(record.OracleText, MegamorphLine()),
             Megamorph = KeywordLineCost(record.OracleText, MegamorphLine()) is not null,
+            Disguise = KeywordLineCost(record.OracleText, DisguiseLine()),
             Impending = KeywordLineCost(record.OracleText, ImpendingLine()),
             Bestow = KeywordLineCost(record.OracleText, BestowLine()),
             Offspring = KeywordLineCost(record.OracleText, OffspringLine()),
@@ -212,9 +213,7 @@ public static partial class CardFactory
                          & record.Keywords.Aggregate(true, (ok, k) => Note(SupportedKeywords.Contains(k) || IsCycling(k) || IsLabel(record.OracleText.Replace(record.Name, "~"), k), record, $"keyword {k}") && ok)
                          & Note(script is not null || RulesTextIsCovered(record), record, "needs a script")
                          & Note(!MissesItsOwnProtection(record.OracleText, definition), record, "protection missing from the script")
-                         & Note(!MissesItsRenown(record, definition), record, "renown missing from the script")
-                         // A land with morph is cast face down from the hand, which a land card otherwise never is: not supported yet.
-                         & Note(!(definition.Morph is not null && definition.Types.HasFlag(CardType.Land)), record, "morph on a land");
+                         & Note(!MissesItsRenown(record, definition), record, "renown missing from the script");
         return (definition, supported ? CardSupport.Full : CardSupport.Unsupported);
     }
 
@@ -378,7 +377,7 @@ public static partial class CardFactory
             if (EntersTappedLine().IsMatch(line)) continue;
             if (KickerLine().IsMatch(line) || FlashbackLine().IsMatch(line) || WardLine().IsMatch(line) || line == "This spell can't be countered") continue;
             if (CyclingLine().IsMatch(line)) continue;
-            if (line == "Bargain" || MayhemLine().IsMatch(line) || TeamworkLine().IsMatch(line) || UnearthLine().IsMatch(line) || ForetellLine().IsMatch(line) || PlotLine().IsMatch(line) || MorphLine().IsMatch(line) || MegamorphLine().IsMatch(line) || ImpendingLine().IsMatch(line) || OffspringLine().IsMatch(line)) continue;
+            if (line == "Bargain" || MayhemLine().IsMatch(line) || TeamworkLine().IsMatch(line) || UnearthLine().IsMatch(line) || ForetellLine().IsMatch(line) || PlotLine().IsMatch(line) || MorphLine().IsMatch(line) || MegamorphLine().IsMatch(line) || DisguiseLine().IsMatch(line) || ImpendingLine().IsMatch(line) || OffspringLine().IsMatch(line)) continue;
             if (EvokeLine().IsMatch(line) || EvokeExileLine().IsMatch(line) || EncoreLine().IsMatch(line) || MobilizeLine().IsMatch(line) || HarmonizeLine().IsMatch(line)) continue;
             if (FabricateLine().IsMatch(line) || EternalizeLine().IsMatch(line) || EmbalmLine().IsMatch(line) || SuspendLine().IsMatch(line) || DredgeLine().IsMatch(line) || line == "Demonstrate") continue;
             if (CasualtyLine().IsMatch(line) || EchoLine().IsMatch(line) || BestowLine().IsMatch(line) || SaddleLine().IsMatch(line)) continue;
@@ -973,6 +972,9 @@ public static partial class CardFactory
 
     [GeneratedRegex(@"^Megamorph (?<cost>(\{[0-9WUBRGC]+\})+)$")]
     private static partial Regex MegamorphLine();
+
+    [GeneratedRegex(@"^Disguise (?<cost>(\{[0-9WUBRGC/]+\})+)$")]
+    private static partial Regex DisguiseLine();
 
     [GeneratedRegex(@"^Offspring (?<cost>(\{[0-9WUBRGC]+\})+)$")]
     private static partial Regex OffspringLine();

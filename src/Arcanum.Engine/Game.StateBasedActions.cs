@@ -67,6 +67,12 @@ public sealed partial class Game
                 if (!legal && card.Bestowed) bestowedUnattach.Add(card);
                 else if (!legal) toGraveyard.Add(card);
             }
+            else if (card.Animated is { } becameAura && becameAura.AuraVersion == card.Version && card.HasSubtype("Aura"))
+            {
+                // "Enchant creature put onto the battlefield with [this]" on an enchantment that became an Aura (704.5m).
+                if (!(card.AttachedTo == becameAura.Creature && State.GetCard(becameAura.Creature) is { Zone: Zone.Battlefield, IsCreature: true } back && back.Version == becameAura.CreatureVersion))
+                    toGraveyard.Add(card);
+            }
             else if (card.AttachedTo is { } equipped && (State.GetCard(equipped) is not { Zone: Zone.Battlefield, IsCreature: true } eq || ProtectedFrom(eq, card)))
             {
                 unattach.Add(card);

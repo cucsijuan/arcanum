@@ -76,7 +76,8 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("exileTopAsYouChooseCastIfTotalAtMost", out var etac)) return new ExileTopAsYouChooseCastIfTotalAtMost(etac.GetInt32());
         if (e.TryGetProperty("eachExilesUntilNonlandOpponentPicks", out var eeun)) return new EachExilesUntilNonlandOpponentPicks(eeun.GetInt32());
         if (e.TryGetProperty("exiledPilesOpponentChooses", out var epoc)) return new ExiledPilesOpponentChooses(epoc.GetInt32());
-        if (e.TryGetProperty("copyForEachOtherCreatureItCouldTarget", out _)) return new CopyForEachOtherCreatureItCouldTarget();
+        if (e.TryGetProperty("copyForEachOtherCreatureItCouldTarget", out _))
+            return new CopyForEachOtherCreatureItCouldTarget { PayEach = e.TryGetProperty("payEach", out var cpe) ? cpe.GetInt32() : 0 };
         if (e.TryGetProperty("castExiledFreeThisTurnBottomInstead", out var cefb)) return new CastExiledFreeThisTurnBottomInstead(ParseSubject(cefb));
         if (e.TryGetProperty("returnCopiedCardToGraveyard", out _)) return new ReturnCopiedCardToGraveyard();
         if (e.TryGetProperty("whenYouNextCastThisTurn", out var wnc))
@@ -98,6 +99,7 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("controllersSearchBasicPerExiled", out _)) return new ControllersSearchBasicPerExiled();
         if (e.TryGetProperty("revealTopDuel", out var rtd)) return new RevealTopDuel(ParseSubject(rtd));
         if (e.TryGetProperty("animateEnchantedCard", out _)) return new AnimateEnchantedCard();
+        if (e.TryGetProperty("becomeAuraAnimating", out var baa)) return new BecomeAuraAnimatingTarget(ParseSubject(baa));
         if (e.TryGetProperty("sacrificeAnimated", out _)) return new AnimateEnchantedCard(Sacrifice: true);
         // { "whenYourCreatureDealsCombatDamageThisTurn": subject, "effects": [...], "text": "..." }: "triggered" in the effects is that object.
         if (e.TryGetProperty("whenYourCreatureDealsCombatDamageThisTurn", out var wyc))

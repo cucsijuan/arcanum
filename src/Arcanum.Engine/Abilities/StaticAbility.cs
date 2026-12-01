@@ -183,6 +183,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>The affected creatures can't be blocked by creatures matching this ("Juggernauts you control can't be blocked by Walls").</summary>
     public ObjectFilter? GrantsCantBeBlockedBy { get; init; }
 
+    /// <summary>"[Affected] can't block Detectives": attackers matching this it can't block.</summary>
+    public ObjectFilter? GrantsCantBlock { get; init; }
+
     /// <summary>The affected permanent has the creature types of the last creature card exiled with the source, and is still a Shapeshifter.</summary>
     public bool CreatureTypesOfLastExiled { get; init; }
 
