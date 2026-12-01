@@ -1740,9 +1740,10 @@ public partial class CareerScreen : Control
 
     private static string OpponentName(string id) => World.Content.Opponents.FirstOrDefault(o => o.Id == id)?.Name ?? id;
 
-    /// <summary>"fdn-br" → "Foundations (black-red)".</summary>
+    /// <summary>"lcc-blood-rites" → "Blood Rites (Commander deck)" (a real product's name), "fdn-br" → "Foundations (black-red)".</summary>
     private static string DeckTitle(string deck)
     {
+        if (World.OfficialDeckTitle(deck) is { } official) return official;
         var parts = deck.Split('-', 2);
         if (parts.Length != 2 || !World.Sets.ContainsKey(parts[0])) return deck;
         var kind = parts[1].StartsWith("starter-", StringComparison.OrdinalIgnoreCase) ? " Starter Kit" : "";

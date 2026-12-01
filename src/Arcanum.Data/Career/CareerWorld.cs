@@ -16,6 +16,7 @@ public sealed class CareerWorld
     private readonly object _kept = new();
     private readonly Dictionary<string, BoosterGenerator> _generators = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DeckList> _decks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string?> _titles = new(StringComparer.OrdinalIgnoreCase);
 
     public CareerContent Content { get; }
 
@@ -95,6 +96,43 @@ public sealed class CareerWorld
             ? $"{definition.Name} {spec.Name}" : SetName(key);
 
     public string SetName(string set) => Sets.TryGetValue(set, out var s) ? s.Name : set.ToUpperInvariant();
+
+    /// <summary>
+    /// A real product's name from its deck file's header line ("# Blood Rites — the set's preconstructed Commander deck (official
+    /// decklist)." → "Blood Rites (Commander deck)"), or null for a deck that isn't an official list.
+    /// </summary>
+    public string? OfficialDeckTitle(string name)
+    {
+        lock (_kept)
+        {
+            if (_titles.TryGetValue(name, out var known)) return known;
+            return _titles[name] = ParseOfficialTitle(_readDeck(name));
+        }
+    }
+
+    internal static string? ParseOfficialTitle(string? text)
+    {
+        var line = text?.Split('\n', 2)[0].Trim();
+        if (line is null || !line.StartsWith('#') || !line.Contains("official", StringComparison.OrdinalIgnoreCase)) return null;
+        var body = line.TrimStart('#').Trim();
+        var cuts = new[] { body.IndexOf(" — ", StringComparison.Ordinal), body.IndexOf(": ", StringComparison.Ordinal) }.Where(i => i > 0).ToList();
+        if (cuts.Count == 0) return null;
+        var (title, rest) = (body[..cuts.Min()].Trim(), body[cuts.Min()..]);
+        // "Arcane Aerialists: Foundations Starter Deck, a skies deck (…)": the product line follows the colon.
+        if (rest.StartsWith(": ", StringComparison.Ordinal))
+        {
+            var line2 = rest[2..];
+            int end = new[] { line2.IndexOf(','), line2.IndexOf(" (", StringComparison.Ordinal) }.Where(i => i > 0).DefaultIfEmpty(line2.Length).Min();
+            return $"{title} ({line2[..end].Trim()})";
+        }
+        var kind = rest.Contains("Commander deck", StringComparison.OrdinalIgnoreCase) ? "Commander deck"
+            : rest.Contains("Starter Kit", StringComparison.OrdinalIgnoreCase) ? "Starter Kit deck"
+            : rest.Contains("Starter Deck", StringComparison.OrdinalIgnoreCase) ? "Starter Deck"
+            : rest.Contains("theme deck", StringComparison.OrdinalIgnoreCase) ? "theme deck"
+            : rest.Contains("Welcome Deck", StringComparison.OrdinalIgnoreCase) ? "Welcome Deck"
+            : null;
+        return kind is null ? title : $"{title} ({kind})";
+    }
 
     public DeckList Deck(string name)
     {
