@@ -25,6 +25,7 @@ day starts (real day, UTC reset)
   ├─ practice matches (unlimited)  → no cash; small reputation, deck testing; first few per day give a little cash
   ├─ ante matches                  → each player puts a card in the pot, winner takes both
   ├─ store                         → boosters, preconstructed decks, singles; sell cards
+  ├─ CardMart (online singles)     → buy singles of every set, from other sellers (once open)
   ├─ today's event (if any)        → entry fee → prizes, reputation, rank points
   └─ collection / decks            → deck builder limited to owned cards
 ```
@@ -60,6 +61,24 @@ day starts (real day, UTC reset)
   by price, sliding from the cheaper half (level 0) to the dearer half (level 1).
 - **Singles:** buy specific cards at their price (with a markup), sell at a lower price (buy/sell spread so flipping
   doesn't print money).
+- **CardMart (online singles market):** a second website in the computer's browser, as a tab beside the store's
+  website (the tab shows once the market is open). Other players sell single cards there, of every set, at prices
+  from the real-world prices of the cards. It opens on the content's `mart.since` day and only when the module has
+  its printings (`career/mart.json.gz`, see *Content keys*). Nothing is listed before that day, so older careers replay as they were.
+  - **Listings:** each day each printing is listed by chance. A foil copy is counted apart from the non-foil one. The chance
+    is `listed` by rarity, times `eras` by the age of its set (new, mid, old), times `specialFactor` for a special
+    art, times `foilFactor` for the foil copy of a card that also comes non-foil. Basic lands and cards the game
+    doesn't fully support are never listed.
+  - **Price:** a copy's base price is `base` cents plus `perEuro` cents for each euro cent of its real-world price. A
+    foil uses its foil price only for rares, mythics, special and bonus rarities and special arts; otherwise a foil
+    costs the same as the non-foil. The base price is never below `floor` times the most the store's case or a forum
+    listing asks for the card that day.
+  - **Sellers:** 1 to 4 sellers list a printing (weights `sellers`, by era). The cheapest asks the base price plus up to
+    `noise`; the others ask between that and `most` times the base, with the same noise. Each seller has 1 to 4 copies
+    (weights `copies`). Sellers are named from `nicknames`, the store's regulars and its visitors.
+  - **Buying:** a purchase takes one copy from a seller at their price, and the card goes to the collection. A
+    seller's copies are sold out for that day only. Everything is worked out from the career's seed, the day and the
+    printing, so the career service checks a purchase by replaying it, like the rest of the journal.
 - **Card prices:** derived in-game from rarity, set and in-game demand (how often the card shows up in winning decks of
   computer opponents and events), with slow drift. Not real-world prices.
 - **Trades with opponents:** an opponent offers specific cards for specific cards (they want what fits their deck),
@@ -199,6 +218,25 @@ The matchmaking keys are in the module's `career/career.json`. Keys are camel ca
   statistics, with the credit line (`DraftRatingsForPlayers` in `CareerService.cs` switches this off; the computer
   seats always use the statistics). A set without statistics shows no grades.
 
+### Content keys: the market
+
+The market's keys are in the module's `career/career.json`, under `mart` (camel case, as the other content keys). The
+printings and their real-world prices are in `career/mart.json.gz`, which the module's `tools/mart_prices.py` writes
+(see its `docs/set-workflow.md`, *Release*).
+
+| Key | Meaning |
+|---|---|
+| `mart.since` | a date (`YYYY-MM-DD`): the market opens that day; absent: never |
+| `mart.name` | the site's name, on its logo and in the browser (default `CardMart`) |
+| `mart.base`, `perEuro`, `floor` | the base price in cents (200), cents per euro cent of the real-world price (2), and the lowest multiple of the most the store or a forum asks for the card (1.25) |
+| `mart.listed` | the chance a printing is listed on a day, by rarity (`common`, `uncommon`, `rare`, `mythic`, `special`, `bonus`) |
+| `mart.eras` | the multiplier of that chance for each set era: `new`, `mid`, `old` (1, 0.6, 0.3) |
+| `mart.specialFactor`, `foilFactor` | the multiplier for a special art (0.6) and for the foil copy of a card that also comes non-foil (0.3) |
+| `mart.sellers` | weights of 1, 2, 3, 4 sellers, by era |
+| `mart.copies` | weights of 1, 2, 3, 4 copies a seller has |
+| `mart.noise`, `most` | the cheapest seller's markup (up to 5%) and the most the other sellers ask, as a multiple of the base (3) |
+| `mart.nicknames` | seller names besides the store's regulars and visitors |
+
 ## Look
 
 Pixel-art, warm and cozy, on pictures that fill the window (not the menus of the other modes), with a pixel font.
@@ -207,9 +245,23 @@ shows them and the pointer's position; Ctrl+click copies a point).
 
 - **The room (home):** `room.jpg`. The computer opens the store's website, drawn crisp over the dimmed room (an old
   monitor growing from where it stands): daily matches, events, the forum's buy and sell board, the "my log" page (unopened
-  boosters, news), and signing up for a new career. The boxes of cards on the shelf open the decks; the stack on the desk
+  boosters, news), and signing up for a new career. Once the market is open, the browser's second tab is CardMart (see
+  *The market site*). The boxes of cards on the shelf open the decks; the stack on the desk
   opens "my cards", the collection in the desk's collection mode (every owned printing with its copies and price, scenes,
   and right-click to sell on the forum).
+- **The market site:** once the market is open, the computer's browser has a second tab beside the store's website.
+  The browser's tabs each have an icon drawn in code from an SVG: the store's is a little shop with a striped awning
+  on brown, labelled with the store's short name (the part of its name before " & "); the market's is its logo (two
+  arrows round a circle, white and blue on navy). Its search box takes the deck builder's search (names, `t:`, `o:`,
+  `s:`, `r>=rare`, `is:foil`) and searches the day's listings. Under the box, a *Browse:* row has one-click searches
+  (Everything, Rares and mythics, Mythics, Foils, This week's set), so the market can be browsed with a controller. The
+  results show as many cards a page as the screen holds, with the page count. Clicking a card's picture or its button
+  opens its page: the card large, what it is, and each seller with their price, the copies they have left and a *Buy*
+  button. With a controller, the first result's button takes the focus; on a card's page the cheapest *Buy* the player
+  can afford takes it (else *< Back to the results*). Escape or the controller's back button goes back to the results
+  first, and on the results it closes the computer. Testing: `ARCANUM_OPEN=career` with
+  `ARCANUM_CAREER_PAGE=mart` opens the market's results, `mart:<search>` opens a search, and `martcard:<search>` opens
+  the first result's card page.
 - **The store:** `store.jpg`. The booster rack, the preconstructed decks and the counter (selling cards) open paper
   notes over the dimmed picture. The playmats on the shelf above the computer (hotspot `mats`) open a note listing
   each mat with a preview, *Buy*, *Use* or *On the table*, and *No playmat*. Esc goes back home.
@@ -516,8 +568,8 @@ developer runs. That is the career service (built in C5, below).
 - **Profile = seal + journal.** The service keeps the career it checked (journal, the state it gives, the seal). A new
   device or a career that went apart takes that profile (`GET /career/profile`). The cloud files hold the game's
   copy, which is not trusted on its own.
-- **Everything random is derived, not stored.** Booster contents, store stock, opponents and offers come from
-  `hash(profile seed, day, counter)`. The service recomputes them, so a journal can't claim a different booster.
+- **Everything random is derived, not stored.** Booster contents, store stock, opponents, offers and the market's
+  listings come from `hash(profile seed, day, counter)` (the market's from the seed, the day and the printing). The service recomputes them, so a journal can't claim a different booster.
 - **Sync** (`POST /career/sync`): the client sends the actions after the seal it has (its count and hash), with the
   content and game versions, and the versions the career was played with (*Versions of a career*, below). The service
   applies them with the rules and its own clock, and seals every action up to the first that doesn't hold. Actions

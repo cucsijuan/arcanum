@@ -176,6 +176,9 @@ public sealed class CareerState
     public List<string> SinglesBought { get; set; } = new();
     public List<string> ListingsBought { get; set; } = new();
 
+    /// <summary>Copies bought on the online market, as "day number:card:seller index" → copies.</summary>
+    public SortedDictionary<string, int> MartBought { get; set; } = new(StringComparer.Ordinal);
+
     /// <summary>Offers made on forum listings ("day number:index" → how many), and the sellers' counter-offers (cents).</summary>
     public SortedDictionary<string, int> ListingOffers { get; set; } = new(StringComparer.Ordinal);
     public SortedDictionary<string, int> ListingCounters { get; set; } = new(StringComparer.Ordinal);

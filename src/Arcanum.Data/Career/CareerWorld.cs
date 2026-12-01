@@ -20,6 +20,9 @@ public sealed class CareerWorld
 
     public CareerContent Content { get; }
 
+    /// <summary>The printings the online market can list, with their real-world prices (the module's; empty: the market is closed).</summary>
+    public MartCatalog Mart { get; init; } = MartCatalog.Empty;
+
     /// <summary>The season's changes to the calendar and prices (see <see cref="CareerSeason"/>).</summary>
     public CareerSeason Season { get; }
     public CardDatabase Cards { get; }

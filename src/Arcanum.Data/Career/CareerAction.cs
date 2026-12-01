@@ -30,6 +30,7 @@ namespace Arcanum.Data.Career;
 [JsonDerivedType(typeof(CheckSales), "checkSales")]
 [JsonDerivedType(typeof(BuyPlaymat), "buyPlaymat")]
 [JsonDerivedType(typeof(UsePlaymat), "usePlaymat")]
+[JsonDerivedType(typeof(BuyFromMart), "buyMart")]
 public abstract record CareerAction(DateTime Utc);
 
 /// <summary>A new career: its seed and the preconstructed deck chosen to start with.</summary>
@@ -83,6 +84,9 @@ public sealed record SellCard(DateTime Utc, string Card, int Count) : CareerActi
 
 /// <summary>Buys one of today's singles in the store's case (its index).</summary>
 public sealed record BuySingle(DateTime Utc, int Index) : CareerAction(Utc);
+
+/// <summary>Buys one copy from a seller of one of today's listings on the online market (<see cref="CareerMart"/>): the card (<see cref="CardKey"/> text) and the seller's index.</summary>
+public sealed record BuyFromMart(DateTime Utc, string Card, int Seller) : CareerAction(Utc);
 
 /// <summary>Buys one of today's forum listings at its price (or at the seller's counter-offer when there is one).</summary>
 public sealed record BuyListing(DateTime Utc, int Index) : CareerAction(Utc);

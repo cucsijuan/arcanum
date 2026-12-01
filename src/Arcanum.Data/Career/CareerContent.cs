@@ -63,6 +63,9 @@ public sealed record CareerContent
     /// <summary>Single cards: the store's case, the forum's listings and the player's own sale posts.</summary>
     public MarketSpec Market { get; init; } = new();
 
+    /// <summary>The online singles market, the computer's second website (see <see cref="MartSpec"/>).</summary>
+    public MartSpec Mart { get; init; } = new();
+
     /// <summary>Reputation tiers, lowest first: each one opens the regulars of its tier (and the ones below).</summary>
     public IReadOnlyList<TierSpec> Tiers { get; init; } = new[] { new TierSpec("Newcomer", 0) };
 

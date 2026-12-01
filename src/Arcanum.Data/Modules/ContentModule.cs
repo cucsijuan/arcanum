@@ -72,7 +72,7 @@ public sealed record ModuleSources(string UserAgent, CardSource Cards, ImageSour
 public sealed class ContentModule
 {
     /// <summary>Engine API version this build understands; modules declaring a newer one are rejected.</summary>
-    public const int SupportedApiVersion = 26;
+    public const int SupportedApiVersion = 27;
 
     public string Directory { get; }
     public ModuleManifest Manifest { get; }
@@ -331,6 +331,20 @@ public sealed class ContentModule
             return CardData.SearchTags.Parse(input);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or JsonException or InvalidOperationException) { errors?.Add($"{Path.GetFileName(file)}: {e.Message}"); return null; }
+    }
+
+    /// <summary>The online market's printings and prices in career/mart.json.gz, or an empty catalog when the module has none.</summary>
+    public Career.MartCatalog LoadMart(List<string>? errors = null)
+    {
+        var file = Path.Combine(Directory, "career", "mart.json.gz");
+        if (!File.Exists(file)) return Career.MartCatalog.Empty;
+        try
+        {
+            using var input = File.OpenRead(file);
+            return Career.MartCatalog.Parse(input);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or JsonException or InvalidOperationException or KeyNotFoundException)
+        { errors?.Add($"mart.json.gz: {e.Message}"); return Career.MartCatalog.Empty; }
     }
 
     /// <summary>The career settings in career/career.json, or null when the module has no career.</summary>

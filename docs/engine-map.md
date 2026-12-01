@@ -619,6 +619,24 @@ rules run in the client and in the career service (the same library), so they ar
 | The regulars page (*The regulars*: lineup, next change, each regular met with their record and decks) | `scripts/UI/Career/CareerScreen.Regulars.cs` (`RegularsPage`) |
 | Tests: rating, lineup, daily and field rules (`CareerTests.Matchmaking`); the module's `career.json` (optional, `ARCANUM_MODULE_PATH`: keys read, every named deck exists, levels 1 to 5, field weight counts) | `tests/Arcanum.Data.Tests/CareerTests.Matchmaking.cs`, `tests/Arcanum.Data.Tests/ModuleCareerTests.cs` |
 
+## Career market
+
+The online singles market (CardMart), the browser's second site in the career. Product rules are in
+[career-mode.md](career-mode.md), *CardMart*. Listings and prices are pure functions of the career's seed, the day and the
+printing, and the printings come from the module's `career/mart.json.gz`.
+
+| Piece | Where |
+|---|---|
+| Content: `MartSpec` (`since`, `name`, `base`, `perEuro`, `floor`, `listed`, `eras`, `specialFactor`, `foilFactor`, `sellers`, `copies`, `noise`, `most`, `nicknames`), `CareerContent.Mart` | `src/Arcanum.Data/Career/CareerMart.cs`, `src/Arcanum.Data/Career/CareerContent.cs` |
+| Printings: `MartCatalog` (`Parse` of the gzipped file), `MartPrinting`, `MartListing`, `MartSeller`; `ContentModule.LoadMart` reads the file, `CareerWorld.Mart` holds it (the client sets it in `CareerService`, the service in `CareerWorlds`) | `src/Arcanum.Data/Career/CareerMart.cs`, `src/Arcanum.Data/Modules/ContentModule.cs`, `src/Arcanum.Data/Career/CareerWorld.cs`, `scripts/Client/CareerService.cs`, `server/Arcanum.CareerService/CareerWorlds.cs` |
+| Rules: `Open` (from `since`, with a catalog), `Sellable` (fully supported, not a basic land, has a price in that finish), `IsListed`, `Listed`, `Listing` (the sellers, their prices and copies), `BasePrice`, `ElsewhereMost`, `CopiesLeft` | `src/Arcanum.Data/Career/CareerMart.cs` |
+| Buying: `BuyFromMart(Utc, Card, Seller)` (discriminator `buyMart`), rule `Buy` (pays the seller's price, adds the card, counts the copy as bought for the day) | `src/Arcanum.Data/Career/CareerAction.cs`, `src/Arcanum.Data/Career/CareerRules.Mart.cs` |
+| Copies bought, by day, seller and card: `CareerState.MartBought` | `src/Arcanum.Data/Career/CareerState.cs` |
+| Screen: the browser's tabs (`BrowserTabs`), the market's site (search, pages, a card's page with sellers and *Buy*), its logo drawn in code | `scripts/UI/Career/CareerScreen.Mart.cs`; the page is opened in `scripts/UI/Career/CareerScreen.cs` |
+| Test hook: `ARCANUM_CAREER_PAGE=mart`, `mart:<search>`, `martcard:<search>` | `scripts/UI/Career/CareerScreen.cs` (`RunTestHooks`) |
+| Tests | `tests/Arcanum.Data.Tests/CareerTests.Mart.cs` |
+| Printings and real-world prices (module repository): built by `tools/mart_prices.py`, run before each release | module repository: `tools/mart_prices.py`, `career/mart.json.gz` |
+
 ## Career service and online career events
 
 The career rules run in the game and in the career service (`CareerRules.Replay`, through `CareerChecker`). The

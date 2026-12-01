@@ -71,6 +71,7 @@ public static partial class CareerRules
                 CheckSales => new CareerResult(Array.Empty<PoolCard>(), 0),
                 BuyPlaymat buy => Buy(state, buy, world),
                 UsePlaymat use => Use(state, use),
+                BuyFromMart buy => Buy(state, buy, world),
                 _ => throw new CareerRuleException($"Unknown career action {action.GetType().Name}."),
             };
         }

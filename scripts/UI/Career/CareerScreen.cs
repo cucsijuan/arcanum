@@ -217,6 +217,13 @@ public partial class CareerScreen : Control
                                  && CareerRules.EventsOn(World, CareerRules.DayOf(Career.Now)).FirstOrDefault(e => e.Id == online[7..]) is { Online: not null } onlineEvent:
                 EnterOnlineForTest(onlineEvent);
                 return true;
+            case var mart when mart == "mart" || mart.StartsWith("mart:") || mart.StartsWith("martcard:"):
+                // The market's results for a search (mart:<search>), or the first result's page (martcard:<search>).
+                _site = Site.Mart;
+                _martQuery = mart.Contains(':') ? test[(test.IndexOf(':') + 1)..] : "";
+                if (mart.StartsWith("martcard:") && MartSearch(Today).Found is [var first, ..]) _martCard = (first.Printing.Key, first.Foil);
+                OpenWeb(WebPage.Matches, instant: true);
+                return true;
             case var buy when buy.StartsWith("buy:"):
                 var precon = World.Deck(test[4..]);
                 Career.Do(new BuyPrecon(Career.Now, test[4..]));
@@ -346,6 +353,11 @@ public partial class CareerScreen : Control
     private void Back()
     {
         if (_note is not null) CloseNote();
+        else if (_web is not null && _site == Site.Mart && _martCard is not null)
+        {
+            _martCard = null; // a card's page on the market goes back to the results first
+            ShowWebPage();
+        }
         else if (_web is not null) CloseWeb();
         else if (_place == Place.Store) GoTo(Place.Room);
         else App.Instance.GoTo(App.MainMenuScene);
@@ -578,7 +590,10 @@ public partial class CareerScreen : Control
         bar.AddThemeStyleboxOverride("panel", CareerStyle.Box(CareerStyle.TitleBar, null, 0, 0, 6));
         var barRow = new HBoxContainer();
         var url = World.Content.StoreName.ToLowerInvariant().Replace(" & ", "and").Replace(' ', '-').Replace("'", "");
-        var title = CareerStyle.Text($"{World.Content.StoreName}  —  www.{url}.com", 20, Colors.White);
+        bool mart = _site == Site.Mart && Career.HasCareer && CareerMart.Open(World, CareerRules.DayOf(Career.Now));
+        if (!mart) _site = Site.Store;
+        var martName = World.Content.Mart.Name;
+        var title = CareerStyle.Text(mart ? $"{martName}  —  www.{martName.ToLowerInvariant().Replace(' ', '-')}.com" : $"{World.Content.StoreName}  —  www.{url}.com", 20, Colors.White);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         title.ClipText = true;
         title.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
@@ -588,6 +603,12 @@ public partial class CareerScreen : Control
         barRow.AddChild(close);
         bar.AddChild(barRow);
         column.AddChild(bar);
+        if (Career.HasCareer) column.AddChild(BrowserTabs());
+        if (mart)
+        {
+            MartSite(column);
+            return;
+        }
 
         // The page.
         var page = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill };

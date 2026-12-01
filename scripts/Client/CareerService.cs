@@ -132,7 +132,7 @@ public sealed partial class CareerService
     {
         var module = _module!;
         var deckNames = module.DeckNames().ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return new CareerWorld(content, _cards!, module.LoadSets(), name => deckNames.Contains(name) ? module.ReadDeck(name) : null, module.LoadFormats(), season);
+        return new CareerWorld(content, _cards!, module.LoadSets(), name => deckNames.Contains(name) ? module.ReadDeck(name) : null, module.LoadFormats(), season) { Mart = module.LoadMart() };
     }
 
     // ---------------------------------------------------------------- the season and the clock

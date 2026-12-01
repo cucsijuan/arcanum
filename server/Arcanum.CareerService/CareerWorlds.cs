@@ -57,7 +57,7 @@ public sealed class CareerWorlds(IConfiguration configuration, ILogger<CareerWor
             var careerContent = module.LoadCareer() ?? throw new InvalidOperationException($"{content} has no career.");
             var season = File.Exists(seasonFile) ? CareerSeason.Parse(File.ReadAllText(seasonFile)) : module.LoadSeason();
             var deckNames = module.DeckNames().ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var world = new CareerWorld(careerContent, cards, module.LoadSets(), n => deckNames.Contains(n) ? module.ReadDeck(n) : null, module.LoadFormats(), season);
+            var world = new CareerWorld(careerContent, cards, module.LoadSets(), n => deckNames.Contains(n) ? module.ReadDeck(n) : null, module.LoadFormats(), season) { Mart = module.LoadMart() };
             _current = (content, seasonTime, world);
             log.LogInformation("Career world {Content} ready in {Seconds:F1} s ({Cards} cards)", content, (DateTime.UtcNow - started).TotalSeconds, cards.Count);
             return world;
