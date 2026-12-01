@@ -63,7 +63,7 @@ public partial class CareerScreen : Control
     private readonly CardNode _preview = new() { SharpImage = true, ShowsOtherFace = true, MouseFilter = MouseFilterEnum.Ignore, Visible = false, ZIndex = 300 };
 
     // The computer drawn over the dimmed room, the website on its screen, and a note over the store (when one is open).
-    private Control? _monitor, _casing, _web;
+    private Control? _monitor, _casing, _web, _webArea;
     private bool _webFitQueued;
     private int _webFits; // fits worked out since the page was shown or the monitor changed size
     private Control? _note;
@@ -456,7 +456,6 @@ public partial class CareerScreen : Control
         var dim = new ColorRect { Color = new Color(0, 0, 0, 0), AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
         _monitor.AddChild(dim);
         _casing = Casing(out _web);
-        _web.Resized += FitWebWindow;
         _monitor.AddChild(_casing);
         AddChild(_monitor);
         MoveChild(_monitor, _room.GetIndex() + 1);
@@ -573,14 +572,8 @@ public partial class CareerScreen : Control
         foreach (var child in _web.GetChildren()) child.QueueFree();
         var window = new PanelContainer();
         window.AddThemeStyleboxOverride("panel", CareerStyle.Box(CareerStyle.Chrome, CareerStyle.InkDim, 2));
+        window.SetAnchorsPreset(LayoutPreset.FullRect);
         _web.AddChild(window);
-        window.MinimumSizeChanged += () =>
-        {
-            if (_webFitQueued) return;
-            _webFitQueued = true;
-            Callable.From(RefitWebWindow).CallDeferred();
-        };
-        FitWebWindow();
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 0);
         window.AddChild(column);
@@ -604,16 +597,19 @@ public partial class CareerScreen : Control
         bar.AddChild(barRow);
         column.AddChild(bar);
         if (Career.HasCareer) column.AddChild(BrowserTabs());
+        // Below the title bar and the tabs, which keep their size, the page's area: only the page is drawn smaller
+        // when it needs more room than the screen has.
+        _webArea = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true };
+        _webArea.Resized += FitWebWindow;
+        column.AddChild(_webArea);
         if (mart)
         {
-            MartSite(column);
+            MartSite();
             return;
         }
 
         // The page.
-        var page = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        page.AddThemeStyleboxOverride("panel", CareerStyle.Box(CareerStyle.Page, null, 0, 0, 18));
-        column.AddChild(page);
+        var page = WebPageBox(CareerStyle.Page, 18);
         var body = new VBoxContainer();
         body.AddThemeConstantOverride("separation", 12);
         page.AddChild(body);
@@ -659,8 +655,24 @@ public partial class CareerScreen : Control
         }
     }
 
-    /// <summary>Keeps the website inside the monitor's screen: the page fills the screen, and if its content still needs
-    /// more room than the screen has (a long line that can't wrap), the whole page is drawn smaller until it fits.</summary>
+    /// <summary>A website's page in the area under the browser's tabs, refitted whenever what it needs changes.</summary>
+    private PanelContainer WebPageBox(Color background, int margin)
+    {
+        var page = new PanelContainer();
+        page.AddThemeStyleboxOverride("panel", CareerStyle.Box(background, null, 0, 0, margin));
+        _webArea!.AddChild(page);
+        page.MinimumSizeChanged += () =>
+        {
+            if (_webFitQueued) return;
+            _webFitQueued = true;
+            Callable.From(RefitWebWindow).CallDeferred();
+        };
+        FitWebWindow();
+        return page;
+    }
+
+    /// <summary>Keeps the website's page inside the area under the browser's tabs: the page fills it, and if its content
+    /// still needs more room than that (a long line that can't wrap), the page alone is drawn smaller until it fits.</summary>
     private void FitWebWindow()
     {
         _webFits = 0;
@@ -675,18 +687,19 @@ public partial class CareerScreen : Control
     private void RefitWebWindow()
     {
         _webFitQueued = false;
-        if (_web is null || !IsInstanceValid(_web) || WebWindow() is not { } window) return;
+        if (WebWindow() is not { } window) return;
         ScaleWebWindow(_webFits++ < 4 ? 1f : window.Scale.X);
     }
 
     private PanelContainer? WebWindow() =>
-        _web!.GetChildCount() > 0 && _web.GetChild(_web.GetChildCount() - 1) is PanelContainer window && !window.IsQueuedForDeletion() ? window : null;
+        _webArea is { } area && IsInstanceValid(area) && !area.IsQueuedForDeletion() && area.GetChildCount() > 0
+            && area.GetChild(area.GetChildCount() - 1) is PanelContainer page && !page.IsQueuedForDeletion() ? page : null;
 
-    /// <summary>The website's window at the largest scale (up to the one given) at which its page fits.</summary>
+    /// <summary>The website's page at the largest scale (up to the one given) at which it fits its area.</summary>
     private void ScaleWebWindow(float largest)
     {
-        if (_web is null || !IsInstanceValid(_web) || WebWindow() is not { } window) return;
-        var screen = _web.Size;
+        if (WebWindow() is not { } window) return;
+        var screen = _webArea!.Size;
         if (screen.X <= 0 || screen.Y <= 0) return;
         var need = window.GetCombinedMinimumSize();
         float fit = Math.Min(largest, Math.Min(screen.X / Math.Max(1f, need.X), screen.Y / Math.Max(1f, need.Y)));

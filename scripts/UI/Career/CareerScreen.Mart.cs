@@ -60,11 +60,9 @@ public partial class CareerScreen
     }
 
     /// <summary>The market's site in the browser's window.</summary>
-    private void MartSite(VBoxContainer column)
+    private void MartSite()
     {
-        var page = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        page.AddThemeStyleboxOverride("panel", CareerStyle.Box(MartPage, null, 0, 0, 14));
-        column.AddChild(page);
+        var page = WebPageBox(MartPage, 14);
         var body = new VBoxContainer();
         body.AddThemeConstantOverride("separation", 10);
         page.AddChild(body);

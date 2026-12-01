@@ -22,7 +22,7 @@ public partial class MainMenu : Control
     private readonly Label _heading = BoardStyle.MakeLabel("", 22, UiArt.Gold, bold: true);
     private bool _inSubmenu;
     private Control _holder = null!;
-    private const float ItemHeight = 54, ItemGap = 4;
+    private const float ItemHeight = 46, ItemGap = 2;
     private int _selected = -1;
     private Tween? _move;
 
@@ -89,13 +89,18 @@ public partial class MainMenu : Control
         fan.Resized += CenterCircle;
         Callable.From(CenterCircle).CallDeferred();
 
-        var column = new VBoxContainer { AnchorTop = 0.5f, AnchorBottom = 0.5f, OffsetLeft = 140, GrowVertical = GrowDirection.Both };
-        column.AddThemeConstantOverride("separation", 14);
-        var title = BoardStyle.MakeTitle("ARCANUM", 84);
+        // The title, its subtitle and the options: laid out at a fixed size, then drawn as large as fits the screen's
+        // height (see FitColumn), so the whole column shows on any screen and interface scale.
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 16);
+        var header = new VBoxContainer();
+        var title = Tight(BoardStyle.MakeTitle("ARCANUM", 84));
         title.AddThemeConstantOverride("outline_size", 2);
-        column.AddChild(title);
-        column.AddChild(BoardStyle.MakeLabel("A tabletop card game engine", 20, BoardStyle.TextDim));
-        column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 30) });
+        header.AddChild(title);
+        header.AddChild(Tight(BoardStyle.MakeLabel("A tabletop card game engine", 20, BoardStyle.TextDim)));
+        header.AddThemeConstantOverride("separation", 6);
+        column.AddChild(header);
+        column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
 
         // The selector is drawn first, so its glow lies under the text.
         var holder = new Control { CustomMinimumSize = new Vector2(420, 0) };
@@ -117,6 +122,10 @@ public partial class MainMenu : Control
         else ShowItems(null, MainItems());
         OpenOnline = false;
         AddChild(column);
+        _column = column;
+        Resized += QueueFit;
+        column.MinimumSizeChanged += QueueFit;
+        QueueFit();
         CheckForUpdates();
         Callable.From(Welcome).CallDeferred();
         // Start on the first option, and keep the selector on its option whenever the list is laid out again.
@@ -136,6 +145,48 @@ public partial class MainMenu : Control
     }
 
     public override void _ExitTree() => App.Instance.ContentProgress -= OnProgress;
+
+    private Control? _column;
+    private bool _fitQueued;
+
+    private void QueueFit()
+    {
+        if (_fitQueued) return;
+        _fitQueued = true;
+        Callable.From(FitColumn).CallDeferred();
+    }
+
+    /// <summary>
+    /// Places the menu's column: at its own size where the screen is tall enough, else drawn smaller until it fits
+    /// between the top and the status line at the bottom; centred in the height, its left edge a share of the width.
+    /// </summary>
+    private void FitColumn()
+    {
+        _fitQueued = false;
+        if (_column is null || !IsInstanceValid(_column) || Size.X <= 0 || Size.Y <= 0) return;
+        var need = _column.GetCombinedMinimumSize();
+        float room = Size.Y - 2 * Math.Max(48f, Size.Y * 0.06f); // the status and version lines sit in the bottom margin
+        float scale = Math.Clamp(room / Math.Max(1f, need.Y), 0.4f, 1f);
+        _column.Size = need;
+        _column.Scale = new Vector2(scale, scale);
+        _column.Position = new Vector2(Size.X * 0.073f, (Size.Y - need.Y * scale) / 2);
+    }
+
+    /// <summary>
+    /// A control's font with its line trimmed to the letters: the interface's fonts have lines about twice their size
+    /// (room for accents and descenders far beyond these words), which spread the menu's title and options apart. The
+    /// space trimmed is in proportion to the size, so the look is the same at any size and scale.
+    /// </summary>
+    private static T Tight<T>(T control) where T : Control
+    {
+        var font = control.GetThemeFont("font");
+        int size = control.GetThemeFontSize("font_size");
+        var tight = new FontVariation { BaseFont = font };
+        tight.SetSpacing(TextServer.SpacingType.Top, -(int)Math.Max(0, font.GetAscent(size) - size * 0.95f));
+        tight.SetSpacing(TextServer.SpacingType.Bottom, -(int)Math.Max(0, font.GetDescent(size) - size * 0.3f));
+        control.AddThemeFontOverride("font", tight);
+        return control;
+    }
 
     private static bool _welcomed;
 
@@ -248,6 +299,7 @@ public partial class MainMenu : Control
             int index = _items.Count;
             var button = new Button { Text = text, TooltipText = hint, FocusMode = FocusModeEnum.None, Alignment = HorizontalAlignment.Left, CustomMinimumSize = new Vector2(420, ItemHeight) };
             button.AddThemeFontSizeOverride("font_size", 30);
+            Tight(button);
             var empty = new StyleBoxEmpty { ContentMarginLeft = 0 };
             foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "focus" }) button.AddThemeStyleboxOverride(state, empty);
             button.AddThemeColorOverride("font_color", ItemColor);
@@ -261,6 +313,9 @@ public partial class MainMenu : Control
             _items.Add(button);
             _list.AddChild(button);
         }
+        // The real height of an option (its font may need more than ItemHeight), so the column measures what it shows.
+        float itemHeight = _items.Count > 0 ? Math.Max(ItemHeight, _items[0].GetCombinedMinimumSize().Y) : ItemHeight;
+        _holder.CustomMinimumSize = new Vector2(420, longest * itemHeight + (longest - 1) * ItemGap);
         if (!IsInsideTree()) return;
         foreach (var part in new CanvasItem[] { _list, _selector, _heading }) part.Modulate = Colors.Transparent;
         var ease = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
@@ -294,6 +349,30 @@ public partial class MainMenu : Control
             ShowUpdate(content, isGame: false);
     }
 
+    private ScrollContainer? _notesScroll;
+
+    /// <summary>Scrolls a box with the up and down keys or the controller's d-pad and stick, held to keep going.</summary>
+    private sealed partial class ScrollKeys : Node
+    {
+        private readonly Func<ScrollContainer?> _scroll;
+
+        public ScrollKeys() : this(() => null) { }
+
+        public ScrollKeys(Func<ScrollContainer?> scroll) => _scroll = scroll;
+
+        public override void _Process(double delta)
+        {
+            if (_scroll() is not { } scroll || !IsInstanceValid(scroll)) return;
+            float way = Input.GetActionStrength("ui_down") - Input.GetActionStrength("ui_up");
+            if (Math.Abs(way) > 0.2f) scroll.ScrollVertical += (int)Math.Round(way * 700 * delta);
+        }
+
+        public override void _Input(InputEvent e)
+        {
+            if (_scroll() is { } scroll && IsInstanceValid(scroll) && (e.IsAction("ui_up") || e.IsAction("ui_down"))) GetViewport().SetInputAsHandled();
+        }
+    }
+
     /// <summary>The update dialog: what's new, then Update (or the download page when it can't update itself), Later, or Skip.</summary>
     private void ShowUpdate(ReleaseInfo release, bool isGame)
     {
@@ -308,27 +387,36 @@ public partial class MainMenu : Control
         panel.GrowVertical = GrowDirection.Both;
         panel.AddThemeStyleboxOverride("panel", BoardStyle.DialogBox(PanelKind.Modal, BoardStyle.Panel, 12, BoardStyle.PanelBorder, 1, artPadding: 24));
         overlay.AddChild(panel);
+        // Up and down scroll the notes (the answers, in a row, take left and right): a controller has no wheel.
+        overlay.AddChild(new ScrollKeys(() => _notesScroll));
 
+        // On a small screen (a handheld console) the text and the answers are larger; the notes take the height left.
+        float k = Settings.SmallScreen || OS.GetEnvironment("ARCANUM_SMALL_SCREEN") == "1" ? 1.35f : 1f;
+        int Px(float size) => (int)Math.Round(size * k);
         var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 10);
+        box.AddThemeConstantOverride("separation", Px(10));
         panel.AddChild(box);
         string what = isGame ? $"Arcanum {release.Tag}" : $"Content module {release.Tag}";
-        var title = BoardStyle.MakeTitle($"{what} is available", 24);
+        var title = BoardStyle.MakeTitle($"{what} is available", Px(24));
         title.HorizontalAlignment = HorizontalAlignment.Center;
         box.AddChild(title);
-        box.AddChild(BoardStyle.MakeLabel(isGame ? $"You have {Updater.GameVersion}." : $"You have {App.Instance.Module?.Manifest.Version}.", 15, BoardStyle.TextDim));
+        box.AddChild(BoardStyle.MakeLabel(isGame ? $"You have {Updater.GameVersion}." : $"You have {App.Instance.Module?.Manifest.Version}.", Px(15), BoardStyle.TextDim));
         // The career's latest actions are best checked by the career service with the version they were played with.
         var career = App.Instance.Career;
         bool needsCheck = isGame && career.HasCareer && !career.IsChecked && career.CheckStatus.Length > 0;
         if (needsCheck)
-            box.AddChild(BoardStyle.MakeLabel("Your career has actions the career service hasn't checked yet: updating checks them first when it can.", 15, UiArt.Gold));
-        var notes = new RichTextLabel { Text = PlainNotes(release.Notes), FitContent = true, ScrollActive = false, CustomMinimumSize = new Vector2(560, 0) };
-        notes.AddThemeFontSizeOverride("normal_font_size", 14);
+            box.AddChild(BoardStyle.MakeLabel("Your career has actions the career service hasn't checked yet: updating checks them first when it can.", Px(15), UiArt.Gold));
+        float width = Math.Min(Px(580), Size.X * 0.85f);
+        var notes = new RichTextLabel { Text = PlainNotes(release.Notes), FitContent = true, ScrollActive = false, CustomMinimumSize = new Vector2(width - 20, 0) };
+        notes.AddThemeFontSizeOverride("normal_font_size", Px(14));
         notes.AddThemeColorOverride("default_color", BoardStyle.Text);
-        var notesScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(580, 260) };
+        // The rest of the dialog takes about 300 (title, versions, status, answers, margins): the notes get what's left.
+        float notesHeight = Math.Clamp(Size.Y * 0.92f - Px(300), 100, Px(320));
+        var notesScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(width, notesHeight) };
         notesScroll.AddChild(notes);
+        _notesScroll = notesScroll;
         box.AddChild(notesScroll);
-        var status = BoardStyle.MakeLabel("", 15, UiArt.Gold);
+        var status = BoardStyle.MakeLabel("", Px(15), UiArt.Gold);
         status.HorizontalAlignment = HorizontalAlignment.Center;
         box.AddChild(status);
 
@@ -348,7 +436,7 @@ public partial class MainMenu : Control
         Button Answer(string text, bool primary, Action action)
         {
             if (buttons.GetChildCount() > 0) buttons.AddChild(BoardStyle.MakeModalSeparator());
-            var button = BoardStyle.MakeModalButton(text, primary, 18);
+            var button = BoardStyle.MakeModalButton(text, primary, Px(18));
             button.Pressed += action;
             buttons.AddChild(button);
             return button;

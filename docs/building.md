@@ -93,6 +93,7 @@ Environment variables useful while developing and testing:
 | `ARCANUM_CAREER_MATS=<mine>,<theirs>` | Career matches show those playmat ids on the two seats (`none` for no playmat) |
 | `ARCANUM_MODULE_PATH=<dir>` | Use a content module from this folder (it must hold `manifest.json` and `sources.json`); the module zips next to the game are not offered |
 | `ARCANUM_UPDATE_FROM=<version>` | The update check runs as if the game were that version (shows the update dialog; outside an exported build it offers the download page) |
+| `ARCANUM_SMALL_SCREEN=1` | The update dialog on the title screen is drawn as on a small screen (a handheld console: larger text and answers), for testing on a computer |
 | `ARCANUM_OPEN=online` | The main menu opens the online screen at once (exported builds can't be given a scene) |
 | `ARCANUM_OPEN=game` | The main menu opens a game with the module's sample decks at once (devices without a command line, e.g. automatic test runs; `ARCANUM_VS_BOT`, `ARCANUM_AUTOPLAY` and the other quick-start switches apply) |
 | `ARCANUM_OPEN=booster` | The main menu opens a booster of the module's first set (the first with a pack image) over the title screen once the cards are loaded. Normally the pack cuts itself open after a short delay; this one waits for a swipe however long it takes, so its look can be checked with screenshots |
