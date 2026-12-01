@@ -33,7 +33,11 @@ public partial class CareerScreen
             .OrderBy(o => there.Contains(o.Id) ? 0 : 1)
             .ThenByDescending(o => State.Regulars.TryGetValue(o.Id, out var r) ? r.Wins + r.Losses : 0)
             .ThenBy(o => o.Name, StringComparer.Ordinal);
-        foreach (var regular in ordered) RegularBlock(page, regular, there.Contains(regular.Id), regular.Tier <= tier);
+        // The list scrolls inside the page (it is long), so the page keeps the size of the others instead of being shrunk to fit.
+        var list = new VBoxContainer();
+        list.AddThemeConstantOverride("separation", 10);
+        foreach (var regular in ordered) RegularBlock(list, regular, there.Contains(regular.Id), regular.Tier <= tier);
+        page.AddChild(Scrolled(list));
     }
 
     private void RegularBlock(VBoxContainer page, OpponentSpec regular, bool atTheStore, bool reachable)

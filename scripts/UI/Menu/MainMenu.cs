@@ -198,13 +198,17 @@ public partial class MainMenu : Control
         var items = new List<(string, string, Action)>
         {
             ("Play", "Start a game: constructed formats, commander, draft or sealed", () => App.Instance.GoTo(App.PlaySetupScene)),
-            ("Career", "Life as a card player: daily matches, boosters, a collection and the store's regulars", () => App.Instance.GoTo(App.CareerScene)),
+            ("Career", "Life as a card player: daily matches, boosters, a collection and the store's regulars", () =>
+            {
+                App.Instance.Career.NeedsCloudCheck = true; // from the menu: the cloud's career is fetched first
+                App.Instance.GoTo(App.CareerScene);
+            }),
             ("Online", "Host a game or join one", () => ShowItems("Online", OnlineItems())),
             ("Decks", "Build, import and export decks", () => App.Instance.GoTo(App.DeckBuilderScene)),
             ("Settings", "Gameplay, appearance, audio and video", () => App.Instance.GoTo(App.SettingsScene)),
             ("Extras", "Sandbox, card data and about", () => App.Instance.GoTo(App.ExtrasScene)),
         };
-        if (!OS.HasFeature("mobile")) items.Add(("Quit", "Close the game", () => GetTree().Quit()));
+        if (!OS.HasFeature("mobile")) items.Add(("Quit", "Close the game", App.Instance.QuitGame));
         return items;
     }
 

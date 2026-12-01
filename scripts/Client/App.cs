@@ -104,6 +104,7 @@ public partial class App : Node
     public override async void _Ready()
     {
         Instance = this;
+        GetTree().AutoAcceptQuit = false; // closing the window goes through QuitGame (the career's last change reaches the cloud)
         // The console's sockets refuse no-delay on accepted connections (and are then unusable).
         Arcanum.Net.Transport.TcpConnection.UseNoDelay = OS.GetName() != "Switch";
         AddSymbolFallbacks();
@@ -353,4 +354,36 @@ public partial class App : Node
     public FormatRules FormatById(string id) => Formats.FirstOrDefault(f => f.Id == id) ?? Formats[0];
 
     public void GoTo(string scene) => GetTree().ChangeSceneToFile(scene);
+
+    private bool _quitting;
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMCloseRequest) QuitGame();
+    }
+
+    /// <summary>
+    /// Closes the game. A career change not in the cloud yet is sent first (saying so on the screen), so the career
+    /// played on another device next is this one; a cloud that doesn't answer holds the game up half a minute at most.
+    /// </summary>
+    public async void QuitGame()
+    {
+        if (_quitting) return;
+        _quitting = true;
+        if (Career.CloudPending)
+        {
+            var layer = new CanvasLayer { Layer = 128 };
+            layer.AddChild(new ColorRect { Color = new Color(0, 0, 0, 0.75f), AnchorRight = 1, AnchorBottom = 1, MouseFilter = Control.MouseFilterEnum.Stop });
+            var label = new Label
+            {
+                Text = "Saving your career to the cloud…", AnchorRight = 1, AnchorBottom = 1,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            };
+            label.AddThemeFontSizeOverride("font_size", 28);
+            layer.AddChild(label);
+            GetTree().Root.AddChild(layer);
+            await Task.WhenAny(Career.FlushAsync(), Task.Delay(TimeSpan.FromSeconds(30)));
+        }
+        GetTree().Quit();
+    }
 }

@@ -48,6 +48,9 @@ public sealed partial class CareerService
     /// <summary>The career was replaced by the cloud's, or the cloud's state changed (<see cref="CloudStatus"/>).</summary>
     public event Action? CloudChanged;
 
+    /// <summary>What the career is doing with the cloud changed (<see cref="CloudActivity"/>).</summary>
+    public event Action? CloudActivityChanged;
+
     /// <summary>The career's decks: only cards of the collection, no starter decks.</summary>
     public DeckStore Decks { get; } = new(Folder + "/decks", starters: false);
 
@@ -279,15 +282,40 @@ public sealed partial class CareerService
     /// </summary>
     public Func<CareerSave, CareerSave, Task<bool?>>? AskConflict { get; set; }
 
-    private bool _syncing, _syncAgain;
+    /// <summary>What the career is doing with the cloud right now, for the player ("" when nothing).</summary>
+    public string CloudActivity { get; private set; } = "";
+
+    /// <summary>
+    /// The career is to be brought together with the cloud's before it is played: when the game starts, and each time
+    /// the player comes back to it from the menu (another device may have played it meanwhile).
+    /// </summary>
+    public bool NeedsCloudCheck { get; set; } = true;
+
+    /// <summary>A change waits to be sent to the cloud, or the cloud is being reached.</summary>
+    public bool CloudPending => _syncSoonWaiting || _running is { IsCompleted: false };
+
+    private bool _syncAgain, _syncSoonWaiting;
     private int _syncSoon;
+    private Task? _running;
 
     /// <summary>Sends the career to the cloud a few seconds after it changes (changes close together go once).</summary>
     public async void SyncSoon()
     {
         int mine = ++_syncSoon;
+        _syncSoonWaiting = true;
         await Task.Delay(TimeSpan.FromSeconds(4));
-        if (mine == _syncSoon) await SyncAsync();
+        if (mine != _syncSoon) return;
+        _syncSoonWaiting = false;
+        await SyncAsync();
+    }
+
+    /// <summary>Sends what waits to the cloud now (leaving the game), and waits for it.</summary>
+    public Task FlushAsync()
+    {
+        if (!CloudPending) return Task.CompletedTask;
+        ++_syncSoon; // the change waiting goes now
+        _syncSoonWaiting = false;
+        return SyncAsync();
     }
 
     /// <summary>
@@ -295,11 +323,20 @@ public sealed partial class CareerService
     /// as a backup next to the career), and when both went on the player chooses. Without a Discord sign-in (or with
     /// ARCANUM_CAREER_OFFLINE=1) the career stays on this device only.
     /// </summary>
-    public async Task SyncAsync()
+    /// <remarks>While one runs, another call has it go once more and waits for it.</remarks>
+    public Task SyncAsync()
     {
-        if (_syncing) { _syncAgain = true; return; }
-        if (OS.GetEnvironment("ARCANUM_CAREER_OFFLINE") == "1" || World is null) return;
-        _syncing = true;
+        if (_running is { IsCompleted: false })
+        {
+            _syncAgain = true;
+            return _running;
+        }
+        if (OS.GetEnvironment("ARCANUM_CAREER_OFFLINE") == "1" || World is null) return Task.CompletedTask;
+        return _running = RunSyncAsync();
+    }
+
+    private async Task RunSyncAsync()
+    {
         try
         {
             do
@@ -313,11 +350,12 @@ public sealed partial class CareerService
             SetCloud($"Not saved to the cloud: {e.GetBaseException().Message}");
             GD.Print($"Career: cloud sync failed: {e}");
         }
-        finally { _syncing = false; }
+        finally { SetActivity(""); }
     }
 
     private async Task SyncOnce()
     {
+        SetActivity("Checking the cloud…");
         if (await App.Instance.Online.CloudAsync() is not { } cloud)
         {
             SetCloud(Account.HasDiscord ? $"Not saved to the cloud. {App.Instance.Online.InternetStatus}" : "Kept on this computer only: sign in with Discord to keep it in the cloud.");
@@ -341,6 +379,7 @@ public sealed partial class CareerService
             case CloudSync.Same:
                 break;
             case CloudSync.Upload:
+                SetActivity("Saving your career to the cloud…");
                 await cloud.WriteAsync(CloudFile, await Task.Run(local!.Pack));
                 break;
             case CloudSync.Download:
@@ -349,9 +388,11 @@ public sealed partial class CareerService
                     _syncAgain = true;
                     return;
                 }
+                SetActivity("Getting your career from the cloud…");
                 TakeBundle(remote!, local);
                 break;
             case CloudSync.Conflict:
+                SetActivity("");
                 bool? keepMine = AskConflict is { } ask ? await ask(mine!, theirs!) : null;
                 if (keepMine is null)
                 {
@@ -360,6 +401,7 @@ public sealed partial class CareerService
                 }
                 if (keepMine == true)
                 {
+                    SetActivity("Saving your career to the cloud…");
                     Backup(remote!, "cloud");
                     await cloud.WriteAsync(CloudFile, await Task.Run(local!.Pack));
                 }
@@ -375,12 +417,20 @@ public sealed partial class CareerService
                 break;
         }
         SetCloud($"Saved to the cloud ({DateTime.Now:HH:mm}).");
+        SetActivity("");
         // The career service checks what's new; its seal then goes to the cloud too.
         try { if (await CheckOnce()) _syncAgain = true; }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidDataException)
         {
             SetCheck($"Not checked by the career service: {e.GetBaseException().Message}", differs: false);
         }
+    }
+
+    private void SetActivity(string activity)
+    {
+        if (CloudActivity == activity) return;
+        CloudActivity = activity;
+        CloudActivityChanged?.Invoke();
     }
 
     private void SetCloud(string status)

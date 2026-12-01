@@ -300,6 +300,16 @@ shows them and the pointer's position; Ctrl+click copies a point).
     Discord. A file the service doesn't have is copied once from the online services' Player Data Storage, where their
     library runs (PC). Writes go only to the service.
   - Without a Discord sign-in the career stays on the device.
+  - Entering the career (from the main menu, and the first time after the game starts) waits for the cloud before it can
+    be played: the screen says "Getting your career from the cloud…". If the cloud doesn't answer within 45 seconds, the
+    career on this device is played, and a toast says it goes to the cloud when the cloud answers.
+  - A sync that is already running is not started again: the call waits for it, and one more run follows if the career
+    changed meanwhile.
+  - Closing the game (window close or Quit) waits for a pending upload, 30 seconds at most, with "Saving your career to
+    the cloud…" on the screen, so a change made just before closing is sent.
+  - The career screen's top-right tag shows what the cloud is doing: "Checking the cloud…", "Saving your career to the
+    cloud…" or "Getting your career from the cloud…" while it happens, then "Saved to the cloud" for 3 seconds, or "Not
+    saved to the cloud (see the PC)" for 8 seconds. The reason stays on the PC's home page.
 - **File times** (`scripts/Client/FileTimes.cs`): where the file system can't set a file's time (a console's memory
   card), `file-times.json` in the career's folder keeps the time the game meant for it. The time counts only while the
   file keeps the time the file system gave it, so a file written again reads with its own. The season download and the

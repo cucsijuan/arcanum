@@ -57,6 +57,9 @@ public partial class CareerScreen : Control
     private readonly Control _hud = new() { MouseFilter = MouseFilterEnum.Ignore, ZIndex = 50 };
     private readonly Label _back = CareerStyle.Text("", 20, new Color(1f, 0.95f, 0.85f));
     private readonly Label _money = CareerStyle.Text("", 20, new Color(1f, 0.95f, 0.85f));
+    private readonly Label _cloud = CareerStyle.Text("", 18, new Color(1f, 0.95f, 0.85f));
+    private PanelContainer? _cloudTag;
+    private int _cloudShown;
     private readonly CardNode _preview = new() { SharpImage = true, ShowsOtherFace = true, MouseFilter = MouseFilterEnum.Ignore, Visible = false, ZIndex = 300 };
 
     // The computer drawn over the dimmed room, the website on its screen, and a note over the store (when one is open).
@@ -94,6 +97,19 @@ public partial class CareerScreen : Control
             AddChild(BackTag(CareerStyle.Text("Back to the menu", 20, new Color(1f, 0.95f, 0.85f)), () => App.Instance.GoTo(App.MainMenuScene)));
             return;
         }
+        Career.AskConflict = AskCloudConflict;
+        TreeExiting += () => Career.AskConflict = null;
+        if (Career.NeedsCloudCheck)
+        {
+            // Coming from the menu: another device may have played the career meanwhile, so the cloud's is fetched
+            // before anything can be played here.
+            loading.Text = "Getting your career from the cloud…";
+            var sync = Career.SyncAsync();
+            await Task.WhenAny(sync, Task.Delay(TimeSpan.FromSeconds(45)));
+            if (!IsInstanceValid(this)) return;
+            Career.NeedsCloudCheck = !sync.IsCompleted;
+            if (!sync.IsCompleted) MenuKit.Toast(this, "The cloud isn't answering: the career on this computer is played. It goes to the cloud when it answers.");
+        }
         loading.QueueFree();
 
         _room = new ArtScene(Picture("room.jpg"), Hotspot.Load(Kit + "room.json", RoomSpots));
@@ -111,14 +127,15 @@ public partial class CareerScreen : Control
         AddChild(_preview);
         Career.SeasonChanged += Refresh;
         Career.CloudChanged += Refresh;
-        Career.AskConflict = AskCloudConflict;
+        Career.CloudActivityChanged += UpdateCloudTag;
         TreeExiting += () =>
         {
             Career.SeasonChanged -= Refresh;
             Career.CloudChanged -= Refresh;
-            Career.AskConflict = null;
+            Career.CloudActivityChanged -= UpdateCloudTag;
         };
-        _ = Career.SyncAsync();
+        if (!Career.CloudPending) _ = Career.SyncAsync();
+        UpdateCloudTag();
 
         // A daily match left before it ended counts as lost.
         if (Career.HasCareer && State.Pending is { } pending)
@@ -282,6 +299,35 @@ public partial class CareerScreen : Control
         money.OffsetRight = -20;
         money.OffsetTop = 20;
         _hud.AddChild(money);
+        // What the career is doing with the cloud: shown while it saves or fetches, then "Saved" for a moment.
+        _cloudTag = CareerStyle.Tag(_cloud);
+        _cloudTag.SetAnchorsPreset(LayoutPreset.TopRight);
+        _cloudTag.GrowHorizontal = GrowDirection.Begin;
+        _cloudTag.OffsetRight = -20;
+        _cloudTag.OffsetTop = 74;
+        _cloudTag.Visible = false;
+        _hud.AddChild(_cloudTag);
+    }
+
+    private async void UpdateCloudTag()
+    {
+        if (_cloudTag is null) return;
+        int shown = ++_cloudShown;
+        if (Career.CloudActivity.Length > 0)
+        {
+            _cloud.Text = Career.CloudActivity;
+            _cloudTag.Visible = true;
+            return;
+        }
+        if (!_cloudTag.Visible) return; // nothing was going on to report the end of
+        if (Career.CloudStatus.StartsWith("Saved", StringComparison.Ordinal)) _cloud.Text = "Saved to the cloud";
+        else
+        {
+            // Not saved: the reason stays on the PC's home page; here it shows a while longer.
+            _cloud.Text = "Not saved to the cloud (see the PC)";
+        }
+        await ToSignal(GetTree().CreateTimer(_cloud.Text.StartsWith("Saved", StringComparison.Ordinal) ? 3 : 8), SceneTreeTimer.SignalName.Timeout);
+        if (IsInstanceValid(this) && shown == _cloudShown) _cloudTag.Visible = false;
     }
 
     private static PanelContainer BackTag(Label text, Action pressed)
