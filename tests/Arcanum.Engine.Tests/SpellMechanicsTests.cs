@@ -198,6 +198,66 @@ public class SpellMechanicsTests
     }
 
     [Fact]
+    public async Task FlashbackPaidOnlyBySacrificingThreeCreatures()
+    {
+        // "Flashback—Sacrifice three creatures": no mana, three creatures sacrificed; the target is chosen first (601.2c),
+        // so a creature sacrificed for the cost can't be the card that returns.
+        var s = Casting();
+        var raise = Spell("Raise", "{2}{B}{B}", new SpellAbility
+        {
+            Targets = new[] { new TargetSpec(TargetKind.GraveyardCard, ControllerFilter.You, new ObjectFilter(CardType.Creature)) },
+            Effects = new Effect[] { new PutOntoBattlefield(Subject.TargetAt(0)) },
+        }) with
+        {
+            Flashback = ManaCost.Parse("{0}"),
+            FlashbackExtra = new ExtraCost(Sacrifice: new ObjectFilter(CardType.Creature), SacrificeCount: 3),
+        };
+        var giant = s.InHand(P0, Creature("Giant", 6, 6));
+        var spell = s.InHand(P0, raise);
+        var fodder = new[] { s.Add(P0, Creature("Fodder A", 1, 1)), s.Add(P0, Creature("Fodder B", 1, 1)), s.Add(P0, Creature("Fodder C", 1, 1)) };
+        var p0 = P(s, P0);
+        foreach (var id in new[] { giant, spell })
+        {
+            p0.Hand.Remove(id);
+            p0.Graveyard.Add(id);
+            s.Card(id).Zone = Zone.Graveyard;
+        }
+        await s.RunUntilTurn();
+        Assert.Equal(Zone.Battlefield, s.Card(giant).Zone);
+        Assert.All(fodder, id => Assert.Equal(Zone.Graveyard, s.Card(id).Zone));
+        Assert.Equal(Zone.Exile, s.Card(spell).Zone);
+    }
+
+    [Fact]
+    public async Task FlashbackSacrificeCostNeedsEnoughCreatures()
+    {
+        var s = Casting();
+        var spell = s.InHand(P0, Spell("Raise", "{2}{B}{B}", new SpellAbility
+        {
+            Targets = new[] { new TargetSpec(TargetKind.GraveyardCard, ControllerFilter.You, new ObjectFilter(CardType.Creature)) },
+            Effects = new Effect[] { new PutOntoBattlefield(Subject.TargetAt(0)) },
+        }) with
+        {
+            Flashback = ManaCost.Parse("{0}"),
+            FlashbackExtra = new ExtraCost(Sacrifice: new ObjectFilter(CardType.Creature), SacrificeCount: 3),
+        });
+        var giant = s.InHand(P0, Creature("Giant", 6, 6));
+        s.Add(P0, Creature("Fodder A", 1, 1));
+        s.Add(P0, Creature("Fodder B", 1, 1));
+        var p0 = P(s, P0);
+        foreach (var id in new[] { giant, spell })
+        {
+            p0.Hand.Remove(id);
+            p0.Graveyard.Add(id);
+            s.Card(id).Zone = Zone.Graveyard;
+        }
+        await s.RunUntilTurn();
+        Assert.Equal(Zone.Graveyard, s.Card(giant).Zone);
+        Assert.Equal(Zone.Graveyard, s.Card(spell).Zone);
+        Assert.Equal(2, s.Game.State.Battlefield.Count(id => s.Card(id).Definition.Types.HasFlag(CardType.Creature)));
+    }
+
+    [Fact]
     public async Task OptionalTargetsCanBeLeftEmpty()
     {
         var s = Casting();

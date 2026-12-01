@@ -165,6 +165,56 @@ public class BotTests
         Assert.Equal(Zone.Battlefield, game.State.GetCard(small).Zone);
     }
 
+    private static readonly CardDefinition Raise = new()
+    {
+        Name = "Raise", Types = CardType.Sorcery, ManaCost = ManaCost.Parse("{2}{R}{R}"),
+        Spell = new SpellAbility
+        {
+            Targets = new[] { new TargetSpec(TargetKind.GraveyardCard, ControllerFilter.You, new ObjectFilter(CardType.Creature)) },
+            Effects = new Effect[] { new PutOntoBattlefield(Subject.TargetAt(0)) },
+        },
+        Flashback = ManaCost.Parse("{0}"),
+        FlashbackExtra = new ExtraCost(Sacrifice: new ObjectFilter(CardType.Creature), SacrificeCount: 3),
+    };
+
+    /// <summary>
+    /// A bot with a reanimation spell and a creature card in its graveyard: it casts the spell from its hand (a spell that
+    /// targets a graveyard card to return it is no combat trick), and from the graveyard by flashback, sacrificing three
+    /// creatures, only when what returns is worth more than those three.
+    /// </summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public async Task BotReanimatesWhenWorthIt(bool fromGraveyard, bool bigTarget)
+    {
+        var bot = new BotController(Scenario.P0) { AlwaysKeep = true };
+        var passive = new TestController { Act = (_, _) => PassPriority.Instance, Attack = (_, _, _) => Array.Empty<AttackDeclaration>() };
+        var game = new Game(new GameConfig { Seed = 1, StartingPlayer = Scenario.P0 }, new[]
+        {
+            new PlayerSetup("Bot", bot, Decks.Of((GenericCards.Mountain, 20))),
+            new PlayerSetup("Defender", passive, Decks.Of((GenericCards.Forest, 20))),
+        });
+        bot.UseCardRules(id => game.State.Cards.TryGetValue(id, out var c) ? c.Definition : null);
+        if (fromGraveyard) for (int i = 0; i < 3; i++) game.SetupPermanent(Scenario.P0, Scenario.Creature("Cub", 1, 1));
+        else for (int i = 0; i < 4; i++) game.SetupPermanent(Scenario.P0, GenericCards.Mountain);
+        var giant = game.SetupInHand(Scenario.P0, bigTarget ? Scenario.Creature("Giant", 9, 9) : Scenario.Creature("Pup", 1, 1));
+        var raise = game.SetupInHand(Scenario.P0, Raise);
+        var bots = game.State.GetPlayer(Scenario.P0);
+        foreach (var id in fromGraveyard ? new[] { giant, raise } : new[] { giant })
+        {
+            bots.Hand.Remove(id);
+            bots.Graveyard.Add(id);
+            game.State.GetCard(id).Zone = Zone.Graveyard;
+        }
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        game.EventRaised += e => { if (e is TurnBegan { TurnNumber: 2 }) cts.Cancel(); };
+        try { await game.RunAsync(cts.Token); } catch (OperationCanceledException) { }
+
+        Assert.Equal(bigTarget ? Zone.Battlefield : Zone.Graveyard, game.State.GetCard(giant).Zone);
+        if (fromGraveyard) Assert.Equal(bigTarget ? Zone.Exile : Zone.Graveyard, game.State.GetCard(raise).Zone);
+    }
+
     private static readonly CardDefinition Naturalist = Scenario.Creature("Naturalist", 4, 4) with
     {
         ManaCost = ManaCost.Parse("{G}"),

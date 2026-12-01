@@ -507,7 +507,14 @@ public sealed partial class BotController : IPlayerController
                 score = SpellScore(view, spell);
                 _x = null;
                 // Tricks (pump our own creature) are for combat, not the main phase.
-                if (spell.Effects.All(e => !IsHarmful(e)) && spell.Targets.Count > 0) score = 0;
+                // Returning a creature card from a graveyard to the battlefield is no trick.
+                if (spell.Effects.All(e => !IsHarmful(e)) && spell.Targets.Count > 0 && !IsReanimation(spell)) score = 0;
+                // A flashback cast from the graveyard that sacrifices permanents gives up what it sacrifices.
+                if (card.Zone == Zone.Graveyard && rules.FlashbackExtra is { Sacrifice: { } fodder } flashbackExtra && score > 0)
+                {
+                    var given = SacrificeCandidates(view, fodder, cast.Card).OrderBy(KeepValue).Take(flashbackExtra.SacrificeCount).ToList();
+                    score = given.Count < flashbackExtra.SacrificeCount || given.Any(c => c.IsCommander) ? 0 : score - given.Sum(KeepValue);
+                }
                 // An Adventure is worth a little more: the card can still be cast from exile afterwards.
                 if (cast.Adventure && score > 0) score += 1;
                 else if (cast.Adventure && mainPhase && spell.Targets.Count == 0) score = Math.Max(score, 1);
@@ -557,6 +564,11 @@ public sealed partial class BotController : IPlayerController
     /// <summary>A quantity's value with the X being judged.</summary>
     private int Amount(Quantity q) => q.Kind == QuantityKind.X && _x is { } x ? x * q.Multiplier : q.Estimate;
 
+    /// <summary>A spell whose first target is a graveyard card it puts onto the battlefield.</summary>
+    private static bool IsReanimation(AbilityDefinition spell) =>
+        spell.Targets.Count > 0 && spell.Targets[0].Kind == TargetKind.GraveyardCard
+        && spell.Effects.OfType<PutOntoBattlefield>().Any(p => p.What is { Kind: SubjectKind.Target, Index: 0 });
+
     /// <summary>Value of casting a non-permanent spell now: removal against the best target, card draw, face damage.</summary>
     private double SpellScore(GameView view, AbilityDefinition spell)
     {
@@ -585,10 +597,11 @@ public sealed partial class BotController : IPlayerController
             }
             return value;
         }
-        if (spell.Targets[0].Kind == TargetKind.GraveyardCard && spell.Effects.OfType<PutOntoBattlefield>().Any(p => p.What is { Kind: SubjectKind.Target, Index: 0 }))
+        if (IsReanimation(spell))
         {
-            // Reanimation: worth the best creature card in a graveyard, less the life it may cost.
-            var best = view.Players.SelectMany(p => p.Graveyard).Where(c => (c.Types & CardType.Creature) != 0).Select(c => (Value: CreatureValue(c), c.ManaCost)).DefaultIfEmpty().MaxBy(c => c.Value);
+            // Reanimation: worth the best creature card in a graveyard it may target, less the life it may cost.
+            var from = spell.Targets[0].Controller;
+            var best = view.Players.Where(p => from == ControllerFilter.Any || (from == ControllerFilter.You) == (p.Id == _me)).SelectMany(p => p.Graveyard).Where(c => (c.Types & CardType.Creature) != 0).Select(c => (Value: CreatureValue(c), c.ManaCost)).DefaultIfEmpty().MaxBy(c => c.Value);
             double cost = spell.Effects.OfType<LoseLife>().Any(l => l.Who.Kind == SubjectKind.You) ? ManaValue(best.ManaCost) * 0.4 : 0;
             return best.Value - cost;
         }
