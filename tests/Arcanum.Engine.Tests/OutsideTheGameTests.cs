@@ -26,6 +26,51 @@ public class OutsideTheGameTests
         return s;
     }
 
+    /// <summary>"Once during each of your turns, you may play a permanent card you own from outside the game or from your graveyard."</summary>
+    private static readonly CardDefinition Simulator = new()
+    {
+        Name = "Simulation Deck", ManaCost = ManaCost.Parse("{7}"), Types = CardType.Artifact,
+        GraveyardCastOncePerTurn = new GraveyardCastOncePerTurn(
+            new ObjectFilter(CardType.Artifact | CardType.Creature | CardType.Enchantment | CardType.Land | CardType.Planeswalker | CardType.Battle), false, false)
+        { Lands = true, FromOutside = true },
+    };
+
+    [Fact]
+    public async Task PermanentCardsOutsideTheGameCanBeCastOncePerTurn()
+    {
+        var bear = Creature("Spare Bear", 2, 2) with { ManaCost = ManaCost.Parse("{1}") };
+        var s = Wishing(bear, bear);
+        s.Add(P0, Simulator);
+        s.Lands(P0, 2);
+        await s.RunUntilTurn();
+        var cast = s.Game.Log.OfType<CardMoved>().Where(m => m.From == Zone.Outside && m.To == Zone.Stack).ToList();
+        Assert.Single(cast); // once during the turn, though two could be paid for
+        Assert.Single(s.Game.State.GetPlayer(P0).Outside);
+        Assert.Contains(s.Game.State.Battlefield, id => s.Card(id).Name == "Spare Bear");
+    }
+
+    [Fact]
+    public async Task LandsOutsideTheGameCanBePlayedWithThePermission()
+    {
+        var land = new CardDefinition { Name = "Spare Field", Types = CardType.Land };
+        var s = new Scenario(sideboard: new[] { land });
+        s.Attacker.Act = (_, legal) => legal.OfType<PlayLand>().Where(l => s.Card(l.Card).Zone == Zone.Outside).Cast<PlayerAction>().FirstOrDefault() ?? PassPriority.Instance;
+        s.Attacker.Attack = (_, _, _) => Array.Empty<AttackDeclaration>();
+        s.Add(P0, Simulator);
+        await s.RunUntilTurn();
+        Assert.Contains(s.Game.Log, e => e is CardMoved { From: Zone.Outside, To: Zone.Battlefield });
+    }
+
+    [Fact]
+    public async Task NothingOutsideTheGameIsPlayableWithoutThePermission()
+    {
+        var bear = Creature("Spare Bear", 2, 2) with { ManaCost = ManaCost.Parse("{1}") };
+        var s = Wishing(bear);
+        s.Lands(P0, 2);
+        await s.RunUntilTurn();
+        Assert.DoesNotContain(s.Game.Log, e => e is CardMoved { From: Zone.Outside });
+    }
+
     [Fact]
     public void SideboardCardsStartOutsideTheGame()
     {

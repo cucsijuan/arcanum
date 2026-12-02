@@ -90,8 +90,14 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     public IReadOnlyList<Mana.ManaType>? GrantsMana { get; init; }
     public int GrantsManaAmount { get; init; } = 1;
 
+    /// <summary>"The 'legend rule' doesn't apply to permanents you control" (rule 704.5j).</summary>
+    public bool NoLegendRuleForYou { get; init; }
+
     /// <summary>The granted mana ability also sacrifices the permanent as part of its cost ("{T}, Sacrifice this creature: Add …").</summary>
     public bool GrantsManaSacrifice { get; init; }
+
+    /// <summary>With <see cref="GrantsManaOnlyFor"/>: "… or activate an ability of an artifact source" (the restriction covers abilities too).</summary>
+    public bool GrantsManaAbilitiesToo { get; init; }
 
     /// <summary>The granted mana's spending restriction ("Spend this mana only to cast a creature spell").</summary>
     public ObjectFilter? GrantsManaOnlyFor { get; init; }
@@ -162,6 +168,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>"You may activate each of those abilities only once each turn": the abilities <see cref="GrantsExiledCardAbilities"/> grants.</summary>
     public bool GrantsOncePerTurn { get; init; }
 
+    /// <summary>"Has all activated and triggered abilities of the last chosen card" (a card exiled with this, <see cref="State.Card.ChosenLinkedCard"/>).</summary>
+    public bool GrantsChosenLinkedCardAbilities { get; init; }
+
     /// <summary>Keywords the affected permanents lose ("loses flying", layer 6).</summary>
     public IReadOnlyList<Keyword>? LosesKeywords { get; init; }
 
@@ -225,7 +234,11 @@ public sealed record BecomePlotted(Subject What) : Effect;
 public sealed record PlotOnResolution(Subject What) : Effect;
 
 /// <summary>"Until end of turn, if you would put one or more +1/+1 counters on a creature you control, put that many plus one +1/+1 counters on it instead."</summary>
-public sealed record YourCreatureCountersPlusOneThisTurn : Effect;
+public sealed record YourCreatureCountersPlusOneThisTurn : Effect
+{
+    /// <summary>Every kind of counter, on any permanent you control (not only +1/+1 counters on creatures).</summary>
+    public bool AnyKindAnyPermanent { get; init; }
+}
 
 /// <summary>"If a source you control would deal noncombat damage to a permanent or player this turn, it deals that much damage plus X instead."</summary>
 public sealed record NoncombatDamageBonusThisTurn(Quantity Amount) : Effect;

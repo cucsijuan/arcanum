@@ -119,10 +119,11 @@ public sealed partial class Game
         var caster = State.GetPlayer(ctx.Controller);
         // Spell mastery and the like are checked as the spell resolves.
         int casts = rc.MoreCastsIf is { } more && HoldsIn(more, ctx) ? rc.MoreCasts : rc.Casts;
+        if (rc.OncePerTurn && ctx.Source.DoneThisTurn.Contains(rc)) casts = 0; // only once each turn
         foreach (var p in InTurnOrder(rc.Whose, ctx))
         {
             var library = State.GetPlayer(p).Library;
-            var revealed = library.Take(rc.Count).ToList();
+            var revealed = library.Take(rc.CountFrom is { } countFrom ? Math.Max(0, Eval(countFrom, ctx)) : rc.Count).ToList();
             if (revealed.Count == 0) continue;
             var zone = Zone.Library;
             if (rc.ExileRestToBottom)
@@ -132,6 +133,7 @@ public sealed partial class Game
                 EndSimultaneous();
                 zone = Zone.Exile;
             }
+            else if (rc.Look) Look(ctx.Controller, revealed);
             else Emit(new CardsRevealed(p, revealed));
             // Cast while this resolves, from among the revealed cards still in the library (rule 608.2g): timing doesn't matter,
             // everything else about casting does (targets, "can't cast" effects, additional costs).
@@ -149,7 +151,11 @@ public sealed partial class Game
                     ctx.Source.Id, castable.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList(), 0, 1, CardChoicePurpose.ToBattlefield));
                 if (pick.Count == 0) break;
                 Require(pick.Count == 1 && castable.Any(c => c.Id == pick[0]), "Choose one of the revealed cards.");
-                if (await CastNowWithoutPayingAsync(caster, pick[0])) cast++;
+                if (await CastNowWithoutPayingAsync(caster, pick[0]))
+                {
+                    cast++;
+                    if (rc.OncePerTurn) ctx.Source.DoneThisTurn.Add(rc);
+                }
                 else backedOut.Add(pick[0]);
             }
             if (rc.ExileRestToBottom)
@@ -334,6 +340,7 @@ public sealed partial class Game
     {
         QuantityKind.AffectedManaValue => ctx.AffectedCard is { } affected ? ManaValueOf(affected) : 0,
         QuantityKind.AffectedAttacksThisTurn => ctx.AffectedCard?.AttacksThisTurn ?? 0,
+        QuantityKind.AffectedCreatureTypes => ctx.AffectedCard is { } typed ? Math.Min(q.Value, typed.CreatureTypeCount) : 0,
         QuantityKind.FoundPower => FoundStats(ctx)?.Power ?? 0,
         QuantityKind.FoundToughness => FoundStats(ctx)?.Toughness ?? 0,
         _ => throw new NotSupportedException($"Quantity {q.Kind} is not implemented."),

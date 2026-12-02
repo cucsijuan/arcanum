@@ -91,6 +91,9 @@ public sealed record NextCreatureSpell(bool Haste, int Counters) : HeroesEffect
 {
     /// <summary>Only the next creature spell of this creature type ("when you next cast a Bird creature spell this turn"): one additional +1/+1 counter.</summary>
     public string? Type { get; init; }
+
+    /// <summary>"The next creature card you play this turn can be played as though it had flash."</summary>
+    public bool Flash { get; init; }
 }
 
 /// <summary>

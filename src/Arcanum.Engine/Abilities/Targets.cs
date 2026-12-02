@@ -73,12 +73,17 @@ public sealed record TargetSpec(TargetKind Kind, ControllerFilter Controller = C
 
     /// <summary>"Another target player": not the player the trigger is about (the spell's caster).</summary>
     public bool NotTriggeredPlayer { get; init; }
+    /// <summary>Only the player whose turn it is ("target opponent whose turn it is").</summary>
+    public bool ActivePlayerOnly { get; init; }
 
     /// <summary>"Target creature that's attacking that player": attacking the player the trigger is about (not a planeswalker).</summary>
     public bool AttackingTriggeredPlayer { get; init; }
 
     /// <summary>The controller must be the player the creature a trigger is about is attacking ("defending player controls").</summary>
     public bool ControlledByDefendingPlayer { get; init; }
+
+    /// <summary>"Target creature of an opponent's choice": an opponent (one you choose) picks this target, after your own targets.</summary>
+    public bool ChosenByOpponent { get; init; }
 
     /// <summary>
     /// "For each player, choose target [permanent] that player controls": the requirement becomes one for each player who has a legal
@@ -197,6 +202,10 @@ public enum SubjectKind
     Discarded,
     /// <summary>Cards this spell or ability found in a library ("untap that land").</summary>
     Found,
+    /// <summary>The creatures that fought in an earlier fight of this spell or ability ("a creature that fought this way").</summary>
+    FoughtThisWay,
+    /// <summary>"That card": the permanents sacrificed by this ability (its cost or an earlier effect), wherever they are now.</summary>
+    Sacrificed,
     /// <summary>One permanent matching <see cref="Subject.Filter"/>, chosen (not targeted) as the effect happens.</summary>
     ChooseOne,
     /// <summary>The creatures attacking the player (or planeswalker) a trigger is about ("those creatures").</summary>
@@ -216,6 +225,8 @@ public enum SubjectKind
     ExiledThisWay,
     /// <summary>Cards in exile exiled with the source object ("an instant or sorcery card exiled with this Saga", rule 607.2a).</summary>
     ExiledWithSource,
+    /// <summary>The permanents assimilated with the source object that are still the same objects ("the Borg assimilated with this Saga").</summary>
+    AssimilatedWithSource,
     /// <summary>The objects chosen by the last "chooses" of this spell or ability.</summary>
     Chosen,
     /// <summary>"The player to your right": the previous living player in turn order (turn order goes to the left).</summary>
@@ -230,6 +241,8 @@ public enum SubjectKind
     DamagedThisWay,
     /// <summary>The object the effect being applied picked at random.</summary>
     ChosenAtRandom,
+    /// <summary>"A random opponent": one opponent still in the game, picked at random as the effect is applied.</summary>
+    RandomOpponent,
     /// <summary>The players who sacrificed a permanent as this spell or ability resolved ("each player who sacrificed a permanent this way"), in turn order.</summary>
     Sacrificers,
     /// <summary>The players dealt damage by this spell or ability so far ("each player dealt damage this way"), in turn order.</summary>
@@ -264,6 +277,8 @@ public enum SubjectKind
     AttackedByTriggered,
     /// <summary>"Each of its controller's opponents": the opponents of the controller of the trigger's object, as it last existed, in turn order.</summary>
     TriggeredControllerOpponents,
+    /// <summary>"Each of that player's opponents": the opponents of the trigger's player, in turn order.</summary>
+    TriggeredPlayerOpponents,
     /// <summary>"Its owner": the owner of the object the trigger is about.</summary>
     TriggeredOwner,
     /// <summary>"Those spells": the spells this effect cast, still on the stack.</summary>

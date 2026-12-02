@@ -23,6 +23,11 @@ public sealed partial class Game
             .Where(c => q.Filter is null || Matches(q.Filter, c, c.Controller, ctx.Source, ctx.Controller)).SelectMany(c => c.Colors).Distinct().Count(),
         QuantityKind.UnspentMana => State.GetPlayer(ctx.Controller).ManaPool.Total,
         QuantityKind.DiscardedThisTurn => State.GetPlayer(ctx.Controller).CardsDiscardedThisTurn,
+        QuantityKind.PlayersWhoDiscardedThisTurn => State.LivingPlayers.Count(p => p.CardsDiscardedThisTurn > 0),
+        QuantityKind.DilemmasThisTurn => State.GetPlayer(ctx.Controller).DilemmasThisTurn,
+        QuantityKind.CreatureTypesAmongNonBorg => State.PermanentsControlledBy(ctx.Controller)
+            .Where(c => c.IsCreature && !c.HasEveryCreatureType && !c.HasSubtype("Borg"))
+            .SelectMany(c => c.CurrentCreatureTypes).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
         QuantityKind.PlaneswalkerTypesAmongYours => State.PermanentsControlledBy(ctx.Controller).Where(c => c.Is(CardType.Planeswalker))
             .SelectMany(c => c.CurrentSubtypes).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
         QuantityKind.OpponentsWhoDiscardedFewer => State.OpponentsOf(ctx.Controller).Count(o => ctx.Results.Discarded.Select(State.GetCard)

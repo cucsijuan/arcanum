@@ -378,6 +378,12 @@ public sealed partial record CardDefinition
     public ManaCost? Harmonize { get; init; }
 
     /// <summary>
+    /// "Beam me up [cost]": you may cast this card from your graveyard for [cost] if you also return a creature you control to its
+    /// owner's hand; the spell is exiled whenever it leaves the stack.
+    /// </summary>
+    public ManaCost? BeamMeUp { get; init; }
+
+    /// <summary>
     /// Dredge N (rule 702.52a): "If you would draw a card, you may mill N cards instead. If you do, return this card from your graveyard to your
     /// hand." Only with at least N cards in the library (702.52b).
     /// </summary>
@@ -409,6 +415,15 @@ public sealed partial record CardDefinition
     /// <summary>"If one or more counters would be put on a [filter] you control, twice that many of each of those kinds of counters are put on it instead."</summary>
     public Abilities.ObjectFilter? DoublesCountersOnYour { get; init; }
 
+    /// <summary>
+    /// "If you would put one or more [charge] counters on [an artifact] you control, put twice that many … instead": only counters its
+    /// controller puts, on their permanents matching this filter (of <see cref="DoublesCountersYouPutKind"/> only, when set).
+    /// </summary>
+    public Abilities.ObjectFilter? DoublesCountersYouPutOnYour { get; init; }
+
+    /// <summary>The one kind of counter <see cref="DoublesCountersYouPutOnYour"/> doubles (null: every kind).</summary>
+    public CounterKind? DoublesCountersYouPutKind { get; init; }
+
     /// <summary>"Damage can't be prevented" (a static ability of the permanent).</summary>
     public bool DamageCantBePrevented { get; init; }
 
@@ -426,6 +441,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"Instant and sorcery spells you control have lifelink."</summary>
     public bool YourInstantSorcerySpellsHaveLifelink { get; init; }
+
+    /// <summary>"[Matching] spells you control have lifelink" ("Lesson spells you control have lifelink").</summary>
+    public Abilities.ObjectFilter? YourSpellsHaveLifelink { get; init; }
 
     /// <summary>"If you controlled a Faerie as you cast this spell": checked as it is cast, read with the "asCastConditionHeld" condition.</summary>
     public Abilities.Condition? AsCastCondition { get; init; }
@@ -686,6 +704,9 @@ public sealed partial record CardDefinition
     /// <summary>"This creature saddles Mounts and crews Vehicles using its toughness rather than its power."</summary>
     public bool CrewsWithToughness { get; init; }
 
+    /// <summary>"[This creature] stations Spacecraft and crews Vehicles as though its power were tripled."</summary>
+    public bool CrewsAndStationsTripled { get; init; }
+
     /// <summary>"Except he's a 4/4": the copy's power and toughness (rule 707.9b).</summary>
     public int? EntersAsCopyPower { get; init; }
     public int? EntersAsCopyToughness { get; init; }
@@ -944,6 +965,12 @@ public sealed partial record CardDefinition
     /// <summary>"If a player drawing a card causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."</summary>
     public bool DrawTriggersTwice { get; init; }
 
+    /// <summary>"If you gaining life causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."</summary>
+    public bool LifeGainTriggersTwice { get; init; }
+
+    /// <summary>"If an opponent would mill one or more cards, they mill twice that many cards instead."</summary>
+    public bool OpponentsMillTwice { get; init; }
+
     /// <summary>"If one or more tokens would be created under your control, those tokens plus a Mutagen token are created instead."</summary>
     public bool ExtraMutagenWithTokens { get; init; }
 
@@ -965,6 +992,15 @@ public sealed partial record CardDefinition
     /// <summary>Each instant and sorcery card in your graveyard has flashback; the flashback cost is its mana cost.</summary>
     public bool GraveyardInstantsAndSorceriesHaveFlashback { get; init; }
 
+    /// <summary>"During your main phase, each card in your graveyard has beam me up" for its mana cost; this permanent can't be the one returned.</summary>
+    public bool GraveyardBeamMeUpInMainPhase { get; init; }
+
+    /// <summary>
+    /// "During your turn, each Lesson card in your graveyard has flashback {1}": cards in its controller's graveyard matching a filter have
+    /// flashback, its cost the given one or (null) the card's mana cost.
+    /// </summary>
+    public IReadOnlyList<GraveyardFlashbackGrant> GraveyardFlashbackGrants { get; init; } = Array.Empty<GraveyardFlashbackGrant>();
+
     /// <summary>Spells can't be countered.</summary>
     public bool SpellsCantBeCountered { get; init; }
 
@@ -974,8 +1010,20 @@ public sealed partial record CardDefinition
     /// <summary>Untap all permanents you control during each other player's untap step.</summary>
     public bool UntapDuringOthersUntapSteps { get; init; }
 
+    /// <summary>"Untap all artifacts you control during each other player's untap step."</summary>
+    public bool UntapArtifactsDuringOthersUntapSteps { get; init; }
+
+    /// <summary>"Players can't activate planeswalkers' loyalty abilities."</summary>
+    public bool NoPlaneswalkerLoyaltyAbilities { get; init; }
+
+    /// <summary>"Untap this artifact during each other player's untap step": this permanent only.</summary>
+    public bool UntapSelfDuringOthersUntapSteps { get; init; }
+
     /// <summary>Your opponents can't cast spells during your turn.</summary>
     public bool OpponentsCantCastDuringYourTurn { get; init; }
+
+    /// <summary>"Your opponents can't cast spells from anywhere other than their hands."</summary>
+    public bool OpponentsCastOnlyFromHand { get; init; }
 
     /// <summary>"Each opponent who attacked you or a planeswalker you control this turn can't cast spells."</summary>
     public bool OpponentsWhoAttackedYouCantCast { get; init; }
@@ -1044,6 +1092,30 @@ public sealed partial record CardDefinition
     public bool ExtraTriggersFromArtifactOrCreatureEntering { get; init; }
     /// <summary>"If turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."</summary>
     public bool ExtraTriggersFromTurningFaceUp { get; init; }
+
+    /// <summary>"If a creature you control would enter while you control an attacking creature, instead it enters tapped and attacking."</summary>
+    public bool CreaturesEnterAttackingWhileAttacking { get; init; }
+
+    /// <summary>"If another creature you control with a +1/+1 counter on it would be destroyed, instead remove all +1/+1 counters from it and all damage already dealt to it is healed."</summary>
+    public bool OtherCreaturesWithCountersSurviveDestruction { get; init; }
+
+    /// <summary>"Permanents can't phase in."</summary>
+    public bool PermanentsCantPhaseIn { get; init; }
+
+    /// <summary>Entering as a copy: "except it isn't legendary".</summary>
+    public bool EntersAsCopyNotLegendary { get; init; }
+
+    /// <summary>"Except it has 'This creature's power and toughness are each equal to [quantity]'" (a characteristic-defining ability of the copy).</summary>
+    public Quantity? EntersAsCopyPowerToughnessFrom { get; init; }
+
+    /// <summary>"Except … she's legendary in addition to her other types."</summary>
+    public bool EntersAsCopyLegendary { get; init; }
+
+    /// <summary>Entering as a copy: "it enters with additional counters on it equal to the same number and kinds of counters the copied permanent has on it".</summary>
+    public bool EntersAsCopyWithItsCounters { get; init; }
+
+    /// <summary>The kind of counter <see cref="PlusOneCountersPlusOneOn"/> adds one more of (+1/+1 by default; "charge counters").</summary>
+    public Abilities.CounterKind? CountersPlusOneKind { get; init; }
 
     /// <summary>Only while this option was chosen as it entered ("• Mardu — If a creature attacking causes …").</summary>
     public string? ExtraTriggersFromAttackingOption { get; init; }
@@ -1201,6 +1273,12 @@ public sealed partial record CardDefinition
     /// <summary>"Can't be the target of [spells or abilities from sources matching this]" (e.g. nongreen sources): matched against the source.</summary>
     public ObjectFilter? CantBeTargetedBy { get; init; }
 
+    /// <summary>"Can't be the target of abilities from [artifact] sources your opponents control": <see cref="CantBeTargetedBy"/> stops only abilities whose source an opponent controls.</summary>
+    public bool CantBeTargetedByOnlyOpponentsAbilities { get; init; }
+
+    /// <summary>"You may cast this card from exile" (its owner, while it's exiled face up).</summary>
+    public bool CastFromExileItself { get; init; }
+
     /// <summary>"If [condition], this spell can't be countered" (spell mastery): checked whenever something tries to counter it.</summary>
     public Condition? CantBeCounteredIf { get; init; }
 
@@ -1352,6 +1430,9 @@ public sealed partial record CardDefinition
     /// <summary>"Artifacts your opponents control enter tapped."</summary>
     public bool OpponentsArtifactsEnterTapped { get; init; }
 
+    /// <summary>"Nonbasic lands enter tapped" (every player's, while this is on the battlefield).</summary>
+    public bool NonbasicLandsEnterTapped { get; init; }
+
     /// <summary>"Cards in graveyards can't be the targets of spells or abilities."</summary>
     public bool GraveyardCardsCantBeTargeted { get; init; }
 
@@ -1408,6 +1489,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"If you would lose unspent mana, that mana becomes colorless instead."</summary>
     public bool UnspentManaBecomesColorless { get; init; }
+
+    /// <summary>"If you would lose unspent mana, that mana becomes red instead."</summary>
+    public bool UnspentManaBecomesRed { get; init; }
 
     /// <summary>"Skip your draw step."</summary>
     public bool SkipYourDrawStep { get; init; }
@@ -1490,4 +1574,14 @@ public sealed record GraveyardCastOncePerTurn(Abilities.ObjectFilter Filter, boo
 
     /// <summary>Only while this holds for the permanent ("8+ | Once during each of your turns, …" on a Spacecraft).</summary>
     public Abilities.Condition? While { get; init; }
+
+    /// <summary>"If you cast a spell this way, that [permanent] enters with a finality counter on it."</summary>
+    public bool Finality { get; init; }
+
+    /// <summary>"… a permanent card you own from outside the game or from your graveyard": cards outside the game qualify too (rule 400.11b).</summary>
+    public bool FromOutside { get; init; }
 }
+
+/// <summary>Flashback a permanent gives cards in its controller's graveyard: those matching <paramref name="Filter"/>, for <paramref name="Cost"/>
+/// (null: the card's mana cost), only during that player's turn when <paramref name="YourTurnOnly"/>.</summary>
+public sealed record GraveyardFlashbackGrant(ObjectFilter Filter, ManaCost? Cost, bool YourTurnOnly);

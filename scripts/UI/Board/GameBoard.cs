@@ -1655,6 +1655,14 @@ public partial class GameBoard : Control
                             => (c.Card, $"Prepared: {x.Name} {x.ManaCost} ({view.FindCard(on)?.Name})"),
                         CastSpell c when view.FindCard(c.Card) is { Zone: Arcanum.Engine.State.Zone.Exile } x => (c.Card, $"Cast {x.Name} (exile)"),
                         PlayLand l when view.FindCard(l.Card) is { Zone: Arcanum.Engine.State.Zone.Exile } x => (l.Card, $"Play {(l.Back ? x.OtherFace?.Name : x.Name)} (exile)"),
+                        // Cards outside the game (the sideboard) a permission lets the player play.
+                        CastSpell c when view.FindCard(c.Card) is { Zone: Arcanum.Engine.State.Zone.Outside } o => (c.Card, $"Cast {o.Name} (outside the game)"),
+                        PlayLand l when view.FindCard(l.Card) is { Zone: Arcanum.Engine.State.Zone.Outside } o => (l.Card, $"Play {o.Name} (outside the game)"),
+                        // Cards in another player's hand a permission lets this player play.
+                        CastSpell c when view.FindCard(c.Card) is { Zone: Arcanum.Engine.State.Zone.Hand } h && h.Owner != decision.Player
+                            => (c.Card, $"Cast {h.Name} ({view.Players.FirstOrDefault(pl => pl.Id == h.Owner)?.Name ?? "opponent"}'s hand)"),
+                        PlayLand l when view.FindCard(l.Card) is { Zone: Arcanum.Engine.State.Zone.Hand } h && h.Owner != decision.Player
+                            => (l.Card, $"Play {h.Name} ({view.Players.FirstOrDefault(pl => pl.Id == h.Owner)?.Name ?? "opponent"}'s hand)"),
                         ActivateAbility a when view.FindCard(a.Source) is { Zone: Arcanum.Engine.State.Zone.Graveyard } g
                             => (a.Source, $"{g.Name}: {Shorten(a.Index < g.AbilityTexts.Count ? g.AbilityTexts[a.Index] : "activate")}"),
                         ActivateAbility a when view.FindCard(a.Source) is { Zone: Arcanum.Engine.State.Zone.Exile } x
@@ -2754,6 +2762,13 @@ public partial class GameBoard : Control
                 break;
             case Foraged fg:
                 _announcer.Enqueue(new($"{PlayerName(fg.Player)} forages", null, 1.2));
+                break;
+            // Earthbending and airbending have their own lines (the land that becomes a creature, the card exiled).
+            case Bent { Kind: Arcanum.Engine.State.Bending.Water } wb:
+                _announcer.Enqueue(new($"{PlayerName(wb.Player)} waterbends", null, 1.2));
+                break;
+            case Bent { Kind: Arcanum.Engine.State.Bending.Fire } fb:
+                _announcer.Enqueue(new($"{PlayerName(fb.Player)} firebends: red mana until end of combat", null, 1.2));
                 break;
             case CompanionRevealed cr:
                 _announcer.Enqueue(new($"{PlayerName(cr.Player)} reveals their companion: {ev.Name(cr.Card)}", ViewOf(ev, cr.Card), 2.0));

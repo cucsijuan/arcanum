@@ -274,6 +274,8 @@ public sealed partial class Game
             if (await ChooseCopyAsync(card, newController, transformed) is { } copied) _pendingCopies[(id, card.Version)] = copied;
             if (_pendingCopyCounters.Remove((id, card.Version), out int copyCounters))
                 withCounters = (withCounters ?? Array.Empty<(Abilities.CounterKind, int)>()).Append((Abilities.CounterKind.PlusOnePlusOne, copyCounters)).ToList();
+            if (_pendingCopyCounterKinds.Remove((id, card.Version), out var copiedKinds))
+                withCounters = (withCounters ?? Array.Empty<(Abilities.CounterKind, int)>()).Concat(copiedKinds).ToList();
             // "As this enters, exile up to X creature cards from your graveyard. It enters with three +1/+1 counters for each one" (rule 614.1c).
             if (EnteringFace(card, transformed).AsEntersExileFromGraveyard is { } asEntersExile
                 && (_enteringCastX is { } enteringX && enteringX.Card == id ? enteringX.X : 0) is var exileUpTo and > 0)
@@ -427,6 +429,9 @@ public sealed partial class Game
     /// <summary>The additional +1/+1 counters a card entering as a copy enters with ("equal to the power of the other card").</summary>
     private readonly Dictionary<(CardId Card, int Version), int> _pendingCopyCounters = new();
 
+    /// <summary>"It enters with additional counters on it equal to the same number and kinds of counters the copied permanent has on it."</summary>
+    private readonly Dictionary<(CardId Card, int Version), List<(Abilities.CounterKind Kind, int Count)>> _pendingCopyCounterKinds = new();
+
     private static readonly Abilities.TriggeredAbility CopyExileOriginalTrigger = new()
     {
         Trigger = Abilities.TriggerEvent.Reflexive,
@@ -515,6 +520,13 @@ public sealed partial class Game
             values = values with { ManaCost = Mana.ManaCost.Zero, NoManaCost = true, Colors = new[] { "W" }, Subtypes = values.Subtypes.Append("Zombie").Distinct().ToList() };
         if (entering.EntersAsCopyPower is { } copyPower) values = values with { Power = copyPower };
         if (entering.EntersAsCopyToughness is { } copyToughness) values = values with { Toughness = copyToughness };
+        // "Except it isn't legendary."
+        if (entering.EntersAsCopyNotLegendary) values = values with { Supertypes = values.Supertypes & ~Cards.Supertype.Legendary };
+        if (entering.EntersAsCopyLegendary) values = values with { Supertypes = values.Supertypes | Cards.Supertype.Legendary };
+        if (entering.EntersAsCopyPowerToughnessFrom is { } ptFrom) values = values with { PowerFrom = ptFrom, ToughnessFrom = ptFrom };
+        // "If you do, it enters with additional counters on it equal to the same number and kinds of counters the copied permanent has on it."
+        if (entering.EntersAsCopyWithItsCounters && original.Zone == Zone.Battlefield)
+            _pendingCopyCounterKinds[(card.Id, card.Version)] = original.Counters.Where(kv => kv.Value > 0).Select(kv => (kv.Key, kv.Value)).ToList();
         // "When you do, exile that card": triggers once it has entered as the copy.
         if (entering.EntersAsCopyExileOriginal) _pendingCopyOrigins[(card.Id, card.Version)] = (original.Id, original.Version);
         return entering.EntersAsCopyWithHaste ? values with { Keywords = values.Keywords.Append("Haste").Distinct().ToList() } : values;
@@ -725,6 +737,7 @@ public sealed partial class Game
                 // "Artifacts and lands enter tapped" (any player's permanent saying so).
                 if (EntersTappedByOtherPermanents(id, card.Controller, card.Is(Cards.CardType.Artifact), card.IsCreature, card.Is(Cards.CardType.Land))) card.Tapped = true;
                 if (card.Is(Cards.CardType.Land) && Has(card.Controller, Cards.Replacements.YourLandsEnterUntapped)) card.Tapped = false;
+                EnterAttackingIfReplaced(card);
                 // Counters it enters with (rule 122.6) are on it before it is announced as entered, so its enters triggers see them.
                 if (card.Definition.EntersWithCounters > 0
                     && (card.Definition.EntersWithCountersIf is not { } cond || Holds(cond, card.Controller, card)))
@@ -898,6 +911,10 @@ public sealed partial class Game
         if (skipper is not null) options.Add((skipper, $"{skipper.Name}: skip this draw"));
         if (thief is not null) options.Add((thief, $"{thief.Name}: skip this draw ({State.GetPlayer(thief.Controller).Name} draws instead)"));
         options.AddRange(doublers.Select(d => (d, $"{d.Name}: draw two cards instead")));
+        // "You may instead choose land or nonland and reveal cards until you reveal a card of the chosen kind" (optional).
+        var revealers = depth > 8 ? new List<Card>() : State.PermanentsControlledBy(playerId)
+            .Where(c => !applied.Contains(c.Id) && c.HasTextAbilities && c.Definition.DrawRevealKindInstead).ToList();
+        options.AddRange(revealers.Select(r => (r, $"{r.Name}: choose land or nonland and reveal until one instead")));
         if (options.Count > 0)
         {
             int pick = options.Count == 1 ? 0 : await ControllerOf(playerId).ChooseOptionAsync(ViewFor(playerId), new Players.OptionRequest(
@@ -916,6 +933,23 @@ public sealed partial class Game
             if (chosen == skipper)
             {
                 Emit(new Events.ChoiceMade(skipper.Id, $"{player.Name} skips a draw"));
+                return;
+            }
+            if (revealers.Contains(chosen))
+            {
+                int kind = await ControllerOf(playerId).ChooseOptionAsync(ViewFor(playerId), new Players.OptionRequest(
+                    $"{chosen.Name}: instead of drawing, reveal until a land or a nonland card?", chosen.Id,
+                    new List<string> { "Land", "Nonland", "Draw the card instead" }, Players.OptionKind.Other));
+                Require(kind is >= 0 and <= 2, "Choose land, nonland, or to draw.");
+                if (kind == 2)
+                {
+                    await DrawOneAsync(playerId, depth, nowApplied); // not applied: the other replacement effects may still apply
+                    return;
+                }
+                Emit(new Events.ChoiceMade(chosen.Id, kind == 0 ? "land" : "nonland"));
+                var kindFilter = kind == 0 ? new Abilities.ObjectFilter(Types: Cards.CardType.Land, Controller: Abilities.ControllerFilter.Any)
+                                           : new Abilities.ObjectFilter(ExcludedTypes: Cards.CardType.Land, Controller: Abilities.ControllerFilter.Any);
+                await ApplyAsync(new Abilities.RevealUntil(kindFilter, Zone.Hand), new EffectContext(playerId, chosen, Array.Empty<ChosenTarget>(), Array.Empty<bool>()));
                 return;
             }
             if (chosen == thief)

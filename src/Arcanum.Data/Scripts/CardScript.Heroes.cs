@@ -38,6 +38,7 @@ public static partial class CardScriptParser
             return new NextCreatureSpell(ncs.TryGetProperty("haste", out var nh) && nh.GetBoolean(), ncs.TryGetProperty("counters", out var nc) ? nc.GetInt32() : 0)
             {
                 Type = ncs.TryGetProperty("type", out var nt) ? nt.GetString() : null,
+                Flash = ncs.TryGetProperty("flash", out var nfl) && nfl.GetBoolean(),
             };
         if (e.TryGetProperty("eachExilesTopPlayLesser", out _)) return new EachExilesTopPlayLesser();
         if (e.TryGetProperty("removeCounterFromAnyNumber", out var rca))

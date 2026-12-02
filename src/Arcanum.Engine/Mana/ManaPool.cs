@@ -71,7 +71,20 @@ public sealed class ManaPool
     {
         if (_amounts[(int)type] < amount) throw new InvalidOperationException($"Not enough {type} mana in pool.");
         _amounts[(int)type] -= amount;
-        _untilEndOfTurn[(int)type] = Math.Min(_untilEndOfTurn[(int)type], _amounts[(int)type]); // spend ordinary mana first
+        // Spend ordinary mana first, then mana that lasts until end of combat, then mana that lasts until end of turn.
+        int i = (int)type;
+        _untilEndOfCombat[i] = Math.Min(_untilEndOfCombat[i], Math.Max(0, _amounts[i] - _untilEndOfTurn[i]));
+        _untilEndOfTurn[i] = Math.Min(_untilEndOfTurn[i], _amounts[i]);
+    }
+
+    /// <summary>Mana that doesn't empty between steps until the end of combat ("this mana lasts until end of combat", firebending).</summary>
+    private readonly int[] _untilEndOfCombat = new int[6];
+
+    /// <summary>Adds mana that stays until the end of combat.</summary>
+    public void AddUntilEndOfCombat(ManaType type, int amount = 1)
+    {
+        _amounts[(int)type] += amount;
+        _untilEndOfCombat[(int)type] += amount;
     }
 
     /// <summary>Adds mana that stays until the end of the turn.</summary>
@@ -83,27 +96,44 @@ public sealed class ManaPool
 
     /// <summary>Empties the pool between steps (rule 500.4), keeping mana that lasts until end of turn unless <paramref name="endOfTurn"/>.</summary>
     /// <param name="keep">Mana of this type isn't lost ("you don't lose unspent green mana as steps and phases end").</param>
-    public void Clear(bool endOfTurn = true, IReadOnlyCollection<ManaType>? keep = null)
+    /// <param name="endOfCombat">The end of combat step is ending: mana that lasts until end of combat goes too.</param>
+    public void Clear(bool endOfTurn = true, IReadOnlyCollection<ManaType>? keep = null, bool endOfCombat = false)
     {
         if (endOfTurn) Array.Clear(_untilEndOfTurn);
+        if (endOfTurn || endOfCombat) Array.Clear(_untilEndOfCombat);
         for (int i = 0; i < _amounts.Length; i++)
-            if (keep is null || !keep.Contains((ManaType)i)) _amounts[i] = Math.Max(_untilEndOfTurn[i], 0);
+            if (keep is null || !keep.Contains((ManaType)i)) _amounts[i] = Math.Max(_untilEndOfTurn[i] + _untilEndOfCombat[i], 0);
         _special.RemoveAll(u => keep is null || !keep.Contains(u.Type));
     }
 
     /// <summary>"If you would lose unspent mana, that mana becomes colorless instead": every mana in the pool becomes {C} (restrictions stay).</summary>
-    public void MakeColorless()
+    public void MakeColorless() => MakeAll(ManaType.Colorless);
+
+    /// <summary>
+    /// "If you would lose unspent mana, that mana becomes [type] instead": every mana in the pool becomes that type (restrictions stay,
+    /// and mana that lasts until end of turn or combat still does).
+    /// </summary>
+    public void MakeAll(ManaType type)
     {
-        int total = 0;
-        for (int i = 0; i < _amounts.Length; i++) { total += _amounts[i]; _amounts[i] = 0; }
-        _amounts[(int)ManaType.Colorless] = total;
-        for (int i = 0; i < _special.Count; i++) _special[i] = _special[i] with { Type = ManaType.Colorless };
+        Collapse(_amounts, type);
+        Collapse(_untilEndOfTurn, type);
+        Collapse(_untilEndOfCombat, type);
+        for (int i = 0; i < _special.Count; i++) _special[i] = _special[i] with { Type = type };
+    }
+
+    private static void Collapse(int[] counts, ManaType type)
+    {
+        int total = counts.Sum();
+        Array.Clear(counts);
+        counts[(int)type] = total;
     }
 
     public ManaPool Clone()
     {
         var copy = new ManaPool();
         _amounts.CopyTo(copy._amounts, 0);
+        _untilEndOfTurn.CopyTo(copy._untilEndOfTurn, 0);
+        _untilEndOfCombat.CopyTo(copy._untilEndOfCombat, 0);
         copy._special.AddRange(_special);
         return copy;
     }

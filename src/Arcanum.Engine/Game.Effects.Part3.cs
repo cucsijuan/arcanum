@@ -66,13 +66,18 @@ public sealed partial class Game
                 var lifeFrom = mp.LifeFrom is { } lf ? Eval(lf, ctx) : 0;
                 if (mp.LifeFrom is not null && lifeFrom <= 0 && !mp.PayZero) { if (mp.Else is { } none) await ApplyAllAsync(none, ctx); break; }
                 var energyFrom = mp.EnergyFrom is { } ef ? Math.Max(0, Eval(ef, ctx)) : 0;
-                var ways = (mp.Options ?? new[] { new CostOption(mp.Mana, mp.LifeFrom is not null ? (mp.Extra ?? new ExtraCost()) with { PayLife = lifeFrom }
+                var mayMana = mp.ManaTimes is { } manaTimes && mp.Mana is { } perTime
+                    ? Enumerable.Repeat(perTime, Math.Max(0, Eval(manaTimes, ctx))).Aggregate(Mana.ManaCost.Zero, (sum, one) => sum.Plus(one)) : mp.Mana;
+                var ways = (mp.Options ?? new[] { new CostOption(mayMana, mp.LifeFrom is not null ? (mp.Extra ?? new ExtraCost()) with { PayLife = lifeFrom }
                         : mp.EnergyFrom is not null ? (mp.Extra ?? new ExtraCost()) with { Energy = energyFrom } : mp.Extra) })
                     .Select(o => o.Extra is { Sacrifice: { NotGranter: true } notGranter } granted
                         ? o with { Extra = granted with { Sacrifice = notGranter with { NotCard = ctx.GrantedBy } } }
                         : o.Extra is { Sacrifice: { IsGranter: true } isGranter } own
                             ? o with { Extra = own with { Sacrifice = isGranter with { OnlyCard = ctx.GrantedBy } } } : o)
-                    .Where(o => (o.Mana is null || Payable(ctx.Controller, o.Mana, null)) && CanPayExtra(ctx.Controller, o.Extra, ctx.Source.Id)).ToList();
+                    .Where(o => (o.Extra is { Waterbend: > 0 } wbOption
+                                    ? WaterbendPayable(ctx.Controller, (o.Mana ?? Mana.ManaCost.Zero).PlusGeneric(wbOption.Waterbend), wbOption.Waterbend, null)
+                                    : o.Mana is null || Payable(ctx.Controller, o.Mana, null))
+                                && CanPayExtra(ctx.Controller, o.Extra, ctx.Source.Id)).ToList();
                 CostOption? way = null;
                 if (ways.Count > 0)
                 {
@@ -95,7 +100,10 @@ public sealed partial class Game
                     way = way with { Extra = evidenceX with { CollectEvidenceX = false, CollectEvidence = x } };
                     ctx.Results.EvidenceX = x;
                 }
-                if (way is not null && (way.Mana is not { } mana || await PayManaAsync(payer, ctx.Source.Id, mana, null)))
+                // "Unless you waterbend {2}": the waterbend is paid as mana, with artifacts and creatures tapped to help.
+                if (way is not null && way.Extra is { Waterbend: > 0 } wbWay
+                    ? await PayWaterbendAsync(payer, ctx.Source.Id, (way.Mana ?? Mana.ManaCost.Zero).PlusGeneric(wbWay.Waterbend), wbWay.Waterbend, null) is not null
+                    : way is not null && (way.Mana is not { } mana || await PayManaAsync(payer, ctx.Source.Id, mana, null)))
                 {
                     if (mp.OncePerTurn) ctx.Source.DoneThisTurn.Add(mp);
                     _lastDiscardedForCost.Clear();
@@ -205,7 +213,7 @@ public sealed partial class Game
                         var milled = new List<Card>();
                         int count = Eval(m.Count, ctx with { AffectedPlayer = player });
                         // "If an opponent would mill one or more cards, they mill that many cards plus four instead" (each such permanent applies).
-                        if (count > 0) count += 4 * State.OpponentsOf(player).Sum(o => Instances(o, Replacements.OpponentsMillFourMore));
+                        if (count > 0) count = await MillReplacementsAsync(player, count);
                         foreach (var id in State.GetPlayer(player).Library.Take(count).ToList())
                         {
                             await MoveCardAsync(id, Zone.Graveyard);
@@ -219,6 +227,10 @@ public sealed partial class Game
                                 && nonland.SelectMany(c => c.Colors).GroupBy(c => c).Any(g => g.Count() >= 2);
                     }
                     while (again && State.GetPlayer(player).Library.Count > 0);
+                    if (ctx.Results.Milled.Any(id => State.GetCard(id).Owner == player))
+                        foreach (var (observer, abilities) in Observers().Where(o => State.OpponentsOf(o.Card.Controller).Contains(player)).ToList())
+                            foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.OpponentMills))
+                                AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(Player: player));
                 }
                 break;
             case RevealFromHandYouChooseExile rh:
@@ -359,6 +371,7 @@ public sealed partial class Game
                 if (State.Stack.FirstOrDefault(s => s.Id == abilityItem) is AbilityOnStack counteredAbility)
                 {
                     State.Stack.Remove(counteredAbility);
+                    ctx.Results.CounteredAbilityControllers[abilityItem] = counteredAbility.Controller;
                     Emit(new AbilityCountered(counteredAbility.SourceCard));
                     if (c.AbilitySourceLosesAbilities && SourceOnBattlefield(ctx) && State.GetCard(counteredAbility.SourceCard) is { Zone: Zone.Battlefield } abilitySource
                         && (abilitySource.IsCreature || abilitySource.Is(CardType.Artifact) || abilitySource.Is(CardType.Planeswalker)))
@@ -406,9 +419,13 @@ public sealed partial class Game
                 if (p.WhileSourceRemains && !SourceOnBattlefield(ctx)) break;
                 if (p.WhileYouControlSource && ctx.Source.Controller != ctx.Controller) break;
                 int power = Eval(p.Power, ctx), toughness = Eval(p.Toughness, ctx);
+                var granted = p.Keywords ?? (IReadOnlyList<Keyword>)Array.Empty<Keyword>();
+                // "Gain protection from the color of your choice": the color chosen earlier in this resolution.
+                if (p.ProtectionFromChosenColor && ctx.Source.ChosenColor is { } chosenColor && Keywords.ProtectionFrom(chosenColor) is { } protection)
+                    granted = granted.Append(protection).ToList();
                 foreach (var card in CardsFor(p.What, ctx).Where(c => c.IsCreature || (power == 0 && toughness == 0)))
                     (p.WhileSourceRemains || p.UntilYourNextTurn ? State.LastingEffects : State.UntilEndOfTurn).Add(new UntilEndOfTurnEffect(card.Id, card.Version, power, toughness,
-                        p.Keywords ?? (IReadOnlyList<Keyword>)Array.Empty<Keyword>())
+                        granted)
                     {
                         LoseKeywords = p.LoseKeywords,
                         Timestamp = p.CantHaveLostKeywords ? long.MaxValue : NewTimestamp(), WhileSource = p.WhileSourceRemains ? (ctx.Source.Id, ctx.Source.Version) : null,
@@ -430,7 +447,11 @@ public sealed partial class Game
                 int count = Eval(a.Count, ctx);
                 if (count <= 0) break;
                 BeginSimultaneous(); // counters put on several permanents at once: "one or more" triggers see one event
-                foreach (var card in CardsFor(a.What, ctx)) PutCounters(card, a.Kind, count, ctx.Controller);
+                foreach (var card in CardsFor(a.What, ctx))
+                {
+                    ctx.Results.CountersPutOn.Add((card.Id, a.Kind, card.CounterCount(a.Kind)));
+                    PutCounters(card, a.Kind, count, ctx.Controller);
+                }
                 EndSimultaneous();
             }
                 break;
@@ -467,8 +488,8 @@ public sealed partial class Game
             case NoncombatDamageBonusThisTurn ndb:
                 State.NoncombatDamageBonusThisTurn.Add((ctx.Controller, ctx.Source.Id, Math.Max(0, Eval(ndb.Amount, ctx)), State.TurnNumber));
                 break;
-            case YourCreatureCountersPlusOneThisTurn:
-                State.CountersPlusOneThisTurn.Add((ctx.Controller, State.TurnNumber));
+            case YourCreatureCountersPlusOneThisTurn plusOne:
+                (plusOne.AnyKindAnyPermanent ? State.AnyCountersPlusOneThisTurn : State.CountersPlusOneThisTurn).Add((ctx.Controller, State.TurnNumber));
                 break;
             case PutExiledCardIntoGraveyard pe:
                 foreach (var owner in PlayersFor(pe.Owner, ctx).ToList())
@@ -712,8 +733,13 @@ public sealed partial class Game
                 {
                     bool tappedAttacking = ph.TappedAttackingIf is { } taf && Matches(taf with { Controller = ControllerFilter.Any }, State.GetCard(id), who, ctx.Source, who);
                     _puttingOntoBattlefieldBy = ctx.Source.Id;
+                    var enterCounters = new List<(CounterKind Kind, int Count)>();
+                    if (ph.WithCounter is { } phKind) enterCounters.Add((phKind, 1));
+                    foreach (var (kind, count, ifMatches) in ph.EnterCountersIf ?? Array.Empty<(CounterKind, Quantity, ObjectFilter)>())
+                        if (Matches(ifMatches with { Controller = ControllerFilter.Any }, State.GetCard(id), who, ctx.Source, who) && Eval(count, ctx) is var n and > 0)
+                            enterCounters.Add((kind, n));
                     await MoveCardAsync(id, Zone.Battlefield, controller: who, tapped: ph.Tapped || tappedAttacking,
-                        withCounters: ph.WithCounter is { } phKind ? new[] { (phKind, 1) } : null);
+                        withCounters: enterCounters.Count > 0 ? enterCounters : null);
                     _puttingOntoBattlefieldBy = null;
                     var entered = State.GetCard(id);
                     if (entered.Zone != Zone.Battlefield) continue;
@@ -791,6 +817,13 @@ public sealed partial class Game
                 var single = ctx with { Results = new EffectResults() };
                 single.Results.Found.Add(ec.Card);
                 await ApplyAsync(new CastCopyOfExiled(new Subject(SubjectKind.Found)), single);
+                break;
+            }
+            case CastCopyOfExiled { Times: { } times } repeated:
+            {
+                // The copies are made together and cast one at a time, in the order the player chooses; they are identical.
+                int copies = Eval(times, ctx);
+                for (int i = 0; i < copies; i++) await ApplyAsync(repeated with { Times = null }, ctx);
                 break;
             }
             case CastCopyOfExiled cc when cc.What.Kind == SubjectKind.ExiledThisWay:
@@ -1008,11 +1041,14 @@ public sealed partial class Game
                     await MoveCardAsync(card.Id, Zone.Exile);
                     if (card.Zone == Zone.Exile && !card.Definition.IsToken) blinked.Add(card);
                 }
+                PlayerId? newController = bl.UnderAnOpponentsControl && blinked.Count > 0 && State.OpponentsOf(ctx.Controller).Any()
+                    ? await ChooseOpponentAsync(ctx.Controller, ctx.Source, "Choose the opponent who gets control of it") ?? State.OpponentsOf(ctx.Controller).First()
+                    : null;
                 BeginEnteringTogether();
                 foreach (var card in blinked)
                 {
                     if (bl.Transformed && !card.IsDoubleFaced) continue;
-                    await MoveCardAsync(card.Id, Zone.Battlefield, controller: bl.UnderYourControl ? ctx.Controller : card.Owner, tapped: bl.Tapped, transformed: bl.Transformed,
+                    await MoveCardAsync(card.Id, Zone.Battlefield, controller: newController ?? (bl.UnderYourControl ? ctx.Controller : card.Owner), tapped: bl.Tapped, transformed: bl.Transformed,
                         withCounters: bl.EnterCounters > 0 ? new[] { (CounterKind.PlusOnePlusOne, bl.EnterCounters) } : null);
                     if (bl.Attacking && card.Zone == Zone.Battlefield) await PutIntoCombatAttackingAsync(card, ctx, triggeredPlayer: false);
                 }
@@ -1186,8 +1222,47 @@ public sealed partial class Game
             case ShuffleLibrary sh:
                 foreach (var player in PlayersFor(sh.Who, ctx).ToList()) Shuffle(State.GetPlayer(player));
                 break;
+            case EachPlayerDiscardsHandDrawsOneFewer:
+            {
+                var discardedBy = new Dictionary<PlayerId, int>();
+                foreach (var who in State.ApnapOrder().ToList())
+                {
+                    int count = 0;
+                    foreach (var id in State.GetPlayer(who).Hand.ToList())
+                    {
+                        await DiscardCardAsync(who, id, ctx.Controller, byEffect: true);
+                        ctx.Results.Discarded.Add(id);
+                        count++;
+                    }
+                    discardedBy[who] = count;
+                }
+                foreach (var who in State.ApnapOrder().ToList())
+                    if (discardedBy.TryGetValue(who, out int n) && n > 1) await DrawAsync(who, n - 1);
+                break;
+            }
+            case SkipCombatPhasesNextTurn skip:
+                foreach (var who in PlayersFor(skip.Who, ctx).ToList()) State.GetPlayer(who).SkipCombatsNextTurn = true;
+                break;
             case OpponentsCastOnlyFromHandUntilYourNextTurn:
                 foreach (var opponent in State.OpponentsOf(ctx.Controller).ToList()) State.CastOnlyFromHand.Add((opponent, ctx.Controller));
+                break;
+            case ChooseLinkedExiledCard cle:
+            {
+                var source = ctx.Source;
+                if (source.Zone != Zone.Battlefield) break;
+                var options = State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == source.Id && w.Version == source.Version
+                                                            && Matches(cle.Filter with { Controller = ControllerFilter.Any }, c, c.Owner, source, ctx.Controller)).ToList();
+                if (options.Count == 0) break;
+                var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest($"{source.Name}: choose a card exiled with it", source.Id,
+                    options.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller)).ToList(), 1, 1, CardChoicePurpose.Keep));
+                var chosen = pick.FirstOrDefault(id => options.Any(o => o.Id == id));
+                if (chosen == default) chosen = options[0].Id;
+                source.ChosenLinkedCard = chosen;
+                Emit(new CardsRevealed(ctx.Controller, new[] { chosen }));
+                break;
+            }
+            case KeepRedManaThisTurn:
+                State.GetPlayer(ctx.Controller).KeepRedManaTurn = State.TurnNumber;
                 break;
             case OpponentsCantCastSpellsThisTurn oc:
                 foreach (var opponent in State.OpponentsOf(ctx.Controller).ToList())

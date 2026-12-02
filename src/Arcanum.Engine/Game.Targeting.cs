@@ -95,7 +95,7 @@ public sealed partial class Game
         if (spec.Optional) yield return Target.None;
 
         if (spec.Kind is TargetKind.Any or TargetKind.Player or TargetKind.PlayerOrPlaneswalker)
-            foreach (var p in State.LivingPlayers.Where(p => ControllerOk(p.Id) && !(spec.NotTriggeredPlayer && p.Id == _triggeredPlayer)))
+            foreach (var p in State.LivingPlayers.Where(p => ControllerOk(p.Id) && !(spec.NotTriggeredPlayer && p.Id == _triggeredPlayer) && (!spec.ActivePlayerOnly || p.Id == State.ActivePlayer)))
                 if (!PlayerHasHexproof(p.Id, controller) && !PlayerProtectedFromSource(p.Id, sourceCard)
                     && !(p.Id != controller && p.HexproofFromColorsThisTurn.Turn == State.TurnNumber && State.GetPlayer(controller).IgnoresHexproofTurn != State.TurnNumber
                          && ColorsOf(sourceCard).Any(p.HexproofFromColorsThisTurn.Colors.Contains)))
@@ -191,10 +191,11 @@ public sealed partial class Game
         if (card.ProtectedFromRingBearers && source.IsRingBearerNow && source.Zone == Zone.Battlefield) return true;
         if ((card.ProtectionFromTypes & (source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lkt ? lkt.Types : source.Types)) != 0) return true;
         // Protection from a creature type ("from Demons and from Dragons"): sources with that subtype, as they last existed.
-        if (card.HasTextAbilities && card.Definition.ProtectionFromSubtypes.Any(t =>
+        if ((card.HasTextAbilities ? card.Definition.ProtectionFromSubtypes.Concat(card.GrantedProtectionFromSubtypes) : card.GrantedProtectionFromSubtypes).Any(t =>
                 source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lks ? lks.HasSubtype(t) : source.HasSubtype(t))) return true;
         // "Protection from mana value 3 or greater": a spell's X counts on the stack (rule 202.3e).
-        if (card.HasTextAbilities && card.Definition.ProtectionFromManaValueAtLeast is { } leastValue
+        if ((card.HasTextAbilities && card.Definition.ProtectionFromManaValueAtLeast is { } ownLeast ? Math.Min(ownLeast, card.GrantedProtectionFromManaValueAtLeast ?? ownLeast)
+                : card.GrantedProtectionFromManaValueAtLeast) is { } leastValue
             && (source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lkm ? lkm.ManaValue : ManaValueOf(source)) >= leastValue) return true;
         var colors = source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lki ? lki.Colors : source.Colors;
         if (colors.Count >= 2 && card.Has(Keyword.ProtectionFromMulticolored)) return true;
@@ -261,6 +262,28 @@ public sealed partial class Game
         int? maxCount = null, int? exactCount = null, PlayerId? chooser = null, Func<Target, IReadOnlyList<Target>, bool>? alsoAllowed = null)
     {
         if (ability is null || ability.Targets.Count == 0) return Array.Empty<ChosenTarget>();
+        // "Of an opponent's choice": your targets first, then the opponent you choose picks theirs among those legal for you.
+        if (chooser is null && exactCount is null && ability.Targets.Any(t => t.ChosenByOpponent))
+        {
+            var yours = ability.Targets.Select((t, i) => (t, i)).Where(x => !x.t.ChosenByOpponent).ToList();
+            var theirs = ability.Targets.Select((t, i) => (t, i)).Where(x => x.t.ChosenByOpponent).ToList();
+            IReadOnlyList<ChosenTarget> first = Array.Empty<ChosenTarget>();
+            if (yours.Count > 0)
+            {
+                var mine = await ChooseTargetsAsync(player, ability with { Targets = yours.Select(x => x.t).ToList() }, source, text, canCancel, affordable, maxCount, null, null, alsoAllowed);
+                if (mine is null) return null;
+                first = mine;
+            }
+            var opponentPicker = await ChooseOpponentAsync(player, State.GetCard(source), $"{State.GetCard(source).Name}: choose the opponent who chooses a target") ?? player;
+            var second = await ChooseTargetsAsync(player, ability with { Targets = theirs.Select(x => x.t with { ChosenByOpponent = false }).ToList() }, source, text,
+                canCancel: yours.Count == 0 && canCancel, affordable, null, null, opponentPicker, alsoAllowed);
+            if (second is null) return null;
+            var merged = new ChosenTarget?[ability.Targets.Count];
+            for (int k = 0; k < yours.Count && k < first.Count; k++) merged[yours[k].i] = first[k];
+            for (int k = 0; k < theirs.Count && k < second.Count; k++) merged[theirs[k].i] = second[k];
+            if (second.Count > 0) Emit(new ChoiceMade(source, $"target chosen by {State.GetPlayer(opponentPicker).Name}"));
+            return merged.Where(m => m is not null).Select(m => m!.Value).ToList();
+        }
         var legal = ability.Targets.Select(spec => (IReadOnlyList<Target>)LegalTargets(spec, player, source)
             .Where(t => affordable is null || t.IsNone || affordable(t)).ToList()).ToList();
         // Each target of a division gets at least 1 (rule 601.2d); a copy keeps its number of targets.
@@ -306,7 +329,7 @@ public sealed partial class Game
         if (ability.TargetsTotalPowerAtMost is { } powerMax && candidate.Card is { } powered
             && earlier.Where(t => t.Card is not null).Sum(t => State.GetCard(t.Card!.Value).Power) + State.GetCard(powered).Power > powerMax)
             return false;
-        if (ability.TargetsTotalManaValueAtMost is { } totalMax && candidate.Card is { } counted
+        if ((ability.TargetsTotalManaValueAtMostTriggerAmount ? _triggeredAmount : ability.TargetsTotalManaValueAtMost) is { } totalMax && candidate.Card is { } counted
             && earlier.Where(t => t.Card is not null).Sum(t => ManaValueOf(State.GetCard(t.Card!.Value))) + ManaValueOf(State.GetCard(counted)) > totalMax)
             return false;
         if (spec.ModeRule != TargetRule.None && !RuleHolds(spec.ModeRule, candidate, before.Skip(spec.ModeStart).Where(t => !t.IsNone).ToList())) return false;
@@ -466,6 +489,14 @@ public sealed partial class Game
     /// </summary>
     private async Task<T?> ChooseModesAsync<T>(PlayerId player, T ability, CardId source, bool canCancel) where T : AbilityDefinition
     {
+        var chosen = await ChooseModesCoreAsync(player, ability, source, canCancel);
+        // "You face a dilemma as you choose one or more modes for a spell or ability" (not modes chosen at random).
+        if (ability.Modes is not null && !ability.RandomMode && chosen is not null) FaceDilemma(player);
+        return chosen;
+    }
+
+    private async Task<T?> ChooseModesCoreAsync<T>(PlayerId player, T ability, CardId source, bool canCancel) where T : AbilityDefinition
+    {
         if (ability.Modes is not { } modes) return ability;
         var sourceCard = State.GetCard(source);
         if (ability.ModesOncePerTurn && sourceCard.ModesTurn != State.TurnNumber)
@@ -474,6 +505,12 @@ public sealed partial class Game
             sourceCard.ModesTurn = State.TurnNumber;
         }
         if (ability.ExtraModeIf is { } extraMode && Holds(extraMode, player, sourceCard)) ability = ability with { ModeCount = ability.ModeCount + 1, UpToModes = true, ExtraModeIf = null };
+        if (ability.ModeCountFrom is { } modeCount)
+        {
+            int x = Math.Min(modes.Count, Math.Max(0, Eval(modeCount, new EffectContext(player, sourceCard, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))));
+            if (x == 0) return ability with { Modes = Array.Empty<Mode>(), Targets = Array.Empty<TargetSpec>(), Effects = Array.Empty<Effect>(), ModeCountFrom = null };
+            ability = ability with { ModeCount = x, UpToModes = true, ModeCountFrom = null };
+        }
         if (ability.AllModesIf is { } allModes && Holds(allModes, player, sourceCard)) ability = ability with { ModeCount = ability.Modes.Count, UpToModes = true, AllModesIf = null };
         var possible = Enumerable.Range(0, modes.Count)
             .Where(i => modes[i].TargetRule == TargetRule.None

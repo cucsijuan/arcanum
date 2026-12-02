@@ -99,7 +99,11 @@ public sealed record FlipCoinsSkipTurns(int Coins, Subject Who) : AcademyEffect;
 public sealed record MoveCountersOfKind(Subject From, Subject To, Quantity Count, CounterKind Kind = CounterKind.PlusOnePlusOne) : AcademyEffect;
 
 /// <summary>"You may cast that card without paying its mana cost": up to <paramref name="Most"/> of these exiled cards, cast while this resolves.</summary>
-public sealed record CastFreeNow(Subject What, int Most = 1) : AcademyEffect;
+public sealed record CastFreeNow(Subject What, int Most = 1) : AcademyEffect
+{
+    /// <summary>"If that spell would be put into a graveyard, exile it instead."</summary>
+    public bool ExileInstead { get; init; }
+}
 
 /// <summary>
 /// "Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. You may repeat this
@@ -135,7 +139,15 @@ public sealed record WhenYouNextCastThisTurn(ObjectFilter Spells, TriggeredAbili
 public sealed record DrawTwoPayOrReturnDrawn : AcademyEffect;
 
 /// <summary>"Look at target opponent's hand. You may exile a [filter] card from it until this creature leaves the battlefield."</summary>
-public sealed record ExileFromHandUntilLeaves(Subject Whose, ObjectFilter Filter) : AcademyEffect;
+public sealed record ExileFromHandUntilLeaves(Subject Whose, ObjectFilter Filter) : AcademyEffect
+{
+    /// <summary>
+    /// Instead of until it leaves: "For as long as that card remains exiled, its owner may play it. A spell cast this way costs {N}
+    /// more to cast."
+    /// </summary>
+    public bool OwnerMayPlay { get; init; }
+    public int PlayCostMore { get; init; }
+}
 
 /// <summary>Warp's delayed exile (702.185a): exile the warped permanent; its owner may cast the card from exile on a later turn.</summary>
 public sealed record WarpExile : AcademyEffect;

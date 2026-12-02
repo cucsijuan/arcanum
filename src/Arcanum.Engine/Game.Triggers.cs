@@ -33,6 +33,13 @@ public sealed partial class Game
         if (e is DamageDealt { IsCombat: false, TargetPlayer: { } burnedOpponent, Amount: > 0 } noncombat)
             foreach (var card in State.Battlefield.Select(State.GetCard).Where(c => State.OpponentsOf(c.Controller).Contains(burnedOpponent)).ToList())
                 Queue(card.Id, TriggerEvent.OpponentDealtNoncombatDamage, card.Controller, new TriggerInfo(noncombat.Source, State.GetCard(noncombat.Source).Version, burnedOpponent, noncombat.Amount));
+        // "Whenever one or more cards are put into a library from anywhere": the cards moved by one action trigger it once
+        // (one trigger waiting to be put on the stack covers the rest of them).
+        if (e is CardMoved { To: Zone.Library } intoLibrary && intoLibrary.From != Zone.Library)
+            foreach (var (observer, abilities) in Observers().ToList())
+                foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.CardsPutIntoLibrary))
+                    if (!_pendingTriggers.Any(p => p.Source == observer.Id && p.Ability == ability))
+                        AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(intoLibrary.Card, State.GetCard(intoLibrary.Card).Version, intoLibrary.Owner));
         // "Whenever a creature card leaves your graveyard" (wherever it goes).
         if (e is CardMoved { From: Zone.Graveyard } left) AsInGraveyard(State.GetCard(left.Card), card => QueueObservers(TriggerEvent.LeavesGraveyard, card, left.Owner));
         if (e is CardMoved { From: Zone.Library or Zone.Graveyard, To: Zone.Exile } exiledFromZone) QueueObservers(TriggerEvent.ExiledFromLibraryOrGraveyard, State.GetCard(exiledFromZone.Card), exiledFromZone.Owner);
@@ -182,6 +189,10 @@ public sealed partial class Game
         if (e is CaseSolved solved)
             foreach (var card in State.PermanentsControlledBy(solved.Player).ToList())
                 Queue(card.Id, TriggerEvent.YouSolveCase, solved.Player, About(State.GetCard(solved.Case), solved.Player));
+        // "Whenever you waterbend, earthbend, firebend, or airbend".
+        if (e is Bent bent)
+            foreach (var card in State.PermanentsControlledBy(bent.Player).ToList())
+                Queue(card.Id, TriggerEvent.YouBend, bent.Player, new TriggerInfo(Player: bent.Player));
         // "Whenever you collect evidence".
         if (e is EvidenceCollected collected)
             foreach (var card in State.PermanentsControlledBy(collected.Player).ToList())
@@ -409,6 +420,7 @@ public sealed partial class Game
                         if (ability.Trigger != TriggerEvent.CountersPlaced || (ability.CounterKind != cp.Kind && !ability.AnyCounterKind)) continue;
                         if (ability.PlacedByYou && cp.By != observer.Controller) continue;
                         if (ability.FirstCountersThisTurn && target.CounterEventsThisTurn != 1) continue;
+                        if (ability.FirstOfKindThisTurn && target.CounterKindEventsThisTurn.GetValueOrDefault(cp.Kind) != 1) continue;
                         if (ability.ReachesCount is { } reach && !(cp.Total >= reach && cp.Total - cp.Count < reach)) continue;
                         bool hit = ability.OnSelf ? observer.Id == target.Id
                             : Matches(ability.Filter ?? ObjectFilter.YourCreatures, target, target.Controller, observer, observer.Controller);
@@ -450,6 +462,7 @@ public sealed partial class Game
                     foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.YouActivateAbility))
                         if (Matches((ability.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, activated, activated.Controller, observer, observer.Controller))
                             AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(activated.Id, activated.Version, aa.Player));
+                QueueOpponentActivatedAnyAbility(aa.Player, activated);
                 break;
             }
             case CardDiscarded cd:
@@ -829,6 +842,9 @@ public sealed partial class Game
     /// <summary>The turn <see cref="_mainPhases"/> counts for, and how many main phases it has begun so far.</summary>
     private int _mainPhasesTurn = -1, _mainPhases;
 
+    /// <summary>The main phases this turn has had so far, the current one included.</summary>
+    private int MainPhasesThisTurn => _mainPhasesTurn == State.TurnNumber ? _mainPhases : 0;
+
     /// <summary>A main phase begins: which one of the turn it is (the first, the second, …; rule 505.1).</summary>
     private int CountMainPhase()
     {
@@ -872,7 +888,7 @@ public sealed partial class Game
     private void Queue(CardId source, TriggerEvent trigger, PlayerId controller, TriggerInfo? info = null)
     {
         foreach (var ability in TriggerAbilitiesOf(State.GetCard(source)))
-            if (ability.Trigger == trigger && !(ability.Filter is { } filter && trigger is TriggerEvent.BlocksCreature or TriggerEvent.BlocksOrBecomesBlockedByCreature or TriggerEvent.OpponentDiscards
+            if (ability.Trigger == trigger && !(ability.Filter is { } filter && trigger is TriggerEvent.BlocksCreature or TriggerEvent.BlocksOrBecomesBlockedByCreature or TriggerEvent.BecomesBlockedByCreature or TriggerEvent.OpponentDiscards
                     && info?.Subject is { } other && !Matches(filter with { Controller = ControllerFilter.Any }, State.GetCard(other), State.GetCard(other).Controller, State.GetCard(source), controller)))
                 AddPending(source, ability, controller, info); // "blocks a creature with flying" / "discards a creature card": the filter is about the other card
     }
@@ -1024,6 +1040,14 @@ public sealed partial class Game
         if (ability.OnlyOnce && !State.GetCard(source).TriggeredEver.Add(ability)) return;
         var pending = new PendingTrigger(source, ability, controller, info) { SourceVersion = State.GetCard(source).Version };
         _pendingTriggers.Add(pending);
+        // "Whenever a creature you control attacking causes a triggered ability of that creature to trigger."
+        if (ability.Trigger != TriggerEvent.YourCreatureAttackingTriggersItsAbility && CausedByItsOwnAttack(State.GetCard(source), ability, info))
+        {
+            var attacker = State.GetCard(source);
+            foreach (var watcher in State.PermanentsControlledBy(attacker.Controller).ToList())
+                foreach (var watch in TriggerAbilitiesOf(watcher).Where(a => a.Trigger == TriggerEvent.YourCreatureAttackingTriggersItsAbility).ToList())
+                    AddPending(watcher.Id, watch, watcher.Controller, new TriggerInfo(attacker.Id, attacker.Version) { CausedAbility = ability });
+        }
         // "If a triggered ability of [this] triggers, that ability triggers an additional time."
         for (int i = ExtraTriggersFor(State.GetCard(source)) + ExtraTriggersFromMoving(State.GetCard(source), ability, controller, info)
                      + ExtraTriggersFromLandsAndBirds(State.GetCard(source), ability, info) + ExtraTriggersFromDying(State.GetCard(source), ability, info)
@@ -1084,8 +1108,14 @@ public sealed partial class Game
     /// additional time": one more for each such permanent its controller has.
     /// </summary>
     private int ExtraTriggersFromDrawing(Card source, TriggeredAbility ability) =>
-        source.Zone == Zone.Battlefield && ability.Trigger is TriggerEvent.YouDrawCard or TriggerEvent.OpponentDrawsCard or TriggerEvent.AnyPlayerDraws
-            ? State.PermanentsControlledBy(source.Controller).Count(p => p.HasTextAbilities && p.Definition.DrawTriggersTwice) : 0;
+        source.Zone != Zone.Battlefield ? 0 : ability.Trigger switch
+        {
+            TriggerEvent.YouDrawCard or TriggerEvent.OpponentDrawsCard or TriggerEvent.AnyPlayerDraws
+                => State.PermanentsControlledBy(source.Controller).Count(p => p.HasTextAbilities && p.Definition.DrawTriggersTwice),
+            // "If you gaining life causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."
+            TriggerEvent.YouGainLife => State.PermanentsControlledBy(source.Controller).Count(p => p.HasTextAbilities && p.Definition.LifeGainTriggersTwice),
+            _ => 0,
+        };
 
     /// <summary>Additional times a permanent's ability triggers when its controller casts or copies an instant or sorcery spell (one per such permanent).</summary>
     private int InstantSorceryExtraTriggers(Card observer, Card spell, PlayerId caster) =>
@@ -1104,6 +1134,10 @@ public sealed partial class Game
                         && (st.Filter is not { } f || Matches(f with { Controller = ControllerFilter.Any }, c, c.Controller, permanent, permanent.Controller)))
                         || (st.ExtraTriggersAttached && source.AttachedTo == permanent.Id && source.HasSubtype("Equipment"))))
                     extra++;
+        // Lasting "that ability triggers an additional time" effects from a resolved ability, while their source stays tapped.
+        extra += State.LastingEffects.Count(e => e.ExtraTriggers && e.Card == source.Id && e.Version == source.Version
+                                                 && (e.WhileSource is not { } ws || (State.GetCard(ws.Card) is var s && s.Version == ws.Version
+                                                     && s.Zone == Zone.Battlefield && (!e.WhileSourceTapped || s.Tapped))));
         return extra;
     }
 

@@ -116,9 +116,15 @@ public sealed partial class Game
         if (card.Zone != Zone.Battlefield) return true;
         var umbras = State.Battlefield.Select(State.GetCard).Where(a => a.AttachedTo == card.Id && a.Has(Keyword.UmbraArmor)).ToList();
         bool shield = byEffect && card.CounterCount(CounterKind.Shield) > 0, regenerate = canBeRegenerated && card.RegenerationShields > 0;
+        // "If another creature you control with a +1/+1 counter on it would be destroyed, instead remove all +1/+1 counters from it and
+        // all damage already dealt to it is healed."
+        var surgeon = card.IsCreature && card.CounterCount(CounterKind.PlusOnePlusOne) > 0
+            ? State.PermanentsControlledBy(card.Controller).FirstOrDefault(p => p.Id != card.Id && p.HasTextAbilities && p.Definition.OtherCreaturesWithCountersSurviveDestruction)
+            : null;
         var options = new List<string>();
         if (shield) options.Add("Remove a shield counter");
         if (regenerate) options.Add("Regenerate");
+        if (surgeon is not null) options.Add($"{surgeon.Name}: remove its +1/+1 counters");
         options.AddRange(umbras.Select(a => $"Umbra armor: destroy {a.Name}"));
         if (options.Count == 0) return false;
         int pick = options.Count == 1 ? 0 : await ControllerOf(card.Controller).ChooseOptionAsync(ViewFor(card.Controller),
@@ -142,6 +148,15 @@ public sealed partial class Game
             return true;
         }
         if (regenerate) pick--;
+        if (surgeon is not null && pick == 0)
+        {
+            RemoveCountersFrom(card, CounterKind.PlusOnePlusOne, card.CounterCount(CounterKind.PlusOnePlusOne));
+            card.Damage = 0;
+            card.DamagedByDeathtouch = false;
+            Emit(new ChoiceMade(card.Id, $"{surgeon.Name}: its +1/+1 counters were removed instead"));
+            return true;
+        }
+        if (surgeon is not null) pick--;
         var aura = umbras[pick];
         card.Damage = 0;
         card.DamagedByDeathtouch = false;

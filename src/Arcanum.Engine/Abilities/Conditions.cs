@@ -152,6 +152,15 @@ public sealed record ActivatedThisTurn(int Times) : Condition;
 /// <summary>"If you cast it from your hand" / "if you cast it".</summary>
 public sealed record WasCastFromHand : Condition;
 
+/// <summary>"If this spell is the first spell you've cast this game".</summary>
+public sealed record FirstSpellOfGame : Condition;
+
+/// <summary>"If a permanent was returned to your hand from the battlefield this turn".</summary>
+public sealed record PermanentReturnedToYourHandThisTurn : Condition;
+
+/// <summary>You have begun an extra turn this game (scripts negate it for "if you haven't begun an extra turn this game").</summary>
+public sealed record BegunExtraTurnThisGame : Condition;
+
 /// <summary>The object the trigger was about has at least <paramref name="AtLeast"/> +1/+1 counters.</summary>
 public sealed record TriggeredHasCounters(int AtLeast) : Condition;
 
@@ -243,6 +252,18 @@ public sealed record OpponentsCreaturesDied(int AtLeast) : Condition;
 /// <summary>"Activate only during combat."</summary>
 public sealed record DuringCombat : Condition;
 
+/// <summary>"Activate only during your turn, before attackers are declared."</summary>
+public sealed record YourTurnBeforeAttackers : Condition;
+
+/// <summary>"If you faced a dilemma this turn".</summary>
+public sealed record FacedDilemmaThisTurn : Condition;
+
+/// <summary>"When [this] dies, if it was a nonland creature": as it last existed on the battlefield.</summary>
+public sealed record SourceWasNonlandCreature : Condition;
+
+/// <summary>"Whenever this becomes tapped for the first time [this turn]": the tapping that triggered is its first this turn.</summary>
+public sealed record FirstTappedThisTurn : Condition;
+
 /// <summary>"If you haven't added mana with this ability this turn."</summary>
 public sealed record AddedManaWithThisThisTurn : Condition;
 
@@ -299,6 +320,9 @@ public sealed record TriggeredPlayerIsYou : Condition;
 
 /// <summary>The player the trigger is about is one of your opponents ("deals combat damage to an opponent").</summary>
 public sealed record TriggeredPlayerIsOpponent : Condition;
+
+/// <summary>"If it doesn't have the same name as another creature you control or a creature card in your graveyard" (the triggered card).</summary>
+public sealed record TriggeredNameUnique : Condition;
 
 /// <summary>"If that opponent has more life than another of your opponents" (that opponent: the trigger's defending player).</summary>
 public sealed record DefenderHasMoreLifeThanAnotherOpponent : Condition;
@@ -541,6 +565,9 @@ public sealed record CreatureCardExiledWithSource : Condition;
 
 /// <summary>"If there are cards exiled with it": a card exiled by this object (hideaway and other linked exiles, rule 607) is still in exile.</summary>
 public sealed record CardsExiledWithSource : Condition;
+
+/// <summary>"If all cards exiled with this Saga share a card type": there is one and some card type is common to all of them.</summary>
+public sealed record CardsExiledWithSourceShareType : Condition;
 
 /// <summary>"During the declare attackers step" (or another step).</summary>
 public sealed record DuringStep(State.Step Step) : Condition;

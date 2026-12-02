@@ -36,7 +36,19 @@ public static partial class CardScriptParser
                 e.TryGetProperty("counterKinds", out var pek) ? pek.EnumerateArray().Select(k => ParseCounterKind(k.GetString())).ToList() : Array.Empty<CounterKind>());
         if (e.TryGetProperty("whenDiesThisTurn", out var wdt))
             return new WhenDiesThisTurn(ParseSubject(wdt), EffectList(e.GetProperty("effects")), e.TryGetProperty("text", out var wdx) ? wdx.GetString()! : "When that creature dies this turn") { UnderYourControl = e.TryGetProperty("underYourControl", out var wdu) && wdu.GetBoolean(), Lasting = e.TryGetProperty("lasting", out var wdl) && wdl.GetBoolean(), OrExiled = e.TryGetProperty("orExiled", out var wdo) && wdo.GetBoolean() };
-        if (e.TryGetProperty("earthbend", out var ebd)) return new Earthbend(e.TryGetProperty("what", out var ebw) ? ParseSubject(ebw) : Subject.TargetAt(0), ebd.GetInt32());
+        if (e.TryGetProperty("earthbend", out var ebd)) return new Earthbend(e.TryGetProperty("what", out var ebw) ? ParseSubject(ebw) : Subject.TargetAt(0), ParseQuantity(ebd));
+        if (e.TryGetProperty("firebend", out var fbd)) return new Firebend(ParseQuantity(fbd));
+        if (e.TryGetProperty("unlessDealtDamage", out var udd))
+            return new UnlessDealtDamage(ParseSubject(e.GetProperty("who")), ParseQuantity(udd), EffectList(e.GetProperty("otherwise")));
+        if (e.TryGetProperty("playerExilesLinked", out var pel))
+            return new PlayerExilesLinked(e.TryGetProperty("who", out var pelw) ? ParseSubject(pelw) : ParseSubject("target"), ParseFilter(pel, ControllerFilter.Any),
+                e.TryGetProperty("fromGraveyard", out var pelg) && pelg.GetBoolean())
+            {
+                CastYourTurnFlashAnyMana = e.TryGetProperty("castYourTurnFlashAnyMana", out var pelc) && pelc.GetBoolean(),
+            };
+        if (e.TryGetProperty("distributeCountersAmong", out var dca))
+            return new DistributeCountersAmong(ParseFilter(dca, ControllerFilter.Any), ParseQuantity(e.GetProperty("count")),
+                ParseCounterKind(e.TryGetProperty("kind", out var dck) ? dck.GetString() : "+1/+1"));
         if (e.TryGetProperty("attackTaxUntilYourNextTurn", out var atx)) return new AttackTaxUntilYourNextTurn(Arcanum.Engine.Mana.ManaCost.Parse(atx.GetString()!));
         if (e.TryGetProperty("distributeCountersFromSelf", out var dcs)) return new DistributeSourceCounters(ParseCounterKind(dcs.GetString()));
         if (e.TryGetProperty("sacrificeAllBut", out var sab))
@@ -50,7 +62,12 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("adventureFromGraveyardUntilYourNextTurn", out var afg)) return new AdventureFromGraveyardUntilYourNextTurn(ParseSubject(afg.GetString()));
         if (e.TryGetProperty("warpStrike", out var ws)) return new WarpStrike(ParseSubject(ws.GetString()));
         if (e.TryGetProperty("exileOneFromEachGraveyard", out var eoeg))
-            return new ExileOneFromEachGraveyard(ParseFilter(eoeg, ControllerFilter.Any));
+            return new ExileOneFromEachGraveyard(ParseFilter(eoeg, ControllerFilter.Any))
+            {
+                Whose = e.TryGetProperty("whose", out var eoew) ? ParseSubject(eoew) : null,
+                UpTo = e.TryGetProperty("upTo", out var eoeu) && eoeu.GetBoolean(),
+                WaterbendCast = e.TryGetProperty("waterbendCast", out var eoewc) && eoewc.GetBoolean(),
+            };
         if (e.TryGetProperty("playExiledWithThisThisTurn", out var pewt) && pewt.GetBoolean())
             return new PlayExiledWithThisThisTurn(e.TryGetProperty("costLess", out var pewc) ? pewc.GetInt32() : 0)
             {
@@ -63,6 +80,8 @@ public static partial class CardScriptParser
             {
                 Lasting = e.TryGetProperty("lasting", out var bcl) && bcl.GetBoolean(),
                 AddLegendary = e.TryGetProperty("addLegendary", out var bcal) && bcal.GetBoolean(),
+                NotLegendary = e.TryGetProperty("notLegendary", out var bcnl) && bcnl.GetBoolean(),
+                AddSubtypes = e.TryGetProperty("addSubtypes", out var bcas) ? bcas.EnumerateArray().Select(x => x.GetString()!).ToList() : null,
                 AddTypes = e.TryGetProperty("addTypes", out var bcat) ? CardScriptParser.ParseTypes(bcat) : 0,
                 SetPower = e.TryGetProperty("setPower", out var bcsp) ? bcsp.GetInt32() : null,
                 SetToughness = e.TryGetProperty("setToughness", out var bcst) ? bcst.GetInt32() : null,
@@ -84,6 +103,7 @@ public static partial class CardScriptParser
             return e.GetString() switch
             {
                 "colorsAmongYourPermanents" => new Quantity(0, QuantityKind.ColorsAmongYourPermanents),
+                "yourPermanentsOpponentsControl" => new Quantity(0, QuantityKind.YourPermanentsOpponentsControl),
                 "cardTypesInAllGraveyards" => new Quantity(0, QuantityKind.CardTypesInAllGraveyards),
                 "cardTypesInOpponentsGraveyards" => new Quantity(0, QuantityKind.CardTypesInOpponentsGraveyards),
                 "cardTypesInGraveyard" => new Quantity(0, QuantityKind.CardTypesInYourGraveyard),
@@ -109,6 +129,7 @@ public static partial class CardScriptParser
                 ParseFilter(ett, ControllerFilter.Any));
         if (e.TryGetProperty("opponentsControlling", out var opc))
             return new Quantity(0, QuantityKind.OpponentsControlling, ParseFilter(opc, ControllerFilter.Any));
+        if (e.TryGetProperty("affectedCreatureTypes", out var act)) return new Quantity(act.GetInt32(), QuantityKind.AffectedCreatureTypes);
         if (e.TryGetProperty("divide", out var divide))
             return new Quantity(e.GetProperty("by").GetInt32(), QuantityKind.Per) { Parts = new[] { ParseQuantity(divide) } };
         if (e.TryGetProperty("diff", out var diff))

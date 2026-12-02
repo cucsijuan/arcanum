@@ -123,6 +123,8 @@ public sealed partial class Game
     /// </summary>
     private bool CantBeTargetedBy(Card card, Card source) =>
         card.Definition.CantBeTargetedBy is { } restriction && card.HasTextAbilities
+        // "… abilities from artifact sources your opponents control": a spell (its source is on the stack) or a friendly source can still target it.
+        && (!card.Definition.CantBeTargetedByOnlyOpponentsAbilities || source.Zone != Zone.Stack && State.OpponentsOf(card.Controller).Contains(source.Controller))
         && Matches(restriction with { Controller = ControllerFilter.Any }, source, source.Controller, card, card.Controller,
             lastKnown: source.Zone is not (Zone.Battlefield or Zone.Stack));
 }

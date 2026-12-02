@@ -126,6 +126,9 @@ public sealed record TriggerInfo(CardId? Subject = null, int SubjectVersion = 0,
     /// <summary>For counters put on a permanent: each kind put on it in the event ("those kinds of counters").</summary>
     public List<Abilities.CounterKind>? CounterKinds { get; init; }
 
+    /// <summary>For "causes a triggered ability of that creature to trigger": that ability ("copy that ability").</summary>
+    public Abilities.TriggeredAbility? CausedAbility { get; init; }
+
     /// <summary>
     /// For an attack trigger: the player the creature attacked when it was declared (the controller of the planeswalker it
     /// attacked), the "defending player" once the creature is no longer attacking (rule 508.5).

@@ -44,6 +44,9 @@ public sealed class Player
     /// <summary>Total life gained this turn.</summary>
     public int LifeGainedThisTurn { get; set; }
 
+    /// <summary>The kinds of bending this player did this turn (waterbend, earthbend, firebend, airbend).</summary>
+    public Bending BentThisTurn { get; set; }
+
     /// <summary>Total mana spent to cast spells this turn (for expend).</summary>
     public int ManaSpentOnSpellsThisTurn { get; set; }
 
@@ -53,8 +56,17 @@ public sealed class Player
     /// <summary>"You have no maximum hand size for the rest of the game."</summary>
     public bool NoMaximumHandSize { get; set; }
 
+    /// <summary>"You have no maximum hand size until your next turn" (cleared as their next turn begins).</summary>
+    public bool NoMaximumHandSizeUntilNextTurn { get; set; }
+
+    /// <summary>Spells this player has cast this game.</summary>
+    public int SpellsCastThisGame { get; set; }
+
     /// <summary>The last turn a permanent entered the battlefield face down under their control, and the last turn they turned one face up.</summary>
     public int FaceDownEnteredTurn { get; set; } = -1;
+
+    /// <summary>The turn during which this player doesn't lose unspent red mana as steps and phases end ("until end of turn").</summary>
+    public int KeepRedManaTurn { get; set; } = -1;
     public int TurnedFaceUpTurn { get; set; } = -1;
 
     /// <summary>"They can't gain life for the rest of the game."</summary>
@@ -147,6 +159,9 @@ public sealed class Player
 
     /// <summary>Cards drawn this turn.</summary>
     public int CardsDrawnThisTurn { get; set; }
+
+    /// <summary>Times this player faced a dilemma this turn (chose one or more modes for a spell or ability).</summary>
+    public int DilemmasThisTurn { get; set; }
 
     /// <summary>The cards this player drew this turn (for "cards in your hand drawn this turn").</summary>
     public List<CardId> DrawnThisTurn { get; } = new();
@@ -265,6 +280,24 @@ public sealed class Player
     /// <summary>"You can't cast spells until your next turn": ends as this player's next turn begins.</summary>
     public bool CantCastSpellsUntilNextTurn { get; set; }
 
+    /// <summary>"The next creature card you play this turn can be played as though it had flash" (until a creature spell is cast).</summary>
+    public bool NextCreatureSpellFlashThisTurn { get; set; }
+
+    /// <summary>"Skips all combat phases of their next turn": waiting for this player's next turn.</summary>
+    public bool SkipCombatsNextTurn { get; set; }
+
+    /// <summary>The turn whose combat phases this player skips (-1: none).</summary>
+    public int SkipCombatsTurn { get; set; } = -1;
+
+    /// <summary>"They can't attack this turn": the turn on which no creature this player controls can attack (-1: none).</summary>
+    public int CantAttackTurn { get; set; } = -1;
+
+    /// <summary>The last turn a permanent was returned to this player's hand from the battlefield (-1: never).</summary>
+    public int ReturnedToHandFromBattlefieldTurn { get; set; } = -1;
+
+    /// <summary>This player has begun an extra turn this game.</summary>
+    public bool BegunExtraTurn { get; set; }
+
     /// <summary>"The next spell of the chosen type you cast this turn can be cast as though it had flash": the creature types still waiting for their spell.</summary>
     public List<string> NextSpellOfSubtypeFlashThisTurn { get; } = new();
 
@@ -293,7 +326,13 @@ public sealed class Player
     public bool LifeCantChange { get; set; }
 
     /// <summary>The player can't lose life now ("you can't lose life this turn", or their life total can't change).</summary>
-    public bool CantLoseLifeNow(int turn) => CantLoseLifeTurn == turn || LifeCantChange;
+    public bool CantLoseLifeNow(int turn) => CantLoseLifeTurn == turn || LifeLocked;
+
+    /// <summary>"Until end of turn, your life total can't change" (ends at cleanup, rule 514.2).</summary>
+    public bool LifeCantChangeThisTurn { get; set; }
+
+    /// <summary>The player's life total can't change now.</summary>
+    public bool LifeLocked => LifeCantChange || LifeCantChangeThisTurn;
 
     /// <summary>"Until end of turn, whenever you tap a Mountain for mana, add an additional {R}": instances this turn.</summary>
     public int ExtraRedFromMountainsThisTurn { get; set; }
@@ -378,3 +417,15 @@ public sealed class Player
 /// <summary>A reduction that lasts the turn: spells matching <paramref name="Filter"/> the player casts cost <paramref name="Amount"/> less.</summary>
 /// <param name="Next">Only the next matching spell this turn ("the next instant or sorcery spell you cast this turn costs {X} less").</param>
 public sealed record SpellCostReductionThisTurn(Arcanum.Engine.Abilities.ObjectFilter Filter, int Amount, bool Next = false);
+
+/// <summary>The four kinds of bending (keyword actions): waterbend, earthbend, firebend, airbend.</summary>
+[Flags]
+public enum Bending
+{
+    None = 0,
+    Water = 1,
+    Earth = 2,
+    Fire = 4,
+    Air = 8,
+    All = Water | Earth | Fire | Air,
+}

@@ -20,7 +20,7 @@ public sealed partial class Game
     /// <summary>Airbend's cost (rule 701.65a: "for {2} rather than its mana cost").</summary>
     private static readonly ManaCost AirbendCost = ManaCost.Parse("{2}");
 
-    private enum CastingWayKind { ManaCost, Dash, Warp, Alternative, WithoutPaying, PayLife, Overload, Blitz, Foretold, Impending, FaceDown, Escape, Evoke, Harmonize, RuleAlternative, FreeFromExile, LifeOncePerTurn, Bestow, Sneak, FreeUpToTimeCounters, Cleave, Spectacle, Emerge, Prowl, PayEnergy, Evidence }
+    private enum CastingWayKind { ManaCost, Dash, Warp, Alternative, WithoutPaying, PayLife, Overload, Blitz, Foretold, Impending, FaceDown, Escape, Evoke, Harmonize, RuleAlternative, FreeFromExile, LifeOncePerTurn, Bestow, Sneak, FreeUpToTimeCounters, Cleave, Spectacle, Emerge, Prowl, PayEnergy, Evidence, BeamMeUp }
 
     /// <summary>
     /// One way to pay for casting a card: the cost it's cast for (its mana cost, or the flashback or miracle cost it's being
@@ -32,6 +32,10 @@ public sealed partial class Game
         public int Energy { get; init; }
         /// <summary>Evidence collected instead of the mana cost (<see cref="CastingWayKind.Evidence"/>).</summary>
         public int Evidence { get; init; }
+        /// <summary>"By waterbending {X} rather than paying its mana cost": the waterbend paid instead.</summary>
+        public int Waterbend { get; init; }
+        /// <summary>Beam me up granted by a permanent that can't be the creature returned for it.</summary>
+        public CardId? BeamExcept { get; init; }
     }
 
     /// <summary>Everything announced for a spell (601.2b) that changes what casting it costs.</summary>
@@ -51,13 +55,15 @@ public sealed partial class Game
 
         /// <summary>The offspring costs paid of the offspring abilities the spell gained ("creature spells you cast gain offspring {2}").</summary>
         public IReadOnlyList<ManaCost> GrantedOffspringPaid { get; init; } = Array.Empty<ManaCost>();
+        /// <summary>For each replicate ability the spell has from a permanent ("artifact spells you cast have replicate {2}{U}"): its cost and the times it was paid.</summary>
+        public IReadOnlyList<(ManaCost Cost, int Times)> GrantedReplicatePaid { get; init; } = Array.Empty<(ManaCost, int)>();
         /// <summary>Permanents sacrificed for "you may sacrifice any number of …; it costs {1} less for each".</summary>
         public int SacrificeAnyCount { get; init; }
         /// <summary>Modes chosen beyond the first, each paying the escalate cost (rule 702.120).</summary>
         public int EscalatedModes { get; init; }
         /// <summary>Tiered (rule 702.183a): the additional cost of the chosen mode.</summary>
         public ManaCost? Tier { get; init; }
-        /// <summary>Artifacts tapped for improvise (rule 702.126): kept out of the mana payment.</summary>
+        /// <summary>Artifacts tapped for improvise (rule 702.126), and artifacts and creatures tapped to waterbend: kept out of the mana payment.</summary>
         public IReadOnlyCollection<CardId> Improvised { get; init; } = Array.Empty<CardId>();
         /// <summary>Creatures tapped for convoke (rule 702.51): kept out of the mana payment.</summary>
         public IReadOnlyCollection<CardId> Convoked { get; init; } = Array.Empty<CardId>();
@@ -156,6 +162,17 @@ public sealed partial class Game
     /// <summary>The ways the card can be cast for right now (118.9), whether or not they can be paid.</summary>
     private List<CastingWay> CastingWays(Card card, PlayerId caster)
     {
+        var ways = CastingWaysCore(card, caster);
+        var beams = BeamMeUpWays(card, caster);
+        if (beams.Count == 0) return ways;
+        // Beam me up is a permission of its own: from the graveyard the plain mana cost needs another one.
+        bool otherPermission = GraveyardCastByOtherPermission(card) || OncePerTurnGraveyardPermissions(card, caster).Count > 0
+            || card.Definition.Flashback is not null || HasGrantedFlashback(card) || MayhemCastable(card);
+        return (otherPermission ? ways : ways.Where(w => w.Kind != CastingWayKind.ManaCost).ToList()).Concat(beams).ToList();
+    }
+
+    private List<CastingWay> CastingWaysCore(Card card, PlayerId caster)
+    {
         // A land card with morph or disguise can be cast only face down (rule 702.37c, 702.168a); a land is never cast otherwise.
         if (card.Is(CardType.Land) && !card.TurnedFaceDown)
             return card.Zone == Zone.Hand && card.PrintedDefinition.TurnFaceUpCost is not null ? new() { new(CastingWayKind.FaceDown, FaceDownCastCost) } : new();
@@ -175,9 +192,11 @@ public sealed partial class Game
         if (Foretold(card) && !PlayableExile(caster).Contains(card.Id)) return new() { new(CastingWayKind.Foretold, card.Definition.Foretell!) };
         // Airbend: "its owner may cast it for {2} rather than its mana cost"; another permission to cast it from exile lets it be paid for normally too.
         if (card.Zone == Zone.Exile && ExilePermissions(caster).Where(p => p.Card == card.Id).ToList() is { Count: > 0 } exilePermissions
-            && exilePermissions.Where(p => p.AltCost is not null).Select(p => p.AltCost!).Distinct().ToList() is { Count: > 0 } altCosts)
+            && exilePermissions.Where(p => p.AltCost is not null).Select(p => (Cost: p.AltCost!, p.AltWaterbend)).Distinct().ToList() is { Count: > 0 } altCosts)
         {
-            var airbent = altCosts.Select(a => new CastingWay(CastingWayKind.RuleAlternative, a)).ToList();
+            // A waterbend alternative cost: no mana cost, the waterbend {X} paid as an additional cost would be (artifacts and creatures help).
+            var airbent = altCosts.Select(a => a.AltWaterbend ? new CastingWay(CastingWayKind.RuleAlternative, ManaCost.Zero) { Waterbend = a.Cost.ManaValue }
+                : new CastingWay(CastingWayKind.RuleAlternative, a.Cost)).ToList();
             if ((exilePermissions.Any(p => p.AltCost is null) || StaticExiledWithPermission(card, caster) is not null
                  || card.ExiledWith is not null && ExiledWithPlayRightFor(card, caster) is not null) && !card.Definition.NoManaCost)
                 airbent.Insert(0, new(CastingWayKind.ManaCost, card.Definition.ManaCost));
@@ -194,6 +213,14 @@ public sealed partial class Game
                 flashback = flashback.MinusGeneric(Math.Max(0, Eval(reduction, new EffectContext(caster, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))));
             return new() { new(CastingWayKind.ManaCost, flashback) };
         }
+        // Flashback a permanent gives with its own cost ("each Lesson card in your graveyard has flashback {1}"): that cost, or the mana cost
+        // when another grant (or the card's own permission) uses it.
+        if (card.Zone == Zone.Graveyard && !State.PlayableFromGraveyard.Any(p => p.Card == card.Id && p.Version == card.Version)
+            && FlashbackGrantsFor(card).ToList() is { Count: > 0 } grants && grants.All(g => g.Cost is not null)
+            && !State.FlashbackGranted.Any(p => p.Card == card.Id && p.Version == card.Version)
+            && !((card.Is(CardType.Instant) || card.Is(CardType.Sorcery))
+                 && State.PermanentsControlledBy(card.Owner).Any(p => p.HasTextAbilities && p.Definition.GraveyardInstantsAndSorceriesHaveFlashback)))
+            return grants.Select(g => g.Cost!).Distinct().Select(c => new CastingWay(CastingWayKind.ManaCost, c)).ToList();
         // Flashback granted with its own cost ("gains flashback {0} until end of turn"): that cost, not the card's mana cost.
         if (card.Zone == Zone.Graveyard && !State.PlayableFromGraveyard.Any(p => p.Card == card.Id && p.Version == card.Version)
             && State.FlashbackGranted.LastOrDefault(p => p.Card == card.Id && p.Version == card.Version && p.AltCost is not null) is { AltCost: { } grantedCost })
@@ -340,12 +367,16 @@ public sealed partial class Game
             cost = cost.PlusGeneric(card.Definition.CostIncreaseIfTargets);
         cost = cost.PlusGeneric(TargetingTax(caster, targets, spells: true));
         if (c.Option?.Mana is { } optionMana) cost = cost.Plus(optionMana);
+        // Waterbend {N} as an additional cost: {N} more (artifacts and creatures tapped while paying pay for some of it).
+        if (NonManaCastingCosts(card, c).Sum(e => e.Waterbend) is var waterbend and > 0) cost = cost.PlusGeneric(waterbend);
         if (c.Kicked && card.Definition.Kicker is { } kicker) cost = cost.Plus(kicker.WithX(c.X)); // "Kicker {X}"
         for (int i = 0; i < c.KickCount; i++) cost = cost.Plus(card.Definition.Multikicker!);
         for (int i = 0; i < c.ReplicateCount; i++) cost = cost.Plus(card.Definition.Replicate!);
         for (int i = 0; i < c.SquadCount; i++) cost = cost.Plus(card.Definition.Squad!);
         if (c.OffspringPaid && card.Definition.Offspring is { } offspring) cost = cost.Plus(offspring);
         foreach (var granted in c.GrantedOffspringPaid) cost = cost.Plus(granted);
+        foreach (var (replicateCost, times) in c.GrantedReplicatePaid)
+            for (int i = 0; i < times; i++) cost = cost.Plus(replicateCost);
         if (card.Definition.Escalate is { } escalate)
             for (int i = 0; i < c.EscalatedModes; i++) cost = cost.Plus(escalate);
         if (c.Tier is { } tier) cost = cost.Plus(tier);
@@ -414,7 +445,17 @@ public sealed partial class Game
         card.Zone == Zone.Graveyard
         && (State.FlashbackGranted.Any(p => p.Card == card.Id && p.Version == card.Version)
             || ((card.Is(CardType.Instant) || card.Is(CardType.Sorcery))
-                && State.PermanentsControlledBy(card.Owner).Any(p => p.HasTextAbilities && p.Definition.GraveyardInstantsAndSorceriesHaveFlashback)));
+                && State.PermanentsControlledBy(card.Owner).Any(p => p.HasTextAbilities && p.Definition.GraveyardInstantsAndSorceriesHaveFlashback))
+            || FlashbackGrantsFor(card).Any());
+
+    /// <summary>The flashback a permanent its owner controls gives this graveyard card ("during your turn, each Lesson card in your graveyard has flashback {1}").</summary>
+    private IEnumerable<GraveyardFlashbackGrant> FlashbackGrantsFor(Card card) =>
+        card.Zone != Zone.Graveyard
+            ? Enumerable.Empty<GraveyardFlashbackGrant>()
+            : State.PermanentsControlledBy(card.Owner).Where(p => p.HasTextAbilities)
+                .SelectMany(p => p.Definition.GraveyardFlashbackGrants.Where(g => (!g.YourTurnOnly || State.ActivePlayer == card.Owner)
+                    && Matches(g.Filter with { Controller = ControllerFilter.Any }, card, card.Owner, p, p.Controller)))
+                .ToList();
 
     /// <summary>Cast with flashback (from the graveyard, exiled when it leaves the stack, 702.34a).</summary>
     private bool IsFlashbackCast(Card card) =>
@@ -436,6 +477,9 @@ public sealed partial class Game
         if (c.Way.Kind == CastingWayKind.Alternative) costs.Add(card.Definition.AlternativeCost?.Extra);
         if (c.Way.Energy > 0) costs.Add(new ExtraCost { Energy = c.Way.Energy });
         if (c.Way.Evidence > 0) costs.Add(new ExtraCost { CollectEvidence = c.Way.Evidence });
+        if (c.Way.Waterbend > 0) costs.Add(new ExtraCost { Waterbend = c.Way.Waterbend });
+        // Beam me up: "if you also return a creature you control to its owner's hand".
+        if (c.Way.Kind == CastingWayKind.BeamMeUp) costs.Add(new ExtraCost { ReturnToHand = new ObjectFilter(CardType.Creature), ReturnToHandExcept = c.Way.BeamExcept, ReturnToHandBeam = true });
         // Cast from the top of the library through a permission with an additional cost (and no other permission for it).
         if (card.Zone == Zone.Library && LibraryTopCostHolder(card, card.Owner) is { } pit) costs.Add(pit.Definition.LibraryTopExtraCost);
         if (c.Way.Kind == CastingWayKind.WithoutPaying && _castFreeExtra.TryGetValue(card.Id, out var freeExtra)) costs.Add(freeExtra);
@@ -460,7 +504,8 @@ public sealed partial class Game
             if (card.Definition.FlashbackExilesX && c.X > 0) costs.Add(new ExtraCost { ExileFromGraveyard = c.X });
         }
         // "Blight X": X is announced by now (601.2b), so the cost is that many counters.
-        return costs.OfType<ExtraCost>().Select(e => e.BlightX ? e with { BlightX = false, Blight = c.X } : e).ToList();
+        return costs.OfType<ExtraCost>().Select(e => e.BlightX ? e with { BlightX = false, Blight = c.X } : e)
+            .Select(e => e.WaterbendX ? e with { WaterbendX = false, Waterbend = c.X } : e).ToList();
     }
 
     /// <summary>
@@ -478,6 +523,14 @@ public sealed partial class Game
         if (graveyard < 0) return false;
         if (c.ConspireCount > 0 && ConspireCandidates(card, caster).Count < 2 * c.ConspireCount) return false;
         if (HasDelve(card, caster)) total = total.MinusGeneric(graveyard); // 702.66a
+        // Waterbend: up to that much of the generic mana is paid by tapping artifacts and creatures, those that make no mana first.
+        if (extras.Sum(e => e.Waterbend) is var waterbend and > 0 && total.Generic > 0)
+        {
+            var helpers = WaterbendCandidates(caster, card.Id);
+            for (int n = 0; n <= Math.Min(Math.Min(waterbend, total.Generic), helpers.Count); n++)
+                if (CanPayCastingMana(card, caster, c with { Improvised = c.Improvised.Concat(helpers.Take(n).Select(h => h.Id)).ToList() }, total.MinusGeneric(n))) return true;
+            return false;
+        }
         if (HasConvoke(card, caster) && total.ManaValue > 0) return CanPayWithConvoke(card, caster, c, total);
         if (HasImprovise(card, caster) && total.Generic > 0)
         {
@@ -740,6 +793,7 @@ public sealed partial class Game
         !card.Is(CardType.Creature) && State.NoncreatureSpellsForbiddenFor.Contains((caster, State.TurnNumber))
         // "Can't cast spells from anywhere other than their hands."
         || card.Zone != Zone.Hand && State.CastOnlyFromHand.Any(r => r.Restricted == caster)
+        || card.Zone != Zone.Hand && State.OpponentsOf(caster).Any(o => State.PermanentsControlledBy(o).Any(c => c.HasTextAbilities && c.Definition.OpponentsCastOnlyFromHand))
         // "Players can't play cards from their hand" (until a player's next turn).
         || card.Zone == Zone.Hand && State.NoPlaysFromHandUntil.Count > 0
         // "You can't cast permanent spells."
@@ -842,6 +896,7 @@ public sealed partial class Game
                 CastingWayKind.Bestow => $"Cast {card.Name} bestowed (as an Aura) for {ways[1].Mana}?",
                 CastingWayKind.Escape => $"Cast {card.Name} for its escape cost {EscapeCostText(card)}?",
                 CastingWayKind.Harmonize => $"Cast {card.Name} for its harmonize cost {ways[1].Mana}?",
+                CastingWayKind.BeamMeUp => $"Cast {card.Name} for its beam me up cost {ways[1].Mana} (returning a creature you control to its owner's hand; then it's exiled)?",
                 CastingWayKind.Emerge => $"Cast {card.Name} for its emerge cost {ways[1].Mana} (sacrificing a creature; it costs less by that creature's mana value)?",
                 CastingWayKind.Prowl => $"Cast {card.Name} for its prowl cost {ways[1].Mana}?",
                 CastingWayKind.Sneak => $"Cast {card.Name} for its sneak cost {ways[1].Mana} (returning an unblocked attacker you control to its owner's hand)?",
@@ -849,6 +904,7 @@ public sealed partial class Game
                 CastingWayKind.PayEnergy => $"Cast {card.Name} by paying {ways[1].Energy} energy rather than its mana cost?",
                 CastingWayKind.Evidence => $"Cast {card.Name} by collecting evidence {ways[1].Evidence} rather than paying its mana cost?",
                 CastingWayKind.WithoutPaying => card.Definition.ManaCost.XCount > 0 ? $"Cast {card.Name} without paying its mana cost (X = 0)?" : $"Cast {card.Name} without paying its mana cost?",
+                _ when ways[1].Waterbend > 0 => $"Cast {card.Name} by waterbending {{{ways[1].Waterbend}}} rather than paying its mana cost?",
                 _ => $"Pay {ways[1].Mana} instead of the mana cost?",
             };
             return await ControllerOf(player).ChooseYesNoAsync(ViewFor(player), new YesNoRequest(question, card.Id)) ? ways[1] : ways[0];
@@ -868,6 +924,7 @@ public sealed partial class Game
             CastingWayKind.Bestow => $"Bestow {w.Mana}",
             CastingWayKind.Escape => $"Escape {EscapeCostText(card)}",
             CastingWayKind.Harmonize => $"Harmonize {w.Mana}",
+            CastingWayKind.BeamMeUp => $"Beam me up {w.Mana}, return a creature",
             CastingWayKind.Emerge => $"Emerge {w.Mana}, sacrifice a creature",
             CastingWayKind.Prowl => $"Prowl {w.Mana}",
             CastingWayKind.Sneak => $"Sneak {w.Mana}, return an unblocked attacker",
@@ -875,6 +932,7 @@ public sealed partial class Game
             CastingWayKind.WithoutPaying => "Without paying its mana cost",
             CastingWayKind.PayEnergy => $"Pay {w.Energy} energy",
             CastingWayKind.Evidence => $"Collect evidence {w.Evidence}",
+            _ when w.Waterbend > 0 => $"Waterbend {{{w.Waterbend}}}",
             _ => $"Pay {w.Mana} instead of the mana cost",
         }).ToList();
         int pick = await ControllerOf(player).ChooseOptionAsync(ViewFor(player), new OptionRequest($"{card.Name}: choose how to pay for it", card.Id, labels, OptionKind.Other));

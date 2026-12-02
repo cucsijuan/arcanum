@@ -12,6 +12,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>"Discard a card at random": the cards are picked at random, not chosen.</summary>
     public bool DiscardAtRandom { get; init; }
 
+    /// <summary>"Sacrifice half the [filter] you control, rounded up": <see cref="SacrificeCount"/> is worked out when the cost is paid.</summary>
+    public bool SacrificeHalfRoundedUp { get; init; }
+
     /// <summary>"Sacrifice three artifact tokens with different names": the sacrificed permanents must have different names.</summary>
     public bool SacrificeDifferentNames { get; init; }
 
@@ -24,6 +27,12 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
 
     /// <summary>"Return an artifact you control to its owner's hand": one permanent matching this (the source too).</summary>
     public ObjectFilter? ReturnToHand { get; init; }
+
+    /// <summary>A permanent that can't be the one returned for <see cref="ReturnToHand"/> (the source granting beam me up).</summary>
+    public Arcanum.Engine.Core.CardId? ReturnToHandExcept { get; init; }
+
+    /// <summary>The return pays a beam me up cost: a permanent that "can't be beamed up" can't be returned.</summary>
+    public bool ReturnToHandBeam { get; init; }
 
     /// <summary>"Behold a [filter]": choose one you control or reveal one from your hand (rule 701.4).</summary>
     public ObjectFilter? Behold { get; init; }
@@ -122,6 +131,15 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>"Blight X": the spell's X counters (<see cref="Blight"/> once X is announced).</summary>
     public bool BlightX { get; init; }
 
+    /// <summary>
+    /// Waterbend {N} (a keyword action): pay {N}, where the payer may tap untapped artifacts and creatures they control, each paying for
+    /// {1}. It is generic mana added to what is paid, not a non-mana cost.
+    /// </summary>
+    public int Waterbend { get; init; }
+
+    /// <summary>"Waterbend {X}": the spell's X (<see cref="Waterbend"/> once X is announced; the spell asks for X even with no {X} in its cost).</summary>
+    public bool WaterbendX { get; init; }
+
     /// <summary>"Exile a green card from your hand": one matching card other than the spell being cast, revealed as it is exiled.</summary>
     public ObjectFilter? ExileFromHand { get; init; }
 
@@ -200,4 +218,6 @@ public enum ManaRider { None, HasteForDragonCreatureSpells, CopyRedInstantOrSorc
     ScryCommanderCasts,
     /// <summary>"When you spend this mana to cast an instant or sorcery spell with mana value 3 or less, you may exile that spell instead of putting
     /// it into its owner's graveyard as it resolves" (exiled with the mana's source).</summary>
-    MayExileSmallInstantOrSorceryWithSource }
+    MayExileSmallInstantOrSorceryWithSource,
+    /// <summary>"If that mana is spent to cast a non-Human creature spell, that creature enters with an additional +1/+1 counter on it" (one per such mana).</summary>
+    NonHumanCreatureEntersWithCounter }

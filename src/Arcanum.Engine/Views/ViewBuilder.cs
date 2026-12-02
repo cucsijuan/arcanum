@@ -41,6 +41,8 @@ public static class ViewBuilder
                 Graveyard = Views(p.Graveyard),
                 Exile = Views(p.Exile),
                 Command = Views(p.Command),
+                // Cards outside the game (the sideboard): only their owner sees them.
+                Outside = p.Id == viewer ? p.Outside.Select(id => Card(state, id, viewer, reveal: true)).ToList() : Array.Empty<CardView>(),
                 ManaPoolTotal = p.ManaPool.Total,
                 CommanderDamage = new Dictionary<CardId, int>(p.CommanderDamageTaken),
                 EnduringStory = p.HasEnduringStory,
@@ -75,7 +77,8 @@ public static class ViewBuilder
     /// </summary>
     public static bool RevealedByEffect(GameState state, Card card, PlayerId viewer) => card.Zone switch
     {
-        Zone.Hand => state.OpponentsOf(card.Owner).Any(o => Revealing(state, o, Cards.Replacements.OpponentsPlayWithHandsRevealed)),
+        Zone.Hand => state.OpponentsOf(card.Owner).Any(o => Revealing(state, o, Cards.Replacements.OpponentsPlayWithHandsRevealed))
+                     || state.HandsRevealedFor.Contains((card.Owner, state.TurnNumber)),
         Zone.Library => state.GetPlayer(card.Owner).Library is { Count: > 0 } library && library[0] == card.Id
                         && Revealing(state, card.Owner, Cards.Replacements.PlayWithTopCardRevealed),
         // "You may look at face-down creatures your opponents control any time."

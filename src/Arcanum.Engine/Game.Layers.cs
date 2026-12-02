@@ -112,7 +112,11 @@ public sealed partial class Game
         if (filter.CastFromGraveyardOrExile && !(obj.Zone is Zone.Graveyard or Zone.Exile || obj.Zone == Zone.Stack && (obj.CastFromGraveyard || obj.CastFromExile))) return false;
         if (filter.ManaValuePowerOrToughnessIsChosenNumber && (source?.ChosenNumber is not { } chosenNumber
             || !(ManaValueOf(obj) == chosenNumber || (obj.IsCreature && (obj.Power == chosenNumber || obj.Toughness == chosenNumber))))) return false;
+        if (filter.ManaValueIsChosenNumber && (source?.ChosenNumber is not { } mvNumber || ManaValueOf(obj) != mvNumber)) return false;
+        if (filter.HasAttachedSubtype is { } attachedSubtype
+            && !State.Battlefield.Select(State.GetCard).Any(a => a.AttachedTo == obj.Id && a.HasSubtype(attachedSubtype))) return false;
         if (filter.EnteredOrCastFromExile && !(obj.EnteredFrom == Zone.Exile || obj.EnteredCastFromExile)) return false;
+        if (filter.EnteredFromExile && obj.EnteredFrom != Zone.Exile) return false;
         if (filter.CastFromHand && !obj.CastFromHand) return false;
         if (filter.NotCastFromHand && (obj.CastFromHand || obj.Zone == Zone.Hand)) return false;
         if (filter.BasePower is { } basePower && obj.BasePower != basePower) return false;
@@ -190,6 +194,7 @@ public sealed partial class Game
         if (filter.MaxManaValueLifeGainedThisTurn && ManaValueOf(obj) > State.GetPlayer(sourceController).LifeGainedThisTurn) return false;
         if (filter.Suspected is { } suspected && (lk?.Suspected ?? obj.Suspected) != suspected) return false;
         if (filter.TurnedFaceUpThisTurn && obj.TurnedFaceUpOnTurn != State.TurnNumber) return false;
+        if (filter.YouPutCounterOnThisTurn && (obj.CounterPutTurn != State.TurnNumber || !obj.CounterPuttersThisTurn.Contains(sourceController))) return false;
         if (filter.DealtDamageThisTurn && DamageDealtThisTurnBy(obj.Id, obj.Version) <= 0) return false;
         if (filter.DealtDamageToYouThisTurn && !State.DamageLog.Any(d => d.Turn == State.TurnNumber && d.Amount > 0 && d.Source == obj.Id && d.SourceVersion == obj.Version && d.TargetPlayer == sourceController)) return false;
         if (filter.ControlledByChosenPlayer && (source?.ChosenPlayer is not { } chosenOne || objController != chosenOne)) return false;
@@ -927,6 +932,7 @@ public sealed partial class Game
             card.GrantedKeywords.Clear();
             card.GrantedAbilities.Clear();
             card.GrantedManaOptions.Clear();
+            card.GrantedReplaces = Replacements.None;
             card.DyingTriggerBonus = 0;
             card.GrantedWards.Clear();
             card.GrantedWardLives.Clear();
@@ -942,6 +948,8 @@ public sealed partial class Game
             card.ProtectedFromRingBearers = false;
             card.ProtectedFromPlayers.Clear();
             card.ProtectionFromTypes = 0;
+            card.GrantedProtectionFromSubtypes.Clear();
+            card.GrantedProtectionFromManaValueAtLeast = null;
             card.AuraColorProtections.Clear();
             card.StaticDamagePrevention = StaticDamagePrevention.None;
             card.AbilitiesCantBeActivated = false;
@@ -955,10 +963,19 @@ public sealed partial class Game
             if (PlayerProtectionFromTypes(player) is var shielded and not CardType.None)
                 foreach (var creature in State.PermanentsControlledBy(player).Where(c => c.IsCreature)) creature.ProtectionFromTypes |= shielded;
         foreach (var effect in effects.Where(e => e.ProtectionFromPlayers is not null)) State.GetCard(effect.Card).ProtectedFromPlayers.UnionWith(effect.ProtectionFromPlayers!);
+        foreach (var effect in effects.Where(e => e.ProtectionFromSubtypes is not null || e.ProtectionFromManaValueAtLeast is not null || e.ProtectionFromRingBearers))
+        {
+            var shielded = State.GetCard(effect.Card);
+            if (effect.ProtectionFromSubtypes is { } subtypes) shielded.GrantedProtectionFromSubtypes.AddRange(subtypes.Except(shielded.GrantedProtectionFromSubtypes).ToList());
+            if (effect.ProtectionFromManaValueAtLeast is { } least)
+                shielded.GrantedProtectionFromManaValueAtLeast = Math.Min(least, shielded.GrantedProtectionFromManaValueAtLeast ?? least);
+            if (effect.ProtectionFromRingBearers) shielded.ProtectedFromRingBearers = true;
+        }
         foreach (var r in State.LingeringRestrictions)
         {
             if (State.GetCard(r.Card) is not { Zone: Zone.Battlefield } restricted || restricted.Version != r.Version) continue;
-            if (r.WhileSource is { } ws && !(State.GetCard(ws.Card) is { Zone: Zone.Battlefield } holder && holder.Version == ws.Version)) continue;
+            if (r.WhileSource is { } ws && !(State.GetCard(ws.Card) is { Zone: Zone.Battlefield } holder && holder.Version == ws.Version
+                                             && (!r.WhilePlayerControlsSource || holder.Controller == r.Player))) continue;
             if (r.WhileCounter is { } wc && restricted.CounterCount(wc) == 0) continue;
             if (r.Goad) restricted.StaticGoaders.Add(r.Player);
             if (r.CantAttack) restricted.CantAttackPlayersAndPlaneswalkers.Add(r.Player);
@@ -1015,14 +1032,14 @@ public sealed partial class Game
         var changes = new List<LayerEffect>();
         foreach (var candidate in StaticCandidates(context, a => a.LosesAllAbilities || a.Keywords is { Count: > 0 } || a.GrantedKeywords.Count > 0 || a.KeywordsFromExiled is not null
                                                        || a.GrantsAbilities is not null || a.GrantsMana is not null || a.GrantsWard is not null || a.GrantsWardLife > 0
-                                                       || a.GrantsGraveyardAbilities is not null || a.GrantsYourCreaturesAbilities is not null || a.GrantsExiledCreatureAbilities || a.GrantsExiledCardAbilities is not null || a.CantAttackYou || a.CantAttackYouOrPlaneswalkers || a.CantBlockYourCreatures || a.Goads || a.ProtectionFromRingBearers || a.ProtectionFromTypes != 0 || a.ProtectionFromChosenColor || a.ProtectionFromColorsOutsideCommanderIdentity
+                                                       || a.GrantsGraveyardAbilities is not null || a.GrantsYourCreaturesAbilities is not null || a.GrantsExiledCreatureAbilities || a.GrantsExiledCardAbilities is not null || a.GrantsChosenLinkedCardAbilities || a.CantAttackYou || a.CantAttackYouOrPlaneswalkers || a.CantBlockYourCreatures || a.Goads || a.ProtectionFromRingBearers || a.ProtectionFromTypes != 0 || a.ProtectionFromChosenColor || a.ProtectionFromColorsOutsideCommanderIdentity
                                                        || a.LosesKeywords is not null || a.PreventsDamage != StaticDamagePrevention.None || a.CantActivateAbilities || a.CantBeSacrificed
                                                        || a.GrantsCantBeBlockedBy is not null || a.GrantsCantBlock is not null || a.GrantsDyingTriggerBonus, locks))
         {
             var (source, ability, _) = candidate;
             var writes = Aspect.Other;
             if (ability.LosesAllAbilities || ability.GrantsAbilities is not null || ability.GrantsGraveyardAbilities is not null || ability.GrantsYourCreaturesAbilities is not null
-                || ability.GrantsExiledCreatureAbilities || ability.GrantsExiledCardAbilities is not null) writes |= Aspect.Abilities;
+                || ability.GrantsExiledCreatureAbilities || ability.GrantsExiledCardAbilities is not null || ability.GrantsChosenLinkedCardAbilities) writes |= Aspect.Abilities;
             if (ability.LosesAllAbilities || ability.GrantedKeywords.Count > 0 || ability.LosesKeywords is not null || ability.KeywordsFromExiled is not null) writes |= Aspect.Keywords;
             if (ability.LosesAllAbilities || ability.GrantedKeywords.Contains(Keyword.Changeling) || ability.LosesKeywords?.Contains(Keyword.Changeling) == true) writes |= Aspect.Changeling;
             // "Has all activated abilities of [filter] creatures you control that don't have the same name as this creature": the creatures
@@ -1048,7 +1065,7 @@ public sealed partial class Game
                 if (ability.CantActivateAbilities) card.AbilitiesCantBeActivated = true;
                 if (ability.CantBeSacrificed) card.StaticCantBeSacrificed = true;
                 if (ability.GrantsAbilities is { } granted) card.GrantedAbilities.AddRange(granted.Select(g => g with { GrantedBy = source.Id }));
-                if (ability.GrantsMana is { } mana) card.GrantedManaOptions.Add(new ManaOption(mana, ability.GrantsManaAmount, ability.GrantsManaOnlyFor) { SacrificeSelf = ability.GrantsManaSacrifice });
+                if (ability.GrantsMana is { } mana) card.GrantedManaOptions.Add(new ManaOption(mana, ability.GrantsManaAmount, ability.GrantsManaOnlyFor) { SacrificeSelf = ability.GrantsManaSacrifice, AbilitiesToo = ability.GrantsManaAbilitiesToo });
                 if (ability.GrantsDyingTriggerBonus) card.DyingTriggerBonus++;
                 if (ability.GrantsWard is { } ward) card.GrantedWards.Add(ward);
                 if (ability.GrantsWardLife > 0) card.GrantedWardLives.Add(ability.GrantsWardLife);
@@ -1086,6 +1103,16 @@ public sealed partial class Game
                         .Where(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == source.Id && w.Version == source.Version && c.Definition.IsCreature())
                         .SelectMany(c => c.Definition.Abilities.OfType<ActivatedAbility>().Where(a => !a.Cost.FromGraveyard && !a.Cost.FromHand))
                         .Select(a => a with { GrantedBy = source.Id }));
+                // "Koh has all activated and triggered abilities of the last chosen card" (while it's still exiled with Koh).
+                if (ability.GrantsChosenLinkedCardAbilities && source.ChosenLinkedCard is { } chosenId && State.GetCard(chosenId) is var chosenCard
+                    && chosenCard.Zone == Zone.Exile && chosenCard.ExiledWith is { } cw && cw.Source == source.Id && cw.Version == source.Version)
+                {
+                    card.GrantedAbilities.AddRange(chosenCard.Definition.Abilities.OfType<ActivatedAbility>().Where(a => !a.Cost.FromGraveyard && !a.Cost.FromHand)
+                        .Select(a => a with { GrantedBy = source.Id }));
+                    card.GrantedAbilities.AddRange(chosenCard.Definition.Abilities.OfType<TriggeredAbility>().Where(a => !a.FromGraveyard && !a.FromCommandZone)
+                        .Select(a => a with { GrantedBy = source.Id }));
+                    card.GrantedManaOptions.AddRange(chosenCard.PrintedManaOptions());
+                }
                 if (ability.GrantsExiledCardAbilities is { } exiledFilter)
                 {
                     var linked = State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == source.Id && w.Version == source.Version
@@ -1103,7 +1130,7 @@ public sealed partial class Game
         {
             var effect = effects[i];
             if (!effect.LosesAbilities && effect.Keywords.Count == 0 && effect.Abilities is null && effect.LoseKeywords is null && !effect.CantAttackOwner
-                && effect.CantAttackPlayerAndPlaneswalkers is null && effect.GrantsMana is null && !effect.CantActivateAbilities) continue;
+                && effect.CantAttackPlayerAndPlaneswalkers is null && effect.GrantsMana is null && !effect.CantActivateAbilities && effect.GrantsReplaces == Replacements.None) continue;
             var card = State.GetCard(effect.Card);
             var only = new[] { card };
             var writes = Aspect.Other;
@@ -1121,6 +1148,7 @@ public sealed partial class Game
                 {
                     if (effect.LosesAbilities) LoseAllAbilities(card);
                     if (effect.GrantsMana is { } mana) card.GrantedManaOptions.Add(new ManaOption(mana, effect.GrantsManaAmount));
+                    card.GrantedReplaces |= effect.GrantsReplaces;
                     card.GrantedKeywords.UnionWith(effect.Keywords);
                     card.LostKeywords.ExceptWith(effect.Keywords);
                     if (effect.LoseKeywords is { } lost) { card.LostKeywords.UnionWith(lost); card.GrantedKeywords.ExceptWith(lost); }
@@ -1141,6 +1169,8 @@ public sealed partial class Game
             _cantActivate = card.AbilitiesCantBeActivated, _cantBeSacrificed = card.StaticCantBeSacrificed;
         private readonly int _dyingTriggerBonus = card.DyingTriggerBonus;
         private readonly CardType _protectionFromTypes = card.ProtectionFromTypes;
+        private readonly string[] _protectionFromSubtypes = card.GrantedProtectionFromSubtypes.ToArray();
+        private readonly int? _protectionFromManaValue = card.GrantedProtectionFromManaValueAtLeast;
         private readonly StaticDamagePrevention _prevention = card.StaticDamagePrevention;
         private readonly Keyword[] _keywords = card.GrantedKeywords.ToArray(), _lostKeywords = card.LostKeywords.ToArray();
         private readonly AbilityDefinition[] _abilities = card.GrantedAbilities.ToArray();
@@ -1161,6 +1191,8 @@ public sealed partial class Game
             card.StaticCantBeSacrificed = _cantBeSacrificed;
             card.DyingTriggerBonus = _dyingTriggerBonus;
             card.ProtectionFromTypes = _protectionFromTypes;
+            Put(card.GrantedProtectionFromSubtypes, _protectionFromSubtypes);
+            card.GrantedProtectionFromManaValueAtLeast = _protectionFromManaValue;
             card.StaticDamagePrevention = _prevention;
             Put(card.GrantedKeywords, _keywords);
             Put(card.LostKeywords, _lostKeywords);

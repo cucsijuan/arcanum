@@ -41,6 +41,7 @@ public static class EventLogFormatter
             TurnedFaceUp f => $"{P(f.Player)} turns {C(f.Card)} face up.",
             ClassLevelChanged lv => $"{C(lv.Card)} becomes level {lv.Level}.",
             Foraged fg => $"{P(fg.Player)} forages.",
+            Bent bt => $"{P(bt.Player)} {bt.Kind switch { Arcanum.Engine.State.Bending.Water => "waterbends", Arcanum.Engine.State.Bending.Earth => "earthbends", Arcanum.Engine.State.Bending.Fire => "firebends", _ => "airbends" }}.",
             CompanionRevealed cr => $"{P(cr.Player)} reveals {C(cr.Card)} as their companion.",
             CompanionPutIntoHand ch => $"{P(ch.Player)} pays {{3}} and puts their companion {C(ch.Card)} into their hand.",
             Manifested mf => $"{P(mf.Player)} manifests a card (a face-down 2/2 creature).",

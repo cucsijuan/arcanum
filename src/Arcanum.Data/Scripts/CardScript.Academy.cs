@@ -88,9 +88,13 @@ public static partial class CardScriptParser
             });
         if (e.TryGetProperty("drawTwoPayOrReturnDrawn", out _)) return new DrawTwoPayOrReturnDrawn();
         if (e.TryGetProperty("exileFromHandUntilLeaves", out var efh))
-            return new ExileFromHandUntilLeaves(e.TryGetProperty("of", out var efo) ? ParseSubject(efo) : Subject.TargetAt(0), ParseFilter(efh, ControllerFilter.Any));
+            return new ExileFromHandUntilLeaves(e.TryGetProperty("of", out var efo) ? ParseSubject(efo) : Subject.TargetAt(0), ParseFilter(efh, ControllerFilter.Any))
+            {
+                OwnerMayPlay = e.TryGetProperty("ownerMayPlay", out var efp) && efp.GetBoolean(),
+                PlayCostMore = e.TryGetProperty("playCostMore", out var efm) ? efm.GetInt32() : 0,
+            };
         if (e.TryGetProperty("solve", out _)) return new SolveCase();
-        if (e.TryGetProperty("castFreeNow", out var cfn)) return new CastFreeNow(ParseSubject(cfn), e.TryGetProperty("most", out var cfm) ? cfm.GetInt32() : 1);
+        if (e.TryGetProperty("castFreeNow", out var cfn)) return new CastFreeNow(ParseSubject(cfn), e.TryGetProperty("most", out var cfm) ? cfm.GetInt32() : 1) { ExileInstead = e.TryGetProperty("exileInstead", out var cfx) && cfx.GetBoolean() };
         if (e.TryGetProperty("revealToHandLoseLifeRepeat", out _)) return new RevealToHandLoseLifeRepeat();
         if (e.TryGetProperty("cantLoseGameThisTurn", out _)) return new CantLoseGameThisTurn();
         if (e.TryGetProperty("damageCantReduceLifeBelowOneThisTurn", out _)) return new DamageCantReduceLifeBelowOneThisTurn();

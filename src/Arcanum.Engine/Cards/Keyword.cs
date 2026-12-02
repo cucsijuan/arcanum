@@ -157,6 +157,8 @@ public enum Keyword
     Unleash,
     /// <summary>"Hexproof from multicolored": opponents' multicolored spells and abilities from multicolored sources can't target it (rule 702.11d).</summary>
     HexproofFromMulticolored,
+    /// <summary>"Can't be beamed up": it can't be the creature returned to pay a beam me up cost.</summary>
+    CantBeBeamedUp,
 }
 
 public static class Keywords
@@ -189,6 +191,7 @@ public static class Keywords
         Keyword.CantBeBlocked => "Can't be blocked",
         Keyword.CantAttack => "Can't attack",
         Keyword.DoesntUntap => "Doesn't untap",
+        Keyword.CantBeBeamedUp => "Can't be beamed up",
         Keyword.ProtectionFromEverything => "Protection from everything",
         Keyword.ProtectionFromWhite => "Protection from white",
         Keyword.ProtectionFromBlue => "Protection from blue",

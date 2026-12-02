@@ -161,6 +161,10 @@ public enum QuantityKind
     TappedThisWay,
     /// <summary>Parley: "for each nonland card revealed this way".</summary>
     NonlandRevealedThisWay,
+    /// <summary>Parley: "the greatest mana value among cards revealed this way".</summary>
+    GreatestManaValueRevealedThisWay,
+    /// <summary>"The number of nonartifact creatures destroyed this way" (as they last existed on the battlefield).</summary>
+    NonartifactCreaturesDestroyedThisWay,
     /// <summary>"The number of cards in defending player's hand".</summary>
     DefendingPlayerHandSize,
     /// <summary>Times the Ring has tempted the controller.</summary>
@@ -250,6 +254,8 @@ public enum QuantityKind
     AmassedPower,
     /// <summary>Other creatures on the battlefield that share a creature type with the object a static ability is affecting ("for each other creature … that shares at least one creature type with it").</summary>
     OtherCreaturesSharingTypeWithAffected,
+    /// <summary>The greatest number of creatures you control that have a creature type in common.</summary>
+    YourCreaturesSharingACreatureType,
     /// <summary>Half the cards in the library of the player being affected (or else the controller's), rounded down.</summary>
     HalfLibrary,
     /// <summary>Half the library of the player being affected, rounded up ("mills half their library, rounded up").</summary>
@@ -260,6 +266,8 @@ public enum QuantityKind
     AffectedManaValue,
     /// <summary>"For each time it has attacked this turn": of the object a static ability affects.</summary>
     AffectedAttacksThisTurn,
+    /// <summary>"Gets +1/+1 for each of its creature types, to a maximum of [Value]": the affected creature's creature types (all of them for a changeling).</summary>
+    AffectedCreatureTypes,
     /// <summary>The number of cards the affected player ("that player") has drawn this turn.</summary>
     AffectedCardsDrawnThisTurn,
     /// <summary>The life the player being affected (or else the controller) lost this turn.</summary>
@@ -281,6 +289,12 @@ public enum QuantityKind
     OpponentsWithMore,
     /// <summary>The greatest mana value among the commanders the controller owns, wherever they are ("among your commanders").</summary>
     GreatestCommanderManaValueAnywhere,
+    /// <summary>"The greatest mana value among commanders you control" (on the battlefield).</summary>
+    GreatestCommanderManaValueYouControl,
+    /// <summary>"If you put two or more counters on creatures this way": the counters the counter effects of this spell or ability put on.</summary>
+    CountersPutThisWay,
+    /// <summary>Cards an effect of this spell or ability put into a library.</summary>
+    PutIntoLibraryThisWay,
     /// <summary>The creatures attacking this combat that the player the trigger is about controls ("attacks with two or more creatures").</summary>
     TriggeredPlayerAttackers,
     /// <summary>Opponents the controller attacked with a creature this combat (melee, rule 702.121a).</summary>
@@ -299,6 +313,12 @@ public enum QuantityKind
     GreatestManaValueInYourGraveyard,
     /// <summary>Cards put into the first target player's graveyard from their library this turn.</summary>
     TargetPlayerMilledThisTurn,
+    /// <summary>The number of players who discarded a card this turn.</summary>
+    PlayersWhoDiscardedThisTurn,
+    /// <summary>"For each time you faced a dilemma this turn".</summary>
+    DilemmasThisTurn,
+    /// <summary>"The number of creature types among non-Borg creatures you control" (Federation; a changeling is a Borg).</summary>
+    CreatureTypesAmongNonBorg,
     /// <summary>Cards drawn by an earlier effect of this spell or ability ("the number of cards drawn this way").</summary>
     DrawnThisWay,
     /// <summary>Basic land types among lands the controller controls (domain).</summary>
@@ -315,6 +335,8 @@ public enum QuantityKind
     OpponentsWhoDiscardedFewer,
     /// <summary>Colors among permanents the controller controls (W, U, B, R, G: 0 to 5).</summary>
     ColorsAmongYourPermanents,
+    /// <summary>"For each permanent you own that your opponents control".</summary>
+    YourPermanentsOpponentsControl,
     /// <summary>Different kinds of counters on the source ("for each kind of counter on it").</summary>
     CounterKindsOnSource,
     /// <summary>The total mana value of the cards this spell or ability exiled ("that card's mana value").</summary>
@@ -400,6 +422,8 @@ public enum QuantityKind
     SourceSpellX,
     /// <summary>"The total amount of life your opponents lost this turn" / "for each 1 life your opponents have lost this turn".</summary>
     OpponentsLifeLostThisTurn,
+    /// <summary>The most life any one opponent lost this turn ("if an opponent lost 2 or more life this turn").</summary>
+    GreatestOpponentLifeLostThisTurn,
     /// <summary>"The total mana value of permanents destroyed this way" (as they last existed).</summary>
     DestroyedManaValue,
     /// <summary>"The number of card types among those cards" (the trigger's batch).</summary>

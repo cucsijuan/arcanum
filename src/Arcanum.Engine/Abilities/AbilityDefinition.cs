@@ -82,6 +82,9 @@ public abstract record AbilityDefinition
     /// <summary>One more mode may be chosen if this holds as it is cast ("if you control a Wizard, you may choose two instead").</summary>
     public Condition? ExtraModeIf { get; init; }
 
+    /// <summary>"Choose up to X, where X is …": the number of modes, counted as the modes are chosen.</summary>
+    public Quantity? ModeCountFrom { get; init; }
+
     /// <summary>"Choose one. If [this holds], choose one or more instead": any number of the modes, at least one.</summary>
     public Condition? AllModesIf { get; init; }
 
@@ -90,6 +93,9 @@ public abstract record AbilityDefinition
 
     /// <summary>"Any number of target creature cards with total mana value 6 or less": the chosen targets' total mana value is at most this.</summary>
     public int? TargetsTotalManaValueAtMost { get; init; }
+
+    /// <summary>"When you do, put any number of target creature cards with total mana value X or less …": the limit is the trigger's amount.</summary>
+    public bool TargetsTotalManaValueAtMostTriggerAmount { get; init; }
 
     /// <summary>"Any number of target creature cards with total power 10 or less".</summary>
     public int? TargetsTotalPowerAtMost { get; init; }
@@ -159,6 +165,9 @@ public sealed record AbilityCost(ManaCost Mana, bool Tap = false, bool Sacrifice
     /// <summary>"Exile this [permanent]" as a cost.</summary>
     public bool ExileSelf { get; init; }
 
+    /// <summary>"Put this card from your graveyard on the bottom of your library" as the cost of an ability activated from the graveyard.</summary>
+    public bool BottomFromGraveyard { get; init; }
+
     /// <summary>"Discard X cards" as a cost: X is announced (rule 601.2b) and that many cards are discarded.</summary>
     public bool DiscardX { get; init; }
 
@@ -217,6 +226,9 @@ public sealed record AbilityCost(ManaCost Mana, bool Tap = false, bool Sacrifice
     /// <summary>With <see cref="FromHand"/>: "Exile this card from your hand" is the cost (face up), instead of discarding it.</summary>
     public bool ExileFromHand { get; init; }
 
+    /// <summary>With <see cref="FromHand"/>: the card stays in the hand ("{4}: Put this card from your hand onto the battlefield").</summary>
+    public bool StaysInHand { get; init; }
+
     /// <summary>With <see cref="FromHand"/>: plotting (rule 702.170a): the card is exiled from the hand face up and becomes plotted.</summary>
     public bool Plot { get; init; }
 
@@ -242,6 +254,9 @@ public sealed record ActivatedAbility : AbilityDefinition
 
     /// <summary>"For each mana in this ability's activation cost, you may tap an untapped creature you control rather than pay that mana."</summary>
     public bool TapCreaturesForMana { get; init; }
+
+    /// <summary>"Waterbend {N}: …": the generic mana of the cost (with its X) is a waterbend cost, so untapped artifacts and creatures the activator controls may be tapped to pay for {1} each.</summary>
+    public bool Waterbend { get; init; }
 
     /// <summary>"X can't be 0": the smallest X that can be announced.</summary>
     public int MinX { get; init; }
@@ -401,6 +416,12 @@ public sealed record SpellCostReduction(ObjectFilter Spells, int Amount) : Abili
 
     /// <summary>"Costs {U} less": the amount is of this color's mana, not generic (rule 118.7c).</summary>
     public Mana.ManaType? Color { get; init; }
+
+    /// <summary>"Costs {W}{U}{B}{R}{G} less": the amount of each of these colors (rule 118.7c).</summary>
+    public IReadOnlyList<Mana.ManaType>? Colors { get; init; }
+
+    /// <summary>"(This can reduce generic costs.)": a colored amount the spell's colored requirement can't take reduces its generic part.</summary>
+    public bool ReducesGeneric { get; init; }
 
     /// <summary>Eminence: it also works while its card is in the command zone.</summary>
     public bool FromCommandZone { get; init; }
@@ -650,6 +671,14 @@ public enum TriggerEvent
     EquippedBlocksOrBecomesBlocked,
     /// <summary>"Whenever a [filter] becomes the target of a spell or ability an opponent controls" (subject: that permanent).</summary>
     PermanentBecomesTargetOfOpponent,
+    /// <summary>"Whenever [a permanent you control matching the filter] becomes the target of a spell or ability" (anyone's).</summary>
+    PermanentBecomesTargetOfAny,
+    /// <summary>"Whenever one or more cards are put into a library from anywhere": once for the cards put there together.</summary>
+    CardsPutIntoLibrary,
+    /// <summary>"Whenever an opponent mills one or more cards": once per mill.</summary>
+    OpponentMills,
+    /// <summary>"Whenever you face a dilemma": each time you choose one or more modes for a spell or ability.</summary>
+    YouFaceDilemma,
     /// <summary>"At the beginning of the monarch's end step" (the trigger is about the monarch: "that player").</summary>
     MonarchEndStep,
     /// <summary>"Whenever damage that would be dealt to you is prevented" (amount: the damage prevented).</summary>
@@ -671,6 +700,8 @@ public enum TriggerEvent
     CastThis,
     /// <summary>"Whenever an opponent activates an ability of a [filter] on the battlefield" (not a mana ability).</summary>
     OpponentActivatesAbility,
+    /// <summary>"Whenever an opponent activates an ability of a source with the chosen name": any ability, mana abilities too, from any zone.</summary>
+    OpponentActivatesAnyAbility,
     /// <summary>"Whenever an opponent taps an artifact for mana" (subject: that artifact).</summary>
     OpponentTapsArtifactForMana,
     /// <summary>"Whenever a [filter] creature you control leaves the battlefield" (subject: that creature as it last existed).</summary>
@@ -691,6 +722,8 @@ public enum TriggerEvent
     CreaturesAttackMatching,
     /// <summary>"Whenever you activate an ability that isn't a mana ability" (amount: the ability's stack object).</summary>
     YouActivateNonManaAbility,
+    /// <summary>"Whenever a creature you control attacking causes a triggered ability of that creature to trigger" (Info.Subject: that creature, Info.CausedAbility: that ability).</summary>
+    YourCreatureAttackingTriggersItsAbility,
     /// <summary>"Whenever you activate an exhaust ability" (mana abilities too; the trigger's amount is the ability's stack object, 0 for a mana ability).</summary>
     YouActivateExhaust,
     /// <summary>"Whenever this creature saddles a Mount or crews a Vehicle" (rules 702.171c, 702.122d; the trigger is about that Mount or Vehicle).</summary>
@@ -709,6 +742,8 @@ public enum TriggerEvent
     PlayerTapsLandForMana,
     /// <summary>"Whenever this creature blocks or becomes blocked by a creature": once per such creature (subject: that creature).</summary>
     BlocksOrBecomesBlockedByCreature,
+    /// <summary>"Whenever a creature blocks this creature": once per blocking creature (subject: that creature).</summary>
+    BecomesBlockedByCreature,
     /// <summary>"Whenever this creature blocks a creature": once per creature it blocks (subject: that creature, rule 509.3d).</summary>
     BlocksCreature,
     /// <summary>"Whenever you become the target of a spell or ability an opponent controls" (player: that opponent, amount: the stack object).</summary>
@@ -803,6 +838,8 @@ public enum TriggerEvent
     ExiledFromGraveyardOrBattlefield,
     /// <summary>"Whenever you collect evidence".</summary>
     YouCollectEvidence,
+    /// <summary>"Whenever you waterbend, earthbend, firebend, or airbend".</summary>
+    YouBend,
     /// <summary>"Whenever you investigate".</summary>
     YouInvestigate,
     /// <summary>"Whenever you're dealt damage" (Amount = the damage).</summary>
@@ -867,6 +904,9 @@ public sealed record TriggeredAbility : AbilityDefinition
 
     /// <summary>"If it's the first time counters have been put on that creature this turn" (counters-placed triggers).</summary>
     public bool FirstCountersThisTurn { get; init; }
+
+    /// <summary>"Whenever one or more [charge] counters are put on [it] for the first time each turn": the first placement of that kind this turn.</summary>
+    public bool FirstOfKindThisTurn { get; init; }
 
     /// <summary>Becomes-the-target triggers: "a creature you control or a creature spell you control" (spells on the stack too).</summary>
     public bool SpellsToo { get; init; }
@@ -990,6 +1030,9 @@ public sealed record ObjectFilter(
     public bool? Suspected { get; init; }
     /// <summary>"That was turned face up this turn."</summary>
     public bool TurnedFaceUpThisTurn { get; init; }
+
+    /// <summary>"[A permanent] that you've put a counter on this turn" (you: the controller of the source).</summary>
+    public bool YouPutCounterOnThisTurn { get; init; }
     /// <summary>"That dealt damage this turn" (as a source).</summary>
     public bool DealtDamageThisTurn { get; init; }
 
@@ -1130,8 +1173,17 @@ public sealed record ObjectFilter(
     /// <summary>A permanent that entered from exile or was cast from exile.</summary>
     public bool EnteredOrCastFromExile { get; init; }
 
+    /// <summary>"Whenever a permanent you control enters from exile": it was put onto the battlefield from exile (not cast from there).</summary>
+    public bool EnteredFromExile { get; init; }
+
     /// <summary>"A spell with mana value, power, or toughness equal to the chosen number" (the source's chosen number).</summary>
     public bool ManaValuePowerOrToughnessIsChosenNumber { get; init; }
+
+    /// <summary>"A spell with mana value equal to the chosen number" (the source's number chosen as it entered).</summary>
+    public bool ManaValueIsChosenNumber { get; init; }
+
+    /// <summary>"A creature with a Communicator attached to it": a permanent of this subtype is attached to it.</summary>
+    public string? HasAttachedSubtype { get; init; }
 
     /// <summary>A spell cast from its owner's hand.</summary>
     public bool CastFromHand { get; init; }
@@ -1200,6 +1252,9 @@ public sealed record ObjectFilter(
 
     /// <summary>"With total power and toughness 5 or less".</summary>
     public int? MaxPowerPlusToughness { get; init; }
+
+    /// <summary>"With power less than or equal to [a quantity]" (evaluated as the effect resolves: "that land's power").</summary>
+    public Quantity? MaxPowerFrom { get; init; }
 
     /// <summary>"A transformed permanent" (true: back face up, rule 701.27g) or a double-faced permanent front face up (false).</summary>
     public bool? Transformed { get; init; }

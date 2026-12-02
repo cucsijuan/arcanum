@@ -73,7 +73,9 @@ public enum TurnEvent { YouPutCounterOnCreature, CounterPutOnSource, CardLeftYou
     /// <summary>"If you put a counter on this creature this turn": the ability's controller put one on the source.</summary>
     YouPutCounterOnSource,
     /// <summary>"If you descended this turn": a permanent card was put into your graveyard from anywhere this turn.</summary>
-    YouDescended }
+    YouDescended,
+    /// <summary>"If you've done all four this turn": you waterbent, earthbent, firebent and airbent this turn.</summary>
+    YouBentAllFour }
 
 /// <summary>"If you have a full party" (rule 700.8): you control a Cleric, a Rogue, a Warrior and a Wizard, each a different creature.</summary>
 public sealed record FullParty : Condition;
@@ -119,7 +121,16 @@ public sealed record WhenDiesThisTurn(Subject What, IReadOnlyList<Effect> Effect
 /// Earthbend N (a keyword action): "Target land you control becomes a 0/0 creature with haste that's still a land. Put N +1/+1 counters on it.
 /// When it dies or is exiled, return it to the battlefield tapped."
 /// </summary>
-public sealed record Earthbend(Subject What, int Count) : HeroesCommanderEffect;
+public sealed record Earthbend(Subject What, Quantity Count) : HeroesCommanderEffect;
+
+/// <summary>
+/// "Distribute three stun counters among any number of tapped creatures your opponents control": not targeted, so the permanents
+/// matching <paramref name="Among"/> are chosen as it resolves; all the counters are given out if any permanent matches.
+/// </summary>
+public sealed record DistributeCountersAmong(ObjectFilter Among, Quantity Count, CounterKind Kind) : HeroesCommanderEffect;
+
+/// <summary>Firebending N's effect: "add N {R}. This mana lasts until end of combat." (the ability's controller firebends).</summary>
+public sealed record Firebend(Quantity Count) : HeroesCommanderEffect;
 
 /// <summary>
 /// "You may put a [filter] card exiled with [this] onto the battlefield under your control [with a finality counter on it]": one card, chosen
@@ -191,6 +202,12 @@ public sealed record BecomeCopy(Subject What, Subject Target, string? ExceptName
     /// <summary>"And it's legendary in addition to its other types".</summary>
     public bool AddLegendary { get; init; }
 
+    /// <summary>"Except it isn't legendary".</summary>
+    public bool NotLegendary { get; init; }
+
+    /// <summary>"And it's a Robot artifact in addition to its other types": the added subtypes.</summary>
+    public IReadOnlyList<string>? AddSubtypes { get; init; }
+
     /// <summary>"Except it's an artifact in addition to its other types".</summary>
     public Cards.CardType AddTypes { get; init; }
 
@@ -207,7 +224,20 @@ public sealed record BecomeCopy(Subject What, Subject Target, string? ExceptName
 /// "Exile a [filter] card from each graveyard": the controller chooses one in each graveyard that has one, and they're exiled together, with this object
 /// (linked, rule 607).
 /// </summary>
-public sealed record ExileOneFromEachGraveyard(ObjectFilter Filter) : HeroesCommanderEffect;
+public sealed record ExileOneFromEachGraveyard(ObjectFilter Filter) : HeroesCommanderEffect
+{
+    /// <summary>Only these players' graveyards ("exile up to one noncreature, nonland card from that player's graveyard").</summary>
+    public Subject? Whose { get; init; }
+
+    /// <summary>"Up to one": the controller may choose none.</summary>
+    public bool UpTo { get; init; }
+
+    /// <summary>
+    /// "For as long as you control [this], you may cast the exiled card during your turn by waterbending {X} rather than paying its mana
+    /// cost, where X is its mana value."
+    /// </summary>
+    public bool WaterbendCast { get; init; }
+}
 
 /// <summary>
 /// Warp-strike: "Exile [this]. Return it to the battlefield under its owner's control tapped and attacking at the beginning of that player's next
@@ -238,8 +268,30 @@ public sealed record SpellsHaveImprovise(ObjectFilter Spells) : AbilityDefinitio
 /// <summary>"Instant and sorcery spells you cast have storm" (an emblem's or permanent's ability; each instance triggers separately, rule 702.40b).</summary>
 public sealed record SpellsHaveStorm(ObjectFilter Spells) : AbilityDefinition;
 
+/// <summary>"[Matching] spells you cast have replicate [cost]": one more replicate ability, paid and triggering on its own (rule 702.56b).</summary>
+public sealed record SpellsHaveReplicate(ObjectFilter Spells, Mana.ManaCost Cost) : AbilityDefinition;
+
 /// <summary>"Enchantment spells you cast from your hand have cascade."</summary>
 public sealed record SpellsHaveCascade(ObjectFilter Spells) : AbilityDefinition;
 
 /// <summary>"If you would create a Fish token, create a 3/3 blue Shark creature token instead" (a replacement effect, rule 614.1a).</summary>
 public sealed record TokenReplacement(string Subtype, Cards.CardDefinition Instead) : AbilityDefinition;
+
+/// <summary>
+/// "Target opponent exiles a nontoken creature they control, then they exile a nonland card from their graveyard": each such player chooses
+/// one matching card they control (or, with <paramref name="FromGraveyard"/>, in their graveyard) and exiles it with the source.
+/// </summary>
+public sealed record PlayerExilesLinked(Subject Who, ObjectFilter Filter, bool FromGraveyard) : HeroesCommanderEffect
+{
+    /// <summary>
+    /// "During your turn, you may cast cards exiled with [this] and you may cast them as though they had flash. Mana of any type can be spent
+    /// to cast those spells" (while the source stays).
+    /// </summary>
+    public bool CastYourTurnFlashAnyMana { get; init; }
+}
+
+/// <summary>
+/// "Destroy target permanent unless its controller has [this] deal damage to them equal to his power": each subject player chooses to be
+/// dealt that damage by the source, or suffers <paramref name="Otherwise"/>.
+/// </summary>
+public sealed record UnlessDealtDamage(Subject Who, Quantity Amount, IReadOnlyList<Effect> Otherwise) : HeroesCommanderEffect;

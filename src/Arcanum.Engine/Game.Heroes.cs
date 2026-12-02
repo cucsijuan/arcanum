@@ -351,6 +351,9 @@ public sealed partial class Game
             case NextCreatureSpell { Type: { } type }:
                 State.NextCreatureSpellBonus.Add((ctx.Controller, type, State.TurnNumber));
                 break;
+            case NextCreatureSpell { Flash: true }:
+                State.GetPlayer(ctx.Controller).NextCreatureSpellFlashThisTurn = true;
+                break;
             case NextCreatureSpell next:
                 State.NextCreatureSpell.Add((ctx.Controller, State.TurnNumber, next.Haste, next.Counters));
                 break;
@@ -757,6 +760,22 @@ public sealed partial class Game
                 owner.GetZone(to).Add(partner.Id);
                 break;
         }
+    }
+
+    /// <summary>Whether this creature's attacking is what made this triggered ability of its own trigger ("whenever a creature you control attacking causes a triggered ability of that creature to trigger").</summary>
+    private bool CausedByItsOwnAttack(Card source, TriggeredAbility ability, TriggerInfo? info)
+    {
+        if (source.Zone != Zone.Battlefield || !source.IsCreature || State.Combat?.FindAttack(source.Id) is null) return false;
+        return ability.Trigger switch
+        {
+            TriggerEvent.Attacks => true,
+            TriggerEvent.AttacksOrBlocks => info?.Defender is not null,
+            TriggerEvent.CreatureAttacks => info?.Subject == source.Id,
+            TriggerEvent.YouAttack or TriggerEvent.YouAttackPlayer or TriggerEvent.YouAttackWithMatching or TriggerEvent.CreaturesAttackOpponent
+                or TriggerEvent.PlayerAttacks or TriggerEvent.CreaturesAttackMatching or TriggerEvent.YourCreaturesAttackPlayer
+                => info?.Batch is not { } batch || batch.Any(b => b.Card == source.Id) || info.Subject == source.Id || info.Subject is null,
+            _ => false,
+        };
     }
 
     /// <summary>"If a creature attacking causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."</summary>

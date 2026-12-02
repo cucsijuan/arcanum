@@ -178,3 +178,6 @@ public sealed record TimeCalled(int TurnNumber, int AdditionalTurns) : GameEvent
 
 /// <summary>The game mode (see <see cref="GameModes.IGameMode"/>) tells the players something, or that it stopped working.</summary>
 public sealed record ModeAnnounced(string Mode, string Text) : GameEvent;
+
+/// <summary>A player waterbent, earthbent, firebent or airbent ("whenever you waterbend, earthbend, firebend, or airbend").</summary>
+public sealed record Bent(PlayerId Player, Bending Kind) : GameEvent;

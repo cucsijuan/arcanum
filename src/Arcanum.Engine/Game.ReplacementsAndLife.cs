@@ -26,7 +26,7 @@ public sealed partial class Game
     /// </summary>
     private async Task GainLifeAsync(PlayerId player, int amount)
     {
-        if (amount <= 0 || State.GetPlayer(player).HasLost || State.GetPlayer(player).LifeCantChange || State.GetPlayer(player).CantGainLifeForRestOfGame
+        if (amount <= 0 || State.GetPlayer(player).HasLost || State.GetPlayer(player).LifeLocked || State.GetPlayer(player).CantGainLifeForRestOfGame
             || State.PlayersCantGainLifeTurn == State.TurnNumber) return;
         // "Enchanted player can't gain life."
         if (State.Battlefield.Select(State.GetCard).Any(c => c.AttachedPlayer == player && c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.EnchantedPlayerCantGainLife) != 0)) return;
@@ -113,7 +113,8 @@ public sealed partial class Game
                 if (b.While is { } bonusWhile && !Holds(bonusWhile, c.Controller, c)) continue;
                 if (b.ToOpponentsOnly && !State.OpponentsOf(c.Controller).Contains(part.ToPlayer ?? part.ToCard!.Controller)) continue;
                 if (b.ToOpponentPlayersOnly && !(part.ToPlayer is { } hurt && State.OpponentsOf(c.Controller).Contains(hurt))) continue;
-                int n = b.Amount;
+                int n = b.AmountCounters is { } bk ? c.CounterCount(bk) : b.Amount;
+                if (n <= 0) continue;
                 yield return new DamageModifier($"plus{n}", $"bonus:{c.Id.Value}:{i}", $"That much plus {n} ({c.Name})", d => d + n);
             }
         // Bonuses from resolved abilities that last this turn: each is its own replacement effect.

@@ -21,6 +21,9 @@ public sealed record DamageBonus(ObjectFilter Sources, int Amount)
 
     /// <summary>Only while this condition holds for the permanent's controller ("Max speed — …").</summary>
     public Condition? While { get; init; }
+
+    /// <summary>"Plus an amount of damage equal to the number of [kind] counters on this permanent" instead of <see cref="Amount"/>.</summary>
+    public CounterKind? AmountCounters { get; init; }
 }
 
 /// <summary>
@@ -42,6 +45,12 @@ public sealed partial record CardDefinition
 
     /// <summary>"If you would draw a card, draw two cards instead" (a replacement effect of its controller's draws).</summary>
     public bool DrawTwoInstead { get; init; }
+
+    /// <summary>
+    /// "If you would draw a card, you may instead choose land or nonland and reveal cards from the top of your library until you
+    /// reveal a card of the chosen kind. Put that card into your hand and the rest on the bottom of your library in a random order."
+    /// </summary>
+    public bool DrawRevealKindInstead { get; init; }
 
     /// <summary>The condition <see cref="DrawTwoInstead"/> applies under (null: always), e.g. "Max speed — …".</summary>
     public Condition? DrawTwoInsteadWhile { get; init; }

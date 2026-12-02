@@ -237,6 +237,9 @@ public sealed partial class Game
     private bool CanAttack(Card c) =>
         c.IsCreature && !c.Tapped && !c.IsSummoningSick && (!c.Has(Keyword.Defender) || c.Has(Keyword.CanAttackWithDefender) || AttacksDespiteDefenderSometimes(c))
         && !c.Has(Keyword.CantAttack)
+        && State.GetPlayer(c.Controller).CantAttackTurn != State.TurnNumber // "they can't attack this turn"
+        // "Only land creatures can attack during that combat phase."
+        && (_combatAttackers is not { } onlyAttackers || Matches(onlyAttackers, c, c.Controller, null, c.Controller))
         // "Creatures with power greater than the number of cards in your hand can't attack" (the permanent's controller's hand).
         && !State.Battlefield.Select(State.GetCard).Any(b => b.Definition.CantAttackIfPowerAboveHandSize && b.HasTextAbilities && c.Power > State.GetPlayer(b.Controller).Hand.Count);
 
@@ -369,6 +372,8 @@ public sealed partial class Game
                 foreach (var (self, other) in new[] { (b.Blocker, b.Attacker), (b.Attacker, b.Blocker) })
                     Queue(self, Abilities.TriggerEvent.BlocksOrBecomesBlockedByCreature, State.GetCard(self).Controller,
                         new TriggerInfo(other, State.GetCard(other).Version, State.GetCard(other).Controller));
+                Queue(b.Attacker, Abilities.TriggerEvent.BecomesBlockedByCreature, State.GetCard(b.Attacker).Controller,
+                    new TriggerInfo(b.Blocker, State.GetCard(b.Blocker).Version, State.GetCard(b.Blocker).Controller));
                 Queue(b.Blocker, Abilities.TriggerEvent.BlocksCreature, State.GetCard(b.Blocker).Controller,
                     new TriggerInfo(b.Attacker, State.GetCard(b.Attacker).Version, State.GetCard(b.Attacker).Controller));
                 // The Ring, level 3: the blocker's controller sacrifices it at end of combat.
@@ -572,7 +577,7 @@ public sealed partial class Game
         if (delta < 0 && !paying && State.OpponentsOf(State.ActivePlayer).Contains(playerId))
             foreach (var _ in State.PermanentsControlledBy(State.ActivePlayer).Where(c => c.HasTextAbilities && c.Definition.OpponentsLoseDoubleLifeDuringYourTurn))
                 delta *= 2;
-        if (player.LifeCantChange) return; // "their life total can't change"
+        if (player.LifeLocked) return; // "their life total can't change"
         int old = player.Life;
         player.Life += delta;
         Emit(new LifeChanged(playerId, old, player.Life));

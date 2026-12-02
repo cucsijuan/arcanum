@@ -199,6 +199,9 @@ public sealed class Card
     /// <summary>Card name chosen as it entered.</summary>
     public string? ChosenName { get; set; }
 
+    /// <summary>"Choose a creature card exiled with [this]": the last card chosen (its abilities are this permanent's).</summary>
+    public CardId? ChosenLinkedCard { get; set; }
+
     /// <summary>"Odd" or "even", chosen as it entered.</summary>
     public string? ChosenParity { get; set; }
 
@@ -372,6 +375,10 @@ public sealed class Card
     public Zone Zone { get; set; }
 
     public bool Tapped { get; set; }
+
+    /// <summary>The turn it last became tapped, and how many times it became tapped that turn ("for the first time each turn").</summary>
+    public int TapTurn { get; set; } = -1;
+    public int TapsThisTurn { get; set; }
     public int Damage { get; set; }
 
     /// <summary>
@@ -496,7 +503,10 @@ public sealed class Card
     public bool HasTextAbilities => !LosesAbilities && !LosesTextAbilities && (Definition.CardRulesClassLevel <= 1 || ClassLevel >= Definition.CardRulesClassLevel);
 
     /// <summary>The replacement and prevention effects of its rules text it has now: none once it lost those abilities.</summary>
-    public Replacements Replaces => HasTextAbilities ? Definition.Replaces : Replacements.None;
+    public Replacements Replaces => HasTextAbilities ? Definition.Replaces | GrantedReplaces : GrantedReplaces;
+
+    /// <summary>Rule-changing effects it gained from an effect ("he gains 'You may play lands from your graveyard'", layer 6).</summary>
+    internal Replacements GrantedReplaces { get; set; }
     internal List<AbilityDefinition> GrantedAbilities { get; } = new();
     internal List<ManaOption> GrantedManaOptions { get; } = new();
 
@@ -581,6 +591,9 @@ public sealed class Card
 
     /// <summary>Was cast from its owner's hand (for "if you cast it from your hand").</summary>
     public bool CastFromHand { get; set; }
+
+    /// <summary>It was the first spell its caster cast this game ("if this spell is the first spell you've cast this game").</summary>
+    public bool FirstSpellOfGame { get; set; }
 
     /// <summary>As a spell: it gained rebound ("it gains rebound").</summary>
     public bool GainedRebound { get; set; }
@@ -702,6 +715,20 @@ public sealed class Card
         "Saheeli", "Samut", "Sarkhan", "Serra", "Sivitri", "Sorin", "Szat", "Tamiyo", "Tasha", "Teferi", "Teyo", "Tezzeret", "Tibalt",
         "Tyvar", "Ugin", "Urza", "Venser", "Vivien", "Vraska", "Vronos", "Will", "Windgrace", "Wrenn", "Xenagos", "Yanggu", "Yanling", "Zariel",
     };
+
+    /// <summary>How many creature types it has now (every one, for a changeling: more than any cap).</summary>
+    public int CreatureTypeCount =>
+        !(IsCreature || Is(CardType.Kindred)) ? 0
+        : HasEveryCreatureType ? int.MaxValue
+        : CurrentCreatureTypes.Count;
+
+    /// <summary>Whether it has every creature type now (changeling, or an effect saying so).</summary>
+    public bool HasEveryCreatureType => Has(Keyword.Changeling) || EveryCreatureType || EffectEveryCreatureType;
+
+    /// <summary>Its creature types now, listed (without the every-creature-type of changeling).</summary>
+    public IReadOnlyList<string> CurrentCreatureTypes =>
+        CurrentSubtypes.Where(t => !LandTypes.Contains(t) && !ArtifactTypes.Contains(t) && !EnchantmentTypes.Contains(t) && !SpellTypes.Contains(t)
+                                   && !PlaneswalkerTypes.Contains(t) && !t.Equals("Siege", StringComparison.OrdinalIgnoreCase)).ToList();
 
     /// <summary>Its subtypes now, after effects that change them (without the every-creature-type of changeling).</summary>
     public IReadOnlyList<string> CurrentSubtypes =>
@@ -895,6 +922,10 @@ public sealed class Card
     /// <summary>Card types it has protection from (layer 6, from effects).</summary>
     public CardType ProtectionFromTypes { get; set; }
 
+    /// <summary>Protection from creature types and from mana value N or greater that effects gave it (layer 6), besides its own.</summary>
+    public List<string> GrantedProtectionFromSubtypes { get; } = new();
+    public int? GrantedProtectionFromManaValueAtLeast { get; set; }
+
     /// <summary>Optional actions limited to once each turn that were done this turn ("Do this only once each turn").</summary>
     public HashSet<Abilities.Effect> DoneThisTurn { get; } = new(ReferenceEqualityComparer.Instance);
 
@@ -933,6 +964,9 @@ public sealed class Card
 
     /// <summary>How many counter-placing events put counters on it during <see cref="CounterPutTurn"/>.</summary>
     public int CounterEventsThisTurn { get; set; }
+
+    /// <summary>How many placements of each kind of counter it got during <see cref="CounterPutTurn"/> ("charge counters … for the first time each turn").</summary>
+    public Dictionary<CounterKind, int> CounterKindEventsThisTurn { get; } = new();
 
     /// <summary>Its blitz cost was paid (rule 702.152a): as a permanent, until it leaves the battlefield.</summary>
     public bool Blitzed { get; set; }
@@ -1050,7 +1084,9 @@ public sealed class Card
         Transformed = false; // it leaves the battlefield and is front face up again (712.8a)
         TransformCount = 0;
         GrantedManaOptions.Clear();
+        GrantedReplaces = Replacements.None;
         CastFromHand = false;
+        FirstSpellOfGame = false;
         WasCast = false;
         BasePowerOverride = null;
         BaseToughnessOverride = null;
@@ -1069,6 +1105,8 @@ public sealed class Card
         OffspringPaid = false;
         ClassLevel = 0;
         CounterPutTurn = -1;
+        TapTurn = -1;
+        TapsThisTurn = 0;
         Suspended = false;
         ExertedTurn = -1;
         SkipsNextUntap = false;
@@ -1086,6 +1124,7 @@ public sealed class Card
         ActivatedEver.Clear();
         TriggeredEver.Clear();
         ChosenName = null;
+        ChosenLinkedCard = null;
         AttacksThisTurn = 0;
         AttackedCombat = -1;
         PlayersAttackedThisTurn.Clear();

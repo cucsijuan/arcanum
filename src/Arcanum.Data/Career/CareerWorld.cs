@@ -101,8 +101,8 @@ public sealed class CareerWorld
     public string SetName(string set) => Sets.TryGetValue(set, out var s) ? s.Name : set.ToUpperInvariant();
 
     /// <summary>
-    /// A real product's name from its deck file's header line ("# Blood Rites — the set's preconstructed Commander deck (official
-    /// decklist)." → "Blood Rites (Commander deck)"), or null for a deck that isn't an official list.
+    /// A real product's name from its deck file's header line ("# Night Vigil — the set's preconstructed Commander deck (official
+    /// decklist)." → "Night Vigil (Commander deck)"), or null for a deck that isn't an official list.
     /// </summary>
     public string? OfficialDeckTitle(string name)
     {

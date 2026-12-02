@@ -415,6 +415,62 @@ Large groups of related vocabulary get their own partial files so the main switc
 | Counters moved from each permanent (`moveCounters` with `"fromEach"`) | `MoveChosenCounters` (`Game.Effects.Part4.cs`), with `FromEach` and `Kind` |
 | Manifest from another player's library (`manifest` with `"of"`) | `Manifest.FromLibraryOf` (`Game.Effects.Part1.cs`) |
 | Counter kinds `Hit` and `Bounty` | `CounterKind` (`Abilities/Effects.cs`) |
+| Counter kinds `Ice` and `Age`; cumulative upkeep (`Cumulative upkeep {cost}` from the rules text: an age counter each upkeep, then a `MayPay` with `ManaTimes` set to the age counters, else sacrifice) | `CounterKind` (`Abilities/Effects.cs`); the trigger is built in `CardFactory` (`Arcanum.Data/CardData/CardFactory.cs`, `CumulativeUpkeepLine`) |
+| Triggers `permanentBecomesTargetOfAny`, `cardsPutIntoLibrary`, `opponentMills` | `TriggerEvent` values (`Abilities/AbilityDefinition.cs`); the target trigger is matched in `Game.TriggerTracking.cs`; `cardsPutIntoLibrary` is queued in `CollectTriggers` (`Game.Triggers.cs`), with one pending trigger per observer for all the cards one action moves; `opponentMills` is queued at the end of `Mill` (`Game.Effects.Part3.cs`) once per mill |
+| Next creature spell has flash (`nextCreatureSpell` with `"flash"`) | `Player.NextCreatureSpellFlashThisTurn` (`State/Player.cs`), set in `Game.Heroes.cs`, read in `Game.Priority.cs` (flash check and the reset after a creature is cast), cleared in `Game.Turn.cs` |
+| Token copies of each matching permanent (`copyEachOf`) | `CopyEachYouControl` (`Game.Effects.Part4.cs`) |
+| Each player discards hand, then draws one fewer (`eachPlayerDiscardsHandDrawsOneFewer`) | `EachPlayerDiscardsHandDrawsOneFewer` (`Game.Effects.Part3.cs`), in turn order from the active player |
+| Skip the next turn's combat phases (`skipCombatPhasesNextTurn`) | `Player.SkipCombatsNextTurn` (`State/Player.cs`), set by `SkipCombatPhasesNextTurn` (`Game.Effects.Part3.cs`); `Game.Turn.cs` turns it into `SkipCombatsTurn` for the next turn |
+| Experience counters (`getExperienceCounters` with a quantity) | `GetExperienceCounter` (`Game.Effects.Part1.cs`) adds to `Player.Experience` |
+| Look at the top card and choose a route (`lookAtTopRoutes`, `otherwise`) | `LookAtTopRoutes` (`Game.Effects.Part2.cs`); the options are the routes whose filter the card matches, plus the graveyard when `otherwise` applies |
+| Search another player's library for a card onto the battlefield (`searchLibraryTakeOnto`) | `SearchLibraryTakeOnto` (`Game.Effects.Part2.cs`); the subject is `whose` |
+| New targets for a spell or ability (`changeTarget` with `"allTargets"`, `chooseNewTargetsForOthers`) | `ChangeTarget` and `ChooseNewTargetsForOthers` cases (`Game.Effects.Part2.cs`); the shared helper `ChooseNewTargetsAsync` (`Game.Effects.Helpers.cs`) |
+| Spell cast exiled instead of going to a graveyard (`castFreeNow` with `"exileInstead"`) | `CastFreeNow` (`Game.Academy.cs`) passes it to `CastAnyNumberFreeAsync`, which adds the spell to `State.ExileInsteadOfGraveyard` (`State/GameState.cs`); the zone change is offered as `ZoneReplacementKind.ExileInsteadOfGraveyard` (`Game.Zones.cs`) |
+| Name and mana ability as a card enters (`setName`, `grantsMana` on `reanimate`) | `PutOntoBattlefield` options read by `ParseEntering` (`Arcanum.Data/Scripts/CardScript.cs`); applied by `BecomeAsItEnters` (`Game.Effects.Helpers.cs`) |
+| Pay mana a number of times (`mayPay` with `"manaTimes"`) | `MayPay.ManaTimes` (`Abilities/Effects.cs`), used in `Game.Effects.Part3.cs`; the times are the quantity, at least zero |
+| Legend rule doesn't apply to your permanents (`noLegendRuleForYou`) | `StaticAbility.NoLegendRuleForYou` (`Abilities/StaticAbility.cs`), checked in `Game.StateBasedActions.cs` |
+| Opponents cast only from their hands (root `opponentsCastOnlyFromHand`) | `CardDefinition.OpponentsCastOnlyFromHand` (`Cards/CardDefinition.cs`), checked in `Game.CastingCosts.cs` |
+| Sacrifice half the matching permanents (`additionalCost` with `sacrificeHalf`) | `ExtraCost.SacrificeHalfRoundedUp` (`Abilities/Costs.cs`), resolved in `Game.Priority.cs` |
+| Mana rider for a non-Human creature spell (`manaRider` `NonHumanCreatureEntersWithCounter`) | `ManaRider` (`Abilities/Costs.cs`); read at cast in `Game.Priority.cs` |
+| Target chosen by an opponent after yours (`chosenByOpponent` on a target) | `TargetSpec.ChosenByOpponent` (`Abilities/Targets.cs`), split in `ChooseTargetsAsync` (`Game.Targeting.cs`) |
+| Conditions (`yourTurnBeforeAttackers`, `sourceWasNonlandCreature`, `firstTappedThisTurn`) | `Game.Conditions.cs`; the tap turn and count are `Card.TapTurn` and `Card.TapsThisTurn` (`State/Card.cs`), set in `TrackTurnHistory` (`Game.cs`) and reset in `Card.ResetStatus` (`Game.Zones.cs` on each zone change) |
+| Quantities (`greatestOpponentLifeLostThisTurn`, `playersWhoDiscardedThisTurn`) | `Game.Quantities.cs`; `playersWhoDiscardedThisTurn` is in `Game.Fracture.cs` |
+| Filter `maxPowerFrom` (a quantity) | `ObjectFilter.MaxPowerFrom` (`Abilities/AbilityDefinition.cs`), applied in `CardsFor` (`Game.Effects.cs`) |
+| Subject `triggeredPlayerOpponents` | `SubjectKind.TriggeredPlayerOpponents` (`Game.Effects.cs`) |
+| Mill replacements (`opponentsMillTwice`, `opponentsMillFourMore`; the milling player picks the order when both apply) | `MillReplacementsAsync` (`Game.Counters.cs`), called from the mill in `Game.Effects.Part3.cs` |
+| Life can't change (`lifeCantChangeThisTurn`) | `Player.LifeCantChangeThisTurn` and `Player.LifeLocked` (`State/Player.cs`); checked where life is gained or lost (`Game.ReplacementsAndLife.cs`, `Game.Effects.Part1.cs`, combat damage in `Game.Combat.cs`); cleared at cleanup (`Game.Turn.cs`) |
+| Play from another player's hand (`lockAndPlayFromHand`) | `GameState.AbilitiesForbiddenFor`, `HandsRevealedFor` and `PlayFromHandOf` (`State/GameState.cs`), added by `LockPlayerAndPlayFromTheirHandThisTurn` (`Game.Effects.Part4.cs`); `ActivationLockedFor` (`GameState.cs`) stops the abilities; `OtherCastableCards` (`Game.Priority.cs`) offers that hand; the hand is revealed in `ViewBuilder.cs`; `GameBoard.cs` shows "Cast X (P's hand)" buttons |
+| Cast or play from outside the game (`graveyardCastOncePerTurn` with `"fromOutside"`) | `FromOutside` permissions and the Outside zone check (`Game.HeroesCommander.cs`); the owner sees their outside cards in `PlayerView.Outside` (`Views/ViewBuilder.cs`); `GameBoard.cs` shows "Cast X (outside the game)" and "Play X (outside the game)" |
+| Additional combat after the second main phase (`additionalCombatAfterSecondMain`) | `AdditionalCombatAfterSecondMain` (`Game.Effects.Part2.cs`) adds to `_extraCombatsAfterSecondMain`; `Game.Turn.cs` inserts the combat and its main phase when the second main phase begins (`MainPhasesThisTurn` counts the main phases) |
+| Additional combat for some attackers (`additionalCombat` with `"onlyAttackers"`) | `_extraCombatAttackers` (`Game.Effects.Part2.cs`) |
+| End the combat phase (`endCombatPhase`) | `_endCombatRequested`, set in `Game.Effects.Part2.cs`; `Game.Turn.cs` ends the combat step, and the priority loop (`Game.Priority.cs`) stops |
+| Phased-out permanents can't phase in (token `permanentsCantPhaseIn`) | the untap step in `Game.Turn.cs` |
+| Activated from hand, card stays (cost token `fromhand`) | `Cost.StaysInHand` (`Abilities/AbilityDefinition.cs`); paid in `Game.Priority.cs` (mana only) |
+| Put this card from the graveyard on the bottom of the library as a cost (`bottomfromgraveyard`) | `Cost.BottomFromGraveyard` (`Abilities/AbilityDefinition.cs`); the card moves to the library bottom after the payment in `Game.Priority.cs` |
+| Counters you put are doubled, and a plus-one replacement for another kind (`doublesCountersYouPutOnYour`, `countersPlusOneKind`) | `CounterDoublings` (`Game.Counters.cs`) |
+| Lifelink on your spells (`yourSpellsHaveLifelink`) | `SpellHasGrantedLifelink` (`Game.Damage.cs`) |
+| Life gain triggers once more (`lifeGainTriggersTwice`) | the extra count for `TriggerEvent.YouGainLife` in `Game.Triggers.cs` |
+| Creatures enter attacking (`creaturesEnterAttackingWhileAttacking`) | `EnterAttackingIfReplaced` (`Game.Permanents.cs`, called from `Game.Zones.cs`); the defender choice is `State.PendingAttackDefenderChoices` (`State/GameState.cs`) |
+| Counters keep a creature alive (`otherCreaturesWithCountersSurviveDestruction`) | `SurvivesDestructionAsync` (`Game.Monarch.cs`), offered in the destroy path (`Game.StateBasedActions.cs`) |
+| Untap during other players' untap steps (`untapArtifactsDuringOthersUntapSteps`, `untapSelfDuringOthersUntapSteps`) | the untap step in `Game.Turn.cs` |
+| Nonbasic lands enter tapped (`nonbasicLandsEnterTapped`) | `EntersTappedByOtherPermanents` (`Game.Counters.cs`) |
+| Unspent mana becomes red (`unspentManaBecomesRed`) | the mana-emptying step in `Game.Turn.cs`, beside `UnspentManaBecomesColorless` |
+| No loyalty abilities (`noPlaneswalkerLoyaltyAbilities`) | the activation check in `Game.Priority.cs`, before the loyalty cost is paid |
+| Crew and station with tripled power (`crewsAndStationsTripled`) | the crew power in `Game.Priority.cs` and `StationMultiplier` (`Game.Quantities.cs`) |
+| Draw: reveal until land or nonland instead (`drawRevealKindInstead`) | `DrawOneAsync` (`Game.Zones.cs`) offers it with the other draw replacements; the reveal is a `RevealUntil` to the hand |
+| Cast from the graveyard in the main phase, returning a creature (`graveyardBeamMeUp`) | `BeamMeUpWays` (`Game.DilemmaBeamAssimilate.cs`); the cost (`ReturnToHand`, `ReturnToHandExcept`) in `Game.CastingCosts.cs`; the card is exiled after the cast (`Flashback` in `Game.Priority.cs`) |
+| Flashback granted to graveyard cards (`graveyardFlashback`) | `FlashbackGrantsFor` (`Game.CastingCosts.cs`); `GraveyardFlashbackGrant` (`Cards/CardDefinition.cs`) |
+| Cast from your own exile (`castFromExile`) | `CastFromExileItself` (`Cards/CardDefinition.cs`), listed among the castable cards in `Game.Priority.cs` |
+| Abilities of opponents can't target (`cantBeTargetedByOpponentsAbilities`) | `CantBeTargetedBy` (`Game.FiltersAndTargeting.cs`) with `CardDefinition.CantBeTargetedByOnlyOpponentsAbilities` (`Cards/CardDefinition.cs`) |
+| Target flag `activePlayer` | `TargetSpec.ActivePlayerOnly` (`Abilities/Targets.cs`), read in `Game.Targeting.cs` |
+| Trigger `opponentActivatesAnyAbility` | `TriggerEvent.OpponentActivatesAnyAbility` (`Abilities/AbilityDefinition.cs`), queued in `Game.Permanents.cs` for abilities and mana abilities |
+| Trigger `blockedByCreature` | `TriggerEvent.BecomesBlockedByCreature` (`Abilities/AbilityDefinition.cs`), queued in `Game.Combat.cs` once per blocker |
+| Bending: waterbend, firebend, `youBend`, `bentAllFour` | `Game.Bending.cs` (`Bend`, `Firebend`, `PayWaterbendAsync`, `WaterbendCandidates`); `Player.BentThisTurn` (`State/Player.cs`); the waterbend cost is `ExtraCost.Waterbend` (`Abilities/Costs.cs`) and the ability flag `AbilityDefinition.Waterbend`; firebend mana lasts with `ManaPool` until end of combat (`Mana/ManaPool.cs`) |
+| Assimilate (`assimilate`, `opponentsRevealUntilCreatureAssimilateOne`) | `AssimilateAsync` (`Game.DilemmaBeamAssimilate.cs`); `opponentsRevealUntilCreatureAssimilateOne` is handled in `Game.Effects.Part4.cs` |
+| Opponent picks cards for the graveyard (`search` with `opponentChoosesToGraveyard`) | the search helper in `Game.Effects.Helpers.cs` |
+| Controller of a countered ability (`targetController` of a targeted stack ability) | `EffectResults.CounteredAbilityControllers` (`Game.Effects.cs`), set in `Game.Effects.Part3.cs` |
+| Copies that enter with changed values (`entersAsCopyNotLegendary`, `entersAsCopyLegendary`, `entersAsCopyPowerToughnessFrom`, `entersAsCopyWithItsCounters`) | the copy's values as it enters, in `Game.Zones.cs` |
+| Conditions and quantities of this batch (`begunExtraTurnThisGame`, `permanentReturnedToYourHandThisTurn`, `putIntoLibraryThisWay`, `countersPutThisWay`, `greatestCommanderManaValueYouControl`) | `Game.Conditions.cs` and `Game.Quantities.cs`; the per-spell counts are in `EffectResults` (`Game.Effects.cs`) |
 
 **Where a new effect goes.** `ApplyAsync` (`Game.Effects.cs`) calls `ApplyGroup1Async`, `ApplyGroup2Async`, `ApplyGroup3Async`
 and `ApplyGroup4Async` in that order (`Game.Effects.Part1.cs` to `Part4.cs`); each returns false for an effect it does not handle,

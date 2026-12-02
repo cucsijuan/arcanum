@@ -153,6 +153,9 @@ public sealed record PlayerView
     public required IReadOnlyList<CardView> Graveyard { get; init; }
     public required IReadOnlyList<CardView> Exile { get; init; }
     public required IReadOnlyList<CardView> Command { get; init; }
+
+    /// <summary>The cards the player owns outside the game (their sideboard), shown only to that player.</summary>
+    public IReadOnlyList<CardView> Outside { get; init; } = Array.Empty<CardView>();
     public required int ManaPoolTotal { get; init; }
 
     /// <summary>Combat damage taken from each commander (commander games).</summary>
@@ -261,7 +264,7 @@ public sealed record GameView
 
     public CardView? FindCard(CardId id) =>
         Battlefield.FirstOrDefault(c => c.Id == id)
-        ?? Players.SelectMany(p => p.Hand.Concat(p.Graveyard).Concat(p.Exile).Concat(p.Command))
+        ?? Players.SelectMany(p => p.Hand.Concat(p.Graveyard).Concat(p.Exile).Concat(p.Command).Concat(p.Outside))
             .FirstOrDefault(c => c.Id == id)
         ?? Stack.Select(s => s.Card).FirstOrDefault(c => c.Id == id);
 }

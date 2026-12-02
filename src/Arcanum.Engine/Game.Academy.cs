@@ -84,7 +84,7 @@ public sealed partial class Game
                     var hand = State.GetPlayer(whose).Hand.ToList();
                     Look(ctx.Controller, hand);
                     var options = hand.Where(id => Matches(fromHand.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), whose, ctx.Source, ctx.Controller)).ToList();
-                    if (options.Count == 0 || !SourceOnBattlefield(ctx)) continue; // it would return at once
+                    if (options.Count == 0 || (!fromHand.OwnerMayPlay && !SourceOnBattlefield(ctx))) continue; // it would return at once
                     var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
                         $"{ctx.Source.Name}: you may exile a card from this hand", ctx.Source.Id,
                         hand.Select(id => ViewBuilder.Card(State, id, ctx.Controller, reveal: true)).Where(v => options.Contains(v.Id)).ToList(), 0, 1, CardChoicePurpose.Discard));
@@ -93,7 +93,11 @@ public sealed partial class Game
                     {
                         await MoveCardAsync(id, Zone.Exile);
                         var exiled = State.GetCard(id);
-                        if (exiled.Zone == Zone.Exile) State.LinkedExiles.Add(new LinkedExile(ctx.Source.Id, ctx.Source.Version, id, exiled.Version) { ToHand = true });
+                        if (exiled.Zone != Zone.Exile) continue;
+                        if (fromHand.OwnerMayPlay)
+                            State.PlayableFromExile.Add(new PlayableFromExile(id, exiled.Version, exiled.Owner, int.MaxValue)
+                                { CostMore = fromHand.PlayCostMore, MadeOnTurn = State.TurnNumber });
+                        else State.LinkedExiles.Add(new LinkedExile(ctx.Source.Id, ctx.Source.Version, id, exiled.Version) { ToHand = true });
                     }
                 }
                 break;
@@ -119,7 +123,7 @@ public sealed partial class Game
             case CastFreeNow castNow:
             {
                 var cards = (castNow.What.Kind == SubjectKind.ExiledThisWay ? ctx.Results.Exiled : CardsFor(castNow.What, ctx).Select(c => c.Id)).ToList();
-                await CastAnyNumberFreeAsync(ctx, cards, castNow.Most, "from among them");
+                await CastAnyNumberFreeAsync(ctx, cards, castNow.Most, "from among them", castNow.ExileInstead);
                 break;
             }
             case RevealToHandLoseLifeRepeat:
@@ -401,7 +405,7 @@ public sealed partial class Game
         });
 
     /// <summary>Casts up to <paramref name="most"/> spells from among these exiled (or revealed top-of-library) cards without paying their mana costs, one at a time, as the player chooses.</summary>
-    private async Task CastAnyNumberFreeAsync(EffectContext ctx, IReadOnlyList<CardId> cards, int most, string from)
+    private async Task CastAnyNumberFreeAsync(EffectContext ctx, IReadOnlyList<CardId> cards, int most, string from, bool exileInstead = false)
     {
         var caster = State.GetPlayer(ctx.Controller);
         var backedOut = new HashSet<CardId>();
@@ -415,7 +419,11 @@ public sealed partial class Game
                 castable.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList(), 0, 1, CardChoicePurpose.ToBattlefield));
             if (pick.Count == 0) break;
             Require(pick.Count == 1 && castable.Any(c => c.Id == pick[0]), "Choose one of the cards.");
-            if (await CastNowWithoutPayingAsync(caster, pick[0])) cast++;
+            if (await CastNowWithoutPayingAsync(caster, pick[0]))
+            {
+                cast++;
+                if (exileInstead && State.GetCard(pick[0]) is { Zone: Zone.Stack } castSpell) State.ExileInsteadOfGraveyard.Add((castSpell.Id, castSpell.Version));
+            }
             else backedOut.Add(pick[0]);
         }
     }

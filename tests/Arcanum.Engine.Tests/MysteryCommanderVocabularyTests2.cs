@@ -192,7 +192,7 @@ public class MysteryCommanderVocabularyTests2
     {
         var s = new Scenario();
         NoAttacks(s);
-        var verdict = s.InHand(P0, Scripted(Sorcery("Mob Verdict Two"),
+        var verdict = s.InHand(P0, Scripted(Sorcery("Crowd Judgment Two"),
             """{ "spell": { "effects": [ { "vote": "anotherPlayer", "secret": true } ], "text": "Each player secretly votes for another player, then those votes are revealed." } }"""));
         s.Lands(P0, 1);
         var attackerOffers = new List<string>();

@@ -12,13 +12,43 @@ namespace Arcanum.Engine;
 
 public sealed partial class Game
 {
+    /// <summary>
+    /// "You may choose new targets for [a spell or ability]" (rule 115.7d): its controller's targets, chosen by this effect's controller;
+    /// a target left unchanged keeps the object it was.
+    /// </summary>
+    private async Task ChooseNewTargetsAsync(StackItem item, EffectContext ctx, bool ask)
+    {
+        var itemAbility = item switch
+        {
+            SpellOnStack sp => sp.Ability ?? CastingTargets(State.GetCard(sp.Card).Definition),
+            AbilityOnStack ab => ab.Ability,
+            _ => null,
+        };
+        if (itemAbility is null || itemAbility.Targets.Count == 0) return;
+        string itemName = State.GetCard(item.SourceCard).Name;
+        if (ask && !await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest($"Choose new targets for {itemName}?", ctx.Source.Id))) return;
+        var savedPlayer = _triggeredPlayer;
+        _triggeredPlayer = (item as AbilityOnStack)?.Trigger?.Player;
+        IReadOnlyList<ChosenTarget>? fresh;
+        try { fresh = await ChooseTargetsAsync(item.Controller, itemAbility, item.SourceCard, itemName, canCancel: true, exactCount: item.Targets.Count, chooser: ctx.Controller); }
+        finally { _triggeredPlayer = savedPlayer; }
+        if (fresh is null || State.Stack.IndexOf(item) is var at && at < 0) return;
+        var kept = fresh.Select((t, i) => i < item.Targets.Count && item.Targets[i].Target == t.Target ? item.Targets[i] : t).ToList();
+        State.Stack[at] = item with { Targets = kept };
+        if (State.Stack[at] is SpellOnStack retargetedSpell) _spellsOnStack[(retargetedSpell.Card, State.GetCard(retargetedSpell.Card).Version)] = retargetedSpell;
+        var newlyAimed = kept.Where((t, i) => !(i < item.Targets.Count && item.Targets[i].Target == t.Target)).Select(t => t.Target.Card).OfType<CardId>().ToList();
+        if (newlyAimed.Count > 0) QueueBecameTarget(State.Stack[at], newlyAimed);
+    }
+
     /// <summary>What a card put onto the battlefield becomes as it enters ("They're an artifact", "They are Food artifacts with …").</summary>
     private void BecomeAsItEnters(Card card, PutOntoBattlefield p, EffectContext ctx)
     {
         if (card.Zone != Zone.Battlefield) return;
-        if (p.SetTypes is not null || p.SetSubtypes is not null || p.AddAbilities is not null || p.SetPower is not null || p.SetToughness is not null)
+        if (p.SetTypes is not null || p.SetSubtypes is not null || p.AddAbilities is not null || p.SetPower is not null || p.SetToughness is not null
+            || p.SetName is not null || p.GrantsMana is not null)
             State.LastingEffects.Add(new UntilEndOfTurnEffect(card.Id, card.Version, 0, 0, Array.Empty<Keyword>())
             {
+                SetName = p.SetName, GrantsMana = p.GrantsMana,
                 SetTypes = p.SetTypes, SetSubtypes = p.SetSubtypes ?? (p.SetTypes is not null ? Array.Empty<string>() : null),
                 Abilities = p.AddAbilities?.Select(a => BindGranter(a, ctx.Controller)).ToList(), Timestamp = NewTimestamp(),
                 SetPower = p.SetPower, SetToughness = p.SetToughness,
@@ -157,10 +187,12 @@ public sealed partial class Game
                         .Concat(new[] { PredefinedTokens.Clue, PredefinedTokens.Food, PredefinedTokens.Treasure }.Select(t => (t, n, original))).ToList();
                     eachOfThree--;
                 }));
-            foreach (var r in replacements.ToList().Where(r => batch.Any(b => b.Token.Subtypes.Contains(r.Subtype))))
-                choices.Add(($"A {r.Instead.Name} instead of each {r.Subtype}", () =>
+            // "any": "if one or more tokens would be created under your control, that many [tokens] are created instead".
+            bool Replaced(TokenReplacement r, CardDefinition t) => r.Subtype == "any" ? t.Name != r.Instead.Name : t.Subtypes.Contains(r.Subtype);
+            foreach (var r in replacements.ToList().Where(r => batch.Any(b => Replaced(r, b.Token))))
+                choices.Add((r.Subtype == "any" ? $"That many {r.Instead.Name} tokens instead" : $"A {r.Instead.Name} instead of each {r.Subtype}", () =>
                 {
-                    batch = batch.Select(b => b.Token.Subtypes.Contains(r.Subtype) ? (r.Instead, b.Count, b.Original) : b).ToList();
+                    batch = batch.Select(b => Replaced(r, b.Token) ? (r.Instead, b.Count, b.Original) : b).ToList();
                     replacements.Remove(r);
                 }));
             foreach (var crown in crowns.ToList())
@@ -271,11 +303,13 @@ public sealed partial class Game
         }
         State.Cards.Add(id, card);
         State.Battlefield.Add(id);
+        EnterAttackingIfReplaced(card);
         State.GetPlayer(controller).CreatedTokenThisTurn = true;
         // It enters with the counters other permanents give it (rule 614.1c), so they are there when its enters triggers are collected.
         var entering = new List<(CounterKind Kind, int Count)>();
         if (enterCounters > 0) entering.Add((CounterKind.PlusOnePlusOne, enterCounters)); // "a token with N +1/+1 counters on it"
         if (_pendingCopyCounters.Remove((id, card.Version), out int copyCounters)) entering.Add((CounterKind.PlusOnePlusOne, copyCounters));
+        if (_pendingCopyCounterKinds.Remove((id, card.Version), out var copiedKinds)) entering.AddRange(copiedKinds);
         if (ExtraEnterCounters(card) is var extra and > 0) entering.Add((CounterKind.PlusOnePlusOne, extra));
         entering.AddRange(CounterKindsFromOthers(card));
         var placed = PlaceEnterCounters(card, entering, await OrderEnterCountersAsync(card, entering));
@@ -455,6 +489,18 @@ public sealed partial class Game
                 toBattlefield = chosen[0];
                 untappedInstead = !search.Tapped;
             }
+            var toGraveyard = new HashSet<CardId>();
+            if (search.OpponentChoosesToGraveyard > 0 && chosen.Count > 0)
+            {
+                int n = Math.Min(search.OpponentChoosesToGraveyard, chosen.Count);
+                var chooser = await ChooseOpponentAsync(who, source, $"{source.Name}: choose the opponent who picks the cards") ?? who;
+                var picked = await ControllerOf(chooser).ChooseCardsAsync(ViewFor(chooser), new CardChoiceRequest(
+                    $"{source.Name}: choose {n} cards {State.GetPlayer(who).Name} puts into their graveyard", source.Id,
+                    chosen.Select(id => ViewBuilder.Card(State, id, chooser, reveal: true)).ToList(), n, n, CardChoicePurpose.Discard));
+                Require(picked.Count == n && picked.Distinct().Count() == n && picked.All(chosen.Contains), "Choose among the revealed cards.");
+                Emit(new ChoiceMade(picked[0], $"chosen by {State.GetPlayer(chooser).Name}"));
+                toGraveyard.UnionWith(picked);
+            }
             var onTop = new List<CardId>();
             BeginEnteringTogether();
             if (search.WithExiled)
@@ -463,7 +509,7 @@ public sealed partial class Game
             foreach (var id in chosen)
             {
                 if (search.To == Zone.Library) { onTop.Add(id); continue; }
-                var to = toBattlefield is null ? search.To : id == toBattlefield ? Zone.Battlefield : Zone.Hand;
+                var to = toGraveyard.Contains(id) ? Zone.Graveyard : toBattlefield is null ? search.To : id == toBattlefield ? Zone.Battlefield : Zone.Hand;
                 // "Put it into your hand or graveyard."
                 if (search.HandOrGraveyard)
                     to = await ControllerOf(who).ChooseOptionAsync(ViewFor(who), new OptionRequest($"{source.Name}: put {State.GetCard(id).Name} into your hand or graveyard?",
@@ -566,6 +612,7 @@ public sealed partial class Game
         : cost.Craft is { } craft ? $"Craft with {craft.Text}"
         : cost.ExileFromHand is { } fromHand ? $"Exile {(fromHand.Colors is { Count: 1 } colors ? (colors[0] switch { "W" => "a white", "U" => "a blue", "B" => "a black", "R" => "a red", "G" => "a green", _ => "a" }) : "a")} card from your hand"
         : cost.Blight > 0 ? $"Blight {cost.Blight} (put {CountersText(cost.Blight)} on a creature you control)"
+        : cost.Waterbend > 0 ? $"Waterbend {{{cost.Waterbend}}} (tap artifacts and creatures you control to help, each paying for {{1}})"
         : cost.Forage ? "Forage (exile three cards from your graveyard or sacrifice a Food)" : "Pay";
 
     /// <summary>Copies a spell on the stack (rule 707.10); the copy's controller may choose new targets.</summary>
@@ -1002,6 +1049,7 @@ public sealed partial class Game
     private async Task PutIntoCombatAttackingAsync(Card card, EffectContext ctx, bool triggeredPlayer)
     {
         if (State.Combat is not { } combat || !card.IsCreature) return;
+        combat.Attacks.RemoveAll(a => a.Attacker == card.Id); // it may already attack by a replacement as it entered
         var defending = combat.Attacks.Select(a => a.Defender).Distinct().ToList();
         if (defending.Count == 0) defending = State.OpponentsOf(card.Controller).ToList();
         if (triggeredPlayer && ctx.Trigger?.Player is { } attacked && attacked != card.Controller) defending = new() { attacked };

@@ -541,7 +541,9 @@ public sealed partial class Game
     /// <summary>"Instant and sorcery spells you control have lifelink": a resolving instant or sorcery spell whose controller controls such a permanent.</summary>
     private bool SpellHasGrantedLifelink(Card source) =>
         source.Zone == Zone.Stack && (source.SpellKeywords.Contains(Keyword.Lifelink) || (source.Is(CardType.Instant) || source.Is(CardType.Sorcery))
-        && State.PermanentsControlledBy(source.Controller).Any(p => p.HasTextAbilities && p.Definition.YourInstantSorcerySpellsHaveLifelink));
+        && State.PermanentsControlledBy(source.Controller).Any(p => p.HasTextAbilities && p.Definition.YourInstantSorcerySpellsHaveLifelink)
+        || State.PermanentsControlledBy(source.Controller).Any(p => p.HasTextAbilities && p.Definition.YourSpellsHaveLifelink is { } lifelinkSpells
+                                                                   && Matches(lifelinkSpells, source, source.Controller, p, p.Controller)));
 
     /// <summary>Deathtouch of a damage source, also one a spell gained on the stack.</summary>
     private static bool HasDeathtouch(Card source) => source.Has(Keyword.Deathtouch) || (source.Zone == Zone.Stack && source.SpellKeywords.Contains(Keyword.Deathtouch));

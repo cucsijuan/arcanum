@@ -25,8 +25,10 @@ public sealed partial class Game
             if (!card.Is(CardType.Land) && (discover.AnyNonland || card.ManaValue <= n)) { hit = top; break; }
         }
         ctx.Results.DiscoverTarget = n;
-        foreach (var permanent in State.PermanentsControlledBy(ctx.Controller).ToList())
-            Queue(permanent.Id, TriggerEvent.YouDiscover, ctx.Controller, new TriggerInfo(Player: ctx.Controller, Amount: n));
+        // "Exile until a nonland card" isn't a discover (only discover N triggers "whenever you discover").
+        if (!discover.AnyNonland)
+            foreach (var permanent in State.PermanentsControlledBy(ctx.Controller).ToList())
+                Queue(permanent.Id, TriggerEvent.YouDiscover, ctx.Controller, new TriggerInfo(Player: ctx.Controller, Amount: n));
         if (hit is { } found)
         {
             var card = State.GetCard(found);

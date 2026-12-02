@@ -32,7 +32,7 @@ public static partial class CardFactory
     /// </summary>
     private static readonly string[] ScriptedKeywords =
     {
-        "Scry", "Surveil", "Collect evidence", "Cloak", "Suspect", "Earthbend", "Airbend", "Fight", "Mill", "Treasure", "Food", "Investigate",
+        "Scry", "Surveil", "Collect evidence", "Cloak", "Suspect", "Earthbend", "Airbend", "Waterbend", "Firebending", "Fight", "Mill", "Treasure", "Food", "Investigate",
         "Raid", "Landfall", "Morbid", "Threshold", "Ferocious", "Hexproof from", "Affinity", "Double", "Formidable", "Alliance", "Crew", "Protection", "Vivid",
         "Amass", "Recruit", "Gift", "Behold", "Landwalk", "Goad",
         "Revolt", "Delirium", "Battalion", "Fateful hour", "Spell mastery", "Addendum", "Regenerate", "Triple", "Populate", "Exert",
@@ -43,6 +43,9 @@ public static partial class CardFactory
         "Prowl", // the script's "spellsHaveProwl" (rule 702.76)
         "Lieutenant", "Enrage", "Celebration", "Pack tactics", "Imprint", "Living weapon", "Backup", "Proliferate", "Discover", "Read ahead",
         "Endure", // a keyword action: the script's "endure" effect
+        "Face a dilemma", // the script's "youFaceDilemma" trigger and "facedDilemmaThisTurn" condition
+        "Assimilate", // a keyword action: the script's "assimilate" effect
+        "Seek", // an ability word: the script's "draw" trigger with "nth": 2
         "Role token", // the script's Aura token with the Role subtype (one Role per controller on a permanent, rule 303.7)
         "Solved", // a Case: the script's end-step "solve" trigger and its "solved" conditions (rule 719.3)
         "Tiered", "Spree", // the script's modes carry their additional costs (rules 702.183, 702.172)
@@ -76,7 +79,7 @@ public static partial class CardFactory
     /// <summary>Keywords the engine implements. Grows as keyword support lands.</summary>
     /// <remarks>Includes keywords whose rules this factory derives from rules text (Equip, Enchant).</remarks>
     public static ISet<string> SupportedKeywords { get; } =
-        new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Jump-start", "Jump", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Disguise", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Casualty", "Devoid", "Echo", "Gravestorm", "Bestow", "Station", "Sunburst", "Modular", "Saddle", "Cipher" }).Concat(ScriptedKeywords),
+        new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Jump-start", "Jump", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Disguise", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Beam me up", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Casualty", "Devoid", "Echo", "Cumulative upkeep", "Gravestorm", "Bestow", "Station", "Sunburst", "Modular", "Saddle", "Cipher" }).Concat(ScriptedKeywords),
             StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Why <see cref="Create"/> finds the card unsupported (for tools): each failed requirement, by face.</summary>
@@ -172,6 +175,7 @@ public static partial class CardFactory
             Bestow = KeywordLineCost(record.OracleText, BestowLine()),
             Offspring = KeywordLineCost(record.OracleText, OffspringLine()),
             Harmonize = KeywordLineCost(record.OracleText, HarmonizeLine()),
+            BeamMeUp = KeywordLineCost(record.OracleText, BeamMeUpLine()),
             Warp = KeywordLineCost(record.OracleText, WarpLine()), // a script's "warp" still overrides it
             WarpLife = WarpLifeCost(record.OracleText),
             Sneak = KeywordLineCost(record.OracleText, SneakLine()), // a script's "sneak" still overrides it
@@ -378,9 +382,9 @@ public static partial class CardFactory
             if (KickerLine().IsMatch(line) || FlashbackLine().IsMatch(line) || WardLine().IsMatch(line) || line == "This spell can't be countered") continue;
             if (CyclingLine().IsMatch(line)) continue;
             if (line == "Bargain" || MayhemLine().IsMatch(line) || TeamworkLine().IsMatch(line) || UnearthLine().IsMatch(line) || ForetellLine().IsMatch(line) || PlotLine().IsMatch(line) || MorphLine().IsMatch(line) || MegamorphLine().IsMatch(line) || DisguiseLine().IsMatch(line) || ImpendingLine().IsMatch(line) || OffspringLine().IsMatch(line)) continue;
-            if (EvokeLine().IsMatch(line) || EvokeExileLine().IsMatch(line) || EncoreLine().IsMatch(line) || MobilizeLine().IsMatch(line) || HarmonizeLine().IsMatch(line)) continue;
+            if (EvokeLine().IsMatch(line) || EvokeExileLine().IsMatch(line) || EncoreLine().IsMatch(line) || MobilizeLine().IsMatch(line) || HarmonizeLine().IsMatch(line) || BeamMeUpLine().IsMatch(line)) continue;
             if (FabricateLine().IsMatch(line) || EternalizeLine().IsMatch(line) || EmbalmLine().IsMatch(line) || SuspendLine().IsMatch(line) || DredgeLine().IsMatch(line) || line == "Demonstrate") continue;
-            if (CasualtyLine().IsMatch(line) || EchoLine().IsMatch(line) || BestowLine().IsMatch(line) || SaddleLine().IsMatch(line)) continue;
+            if (CasualtyLine().IsMatch(line) || EchoLine().IsMatch(line) || CumulativeUpkeepLine().IsMatch(line) || BestowLine().IsMatch(line) || SaddleLine().IsMatch(line)) continue;
             if (EscapeLine().IsMatch(line) || EscapesWithLine().IsMatch(line.Replace(record.Name, "~")) || ToxicLine().IsMatch(line) || VanishingLine().IsMatch(line) || ModularLine().IsMatch(line)) continue;
             if (CommanderPairingLine().IsMatch(line)) continue;
             // A keyword line: "Flying" or "Flying, trample".
@@ -506,6 +510,24 @@ public static partial class CardFactory
             if (UnearthAbility(line) is { } unearth) abilities.Add(unearth);
             if (EncoreAbility(line) is { } encore) abilities.Add(encore);
             if (MobilizeTrigger(line) is { } mobilize) abilities.Add(mobilize);
+            if (CumulativeUpkeepLine().Match(line) is { Success: true } cumulative)
+                abilities.Add(new Engine.Abilities.TriggeredAbility
+                {
+                    // Cumulative upkeep (rule 702.24a): "At the beginning of your upkeep, if this permanent is on the battlefield, put an age counter on
+                    // this permanent. Then you may pay [cost] for each age counter on it. If you don't, sacrifice it."
+                    Trigger = Engine.Abilities.TriggerEvent.YourUpkeep,
+                    Effects = new Engine.Abilities.Effect[]
+                    {
+                        new Engine.Abilities.AddCounters(new Engine.Abilities.Quantity(1), Engine.Abilities.Subject.Self, Engine.Abilities.CounterKind.Age),
+                        new Engine.Abilities.MayPay($"Pay cumulative upkeep ({cumulative.Groups["cost"].Value} for each age counter)? (Otherwise sacrifice this permanent.)",
+                            ManaCost.Parse(cumulative.Groups["cost"].Value), null, Array.Empty<Engine.Abilities.Effect>())
+                        {
+                            ManaTimes = new Engine.Abilities.Quantity(0, Engine.Abilities.QuantityKind.SourceCounters, Counter: Engine.Abilities.CounterKind.Age),
+                            Else = new Engine.Abilities.Effect[] { new Engine.Abilities.SacrificeIt(Engine.Abilities.Subject.Self) },
+                        },
+                    },
+                    Text = $"Cumulative upkeep {cumulative.Groups["cost"].Value} (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.)",
+                });
             if (EchoLine().Match(line) is { Success: true } echo)
                 abilities.Add(new Engine.Abilities.TriggeredAbility
                 {
@@ -762,8 +784,14 @@ public static partial class CardFactory
     [GeneratedRegex(@"^Harmonize (?<cost>(\{[0-9WUBRGCX/]+\})+)$")]
     private static partial Regex HarmonizeLine();
 
+    [GeneratedRegex(@"^Beam me up (?<cost>(\{[0-9WUBRGCX/]+\})+)$")]
+    private static partial Regex BeamMeUpLine();
+
     [GeneratedRegex(@"^Echo (?<cost>(\{[0-9WUBRGCX/]+\})+)$")]
     private static partial Regex EchoLine();
+
+    [GeneratedRegex(@"^Cumulative upkeep (?<cost>(\{[0-9WUBRGCX/]+\})+)$")]
+    private static partial Regex CumulativeUpkeepLine();
 
     [GeneratedRegex(@"^Bestow (?<cost>(\{[0-9WUBRGCX/]+\})+)$")]
     private static partial Regex BestowLine();

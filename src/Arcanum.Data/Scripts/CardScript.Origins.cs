@@ -24,14 +24,17 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("eachPutsFromHand", out var eph))
             return new EachPutsFromHand(Who("who", "everyone"), ParseFilter(eph, ControllerFilter.Any)) { Max = e.TryGetProperty("max", out var ephm) ? ephm.GetInt32() : 0 };
         if (e.TryGetProperty("revealTopCastFree", out var rtc))
-            return new RevealTopCastFree(Who("of", "you"), rtc.GetInt32(),
+            return new RevealTopCastFree(Who("of", "you"), rtc.ValueKind == JsonValueKind.Number ? rtc.GetInt32() : 0,
                 e.TryGetProperty("filter", out var rtf) ? ParseFilter(rtf, ControllerFilter.Any) : ObjectFilter.Anything,
                 e.TryGetProperty("casts", out var casts) ? casts.GetInt32() : 1)
             {
                 MoreCastsIf = e.TryGetProperty("moreCastsIf", out var mci) ? ParseCondition(mci) : null,
                 MoreCasts = e.TryGetProperty("moreCasts", out var mc) ? mc.GetInt32() : 0,
+                CountFrom = rtc.ValueKind == JsonValueKind.Number ? null : ParseQuantity(rtc),
                 RestToGraveyard = e.TryGetProperty("rest", out var rest) && rest.GetString() == "graveyard",
                 ExileRestToBottom = Flag("exileRestToBottom"),
+                Look = Flag("look"),
+                OncePerTurn = Flag("oncePerTurn"),
             };
         // "Exile a card from an opponent's graveyard. Then search its owner's graveyard, hand, and library for any number of cards with
         // that name and exile them. That player shuffles, then draws a card for each card exiled from their hand this way."

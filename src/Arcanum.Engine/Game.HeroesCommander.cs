@@ -194,19 +194,49 @@ public sealed partial class Game
                     State.WhenDiesThisTurn.Add((card.Id, card.Version, wd.Lasting ? -1 : State.TurnNumber, ctx.Source.Id, ctx.Controller,
                         new TriggeredAbility { Trigger = TriggerEvent.Dies, Effects = wd.Effects, Text = wd.Text }, wd.UnderYourControl, wd.OrExiled));
                 break;
+            case DistributeCountersAmong dca:
+            {
+                int left = Math.Max(0, Eval(dca.Count, ctx));
+                var among = State.Battlefield.Select(State.GetCard).Where(c => Matches(dca.Among, c, ctx.Controller, ctx.Source, ctx.Controller)).ToList();
+                var given = new Dictionary<CardId, int>();
+                while (left > 0 && among.Count > 0)
+                {
+                    var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
+                        $"{ctx.Source.Name}: distribute {left} {CounterName(dca.Kind)} counter{(left == 1 ? "" : "s")}: choose a permanent", ctx.Source.Id,
+                        among.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller)).ToList(), 1, 1, CardChoicePurpose.Keep));
+                    Require(pick.Count == 1 && among.Any(c => c.Id == pick[0]), "Choose one of the permanents.");
+                    int n = among.Count == 1 ? left : await ControllerOf(ctx.Controller).ChooseNumberAsync(ViewFor(ctx.Controller), new NumberRequest(
+                        $"Put how many {CounterName(dca.Kind)} counters on {State.GetCard(pick[0]).Name}?", ctx.Source.Id, 1, left));
+                    Require(n >= 1 && n <= left, "Choose how many counters.");
+                    given[pick[0]] = given.GetValueOrDefault(pick[0]) + n;
+                    left -= n;
+                }
+                foreach (var (id, n) in given)
+                {
+                    PutCounters(State.GetCard(id), dca.Kind, n, ctx.Controller);
+                    Emit(new ChoiceMade(ctx.Source.Id, $"puts {n} {CounterName(dca.Kind)} counter{(n == 1 ? "" : "s")} on {State.GetCard(id).Name}"));
+                }
+                await ResolvePendingCountersAsync();
+                break;
+            }
+            case Firebend fb:
+                Firebend(ctx.Controller, ctx.Source.Id, Math.Max(0, Eval(fb.Count, ctx)));
+                break;
             case Earthbend eb:
             {
                 var lands = CardsFor(eb.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList();
                 if (lands.Count == 0) break;
+                int bendCount = Math.Max(0, Eval(eb.Count, ctx));
                 var bent = ctx with { Targets = lands.Select(l => new ChosenTarget(Target.Of(l.Id), l.Version)).ToList() };
-                foreach (var land in lands) Emit(new ChoiceMade(ctx.Source.Id, $"earthbends {land.Name} ({eb.Count})"));
+                foreach (var land in lands) Emit(new ChoiceMade(ctx.Source.Id, $"earthbends {land.Name} ({bendCount})"));
                 await ApplyAllAsync(new Effect[]
                 {
                     new Become(Subject.TargetAt(0), 0, 0, CardType.Creature, Keywords: new[] { Keyword.Haste }, Permanent: true),
-                    new AddCounters(eb.Count, Subject.TargetAt(0)),
+                    new AddCounters(bendCount, Subject.TargetAt(0)),
                     new WhenDiesThisTurn(Subject.TargetAt(0), new Effect[] { new PutOntoBattlefield(Subject.Triggered, true, false) }, "When it dies or is exiled, return it to the battlefield tapped")
                         { Lasting = true, OrExiled = true },
                 }, bent);
+                Bend(ctx.Controller, Bending.Earth);
                 break;
             }
             case PutExiledWithThis pew:
@@ -331,16 +361,17 @@ public sealed partial class Game
             case ExileOneFromEachGraveyard eachGraveyard:
             {
                 var picked = new List<CardId>();
-                foreach (var whose in State.ApnapOrder().ToList())
+                var only = eachGraveyard.Whose is { } whoseSubject ? PlayersFor(whoseSubject, ctx).ToHashSet() : null;
+                foreach (var whose in State.ApnapOrder().Where(p => only is null || only.Contains(p)).ToList())
                 {
                     var options = State.GetPlayer(whose).Graveyard.Select(State.GetCard)
                         .Where(c => Matches(eachGraveyard.Filter with { Controller = ControllerFilter.Any }, c, whose, ctx.Source, ctx.Controller)).ToList();
                     if (options.Count == 0) continue;
                     var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
                         $"{ctx.Source.Name}: exile one from {State.GetPlayer(whose).Name}'s graveyard", ctx.Source.Id,
-                        options.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller)).ToList(), 1, 1, CardChoicePurpose.Keep));
-                    Require(pick.Count == 1 && options.Any(c => c.Id == pick[0]), "Choose one of the listed cards.");
-                    picked.Add(pick[0]);
+                        options.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller)).ToList(), eachGraveyard.UpTo ? 0 : 1, 1, CardChoicePurpose.Keep));
+                    Require(pick.Count <= 1 && (eachGraveyard.UpTo || pick.Count == 1) && pick.All(id => options.Any(c => c.Id == id)), "Choose one of the listed cards.");
+                    picked.AddRange(pick);
                 }
                 BeginSimultaneous();
                 foreach (var id in picked)
@@ -350,8 +381,52 @@ public sealed partial class Game
                     if (card.Zone != Zone.Exile) continue;
                     card.ExiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
                     ctx.Results.Exiled.Add(id);
+                    if (eachGraveyard.WaterbendCast)
+                        State.PlayableFromExile.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, int.MaxValue)
+                        {
+                            AltCost = new Mana.ManaCost(card.ManaValue, Array.Empty<Mana.ManaType>()), AltWaterbend = true, CastOnly = true, While = new YourTurn(),
+                            WhileControlling = (ctx.Source.Id, ExpectedSourceVersion(ctx) ?? ctx.Source.Version), MadeOnTurn = State.TurnNumber,
+                        });
                 }
                 EndSimultaneous();
+                break;
+            }
+            case UnlessDealtDamage undamaged:
+            {
+                int amount = Math.Max(0, Eval(undamaged.Amount, ctx));
+                foreach (var player in PlayersFor(undamaged.Who, ctx).ToList())
+                {
+                    if (await ControllerOf(player).ChooseYesNoAsync(ViewFor(player),
+                            new YesNoRequest($"Have {ctx.Source.Name} deal {amount} damage to you? (If you don't, the effect happens.)", ctx.Source.Id)))
+                        await DealDamageAsync(ctx.Source, null, player, amount);
+                    else
+                        await ApplyAllAsync(undamaged.Otherwise, ctx with { Trigger = (ctx.Trigger ?? new TriggerInfo()) with { Player = player } });
+                }
+                break;
+            }
+            case PlayerExilesLinked exiles:
+            {
+                foreach (var who in PlayersFor(exiles.Who, ctx).ToList())
+                {
+                    var options = (exiles.FromGraveyard ? State.GetPlayer(who).Graveyard.Select(State.GetCard) : State.PermanentsControlledBy(who))
+                        .Where(c => Matches(exiles.Filter with { Controller = ControllerFilter.Any }, c, who, ctx.Source, ctx.Controller)).ToList();
+                    if (options.Count == 0) continue;
+                    var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
+                        $"{ctx.Source.Name}: exile a card " + (exiles.FromGraveyard ? "from your graveyard" : "you control"), ctx.Source.Id,
+                        options.Select(c => ViewBuilder.Card(State, c.Id, who)).ToList(), 1, 1, CardChoicePurpose.Sacrifice));
+                    Require(pick.Count == 1 && options.Any(c => c.Id == pick[0]), "Choose one of the listed cards.");
+                    await MoveCardAsync(pick[0], Zone.Exile);
+                    var card = State.GetCard(pick[0]);
+                    if (card.Zone != Zone.Exile) continue;
+                    card.ExiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
+                    ctx.Results.Exiled.Add(card.Id);
+                    if (exiles.CastYourTurnFlashAnyMana)
+                        State.PlayableFromExile.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, int.MaxValue)
+                        {
+                            CastOnly = true, While = new YourTurn(), AnyManaType = true, AsThoughFlash = true,
+                            WhileControlling = (ctx.Source.Id, ExpectedSourceVersion(ctx) ?? ctx.Source.Version), MadeOnTurn = State.TurnNumber,
+                        });
+                }
                 break;
             }
             case WarpStrike warp:
@@ -406,7 +481,9 @@ public sealed partial class Game
                 copiable = copiable with
                 {
                     Name = becomeCopy.ExceptName ?? copiable.Name,
-                    Supertypes = becomeCopy.AddLegendary ? copiable.Supertypes | Supertype.Legendary : copiable.Supertypes,
+                    Supertypes = becomeCopy.AddLegendary ? copiable.Supertypes | Supertype.Legendary
+                        : becomeCopy.NotLegendary ? copiable.Supertypes & ~Supertype.Legendary : copiable.Supertypes,
+                    Subtypes = becomeCopy.AddSubtypes is { } addSub ? copiable.Subtypes.Concat(addSub.Where(s => !copiable.Subtypes.Contains(s))).ToList() : copiable.Subtypes,
                     Types = copiable.Types | becomeCopy.AddTypes,
                     Power = becomeCopy.SetPower ?? copiable.Power,
                     Toughness = becomeCopy.SetToughness ?? copiable.Toughness,
@@ -765,6 +842,7 @@ public sealed partial class Game
             .Count(t => State.GetPlayer(ctx.Controller).Graveyard.Any(id => State.GetCard(id).Definition.Is(t))),
         QuantityKind.CardTypesYouSacrificedThisTurn => new[] { CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Kindred, CardType.Land, CardType.Planeswalker }
             .Count(t => State.GetPlayer(ctx.Controller).SacrificedThisTurn.Select(State.GetCard).Any(c => ((c.LastKnownInfo?.Types ?? c.Definition.Types) & t) != 0)),
+        QuantityKind.YourPermanentsOpponentsControl => State.Battlefield.Select(State.GetCard).Count(c => c.Owner == ctx.Controller && State.OpponentsOf(ctx.Controller).Contains(c.Controller)),
         QuantityKind.ColorsAmongYourPermanents => State.PermanentsControlledBy(ctx.Controller).SelectMany(c => c.Colors).Distinct().Count(),
         QuantityKind.CounterKindsOnSource => ctx.Source.Counters.Count(kv => kv.Value > 0),
         QuantityKind.ExiledManaValue => ctx.Results.Exiled.Select(State.GetCard).Sum(ManaValueOf),
@@ -803,8 +881,9 @@ public sealed partial class Game
     /// <summary>The permanents whose unused once-per-turn permission lets <paramref name="caster"/> cast this graveyard card now.</summary>
     private List<Card> OncePerTurnGraveyardPermissions(Card card, PlayerId caster)
     {
-        if (card.Zone != Zone.Graveyard || card.Owner != caster || State.ActivePlayer != caster) return new();
+        if (card.Zone is not (Zone.Graveyard or Zone.Outside) || card.Owner != caster || State.ActivePlayer != caster) return new();
         return State.PermanentsControlledBy(caster).Where(p => p.HasTextAbilities && p.Definition.GraveyardCastOncePerTurn is { } permission
+                && (card.Zone == Zone.Graveyard || permission.FromOutside)
                 && (!card.Is(CardType.Land) || permission.Lands)
                 && !State.GraveyardCastsUsed.Contains((p.Id, p.Version, State.TurnNumber))
                 && (permission.While is not { } holds || Holds(holds, caster, p))
@@ -819,6 +898,7 @@ public sealed partial class Game
     /// </summary>
     private async Task<Card?> ChooseOncePerTurnGraveyardPermissionAsync(PlayerId caster, Card card)
     {
+        if (card.Zone == Zone.Outside) return OncePerTurnGraveyardPermissions(card, caster).FirstOrDefault(); // nothing else casts from outside the game
         if (card.Zone != Zone.Graveyard || card.Definition.Flashback is not null || IsFlashbackCast(card) || GraveyardCastByOtherPermission(card)) return null;
         var permissions = OncePerTurnGraveyardPermissions(card, caster);
         if (permissions.Count == 0) return null;
@@ -839,6 +919,7 @@ public sealed partial class Game
         TurnEvent.YouLostLife => State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).LifeLostThisTurn >= th.AtLeast,
         TurnEvent.PlayerLostLife => State.Players.Any(p => p.LifeLostThisTurn >= th.AtLeast),
         TurnEvent.YouDescended => State.GetPlayer(ctx.Controller).DescendedThisTurn,
+        TurnEvent.YouBentAllFour => State.GetPlayer(ctx.Controller).BentThisTurn == Bending.All,
         _ => false,
     };
 

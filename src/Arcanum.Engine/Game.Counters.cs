@@ -193,6 +193,10 @@ public sealed partial class Game
         Instances(card.Controller, Replacements.DoubleCounters) + (placedBy is { } by ? CountersYouPutDoublings(by) : 0)
         + State.PermanentsControlledBy(card.Controller).Count(c => c.HasTextAbilities && c.Definition.DoublesCountersOnYour is { } on
             && Matches(on with { Controller = ControllerFilter.Any }, card, card.Controller, c, card.Controller))
+        + ((placedBy ?? card.Controller) == card.Controller
+            ? State.PermanentsControlledBy(card.Controller).Count(c => c.HasTextAbilities && c.Definition.DoublesCountersYouPutOnYour is { } yours
+                && (c.Definition.DoublesCountersYouPutKind is not { } only || only == kind)
+                && Matches(yours with { Controller = ControllerFilter.Any }, card, card.Controller, c, card.Controller)) : 0)
         + (kind == CounterKind.PlusOnePlusOne && card.IsCreature ? Instances(card.Controller, Replacements.DoubleCreaturePlusOneCounters)
             + State.Battlefield.Select(State.GetCard).Count(c => c.HasTextAbilities && c.Definition.DoublesPlusOneCountersOnAnyCreature) : 0);
 
@@ -202,6 +206,7 @@ public sealed partial class Game
 
     /// <summary>"That many plus one +1/+1 counters are put on it instead" effects that apply (Armies, Goblins and Orcs you control).</summary>
     private int ExtraCounterInstances(Card card, CounterKind kind, PlayerId? placedBy = null) =>
+        State.AnyCountersPlusOneThisTurn.Count(x => x.Player == card.Controller && x.Turn == State.TurnNumber) +
         // "Until end of turn, if you would put one or more +1/+1 counters on a creature you control, put that many plus one … instead."
         (kind == CounterKind.PlusOnePlusOne && card.IsCreature && (placedBy ?? card.Controller) == card.Controller
             ? State.CountersPlusOneThisTurn.Count(x => x.Player == card.Controller && x.Turn == State.TurnNumber) : 0)
@@ -211,8 +216,9 @@ public sealed partial class Game
         + (kind == CounterKind.PlusOnePlusOne && card.IsCreature
             ? State.PermanentsControlledBy(card.Controller).Count(c => c.HasTextAbilities && c.Definition.CreaturePlusOneCountersPlusOne) : 0)
         // The same on other kinds of permanents ("another creature you control", "a permanent you control", "an artifact or creature you control").
-        + (kind == CounterKind.PlusOnePlusOne
-            ? State.PermanentsControlledBy(card.Controller).Count(c => c.HasTextAbilities && c.Definition.PlusOneCountersPlusOneOn is { } on && Matches(on, card, card.Controller, c, c.Controller)) : 0);
+        // "If one or more charge counters would be put on an artifact you control, that many plus one … instead": another kind of counter.
+        + State.PermanentsControlledBy(card.Controller).Count(c => c.HasTextAbilities && c.Definition.PlusOneCountersPlusOneOn is { } on
+            && kind == (c.Definition.CountersPlusOneKind ?? CounterKind.PlusOnePlusOne) && Matches(on, card, card.Controller, c, c.Controller));
 
     /// <summary>Counters waiting for their controller to order the replacement effects that modify them.</summary>
     private readonly List<(CardId Card, int Version, CounterKind Kind, int Count, PlayerId? PlacedBy)> _pendingCounters = new();
@@ -232,6 +238,25 @@ public sealed partial class Game
     }
 
     /// <summary>How many permanents with this replacement effect a player controls (each one applies, rule 616).</summary>
+    /// <summary>
+    /// "If an opponent would mill one or more cards, they mill that many plus four / twice that many instead": each instance applies once;
+    /// with both kinds, the milling player chooses the order (rule 616.1).
+    /// </summary>
+    private async Task<int> MillReplacementsAsync(PlayerId player, int count)
+    {
+        int plusFour = State.OpponentsOf(player).Sum(o => Instances(o, Replacements.OpponentsMillFourMore));
+        int twice = State.OpponentsOf(player).Sum(o => State.PermanentsControlledBy(o).Count(p => p.HasTextAbilities && p.Definition.OpponentsMillTwice));
+        while (plusFour > 0 || twice > 0)
+        {
+            bool doubleNext = plusFour == 0 || twice > 0 && await ControllerOf(player).ChooseOptionAsync(ViewFor(player), new OptionRequest(
+                $"You would mill {count} cards: apply which replacement first?", null,
+                new[] { $"Mill four more ({count + 4})", $"Mill twice that many ({count * 2})" }, OptionKind.Other)) == 1;
+            if (doubleNext) { count *= 2; twice--; }
+            else { count += 4; plusFour--; }
+        }
+        return count;
+    }
+
     private int Instances(PlayerId player, Replacements replacement) =>
         State.PermanentsControlledBy(player).Count(c => (c.Replaces & replacement) != 0);
 
@@ -247,6 +272,7 @@ public sealed partial class Game
     private bool EntersTappedByOtherPermanents(CardId id, PlayerId controller, bool artifact, bool creature, bool land) =>
         State.Battlefield.Select(State.GetCard).Any(c => c.Id != id && c.HasTextAbilities
             && ((c.Definition.ArtifactsAndLandsEnterTapped && (artifact || land))
+                || (c.Definition.NonbasicLandsEnterTapped && land && (State.GetCard(id).Supertypes & Cards.Supertype.Basic) == 0)
                 || (c.Definition.OpponentsArtifactsAndCreaturesEnterTapped && (artifact || creature)
                     && State.OpponentsOf(c.Controller).Contains(controller))
                 || (c.Definition.OpponentsArtifactsEnterTapped && artifact && State.OpponentsOf(c.Controller).Contains(controller))));

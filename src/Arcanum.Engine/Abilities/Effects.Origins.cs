@@ -33,6 +33,9 @@ public sealed record EachPutsFromHand(Subject Who, ObjectFilter Filter) : Origin
 public sealed record RevealTopCastFree(Subject Whose, int Count, ObjectFilter Filter, int Casts) : OriginsEffect
 {
     public Condition? MoreCastsIf { get; init; }
+
+    /// <summary>The number of cards as a quantity ("the top X cards, where X is …"), instead of <see cref="Count"/>.</summary>
+    public Quantity? CountFrom { get; init; }
     public int MoreCasts { get; init; }
 
     /// <summary>The revealed cards not cast go to their owner's graveyard (otherwise they stay on top of the library).</summary>
@@ -40,6 +43,12 @@ public sealed record RevealTopCastFree(Subject Whose, int Count, ObjectFilter Fi
 
     /// <summary>"Exile the top N cards … Then put the rest on the bottom of your library in a random order": the cards are exiled, cast from exile.</summary>
     public bool ExileRestToBottom { get; init; }
+
+    /// <summary>"Look at the top card" rather than reveal it: only the controller sees it (the one cast is seen as it's cast).</summary>
+    public bool Look { get; init; }
+
+    /// <summary>"You may cast that card without paying its mana cost. Do this only once each turn": no cast once one was made this turn.</summary>
+    public bool OncePerTurn { get; init; }
 }
 
 /// <summary>

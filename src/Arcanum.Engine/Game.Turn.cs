@@ -10,13 +10,26 @@ public sealed partial class Game
 {
     private bool _skipCombatDamageSteps;
     private bool _endTurnRequested;
+
+    /// <summary>"End the combat phase": the rest of the combat phase is skipped, straight to the postcombat main phase.</summary>
+    private bool _endCombatRequested;
     private int _extraCombats;
+
+    /// <summary>For each additional combat phase still to come (in the order created), which creatures alone can attack in it (null: any).</summary>
+    private readonly List<Abilities.ObjectFilter?> _extraCombatAttackers = new();
+
+    /// <summary>The attacker restriction of the combat phase about to begin, and of the current combat phase.</summary>
+    private Abilities.ObjectFilter? _nextCombatAttackers, _combatAttackers;
 
     /// <summary>Additional combat phases, each followed by an additional main phase, to come right after the current main phase.</summary>
     private int _extraCombatsAfterMain;
 
     /// <summary>Additional combat phases (without a main phase) to come right after the current main phase, each with its delayed ability, if any.</summary>
     private readonly List<DelayedTrigger?> _extraCombatsAfterMainOnly = new();
+
+    /// <summary>"After the second main phase this turn, there's an additional combat phase followed by an additional main phase", each
+    /// with its delayed ability for that combat's beginning, if any.</summary>
+    private readonly List<DelayedTrigger?> _extraCombatsAfterSecondMain = new();
 
     /// <summary>The delayed abilities of the inserted combat phases still to begin, in the order they come.</summary>
     private readonly Queue<DelayedTrigger?> _insertedCombatTriggers = new();
@@ -64,14 +77,30 @@ public sealed partial class Game
             if (!resuming)
             {
                 if (_endTurnRequested && step != Step.Cleanup) continue; // "end the turn": straight to cleanup
+                if (_endCombatRequested)
+                {
+                    if (step == Step.EndCombat) EndStep(Step.EndCombat); // the combat phase ends: combat control and combat mana end with it
+                    if (step is Step.BeginCombat or Step.DeclareAttackers or Step.DeclareBlockers or Step.CombatDamage or Step.EndCombat) continue;
+                    _endCombatRequested = false;
+                }
                 // An additional combat phase repeats the combat steps (rule 506.1).
                 if (step == Step.PostcombatMain && _extraCombats > 0 && _turnOrder[_stepIndex - 1] == Step.EndCombat)
                 {
                     _extraCombats--;
+                    // The most recently created additional combat phase comes first (rule 500.8).
+                    if (_extraCombatAttackers.Count > 0)
+                    {
+                        _nextCombatAttackers = _extraCombatAttackers[^1];
+                        _extraCombatAttackers.RemoveAt(_extraCombatAttackers.Count - 1);
+                    }
                     _skipCombatDamageSteps = false;
                     _stepIndex = _turnOrder.IndexOf(Step.BeginCombat) - 1;
                     continue;
                 }
+                // "Skips all combat phases of their next turn."
+                if (step is Step.BeginCombat or Step.DeclareAttackers or Step.DeclareBlockers or Step.CombatDamage or Step.EndCombat
+                    && State.GetPlayer(State.ActivePlayer).SkipCombatsTurn == State.TurnNumber) continue;
+                if (step == Step.BeginCombat) { _combatAttackers = _nextCombatAttackers; _nextCombatAttackers = null; }
                 if (step == Step.Draw && _skipDraw) continue;
                 // "Skip your draw step."
                 if (step == Step.Draw && State.PermanentsControlledBy(State.ActivePlayer).Any(c => c.HasTextAbilities && c.Definition.SkipYourDrawStep)) continue;
@@ -83,6 +112,8 @@ public sealed partial class Game
                     _damagePass = DamagePass.FirstStrike;
                     await RunStepAsync(step);
                     if (State.IsGameOver) return;
+                    _damagePass = DamagePass.Only;
+                    if (_endCombatRequested || _endTurnRequested) continue;
                     _damagePass = DamagePass.Regular;
                     await RunStepAsync(step);
                     _damagePass = DamagePass.Only;
@@ -98,6 +129,15 @@ public sealed partial class Game
                 var combat = StepExtensions.TurnOrder.SkipWhile(s => s != Step.BeginCombat).TakeWhile(s => s != Step.PostcombatMain).ToList();
                 for (; _extraCombatsAfterMain > 0; _extraCombatsAfterMain--)
                     _turnOrder.InsertRange(_stepIndex + 1, combat.Append(Step.PostcombatMain));
+                _skipCombatDamageSteps = false;
+            }
+            // "After the second main phase this turn, there's an additional combat phase followed by an additional main phase."
+            if (step.IsMain() && MainPhasesThisTurn == 2 && _extraCombatsAfterSecondMain.Count > 0 && !_endTurnRequested)
+            {
+                var combat = StepExtensions.TurnOrder.SkipWhile(s => s != Step.BeginCombat).TakeWhile(s => s != Step.PostcombatMain).Append(Step.PostcombatMain).ToList();
+                foreach (var _ in _extraCombatsAfterSecondMain) _turnOrder.InsertRange(_stepIndex + 1, combat);
+                foreach (var delayed in _extraCombatsAfterSecondMain) _insertedCombatTriggers.Enqueue(delayed);
+                _extraCombatsAfterSecondMain.Clear();
                 _skipCombatDamageSteps = false;
             }
             // "There's an additional combat phase after this phase": combat phases only, the first one made first.
@@ -207,6 +247,7 @@ public sealed partial class Game
             player.NextNoncreatureSpellAffinityThisTurn = 0;
             player.NextSpellMayPayLifeThisTurn = false;
             player.NextSpellOfSubtypeFlashThisTurn.Clear();
+            player.NextCreatureSpellFlashThisTurn = false;
             player.NextSpellOfTypeFreeThisTurn.Clear();
             player.SpellCostReductionsThisTurn.Clear();
             player.CreatureSpellsUncounterableThisTurn = false;
@@ -215,6 +256,7 @@ public sealed partial class Game
             player.ExtraRedFromMountainsThisTurn = 0;
             player.CreatedTokenThisTurn = false;
             player.CardsDiscardedThisTurn = 0;
+            player.DilemmasThisTurn = 0;
             player.DamageTakenThisTurn = 0;
             player.CombatDamageTakenThisTurn = 0;
             player.CombatDamagedByLegendaryThisTurn = false;
@@ -237,6 +279,7 @@ public sealed partial class Game
             player.ActivatedLoyaltyThisTurn = false;
             player.InstantLoyaltySubtypes.Clear();
             player.LifeGainedThisTurn = 0;
+            player.BentThisTurn = Bending.None;
             player.ManaSpentOnSpellsThisTurn = 0;
             player.LifeLostThisTurn = 0;
             player.CardsDrawnThisTurn = 0;
@@ -272,6 +315,7 @@ public sealed partial class Game
         State.PlayableFromExile.RemoveAll(p => p.UntilTurnOf == active.Id);
         active.Protected = false; // "protection from everything until your next turn"
         active.LifeCantChange = false; // "their life total can't change" until their next turn
+        if (active.SkipCombatsNextTurn) { active.SkipCombatsNextTurn = false; active.SkipCombatsTurn = State.TurnNumber; }
         foreach (var card in State.Cards.Values)
         {
             card.ActivatedThisTurn.Clear();
@@ -297,13 +341,18 @@ public sealed partial class Game
                                                    && last != State.TurnNumber));
         State.DamageDoubledAgainst.RemoveAll(d => d.Until == active.Id); // "until your next turn"
         State.UntilYourNextTurnTriggers.RemoveAll(d => d.Controller == active.Id);
+        active.NoMaximumHandSizeUntilNextTurn = false;
         Emit(new TurnBegan(State.TurnNumber, active.Id));
 
         _skipCombatDamageSteps = false;
         _endTurnRequested = false;
+        _endCombatRequested = false;
         _extraCombats = 0;
+        _extraCombatAttackers.Clear();
+        _nextCombatAttackers = _combatAttackers = null;
         _extraCombatsAfterMain = 0;
         _extraCombatsAfterMainOnly.Clear();
+        _extraCombatsAfterSecondMain.Clear();
         _insertedCombatTriggers.Clear();
         _extraEndSteps = 0;
         _endStepsThisTurn = 0;
@@ -344,8 +393,9 @@ public sealed partial class Game
         switch (step)
         {
             case Step.Untap:
-                // Phased-out permanents of the active player phase in first (rule 502.1).
-                foreach (var phased in State.PhasedOut.Where(p => p.Controller == State.ActivePlayer).ToList())
+                // Phased-out permanents of the active player phase in first (rule 502.1), unless "permanents can't phase in".
+                bool phasingInBarred = State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.PermanentsCantPhaseIn);
+                foreach (var phased in State.PhasedOut.Where(p => p.Controller == State.ActivePlayer && !phasingInBarred).ToList())
                 {
                     State.PhasedOut.Remove(phased);
                     if (State.GetCard(phased.Card).Zone != Zone.Battlefield) continue;
@@ -366,15 +416,27 @@ public sealed partial class Game
                 // "Untap all permanents you control during each other player's untap step": not its controller's own untap step, so
                 // "doesn't untap during its controller's untap step" doesn't stop it; a stun counter still replaces the untap (122.1d).
                 // "Untap each creature you control during each other player's untap step": creatures only.
+                // "Untap all artifacts you control during each other player's untap step": artifacts only.
                 foreach (var other in State.ApnapOrder().Where(p => p != State.ActivePlayer).ToList())
-                    if (State.PermanentsControlledBy(other).Any(c => c.HasTextAbilities && c.Definition.UntapDuringOthersUntapSteps)
-                        || HasRule(other, Cards.ExtraRules.UntapYourCreaturesDuringOthersUntap))
+                {
+                    bool all = State.PermanentsControlledBy(other).Any(c => c.HasTextAbilities && c.Definition.UntapDuringOthersUntapSteps);
+                    bool creatures = HasRule(other, Cards.ExtraRules.UntapYourCreaturesDuringOthersUntap);
+                    bool artifacts = State.PermanentsControlledBy(other).Any(c => c.HasTextAbilities && c.Definition.UntapArtifactsDuringOthersUntapSteps);
+                    if (all || creatures || artifacts)
                         foreach (var permanent in State.PermanentsControlledBy(other).Where(c => c.Tapped && !c.Has(Cards.Keyword.CantBecomeUntapped)
-                                     && (c.IsCreature || State.PermanentsControlledBy(other).Any(s => s.HasTextAbilities && s.Definition.UntapDuringOthersUntapSteps))).ToList())
+                                     && (all || (creatures && c.IsCreature) || (artifacts && c.IsArtifact))).ToList())
                         {
                             if (permanent.CounterCount(Abilities.CounterKind.Stun) > 0) RemoveCountersFrom(permanent, Abilities.CounterKind.Stun, 1);
                             else Untap(permanent);
                         }
+                }
+                // "Untap this artifact during each other player's untap step."
+                foreach (var self in State.Battlefield.Select(State.GetCard).Where(c => c.Controller != State.ActivePlayer && c.Tapped && c.HasTextAbilities
+                             && c.Definition.UntapSelfDuringOthersUntapSteps && !c.Has(Cards.Keyword.CantBecomeUntapped)).ToList())
+                {
+                    if (self.CounterCount(Abilities.CounterKind.Stun) > 0) RemoveCountersFrom(self, Abilities.CounterKind.Stun, 1);
+                    else Untap(self);
+                }
                 // "Creatures don't untap during their controllers' untap steps" (a permanent on the battlefield says so).
                 bool creaturesStayTapped = State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.CreaturesDontUntap);
                 State.DoesntUntapWhileControlled.RemoveAll(l => State.GetCard(l.Card) is not { Zone: Zone.Battlefield } held || held.Version != l.Version
@@ -417,6 +479,18 @@ public sealed partial class Game
                     PutCounters(saga, Abilities.CounterKind.Lore, 1, State.ActivePlayer);
                 break;
             case Step.BeginCombat:
+                // "You control target opponent during their next combat phase": from the start of that phase to its end (the latest such effect).
+                if (State.PendingCombatControl.Where(c => c.Controlled == State.ActivePlayer).ToList() is { Count: > 0 } combatControls)
+                {
+                    State.PendingCombatControl.RemoveAll(c => c.Controlled == State.ActivePlayer);
+                    var latestCombat = combatControls.MaxBy(c => c.Timestamp);
+                    if (latestCombat.Controller != State.ActivePlayer && !State.GetPlayer(latestCombat.Controller).HasLost)
+                    {
+                        State.CombatControl = (State.ActivePlayerControlledBy, true);
+                        State.ActivePlayerControlledBy = latestCombat.Controller;
+                        Emit(new PlayerControlled(State.ActivePlayer, latestCombat.Controller));
+                    }
+                }
                 State.Combat = new CombatState();
                 State.CombatsThisTurn++;
                 State.CombatSerial++;
@@ -474,19 +548,26 @@ public sealed partial class Game
     private void EndStep(Step step)
     {
         if (step == Step.EndCombat) State.Combat = null;
+        if (step == Step.EndCombat && State.CombatControl.Active)
+        {
+            State.ActivePlayerControlledBy = State.CombatControl.Before;
+            State.CombatControl = (null, false);
+        }
         foreach (var player in State.Players) // rule 500.4
         {
             var kept = new List<Mana.ManaType>();
             if (Has(player.Id, Cards.Replacements.KeepGreenMana)) kept.Add(Mana.ManaType.Green);
             if (Has(player.Id, Cards.Replacements.KeepRedMana)) kept.Add(Mana.ManaType.Red);
+            else if (player.KeepRedManaTurn == State.TurnNumber && step != Step.Cleanup) kept.Add(Mana.ManaType.Red); // ends as the cleanup step begins (rule 514.2)
             // "If you would lose unspent mana, that mana becomes colorless instead."
-            if (State.PermanentsControlledBy(player.Id).Any(c => c.HasTextAbilities && c.Definition.UnspentManaBecomesColorless))
+            // "If you would lose unspent mana, that mana becomes colorless (red) instead": nothing empties, it all becomes that type.
+            if (State.PermanentsControlledBy(player.Id).Where(c => c.HasTextAbilities).FirstOrDefault(c => c.Definition.UnspentManaBecomesColorless || c.Definition.UnspentManaBecomesRed) is { } keeper)
             {
                 if (step == Step.Cleanup) player.ManaPool.Clear(endOfTurn: true, keep: new[] { Mana.ManaType.White, Mana.ManaType.Blue, Mana.ManaType.Black, Mana.ManaType.Red, Mana.ManaType.Green, Mana.ManaType.Colorless });
-                player.ManaPool.MakeColorless();
+                player.ManaPool.MakeAll(keeper.Definition.UnspentManaBecomesColorless ? Mana.ManaType.Colorless : Mana.ManaType.Red);
                 continue;
             }
-            player.ManaPool.Clear(endOfTurn: step == Step.Cleanup, keep: kept.Count > 0 ? kept : null);
+            player.ManaPool.Clear(endOfTurn: step == Step.Cleanup, keep: kept.Count > 0 ? kept : null, endOfCombat: step == Step.EndCombat);
         }
         ManaPoolChanged();
     }
@@ -508,7 +589,7 @@ public sealed partial class Game
                         && (c.Definition.ExtraRules & Cards.ExtraRules.OpponentsHandSizeSevenMinusCardTypes) != 0 && CardTypesIn(c.Controller) >= 4)
                 .Select(c => 7 - CardTypesIn(c.Controller)))
             .DefaultIfEmpty(Config.MaxHandSize).Min();
-        int excess = Has(active.Id, Cards.Replacements.NoMaximumHandSize) || active.NoMaximumHandSize ? 0 : active.Hand.Count - maxHand;
+        int excess = Has(active.Id, Cards.Replacements.NoMaximumHandSize) || active.NoMaximumHandSize || active.NoMaximumHandSizeUntilNextTurn ? 0 : active.Hand.Count - maxHand;
         if (excess > 0)
         {
             var chosen = await ControllerOf(active.Id).ChooseDiscardAsync(ViewFor(active.Id), excess);
@@ -518,6 +599,7 @@ public sealed partial class Game
         }
         // Damage wears off and "until end of turn" effects end at the same time (rule 514.2); so does being saddled (702.171b).
         State.Saddled.Clear();
+        foreach (var lifeLocked in State.Players) lifeLocked.LifeCantChangeThisTurn = false;
         State.SaddledThisTurn.RemoveAll(s => s.Turn != State.TurnNumber);
         State.CombatDamageThisTurnTriggers.Clear();
         State.NoncombatDamageBonusThisTurn.Clear();

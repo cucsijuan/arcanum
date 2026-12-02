@@ -85,6 +85,20 @@ public sealed record ManaCost
         return new ManaCost(Generic, pips, hybrid, XCount) { Phyrexian = phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction };
     }
 
+    /// <summary>
+    /// A colored reduction that "can reduce generic costs": what the colored requirement of that color can't take comes off the generic part.
+    /// </summary>
+    public ManaCost MinusColoredOrGeneric(ManaType color, int amount)
+    {
+        if (amount <= 0) return this;
+        var reduced = MinusColored(color, amount);
+        int taken = ColoredRequirementOf(color) - reduced.ColoredRequirementOf(color);
+        return reduced.MinusGeneric(amount - taken);
+    }
+
+    private int ColoredRequirementOf(ManaType color) =>
+        Pips.Count(p => p == color) + Hybrid.Count(p => p.First == color || p.Second == color) + Phyrexian.Count(p => p == color);
+
     /// <summary>The sum of two costs (a spell's cost plus kicker, for example).</summary>
     public ManaCost Plus(ManaCost other) =>
         new(Generic + other.Generic, Pips.Concat(other.Pips).ToList(), Hybrid.Concat(other.Hybrid).ToList(), XCount + other.XCount)

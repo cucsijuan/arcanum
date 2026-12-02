@@ -39,6 +39,7 @@ public sealed partial class Game
                 bool watching = ability.Trigger switch
                 {
                     TriggerEvent.PermanentBecomesTargetOfOpponent => State.OpponentsOf(observer.Controller).Contains(item.Controller),
+                    TriggerEvent.PermanentBecomesTargetOfAny => true,
                     TriggerEvent.BecomesTargetOfYours => item.Controller == observer.Controller,
                     _ => false,
                 };

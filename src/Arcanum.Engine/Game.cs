@@ -249,11 +249,19 @@ public sealed partial class Game
             case DamageDealt { IsCombat: false } dealtToObject:
                 NoteRedNoncombatDamage(dealtToObject);
                 break;
+            case PermanentTapped tappedNow:
+            {
+                var tappedCard = State.GetCard(tappedNow.Card);
+                if (tappedCard.TapTurn != State.TurnNumber) { tappedCard.TapTurn = State.TurnNumber; tappedCard.TapsThisTurn = 0; }
+                tappedCard.TapsThisTurn++;
+                break;
+            }
             case CardMoved { To: Zone.Battlefield } entered:
                 State.GetPlayer(State.GetCard(entered.Card).Controller).EnteredThisTurn.Add((entered.Card, State.GetCard(entered.Card).Version));
                 break;
             case CardMoved { From: Zone.Battlefield } left:
                 State.GetPlayer(left.LastController).PermanentLeftThisTurn = true;
+                if (left.To == Zone.Hand) State.GetPlayer(left.Owner).ReturnedToHandFromBattlefieldTurn = State.TurnNumber;
                 if (State.GetCard(left.Card).LastKnownInfo is { } leftCreature && (leftCreature.Types & CardType.Creature) != 0)
                     State.GetPlayer(left.LastController).CreaturesLeftThisTurn++;
                 if (State.GetCard(left.Card).LastKnownInfo is { } leftLki && (leftLki.Types & CardType.Land) == 0) State.NonlandPermanentLeftThisTurn = true;
@@ -271,7 +279,8 @@ public sealed partial class Game
                 break;
             case CountersPlaced { Count: > 0 } placed:
                 var counted = State.GetCard(placed.Card);
-                if (counted.CounterPutTurn != State.TurnNumber) { counted.CounterEventsThisTurn = 0; counted.CounterPuttersThisTurn.Clear(); }
+                if (counted.CounterPutTurn != State.TurnNumber) { counted.CounterEventsThisTurn = 0; counted.CounterPuttersThisTurn.Clear(); counted.CounterKindEventsThisTurn.Clear(); }
+                counted.CounterKindEventsThisTurn[placed.Kind] = counted.CounterKindEventsThisTurn.GetValueOrDefault(placed.Kind) + 1;
                 if (placed.By is { } putter) counted.CounterPuttersThisTurn.Add(putter);
                 // The kinds put in one placement are one event ("one or more counters"): counted once.
                 if (_lastCounterPlacement != (placed.Card, State.TurnNumber, _counterPlacements)) counted.CounterEventsThisTurn++;
@@ -325,6 +334,7 @@ public sealed partial class Game
             {
                 State.ActivePlayer = State.ExtraTurns[^1];
                 State.ExtraTurns.RemoveAt(State.ExtraTurns.Count - 1);
+                State.GetPlayer(State.ActivePlayer).BegunExtraTurn = true; // "if you haven't begun an extra turn this game"
                 return true;
             }
             _regularPlayer = State.NextLivingPlayer(_regularPlayer);
