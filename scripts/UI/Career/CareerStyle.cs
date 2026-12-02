@@ -137,6 +137,21 @@ public static class CareerStyle
         return button;
     }
 
+    /// <summary>A button with less room above and below its text than its theme gives (for slim bars).</summary>
+    public static void Slim(Button button, int vertical)
+    {
+        button.TreeEntered += () =>
+        {
+            foreach (var state in new[] { "normal", "hover", "pressed", "disabled", "focus" })
+                if (button.GetThemeStylebox(state) is { } box && box.Duplicate() is StyleBox slim)
+                {
+                    slim.ContentMarginTop = vertical;
+                    slim.ContentMarginBottom = vertical;
+                    button.AddThemeStyleboxOverride(state, slim);
+                }
+        };
+    }
+
     public static Button Button(string text, Action pressed, int size = 22, bool primary = false)
     {
         var button = new Button { Text = text, FocusMode = Control.FocusModeEnum.None, MouseDefaultCursorShape = Control.CursorShape.PointingHand };

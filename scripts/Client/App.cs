@@ -263,23 +263,40 @@ public partial class App : Node
     }
 
     /// <summary>
-    /// Symbols the interface writes as text (≡, ↶, ⚔, ✕...) come from bundled symbol fonts behind each of the game's
+    /// Symbols the interface writes as text (≡, ↶, ⚔, ✕, ★...) come from bundled symbol fonts behind each of the game's
     /// fonts, so they show the same everywhere (some devices, such as consoles, have no system fonts to fall back on).
+    /// A line is as tall as the tallest font behind its text, so the career's pixel font gets copies of them with its own
+    /// line height (fonts/noto-symbols/compact): with the originals, its wrapped text would be spread far apart.
     /// </summary>
     private static void AddSymbolFallbacks()
     {
-        var symbols = new Godot.Collections.Array<Font>();
-        foreach (var file in new[] { "NotoSansMath-Regular.ttf", "NotoSansSymbols2-Regular.ttf", "NotoSansSymbols-Regular.ttf" })
-            if (ResourceLoader.Exists($"res://fonts/noto-symbols/{file}")) symbols.Add(GD.Load<Font>($"res://fonts/noto-symbols/{file}"));
+        var symbols = SymbolFonts("res://fonts/noto-symbols");
+        var compact = SymbolFonts("res://fonts/noto-symbols/compact");
         if (symbols.Count == 0) return;
         foreach (var path in new[]
                  {
                      "res://fonts/alegreya-sans/AlegreyaSans-Medium.ttf", "res://fonts/bebas-neue/BebasNeue-Regular.ttf",
                      "res://fonts/lt-museum/LTMuseum-Bold.ttf", "res://fonts/ortica/Ortica-Bold.otf", "res://fonts/pixelify-sans/PixelifySans.ttf",
                  })
-            if (ResourceLoader.Exists(path) && GD.Load<Font>(path) is { } font) font.Fallbacks = symbols; // the loaded font is shared by everything using it
+            if (ResourceLoader.Exists(path) && GD.Load<Font>(path) is { } font)
+            {
+                // The loaded font is shared by everything using it, as long as it stays loaded: a font only code
+                // loads would come back without them.
+                font.Fallbacks = path.Contains("pixelify") && compact.Count > 0 ? compact : symbols;
+                _symbolFonts.Add(font);
+            }
         ThemeDB.FallbackFont.Fallbacks = symbols;
     }
+
+    private static Godot.Collections.Array<Font> SymbolFonts(string folder)
+    {
+        var fonts = new Godot.Collections.Array<Font>();
+        foreach (var file in new[] { "NotoSansMath-Regular.ttf", "NotoSansSymbols2-Regular.ttf", "NotoSansSymbols-Regular.ttf" })
+            if (ResourceLoader.Exists($"{folder}/{file}")) fonts.Add(GD.Load<Font>($"{folder}/{file}"));
+        return fonts;
+    }
+
+    private static readonly List<Font> _symbolFonts = new();
 
     /// <summary>
     /// Works out ahead, on a thread of the lowest priority, what the first game and the screens listing decks need of the

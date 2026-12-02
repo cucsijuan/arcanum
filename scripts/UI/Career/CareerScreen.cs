@@ -642,7 +642,10 @@ public partial class CareerScreen : Control
 
         // Title bar.
         var bar = new PanelContainer();
-        bar.AddThemeStyleboxOverride("panel", CareerStyle.Box(CareerStyle.TitleBar, null, 0, 0, 6));
+        // A slim bar: about 5 px above and below its text, the room goes to the page.
+        var barBox = CareerStyle.Box(CareerStyle.TitleBar, null, 0, 0, 6);
+        barBox.ContentMarginTop = barBox.ContentMarginBottom = 3;
+        bar.AddThemeStyleboxOverride("panel", barBox);
         var barRow = new HBoxContainer();
         var url = World.Content.StoreName.ToLowerInvariant().Replace(" & ", "and").Replace(' ', '-').Replace("'", "");
         bool mart = _site == Site.Mart && Career.HasCareer && CareerMart.Open(World, CareerRules.DayOf(Career.Now));
@@ -654,7 +657,8 @@ public partial class CareerScreen : Control
         title.ClipText = true;
         title.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         barRow.AddChild(title);
-        var close = CareerStyle.Button("X", () => CloseWeb(), 18);
+        var close = CareerStyle.Button("X", () => CloseWeb(), 16);
+        CareerStyle.Slim(close, 1);
         close.TooltipText = "Close (Esc)";
         barRow.AddChild(close);
         bar.AddChild(barRow);
@@ -680,10 +684,12 @@ public partial class CareerScreen : Control
         // The page.
         var page = WebPageBox(CareerStyle.Page, 18);
         var body = new VBoxContainer();
-        body.AddThemeConstantOverride("separation", 12);
+        body.AddThemeConstantOverride("separation", 4);
         page.AddChild(body);
 
-        var banner = CareerStyle.Text(World.Content.StoreName, 40, CareerStyle.TitleBar);
+        var banner = CareerStyle.Text(World.Content.StoreName, 36, CareerStyle.TitleBar);
+        // The banner's font leaves room under its letters: the links come up close to it.
+        banner.AddThemeConstantOverride("line_spacing", -8);
         body.AddChild(banner);
         if (!Career.HasCareer)
         {
@@ -703,9 +709,7 @@ public partial class CareerScreen : Control
             link.Pressed += () => { _webPage = p; _forumThread = null; ShowWebPage(); };
             nav.AddChild(link);
         }
-        var visit = CareerStyle.LinkButton("Visit the store >>");
-        visit.Pressed += () => GoTo(Place.Store);
-        nav.AddChild(visit);
+        // (The store itself is through the room's door.)
         body.AddChild(nav);
         body.AddChild(new HSeparator());
 
@@ -805,8 +809,16 @@ public partial class CareerScreen : Control
     private void ChallengeReply(VBoxContainer page, OpponentSpec opponent, string deck)
     {
         var featured = World.FeaturedSet(Today);
-        page.AddChild(CareerStyle.Text($"{LevelStars(opponent.Level)}  {LevelName(opponent.Level)}", 20, CareerStyle.TitleBar));
-        page.AddChild(CareerStyle.Text($"{opponent.Style}  Plays {DeckColors(CareerRules.OpponentDeck(State, World, opponent.Id, deck))}.{(opponent.Rival ? " A rival: their decks get better every week." : "")}", 20, CareerStyle.InkDim, wrap: true));
+        // Who they are on one line: their level, then their style (wrapping beside it).
+        var who = new HBoxContainer();
+        who.AddThemeConstantOverride("separation", 14);
+        var level = CareerStyle.Text($"{LevelStars(opponent.Level)}  {LevelName(opponent.Level)}", 20, CareerStyle.TitleBar);
+        level.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        who.AddChild(level);
+        var style = CareerStyle.Text($"{opponent.Style}  Plays {DeckColors(CareerRules.OpponentDeck(State, World, opponent.Id, deck))}.{(opponent.Rival ? " A rival: their decks get better every week." : "")}", 20, CareerStyle.InkDim, wrap: true);
+        style.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        who.AddChild(style);
+        page.AddChild(who);
 
         if (DeckPicker(page) is not var (chosen, problems)) return;
 

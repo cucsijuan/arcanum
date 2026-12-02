@@ -91,7 +91,14 @@ public partial class CareerScreen
         list.Add(new Mail("welcome", owner, Fill(mail.WelcomeSubject), Career.HasCareer ? CareerRules.DayOf(State.StartedUtc) : Today, page =>
         {
             Paragraphs(page, mail.Welcome);
-            if (Career.HasCareer) return;
+            if (Career.HasCareer)
+            {
+                // The owner's tour can be taken again at any time from the mail that started it.
+                var tour = CareerStyle.Button("Show me around again  >>", StartTour, 20);
+                tour.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+                page.AddChild(tour);
+                return;
+            }
             var choose = CareerStyle.Button(Fill(mail.WelcomeLink) + "  >>", () => { _site = Site.Store; ShowWebPage(); }, 22, primary: true);
             choose.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
             page.AddChild(choose);
@@ -146,13 +153,13 @@ public partial class CareerScreen
     {
         var page = WebPageBox(CareerStyle.Page, 18);
         var body = new VBoxContainer();
-        body.AddThemeConstantOverride("separation", 10);
+        body.AddThemeConstantOverride("separation", 4);
         page.AddChild(body);
 
         var header = new HBoxContainer();
         header.AddThemeConstantOverride("separation", 12);
-        header.AddChild(new TextureRect { Texture = Icon(MailIconSvg, 48), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(48, 48) });
-        var name = CareerStyle.Text(World.Content.Mail.Service, 36, CareerStyle.TitleBar);
+        header.AddChild(new TextureRect { Texture = Icon(MailIconSvg, 40), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(40, 40) });
+        var name = CareerStyle.Text(World.Content.Mail.Service, 32, CareerStyle.TitleBar);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(name);
         var who = CareerStyle.Text(Settings.PlayerName, 18, CareerStyle.InkDim);
@@ -241,15 +248,28 @@ public partial class CareerScreen
     {
         MarkRead(mail.Id);
         var back = CareerStyle.LinkButton("< Inbox", false, 20);
+        CareerStyle.Slim(back, 0);
         back.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         back.Pressed += () => { _mailOpen = null; ShowWebPage(); };
-        body.AddChild(back);
-        body.AddChild(CareerStyle.Text(mail.Subject, 30, CareerStyle.Ink, wrap: true));
-        body.AddChild(CareerStyle.Text($"From: {mail.From}    ·    {mail.Day:dddd, MMMM d}", 18, CareerStyle.InkDim, wrap: true));
+        // The way back and who sent it share a line, leaving the room to the mail itself.
+        var top = new HBoxContainer();
+        top.AddThemeConstantOverride("separation", 16);
+        top.AddChild(back);
+        var from = CareerStyle.Text($"From: {mail.From}    ·    {mail.Day:dddd, MMMM d}", 18, CareerStyle.InkDim);
+        from.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        from.HorizontalAlignment = HorizontalAlignment.Right;
+        from.VerticalAlignment = VerticalAlignment.Center;
+        from.ClipText = true;
+        from.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        top.AddChild(from);
+        body.AddChild(top);
+        body.AddChild(CareerStyle.Text(mail.Subject, 26, CareerStyle.Ink, wrap: true));
         body.AddChild(new HSeparator());
+        body.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
         var text = new VBoxContainer();
         text.AddThemeConstantOverride("separation", 12);
-        body.AddChild(text);
+        // A mail longer than the screen scrolls at its own size: the page is never drawn smaller for it.
+        body.AddChild(Scrolled(text));
         mail.Body(text);
         PadFocus.Prefer(back);
         // The answer (a button in the mail) takes the focus when there is one.
