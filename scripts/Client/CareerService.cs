@@ -238,6 +238,14 @@ public sealed partial class CareerService
             throw new CareerRuleException($"The career couldn't be saved: {e.Message}");
         }
         SyncSoon();
+        // A deck a prize gave: its cards are in the collection; it joins the player's decks under its product's name.
+        if (result.GiftDeck is { } gift)
+        {
+            var name = CareerRules.GiftDeckTitle(world, gift)["the ".Length..];
+            var taken = Decks.List(null).Select(d => d.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            for (int i = 2; taken.Contains(name); i++) name = $"{CareerRules.GiftDeckTitle(world, gift)["the ".Length..]} {i}";
+            Decks.Save(name, "casual", world.Deck(gift));
+        }
         return result;
     }
 

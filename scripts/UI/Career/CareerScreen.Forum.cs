@@ -275,6 +275,18 @@ public partial class CareerScreen
         if (e.EntryBoosters > 0) entry.Add($"{e.EntryBoosters} boosters of the set");
         if (e.EntryTokens > 0) entry.Add($"{e.EntryTokens} qualification token{(e.EntryTokens == 1 ? "" : "s")}");
         yield return "Entry: " + string.Join(" or ", entry);
+        // A gift deck: of the event's set when it has some (the featured set's; a draft's set), else of any set; named by its
+        // product ("Welcome Deck", from the deck file's header) when its decks have one.
+        static string GiftDeckPrize(EventSpec e, DateOnly day)
+        {
+            var set = e.Kind == CareerRules.Draft ? CareerRules.EventSet(World, e, day) : World.FeaturedSet(day);
+            var ofSet = World.Content.GiftDecks.Where(d => d.Split('-', 2)[0].Equals(set, StringComparison.OrdinalIgnoreCase)).ToList();
+            var kinds = (ofSet.Count > 0 ? ofSet : World.Content.GiftDecks)
+                .Select(d => World.OfficialDeckTitle(d) is { } t && t.EndsWith(')') && t.LastIndexOf('(') is var open and >= 0 ? t[(open + 1)..^1] : "deck")
+                .Distinct().ToList();
+            var kind = kinds.Count == 1 ? kinds[0] : "deck";
+            return ofSet.Count > 0 ? $"a free {World.SetName(set)} {kind} (one of {ofSet.Count}, at random)" : $"a free {kind} of another set (at random)";
+        }
         List<string> Prizes(IReadOnlyList<PrizeSpec> list) => list.Select(p => (p.Wins >= 0 ? $"{p.Wins} wins" : p.Place switch { 0 => "everyone else", 1 => "1st", _ => $"top {p.Place}" })
             + (p.MinPlayers > 0 ? $" (with {p.MinPlayers}+ players)" : "") + ": "
             + string.Join(", ", new[]
@@ -284,6 +296,7 @@ public partial class CareerScreen
                     b.Set.Equals("event", StringComparison.OrdinalIgnoreCase) && e.Kind == CareerRules.Draft ? CareerRules.EventSet(World, e, day)
                     : b.Set.Equals("featured", StringComparison.OrdinalIgnoreCase) || b.Set.Equals("event", StringComparison.OrdinalIgnoreCase) ? World.FeaturedSet(day) : b.Set, b.Kind))}{(b.Count == 1 ? "" : "s")}")) : null,
                 p.Tokens > 0 ? $"{p.Tokens} token{(p.Tokens == 1 ? "" : "s")}" : null,
+                p.GiftDeck ? GiftDeckPrize(e, day) : null,
                 p.Qualifies.Length > 0 ? $"an invitation to {World.Event(p.Qualifies, day)?.Name ?? p.Qualifies}" : null,
                 p.Reputation > 0 ? $"{p.Reputation} reputation" : null,
             }.OfType<string>())).ToList();

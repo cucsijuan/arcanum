@@ -54,6 +54,12 @@ day starts (real day, UTC reset)
 - **Cash ($)** is the only currency. No real money anywhere, nothing purchasable outside the game.
 - **Boosters** from the content module's sets that have a booster definition; sets without one (companion/commander sets)
   are sold as their preconstructed decks. The store has a *featured set* each week (from the config).
+- **Gift decks:** the module's `giftDecks` are the stores' free decks (welcome decks). The store does not sell them. A
+  prize with `giftDeck` gives one at random: one of the prize's set (the featured set; a draft's set) when that set has
+  any, otherwise one of all of them. The pick comes from the career seed, the event and its start day, so a replayed
+  journal gives the same deck. Its cards join the collection, and the deck joins the player's decks under its set's name
+  and product title (e.g. "Some Set White Deck (Welcome Deck)"). The career log names it, and the forum's event
+  details list it. The season editor's prize table has a *Gift deck* column, so a season can give one at other events.
 - **Playmats:** the store sells the game's built-in playmats, the picture playmats among them (prices in the module's `career/career.json`, `playmats`).
   A career starts without one. Buying a playmat puts it on the table at the player's matches and events; an owned one
   can be swapped in or taken off. Each regular and visitor keeps the same choice every time, from their name, but it depends on how good they are.
@@ -109,7 +115,7 @@ Every event is defined by data (built-in default schedule in the content module,
 | `field` | the computer players of the player's own run: weights of their levels and deck powers, the share of seats the regulars take (see *Matchmaking*); absent: the middle level with the set decks |
 | `set` | set code for limited events / featured set |
 | `entry` | cash, boosters, or a qualification token |
-| `prizes` | by place or by record (3-0, 2-1…): cash, boosters, promo, qualification token, rank points, reputation; `sealed` (boosters of another set or kind: `set` a code, `featured` or `event`; `kind`; `count`); `minPlayers` (only with that attendance); `qualifies` (an event id: invites the player to that event's next run) |
+| `prizes` | by place or by record (3-0, 2-1…): cash, boosters, promo, qualification token, rank points, reputation; `sealed` (boosters of another set or kind: `set` a code, `featured` or `event`; `kind`; `count`); `giftDeck` (also one of the module's `giftDecks`, see *Store and economy*); `minPlayers` (only with that attendance); `qualifies` (an event id: invites the player to that event's next run) |
 | `minTier` | reputation tier required |
 | `modes` | `pve`, `pvp`, or both; `pveRewardScale` (e.g. 0.5) |
 | `rounds`, `bestOf`, `podSize` | Swiss rounds, Bo1/Bo3, Commander pod of 4. `rounds: 0`: rounds by attendance (2 for up to 4 players, 3 up to 8, 4 up to 16, 5 up to 32, 6 up to 64, 7 up to 128, 8 up to 226, 9 up to 409, 10 beyond) |

@@ -109,6 +109,8 @@ public sealed record CareerSeason
                 // 0 rounds: Swiss rounds by attendance.
                 if (e.Players < 2 || e.Rounds < 0 || e.BestOf < 1 || e.Entry < 0) problems.Add($"{where}: players, rounds, best of or entry make no sense.");
                 if (e.Prizes.Count == 0) problems.Add($"{where}: it has no prizes.");
+                if (content.GiftDecks.Count == 0 && e.Prizes.Concat(e.Online?.Prizes ?? Array.Empty<PrizeSpec>()).Any(p => p.GiftDeck))
+                    problems.Add($"{where}: a prize gives a gift deck, but the content has no gift decks.");
                 foreach (var item in e.Prizes.Concat(e.Online?.Prizes ?? Array.Empty<PrizeSpec>()).SelectMany(p => p.Sealed))
                 {
                     bool own = !item.Set.Equals("featured", StringComparison.OrdinalIgnoreCase) && !item.Set.Equals("event", StringComparison.OrdinalIgnoreCase);

@@ -22,9 +22,12 @@ public class ModuleCareerTests
         var named = content.Starter.Decks
             .Concat(content.Opponents.SelectMany(o => o.Decks))
             .Concat(content.Events.SelectMany(e => e.Decks))
-            .Concat(content.Precons.SelectMany(p => p.AllDecks));
+            .Concat(content.Precons.SelectMany(p => p.AllDecks))
+            .Concat(content.GiftDecks);
         Assert.Empty(named.Where(d => !decks.Contains(d)).Distinct());
         Assert.All(content.Opponents, o => Assert.InRange(o.Level, 1, 5));
+        // A prize that gives a gift deck needs decks to give.
+        if (content.Events.SelectMany(e => e.Prizes.Concat(e.Online?.Prizes ?? Array.Empty<Arcanum.Data.Career.PrizeSpec>())).Any(p => p.GiftDeck)) Assert.NotEmpty(content.GiftDecks);
         Assert.Equal(content.Opponents.Count, content.Opponents.Select(o => o.Id).Distinct().Count());
         foreach (var e in content.Events.Where(e => e.Field is not null))
         {

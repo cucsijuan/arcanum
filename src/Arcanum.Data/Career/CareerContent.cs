@@ -91,6 +91,12 @@ public sealed record CareerContent
     /// <summary>Preconstructed decks the store sells (module deck names).</summary>
     public IReadOnlyList<PreconSpec> Precons { get; init; } = Array.Empty<PreconSpec>();
 
+    /// <summary>
+    /// The decks a prize with <see cref="PrizeSpec.GiftDeck"/> gives one of (module deck names, "&lt;set code&gt;-…"): the stores'
+    /// free decks, given away in real life rather than sold.
+    /// </summary>
+    public IReadOnlyList<string> GiftDecks { get; init; } = Array.Empty<string>();
+
     /// <summary>The store's regulars, the daily matches' opponents.</summary>
     public IReadOnlyList<OpponentSpec> Opponents { get; init; } = Array.Empty<OpponentSpec>();
 
@@ -454,6 +460,12 @@ public sealed record PrizeSpec(int Place = 0, int Wins = -1, int Cash = 0, int B
 
     /// <summary>Boosters of a given set and kind (collector boosters, say), besides <see cref="Boosters"/> of the event's set.</summary>
     public IReadOnlyList<SealedPrize> Sealed { get; init; } = Array.Empty<SealedPrize>();
+
+    /// <summary>
+    /// Also one of the content's <see cref="CareerContent.GiftDecks"/>, at random: one of the prize set's (the featured set's;
+    /// a draft's set) when it has any, otherwise any of them. Its cards join the collection and it joins the player's decks.
+    /// </summary>
+    public bool GiftDeck { get; init; }
 }
 
 /// <summary>

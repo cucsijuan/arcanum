@@ -7,7 +7,8 @@ using Arcanum.Engine.Cards;
 namespace Arcanum.Data.Career;
 
 /// <summary>What an action did: the cards it gave (an opened booster, a deck) and the cash it moved.</summary>
-public sealed record CareerResult(IReadOnlyList<PoolCard> Cards, int Cash);
+/// <param name="GiftDeck">A module deck the action gave the player (its cards are in the collection already), to add to their decks.</param>
+public sealed record CareerResult(IReadOnlyList<PoolCard> Cards, int Cash, string? GiftDeck = null);
 
 /// <summary>A card a deck needs more copies of than the collection has.</summary>
 public sealed record MissingCard(string Name, int Needed, int Owned);
@@ -770,6 +771,7 @@ public static partial class CareerRules
         // Online prizes when another person played at the table; against the computer, an online event's offline share.
         var prize = PrizeFor(e, finish.Wins, finish.Place, online: finish.Table is not null && finish.Pvp, players: players);
         var won = new List<string>();
+        string? gift = null;
         if (prize is not null)
         {
             state.Cash += prize.Cash;
@@ -786,6 +788,12 @@ public static partial class CareerRules
                 won.Add($"{item.Count} {world.BoosterName(key)}{(item.Count == 1 ? "" : "s")}");
             }
             if (prize.Tokens > 0) won.Add($"{prize.Tokens} qualification token{(prize.Tokens == 1 ? "" : "s")}");
+            if (prize.GiftDeck && GiftDeckFor(world, set, CareerRandom.For(state.Seed, "giftDeck:" + e.Id, entry.Start.DayNumber)) is { } given)
+            {
+                foreach (var card in DeckCards(world.Deck(given), world)) state.AddCard(CardKey.Of(card), 1);
+                gift = given;
+                won.Add(GiftDeckTitle(world, given));
+            }
             // An invitation to the next run of the event it qualifies for (after this run's last day).
             if (prize.Qualifies.Length > 0 && NextStart(world, prize.Qualifies, LastDay(e, entry.Start)) is { } next
                 && world.Event(prize.Qualifies, next) is { } target)
@@ -796,8 +804,26 @@ public static partial class CareerRules
         }
         state.Note(finish.Utc, $"{e.Name}{(finish.Table is not null ? " (online)" : "")}: {Ordinal(finish.Place)} of {(finish.Table is not null ? players : e.Players)}, {finish.Wins}-{finish.Losses}{(finish.Draws > 0 ? $"-{finish.Draws}" : "")}"
             + (won.Count > 0 ? $"; won {string.Join(", ", won)}." : "."));
-        return new CareerResult(pool, prize?.Cash ?? 0);
+        return new CareerResult(pool, prize?.Cash ?? 0, gift);
     }
+
+    /// <summary>
+    /// The gift deck a prize gives for a set: one of the content's <see cref="CareerContent.GiftDecks"/> of that set (a deck's
+    /// set is its name up to the first '-'), or of all of them when the set has none; null when there are none at all.
+    /// </summary>
+    public static string? GiftDeckFor(CareerWorld world, string set, CareerRandom random)
+    {
+        var all = world.Content.GiftDecks;
+        var ofSet = all.Where(d => DeckSet(d).Equals(set, StringComparison.OrdinalIgnoreCase)).ToList();
+        var pool = ofSet.Count > 0 ? ofSet : all;
+        return pool.Count == 0 ? null : pool[random.Next(pool.Count)];
+    }
+
+    private static string DeckSet(string deck) => deck.Split('-', 2)[0];
+
+    /// <summary>How a gift deck is named to the player: "the Some Set White Deck (Welcome Deck)".</summary>
+    public static string GiftDeckTitle(CareerWorld world, string deck) =>
+        $"the {world.SetName(DeckSet(deck))} {world.OfficialDeckTitle(deck) ?? deck}";
 
     /// <summary>The set of a prize's boosters: its own, or the event's ("event": a draft's set) or the week's featured one.</summary>
     public static string PrizeSet(SealedPrize item, EventSpec e, EventEntry entry, CareerWorld world) =>

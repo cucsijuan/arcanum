@@ -676,7 +676,7 @@ function drawOnline(e, started) {
 
 function drawPrizes(e, started) {
   const lock = started ? { disabled: true } : {};
-  const table = el("table", { class: "prizes" }, el("tr", {}, ["For", "", "Cash", "Boosters", "Tokens", "Rep.", "Qualifies", "Min players", ""].map(h => el("th", {}, h))));
+  const table = el("table", { class: "prizes" }, el("tr", {}, ["For", "", "Cash", "Boosters", "Tokens", "Rep.", "Gift deck", "Qualifies", "Min players", ""].map(h => el("th", {}, h))));
   e.prizes.forEach((p, n) => {
     const type = p.wins >= 0 ? "wins" : p.place > 0 ? "place" : "all";
     table.append(el("tr", {},
@@ -688,12 +688,13 @@ function drawPrizes(e, started) {
       el("td", {}, number(p.boosters, v => p.boosters = v, { ...lock, min: 0 })),
       el("td", {}, number(p.tokens, v => p.tokens = v, { ...lock, min: 0 })),
       el("td", {}, number(p.reputation, v => p.reputation = v, { ...lock, min: 0 })),
+      el("td", { title: "Also one of the store's free decks at random (the featured set's when it has some)" }, check(!!p.giftDeck, v => p.giftDeck = v, "", lock)),
       el("td", {}, text(p.qualifies ?? "", v => p.qualifies = v, { ...lock, placeholder: "event id" })),
       el("td", {}, number(p.minPlayers, v => p.minPlayers = v, { ...lock, min: 0 })),
       el("td", {}, started ? "" : el("button", { class: "small danger", onclick: () => { e.prizes.splice(n, 1); rerender(); } }, "×"))));
   });
   const wrap = el("div", {}, el("div", { class: "hint" }, "Prizes: the first row that fits the player's result is theirs."), table);
-  if (!started) wrap.append(el("button", { class: "small", onclick: () => { e.prizes.push({ place: 0, wins: -1, cash: 0, boosters: 0, tokens: 0, reputation: 1, qualifies: "", minPlayers: 0 }); rerender(); } }, "+ Prize"));
+  if (!started) wrap.append(el("button", { class: "small", onclick: () => { e.prizes.push({ place: 0, wins: -1, cash: 0, boosters: 0, tokens: 0, reputation: 1, giftDeck: false, qualifies: "", minPlayers: 0 }); rerender(); } }, "+ Prize"));
   return wrap;
 }
 
