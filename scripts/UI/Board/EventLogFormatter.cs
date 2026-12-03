@@ -10,10 +10,12 @@ namespace Arcanum.UI.Board;
 public static class EventLogFormatter
 {
     /// <param name="ev">The event with the cards it mentions, as this screen may see them.</param>
-    public static string? Format(EventView ev, Func<PlayerId, string> playerName, bool revealAll)
+    /// <param name="link">Makes a card's name shown to this screen into a link (the log's names show the card when pointed at).</param>
+    public static string? Format(EventView ev, Func<PlayerId, string> playerName, bool revealAll, Func<CardView, string, string>? link = null)
     {
         string P(PlayerId id) => playerName(id);
-        string C(CardId id) => ev.Name(id);
+        string C(CardId id) => link is not null && ev.Card(id) is { IsHidden: false } card ? link(card, ev.Name(id)) : ev.Name(id);
+        string L(CardView card) => link is not null ? link(card, card.Name) : card.Name;
         bool IsCreature(CardId id) => ev.Card(id) is { } c && (c.Types & Arcanum.Engine.Cards.CardType.Creature) != 0;
 
         return ev.Event switch
@@ -71,7 +73,7 @@ public static class EventLogFormatter
             EnergyChanged { Amount: > 0 } en => $"{P(en.Player)} gets {en.Amount} energy{(en.Source is { } from ? $" from {C(from)}" : "")} ({en.Total}).",
             EnergyChanged en => $"{P(en.Player)} pays {-en.Amount} energy{(en.Source is { } from ? $" for {C(from)}" : "")} ({en.Total} left).",
             RingTempted rt => $"The Ring tempts {P(rt.Player)} ({rt.Level}){(rt.Bearer is { } bearer ? $": {C(bearer)} is the Ring-bearer" : "")}.",
-            PermanentTransformed tf when ev.Card(tf.Card) is { IsHidden: false, OtherFace: { } before } now => $"{before.Name} transforms into {now.Name}.",
+            PermanentTransformed tf when ev.Card(tf.Card) is { IsHidden: false, OtherFace: { } before } now => $"{L(before)} transforms into {L(now)}.",
             PermanentTransformed tf => $"{C(tf.Card)} transforms.",
             PhasedOut po => $"{C(po.Card)} phases out.",
             PhasedIn pi => $"{C(pi.Card)} phases in.",

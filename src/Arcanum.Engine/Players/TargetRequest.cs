@@ -44,7 +44,38 @@ public sealed record TargetRequest(
         return Allowed?.Invoke(index, candidate, chosenBefore) ?? true;
     }
 
-    /// <summary>Enough targets chosen to finish (all requirements, the "any number" one at least once unless optional).</summary>
     /// <summary>Enough targets chosen: "any number" includes zero (rule 601.2c).</summary>
     public bool IsComplete(int chosen) => (LastIsAnyNumber ? chosen >= Specs.Count - 1 : chosen == Specs.Count) && (MaxCount is not { } max || chosen <= max);
+
+    /// <summary>
+    /// The targets when the player has no choice at all: the choice can't be cancelled, each requirement takes exactly one
+    /// target (no "any number", no "up to" that allows none), and exactly one complete set of targets is legal. Null otherwise.
+    /// </summary>
+    public IReadOnlyList<Target>? SoleChoice()
+    {
+        if (CanCancel || Specs.Count == 0 || LastIsAnyNumber || Legal.Count != Specs.Count || MaxCount is { } max && max < Specs.Count) return null;
+        if (Specs.Any(s => s.Optional || s.RepeatFrom is not null && !s.RepeatExactly) || Legal.Any(options => options.Any(t => t.IsNone))) return null; // zero targets may be chosen there
+        IReadOnlyList<Target>? found = null;
+        int sets = 0;
+        var chosen = new List<Target>();
+        void Search(int index)
+        {
+            if (sets > 1) return;
+            if (index == Specs.Count)
+            {
+                if (++sets == 1) found = chosen.ToList();
+                return;
+            }
+            foreach (var candidate in LegalAt(index).Distinct())
+            {
+                if (!IsAllowed(index, candidate, chosen)) continue;
+                chosen.Add(candidate);
+                Search(index + 1);
+                chosen.RemoveAt(chosen.Count - 1);
+                if (sets > 1) return;
+            }
+        }
+        Search(0);
+        return sets == 1 ? found : null;
+    }
 }

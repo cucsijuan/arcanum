@@ -419,7 +419,7 @@ public partial class GameBoard : Control
         _session.EventRaised += OnGameEvent;
         _phaseBar.Bind(session.Policy);
         _stopsPanel.Bind(session.Policy);
-        _log.Clear();
+        ClearLog();
         _unreadLog = 0;
         UpdateLogBadge();
         _gameOver.Visible = false;
@@ -591,6 +591,7 @@ public partial class GameBoard : Control
         _log.AddThemeFontSizeOverride("normal_font_size", 13);
         _log.AddThemeColorOverride("default_color", BoardStyle.Text);
         _logPanel.AddChild(_log);
+        SetUpLogLinks();
         _logPanel.Visible = false;
         _logPanel.ZIndex = BoardStyle.Z.Log;
         AddChild(_logPanel);
@@ -945,6 +946,11 @@ public partial class GameBoard : Control
             if (decision is ManaPaymentDecision pay) _staged.AddRange(pay.Request.SuggestedTaps);
             if (decision is DamageAssignmentDecision dmg) ResetDamage(dmg);
             _lastDecision = decision;
+            if (decision is TargetDecision mustTarget && mustTarget.Request.SoleChoice() is { } only)
+            {
+                PickSoleTargets(mustTarget, only);
+                decision = null; // answered: the table shows no question for it
+            }
         }
 
         var view = _session.ViewFor(Bottom);
@@ -1986,7 +1992,7 @@ public partial class GameBoard : Control
     public override void _Input(InputEvent @event)
     {
         TrackPointer(@event);
-        if (@event.IsActionPressed("ui_cancel") && PutPadPreviewAway())
+        if (LogTakesArrow(@event) || @event.IsActionPressed("ui_cancel") && PutPadPreviewAway())
         {
             GetViewport().SetInputAsHandled();
             return;
@@ -2182,6 +2188,21 @@ public partial class GameBoard : Control
             return;
         }
         AddTarget(t, target);
+    }
+
+    /// <summary>
+    /// Targets that must be chosen (the choice can't be cancelled) with exactly one legal set of them: picked at once, and said
+    /// with an arrow from the card to each target so the table still shows what happened.
+    /// </summary>
+    private void PickSoleTargets(TargetDecision t, IReadOnlyList<Arcanum.Engine.Abilities.Target> targets)
+    {
+        var view = _session.ViewFor(t.Player);
+        string Name(Arcanum.Engine.Abilities.Target target) =>
+            target.Player is { } p ? (p == Bottom ? "you" : PlayerName(p)) : target.Card is { } c ? view.FindCard(c)?.Name ?? "a card" : "a spell or ability";
+        var source = view.FindCard(t.Request.Source) is { IsHidden: false } card ? card : null;
+        _announcer.Enqueue(new($"{source?.Name ?? "It"} targets {string.Join(", ", targets.Select(Name))}\n(the only legal {(targets.Count == 1 ? "target" : "targets")})",
+            source, 2, banner => targets.Select(TargetControl).OfType<Control>().Select(to => new ArrowLayer.Arrow(banner, to, BoardStyle.Targeting))));
+        t.Answer(targets.ToList()); // the engine goes on asynchronously (continuations don't run here)
     }
 
     private void AddTarget(TargetDecision t, Arcanum.Engine.Abilities.Target target)
@@ -2477,11 +2498,18 @@ public partial class GameBoard : Control
     private void ShowPreview(CardNode node)
     {
         if (node.View is not { IsHidden: false } view) return;
-        _preview.MirrorFoil(node); // a foil card shines on the preview as it does under the pointer
+        ShowPreview(view, node, new Vector2(16, (Size.Y - BoardStyle.PreviewSize.Y) / 2));
+    }
+
+    /// <param name="foil">The card on the table whose foil shine the preview mirrors, if any.</param>
+    private void ShowPreview(Arcanum.Engine.Views.CardView view, CardNode? foil, Vector2 position)
+    {
+        _previewFromLog = false;
+        _preview.MirrorFoil(foil); // a foil card shines on the preview as it does under the pointer
         _previewView = view.FaceDownCard ?? view; // a face-down permanent of yours: what it really is
         _previewOtherFace = false;
         ShowPreviewFace();
-        _preview.Position = new Vector2(16, (Size.Y - _preview.Size.Y) / 2);
+        _preview.Position = position;
         _preview.Visible = true;
         // Beside it: what effects changed about the card and its state now.
         var game = _session.ViewFor(Bottom);
@@ -2493,6 +2521,7 @@ public partial class GameBoard : Control
     private void HidePreview(CardNode node)
     {
         _preview.MirrorFoil(null);
+        _previewFromLog = false;
         _preview.Visible = false;
         _status.Visible = false;
         _previewHint.Visible = false;
@@ -2530,10 +2559,10 @@ public partial class GameBoard : Control
                 Callable.From(() => { _refreshQueued = false; Refresh(); }).CallDeferred();
             }
         }
-        var line = EventLogFormatter.Format(ev, PlayerName, _session.RevealAll);
+        var line = EventLogFormatter.Format(ev, PlayerName, _session.RevealAll, LogLink);
         if (line is null) return;
         if (_autoplay && e is TurnBegan or PlayerLost or GameEnded) GD.Print(line); // smoke tests follow the game in the console
-        _log.AppendText((e is TurnBegan ? "\n[b]" + line + "[/b]" : line) + "\n");
+        AppendLogLine(e is TurnBegan ? "\n[b]" + line + "[/b]" : line);
         if (!_logPanel.Visible) _unreadLog++;
         UpdateLogBadge();
     }

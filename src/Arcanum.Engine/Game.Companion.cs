@@ -30,7 +30,8 @@ public sealed partial class Game
         {
             var player = State.GetPlayer(playerId);
             var deck = StartingDeck(player).ToList();
-            var candidates = player.Outside.Where(id => State.GetCard(id).PrintedDefinition.Companion is { } condition && condition.FulfilledBy(deck)).ToList();
+            var candidates = player.Outside.Where(id => State.GetCard(id).PrintedDefinition is var def
+                && def.Companion is { } condition && condition.FulfilledBy(deck) && MayComeIntoCommanderGame(player.Id, def, deck)).ToList();
             if (candidates.Count == 0) continue;
             var pick = await ControllerOf(playerId).ChooseCardsAsync(ViewFor(playerId), new CardChoiceRequest(
                 "Reveal a companion? (Once during the game you may pay {3} to put it into your hand.)", null,
@@ -42,6 +43,20 @@ public sealed partial class Game
             Emit(new CardsRevealed(playerId, new[] { pick[0] }));
             Emit(new CompanionRevealed(playerId, pick[0]));
         }
+    }
+
+    /// <summary>
+    /// Rule 903.11a: in a Commander game, a card brought in from outside the game can't share a name with a card of the
+    /// player's starting deck (its commanders included, 903.5a), nor have a color outside their commanders' color identity.
+    /// So a commander with companion can't also be its owner's companion, not even as a second copy.
+    /// </summary>
+    private bool MayComeIntoCommanderGame(PlayerId player, CardDefinition card, IReadOnlyList<CardDefinition> startingDeck)
+    {
+        if (Config.Commander is null) return true;
+        if (startingDeck.Any(d => string.Equals(d.Name, card.Name, StringComparison.OrdinalIgnoreCase))) return false;
+        static IEnumerable<string> Identity(CardDefinition d) => d.ColorIdentity.Count > 0 ? d.ColorIdentity : d.ColorList;
+        var allowed = State.Cards.Values.Where(c => c.IsCommander && c.Owner == player).SelectMany(c => Identity(c.PrintedDefinition)).ToHashSet();
+        return Identity(card).All(allowed.Contains);
     }
 
     private IEnumerable<PlayerAction> CompanionActions(PlayerId playerId)

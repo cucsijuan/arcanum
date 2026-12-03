@@ -308,6 +308,15 @@ public class CompanionDeckTests
     public void OnlyOneCompanion() => Assert.Contains(Errors(Issues("1 Wild Elk\n1 Ember Elk")), e => e.Contains("Only one companion"));
 
     [Fact]
+    public void ACommanderListedAsItsCompanionTooIsWarnedNotCountedTwice()
+    {
+        var issues = DeckValidator.Validate(DeckList.Parse("Commander\n1 Wild Elk\nDeck\n39 Forest\n"
+            + string.Join("\n", Enumerable.Range(0, 60).Select(i => $"1 Elf {i}")) + "\nCompanion\n1 Wild Elk"), Edh, Db);
+        Assert.Empty(Errors(issues)); // not two copies of the commander: the companion just can't come in (rule 903.11a)
+        Assert.Contains(issues, i => i.Severity == IssueSeverity.Warning && i.Message.Contains("can't also be your companion"));
+    }
+
+    [Fact]
     public void ADeckThatMissesTheConditionIsWarned()
     {
         var issues = Issues("1 Wild Elk", "1 Twin Sprout"); // {G}{G}

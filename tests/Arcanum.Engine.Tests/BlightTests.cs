@@ -368,6 +368,33 @@ public class BlightTests
         if (!repeatedSymbol) Assert.Equal(0, s.Game.State.Battlefield.Count(id => s.Card(id).Name == "Mountain" && !s.Card(id).Tapped)); // {3} paid
     }
 
+    [Theory]
+    [InlineData("Wellspring Elk", false)] // the commander itself has companion: a copy outside the game shares its name
+    [InlineData("Grove Regent", true)]
+    public async Task InCommanderACompanionCantShareANameWithTheStartingDeck(string commanderName, bool offered)
+    {
+        var attacker = new TestController();
+        var commander = commanderName == Elk.Name ? Elk : Make(commanderName, "Legendary Creature — Elf", "{}", "{1}{R}{G}", "2/2");
+        var game = new Game(new GameConfig { Seed = 1, StartingPlayer = P0, StartingLife = 40, Commander = new CommanderRules() }, new[]
+        {
+            new PlayerSetup("Attacker", attacker, Decks.Of((GenericCards.Forest, 20)), Commanders: new[] { commander }, Sideboard: new[] { Elk }),
+            new PlayerSetup("Defender", new TestController(), Decks.Of((GenericCards.Forest, 20)), Commanders: new[] { Make("Other Regent", "Legendary Creature — Elf", "{}", "{2}{G}", "2/2") }),
+        });
+        bool asked = false;
+        attacker.Choose = (_, request) =>
+        {
+            if (!request.Prompt.StartsWith("Reveal a companion")) return request.Options.Take(request.Min).Select(o => o.Id).ToList();
+            asked = true;
+            return new[] { request.Options[0].Id };
+        };
+        attacker.Attack = (_, _, _) => Array.Empty<AttackDeclaration>();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        game.EventRaised += e => { if (e is Arcanum.Engine.Events.TurnBegan { TurnNumber: 2 }) cts.Cancel(); };
+        try { await game.RunAsync(cts.Token); } catch (OperationCanceledException) { }
+        Assert.Equal(offered, asked); // rule 903.11a
+        Assert.Equal(offered, game.State.GetPlayer(P0).Companion is not null);
+    }
+
     // ------------------------------------------------------------------ persist and undying
 
     [Theory]

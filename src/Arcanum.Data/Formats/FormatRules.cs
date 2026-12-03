@@ -94,14 +94,21 @@ public static class DeckValidator
         var startingDeck = companions.Count == 0 ? new List<CardDefinition>()
             : deck.Main.Concat(format.Commander ? deck.Commander : Enumerable.Empty<DeckEntry>())
                 .Select(e => cards.Find(e.Name)?.Definition).OfType<CardDefinition>().ToList();
-        foreach (var companion in companions.Select(e => cards.Find(e.Name)!).DistinctBy(c => c.Name))
+        // Rule 903.11a: in Commander a card from outside the game can't share a name with a card of the starting deck (the
+        // commanders included), so a companion that is also a commander or in the deck stays outside: it isn't a second copy.
+        var barred = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (format.Commander)
+            foreach (var companion in companions.Where(e => startingDeck.Any(d => string.Equals(d.Name, e.Name, StringComparison.OrdinalIgnoreCase))))
+                if (barred.Add(companion.Name))
+                    issues.Add(new(IssueSeverity.Warning, $"{companion.Name} is already in your deck, so it can't also be your companion (a card from outside the game can't share a name with one in your deck).", companion.Name));
+        foreach (var companion in companions.Where(e => !barred.Contains(e.Name)).Select(e => cards.Find(e.Name)!).DistinctBy(c => c.Name))
             if (!companion.Definition.Companion!.Value.FulfilledBy(startingDeck))
                 issues.Add(new(IssueSeverity.Warning, $"Your deck doesn't meet {companion.Name}'s companion condition, so it can't be revealed as your companion.", companion.Name));
         if (main < format.MinDeckSize) issues.Add(new(IssueSeverity.Error, $"Deck has {main} cards; {format.Name} needs at least {format.MinDeckSize}."));
         if (format.MaxDeckSize is { } max && main > max) issues.Add(new(IssueSeverity.Error, $"Deck has {main} cards; {format.Name} allows at most {max}."));
         if (side > format.SideboardMax) issues.Add(new(IssueSeverity.Error, $"Sideboard has {side} cards; at most {format.SideboardMax}."));
 
-        foreach (var group in deck.Main.Concat(deck.Sideboard).Concat(format.Commander ? deck.Commander : Enumerable.Empty<DeckEntry>())
+        foreach (var group in deck.Main.Concat(deck.Sideboard.Where(e => !barred.Contains(e.Name))).Concat(format.Commander ? deck.Commander : Enumerable.Empty<DeckEntry>())
                      .GroupBy(e => e.Name, StringComparer.OrdinalIgnoreCase))
         {
             var name = group.First().Name;
