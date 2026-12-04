@@ -623,8 +623,8 @@ public static partial class CardFactory
     /// <summary>
     /// A flavor word or ability word the card source lists as a keyword ("Gae Bolg — Equip {4}", "Wings of Light — Put …"): it only
     /// names the ability it starts (rules 207.2c-d) and has no rules of its own. True when every line using it starts with it, before
-    /// " — ", directly or after a Saga's chapter numbers. A longer keyword containing it ("Bloody Mary" for "Mary") and the card's
-    /// short name used outside a label ("Whenever Typhoid Mary attacks" on "Typhoid Mary, Fractured") don't count as uses.
+    /// " — ", directly or after a Saga's chapter numbers. A longer keyword containing it ("Lantern Jack" for "Jack") and the card's
+    /// short name used outside a label ("Whenever Lantern Jack attacks" on "Lantern Jack, Unmoored") don't count as uses.
     /// </summary>
     private static bool IsLabel(string oracleText, string keyword, IReadOnlyList<string>? keywords = null, string? name = null)
     {

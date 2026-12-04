@@ -1028,7 +1028,7 @@ public class SuperHeroesTests
               "effects": [ { "becomeCopy": "self", "target": "target", "untilYourNextTurn": true, "ofGraveyardCard": true, "exceptName": "Test Mimic Master", "addLegendary": true,
                 "setTypes": ["creature"], "setSubtypes": ["Human", "Mercenary", "Villain"] } ], "text": "copy" } ] }
             """, "At the beginning of your first main phase, until your next turn, this creature becomes a copy of up to one target creature on the battlefield or creature card in a graveyard, except its name is Test Mimic Master and it's a legendary Human Mercenary Villain creature.", "3", "5"));
-        var giant = s.InHand(P1, Scripted("Test Stone Giant", "Artifact Creature — Giant Golem", "{5}", """{ "abilities": [] }""", "", "6", "6"));
+        var giant = s.InHand(P1, Scripted("Test Granite Hulk", "Artifact Creature — Giant Golem", "{5}", """{ "abilities": [] }""", "", "6", "6"));
         s.Game.State.GetPlayer(P1).Hand.Remove(giant);
         s.Game.State.GetPlayer(P1).Graveyard.Add(giant);
         s.Card(giant).Zone = Zone.Graveyard;
@@ -1290,7 +1290,7 @@ public class SuperHeroesTests
     public async Task ACreatureThatDamagesYouIsDestroyed()
     {
         var s = new Scenario();
-        s.Add(P1, Scripted("Test No Mercy", "Enchantment", "{2}{B}{B}", """{ "abilities": [ { "trigger": "creatureDealsDamageToYou", "effects": [ { "destroy": "triggered" } ], "text": "no mercy" } ] }""",
+        s.Add(P1, Scripted("Test Grim Reprisal", "Enchantment", "{2}{B}{B}", """{ "abilities": [ { "trigger": "creatureDealsDamageToYou", "effects": [ { "destroy": "triggered" } ], "text": "no mercy" } ] }""",
             "Whenever a creature deals damage to you, destroy it."));
         var ogre = s.Add(P0, Creature("Test Ogre", 3, 3));
         await s.RunUntilTurn();
