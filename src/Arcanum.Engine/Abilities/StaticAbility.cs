@@ -93,6 +93,12 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>"The 'legend rule' doesn't apply to permanents you control" (rule 704.5j).</summary>
     public bool NoLegendRuleForYou { get; init; }
 
+    /// <summary>"The 'legend rule' doesn't apply to creatures you control" (rule 704.5j).</summary>
+    public bool NoLegendRuleForYourCreatures { get; init; }
+
+    /// <summary>"… is legendary in addition to its other types" (a type-changing effect, layer 4).</summary>
+    public bool AddLegendary { get; init; }
+
     /// <summary>The granted mana ability also sacrifices the permanent as part of its cost ("{T}, Sacrifice this creature: Add …").</summary>
     public bool GrantsManaSacrifice { get; init; }
 

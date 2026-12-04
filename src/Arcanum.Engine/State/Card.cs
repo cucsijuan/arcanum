@@ -95,6 +95,12 @@ public sealed class Card
     /// <summary>Its <see cref="CopiedDefinition"/> lasts until end of turn ("become a copy of any creature on the battlefield until end of turn").</summary>
     internal bool CopyEndsAtCleanup { get; set; }
 
+    /// <summary>Its <see cref="CopiedDefinition"/> lasts until this player's next turn begins ("until your next turn, … becomes a copy of …").</summary>
+    internal PlayerId? CopyEndsAtTurnOf { get; set; }
+
+    /// <summary>Its <see cref="CopiedDefinition"/> lasts until this object leaves the battlefield ("until this Aura leaves the battlefield").</summary>
+    internal (CardId Card, int Version)? CopyEndsWhenLeaves { get; set; }
+
     /// <summary>The copiable values an earlier, lasting copy effect gave it, back in force once an "until end of turn" one ends.</summary>
     internal CardDefinition? CopiedBeforeEndOfTurn { get; set; }
 
@@ -192,6 +198,9 @@ public sealed class Card
 
     /// <summary>Activated abilities with "Activate only once" already used.</summary>
     public HashSet<int> ActivatedEver { get; } = new();
+
+    /// <summary>How many times each power-up ability (by index) has been activated (it may be activated more than once with help).</summary>
+    public Dictionary<int, int> PowerUpActivations { get; } = new();
 
     /// <summary>Its "triggers only once" abilities that have triggered since it last changed zones.</summary>
     public HashSet<Abilities.TriggeredAbility> TriggeredEver { get; } = new();
@@ -475,7 +484,10 @@ public sealed class Card
     internal HashSet<Core.PlayerId> CantAttackPlayersAndPlaneswalkers { get; } = new();
 
     /// <summary>Its supertypes now.</summary>
-    public Supertype Supertypes => Definition.Supertypes | GrantedSupertypes;
+    public Supertype Supertypes => Definition.Supertypes | GrantedSupertypes | (StaticLegendary ? Supertype.Legendary : 0);
+
+    /// <summary>A static ability makes it legendary ("is a legendary Soldier in addition to its other types"), set with its other type changes (layer 4).</summary>
+    internal bool StaticLegendary { get; set; }
     internal HashSet<string> GrantedSubtypes { get; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Base power/toughness from a characteristic-defining ability (rule 604.3).</summary>
     internal int? BasePowerOverride { get; set; }
@@ -802,7 +814,7 @@ public sealed class Card
     public IEnumerable<ManaOption> PrintedManaOptions()
     {
         var types = Definition.ManaFromChosenColor ? Array.Empty<Mana.ManaType>() : Definition.TapForMana;
-        if (types.Count > 0 && ManaAmount > 0) yield return new ManaOption(types, ManaAmount, Definition.ManaOnlyFor, Definition.ManaOnlyForAbilitiesToo) { XCostsOnly = Definition.ManaOnlyForXCosts };
+        if (types.Count > 0 && ManaAmount > 0) yield return new ManaOption(types, ManaAmount, Definition.ManaOnlyFor, Definition.ManaOnlyForAbilitiesToo) { XCostsOnly = Definition.ManaOnlyForXCosts, AnyAbility = Definition.ManaOnlyForAnyAbility };
         foreach (var o in Definition.ExtraManaOptions) yield return o;
         if (Definition.Types.HasFlag(CardType.Land))
             foreach (var (landType, mana) in BasicLandMana)
@@ -829,7 +841,7 @@ public sealed class Card
                     : Definition.ManaAlsoChosenColor && ChosenColor is { } also && Mana.ManaTypeExtensions.TryParse(also[0], out var alsoType)
                         ? Definition.TapForMana.Append(alsoType).Distinct().ToList()
                     : Definition.TapForMana;
-                if (types.Count > 0 && ManaAmount > 0) options.Add(new ManaOption(types, ManaAmount, Definition.ManaOnlyFor, Definition.ManaOnlyForAbilitiesToo) { XCostsOnly = Definition.ManaOnlyForXCosts });
+                if (types.Count > 0 && ManaAmount > 0) options.Add(new ManaOption(types, ManaAmount, Definition.ManaOnlyFor, Definition.ManaOnlyForAbilitiesToo) { XCostsOnly = Definition.ManaOnlyForXCosts, AnyAbility = Definition.ManaOnlyForAnyAbility });
                 options.AddRange(Definition.ExtraManaOptions.Select((o, i) =>
                 {
                     var resolved = Resolve(o);
@@ -962,6 +974,9 @@ public sealed class Card
     /// <summary>The players who put counters on it during <see cref="CounterPutTurn"/>.</summary>
     public HashSet<PlayerId> CounterPuttersThisTurn { get; } = new();
 
+    /// <summary>Players who put +1/+1 counters on it this turn (as of <see cref="CounterPutTurn"/>).</summary>
+    public HashSet<PlayerId> PlusOnePuttersThisTurn { get; } = new();
+
     /// <summary>How many counter-placing events put counters on it during <see cref="CounterPutTurn"/>.</summary>
     public int CounterEventsThisTurn { get; set; }
 
@@ -1011,6 +1026,15 @@ public sealed class Card
 
     /// <summary>"Triggers only once each turn" abilities that already triggered this turn.</summary>
     public HashSet<AbilityDefinition> TriggeredThisTurn { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Groups of triggers sharing "this ability triggers only once each turn" that triggered this turn.</summary>
+    public HashSet<string> TriggeredGroupsThisTurn { get; } = new();
+
+    /// <summary>It has been harnessed: its infinity (∞) abilities function.</summary>
+    public bool Harnessed { get; set; }
+
+    /// <summary>The turn its "the first time you would draw a card each turn" replacement last saw that draw.</summary>
+    public int FirstDrawSeenTurn { get; set; }
 
     public bool Has(Keyword keyword) => !LostKeywords.Contains(keyword) && ((!LosesAbilities && !LosesTextAbilities && Definition.KeywordAbilities.Contains(keyword)) || GrantedKeywords.Contains(keyword));
 
@@ -1076,6 +1100,8 @@ public sealed class Card
         LosesTextAbilities = false;
         CopiedDefinition = null;
         CopyEndsAtCleanup = false;
+        CopyEndsAtTurnOf = null;
+        CopyEndsWhenLeaves = null;
         CopiedBeforeEndOfTurn = null;
         EffectCopy = null;
         ChosenCreature = null;
@@ -1119,9 +1145,13 @@ public sealed class Card
         StaticDamagePrevention = StaticDamagePrevention.None;
         AbilitiesCantBeActivated = false;
         TriggeredThisTurn.Clear();
+        TriggeredGroupsThisTurn.Clear();
+        FirstDrawSeenTurn = 0;
+        Harnessed = false;
         LoyaltyActivatedThisTurn = false;
         ChosenModes.Clear();
         ActivatedEver.Clear();
+        PowerUpActivations.Clear();
         TriggeredEver.Clear();
         ChosenName = null;
         ChosenLinkedCard = null;

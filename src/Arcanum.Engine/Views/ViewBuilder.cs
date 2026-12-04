@@ -230,7 +230,7 @@ public static class ViewBuilder
             var d = card.Definition;
             if (d.WardMana is not null || d.WardLife > 0)
                 wards.Add(string.Join(" and ", new[] { d.WardMana is { } m && m.ManaValue > 0 ? m.ToString() : null, d.WardLife > 0 ? $"{d.WardLife} life" : null }.OfType<string>()));
-            if (d.WardCost is { } cost) wards.Add(LowerFirst(Game.DescribeCost(cost)));
+            if (d.WardCost is { } cost) wards.Add(LowerFirst(Game.DescribeCost(cost)) + (d.WardCostOrMana is { } orMana ? $" or {orMana}" : ""));
             if (d.WardLifeFromPower) wards.Add("life equal to its power");
         }
         wards.AddRange(card.GrantedWards.Select(w => w.ToString()));

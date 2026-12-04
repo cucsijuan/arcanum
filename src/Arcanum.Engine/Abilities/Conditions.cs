@@ -308,9 +308,13 @@ public sealed record SacrificedMatches(ObjectFilter Filter) : Condition;
 
 /// <summary>"If they attacked you that turn": the player the trigger is about attacked the controller this turn.</summary>
 public sealed record TriggeredPlayerAttackedYou : Condition;
+/// <summary>"If a player attacked you during their last turn".</summary>
+public sealed record PlayerAttackedYouDuringTheirLastTurn : Condition;
 
 /// <summary>"During any turn you attacked with a commander": a commander attacked under your control this turn.</summary>
 public sealed record YouAttackedWithCommanderThisTurn : Condition;
+/// <summary>"If you control your commander": a commander you own is on the battlefield under your control.</summary>
+public sealed record YouControlYourCommander : Condition;
 
 /// <summary>"If any of that damage was dealt by a Warrior": one of the trigger's batch (as it last existed) matches.</summary>
 public sealed record BatchHas(ObjectFilter Filter) : Condition;
@@ -326,6 +330,8 @@ public sealed record TriggeredNameUnique : Condition;
 
 /// <summary>"If that opponent has more life than another of your opponents" (that opponent: the trigger's defending player).</summary>
 public sealed record DefenderHasMoreLifeThanAnotherOpponent : Condition;
+/// <summary>"Whenever this attacks a player who has more life than you": the attacked player (the trigger's defender) has more life than its controller.</summary>
+public sealed record DefenderHasMoreLifeThanYou : Condition;
 
 /// <summary>"If a player has one or fewer cards in hand": some player has at most that many.</summary>
 public sealed record AnyPlayerHandAtMost(int Count) : Condition;
@@ -344,6 +350,12 @@ public sealed record OpponentCastSpellThisTurn(ObjectFilter Filter) : Condition;
 
 /// <summary>The card the trigger is about is still in a graveyard, as the same object ("you may exile that card from your graveyard").</summary>
 public sealed record TriggeredInGraveyard : Condition;
+
+/// <summary>The object the trigger is about is now in a hand ("is returned to its owner's hand").</summary>
+public sealed record TriggeredInHand : Condition;
+
+/// <summary>The object the trigger is about is now in exile ("is exiled from the battlefield").</summary>
+public sealed record TriggeredInExile : Condition;
 
 /// <summary>"As long as [equipped creature] is blocking or blocked by a [filter]".</summary>
 public sealed record EquippedInCombatWith(ObjectFilter Filter) : Condition;
@@ -538,6 +550,16 @@ public sealed record SpeedBelowMax : Condition;
 
 /// <summary>"If there is no monarch".</summary>
 public sealed record NoMonarch : Condition;
+/// <summary>"Whenever a creature attacks one of your opponents, if that player is the monarch": the attacked player is an opponent and the monarch.</summary>
+public sealed record DefenderIsOpponentMonarch : Condition;
+/// <summary>"Whenever that creature attacks the monarch": the attacked player is the monarch.</summary>
+public sealed record DefenderIsMonarch : Condition;
+/// <summary>The source has been harnessed: its infinity (∞) abilities function.</summary>
+public sealed record SourceHarnessed : Condition;
+/// <summary>"If [this] dealt damage to another creature this turn".</summary>
+public sealed record SourceDealtDamageToAnotherCreatureThisTurn : Condition;
+/// <summary>"If you control a [filter] with greater mana value than that creature": compared with the first target.</summary>
+public sealed record ControlGreaterManaValueThanTarget(ObjectFilter Filter) : Condition;
 
 /// <summary>"If an opponent was dealt [N] or more damage this turn".</summary>
 public sealed record OpponentDealtDamageThisTurn(int AtLeast) : Condition;

@@ -155,7 +155,8 @@ public sealed partial class Game
 
     /// <summary>The player making <paramref name="player"/>'s choices and decisions now (rule 722.4).</summary>
     public PlayerId DeciderFor(PlayerId player) =>
-        player == State.ActivePlayer && State.ActivePlayerControlledBy is { } by && State.PlayerControlledBy(by) == player ? by : player;
+        _searchControl is { } searching && searching.Searcher == player ? searching.Agent
+        : player == State.ActivePlayer && State.ActivePlayerControlledBy is { } by && State.PlayerControlledBy(by) == player ? by : player;
 
     /// <summary>A new timestamp, later than every earlier one (rule 613.7).</summary>
     private long NewTimestamp() => ++State.LastTimestamp;
@@ -279,9 +280,10 @@ public sealed partial class Game
                 break;
             case CountersPlaced { Count: > 0 } placed:
                 var counted = State.GetCard(placed.Card);
-                if (counted.CounterPutTurn != State.TurnNumber) { counted.CounterEventsThisTurn = 0; counted.CounterPuttersThisTurn.Clear(); counted.CounterKindEventsThisTurn.Clear(); }
+                if (counted.CounterPutTurn != State.TurnNumber) { counted.CounterEventsThisTurn = 0; counted.CounterPuttersThisTurn.Clear(); counted.PlusOnePuttersThisTurn.Clear(); counted.CounterKindEventsThisTurn.Clear(); }
                 counted.CounterKindEventsThisTurn[placed.Kind] = counted.CounterKindEventsThisTurn.GetValueOrDefault(placed.Kind) + 1;
                 if (placed.By is { } putter) counted.CounterPuttersThisTurn.Add(putter);
+                if (placed.By is { } plusPutter && placed.Kind == Abilities.CounterKind.PlusOnePlusOne) counted.PlusOnePuttersThisTurn.Add(plusPutter);
                 // The kinds put in one placement are one event ("one or more counters"): counted once.
                 if (_lastCounterPlacement != (placed.Card, State.TurnNumber, _counterPlacements)) counted.CounterEventsThisTurn++;
                 _lastCounterPlacement = (placed.Card, State.TurnNumber, _counterPlacements);
@@ -329,11 +331,19 @@ public sealed partial class Game
         // Makes the next turn's player active: the most recent extra turn, else the next player in turn order. True for an extra turn.
         bool NextTurn()
         {
-            State.ExtraTurns.RemoveAll(p => State.GetPlayer(p).HasLost);
+            for (int i = State.ExtraTurns.Count - 1; i >= 0; i--)
+                if (State.GetPlayer(State.ExtraTurns[i]).HasLost)
+                {
+                    State.ExtraTurns.RemoveAt(i);
+                    State.NoPowerUpExtraTurns.Remove(i);
+                    for (int j = 0; j < State.NoPowerUpExtraTurns.Count; j++) if (State.NoPowerUpExtraTurns[j] > i) State.NoPowerUpExtraTurns[j]--;
+                }
+            State.PowerUpsForbidden = false;
             if (State.ExtraTurns.Count > 0)
             {
                 State.ActivePlayer = State.ExtraTurns[^1];
                 State.ExtraTurns.RemoveAt(State.ExtraTurns.Count - 1);
+                State.PowerUpsForbidden = State.NoPowerUpExtraTurns.Remove(State.ExtraTurns.Count);
                 State.GetPlayer(State.ActivePlayer).BegunExtraTurn = true; // "if you haven't begun an extra turn this game"
                 return true;
             }

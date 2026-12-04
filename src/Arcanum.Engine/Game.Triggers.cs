@@ -49,6 +49,7 @@ public sealed partial class Game
         {
             Queue(leaving.Card, TriggerEvent.LeavesBattlefield, leaving.LastController);
             Queue(leaving.Card, TriggerEvent.LeavesWithoutDying, leaving.LastController);
+            QueueObservers(TriggerEvent.PermanentLeavesWithoutDying, State.GetCard(leaving.Card), leaving.LastController);
         }
         // "When this dies or is put into exile from the battlefield."
         if (e is CardMoved { From: Zone.Battlefield, To: Zone.Exile } exiled)
@@ -157,6 +158,15 @@ public sealed partial class Game
         if (e is DamageDealt { TargetPlayer: { } dealtPlayer } youDamage && youDamage.Amount > 0)
             foreach (var card in PermanentsAndEmblemsOf(dealtPlayer).ToList())
                 Queue(card.Id, TriggerEvent.YouAreDealtDamage, dealtPlayer, new TriggerInfo(Player: dealtPlayer, Amount: youDamage.Amount));
+        // "Whenever a creature deals damage to you": about the creature (as it last existed, if it has left).
+        if (e is DamageDealt { TargetPlayer: { } creatureHurt } byCreature && byCreature.Amount > 0 && State.GetCard(byCreature.Source) is var hurter
+            && (hurter.Zone == Zone.Battlefield ? hurter.IsCreature : (hurter.LastKnownInfo?.Types ?? 0).HasFlag(CardType.Creature)))
+            foreach (var card in PermanentsAndEmblemsOf(creatureHurt).ToList())
+                Queue(card.Id, TriggerEvent.CreatureDealsDamageToYou, creatureHurt, new TriggerInfo(hurter.Id, hurter.Version, creatureHurt, byCreature.Amount));
+        // "Whenever a source you control deals damage to you."
+        if (e is DamageDealt { TargetPlayer: { } selfHurt } ownDamage && ownDamage.Amount > 0 && SourceController(State.GetCard(ownDamage.Source)) == selfHurt)
+            foreach (var card in PermanentsAndEmblemsOf(selfHurt).ToList())
+                Queue(card.Id, TriggerEvent.YourSourceDealsDamageToYou, selfHurt, new TriggerInfo(ownDamage.Source, State.GetCard(ownDamage.Source).Version, selfHurt, ownDamage.Amount));
         // "When this is turned face up"; "whenever a permanent you control is turned face up" (the filter says whose).
         if (e is TurnedFaceUp faceUp && State.GetCard(faceUp.Card) is { Zone: Zone.Battlefield } turned)
         {
@@ -285,8 +295,16 @@ public sealed partial class Game
                     AddPending(attacker.Id, MeleeTrigger, attacker.Controller, About(attacker, a.Defender) with { Defender = a.Defender });
                 QueueAttackKeywordTriggers(attacker, About(attacker, a.Defender) with { Defender = a.Defender });
                 Queue(a.Attacker, TriggerEvent.AttacksOrBlocks, attacker.Controller, About(attacker, a.Defender) with { Defender = a.Defender });
+                foreach (var (delayedAttack, _) in State.WhenAttacksThisTurn.Where(w => w.Turn == State.TurnNumber && w.Trigger.AboutCard == (attacker.Id, attacker.Version)).ToList())
+                    AddPending(delayedAttack.Source, delayedAttack.Ability, delayedAttack.Controller, About(attacker, a.Defender) with
+                    {
+                        Defender = a.Defender, AttackedPlaneswalker = State.Combat?.FindAttack(attacker.Id)?.Planeswalker,
+                    });
                 foreach (var gear in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo == attacker.Id && (c.HasSubtype("Equipment") || c.HasSubtype("Aura"))).ToList())
+                {
                     Queue(gear.Id, TriggerEvent.EquippedAttacks, gear.Controller, About(attacker, a.Defender) with { Defender = a.Defender });
+                    Queue(gear.Id, TriggerEvent.EquippedAttacksOrBlocks, gear.Controller, About(attacker, a.Defender) with { Defender = a.Defender });
+                }
                 QueueObservers(TriggerEvent.CreatureAttacks, attacker, attacker.Controller,
                     new TriggerInfo(attacker.Id, attacker.Version, attacker.Controller) { Defender = a.Defender, AttackedPlaneswalker = State.Combat?.FindAttack(attacker.Id)?.Planeswalker });
                 break;
@@ -356,6 +374,8 @@ public sealed partial class Game
                 Queue(b.Blocker, TriggerEvent.Blocks, State.GetCard(b.Blocker).Controller, About(State.GetCard(b.Attacker)));
                 QueueObservers(TriggerEvent.CreatureBlocks, State.GetCard(b.Blocker), State.GetCard(b.Blocker).Controller);
                 Queue(b.Blocker, TriggerEvent.AttacksOrBlocks, State.GetCard(b.Blocker).Controller);
+                foreach (var gear in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo == b.Blocker && (c.HasSubtype("Equipment") || c.HasSubtype("Aura"))).ToList())
+                    Queue(gear.Id, TriggerEvent.EquippedAttacksOrBlocks, gear.Controller, About(State.GetCard(b.Blocker)));
                 break;
             case BlockerDeclared later:
                 QueueFlanking(later);
@@ -579,6 +599,9 @@ public sealed partial class Game
                 foreach (var _ in State.CopyEachSpellThisTurn.Where(x => x.Player == c.Player && x.Turn == State.TurnNumber))
                     _pendingTriggers.Add(new PendingTrigger(c.Card, CopyThatSpell, c.Player, new TriggerInfo(spell.Id, spell.Version, c.Player)));
                 // "When you next cast a spell with {X} in its mana cost this turn, …" (from a mana ability).
+                foreach (var whenever in State.WheneverCastThisTurn.Where(w => w.Trigger.Controller == c.Player && w.Turn == State.TurnNumber
+                             && Matches(w.Spells with { Controller = ControllerFilter.Any }, spell, c.Player, State.GetCard(w.Trigger.Source), c.Player)).ToList())
+                    _pendingTriggers.Add(new PendingTrigger(whenever.Trigger.Source, whenever.Trigger.Ability, c.Player, new TriggerInfo(spell.Id, spell.Version, c.Player, ManaValueOf(spell))));
                 foreach (var whenNext in State.WhenNextCast.Where(w => w.Trigger.Controller == c.Player && w.Turn == State.TurnNumber
                              && Matches(w.Spells with { Controller = ControllerFilter.Any }, spell, c.Player, State.GetCard(w.Trigger.Source), c.Player)).ToList())
                 {
@@ -695,6 +718,13 @@ public sealed partial class Game
                 {
                     Queue(cd2.Source, TriggerEvent.DealsCombatDamageToPlayerOrPlaneswalker, source.Controller, About(source, damaged.Controller, cd2.Amount));
                     QueueObservers(TriggerEvent.CreatureDealsCombatDamageToPlayerOrPlaneswalker, source, source.Controller, About(source, damaged.Controller, cd2.Amount));
+                    // "Whenever that creature deals combat damage to a player or planeswalker this turn" (delayed).
+                    foreach (var (delayed, _) in State.WhenDealsCombatDamageThisCombat.Where(w => w.Trigger.Ability.Trigger == TriggerEvent.DealsCombatDamageToPlayerOrPlaneswalker
+                                 && (w.Combat == State.CombatSerial || w.Combat == -State.TurnNumber) && w.Trigger.AboutCard == (source.Id, source.Version)).ToList())
+                        _pendingTriggers.Add(new PendingTrigger(delayed.Source, delayed.Ability, delayed.Controller, new TriggerInfo(source.Id, source.Version, damaged.Controller, cd2.Amount))
+                        {
+                            SourceTransforms = delayed.SourceTransforms, SourceVersion = delayed.SourceVersion ?? -1,
+                        });
                 }
                 break;
             }
@@ -882,7 +912,7 @@ public sealed partial class Game
         foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == moved.Owner).ToList())
             foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.CardPutIntoYourGraveyard && (a.FromZone is not { } fromZone || fromZone == from)))
                 if (Matches((ability.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, moved, moved.Owner, observer, observer.Controller))
-                    AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(moved.Id, moved.Version, moved.Owner));
+                    AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(moved.Id, moved.Version, moved.Owner, 1)); // one card ("that many", summed over a batch)
     }
 
     private void Queue(CardId source, TriggerEvent trigger, PlayerId controller, TriggerInfo? info = null)
@@ -940,7 +970,7 @@ public sealed partial class Game
     {
         info ??= new TriggerInfo(subject.Id, subject.Version, subjectController);
         // A creature that died is judged as it last existed on the battlefield (rule 603.10a).
-        bool lastKnown = trigger is TriggerEvent.CreatureDies or TriggerEvent.PermanentDies or TriggerEvent.PermanentLeaves or TriggerEvent.CreatureDiesOrExiled or TriggerEvent.CreatureExploits;
+        bool lastKnown = trigger is TriggerEvent.CreatureDies or TriggerEvent.PermanentDies or TriggerEvent.PermanentLeaves or TriggerEvent.PermanentLeavesWithoutDying or TriggerEvent.CreatureDiesOrExiled or TriggerEvent.CreatureExploits;
         foreach (var (observer, abilities) in Observers())
         {
             // "While this card is in your graveyard": a card that got there in this same event (the dying creature itself, or one leaving the
@@ -1036,7 +1066,7 @@ public sealed partial class Game
             return;
         }
         if (ability.Batched && info?.Subject is { } firstOfBatch) info = info with { Batch = new() { (firstOfBatch, info.SubjectVersion) } };
-        if (ability.OncePerTurn && !State.GetCard(source).TriggeredThisTurn.Add(ability)) return;
+        if (ability.OncePerTurn && (ability.OncePerTurnGroup is { } group ? !State.GetCard(source).TriggeredGroupsThisTurn.Add(group) : !State.GetCard(source).TriggeredThisTurn.Add(ability))) return;
         if (ability.OnlyOnce && !State.GetCard(source).TriggeredEver.Add(ability)) return;
         var pending = new PendingTrigger(source, ability, controller, info) { SourceVersion = State.GetCard(source).Version };
         _pendingTriggers.Add(pending);
@@ -1152,6 +1182,8 @@ public sealed partial class Game
     private int NthOfTurnFor(TriggeredAbility ability, Card source, PlayerId controller, TriggerInfo? info) => ability.Trigger switch
     {
         TriggerEvent.Attacks => source.AttacksThisTurn,
+        // "Whenever this is dealt damage for the first time each turn": the damage it has been dealt this turn, this time included.
+        TriggerEvent.DealtDamage => State.DamageLog.Count(d => d.Turn == State.TurnNumber && d.TargetCard == source.Id && d.TargetVersion == source.Version),
         TriggerEvent.BecomesSaddled => State.Saddled.Count(s => s.Mount == source.Id && s.Version == source.Version && s.Turn == State.TurnNumber),
         // Valiant: "for the first time each turn" counts the times this object became the target of that controller's spells and abilities.
         TriggerEvent.BecomesTargetOfYours when info is { Subject: { } aimedAt, Player: { } by }
@@ -1533,7 +1565,7 @@ public sealed partial class Game
                         || !await ControllerOf(player).ChooseYesNoAsync(ViewFor(player), new YesNoRequest($"Reveal {miracle.Name} for its miracle cost?", miracle.Id))) continue;
                     Emit(new CardsRevealed(player, new[] { miracle.Id }));
                 }
-                var ability = await ChooseModesAsync(player, trigger.Ability, trigger.Source, canCancel: false);
+                var ability = await ChooseModesAsync(player, trigger.Ability, trigger.Source, canCancel: false, trigger.Info);
                 if (ability is null) continue;
                 // "When this enters, tap X target creatures": X is the one paid as it was cast.
                 // "When this enters, …": X is the value paid as it was cast (rule 107.3m).

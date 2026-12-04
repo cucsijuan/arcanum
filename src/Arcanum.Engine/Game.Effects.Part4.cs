@@ -344,7 +344,7 @@ public sealed partial class Game
                 BeginSimultaneous();
                 foreach (var card in CardsFor(act.What, ctx).ToList())
                     foreach (var kind in ctx.Trigger?.CounterKinds ?? new List<CounterKind>())
-                        PutCounters(card, kind, 1, ctx.Controller);
+                        PutCounters(card, kind, act.SameNumber ? Math.Max(1, ctx.Trigger?.Amount ?? 1) : 1, ctx.Controller);
                 EndSimultaneous();
                 break;
             case ChooseOneEffect { UpTo: { } upTo } cu:
@@ -595,11 +595,12 @@ public sealed partial class Game
                 var from = mac.From.Kind == SubjectKind.Self ? (SourceOnBattlefield(ctx) ? ctx.Source : null) : CardsFor(mac.From, ctx).FirstOrDefault();
                 var to = CardsFor(mac.To, ctx).FirstOrDefault();
                 if (from is null || to is null || from.Id == to.Id) break;
-                var moving = from.Counters.Where(kv => kv.Value > 0).ToList();
-                from.Counters.Clear();
+                var moving = from.Counters.Where(kv => kv.Value > 0 && (mac.Kind is null || kv.Key == mac.Kind)).ToList();
+                foreach (var (kind, _) in moving) from.Counters.Remove(kind);
                 BeginSimultaneous();
                 foreach (var (kind, n) in moving) PutCounters(to, kind, n, ctx.Controller);
                 EndSimultaneous();
+                ctx.Results.CountersRemoved += moving.Sum(m => m.Value); // the counters moved this way ("that much")
                 break;
             }
             case MayBounceAnotherSharingType:
@@ -725,6 +726,7 @@ public sealed partial class Game
                 foreach (var original in originals)
                 {
                     var (copied, backFaceUp) = CopiableForToken(original);
+                    if (ce.NotLegendary) copied = copied with { Supertypes = copied.Supertypes & ~Supertype.Legendary };
                     ctx.Results.Created.AddRange((await CreateTokenEventAsync(ctx.Controller, copied with { IsToken = true }, 1, false, ctx.Source, backFaceUp)).Originals);
                 }
                 EndEnteringTogether();
@@ -1086,9 +1088,11 @@ public sealed partial class Game
                 // "Copy each card exiled with this enchantment": the copies are all made, then cast in any order (rule 707.12).
                 var unused = (cc.ExiledWithSource
                         ? State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith is { } with && with.Source == ctx.Source.Id && with.Version == (ctx.SourceVersion ?? ctx.Source.Version))
+                        : cc.ExiledForCost ? ctx.Results.ExiledForCost.Select(State.GetCard)
                         : ctx.Results.Exiled.Select(State.GetCard))
                     .Where(c => c.Zone == Zone.Exile && !c.Is(CardType.Land)).ToList();
-                while (true)
+                int castLeft = cc.MaxCount;
+                while (castLeft-- > 0)
                 {
                     var options = unused.Where(c => ManaValueOf(c) <= left && HasLegalTargets(CastingTargets(c.Definition), ctx.Controller, c.Id)).ToList();
                     if (options.Count == 0) break;
@@ -1221,11 +1225,12 @@ public sealed partial class Game
                     }
                 }
                 break;
-            case CastOneExiledWithSourceFree:
+            case CastOneExiledWithSourceFree castOne:
             {
                 var you = ctx.Controller;
                 var linked = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
                 var castable = State.Players.SelectMany(p => p.Exile).Select(State.GetCard).Where(c => c.Zone == Zone.Exile && c.ExiledWith == linked && !c.Is(CardType.Land)
+                    && (castOne.Filter is not { } castFilter || Matches(castFilter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, you))
                     && HasLegalTargets(CastingTargets(c.Definition), you, c.Id)).Select(c => c.Id).ToList();
                 if (castable.Count == 0) break;
                 var cast = await ControllerOf(you).ChooseCardsAsync(ViewFor(you), new CardChoiceRequest($"{ctx.Source.Name}: you may cast one of these cards without paying its mana cost", ctx.Source.Id,
@@ -1341,6 +1346,9 @@ public sealed partial class Game
                 break;
             case NextSpellUncounterable:
                 State.GetPlayer(ctx.Controller).NextSpellUncounterableThisTurn = true;
+                break;
+            case NextSpellFree nsf:
+                State.GetPlayer(ctx.Controller).NextSpellFreeThisTurn.Add(nsf.Filter);
                 break;
             case NextSpellOfChosenTypeFree:
                 if (ctx.Source.ChosenType is { } chosenType && Enum.TryParse<CardType>(chosenType, out var freeType))

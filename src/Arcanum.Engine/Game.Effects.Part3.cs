@@ -82,7 +82,7 @@ public sealed partial class Game
                 if (ways.Count > 0)
                 {
                     if (mp.Options is null)
-                        way = await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest(mp.Prompt, ctx.Source.Id)) ? ways[0] : null;
+                        way = mp.Must || await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest(mp.Prompt, ctx.Source.Id)) ? ways[0] : null;
                     else
                     {
                         var labels = ways.Select(o => string.Join(" and ", new[] { o.Mana?.ToString(), o.Extra is { } x ? DescribeCost(x) : null }.Where(t => !string.IsNullOrEmpty(t)))).Append("Don't pay").ToList();
@@ -509,7 +509,10 @@ public sealed partial class Game
                     State.PlotOnResolution.Add((plotSpell, plotCard.Version));
                 break;
             case ExileSpell es:
-                if (es.What.Kind == SubjectKind.Target && ctx.TargetAt(es.What.Index)?.Card is { } exiledSpell && State.GetCard(exiledSpell) is { Zone: Zone.Stack } spellToExile)
+                // "Exile it" about the spell the ability triggered on, or a target spell.
+                var esSpellChoice = es.What.Kind == SubjectKind.Triggered && ctx.Trigger is { Subject: { } triggeringSpell } esTrig && State.GetCard(triggeringSpell).Version == esTrig.SubjectVersion
+                    ? triggeringSpell : es.What.Kind == SubjectKind.Target ? ctx.TargetAt(es.What.Index)?.Card : null;
+                if (esSpellChoice is { } exiledSpell && State.GetCard(exiledSpell) is { Zone: Zone.Stack } spellToExile)
                 {
                     State.Stack.RemoveAll(s => s is SpellOnStack sp && sp.Card == exiledSpell);
                     await MoveCardAsync(exiledSpell, Zone.Exile);
@@ -950,7 +953,9 @@ public sealed partial class Game
                 }
                 foreach (var card in attaching.Where(c => c.Zone == Zone.Battlefield && c.Id != host.Id).ToList())
                 {
-                    // Equipment attaches only to creatures; an Aura only to what it can enchant (rule 701.3b).
+                    // Only an Aura, Equipment or Fortification can become attached (rule 701.3a); Equipment only to creatures, an Aura only
+                    // to what it can enchant (rule 701.3b).
+                    if (!(card.HasSubtype("Equipment") || card.HasSubtype("Aura") || card.HasSubtype("Fortification"))) continue;
                     if (card.HasSubtype("Equipment") && !host.IsCreature) continue;
                     if (card.Definition.EnchantTarget is { } enchant && !CanEnchant(card, enchant, host)) continue;
                     if (card.AttachedTo == host.Id) continue;
@@ -1295,6 +1300,7 @@ public sealed partial class Game
                 {
                     OnlyAtUpkeepOf = nu.Yours ? ctx.Controller : null, SourceVersion = ExpectedSourceVersion(ctx),
                     About = nu.Player is { } delayedAbout ? PlayersFor(delayedAbout, ctx).Cast<PlayerId?>().FirstOrDefault() : null,
+                    AboutCard = nu.AboutCard is { } aboutCardSubject && CardsFor(aboutCardSubject, ctx).FirstOrDefault() is { } aboutCard ? (aboutCard.Id, aboutCard.Version) : null,
                     SourceTransforms = ctx.Source.TransformCount,
                 });
                 break;
@@ -1429,7 +1435,7 @@ public sealed partial class Game
                     // "If that spell would be put into a graveyard, exile it instead."
                     bool castNow = await CastSpellAsync(player, card.Id, faceAllowed: Fits);
                     if (castNow) { ctx.Results.CastThisWay = true; ctx.Results.CastCards.Add(card.Id); }
-                    if (castNow && !cg.NoExile && !cg.FromExile) State.ExileInsteadOfGraveyard.Add((card.Id, card.Version));
+                    if (castNow && !cg.NoExile && (!cg.FromExile || cg.ExileInstead)) State.ExileInsteadOfGraveyard.Add((card.Id, card.Version));
                 }
                 finally
                 {

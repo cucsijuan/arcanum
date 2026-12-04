@@ -105,6 +105,10 @@ public enum ExtraRules : long
     ExtraClueWithTokensWhileSolved = 1L << 47,
     /// <summary>"Solved — You may look at the top card of your library any time."</summary>
     LookAtLibraryTopWhileSolved = 1L << 48,
+    /// <summary>"Once during each of your turns, you may cast a noncreature or Robot spell from your hand without paying its mana cost."</summary>
+    FreeNoncreatureOrRobotFromHandOncePerTurn = 1L << 49,
+    /// <summary>"Nonland cards in your hand have miracle {0}."</summary>
+    HandNonlandsHaveMiracleZero = 1L << 50,
 }
 
 public sealed partial record CardDefinition

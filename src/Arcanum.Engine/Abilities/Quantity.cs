@@ -301,6 +301,8 @@ public enum QuantityKind
     OpponentsAttackedThisCombat,
     /// <summary><see cref="Quantity.Parts"/>[0] minus [1] ("the difference"; an effect does nothing with a result below one).</summary>
     Difference,
+    /// <summary>"The difference between" two numbers: never negative.</summary>
+    AbsoluteDifference,
     /// <summary><see cref="Quantity.Parts"/>[0] divided by <see cref="Quantity.Value"/>, rounded down ("for every seven cards").</summary>
     Per,
     /// <summary>Card types among cards in all graveyards (artifact, battle, creature, enchantment, instant, kindred, land, planeswalker, sorcery).</summary>
@@ -366,6 +368,12 @@ public enum QuantityKind
     LastExiledCreatureToughness,
     /// <summary>The total mana value of the permanents matching the filter ("the total mana value of other permanents you control").</summary>
     ManaValueSum,
+    /// <summary>"The number of colors among permanents you control and spells you've cast this turn".</summary>
+    ColorsAmongYourPermanentsAndSpellsThisTurn,
+    /// <summary>The number of creatures blocking the triggering attacker ("for each creature blocking it").</summary>
+    BlockersOfTriggered,
+    /// <summary>"That Equipment's mana value": the Equipment unattached to pay the cost.</summary>
+    UnattachedForCostManaValue,
     /// <summary>Permanents whose control this effect gave (or took) that are still on the battlefield ("if they do").</summary>
     ControlGainedThisWay,
     /// <summary>The mana value of the last card a reveal or look found ("you lose life equal to its mana value").</summary>
@@ -472,6 +480,8 @@ public enum QuantityKind
     TriggeredPlayerNoncreatureSpellsThisTurn,
     /// <summary>"Equal to its mana value": the mana value of the object the trigger is about, as it last existed.</summary>
     TriggeredManaValue,
+    /// <summary>"That many": the blue mana symbols in the triggering spell's mana cost (hybrid and Phyrexian ones with blue count).</summary>
+    TriggeredBlueSymbols,
     /// <summary>"For each creature that crewed it this turn": the different creatures that crewed the source this turn.</summary>
     CrewersOfSourceThisTurn,
     /// <summary>"For each of those opponents who didn't discard a card with mana value 4 or greater": the target players none of whose cards discarded this way matches the filter.</summary>

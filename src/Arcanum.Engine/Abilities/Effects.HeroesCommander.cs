@@ -115,6 +115,9 @@ public sealed record WhenDiesThisTurn(Subject What, IReadOnlyList<Effect> Effect
 
     /// <summary>"When it dies or is exiled".</summary>
     public bool OrExiled { get; init; }
+
+    /// <summary>The delayed ability's own targets, chosen as it's put on the stack ("put its counters on up to one target creature").</summary>
+    public IReadOnlyList<TargetSpec> Targets { get; init; } = Array.Empty<TargetSpec>();
 }
 
 /// <summary>
@@ -178,6 +181,12 @@ public sealed record CastExiledFreeAnyNumber(bool OwnersLoseLife) : HeroesComman
     /// <summary>"Then put all cards exiled this way that weren't cast into your graveyard."</summary>
     public bool RestToGraveyard { get; init; }
 
+    /// <summary>"Put the rest into your hand": the cards exiled this way that weren't cast.</summary>
+    public bool RestToHand { get; init; }
+
+    /// <summary>"You may cast up to two spells from among them": at most this many (no limit when 0).</summary>
+    public int MaxCount { get; init; }
+
     /// <summary>Among these cards rather than those exiled earlier by this effect ("from among cards exiled with this artifact").</summary>
     public Subject? Among { get; init; }
 }
@@ -187,9 +196,65 @@ public sealed record CastExiledFreeAnyNumber(bool OwnersLoseLife) : HeroesComman
 /// it has no duration ("you may have this become a copy of that creature"); <see cref="Keywords"/> and <see cref="KeepThisAbility"/> are the
 /// other exceptions ("… and it has vigilance and this ability"), part of its copiable values (rule 707.9b).
 /// </summary>
+/// <summary>"For each kind of counter on target permanent or player, give that permanent or player another counter of that kind."</summary>
+public sealed record AnotherCounterOfEachKind(Subject What) : HeroesCommanderEffect;
+
+/// <summary>"Until end of turn, creatures you control with toughness greater than their power assign combat damage equal to their toughness rather than their power."</summary>
+public sealed record ToughnessAboveAssignsThisTurn : HeroesCommanderEffect;
+
+/// <summary>
+/// "[Who] faces a villainous choice — [first], or [second]" (rule 701.56): each such player chooses one of the two options and it
+/// happens; in the effects, "triggeredPlayer" is the player who chose.
+/// </summary>
+public sealed record VillainousChoice(Subject Who, EffectChoice First, EffectChoice Second) : HeroesCommanderEffect;
+
+/// <summary>"You may cast [that exiled card] until end of turn, and mana of any type can be spent to cast that spell."</summary>
+public sealed record CastExiledThisTurnAnyMana(Subject What) : HeroesCommanderEffect;
+
+/// <summary>"Search your library and graveyard for N cards and exile the rest. Put the chosen cards on top of your library in any order."</summary>
+public sealed record KeepNFromLibraryAndGraveyard(int Count) : HeroesCommanderEffect;
+
+/// <summary>"Exile [it] with N time counters on it. If it doesn't have suspend, it gains suspend."</summary>
+public sealed record ExileWithTimeCountersSuspended(Subject What, int TimeCounters) : HeroesCommanderEffect;
+
+/// <summary>"[That player] can't attack you or permanents you control during their next turn."</summary>
+public sealed record CantAttackYouDuringTheirNextTurn(Subject Who) : HeroesCommanderEffect;
+
+/// <summary>
+/// "If that creature has haste and this doesn't, put a haste counter on this. Do the same for flying, first strike, …": the keyword
+/// counters for the listed keywords the other creature has and the source lacks.
+/// </summary>
+public sealed record KeywordCountersFromTarget(Subject From) : HeroesCommanderEffect;
+
+/// <summary>"Harness [this]": once harnessed, its infinity (∞) abilities function.</summary>
+public sealed record Harness(Subject What) : HeroesCommanderEffect;
+
+/// <summary>
+/// "Reveal the top N cards of your library. You may put a [filter] card from among them onto the battlefield with [a counter] on it. You
+/// may put a [filter] card from among them into your hand. Put the rest into your graveyard."
+/// </summary>
+public sealed record RevealTopOneToBattlefieldOneToHand(int Count, ObjectFilter Filter, CounterKind? EnterCounter) : HeroesCommanderEffect;
+
+/// <summary>
+/// "[Player] reveals their hand. You may exile a [filter] card from their hand or [the chosen creature] until this leaves the battlefield."
+/// </summary>
+public sealed record ExileFromRevealedHandOrCreatureUntilLeaves(Subject Whose, Subject Creature, ObjectFilter Filter) : HeroesCommanderEffect;
+
+/// <summary>"Attach this Aura to that player" (an Aura with enchant opponent): only to a player it could enchant (rule 303.4f).</summary>
+public sealed record AttachSelfToPlayer(Subject Who) : HeroesCommanderEffect;
+
+/// <summary>"Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead."</summary>
+public sealed record RedirectYourDamageToThisTurn(Subject What) : HeroesCommanderEffect;
+
 public sealed record BecomeCopy(Subject What, Subject Target, string? ExceptName = null) : HeroesCommanderEffect
 {
     public bool Lasting { get; init; }
+
+    /// <summary>"Until your next turn, … becomes a copy of …": the copy effect ends as its controller's next turn begins.</summary>
+    public bool UntilYourNextTurn { get; init; }
+
+    /// <summary>"… becomes a copy of that creature until this Aura leaves the battlefield": the copy effect ends as the source leaves.</summary>
+    public bool UntilSourceLeaves { get; init; }
 
     /// <summary>"Becomes a copy of target creature card in your graveyard": the target is a card in a graveyard, not a permanent.</summary>
     public bool OfGraveyardCard { get; init; }
@@ -207,6 +272,10 @@ public sealed record BecomeCopy(Subject What, Subject Target, string? ExceptName
 
     /// <summary>"And it's a Robot artifact in addition to its other types": the added subtypes.</summary>
     public IReadOnlyList<string>? AddSubtypes { get; init; }
+
+    /// <summary>"Except he's a Human Mercenary Villain creature": the copy's card types and subtypes are these instead.</summary>
+    public Cards.CardType? SetTypes { get; init; }
+    public IReadOnlyList<string>? SetSubtypes { get; init; }
 
     /// <summary>"Except it's an artifact in addition to its other types".</summary>
     public Cards.CardType AddTypes { get; init; }

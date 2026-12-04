@@ -79,6 +79,7 @@ public static partial class CardScriptParser
                 OnlyFor = e.TryGetProperty("onlyFor", out var amof) ? CardScriptParser.ParseOnlyFor(amof) : null,
                 AbilitiesToo = e.TryGetProperty("abilitiesToo", out var amat) && amat.GetBoolean(),
                 AnyAbility = e.TryGetProperty("anyAbility", out var amaa) && amaa.GetBoolean(),
+                EquipToo = e.TryGetProperty("equipToo", out var amet) && amet.GetBoolean(),
                 UntilEndOfTurn = e.TryGetProperty("untilEndOfTurn", out var amue) && amue.GetBoolean(),
                 Who = e.TryGetProperty("who", out var amw) ? ParseSubject(amw) : null,
             };
@@ -87,7 +88,11 @@ public static partial class CardScriptParser
             return new ExileUntilLesserCastFree(ParseFilter(eul, ControllerFilter.Any)) { UntilEndOfTurn = e.TryGetProperty("untilEndOfTurn", out var eue) && eue.GetBoolean() };
         if (e.TryGetProperty("revealOnePerCardType", out var rop)) return new RevealOnePerCardType(rop.GetInt32());
         if (e.TryGetProperty("ninjutsuEnter", out _)) return new NinjutsuEnter();
-        if (e.TryGetProperty("searchLibraryOrGraveyard", out var slg)) return new SearchLibraryOrGraveyard(ParseFilter(slg, ControllerFilter.Any));
+        if (e.TryGetProperty("searchLibraryOrGraveyard", out var slg)) return new SearchLibraryOrGraveyard(ParseFilter(slg, ControllerFilter.Any))
+        {
+            ToBattlefield = e.TryGetProperty("to", out var slgt) && slgt.GetString() == "battlefield",
+            WithCounters = e.TryGetProperty("counters", out var slgc) ? ParseQuantity(slgc) : null,
+        };
         if (e.TryGetProperty("putSourceCountersOn", out var psc)) return new PutSourceCountersOn(ParseSubject(psc));
         if (e.TryGetProperty("attachFormerlyAttached", out var afa))
             return new AttachFormerlyAttached(ParseSubject(afa), e.TryGetProperty("filter", out var aff) ? ParseFilter(aff, ControllerFilter.Any) : null);

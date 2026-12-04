@@ -27,6 +27,8 @@ public sealed partial class Game
         QuantityKind.AffectedHalfPermanentsRoundedDown => State.PermanentsControlledBy(ctx.AffectedPlayer ?? ctx.Controller).Count() / 2,
         QuantityKind.AffectedHalfHandRoundedUp => (State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).Hand.Count + 1) / 2,
         QuantityKind.AffectedHalfCreaturesRoundedUp => (State.PermanentsControlledBy(ctx.AffectedPlayer ?? ctx.Controller).Count(c => c.IsCreature) + 1) / 2,
+        QuantityKind.TriggeredBlueSymbols => ctx.Trigger?.Subject is { } spellId && State.GetCard(spellId).Definition.ManaCost is var mc
+            ? mc.Pips.Count(p => p == Mana.ManaType.Blue) + mc.Hybrid.Count(h => h.First == Mana.ManaType.Blue || h.Second == Mana.ManaType.Blue) + mc.Phyrexian.Count(p => p == Mana.ManaType.Blue) : 0,
         QuantityKind.TriggeredManaValue => ctx.Trigger?.Subject is { } about && State.GetCard(about) is var aboutCard
             ? aboutCard.LastKnownInfo is { } aboutLast && aboutLast.Version == ctx.Trigger.SubjectVersion ? aboutLast.ManaValue : ManaValueOf(aboutCard) : 0,
         QuantityKind.TargetPlayersNotDiscarding => ctx.Targets.Select(t => t.Target.Player).OfType<PlayerId>().Distinct()
@@ -52,6 +54,9 @@ public sealed partial class Game
     {
         switch (effect)
         {
+            case WhenYouNextCastThisTurn { Each: true } whenever:
+                State.WheneverCastThisTurn.Add((new DelayedTrigger(ctx.Source.Id, whenever.Ability, ctx.Controller, 0) { SourceVersion = ctx.Source.Version }, whenever.Spells, State.TurnNumber));
+                break;
             case WhenYouNextCastThisTurn whenNext:
                 State.WhenNextCast.Add((new DelayedTrigger(ctx.Source.Id, whenNext.Ability, ctx.Controller, 0) { SourceVersion = ctx.Source.Version }, whenNext.Spells, State.TurnNumber));
                 break;
@@ -169,6 +174,18 @@ public sealed partial class Game
                     await ApplyAsync(new SearchLibrary(basic, perPlayer[searcher], Zone.Battlefield, Tapped: true), ctx with { Controller = searcher });
                 break;
             }
+            case WhenAttacksThisTurn whenAttacks:
+                foreach (var creature in CardsFor(whenAttacks.About, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
+                    State.WhenAttacksThisTurn.Add((new DelayedTrigger(ctx.Source.Id, whenAttacks.Ability, ctx.Controller, 0)
+                    {
+                        SourceVersion = ExpectedSourceVersion(ctx), SourceTransforms = ctx.Source.TransformCount, AboutCard = (creature.Id, creature.Version),
+                    }, State.TurnNumber));
+                break;
+            case ChooseCardName:
+                if (await ChooseCardNameAsync(ctx.Controller, ctx.Source.Id, $"{ctx.Source.Name}: choose a card name") is not { } anyName) break;
+                ctx.Source.ChosenName = anyName;
+                Emit(new ChoiceMade(ctx.Source.Id, anyName));
+                break;
             case ChooseLandCardName:
                 if (await ChooseCardNameAsync(ctx.Controller, ctx.Source.Id, $"{ctx.Source.Name}: choose a land card name", landOnly: true) is not { } named) break;
                 ctx.Source.ChosenName = named;
@@ -185,7 +202,7 @@ public sealed partial class Game
                     State.WhenDealsCombatDamageThisCombat.Add((new DelayedTrigger(ctx.Source.Id, whenDamage.Ability, ctx.Controller, 0)
                     {
                         SourceVersion = ExpectedSourceVersion(ctx), SourceTransforms = ctx.Source.TransformCount, AboutCard = (creature.Id, creature.Version),
-                    }, whenDamage.ThisTurn ? -State.TurnNumber : State.CombatSerial)); // this turn: the negative turn number
+                    }, whenDamage.UntilYourNextTurn ? UntilYourNextTurnCombat : whenDamage.ThisTurn ? -State.TurnNumber : State.CombatSerial)); // this turn: the negative turn number
                 break;
             case AnimateEnchantedCard { Sacrifice: true }:
                 // The Aura that animated it, as it left the battlefield (its next version), or still there.
@@ -366,10 +383,12 @@ public sealed partial class Game
             }
             case WhenYourCreatureDealsCombatDamageThisTurn yours:
             {
+                if (yours.CreatureWithChosenName && ctx.Source.ChosenName is null) break;
                 var aboutCard = yours.About.Kind == SubjectKind.ExiledThisWay ? ctx.Results.Exiled.Select(State.GetCard).FirstOrDefault() : CardsFor(yours.About, ctx).FirstOrDefault();
                 State.WhenYourCreatureDealsCombatDamageThisTurn.Add((new DelayedTrigger(ctx.Source.Id, yours.Ability, ctx.Controller, 0)
                 {
                     AboutCard = aboutCard is null ? null : (aboutCard.Id, aboutCard.Version),
+                    CreatureNamed = yours.CreatureWithChosenName ? ctx.Source.ChosenName : null,
                 }, State.TurnNumber));
                 break;
             }
@@ -429,13 +448,17 @@ public sealed partial class Game
     }
 
     /// <summary>The delayed "whenever that creature deals combat damage to a player this combat" abilities about <paramref name="source"/>.</summary>
+    /// <summary>The combat mark of a delayed "whenever that creature deals combat damage" ability lasting until its controller's next turn.</summary>
+    private const int UntilYourNextTurnCombat = int.MinValue;
+
     private void TriggerWhenDealsCombatDamage(Card source, PlayerId hurt, int amount)
     {
         if (source.IsCreature)
-            foreach (var (delayed, _) in State.WhenYourCreatureDealsCombatDamageThisTurn.Where(w => w.Turn == State.TurnNumber && w.Trigger.Controller == source.Controller).ToList())
+            foreach (var (delayed, _) in State.WhenYourCreatureDealsCombatDamageThisTurn.Where(w => w.Turn == State.TurnNumber
+                         && (w.Trigger.CreatureNamed is { } named ? source.Name == named : w.Trigger.Controller == source.Controller)).ToList())
                 _pendingTriggers.Add(new PendingTrigger(delayed.Source, delayed.Ability, delayed.Controller,
                     delayed.AboutCard is { } about ? new TriggerInfo(about.Card, about.Version, hurt, amount) : new TriggerInfo(Player: hurt, Amount: amount)));
-        foreach (var (delayed, _) in State.WhenDealsCombatDamageThisCombat.Where(w => (w.Combat == State.CombatSerial || w.Combat == -State.TurnNumber) && w.Trigger.AboutCard == (source.Id, source.Version)).ToList())
+        foreach (var (delayed, _) in State.WhenDealsCombatDamageThisCombat.Where(w => (w.Combat == State.CombatSerial || w.Combat == -State.TurnNumber || w.Combat == UntilYourNextTurnCombat) && w.Trigger.AboutCard == (source.Id, source.Version)).ToList())
             _pendingTriggers.Add(new PendingTrigger(delayed.Source, delayed.Ability, delayed.Controller, new TriggerInfo(source.Id, source.Version, hurt, amount))
             {
                 SourceTransforms = delayed.SourceTransforms, SourceVersion = delayed.SourceVersion ?? -1,

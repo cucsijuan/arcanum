@@ -13,7 +13,14 @@ public abstract record HeroesEffect : Effect;
 /// "Search your library and/or graveyard for a [filter] card, reveal it, and put it into your hand. If you search your library this
 /// way, shuffle." The player chooses whether to search the library; a matching card in the graveyard (a public zone) must be found.
 /// </summary>
-public sealed record SearchLibraryOrGraveyard(ObjectFilter Filter) : HeroesEffect;
+public sealed record SearchLibraryOrGraveyard(ObjectFilter Filter) : HeroesEffect
+{
+    /// <summary>"… and put it onto the battlefield" (instead of into your hand).</summary>
+    public bool ToBattlefield { get; init; }
+
+    /// <summary>"With X additional +1/+1 counters on it".</summary>
+    public Quantity? WithCounters { get; init; }
+}
 
 /// <summary>
 /// "Flip a coin. If you win the flip, [effects]" (rule 705): the flipping player wins half the time, or always for their first flip
@@ -205,6 +212,9 @@ public sealed record AddManaOfOneColor(Quantity Count, bool Optional) : HeroesEf
 
     /// <summary>"… or activate abilities" (any ability).</summary>
     public bool AnyAbility { get; init; }
+
+    /// <summary>"… or activate equip abilities": besides <see cref="OnlyFor"/> spells, it pays for equip abilities.</summary>
+    public bool EquipToo { get; init; }
 
     /// <summary>"Target player adds …": the player who gets the mana (you choose the color).</summary>
     public Subject? Who { get; init; }

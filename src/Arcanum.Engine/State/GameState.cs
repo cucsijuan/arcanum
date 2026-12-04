@@ -81,6 +81,10 @@ public sealed record UntilEndOfTurnEffect(CardId Card, int Version, int Power, i
     /// <summary>Ends as this player's next turn begins ("until your next turn").</summary>
     public PlayerId? UntilTurnOf { get; init; }
 
+    /// <summary>Ends at the cleanup of this player's next turn after <see cref="MadeOnTurn"/> ("until the end of your next turn").</summary>
+    public PlayerId? UntilEndOfNextTurnOf { get; init; }
+    public int MadeOnTurn { get; init; }
+
     /// <summary>Protection from these players (layer 6).</summary>
     public IReadOnlyList<PlayerId>? ProtectionFromPlayers { get; init; }
 
@@ -336,6 +340,9 @@ public sealed record DelayedTrigger(CardId Source, Abilities.TriggeredAbility Ab
 
     /// <summary>The object the delayed ability is about ("sacrifice that token").</summary>
     public (CardId Card, int Version)? AboutCard { get; init; }
+
+    /// <summary>The delayed ability triggers for creatures with this name (whoever controls them), not for its controller's creatures.</summary>
+    public string? CreatureNamed { get; init; }
 }
 
 /// <summary>"Prevent all damage that would be dealt by" a permanent, while a source stays on the battlefield.</summary>
@@ -411,6 +418,12 @@ public sealed partial class GameState
 
     /// <summary>Players who will take extra turns, in the order they were created (the last one is taken first).</summary>
     public List<PlayerId> ExtraTurns { get; } = new();
+
+    /// <summary>Positions in <see cref="ExtraTurns"/> of extra turns during which power-up abilities can't be activated.</summary>
+    public List<int> NoPowerUpExtraTurns { get; } = new();
+
+    /// <summary>"During that turn, power-up abilities can't be activated": the current turn is such a turn.</summary>
+    public bool PowerUpsForbidden { get; set; }
 
     /// <summary>The latest timestamp handed out (rule 613.7).</summary>
     public long LastTimestamp { get; set; }
@@ -653,11 +666,17 @@ public sealed partial class GameState
     /// <summary>"Whenever that creature deals combat damage to a player this combat": the delayed ability (about the creature) and the combat (<see cref="CombatSerial"/>).</summary>
     public List<(DelayedTrigger Trigger, int Combat)> WhenDealsCombatDamageThisCombat { get; } = new();
 
+    /// <summary>"Whenever that creature attacks [the monarch] this turn": delayed abilities about one creature, with the turn they last.</summary>
+    public List<(DelayedTrigger Trigger, int Turn)> WhenAttacksThisTurn { get; } = new();
+
     /// <summary>"Whenever a creature you control deals combat damage to a player this turn, …": the delayed ability (about an object, e.g. the exiled card) and the turn.</summary>
     public List<(DelayedTrigger Trigger, int Turn)> WhenYourCreatureDealsCombatDamageThisTurn { get; } = new();
 
     /// <summary>"When you next cast a [filter] spell this turn, [ability]" from a mana ability: the delayed ability, the spells it waits for and the turn.</summary>
     public List<(DelayedTrigger Trigger, Abilities.ObjectFilter Spells, int Turn)> WhenNextCast { get; } = new();
+
+    /// <summary>"Whenever you cast a spell this turn, …": delayed abilities that trigger on every such spell this turn.</summary>
+    public List<(DelayedTrigger Trigger, Abilities.ObjectFilter Spells, int Turn)> WheneverCastThisTurn { get; } = new();
 
     /// <summary>The controllers of the Auras attached to a creature as it died (the card and its version in the graveyard): "for each Aura you controlled that was attached to it".</summary>
     public Dictionary<(CardId Card, int Version), List<PlayerId>> AurasAtDeath { get; } = new();
@@ -841,6 +860,12 @@ public sealed partial class GameState
 
     /// <summary>"Creatures that player controls can't attack you or planeswalkers you control until your next turn": ends as the protected player's turn begins.</summary>
     public List<(PlayerId Attacker, PlayerId Protected)> CantAttackUntilProtectedsTurn { get; } = new();
+
+    /// <summary>"Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead."</summary>
+    public List<(PlayerId Controller, CardId Card, int Version, int Turn)> RedirectToChosenThisTurn { get; } = new();
+
+    /// <summary>"That player can't attack you or permanents you control during their next turn": the attacker's next turn after <c>Made</c>.</summary>
+    public List<(PlayerId Attacker, PlayerId Protected, int Made)> CantAttackDuringNextTurn { get; } = new();
 
     /// <summary>Cards put into a graveyard by a surveil (with their version there, and the turn): "cards in your graveyard you've surveilled this turn".</summary>
     public List<(CardId Card, int Version, int Turn)> SurveilledIntoGraveyard { get; } = new();

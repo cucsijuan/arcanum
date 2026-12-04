@@ -79,6 +79,9 @@ public abstract record AbilityDefinition
     /// <summary>"Choose one at random": the mode is picked at random among those that can be chosen (rule 700.2).</summary>
     public bool RandomMode { get; init; }
 
+    /// <summary>"Choose one at random. If [this holds], you choose one instead."</summary>
+    public Condition? RandomModeUnless { get; init; }
+
     /// <summary>One more mode may be chosen if this holds as it is cast ("if you control a Wizard, you may choose two instead").</summary>
     public Condition? ExtraModeIf { get; init; }
 
@@ -183,6 +186,9 @@ public sealed record AbilityCost(ManaCost Mana, bool Tap = false, bool Sacrifice
     /// <summary>"Remove X counters from an artifact or creature you control": X is announced and X counters are removed from one permanent matching <see cref="Extra"/>'s filter.</summary>
     public bool RemoveCountersX { get; init; }
 
+    /// <summary>"Remove any number of +1/+1 counters from this creature": X of <see cref="RemoveCounterKind"/>, chosen as it's activated.</summary>
+    public bool RemoveSelfCountersX { get; init; }
+
     /// <summary>"Tap X untapped tokens you control" as a cost: X is announced and that many matching permanents (<see cref="Extra"/>'s tap filter) are tapped.</summary>
     public bool TapX { get; init; }
 
@@ -201,6 +207,9 @@ public sealed record AbilityCost(ManaCost Mana, bool Tap = false, bool Sacrifice
 
     /// <summary>"Return this [permanent] to its owner's hand" as a cost.</summary>
     public bool ReturnSelfToHand { get; init; }
+
+    /// <summary>"Unattach an Equipment from [this]" as a cost: the Equipment is remembered ("that Equipment's mana value").</summary>
+    public bool UnattachEquipment { get; init; }
 
     /// <summary>"Put this creature on the bottom of its owner's library" as a cost.</summary>
     public bool SelfToLibraryBottom { get; init; }
@@ -326,9 +335,15 @@ public sealed record ActivatedAbility : AbilityDefinition
     /// <summary>"This ability costs {N} less to activate if it targets two creatures you control" (N is <c>CostReductionAmount</c>).</summary>
     public bool CostReductionIfTargetsTwoOfYours { get; init; }
 
+    /// <summary>"This ability costs {1} less to activate if it targets a creature with power 3 or less" (before targets: the best legal one).</summary>
+    public ObjectFilter? CostReductionIfTargets { get; init; }
+
     /// <summary>"Spend only mana of the chosen color to activate this ability": its generic mana is paid with the source's chosen color.</summary>
     public bool OnlyChosenColorMana { get; init; }
     public int CostReductionAmount { get; init; }
+
+    /// <summary>"This ability costs {1}{U} less to activate if …": the mana (colored symbols too) <see cref="CostReductionIf"/> takes off.</summary>
+    public Mana.ManaCost? CostReductionMana { get; init; }
 
     /// <summary>"This ability costs {X} less to activate, where X is …": generic mana less by this quantity.</summary>
     public Quantity? CostReductionFrom { get; init; }
@@ -343,6 +358,9 @@ public sealed record AbilityCostReduction(ObjectFilter Sources, int Amount, bool
 
     /// <summary>"Exhaust abilities of other permanents you control cost {2} less to activate": only exhaust abilities.</summary>
     public bool ExhaustOnly { get; init; }
+
+    /// <summary>"Power-up abilities of other creatures you control cost {3} less to activate": only power-up abilities.</summary>
+    public bool PowerUpOnly { get; init; }
 
     /// <summary>"The first activated ability of an artifact you activate each turn costs {2} less to activate."</summary>
     public bool FirstOfArtifactEachTurn { get; init; }
@@ -551,6 +569,12 @@ public enum TriggerEvent
     YouGainOrLoseLife,
     /// <summary>"When this leaves the battlefield without dying" (to any zone but a graveyard).</summary>
     LeavesWithoutDying,
+    /// <summary>"Whenever another creature you control leaves the battlefield without dying" (an observer of other permanents).</summary>
+    PermanentLeavesWithoutDying,
+    /// <summary>"Whenever a source you control deals damage to you".</summary>
+    YourSourceDealsDamageToYou,
+    /// <summary>"Whenever a creature deals damage to you" (combat or not): about that creature.</summary>
+    CreatureDealsDamageToYou,
     /// <summary>"Whenever you expend N": as you spend your Nth total mana to cast spells this turn.</summary>
     YouExpend,
     /// <summary>"When this Class becomes level N" (rule 716.2d): N is the ability's own <see cref="AbilityDefinition.ClassLevel"/>.</summary>
@@ -580,6 +604,8 @@ public enum TriggerEvent
     YouDiscover,
     /// <summary>"Whenever a creature you control explores" (the filter says which; the subject is the explorer).</summary>
     CreatureExplores,
+    /// <summary>"Whenever a creature you control connives" (the filter says which; the subject is the conniver).</summary>
+    CreatureConnives,
     /// <summary>"Whenever a creature you control explores a land card".</summary>
     CreatureExploresLand,
     /// <summary>"Whenever a creature you control explores a nonland card".</summary>
@@ -629,6 +655,8 @@ public enum TriggerEvent
     CardPutIntoYourGraveyard,
     /// <summary>"Whenever equipped/enchanted creature attacks" (an Equipment's or Aura's own ability): the creature is "triggered".</summary>
     EquippedAttacks,
+    /// <summary>"Whenever enchanted (or equipped) creature attacks or blocks".</summary>
+    EquippedAttacksOrBlocks,
     /// <summary>"Whenever equipped creature deals combat damage to a player" (an Equipment's own ability): amount, that player.</summary>
     EquippedCombatDamageToPlayer,
     /// <summary>"Whenever one or more creatures deal combat damage to you".</summary>
@@ -726,6 +754,12 @@ public enum TriggerEvent
     YourCreatureAttackingTriggersItsAbility,
     /// <summary>"Whenever you activate an exhaust ability" (mana abilities too; the trigger's amount is the ability's stack object, 0 for a mana ability).</summary>
     YouActivateExhaust,
+    /// <summary>"Whenever you activate a power-up ability".</summary>
+    YouActivatePowerUp,
+    /// <summary>"Whenever this creature becomes tapped to pay a teamwork cost".</summary>
+    TappedForTeamwork,
+    /// <summary>"Whenever a player or permanent becomes the target of an ability you control".</summary>
+    YourAbilityTargets,
     /// <summary>"Whenever this creature saddles a Mount or crews a Vehicle" (rules 702.171c, 702.122d; the trigger is about that Mount or Vehicle).</summary>
     CrewsOrSaddles,
     /// <summary>"At the beginning of the upkeep of enchanted creature's controller" (that player is the triggered player).</summary>
@@ -920,6 +954,9 @@ public sealed record TriggeredAbility : AbilityDefinition
     /// <summary>"This ability triggers only once each turn."</summary>
     public bool OncePerTurn { get; init; }
 
+    /// <summary>With <see cref="OncePerTurn"/>: one ability written as several triggers ("when this enters and whenever you gain life") shares the limit.</summary>
+    public string? OncePerTurnGroup { get; init; }
+
     /// <summary>"This ability triggers only once" (for as long as the object stays where it is).</summary>
     public bool OnlyOnce { get; init; }
 
@@ -1033,6 +1070,9 @@ public sealed record ObjectFilter(
 
     /// <summary>"[A permanent] that you've put a counter on this turn" (you: the controller of the source).</summary>
     public bool YouPutCounterOnThisTurn { get; init; }
+
+    /// <summary>"That you've put one or more +1/+1 counters on this turn".</summary>
+    public bool YouPutPlusOneCounterOnThisTurn { get; init; }
     /// <summary>"That dealt damage this turn" (as a source).</summary>
     public bool DealtDamageThisTurn { get; init; }
 
@@ -1191,6 +1231,9 @@ public sealed record ObjectFilter(
     /// <summary>A spell cast from anywhere other than its owner's hand (still in the hand while the cast is being considered).</summary>
     public bool NotCastFromHand { get; init; }
 
+    /// <summary>"If you cast it from anywhere other than your hand": a permanent that was cast, and not from its owner's hand.</summary>
+    public bool CastNotFromHand { get; init; }
+
     /// <summary>"With base power 1" (base power and toughness after copy and setting effects, before modifications).</summary>
     public int? BasePower { get; init; }
 
@@ -1312,6 +1355,27 @@ public sealed record ObjectFilter(
 
     /// <summary>A blocked creature: an attacking creature a creature blocked this combat (it stays blocked if the blockers leave combat, rule 509.1h).</summary>
     public bool Blocked { get; init; }
+
+    /// <summary>"A creature that's attacking alone": the only creature attacking in this combat.</summary>
+    public bool AttackingAlone { get; init; }
+
+    /// <summary>"A spell cast using teamwork": its optional teamwork cost was paid.</summary>
+    public bool CastUsingTeamwork { get; init; }
+
+    /// <summary>"If it's the first time that creature has become tapped this turn".</summary>
+    public bool FirstTappedThisTurn { get; init; }
+
+    /// <summary>"As long as this creature is monstrous" (rule 701.37b).</summary>
+    public bool Monstrous { get; init; }
+
+    /// <summary>"That shares a creature type with it" (with the source).</summary>
+    public bool SharesCreatureTypeWithSource { get; init; }
+
+    /// <summary>"Each artifact defending player controls": controlled by the player the source is attacking.</summary>
+    public bool ControlledByDefender { get; init; }
+
+    /// <summary>"Creatures attacking that player": attacking the player the triggering attacker attacks (rule 508.5).</summary>
+    public bool AttackingTriggeredDefender { get; init; }
 
     /// <summary>Not the object the trigger is about ("for each other creature you control" than the attacking one).</summary>
     public bool NotTriggered { get; init; }

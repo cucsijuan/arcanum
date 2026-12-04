@@ -3067,3 +3067,168 @@ Keys used by the starship set's cards, its commander decks and its bonus sheet t
 - Waterbend, firebending, airbend and earthbend are keyword actions. The waterbend cost is `"waterbend"` in an extra cost object (see
   Costs), and the ability key `"waterbend": true`. The firebend effect is `"firebend": N` (see Effects). Earthbend and airbend are in the
   sections above. Each action done is counted for `"youBend"` and `"bentAllFour"`, and the kinds done this turn are kept on the player.
+
+## Super-hero set vocabulary
+
+Keys used by the super-hero set and its commander decks that the earlier sections don't list. The engine side of each is in
+[engine-map.md](engine-map.md).
+
+### Keywords and card-wide rules
+- `"entwine": "{2}"` (root): the entwine cost. The Entwine keyword is accepted; paying the entwine cost chooses every mode (rule 702.42).
+- Web-slinging `{cost}` is read from the rules text (no script key). It is an alternative cost that also returns a tapped creature you
+  control to its owner's hand.
+- `"rules": ["FreeNoncreatureOrRobotFromHandOncePerTurn"]`: once during each of your turns, you may cast a noncreature or Robot spell
+  from your hand without paying its mana cost.
+- `"rules": ["HandNonlandsHaveMiracleZero"]`: nonland cards in your hand have miracle {0}.
+- `"noLegendRuleForYourCreatures": true` (in a `static` ability): the legend rule doesn't apply to creatures you control.
+- `"countersPlusOneAnyKind": true` (root): when one or more counters of any kind would be put on a permanent you control by an effect
+  you control, that many plus one are put instead.
+- `"preventDamageToYouAddCounter": "<counter kind>"` (root): damage to you that a source would deal is prevented, and a counter of that
+  kind is put on this permanent instead.
+- `"preventsDamageToEquippedForCounters": true` (root, on an Equipment): damage to the equipped creature is prevented, and that many
+  +1/+1 counters are put on it instead.
+- `"doublesEquippedDamage": true` (root, on an Equipment): damage the equipped creature would deal is doubled.
+- `"doublesOwnDamage": true` (root, on a creature): damage this creature would deal is doubled.
+- `"preventAllButOneToYouAnd": filter` (root): each time damage would be dealt to you or to a creature you control that matches the
+  filter, all but 1 of that damage is prevented.
+- `"attacksMostLifeOpponentUnless": "Card name"` (root): the creature attacks the opponent with the most life each combat, unless you
+  control a permanent with that name.
+- `"entersAsCopyExtraCounter": true` (root, with `"entersAsCopy"`): a copy of a creature enters with one more +1/+1 counter, and a copy
+  of a planeswalker with one more loyalty counter.
+- `"controlsOpponentsSearches": true` (root): you make the decisions for each opponent's library searches. A card found that way is
+  exiled instead, and you may play it for as long as it stays exiled, spending mana as though it were mana of any color.
+- `"firstDrawEachTurnFourInstead": true` (root): the first card you draw each turn outside the draw step draws four cards instead of one.
+- `"manaOnlyForAnyAbility": true` (root): the mana can also be spent on any activated ability.
+- `"givesHexproofWhile": condition` (root): you have hexproof while the condition holds.
+- `"wardCost": { "poison": N }`: the ward cost is N poison counters.
+- `"wardCostOrMana": "{2}"` (root, with `"wardCost"`): the ward payment is the `"wardCost"` or this mana cost.
+- `"damageBonus"` (root): an object with `"sources"` (a filter) and `"amount"`. `"amountFrom"` in that object takes the amount from a quantity.
+
+### Power-up
+- `"powerUpExtraActivation": true` (root): each permanent you control with this lets you activate one more power-up ability each turn.
+  A power-up ability can be activated once, plus once for each such permanent.
+- `"freeFirstPowerUp": true` (root): you may pay {0} rather than the power-up cost of the first power-up ability you activate each turn.
+- `"powerUpOnly": true` (in an `"extraMana"` entry, or in an `"abilityCost"` object): the mana or cost applies to power-up abilities only.
+- `"noPowerUp": true` on `"extraTurn"`: power-up abilities can't be activated during that extra turn.
+
+### Costs
+- `"exileBlackSymbols": N` (in a cost): exile any number of black cards from your graveyard whose mana costs have N or more black
+  mana symbols in total.
+- `"cost": "removeCounters:X"` (on this permanent, optionally `:kind`): remove X counters from this permanent, X chosen as the cost is
+  paid. Use X in the effects as `"tokens": "X"` or as a quantity.
+- `"flashExtraCost": { "teamwork": N }`: teamwork as an optional additional cost (see the Teamwork entry earlier in this file).
+
+### Triggers
+- `"yourAbilityTargets"`: whenever an ability you control targets a permanent or player. Each target is one event.
+- `"youActivatePowerUp"`: whenever you activate a power-up ability.
+- `"tappedForTeamwork"`: whenever this creature becomes tapped to pay a teamwork cost.
+- `"creatureConnives"` (with a `"filter"`): whenever a creature you control connives.
+- `"permanentLeavesWithoutDying"` (with a `"filter"`): whenever a permanent leaves the battlefield without dying.
+- `"creatureDealsDamageToYou"`: whenever a creature deals damage to you.
+- `"yourSourceDealsDamageToYou"`: whenever a source you control deals damage to you.
+- `"toPlayerOrPlaneswalker": true` (in a `"whenDealsCombatDamageUntilYourNextTurn"` effect): the trigger also counts combat damage
+  to a planeswalker.
+- `"when": "triggeredInHand"` and `"when": "triggeredInExile"` (on a trigger): the card the event is about is in its owner's hand, or in
+  exile.
+- Delayed triggers made by effects:
+  - `"whenAttacksThisTurn": subject, "when": condition, "effects": […], "text": "…"`: this turn, whenever the subject attacks, the
+    effects happen.
+  - `"whenDealsCombatDamageUntilYourNextTurn": subject, "effects": […], "text": "…"`: until your next turn, whenever any creature of the
+    subject deals combat damage to a player, the effects happen.
+  - `"whenYourCreatureDealsCombatDamageThisTurn": subject, "creatureWithChosenName": true, "effects": […], "text": "…"`: this turn,
+    whenever a creature deals combat damage to a player, the effects happen. With `"creatureWithChosenName": true`, only creatures with the
+    name from `"chooseCardName"` count.
+  - `"wheneverYouCastThisTurn": { "spells": filter, "targets": […], "effects": […], "text": "…" }`: this turn, whenever you cast a spell
+    matching `"spells"` (any spell without it), the ability happens.
+
+### Conditions
+- `"playerAttackedYouDuringTheirLastTurn"`: an opponent attacked you during their last turn.
+- `"youControlYourCommander"`: you control your commander.
+- `"defenderHasMoreLifeThanYou"`: on an attack trigger (`"trigger": "attacks"`), the player being attacked has more life than you.
+- `"defenderIsMonarch"`: on an attack trigger, the player being attacked is the monarch.
+- `"defenderIsOpponentMonarch"`: on an attack trigger, the player being attacked is an opponent and the monarch.
+- `"harnessed"`: this permanent has been harnessed (see the `"harness"` effect).
+- `"dealtDamageToAnotherCreatureThisTurn"`: this creature dealt damage to another creature this turn.
+- `{ "controlGreaterManaValueThanTarget": filter }`: you control a permanent matching the filter with a greater mana value than the target.
+
+### Quantities
+- `"triggeredBlueSymbols"`: the blue mana symbols in the mana cost of the triggering spell.
+- `"colorsAmongYourPermanentsAndSpellsThisTurn"`: the number of colors among your permanents and spells this turn.
+- `"blockersOfTriggered"`: the number of creatures blocking the triggered creature.
+- `"unattachedManaValue"`: the mana value of the permanent that was unattached as part of a cost.
+- `{ "absDiff": [quantity, quantity] }`: the absolute difference of two quantities, for example
+  `{ "absDiff": ["triggeredManaValue", "foundManaValue"] }`.
+- `{ "power": "found" }` and `{ "toughness": "found" }`: the power or toughness of the found card.
+- `"manaValue": "triggered"` and `"manaValue": "found"`: the mana value of the triggering card or of the found card.
+
+### Subjects
+- `"controllersOfExiled"`: the controllers of the cards this ability exiled, as they were when exiled.
+
+### Targets
+- `"permanentOrPlayer"` (target kind): a permanent or a player.
+- `"controlledByPlayerTarget": "target"` (in a target object): the target must be controlled by the player chosen as the earlier target
+  named in the value (`"target"` or `"target2"`), as in "up to one target creature they control".
+
+### Filters
+- `"attackingAlone": true`: the creature is the only creature attacking.
+- `"castUsingTeamwork": true` (on a `"castSpell"` trigger's filter): the spell was cast with its teamwork cost paid.
+- `"castNotFromHand": true`: the spell was cast from a zone other than its owner's hand.
+- `"firstTappedThisTurn": true`: the permanent was tapped for the first time this turn.
+- `"monstrous": true`: the creature has become monstrous.
+- `"sharesCreatureTypeWithSource": true`: the object shares a creature type with the source.
+- `"controlledByDefender": true`: the creature is controlled by the player that the source creature is attacking.
+- `"attackingTriggeredDefender": true`: the creature is attacking the player that the triggered attack is against.
+- `"youPutPlusOneCounterOnThisTurn": true`: you put a +1/+1 counter on the permanent this turn.
+- `"modified": true`: the permanent is modified (it has a counter, is equipped, or is enchanted by an Aura its controller controls).
+- A filter inside an `"each"` subject can use these keys, for example `{ "each": { "types": ["creature"], "attackingAlone": true } }`.
+
+### Effects
+- `"anotherCounterOfEachKind": subject`: each permanent in the subject gets one more counter of each kind it already has. A player gets
+  one more poison, experience or energy counter for each of those kinds they have.
+- `"toughnessAboveAssignsThisTurn": true`: this turn, your creatures whose toughness is greater than their power assign combat damage
+  as though their power were their toughness.
+- `"villainousChoice": subject, "options": [ { "text": "…", "effects": […] }, { "text": "…", "effects": […] } ]`: each player the subject
+  names chooses one of the two options. The option's effects happen with that player as the triggered player.
+- `"castExiledThisTurnAnyMana": subject`: the cards the subject exiled may be cast this turn, and mana of any type may be spent on them.
+- `"keepFromLibraryAndGraveyard": N`: look at your library and graveyard, and choose N cards to keep. The other cards there are exiled.
+  A kept card from the graveyard goes to the library. The kept cards are put on top of the library in the order you choose.
+- `"exileSuspended": subject, "timeCounters": N`: exile the subject with N time counters on each. Each card has suspend.
+- `"cantAttackYouDuringTheirNextTurn": subject`: the subject (opponents of yours) can't attack you during their next turn.
+- `"keywordCountersFrom": "target"`: put one keyword counter on this creature for each keyword the target creature has that this creature
+  doesn't have.
+- `"harness": subject`: harness the subject. A harnessed permanent matches `"when": "harnessed"`.
+- `"redirectYourDamageToThisTurn": subject`: until the end of this turn, damage that would be dealt to you or to creatures you control is
+  dealt to the chosen permanent instead.
+- `"revealTopOneToBattlefieldOneToHand": N, "filter": filter, "withCounter": kind`: reveal the top N cards of your library. You may put
+  one matching card onto the battlefield (with one counter of `"withCounter"`, if given). You may then put one more matching card from
+  the revealed cards into your hand. The other revealed cards go to the graveyard.
+- `"exileFromRevealedHandOrCreatureUntilLeaves": "target", "creature": "target2", "filter": filter`: the player in the subject reveals
+  their hand. You may exile one matching card from it, or one of the creatures, until the source leaves the battlefield.
+- `"attachSelfToPlayer": subject`: an Aura that enchants a player moves to the subject player, if the enchant rule allows it.
+- `"moveAllCounters": { "from": subject, "to": subject, "kind": "kind" }`: move all counters (or only counters of `"kind"`) from one
+  permanent to another.
+- `"nextSpellFree": filter`: the next spell you cast this turn that matches the filter can be cast without paying its mana cost.
+- `"castOneExiledWithThisFree": true` with `"filter": filter`: you may cast one card exiled with this permanent without paying its
+  mana cost.
+- `"castCopiesOfExiledFree": "exiledForCost"` with `"max": N`: cast copies of the cards exiled to pay this ability's cost, without paying
+  their mana costs. `"max"` limits how many are cast.
+- `"chooseCardName": true`: choose a card name. The source remembers it.
+- `"discover": N` with `"notCastStaysExiled": true`: a card that isn't cast stays exiled.
+- `"exile"` with `"youMayPlayWhileYouControlThis": true`: the exiled card may be played for as long as you control this permanent.
+- `"exile"` with `"mayCastThisTurnAnyMana": true`: you may cast the exiled card this turn, spending mana as though it were mana of any
+  type; if it would then go to a graveyard, it is exiled instead.
+- `"copy"` (token copy) with `"addLegendary": true`: the token is legendary in addition to its other types. `"addLegendary": true` in a
+  `static` ability makes the affected permanents legendary.
+- `"mayPay"` with `"must": true`: the payment is made without asking (the cost is not optional).
+- `"randomMode": true` with `"randomModeUnless": condition`: the mode is chosen at random unless the condition holds, in which case
+  the controller chooses it.
+- `"discardChosen": N` with `"revealCount": quantity`: the player who chooses first reveals that many cards from their hand (they choose
+  which), when the hand has more cards than that.
+- `"revealUntil": filter` with `"foundOnly": true`: the cards from the top are exiled face up until one matches. The matching card is
+  only noted as found (`"found"`) for the effects that follow. It gets no permission to be cast.
+- `"flicker": subject` with `"landsTapped": true`: the lands that return from exile come back tapped.
+- `"becomeCopy": "self"` with `"untilSourceLeaves": true`: the copy effect ends when the source leaves the battlefield, and the object
+  goes back to what it was.
+- `"distributeCounters": N` with `"leadingTargets": K`: the first K targets are not among those the counters are distributed among. The
+  counters are distributed among the rest, at least one each.
+- `"addMana": "{W}{U}"` with `"notForSpellsFromHand": true`: the mana can't be spent on spells cast from hand.
