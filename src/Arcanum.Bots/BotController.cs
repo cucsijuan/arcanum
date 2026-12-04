@@ -208,6 +208,8 @@ public sealed partial class BotController : IPlayerController
     /// </summary>
     private bool PaymentWorthIt(GameView view, CardId source, MayPay pay, ExtraCost? extra)
     {
+        // "You may discard a card. If you do, …": worth it when the payoff beats the least worth card in hand.
+        if (extra is { Discard: > 0, Sacrifice: null }) return DiscardTrade(view, extra.Discard, pay.Effects) >= 0;
         if (extra is not { Sacrifice: { } filter }) return true;
         var given = SacrificeCandidates(view, filter, source).OrderBy(KeepValue).Take(extra.SacrificeCount).ToList();
         if (given.Count < extra.SacrificeCount || given.Any(c => c.IsCommander)) return false;
@@ -344,11 +346,10 @@ public sealed partial class BotController : IPlayerController
     /// <summary>Extra lands when flooded, otherwise the most expensive spells (with a plan: those that fit the deck least).</summary>
     private List<CardId> LeastUseful(GameView view, int count)
     {
-        var hand = view.Self.Hand;
-        int lands = hand.Count(c => (c.Types & CardType.Land) != 0);
-        bool flooded = lands > hand.Count / 2;
-        return hand
-            .OrderByDescending(c => (c.Types & CardType.Land) != 0 ? (flooded ? 100 : -1) : ManaValue(c.ManaCost) - 1.5 * Fit(view, c))
+        // The least worth keeping first (dead weight, spare lands); among equals, the costliest.
+        return view.Self.Hand
+            .OrderBy(c => HandWorth(view, c))
+            .ThenByDescending(c => ManaValue(c.ManaCost))
             .Take(count)
             .Select(c => c.Id)
             .ToList();
@@ -504,8 +505,10 @@ public sealed partial class BotController : IPlayerController
             else if (rules.Spell is { } spell)
             {
                 _x = cost?.Contains("{X}") == true ? AffordableX(view, cost) : null;
+                _judgedCard = cast.Card;
                 score = SpellScore(view, spell);
                 _x = null;
+                _judgedCard = null;
                 // Tricks (pump our own creature) are for combat, not the main phase.
                 // Returning a creature card from a graveyard to the battlefield is no trick.
                 if (spell.Effects.All(e => !IsHarmful(e)) && spell.Targets.Count > 0 && !IsReanimation(spell)) score = 0;
@@ -561,6 +564,70 @@ public sealed partial class BotController : IPlayerController
                - killed.Where(c => c.Controller == _me).Sum(c => 1.5 * CreatureValue(c) + (c.IsCommander ? 6 : 0)) - 1;
     }
 
+    /// <summary>The spell being judged, left out of the hand it would leave (null: the whole hand counts).</summary>
+    private CardId? _judgedCard;
+
+    /// <summary>What a card drawn is worth, unseen (as card draw is scored).</summary>
+    private const double DrawnCardWorth = 1.5;
+
+    /// <summary>The worth of each card in our hand but the one being judged (see <see cref="HandWorth"/>).</summary>
+    private List<double> HandWorths(GameView view) =>
+        view.Self.Hand.Where(c => c.Id != _judgedCard && !c.IsHidden).Select(c => HandWorth(view, c)).ToList();
+
+    /// <summary>Takes the <paramref name="count"/> least worth cards out of <paramref name="hand"/> (as discarding them would); returns their worth.</summary>
+    private static double ThrowAway(List<double> hand, int count)
+    {
+        hand.Sort();
+        var gone = hand.Take(Math.Min(count, hand.Count)).ToList();
+        hand.RemoveRange(0, gone.Count);
+        return gone.Sum();
+    }
+
+    /// <summary>
+    /// What a card in our hand is worth keeping, on the scale of a card drawn (1.5): a land is worth little once there are
+    /// enough to cast the hand; a spell we can cast soon is worth its fit with the deck; one far from castable is dead weight
+    /// unless it's a key card worth waiting for; and in trouble, only what can be cast soon counts. A discard throws away the
+    /// least worth first, and looting is worth it only when it throws away less than the cards it draws.
+    /// </summary>
+    private double HandWorth(GameView view, CardView card)
+    {
+        var hand = view.Self.Hand;
+        int landsOut = view.Battlefield.Count(c => c.Controller == _me && (c.Types & CardType.Land) != 0);
+        int landsInHand = hand.Count(c => (c.Types & CardType.Land) != 0);
+        if ((card.Types & CardType.Land) != 0)
+        {
+            int highest = hand.Where(c => (c.Types & CardType.Land) == 0).Select(c => ManaValue(c.ManaCost)).DefaultIfEmpty(0).Max();
+            int enough = Math.Max(highest, Math.Min(6, 3 + view.TurnNumber / 2));
+            return landsOut + landsInHand - 1 >= enough ? 0.3 : 1.7;
+        }
+        int cost = ManaValue(card.ManaCost);
+        int reach = landsOut + Math.Min(landsInHand, 2); // what we can spend within a couple of turns
+        double worth = DrawnCardWorth + 0.5 * Fit(view, card);
+        bool key = Fit(view, card) >= 1 || (cost >= 5 && (card.Power ?? 0) >= 5);
+        if (cost > reach + 1) worth = key && !InTrouble(view) ? Math.Max(worth, 2.0) : 0.6;
+        else if (InTrouble(view) && cost > reach) worth = Math.Min(worth, 0.8);
+        return worth;
+    }
+
+    /// <summary>Losing: our life is within reach of what the opponents have on the table (or simply low).</summary>
+    private bool InTrouble(GameView view)
+    {
+        int life = view.Players[_me.Value].Life;
+        int threat = view.Battlefield.Where(c => c.Controller != _me && (c.Types & CardType.Creature) != 0).Sum(c => Math.Max(0, c.Power ?? 0));
+        return life <= 5 || life <= threat;
+    }
+
+    /// <summary>
+    /// What discarding <paramref name="discard"/> cards for <paramref name="payoff"/> nets us: the payoff, less the worth of the
+    /// least worth cards in hand (with the cards it draws first, when it draws before discarding).
+    /// </summary>
+    private double DiscardTrade(GameView view, int discard, IEnumerable<Effect> payoff)
+    {
+        var hand = HandWorths(view);
+        if (hand.Count < discard) return double.NegativeInfinity;
+        return PayoffValue(payoff) - ThrowAway(hand, discard);
+    }
+
     /// <summary>A quantity's value with the X being judged.</summary>
     private int Amount(Quantity q) => q.Kind == QuantityKind.X && _x is { } x ? x * q.Multiplier : q.Estimate;
 
@@ -576,11 +643,15 @@ public sealed partial class BotController : IPlayerController
         if (spell.Targets.Count == 0)
         {
             double value = 0;
+            // What stays in hand as the spell goes on: the other cards' worth, then a fresh card's for each one drawn.
+            var hand = HandWorths(view);
             foreach (var effect in spell.Effects)
             {
+                if (effect is DrawCards { Who.Kind: SubjectKind.You } draw) hand.AddRange(Enumerable.Repeat(DrawnCardWorth, draw.Count.Estimate));
                 value += effect switch
                 {
-                    DrawCards d when d.Who.Kind == SubjectKind.You => 1.5 * d.Count.Estimate,
+                    DrawCards d when d.Who.Kind == SubjectKind.You => DrawnCardWorth * d.Count.Estimate,
+                    Discard { Who.Kind: SubjectKind.You } d => -ThrowAway(hand, d.Count.Estimate),
                     CreateTokens t => 2 * t.Count.Estimate,
                     DealDamage { To.Kind: SubjectKind.EachOpponent } d => d.Amount.Estimate,
                     GainLife g when g.Who.Kind == SubjectKind.You => 0.3 * g.Amount.Estimate,
@@ -693,7 +764,13 @@ public sealed partial class BotController : IPlayerController
             if (ability is null || ability.Effects.Any(e => e is AttachSelf) || ability.Cost.Loyalty is not null || ability.Cost.LoyaltyX) continue;
             if (ability.Cost.SacrificeSelf) continue; // keep sacrifice outlets for emergencies
             // A card for two artifacts, a draw for a discard: only worth it out of cards, with cheap things to give up.
-            if (SpendsCards(ability.Cost) && !(ability.Effects.Any(e => e is DrawCards) && NeedsCards(view) && CheapSacrifice(view, ability.Cost, activate.Source))) continue;
+            // Discarding to draw (or for another payoff): only when what goes is worth less than what comes.
+            if (ability.Cost is { Extra: { Discard: > 0 } discard } onlyDiscard && !onlyDiscard.ExileSelf && !onlyDiscard.ReturnSelfToHand && !onlyDiscard.DiscardX
+                && discard.Sacrifice is null && discard.ReturnToHand is null)
+            {
+                if (DiscardTrade(view, discard.Discard, ability.Effects) < 0.5) continue;
+            }
+            else if (SpendsCards(ability.Cost) && !(ability.Effects.Any(e => e is DrawCards) && NeedsCards(view) && CheapSacrifice(view, ability.Cost, activate.Source))) continue;
             if (ability.Targets.Count == 0)
             {
                 // A Class's next level: its new section is the point of the card.
@@ -1410,7 +1487,40 @@ public sealed partial class BotController : IPlayerController
         Task.FromResult(!EndsALoop(view, request) && !request.Prompt.Contains(" face down as a 2/2", StringComparison.Ordinal)
                         && !request.Prompt.Contains(" for its evoke cost ", StringComparison.Ordinal)
                         && !(request.Card is { } source && HurtsOwnTarget(view, source, request.Prompt))
-                        && !(request.Card is { } payer && FindMayPay(view, payer, request.Prompt) is { Options: null } pay && !PaymentWorthIt(view, payer, pay, pay.Extra)));
+                        && !(request.Card is { } payer && FindMayPay(view, payer, request.Prompt) is { Options: null } pay && !PaymentWorthIt(view, payer, pay, pay.Extra))
+                        && !(request.Card is { } looter && FindMayDo(view, looter, request.Prompt) is { } may && !MayDiscardWorthIt(view, may)));
+
+    /// <summary>The "you may …" of a source with this prompt, if any.</summary>
+    private MayDo? FindMayDo(GameView view, CardId source, string prompt)
+    {
+        var rules = Rules(view, source) ?? _definitions(source);
+        if (rules is null) return null;
+        var abilities = rules.Spell is { } spell ? rules.Abilities.Append(spell) : rules.Abilities;
+        return abilities.SelectMany(a => AllEffects(a.Effects)).OfType<MayDo>().FirstOrDefault(m => m.Prompt == prompt);
+    }
+
+    /// <summary>
+    /// An optional loot or rummage ("you may draw a card; if you do, discard a card", "you may discard a card; if you do, draw
+    /// a card"): taken when it would throw away less than it brings. Other optional actions are left as they were (yes).
+    /// </summary>
+    private bool MayDiscardWorthIt(GameView view, MayDo may)
+    {
+        var effects = Unwrapped(may.Effects).ToList();
+        if (!effects.Any(e => e is Discard { Who.Kind: SubjectKind.You })) return true;
+        var hand = HandWorths(view);
+        double value = 0;
+        foreach (var effect in effects)
+        {
+            if (effect is DrawCards { Who.Kind: SubjectKind.You } draw)
+            {
+                hand.AddRange(Enumerable.Repeat(DrawnCardWorth, draw.Count.Estimate));
+                value += DrawnCardWorth * draw.Count.Estimate;
+            }
+            else if (effect is Discard { Who.Kind: SubjectKind.You } discard) value -= ThrowAway(hand, discard.Count.Estimate);
+            else value += PayoffValue(new[] { effect });
+        }
+        return value >= 0;
+    }
 
     /// <summary>How many times this turn the same "you may" of the same source was asked.</summary>
     private readonly Dictionary<(CardId? Source, string Prompt), (int Turn, int Count)> _askedThisTurn = new();

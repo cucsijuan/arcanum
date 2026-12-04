@@ -220,6 +220,8 @@ public static class ViewBuilder
 
     /// <summary>One face of a double-faced card as printed (its own characteristics, without effects or counters).</summary>
     /// <summary>The costs of a permanent's ward abilities, as players read them.</summary>
+    private static string LowerFirst(string text) => text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
+
     private static List<string> WardsOf(State.Card card)
     {
         var wards = new List<string>();
@@ -228,7 +230,7 @@ public static class ViewBuilder
             var d = card.Definition;
             if (d.WardMana is not null || d.WardLife > 0)
                 wards.Add(string.Join(" and ", new[] { d.WardMana is { } m && m.ManaValue > 0 ? m.ToString() : null, d.WardLife > 0 ? $"{d.WardLife} life" : null }.OfType<string>()));
-            if (d.WardCost is not null) wards.Add("an additional cost");
+            if (d.WardCost is { } cost) wards.Add(LowerFirst(Game.DescribeCost(cost)));
             if (d.WardLifeFromPower) wards.Add("life equal to its power");
         }
         wards.AddRange(card.GrantedWards.Select(w => w.ToString()));

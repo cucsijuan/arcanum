@@ -1200,6 +1200,9 @@ public sealed record CreateEmblem(string Name, IReadOnlyList<AbilityDefinition> 
     /// <summary>The emblem's rules text when it isn't the text of its abilities (a rule-changing effect).</summary>
     public string? EmblemText { get; init; }
 
+    /// <summary>The picture of the emblem's printing (set from the card data); null shows the card that made it.</summary>
+    public string? ImageKey { get; init; }
+
     /// <summary>The emblem lasts only until end of turn (a delayed "whenever … this turn" ability).</summary>
     public bool UntilEndOfTurn { get; init; }
 

@@ -27,13 +27,44 @@ public partial class GameBoard
     private void QueueStrike(EventView ev, DamageDealt damage)
     {
         var source = FindCard(damage.Source);
-        _strikes.Add(new Strike(damage.Source, source, source?.View ?? ViewOf(ev, damage.Source),
-            source?.GlobalPosition ?? Vector2.Zero, source?.Size ?? Vector2.Zero, source?.Rotation ?? 0,
-            damage.TargetCard, damage.TargetPlayer, damage.Amount));
         if (damage.TargetPlayer is { } hit) AreaOf(hit).HoldDamage(damage.Amount); // the counter drops as the blow lands
+        // The same card hitting the same thing again before its blow is played (the same ability resolving again): one blow for all of it.
+        if (!damage.IsCombat && _strikes.Count > 0 && _strikes[^1] is { } last && last.SourceId == damage.Source
+            && last.TargetCard == damage.TargetCard && last.TargetPlayer == damage.TargetPlayer)
+            _strikes[^1] = last with { Amount = last.Amount + damage.Amount };
+        else
+            _strikes.Add(new Strike(damage.Source, source, source?.View ?? ViewOf(ev, damage.Source),
+                source?.GlobalPosition ?? Vector2.Zero, source?.Size ?? Vector2.Zero, source?.Rotation ?? 0,
+                damage.TargetCard, damage.TargetPlayer, damage.Amount));
+        // More of the same ability waits on the stack: its blows join this one, played once the last has resolved.
+        if (!damage.IsCombat && (_repeating is not null || RunSource() == damage.Source)) return;
         if (_strikesQueued) return;
         _strikesQueued = true;
         Callable.From(PlayStrikes).CallDeferred();
+    }
+
+    /// <summary>
+    /// The ability resolving again and again (the same ability of the same card, the next one on top of the stack): its
+    /// damage and life changes are shown once, added up, when the last one has resolved; the game doesn't wait in between.
+    /// </summary>
+    private (CardId Source, string Text)? _repeating;
+
+    /// <summary>After an ability resolves: whether the same one is next on the stack (then keep adding up), or the run is over.</summary>
+    private void NoteResolved(AbilityResolved resolved)
+    {
+        var stack = _session.ViewFor(Bottom).Stack;
+        bool again = stack.Count > 0 && stack[^1] is { AbilityText: { } text } next && next.Card.Id == resolved.Source && text == resolved.Text;
+        if (again)
+        {
+            _repeating = (resolved.Source, resolved.Text);
+            return;
+        }
+        _repeating = null;
+        if (_strikes.Count > 0 && !_strikesQueued && !_striking)
+        {
+            _strikesQueued = true;
+            Callable.From(PlayStrikes).CallDeferred();
+        }
     }
 
     private async void PlayStrikes()

@@ -99,7 +99,9 @@ public static class OracleJsonl
     private static List<RelatedToken> Tokens(JsonElement c) =>
         c.TryGetProperty("all_parts", out var parts)
             ? parts.EnumerateArray()
-                .Where(p => Str(p, "component") == "token" && Str(p, "id") is not null && Str(p, "name") is not null)
+                // Tokens, and emblems (listed as "combo_piece"): the pictures of what the card makes.
+                .Where(p => (Str(p, "component") == "token" || (Str(p, "type_line")?.StartsWith("Emblem", StringComparison.Ordinal) ?? false))
+                            && Str(p, "id") is not null && Str(p, "name") is not null)
                 .Select(p => new RelatedToken(Str(p, "name")!, Str(p, "id")!, Str(p, "type_line") ?? ""))
                 .ToList()
             : new List<RelatedToken>();

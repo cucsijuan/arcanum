@@ -285,9 +285,45 @@ public sealed partial class Game
         Name = "Dragon", Types = CardType.Creature, Subtypes = new[] { "Dragon" }, Power = 5, Toughness = 5, Colors = new[] { "R" }, Keywords = new[] { "Flying" }, IsToken = true,
     };
 
+    /// <summary>
+    /// The picture for a token made without one (a Food, Clue or Treasure made by a replacement rather than by a card's own
+    /// ability): another token of its kind in this game (made earlier, or made by a card in the game), else
+    /// <see cref="TokenPicture"/>. Null keeps it without a picture.
+    /// </summary>
+    private string? PictureForToken(CardDefinition token)
+    {
+        static string Kind(CardDefinition t) =>
+            $"{t.Name}|{(t.Power is { } p ? $"{p}/{t.Toughness}" : "")}|{string.Concat(t.ColorList.OrderBy(c => c))}";
+        var kind = Kind(token);
+        if (_tokenPictures.TryGetValue(kind, out var known)) return known;
+        string? found = State.Cards.Values.Select(c => c.Definition).FirstOrDefault(d => d.IsToken && d.ImageKey is not null && Kind(d) == kind)?.ImageKey;
+        if (found is null)
+            foreach (var card in State.Cards.Values)
+            {
+                foreach (var face in new[] { card.Definition, card.Definition.BackFace, card.Definition.Adventure })
+                {
+                    if (face is null) continue;
+                    var abilities = face.Spell is { } spell ? face.Abilities.Prepend(spell) : face.Abilities;
+                    found = abilities.SelectMany(EffectTree.All).OfType<CreateTokens>()
+                        .FirstOrDefault(c => c.Token.ImageKey is not null && Kind(c.Token) == kind)?.Token.ImageKey;
+                    if (found is not null) break;
+                }
+                if (found is not null) break;
+            }
+        found ??= TokenPicture?.Invoke(token);
+        if (found is not null) _tokenPictures[kind] = found;
+        return found;
+    }
+
+    private readonly Dictionary<string, string?> _tokenPictures = new();
+
+    /// <summary>Where a token kind with no picture in the game gets one (the client's card data); null leaves it without.</summary>
+    public Func<CardDefinition, string?>? TokenPicture { get; set; }
+
     private async Task<CardId?> CreateTokenAsync(CardDefinition definition, PlayerId controller, bool tapped = false, bool backFaceUp = false, int enterCounters = 0)
     {
         var token = definition with { IsToken = true };
+        if (token.ImageKey is null && !token.ImageByName && PictureForToken(token) is { } picture) token = token with { ImageKey = picture };
         var id = new CardId(State.Cards.Keys.Max(k => k.Value) + 1);
         var card = new Card(id, token, controller) { Zone = Zone.Battlefield, Transformed = backFaceUp && token.BackFace is not null };
         // "If a creature would enter and it wasn't cast, exile it instead": the token is exiled and ceases to exist (rule 111.7).
@@ -598,11 +634,26 @@ public sealed partial class Game
         return ability with { Effects = ability.Effects.Select(BindEffect).ToList() };
     }
 
-    private static string DescribeCost(ExtraCost cost) =>
+    /// <summary>What a sacrifice cost asks for: "a legendary artifact or legendary creature", "2 Food", "a token".</summary>
+    private static string SacrificeNoun(ObjectFilter s, int count)
+    {
+        string plural = count > 1 ? "s" : "";
+        if (s.Subtype is { } st) return $"{(count > 1 ? count.ToString() : "a")} {st}{plural}";
+        if (s.Token == true) return $"{(count > 1 ? count.ToString() : "a")} token{plural}";
+        string legendary = (s.Supertype & Supertype.Legendary) != 0 ? "legendary " : "";
+        var kinds = new[] { CardType.Artifact, CardType.Enchantment, CardType.Creature, CardType.Land, CardType.Planeswalker, CardType.Battle }.Where(k => (s.Types & k) != 0)
+            .Select(k => legendary + k.ToString().ToLowerInvariant() + plural).ToList();
+        if (kinds.Count == 0) kinds.Add(legendary + "permanent" + plural);
+        string first = kinds[0];
+        string article = count > 1 ? count.ToString() : "aeiou".Contains(first[0]) ? "an" : "a";
+        return $"{article} {string.Join(" or ", kinds)}";
+    }
+
+    internal static string DescribeCost(ExtraCost cost) =>
         cost.Bargain ? "Bargain (sacrifice an artifact, enchantment, or token)"
         : cost.Teamwork ? $"Teamwork {cost.CrewPower} (tap creatures you control with total power {cost.CrewPower} or more)"
         : cost.Discard > 0 ? $"Discard {cost.Discard} card{(cost.Discard > 1 ? "s" : "")}{(cost.DiscardAtRandom ? " at random" : "")}"
-        : cost.Sacrifice is { } s ? $"Sacrifice {(cost.SacrificeCount > 1 ? cost.SacrificeCount.ToString() : "a")} {(s.Subtype is { } st ? st : s.Token == true ? "token" : s.Types == CardType.Creature ? "creature" : "permanent")}{(cost.SacrificeCount > 1 ? "s" : "")}"
+        : cost.Sacrifice is { } s ? $"Sacrifice {SacrificeNoun(s, cost.SacrificeCount)}"
         : cost.PayLife > 0 ? $"Pay {cost.PayLife} life"
         : cost.Energy > 0 ? $"Pay {EnergyText(cost.Energy)}"
         : cost.ExileFromGraveyard > 0 ? $"Exile {cost.ExileFromGraveyard} cards from your graveyard"

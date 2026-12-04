@@ -205,6 +205,27 @@ public class HostedGameTests
     }
 
     [Fact]
+    public async Task AGameRecordedOnThisDeviceReplaysAsAHostedGame()
+    {
+        // Two computer seats on one device, every answer recorded in the order the game asked.
+        var recorded = new List<RecordedAnswer>();
+        var setups = new[] { P0, P1 }.Select(p => new Engine.PlayerSetup($"Player {p.Value + 1}",
+            new AnswerRecorder(new BotController(p) { AlwaysKeep = true }, p.Value, recorded), NetTable.RedGreen())).ToList();
+        var local = new Engine.Game(new Engine.GameConfig { Seed = 11 }, setups);
+        using var stop = new CancellationTokenSource();
+        local.EventRaised += e => { if (e is TurnBegan { TurnNumber: 6 }) stop.Cancel(); };
+        try { await local.RunAsync(stop.Token); } catch (OperationCanceledException) { }
+
+        var seats = new[] { new HostSeat("Player 1", NetTable.RedGreen()), new HostSeat("Player 2", NetTable.RedGreen()) };
+        var replayed = new GameHost(new Engine.GameConfig { Seed = 11 }, seats, new HostOptions { Replay = recorded.ToList() });
+        replayed.Start();
+        // Every recorded answer fits the question asked at its turn (a seat out of order would stop the replay), in order.
+        Assert.True(replayed.Answers.Count >= recorded.Count);
+        Assert.Equal(recorded.Select(a => $"{a.Seat}:{a.Value}"), replayed.Answers.Take(recorded.Count).Select(a => $"{a.Seat}:{a.Value}"));
+        Assert.True(replayed.Game.State.TurnNumber >= local.State.TurnNumber);
+    }
+
+    [Fact]
     public void PlayersWithADifferentVersionOrContentAreRefused()
     {
         var table = new NetTable(options: new HostOptions { Version = "1.0", Content = "abc" });

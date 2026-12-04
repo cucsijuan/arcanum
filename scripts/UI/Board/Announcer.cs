@@ -13,13 +13,17 @@ public partial class Announcer : Control
 {
     /// <param name="Turn">Show as the large "whose turn it is" banner (<see cref="Announcement.Text"/> is the title) instead of the card banner.</param>
     /// <param name="OnShown">Runs when this announcement starts being shown (e.g. a sound).</param>
+    /// <param name="Group">Announcements of one group in a row (the same ability of the same card triggering again and again, the
+    /// permanents a spell destroys) are said once: <paramref name="Merge"/> makes one announcement of the earlier one and the next.</param>
+    /// <param name="Times">How many announcements this one stands for.</param>
     public sealed record Announcement(string Text, CardView? Card, double Seconds, Func<Control, IEnumerable<ArrowLayer.Arrow>>? Arrows = null,
-        TurnInfo? Turn = null, Action? OnShown = null);
+        TurnInfo? Turn = null, Action? OnShown = null, string? Group = null, Func<Announcement, Announcement, Announcement>? Merge = null,
+        int Times = 1, IReadOnlyList<string>? Items = null);
 
     /// <summary>What the turn banner shows under its title, and in which color.</summary>
     public sealed record TurnInfo(string Subtitle, Color Accent);
 
-    private readonly Queue<Announcement> _queue = new();
+    private Queue<Announcement> _queue = new();
     private readonly TurnBanner _turnBanner = new();
     private readonly PanelContainer _banner = new();
     private readonly CardNode _card = new() { MouseFilter = MouseFilterEnum.Ignore };
@@ -62,13 +66,35 @@ public partial class Announcer : Control
 
     public void Enqueue(Announcement announcement)
     {
+        if (announcement.Group is { } group && announcement.Merge is { } merge)
+        {
+            // The same thing again: added to the announcement still waiting, or to the one being shown (kept up a little longer).
+            if (_queue.LastOrDefault() is { } waiting && waiting.Group == group)
+            {
+                _queue = new Queue<Announcement>(_queue.Take(_queue.Count - 1).Append(merge(waiting, announcement)));
+                return;
+            }
+            if (_remaining > 0 && _current is { } shown && shown.Group == group)
+            {
+                _current = merge(shown, announcement);
+                _text.Text = _current.Text;
+                if (_current.Card is null) _card.GetParent<Control>().Visible = false;
+                _banner.ResetSize();
+                _banner.Position = -_banner.Size / 2;
+                _remaining = Math.Max(_remaining, 0.8 * BoardStyle.AnimationScale);
+                return;
+            }
+        }
         _queue.Enqueue(announcement);
         if (_remaining <= 0) ShowNext();
     }
 
+    private Announcement? _current;
+
     public void Clear()
     {
         _queue.Clear();
+        _current = null;
         _remaining = 0;
         _banner.Visible = false;
         _turnBanner.Stop();
@@ -95,6 +121,7 @@ public partial class Announcer : Control
             return;
         }
         _remaining = next.Seconds * BoardStyle.AnimationScale;
+        _current = next;
         next.OnShown?.Invoke();
         Shown?.Invoke();
         // ARCANUM_SHOT_ON=<text> (with ARCANUM_SHOT=<file.png>): saves a picture of the board shortly after an announcement

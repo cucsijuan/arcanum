@@ -27,11 +27,13 @@ public partial class CardStatusPanel : VBoxContainer
     }
 
     /// <summary>Fills the panel for <paramref name="card"/>; returns false (and hides) when there is nothing to tell.</summary>
-    public bool ShowFor(CardView card, GameView view)
+    /// <param name="texts">Rules texts shown under the chips (an emblem's, a double-faced card's other face, the card's own on request).</param>
+    public bool ShowFor(CardView card, GameView view, IReadOnlyList<(string Title, string Text)>? texts = null)
     {
         foreach (var child in GetChildren()) child.QueueFree();
         if (card.IsHidden) { Visible = false; return false; }
         foreach (var (text, color) in Chips(card, view)) AddChild(Chip(text, color));
+        foreach (var (title, text) in texts ?? Array.Empty<(string, string)>()) AddChild(TextChip(title, text));
         Visible = GetChildCount() > 0;
         return Visible;
     }
@@ -119,6 +121,26 @@ public partial class CardStatusPanel : VBoxContainer
     })) is { Length: > 0 } s ? s : "colorless";
 
     private static string Shorten(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
+
+    /// <summary>A card's rules text, wider than a chip so long texts stay readable.</summary>
+    private static Control TextChip(string title, string text)
+    {
+        var panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var box = BoardStyle.Box(new Color(0.08f, 0.08f, 0.1f, 0.94f), 8, Neutral, 1);
+        box.BorderWidthLeft = 5;
+        box.SetContentMarginAll(8);
+        box.ContentMarginLeft = 12;
+        panel.AddThemeStyleboxOverride("panel", box);
+        var lines = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        lines.AddThemeConstantOverride("separation", 4);
+        lines.AddChild(BoardStyle.MakeLabel(title, 15, Colors.White, bold: true));
+        var body = BoardStyle.MakeLabel(text.Length > 0 ? text : "(no rules text)", 14, new Color("d8d9de"));
+        body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        body.CustomMinimumSize = new Vector2(380, 0);
+        lines.AddChild(body);
+        panel.AddChild(lines);
+        return panel;
+    }
 
     private static Control Chip(string text, Color accent)
     {

@@ -441,7 +441,7 @@ public partial class GameBoard
     private bool IsPanelAway(Decision? decision)
     {
         if (!ReferenceEquals(_panelAwayFor, decision)) _panelAwayFor = null;
-        return _compact && _panelAwayFor is not null && _abilityChoiceSource is null && _legendConfirm is null;
+        return _compact && _panelAwayFor is not null && _abilityChoiceSource is null && _legendConfirm is null && _wardConfirm is null && _countAsk is null;
     }
 
     /// <summary>After the panel is built: the small button in its place, if it was put away.</summary>

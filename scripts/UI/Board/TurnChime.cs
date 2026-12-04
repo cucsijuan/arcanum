@@ -5,7 +5,8 @@ using Godot;
 namespace Arcanum.UI.Board;
 
 /// <summary>
-/// A short, soft two-note chime played when the local player's turn begins. The sound is synthesized at start-up
+/// A short, soft two-note chime played when the local player's turn begins (or, built with respond, a brisker call when
+/// they have to answer an opponent's spell, ability, attack or choice). The sound is synthesized at start-up
 /// (no audio asset): two low-mid sine-based notes a major third apart with a soft attack and a smooth decay, and
 /// nothing above a couple of kilohertz so it stays gentle. Volume follows the effects setting (master volume is
 /// applied by the audio bus).
@@ -15,10 +16,13 @@ public partial class TurnChime : AudioStreamPlayer
     private const int MixRate = 44100;
     private static AudioStreamWav? _stream;
 
-    public TurnChime()
+    private static AudioStreamWav? _respondStream;
+
+    /// <summary>The turn chime, or with <paramref name="respond"/> the call to answer something (another sound).</summary>
+    public TurnChime(bool respond = false)
     {
         Bus = "Master";
-        Stream = _stream ??= Synthesize();
+        Stream = respond ? _respondStream ??= SynthesizeRespond() : _stream ??= Synthesize();
     }
 
     public void Chime()
@@ -31,6 +35,9 @@ public partial class TurnChime : AudioStreamPlayer
 
     /// <summary>F4 then A4, about 0.43 s in all.</summary>
     private static AudioStreamWav Synthesize() => Render(0.43, (0.0, 349.23, 0.28, 0.8), (0.12, 440.0, 0.31, 1.0));
+
+    /// <summary>A quick D5–D5–A5 call (about 0.4 s): higher and brisker than the turn chime, so the two are told apart.</summary>
+    private static AudioStreamWav SynthesizeRespond() => Render(0.42, (0.0, 587.33, 0.12, 0.55), (0.09, 587.33, 0.12, 0.55), (0.18, 880.0, 0.24, 0.8));
 
     /// <summary>Soft bell-like notes (start, frequency, duration, gain) mixed into a mono 16-bit sound <paramref name="length"/> seconds long.</summary>
     internal static AudioStreamWav Render(double length, params (double Start, double Frequency, double Duration, double Gain)[] notes)

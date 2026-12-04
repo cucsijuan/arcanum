@@ -203,13 +203,22 @@ public partial class OnlineService : Node
     public static bool HasSavedGame => Godot.FileAccess.FileExists(SavePath);
 
     /// <summary>Hosts the saved game again: players get back in with their seats, and the game goes on where it stopped.</summary>
-    public bool ResumeSavedGame()
+    public bool ResumeSavedGame() => Resume(ProjectSettings.GlobalizePath(SavePath), replay: false);
+
+    /// <summary>
+    /// Plays a recording again (the "Record games" setting; testing): hosted on this device without saving, every recorded
+    /// answer given back in order, then the first seat is yours and the others are the computer's, so a problem can be
+    /// seen where it happened and played on from there.
+    /// </summary>
+    public bool ReplayRecording(string path) => Resume(path, replay: true);
+
+    private bool Resume(string path, bool replay)
     {
         Leave();
         HostedSave? save;
         try
         {
-            save = JsonSerializer.Deserialize<HostedSave>(File.ReadAllText(ProjectSettings.GlobalizePath(SavePath)));
+            save = JsonSerializer.Deserialize<HostedSave>(File.ReadAllText(path));
         }
         catch (Exception e)
         {
@@ -217,6 +226,8 @@ public partial class OnlineService : Node
             return false;
         }
         if (save is null || save.Seats.Count < 2) return false;
+        if (replay)
+            save.Seats = save.Seats.Select((s, i) => s with { IsComputer = i > 0, Token = s.Token is { Length: > 0 } token ? token : Guid.NewGuid().ToString("N") }).ToList();
         var format = App.Instance.FormatById(save.Format);
         // The mode as it was when the game started (the file may have changed since), so the answers replay the same game.
         Arcanum.Data.GameModes.GameModeScript? mode = null;
@@ -248,7 +259,8 @@ public partial class OnlineService : Node
         // The same config as when the game started (LobbyHost.Start), so the recorded answers replay the same game.
         var config = new GameConfig
         {
-            Seed = save.Seed, StartingLife = format.StartingLife, Commander = format.Commander ? new CommanderRules() : null, CardNames = options.CardNames, NonbasicLandNames = options.NonbasicLandNames,
+            Seed = save.Seed, StartingLife = save.StartingLife ?? format.StartingLife, Commander = save.Commander ?? format.Commander ? new CommanderRules() : null,
+            CardNames = options.CardNames, NonbasicLandNames = options.NonbasicLandNames,
             CreatureCardNames = options.CreatureCardNames,
         };
         if (mode is not null) config = mode.ApplyTo(config);
@@ -266,17 +278,20 @@ public partial class OnlineService : Node
         _loopback = new InMemoryListener();
         game.AddListener(_tcp);
         game.AddListener(_loopback);
-        _save = save;
+        _save = replay ? null : save; // a replay isn't saved over the interrupted game
         _savedAnswers = save.Answers.Count;
         _resumed = game;
         ListAddresses();
-        OpenRouterPort();
+        if (!replay) OpenRouterPort();
         game.Start();
         StartGameClient(_loopback.Connect(), new ClientIdentity(save.Seats[0].Name, save.Seats[0].Token, Version, ContentId, OwnPlaymat));
         return true;
     }
 
     private GameHost? _resumed;
+
+    /// <summary>The recording file of the game hosted now (with the "Record games" setting).</summary>
+    private string? _recordingName;
 
     private GameHost? HostedGame => _lobby?.Game ?? _resumed;
 
@@ -609,6 +624,7 @@ public partial class OnlineService : Node
         _lastSaveMs = Time.GetTicksMsec();
         _savedAnswers = game.Answers.Count;
         _save.Answers = game.Answers.ToList();
+        if (Settings.Current.RecordGames) WriteRecording(_recordingName ??= $"online-{DateTime.Now:yyyy-MM-dd-HHmmss}", _save);
         if (game.Game.State.IsGameOver)
         {
             DeleteSave();
@@ -648,6 +664,7 @@ public partial class OnlineService : Node
         _route = null;
         _resumed = null;
         _save = null;
+        _recordingName = null;
         _savedAnswers = -1;
         _identity = null;
         Session = null;
@@ -678,5 +695,36 @@ public partial class OnlineService : Node
         public int Port { get; set; } = DefaultPort;
         public List<SeatSetup> Seats { get; set; } = new();
         public List<RecordedAnswer> Answers { get; set; } = new();
+
+        /// <summary>A game played on this device (a recording): its starting life and rules, which its format may not give.</summary>
+        public int? StartingLife { get; set; }
+        public bool? Commander { get; set; }
+    }
+
+    /// <summary>Where the "Record games" setting keeps the recordings (one file per game).</summary>
+    public const string RecordingsFolder = "user://recordings";
+
+    /// <summary>Writes a game's recording (<paramref name="name"/>.json in <see cref="RecordingsFolder"/>), replacing the earlier one.</summary>
+    public static void WriteRecording(string name, HostedSave save)
+    {
+        try
+        {
+            var folder = ProjectSettings.GlobalizePath(RecordingsFolder);
+            Directory.CreateDirectory(folder);
+            var path = System.IO.Path.Combine(folder, name + ".json");
+            File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(save));
+            Arcanum.Data.SafeFile.Replace(path + ".tmp", path);
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"The game's recording can't be written: {e.Message}");
+        }
+    }
+
+    /// <summary>The newest recording, if any.</summary>
+    public static string? LatestRecording()
+    {
+        var folder = ProjectSettings.GlobalizePath(RecordingsFolder);
+        return Directory.Exists(folder) ? Directory.GetFiles(folder, "*.json").OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault() : null;
     }
 }

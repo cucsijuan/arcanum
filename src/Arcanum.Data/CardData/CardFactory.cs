@@ -410,8 +410,16 @@ public static partial class CardFactory
             var match = candidates.Count <= 1 ? candidates.FirstOrDefault() : candidates.FirstOrDefault(t => MatchesStats(t, token)) ?? candidates[0];
             return match is null ? token : token with { ImageKey = match.Id };
         }
+        // An emblem: the card's related emblem printing (by name when it lists several).
+        string? EmblemPicture(Engine.Abilities.CreateEmblem emblem)
+        {
+            var emblems = tokens.Where(t => t.TypeLine.StartsWith("Emblem", StringComparison.Ordinal)).ToList();
+            var byName = emblems.FirstOrDefault(t => t.Name.StartsWith(emblem.Name.Replace(" emblem", "", StringComparison.OrdinalIgnoreCase), StringComparison.OrdinalIgnoreCase));
+            return (byName ?? (emblems.Count == 1 ? emblems[0] : null))?.Id;
+        }
         return (T)Engine.Abilities.EffectTree.Map(ability, effect => effect switch
         {
+            Engine.Abilities.CreateEmblem emblem when (emblem.ImageKey is null || replace) && EmblemPicture(emblem) is { } picture => emblem with { ImageKey = picture },
             Engine.Abilities.CreateTokens create => create with { Token = Pictured(create.Token) },
             Engine.Abilities.Amass amass => amass with { Token = Pictured(amass.Token) },
             Engine.Abilities.Recruit recruit => recruit with { Token = Pictured(recruit.Token) },

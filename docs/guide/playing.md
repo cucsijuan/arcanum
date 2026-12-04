@@ -21,8 +21,11 @@ A deck is only listed when it is legal in the chosen format. If none is, the scr
 - **The divider** holds the phase bar and the turn marker. It shows whose turn it is.
 - **Piles** show your library, graveyard and exile. Click a graveyard or exile pile to see every card in it. Press
   Esc to close it.
-- **The stack** shows the spells and abilities waiting to resolve. Hover a card in it to see it larger.
-- **Hover a card** to see a large preview. For a double-faced card, press F to see its other face.
+- **The stack** shows the spells and abilities waiting to resolve. Hover a card in it to see it larger. The same ability
+  of one card with the same targets, several times in a row, is one row with a "×N" tag. A tall stack scrolls, kept at
+  its top, the next to resolve.
+- **Hover a card** to see a large preview. For a double-faced card, press F to see its other face. Press T to show the
+  card's rules text beside the preview, for art that is hard to read; the text stays on for the next previews.
 - **The status panel** next to the preview says what is different about a card from its printed text: changed types or
   colors, counters, damage and changed power or toughness.
 
@@ -80,6 +83,10 @@ When a card needs a target or a choice, the prompt says what to choose. Click th
 prompt can include **Done**, **Back**, **Cancel** and, for an optional target, **None**. Some choices ask for a number
 with **+** and **−**, or for yes or no.
 
+Picking an opponent's permanent that has ward says so in the action panel: the ward cost, and what the spell or ability
+does if it isn't paid. Choose **Choose another target** to pick a different one, or **Target it anyway**. Cancel is
+there too when the choice can be cancelled.
+
 ## Combat
 
 - **Attacking.** At declare attackers the prompt says **choose attackers**. Click your creatures that attack. In a game
@@ -88,8 +95,8 @@ with **+** and **−**, or for yes or no.
   blocks. A creature that can block several attackers is clicked again when it has all of them. Clicking a stack of
   identical attacking tokens blocks the first attacker of the stack that isn't blocked yet. A blocked attacker leaves the
   stack, and the rest stay together to be blocked.
-- **Identical creatures.** When several identical creatures attack or block together, a small picker asks how many.
-  Move the slider with Left and Right, Enter confirms, Esc cancels.
+- **Identical creatures.** When part of a stack of identical creatures attacks or blocks, the action panel asks how many:
+  move the slider, or use **None** or **All**, then **OK**. **Cancel** leaves the stack as it was.
 - **Damage.** When an attacker is blocked by several creatures, you divide its damage with the controls shown.
 - **Arrows** show each block, from the blocker to the attacker.
 
@@ -97,7 +104,12 @@ with **+** and **−**, or for yes or no.
 
 When another player does something, a banner shows the card involved, with a sentence and arrows to whatever it
 affects. The game waits while announcements are queued, so you can read them. Your turn starts with a banner and a
-short chime.
+short chime. When you must answer something, a second, brisker call sounds: an opponent's spell or ability is on the
+stack, you must declare blockers, or an opponent's turn asks you for a choice.
+
+The same thing said again and again is said once. A trigger for each creature that dies reads "… ×N", and permanents
+destroyed or sacrificed together are one line that names them. An ability that resolves again and again runs without a
+pause between its resolutions: its damage shows as one blow, and its life and damage numbers add up into one number.
 
 ## Mulligan
 
@@ -137,11 +149,12 @@ At the end of a game, the screen offers **New game**, **Back to event** (in an e
 | Right stick | Scroll the focused list or page, else the one under the pointer |
 | Left stick | Move the gold pointer. While it shows, the confirm button left-clicks and the back button right-clicks |
 | F | Flip a double-faced card's preview to its other face |
+| T | Show or hide the rules text beside the preview |
 | Space | Press the main button of the action panel |
 | Ctrl+Z | Undo |
-| Esc | Open the menu; close a pile view; cancel the number picker |
-| Left and Right | Move the slider in the number picker |
-| Enter | Confirm the number picker |
+| Esc | Open the menu; close a pile view; cancel the 'how many?' question in the action panel |
+| Left and Right | Move the slider of the 'how many?' question in the action panel |
+| Enter | Confirm the 'how many?' question in the action panel |
 
 ## Online games
 

@@ -53,7 +53,45 @@ public sealed class GameSession : IBoardSession
 
     public bool IsReplaying => Log.IsReplaying;
 
-    public void Poll() { }
+    public void Poll() => SaveRecording();
+
+    /// <summary>The answers of every seat, in the order the game asked (with the "Record games" setting).</summary>
+    private readonly List<Arcanum.Net.Host.RecordedAnswer> _recorded = new();
+    private int _savedRecording;
+    private ulong _lastRecordingSave;
+
+    /// <summary>The game mode's script this game started with, for its recording.</summary>
+    public string? ModeSource { get; init; }
+
+    /// <summary>
+    /// Writes the recording (a couple of times a second at most, while answers come in): the seed, the seats with their
+    /// decks and every answer, in the hosted games' save format, so it replays like an interrupted hosted game. An undo
+    /// starts the record again from the same answers, so the file always holds the game as it stands.
+    /// </summary>
+    private void SaveRecording()
+    {
+        int count;
+        lock (_recorded) count = _recorded.Count;
+        if (count == 0 || count == _savedRecording || (Time.GetTicksMsec() - _lastRecordingSave < 500 && !Game.State.IsGameOver)) return;
+        _lastRecordingSave = Time.GetTicksMsec();
+        _savedRecording = count;
+        static string Lines(IEnumerable<CardDefinition>? cards) =>
+            string.Join("\n", (cards ?? Array.Empty<CardDefinition>()).GroupBy(c => c.Name).Select(g => $"{g.Count()} {g.Key}"));
+        var save = new OnlineService.HostedSave
+        {
+            Seed = _config.Seed, Mode = ModeSource, Port = 0, StartingLife = _config.StartingLife, Commander = _config.Commander is not null,
+            Format = App.Instance?.Formats.FirstOrDefault(f => f.Commander == (_config.Commander is not null) && f.Mode is null)?.Id ?? "casual",
+        };
+        for (int i = 0; i < _seats.Count; i++)
+        {
+            var seat = _seats[i];
+            var list = (seat.Commanders is { Count: > 0 } ? "Commander\n" + Lines(seat.Commanders) + "\n\n" : "") + "Deck\n" + Lines(seat.Deck)
+                       + (seat.Sideboard is { Count: > 0 } ? "\n\nSideboard\n" + Lines(seat.Sideboard) : "");
+            save.Seats.Add(new Arcanum.Net.Lobby.SeatSetup(seat.Name, null, list, seat.IsBot, Guid.NewGuid().ToString("N")));
+        }
+        lock (_recorded) save.Answers = _recorded.ToList();
+        OnlineService.WriteRecording($"game-{_config.Seed}", save);
+    }
 
     public void Leave() { }
 
@@ -99,7 +137,12 @@ public sealed class GameSession : IBoardSession
                 };
             }
         }
+        // The "Record games" debug setting: every seat's answers, outermost so the computer's own copies of the game skip it.
+        if (Settings.Current.RecordGames && setup is null)
+            setups = setups.Select((s, i) => s with { Controller = new Arcanum.Net.Host.AnswerRecorder(s.Controller, i, _recorded) }).ToList();
         Game = new Game(config, setups);
+        // Tokens made without a picture of their own (by a replacement) take the card data's first picture of their kind.
+        if (App.Instance?.Cards is { } cardData) Game.TokenPicture = token => cardData.TokenArts(token).FirstOrDefault()?.Id;
         if (recording is not null) recording.Live = () => Game; // copied at the bots' decisions where it can be
         // Bots read printed rules only for cards they can see (the controller enforces that).
         foreach (var bot in bots) bot.UseCardRules(id => Game.State.Cards.TryGetValue(id, out var c) ? c.Definition : null);
@@ -139,7 +182,7 @@ public sealed class GameSession : IBoardSession
                 NonbasicLandNames = App.Instance?.Cards?.NonbasicLandNames,
                 CreatureCardNames = App.Instance?.Cards?.CreatureCardNames,
             }),
-            seats, policy ?? new AutoPassPolicy(), replay: null, setup) { ConfirmManaPayment = confirmManaPayment, LimitedSet = limitedSet };
+            seats, policy ?? new AutoPassPolicy(), replay: null, setup) { ConfirmManaPayment = confirmManaPayment, LimitedSet = limitedSet, ModeSource = mode?.Source };
 
     /// <summary>
     /// The most time a computer player thinking ahead spends on one decision: longer on devices with few processors (a
@@ -265,6 +308,7 @@ public sealed class GameSession : IBoardSession
             RevealAll = RevealAll,
             ConfirmManaPayment = ConfirmManaPayment,
             LimitedSet = LimitedSet,
+            ModeSource = ModeSource,
         };
     }
 

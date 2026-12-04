@@ -6,8 +6,9 @@ namespace Arcanum.UI;
 
 /// <summary>
 /// ARCANUM_PAD_KEYS="w12 r r d a b" (testing): presses the controller's buttons in that order (l, r, u, d the arrows,
-/// a confirm, b back, x the left face button; w&lt;seconds&gt; waits), with what has the focus printed after each, then
-/// quits. The waiting starts once the cards are loaded. With ARCANUM_SHOTS a picture is left after each press
+/// a confirm, b back, x the left face button; w&lt;seconds&gt; waits; c&lt;x&gt;,&lt;y&gt; clicks the mouse there, h&lt;x&gt;,&lt;y&gt; moves it
+/// there, k&lt;Key&gt; presses that keyboard key, e.g. kT), with what has
+/// the focus printed after each, then quits. The waiting starts once the cards are loaded. With ARCANUM_SHOTS a picture is left after each press
 /// (pad_01_r.png…).
 /// </summary>
 public partial class PadScript : Node
@@ -36,7 +37,22 @@ public partial class PadScript : Node
                 await Wait(double.Parse(step[1..], CultureInfo.InvariantCulture));
                 continue;
             }
-            await Press(step);
+            if (step[0] is 'c' or 'h' && step[1..].Split(',') is [var cx, var cy])
+            {
+                var at = new Vector2(float.Parse(cx, CultureInfo.InvariantCulture), float.Parse(cy, CultureInfo.InvariantCulture));
+                if (step[0] == 'c') await Click(at);
+                else await Hover(at);
+            }
+            else if (step[0] == 'k' && Enum.TryParse<Key>(step[1..], out var key))
+            {
+                foreach (bool pressed in new[] { true, false })
+                {
+                    Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = pressed });
+                    await Wait(0.1);
+                }
+                await Wait(0.5);
+            }
+            else await Press(step);
             var owner = GetViewport().GuiGetFocusOwner();
             GD.Print($"PAD KEYS: {step} -> {owner?.GetType().Name} {(owner as Button)?.Text ?? (owner as Board.CardNode)?.View?.Name} {owner?.GetGlobalRect()}");
             if (folder.Length == 0) continue;
@@ -57,6 +73,24 @@ public partial class PadScript : Node
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = true, Device = Scripted });
         await Wait(0.1);
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = false, Device = Scripted });
+        await Wait(0.6);
+    }
+
+    private async Task Hover(Vector2 at)
+    {
+        GetViewport().WarpMouse(at);
+        Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at, Relative = new Vector2(1, 1) });
+        await Wait(0.6);
+    }
+
+    private async Task Click(Vector2 at)
+    {
+        await Hover(at);
+        foreach (bool pressed in new[] { true, false })
+        {
+            Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at });
+            await Wait(0.1);
+        }
         await Wait(0.6);
     }
 

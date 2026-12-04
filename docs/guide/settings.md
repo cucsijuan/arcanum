@@ -21,6 +21,10 @@ Switch tabs with the mouse, or with Q and E (or Page Up and Page Down). A short 
   up to 2 seconds, with 4 games for each choice looking 4 turns ahead. A change applies from the next game. The setting
   also applies to the computer players in online games this device hosts (in events only on devices with six or more
   processor cores).
+- **Record games (testing)**: keeps a recording of each game played on this device, or hosted from it, so a problem can be
+  seen again. Off by default. **Replay the last recording** on the online screen plays the newest one again: every choice is
+  made as it was, then you play the first seat and the computer the others. Players who join another device's game record
+  nothing; the host records it. A local game is recorded when the setting is on as it starts; a hosted game from the next save.
 - **Opening boosters**: how a booster opens in a draft: **Tear them open** (you swipe along its tear line), **Open
   automatically** (it opens by itself if you wait), or **No animation**. See [Limited](limited.md).
 
@@ -77,7 +81,7 @@ downloaded the first time it is shown. A preview shows the design.
 
 - **Master volume**: the level of everything the game plays.
 - **Music**: the level of the music.
-- **Effects**: the level of sound effects, such as the chime that starts your turn.
+- **Effects**: the level of sound effects, such as the chimes for your turn and for your answers.
 
 ## Video
 

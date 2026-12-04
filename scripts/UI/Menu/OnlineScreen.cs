@@ -65,6 +65,7 @@ public partial class OnlineScreen : Control
     }
 
     private static bool _accountDeclined;
+    private static bool _replayed;
 
     /// <summary>
     /// Playing on the internet needs a Discord sign-in: offered here (once per session when declined; the local network
@@ -120,6 +121,14 @@ public partial class OnlineScreen : Control
         var join = OS.GetEnvironment("ARCANUM_ONLINE_JOIN");
         var code = OS.GetEnvironment("ARCANUM_ONLINE_CODE");
         bool browse = OS.GetEnvironment("ARCANUM_ONLINE_BROWSE") == "1";
+        // ARCANUM_REPLAY=<file>: plays a recording again (the "Record games" setting), "latest" for the newest one.
+        if (OS.GetEnvironment("ARCANUM_REPLAY") is { Length: > 0 } replay && !_replayed)
+        {
+            _replayed = true;
+            Online.Status += text => GD.Print($"ONLINE {text}");
+            if ((replay == "latest" ? OnlineService.LatestRecording() : replay) is { } path) Online.ReplayRecording(path);
+            return;
+        }
         if (OS.GetEnvironment("ARCANUM_ONLINE_REJOIN") == "1")
         {
             Online.Status += text => GD.Print($"ONLINE {text}");
@@ -327,6 +336,14 @@ public partial class OnlineScreen : Control
             resume.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
             resume.Pressed += () => Online.ResumeSavedGame();
             host.AddChild(resume);
+        }
+        if (Settings.Current.RecordGames && OnlineService.LatestRecording() is { } recording)
+        {
+            var replay = BoardStyle.MakeButton("Replay the last recording", 16);
+            replay.TooltipText = $"Testing: play {System.IO.Path.GetFileName(recording)} again on this device, every recorded choice in order; then the first seat is yours and the computer takes the others.";
+            replay.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+            replay.Pressed += () => Online.ReplayRecording(recording);
+            host.AddChild(replay);
         }
         var hostCard = MenuKit.Card(host);
         hostCard.SizeFlagsHorizontal = SizeFlags.ExpandFill;

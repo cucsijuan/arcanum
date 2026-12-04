@@ -46,6 +46,11 @@ public sealed class SettingsData
     /// </summary>
     [JsonPropertyName("ThinksAhead")]
     public bool BotThinksAhead { get; set; } = true;
+    /// <summary>
+    /// Testing: keep a recording of each game played or hosted on this device (seed, decks, every answer) in
+    /// user://recordings, to replay it and see a problem again (ARCANUM_REPLAY, or the online screen's button).
+    /// </summary>
+    public bool RecordGames { get; set; }
     /// <summary>Show on the player's Discord profile what they are doing in the game (when the Discord app runs).</summary>
     public bool DiscordActivity { get; set; } = true;
 

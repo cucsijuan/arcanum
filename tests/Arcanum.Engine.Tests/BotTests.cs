@@ -215,6 +215,39 @@ public class BotTests
         if (fromGraveyard) Assert.Equal(bigTarget ? Zone.Exile : Zone.Graveyard, game.State.GetCard(raise).Zone);
     }
 
+    private static readonly CardDefinition Rummage = new()
+    {
+        Name = "Rummage", Types = CardType.Sorcery, ManaCost = ManaCost.Parse("{R}"),
+        Spell = new SpellAbility { Effects = new Effect[] { new DrawCards(2, Subject.You), new Discard(2, Subject.You) } },
+    };
+
+    [Theory]
+    [InlineData(0, 2, false, false)] // an empty hand: looting draws two and throws the same two away
+    [InlineData(2, 2, false, true)]  // two small cards it can't cast for a long time: dead weight, rotated
+    [InlineData(2, 9, false, false)] // two key cards it waits to cast: kept, so nothing to loot away
+    [InlineData(2, 9, true, true)]   // the same in trouble: only what can be cast soon counts
+    public async Task BotLootsOnlyWhenItThrowsAwayLessThanItDraws(int otherCards, int power, bool inTrouble, bool casts)
+    {
+        var bot = new BotController(Scenario.P0) { AlwaysKeep = true };
+        var passive = new TestController { Act = (_, _) => PassPriority.Instance, Attack = (_, _, _) => Array.Empty<AttackDeclaration>() };
+        var game = new Game(new GameConfig { Seed = 1, StartingPlayer = Scenario.P0, StartingHandSize = 0 }, new[]
+        {
+            new PlayerSetup("Bot", bot, Decks.Of((GenericCards.Mountain, 20))),
+            new PlayerSetup("Defender", passive, Decks.Of((GenericCards.Forest, 20))),
+        });
+        bot.UseCardRules(id => game.State.Cards.TryGetValue(id, out var c) ? c.Definition : null);
+        game.SetupPermanent(Scenario.P0, GenericCards.Mountain);
+        if (inTrouble) game.SetupPermanent(Scenario.P1, Scenario.Creature("Behemoth", 25, 25));
+        var rummage = game.SetupInHand(Scenario.P0, Rummage);
+        // Cards it can't cast for many turns (nine mana with one land).
+        for (int i = 0; i < otherCards; i++) game.SetupInHand(Scenario.P0, Scenario.Creature("Colossus", power, power) with { ManaCost = ManaCost.Parse("{9}") });
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        game.EventRaised += e => { if (e is TurnBegan { TurnNumber: 2 }) cts.Cancel(); };
+        try { await game.RunAsync(cts.Token); } catch (OperationCanceledException) { }
+
+        Assert.Equal(casts ? Zone.Graveyard : Zone.Hand, game.State.GetCard(rummage).Zone);
+    }
+
     private static readonly CardDefinition Naturalist = Scenario.Creature("Naturalist", 4, 4) with
     {
         ManaCost = ManaCost.Parse("{G}"),

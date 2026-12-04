@@ -226,6 +226,22 @@ public class TokenImageTests
     }
 
     [Fact]
+    public void AnEmblemGetsThePictureOfTheCardsRelatedEmblem()
+    {
+        // Emblems are listed among a card's parts as combo pieces whose type line says Emblem.
+        const string line = """
+            {"oracle_id":"o-e","name":"Test Seer","layout":"normal","mana_cost":"{3}","type_line":"Legendary Planeswalker — Seer","oracle_text":"−6: You get an emblem with \"At the beginning of your upkeep, you gain 1 life.\"","loyalty":"4","all_parts":[{"component":"combo_piece","id":"emb-seer","name":"Test Seer Emblem","type_line":"Emblem — Seer"}]}
+            """;
+        var record = Assert.Single(OracleJsonl.Import(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(line))));
+        var script = CardScriptParser.Parse("""
+            { "abilities": [{ "cost": "{3}", "effects": [{ "emblem": "Test Seer emblem", "abilities": [{ "trigger": "upkeep", "effects": [{ "gainLife": 1 }], "text": "At the beginning of your upkeep, you gain 1 life." }] }] }] }
+            """);
+        var (definition, _) = CardFactory.Create(record, script);
+        var emblem = Assert.IsType<CreateEmblem>(Assert.Single(definition.Abilities).Effects[0]);
+        Assert.Equal("emb-seer", emblem.ImageKey);
+    }
+
+    [Fact]
     public void TokensWithoutARelatedPrintingHaveNoImageKey()
     {
         var script = CardScriptParser.Parse("""

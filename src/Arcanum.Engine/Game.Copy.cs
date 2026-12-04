@@ -77,7 +77,7 @@ public sealed partial class Game
         {
             nameof(_controllers) or nameof(_ct) or nameof(EventRaised) or nameof(KnowledgeLost) or nameof(_replayView) or nameof(_modeHost) or nameof(_mode)
                 => FieldRule.Clear,
-            _ when field.Name == $"<{nameof(Config)}>k__BackingField" => FieldRule.Keep,
+            _ when field.Name == $"<{nameof(Config)}>k__BackingField" || field.Name == $"<{nameof(TokenPicture)}>k__BackingField" => FieldRule.Keep,
             _ => FieldRule.Copy,
         };
     }

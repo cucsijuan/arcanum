@@ -341,6 +341,24 @@ public class AbilityTests
     }
 
     [Fact]
+    public async Task TokensMadeByAReplacementTakeAPictureOfTheirKind()
+    {
+        // A Food pictured by the card that makes it; the Clue and Treasure added by the replacement have none of their own.
+        var food = Arcanum.Engine.Cards.PredefinedTokens.Food with { ImageKey = "food-picture" };
+        var feast = Instant("Feast", "{W}", new SpellAbility { Effects = new Effect[] { new CreateTokens(food, 1, Subject.You) } });
+        var s = WithCaster();
+        s.Game.TokenPicture = token => token.Name == "Clue" ? "clue-picture" : null;
+        s.Add(P0, Creature("Workshop Keeper", 1, 1) with { ClueFoodTreasureEach = true });
+        s.Add(P0, Arcanum.Cards.GenericCards.Plains);
+        s.InHand(P0, feast);
+        await s.RunUntilTurn();
+        var tokens = s.Game.State.Battlefield.Select(s.Card).Where(c => c.Definition.IsToken).ToDictionary(c => c.Name, c => c.Definition.ImageKey);
+        Assert.Equal("food-picture", tokens["Food"]);
+        Assert.Equal("clue-picture", tokens["Clue"]);
+        Assert.Null(tokens["Treasure"]);
+    }
+
+    [Fact]
     public async Task TokenLeavingTheBattlefieldCeasesToExist()
     {
         var token = Creature("Soldier", 1, 1) with { IsToken = true };
