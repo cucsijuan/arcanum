@@ -83,6 +83,9 @@ public sealed record ManaOption(IReadOnlyList<ManaType> Types, int Amount = 1, O
     /// <summary>"Spend this mana only to cast an Equipment spell or activate an equip ability": besides <see cref="OnlyFor"/> spells, equip abilities only.</summary>
     public bool EquipOnly { get; init; }
 
+    /// <summary>"Spend this mana only to activate power-up abilities".</summary>
+    public bool PowerUpOnly { get; init; }
+
     /// <summary>"Spend this mana only to activate abilities of [filter] sources": no spells, only abilities of <see cref="OnlyFor"/> sources.</summary>
     public bool AbilitiesOnly { get; init; }
 

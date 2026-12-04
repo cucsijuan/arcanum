@@ -891,7 +891,7 @@ public sealed partial class Game
                 foreach (var card in CardsFor(eu.What, ctx).ToList())
                 {
                     await MoveCardAsync(card.Id, Zone.Exile);
-                    if (card.Zone == Zone.Exile) card.ExiledWith = (ctx.Source.Id, ctx.Source.Version); // "each card exiled with this"
+                    if (card.Zone == Zone.Exile) { card.ExiledWith = (ctx.Source.Id, ctx.Source.Version); ctx.Results.Exiled.Add(card.Id); } // "each card exiled with this"
                     if (!card.Definition.IsToken) State.LinkedExiles.Add(new LinkedExile(ctx.Source.Id, ctx.Source.Version, card.Id, card.Version));
                     if (eu.Castable && card.Zone == Zone.Exile)
                         State.PlayableFromExile.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, int.MaxValue) { AnyManaType = true, CastOnly = true });
@@ -903,11 +903,15 @@ public sealed partial class Game
                 {
                     await MoveCardAsync(card.Id, Zone.Exile);
                     if (!card.Definition.IsToken) State.AtNextEndStep.Add(new DelayedAction(card.Id, card.Version, Return: true, er.UnderYourControl ? ctx.Controller : card.Owner)
-                        { Counters = er.ReturnCounter is { } returnKind ? (returnKind, 1) : null, Tapped = er.ReturnTapped });
+                        { Counters = er.ReturnCounter is { } returnKind ? (returnKind, 1) : null, Tapped = er.ReturnTapped || (er.ReturnLandsTapped && card.Is(CardType.Land)) });
                 }
                 break;
             case ExtraTurn et:
-                foreach (var player in PlayersFor(et.Who, ctx)) State.ExtraTurns.Add(player);
+                foreach (var player in PlayersFor(et.Who, ctx))
+                {
+                    if (et.NoPowerUp) State.NoPowerUpExtraTurns.Add(State.ExtraTurns.Count);
+                    State.ExtraTurns.Add(player);
+                }
                 break;
             case CrossoverEffect crossover:
                 await ApplyCrossoverAsync(crossover, ctx);
@@ -1256,6 +1260,14 @@ public sealed partial class Game
                 foreach (var player in PlayersFor(dc.Who, ctx).ToList())
                 {
                     var hand = State.GetPlayer(player).Hand.Select(State.GetCard).ToList();
+                    if (dc.RevealCount is { } revealCount && Eval(revealCount, ctx) is var toReveal && toReveal < hand.Count)
+                    {
+                        // That player chooses the cards to reveal.
+                        var shown = await ControllerOf(player).ChooseCardsAsync(ViewFor(player), new CardChoiceRequest($"{ctx.Source.Name}: reveal {toReveal} card(s) from your hand", ctx.Source.Id,
+                            hand.Select(c => ViewBuilder.Card(State, c.Id, player)).ToList(), toReveal, toReveal, CardChoicePurpose.Keep));
+                        Require(shown.Count() == toReveal && shown.Distinct().Count() == toReveal && shown.All(id => hand.Any(c => c.Id == id)), "Choose cards from your hand.");
+                        hand = hand.Where(c => shown.Contains(c.Id)).ToList();
+                    }
                     Emit(new HandRevealed(player, hand.Select(c => c.Id).ToList(), Chooser: ctx.Controller));
                     var options = hand.Where(c => dc.Filter is null || Matches(dc.Filter with { Controller = ControllerFilter.Any }, c, player, ctx.Source, ctx.Controller))
                         .Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList();

@@ -39,6 +39,8 @@ public enum TargetKind
     GraveyardOrExiledCard,
     /// <summary>"Target creatures from the battlefield and/or creature cards from graveyards" (a filter applies to both).</summary>
     CreatureOrGraveyardCreatureCard,
+    /// <summary>"Target permanent or player".</summary>
+    PermanentOrPlayer,
 }
 
 /// <summary>Restriction on who controls the target ("target creature you control", "target opponent"...).</summary>
@@ -118,6 +120,12 @@ public sealed record TargetSpec(TargetKind Kind, ControllerFilter Controller = C
     /// <summary>"Target cards from their graveyard": cards owned by the player chosen for this earlier target (its index).</summary>
     public int? OwnedByTarget { get; init; }
 
+    /// <summary>"Up to one target creature they control": controlled by the player chosen as the target at this index.</summary>
+    public int? ControlledByPlayerTarget { get; init; }
+
+    /// <summary>"Target … chosen at random": the target is picked at random among the legal ones.</summary>
+    public bool ChosenAtRandom { get; init; }
+
     public string Describe()
     {
         if (Text is not null) return Text;
@@ -125,6 +133,7 @@ public sealed record TargetSpec(TargetKind Kind, ControllerFilter Controller = C
         if (Kind == TargetKind.Any) return "any target";
         if (Kind == TargetKind.CreatureOrPlaneswalker) return Controller == ControllerFilter.Opponent ? "target creature or planeswalker an opponent controls" : "target creature or planeswalker";
         if (Kind == TargetKind.PlayerOrPlaneswalker) return "target player or planeswalker";
+        if (Kind == TargetKind.PermanentOrPlayer) return "target permanent or player";
         if (Kind == TargetKind.Player && Controller == ControllerFilter.Opponent) return "target opponent";
         var noun = Kind.ToString().ToLowerInvariant();
         return Controller switch
@@ -249,6 +258,8 @@ public enum SubjectKind
     PlayersDamagedThisWay,
     /// <summary>"For each land destroyed this way, its controller …": the controllers of the permanents destroyed this way, once each destroyed permanent.</summary>
     ControllersOfDestroyed,
+    /// <summary>The controllers of the permanents exiled this way, one entry for each permanent ("its controller draws a card").</summary>
+    ControllersOfExiled,
     /// <summary>"Each player who drew a card this way".</summary>
     PlayersWhoDrewThisWay,
     /// <summary>The player the source Aura enchants.</summary>

@@ -20,7 +20,7 @@ public sealed partial class Game
     /// <summary>Airbend's cost (rule 701.65a: "for {2} rather than its mana cost").</summary>
     private static readonly ManaCost AirbendCost = ManaCost.Parse("{2}");
 
-    private enum CastingWayKind { ManaCost, Dash, Warp, Alternative, WithoutPaying, PayLife, Overload, Blitz, Foretold, Impending, FaceDown, Escape, Evoke, Harmonize, RuleAlternative, FreeFromExile, LifeOncePerTurn, Bestow, Sneak, FreeUpToTimeCounters, Cleave, Spectacle, Emerge, Prowl, PayEnergy, Evidence, BeamMeUp }
+    private enum CastingWayKind { ManaCost, Dash, Warp, Alternative, WithoutPaying, PayLife, Overload, Blitz, Foretold, Impending, FaceDown, Escape, Evoke, Harmonize, RuleAlternative, FreeFromExile, LifeOncePerTurn, Bestow, Sneak, FreeUpToTimeCounters, Cleave, Spectacle, Emerge, Prowl, PayEnergy, Evidence, BeamMeUp, WebSlinging }
 
     /// <summary>
     /// One way to pay for casting a card: the cost it's cast for (its mana cost, or the flashback or miracle cost it's being
@@ -61,6 +61,8 @@ public sealed partial class Game
         public int SacrificeAnyCount { get; init; }
         /// <summary>Modes chosen beyond the first, each paying the escalate cost (rule 702.120).</summary>
         public int EscalatedModes { get; init; }
+        /// <summary>All modes were chosen by paying the entwine cost (rule 702.42).</summary>
+        public bool Entwined { get; init; }
         /// <summary>Tiered (rule 702.183a): the additional cost of the chosen mode.</summary>
         public ManaCost? Tier { get; init; }
         /// <summary>Artifacts tapped for improvise (rule 702.126), and artifacts and creatures tapped to waterbend: kept out of the mana payment.</summary>
@@ -157,7 +159,8 @@ public sealed partial class Game
     /// <summary>Whether the permanent's once-per-turn free cast covers this card cast from the hand (or the top of the library).</summary>
     private static bool OffersFreeCast(Card permanent, bool fromHand, Card card) =>
         (permanent.Definition.ExtraRules & ExtraRules.FreeFromHandOrTopOncePerTurn) != 0
-        || (fromHand && (permanent.Definition.ExtraRules & ExtraRules.FreeInstantOrSorceryFromHandOncePerTurn) != 0 && (card.Is(CardType.Instant) || card.Is(CardType.Sorcery)));
+        || (fromHand && (permanent.Definition.ExtraRules & ExtraRules.FreeInstantOrSorceryFromHandOncePerTurn) != 0 && (card.Is(CardType.Instant) || card.Is(CardType.Sorcery)))
+        || (fromHand && (permanent.Definition.ExtraRules & ExtraRules.FreeNoncreatureOrRobotFromHandOncePerTurn) != 0 && (!card.Is(CardType.Creature) || card.HasSubtype("Robot")));
 
     /// <summary>The ways the card can be cast for right now (118.9), whether or not they can be paid.</summary>
     private List<CastingWay> CastingWays(Card card, PlayerId caster)
@@ -249,6 +252,7 @@ public sealed partial class Game
                     && !ways.Any(w => w.Kind == CastingWayKind.Warp && w.Mana.Equals(grantedWarp)))
                     ways.Add(new(CastingWayKind.Warp, grantedWarp));
         if (card.Definition.Evoke is { } evoke) ways.Add(new(CastingWayKind.Evoke, evoke)); // an alternative cost (702.74a)
+        if (card.Definition.WebSlinging is { } web) ways.Add(new(CastingWayKind.WebSlinging, web)); // an alternative cost
         // "Gain evoke {N} as you cast them": one more evoke cost per permanent granting it.
         if (card.Zone == Zone.Hand && card.Types.IsPermanent())
             foreach (var granted in GrantedEvokeCosts(card, caster).Where(g => !ways.Any(w => w.Kind == CastingWayKind.Evoke && w.Mana.Equals(g))))
@@ -323,6 +327,8 @@ public sealed partial class Game
         if (card.Zone == Zone.Hand && Has(caster, Replacements.CastFromHandFree)) ways.Add(new(CastingWayKind.WithoutPaying, ManaCost.Zero));
         // "The next spell you cast this turn of the chosen type can be cast without paying its mana cost."
         else if (State.GetPlayer(caster).NextSpellOfTypeFreeThisTurn.Any(card.Is)) ways.Add(new(CastingWayKind.WithoutPaying, ManaCost.Zero));
+        else if (State.GetPlayer(caster).NextSpellFreeThisTurn.Any(f => Matches(f with { Controller = ControllerFilter.Any }, card, caster, null, caster)))
+            ways.Add(new(CastingWayKind.WithoutPaying, ManaCost.Zero));
         // "The first spell each player casts during each of their turns may be cast without paying its mana cost" (any player's permanent).
         else if (caster == State.ActivePlayer && State.GetPlayer(caster).SpellsCastThisTurn.Count == 0
                  && State.Battlefield.Select(State.GetCard).Any(p => p.HasTextAbilities && p.Definition.FirstSpellEachTurnFree))
@@ -379,6 +385,7 @@ public sealed partial class Game
             for (int i = 0; i < times; i++) cost = cost.Plus(replicateCost);
         if (card.Definition.Escalate is { } escalate)
             for (int i = 0; i < c.EscalatedModes; i++) cost = cost.Plus(escalate);
+        if (c.Entwined && card.Definition.Entwine is { } entwine) cost = cost.Plus(entwine);
         if (c.Tier is { } tier) cost = cost.Plus(tier);
         foreach (var other in c.Spliced) cost = cost.Plus(other.Definition.Splice!);
         foreach (var taxer in State.Battlefield.Select(State.GetCard))
@@ -467,7 +474,7 @@ public sealed partial class Game
     /// <summary>The non-mana costs the announcements commit to (601.2b): additional costs and those of casting from the graveyard.</summary>
     private List<ExtraCost> NonManaCastingCosts(Card card, CastingChoices c)
     {
-        var costs = new List<ExtraCost?> { card.Definition.AdditionalCost, c.Option?.Extra, c.Kicked ? card.Definition.KickerExtra : null, c.FlashExtra ? card.Definition.FlashExtraCostExtra : null,
+        var costs = new List<ExtraCost?> { card.Definition.AdditionalCost, c.Option?.Extra, c.Kicked ? card.Definition.KickerExtra : null, c.FlashExtra && !(c.AdditionalCostPaid && card.Definition.FlashExtraCostExtra is { Teamwork: true }) ? card.Definition.FlashExtraCostExtra : null,
             c.AdditionalCostPaid ? card.Definition.OptionalAdditionalCost : null };
         if (card.Zone == Zone.Graveyard) costs.Add(GraveyardCost(card));
         // Cast with "… by removing three counters from among creatures you control in addition to paying their other costs" (no other permission).
@@ -480,6 +487,8 @@ public sealed partial class Game
         if (c.Way.Waterbend > 0) costs.Add(new ExtraCost { Waterbend = c.Way.Waterbend });
         // Beam me up: "if you also return a creature you control to its owner's hand".
         if (c.Way.Kind == CastingWayKind.BeamMeUp) costs.Add(new ExtraCost { ReturnToHand = new ObjectFilter(CardType.Creature), ReturnToHandExcept = c.Way.BeamExcept, ReturnToHandBeam = true });
+        // Web-slinging: "if you also return a tapped creature you control to its owner's hand".
+        if (c.Way.Kind == CastingWayKind.WebSlinging) costs.Add(new ExtraCost { ReturnToHand = new ObjectFilter(CardType.Creature, Tapped: true) });
         // Cast from the top of the library through a permission with an additional cost (and no other permission for it).
         if (card.Zone == Zone.Library && LibraryTopCostHolder(card, card.Owner) is { } pit) costs.Add(pit.Definition.LibraryTopExtraCost);
         if (c.Way.Kind == CastingWayKind.WithoutPaying && _castFreeExtra.TryGetValue(card.Id, out var freeExtra)) costs.Add(freeExtra);
@@ -899,6 +908,7 @@ public sealed partial class Game
                 CastingWayKind.BeamMeUp => $"Cast {card.Name} for its beam me up cost {ways[1].Mana} (returning a creature you control to its owner's hand; then it's exiled)?",
                 CastingWayKind.Emerge => $"Cast {card.Name} for its emerge cost {ways[1].Mana} (sacrificing a creature; it costs less by that creature's mana value)?",
                 CastingWayKind.Prowl => $"Cast {card.Name} for its prowl cost {ways[1].Mana}?",
+                CastingWayKind.WebSlinging => $"Cast {card.Name} for its web-slinging cost {ways[1].Mana} (returning a tapped creature you control to its owner's hand)?",
                 CastingWayKind.Sneak => $"Cast {card.Name} for its sneak cost {ways[1].Mana} (returning an unblocked attacker you control to its owner's hand)?",
                 CastingWayKind.FaceDown => $"Cast {card.Name} face down as a 2/2 creature for {ways[1].Mana}?",
                 CastingWayKind.PayEnergy => $"Cast {card.Name} by paying {ways[1].Energy} energy rather than its mana cost?",
@@ -928,6 +938,7 @@ public sealed partial class Game
             CastingWayKind.Emerge => $"Emerge {w.Mana}, sacrifice a creature",
             CastingWayKind.Prowl => $"Prowl {w.Mana}",
             CastingWayKind.Sneak => $"Sneak {w.Mana}, return an unblocked attacker",
+            CastingWayKind.WebSlinging => $"Web-slinging {w.Mana}, return a tapped creature",
             CastingWayKind.FaceDown => $"Face down for {w.Mana}",
             CastingWayKind.WithoutPaying => "Without paying its mana cost",
             CastingWayKind.PayEnergy => $"Pay {w.Energy} energy",

@@ -78,6 +78,9 @@ public sealed class Player
     /// <summary>Equip abilities activated this turn.</summary>
     public int EquipsThisTurn { get; set; }
 
+    /// <summary>Power-up abilities this player activated this turn.</summary>
+    public int PowerUpsThisTurn { get; set; }
+
     /// <summary>Abilities activated this turn (their own turn) that targeted a creature they control (for "the first … costs less").</summary>
     public int OwnCreatureAbilityActivationsThisTurn { get; set; }
 
@@ -150,6 +153,9 @@ public sealed class Player
 
     /// <summary>The card types each spell of <see cref="SpellsCastThisTurn"/> had as it was cast, in the same order.</summary>
     public List<Cards.CardType> SpellTypesThisTurn { get; } = new();
+
+    /// <summary>The colors each spell of <see cref="SpellsCastThisTurn"/> had as it was cast, in the same order.</summary>
+    public List<IReadOnlyList<string>> SpellColorsThisTurn { get; } = new();
 
     /// <summary>A modified creature (counters, Equipment, or an Aura its controller controlled) died under this player's control this turn.</summary>
     public bool ModifiedCreatureDiedThisTurn { get; set; }
@@ -307,6 +313,9 @@ public sealed class Player
     /// <summary>"The next spell you cast this turn of the chosen type can be cast without paying its mana cost": the types, one entry per permission.</summary>
     public List<Cards.CardType> NextSpellOfTypeFreeThisTurn { get; } = new();
 
+    /// <summary>"The next [kind of] spell you cast this turn can be cast without paying its mana cost": one entry per such effect.</summary>
+    public List<Abilities.ObjectFilter> NextSpellFreeThisTurn { get; } = new();
+
     /// <summary>"Spells you cast this turn that are black and/or red cost {X} less to cast": the reductions this player has this turn (X fixed on resolution).</summary>
     public List<SpellCostReductionThisTurn> SpellCostReductionsThisTurn { get; } = new();
 
@@ -386,6 +395,9 @@ public sealed class Player
 
     /// <summary>The turn this player's spells and abilities can target hexproof opponents and their hexproof creatures ("as though they didn't have hexproof").</summary>
     public int IgnoresHexproofTurn { get; set; } = -1;
+
+    /// <summary>"Until end of turn, creatures you control with toughness greater than their power assign combat damage equal to their toughness": the turn it applies.</summary>
+    public int ToughnessAboveAssignsTurn { get; set; } = -1;
 
     /// <summary>Times each of this player's commanders has been cast from the command zone (commander tax).</summary>
     public Dictionary<CardId, int> CommanderCasts { get; } = new();

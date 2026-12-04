@@ -26,6 +26,7 @@ public static partial class CardScriptParser
                 "affectedHalfHandRoundedUp" => new Quantity(0, QuantityKind.AffectedHalfHandRoundedUp),
                 "affectedHalfCreaturesRoundedUp" => new Quantity(0, QuantityKind.AffectedHalfCreaturesRoundedUp),
                 "triggeredManaValue" => new Quantity(0, QuantityKind.TriggeredManaValue),
+                "triggeredBlueSymbols" => new Quantity(0, QuantityKind.TriggeredBlueSymbols),
                 "triggeredModeChoices" => new Quantity(0, QuantityKind.TriggeredSpellModeChoices),
                 "crewersThisTurn" => new Quantity(0, QuantityKind.CrewersOfSourceThisTurn),
                 "triggeredPlayerNoncreatureSpells" => new Quantity(0, QuantityKind.TriggeredPlayerNoncreatureSpellsThisTurn),
@@ -56,11 +57,29 @@ public static partial class CardScriptParser
                     Text = next.TryGetProperty("text", out var t) ? t.GetString() ?? "" : "",
                 },
                 e.TryGetProperty("amount", out var amount) ? ParseQuantity(amount) : null) { FirstMainOnly = e.TryGetProperty("atYourNextFirstMainPhase", out _) };
+        // { "whenAttacksThisTurn": subject, "when": condition, "effects": [...], "text": "…" }: "whenever that creature attacks [the monarch] this turn".
+        if (e.TryGetProperty("whenAttacksThisTurn", out var wat))
+            return new WhenAttacksThisTurn(ParseSubject(wat), new TriggeredAbility
+            {
+                Trigger = TriggerEvent.Attacks,
+                TriggerCondition = e.TryGetProperty("when", out var watw) ? ParseCondition(watw) : null,
+                Effects = EffectList(e.GetProperty("effects")),
+                Text = e.TryGetProperty("text", out var watt) ? watt.GetString() ?? "" : "",
+            });
+        // { "whenDealsCombatDamageUntilYourNextTurn": subject, … }: "until your next turn, whenever any of those creatures deals combat damage to a player".
+        if (e.TryGetProperty("whenDealsCombatDamageUntilYourNextTurn", out var wdun))
+            return new WhenDealsCombatDamageThisCombat(ParseSubject(wdun), new TriggeredAbility
+            {
+                Trigger = TriggerEvent.DealsCombatDamageToPlayer,
+                Effects = EffectList(e.GetProperty("effects")),
+                Text = e.TryGetProperty("text", out var wdunt) ? wdunt.GetString() ?? "" : "",
+            }) { UntilYourNextTurn = true };
         // { "whenDealsCombatDamageThisTurn": subject, … }: "whenever that creature deals combat damage to a player this turn".
         if (e.TryGetProperty("whenDealsCombatDamageThisTurn", out var wdtx))
             return new WhenDealsCombatDamageThisCombat(ParseSubject(wdtx), new TriggeredAbility
             {
-                Trigger = TriggerEvent.DealsCombatDamageToPlayer,
+                // "… to a player or planeswalker this turn" also fires on combat damage to a planeswalker.
+                Trigger = e.TryGetProperty("toPlayerOrPlaneswalker", out var wdtp) && wdtp.GetBoolean() ? TriggerEvent.DealsCombatDamageToPlayerOrPlaneswalker : TriggerEvent.DealsCombatDamageToPlayer,
                 Effects = EffectList(e.GetProperty("effects")),
                 Text = e.TryGetProperty("text", out var wdtt) ? wdtt.GetString() ?? "" : "",
             }) { ThisTurn = true };
@@ -80,6 +99,13 @@ public static partial class CardScriptParser
             return new CopyForEachOtherCreatureItCouldTarget { PayEach = e.TryGetProperty("payEach", out var cpe) ? cpe.GetInt32() : 0 };
         if (e.TryGetProperty("castExiledFreeThisTurnBottomInstead", out var cefb)) return new CastExiledFreeThisTurnBottomInstead(ParseSubject(cefb));
         if (e.TryGetProperty("returnCopiedCardToGraveyard", out _)) return new ReturnCopiedCardToGraveyard();
+        if (e.TryGetProperty("wheneverYouCastThisTurn", out var wyc2))
+            return new WhenYouNextCastThisTurn(wyc2.TryGetProperty("spells", out var wyc2s) ? ParseFilter(wyc2s, ControllerFilter.Any) : ObjectFilter.Anything, new TriggeredAbility
+            {
+                Trigger = TriggerEvent.YouCastSpell, Effects = EffectList(wyc2.GetProperty("effects")),
+                Targets = wyc2.TryGetProperty("targets", out _) ? Targets(wyc2) : Array.Empty<TargetSpec>(),
+                Text = wyc2.TryGetProperty("text", out var wyc2t) ? wyc2t.GetString() ?? "" : "",
+            }) { Each = true };
         if (e.TryGetProperty("whenYouNextCastThisTurn", out var wnc))
             return new WhenYouNextCastThisTurn(wnc.TryGetProperty("spells", out var wns) ? ParseFilter(wns, ControllerFilter.Any) : ObjectFilter.Anything, new TriggeredAbility
             {
@@ -112,8 +138,9 @@ public static partial class CardScriptParser
                 Trigger = TriggerEvent.DealsCombatDamageToPlayer,
                 Effects = EffectList(e.GetProperty("effects")),
                 Text = e.TryGetProperty("text", out var wyt) ? wyt.GetString() ?? "" : "",
-            });
+            }) { CreatureWithChosenName = e.TryGetProperty("creatureWithChosenName", out var wycn) && wycn.GetBoolean() };
         if (e.TryGetProperty("chooseLandCardName", out _)) return new ChooseLandCardName();
+        if (e.TryGetProperty("chooseCardName", out _)) return new ChooseCardName();
         if (e.TryGetProperty("flipCoinsSkipTurns", out var fcs))
             return new FlipCoinsSkipTurns(fcs.GetInt32(), e.TryGetProperty("who", out var fcw) ? ParseSubject(fcw) : Subject.TargetAt(0));
         if (e.TryGetProperty("moveCountersOfKind", out var mck))

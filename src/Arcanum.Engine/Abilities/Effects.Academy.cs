@@ -81,10 +81,23 @@ public sealed record WhenDealsCombatDamageThisCombat(Subject About, TriggeredAbi
 {
     /// <summary>"…this turn" instead of "this combat": it lasts through every combat of the turn.</summary>
     public bool ThisTurn { get; init; }
+
+    /// <summary>"Until your next turn, whenever any of those creatures deals combat damage to a player": until its controller's next turn begins.</summary>
+    public bool UntilYourNextTurn { get; init; }
 }
 
 /// <summary>"Whenever a creature you control deals combat damage to a player this turn, [effects]": the ability is about the first object of <paramref name="About"/> ("copy the exiled card").</summary>
-public sealed record WhenYourCreatureDealsCombatDamageThisTurn(Subject About, TriggeredAbility Ability) : AcademyEffect;
+public sealed record WhenYourCreatureDealsCombatDamageThisTurn(Subject About, TriggeredAbility Ability) : AcademyEffect
+{
+    /// <summary>"Whenever a creature with the chosen name deals combat damage to a player this turn": any player's creature with the name the source chose.</summary>
+    public bool CreatureWithChosenName { get; init; }
+}
+
+/// <summary>"Whenever that creature attacks this turn, [effects]" (with the ability's "when" condition, e.g. "attacks the monarch").</summary>
+public sealed record WhenAttacksThisTurn(Subject About, TriggeredAbility Ability) : AcademyEffect;
+
+/// <summary>"Choose a card name" (as an effect): the source remembers it.</summary>
+public sealed record ChooseCardName : AcademyEffect;
 
 /// <summary>"Choose a land card name" (as an effect, e.g. of an enters trigger): the source remembers it, as with "as this enters, choose".</summary>
 public sealed record ChooseLandCardName : AcademyEffect;
@@ -130,7 +143,11 @@ public sealed record HexproofFromColorsThisTurn(IReadOnlyList<string> Colors) : 
 public sealed record ControllersSearchBasicPerExiled : AcademyEffect;
 
 /// <summary>"When you next cast a [matching] spell this turn, [ability]": a delayed ability (the spell's mana value is its trigger amount).</summary>
-public sealed record WhenYouNextCastThisTurn(ObjectFilter Spells, TriggeredAbility Ability) : AcademyEffect;
+public sealed record WhenYouNextCastThisTurn(ObjectFilter Spells, TriggeredAbility Ability) : AcademyEffect
+{
+    /// <summary>"Whenever you cast a spell this turn": every such spell this turn, not only the next.</summary>
+    public bool Each { get; init; }
+}
 
 /// <summary>
 /// "You may draw two additional cards. If you do, choose two cards in your hand drawn this turn. For each of those cards, pay 4 life or put

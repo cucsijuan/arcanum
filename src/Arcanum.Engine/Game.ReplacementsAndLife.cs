@@ -113,7 +113,7 @@ public sealed partial class Game
                 if (b.While is { } bonusWhile && !Holds(bonusWhile, c.Controller, c)) continue;
                 if (b.ToOpponentsOnly && !State.OpponentsOf(c.Controller).Contains(part.ToPlayer ?? part.ToCard!.Controller)) continue;
                 if (b.ToOpponentPlayersOnly && !(part.ToPlayer is { } hurt && State.OpponentsOf(c.Controller).Contains(hurt))) continue;
-                int n = b.AmountCounters is { } bk ? c.CounterCount(bk) : b.Amount;
+                int n = b.AmountFrom is { } bq ? Eval(bq, new EffectContext(c.Controller, c, Array.Empty<ChosenTarget>(), Array.Empty<bool>())) : b.AmountCounters is { } bk ? c.CounterCount(bk) : b.Amount;
                 if (n <= 0) continue;
                 yield return new DamageModifier($"plus{n}", $"bonus:{c.Id.Value}:{i}", $"That much plus {n} ({c.Name})", d => d + n);
             }

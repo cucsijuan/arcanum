@@ -328,7 +328,7 @@ public sealed partial class Game
                 for (int k = 0; k < n; k++)
                 {
                     if (am.UntilEndOfTurn) State.GetPlayer(receiver).ManaPool.AddUntilEndOfTurn(colors[i]);
-                    else if (am.OnlyFor is { } only) State.GetPlayer(receiver).ManaPool.AddSpecial(new ManaUnit(colors[i], ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { AnyAbility = am.AnyAbility, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
+                    else if (am.OnlyFor is { } only) State.GetPlayer(receiver).ManaPool.AddSpecial(new ManaUnit(colors[i], ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { AnyAbility = am.AnyAbility, EquipOnly = am.EquipToo, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
                     else AddPoolMana(State.GetPlayer(receiver), colors[i], ctx.Source);
                     Emit(new ManaAdded(receiver, colors[i], ctx.Source.Id));
                 }
@@ -486,13 +486,20 @@ public sealed partial class Game
         {
             // A card in the graveyard (a public zone) must be found if there is one (rule 701.19b covers hidden zones only).
             var chosen = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
-                $"{ctx.Source.Name}: choose a card to put into your hand", ctx.Source.Id, options.Select(id => ViewBuilder.Card(State, id, ctx.Controller, reveal: true)).ToList(),
-                inGraveyard.Count > 0 ? 1 : 0, 1, CardChoicePurpose.ToHand));
+                $"{ctx.Source.Name}: choose a card to put {(s.ToBattlefield ? "onto the battlefield" : "into your hand")}", ctx.Source.Id, options.Select(id => ViewBuilder.Card(State, id, ctx.Controller, reveal: true)).ToList(),
+                inGraveyard.Count > 0 ? 1 : 0, 1, s.ToBattlefield ? CardChoicePurpose.ToBattlefield : CardChoicePurpose.ToHand));
             Require(chosen.Count <= 1 && chosen.All(options.Contains) && (chosen.Count == 1 || inGraveyard.Count == 0), "Choose one of the listed cards.");
             foreach (var id in chosen)
             {
                 Emit(new CardsRevealed(ctx.Controller, new[] { id }));
-                await MoveCardAsync(id, Zone.Hand);
+                if (s.ToBattlefield)
+                {
+                    int extra = s.WithCounters is { } wc ? Math.Max(0, Eval(wc, ctx)) : 0;
+                    await MoveCardAsync(id, Zone.Battlefield, controller: ctx.Controller,
+                        withCounters: extra > 0 ? new List<(CounterKind Kind, int Count)> { (CounterKind.PlusOnePlusOne, extra) } : null);
+                    if (State.GetCard(id).Zone == Zone.Battlefield) ctx.Results.Entered.Add(id);
+                }
+                else await MoveCardAsync(id, Zone.Hand);
                 ctx.Results.Found.Add(id);
             }
         }
@@ -784,7 +791,7 @@ public sealed partial class Game
         if (source.Zone != Zone.Battlefield) return 0;
         bool fromAttack = ability.Trigger is TriggerEvent.Attacks or TriggerEvent.CreatureAttacks or TriggerEvent.YouAttack or TriggerEvent.YouAttackPlayer or TriggerEvent.YouAttackWithMatching
                               or TriggerEvent.CreaturesAttackOpponent or TriggerEvent.PlayerAttacks or TriggerEvent.PlayerAttacksYourOpponent or TriggerEvent.CreaturesAttackMatching or TriggerEvent.EquippedAttacks or TriggerEvent.YourCreaturesAttackPlayer
-                          || (ability.Trigger == TriggerEvent.AttacksOrBlocks && info?.Defender is not null);
+                          || (ability.Trigger is TriggerEvent.AttacksOrBlocks or TriggerEvent.EquippedAttacksOrBlocks && info?.Defender is not null);
         if (!fromAttack) return 0;
         return State.PermanentsControlledBy(source.Controller).Count(c => c.HasTextAbilities && c.Definition.ExtraTriggersFromAttacking
                                                                           && (c.Definition.ExtraTriggersFromAttackingOption is not { } option || c.ChosenOption == option));
@@ -861,6 +868,10 @@ public sealed partial class Game
         QuantityKind.CardTypesAmongSpellsCastThisTurn => new[] { CardType.Artifact, CardType.Creature, CardType.Enchantment, CardType.Instant, CardType.Land, CardType.Planeswalker,
             CardType.Sorcery, CardType.Battle, CardType.Kindred }.Count(t => State.GetPlayer(ctx.Controller).SpellTypesThisTurn.Any(types => (types & t) != 0)),
         QuantityKind.CreaturesDiedThisTurn => State.CreaturesDiedThisTurn,
+        QuantityKind.ColorsAmongYourPermanentsAndSpellsThisTurn => State.PermanentsControlledBy(ctx.Controller).SelectMany(c => c.Colors)
+            .Concat(State.GetPlayer(ctx.Controller).SpellColorsThisTurn.SelectMany(c => c)).Distinct().Count(),
+        QuantityKind.UnattachedForCostManaValue => ctx.Results.UnattachedForCost.Select(u => State.GetCard(u.Card)).Sum(ManaValueOf),
+        QuantityKind.BlockersOfTriggered => ctx.Trigger?.Subject is { } blockedOne ? State.Combat?.FindAttack(blockedOne)?.Blockers.Count ?? 0 : 0,
         QuantityKind.Rolled => ctx.Results.Rolled,
         QuantityKind.OpponentsDealtCombatDamage => State.OpponentsOf(ctx.Controller).Count(o => State.GetPlayer(o).CombatDamageTakenThisTurn > 0),
         QuantityKind.CountersRemovedThisWay => ctx.Results.CountersRemoved,

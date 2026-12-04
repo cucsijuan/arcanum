@@ -229,6 +229,9 @@ public sealed partial record CardDefinition
     /// <summary>"If a source would deal damage to another [filter] you control, prevent all but 1 of that damage."</summary>
     public ObjectFilter? PreventAllButOneToYourOthers { get; init; }
 
+    /// <summary>"If a source would deal damage to you or a [filter] you control, prevent all but 1 of that damage" (itself included).</summary>
+    public ObjectFilter? PreventAllButOneToYouAnd { get; init; }
+
     /// <summary>"If a creature you control would explore, instead it explores, then it explores again."</summary>
     public bool YourCreaturesExploreTwice { get; init; }
 
@@ -349,6 +352,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"You have hexproof." (while this permanent is on the battlefield)</summary>
     public bool GivesControllerHexproof { get; init; }
+
+    /// <summary>"As long as [condition], you … have hexproof": <see cref="GivesControllerHexproof"/> only while this holds.</summary>
+    public Abilities.Condition? GivesControllerHexproofWhile { get; init; }
 
     /// <summary>"Hexproof from [color]": colors (W, U, B, R, G) of opponents' sources that can't target it.</summary>
     public IReadOnlyList<string> HexproofFromColors { get; init; } = Array.Empty<string>();
@@ -499,6 +505,12 @@ public sealed partial record CardDefinition
     public ManaCost? Sneak { get; init; }
 
     /// <summary>
+    /// Web-slinging {cost}: the spell may be cast by paying this cost and returning a tapped creature its caster controls
+    /// to its owner's hand rather than paying its mana cost.
+    /// </summary>
+    public ManaCost? WebSlinging { get; init; }
+
+    /// <summary>
     /// "Creature cards in your graveyard have sneak {3}{B}. You may cast creature spells from your graveyard using their sneak abilities":
     /// the cards of its controller's graveyard given that sneak cost, which (with their own sneak costs) may be cast from there that way only.
     /// </summary>
@@ -642,6 +654,9 @@ public sealed partial record CardDefinition
 
     /// <summary>Escalate (rule 702.120): this cost is paid once for each mode chosen beyond the first.</summary>
     public ManaCost? Escalate { get; init; }
+
+    /// <summary>Entwine (rule 702.42): choosing all modes of the spell adds this cost.</summary>
+    public ManaCost? Entwine { get; init; }
 
     /// <summary>A non-mana escalate cost ("Escalate—Tap an untapped creature you control"), paid once for each mode beyond the first.</summary>
     public Abilities.ExtraCost? EscalateExtra { get; init; }
@@ -809,6 +824,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"This creature attacks each combat if able."</summary>
     public bool AttacksEachCombat { get; init; }
+
+    /// <summary>"Attacks an opponent with the most life among your opponents each combat if able unless you control a creature named [this]" ("" for no exception).</summary>
+    public string? AttacksMostLifeOpponentUnlessYouControl { get; init; }
 
     /// <summary>"This creature doesn't untap during your untap step."</summary>
     public bool DoesntUntap { get; init; }
@@ -980,6 +998,24 @@ public sealed partial record CardDefinition
     /// <summary>"If damage would be dealt to another creature you control, prevent that damage. Put a +1/+1 counter on that creature for each 1 damage prevented this way."</summary>
     public bool PreventsDamageToYourOtherCreaturesForCounters { get; init; }
 
+    /// <summary>"If equipped creature would be dealt damage, prevent that damage and put that many +1/+1 counters on it."</summary>
+    public bool PreventsDamageToEquippedForCounters { get; init; }
+
+    /// <summary>"Double all damage equipped creature would deal."</summary>
+    public bool DoublesEquippedDamage { get; init; }
+
+    /// <summary>"Double all damage [this creature] would deal."</summary>
+    public bool DoublesOwnDamage { get; init; }
+
+    /// <summary>"If a source would deal damage to you, prevent that damage and put a [kind] counter on this."</summary>
+    public Abilities.CounterKind? PreventDamageToYouAddCounter { get; init; }
+
+    /// <summary>
+    /// "You control your opponents while they're searching their libraries. While an opponent is searching their library, they exile each
+    /// card they find. You may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color."
+    /// </summary>
+    public bool ControlsOpponentsSearches { get; init; }
+
     /// <summary>"Double all damage that creatures you control with counters on them would deal."</summary>
     public bool DoublesDamageOfYourCreaturesWithCounters { get; init; }
 
@@ -1114,8 +1150,17 @@ public sealed partial record CardDefinition
     /// <summary>Entering as a copy: "it enters with additional counters on it equal to the same number and kinds of counters the copied permanent has on it".</summary>
     public bool EntersAsCopyWithItsCounters { get; init; }
 
+    /// <summary>Entering as a copy: "except it enters with an additional +1/+1 counter on it if it's a creature, … an additional loyalty counter on it if it's a planeswalker".</summary>
+    public bool EntersAsCopyExtraCounter { get; init; }
+
     /// <summary>The kind of counter <see cref="PlusOneCountersPlusOneOn"/> adds one more of (+1/+1 by default; "charge counters").</summary>
     public Abilities.CounterKind? CountersPlusOneKind { get; init; }
+
+    /// <summary>
+    /// With <see cref="PlusOneCountersPlusOneOn"/>: "if you would put one or more counters on a permanent you control, put that many plus
+    /// one of each of those kinds of counters on that permanent instead": every kind, only counters this permanent's controller puts.
+    /// </summary>
+    public bool CountersPlusOneAnyKind { get; init; }
 
     /// <summary>Only while this option was chosen as it entered ("• Mardu — If a creature attacking causes …").</summary>
     public string? ExtraTriggersFromAttackingOption { get; init; }
@@ -1189,6 +1234,9 @@ public sealed partial record CardDefinition
 
     /// <summary>Ward paid with a non-mana cost ("Ward—Sacrifice a legendary artifact or legendary creature").</summary>
     public ExtraCost? WardCost { get; init; }
+
+    /// <summary>"Ward—[cost] or pay {2}": mana that may be paid instead of <see cref="WardCost"/>.</summary>
+    public ManaCost? WardCostOrMana { get; init; }
 
     /// <summary>"This creature can't be blocked except by N or more creatures."</summary>
     public int MinimumBlockers { get; init; }
@@ -1296,6 +1344,12 @@ public sealed partial record CardDefinition
 
     /// <summary>Its restricted mana (<see cref="ManaOnlyFor"/>) may also pay for abilities of matching sources.</summary>
     public bool ManaOnlyForAbilitiesToo { get; init; }
+
+    /// <summary>
+    /// Its restricted mana (<see cref="ManaOnlyFor"/>) may also pay for any activated ability ("this mana can't be spent to cast a
+    /// nonartifact spell": artifact spells and every ability).
+    /// </summary>
+    public bool ManaOnlyForAnyAbility { get; init; }
 
     /// <summary>The mana of its <see cref="TapForMana"/> ability may be spent only on costs that contain {X}.</summary>
     public bool ManaOnlyForXCosts { get; init; }
@@ -1444,6 +1498,15 @@ public sealed partial record CardDefinition
 
     /// <summary>"If a creature you control would explore, instead you scry 1, then that creature explores."</summary>
     public bool ScryBeforeExplore { get; init; }
+
+    /// <summary>"If a creature you control would connive, instead you draw a card, then that creature connives."</summary>
+    public bool DrawBeforeConnive { get; init; }
+
+    /// <summary>"Each power-up ability of permanents you control can be activated an additional time."</summary>
+    public bool PowerUpExtraActivation { get; init; }
+
+    /// <summary>"You may pay {0} rather than pay the power-up cost of the first power-up ability you activate during each of your turns."</summary>
+    public bool FreeFirstPowerUp { get; init; }
 
     /// <summary>"If one or more creature tokens would be created under your control, three times that many of those tokens are created instead."</summary>
     public bool TriplesYourCreatureTokens { get; init; }

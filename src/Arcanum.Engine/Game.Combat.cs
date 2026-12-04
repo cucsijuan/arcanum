@@ -123,6 +123,16 @@ public sealed partial class Game
         {
             var card = State.GetCard(id);
             if ((card.Definition.AttacksEachCombat && card.HasTextAbilities) || card.Has(Keyword.AttacksEachCombat)) requirements.Add(new AttackRequirement(id, AttackRequirementKind.Attacks));
+            // "Attacks an opponent with the most life among your opponents each combat if able unless you control a creature named …":
+            // attacking any of the tied opponents obeys it.
+            if (card.HasTextAbilities && card.Definition.AttacksMostLifeOpponentUnlessYouControl is { } unlessNamed
+                && !(unlessNamed != "" && State.PermanentsControlledBy(card.Controller).Any(c => c.IsCreature && c.Name == unlessNamed))
+                && defenders.Where(d => State.OpponentsOf(card.Controller).Contains(d)).ToList() is { Count: > 0 } opponents)
+            {
+                int most = opponents.Max(d => State.GetPlayer(d).Life);
+                foreach (var richest in opponents.Where(d => State.GetPlayer(d).Life == most))
+                    requirements.Add(new AttackRequirement(id, AttackRequirementKind.AttacksPlayer, richest));
+            }
             // "Each of those creatures attacks that combat if able."
             if (State.NextCombatRules.Any(r => r.Card == id && r.Version == card.Version && r.Turn == State.TurnNumber)) requirements.Add(new AttackRequirement(id, AttackRequirementKind.Attacks));
             // Each goad: "attacks each combat if able and attacks a player other than [the goader] if able" (701.15b-c).
@@ -147,7 +157,7 @@ public sealed partial class Game
         {
             Planeswalkers = defenders.SelectMany(d => State.PermanentsControlledBy(d).Where(p => p.Is(CardType.Planeswalker) && CanBeAttacked(p)
                     && !State.PlaneswalkerAttackBans.Any(b => b.Attacker == active && b.Protected == d && b.Turn == State.TurnNumber && (b.Subtype == "" || p.HasSubtype(b.Subtype)))
-                    && !State.CantAttackUntilProtectedsTurn.Contains((active, d)))
+                    && !State.CantAttackUntilProtectedsTurn.Contains((active, d)) && !CantAttackThisTurnByNextTurnBan(active, d))
                 .Select(p => new AttackablePlaneswalker(p.Id, d))).ToList(),
             Forbidden = possible.SelectMany(id => defenders
                     .Where(d => AttackForbidden(State.GetCard(id), d) || AttackForbiddenWithPlaneswalkers(State.GetCard(id), d))
@@ -303,7 +313,8 @@ public sealed partial class Game
         State.GetPlayer(card.Controller) is { RingBearer: { } bearer } p && bearer.Card == card.Id && bearer.Version == card.Version && p.RingLevel >= level;
 
     /// <summary>The combat damage a creature assigns: its power, or its toughness when it says so (rule 510.1c).</summary>
-    private static int CombatDamageOf(Card creature) => creature.Has(Keyword.AssignsDamageByToughness) ? creature.Toughness
+    private int CombatDamageOf(Card creature) => creature.Has(Keyword.AssignsDamageByToughness)
+        || (creature.Toughness > creature.Power && State.GetPlayer(creature.Controller).ToughnessAboveAssignsTurn == State.TurnNumber) ? creature.Toughness
         : creature.Power < 0 && creature.Has(Keyword.AssignsNegativePowerAsPositive) ? -creature.Power : creature.Power;
 
     /// <summary>Fewest creatures that can block it: two with menace, or more ("except by three or more creatures").</summary>

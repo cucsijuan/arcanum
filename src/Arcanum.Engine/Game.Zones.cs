@@ -257,6 +257,14 @@ public sealed partial class Game
     {
         var card = State.GetCard(id);
         if (card.CeasedToExist) return; // a token that left the battlefield stays where it is (rule 111.8)
+        // "While an opponent is searching their library, they exile each card they find": playable by the controlling opponent.
+        if (_searchControl is { } searching && card.Zone == Zone.Library && card.Owner == searching.Searcher && to != Zone.Library && to != Zone.Exile)
+        {
+            await MoveCardAsync(id, Zone.Exile);
+            if (card.Zone == Zone.Exile)
+                State.PlayableFromExile.Add(new PlayableFromExile(id, card.Version, searching.Agent, int.MaxValue) { AnyManaType = true, AnyColorOnly = true, MadeOnTurn = State.TurnNumber });
+            return;
+        }
         transformed &= to == Zone.Battlefield && card.Zone != Zone.Battlefield && card.IsDoubleFaced;
         // A modal double-faced card put onto the battlefield other than as a resolving spell enters with its front face up, and
         // stays where it is when that face isn't a permanent card (rule 712.14b).
@@ -527,6 +535,18 @@ public sealed partial class Game
         // "If you do, it enters with additional counters on it equal to the same number and kinds of counters the copied permanent has on it."
         if (entering.EntersAsCopyWithItsCounters && original.Zone == Zone.Battlefield)
             _pendingCopyCounterKinds[(card.Id, card.Version)] = original.Counters.Where(kv => kv.Value > 0).Select(kv => (kv.Key, kv.Value)).ToList();
+        // "Except it enters with an additional +1/+1 counter on it if it's a creature, … an additional loyalty counter … if it's a planeswalker."
+        if (entering.EntersAsCopyExtraCounter)
+        {
+            var extra = new List<(Abilities.CounterKind, int)>();
+            if (values.Types.HasFlag(Cards.CardType.Creature)) extra.Add((Abilities.CounterKind.PlusOnePlusOne, 1));
+            if (values.Types.HasFlag(Cards.CardType.Planeswalker)) extra.Add((Abilities.CounterKind.Loyalty, 1));
+            if (extra.Count > 0)
+            {
+                if (_pendingCopyCounterKinds.TryGetValue((card.Id, card.Version), out var already)) already.AddRange(extra);
+                else _pendingCopyCounterKinds[(card.Id, card.Version)] = extra;
+            }
+        }
         // "When you do, exile that card": triggers once it has entered as the copy.
         if (entering.EntersAsCopyExileOriginal) _pendingCopyOrigins[(card.Id, card.Version)] = (original.Id, original.Version);
         return entering.EntersAsCopyWithHaste ? values with { Keywords = values.Keywords.Append("Haste").Distinct().ToList() } : values;
@@ -826,6 +846,18 @@ public sealed partial class Game
         // "Shuffle it into its owner's library": that library is shuffled even if the card went elsewhere instead.
         if (plan.Shuffle) Shuffle(owner);
 
+        // "… becomes a copy of … until this leaves the battlefield" ends now.
+        if (from == Zone.Battlefield)
+        {
+            var copies = State.Battlefield.Select(State.GetCard).Where(c => c.CopyEndsWhenLeaves == (id, leavingVersion)).ToList();
+            foreach (var copy in copies)
+            {
+                copy.CopiedDefinition = copy.CopiedBeforeEndOfTurn;
+                copy.CopiedBeforeEndOfTurn = null;
+                copy.CopyEndsWhenLeaves = null;
+            }
+            if (copies.Count > 0) RecomputeContinuousEffects();
+        }
         // Cards exiled "until this leaves the battlefield" come back (rule 610.3).
         var returning = new List<CardId>();
         if (from == Zone.Battlefield)
@@ -899,6 +931,14 @@ public sealed partial class Game
             && ((!firstInDrawStep && (c.Replaces & Cards.Replacements.DrawTwoExceptFirstInDrawStep) != 0)
                 || (player.Hand.Count == 0 && (c.Replaces & Cards.Replacements.DrawTwoWithEmptyHand) != 0)
                 || (c.HasTextAbilities && c.Definition.DrawTwoInstead && (c.Definition.DrawTwoInsteadWhile is not { } drawWhile || Holds(drawWhile, playerId, c))))).ToList();
+        // "The first time you would draw a card each turn except the first card you draw during each of your draw steps": only that draw.
+        var quadruplers = new List<Card>();
+        if (!firstInDrawStep && depth <= 8)
+            foreach (var reed in State.PermanentsControlledBy(playerId).Where(c => c.HasTextAbilities && c.Definition.FirstDrawEachTurnFourInstead && c.FirstDrawSeenTurn != State.TurnNumber).ToList())
+            {
+                reed.FirstDrawSeenTurn = State.TurnNumber;
+                if (!applied.Contains(reed.Id)) quadruplers.Add(reed);
+            }
         var thief = firstInDrawStep || depth > 8 ? null
             : State.Battlefield.Select(State.GetCard).FirstOrDefault(c => c.Controller != playerId && !applied.Contains(c.Id)
                 && (c.Replaces & Cards.Replacements.StealsOpponentsExtraDraws) != 0);
@@ -911,6 +951,7 @@ public sealed partial class Game
         if (skipper is not null) options.Add((skipper, $"{skipper.Name}: skip this draw"));
         if (thief is not null) options.Add((thief, $"{thief.Name}: skip this draw ({State.GetPlayer(thief.Controller).Name} draws instead)"));
         options.AddRange(doublers.Select(d => (d, $"{d.Name}: draw two cards instead")));
+        options.AddRange(quadruplers.Select(d => (d, $"{d.Name}: draw four cards instead")));
         // "You may instead choose land or nonland and reveal cards until you reveal a card of the chosen kind" (optional).
         var revealers = depth > 8 ? new List<Card>() : State.PermanentsControlledBy(playerId)
             .Where(c => !applied.Contains(c.Id) && c.HasTextAbilities && c.Definition.DrawRevealKindInstead).ToList();
@@ -958,7 +999,7 @@ public sealed partial class Game
                 await DrawOneAsync(thief.Controller, depth + 1, nowApplied);
             }
             else
-                for (int n = 0; n < 2; n++) await DrawOneAsync(playerId, depth + 1, nowApplied);
+                for (int n = 0, draws = quadruplers.Contains(chosen) ? 4 : 2; n < draws; n++) await DrawOneAsync(playerId, depth + 1, nowApplied);
             return;
         }
         {

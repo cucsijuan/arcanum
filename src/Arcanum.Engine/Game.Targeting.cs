@@ -94,7 +94,7 @@ public sealed partial class Game
 
         if (spec.Optional) yield return Target.None;
 
-        if (spec.Kind is TargetKind.Any or TargetKind.Player or TargetKind.PlayerOrPlaneswalker)
+        if (spec.Kind is TargetKind.Any or TargetKind.Player or TargetKind.PlayerOrPlaneswalker or TargetKind.PermanentOrPlayer)
             foreach (var p in State.LivingPlayers.Where(p => ControllerOk(p.Id) && !(spec.NotTriggeredPlayer && p.Id == _triggeredPlayer) && (!spec.ActivePlayerOnly || p.Id == State.ActivePlayer)))
                 if (!PlayerHasHexproof(p.Id, controller) && !PlayerProtectedFromSource(p.Id, sourceCard)
                     && !(p.Id != controller && p.HexproofFromColorsThisTurn.Turn == State.TurnNumber && State.GetPlayer(controller).IgnoresHexproofTurn != State.TurnNumber
@@ -135,7 +135,9 @@ public sealed partial class Game
                 }
                 yield break;
             case TargetKind.Ability:
-                foreach (var item in State.Stack.OfType<AbilityOnStack>().Where(s => ControllerOk(s.Controller) && (!spec.TriggeredAbilitiesOnly || s.Ability is TriggeredAbility)))
+                // "Target activated or triggered ability you control from a creature source": the filter is about the source.
+                foreach (var item in State.Stack.OfType<AbilityOnStack>().Where(s => ControllerOk(s.Controller) && (!spec.TriggeredAbilitiesOnly || s.Ability is TriggeredAbility)
+                             && (spec.Filter is null || FilterOk(State.GetCard(s.SourceCard)))))
                     yield return Target.OfStack(item.Id);
                 yield break;
             case TargetKind.Player:
@@ -222,7 +224,8 @@ public sealed partial class Game
         || PlayerProtectedFrom(player, targetingPlayer)
         || (player != targetingPlayer && State.GetPlayer(targetingPlayer).IgnoresHexproofTurn != State.TurnNumber
             && (State.GetPlayer(player).HexproofTurn == State.TurnNumber
-                || State.PermanentsControlledBy(player).Any(c => c.Definition.GivesControllerHexproof && c.HasTextAbilities)));
+                || State.PermanentsControlledBy(player).Any(c => c.Definition.GivesControllerHexproof && c.HasTextAbilities
+                    && (c.Definition.GivesControllerHexproofWhile is not { } hexWhile || Holds(hexWhile, c.Controller, c)))));
 
     /// <summary>"Hexproof from [color]": opponents' sources of that color can't target it.</summary>
     private static bool HexproofFrom(Card card, Card source) =>
@@ -245,7 +248,7 @@ public sealed partial class Game
     private static bool MatchesKind(Card card, TargetKind kind) => kind switch
     {
         TargetKind.Any or TargetKind.Creature => card.IsCreature || (kind == TargetKind.Any && card.Is(CardType.Planeswalker)),
-        TargetKind.Permanent or TargetKind.SpellOrPermanent or TargetKind.SpellPermanentOrGraveyardCard => true,
+        TargetKind.Permanent or TargetKind.SpellOrPermanent or TargetKind.SpellPermanentOrGraveyardCard or TargetKind.PermanentOrPlayer => true,
         TargetKind.SpellOrCreature or TargetKind.CreatureOrGraveyardCreatureCard => card.IsCreature,
         TargetKind.Artifact => card.Is(CardType.Artifact),
         TargetKind.Enchantment => card.Is(CardType.Enchantment),
@@ -291,11 +294,21 @@ public sealed partial class Game
         var request = new TargetRequest(source, text, ability.Targets, legal, canCancel)
         {
             MaxCount = max,
-            Allowed = ability.TargetRule == TargetRule.None && ability.TargetsTotalPowerAtMost is null && ability.Targets.All(t => t.AttachedToTarget is null && t.OwnedByTarget is null && t.ModeRule == TargetRule.None)
+            Allowed = ability.TargetRule == TargetRule.None && ability.TargetsTotalPowerAtMost is null && ability.TargetsTotalManaValueAtMost is null && !ability.TargetsTotalManaValueAtMostTriggerAmount
+                      && ability.Targets.All(t => t.AttachedToTarget is null && t.OwnedByTarget is null && t.ControlledByPlayerTarget is null && t.ModeRule == TargetRule.None)
                 ? (alsoAllowed is null ? null : (_, candidate, before) => alsoAllowed(candidate, before))
                 : (index, candidate, before) => TargetAllowed(ability, index, candidate, before) && (alsoAllowed?.Invoke(candidate, before) ?? true),
         };
 
+        // "Target … chosen at random": the target is picked at random among the legal ones; nobody chooses.
+        if (ability.Targets.Count == 1 && ability.Targets[0].ChosenAtRandom && exactCount is null)
+        {
+            var randomPool = legal[0].Where(t => !t.IsNone).ToList();
+            if (randomPool.Count == 0) return Array.Empty<ChosenTarget>();
+            var randomPick = randomPool[Rng.Next(randomPool.Count)];
+            Emit(new ChoiceMade(source, "target chosen at random"));
+            return new[] { new ChosenTarget(randomPick, VersionOf(randomPick)) };
+        }
         // "Of that player's choice": another player picks among the targets legal for the ability's controller.
         var picker = chooser ?? player;
         var chosen = await ControllerOf(picker).ChooseTargetsAsync(ViewFor(picker), request);
@@ -325,6 +338,9 @@ public sealed partial class Game
         }
         if (spec.OwnedByTarget is { } ownerIndex
             && (ownerIndex >= before.Count || before[ownerIndex].Player is not { } owner || candidate.Card is not { } owned || State.GetCard(owned).Owner != owner)) return false;
+        if (spec.ControlledByPlayerTarget is { } controllerIndex
+            && (controllerIndex >= before.Count || before[controllerIndex].Player is not { } targetedController || candidate.Card is not { } controlled
+                || State.GetCard(controlled).Controller != targetedController)) return false;
         var earlier = before.Where(t => !t.IsNone).ToList();
         if (ability.TargetsTotalPowerAtMost is { } powerMax && candidate.Card is { } powered
             && earlier.Where(t => t.Card is not null).Sum(t => State.GetCard(t.Card!.Value).Power) + State.GetCard(powered).Power > powerMax)
@@ -370,6 +386,14 @@ public sealed partial class Game
         if (item is SpellOnStack pushed) _spellsOnStack[(pushed.Card, State.GetCard(pushed.Card).Version)] = pushed;
         QueueBecameTarget(item, item.Targets.Select(t => t.Target.Card).OfType<CardId>());
         QueueCrime(item);
+        // "Whenever a player or permanent becomes the target of an ability you control" (each target is one event; once-per-turn limits apply).
+        if (item is AbilityOnStack)
+            foreach (var aimed in item.Targets.Where(t => t.Target.Player is not null || (t.Target.Card is { } tc && State.GetCard(tc).Zone == Zone.Battlefield))
+                         .Select(t => t.Target).Distinct().ToList())
+                foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == item.Controller).ToList())
+                    foreach (var watching in abilities.Where(a => a.Trigger == TriggerEvent.YourAbilityTargets))
+                        AddPending(observer.Id, watching, observer.Controller, aimed.Card is { } ac
+                            ? new TriggerInfo(ac, State.GetCard(ac).Version, item.Controller) : new TriggerInfo(Player: aimed.Player));
         if (item is SpellOnStack)
             foreach (var aimed in item.Targets.Select(t => t.Target.Card).Where(c => c is not null).Distinct().Select(c => State.GetCard(c!.Value)).Where(c => c.Zone == Zone.Battlefield).ToList())
             {
@@ -399,6 +423,7 @@ public sealed partial class Game
             wards.AddRange(warded.GrantedWardLives.Select(l => (ManaCost.Zero, l)));
             var wardCosts = wards.Select(w => (w.Mana, w.Life, Extra: (ExtraCost?)null)).ToList();
             if (warded.HasTextAbilities && warded.Definition.WardCost is { } wardCost) wardCosts.Add((ManaCost.Zero, 0, wardCost));
+            var wardOrMana = warded.HasTextAbilities ? warded.Definition.WardCostOrMana : null;
             // "Ward—Pay life equal to [its] power": the life is worked out as the ward ability resolves.
             if (warded.HasTextAbilities && warded.Definition.WardLifeFromPower) wardCosts.Add((ManaCost.Zero, -1, null));
             // "Ward abilities of those creatures don't trigger": a creature of an opponent of a player with that rule.
@@ -408,9 +433,9 @@ public sealed partial class Game
                 var ward = new TriggeredAbility
                 {
                     Trigger = TriggerEvent.EntersBattlefield,
-                    Effects = new Effect[] { new CounterUnlessPays(item.Id, mana, Math.Max(0, life)) { Extra = extra, LifeFromPowerOf = life < 0 ? warded.Id : null } },
+                    Effects = new Effect[] { new CounterUnlessPays(item.Id, mana, Math.Max(0, life)) { Extra = extra, LifeFromPowerOf = life < 0 ? warded.Id : null, OrMana = extra is not null ? wardOrMana : null } },
                     Text = life < 0 ? $"Ward — counter it unless its controller pays life equal to {warded.Name}'s power."
-                        : $"Ward — counter it unless its controller pays {(extra is not null ? DescribeCost(extra).ToLowerInvariant() : DescribeWard(mana, life))}.",
+                        : $"Ward — counter it unless its controller pays {(extra is not null ? DescribeCost(extra).ToLowerInvariant() + (wardOrMana is not null ? $" or pays {wardOrMana}" : "") : DescribeWard(mana, life))}.",
                 };
                 for (int copies = 1 + ExtraTriggersFor(warded); copies > 0; copies--) _pendingTriggers.Add(new PendingTrigger(warded.Id, ward, warded.Controller));
             }
@@ -487,15 +512,15 @@ public sealed partial class Game
     /// For a modal ability, asks which modes to use and returns the ability narrowed to them (their targets in
     /// order, each mode's effects reading its own targets). Non-modal abilities come back unchanged; null if cancelled.
     /// </summary>
-    private async Task<T?> ChooseModesAsync<T>(PlayerId player, T ability, CardId source, bool canCancel) where T : AbilityDefinition
+    private async Task<T?> ChooseModesAsync<T>(PlayerId player, T ability, CardId source, bool canCancel, TriggerInfo? info = null) where T : AbilityDefinition
     {
-        var chosen = await ChooseModesCoreAsync(player, ability, source, canCancel);
+        var chosen = await ChooseModesCoreAsync(player, ability, source, canCancel, info);
         // "You face a dilemma as you choose one or more modes for a spell or ability" (not modes chosen at random).
         if (ability.Modes is not null && !ability.RandomMode && chosen is not null) FaceDilemma(player);
         return chosen;
     }
 
-    private async Task<T?> ChooseModesCoreAsync<T>(PlayerId player, T ability, CardId source, bool canCancel) where T : AbilityDefinition
+    private async Task<T?> ChooseModesCoreAsync<T>(PlayerId player, T ability, CardId source, bool canCancel, TriggerInfo? info = null) where T : AbilityDefinition
     {
         if (ability.Modes is not { } modes) return ability;
         var sourceCard = State.GetCard(source);
@@ -507,7 +532,7 @@ public sealed partial class Game
         if (ability.ExtraModeIf is { } extraMode && Holds(extraMode, player, sourceCard)) ability = ability with { ModeCount = ability.ModeCount + 1, UpToModes = true, ExtraModeIf = null };
         if (ability.ModeCountFrom is { } modeCount)
         {
-            int x = Math.Min(modes.Count, Math.Max(0, Eval(modeCount, new EffectContext(player, sourceCard, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))));
+            int x = Math.Min(modes.Count, Math.Max(0, Eval(modeCount, new EffectContext(player, sourceCard, Array.Empty<ChosenTarget>(), Array.Empty<bool>()) { Trigger = info })));
             if (x == 0) return ability with { Modes = Array.Empty<Mode>(), Targets = Array.Empty<TargetSpec>(), Effects = Array.Empty<Effect>(), ModeCountFrom = null };
             ability = ability with { ModeCount = x, UpToModes = true, ModeCountFrom = null };
         }
@@ -526,6 +551,7 @@ public sealed partial class Game
             || !await ControllerOf(player).ChooseYesNoAsync(ViewFor(player), new YesNoRequest($"{sourceCard.Name}: choose {ability.ModeCount} modes?", source))))
             return null;
         IReadOnlyList<int> chosen;
+        if (ability.RandomMode && ability.RandomModeUnless is { } chooseInstead && Holds(chooseInstead, player, sourceCard)) ability = ability with { RandomMode = false, RandomModeUnless = null };
         if (ability.RandomMode)
         {
             int random = possible[Rng.Next(possible.Count)];

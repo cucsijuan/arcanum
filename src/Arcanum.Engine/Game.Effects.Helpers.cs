@@ -384,8 +384,20 @@ public sealed partial class Game
     private List<CardId> _searchWithExiled = new();
 
     /// <summary>A player searched their own library (rule 701.23): "whenever an opponent searches their library" triggers.</summary>
+    /// <summary>
+    /// A player searching their library while an opponent controls a permanent that controls opponents' searches: that opponent makes
+    /// the searcher's decisions, and each card found is exiled instead, playable by that opponent. Ends with the effect that searched.
+    /// </summary>
+    private (PlayerId Searcher, PlayerId Agent)? _searchControl;
+
     private void SearchedOwnLibrary(PlayerId searcher)
     {
+        if (_searchControl is null && State.ApnapOrder().Where(p => State.OpponentsOf(searcher).Contains(p))
+                .SelectMany(p => State.PermanentsControlledBy(p)).FirstOrDefault(c => c.HasTextAbilities && c.Definition.ControlsOpponentsSearches) is { } agentCard)
+        {
+            _searchControl = (searcher, agentCard.Controller);
+            Emit(new ChoiceMade(agentCard.Id, $"{State.GetPlayer(agentCard.Controller).Name} controls {State.GetPlayer(searcher).Name} while searching"));
+        }
         State.GetPlayer(searcher).SearchedLibraryTurn = State.TurnNumber;
         foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller != searcher && State.OpponentsOf(o.Card.Controller).Contains(searcher)))
             foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.OpponentSearchesLibrary))
@@ -599,7 +611,8 @@ public sealed partial class Game
     }
 
     private static string DescribeCost(ExtraCost cost) =>
-        cost.Bargain ? "Bargain (sacrifice an artifact, enchantment, or token)"
+        cost.GetPoison > 0 ? $"Get {cost.GetPoison} poison counter{(cost.GetPoison > 1 ? "s" : "")}"
+        : cost.Bargain ? "Bargain (sacrifice an artifact, enchantment, or token)"
         : cost.Teamwork ? $"Teamwork {cost.CrewPower} (tap creatures you control with total power {cost.CrewPower} or more)"
         : cost.Discard > 0 ? $"Discard {cost.Discard} card{(cost.Discard > 1 ? "s" : "")}{(cost.DiscardAtRandom ? " at random" : "")}"
         : cost.Sacrifice is { } s ? $"Sacrifice {(cost.SacrificeCount > 1 ? cost.SacrificeCount.ToString() : "a")} {(s.Subtype is { } st ? st : s.Token == true ? "token" : s.Types == CardType.Creature ? "creature" : "permanent")}{(cost.SacrificeCount > 1 ? "s" : "")}"
@@ -724,7 +737,9 @@ public sealed partial class Game
                 await MoveCardAsync(id, Zone.Battlefield, controller: who, tapped: true);
                 continue;
             }
-            await MoveCardAsync(id, look.TakeTo, controller: who, tapped: look.Tapped || look.Attacking);
+            bool enterTransformed = look.MayTransform && look.TakeTo == Zone.Battlefield && State.GetCard(id) is { PrintedDefinition: { BackFace: not null, IsModalDoubleFaced: false } } twoFaced
+                && await ControllerOf(who).ChooseYesNoAsync(ViewFor(who), new YesNoRequest($"Transform {twoFaced.Name} as it enters?", source.Id));
+            await MoveCardAsync(id, look.TakeTo, controller: who, tapped: look.Tapped || look.Attacking, transformed: enterTransformed);
             // "Tapped and attacking": its controller chooses which player it attacks (rule 508.4).
             if (look.Attacking && look.TakeTo == Zone.Battlefield && State.GetCard(id) is { Zone: Zone.Battlefield, IsCreature: true } entered && State.Combat is { } lookCombat)
                 lookCombat.Attacks.Add(await AttackFor(entered, new EffectContext(who, source, Array.Empty<ChosenTarget>(), Array.Empty<bool>())));

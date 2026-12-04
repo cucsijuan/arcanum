@@ -12,6 +12,12 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>"Discard a card at random": the cards are picked at random, not chosen.</summary>
     public bool DiscardAtRandom { get; init; }
 
+    /// <summary>"Exile any number of black cards from your graveyard with fifteen or more black mana symbols among their mana costs" (with <see cref="ExileFromGraveyardFilter"/>).</summary>
+    public int ExileBlackSymbols { get; init; }
+
+    /// <summary>"Ward—Get five poison counters": the payer gets this many poison counters (always payable).</summary>
+    public int GetPoison { get; init; }
+
     /// <summary>"Sacrifice half the [filter] you control, rounded up": <see cref="SacrificeCount"/> is worked out when the cost is paid.</summary>
     public bool SacrificeHalfRoundedUp { get; init; }
 

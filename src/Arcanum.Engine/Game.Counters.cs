@@ -218,7 +218,8 @@ public sealed partial class Game
         // The same on other kinds of permanents ("another creature you control", "a permanent you control", "an artifact or creature you control").
         // "If one or more charge counters would be put on an artifact you control, that many plus one … instead": another kind of counter.
         + State.PermanentsControlledBy(card.Controller).Count(c => c.HasTextAbilities && c.Definition.PlusOneCountersPlusOneOn is { } on
-            && kind == (c.Definition.CountersPlusOneKind ?? CounterKind.PlusOnePlusOne) && Matches(on, card, card.Controller, c, c.Controller));
+            && (c.Definition.CountersPlusOneAnyKind ? (placedBy ?? card.Controller) == c.Controller : kind == (c.Definition.CountersPlusOneKind ?? CounterKind.PlusOnePlusOne))
+            && Matches(on, card, card.Controller, c, c.Controller));
 
     /// <summary>Counters waiting for their controller to order the replacement effects that modify them.</summary>
     private readonly List<(CardId Card, int Version, CounterKind Kind, int Count, PlayerId? PlacedBy)> _pendingCounters = new();

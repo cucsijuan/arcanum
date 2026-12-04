@@ -24,6 +24,9 @@ public sealed record DamageBonus(ObjectFilter Sources, int Amount)
 
     /// <summary>"Plus an amount of damage equal to the number of [kind] counters on this permanent" instead of <see cref="Amount"/>.</summary>
     public CounterKind? AmountCounters { get; init; }
+
+    /// <summary>"Plus X, where X is [this permanent's power]": worked out as the damage is dealt.</summary>
+    public Quantity? AmountFrom { get; init; }
 }
 
 /// <summary>
@@ -51,6 +54,9 @@ public sealed partial record CardDefinition
     /// reveal a card of the chosen kind. Put that card into your hand and the rest on the bottom of your library in a random order."
     /// </summary>
     public bool DrawRevealKindInstead { get; init; }
+
+    /// <summary>"The first time you would draw a card each turn except the first card you draw during each of your draw steps, you draw four cards instead."</summary>
+    public bool FirstDrawEachTurnFourInstead { get; init; }
 
     /// <summary>The condition <see cref="DrawTwoInstead"/> applies under (null: always), e.g. "Max speed — …".</summary>
     public Condition? DrawTwoInsteadWhile { get; init; }

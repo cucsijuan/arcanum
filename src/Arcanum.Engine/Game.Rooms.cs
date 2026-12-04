@@ -103,7 +103,9 @@ public sealed partial class Game
     /// A card's miracle cost: printed, or "each enchantment card in your hand has miracle; its miracle cost is equal to its mana cost reduced by {4}".
     /// </summary>
     private Mana.ManaCost? MiracleCost(Card card) =>
-        card.Definition.Miracle
+        // "Nonland cards in your hand have miracle {0}": of the card's miracle abilities, {0} is never worse.
+        card.Zone == Zone.Hand && !card.Is(Cards.CardType.Land) && HasRule(card.Owner, Cards.ExtraRules.HandNonlandsHaveMiracleZero) ? Mana.ManaCost.Zero
+        : card.Definition.Miracle
         ?? (card.Zone == Zone.Hand && card.Is(Cards.CardType.Enchantment) && HasRule(card.Owner, Cards.ExtraRules.HandEnchantmentsHaveMiracle)
             ? card.Definition.ManaCost.WithX(0).MinusGeneric(4)
             : card.Zone == Zone.Hand && (card.Is(Cards.CardType.Instant) || card.Is(Cards.CardType.Sorcery)) && HasRule(card.Owner, Cards.ExtraRules.HandInstantsAndSorceriesHaveMiracleTwo)

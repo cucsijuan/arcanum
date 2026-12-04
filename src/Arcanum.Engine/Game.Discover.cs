@@ -35,9 +35,9 @@ public sealed partial class Game
             ctx.Results.Discovered = (found, card.ManaValue);
             bool castable = card.ManaValue <= n && HasLegalTargets(CastingTargets(card.Definition), ctx.Controller, found);
             if (castable && await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller),
-                    new YesNoRequest($"Cast {card.Name} without paying its mana cost? (No: put it into your hand)", found)))
+                    new YesNoRequest(discover.NotCastStaysExiled ? $"Cast {card.Name} without paying its mana cost?" : $"Cast {card.Name} without paying its mana cost? (No: put it into your hand)", found)))
                 await CastNowWithoutPayingAsync(player, found);
-            else if (card.Zone == Zone.Exile)
+            else if (card.Zone == Zone.Exile && !discover.NotCastStaysExiled)
                 await MoveCardAsync(found, Zone.Hand);
         }
         if (discover.RestStaysExiled) return;

@@ -978,7 +978,7 @@ public sealed partial class BotController : IPlayerController
     private List<Target> LegalHarmTargets(GameView view, TargetSpec spec)
     {
         var targets = new List<Target>();
-        if (spec.Kind is TargetKind.Any or TargetKind.Player or TargetKind.PlayerOrPlaneswalker)
+        if (spec.Kind is TargetKind.Any or TargetKind.Player or TargetKind.PlayerOrPlaneswalker or TargetKind.PermanentOrPlayer)
             targets.AddRange(view.Players.Where(p => p.Id != _me && !p.HasLost).Select(p => Target.Of(p.Id)));
         if (spec.Kind != TargetKind.Player)
             targets.AddRange(view.Battlefield.Where(c => c.Controller != _me && !Has(c, "Hexproof") && !Has(c, "Shroud") && Matches(c, spec.Kind)).Select(c => Target.Of(c.Id)));
@@ -993,7 +993,7 @@ public sealed partial class BotController : IPlayerController
         TargetKind.Artifact => (c.Types & CardType.Artifact) != 0,
         TargetKind.Enchantment => (c.Types & CardType.Enchantment) != 0,
         TargetKind.Land => (c.Types & CardType.Land) != 0,
-        TargetKind.Permanent => true,
+        TargetKind.Permanent or TargetKind.PermanentOrPlayer => true,
         _ => false,
     };
 

@@ -55,6 +55,7 @@ public sealed partial class Game
         context.Results.Discarded.AddRange(item.DiscardedForCost);
         context.Results.ExiledForCost.AddRange(item.ExiledForCost);
         context.Results.TappedForCost.AddRange(item.TappedForCost);
+        context.Results.UnattachedForCost.AddRange(item.UnattachedForCost);
         if ((item as AbilityOnStack)?.Trigger?.Found is { } carried) context.Results.Found.AddRange(carried);
         // A promised gift is given before the spell's other effects (rule 702.174b).
         if (item is SpellOnStack { GiftTo: { } giftee } && (source.Is(CardType.Instant) || source.Is(CardType.Sorcery))) await GiveGiftAsync(giftee, source);
@@ -201,6 +202,7 @@ public sealed partial class Game
         public List<CardId> Discarded { get; } = new();
         public List<CardId> ExiledForCost { get; } = new();
         public List<(CardId Card, int Version)> TappedForCost { get; } = new();
+        public List<(CardId Card, int Version)> UnattachedForCost { get; } = new();
         public List<PlayerId> HandDiscarders { get; } = new();
         public List<CardId> Found { get; } = new();
         /// <summary>The creatures that fought in a fight of this spell or ability, as the objects they were.</summary>
@@ -359,6 +361,9 @@ public sealed partial class Game
         SubjectKind.Triggered when ctx.Trigger?.Subject is { } c => new[] { State.GetCard(c).Controller },
         SubjectKind.ChosenPlayer when ctx.Results.ChosenPlayer is { } picked => new[] { picked },
         SubjectKind.ControllersOfDestroyed => State.ApnapOrder().Where(ctx.Results.DestroyedControllers.Contains).ToList(),
+        // "For each permanent exiled this way, its controller …": one entry per permanent, with the controller it last had.
+        SubjectKind.ControllersOfExiled => ctx.Results.Exiled.Select(State.GetCard).Where(c => c.LastKnownInfo is not null && c.LastKnownInfo.Version == c.Version - 1)
+            .Select(c => c.LastKnownInfo!.Controller).OrderBy(p => State.ApnapOrder().ToList().IndexOf(p)).ToList(),
         SubjectKind.PlayersDamagedThisWay => State.ApnapOrder().Where(ctx.Results.DamagedPlayers.Contains).ToList(),
         SubjectKind.PlayersWhoDrewThisWay => State.ApnapOrder().Where(ctx.Results.PlayersWhoDrew.Contains).ToList(),
         SubjectKind.ActivePlayer => new[] { State.ActivePlayer },
@@ -375,10 +380,19 @@ public sealed partial class Game
 
     private async Task ApplyAsync(Effect effect, EffectContext ctx)
     {
-        if (await ApplyGroup1Async(effect, ctx)) return;
-        if (await ApplyGroup2Async(effect, ctx)) return;
-        if (await ApplyGroup3Async(effect, ctx)) return;
-        if (await ApplyGroup4Async(effect, ctx)) return;
-        throw new NotSupportedException($"Effect {effect.GetType().Name} is not implemented.");
+        // A search controlled by an opponent lasts until the effect that started it is done.
+        bool outermost = _searchControl is null;
+        try
+        {
+            if (await ApplyGroup1Async(effect, ctx)) return;
+            if (await ApplyGroup2Async(effect, ctx)) return;
+            if (await ApplyGroup3Async(effect, ctx)) return;
+            if (await ApplyGroup4Async(effect, ctx)) return;
+            throw new NotSupportedException($"Effect {effect.GetType().Name} is not implemented.");
+        }
+        finally
+        {
+            if (outermost) _searchControl = null;
+        }
     }
 }

@@ -102,6 +102,9 @@ public sealed partial class Game
         if (filter.AttackingYouDirectly && (State.Combat?.FindAttack(obj.Id) is not { } direct || direct.Defender != sourceController || direct.Planeswalker is not null)) return false;
         if (filter.CrewedSourceThisTurn && (source is null || !State.CrewedThisTurn.Any(c => c.Vehicle == source.Id && c.Crewer == obj.Id && c.Turn == State.TurnNumber))) return false;
         if (filter.SaddledSourceThisTurn && (source is null || !State.SaddledThisTurn.Any(c => c.Mount == source.Id && c.Saddler == obj.Id && c.SaddlerVersion == obj.Version && c.Turn == State.TurnNumber))) return false;
+        if (filter.AttackingTriggeredDefender && !(DefendingPlayerOfTriggered() is { } thatPlayer && State.Combat?.FindAttack(obj.Id) is { Planeswalker: null } atThat && atThat.Defender == thatPlayer)) return false;
+        if (filter.ControlledByDefender && !(source is not null && State.Combat?.FindAttack(source.Id) is { } byAttack && obj.Controller == byAttack.Defender)) return false;
+        if (filter.SharesCreatureTypeWithSource && (source is null || !SharesCreatureType(obj, source))) return false;
         if (filter.AttackingYourOpponent && (State.Combat?.FindAttack(obj.Id) is not { } onOpponent || onOpponent.Planeswalker is not null
                                              || onOpponent.Defender == sourceController || !State.OpponentsOf(sourceController).Contains(onOpponent.Defender))) return false;
         if (filter.FromGraveyard && !(obj.Zone == Zone.Stack ? obj.CastFromGraveyard : obj.EnteredFrom == Zone.Graveyard)) return false;
@@ -119,6 +122,7 @@ public sealed partial class Game
         if (filter.EnteredFromExile && obj.EnteredFrom != Zone.Exile) return false;
         if (filter.CastFromHand && !obj.CastFromHand) return false;
         if (filter.NotCastFromHand && (obj.CastFromHand || obj.Zone == Zone.Hand)) return false;
+        if (filter.CastNotFromHand && (!obj.WasCast || obj.CastFromHand)) return false;
         if (filter.BasePower is { } basePower && obj.BasePower != basePower) return false;
         if (filter.BaseToughness is { } baseToughness && obj.BaseToughness != baseToughness) return false;
         if (filter.BasePowerOrToughness is { } baseStat && obj.BasePower != baseStat && obj.BaseToughness != baseStat) return false;
@@ -194,6 +198,7 @@ public sealed partial class Game
         if (filter.MaxManaValueLifeGainedThisTurn && ManaValueOf(obj) > State.GetPlayer(sourceController).LifeGainedThisTurn) return false;
         if (filter.Suspected is { } suspected && (lk?.Suspected ?? obj.Suspected) != suspected) return false;
         if (filter.TurnedFaceUpThisTurn && obj.TurnedFaceUpOnTurn != State.TurnNumber) return false;
+        if (filter.YouPutPlusOneCounterOnThisTurn && (obj.CounterPutTurn != State.TurnNumber || !obj.PlusOnePuttersThisTurn.Contains(sourceController))) return false;
         if (filter.YouPutCounterOnThisTurn && (obj.CounterPutTurn != State.TurnNumber || !obj.CounterPuttersThisTurn.Contains(sourceController))) return false;
         if (filter.DealtDamageThisTurn && DamageDealtThisTurnBy(obj.Id, obj.Version) <= 0) return false;
         if (filter.DealtDamageToYouThisTurn && !State.DamageLog.Any(d => d.Turn == State.TurnNumber && d.Amount > 0 && d.Source == obj.Id && d.SourceVersion == obj.Version && d.TargetPlayer == sourceController)) return false;
@@ -315,6 +320,7 @@ public sealed partial class Game
             card.BaseToughnessOverride = null;
             card.Controller = card.BaseController;
             card.GrantedSubtypes.Clear();
+            card.StaticLegendary = false;
             // "Your Ring-bearer is legendary."
             card.GrantedSupertypes = State.GetPlayer(card.Controller).RingBearer is { } bearer && bearer.Card == card.Id && bearer.Version == card.Version
                 ? Supertype.Legendary : 0;
@@ -468,6 +474,7 @@ public sealed partial class Game
             card.NameOverride = t.Name;
             card.LosesTextAbilities = t.LandTypeSet;
             card.EffectEveryCreatureType = t.EveryCreatureType;
+            card.StaticLegendary = t.Legendary;
         }
         object? SaveTypes(Card card) => typeStates.TryGetValue(card.Id, out var t) ? t.Clone() : null;
         void RestoreTypes(Card card, object? saved)
@@ -485,10 +492,11 @@ public sealed partial class Game
             card.NameOverride = null;
             card.LosesTextAbilities = false;
             card.EffectEveryCreatureType = false;
+            card.StaticLegendary = false;
         }
         static bool NamePart(StaticAbility a) => a.SetName is not null;
         static bool TypePart(StaticAbility a) => a.SetTypes is not null || a.SetSubtypes is not null || a.AddTypes != 0 || a.AddSubtypes is not null || a.AddChosenType
-                                                 || a.SetChosenLandType || a.SetLandType is not null || a.CreatureTypesOfLastExiled || a.RemoveTypes != 0 || a.EveryCreatureType;
+                                                 || a.SetChosenLandType || a.SetLandType is not null || a.CreatureTypesOfLastExiled || a.RemoveTypes != 0 || a.EveryCreatureType || a.AddLegendary;
         static bool ColorPart(StaticAbility a) => a.SetColors is not null || a.SetChosenColor;
         var typeStatics = StaticCandidates(context, a => NamePart(a) || TypePart(a) || ColorPart(a), locks);
         LayerEffect TypeEffect(StaticSource candidate, Aspect writes, Action<TypeState> change, Func<IReadOnlyList<Card>, object?>? does = null, Aspect reads = Aspect.None) =>
@@ -538,6 +546,7 @@ public sealed partial class Game
                         t.LandTypeSet = true;
                     }
                     if (ability.EveryCreatureType) t.EveryCreatureType = true;
+                    if (ability.AddLegendary) t.Legendary = true;
                     if (ability.SetTypes is { } types) t.Types = types;
                     if (ability.SetSubtypes is { } subtypes) t.Subtypes = Card.ReplaceSubtypes(t.Subtypes, subtypes);
                     t.Types |= ability.AddTypes;
@@ -911,10 +920,13 @@ public sealed partial class Game
         public string? Name { get; set; } = name;
         public bool EveryCreatureType { get; set; }
 
+        /// <summary>It's legendary in addition to its other supertypes.</summary>
+        public bool Legendary { get; set; }
+
         /// <summary>Its land subtype was set (rule 305.7).</summary>
         public bool LandTypeSet { get; set; }
 
-        public TypeState Clone() => new(Types, Subtypes.ToList(), Colors, Name) { EveryCreatureType = EveryCreatureType, LandTypeSet = LandTypeSet };
+        public TypeState Clone() => new(Types, Subtypes.ToList(), Colors, Name) { EveryCreatureType = EveryCreatureType, LandTypeSet = LandTypeSet, Legendary = Legendary };
     }
 
     /// <summary>

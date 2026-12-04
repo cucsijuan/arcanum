@@ -173,10 +173,15 @@ public sealed partial class Game
         return true;
     }
 
+    /// <summary>"Can't attack you or permanents you control during their next turn", in force this turn.</summary>
+    private bool CantAttackThisTurnByNextTurnBan(PlayerId attacker, PlayerId defender) =>
+        State.ActivePlayer == attacker && State.CantAttackDuringNextTurn.Any(r => r.Attacker == attacker && r.Protected == defender && State.TurnNumber > r.Made);
+
     /// <summary>Whether <paramref name="attacker"/> may attack <paramref name="defender"/> this combat (restrictions only).</summary>
     private bool AttackForbidden(Card attacker, PlayerId defender) =>
         State.CantAttackThisCombat.Any(r => r.Attacker == attacker.Controller && r.Protected == defender && r.Turn == State.TurnNumber && (r.Combat == State.CombatsThisTurn || r.Combat == -1))
         || State.CantAttackUntilProtectedsTurn.Contains((attacker.Controller, defender))
+        || CantAttackThisTurnByNextTurnBan(attacker.Controller, defender)
         || attacker.CantAttackPlayers.Contains(defender) || (attacker.CantAttackOwner && attacker.Owner == defender)
         || (attacker.HasTextAbilities && attacker.Definition.CantAttackPlayerAttackedThisTurn && attacker.PlayersAttackedThisTurn.Contains(defender));
 }

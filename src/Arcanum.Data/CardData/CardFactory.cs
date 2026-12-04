@@ -49,11 +49,13 @@ public static partial class CardFactory
         "Role token", // the script's Aura token with the Role subtype (one Role per controller on a permanent, rule 303.7)
         "Solved", // a Case: the script's end-step "solve" trigger and its "solved" conditions (rule 719.3)
         "Tiered", "Spree", // the script's modes carry their additional costs (rules 702.183, 702.172)
+        "Entwine", // the script's "entwine" cost: all modes may be chosen for it (rule 702.42)
         "Meld", // the script's "meld" effect, with "meldsWith" and "meldInto"
         "Boast", "Spectacle", "Overload", "Revolt", "Eminence", "Commander ninjutsu", "Ninjutsu", // scripted (activation limits, alternative costs)
         "Renown", // its trigger and the renowned designation come from the script (rule 702.112)
         "Support", "Adapt", "Monstrosity", "Explore", "Connive", "Incubate", "Forage", // keyword actions: the script's effects (targets for support)
         "Prepared", "Empower Jace", // the script's "entersPrepared", "becomePrepared" and "empowerJace"
+        "Power-up", // an activated ability the script marks "powerUp" (activate only once; cheaper the turn the permanent entered)
         "Exhaust", // an activated ability the script marks "onlyOnce" (rule 702.177: activate each exhaust ability only once)
         "Companion", // the script's "companion" deck condition (revealed before the game, put into the hand for {3})
         "Manifest", // the script's "manifest" effect (face-down 2/2; a creature card turns face up for its mana cost)
@@ -79,7 +81,7 @@ public static partial class CardFactory
     /// <summary>Keywords the engine implements. Grows as keyword support lands.</summary>
     /// <remarks>Includes keywords whose rules this factory derives from rules text (Equip, Enchant).</remarks>
     public static ISet<string> SupportedKeywords { get; } =
-        new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Jump-start", "Jump", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Disguise", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Beam me up", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Casualty", "Devoid", "Echo", "Cumulative upkeep", "Gravestorm", "Bestow", "Station", "Sunburst", "Modular", "Saddle", "Cipher" }).Concat(ScriptedKeywords),
+        new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Jump-start", "Jump", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Disguise", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Beam me up", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Casualty", "Devoid", "Echo", "Cumulative upkeep", "Gravestorm", "Bestow", "Station", "Web-slinging", "Sunburst", "Modular", "Saddle", "Cipher" }).Concat(ScriptedKeywords),
             StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Why <see cref="Create"/> finds the card unsupported (for tools): each failed requirement, by face.</summary>
@@ -179,6 +181,7 @@ public static partial class CardFactory
             Warp = KeywordLineCost(record.OracleText, WarpLine()), // a script's "warp" still overrides it
             WarpLife = WarpLifeCost(record.OracleText),
             Sneak = KeywordLineCost(record.OracleText, SneakLine()), // a script's "sneak" still overrides it
+            WebSlinging = KeywordLineCost(record.OracleText, WebSlingingLine()),
             Dredge = KeywordLineNumber(record.OracleText, DredgeLine()) ?? 0,
             Casualty = KeywordLineNumber(record.OracleText, CasualtyLine()) ?? 0,
             Devoid = record.Keywords.Contains("Devoid", StringComparer.OrdinalIgnoreCase),
@@ -214,7 +217,7 @@ public static partial class CardFactory
         toughnessOk |= script?.ToughnessFrom is not null;
         bool supported = Note(costOk, record, $"mana cost {record.ManaCost}") & Note(powerOk && toughnessOk, record, "power/toughness")
                          & Note(SingleFaceLayouts.Contains(record.Layout), record, $"layout {record.Layout}")
-                         & record.Keywords.Aggregate(true, (ok, k) => Note(SupportedKeywords.Contains(k) || IsCycling(k) || IsLabel(record.OracleText.Replace(record.Name, "~"), k), record, $"keyword {k}") && ok)
+                         & record.Keywords.Aggregate(true, (ok, k) => Note(SupportedKeywords.Contains(k) || IsCycling(k) || IsLabel(record.OracleText.Replace(record.Name, "~"), k, record.Keywords, record.Name), record, $"keyword {k}") && ok)
                          & Note(script is not null || RulesTextIsCovered(record), record, "needs a script")
                          & Note(!MissesItsOwnProtection(record.OracleText, definition), record, "protection missing from the script")
                          & Note(!MissesItsRenown(record, definition), record, "renown missing from the script");
@@ -620,12 +623,21 @@ public static partial class CardFactory
     /// <summary>
     /// A flavor word or ability word the card source lists as a keyword ("Gae Bolg — Equip {4}", "Wings of Light — Put …"): it only
     /// names the ability it starts (rules 207.2c-d) and has no rules of its own. True when every line using it starts with it, before
-    /// " — ", directly or after a Saga's chapter numbers.
+    /// " — ", directly or after a Saga's chapter numbers. A longer keyword containing it ("Bloody Mary" for "Mary") and the card's
+    /// short name used outside a label ("Whenever Typhoid Mary attacks" on "Typhoid Mary, Fractured") don't count as uses.
     /// </summary>
-    private static bool IsLabel(string oracleText, string keyword)
+    private static bool IsLabel(string oracleText, string keyword, IReadOnlyList<string>? keywords = null, string? name = null)
     {
         var word = new Regex($@"(?<![\w']){Regex.Escape(keyword)}(?![\w'])");
-        var lines = ReminderText().Replace(oracleText, "").Split('\n').Where(l => word.IsMatch(l)).ToList();
+        string shortName = name is not null && name.IndexOf(", ", StringComparison.Ordinal) is > 0 and var comma ? name[..comma] : "";
+        var longer = (keywords ?? Array.Empty<string>()).Where(k => k.Length > keyword.Length && word.IsMatch(k)).ToList();
+        string Uses(string line)
+        {
+            if (shortName.Length > 0) line = Regex.Replace(line, $@"(?<![\w']){Regex.Escape(shortName)}(?![\w'])(?! — )", "~");
+            foreach (var k in longer) line = line.Replace(k, "");
+            return line;
+        }
+        var lines = ReminderText().Replace(oracleText, "").Split('\n').Where(l => word.IsMatch(Uses(l))).ToList();
         return lines.Count > 0 && lines.All(l => LabelOf(l.Trim()) is { } label && label == keyword);
     }
 
@@ -1024,6 +1036,10 @@ public static partial class CardFactory
     /// <summary>"Sneak {1}{U}": an alternative cost during the declare blockers step.</summary>
     [GeneratedRegex(@"^Sneak (?<cost>(\{[0-9WUBRGCX/]+\})+)$")]
     private static partial Regex SneakLine();
+
+    /// <summary>"Web-slinging {W}": an alternative cost that also returns a tapped creature the caster controls to its owner's hand.</summary>
+    [GeneratedRegex(@"^Web-slinging (?<cost>(\{[0-9WUBRGCX/]+\})+)$")]
+    private static partial Regex WebSlingingLine();
 
     /// <summary>The life a "Warp—{cost}, Pay N life" line asks for (0 when none).</summary>
     private static int WarpLifeCost(string oracleText) =>

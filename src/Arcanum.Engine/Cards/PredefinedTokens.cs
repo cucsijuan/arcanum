@@ -214,6 +214,22 @@ public static class PredefinedTokens
         IsToken = true,
     };
 
+    /// <summary>
+    /// "A Vibranium token. It's an artifact with indestructible and '{T}: Add {C}. This mana can't be spent to cast a nonartifact spell.'"
+    /// </summary>
+    public static readonly CardDefinition Vibranium = new()
+    {
+        Name = "Vibranium",
+        Types = CardType.Artifact,
+        Subtypes = new[] { "Vibranium" },
+        Keywords = new[] { "Indestructible" },
+        TapForMana = new[] { ManaType.Colorless },
+        ManaOnlyFor = new Abilities.ObjectFilter(CardType.Artifact),
+        ManaOnlyForAnyAbility = true,
+        OracleText = "Indestructible\n{T}: Add {C}. This mana can't be spent to cast a nonartifact spell.",
+        IsToken = true,
+    };
+
     public static CardDefinition? ByName(string name) => name.ToLowerInvariant() switch
     {
         "treasure" => Treasure,
@@ -224,6 +240,7 @@ public static class PredefinedTokens
         "lander" => Lander,
         "mutagen" => Mutagen,
         "blood" => Blood,
+        "vibranium" => Vibranium,
         _ => null,
     };
 }

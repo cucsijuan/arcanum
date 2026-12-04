@@ -249,6 +249,7 @@ public sealed partial class Game
             player.NextSpellOfSubtypeFlashThisTurn.Clear();
             player.NextCreatureSpellFlashThisTurn = false;
             player.NextSpellOfTypeFreeThisTurn.Clear();
+            player.NextSpellFreeThisTurn.Clear();
             player.SpellCostReductionsThisTurn.Clear();
             player.CreatureSpellsUncounterableThisTurn = false;
             player.TreasureSpellsThisTurn = 0;
@@ -292,12 +293,16 @@ public sealed partial class Game
             player.CrimesThisTurn = 0;
             player.SpellManaValuesThisTurn.Clear();
             player.SpellTypesThisTurn.Clear();
+            player.SpellColorsThisTurn.Clear();
             player.ModifiedCreatureDiedThisTurn = false;
             State.WhenNextCast.RemoveAll(w => w.Turn < State.TurnNumber); // "this turn" is over
+            State.WheneverCastThisTurn.RemoveAll(w => w.Turn < State.TurnNumber);
             State.WhenYourCreatureDealsCombatDamageThisTurn.RemoveAll(w => w.Turn < State.TurnNumber);
+            State.WhenAttacksThisTurn.RemoveAll(w => w.Turn < State.TurnNumber);
             player.ExtraLandsThisTurn = 0;
             player.AttackersThisTurn = 0;
             player.EquipsThisTurn = 0;
+            player.PowerUpsThisTurn = 0;
             player.OwnCreatureAbilityActivationsThisTurn = 0;
             player.ArtifactAbilityActivationsThisTurn = 0;
             player.DrewInDrawStep = false;
@@ -322,6 +327,7 @@ public sealed partial class Game
             card.ManaOptionsUsedThisTurn.Clear();
             card.ActivationsThisTurn.Clear();
             card.TriggeredThisTurn.Clear();
+            card.TriggeredGroupsThisTurn.Clear();
             card.DoneThisTurn.Clear();
             card.LoyaltyActivatedThisTurn = false;
             card.ResolvedThisTurn.Clear();
@@ -340,7 +346,15 @@ public sealed partial class Game
                                                    // that player's next turn has ended (not the one starting now)
                                                    && last != State.TurnNumber));
         State.DamageDoubledAgainst.RemoveAll(d => d.Until == active.Id); // "until your next turn"
+        // "Until your next turn, … becomes a copy of …" ends now.
+        foreach (var permanent in State.Battlefield.Select(State.GetCard).Where(c => c.CopyEndsAtTurnOf == active.Id))
+        {
+            permanent.CopiedDefinition = permanent.CopiedBeforeEndOfTurn;
+            permanent.CopiedBeforeEndOfTurn = null;
+            permanent.CopyEndsAtTurnOf = null;
+        }
         State.UntilYourNextTurnTriggers.RemoveAll(d => d.Controller == active.Id);
+        State.WhenDealsCombatDamageThisCombat.RemoveAll(w => w.Combat == UntilYourNextTurnCombat && w.Trigger.Controller == active.Id);
         active.NoMaximumHandSizeUntilNextTurn = false;
         Emit(new TurnBegan(State.TurnNumber, active.Id));
 
@@ -515,7 +529,7 @@ public sealed partial class Game
                 foreach (var (card, version) in State.ExileAtEndOfCombat.ToList())
                     if (State.GetCard(card) is { Zone: Zone.Battlefield } gone && gone.Version == version) await MoveCardAsync(card, Zone.Exile);
                 State.ExileAtEndOfCombat.Clear();
-                State.WhenDealsCombatDamageThisCombat.RemoveAll(w => w.Combat != -State.TurnNumber); // "this combat" is over ("this turn" stays)
+                State.WhenDealsCombatDamageThisCombat.RemoveAll(w => w.Combat != -State.TurnNumber && w.Combat != UntilYourNextTurnCombat); // "this combat" is over ("this turn" stays)
                 break;
             case Step.Cleanup:
                 // Normally no player gets priority in the cleanup step (514.3). If state-based actions apply or abilities
@@ -609,6 +623,9 @@ public sealed partial class Game
             permanent.RegenerationShields = 0; // "the next time it would be destroyed this turn"
         }
         State.UntilEndOfTurn.Clear();
+        State.RedirectToChosenThisTurn.Clear();
+        State.CantAttackDuringNextTurn.RemoveAll(r => r.Attacker == State.ActivePlayer && State.TurnNumber > r.Made);
+        if (State.LastingEffects.RemoveAll(e => e.UntilEndOfNextTurnOf == State.ActivePlayer && State.TurnNumber > e.MadeOnTurn) > 0) RecomputeContinuousEffects();
         // "Become a copy of … until end of turn" as it entered.
         foreach (var permanent in State.Battlefield.Select(State.GetCard).Where(c => c.CopyEndsAtCleanup))
         {

@@ -88,7 +88,9 @@ public sealed partial class Game
 
         // Legend rule (704.5j): a player with two or more legendary permanents with the same name chooses one; the
         // rest go to their owners' graveyards.
-        foreach (var group in permanents.Where(c => (c.Supertypes & Supertype.Legendary) != 0)
+        bool CreatureRuleOff(Card c) => c.IsCreature && permanents.Any(p => p.Controller == c.Controller && p.HasTextAbilities
+            && p.Abilities.OfType<Abilities.StaticAbility>().Any(a => a.NoLegendRuleForYourCreatures));
+        foreach (var group in permanents.Where(c => (c.Supertypes & Supertype.Legendary) != 0 && !CreatureRuleOff(c))
                      .GroupBy(c => (c.Controller, c.Name)).Where(g => g.Count() > 1 && !State.GetPlayer(g.Key.Controller).NoLegendRuleThisTurn
                          && !permanents.Any(p => p.Controller == g.Key.Controller && p.HasTextAbilities && p.Abilities.OfType<Abilities.StaticAbility>().Any(a => a.NoLegendRuleForYou))).ToList())
         {
