@@ -100,7 +100,7 @@ public static class ViewBuilder
 
     /// <summary>"You may look at the top card of your library any time" (a permanent the player controls says so).</summary>
     public static bool MayLookAtLibraryTop(GameState state, PlayerId player) =>
-        state.GetPlayer(player).PlayFromLibraryTopTurn == state.TurnNumber ||
+        state.GetPlayer(player).PlayFromLibraryTopTurn == state.TurnNumber || state.GetPlayer(player).PlayFromLibraryTopForLifeTurn == state.TurnNumber ||
         state.PermanentsControlledBy(player).Any(c => (c.Replaces & (Cards.Replacements.CreaturesFromLibraryTop
             | Cards.Replacements.CastCreaturesFromLibraryTop | Cards.Replacements.LookAtLibraryTop)) != 0
             || (c.Solved && c.HasTextAbilities && (c.Definition.ExtraRules & Cards.ExtraRules.LookAtLibraryTopWhileSolved) != 0))

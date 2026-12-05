@@ -209,7 +209,7 @@ public sealed partial class Game
         if (Plotted(card) && !PlayableExile(caster).Contains(card.Id)) return new() { new(CastingWayKind.WithoutPaying, ManaCost.Zero) };
         // Mayhem: cast from the graveyard for its mayhem cost the turn it was discarded.
         if (MayhemCastable(card) && card.Definition.Flashback is null && !State.PlayableFromGraveyard.Any(p => p.Card == card.Id && p.Version == card.Version))
-            return new() { new(CastingWayKind.ManaCost, card.Definition.Mayhem!) };
+            return new() { new(CastingWayKind.ManaCost, MayhemCost(card)!) };
         if (card.Zone == Zone.Graveyard && card.Definition.Flashback is { } flashback && !State.PlayableFromGraveyard.Any(p => p.Card == card.Id && p.Version == card.Version))
         {
             if (card.Definition.FlashbackReduction is { } reduction)
@@ -253,6 +253,11 @@ public sealed partial class Game
                     ways.Add(new(CastingWayKind.Warp, grantedWarp));
         if (card.Definition.Evoke is { } evoke) ways.Add(new(CastingWayKind.Evoke, evoke)); // an alternative cost (702.74a)
         if (card.Definition.WebSlinging is { } web) ways.Add(new(CastingWayKind.WebSlinging, web)); // an alternative cost
+        // Web-slinging given to the spells a player casts by a permanent: one more web-slinging cost each (a spell's characteristics as it would be cast).
+        foreach (var granter in State.PermanentsControlledBy(caster).Where(p => p.HasTextAbilities && p.Definition.GrantsWebSlinging is not null).ToList())
+            if (granter.Definition.GrantsWebSlinging is var (webSpells, grantedWeb) && Matches(webSpells with { Controller = ControllerFilter.Any }, card, caster, granter, caster)
+                && !ways.Any(w => w.Kind == CastingWayKind.WebSlinging && w.Mana.Equals(grantedWeb)))
+                ways.Add(new(CastingWayKind.WebSlinging, grantedWeb));
         // "Gain evoke {N} as you cast them": one more evoke cost per permanent granting it.
         if (card.Zone == Zone.Hand && card.Types.IsPermanent())
             foreach (var granted in GrantedEvokeCosts(card, caster).Where(g => !ways.Any(w => w.Kind == CastingWayKind.Evoke && w.Mana.Equals(g))))

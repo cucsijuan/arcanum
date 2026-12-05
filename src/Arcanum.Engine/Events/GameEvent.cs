@@ -22,7 +22,8 @@ public sealed record PriorityGiven(PlayerId Player) : GameEvent;
 public sealed record CardMoved(CardId Card, PlayerId Owner, Zone From, Zone To, PlayerId LastController) : GameEvent;
 public sealed record CardDrawn(PlayerId Player, CardId Card) : GameEvent;
 public sealed record LibraryShuffled(PlayerId Player) : GameEvent;
-public sealed record LandPlayed(PlayerId Player, CardId Card) : GameEvent;
+/// <summary>A land was played; FromHand when it was played from its owner's hand.</summary>
+public sealed record LandPlayed(PlayerId Player, CardId Card, bool FromHand = false) : GameEvent;
 public sealed record SpellCast(PlayerId Player, CardId Card) : GameEvent;
 public sealed record SpellResolved(CardId Card) : GameEvent;
 public sealed record PermanentTapped(CardId Card) : GameEvent

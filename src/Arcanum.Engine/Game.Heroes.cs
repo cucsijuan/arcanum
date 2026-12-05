@@ -800,8 +800,9 @@ public sealed partial class Game
     /// <summary>A permanent of the caster lets it cast this top card of its library by paying life equal to its mana value.</summary>
     private bool LibraryTopLifePermission(Card card, PlayerId caster) =>
         State.GetPlayer(caster).Library.FirstOrDefault() == card.Id
-        && State.PermanentsControlledBy(caster).Any(p => p.HasTextAbilities && p.Definition.LibraryTopSpellsForLife && p.Definition.LibraryTopPlay is { } plays && !LibraryTopOnceUsed(p)
-            && (p.Definition.LibraryTopPlayIf is not { } playIf || Holds(playIf, caster, p)) && Matches(plays with { Controller = ControllerFilter.Any }, card, caster, p, caster));
+        && (State.GetPlayer(caster).PlayFromLibraryTopForLifeTurn == State.TurnNumber
+            || State.PermanentsControlledBy(caster).Any(p => p.HasTextAbilities && p.Definition.LibraryTopSpellsForLife && p.Definition.LibraryTopPlay is { } plays && !LibraryTopOnceUsed(p)
+            && (p.Definition.LibraryTopPlayIf is not { } playIf || Holds(playIf, caster, p)) && Matches(plays with { Controller = ControllerFilter.Any }, card, caster, p, caster)));
 
     /// <summary>Another permanent of the caster lets it cast this top card of its library paying its costs as usual.</summary>
     private bool LibraryTopManaPermission(Card card, PlayerId caster) =>

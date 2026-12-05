@@ -145,6 +145,9 @@ public sealed class Player
     /// <summary>Spells this player cast from their hand this turn.</summary>
     public int SpellsCastFromHandThisTurn { get; set; }
 
+    /// <summary>Whether this player played a land or cast a spell from anywhere other than their hand this turn.</summary>
+    public bool PlayedOrCastNotFromHandThisTurn { get; set; }
+
     /// <summary>Crimes this player committed this turn (targeting an opponent or what an opponent controls or owns in a graveyard).</summary>
     public int CrimesThisTurn { get; set; }
 
@@ -392,6 +395,9 @@ public sealed class Player
 
     /// <summary>The turn this player may look at and play the top card of their library (until end of turn).</summary>
     public int PlayFromLibraryTopTurn { get; set; } = -1;
+    /// <summary>"Until end of turn, you may play cards from the top of your library. If you cast a spell this way, pay life equal to its
+    /// mana value rather than pay its mana cost": the turn it applies.</summary>
+    public int PlayFromLibraryTopForLifeTurn { get; set; } = -1;
 
     /// <summary>The turn this player's spells and abilities can target hexproof opponents and their hexproof creatures ("as though they didn't have hexproof").</summary>
     public int IgnoresHexproofTurn { get; set; } = -1;

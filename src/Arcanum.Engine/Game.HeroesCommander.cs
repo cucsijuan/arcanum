@@ -997,7 +997,20 @@ public sealed partial class Game
 
     /// <summary>A card with mayhem its owner discarded this turn, still that object in the graveyard.</summary>
     private bool MayhemCastable(Card card) =>
-        card.Zone == Zone.Graveyard && card.Definition.Mayhem is not null && card.DiscardedTurn == State.TurnNumber && !card.Is(CardType.Land);
+        card.Zone == Zone.Graveyard && MayhemCost(card) is not null && card.DiscardedTurn == State.TurnNumber && !card.Is(CardType.Land);
+
+    /// <summary>A land with mayhem its owner discarded this turn, still that object in the graveyard: its owner may play it.</summary>
+    private bool LandMayhemPlayable(Card card) =>
+        card.Zone == Zone.Graveyard && card.Definition.LandMayhem && card.DiscardedTurn == State.TurnNumber && card.Is(CardType.Land);
+
+    /// <summary>
+    /// A graveyard card's mayhem cost: its own, or its mana cost when its owner controls a permanent saying "each nonland card in your
+    /// graveyard has mayhem. The mayhem cost is equal to its mana cost".
+    /// </summary>
+    private ManaCost? MayhemCost(Card card) =>
+        card.Definition.Mayhem
+        ?? (card.Zone == Zone.Graveyard && !card.Is(CardType.Land)
+            && State.PermanentsControlledBy(card.Owner).Any(p => p.HasTextAbilities && p.Definition.GraveyardNonlandHaveMayhem) ? card.Definition.ManaCost : null);
 
     /// <summary>A card its owner plotted on an earlier turn, still that object in exile: it can be cast without paying its mana cost as a sorcery.</summary>
     private bool Plotted(Card card) =>

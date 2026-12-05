@@ -229,6 +229,10 @@ public sealed partial class Game
 
     /// <summary>The spell resolving now that was cast for its evoke cost (rule 702.74a).</summary>
     private CardId? _enteringEvoked;
+    /// <summary>The spell resolving now that was cast using web-slinging (rule 702.188a).</summary>
+    private CardId? _enteringWebSlung;
+    /// <summary>The total mana value of the permanents just returned to hand to pay a cost (web-slinging's returned creature).</summary>
+    private int _lastReturnedForCostManaValue;
     private CardId? _enteringSneaked;
 
     /// <summary>A card being put onto the battlefield face down (a manifest): face down as it enters (rule 701.40a, 708.3).</summary>
@@ -707,6 +711,7 @@ public sealed partial class Game
         card.OffspringPaid = to == Zone.Battlefield && _enteringOffspring == id;
         card.Evoked = to == Zone.Battlefield && _enteringEvoked == id;
         card.Sneaked = to == Zone.Battlefield && _enteringSneaked == id;
+        card.WebSlung = to == Zone.Battlefield && _enteringWebSlung == id;
         card.PutOntoBattlefieldBy = to == Zone.Battlefield ? _puttingOntoBattlefieldBy : null;
         card.CastX = to == Zone.Battlefield && _enteringCastX is { } enteringX && enteringX.Card == id ? enteringX.X : 0;
         card.ClassLevel = to == Zone.Battlefield ? 1 : 0;
@@ -857,6 +862,17 @@ public sealed partial class Game
                 copy.CopyEndsWhenLeaves = null;
             }
             if (copies.Count > 0) RecomputeContinuousEffects();
+        }
+        // "Exile those tokens when [this] leaves the battlefield" triggers (rule 603.7).
+        if (from == Zone.Battlefield && State.ExileWhenSourceLeaves.Where(l => l.Source == id && l.SourceVersion == leavingVersion).ToList() is { Count: > 0 } leaveLinks)
+        {
+            foreach (var link in leaveLinks) State.ExileWhenSourceLeaves.Remove(link);
+            _pendingTriggers.Add(new PendingTrigger(id, new Abilities.TriggeredAbility
+            {
+                Trigger = Abilities.TriggerEvent.Reflexive,
+                Effects = new Abilities.Effect[] { new Abilities.ExileListed(leaveLinks.Select(l => (l.Exiled, l.ExiledVersion)).ToList()) },
+                Text = $"{card.Name} left the battlefield: exile those tokens.",
+            }, lastController) { SourceVersion = leavingVersion });
         }
         // Cards exiled "until this leaves the battlefield" come back (rule 610.3).
         var returning = new List<CardId>();

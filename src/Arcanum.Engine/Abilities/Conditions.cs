@@ -48,6 +48,10 @@ public sealed record WasEvoked : Condition;
 public sealed record WasForetold : Condition;
 /// <summary>"If its sneak cost was paid" (the spell, or the permanent it became); with <see cref="ThisTurn"/>, "… was paid this turn".</summary>
 public sealed record WasSneaked(bool ThisTurn = false) : Condition;
+/// <summary>"If it was cast using web-slinging" (the source, as a spell or as the permanent it became).</summary>
+public sealed record CastUsingWebSlinging : Condition;
+/// <summary>"If this spell's mayhem cost was paid".</summary>
+public sealed record MayhemCostPaid : Condition;
 
 /// <summary>"Activate only if this Class is level N" (rule 716.2a).</summary>
 public sealed record ClassLevelIs(int Level) : Condition;
@@ -81,6 +85,8 @@ public sealed record OpponentCastSpellsThisTurnAtLeast(int Count) : Condition;
 
 /// <summary>"If you haven't cast a spell from your hand this turn".</summary>
 public sealed record NoSpellFromHandThisTurn : Condition;
+/// <summary>"if you've played a land or cast a spell this turn from anywhere other than your hand".</summary>
+public sealed record PlayedOrCastNotFromHandThisTurn : Condition;
 
 /// <summary>"If you've committed a crime this turn".</summary>
 public sealed record CommittedCrimeThisTurn : Condition;

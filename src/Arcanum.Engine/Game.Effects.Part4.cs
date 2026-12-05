@@ -791,7 +791,9 @@ public sealed partial class Game
                     if (owner.LandsPlayedThisTurn >= LandsAllowed(owner.Id) || State.ActivePlayer != owner.Id) break;
                     if (!await ControllerOf(owner.Id).ChooseYesNoAsync(ViewFor(owner.Id), new YesNoRequest($"Play {suspended.Name}?", suspended.Id))) break;
                     owner.LandsPlayedThisTurn++;
+                    owner.PlayedOrCastNotFromHandThisTurn = true;
                     await MoveCardAsync(suspended.Id, Zone.Battlefield, controller: owner.Id);
+                    Emit(new LandPlayed(owner.Id, suspended.Id));
                     break;
                 }
                 if (!HasLegalTargets(CastingTargets(suspended.Definition), owner.Id, suspended.Id)
@@ -1058,6 +1060,7 @@ public sealed partial class Game
                     // Playing a land this way uses a land play (rule 305.2).
                     if (player.LandsPlayedThisTurn >= LandsAllowed(ctx.Controller)) break;
                     player.LandsPlayedThisTurn++;
+                    player.PlayedOrCastNotFromHandThisTurn = true;
                     await MoveCardAsync(hidden.Id, Zone.Battlefield, controller: ctx.Controller);
                     Emit(new LandPlayed(ctx.Controller, hidden.Id));
                     break;
@@ -1550,10 +1553,12 @@ public sealed partial class Game
                     State.GetCard(spell.Card).Uncounterable = true;
                 break;
             case RemoveUpToCounters ru:
+            {
+                int leftAmong = ru.Max;
                 foreach (var card in CardsFor(ru.From, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
                 {
-                    int left = ru.Max;
-                    foreach (var kind in card.Counters.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToList())
+                    int left = ru.Among ? leftAmong : ru.Max;
+                    foreach (var kind in card.Counters.Where(kv => kv.Value > 0 && (ru.Kind is null || kv.Key == ru.Kind)).Select(kv => kv.Key).ToList())
                     {
                         if (left == 0) break;
                         int most = Math.Min(left, card.CounterCount(kind));
@@ -1568,8 +1573,10 @@ public sealed partial class Game
                         }
                         left -= n;
                     }
+                    if (ru.Among) leftAmong = left;
                 }
                 break;
+            }
             case LoyaltyAbilitiesAtInstantSpeed li:
                 State.GetPlayer(ctx.Controller).InstantLoyaltySubtypes.Add(li.Subtype);
                 break;

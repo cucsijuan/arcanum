@@ -511,7 +511,9 @@ public sealed partial class BotController : IPlayerController
                 _judgedCard = null;
                 // Tricks (pump our own creature) are for combat, not the main phase.
                 // Returning a creature card from a graveyard to the battlefield is no trick.
-                if (spell.Effects.All(e => !IsHarmful(e)) && spell.Targets.Count > 0 && !IsReanimation(spell)) score = 0;
+                // Neither is a fight, removal that puts a permanent into a library, nor a target player's draw.
+                if (spell.Effects.All(e => !IsHarmful(e)) && spell.Targets.Count > 0 && !IsReanimation(spell) && FightPairs(spell).Count == 0
+                    && !DrawsForTargetPlayer(spell) && !Enumerable.Range(0, spell.Targets.Count).Any(i => TargetIsHarmed(spell, i))) score = 0;
                 // A flashback cast from the graveyard that sacrifices permanents gives up what it sacrifices.
                 if (card.Zone == Zone.Graveyard && rules.FlashbackExtra is { Sacrifice: { } fodder } flashbackExtra && score > 0)
                 {
@@ -676,7 +678,8 @@ public sealed partial class BotController : IPlayerController
             double cost = spell.Effects.OfType<LoseLife>().Any(l => l.Who.Kind == SubjectKind.You) ? ManaValue(best.ManaCost) * 0.4 : 0;
             return best.Value - cost;
         }
-        if (!TargetIsHarmed(spell, 0)) return spell.Effects.OfType<DrawCards>().Sum(d => 1.5 * d.Count.Estimate);
+        if (FightScore(view, spell) is { } fight) return fight;
+        if (!TargetIsHarmed(spell, 0)) return Unwrapped(spell.Effects).OfType<DrawCards>().Sum(d => DrawnCardWorth * d.Count.Estimate);
         if (DamagesTarget(spell, 0) && DamageTo(spell, 0, _x) <= 0) return 0; // an X of 0 does nothing
         var target = BestHarmTarget(view, spell, 0, LegalHarmTargets(view, spell.Targets[0]));
         if (target is null) return 0;
@@ -955,6 +958,7 @@ public sealed partial class BotController : IPlayerController
     {
         var chosen = new List<Target>();
         int specIndex(int i) => Math.Min(i, request.Specs.Count - 1);
+        var fightPlan = _plannedFight.Remove(request.Source, out var plan) && ability?.Modes is null ? plan : null;
         for (int i = 0; ; i++)
         {
             // An "any number" requirement (the last one) takes zero or more targets, within the request's cap (Fireball pays per target).
@@ -981,7 +985,10 @@ public sealed partial class BotController : IPlayerController
                 continue;
             }
             Target pick;
-            if (part is not null && TapOrUntap(part, at) is not null) pick = TapOrUntapTarget(view, real);
+            // A fight spell's fighters and victim, as planned when it was judged.
+            if (fightPlan is not null && fightPlan.TryGetValue(i, out var fightPick) && real.Contains(Target.Of(fightPick))
+                && request.IsAllowed(i, Target.Of(fightPick), chosen)) pick = Target.Of(fightPick);
+            else if (part is not null && TapOrUntap(part, at) is not null) pick = TapOrUntapTarget(view, real);
             else if (part is not null && TargetIsHarmed(part, at))
             {
                 // What a combat trick was cast for, else the best opposing target, else any opposing one. With only our own

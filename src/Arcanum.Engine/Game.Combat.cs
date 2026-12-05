@@ -137,7 +137,8 @@ public sealed partial class Game
             if (State.NextCombatRules.Any(r => r.Card == id && r.Version == card.Version && r.Turn == State.TurnNumber)) requirements.Add(new AttackRequirement(id, AttackRequirementKind.Attacks));
             // Each goad: "attacks each combat if able and attacks a player other than [the goader] if able" (701.15b-c).
             foreach (var goader in State.Goads.Concat(State.GoadsForever).Where(g => g.Card == id && g.Version == card.Version).Select(g => g.Goader).Concat(card.StaticGoaders)
-                         .Concat(State.OpponentsCreaturesMustAttackOthers.Where(p => State.OpponentsOf(p).Contains(card.Controller))).Distinct())
+                         .Concat(State.OpponentsCreaturesMustAttackOthers.Where(p => State.OpponentsOf(p).Contains(card.Controller)))
+                         .Concat(State.EachCreatureMustAttackOthers).Distinct())
             {
                 requirements.Add(new AttackRequirement(id, AttackRequirementKind.Attacks));
                 requirements.Add(new AttackRequirement(id, AttackRequirementKind.AttacksPlayerOtherThan, goader));

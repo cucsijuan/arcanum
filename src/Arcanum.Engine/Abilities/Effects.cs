@@ -183,7 +183,11 @@ public sealed record PumpUntilEndOfTurn(Quantity Power, Quantity Toughness, Subj
 }
 
 /// <summary>Put +1/+1 (or -1/-1) counters on a creature.</summary>
-public sealed record AddCounters(Quantity Count, Subject What, CounterKind Kind = CounterKind.PlusOnePlusOne) : Effect;
+public sealed record AddCounters(Quantity Count, Subject What, CounterKind Kind = CounterKind.PlusOnePlusOne) : Effect
+{
+    /// <summary>The player who puts the counters ("that player may put a +1/+1 counter on this creature"); the controller when null.</summary>
+    public Subject? By { get; init; }
+}
 
 /// <param name="Tapped">The tokens enter tapped.</param>
 public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject Controller, bool Tapped = false) : Effect
@@ -228,7 +232,7 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
 }
 
 public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divinity, Revival, Page, Wish, Soul, Incubation, Fellowship, Bait, Stash, Lore, Hone, Quest, Trample, Indestructible, Lifelink, Shadow, Hope, Influence, Burden,
-    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation }
+    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse }
 
 /// <summary>Look at the top N cards of your library; put any number on the bottom, the rest back on top (rule 701.22).</summary>
 public sealed record Scry(int Count) : Effect
@@ -595,7 +599,17 @@ public sealed record ExileIfDiesThisTurn(Subject What) : Effect;
 public sealed record OpponentsCreaturesExiledIfDieThisTurn : Effect;
 
 /// <summary>"Until end of turn, you may look at the top card of your library any time, and you may play lands and cast spells from the top of your library."</summary>
-public sealed record PlayFromLibraryTopThisTurn : Effect;
+/// <summary>"Exile those tokens when [this] leaves the battlefield": a delayed trigger for the objects, set up while the source is there.</summary>
+public sealed record ExileWhenSourceLeaves(Subject What) : Effect;
+
+/// <summary>Exile these objects, as the objects they were (a delayed trigger's own effect).</summary>
+public sealed record ExileListed(IReadOnlyList<(Core.CardId Card, int Version)> Objects) : Effect;
+
+public sealed record PlayFromLibraryTopThisTurn : Effect
+{
+    /// <summary>"If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost."</summary>
+    public bool ForLife { get; init; }
+}
 
 /// <summary>"It gains rebound" (a spell on the stack).</summary>
 public sealed record GainsRebound(Subject What) : Effect;
@@ -922,6 +936,9 @@ public sealed record AddMana(IReadOnlyList<Mana.ManaType> Types) : Effect
 
     /// <summary>"… or activate abilities": it may also pay for any activated ability ("Spend this mana only to activate abilities": nothing in OnlyFor).</summary>
     public bool AnyAbility { get; init; }
+
+    /// <summary>The player who adds the mana ("they add {C}"); the controller when null.</summary>
+    public Subject? Who { get; init; }
 }
 
 /// <summary>The subject (a creature) deals damage equal to its power to the other subject ("bite").</summary>
@@ -1609,6 +1626,9 @@ public sealed record CopySpell(Subject What, Quantity Count) : Effect
     /// becomes keeps both from that effect, not as copiable values (rule 707.10f).
     /// </summary>
     public bool GainsHasteAndSacrifice { get; init; }
+
+    /// <summary>"If the copy is a permanent spell, it gains haste": the permanent it becomes keeps haste (rule 707.10f).</summary>
+    public bool GainsHaste { get; init; }
 }
 
 /// <summary>Add one mana of any color (the controller chooses).</summary>
@@ -1856,6 +1876,9 @@ public sealed record TakeMilled(ObjectFilter? Filter, int Count) : Effect
 
     /// <summary>"You may put a permanent card from among them onto the battlefield" (under the effect's controller's control).</summary>
     public bool ToBattlefield { get; init; }
+
+    /// <summary>"… an artifact card from that player's graveyard": any card of that graveyard, not only the milled ones.</summary>
+    public Subject? FromGraveyardOf { get; init; }
 }
 
 /// <summary>"[Who] puts all the cards from their graveyard on the bottom of their library in a random order."</summary>
@@ -1869,6 +1892,8 @@ public sealed record ChooseColorNow : Effect;
 /// toughness, and the creature's base toughness becomes the old life total; nothing happens if either can't change.
 /// </summary>
 public sealed record ExchangeLifeWithToughness(Subject Player) : Effect;
+/// <summary>"Exchange life totals with [player]" (rule 701.12b): the life you lost this way is in the results.</summary>
+public sealed record ExchangeLifeTotals(Subject Player) : Effect;
 
 /// <summary>"Target opponent exiles two cards from their hand": each of those players chooses that many and exiles them.</summary>
 public sealed record ExileCardsFromHand(Quantity Count, Subject Who) : Effect
@@ -1908,6 +1933,10 @@ public sealed record ExileUncastEntering(ObjectFilter Filter) : Effect;
 /// matches the filter ("…if it's a permanent card"). The players do so at the same time, in turn order.
 /// </summary>
 public sealed record RevealTopPutOntoBattlefield(Subject Who, ObjectFilter Filter) : Effect;
+
+/// <summary>"[Two players] each reveal the top card of their library. They each lose life equal to the mana value of the card revealed
+/// by the other player. Then they each put the card they revealed into their hand."</summary>
+public sealed record RevealTopLoseOthersManaValue(Subject Who) : Effect;
 
 /// <summary>"Exile all but the bottom [N] card(s) of target player's library": every card of each subject player's library but the bottom <paramref name="Keep"/> goes to exile.</summary>
 public sealed record ExileLibraryAllButBottom(Subject Who, int Keep) : Effect
@@ -2207,6 +2236,9 @@ public sealed record MillTwoWhileSharingColor(Subject Who) : Effect;
 /// <summary>"Until your next turn, creatures your opponents control attack each combat if able and attack a player other than you if able."</summary>
 public sealed record OpponentsCreaturesMustAttackOthers : Effect;
 
+/// <summary>"Until your next turn, each creature attacks each combat if able and attacks a player other than you if able."</summary>
+public sealed record EachCreatureMustAttackOthers : Effect;
+
 /// <summary>"Turn that creature face up" (an effect: no cost, rule 708.8).</summary>
 public sealed record TurnFaceUpFree(Subject What) : Effect;
 
@@ -2367,7 +2399,14 @@ public sealed record EmpowerJace(Quantity Amount) : Effect;
 public sealed record LoyaltyAbilitiesAtInstantSpeed(string Subtype) : Effect;
 
 /// <summary>"Remove up to N counters from [it]": the controller chooses how many of each kind, N at most in all.</summary>
-public sealed record RemoveUpToCounters(int Max, Subject From) : Effect;
+public sealed record RemoveUpToCounters(int Max, Subject From) : Effect
+{
+    /// <summary>Only counters of this kind ("up to three stun counters").</summary>
+    public CounterKind? Kind { get; init; }
+
+    /// <summary>"From among all permanents": N at most in all, not on each.</summary>
+    public bool Among { get; init; }
+}
 
 /// <summary>"The next spell you cast this turn can't be countered."</summary>
 public sealed record NextSpellUncounterable : Effect;
@@ -2921,6 +2960,8 @@ public sealed record ExileRandomFromYourGraveyard(int Count, ObjectFilter Filter
 public sealed record LookAtTopExileOneFaceDown(int Count, Subject Of) : Effect
 {
     public bool RestToGraveyard { get; init; }
+    /// <summary>How many of them are exiled face down ("exile two of them face down").</summary>
+    public int ExileCount { get; init; } = 1;
     /// <summary>"You may cast that card": not a land.</summary>
     public bool CastOnly { get; init; }
     public bool AnyColorOnly { get; init; }

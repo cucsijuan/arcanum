@@ -682,6 +682,7 @@ public sealed partial class Game
     /// <summary>Copies a spell on the stack (rule 707.10); the copy's controller may choose new targets.</summary>
     /// <summary>Copies of permanent spells whose token gains haste and "At the beginning of the end step, sacrifice this token" as it enters.</summary>
     private readonly HashSet<CardId> _copiesGainHasteAndSacrifice = new();
+    private readonly HashSet<CardId> _copiesGainHaste = new();
 
     private async Task CopySpellAsync(SpellOnStack original, PlayerId controller, bool notLegendary = false, IReadOnlyList<ChosenTarget>? fixedTargets = null)
     {
@@ -701,6 +702,9 @@ public sealed partial class Game
         PushStack(original with { Card = id, Controller = controller, Targets = targets, Flashback = false, GiftTo = null, Dashed = false, Id = 0 });
         Emit(new SpellCopied(id, original.Card, controller));
     }
+
+    /// <summary>An activated or triggered ability on the stack can be countered (not while "spells and abilities can't be countered").</summary>
+    private bool AbilityCanBeCountered() => !State.Battlefield.Select(State.GetCard).Any(p => p.HasTextAbilities && p.Definition.AbilitiesCantBeCountered);
 
     private bool CanBeCountered(Card spell) =>
         !spell.Definition.CantBeCountered && !spell.Uncounterable

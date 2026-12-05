@@ -261,6 +261,8 @@ public sealed partial record CardDefinition
 
     /// <summary>"Choose a card type shared among two exiled cards used to craft it": the types offered are those two or more of them have.</summary>
     public bool ChooseCardTypeSharedByExiled { get; init; }
+    /// <summary>"As this enters, look at an opponent's hand, then choose a card type".</summary>
+    public bool LookAtOpponentsHandBeforeChoice { get; init; }
 
     /// <summary>"As this enters, choose a color / creature type."</summary>
     public EnterChoice ChooseOnEnter { get; init; }
@@ -497,6 +499,9 @@ public sealed partial record CardDefinition
     /// <summary>"Artifact cards and red creature cards in your hand have warp {2}{R}": the cards in its controller's hand it gives warp, and the cost.</summary>
     public (ObjectFilter Cards, ManaCost Cost)? GrantsWarp { get; init; }
 
+    /// <summary>"Each legendary spell you cast that's one or more colors has web-slinging {G}{W}{U}": the spells and the cost.</summary>
+    public (ObjectFilter Spells, ManaCost Cost)? GrantsWebSlinging { get; init; }
+
     /// <summary>
     /// Sneak {cost}: during the declare blockers step it may be cast from the hand for this cost and by returning an
     /// unblocked attacker its caster controls to its owner's hand. A permanent spell cast this way enters tapped, and a creature enters
@@ -509,6 +514,8 @@ public sealed partial record CardDefinition
     /// to its owner's hand rather than paying its mana cost.
     /// </summary>
     public ManaCost? WebSlinging { get; init; }
+    /// <summary>"If it was cast using web-slinging, it enters with X +1/+1 counters on it, where X is the mana value of the returned creature."</summary>
+    public bool WebSlingingCountersFromReturned { get; init; }
 
     /// <summary>
     /// "Creature cards in your graveyard have sneak {3}{B}. You may cast creature spells from your graveyard using their sneak abilities":
@@ -609,6 +616,12 @@ public sealed partial record CardDefinition
 
     /// <summary>Mayhem: "You may cast this card from your graveyard for [cost] if you discarded it this turn." Read from "Mayhem {cost}".</summary>
     public ManaCost? Mayhem { get; init; }
+
+    /// <summary>"Each nonland card in your graveyard has mayhem. The mayhem cost is equal to its mana cost."</summary>
+    public bool GraveyardNonlandHaveMayhem { get; init; }
+
+    /// <summary>A land with mayhem: "You may play this card from your graveyard if you discarded it this turn."</summary>
+    public bool LandMayhem { get; init; }
 
     /// <summary>"If damage would be dealt to this, instead that damage is dealt, but all other damage already dealt to it is healed."</summary>
     public bool DamageHealsOtherDamage { get; init; }
@@ -977,6 +990,9 @@ public sealed partial record CardDefinition
     /// <summary>"Other Dogs you control have unleash": the creature type it gives unleash to (they choose as they enter, rule 614.12).</summary>
     public string? OtherSubtypeHaveUnleash { get; init; }
 
+    /// <summary>"Other Spiders you control have riot": applies to them as they enter (rule 614.12).</summary>
+    public string? OtherSubtypeHaveRiot { get; init; }
+
     /// <summary>"Each creature you control enters with an additional +1/+1 counter on it for each mana from an artifact source spent to cast it."</summary>
     public bool CountersPerArtifactManaSpent { get; init; }
 
@@ -1000,6 +1016,10 @@ public sealed partial record CardDefinition
 
     /// <summary>"If equipped creature would be dealt damage, prevent that damage and put that many +1/+1 counters on it."</summary>
     public bool PreventsDamageToEquippedForCounters { get; init; }
+    /// <summary>"If damage would be dealt to this creature, prevent that damage and put that many +1/+1 counters on it."</summary>
+    public bool PreventsDamageToSelfForCounters { get; init; }
+    /// <summary>An Aura: "All damage that would be dealt to you is dealt to enchanted creature instead."</summary>
+    public bool RedirectsYourDamageToEnchanted { get; init; }
 
     /// <summary>"Double all damage equipped creature would deal."</summary>
     public bool DoublesEquippedDamage { get; init; }
@@ -1039,6 +1059,8 @@ public sealed partial record CardDefinition
 
     /// <summary>Spells can't be countered.</summary>
     public bool SpellsCantBeCountered { get; init; }
+    /// <summary>"Spells and abilities can't be countered": activated and triggered abilities too.</summary>
+    public bool AbilitiesCantBeCountered { get; init; }
 
     /// <summary>Spells you cast have delve.</summary>
     public bool YourSpellsHaveDelve { get; init; }

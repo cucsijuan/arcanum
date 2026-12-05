@@ -998,6 +998,12 @@ public sealed class Card
     /// <summary>Cast as though it had flash at a time a sorcery couldn't have been cast (as a spell, and as the permanent it became).</summary>
     public bool CastAtInstantSpeed { get; set; }
 
+    /// <summary>Cast using web-slinging (rule 702.188a): as a spell, and as the permanent it became, until it leaves the battlefield.</summary>
+    public bool WebSlung { get; set; }
+
+    /// <summary>As a spell: cast for its mayhem cost ("if this spell's mayhem cost was paid").</summary>
+    public bool CastWithMayhem { get; set; }
+
     /// <summary>Cast for its own alternative cost (<see cref="Cards.CardDefinition.AlternativeCost"/>), for "if the {1}{B} cost was paid".</summary>
     public bool CastWithAlternativeCost { get; set; }
 
@@ -1120,6 +1126,8 @@ public sealed class Card
         AdditionalCostPaid = false;
         CastForetold = false;
         Sneaked = false;
+        WebSlung = false;
+        CastWithMayhem = false;
         CastAtInstantSpeed = false;
         CastWithAlternativeCost = false;
         TimesKicked = 0;

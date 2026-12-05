@@ -284,7 +284,7 @@ with `grantsManaOnlyFor`, not as a granted ability with `addMana` and `onlyFor`:
 ### Targets and spells
 Target objects also take `anyNumber` (last requirement only), `attachedToTarget: "target"`, `singleTarget` (stack objects)
 and `controlledByTriggeredPlayer`. Kinds: `planeswalker`, `creatureOrPlaneswalker`, `playerOrPlaneswalker`,
-`spellOrAbility`. A spell or ability can set `targetRule` (`allDifferent`, `differentControllers`, `sameGraveyard`),
+`spellOrAbility`. A spell or ability can set `targetRule` (`allDifferent`, `differentControllers`, `differentNames`, `sameGraveyard`),
 `whenKicked` (a replacement spell definition used when kicked), `modesOnce`, and a spell `exileAfter`.
 Subjects: `eachTarget`, `granter` (in granted abilities: who granted it), `granterPermanent`.
 
@@ -1354,7 +1354,8 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - `{ "loyaltyAtInstantSpeed": "Seer" }`: until end of turn, you may activate the loyalty abilities of planeswalkers you control with
   that subtype at instant speed, on any turn. Still one loyalty ability per planeswalker each turn.
 - `{ "removeUpToCounters": 3, "from": subject }`: you choose how many counters of each kind to remove from each permanent of the
-  subject (`"from"` defaults to `"target"`), at most 3 in all.
+  subject (`"from"` defaults to `"target"`), at most 3 in all. `"kind": "<counter kind>"` limits it to one kind, and `"among": true`
+  makes the limit apply to all the permanents together, not to each.
 - `{ "nextSpellUncounterable": true }`: the next spell you cast this turn can't be countered.
 - `{ "noLegendRuleThisTurn": true }`: the legend rule doesn't apply to your legendary permanents this turn.
 - `{ "mountainsAddExtraRedThisTurn": true }`: until end of turn, whenever you tap a Mountain for mana, add an additional {R}.
@@ -1744,7 +1745,8 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   up and pays the cost, and it becomes plotted. On a later turn it can be cast from exile without paying its mana cost, only at
   sorcery speed (even an instant or a card with flash). `Card.PlottedTurn` holds the turn it was plotted.
 - **Mayhem {cost}**: read from the rules text, no script. The card may be cast from its owner's graveyard for the mayhem cost, only
-  on the turn it was discarded (`Card.DiscardedTurn`). Lands can't be cast this way.
+  on the turn it was discarded (`Card.DiscardedTurn`). Lands can't be cast with a mayhem cost; a land whose Mayhem line has no cost
+  is played from the graveyard instead (see "Web-slinging and mayhem" below).
 - **Bargain**: read from the rules text, no script. An optional additional cost: "you may sacrifice an artifact, enchantment, or
   token" as the spell is cast. Condition `"additionalCostPaid"` (it was bargained). It works like the card-wide
   `"optionalAdditionalCost"`, derived from the keyword.
@@ -2123,6 +2125,7 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
 - `Possession`, `Nest`, `Rev` and `Slumber` are counter kinds, named wherever the script takes one (for example
   `{ "counters": "possession" }` in a quantity).
 - `Hour` and `Skewer` are counter kinds too (`"hour"` and `"skewer"` where the script takes a kind).
+- `Film`, `Ingenuity` and `Fuse` are counter kinds too (`"film"`, `"ingenuity"` and `"fuse"` where the script takes a kind).
 
 ## Academy set vocabulary
 
@@ -2669,7 +2672,7 @@ Keys that are not listed in the earlier sections of this file.
 - `{ "opponentsBlockWithOneThisCombat": true }`: each opponent can't block with more than one creature this combat.
 - `"putRandomExiledWithThis": {}` (optional `"tapped": true`): a random card exiled with this permanent goes onto the battlefield,
   tapped if `"tapped"` is true.
-- `"lookAtTopExileOneFaceDown": 3` with `"of": subject`: look at the top 3 cards of that library, and exile one of them face down. You
+- `"lookAtTopExileOneFaceDown": 3` with `"of": subject`: look at the top 3 cards of that library, and exile one of them face down (`"exileCount": N` exiles N). You
   may cast that card for as long as it stays exiled, and mana of any type may be spent to cast it. The others go in a random order to
   the bottom of the library. `"rest": "graveyard"` puts them in the graveyard instead. `"castOnly": true` allows casting only, and
   `"anyColorMana": true` allows any type of mana to be spent as though it were any color.
@@ -3232,3 +3235,68 @@ Keys used by the super-hero set and its commander decks that the earlier section
 - `"distributeCounters": N` with `"leadingTargets": K`: the first K targets are not among those the counters are distributed among. The
   counters are distributed among the rest, at least one each.
 - `"addMana": "{W}{U}"` with `"notForSpellsFromHand": true`: the mana can't be spent on spells cast from hand.
+
+## Web-slinging, mayhem, land plays and other vocabulary
+
+Keys that the earlier sections don't list, grouped by topic. The engine side of each is in [engine-map.md](engine-map.md).
+
+### Web-slinging and mayhem
+- `"grantsWebSlinging": { "filter": filter, "cost": "{G}{W}{U}" }` (root): each spell you cast that matches the filter has web-slinging
+  with that cost.
+- `"webSlingingCountersFromReturned": true` (root): a creature cast using web-slinging enters with X +1/+1 counters, X being the mana
+  value of the creature returned to hand for its web-slinging cost.
+- `"returnFilter": filter` (in a cost object): says what a `returnPermanent:` cost returns (for example a tapped creature you control).
+- `"graveyardNonlandHaveMayhem": true` (root): each nonland card in your graveyard has mayhem, and its mayhem cost is its mana cost.
+- Land mayhem: no script key. A land whose text has a Mayhem line with no cost may be played from your graveyard if you discarded it
+  this turn.
+
+### Card-wide rules
+- `"otherSubtypeHaveRiot": "Spider"` (root): other creatures of that creature type you control have riot. The choice is made as each
+  of them enters (rule 614.12).
+- `"spellsAndAbilitiesCantBeCountered": true` (root): spells and abilities can't be countered. (`"spellsCantBeCountered"` covers spells
+  only.)
+- `"lookAtOpponentsHandFirst": true` (root): as this enters, look at an opponent's hand, then choose a card type.
+- `"preventsDamageToSelfForCounters": true` (root): damage that would be dealt to this creature is prevented, and that many +1/+1
+  counters are put on it instead.
+- `"redirectsYourDamageToEnchanted": true` (root, on an Aura): all damage that would be dealt to you is dealt to the enchanted
+  creature instead.
+
+### Static abilities
+- `"noLegendRuleFor": filter` (in a `static` ability): the legend rule doesn't apply to the permanents the filter matches, for
+  example the Spiders you control.
+
+### Triggers
+- `"nthOrEarlier": true` (on a trigger with `"nth": N`): the trigger also happens on the earlier events of the turn, so "your first or
+  second card each turn" is `"nth": 2` with `"nthOrEarlier": true`.
+- `"trigger": "eachPrecombatMain"`: at the beginning of each player's first main phase. The triggering player is the active player.
+- `"trigger": "youPlayLand"` with `"filter": { "castNotFromHand": true }`: only lands played from a zone other than your hand.
+
+### Conditions
+- `"playedOrCastNotFromHandThisTurn"`: you have played a land or cast a spell this turn from a zone other than your hand. It is reset
+  at the start of each turn.
+- `"castUsingWebSlinging"`: this was cast using web-slinging (as a spell, and as the permanent it became).
+- `"mayhemPaid"`: this spell was cast for its mayhem cost.
+
+### Filters
+- `"manaValueIsSourcePower": true`: the mana value of the object is equal to the source's power.
+- `"allSubtypes": ["Spider", "Hero"]`: the object has every one of these subtypes.
+
+### Targets
+- `"targetRule": "differentNames"`: the targets are different objects with different names.
+
+### Effects
+- `"eachCreatureMustAttackOthers": true`: until your next turn, each creature attacks each combat if able, and attacks a player other
+  than you if able. It is the every-creature form of `"opponentsCreaturesMustAttackOthers"`.
+- `"copySpell": "target"` with `"gainsHaste": true`: the copy gains haste, and so does the permanent it becomes if it is a permanent
+  spell (rule 707.10f).
+- `"exileWhenSourceLeaves": subject`: the objects in the subject (for example tokens this created) are exiled when this source leaves
+  the battlefield. It is a delayed trigger (rule 603.7).
+- `"revealTopLoseOthersManaValue": subject`: you and the subject each reveal the top card of your library. Each of you loses life equal
+  to the mana value of the card the other one revealed. Then each of you puts the card revealed into your hand.
+- `"exchangeLifeTotals": subject`: you and the subject exchange life totals (rule 701.12b).
+- `"playFromLibraryTopThisTurn": true` with `"forLife": true`: until the end of this turn you may play cards from the top of your
+  library. If you cast a spell this way, you pay life equal to its mana value rather than its mana cost.
+- `"takeMilled": filter` with `"fromGraveyardOf": subject`: the cards are taken from the graveyard of the players in the subject, not
+  from the cards milled this way.
+- `"counters": quantity` with `"by": subject`: the subject puts the counters (the controller when absent).
+- `"addMana": "{C}"` with `"who": subject`: the subject adds the mana (you when absent).

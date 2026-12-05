@@ -80,6 +80,9 @@ public sealed record SpellOnStack(CardId Card, PlayerId Controller, IReadOnlyLis
     public bool Blitzed { get; init; }
     /// <summary>Cast for its evoke cost (rule 702.74a).</summary>
     public bool Evoked { get; init; }
+    /// <summary>Cast using web-slinging (rule 702.188a), and the mana value of the creature returned to pay for it.</summary>
+    public bool WebSlung { get; init; }
+    public int WebSlungReturnedManaValue { get; init; }
     /// <summary>Compleated (rule 702.150a): the loyalty counters fewer it enters with.</summary>
     public int CompleatedFewer { get; init; }
 

@@ -437,6 +437,9 @@ public sealed partial class GameState
     /// <summary>Cards exiled "until [source] leaves the battlefield".</summary>
     public List<LinkedExile> LinkedExiles { get; } = new();
 
+    /// <summary>"Exile those tokens when [source] leaves the battlefield" (a delayed trigger, rule 603.7): the source and each object.</summary>
+    public List<LinkedExile> ExileWhenSourceLeaves { get; } = new();
+
     /// <summary>Things to do at the beginning of the next end step (delayed triggered abilities, rule 603.7).</summary>
     public List<DelayedAction> AtNextEndStep { get; } = new();
 
@@ -812,6 +815,9 @@ public sealed partial class GameState
 
     /// <summary>"Until your next turn, creatures your opponents control attack each combat if able and attack a player other than you if able": the players with such an effect.</summary>
     public List<PlayerId> OpponentsCreaturesMustAttackOthers { get; } = new();
+
+    /// <summary>"Until your next turn, each creature attacks each combat if able and attacks a player other than you if able": those players.</summary>
+    public List<PlayerId> EachCreatureMustAttackOthers { get; } = new();
 
     /// <summary>"Whenever a creature dies this turn, …": delayed triggers of a source for the turn they were made in.</summary>
     public List<(CardId Source, PlayerId Controller, Abilities.TriggeredAbility Ability, int Turn)> CreatureDiesThisTurnTriggers { get; } = new();

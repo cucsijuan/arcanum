@@ -290,6 +290,7 @@ public sealed partial class Game
             player.SpellsCastThisTurn.Clear();
             player.NoncreatureSpellsCastThisTurn = 0;
             player.SpellsCastFromHandThisTurn = 0;
+            player.PlayedOrCastNotFromHandThisTurn = false;
             player.CrimesThisTurn = 0;
             player.SpellManaValuesThisTurn.Clear();
             player.SpellTypesThisTurn.Clear();
@@ -313,6 +314,7 @@ public sealed partial class Game
         active.TurnsTaken++;
         State.Goads.RemoveAll(g => g.Goader == active.Id); // "until your next turn"
         State.OpponentsCreaturesMustAttackOthers.RemoveAll(p => p == active.Id);
+        State.EachCreatureMustAttackOthers.RemoveAll(p => p == active.Id);
         State.LastingEffects.RemoveAll(e => e.UntilTurnOf == active.Id);
         State.AttackTaxesUntilNextTurn.RemoveAll(t => t.Protected == active.Id);
         State.CastOnlyFromHand.RemoveAll(r => r.Until == active.Id);

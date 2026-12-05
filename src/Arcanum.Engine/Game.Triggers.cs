@@ -546,7 +546,8 @@ public sealed partial class Game
                 var land = State.GetCard(played.Card);
                 foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == played.Player))
                     foreach (var watching in abilities.Where(a => a.Trigger == TriggerEvent.YouPlayLand
-                                                                  && Matches((a.Filter ?? new ObjectFilter()) with { Controller = ControllerFilter.Any }, land, land.Controller, observer, observer.Controller)))
+                                                                  && !(a.Filter is { CastNotFromHand: true } && played.FromHand)
+                                                                  && Matches((a.Filter ?? new ObjectFilter()) with { Controller = ControllerFilter.Any, CastNotFromHand = false }, land, land.Controller, observer, observer.Controller)))
                         AddPending(observer.Id, watching, observer.Controller, new TriggerInfo(land.Id, land.Version, played.Player));
                 // "Whenever an opponent plays a land".
                 foreach (var (observer, abilities) in Observers().Where(o => State.OpponentsOf(o.Card.Controller).Contains(played.Player)))
@@ -751,6 +752,8 @@ public sealed partial class Game
                 CountMainPhase();
                 ReleaseAtYourNextMainPhase(s.ActivePlayer, precombat: true);
                 foreach (var card in PermanentsAndEmblemsOf(s.ActivePlayer)) Queue(card.Id, TriggerEvent.YourPrecombatMain, s.ActivePlayer);
+                foreach (var card in State.Battlefield.Select(State.GetCard).ToList())
+                    Queue(card.Id, TriggerEvent.EachPrecombatMain, card.Controller, new TriggerInfo(Player: s.ActivePlayer));
                 foreach (var paradigm in State.Paradigms.Where(p => p.Controller == s.ActivePlayer).ToList())
                     _pendingTriggers.Add(new PendingTrigger(paradigm.Source, ParadigmAbility(paradigm.Spell), paradigm.Controller));
                 foreach (var card in PermanentsAndEmblemsOf(s.ActivePlayer)) Queue(card.Id, TriggerEvent.YourMainPhase, s.ActivePlayer);
@@ -1049,7 +1052,8 @@ public sealed partial class Game
     {
         if (ability.Condition is { } condition && !HoldsAtTrigger(condition, controller, State.GetCard(source), info)) return;
         if (ability.TriggerCondition is { } when && !HoldsAtTrigger(when, controller, State.GetCard(source), info)) return;
-        if (ability.NthOfTurn is { } nth && NthOfTurnFor(ability, State.GetCard(source), controller, info) != nth) return;
+        if (ability.NthOfTurn is { } nth && NthOfTurnFor(ability, State.GetCard(source), controller, info) is var nthNow
+            && (ability.NthOrEarlier ? nthNow < 1 || nthNow > nth : nthNow != nth)) return;
         if (ability.ExceptFirstInDrawStep && info?.Player is { } drawer && State.Step == Step.Draw && State.ActivePlayer == drawer
             && State.GetPlayer(drawer).CardsDrawnThisTurn == 1) return; // the first card drawn in their own draw step
         if (ability.Batched && _lookBack is not null && !_batchTriggered.Add((source, ability, ability.BatchedPerPlayer ? info?.Player

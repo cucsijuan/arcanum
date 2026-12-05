@@ -264,6 +264,26 @@ public sealed partial class Game
                 RecomputeContinuousEffects();
                 break;
             }
+            case ExchangeLifeTotals elx:
+            {
+                if (PlayersFor(elx.Player, ctx).Cast<PlayerId?>().FirstOrDefault() is not { } other || other == ctx.Controller) break;
+                var you = State.GetPlayer(ctx.Controller);
+                var them = State.GetPlayer(other);
+                int yours = you.Life, theirs = them.Life;
+                if (yours == theirs) break;
+                bool CantGain(Player p) => p.CantGainLifeForRestOfGame || State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && (c.Definition.PlayersCantGainLife || (c.Definition.OpponentsCantGainLife && c.Controller != p.Id))
+                    || (c.AttachedPlayer == p.Id && c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.EnchantedPlayerCantGainLife) != 0));
+                var gainer = yours < theirs ? you : them;
+                var loser = yours < theirs ? them : you;
+                // 701.12b: if either player can't gain or lose the life the exchange needs, it doesn't happen.
+                if (you.LifeLocked || them.LifeLocked || CantGain(gainer) || loser.CantLoseLifeNow(State.TurnNumber)) break;
+                int diff = Math.Abs(theirs - yours);
+                await GainLifeAsync(gainer.Id, diff);
+                int before = loser.Life;
+                ChangeLife(loser.Id, -diff);
+                if (loser == you) ctx.Results.LifeLost += Math.Max(0, before - you.Life);
+                break;
+            }
             case ChooseColorNow:
             {
                 var names = ColorLetters.Select(l => ColorNames[Array.IndexOf(ColorLetters, l)]).ToList();
@@ -337,6 +357,9 @@ public sealed partial class Game
             case TurnFaceUpFree tfu:
                 foreach (var card in CardsFor(tfu.What, ctx).Where(c => c.Zone == Zone.Battlefield && c.TurnedFaceDown && !CantBeTurnedFaceUp(c)).ToList())
                     TurnFaceUpNow(card, ctx.Controller);
+                break;
+            case EachCreatureMustAttackOthers:
+                State.EachCreatureMustAttackOthers.Add(ctx.Controller);
                 break;
             case OpponentsCreaturesMustAttackOthers:
                 State.OpponentsCreaturesMustAttackOthers.Add(ctx.Controller);
@@ -477,13 +500,13 @@ public sealed partial class Game
                 var top = library.Take(lx.Count).ToList();
                 if (top.Count == 0) break;
                 Look(ctx.Controller, top);
-                var picked = top.Count == 1 ? top : await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller),
-                    new CardChoiceRequest($"Look at the top {top.Count}: choose a card to exile face down", ctx.Source.Id,
-                        top.Select(id => ViewBuilder.Card(State, id, ctx.Controller, reveal: true)).ToList(), 1, 1, CardChoicePurpose.ToHand));
-                Require(picked.Count == 1 && top.Contains(picked[0]), "Choose one of those cards.");
-                var exiledId = picked[0];
-                await MoveCardAsync(exiledId, Zone.Exile, faceDown: true);
-                var rest = top.Where(id => id != exiledId).ToList();
+                var exileCount = Math.Min(lx.ExileCount, top.Count);
+                var picked = top.Count == exileCount ? top : await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller),
+                    new CardChoiceRequest(exileCount == 1 ? $"Look at the top {top.Count}: choose a card to exile face down" : $"Look at the top {top.Count}: choose {exileCount} cards to exile face down", ctx.Source.Id,
+                        top.Select(id => ViewBuilder.Card(State, id, ctx.Controller, reveal: true)).ToList(), exileCount, exileCount, CardChoicePurpose.ToHand));
+                Require(picked.Count == exileCount && picked.Distinct().Count() == exileCount && picked.All(top.Contains), exileCount == 1 ? "Choose one of those cards." : $"Choose {exileCount} of those cards.");
+                foreach (var exiledId in picked) await MoveCardAsync(exiledId, Zone.Exile, faceDown: true);
+                var rest = top.Where(id => !picked.Contains(id)).ToList();
                 if (lx.RestToGraveyard)
                 {
                     BeginSimultaneous();
@@ -496,14 +519,15 @@ public sealed partial class Game
                     foreach (var id in rest) { library.Remove(id); library.Add(id); }
                     PlacedInUnseenOrder(rest, null);
                 }
-                if (State.GetCard(exiledId) is { Zone: Zone.Exile } exiledCard)
-                {
-                    ctx.Results.Exiled.Add(exiledId);
-                    State.PlayableFromExile.Add(new PlayableFromExile(exiledId, exiledCard.Version, ctx.Controller, int.MaxValue)
+                foreach (var exiledId in picked)
+                    if (State.GetCard(exiledId) is { Zone: Zone.Exile } exiledCard)
                     {
-                        AnyManaType = true, AnyColorOnly = lx.AnyColorOnly, CastOnly = lx.CastOnly, MadeOnTurn = State.TurnNumber,
-                    });
-                }
+                        ctx.Results.Exiled.Add(exiledId);
+                        State.PlayableFromExile.Add(new PlayableFromExile(exiledId, exiledCard.Version, ctx.Controller, int.MaxValue)
+                        {
+                            AnyManaType = true, AnyColorOnly = lx.AnyColorOnly, CastOnly = lx.CastOnly, MadeOnTurn = State.TurnNumber,
+                        });
+                    }
                 break;
             }
             case ExileRandomFromYourGraveyard erg:
@@ -1127,11 +1151,25 @@ public sealed partial class Game
                     if (yours) ctx.Results.YouSacrificed = true;
                 }
                 break;
+            case ExileWhenSourceLeaves ewsl:
+                if (ctx.Source.Zone == Zone.Battlefield && (ctx.SourceVersion is not { } ewslVersion || ewslVersion == ctx.Source.Version))
+                    foreach (var linked in CardsFor(ewsl.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
+                        State.ExileWhenSourceLeaves.Add(new LinkedExile(ctx.Source.Id, ctx.Source.Version, linked.Id, linked.Version));
+                break;
+            case ExileListed listed:
+            {
+                var still = listed.Objects.Where(o => State.GetCard(o.Card) is { Zone: Zone.Battlefield } c && c.Version == o.Version).Select(o => o.Card).ToList();
+                BeginSimultaneous();
+                foreach (var id in still) await MoveCardAsync(id, Zone.Exile);
+                EndSimultaneous();
+                break;
+            }
             case GainsRebound gr:
                 foreach (var spell in CardsFor(gr.What, ctx).Where(c => c.Zone == Zone.Stack)) spell.GainedRebound = true;
                 break;
-            case PlayFromLibraryTopThisTurn:
-                State.GetPlayer(ctx.Controller).PlayFromLibraryTopTurn = State.TurnNumber;
+            case PlayFromLibraryTopThisTurn topThisTurn:
+                if (topThisTurn.ForLife) State.GetPlayer(ctx.Controller).PlayFromLibraryTopForLifeTurn = State.TurnNumber;
+                else State.GetPlayer(ctx.Controller).PlayFromLibraryTopTurn = State.TurnNumber;
                 break;
             case CountersForPowerAboveBase:
             {

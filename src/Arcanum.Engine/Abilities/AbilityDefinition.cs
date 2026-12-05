@@ -129,6 +129,8 @@ public enum TargetRule
     SameController,
     /// <summary>Different objects that share a creature type ("two target creature cards that share a creature type").</summary>
     ShareCreatureType,
+    /// <summary>Different objects with different names ("up to six target creature cards with different names").</summary>
+    DifferentNames,
 }
 
 /// <summary>One mode of a modal spell or ability.</summary>
@@ -551,6 +553,8 @@ public enum TriggerEvent
     ExiledFromLibraryOrGraveyard,
     /// <summary>"At the beginning of your first main phase" (precombat main).</summary>
     YourPrecombatMain,
+    /// <summary>"At the beginning of each player's first main phase" (the triggering player is the active player).</summary>
+    EachPrecombatMain,
     /// <summary>"When this is put into a graveyard from the battlefield" (any permanent, not only creatures).</summary>
     PutIntoGraveyard,
     /// <summary>"Whenever this becomes the target of a spell or ability an opponent controls".</summary>
@@ -926,6 +930,9 @@ public sealed record TriggeredAbility : AbilityDefinition
 
     /// <summary>Only the Nth such event of the turn counts ("your second card each turn", "for the first time each turn").</summary>
     public int? NthOfTurn { get; init; }
+
+    /// <summary>With <see cref="NthOfTurn"/>: it also triggers on the earlier ones ("your first or second card each turn").</summary>
+    public bool NthOrEarlier { get; init; }
 
     /// <summary>For <see cref="TriggerEvent.YouExpend"/>: N of "whenever you expend N".</summary>
     public int Expend { get; init; }
@@ -1474,6 +1481,8 @@ public sealed record ObjectFilter(
 
     /// <summary>"Its power is greater than each other creature's power": a creature whose power is above every other creature's on the battlefield.</summary>
     public bool PowerGreaterThanEachOtherCreature { get; init; }
+    /// <summary>"With mana value equal to [this]'s power".</summary>
+    public bool ManaValueIsSourcePower { get; init; }
 
     /// <summary>A creature with the greatest mana value among creatures its controller controls.</summary>
     public bool GreatestManaValueAmongItsController { get; init; }
@@ -1489,6 +1498,8 @@ public sealed record ObjectFilter(
 
     /// <summary>Has none of these subtypes ("each creature that isn't a Kraken, Leviathan, Merfolk, Octopus, or Serpent").</summary>
     public IReadOnlyList<string>? NotSubtypes { get; init; }
+    /// <summary>Has every one of these subtypes ("a Spider Hero card").</summary>
+    public IReadOnlyList<string>? AllSubtypes { get; init; }
 
     public static readonly ObjectFilter Anything = new(Controller: ControllerFilter.Any);
 

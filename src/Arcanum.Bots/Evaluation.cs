@@ -43,12 +43,35 @@ public static class Evaluation
         _ => false,
     };
 
+    /// <summary>Whether a target of this kind is a permanent (not a player, a spell, or a card in a graveyard or exile).</summary>
+    public static bool OnBattlefield(TargetKind kind) => kind is TargetKind.Any or TargetKind.Creature or TargetKind.Permanent
+        or TargetKind.Artifact or TargetKind.Enchantment or TargetKind.Land or TargetKind.Planeswalker or TargetKind.CreatureOrPlaneswalker
+        or TargetKind.PermanentOrPlayer or TargetKind.SpellOrPermanent or TargetKind.SpellOrCreature;
+
     /// <summary>Whether the effects of an ability aimed at target <paramref name="index"/> hurt it.</summary>
     public static bool TargetIsHarmed(AbilityDefinition ability, int index)
     {
         bool harmful = false, helpful = false;
+        bool Is(Subject s) => s.Kind == SubjectKind.Target && s.Index == index;
         foreach (var effect in Unwrapped(ability.Effects))
         {
+            // A fight or "deals damage equal to its power": the one hit is harmed, the one hitting is ours.
+            if (effect is Fight f && (Is(f.First) || Is(f.Second)))
+            {
+                if (Is(f.Second)) harmful = true; else helpful = true;
+                continue;
+            }
+            if (effect is DealsDamageEqualToPower b && (Is(b.Source) || Is(b.To)))
+            {
+                if (Is(b.To)) harmful = true; else helpful = true;
+                continue;
+            }
+            // A permanent put into its owner's library is removed (a card from a graveyard put there is not).
+            if (effect is PutIntoLibrary p && Is(p.What) && index < ability.Targets.Count && OnBattlefield(ability.Targets[index].Kind))
+            {
+                harmful = true;
+                continue;
+            }
             if (!RefersToTarget(effect, index)) continue;
             // Taking it: whatever else the ability does to it (untap it, give it haste) is for our use of it.
             if (effect is GainControl { NewController: null }) return true;

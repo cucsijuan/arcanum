@@ -367,6 +367,8 @@ public sealed partial class Game
                 return candidate.Card is not { } g || earlier.All(t => t.Card is not { } e || State.GetCard(e).Owner == State.GetCard(g).Owner);
             case TargetRule.ShareCreatureType:
                 return !earlier.Contains(candidate) && (candidate.Card is not { } sct || earlier.All(t => t.Card is not { } e || SharesCreatureType(State.GetCard(e), State.GetCard(sct))));
+            case TargetRule.DifferentNames:
+                return !earlier.Contains(candidate) && (candidate.Card is not { } dn || earlier.All(t => t.Card is not { } e || State.GetCard(e).Name != State.GetCard(dn).Name));
             case TargetRule.ShareCardType: // different objects that share a card type
                 return !earlier.Contains(candidate) && (candidate.Card is not { } s || earlier.All(t => t.Card is not { } e || (State.GetCard(e).Types & State.GetCard(s).Types
                     & (CardType.Artifact | CardType.Creature | CardType.Enchantment | CardType.Land | CardType.Planeswalker | CardType.Battle)) != 0));

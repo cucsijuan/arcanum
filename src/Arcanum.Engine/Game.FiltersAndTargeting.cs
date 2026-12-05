@@ -21,6 +21,7 @@ public sealed partial class Game
     {
         if (filter.WithoutKeywords is { Count: > 0 } without && without.Any(hasKeyword)) return false;
         if (filter.NotSubtypes is { Count: > 0 } notSubtypes && notSubtypes.Any(obj.HasSubtype)) return false;
+        if (filter.AllSubtypes is { Count: > 0 } allSubtypes && !allSubtypes.All(obj.HasSubtype)) return false;
         if (filter.InZone is { } zone && obj.Zone != zone) return false;
         if (filter.NotInZone is { } notZone && obj.Zone == notZone) return false;
         if (filter.HasAdventure && (obj.Definition.Adventure is null || obj.Definition.AlternativeSpellKind != "Adventure")) return false;

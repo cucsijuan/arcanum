@@ -295,6 +295,14 @@ public sealed partial class Game
                         if (equippedOne.Zone == Zone.Battlefield) PutCounters(equippedOne, CounterKind.PlusOnePlusOne, n, habit.Controller);
                         return 0;
                     }));
+            // "If damage would be dealt to this creature, prevent that damage and put that many +1/+1 counters on it."
+            if (part.ToCard is { IsCreature: true } selfCounted && selfCounted.Zone == Zone.Battlefield && selfCounted.HasTextAbilities && selfCounted.Definition.PreventsDamageToSelfForCounters)
+                Add(new DamageModifier("preventCounters", $"preventCountersSelf:{selfCounted.Id}", $"Prevent it and put that many +1/+1 counters on {selfCounted.Name}", n =>
+                {
+                    notePrevented(n);
+                    if (selfCounted.Zone == Zone.Battlefield) PutCounters(selfCounted, CounterKind.PlusOnePlusOne, n, selfCounted.Controller);
+                    return 0;
+                }));
             // "If a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards."
             if (part.ToPlayer is { } milled && State.OpponentsOf(SourceController(source)).Contains(milled))
                 foreach (var skinner in State.PermanentsControlledBy(SourceController(source)).Where(c => c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.YourDamageToOpponentsMillsInstead) != 0))
@@ -370,6 +378,16 @@ public sealed partial class Game
                 redirected.Add(new DamagePart(part.Source, sponge, null, n, part.Combat) { Applied = new HashSet<string>(applied) { $"sponge:{sponge.Id}" }, Unpreventable = part.Unpreventable });
                 return 0;
             }));
+        // An Aura you control: "All damage that would be dealt to you is dealt to enchanted creature instead."
+        if (part.ToPlayer is { } auraVictim)
+            foreach (var aura in State.PermanentsControlledBy(auraVictim).Where(c => c.HasTextAbilities && c.Definition.RedirectsYourDamageToEnchanted && c.AttachedTo is not null).ToList())
+                if (State.GetCard(aura.AttachedTo!.Value) is { Zone: Zone.Battlefield, IsCreature: true } enchantedOne)
+                    Add(new DamageModifier($"auraSponge:{aura.Id}", $"auraSponge:{aura.Id}", $"Deal it to {enchantedOne.Name} instead ({aura.Name})", n =>
+                    {
+                        if (enchantedOne.Zone != Zone.Battlefield || !enchantedOne.IsCreature || aura.AttachedTo != enchantedOne.Id) return n;
+                        redirected.Add(new DamagePart(part.Source, enchantedOne, null, n, part.Combat) { Applied = new HashSet<string>(applied) { $"auraSponge:{aura.Id}" }, Unpreventable = part.Unpreventable });
+                        return 0;
+                    }));
         // "All damage that would be dealt this turn to you and permanents you control is dealt to the chosen permanent instead."
         foreach (var (owner, spongeId, spongeVersion, _) in State.DamageSpongesThisTurn.Where(s => s.Turn == State.TurnNumber && s.Controller == victim && s.Card != part.ToCard?.Id).ToList())
             Add(new DamageModifier($"chosenSponge:{spongeId}", $"chosenSponge:{spongeId}", $"Deal it to {State.GetCard(spongeId).Name} instead", n =>

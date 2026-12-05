@@ -350,7 +350,7 @@ public sealed partial class Game
                         ctx.Results.Countered.Add((spell.Card, spellCard.Version));
                         await CounterSpellOnStackAsync(spell.Card);
                     }
-                    else if (item is AbilityOnStack ability)
+                    else if (item is AbilityOnStack ability && AbilityCanBeCountered())
                     {
                         State.Stack.Remove(ability);
                         ctx.Results.AbilitiesCountered++;
@@ -368,7 +368,7 @@ public sealed partial class Game
                 break;
             case CounterSpell c when c.What.Kind == SubjectKind.Target && ctx.TargetAt(c.What.Index)?.StackObject is { } abilityItem:
                 // "Counter target activated or triggered ability": it's removed from the stack (rule 701.6b).
-                if (State.Stack.FirstOrDefault(s => s.Id == abilityItem) is AbilityOnStack counteredAbility)
+                if (State.Stack.FirstOrDefault(s => s.Id == abilityItem) is AbilityOnStack counteredAbility && AbilityCanBeCountered())
                 {
                     State.Stack.Remove(counteredAbility);
                     ctx.Results.CounteredAbilityControllers[abilityItem] = counteredAbility.Controller;
@@ -446,11 +446,12 @@ public sealed partial class Game
             {
                 int count = Eval(a.Count, ctx);
                 if (count <= 0) break;
+                var putter = a.By is { } by ? PlayersFor(by, ctx).Cast<PlayerId?>().FirstOrDefault() ?? ctx.Controller : ctx.Controller;
                 BeginSimultaneous(); // counters put on several permanents at once: "one or more" triggers see one event
                 foreach (var card in CardsFor(a.What, ctx))
                 {
                     ctx.Results.CountersPutOn.Add((card.Id, a.Kind, card.CounterCount(a.Kind)));
-                    PutCounters(card, a.Kind, count, ctx.Controller);
+                    PutCounters(card, a.Kind, count, putter);
                 }
                 EndSimultaneous();
             }
@@ -968,7 +969,7 @@ public sealed partial class Game
             case TakeMilled tm:
             {
                 var who = ctx.Controller;
-                var eligible = ctx.Results.Milled.Select(State.GetCard)
+                var eligible = (tm.FromGraveyardOf is { } graveOf ? PlayersFor(graveOf, ctx).SelectMany(p => State.GetPlayer(p).Graveyard).ToList() : ctx.Results.Milled.ToList()).Select(State.GetCard)
                     .Where(c => c.Zone == Zone.Graveyard && (tm.Filter is null || Matches(tm.Filter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, who))).ToList();
                 if (eligible.Count == 0) break;
                 IReadOnlyList<CardId> taken = eligible.Select(c => c.Id).ToList();
@@ -1018,6 +1019,25 @@ public sealed partial class Game
                         await MoveCardAsync(top, Zone.Battlefield, controller: player);
                 }
                 EndEnteringTogether();
+                break;
+            }
+            case RevealTopLoseOthersManaValue rtlo:
+            {
+                var players = PlayersFor(rtlo.Who, ctx).Distinct().ToList();
+                var revealed = new Dictionary<PlayerId, CardId>();
+                foreach (var player in players)
+                    if (State.GetPlayer(player).Library is { Count: > 0 } revealedLibrary && revealedLibrary[0] is var top)
+                    {
+                        revealed[player] = top;
+                        Emit(new CardsRevealed(player, new[] { top }));
+                    }
+                // Each loses life equal to the mana value the other revealed (none if the other's library was empty).
+                foreach (var player in players)
+                {
+                    int loss = players.Where(p => p != player && revealed.ContainsKey(p)).Sum(p => ManaValueOf(State.GetCard(revealed[p])));
+                    if (loss > 0) ChangeLife(player, -loss);
+                }
+                foreach (var (_, card) in revealed) if (State.GetCard(card).Zone == Zone.Library) await MoveCardAsync(card, Zone.Hand);
                 break;
             }
             case ExileLibraryAllButBottom elb:
@@ -1212,6 +1232,7 @@ public sealed partial class Game
                         && await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest($"Play {top.Name}?", top.Id)))
                     {
                         player.LandsPlayedThisTurn++;
+                        player.PlayedOrCastNotFromHandThisTurn = true;
                         await MoveCardAsync(top.Id, Zone.Battlefield, controller: ctx.Controller);
                         Emit(new LandPlayed(ctx.Controller, top.Id));
                         played = true;

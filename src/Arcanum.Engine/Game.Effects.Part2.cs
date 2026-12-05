@@ -68,7 +68,7 @@ public sealed partial class Game
                         await CounterSpellOnStackAsync(sp.Card);
                     }
                 }
-                else
+                else if (AbilityCanBeCountered())
                 {
                     State.Stack.Remove(item);
                     Emit(new AbilityCountered(item.SourceCard));
@@ -612,6 +612,11 @@ public sealed partial class Game
                                 State.GetCard(made.Card).GrantedKeywords.UnionWith(gained);
                             if (cs.GainsHasteAndSacrifice && State.Stack.OfType<SpellOnStack>().LastOrDefault() is { } hasty && hasty.Card != oid)
                                 _copiesGainHasteAndSacrifice.Add(hasty.Card);
+                            if (cs.GainsHaste && State.Stack.OfType<SpellOnStack>().LastOrDefault() is { } hasted && hasted.Card != oid)
+                            {
+                                State.GetCard(hasted.Card).GrantedKeywords.Add(Keyword.Haste);
+                                _copiesGainHaste.Add(hasted.Card);
+                            }
                         }
                     if (cs.SpellsGain is { } gains && State.GetCard(oid) is { Zone: Zone.Stack } stillOnStack) stillOnStack.GrantedKeywords.UnionWith(gains);
                 }
@@ -986,17 +991,20 @@ public sealed partial class Game
                 break;
             }
             case AddMana am:
+            {
+                var manaTo = am.Who is { } manaWho ? PlayersFor(manaWho, ctx).Cast<PlayerId?>().FirstOrDefault() ?? ctx.Controller : ctx.Controller;
                 for (int n = am.Times is { } times ? Eval(times, ctx) : 1; n > 0; n--)
                     foreach (var type in am.Types)
                     {
                         if (am.NotForSpellsFromHand)
-                            State.GetPlayer(ctx.Controller).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, false, ManaRider.None) { NotForSpellsFromHand = true, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
-                        else if (am.OnlyFor is { } only) State.GetPlayer(ctx.Controller).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, only, false, ManaRider.None) { ForUnlock = am.ForUnlock, AnyAbility = am.AnyAbility, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
-                        else AddPoolMana(State.GetPlayer(ctx.Controller), type, ctx.Source);
-                        Emit(new ManaAdded(ctx.Controller, type, ctx.Source.Id));
+                            State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, false, ManaRider.None) { NotForSpellsFromHand = true, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
+                        else if (am.OnlyFor is { } only) State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, only, false, ManaRider.None) { ForUnlock = am.ForUnlock, AnyAbility = am.AnyAbility, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
+                        else AddPoolMana(State.GetPlayer(manaTo), type, ctx.Source);
+                        Emit(new ManaAdded(manaTo, type, ctx.Source.Id));
                     }
                 ManaPoolChanged();
                 break;
+            }
             case DealsDamageEqualToPower dp:
             {
                 var biter = CardsFor(dp.Source, ctx).FirstOrDefault();

@@ -168,6 +168,8 @@ public static partial class CardFactory
             Flashback = derived.Flashback,
             Foretell = ForetellCost(record.OracleText),
             Mayhem = KeywordLineCost(record.OracleText, MayhemLine()),
+            // A land's mayhem (no cost): it can be played from the graveyard the turn it was discarded.
+            LandMayhem = record.TypeLine.Contains("Land") && ReminderText().Replace(record.OracleText, "").Split('\n').Any(l => l.Trim() == "Mayhem"),
             OptionalAdditionalCost = KeywordInstances(record.OracleText, "Bargain") > 0 ? BargainCost
                 : KeywordLineNumber(record.OracleText, TeamworkLine()) is int teamwork and > 0 ? new Engine.Abilities.ExtraCost { CrewPower = teamwork, Teamwork = true } : null,
             Morph = KeywordLineCost(record.OracleText, MorphLine()) ?? KeywordLineCost(record.OracleText, MegamorphLine()),
@@ -384,7 +386,7 @@ public static partial class CardFactory
             if (EntersTappedLine().IsMatch(line)) continue;
             if (KickerLine().IsMatch(line) || FlashbackLine().IsMatch(line) || WardLine().IsMatch(line) || line == "This spell can't be countered") continue;
             if (CyclingLine().IsMatch(line)) continue;
-            if (line == "Bargain" || MayhemLine().IsMatch(line) || TeamworkLine().IsMatch(line) || UnearthLine().IsMatch(line) || ForetellLine().IsMatch(line) || PlotLine().IsMatch(line) || MorphLine().IsMatch(line) || MegamorphLine().IsMatch(line) || DisguiseLine().IsMatch(line) || ImpendingLine().IsMatch(line) || OffspringLine().IsMatch(line)) continue;
+            if (line == "Bargain" || MayhemLine().IsMatch(line) || (line == "Mayhem" && record.TypeLine.Contains("Land")) || TeamworkLine().IsMatch(line) || UnearthLine().IsMatch(line) || ForetellLine().IsMatch(line) || PlotLine().IsMatch(line) || MorphLine().IsMatch(line) || MegamorphLine().IsMatch(line) || DisguiseLine().IsMatch(line) || ImpendingLine().IsMatch(line) || OffspringLine().IsMatch(line)) continue;
             if (EvokeLine().IsMatch(line) || EvokeExileLine().IsMatch(line) || EncoreLine().IsMatch(line) || MobilizeLine().IsMatch(line) || HarmonizeLine().IsMatch(line) || BeamMeUpLine().IsMatch(line)) continue;
             if (FabricateLine().IsMatch(line) || EternalizeLine().IsMatch(line) || EmbalmLine().IsMatch(line) || SuspendLine().IsMatch(line) || DredgeLine().IsMatch(line) || line == "Demonstrate") continue;
             if (CasualtyLine().IsMatch(line) || EchoLine().IsMatch(line) || CumulativeUpkeepLine().IsMatch(line) || BestowLine().IsMatch(line) || SaddleLine().IsMatch(line)) continue;
@@ -641,7 +643,8 @@ public static partial class CardFactory
         var longer = (keywords ?? Array.Empty<string>()).Where(k => k.Length > keyword.Length && word.IsMatch(k)).ToList();
         string Uses(string line)
         {
-            if (shortName.Length > 0) line = Regex.Replace(line, $@"(?<![\w']){Regex.Escape(shortName)}(?![\w'])(?! — )", "~");
+            // The label itself may start with the short name ("Lizard Formula — When Lizard … enters"): it stays as it is.
+            if (shortName.Length > 0) line = Regex.Replace(line.Replace(keyword, "\u0001"), $@"(?<![\w']){Regex.Escape(shortName)}(?![\w'])(?! — )", "~").Replace("\u0001", keyword);
             foreach (var k in longer) line = line.Replace(k, "");
             return line;
         }

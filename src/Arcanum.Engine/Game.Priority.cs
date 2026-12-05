@@ -104,7 +104,8 @@ public sealed partial class Game
     private int RiotInstances(Card card) =>
         card.Definition.KeywordAbilities.Count(k => k == Keyword.Riot)
         + (card.IsCreature && !card.Definition.IsToken
-            ? State.PermanentsControlledBy(card.Controller).Count(c => c.Id != card.Id && c.HasTextAbilities && c.Definition.NontokenCreaturesHaveRiot) : 0);
+            ? State.PermanentsControlledBy(card.Controller).Count(c => c.Id != card.Id && c.HasTextAbilities && c.Definition.NontokenCreaturesHaveRiot) : 0)
+        + State.PermanentsControlledBy(card.Controller).Count(c => c.Id != card.Id && c.HasTextAbilities && c.Definition.OtherSubtypeHaveRiot is { } riotType && card.IsCreature && card.HasSubtype(riotType));
 
     /// <summary>Unleash instances it enters with: its own and "other Dogs you control have unleash" (rule 702.98b).</summary>
     private int UnleashInstances(Card card) =>
@@ -262,7 +263,9 @@ public sealed partial class Game
             }
             else if (card.Definition.ChooseOnEnter == EnterChoice.CardType)
             {
-                // "As this enters, choose a card type."
+                // "As this enters, [look at an opponent's hand, then] choose a card type."
+                if (card.Definition.LookAtOpponentsHandBeforeChoice && await ChooseOpponentAsync(who, card, "Choose the opponent whose hand you look at") is { } handOwner)
+                    Emit(new HandLookedAt(who, handOwner, State.GetPlayer(handOwner).Hand.ToList()));
                 var offered = card.Definition.ChoosableCardTypes ?? ChoosableCardTypes;
                 if (card.Definition.ChooseCardTypeSharedByExiled)
                 {
@@ -449,7 +452,7 @@ public sealed partial class Game
                 .Concat(State.PlayableFromGraveyard.Concat(State.FlashbackGranted)
                     .Where(p => p.Player == playerId && State.GetCard(p.Card) is { Zone: Zone.Graveyard } c && c.Version == p.Version).Select(p => p.Card))
                 .Concat(OtherCastableCards(playerId))
-                .Concat(player.Graveyard.Where(id => HasGraveyardCastRight(State.GetCard(id))))
+                .Concat(player.Graveyard.Where(id => HasGraveyardCastRight(State.GetCard(id)) || LandMayhemPlayable(State.GetCard(id))))
                 .Concat(PlaysLandsFromGraveyard(playerId) ? player.Graveyard.Where(id => State.GetCard(id).Is(CardType.Land))
                     : player.Graveyard.Where(id => State.GetCard(id).Is(CardType.Land) && LandTypePlayableFromGraveyard(playerId, State.GetCard(id))))
                 .Distinct().ToList();
@@ -690,7 +693,7 @@ public sealed partial class Game
             && player.Library.Count > 0 && State.GetCard(player.Library[0]).Is(CardType.Creature)
             || LibraryTopPermissions(playerId).Any())
             yield return player.Library[0];
-        if (player.Library.Count > 0 && player.PlayFromLibraryTopTurn == State.TurnNumber) yield return player.Library[0];
+        if (player.Library.Count > 0 && (player.PlayFromLibraryTopTurn == State.TurnNumber || player.PlayFromLibraryTopForLifeTurn == State.TurnNumber)) yield return player.Library[0];
         // "You may play lands and cast spells from that player's hand this turn."
         foreach (var (_, handOwner, _) in State.PlayFromHandOf.Where(p => p.Player == playerId && p.Turn == State.TurnNumber && p.HandOwner != playerId).ToList())
             foreach (var id in State.GetPlayer(handOwner).Hand.ToList()) yield return id;
@@ -1242,17 +1245,20 @@ public sealed partial class Game
                 player.LandsPlayedThisTurn++;
                 // A land played from the graveyard uses up that type's permission, unless a permission without that limit covers it.
                 bool surveilledLand = State.PlayableFromGraveyard.Any(p => p.Card == play.Card && p.Version == State.GetCard(play.Card).Version && p.FromSurveilled);
+                bool mayhemLand = LandMayhemPlayable(State.GetCard(play.Card));
                 if (State.GetCard(play.Card).Zone == Zone.Graveyard && !Has(playerId, Replacements.LandsFromGraveyard) && !PlaysLandsFromGraveyard(playerId)
-                    && !LandTypePlayableFromGraveyard(playerId, State.GetCard(play.Card)) && !surveilledLand) player.GraveyardTypesUsedThisTurn |= CardType.Land;
+                    && !LandTypePlayableFromGraveyard(playerId, State.GetCard(play.Card)) && !surveilledLand && !mayhemLand) player.GraveyardTypesUsedThisTurn |= CardType.Land;
                 // Played with a once-per-turn permission ("play a land from your graveyard or cast …"), when nothing else lets it be played.
                 var landPermission = (State.GetCard(play.Card).Zone == Zone.Outside
                                       || (State.GetCard(play.Card).Zone == Zone.Graveyard && !Has(playerId, Replacements.LandsFromGraveyard) && !PlaysLandsFromGraveyard(playerId)
                                           && !HadesPermission(playerId) && !Has(playerId, Replacements.PermanentsFromGraveyard)
-                                          && !LandTypePlayableFromGraveyard(playerId, State.GetCard(play.Card)) && !surveilledLand))
+                                          && !LandTypePlayableFromGraveyard(playerId, State.GetCard(play.Card)) && !surveilledLand && !mayhemLand))
                     ? OncePerTurnGraveyardPermissions(State.GetCard(play.Card), playerId).FirstOrDefault() : null;
                 if (landPermission is not null) State.GraveyardCastsUsed.Add((landPermission.Id, landPermission.Version, State.TurnNumber));
                 // "Each land played this way enters tapped": when only that kind of permission lets it be played.
                 var playedCard = State.GetCard(play.Card);
+                bool landFromHand = playedCard.Zone == Zone.Hand;
+                if (!landFromHand) player.PlayedOrCastNotFromHandThisTurn = true;
                 bool playedTapped = playedCard.Zone == Zone.Exile && ExiledWithPlayRightFor(playedCard, playerId) is null
                     && State.PlayableFromExile.Where(p => p.Card == play.Card && p.Version == playedCard.Version && p.Player == playerId && !p.CastOnly).ToList() is { Count: > 0 } landPerms
                     && landPerms.All(p => p.LandEntersTapped);
@@ -1263,7 +1269,7 @@ public sealed partial class Game
                     {
                         Abilities = landGrants.Select(a => BindGranter(a, playerId)).ToList(), Timestamp = NewTimestamp(),
                     });
-                Emit(new LandPlayed(playerId, play.Card));
+                Emit(new LandPlayed(playerId, play.Card, landFromHand));
                 return true;
 
             case ActivateManaAbility mana:
@@ -1918,6 +1924,8 @@ public sealed partial class Game
         if (nextCreature.Any(n => n.Haste)) haste = true;
         var preparedOn = card.PreparedSpellOf;
         (CardId, int)? castFromExileAs = card.Zone == Zone.Exile ? (card.Id, card.Version) : null;
+        // "If this spell's mayhem cost was paid": cast from the graveyard for its mayhem cost the turn it was discarded.
+        bool castWithMayhem = choices.Way.Kind == CastingWayKind.ManaCost && MayhemCastable(card) && MayhemCost(card)!.Equals(choices.Way.Mana);
         await MoveCardAsync(cardId, Zone.Stack, controller: player.Id);
         if (card.Zone == Zone.Stack) card.Transformed = backFaceUp;
         // "Choose a creature type and behold …" as a cost: the spell's chosen type.
@@ -1982,6 +1990,8 @@ public sealed partial class Game
         card.Kicked = kicked;
         card.CastForetold = choices.Way.Kind == CastingWayKind.Foretold;
         card.Sneaked = choices.Way.Kind == CastingWayKind.Sneak;
+        card.CastWithMayhem = castWithMayhem;
+        card.WebSlung = choices.Way.Kind == CastingWayKind.WebSlinging;
         // "If you cast it any time a sorcery couldn't have been cast": not the caster's main phase with an empty stack (this spell aside).
         card.CastAtInstantSpeed = !(player.Id == State.ActivePlayer && State.Step.IsMain()
             && State.Stack.All(item => item is SpellOnStack own && own.Card == card.Id));
@@ -2007,12 +2017,14 @@ public sealed partial class Game
         card.HasteOnEnter = haste;
         player.SpellsCastThisTurn.Add(cardId);
         if (fromHand) player.SpellsCastFromHandThisTurn++;
+        else player.PlayedOrCastNotFromHandThisTurn = true;
         if (!card.Is(CardType.Creature)) player.NoncreatureSpellsCastThisTurn++;
         int castBefore = State.SpellsCastThisTurnCount++;
         PushStack(new SpellOnStack(cardId, player.Id, targets)
         {
             Ability = ability != CastingTargets(card.Definition) ? ability : null,
             X = x, Kicked = kicked, Flashback = flashback || choices.Way.Kind is CastingWayKind.Harmonize or CastingWayKind.BeamMeUp, GiftTo = giftTo, SacrificedForCost = costSacrificed, DiscardedForCost = costDiscarded, Division = division, KickCount = choices.KickCount, SquadCount = choices.SquadCount, Dashed = choices.Way.Kind == CastingWayKind.Dash, Warped = choices.Way.Kind == CastingWayKind.Warp, Blitzed = choices.Way.Kind == CastingWayKind.Blitz, Evoked = choices.Way.Kind == CastingWayKind.Evoke, CompleatedFewer = compleatedFewer,
+            WebSlung = choices.Way.Kind == CastingWayKind.WebSlinging, WebSlungReturnedManaValue = choices.Way.Kind == CastingWayKind.WebSlinging ? _lastReturnedForCostManaValue : 0,
             SneakAttack = sneakAttack,
             Impended = choices.Way.Kind == CastingWayKind.Impending, Escaped = choices.Way.Kind == CastingWayKind.Escape, OffspringPaid = choices.OffspringPaid, GrantedOffspringPaid = choices.GrantedOffspringPaid.Count,
         });
@@ -3149,6 +3161,7 @@ public sealed partial class Game
             var returnable = ReturnCandidates(playerId, toReturn, source, extra.ReturnToHandExcept, extra.ReturnToHandBeam);
             var pick = returnable.Count == extra.ReturnToHandCount ? returnable.Select(c => c.Id).ToList() : (await Choose(ExtraChoice.Return)).ToList();
             Require(pick.Count == extra.ReturnToHandCount && pick.All(id => returnable.Any(c => c.Id == id)), "Return the listed permanents.");
+            _lastReturnedForCostManaValue = pick.Sum(id => ManaValueOf(State.GetCard(id)));
             foreach (var id in pick) await MoveCardAsync(id, Zone.Hand);
         }
         if (extra.Blight > 0)
@@ -3725,6 +3738,7 @@ public sealed partial class Game
                 _enteringImpended = spell.Impended && card.Types.IsPermanent() ? spell.Card : null;
                 _enteringOffspring = spell.OffspringPaid && card.Types.IsPermanent() ? spell.Card : null;
                 _enteringEvoked = spell.Evoked && card.Types.IsPermanent() ? spell.Card : null;
+                _enteringWebSlung = spell.WebSlung && card.Types.IsPermanent() ? spell.Card : null;
                 _enteringSneaked = spell.SneakAttack is not null && card.Types.IsPermanent() ? spell.Card : null;
                 if (_enteringSneaked is not null) State.EntersTappedFromStack.Add((card.Id, card.Version));
                 _enteringFewerLoyalty = spell.CompleatedFewer > 0 ? (spell.Card, spell.CompleatedFewer) : null;
@@ -3741,6 +3755,7 @@ public sealed partial class Game
                 _enteringImpended = null;
                 _enteringOffspring = null;
                 _enteringEvoked = null;
+                _enteringWebSlung = null;
                 _enteringSneaked = null;
                 _enteringFewerLoyalty = null;
                 _enteringCastX = null;
@@ -3768,6 +3783,8 @@ public sealed partial class Game
                     {
                         Abilities = new AbilityDefinition[] { BindGranter(SacrificeThisAtEndStep, spell.Controller) }, Timestamp = NewTimestamp(),
                     });
+                if (_copiesGainHaste.Remove(card.Id) && card.Zone == Zone.Battlefield)
+                    State.LastingEffects.Add(new UntilEndOfTurnEffect(card.Id, card.Version, 0, 0, new[] { Keyword.Haste }) { Timestamp = NewTimestamp() });
                 if (card.Zone == Zone.Battlefield && hasteOnEnter)
                     State.UntilEndOfTurn.Add(new UntilEndOfTurnEffect(card.Id, card.Version, 0, 0, new[] { Keyword.Haste }) { Timestamp = NewTimestamp() });
                 if (card.Zone == Zone.Battlefield && State.HasteAndSacrificeOnEnter.Remove((spell.Card, castVersion)))
@@ -3798,6 +3815,9 @@ public sealed partial class Game
         if (spell.Impended) counters.Add((CounterKind.Time, card.Definition.ImpendingCount));
         if (card.Definition.EntersWithXCounters && spell.X > 0) counters.Add((card.Definition.EntersWithCounterKind, spell.X * card.Definition.XCountersMultiplier));
         if (spell.Escaped && card.Definition.EscapesWithCounters > 0) counters.Add((CounterKind.PlusOnePlusOne, card.Definition.EscapesWithCounters));
+        // "If it was cast using web-slinging, it enters with X +1/+1 counters, where X is the mana value of the returned creature."
+        if (spell.WebSlung && card.Definition.WebSlingingCountersFromReturned && spell.WebSlungReturnedManaValue > 0)
+            counters.Add((CounterKind.PlusOnePlusOne, spell.WebSlungReturnedManaValue));
         // "That creature enters with N additional +1/+1 counters on it" (from abilities that saw it cast).
         if (State.ExtraCountersOnEnter.Remove((spell.Card, card.Version), out var extra) && extra > 0) counters.Add((CounterKind.PlusOnePlusOne, extra));
         return counters.Count > 0 ? counters : null;

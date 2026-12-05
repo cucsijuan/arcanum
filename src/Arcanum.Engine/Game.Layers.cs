@@ -185,6 +185,11 @@ public sealed partial class Game
             && State.PermanentsControlledBy(objController).Where(c => c.IsCreature).Any(c => c.Power < power)) return false;
         if (filter.GreatestPowerAmongItsController && obj.IsCreature
             && State.PermanentsControlledBy(objController).Where(c => c.IsCreature).Any(c => c.Power > power)) return false;
+        // A creature that just left is compared with the creatures its controller had then, those that left with it included (603.10a).
+        if (filter.GreatestPowerAmongItsController && lastKnown && _lookBack is { } leftTogether
+            && leftTogether.Select(State.GetCard).Any(c => c.Id != obj.Id && c.Zone != Zone.Battlefield && c.LastKnownInfo is { } before
+                && before.Controller == objController && before.Types.HasFlag(CardType.Creature) && before.Power > power)) return false;
+        if (filter.ManaValueIsSourcePower && (source is null || ManaValueOf(obj) != source.Power)) return false;
         if (filter.PowerGreaterThanEachOtherCreature
             && (!obj.IsCreature || State.Battlefield.Select(State.GetCard).Any(c => c.IsCreature && c.Id != obj.Id && c.Power >= power))) return false;
         // "With the greatest mana value among creatures [and planeswalkers] they control": among the permanents of the filter's types.
