@@ -924,6 +924,9 @@ public enum TriggerEvent
     AttacksPlayerUnblocked,
     /// <summary>Haunt: "when the creature it haunts dies" (of the exiled card haunting it, rule 702.55c).</summary>
     HauntedCreatureDies,
+    /// <summary>"Whenever a player cycles a card" on a permanent (Player = who cycled; Card = the card cycled). "You cycle" adds the
+    /// triggered-player-is-you condition; "another card" needs nothing more, since a permanent on the battlefield isn't cycled.</summary>
+    PlayerCycles,
 }
 
 /// <summary>"When/Whenever/At [event], [effect]." (rule 603).</summary>
@@ -1423,6 +1426,9 @@ public sealed record ObjectFilter(
 
     /// <summary>A blocked creature: an attacking creature a creature blocked this combat (it stays blocked if the blockers leave combat, rule 509.1h).</summary>
     public bool Blocked { get; init; }
+
+    /// <summary>"Unblocked attacking": an attacking creature that isn't blocked, once blockers are declared (rule 509.1h).</summary>
+    public bool Unblocked { get; init; }
 
     /// <summary>"A creature that's attacking alone": the only creature attacking in this combat.</summary>
     public bool AttackingAlone { get; init; }

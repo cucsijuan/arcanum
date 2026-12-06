@@ -552,6 +552,8 @@ public enum QuantityKind
     DistinctPowers,
     /// <summary>"The number of times you've cycled a card with this card's name this game".</summary>
     TimesYouCycledThisName,
+    /// <summary>"For each creature type among creatures you control", at most Value (when above 0): a creature with every creature type has them all.</summary>
+    CreatureTypesAmongYours,
 }
 
 /// <summary>

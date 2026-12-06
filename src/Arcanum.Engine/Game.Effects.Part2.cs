@@ -819,7 +819,8 @@ public sealed partial class Game
                 break;
             case PlayersGainHexproof ph:
                 foreach (var player in PlayersFor(ph.Who, ctx))
-                    if (ph.UntilYourNextTurn) State.GetPlayer(player).HexproofUntilNextTurn = true;
+                    if (ph.Shroud) State.GetPlayer(player).ShroudTurn = State.TurnNumber;
+                    else if (ph.UntilYourNextTurn) State.GetPlayer(player).HexproofUntilNextTurn = true;
                     else State.GetPlayer(player).HexproofTurn = State.TurnNumber;
                 break;
             case BecomeClassLevel bcl:

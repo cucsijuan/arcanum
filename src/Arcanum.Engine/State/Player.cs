@@ -382,6 +382,9 @@ public sealed class Player
     /// <summary>The turn this player has hexproof until its end ("you gain hexproof until end of turn").</summary>
     public int HexproofTurn { get; set; } = -1;
 
+    /// <summary>The turn this player has shroud until its end ("you gain shroud until end of turn"): nothing can target them.</summary>
+    public int ShroudTurn { get; set; } = -1;
+
     /// <summary>"You gain hexproof until your next turn": cleared as this player's next turn begins.</summary>
     public bool HexproofUntilNextTurn { get; set; }
 

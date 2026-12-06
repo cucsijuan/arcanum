@@ -322,7 +322,17 @@ public sealed partial class Game
             case ShuffleFromGraveyard sg:
             {
                 var player = State.GetPlayer(ctx.Controller);
-                foreach (var id in player.Graveyard.Where(id => Matches(sg.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), ctx.Controller, ctx.Source, ctx.Controller)).ToList())
+                var shuffled = player.Graveyard.Where(id => Matches(sg.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), ctx.Controller, ctx.Source, ctx.Controller)).ToList();
+                if (sg.UpTo is { } upTo && shuffled.Count > 0)
+                {
+                    int most = Math.Min(shuffled.Count, Math.Max(0, Eval(upTo, ctx)));
+                    var picked = most == 0 ? Array.Empty<CardId>() : await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
+                        $"{ctx.Source.Name}: shuffle up to {most} cards from your graveyard into your library", ctx.Source.Id,
+                        shuffled.Select(id => ViewBuilder.Card(State, id, ctx.Controller)).ToList(), 0, most, CardChoicePurpose.Keep));
+                    Require(picked.Count <= most && picked.All(shuffled.Contains), "Choose cards from your graveyard.");
+                    shuffled = picked.ToList();
+                }
+                foreach (var id in shuffled)
                 {
                     await MoveCardAsync(id, Zone.Library);
                     if (State.GetCard(id).Zone == Zone.Library) ctx.Results.Returned.Add(id);

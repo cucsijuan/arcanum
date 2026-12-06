@@ -613,6 +613,9 @@ public sealed class Card
     /// <summary>Turn number when it last changed zones.</summary>
     public int ZoneChangedTurn { get; set; }
 
+    /// <summary>The permanent (and its version) whose exploit sacrificed this creature, if any.</summary>
+    public (CardId Card, int Version)? ExploitedBy { get; set; }
+
     /// <summary>Was attacking when it last left the battlefield.</summary>
     public bool WasAttacking { get; set; }
 

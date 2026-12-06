@@ -141,6 +141,7 @@ public static partial class CardScriptParser
                 Text = e.TryGetProperty("text", out var wyt) ? wyt.GetString() ?? "" : "",
             }) { CreatureWithChosenName = e.TryGetProperty("creatureWithChosenName", out var wycn) && wycn.GetBoolean() };
         if (e.TryGetProperty("chooseLandCardName", out _)) return new ChooseLandCardName();
+        if (e.TryGetProperty("nameNonlandDiscardAll", out var nnd)) return new NameNonlandDiscardAll(ParseSubject(nnd));
         if (e.TryGetProperty("chooseCardName", out _)) return new ChooseCardName();
         if (e.TryGetProperty("flipCoinsSkipTurns", out var fcs))
             return new FlipCoinsSkipTurns(fcs.GetInt32(), e.TryGetProperty("who", out var fcw) ? ParseSubject(fcw) : Subject.TargetAt(0));

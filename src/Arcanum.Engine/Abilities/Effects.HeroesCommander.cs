@@ -193,6 +193,9 @@ public sealed record CastExiledFreeAnyNumber(bool OwnersLoseLife) : HeroesComman
     /// <summary>"Put the rest into your hand": the cards exiled this way that weren't cast.</summary>
     public bool RestToHand { get; init; }
 
+    /// <summary>"Put the exiled cards not cast this way on the bottom of your library in a random order."</summary>
+    public bool RestToBottomRandom { get; init; }
+
     /// <summary>"You may cast up to two spells from among them": at most this many (no limit when 0).</summary>
     public int MaxCount { get; init; }
 

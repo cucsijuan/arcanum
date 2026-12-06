@@ -186,6 +186,21 @@ public sealed partial class Game
                 ctx.Source.ChosenName = anyName;
                 Emit(new ChoiceMade(ctx.Source.Id, anyName));
                 break;
+            case NameNonlandDiscardAll nameDiscard:
+            {
+                if (await ChooseCardNameAsync(ctx.Controller, ctx.Source.Id, $"{ctx.Source.Name}: choose a nonland card name", nonland: true) is not { } nonlandName) break;
+                Emit(new ChoiceMade(ctx.Source.Id, nonlandName));
+                foreach (var whose in PlayersFor(nameDiscard.Who, ctx).ToList())
+                {
+                    var hand = State.GetPlayer(whose).Hand.ToList();
+                    if (hand.Count > 0) Emit(new CardsRevealed(whose, hand));
+                    var withName = hand.Where(c => string.Equals(State.GetCard(c).PrintedDefinition.Name, nonlandName, StringComparison.OrdinalIgnoreCase)).ToList();
+                    BeginSimultaneous();
+                    foreach (var card in withName) await DiscardCardAsync(whose, card, ctx.Controller, byEffect: true);
+                    EndSimultaneous();
+                }
+                break;
+            }
             case ChooseLandCardName:
                 if (await ChooseCardNameAsync(ctx.Controller, ctx.Source.Id, $"{ctx.Source.Name}: choose a land card name", landOnly: true) is not { } named) break;
                 ctx.Source.ChosenName = named;

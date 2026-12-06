@@ -216,7 +216,11 @@ public sealed record CountersUpTo(int Max, CounterKind Kind, Subject What) : Her
 public sealed record AttachAnyNumber(ObjectFilter Filter, Subject To) : HeroesEffect;
 
 /// <summary>"Shuffle all [filter] cards from your graveyard into your library" (the cards shuffled are "returned this way").</summary>
-public sealed record ShuffleFromGraveyard(ObjectFilter Filter) : HeroesEffect;
+public sealed record ShuffleFromGraveyard(ObjectFilter Filter) : HeroesEffect
+{
+    /// <summary>"You shuffle up to N cards from your graveyard into your library": the controller chooses at most this many (all matching when null).</summary>
+    public Quantity? UpTo { get; init; }
+}
 
 /// <summary>
 /// "Look at that many cards from the top of your library. You may put one of them into your hand. Then put any number of land cards from

@@ -38,6 +38,7 @@ public sealed partial class Game
         if (filter.OpponentOf is { } fixedPlayer && !State.OpponentsOf(fixedPlayer).Contains(obj.Controller)) return false;
         if (filter.Modified && !IsModified(obj)) return false;
         if (filter.Blocked && State.Combat?.FindAttack(obj.Id) is not { IsBlocked: true }) return false;
+        if (filter.Unblocked && (State.Step is not (Step.DeclareBlockers or Step.CombatDamage or Step.EndCombat) || State.Combat?.FindAttack(obj.Id) is not { IsBlocked: false })) return false;
         if (filter.Monstrous && !obj.Monstrous) return false;
         if (filter.FirstTappedThisTurn && !(obj.TapTurn == State.TurnNumber && obj.TapsThisTurn == 1)) return false;
         if (filter.CastUsingTeamwork && !(obj.AdditionalCostPaid && obj.Definition.OptionalAdditionalCost is { Teamwork: true })) return false;

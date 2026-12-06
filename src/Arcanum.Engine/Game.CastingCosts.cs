@@ -577,7 +577,9 @@ public sealed partial class Game
         State.PermanentsControlledBy(caster).Where(a => a.Is(CardType.Artifact) && !a.Tapped && a.Id != card.Id)
             .OrderBy(a => a.ManaOptions.Count > 0 ? 1 : 0).ToList();
 
-    private bool CanPayCastingMana(Card card, PlayerId caster, CastingChoices c, ManaCost mana) => TapCostReserveFor(card, caster, c, mana) is not null;
+    private bool CanPayCastingMana(Card card, PlayerId caster, CastingChoices c, ManaCost mana) =>
+        (mana.Snow == 0 || SnowSourcesFor(caster, card.Id) >= mana.Snow) && !(card.Definition.CantSpendManaToCast && (mana.ManaValue > 0 || mana.XCount > 0))
+        && TapCostReserveFor(card, caster, c, mana) is not null;
 
     /// <summary>
     /// The permanents to keep untapped while paying the mana so an additional cost "tap N untapped [creatures and/or lands] you control" can

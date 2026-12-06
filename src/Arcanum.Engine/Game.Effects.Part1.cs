@@ -415,6 +415,15 @@ public sealed partial class Game
                 EndEnteringTogether();
                 break;
             }
+            case ReturnRandomToHand rrh:
+            {
+                var graveyard = State.GetPlayer(ctx.Controller).Graveyard.ToList();
+                Rng.Shuffle(graveyard);
+                BeginSimultaneous();
+                foreach (var id in graveyard.Take(Math.Max(0, Eval(rrh.Count, ctx)))) await MoveCardAsync(id, Zone.Hand);
+                EndSimultaneous();
+                break;
+            }
             case PutOwnedExiledOntoBattlefield po:
             {
                 var owners = PlayersFor(po.OwnedBy, ctx).ToList();
@@ -1366,7 +1375,7 @@ public sealed partial class Game
                     // A delayed ability of a spell ("until the end of your next turn, whenever you cast a spell, this deals 2 damage …") keeps
                     // that spell's name and colors as the source of what it does.
                     // Shown with its printing's picture, or the picture of the card that made it when the emblem was never printed.
-                    var emblem = new Card(id, new CardDefinition { Name = ce.Name, Abilities = ce.Abilities, IsEmblem = true, IsToken = true, Replaces = ce.Replaces,
+                    var emblem = new Card(id, new CardDefinition { Name = ce.Name, Abilities = ce.Abilities, IsEmblem = true, IsToken = true, Replaces = ce.Replaces, GrantsRetraceInGraveyard = ce.GrantsRetraceInGraveyard,
                         ImageKey = ce.ImageKey ?? (ctx.Source.Definition.IsEmblem ? ctx.Source.Definition.ImageKey : ctx.Source.PrintedDefinition.ImageKey),
                         Colors = ce.UntilEndOfYourNextTurn ? ctx.Source.Colors.ToList() : Array.Empty<string>(),
                         OracleText = ce.EmblemText ?? string.Join("\n", ce.Abilities.Select(a => a.Text)) }, emblemOwner)

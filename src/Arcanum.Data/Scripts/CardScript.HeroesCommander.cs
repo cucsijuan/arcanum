@@ -28,6 +28,7 @@ public static partial class CardScriptParser
                 Filter = e.TryGetProperty("filter", out var cef) ? ParseFilter(cef, ControllerFilter.Any) : null,
                 RestToGraveyard = e.TryGetProperty("rest", out var cer) && cer.GetString() == "graveyard",
                 RestToHand = e.TryGetProperty("rest", out var cerh) && cerh.GetString() == "hand",
+                RestToBottomRandom = e.TryGetProperty("rest", out var cerb) && cerb.GetString() == "bottomRandom",
                 MaxCount = e.TryGetProperty("max", out var cemx) ? cemx.GetInt32() : 0,
                 Among = e.TryGetProperty("among", out var cea) ? ParseSubject(cea) : null,
             };
@@ -157,6 +158,7 @@ public static partial class CardScriptParser
                 ParseFilter(ett, ControllerFilter.Any));
         if (e.TryGetProperty("opponentsControlling", out var opc))
             return new Quantity(0, QuantityKind.OpponentsControlling, ParseFilter(opc, ControllerFilter.Any));
+        if (e.TryGetProperty("creatureTypesAmongYours", out var ctay)) return new Quantity(ctay.GetInt32(), QuantityKind.CreatureTypesAmongYours);
         if (e.TryGetProperty("affectedCreatureTypes", out var act)) return new Quantity(act.GetInt32(), QuantityKind.AffectedCreatureTypes);
         if (e.TryGetProperty("divide", out var divide))
             return new Quantity(e.GetProperty("by").GetInt32(), QuantityKind.Per) { Parts = new[] { ParseQuantity(divide) } };

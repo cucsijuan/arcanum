@@ -837,6 +837,13 @@ public sealed partial record CardDefinition
     /// <summary>"Each outlaw creature card in your graveyard has encore {X}, where X is its mana value": which cards.</summary>
     public Abilities.ObjectFilter? GraveyardCardsHaveEncore { get; init; }
 
+    /// <summary>"Each Sliver creature card in your graveyard has unearth {2}": which cards, and the unearth cost.</summary>
+    public Abilities.ObjectFilter? GraveyardCardsHaveUnearth { get; init; }
+
+    /// <summary>"You can't spend mana to cast this spell": its total cost must be paid some other way (convoke, delve).</summary>
+    public bool CantSpendManaToCast { get; init; }
+    public Mana.ManaCost? GraveyardUnearthCost { get; init; }
+
     /// <summary>"X can't be 0": the smallest X that can be announced as it's cast (also for "Kicker {X}").</summary>
     public int MinX { get; init; }
 
@@ -1809,6 +1816,9 @@ public sealed record GraveyardCastOncePerTurn(Abilities.ObjectFilter Filter, boo
 
     /// <summary>"If you cast a spell this way, that [permanent] enters with a finality counter on it."</summary>
     public bool Finality { get; init; }
+
+    /// <summary>"If a spell cast this way would be put into your graveyard, exile it instead."</summary>
+    public bool ExileInstead { get; init; }
 
     /// <summary>"… a permanent card you own from outside the game or from your graveyard": cards outside the game qualify too (rule 400.11b).</summary>
     public bool FromOutside { get; init; }

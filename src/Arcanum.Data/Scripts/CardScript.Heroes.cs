@@ -54,7 +54,8 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("countersUpTo", out var cut))
             return new CountersUpTo(cut.GetInt32(), ParseCounterKind(e.TryGetProperty("kind", out var cuk) ? cuk.GetString() : null), e.TryGetProperty("what", out var cuw) ? ParseSubject(cuw) : Subject.Self);
         if (e.TryGetProperty("attachAnyNumber", out var aan)) return new AttachAnyNumber(ParseFilter(aan, ControllerFilter.You), e.TryGetProperty("to", out var aat) ? ParseSubject(aat) : Subject.TargetAt(0));
-        if (e.TryGetProperty("shuffleFromGraveyard", out var sfg)) return new ShuffleFromGraveyard(ParseFilter(sfg, ControllerFilter.Any));
+        if (e.TryGetProperty("shuffleFromGraveyard", out var sfg))
+            return new ShuffleFromGraveyard(ParseFilter(sfg, ControllerFilter.Any)) { UpTo = e.TryGetProperty("upTo", out var sfu) ? ParseQuantity(sfu) : null };
         if (e.TryGetProperty("lookHandLandsGraveyard", out var lhl)) return new LookHandLandsGraveyard(ParseQuantity(lhl));
         if (e.TryGetProperty("doubleDamageUntilYourNextTurn", out var ddy)) return new DoubleDamageToPlayerUntilYourNextTurn(ParseSubject(ddy));
         if (e.TryGetProperty("eachDealsDamageEqualToPower", out var edp)) return new EachDealsDamageEqualToPower(ParseSubject(edp), e.TryGetProperty("to", out var edt) && edt.GetString() is not ("itself" or "itsController" or "attachedTo") ? ParseSubject(edt) : Subject.TargetAt(0))

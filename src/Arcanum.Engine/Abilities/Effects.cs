@@ -233,6 +233,9 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
     /// <summary>"At the beginning of the end step on your next turn, sacrifice that token" (a delayed trigger, rule 603.7).</summary>
     public bool SacrificeAtEndStepOfYourNextTurn { get; init; }
 
+    /// <summary>"Sacrifice those tokens at the beginning of your next upkeep" (a delayed trigger, rule 603.7).</summary>
+    public bool SacrificeAtYourNextUpkeep { get; init; }
+
     /// <summary>"Tapped and attacking": they attack the player (or planeswalker) the triggering creature attacks.</summary>
     public bool Attacking { get; init; }
 
@@ -1009,6 +1012,9 @@ public sealed record BounceAll(ObjectFilter Filter, Subject? RelativeTo = null) 
 /// <summary>"You may [pay a cost]. If you do, [effects]."</summary>
 public sealed record MayPay(string Prompt, Mana.ManaCost? Mana, ExtraCost? Extra, IReadOnlyList<Effect> Effects) : Effect
 {
+    /// <summary>The player who may pay and decides (the first of the subject); the controller when null.</summary>
+    public Subject? Who { get; init; }
+
     /// <summary>"Pay [cost] for each …": <see cref="Mana"/> paid this many times (cumulative upkeep).</summary>
     public Quantity? ManaTimes { get; init; }
 
@@ -1255,7 +1261,11 @@ public sealed record ReturnFromGraveyard(ObjectFilter? Filter, int Count, State.
 }
 
 /// <summary>"[Players] discard their hand."</summary>
-public sealed record DiscardHand(Subject Who) : Effect;
+public sealed record DiscardHand(Subject Who) : Effect
+{
+    /// <summary>"Reveals their hand and discards all [filter] cards": only the cards matching this are discarded, and the hand is revealed.</summary>
+    public ObjectFilter? Filter { get; init; }
+}
 
 /// <summary>"Each player discards all the cards in their hand, then draws that many cards minus one."</summary>
 public sealed record EachPlayerDiscardsHandDrawsOneFewer : Effect;
@@ -1274,6 +1284,9 @@ public sealed record CreateEmblem(string Name, IReadOnlyList<AbilityDefinition> 
 
     /// <summary>The emblem's rules text when it isn't the text of its abilities (a rule-changing effect).</summary>
     public string? EmblemText { get; init; }
+
+    /// <summary>"[Cards] in your graveyard have retrace" (rule 702.81): the cards of its owner's graveyard it grants retrace to.</summary>
+    public ObjectFilter? GrantsRetraceInGraveyard { get; init; }
 
     /// <summary>The picture of the emblem's printing (set from the card data); null shows the card that made it.</summary>
     public string? ImageKey { get; init; }
@@ -2402,6 +2415,9 @@ public sealed record ReturnLinkedExiled : Effect
 {
     /// <summary>"Return the exiled card to the battlefield tapped".</summary>
     public bool Tapped { get; init; }
+
+    /// <summary>"Put the exiled card into its owner's hand" instead.</summary>
+    public bool ToHand { get; init; }
 }
 
 /// <summary>The cards this ability exiled become linked to the token it created (that token's "the exiled card").</summary>
@@ -3116,6 +3132,9 @@ public sealed record EachCreatureDamagesController(int Amount) : Effect;
 /// <summary>"Return [N] [filter] cards at random from your graveyard to the battlefield."</summary>
 public sealed record ReanimateRandom(int Count, ObjectFilter Filter) : Effect;
 
+/// <summary>"Return X cards at random from your graveyard to your hand" (all of them if fewer).</summary>
+public sealed record ReturnRandomToHand(Quantity Count) : Effect;
+
 /// <summary>"Exile an instant or sorcery card at random from your graveyard" (linked to the source when <see cref="Linked"/>).</summary>
 public sealed record ExileRandomFromYourGraveyard(int Count, ObjectFilter Filter) : Effect
 {
@@ -3335,6 +3354,9 @@ public sealed record PlayersGainHexproof(Subject Who) : Effect
 {
     /// <summary>"Until your next turn" instead of until end of turn.</summary>
     public bool UntilYourNextTurn { get; init; }
+
+    /// <summary>"Gain shroud" instead: no spell or ability can target them, their own included.</summary>
+    public bool Shroud { get; init; }
 }
 
 /// <summary>"You may cast that card for as long as it remains exiled, and mana of any type can be spent to cast it": the cards this effect exiled.</summary>

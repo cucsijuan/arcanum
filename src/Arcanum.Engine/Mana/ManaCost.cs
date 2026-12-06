@@ -41,6 +41,15 @@ public sealed record ManaCost
     /// </summary>
     public int PendingGenericReduction { get; init; }
 
+    /// <summary>
+    /// How many of the generic mana are {S} symbols (rule 107.4h): each paid with one mana from a snow source. Counted in
+    /// <see cref="Generic"/> (each is mana value 1), so a cost that drops this only treats them as generic.
+    /// </summary>
+    public int Snow { get; init; }
+
+    /// <summary>The cost with its {S} symbols taken out (paid separately, from snow sources).</summary>
+    public ManaCost WithoutSnow() => Snow == 0 ? this : new ManaCost(Generic - Snow, Pips, Hybrid, XCount) { Phyrexian = Phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction };
+
     public ManaCost(int generic, IReadOnlyList<ManaType> pips, IReadOnlyList<HybridPip>? hybrid = null, int xCount = 0)
     {
         if (generic < 0) throw new ArgumentOutOfRangeException(nameof(generic));
@@ -56,13 +65,13 @@ public sealed record ManaCost
     public bool IsConcrete => Hybrid.Count == 0 && XCount == 0 && Phyrexian.Count == 0 && MonoHybrid.Count == 0;
 
     /// <summary>This cost plus extra generic mana (cost increases such as commander tax).</summary>
-    public ManaCost PlusGeneric(int extra) => extra == 0 ? this : new ManaCost(Generic + extra, Pips, Hybrid, XCount) { Phyrexian = Phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction };
+    public ManaCost PlusGeneric(int extra) => extra == 0 ? this : new ManaCost(Generic + extra, Pips, Hybrid, XCount) { Phyrexian = Phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, Snow = Snow };
 
-    /// <summary>This cost with up to <paramref name="amount"/> less generic mana (cost reductions).</summary>
-    public ManaCost MinusGeneric(int amount) => amount <= 0 ? this : new ManaCost(Math.Max(0, Generic - amount), Pips, Hybrid, XCount)
+    /// <summary>This cost with up to <paramref name="amount"/> less generic mana (cost reductions; {S} symbols aren't generic, rule 118.7a).</summary>
+    public ManaCost MinusGeneric(int amount) => amount <= 0 ? this : new ManaCost(Math.Max(Snow, Generic - amount), Pips, Hybrid, XCount)
     {
-        Phyrexian = Phyrexian, MonoHybrid = MonoHybrid,
-        PendingGenericReduction = PendingGenericReduction + (MonoHybrid.Count > 0 ? Math.Max(0, amount - Generic) : 0),
+        Phyrexian = Phyrexian, MonoHybrid = MonoHybrid, Snow = Snow,
+        PendingGenericReduction = PendingGenericReduction + (MonoHybrid.Count > 0 ? Math.Max(0, amount - (Generic - Snow)) : 0),
     };
 
     /// <summary>
@@ -82,7 +91,7 @@ public sealed record ManaCost
             if (h >= 0) { hybrid.RemoveAt(h); continue; }
             if (!phyrexian.Remove(color)) break;
         }
-        return new ManaCost(Generic, pips, hybrid, XCount) { Phyrexian = phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction };
+        return new ManaCost(Generic, pips, hybrid, XCount) { Phyrexian = phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, Snow = Snow };
     }
 
     /// <summary>
@@ -114,7 +123,7 @@ public sealed record ManaCost
         foreach (var pip in by.Hybrid) if (!hybrid.Remove(pip)) generic++;
         foreach (var pip in by.Phyrexian) if (!phyrexian.Remove(pip)) generic++;
         foreach (var pip in by.MonoHybrid) if (!monoHybrid.Remove(pip)) generic += 2;
-        return new ManaCost(Generic, pips, hybrid, XCount) { Phyrexian = phyrexian, MonoHybrid = monoHybrid, PendingGenericReduction = PendingGenericReduction }
+        return new ManaCost(Generic, pips, hybrid, XCount) { Phyrexian = phyrexian, MonoHybrid = monoHybrid, PendingGenericReduction = PendingGenericReduction, Snow = Snow }
             .MinusGeneric(generic);
     }
 
@@ -123,11 +132,11 @@ public sealed record ManaCost
         new(Generic + other.Generic, Pips.Concat(other.Pips).ToList(), Hybrid.Concat(other.Hybrid).ToList(), XCount + other.XCount)
         {
             Phyrexian = Phyrexian.Concat(other.Phyrexian).ToList(), MonoHybrid = MonoHybrid.Concat(other.MonoHybrid).ToList(),
-            PendingGenericReduction = PendingGenericReduction + other.PendingGenericReduction,
+            PendingGenericReduction = PendingGenericReduction + other.PendingGenericReduction, Snow = Snow + other.Snow,
         };
 
     /// <summary>The cost with each {X} replaced by <paramref name="x"/> generic mana.</summary>
-    public ManaCost WithX(int x) => XCount == 0 ? this : new ManaCost(Generic + x * XCount, Pips, Hybrid) { Phyrexian = Phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction };
+    public ManaCost WithX(int x) => XCount == 0 ? this : new ManaCost(Generic + x * XCount, Pips, Hybrid) { Phyrexian = Phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, Snow = Snow };
 
     /// <summary>
     /// The ways to pay its Phyrexian symbols (rule 107.4f): each set of them paid with life instead of mana, as the mana cost left (its other
@@ -147,21 +156,21 @@ public sealed record ManaCost
             for (int i = 0; i < Phyrexian.Count; i++)
                 if ((mask & (1 << i)) == 0) pips.Add(Phyrexian[i]);
                 else life += 2;
-            yield return (new ManaCost(Generic, pips, Hybrid, XCount) { MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction }, life);
+            yield return (new ManaCost(Generic, pips, Hybrid, XCount) { MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, Snow = Snow }, life);
         }
     }
 
     /// <summary>The cost with its colored pips of <paramref name="type"/> made Phyrexian ("you may pay 2 life rather than pay that mana").</summary>
     public ManaCost PhyrexianFor(ManaType type) =>
         Pips.Contains(type) ? new ManaCost(Generic, Pips.Where(p => p != type).ToList(), Hybrid, XCount)
-        { Phyrexian = Phyrexian.Concat(Pips.Where(p => p == type)).ToList(), MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction } : this;
+        { Phyrexian = Phyrexian.Concat(Pips.Where(p => p == type)).ToList(), MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, Snow = Snow } : this;
 
     /// <summary>Every concrete cost this one can be paid as, choosing a half of each hybrid symbol.</summary>
     public IEnumerable<ManaCost> Variants()
     {
         if (Hybrid.Count == 0 && MonoHybrid.Count == 0)
         {
-            yield return Phyrexian.Count == 0 ? this : new ManaCost(Generic, Pips.Concat(Phyrexian).ToList(), null, XCount);
+            yield return Phyrexian.Count == 0 ? this : new ManaCost(Generic, Pips.Concat(Phyrexian).ToList(), null, XCount) { Snow = Snow };
             yield break;
         }
         for (int mask = 0; mask < 1 << Hybrid.Count; mask++)
@@ -174,7 +183,7 @@ public sealed record ManaCost
                 for (int i = 0; i < MonoHybrid.Count; i++)
                     if ((mono & (1 << i)) == 0) pips.Add(MonoHybrid[i]);
                     else generic += 2;
-                yield return new ManaCost(Math.Max(0, generic - PendingGenericReduction), pips, null, XCount);
+                yield return new ManaCost(Math.Max(Snow, generic - PendingGenericReduction), pips, null, XCount) { Snow = Snow };
             }
     }
 
@@ -189,7 +198,7 @@ public sealed record ManaCost
     public static ManaCost Parse(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return Zero;
-        int generic = 0, x = 0;
+        int generic = 0, x = 0, snow = 0;
         var pips = new List<ManaType>();
         var hybrid = new List<HybridPip>();
         var phyrexian = new List<ManaType>();
@@ -204,6 +213,7 @@ public sealed record ManaCost
             string symbol = text.Substring(i + 1, close - i - 1);
             if (int.TryParse(symbol, out int n)) generic += n;
             else if (symbol is "X" or "x") x++;
+            else if (symbol is "S" or "s") { generic++; snow++; }
             else if (symbol.Length == 1 && ManaTypeExtensions.TryParse(symbol[0], out var type)) pips.Add(type);
             else if (symbol.Length == 3 && symbol[1] == '/' && symbol[2] is 'P' or 'p' && ManaTypeExtensions.TryParse(symbol[0], out var ph)) phyrexian.Add(ph);
             else if (symbol.Length == 3 && symbol[0] == '2' && symbol[1] == '/' && ManaTypeExtensions.TryParse(symbol[2], out var mh)) mono.Add(mh);
@@ -213,7 +223,7 @@ public sealed record ManaCost
             else throw new FormatException($"Unsupported mana symbol '{{{symbol}}}' in '{text}'.");
             i = close + 1;
         }
-        return new ManaCost(generic, pips, hybrid, x) { Phyrexian = phyrexian, MonoHybrid = mono };
+        return new ManaCost(generic, pips, hybrid, x) { Phyrexian = phyrexian, MonoHybrid = mono, Snow = snow };
     }
 
     public override string ToString()
@@ -221,7 +231,8 @@ public sealed record ManaCost
         if (ManaValue == 0 && XCount == 0) return "{0}";
         var sb = new StringBuilder();
         for (int i = 0; i < XCount; i++) sb.Append("{X}");
-        if (Generic > 0) sb.Append('{').Append(Generic).Append('}');
+        if (Generic > Snow) sb.Append('{').Append(Generic - Snow).Append('}');
+        for (int i = 0; i < Snow; i++) sb.Append("{S}");
         foreach (var h in Hybrid) sb.Append(h);
         foreach (var m in MonoHybrid) sb.Append("{2/").Append(m.ToSymbol()).Append('}');
         foreach (var p in Phyrexian) sb.Append('{').Append(p.ToSymbol()).Append("/P}");
@@ -231,7 +242,7 @@ public sealed record ManaCost
 
     public bool Equals(ManaCost? other) =>
         other is not null && Generic == other.Generic && XCount == other.XCount && Pips.SequenceEqual(other.Pips) && Hybrid.SequenceEqual(other.Hybrid)
-        && Phyrexian.SequenceEqual(other.Phyrexian) && MonoHybrid.SequenceEqual(other.MonoHybrid) && PendingGenericReduction == other.PendingGenericReduction;
+        && Phyrexian.SequenceEqual(other.Phyrexian) && MonoHybrid.SequenceEqual(other.MonoHybrid) && PendingGenericReduction == other.PendingGenericReduction && Snow == other.Snow;
 
     public override int GetHashCode()
     {

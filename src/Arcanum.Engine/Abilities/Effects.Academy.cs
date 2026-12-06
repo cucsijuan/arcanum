@@ -105,6 +105,12 @@ public sealed record WhenAttacksThisTurn(Subject About, TriggeredAbility Ability
 /// <summary>"Choose a card name" (as an effect): the source remembers it.</summary>
 public sealed record ChooseCardName : AcademyEffect;
 
+/// <summary>
+/// "Choose a nonland card name, then target player reveals their hand and discards all cards with that name": the controller names a
+/// nonland card, then each player of <paramref name="Who"/> reveals their hand and discards every card with that name.
+/// </summary>
+public sealed record NameNonlandDiscardAll(Subject Who) : AcademyEffect;
+
 /// <summary>"Choose a land card name" (as an effect, e.g. of an enters trigger): the source remembers it, as with "as this enters, choose".</summary>
 public sealed record ChooseLandCardName : AcademyEffect;
 

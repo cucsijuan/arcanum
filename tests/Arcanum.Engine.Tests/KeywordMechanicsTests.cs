@@ -437,6 +437,38 @@ public class KeywordMechanicsTests
     }
 
     [Fact]
+    public void SnowSymbolsInAManaCostCountAsManaValueAndPrintAsSnow()
+    {
+        var cost = ManaCost.Parse("{1}{S}");
+        Assert.Equal(2, cost.ManaValue);
+        Assert.Equal(1, cost.Snow);
+        Assert.Equal("{1}{S}", cost.ToString());
+        Assert.Equal(1, cost.MinusGeneric(5).Generic); // a generic reduction can't take off {S} (118.7a)
+        Assert.Equal(ManaCost.Parse("{1}"), cost.WithoutSnow());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASpellWithSnowInItsCostIsPaidFromASnowSource(bool snowLand)
+    {
+        var s = new Scenario();
+        var land = s.Add(P0, new CardDefinition { Name = "Field", Types = CardType.Land, Supertypes = snowLand ? Supertype.Snow : Supertype.None, TapForMana = new[] { ManaType.Colorless } });
+        var trinket = s.InHand(P0, new CardDefinition { Name = "Cold Trinket", ManaCost = ManaCost.Parse("{S}"), Types = CardType.Artifact, Supertypes = Supertype.Snow });
+        bool offered = false;
+        s.Attacker.Act = (_, legal) =>
+        {
+            if (offered || legal.OfType<CastSpell>().FirstOrDefault() is not { } cast) return PassPriority.Instance;
+            offered = true;
+            return cast;
+        };
+        await s.RunUntilTurn();
+        Assert.Equal(snowLand, offered);
+        Assert.Equal(snowLand, s.Card(land).Tapped);
+        Assert.Equal(snowLand, s.Card(trinket).Zone == Zone.Battlefield);
+    }
+
+    [Fact]
     public async Task AbilitiesTriggeringInTheCleanupStepResolveBeforeTheTurnEnds()
     {
         var s = Casting();

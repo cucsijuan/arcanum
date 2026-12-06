@@ -834,7 +834,8 @@ public sealed partial class Game
     /// <summary>Retrace granted by a permanent its owner controls ("Merfolk and Druid cards in your graveyard have retrace", rule 702.81).</summary>
     private bool HasGrantedRetrace(Card card) =>
         card.Zone == Zone.Graveyard && !card.Is(CardType.Land)
-        && State.PermanentsControlledBy(card.Owner).Any(p => p.Definition.GrantsRetraceInGraveyard is { } granted && Matches(granted, card, card.Owner, p, p.Controller));
+        && (State.PermanentsControlledBy(card.Owner).Any(p => p.Definition.GrantsRetraceInGraveyard is { } granted && Matches(granted, card, card.Owner, p, p.Controller))
+            || State.Emblems.Select(State.GetCard).Any(e => e.Owner == card.Owner && e.Definition.GrantsRetraceInGraveyard is { } byEmblem && Matches(byEmblem, card, card.Owner, e, e.Owner)));
 
     /// <summary>The card would be cast with a granted retrace: no other permission to cast it from the graveyard applies, so it costs discarding a land card.</summary>
     private bool IsGrantedRetraceCast(Card card) =>
@@ -1028,6 +1029,25 @@ public sealed partial class Game
                 Text = $"Embalm {cost} ({cost}, Exile this card from your graveyard: Create a token that's a copy of it, except it's a white Zombie in addition to its other types and has no mana cost. Embalm only as a sorcery.)",
             });
         }
+        // "Each Sliver creature card in your graveyard has unearth {2}" (702.84a).
+        var unearthers = State.PermanentsControlledBy(player.Id).Where(c => c.HasTextAbilities && c.Definition.GraveyardCardsHaveUnearth is not null).ToList();
+        foreach (var card in unearthers.Count == 0 ? new List<Card>() : player.Graveyard.Select(State.GetCard).ToList())
+            foreach (var unearther in unearthers.Where(g => Matches(g.Definition.GraveyardCardsHaveUnearth! with { Controller = ControllerFilter.Any }, card, player.Id, g, player.Id)))
+            {
+                var cost = unearther.Definition.GraveyardUnearthCost ?? ManaCost.Zero;
+                card.GrantedAbilities.Add(new ActivatedAbility
+                {
+                    Cost = new AbilityCost(cost) { FromGraveyard = true },
+                    SorcerySpeed = true,
+                    Effects = new Effect[]
+                    {
+                        new PutOntoBattlefield(Subject.Self) { ExileIfLeaves = true, AddKeywords = new[] { Keyword.Haste } },
+                        new AtNextEndStepAbout(Subject.Self, new Effect[] { new ExileIt(Subject.Triggered) }),
+                    },
+                    GrantedBy = unearther.Id,
+                    Text = $"Unearth {cost}",
+                });
+            }
         var granters = State.PermanentsControlledBy(player.Id).Where(c => c.HasTextAbilities && c.Definition.GraveyardCardsHaveEncore is not null).ToList();
         if (granters.Count == 0) return;
         foreach (var card in player.Graveyard.Select(State.GetCard).ToList())
@@ -1962,6 +1982,13 @@ public sealed partial class Game
                 }
             }
         }
+        // "You can't spend mana to cast this spell": what convoke and delve left can't be paid.
+        if (card.Definition.CantSpendManaToCast && cost.ManaValue > 0) { card.Convokers = new(); return false; }
+        // {S} (107.4h): one mana from a snow source each, paid first (snow mana in the pool, or a snow source tapped now).
+        int snowPaid = cost.Snow;
+        for (int s = 0; s < snowPaid; s++)
+            if (!await PaySnowManaAsync(player, card, null)) { card.Convokers = new(); return false; }
+        cost = cost.WithoutSnow();
         // What an additional cost will tap stays untapped while the mana is paid.
         var spellUsable = SpellManaUsable(card, player.Id, choices);
         var keptForTap = TapCostReserveFor(card, player.Id, choices, cost) ?? new HashSet<CardId>();
@@ -1979,10 +2006,10 @@ public sealed partial class Game
         int ownPhyrexian = choices.Way.Kind == CastingWayKind.ManaCost && card.Definition.Keywords.Contains("Compleated", StringComparer.OrdinalIgnoreCase)
             ? card.Definition.ManaCost.Phyrexian.Count : 0;
         int compleatedFewer = 2 * Math.Clamp(paidMana.PhyrexianPaidWithLife - (cost.Phyrexian.Count - ownPhyrexian), 0, ownPhyrexian);
-        if (paidMana.Spent > 0)
+        if (paidMana.Spent + snowPaid > 0)
         {
             int spentBefore = player.ManaSpentOnSpellsThisTurn;
-            player.ManaSpentOnSpellsThisTurn += paidMana.Spent;
+            player.ManaSpentOnSpellsThisTurn += paidMana.Spent + snowPaid;
             Emit(new ManaSpentOnSpell(player.Id, spentBefore, player.ManaSpentOnSpellsThisTurn));
         }
         if (choices.Way.Life + targetingLife > 0) PayLife(player.Id, choices.Way.Life + targetingLife);
@@ -2131,6 +2158,7 @@ public sealed partial class Game
             State.GraveyardCastsUsed.Add((once.Id, once.Version, State.TurnNumber));
             if (once.Definition.GraveyardCastOncePerTurn!.EntersTapped && card.Zone == Zone.Stack) State.EntersTappedFromStack.Add((card.Id, card.Version));
             if (once.Definition.GraveyardCastOncePerTurn.Grants is { } grants && card.Zone == Zone.Stack) State.AbilitiesOnEnter[(card.Id, card.Version)] = grants;
+            if (once.Definition.GraveyardCastOncePerTurn.ExileInstead && card.Zone == Zone.Stack) State.ExileInsteadOfGraveyard.Add((card.Id, card.Version));
             if (once.Definition.GraveyardCastOncePerTurn.Finality && card.Zone == Zone.Stack && !State.FinalityOnEnter.Contains((card.Id, card.Version))) State.FinalityOnEnter.Add((card.Id, card.Version));
         }
         card.ManaSpent = cost.ManaValue;
@@ -2590,8 +2618,13 @@ public sealed partial class Game
             await DiscardCardAsync(player.Id, source.Id, null); // cycling (or channel, reinforce): discard this card
             // "When you cycle this card" (the discarded card's own ability, from wherever it went).
             if (ability.IsCycling)
-            foreach (var cycled in source.Definition.Abilities.OfType<TriggeredAbility>().Where(a => a.Trigger == TriggerEvent.Cycled))
-                AddPending(source.Id, cycled, player.Id, new TriggerInfo(source.Id, source.Version, player.Id, x));
+            {
+                foreach (var cycled in source.Definition.Abilities.OfType<TriggeredAbility>().Where(a => a.Trigger == TriggerEvent.Cycled))
+                    AddPending(source.Id, cycled, player.Id, new TriggerInfo(source.Id, source.Version, player.Id, x));
+                foreach (var (observer, abilities) in Observers())
+                    foreach (var cycles in abilities.Where(a => a.Trigger == TriggerEvent.PlayerCycles))
+                        AddPending(observer.Id, cycles, observer.Controller, new TriggerInfo(source.Id, source.Version, player.Id));
+            }
         }
         if (ability.IsEquip) player.EquipsThisTurn++;
         if (State.ActivePlayer == player.Id && targets.Any(t => IsCreatureOf(t.Target, player.Id))) player.OwnCreatureAbilityActivationsThisTurn++;

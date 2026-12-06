@@ -233,6 +233,7 @@ public sealed partial class Game
     /// <summary>"You have hexproof" (a permanent with that static ability) protects a player from opponents' targeting.</summary>
     private bool PlayerHasHexproof(PlayerId player, PlayerId targetingPlayer) =>
         State.GetPlayer(player).Protected // protection from everything: nothing can target them
+        || State.GetPlayer(player).ShroudTurn == State.TurnNumber // shroud: not even their own spells and abilities (702.18a)
         || PlayerProtectedFrom(player, targetingPlayer)
         || (player != targetingPlayer && State.GetPlayer(targetingPlayer).IgnoresHexproofTurn != State.TurnNumber
             && (State.GetPlayer(player).HexproofTurn == State.TurnNumber || State.GetPlayer(player).HexproofUntilNextTurn

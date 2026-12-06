@@ -33,7 +33,7 @@ public sealed partial class Game
             && State.PermanentsControlledBy(that).Count(c => c.Is(CardType.Land)) > State.PermanentsControlledBy(ctx.Controller).Count(c => c.Is(CardType.Land)),
         TargetMatches t => ctx.ChosenAt(t.Index)?.Card is { } id && State.GetCard(id) is var card
                            && Matches(t.Filter with { Controller = ControllerFilter.Any }, card, card.Controller, ctx.Source, ctx.Controller),
-        Not { Inner: QuantityLessThan or TargetMatches or YouSacrificedThisWay or CreatedThisWay or TargetLifeExactly or XAtLeast or TriggeredWasAttacking or TriggeredHasCounters or TargetAttachedTo or QuantityAtLeast or TargetControlledByYou } n => !HoldsIn(n.Inner, ctx),
+        Not { Inner: QuantityLessThan or TargetMatches or YouSacrificedThisWay or CreatedThisWay or TargetLifeExactly or XAtLeast or TriggeredWasAttacking or TriggeredExploitedBySource or TriggeredHasCounters or TargetAttachedTo or QuantityAtLeast or TargetControlledByYou } n => !HoldsIn(n.Inner, ctx),
         TargetLifeExactly t => ctx.ChosenAt(t.Index)?.Player is { } p && State.GetPlayer(p).Life == t.Life,
         XAtLeast x => ctx.X >= x.AtLeast,
         ActivatedThisTurn a => ctx.ActivatedIndex is { } activated && ctx.Source.ActivationsThisTurn.GetValueOrDefault(activated) >= a.Times,
@@ -43,6 +43,7 @@ public sealed partial class Game
         CastThisWay => ctx.Results.CastThisWay,
         CreatedThisWay => ctx.Results.Created.Count > 0,
         TriggeredWasAttacking => ctx.Trigger?.Subject is { } t && State.GetCard(t).WasAttacking,
+        TriggeredExploitedBySource => ctx.Trigger?.Subject is { } ex && State.GetCard(ex).ExploitedBy is { } by && by.Card == ctx.Source.Id && by.Version == ctx.Source.Version,
         QuantityAtLeast qa => Eval(qa.Quantity, ctx) >= qa.AtLeast,
         QuantityLessThan lt => Eval(lt.Left, ctx) < Eval(lt.Right, ctx),
         TargetAttachedTo a => ctx.ChosenAt(a.Attached)?.Card is { } att && ctx.ChosenAt(a.To)?.Card is { } host && State.GetCard(att).AttachedTo == host,
@@ -227,7 +228,7 @@ public sealed partial class Game
             All a => a.Conditions.All(c => Holds(c, controller, source)),
             TotalPowerAtLeast t => State.PermanentsControlledBy(controller).Where(c => c.IsCreature).Sum(c => c.Power) >= t.Amount,
             MoreVotes or ReceivedNoVotes or AllChose or PlayerChose => true, // checked where known (effects)
-            TargetMatches or TargetLifeExactly or XAtLeast or YouSacrificedThisWay or CastThisWay or CreatedThisWay or TriggeredWasAttacking or TriggeredHasCounters or TargetAttachedTo or QuantityAtLeast or TargetControlledByYou or TriggeredMatches or SacrificedMatches => true, // checked where known (effects)
+            TargetMatches or TargetLifeExactly or XAtLeast or YouSacrificedThisWay or CastThisWay or CreatedThisWay or TriggeredWasAttacking or TriggeredExploitedBySource or TriggeredHasCounters or TargetAttachedTo or QuantityAtLeast or TargetControlledByYou or TriggeredMatches or SacrificedMatches => true, // checked where known (effects)
             Abilities.IsRingBearer => source is not null && RingBearerOf(controller)?.Id == source.Id,
             TriggeredPlayerAttackedYou => true, // checked where known (effects)
             EquippedInCombatWith eq => source?.AttachedTo is { } holderId && State.Combat is { } fight && (

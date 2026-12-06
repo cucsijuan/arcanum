@@ -313,7 +313,7 @@ public sealed partial class Game
             QuantityKind.CaveManaSpentOnSource => ctx.Source.CaveManaSpent,
             QuantityKind.TargetLoyalty or QuantityKind.DistinctPowersAmongYourCreatures or QuantityKind.GreatestManaValueInYourGraveyard
                 or QuantityKind.TargetPlayerMilledThisTurn or QuantityKind.DrawnThisWay or QuantityKind.Domain or QuantityKind.DiscardedThisTurn or QuantityKind.PlayersWhoDiscardedThisTurn or QuantityKind.DilemmasThisTurn or QuantityKind.CreatureTypesAmongNonBorg
-                or QuantityKind.PlaneswalkerTypesAmongYours or QuantityKind.OpponentsWhoDiscardedFewer or QuantityKind.ColorsAmongYourMatching
+                or QuantityKind.PlaneswalkerTypesAmongYours or QuantityKind.OpponentsWhoDiscardedFewer or QuantityKind.ColorsAmongYourMatching or QuantityKind.CreatureTypesAmongYours
                 or QuantityKind.UnspentMana => EvalFracture(q, ctx),
             QuantityKind.CardsYouDrewThisTurn or QuantityKind.TriggeredSpellX or QuantityKind.ManaSpentOnSource or QuantityKind.ManaSpentOnTarget
                 or QuantityKind.TwoToThe or QuantityKind.AffectedHalfLifeRoundedDown or QuantityKind.AffectedThirdLifeRoundedUp or QuantityKind.AffectedHalfHandRoundedDown

@@ -31,6 +31,7 @@ public sealed partial class Game
                 Require(pick.Count <= 1 && pick.All(id => candidates.Any(c => c.Id == id)), "Choose a creature you control.");
                 if (pick.Count == 0) break;
                 var victim = State.GetCard(pick[0]);
+                victim.ExploitedBy = (ctx.Source.Id, ctx.Source.Version); // "if it exploited that creature"
                 await SacrificePermanentAsync(victim.Id);
                 if (victim.Zone == Zone.Battlefield) break; // it wasn't sacrificed
                 ctx.Results.Sacrificed.Add(victim.Id);

@@ -472,6 +472,13 @@ public sealed partial class Game
                     foreach (var id in rest) await MoveCardAsync(id, cef.RestToHand ? Zone.Hand : Zone.Graveyard);
                     EndSimultaneous();
                 }
+                else if (cef.RestToBottomRandom)
+                {
+                    var rest = ctx.Results.Exiled.Distinct().Where(id => State.GetCard(id).Zone == Zone.Exile && cast.All(x => x.Card.Id != id)).ToList();
+                    Rng.Shuffle(rest); // "on the bottom of your library in a random order"
+                    foreach (var id in rest) await MoveCardAsync(id, Zone.Library, toBottom: true);
+                    PlacedInUnseenOrder(rest, null);
+                }
                 // "Then each player who owns a spell you cast this way loses life equal to its mana value."
                 if (cef.OwnersLoseLife)
                     foreach (var (_, owner, manaValue) in cast)

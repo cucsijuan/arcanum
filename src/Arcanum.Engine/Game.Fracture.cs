@@ -28,6 +28,9 @@ public sealed partial class Game
         QuantityKind.CreatureTypesAmongNonBorg => State.PermanentsControlledBy(ctx.Controller)
             .Where(c => c.IsCreature && !c.HasEveryCreatureType && !c.HasSubtype("Borg"))
             .SelectMany(c => c.CurrentCreatureTypes).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+        QuantityKind.CreatureTypesAmongYours => Math.Min(q.Value > 0 ? q.Value : int.MaxValue,
+            State.PermanentsControlledBy(ctx.Controller).Where(c => c.IsCreature).ToList() is var mine && mine.Any(c => c.HasEveryCreatureType) ? int.MaxValue
+                : mine.SelectMany(c => c.CurrentCreatureTypes).Distinct(StringComparer.OrdinalIgnoreCase).Count()),
         QuantityKind.PlaneswalkerTypesAmongYours => State.PermanentsControlledBy(ctx.Controller).Where(c => c.Is(CardType.Planeswalker))
             .SelectMany(c => c.CurrentSubtypes).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
         QuantityKind.OpponentsWhoDiscardedFewer => State.OpponentsOf(ctx.Controller).Count(o => ctx.Results.Discarded.Select(State.GetCard)

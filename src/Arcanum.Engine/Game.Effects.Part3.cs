@@ -61,7 +61,10 @@ public sealed partial class Game
             case MayPay mp:
             {
                 if (mp.OncePerTurn && ctx.Source.DoneThisTurn.Contains(mp)) break; // "Do this only once each turn"
-                var payer = State.GetPlayer(ctx.Controller);
+                // "Then that creature's controller may pay {U}{U}": another player may be the one who pays and decides.
+                var payerId = mp.Who is { } payWho ? PlayersFor(payWho, ctx).Cast<PlayerId?>().FirstOrDefault() : ctx.Controller;
+                if (payerId is null) { if (mp.Else is { } noPayer) await ApplyAllAsync(noPayer, ctx); break; }
+                var payer = State.GetPlayer(payerId.Value);
                 // The ways to pay: one cost, or a choice among several ("sacrifice a Food or pay {2}{W}").
                 var lifeFrom = mp.LifeFrom is { } lf ? Eval(lf, ctx) : 0;
                 if (mp.LifeFrom is not null && lifeFrom <= 0 && !mp.PayZero) { if (mp.Else is { } none) await ApplyAllAsync(none, ctx); break; }
@@ -75,18 +78,18 @@ public sealed partial class Game
                         : o.Extra is { Sacrifice: { IsGranter: true } isGranter } own
                             ? o with { Extra = own with { Sacrifice = isGranter with { OnlyCard = ctx.GrantedBy } } } : o)
                     .Where(o => (o.Extra is { Waterbend: > 0 } wbOption
-                                    ? WaterbendPayable(ctx.Controller, (o.Mana ?? Mana.ManaCost.Zero).PlusGeneric(wbOption.Waterbend), wbOption.Waterbend, null)
-                                    : o.Mana is null || Payable(ctx.Controller, o.Mana, null))
-                                && CanPayExtra(ctx.Controller, o.Extra, ctx.Source.Id)).ToList();
+                                    ? WaterbendPayable(payer.Id, (o.Mana ?? Mana.ManaCost.Zero).PlusGeneric(wbOption.Waterbend), wbOption.Waterbend, null)
+                                    : o.Mana is null || Payable(payer.Id, o.Mana, null))
+                                && CanPayExtra(payer.Id, o.Extra, ctx.Source.Id)).ToList();
                 CostOption? way = null;
                 if (ways.Count > 0)
                 {
                     if (mp.Options is null)
-                        way = mp.Must || await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest(mp.Prompt, ctx.Source.Id)) ? ways[0] : null;
+                        way = mp.Must || await ControllerOf(payer.Id).ChooseYesNoAsync(ViewFor(payer.Id), new YesNoRequest(mp.Prompt, ctx.Source.Id)) ? ways[0] : null;
                     else
                     {
                         var labels = ways.Select(o => string.Join(" and ", new[] { o.Mana?.ToString(), o.Extra is { } x ? DescribeCost(x) : null }.Where(t => !string.IsNullOrEmpty(t)))).Append("Don't pay").ToList();
-                        int pick = await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller), new OptionRequest(mp.Prompt, ctx.Source.Id, labels, OptionKind.Other));
+                        int pick = await ControllerOf(payer.Id).ChooseOptionAsync(ViewFor(payer.Id), new OptionRequest(mp.Prompt, ctx.Source.Id, labels, OptionKind.Other));
                         Require(pick >= 0 && pick < labels.Count, "Choose one of the listed options.");
                         way = pick < ways.Count ? ways[pick] : null;
                     }
@@ -95,7 +98,7 @@ public sealed partial class Game
                 if (way?.Extra is { CollectEvidenceX: true } evidenceX)
                 {
                     int most = ExilableFromGraveyard(payer, evidenceX, ctx.Source.Id).Sum(id => State.GetCard(id).ManaValue);
-                    int x = await ControllerOf(ctx.Controller).ChooseNumberAsync(ViewFor(ctx.Controller), new NumberRequest("Collect evidence X: choose X", ctx.Source.Id, 0, most));
+                    int x = await ControllerOf(payer.Id).ChooseNumberAsync(ViewFor(payer.Id), new NumberRequest("Collect evidence X: choose X", ctx.Source.Id, 0, most));
                     Require(x >= 0 && x <= most, "Choose an X the graveyard can pay for.");
                     way = way with { Extra = evidenceX with { CollectEvidenceX = false, CollectEvidence = x } };
                     ctx.Results.EvidenceX = x;
@@ -107,7 +110,7 @@ public sealed partial class Game
                 {
                     if (mp.OncePerTurn) ctx.Source.DoneThisTurn.Add(mp);
                     _lastDiscardedForCost.Clear();
-                    ctx.Results.Sacrificed.AddRange(await PayExtraAsync(ctx.Controller, way.Extra, ctx.Source.Id)); // "the sacrificed permanent"
+                    ctx.Results.Sacrificed.AddRange(await PayExtraAsync(payer.Id, way.Extra, ctx.Source.Id)); // "the sacrificed permanent"
                     ctx.Results.Discarded.AddRange(_lastDiscardedForCost); // "a creature card was discarded this way"
                     await ApplyAllAsync(mp.Effects, ctx);
                 }
@@ -178,6 +181,20 @@ public sealed partial class Game
             case DiscardHand dh:
                 foreach (var player in PlayersFor(dh.Who, ctx).ToList())
                 {
+                    if (dh.Filter is { } discardFilter)
+                    {
+                        // "Reveals their hand and discards all [kind] cards": the matching cards are discarded at once.
+                        var hand = State.GetPlayer(player).Hand.ToList();
+                        if (hand.Count > 0) Emit(new CardsRevealed(player, hand));
+                        BeginSimultaneous();
+                        foreach (var id in hand.Where(c => Matches(discardFilter, State.GetCard(c), player, ctx.Source, ctx.Controller)).ToList())
+                        {
+                            await DiscardCardAsync(player, id, ctx.Controller, byEffect: true);
+                            ctx.Results.Discarded.Add(id);
+                        }
+                        EndSimultaneous();
+                        continue;
+                    }
                     ctx.Results.HandDiscarders.Add(player); // "each opponent who discarded their hand this way" (an empty hand too)
                     foreach (var id in State.GetPlayer(player).Hand.ToList())
                     {
@@ -636,7 +653,8 @@ public sealed partial class Game
                 int version = (ctx.SourceVersion ?? ctx.Source.Version) - (ctx.Source.Zone == Zone.Battlefield ? 0 : 1);
                 BeginEnteringTogether();
                 foreach (var card in State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == ctx.Source.Id && w.Version == version).ToList())
-                    await MoveCardAsync(card.Id, Zone.Battlefield, controller: card.Owner, tapped: linkedReturn.Tapped);
+                    if (linkedReturn.ToHand) await MoveCardAsync(card.Id, Zone.Hand);
+                    else await MoveCardAsync(card.Id, Zone.Battlefield, controller: card.Owner, tapped: linkedReturn.Tapped);
                 EndEnteringTogether();
                 break;
             }

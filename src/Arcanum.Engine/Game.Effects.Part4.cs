@@ -464,6 +464,9 @@ public sealed partial class Game
                         if (t.SacrificeAtEndStepOfYourNextTurn)
                             State.AtPlayersNextEndStep.Add((new DelayedTrigger(ctx.Source.Id, SacrificeThatToken, ctx.Controller, 0) { AboutCard = (token, State.GetCard(token).Version) },
                                 ctx.Controller, State.TurnNumber, true));
+                        if (t.SacrificeAtYourNextUpkeep)
+                            State.AtNextUpkeep.Add(new DelayedTrigger(ctx.Source.Id, SacrificeThatToken, ctx.Controller, 0)
+                                { AboutCard = (token, State.GetCard(token).Version), OnlyAtUpkeepOf = ctx.Controller });
                         if (t.HasteUntilEndOfTurn)
                             State.UntilEndOfTurn.Add(new UntilEndOfTurnEffect(token, State.GetCard(token).Version, 0, 0, new[] { Keyword.Haste }) { Timestamp = NewTimestamp() });
                     }

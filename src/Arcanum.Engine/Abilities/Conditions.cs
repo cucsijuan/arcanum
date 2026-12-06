@@ -140,6 +140,9 @@ public sealed record XAtLeast(int AtLeast) : Condition;
 /// <summary>The object the trigger was about was attacking when it left the battlefield.</summary>
 public sealed record TriggeredWasAttacking : Condition;
 
+/// <summary>"If it exploited that creature": the triggering creature was sacrificed for this source's exploit.</summary>
+public sealed record TriggeredExploitedBySource : Condition;
+
 /// <summary>The source had the subtype when it was last on the battlefield ("if it wasn't a Demon").</summary>
 public sealed record SourceWasSubtype(string Subtype) : Condition;
 
