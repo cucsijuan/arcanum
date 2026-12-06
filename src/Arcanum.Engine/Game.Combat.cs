@@ -63,7 +63,7 @@ public sealed partial class Game
                 }
                 // A controller that keeps declaring attacks it won't pay for gets no taxed attacks.
                 declared = declared.Where(d => AttackTax(d.Defender, d.Planeswalker, d.Attacker) is null).ToList();
-                var untaxed = request.WithoutTaxedDefenders();
+                var untaxed = request.WithoutTaxedDefenders((a, d) => AttackTax(d, null, a) is not null);
                 if (!untaxed.IsLegal(declared, out _)) declared = untaxed.Complete(declared);
             }
             _attackRetries = 0;
@@ -71,10 +71,12 @@ public sealed partial class Game
             // Every attacker is declared before any "whenever … attacks" ability looks at the attack ("attacks alone", rule 506.5).
             foreach (var d in declared)
                 combat.Attacks.Add(new AttackInfo { Attacker = d.Attacker, Defender = d.Defender, Planeswalker = d.Planeswalker });
+            await DeclareBandsAsync(active, combat);
             foreach (var d in declared)
             {
                 var attacker = State.GetCard(d.Attacker);
                 combat.Declared.Add((attacker.Id, attacker.Version));
+                State.AttacksThisTurnIfAble.RemoveAll(r => r.Card == attacker.Id); // it attacked: the requirement is met
                 if (d.Planeswalker is null) combat.PlayersAttacked.Add((attacker.Controller, d.Defender));
                 if (d.Planeswalker is null) attacker.LastPlayerAttacked = (State.CombatSerial, d.Defender);
                 if (attacker.IsCommander) State.GetPlayer(attacker.Controller).AttackedWithCommanderThisTurn = true;
@@ -112,6 +114,55 @@ public sealed partial class Game
 
     private int _attackRetries;
 
+    /// <summary>"All creatures block each combat if able."</summary>
+    private bool AllCreaturesBlock() => State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.AllCreaturesBlockIfAble);
+
+    /// <summary>"The attacking player chooses how each creature blocks each combat": who declares the blocks of a defending player's creatures.</summary>
+    private PlayerId BlockDeclarer(PlayerId defender) =>
+        State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.AttackingPlayerChoosesBlocks) ? State.ActivePlayer : defender;
+
+    /// <summary>
+    /// Banding (rule 702.22c): as attackers are declared, the attacking player may declare bands, each of one or more attacking creatures with
+    /// banding and up to one without, all attacking the same player or planeswalker; each creature is in one band at most. A band lasts for
+    /// the rest of combat (702.22d).
+    /// </summary>
+    private async Task DeclareBandsAsync(PlayerId active, CombatState combat)
+    {
+        int nextBand = 0;
+        foreach (var leader in combat.Attacks.ToList())
+        {
+            var leaderCard = State.GetCard(leader.Attacker);
+            if (leader.Band != 0 || !leaderCard.Has(Keyword.Banding)) continue;
+            var mates = combat.Attacks.Where(a => a != leader && a.Band == 0 && a.Defender == leader.Defender && a.Planeswalker == leader.Planeswalker).ToList();
+            if (mates.Count == 0) continue;
+            var picked = await ControllerOf(active).ChooseCardsAsync(ViewFor(active), new CardChoiceRequest(
+                $"Form a band with {leaderCard.Name}? Choose creatures attacking with it (any with banding, and up to one without)", leaderCard.Id,
+                mates.Select(a => ViewBuilder.Card(State, a.Attacker, active)).ToList(), 0, mates.Count, CardChoicePurpose.Keep));
+            Require(picked.Distinct().Count() == picked.Count && picked.All(id => mates.Any(a => a.Attacker == id)), "Choose creatures attacking the same player or planeswalker.");
+            Require(picked.Count(id => !State.GetCard(id).Has(Keyword.Banding)) <= 1, "A band can have only one creature without banding.");
+            if (picked.Count == 0) continue;
+            nextBand++;
+            leader.Band = nextBand;
+            foreach (var id in picked) combat.FindAttack(id)!.Band = nextBand;
+            var names = picked.Prepend(leaderCard.Id).Select(id => State.GetCard(id).Name).ToList();
+            Emit(new ChoiceMade(leaderCard.Id, $"{string.Join(", ", names.SkipLast(1))} and {names[^1]} attack as a band") { Sentence = true });
+        }
+    }
+
+    /// <summary>
+    /// "If an attacking creature becomes blocked by a creature, each other creature in the same band as the attacking creature becomes blocked
+    /// by that same blocking creature" (rule 702.22h): the declared blocks with those of the band mates added.
+    /// </summary>
+    private IReadOnlyList<BlockDeclaration> WithBandBlocks(CombatState combat, IReadOnlyList<BlockDeclaration> declared)
+    {
+        var all = declared.ToList();
+        foreach (var b in declared)
+            if (combat.FindAttack(b.Attacker) is { Band: > 0 } attack)
+                foreach (var mate in combat.Attacks.Where(a => a.Band == attack.Band && a.Attacker != b.Attacker))
+                    if (!all.Any(x => x.Blocker == b.Blocker && x.Attacker == mate.Attacker)) all.Add(new BlockDeclaration(b.Blocker, mate.Attacker));
+        return all;
+    }
+
     /// <summary>The attack being declared, shown to the active player while they declare it.</summary>
     private AttackRequest? _attackRequest;
 
@@ -133,6 +184,7 @@ public sealed partial class Game
                 foreach (var richest in opponents.Where(d => State.GetPlayer(d).Life == most))
                     requirements.Add(new AttackRequirement(id, AttackRequirementKind.AttacksPlayer, richest));
             }
+            if (State.AttacksThisTurnIfAble.Any(r => r.Card == id && r.Version == card.Version && r.Turn == State.TurnNumber)) requirements.Add(new AttackRequirement(id, AttackRequirementKind.Attacks));
             // "Each of those creatures attacks that combat if able."
             if (State.NextCombatRules.Any(r => r.Card == id && r.Version == card.Version && r.Turn == State.TurnNumber)) requirements.Add(new AttackRequirement(id, AttackRequirementKind.Attacks));
             // Each goad: "attacks each combat if able and attacks a player other than [the goader] if able" (701.15b-c).
@@ -168,6 +220,7 @@ public sealed partial class Game
                     .SelectMany(id => defenders.Select(d => new AttackForbidden(id, d, true, OnlyPlaneswalkers: true))))
                 .ToList(),
             CantAttackAlone = possible.Where(id => State.GetCard(id).Has(Keyword.CantAttackAlone)).ToList(),
+            OnlyAttackAlone = possible.Where(id => State.GetCard(id).Has(Keyword.CanOnlyAttackAlone)).ToList(),
             OneAttackerPlaneswalkers = defenders.SelectMany(d => State.PermanentsControlledBy(d).Where(p => p.Is(CardType.Planeswalker) && p.Has(Keyword.OneAttackerAtMost)).Select(p => p.Id)).ToList(),
             OneAttackerPlayers = defenders.Where(d => State.PermanentsControlledBy(d).Any(p => p.HasTextAbilities && p.Definition.OneAttackerAgainstYouWhile is { } one && Holds(one, d, p))).ToList(),
             Requirements = requirements,
@@ -200,8 +253,9 @@ public sealed partial class Game
         var total = Mana.ManaCost.Zero;
         foreach (var c in State.PermanentsControlledBy(defender))
             if (c.Definition.AttackTax is { } tax && c.HasTextAbilities && (c.Definition.AttackTaxIf is not { } cond || Holds(cond, defender, c))
-                && !(planeswalker is not null && c.Definition.AttackTaxPlayerOnly)) total = total.Plus(tax);
-            else if (c.Definition.AttackTaxFrom is { } taxFrom && c.HasTextAbilities)
+                && !(planeswalker is not null && c.Definition.AttackTaxPlayerOnly)
+                && (c.Definition.AttackTaxFilter is not { } only || attacker is not { } who || Matches(only, State.GetCard(who), State.GetCard(who).Controller, c, defender))) total = total.Plus(tax);
+            else if (c.Definition.AttackTaxFrom is { } taxFrom && c.HasTextAbilities && !(planeswalker is not null && c.Definition.AttackTaxPlayerOnly))
                 total = total.PlusGeneric(Math.Max(0, Eval(taxFrom, new EffectContext(defender, c, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))));
         // "Until your next turn, creatures can't attack you unless their controller pays {2} for each of those creatures" (the player only).
         if (planeswalker is null)
@@ -268,7 +322,9 @@ public sealed partial class Game
         && !(State.Combat?.Unblockable.Contains((attacker.Id, attacker.Version)) ?? false)
         && !State.CantBlockThisTurn.Any(r => r.Turn == State.TurnNumber && Matches(r.Filter with { Controller = Abilities.ControllerFilter.Any }, blocker, blocker.Controller, null, r.Controller))
         && !Landwalks.Any(w => attacker.Has(w.Keyword) && State.PermanentsControlledBy(blocker.Controller).Any(c => c.Is(CardType.Land) && c.HasSubtype(w.Land)))
+        && !attacker.GrantedLandwalks.Any(t => State.PermanentsControlledBy(blocker.Controller).Any(c => c.Is(CardType.Land) && c.HasSubtype(t)))
         && !(attacker.Has(Keyword.NonbasicLandwalk) && State.PermanentsControlledBy(blocker.Controller).Any(c => c.Is(CardType.Land) && (c.Supertypes & Supertype.Basic) == 0))
+        && !(attacker.Has(Keyword.ArtifactLandwalk) && State.PermanentsControlledBy(blocker.Controller).Any(c => c.Is(CardType.Land) && c.Is(CardType.Artifact)))
         && !(IsRingBearer(attacker, 1) && blocker.Power > attacker.Power) // the Ring, level 1
         && !(attacker.Has(Keyword.Skulk) && blocker.Power > attacker.Power) // skulk (702.118)
         && !(attacker.Has(Keyword.Intimidate) && !blocker.Is(CardType.Artifact) && !blocker.Colors.Intersect(attacker.Colors).Any()) // intimidate (702.13b)
@@ -314,7 +370,9 @@ public sealed partial class Game
         State.GetPlayer(card.Controller) is { RingBearer: { } bearer } p && bearer.Card == card.Id && bearer.Version == card.Version && p.RingLevel >= level;
 
     /// <summary>The combat damage a creature assigns: its power, or its toughness when it says so (rule 510.1c).</summary>
-    private int CombatDamageOf(Card creature) => creature.Has(Keyword.AssignsDamageByToughness)
+    private int CombatDamageOf(Card creature) =>
+        State.NoCombatDamageThisCombat.Contains((creature.Id, creature.Version, State.CombatSerial)) ? 0 // "assigns no combat damage this combat"
+        : creature.Has(Keyword.AssignsDamageByToughness)
         || (creature.Toughness > creature.Power && State.GetPlayer(creature.Controller).ToughnessAboveAssignsTurn == State.TurnNumber) ? creature.Toughness
         : creature.Power < 0 && creature.Has(Keyword.AssignsNegativePowerAsPositive) ? -creature.Power : creature.Power;
 
@@ -353,8 +411,12 @@ public sealed partial class Game
                 Lures = attackers.Where(a => a.Has(Keyword.Lure)).Select(a => a.Id).ToList(),                          // 509.1c
                 CanBlockAny = possible.Where(id => State.GetCard(id).Has(Keyword.CanBlockAnyNumber)).ToList(),         // 509.1a
                 CanBlockAdditional = possible.Where(id => State.GetCard(id).Has(Keyword.CanBlockAdditional)).ToList(), // 509.1a
+                ExtraBlocks = possible.Select(State.GetCard).Select(c => (c.Id, Extra: (c.Has(Keyword.CanBlockAdditionalNinetyNine) ? 99 : 0)
+                        + (c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.BlocksAdditionalPerEquipment) != 0
+                            ? State.Battlefield.Select(State.GetCard).Count(e => e.AttachedTo == c.Id && e.HasSubtype("Equipment")) : 0)))
+                    .Where(x => x.Extra > 0).Select(x => new ExtraBlock(x.Id, x.Extra)).ToList(),
                 CantBlockAlone = possible.Where(id => State.GetCard(id).Has(Keyword.CantBlockAlone)).ToList(),         // 506.5
-                MustBlock = possible.Where(id => State.GetCard(id).Has(Keyword.BlocksEachCombat)).ToList(),            // 509.1c
+                MustBlock = possible.Where(id => State.GetCard(id).Has(Keyword.BlocksEachCombat) || AllCreaturesBlock()).ToList(), // 509.1c
                 OneBlockingCreature = State.OneBlockerThisCombat.Any(o => o.Player == defender && o.Combat == State.CombatSerial),
                 MustBlockPairs = State.BlockRequirementsThisCombat.Where(r => r.Combat == State.CombatSerial && possible.Contains(r.Blocker)
                         && State.GetCard(r.Blocker).Version == r.BlockerVersion && attackers.Any(a => a.Id == r.Attacker && a.Version == r.AttackerVersion))
@@ -362,7 +424,7 @@ public sealed partial class Game
             };
             request = WithBlockTax(request, defender);
 
-            var declared = await DeclarePaidBlocksAsync(defender, request);
+            var declared = WithBandBlocks(combat, await DeclarePaidBlocksAsync(defender, request));
 
             var newlyBlocked = new List<CardId>();
             foreach (var b in declared)
@@ -448,6 +510,23 @@ public sealed partial class Game
             int power = CombatDamageOf(attacker);
             if (power <= 0) continue;
 
+            // Trample over planeswalkers attacking a planeswalker (702.19c-e): lethal damage to its blockers, then to the
+            // planeswalker (its loyalty), and the rest may go to the planeswalker's controller, blocked or not.
+            if (attacker.Has(Keyword.TrampleOverPlaneswalkers) && attack.Planeswalker is { } attackedWalker
+                && State.GetCard(attackedWalker) is { Zone: Zone.Battlefield } walkerCard && walkerCard.Is(CardType.Planeswalker))
+            {
+                bool asUnblocked = attack.IsBlocked && attacker.Has(Keyword.MayAssignDamageAsThoughUnblocked)
+                    && await ControllerOf(attacker.Controller).ChooseYesNoAsync(ViewFor(attacker.Controller),
+                        new YesNoRequest($"Have {attacker.Name} assign its combat damage as though it weren't blocked?", attacker.Id));
+                var recipients = attack.IsBlocked && !asUnblocked ? attack.Blockers.Select(State.GetCard).Where(b => b.Zone == Zone.Battlefield).ToList() : new List<Card>();
+                recipients.Add(walkerCard);
+                var split = await AssignDamageAsync(attacker, walkerCard.Controller, recipients, power, trample: true);
+                foreach (var (recipientId, amount) in split.ToBlockers)
+                    if (amount > 0) toCards.Add((attacker, State.GetCard(recipientId), amount));
+                if (split.ToPlayer > 0) toPlayers.Add((attacker, walkerCard.Controller, split.ToPlayer));
+                continue;
+            }
+
             if (!attack.IsBlocked)
             {
                 ToDefender(attacker, attack, power);
@@ -462,7 +541,7 @@ public sealed partial class Game
                 continue;
             }
             var blockers = attack.Blockers.Select(State.GetCard).Where(b => b.Zone == Zone.Battlefield).ToList();
-            bool trample = attacker.Has(Keyword.Trample);
+            bool trample = attacker.Has(Keyword.Trample) || attacker.Has(Keyword.TrampleOverPlaneswalkers);
             if (blockers.Count == 0)
             {
                 // Blocked but every blocker is gone: only trample still deals damage (702.19e).
@@ -510,13 +589,16 @@ public sealed partial class Game
     private async Task<DamageAssignment> AssignDamageAsync(Card attacker, PlayerId defender, List<Card> blockers, int power, bool trample)
     {
         var lethal = blockers.ToDictionary(b => b.Id, b => LethalDamage(b, attacker));
-        var suggested = SuggestDamage(power, blockers, lethal, trample);
+        // "If an attacking creature is being blocked by a creature with banding, the defending player (rather than the active player) divides
+        // that attacking creature's combat damage" (rule 702.22j).
+        var chooser = blockers.FirstOrDefault(b => b.Has(Keyword.Banding)) is { } bander ? bander.Controller : attacker.Controller;
+        var suggested = chooser == attacker.Controller ? SuggestDamage(power, blockers, lethal, trample) : SuggestDamageAgainst(power, blockers, lethal);
 
         bool hasChoice = blockers.Count > 1 || (trample && power > lethal.Values.Sum());
         if (!hasChoice) return suggested;
 
         var request = new DamageAssignmentRequest(attacker.Id, power, blockers.Select(b => b.Id).ToList(), lethal, trample, defender, suggested);
-        var assignment = await ControllerOf(attacker.Controller).AssignCombatDamageAsync(ViewFor(attacker.Controller), request);
+        var assignment = await ControllerOf(chooser).AssignCombatDamageAsync(ViewFor(chooser), request);
         Require(assignment.ToBlockers.Keys.All(lethal.ContainsKey), "Damage can only be assigned to blocking creatures.");
         Require(assignment.ToBlockers.Values.All(v => v >= 0) && assignment.ToPlayer >= 0, "Damage amounts cannot be negative.");
         Require(assignment.Total == power, $"Must assign exactly {power} damage.");
@@ -530,12 +612,15 @@ public sealed partial class Game
     private async Task<DamageAssignment> AssignBlockerDamageAsync(Card blocker, List<Card> attackers, int power)
     {
         var lethal = attackers.ToDictionary(a => a.Id, a => LethalDamage(a, blocker));
-        var suggested = SuggestDamage(power, attackers, lethal, trample: false);
+        // "If a blocking creature is blocking a creature with banding, the active player (rather than the defending player) divides that
+        // blocking creature's combat damage" (rule 702.22k).
+        var chooser = attackers.FirstOrDefault(a => a.Has(Keyword.Banding)) is { } bander ? bander.Controller : blocker.Controller;
+        var suggested = chooser == blocker.Controller ? SuggestDamage(power, attackers, lethal, trample: false) : SuggestDamageAgainst(power, attackers, lethal);
         var request = new DamageAssignmentRequest(blocker.Id, power, attackers.Select(a => a.Id).ToList(), lethal, false, blocker.Controller, suggested)
         {
             ByBlocker = true,
         };
-        var assignment = await ControllerOf(blocker.Controller).AssignCombatDamageAsync(ViewFor(blocker.Controller), request);
+        var assignment = await ControllerOf(chooser).AssignCombatDamageAsync(ViewFor(chooser), request);
         Require(assignment.ToBlockers.Keys.All(lethal.ContainsKey), "Damage can only be assigned to creatures it blocks.");
         Require(assignment.ToBlockers.Values.All(v => v >= 0) && assignment.ToPlayer == 0, "Damage amounts cannot be negative.");
         Require(assignment.Total == power, $"Must assign exactly {power} damage.");
@@ -545,11 +630,24 @@ public sealed partial class Game
     /// <summary>Lethal damage for a blocker: what's left of its toughness, or 1 against deathtouch (702.2c).</summary>
     private static int LethalDamage(Card blocker, Card source)
     {
+        // A planeswalker in a trample-over-planeswalkers assignment: lethal damage is its loyalty (deathtouch doesn't apply).
+        if (!blocker.IsCreature && blocker.Is(CardType.Planeswalker)) return blocker.CounterCount(Abilities.CounterKind.Loyalty);
         int remaining = Math.Max(0, blocker.Toughness - blocker.Damage);
         return source.Has(Keyword.Deathtouch) ? Math.Min(1, remaining) : remaining;
     }
 
     /// <summary>Lethal damage to each blocker in order, the rest to the player (trample) or the last blocker.</summary>
+    /// <summary>
+    /// The suggestion for a player dividing an opposing creature's damage among their own creatures (banding): all of it on the creature that
+    /// survives it best, or on the least valuable one when none survives.
+    /// </summary>
+    private static DamageAssignment SuggestDamageAgainst(int power, IReadOnlyList<Card> creatures, IReadOnlyDictionary<CardId, int> lethal)
+    {
+        var target = creatures.Where(c => lethal[c.Id] > power).OrderByDescending(c => lethal[c.Id]).FirstOrDefault()
+                     ?? creatures.OrderBy(c => c.Power + c.Toughness).ThenBy(c => c.ManaValue).First();
+        return new DamageAssignment(creatures.ToDictionary(c => c.Id, c => c == target ? power : 0));
+    }
+
     private static DamageAssignment SuggestDamage(int power, IReadOnlyList<Card> blockers, IReadOnlyDictionary<CardId, int> lethal, bool trample)
     {
         var split = new Dictionary<CardId, int>();

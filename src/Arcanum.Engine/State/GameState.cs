@@ -60,6 +60,9 @@ public sealed record UntilEndOfTurnEffect(CardId Card, int Version, int Power, i
     /// <summary>It loses all land types (layer 4).</summary>
     public bool LosesLandTypes { get; init; }
 
+    /// <summary>It loses all creature types (layer 4).</summary>
+    public bool LosesCreatureTypes { get; init; }
+
     /// <summary>A mana ability it has from this effect (layer 6), as the mana types it can add.</summary>
     public IReadOnlyList<Mana.ManaType>? GrantsMana { get; init; }
 
@@ -214,6 +217,9 @@ public sealed record PlayableFromExile(CardId Card, int Version, PlayerId Player
     /// <summary>"For as long as you control [this]": the permanent (object) whose control keeps the permission.</summary>
     public (CardId Card, int Version)? WhileControlling { get; init; }
 
+    /// <summary>Only while this permanent (object) is on the battlefield, whoever controls it.</summary>
+    public (CardId Card, int Version)? WhileOnBattlefield { get; init; }
+
     /// <summary>"During any turn you put a lore counter on this Saga, you may play that card": only during turns that Saga (object) got one.</summary>
     public (CardId Card, int Version)? LoreSource { get; init; }
 
@@ -237,6 +243,9 @@ public sealed record PlayableFromExile(CardId Card, int Version, PlayerId Player
 
     /// <summary>"Until your next turn": the permission ends as this player's next turn begins.</summary>
     public PlayerId? UntilTurnOf { get; init; }
+
+    /// <summary>"You may cast it if it's an instant or sorcery spell": only a spell with one of these types (0: any).</summary>
+    public Cards.CardType CastTypes { get; init; }
 
     /// <summary>"When you play a card this way": the source and its ability that triggers then.</summary>
     public (CardId Source, Abilities.TriggeredAbility Ability)? WhenPlayed { get; init; }
@@ -321,6 +330,15 @@ public sealed record RedirectShield(int Id, PlayerId Controller, CardId Card, Ca
 /// <summary>A paradigm delayed ability: its source spell, its controller, and the spell's characteristics as it resolved (the object it copies).</summary>
 public sealed record ParadigmTrigger(CardId Source, PlayerId Controller, Cards.CardDefinition Spell);
 
+/// <summary>An epic spell's delayed ability (rule 702.50a): the spell as it resolved (its choices and targets) and its characteristics without epic.</summary>
+public sealed record EpicTrigger(CardId Source, PlayerId Controller, SpellOnStack Spell, Cards.CardDefinition Definition);
+
+/// <summary>
+/// A spell exiled with delay counters: the exiled card (and its version in exile), the player whose upkeeps count down, and the spell as it
+/// was on the stack (with what its card carried: kicker, additional costs), to put it back as a copy of the original spell.
+/// </summary>
+public sealed record DelayedSpell(CardId Card, int Version, PlayerId Player, SpellOnStack Spell, bool Kicked, int KickedWith, int TimesKicked, bool AdditionalCostPaid);
+
 public sealed record DelayedTrigger(CardId Source, Abilities.TriggeredAbility Ability, PlayerId Controller, int Amount)
 {
     /// <summary>"Your next first main phase": released only as a precombat main phase begins.</summary>
@@ -343,6 +361,9 @@ public sealed record DelayedTrigger(CardId Source, Abilities.TriggeredAbility Ab
 
     /// <summary>The delayed ability triggers for creatures with this name (whoever controls them), not for its controller's creatures.</summary>
     public string? CreatureNamed { get; init; }
+
+    /// <summary>"Unless they pay {2} before that step": <see cref="About"/> may pay this as a special action to remove the delayed ability.</summary>
+    public Mana.ManaCost? AvoidCost { get; init; }
 }
 
 /// <summary>"Prevent all damage that would be dealt by" a permanent, while a source stays on the battlefield.</summary>
@@ -392,6 +413,9 @@ public sealed record GraveyardCastRight(PlayerId Player, int Turn, Abilities.Obj
 {
     public Abilities.ExtraCost? Extra { get; init; }
     public bool Finality { get; init; }
+
+    /// <summary>"You may cast a [filter] spell from your graveyard this turn": good for one spell, then gone.</summary>
+    public bool OneSpell { get; init; }
 
     /// <summary>A creature cast this way is these creature types in addition to its other types.</summary>
     public IReadOnlyList<string>? AddSubtypes { get; init; }
@@ -594,6 +618,9 @@ public sealed partial class GameState
     /// <summary>Phased-out permanents (rule 702.26), with the player whose untap step phases them in.</summary>
     public List<(CardId Card, PlayerId Controller)> PhasedOut { get; } = new();
 
+    /// <summary>Phased-out permanents that phase in when the source leaves the battlefield, not during an untap step.</summary>
+    public List<(CardId Card, CardId Source, int SourceVersion, bool Tap)> PhasedOutUntilLeaves { get; } = new();
+
     /// <summary>Creatures to be sacrificed by their controllers at end of combat (the Ring's third ability).</summary>
     public List<(CardId Card, int Version)> SacrificeAtEndOfCombat { get; } = new();
 
@@ -633,6 +660,18 @@ public sealed partial class GameState
     /// <summary>Turn in which players can't cast spells (-1: none).</summary>
     public int SpellsForbiddenTurn { get; set; } = -1;
 
+    /// <summary>
+    /// "Noncreature spells your opponents cast cost {2} more to cast until your next turn": spells matching the filter cast by an
+    /// opponent of <c>Owner</c> cost that much more, until <c>Owner</c>'s next turn begins.
+    /// </summary>
+    public List<(PlayerId Owner, Abilities.ObjectFilter Spells, int Amount)> OpponentSpellTaxesUntilYourNextTurn { get; } = new();
+
+    /// <summary>"Until your next turn, target player can't cast noncreature spells": (whose next turn ends it, the player).</summary>
+    public List<(PlayerId Owner, PlayerId Restricted)> NoncreatureForbiddenUntilYourNextTurn { get; } = new();
+
+    /// <summary>"The next time you would draw a card this turn, [effects] instead": one shield each, used up by the draw it replaces.</summary>
+    public List<DrawShield> NextDrawShields { get; } = new();
+
     /// <summary>Players who can't cast spells during a given turn ("your opponents can't cast spells this turn").</summary>
     public List<(PlayerId Player, int Turn)> SpellsForbiddenFor { get; } = new();
 
@@ -662,6 +701,18 @@ public sealed partial class GameState
     /// the rest of the game, and copies the spell as it resolved (<see cref="ParadigmTrigger.Spell"/>), whatever happened to its card since.
     /// </summary>
     public List<ParadigmTrigger> Paradigms { get; } = new();
+
+    /// <summary>
+    /// The epic delayed abilities (rule 702.50a): each triggers at the beginning of each of its controller's upkeeps for the rest of the game
+    /// and copies the spell as it resolved, except for its epic ability.
+    /// </summary>
+    public List<EpicTrigger> Epics { get; } = new();
+
+    /// <summary>"Any player may pay {2} for that player to ignore this effect until end of turn": the player, the permanent (its version) and the turn.</summary>
+    public HashSet<(PlayerId Player, CardId Card, int Version, int Turn)> SearchBanIgnored { get; } = new();
+
+    /// <summary>Spells exiled with delay counters (<see cref="DelayedSpell"/>).</summary>
+    public List<DelayedSpell> DelayedSpells { get; } = new();
 
     /// <summary>Delayed abilities "at the beginning of your next main phase" (precombat or postcombat), for their controller.</summary>
     public List<DelayedTrigger> AtYourNextMainPhase { get; } = new();
@@ -702,6 +753,9 @@ public sealed partial class GameState
     /// <summary>Cast creature spells (card, version on the stack) that enter with additional +1/+1 counters.</summary>
     public Dictionary<(CardId Card, int Version), int> ExtraCountersOnEnter { get; } = new();
 
+    /// <summary>Creature spells (card, version on the stack) that gained bloodthirst N: the total N, checked as they enter.</summary>
+    public Dictionary<(CardId Card, int Version), int> GrantedBloodthirst { get; } = new();
+
     /// <summary>Creature spells on the stack that gain haste and a sacrifice at the beginning of the end step as they enter ("it gains haste and 'At the beginning of the end step, sacrifice this creature'").</summary>
     public HashSet<(CardId Card, int Version)> HasteAndSacrificeOnEnter { get; } = new();
 
@@ -716,6 +770,9 @@ public sealed partial class GameState
 
     /// <summary>Objects combat damage to which is prevented this turn.</summary>
     public HashSet<(CardId Card, int Version)> CombatDamagePrevented { get; } = new();
+
+    /// <summary>"This creature assigns no combat damage this combat": the creature and the combat (<see cref="CombatSerial"/>).</summary>
+    public List<(CardId Card, int Version, int Combat)> NoCombatDamageThisCombat { get; } = new();
 
     public int TurnNumber { get; set; }
     public PlayerId ActivePlayer { get; set; }
@@ -795,6 +852,12 @@ public sealed partial class GameState
     /// <summary>Combats begun this game, numbering each one.</summary>
     public int CombatSerial { get; set; }
 
+    /// <summary>
+    /// "Target creature attacks this turn if able": the creature attacks in the first combat this turn in which it's able to (the
+    /// entry goes once it has attacked).
+    /// </summary>
+    public List<(CardId Card, int Version, int Turn)> AttacksThisTurnIfAble { get; } = new();
+
     /// <summary>For the next combat this turn: the creature attacks if able and can't attack this player or their planeswalkers.</summary>
     public List<(CardId Card, int Version, PlayerId Protected, int Turn)> NextCombatRules { get; } = new();
 
@@ -806,6 +869,9 @@ public sealed partial class GameState
 
     /// <summary>"Doesn't untap during its controller's untap step for as long as you control [source]": the permanent, the source and the player who must keep controlling it.</summary>
     public List<(CardId Card, int Version, CardId Source, int SourceVersion, PlayerId Controller)> DoesntUntapWhileControlled { get; } = new();
+
+    /// <summary>"Doesn't untap during its controller's untap step for as long as [source] remains tapped": ends when the source untaps or leaves.</summary>
+    public List<(CardId Card, int Version, CardId Source, int SourceVersion)> DoesntUntapWhileSourceTapped { get; } = new();
 
     /// <summary>Goaded creatures (card, version) and who goaded them, until that player's next turn (rule 701.15).</summary>
     public List<(CardId Card, int Version, PlayerId Goader)> Goads { get; } = new();
@@ -933,3 +999,6 @@ public sealed partial class GameState
     public IEnumerable<PlayerId> OpponentsOf(PlayerId player) =>
         LivingPlayers.Where(p => p.Id != player).Select(p => p.Id);
 }
+
+/// <summary>A one-time draw replacement: <paramref name="Effects"/> (with the targets chosen as it was created) instead of <paramref name="Player"/>'s next draw this turn.</summary>
+public sealed record DrawShield(PlayerId Player, CardId Source, int Turn, IReadOnlyList<Abilities.Effect> Effects, IReadOnlyList<ChosenTarget> Targets, string Text);

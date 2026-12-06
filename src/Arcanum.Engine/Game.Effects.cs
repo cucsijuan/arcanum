@@ -176,6 +176,16 @@ public sealed partial class Game
         public List<CardId> Sacrificed { get; } = new();
         /// <summary>The X of "collect evidence X" paid by this effect.</summary>
         public int EvidenceX { get; set; }
+        /// <summary>Coin flips this effect's controller won ("for each flip you win").</summary>
+        public int CoinFlipsWon { get; set; }
+        /// <summary>Coin flips this effect's controller lost ("for each flip you lose").</summary>
+        public int CoinFlipsLost { get; set; }
+        /// <summary>The number chosen by a "choose a number" effect.</summary>
+        public int ChosenNumber { get; set; }
+        /// <summary>Permanents this effect phased out ("for each creature that phased out this way").</summary>
+        public int PhasedOut { get; set; }
+        /// <summary>The permanents a "becomes" effect changed.</summary>
+        public List<CardId> Became { get; } = new();
         public bool YouSacrificed { get; set; }
         /// <summary>A spell was cast by this effect ("if you do, you can't cast additional spells this turn").</summary>
         public bool CastThisWay { get; set; }
@@ -297,6 +307,7 @@ public sealed partial class Game
         SubjectKind.Attackers when State.Combat is { } battle => battle.Attacks.Select(x => State.GetCard(x.Attacker)).ToList(),
         SubjectKind.Batch => (ctx.Trigger?.Batch ?? new()).Select(b => State.GetCard(b.Card)).Where((c, i) => c.Version == ctx.Trigger!.Batch![i].Version).ToList(),
         SubjectKind.Convokers => ctx.Source.Convokers.Select(x => State.GetCard(x.Card)).Where(c => c.Zone == Zone.Battlefield && ctx.Source.Convokers.Contains((c.Id, c.Version))).ToList(),
+        SubjectKind.BecameCreature => ctx.Results.Became.Select(State.GetCard).Where(c => c.Zone == Zone.Battlefield && c.IsCreature).ToList(),
         SubjectKind.Created => ctx.Results.Created.Select(State.GetCard).Where(c => c.Zone == Zone.Battlefield).ToList(),
         SubjectKind.Found => ctx.Results.Found.Select(State.GetCard).ToList(),
         SubjectKind.FoughtThisWay => ctx.Results.Fought.Where(f => State.GetCard(f.Card) is { Zone: Zone.Battlefield } c && c.Version == f.Version)
@@ -314,6 +325,8 @@ public sealed partial class Game
                                                                && (!subject.ControlledByChosenPlayer || ctx.Results.ChosenPlayer == c.Controller)
                                                                && (!subject.ControlledByTriggeredPlayer || ctx.Trigger?.Player == c.Controller)
                                                                && (!subject.ControlledByTarget || (ctx.TargetAt(subject.Index)?.Player ?? (ctx.ChosenAt(subject.Index)?.Card is { } held ? ControllerOrLastKnown(State.GetCard(held), ctx.ChosenVersionAt(subject.Index)) : (PlayerId?)null)) == c.Controller)
+                                                               && (!subject.OwnedByTarget || ctx.TargetAt(subject.Index)?.Player == c.Owner)
+                                                               && (!subject.SameNameAsTarget || (ctx.TargetAt(subject.Index)?.Card is { } named && (c.Id == named || (State.GetCard(named) is { FaceDown: false } namesake && !c.FaceDown && namesake.Name == c.Name))))
                                                                && (!subject.ExceptTargets || ctx.Targets.All(t => t.Target.Card != c.Id))
                                                                && (!subject.ExceptChosen || !ctx.Results.Chosen.Contains(c.Id))
                                                                && (!subject.AttachedToTarget || (ctx.ChosenAt(subject.Index)?.Card is { } host && c.AttachedTo == host))).ToList(),
@@ -349,6 +362,8 @@ public sealed partial class Game
         SubjectKind.Target when ctx.TargetAt(subject.Index)?.Player is { } p => new[] { p },
         SubjectKind.TargetController when ctx.ChosenAt(subject.Index)?.Card is { } c => new[] { ControllerOrLastKnown(State.GetCard(c), ctx.ChosenVersionAt(subject.Index)) },
         SubjectKind.TargetOwner when ctx.ChosenAt(subject.Index)?.Card is { } c => new[] { State.GetCard(c).Owner },
+        SubjectKind.TargetPlayerOrController when ctx.TargetAt(subject.Index)?.Player is { } tp => new[] { tp },
+        SubjectKind.TargetPlayerOrController when ctx.ChosenAt(subject.Index)?.Card is { } c => new[] { ControllerOrLastKnown(State.GetCard(c), ctx.ChosenVersionAt(subject.Index)) },
         // A targeted ability on the stack: its controller (or, once countered by this effect, the controller it had).
         SubjectKind.TargetController when ctx.TargetAt(subject.Index)?.StackObject is { } item
             => State.Stack.FirstOrDefault(s => s.Id == item) is { } live ? new[] { live.Controller }
@@ -384,6 +399,20 @@ public sealed partial class Game
         bool outermost = _searchControl is null;
         try
         {
+            // "If a land is tapped for mana, it produces {B} instead of any other type and amount": the mana this land's ability adds is
+            // one {B} (with the ability's spending restriction); its other effects happen.
+            if (_blackInsteadOf == ctx.Source.Id && AddsManaOnly(effect))
+            {
+                if (_blackInsteadAdded) return;
+                _blackInsteadAdded = true;
+                var producer = State.GetPlayer(ctx.Controller);
+                if (effect is AddMana { OnlyFor: { } only } restricted)
+                    producer.ManaPool.AddSpecial(new ManaUnit(ManaType.Black, ctx.Source.Id, only, restricted.AbilitiesToo, ManaRider.None));
+                else AddPoolMana(producer, ManaType.Black, ctx.Source);
+                Emit(new ManaAdded(ctx.Controller, ManaType.Black, ctx.Source.Id));
+                ManaPoolChanged();
+                return;
+            }
             if (await ApplyGroup1Async(effect, ctx)) return;
             if (await ApplyGroup2Async(effect, ctx)) return;
             if (await ApplyGroup3Async(effect, ctx)) return;

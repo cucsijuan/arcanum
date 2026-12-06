@@ -47,6 +47,9 @@ public sealed record AttackRequest(IReadOnlyList<CardId> Attackers, IReadOnlyLis
     /// <summary>Creatures that "can't attack alone" (rule 506.5).</summary>
     public IReadOnlyList<CardId> CantAttackAlone { get; init; } = Array.Empty<CardId>();
 
+    /// <summary>Creatures that "can only attack alone" (rule 506.5).</summary>
+    public IReadOnlyList<CardId> OnlyAttackAlone { get; init; } = Array.Empty<CardId>();
+
     /// <summary>Planeswalkers no more than one creature can attack each combat.</summary>
     public IReadOnlyList<CardId> OneAttackerPlaneswalkers { get; init; } = Array.Empty<CardId>();
 
@@ -61,11 +64,13 @@ public sealed record AttackRequest(IReadOnlyList<CardId> Attackers, IReadOnlyLis
     private int? _maxRequirements;
 
     /// <summary>The same declaration with every defender that costs something to attack ruled out.</summary>
-    public AttackRequest WithoutTaxedDefenders() => new(Attackers, Defenders)
+    public AttackRequest WithoutTaxedDefenders(Func<CardId, PlayerId, bool>? taxedFor = null) => new(Attackers, Defenders)
     {
         Planeswalkers = Planeswalkers,
-        Forbidden = Forbidden.Concat(Attackers.SelectMany(a => Taxed.Select(d => new AttackForbidden(a, d, true)))).ToList(),
+        // Only the attacks that are taxed: a tax can be on some attackers only ("nonblack creatures can't attack you unless …").
+        Forbidden = Forbidden.Concat(Attackers.SelectMany(a => Taxed.Where(d => taxedFor?.Invoke(a, d) ?? true).Select(d => new AttackForbidden(a, d, true)))).ToList(),
         CantAttackAlone = CantAttackAlone,
+        OnlyAttackAlone = OnlyAttackAlone,
         OneAttackerPlaneswalkers = OneAttackerPlaneswalkers,
         OneAttackerPlayers = OneAttackerPlayers,
         Requirements = Requirements,
@@ -118,6 +123,11 @@ public sealed record AttackRequest(IReadOnlyList<CardId> Attackers, IReadOnlyLis
             reason = "That creature can't attack alone.";
             return false;
         }
+        if (declared.Count > 1 && declared.Any(d => OnlyAttackAlone.Contains(d.Attacker)))
+        {
+            reason = "That creature can only attack alone.";
+            return false;
+        }
         if (Requirements.Count > 0 && ObeyedRequirements(declared) < MaxRequirements)
         {
             reason = "Some creatures must attack as required.";
@@ -161,6 +171,8 @@ public sealed record AttackRequest(IReadOnlyList<CardId> Attackers, IReadOnlyLis
 
         // State: how many creatures attack (0, 1, 2+), whether one that can't attack alone does (rule 506.5), and which
         // planeswalkers that only one creature can attack are already attacked (a bit each).
+        // A creature that can only attack alone attacking is the top bit of the same set.
+        const int Solo = 1 << 30;
         int Bit(AttackDeclaration? d) => d?.Planeswalker is { } pw ? (OneAttackerPlaneswalkers.ToList().IndexOf(pw) is var i and >= 0 ? 1 << i : 0)
             : d is not null && OneAttackerPlayers.ToList().IndexOf(d.Defender) is var j and >= 0 ? 1 << (OneAttackerPlaneswalkers.Count + j) : 0;
         var memo = new Dictionary<(int, int, bool, int), ((int Req, int Kept) Score, int Choice)>();
@@ -176,7 +188,10 @@ public sealed record AttackRequest(IReadOnlyList<CardId> Attackers, IReadOnlyLis
                 bool attacks = option is not null;
                 int bit = Bit(option);
                 if ((used & bit) != 0) continue;
-                var rest = Best(index + 1, Math.Min(2, count + (attacks ? 1 : 0)), alone || (attacks && CantAttackAlone.Contains(attackers[index])), used | bit);
+                int next = Math.Min(2, count + (attacks ? 1 : 0));
+                int nextUsed = used | bit | (attacks && OnlyAttackAlone.Contains(attackers[index]) ? Solo : 0);
+                if ((nextUsed & Solo) != 0 && next >= 2) continue;
+                var rest = Best(index + 1, next, alone || (attacks && CantAttackAlone.Contains(attackers[index])), nextUsed);
                 if (rest.Req == int.MinValue) continue;
                 var score = (rest.Req + free, rest.Kept + kept);
                 if (choice < 0 || score.Item1 > best.Req || (score.Item1 == best.Req && score.Item2 > best.Kept)) { best = score; choice = o; }
@@ -196,7 +211,7 @@ public sealed record AttackRequest(IReadOnlyList<CardId> Attackers, IReadOnlyLis
             result.Add(option);
             n = Math.Min(2, n + 1);
             lone |= CantAttackAlone.Contains(attackers[i]);
-            usedPlaneswalkers |= Bit(option);
+            usedPlaneswalkers |= Bit(option) | (OnlyAttackAlone.Contains(attackers[i]) ? Solo : 0);
         }
         return (top.Req, result);
     }

@@ -35,6 +35,120 @@ public sealed partial class Game
             AddPending(evolver.Id, EvolveTrigger, evolver.Controller, new TriggerInfo(entering.Id, entering.Version, entering.Controller));
     }
 
+    /// <summary>Soulbond (rule 702.95a): "When this creature enters, if you control both this creature and another creature and both are unpaired, you may pair this creature with another unpaired creature you control …".</summary>
+    private static readonly TriggeredAbility SoulbondSelfTrigger = new()
+    {
+        Trigger = TriggerEvent.EntersBattlefield,
+        Condition = new SoulbondCanPair(),
+        Effects = new Effect[] { new SoulbondPair(ThisEntered: true) },
+        Text = "Soulbond: you may pair this creature with another unpaired creature you control.",
+    };
+
+    /// <summary>Soulbond (rule 702.95a): "Whenever another creature enters under your control, if you control both it and this creature and both are unpaired, you may pair that creature with this creature …".</summary>
+    private static readonly TriggeredAbility SoulbondOtherTrigger = new()
+    {
+        Trigger = TriggerEvent.CreatureEnters,
+        Condition = new SoulbondCanPair(),
+        Effects = new Effect[] { new SoulbondPair(ThisEntered: false) },
+        Text = "Soulbond: you may pair that creature with this creature.",
+    };
+
+    /// <summary>Haunt (rule 702.55a): "When this creature dies [this spell card is put into a graveyard after resolving], exile it haunting target creature."</summary>
+    private static readonly TriggeredAbility HauntTrigger = new()
+    {
+        Trigger = TriggerEvent.PutIntoGraveyard,
+        Targets = new[] { new TargetSpec(TargetKind.Creature, ControllerFilter.Any, new ObjectFilter(CardType.Creature, Controller: ControllerFilter.Any)) },
+        Effects = new Effect[] { new ExileHaunting(Subject.TargetAt(0)) },
+        Text = "Haunt: exile it haunting target creature.",
+    };
+
+    /// <summary>The haunt trigger of a card just put into its graveyard (a creature that died with haunt, or a resolved haunt spell).</summary>
+    private void QueueHaunt(Card card, PlayerId controller) =>
+        _pendingTriggers.Add(new PendingTrigger(card.Id, HauntTrigger, controller) { SourceVersion = card.Version });
+
+    /// <summary>"When the creature it haunts dies": the abilities of the exiled cards haunting the creature that died (their owners control them).</summary>
+    private void QueueHauntedDies(CardId died, int version)
+    {
+        foreach (var haunter in State.Players.SelectMany(p => p.Exile).Select(State.GetCard).Where(c => c.Haunting is { } h && h.Card == died && h.Version == version).ToList())
+            foreach (var ability in haunter.Abilities.OfType<TriggeredAbility>().Where(a => a.Trigger == TriggerEvent.HauntedCreatureDies))
+                _pendingTriggers.Add(new PendingTrigger(haunter.Id, ability, haunter.Owner) { SourceVersion = haunter.Version });
+    }
+
+    /// <summary>Soulbond triggers for a creature entering: its own, and those of the unpaired soulbond creatures its controller already controls.</summary>
+    private void QueueSoulbond(Card entering)
+    {
+        if (entering.Has(Keyword.Soulbond)) AddPending(entering.Id, SoulbondSelfTrigger, entering.Controller);
+        foreach (var bonder in State.PermanentsControlledBy(entering.Controller).Where(c => c.Id != entering.Id && c.IsCreature && c.Has(Keyword.Soulbond)).ToList())
+            AddPending(bonder.Id, SoulbondOtherTrigger, bonder.Controller, new TriggerInfo(entering.Id, entering.Version, entering.Controller));
+    }
+
+    /// <summary>Whether a creature is paired with a creature that's still its partner (702.95e is applied by <see cref="UnpairBroken"/>).</summary>
+    private bool Unpaired(Card c) => c.PairedWith is null;
+
+    /// <summary>
+    /// The creatures the soulbond ability's source may pair with now: for its own entering, the other unpaired creatures you control; for
+    /// another creature entering, that creature. None unless the source is an unpaired creature on the battlefield you control.
+    /// </summary>
+    private List<Card> SoulbondPartners(EffectContext ctx)
+    {
+        var source = ctx.Source;
+        if (source.Zone != Zone.Battlefield || source.Version != (ctx.SourceVersion ?? source.Version) || !source.IsCreature
+            || source.Controller != ctx.Controller || !Unpaired(source)) return new List<Card>();
+        if (ctx.Trigger?.Subject is { } id)
+        {
+            var other = State.GetCard(id);
+            return other.Zone == Zone.Battlefield && other.Version == ctx.Trigger.SubjectVersion && other.IsCreature && other.Controller == ctx.Controller && Unpaired(other)
+                ? new List<Card> { other } : new List<Card>();
+        }
+        return State.PermanentsControlledBy(ctx.Controller).Where(c => c.Id != source.Id && c.IsCreature && Unpaired(c)).ToList();
+    }
+
+    private async Task SoulbondPairAsync(SoulbondPair pair, EffectContext ctx)
+    {
+        var partners = SoulbondPartners(ctx);
+        if (partners.Count == 0) return;
+        Card? chosen;
+        if (pair.ThisEntered)
+        {
+            var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
+                $"{ctx.Source.Name}: you may pair it with another unpaired creature you control", ctx.Source.Id,
+                partners.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller)).ToList(), 0, 1, CardChoicePurpose.Keep));
+            Require(pick.Count <= 1 && pick.All(id => partners.Any(c => c.Id == id)), "Choose one of the listed creatures.");
+            chosen = pick.Count == 1 ? State.GetCard(pick[0]) : null;
+        }
+        else
+        {
+            var other = partners[0];
+            chosen = await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest($"Pair {other.Name} with {ctx.Source.Name}?", ctx.Source.Id)) ? other : null;
+        }
+        if (chosen is null) return;
+        ctx.Source.PairedWith = (chosen.Id, chosen.Version, ctx.Controller);
+        chosen.PairedWith = (ctx.Source.Id, ctx.Source.Version, ctx.Controller);
+        Emit(new ChoiceMade(ctx.Source.Id, $"{ctx.Source.Name} is paired with {chosen.Name}") { Sentence = true });
+    }
+
+    /// <summary>
+    /// Soulbond (702.95e): a paired creature becomes unpaired when it or its partner leaves the battlefield, stops being a creature, or comes
+    /// under another player's control. Whether any pair broke.
+    /// </summary>
+    private bool UnpairBroken()
+    {
+        bool any = false;
+        foreach (var card in State.Cards.Values)
+        {
+            if (card.PairedWith is not { } pair) continue;
+            var partner = State.GetCard(pair.Card);
+            bool holds = card.Zone == Zone.Battlefield && card.IsCreature && card.Controller == pair.Controller
+                && partner.Zone == Zone.Battlefield && partner.Version == pair.Version && partner.IsCreature && partner.Controller == pair.Controller
+                && partner.PairedWith is { } back && back.Card == card.Id && back.Version == card.Version;
+            if (holds) continue;
+            card.PairedWith = null;
+            if (partner.PairedWith is { } theirs && theirs.Card == card.Id) partner.PairedWith = null;
+            any = true;
+        }
+        return any;
+    }
+
     private bool EvolvesHolds(EffectContext ctx)
     {
         if (ctx.Trigger is not { Subject: { } id } about) return false;
@@ -62,6 +176,21 @@ public sealed partial class Game
     {
         switch (effect)
         {
+            case SoulbondPair pair:
+                await SoulbondPairAsync(pair, ctx);
+                break;
+            case ExileHaunting haunt:
+            {
+                // Only the card that went to the graveyard as the ability triggered (a new object otherwise, rule 400.7).
+                if (ctx.Source.Zone != Zone.Graveyard || ctx.SourceVersion is not { } dead || dead != ctx.Source.Version) break;
+                var haunted = CardsFor(haunt.Target, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield && c.IsCreature);
+                if (haunted is null) break;
+                await MoveCardAsync(ctx.Source.Id, Zone.Exile);
+                if (ctx.Source.Zone != Zone.Exile) break;
+                ctx.Source.Haunting = (haunted.Id, haunted.Version);
+                Emit(new ChoiceMade(ctx.Source.Id, $"{ctx.Source.Name} haunts {haunted.Name}") { Sentence = true });
+                break;
+            }
             case Adapt adapt:
                 foreach (var card in CardsFor(adapt.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
                     if (card.CounterCount(CounterKind.PlusOnePlusOne) == 0) PutCounters(card, CounterKind.PlusOnePlusOne, Eval(adapt.Count, ctx), ctx.Controller);
@@ -70,10 +199,12 @@ public sealed partial class Game
                 foreach (var card in CardsFor(monstrosity.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
                 {
                     if (card.Monstrous) continue;
-                    PutCounters(card, CounterKind.PlusOnePlusOne, Eval(monstrosity.Count, ctx), ctx.Controller);
+                    int monstrousX = Eval(monstrosity.Count, ctx);
+                    PutCounters(card, CounterKind.PlusOnePlusOne, monstrousX, ctx.Controller);
                     card.Monstrous = true;
                     Emit(new ChoiceMade(card.Id, "became monstrous"));
-                    Queue(card.Id, TriggerEvent.BecomesMonstrous, card.Controller, new TriggerInfo(card.Id, card.Version, card.Controller));
+                    // "When it becomes monstrous, … X …": X is the monstrosity's X (rule 701.37c), as the trigger amount.
+                    Queue(card.Id, TriggerEvent.BecomesMonstrous, card.Controller, new TriggerInfo(card.Id, card.Version, card.Controller, monstrousX));
                 }
                 break;
             case Explore explore:
@@ -483,9 +614,9 @@ public sealed partial class Game
             case KeepNFromLibraryAndGraveyard keep:
             {
                 var player = State.GetPlayer(ctx.Controller);
-                Look(ctx.Controller, player.Library); // searching is looking through the whole library (rule 701.23a)
-                SearchedOwnLibrary(ctx.Controller);
-                var pool = player.Library.Concat(player.Graveyard).ToList();
+                // A player who can't search libraries searches only the graveyard.
+                bool canSearch = await BeginSearchAsync(ctx.Controller, player, ctx.Source.Id);
+                var pool = (canSearch ? player.Library : new List<CardId>()).Concat(player.Graveyard).ToList();
                 int n = Math.Min(keep.Count, pool.Count);
                 // A search for cards with no stated quality finds as many as there are (rule 701.23b).
                 var chosen = n == 0 ? new List<CardId>() : (await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
@@ -505,10 +636,11 @@ public sealed partial class Game
             }
             case ExileWithTimeCountersSuspended suspend:
                 // A card already exiled by this ability ("exile cards until you exile a nonland card. Put two time counters on that card") stays there.
-                foreach (var card in CardsFor(suspend.What, ctx).Where(c => !c.Definition.IsToken).ToList())
+                // A token is still exiled; it ceases to exist there (rule 111.7), so it gets no counters.
+                foreach (var card in CardsFor(suspend.What, ctx).ToList())
                 {
                     if (card.Zone != Zone.Exile) await MoveCardAsync(card.Id, Zone.Exile);
-                    if (card.Zone != Zone.Exile) continue;
+                    if (card.Zone != Zone.Exile || card.Definition.IsToken) continue;
                     card.Counters[CounterKind.Time] = card.CounterCount(CounterKind.Time) + suspend.TimeCounters;
                     card.Suspended = true; // "if it doesn't have suspend, it gains suspend"
                     ctx.Results.Exiled.Add(card.Id);
@@ -1045,6 +1177,9 @@ public sealed partial class Game
             foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == defender))
                 foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.AttackedUnblockedByOpponent))
                     AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(Player: attacker));
+        // "Whenever this creature attacks a player and isn't blocked."
+        foreach (var attack in combat.Attacks.Where(a => a.Planeswalker is null && !a.IsBlocked).ToList())
+            Queue(attack.Attacker, TriggerEvent.AttacksPlayerUnblocked, State.GetCard(attack.Attacker).Controller, new TriggerInfo(Player: attack.Defender));
     }
 
     private int EvalHeroesCommander(Quantity q, EffectContext ctx) => q.Kind switch
@@ -1158,7 +1293,7 @@ public sealed partial class Game
         {
             for (int r = 0; r < PartyRoles.Length; r++)
             {
-                if (seen[r] || !(creatures[creature].HasSubtype(PartyRoles[r]) || creatures[creature].Has(Keyword.Changeling))) continue;
+                if (seen[r] || !(creatures[creature].HasSubtype(PartyRoles[r]) || creatures[creature].HasEveryCreatureType)) continue;
                 seen[r] = true;
                 if (holder[r] < 0 || Fill(holder[r], seen)) { holder[r] = creature; return true; }
             }

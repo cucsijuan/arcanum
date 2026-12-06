@@ -220,6 +220,25 @@ public class PrintingTests
     }
 
     [Fact]
+    public void FoilEtchedCopiesAreTheirOwnDeckLines()
+    {
+        var deck = DeckList.Parse("""
+            2 Glade Cub (NEW) 10 *E*
+            1 Glade Cub (NEW) 10 *F*
+            """);
+        Assert.True(deck.Main[0] is { Foil: true, Etched: true, Surge: false, Count: 2 });
+        Assert.True(deck.Main[1] is { Foil: true, Etched: false });
+        Assert.Contains("2 Glade Cub (NEW) 10 *E*", deck.Export());
+        Assert.Equal(deck.Export(), DeckList.Parse(deck.Export()).Export());
+        DeckList.Adjust(deck.Main, "Glade Cub", 1, "NEW", "10", foil: true, etched: true);
+        Assert.Equal(3, deck.Main.Single(e => e.Etched).Count);
+        Assert.Equal(1, deck.Main.Single(e => e.Foil && !e.Etched).Count);
+        var db = Database();
+        Assert.True(DeckList.TryResolve(db, deck.Main[0], out var copy) && copy.Foil && copy.Etched);
+        Assert.True(DeckList.TryResolve(db, deck.Main[1], out var foil) && foil.Foil && !foil.Etched);
+    }
+
+    [Fact]
     public void FractureFoilPrintingsAreMarkedAndTheirCopiesShowIt()
     {
         const string fracture = """{"oracle_id":"o-1","id":"p-frac","name":"Glade Cub","set":"new","set_name":"New Set","collector_number":"20","rarity":"common","released_at":"2024-01-01","set_type":"expansion","lang":"en","finishes":["foil"],"promo_types":["fracturefoil"]}""";

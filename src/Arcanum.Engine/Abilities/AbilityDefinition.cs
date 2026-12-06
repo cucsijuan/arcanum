@@ -156,11 +156,17 @@ public sealed record SpellAbility : AbilityDefinition
 /// <summary>Costs of an activated ability, e.g. "{1}{R}, {T}, Sacrifice this".</summary>
 public sealed record AbilityCost(ManaCost Mana, bool Tap = false, bool SacrificeSelf = false)
 {
+    /// <summary>{Q}, the untap symbol (rule 107.6): untap this permanent; only a tapped one can, and a creature's only after its controller's turn began with it (302.6).</summary>
+    public bool UntapSelf { get; init; }
+
     /// <summary>Other costs: discard, sacrifice another permanent, pay life.</summary>
     public ExtraCost? Extra { get; init; }
 
     /// <summary>"Exile this card from your graveyard" / "Return this card from your graveyard": the ability works from the graveyard.</summary>
     public bool FromGraveyard { get; init; }
+
+    /// <summary>"Activate only if this is on the battlefield or in your graveyard": the ability works from both zones.</summary>
+    public bool AlsoFromGraveyard { get; init; }
 
     /// <summary>Remove this many counters (of <see cref="RemoveCounterKind"/>) from the source.</summary>
     public int RemoveCounters { get; init; }
@@ -240,6 +246,9 @@ public sealed record AbilityCost(ManaCost Mana, bool Tap = false, bool Sacrifice
     /// <summary>With <see cref="FromHand"/>: the card stays in the hand ("{4}: Put this card from your hand onto the battlefield").</summary>
     public bool StaysInHand { get; init; }
 
+    /// <summary>With <see cref="StaysInHand"/>: "Reveal this card from your hand" is part of the cost (forecast, rule 702.57a).</summary>
+    public bool RevealFromHand { get; init; }
+
     /// <summary>With <see cref="FromHand"/>: plotting (rule 702.170a): the card is exiled from the hand face up and becomes plotted.</summary>
     public bool Plot { get; init; }
 
@@ -271,6 +280,9 @@ public sealed record ActivatedAbility : AbilityDefinition
 
     /// <summary>"X can't be 0": the smallest X that can be announced.</summary>
     public int MinX { get; init; }
+
+    /// <summary>"X is the mana value of that card": X isn't chosen, it's this quantity as the ability is activated (rule 107.3b).</summary>
+    public Quantity? XIs { get; init; }
 
     /// <summary>"Activate only as a sorcery."</summary>
     public bool SorcerySpeed { get; init; }
@@ -308,8 +320,14 @@ public sealed record ActivatedAbility : AbilityDefinition
     /// <summary>An equip ability (rule 702.6): affected by "equip abilities you activate cost less" effects.</summary>
     public bool IsEquip { get; init; }
 
+    /// <summary>A cycling or typecycling ability (rule 702.29): activating it is cycling the card ("when you cycle this card").</summary>
+    public bool IsCycling { get; init; }
+
     /// <summary>"This ability costs {1} less to activate for each [filter] you control."</summary>
     public ObjectFilter? CostReductionPer { get; init; }
+
+    /// <summary>"This ability costs {1} less to activate for each +1/+1 counter on creatures you control": the permanents whose +1/+1 counters count.</summary>
+    public ObjectFilter? CostReductionPerCountersOn { get; init; }
 
     /// <summary>"This ability costs {1} less to activate for each page counter on this artifact": the counter kind on the source.</summary>
     public CounterKind? CostReductionPerSourceCounter { get; init; }
@@ -355,6 +373,9 @@ public sealed record ActivatedAbility : AbilityDefinition
 /// <summary>"Activated abilities of Foods you control cost {1} less to activate" / "Equip abilities you activate cost {1} less" (generic mana only).</summary>
 public sealed record AbilityCostReduction(ObjectFilter Sources, int Amount, bool EquipOnly) : AbilityDefinition
 {
+    /// <summary>"Activated abilities of creatures cost {1} less": it applies to every player's abilities, not only its controller's.</summary>
+    public bool AllPlayers { get; init; }
+
     /// <summary>"Plotting cards from your hand costs {2} less": only the plot special action (rule 702.170a).</summary>
     public bool PlotOnly { get; init; }
 
@@ -419,6 +440,9 @@ public sealed record AbilityCostIncrease(int Amount) : AbilityDefinition
 
 public sealed record SpellCostReduction(ObjectFilter Spells, int Amount) : AbilityDefinition
 {
+    /// <summary>"Instant and sorcery spells cost {2} less to cast": every player's spells, not only its controller's.</summary>
+    public bool AllPlayers { get; init; }
+
     /// <summary>The amount worked out from the source ("{X} less, where X is equipped creature's power").</summary>
     public Quantity? AmountFrom { get; init; }
 
@@ -488,6 +512,12 @@ public enum TriggerEvent
     YouCastOrCopySpell,
     /// <summary>"Whenever you win a coin flip".</summary>
     YouWinCoinFlip,
+    /// <summary>"Whenever you get one or more {E}": once for each time its controller gets energy counters.</summary>
+    YouGetEnergy,
+    /// <summary>"Whenever this creature deals damage to a player" (combat or noncombat; the triggered player is that player, the amount the damage).</summary>
+    DealsDamageToPlayer,
+    /// <summary>"Whenever an opponent is dealt damage": once for each source dealing damage to an opponent (the triggered player; the amount that source's damage).</summary>
+    OpponentDealtDamage,
     /// <summary>
     /// "Whenever one or more creatures an opponent controls attack you and aren't blocked": once blockers are declared, once for each
     /// opponent with an unblocked creature attacking you (not your planeswalkers); <c>"triggeredPlayer"</c> is that opponent.
@@ -535,6 +565,8 @@ public enum TriggerEvent
     CreatureDealsCombatDamage,
     /// <summary>"Whenever this creature deals combat damage" (to anything).</summary>
     DealsCombatDamage,
+    /// <summary>"Whenever this creature deals combat damage to a creature": that creature is "triggered".</summary>
+    DealsCombatDamageToCreature,
     /// <summary>"Whenever an opponent discards a card".</summary>
     OpponentDiscards,
     /// <summary>"Whenever this permanent becomes untapped" / "Whenever [filter] becomes untapped".</summary>
@@ -641,6 +673,8 @@ public enum TriggerEvent
     OpponentGainsLife,
     /// <summary>"Whenever a creature you control exploits a creature": the exploited (sacrificed) creature is "triggered", as it last existed.</summary>
     CreatureExploits,
+    /// <summary>"When this creature exploits a creature": the exploited creature is "triggered"; it triggers even if it exploited itself (rule 603.10a).</summary>
+    SelfExploits,
     /// <summary>"Whenever you copy a spell": the copies you make (not the spells you cast).</summary>
     YouCopySpell,
     /// <summary>"Whenever this deals damage": once for each damage event it deals damage in, with the total dealt ("that much").</summary>
@@ -832,6 +866,8 @@ public enum TriggerEvent
     YouManifestDread,
     /// <summary>"Whenever a [filter] creature dies or is put into exile" from the battlefield (as it last existed).</summary>
     CreatureDiesOrExiled,
+    /// <summary>"Whenever a [filter] creature is exiled from the battlefield" (as it last existed).</summary>
+    CreatureExiledFromBattlefield,
     /// <summary>"Whenever this becomes the target of a spell an opponent controls" (player: that opponent).</summary>
     BecomesTargetOfOpponentSpell,
     /// <summary>"Whenever a player draws a card" (subject player: the drawer).</summary>
@@ -884,6 +920,10 @@ public enum TriggerEvent
     YouAreDealtDamage,
     /// <summary>"Whenever you solve a Case".</summary>
     YouSolveCase,
+    /// <summary>"Whenever this creature attacks a player and isn't blocked" (Player = the defending player).</summary>
+    AttacksPlayerUnblocked,
+    /// <summary>Haunt: "when the creature it haunts dies" (of the exiled card haunting it, rule 702.55c).</summary>
+    HauntedCreatureDies,
 }
 
 /// <summary>"When/Whenever/At [event], [effect]." (rule 603).</summary>
@@ -1169,6 +1209,18 @@ public sealed record ObjectFilter(
     /// <summary>"Each creature with power greater than the number of cards in your hand": power above this quantity (for the source's controller).</summary>
     public Quantity? PowerGreaterThan { get; init; }
 
+    /// <summary>"With mana value greater than [quantity]" ("… than the number of experience counters you have").</summary>
+    public Quantity? ManaValueGreaterThan { get; init; }
+
+    /// <summary>"Creature … with level up": it has a level up ability (rule 702.87), an activated ability whose text starts "Level up".</summary>
+    public bool WithLevelUp { get; init; }
+
+    /// <summary>"Tokens created with this creature": tokens this object's effects created (this object, not an earlier one of the same card).</summary>
+    public bool CreatedWithThis { get; init; }
+
+    /// <summary>"Lands that enter without being played": false for a land that entered by being played (rule 305.1).</summary>
+    public bool? Played { get; init; }
+
     /// <summary>"Each creature with power less than the number of cards in your hand".</summary>
     public Quantity? PowerLessThan { get; init; }
 
@@ -1207,6 +1259,15 @@ public sealed record ObjectFilter(
 
     /// <summary>A permanent that entered from a graveyard or was cast from a graveyard.</summary>
     public bool EnteredOrCastFromGraveyard { get; init; }
+
+    /// <summary>A permanent that is snow or one of whose mana abilities could produce {C} ("target land that is snow or could produce {C}").</summary>
+    public bool SnowOrCouldProduceColorless { get; init; }
+
+    /// <summary>"A land that could produce {C}": one of its mana abilities can add colorless mana.</summary>
+    public bool CouldProduceColorless { get; init; }
+
+    /// <summary>"With mana cost {0} or {1}": its printed mana cost is one of these (a card with no mana cost never matches).</summary>
+    public IReadOnlyList<string>? ManaCostIs { get; init; }
 
     /// <summary>A permanent that was cast with mana spent to cast it (Satoru: "if none of them were cast or no mana was spent to cast them").</summary>
     public bool CastWithMana { get; init; }
@@ -1393,6 +1454,9 @@ public sealed record ObjectFilter(
     /// <summary>"With equal or lesser mana value" than the object the trigger is about.</summary>
     public bool AtMostManaValueOfTriggered { get; init; }
 
+    /// <summary>"If it has the same mana value as [the triggering spell]".</summary>
+    public bool SameManaValueAsTriggered { get; init; }
+
     /// <summary>"With mana value less than or equal to the number of counters on that creature" (the object the trigger is about).</summary>
     public bool MaxManaValueTriggeredCounters { get; init; }
 
@@ -1416,6 +1480,8 @@ public sealed record ObjectFilter(
 
     /// <summary>"A card with warp": the object has warp (rule 702.185).</summary>
     public bool HasWarp { get; init; }
+    /// <summary>"Each creature you control with modular": the object has modular (rule 702.43) and hasn't lost its abilities.</summary>
+    public bool HasModular { get; init; }
 
     /// <summary>"That was cast for its warp cost": a permanent that resolved as a warped spell.</summary>
     public bool CastForWarp { get; init; }
@@ -1470,6 +1536,12 @@ public sealed record ObjectFilter(
 
     /// <summary>"Spell that targets you or a permanent you control": a spell on the stack with that player or one of their permanents among its targets.</summary>
     public bool TargetsYouOrYourPermanent { get; init; }
+
+    /// <summary>"Spell that targets a permanent you control": a spell on the stack with a target that is a permanent the source's controller controls.</summary>
+    public bool TargetsYourPermanent { get; init; }
+
+    /// <summary>"With mana value X or less, where X is the number of Faeries you control": counted for the source's controller as the filter is checked.</summary>
+    public ObjectFilter? MaxManaValueCountYouControl { get; init; }
     /// <summary>Dealt damage this turn by the object the source remembers ("a creature dealt damage by that creature this turn"), by object (rule 400.7).</summary>
     public bool DamagedThisTurnByRemembered { get; init; }
 
@@ -1483,6 +1555,8 @@ public sealed record ObjectFilter(
     public bool PowerGreaterThanEachOtherCreature { get; init; }
     /// <summary>"With mana value equal to [this]'s power".</summary>
     public bool ManaValueIsSourcePower { get; init; }
+    /// <summary>"With mana value equal to the number of [kind] counters on [this]".</summary>
+    public CounterKind? ManaValueIsSourceCounters { get; init; }
 
     /// <summary>A creature with the greatest mana value among creatures its controller controls.</summary>
     public bool GreatestManaValueAmongItsController { get; init; }

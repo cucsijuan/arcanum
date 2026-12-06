@@ -80,7 +80,8 @@ public static class ViewBuilder
         Zone.Hand => state.OpponentsOf(card.Owner).Any(o => Revealing(state, o, Cards.Replacements.OpponentsPlayWithHandsRevealed))
                      || state.HandsRevealedFor.Contains((card.Owner, state.TurnNumber)),
         Zone.Library => state.GetPlayer(card.Owner).Library is { Count: > 0 } library && library[0] == card.Id
-                        && Revealing(state, card.Owner, Cards.Replacements.PlayWithTopCardRevealed),
+                        && (Revealing(state, card.Owner, Cards.Replacements.PlayWithTopCardRevealed)
+                            || state.Battlefield.Select(state.GetCard).Any(c => c.HasTextAbilities && c.Definition.PlayersPlayWithTopCardRevealed)),
         // "You may look at face-down creatures your opponents control any time."
         Zone.Battlefield => card.TurnedFaceDown && card.IsCreature && !state.GetPlayer(viewer).HasLost
                             && ((state.OpponentsOf(viewer).Contains(card.Controller)
@@ -174,6 +175,7 @@ public static class ViewBuilder
             ImageByName = card.Definition.ImageByName,
             Foil = card.Definition.Foil,
             Surge = card.Definition.Surge,
+            Etched = card.Definition.Etched,
             Fracture = card.Definition.Fracture,
             AttachedTo = card.AttachedTo,
             AttachedToPlayer = card.Zone == Zone.Battlefield ? card.AttachedPlayer : null,
@@ -208,6 +210,7 @@ public static class ViewBuilder
             SplitHalves = card.PrintedDefinition.SplitHalves?.Select(h => $"{h.Name} {h.ManaCost}").ToList(),
             DoorsUnlocked = card.Zone == Zone.Battlefield && !faceDown && card.PrintedDefinition.IsRoom ? new[] { card.IsUnlocked(0), card.IsUnlocked(1) } : null,
             Transformed = card.Transformed,
+            Flipped = card.Flipped && !faceDown,
             IsBackFace = card.Transformed && !card.IsCopy && card.IsDoubleFaced,
             FaceDown = faceDown,
             FaceDownCard = faceDownCard,
@@ -263,6 +266,7 @@ public static class ViewBuilder
         ImageByName = face.ImageByName || card.PrintedDefinition.ImageByName,
         Foil = card.PrintedDefinition.Foil,
         Surge = card.PrintedDefinition.Surge,
+        Etched = card.PrintedDefinition.Etched,
         Fracture = card.PrintedDefinition.Fracture,
         Supertypes = face.Supertypes,
         Subtypes = face.Subtypes,

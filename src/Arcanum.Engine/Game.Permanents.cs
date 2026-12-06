@@ -35,6 +35,7 @@ public sealed partial class Game
             return;
         }
         card.Tapped = false;
+        State.DoesntUntapWhileSourceTapped.RemoveAll(l => l.Source == card.Id); // "for as long as this remains tapped" is over
         Emit(new PermanentUntapped(card.Id));
         if (WatchesLandsWhileTapped(card)) RecomputeContinuousEffects();
     }

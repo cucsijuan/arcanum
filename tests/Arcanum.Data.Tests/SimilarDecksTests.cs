@@ -45,14 +45,14 @@ public class SimilarDecksTests
             {"categories":[{"name":"Sideboard","includedInDeck":true},{"name":"Maybeboard","includedInDeck":false},{"name":"Creature","includedInDeck":true}],
              "cards":[{"quantity":4,"categories":["Creature"],"card":{"oracleCard":{"name":"Glade Cub"}}},
                       {"quantity":2,"categories":["Sideboard"],"card":{"oracleCard":{"name":"Ember Spark"}}},
-                      {"quantity":1,"categories":["Maybeboard"],"card":{"oracleCard":{"name":"Tide Shaper"}}},
+                      {"quantity":1,"categories":["Maybeboard"],"card":{"oracleCard":{"name":"Brookglass Adept"}}},
                       {"quantity":20,"categories":["Land"],"card":{"oracleCard":{"name":"Forest"}}}]}
             """)!;
 
         Assert.Equal(new[] { (4, "Glade Cub"), (20, "Forest") }, deck.Main.Select(e => (e.Count, e.Name)));
         Assert.Equal(new[] { (2, "Ember Spark") }, deck.Sideboard.Select(e => (e.Count, e.Name)));
-        Assert.DoesNotContain(deck.Main, e => e.Name == "Tide Shaper");
-        Assert.DoesNotContain(deck.Sideboard, e => e.Name == "Tide Shaper");
+        Assert.DoesNotContain(deck.Main, e => e.Name == "Brookglass Adept");
+        Assert.DoesNotContain(deck.Sideboard, e => e.Name == "Brookglass Adept");
     }
 
     [Fact]

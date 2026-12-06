@@ -12,7 +12,7 @@ public class BoosterTests
         $$"""{"oracle_id":"o-{{i}}","name":"Card {{i}}","layout":"normal","mana_cost":"{1}","type_line":"{{type}}","oracle_text":"","power":"1","toughness":"1"}""";
 
     private static string Print(int i, string rarity, bool booster = true, string set = "abc", int? number = null) =>
-        $$"""{"oracle_id":"o-{{i}}","id":"p-{{set}}-{{i}}","set":"{{set}}","set_name":"Set","collector_number":"{{number ?? i}}","rarity":"{{rarity}}","released_at":"2024-01-01","booster":{{(booster ? "true" : "false")}},"lang":"en","finishes":["nonfoil"{{(i % 2 == 0 ? ",\"foil\"" : "")}}]}""";
+        $$"""{"oracle_id":"o-{{i}}","id":"p-{{set}}-{{i}}","set":"{{set}}","set_name":"Set","collector_number":"{{number ?? i}}","rarity":"{{rarity}}","released_at":"2024-01-01","booster":{{(booster ? "true" : "false")}},"lang":"en","finishes":["nonfoil"{{(i % 2 == 0 ? ",\"foil\"" : "")}}{{(i % 4 == 0 ? ",\"etched\"" : "")}}]}""";
 
     /// <summary>10 commons (1–10), 5 uncommons (11–15), 2 rares (16–17), 1 mythic (18), a land (19, two arts), a card outside boosters (20), a guest from another set (21).</summary>
     private static CardDatabase Database()
@@ -134,7 +134,7 @@ public class BoosterTests
                 for (int i = 0; i < 500; i++)
                 {
                     var pack = gen.Open(random);
-                    Assert.Equal(spec.CardCount, pack.Count);
+                    Assert.Contains(pack.Count, spec.Variants.Select(v => v.Slots.Sum(x => x.Cards))); // variants may differ in size
                     foreach (var card in pack)
                         if (db.SupportOf(card.Name) != CardSupport.Full) unsupported.Add(card.Name);
                 }
@@ -194,5 +194,32 @@ public class BoosterTests
         var pack = gen.Open(new Random(3));
         Assert.Equal(new[] { false, false, false, true }, pack.Select(c => c.Foil));
         Assert.True(pack[3].ToEntry().Foil);
+    }
+
+    [Fact]
+    public void EtchedSheetsGiveFoilEtchedCopiesOfPrintingsMadeEtched()
+    {
+        const string json = """
+            {
+              "code": "abc", "name": "Alphabet",
+              "booster": {
+                "name": "Test", "sheets": { "common": { "rarity": "common", "basic": false }, "etched": { "rarity": "common", "basic": false, "etched": true } },
+                "slots": [ { "count": 3, "sheet": "common" }, { "count": 1, "sheet": "etched" } ]
+              }
+            }
+            """;
+        var gen = new BoosterGenerator(SetDefinition.Parse(json), Database());
+        Assert.NotEmpty(gen.Sheet("etched"));
+        Assert.All(gen.Sheet("etched"), c => Assert.Equal(0, int.Parse(c.Number) % 4)); // only these are made etched
+        var pack = gen.Open(new Random(3));
+        Assert.Equal(new[] { false, false, false, true }, pack.Select(c => c.Etched));
+        Assert.True(pack[3].Foil);
+        var entry = pack[3].ToEntry();
+        Assert.True(entry is { Foil: true, Etched: true, Surge: false });
+        var key = Arcanum.Data.Career.CardKey.Of(pack[3]);
+        Assert.EndsWith("|E", key.ToString());
+        Assert.Equal(key, Arcanum.Data.Career.CardKey.Parse(key.ToString()));
+        Assert.NotEqual(key, key with { Etched = false });
+        Assert.True(Arcanum.Data.Career.CardKey.Of(key.ToEntry()) == key);
     }
 }

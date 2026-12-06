@@ -91,7 +91,11 @@ public sealed record PoisonGiven(PlayerId Player, int Count) : GameEvent;
 /// <summary>Counters were put on a player (poison, experience), by <paramref name="By"/> (the controller of what put them).</summary>
 public sealed record PlayerCountersPut(PlayerId Player, int Count, PlayerId? By) : GameEvent;
 public sealed record EmblemCreated(CardId Emblem, PlayerId Owner) : GameEvent;
-public sealed record ChoiceMade(CardId Card, string Choice) : GameEvent;
+public sealed record ChoiceMade(CardId Card, string Choice) : GameEvent
+{
+    /// <summary><see cref="Choice"/> is a whole sentence ("X is paired with Y"), shown as it is rather than as "card: choice chosen".</summary>
+    public bool Sentence { get; init; }
+}
 
 /// <summary>A player flipped <paramref name="Count"/> coins for the source; <paramref name="Heads"/> came up heads (rule 705).</summary>
 public sealed record CoinsFlipped(CardId Source, PlayerId Player, int Count, int Heads) : GameEvent;
@@ -163,6 +167,9 @@ public sealed record LookedAtTop(PlayerId Player, int Looked, int Moved, bool Sc
 
 /// <summary>A double-faced permanent transformed (rule 701.27); <paramref name="BackFaceUp"/>: it is transformed now.</summary>
 public sealed record PermanentTransformed(CardId Card, bool BackFaceUp) : GameEvent;
+
+/// <summary>A flip card permanent was flipped (rule 701.20): <paramref name="FromName"/> is the name it had before.</summary>
+public sealed record PermanentFlipped(CardId Card, string FromName) : GameEvent;
 
 /// <summary>A player became the monarch (rule 724).</summary>
 public sealed record MonarchChanged(PlayerId Player) : GameEvent;

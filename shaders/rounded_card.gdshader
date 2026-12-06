@@ -6,7 +6,8 @@
 // rainbow running down the card; the pattern stays put on the card while its colors and shine turn with the pointer (as
 // tilting the card would), and drift slowly on their own. A fracture foil is a holographic glitter of small triangular chips
 // pointing every way over silver: each chip is a tiny mirror with its own tilt and a color a little off the rainbow that sweeps
-// across the card; turning the card (the pointer) lights other chips and shifts the colors.
+// across the card; turning the card (the pointer) lights other chips and shifts the colors. A foil-etched card shines on its
+// frame and not its picture: a soft, frosted silver with a fine grain and only a faint rainbow, brightest where the pointer is.
 shader_type canvas_item;
 
 uniform vec2 rect_size = vec2(90.0, 126.0);
@@ -19,6 +20,8 @@ uniform vec2 foil_at = vec2(0.5);
 uniform float surge = 0.0;
 // A fracture foil (1) or not (0).
 uniform float fracture = 0.0;
+// A foil-etched card (1) or not (0).
+uniform float etched = 0.0;
 // Drawn in greys, darker (1), as a card the player doesn't have; or in color (0).
 uniform float grey = 0.0;
 
@@ -103,7 +106,7 @@ void fragment() {
 			: mix(hsl(hue + 80.0, 0.62, 0.56), hsl(hue + 160.0, 0.55, 0.48), clamp((t - 0.35) / 0.27, 0.0, 1.0));
 		float reach = clamp((0.82 - t) / 0.2, 0.0, 1.0);
 		// On a surge foil the paper's streaks carry the color: the even wash is faint.
-		tex.rgb = mix(tex.rgb, color_dodge(tex.rgb, rainbow), reach * 0.72 * foil * (1.0 - 0.75 * surge));
+		tex.rgb = mix(tex.rgb, color_dodge(tex.rgb, rainbow), reach * 0.72 * foil * (1.0 - 0.75 * surge) * (1.0 - 0.8 * etched));
 		// Glare: white, faint, reaching the farthest corner.
 		float g = length((UV - foil_at) / (max(foil_at, 1.0 - foil_at) * 1.41421));
 		float glare = g < 0.4 ? mix(0.18, 0.05, g / 0.4) : mix(0.05, 0.0, clamp((g - 0.4) / 0.28, 0.0, 1.0));
@@ -132,6 +135,19 @@ void fragment() {
 		// The foil's color shows through the ink: light areas take the streak's color, dark ones get a colored sheen.
 		vec3 tinted = clamp(tex.rgb * (0.35 + 1.0 * rainbow) + rainbow * 0.18, 0.0, 1.0);
 		tex.rgb = mix(tex.rgb, tinted, m);
+	}
+	if (etched > 0.0) {
+		// The picture box of the old frame (inset sides, upper half) stays matte; the frame around it is etched metal.
+		float frame = 1.0 - step(0.075, UV.x) * step(UV.x, 0.925) * step(0.095, UV.y) * step(UV.y, 0.555);
+		// A fine frosted grain, and a sheen that follows the pointer with a faint turning hue.
+		float grain = hash2(floor(UV * rect_size * 2.0)) * 0.5 + hash2(floor(UV * rect_size * 0.7) + 7.0) * 0.5;
+		float near = clamp(1.0 - length((UV - foil_at) / vec2(1.2, 0.9)), 0.0, 1.0);
+		float light = (0.3 + 0.7 * foil) * (0.35 + 0.65 * near);
+		vec3 silver = mix(vec3(0.82), hsl(fract(foil_at.x * 0.8 + UV.y * 0.3) * 360.0, 0.35, 0.78), 0.3);
+		float m = frame * light * (0.22 + 0.18 * grain) * etched;
+		tex.rgb = mix(tex.rgb, overlay(tex.rgb, silver), m * 1.6);
+		tex.rgb += silver * m * 0.25 * smoothstep(0.35, 0.9, dot(tex.rgb, vec3(0.333)));
+		tex.rgb = clamp(tex.rgb, 0.0, 1.0);
 	}
 	if (fracture > 0.0) {
 		// Small chips, about 26 across the card, in two layers at different turns so they point every way.

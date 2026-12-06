@@ -64,8 +64,14 @@ public sealed record TargetSpec(TargetKind Kind, ControllerFilter Controller = C
     /// <summary>For stack objects: only ones with a single target.</summary>
     public bool SingleTargetOnly { get; init; }
 
+    /// <summary>For spells: only ones that target only a single permanent or player (one object, however many times targeted).</summary>
+    public bool SinglePermanentOrPlayerTargetOnly { get; init; }
+
     /// <summary>For abilities on the stack: only triggered ones ("counter target triggered ability or colorless spell").</summary>
     public bool TriggeredAbilitiesOnly { get; init; }
+
+    /// <summary>"Target loyalty ability": only activated loyalty abilities (rule 606.3).</summary>
+    public bool LoyaltyAbilitiesOnly { get; init; }
 
     /// <summary>A spell or ability "that targets you or a creature you control" (the controller of the ability choosing).</summary>
     public bool TargetsYouOrYourCreature { get; init; }
@@ -75,6 +81,15 @@ public sealed record TargetSpec(TargetKind Kind, ControllerFilter Controller = C
 
     /// <summary>"Another target player": not the player the trigger is about (the spell's caster).</summary>
     public bool NotTriggeredPlayer { get; init; }
+
+    /// <summary>"Target player who … is their opponent": an opponent of the player the trigger is about.</summary>
+    public bool OpponentOfTriggeredPlayer { get; init; }
+
+    /// <summary>"Target player who has more cards in hand than they do": than the player the trigger is about.</summary>
+    public bool MoreCardsInHandThanTriggeredPlayer { get; init; }
+
+    /// <summary>"Target player who was dealt combat damage by [this] this turn".</summary>
+    public bool CombatDamagedBySourceThisTurn { get; init; }
     /// <summary>Only the player whose turn it is ("target opponent whose turn it is").</summary>
     public bool ActivePlayerOnly { get; init; }
 
@@ -207,6 +222,8 @@ public enum SubjectKind
     Amassed,
     /// <summary>Tokens this spell or ability created ("attach this Equipment to it").</summary>
     Created,
+    /// <summary>The permanents a "becomes" effect of this resolution changed that are creatures now ("each artifact that became a creature this way").</summary>
+    BecameCreature,
     /// <summary>Cards discarded by this spell or ability, matching <see cref="Subject.Filter"/> ("if you discard a land card this way, put it …").</summary>
     Discarded,
     /// <summary>Cards this spell or ability found in a library ("untap that land").</summary>
@@ -298,12 +315,20 @@ public enum SubjectKind
     AttackersBlockedByTarget,
     /// <summary>"Each player other than its controller": every player except the first target's controller (as it last existed), in turn order.</summary>
     PlayersOtherThanTargetController,
+    /// <summary>"That permanent's controller or that player": the target player, or the controller of the target permanent (as it last existed).</summary>
+    TargetPlayerOrController,
 }
 
 public sealed record Subject(SubjectKind Kind, int Index = 0, ObjectFilter? Filter = null)
 {
     /// <summary>For <see cref="SubjectKind.Each"/>: only permanents the target player at <see cref="Index"/> controls ("creatures target player controls").</summary>
     public bool ControlledByTarget { get; init; }
+
+    /// <summary>With <see cref="SubjectKind.Each"/>: only permanents the target player at <see cref="Index"/> owns ("all artifacts target player owns").</summary>
+    public bool OwnedByTarget { get; init; }
+
+    /// <summary>With <see cref="SubjectKind.Each"/>: only permanents with the same name as the target at <see cref="Index"/> ("target creature and all other creatures with the same name").</summary>
+    public bool SameNameAsTarget { get; init; }
 
     /// <summary>With <see cref="SubjectKind.Each"/>: only permanents the chosen player ("choose an opponent") controls.</summary>
     public bool ControlledByChosenPlayer { get; init; }

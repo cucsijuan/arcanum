@@ -50,7 +50,7 @@ public partial class DeckDesk : Control
     public static PoolBuild Sideboarding(DeckList deck, DeckList registered, FormatRules format, Action<DeckList> keep)
     {
         var all = registered.Main.Concat(registered.Sideboard).ToList();
-        var pool = all.SelectMany(e => Enumerable.Repeat(new PoolCard(e.Name, e.Set ?? "", e.Number ?? "", "", e.Foil, e.Surge), e.Count)).ToList();
+        var pool = all.SelectMany(e => Enumerable.Repeat(new PoolCard(e.Name, e.Set ?? "", e.Number ?? "", "", e.Foil, e.Surge) { Etched = e.Etched }, e.Count)).ToList();
         var basics = LimitedService.Basics.Values.ToDictionary(n => n, n => all.Where(e => e.Name.Equals(n, StringComparison.OrdinalIgnoreCase)).Sum(e => e.Count));
         List<string> Problems(DeckList d) => DeckValidator.ValidateSideboarding(d, registered, format).Where(i => i.Severity == IssueSeverity.Error).Select(i => i.Message).ToList();
         // Leaving with a deck that can't be played keeps the one there was.
@@ -586,7 +586,7 @@ public partial class DeckDesk : Control
         .GroupBy(c => Cards.Find(c.Card.Name)?.Name ?? c.Card.Name, StringComparer.OrdinalIgnoreCase) // a two-faced card saved by either name
         .Select(g => (Entry: Cards.Find(g.Key), Best: g.OrderByDescending(c => c.Count).First().Card, Count: g.Sum(c => c.Count)))
         .Where(x => x.Entry is not null && !Career.World!.IsBasicLand(x.Entry.Name))
-        .Select(x => new Owned(x.Entry!, new DeckEntry(1, x.Entry!.Name, x.Best.Set.Length > 0 ? x.Best.Set : null, x.Best.Number.Length > 0 ? x.Best.Number : null, x.Best.Foil) { Surge = x.Best.Surge }, x.Count));
+        .Select(x => new Owned(x.Entry!, new DeckEntry(1, x.Entry!.Name, x.Best.Set.Length > 0 ? x.Best.Set : null, x.Best.Number.Length > 0 ? x.Best.Number : null, x.Best.Foil) { Surge = x.Best.Surge, Etched = x.Best.Etched }, x.Count));
 
     /// <summary>The whole collection by card name, whatever the filters.</summary>
     private Dictionary<string, Owned> Collection() =>
@@ -1146,7 +1146,7 @@ public partial class DeckDesk : Control
                 continue;
             }
             int copies = Math.Min(line.Count, owned.Count - InDeck(owned.Card.Name));
-            if (copies > 0) DeckList.Adjust(_deck.Main, owned.Card.Name, copies, owned.Printing.Set, owned.Printing.Number, owned.Printing.Foil, owned.Printing.Surge);
+            if (copies > 0) DeckList.Adjust(_deck.Main, owned.Card.Name, copies, owned.Printing.Set, owned.Printing.Number, owned.Printing.Foil, owned.Printing.Surge, owned.Printing.Etched);
             if (copies < line.Count) missing.Add(owned.Card.Name);
         }
         Dirty();
@@ -1193,7 +1193,7 @@ public partial class DeckDesk : Control
             MenuKit.Toast(this, $"You have {owned.Count} {owned.Card.Name}.");
             return;
         }
-        DeckList.Adjust(_deck.Main, owned.Card.Name, 1, owned.Printing.Set, owned.Printing.Number, owned.Printing.Foil, owned.Printing.Surge);
+        DeckList.Adjust(_deck.Main, owned.Card.Name, 1, owned.Printing.Set, owned.Printing.Number, owned.Printing.Foil, owned.Printing.Surge, owned.Printing.Etched);
         Dirty();
         Refresh();
     }
@@ -1202,7 +1202,7 @@ public partial class DeckDesk : Control
     {
         var entry = _deck.Main.LastOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
         if (entry is null) return;
-        DeckList.Adjust(_deck.Main, entry.Name, -1, entry.Set, entry.Number, entry.Foil, entry.Surge);
+        DeckList.Adjust(_deck.Main, entry.Name, -1, entry.Set, entry.Number, entry.Foil, entry.Surge, entry.Etched);
         Dirty();
         Refresh();
     }

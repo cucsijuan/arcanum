@@ -40,6 +40,38 @@ public sealed partial class Game
         if (newlyAimed.Count > 0) QueueBecameTarget(State.Stack[at], newlyAimed);
     }
 
+    /// <summary>
+    /// "Reselect the targets at random … The new targets can't be you or a permanent you control": each target chosen at random among
+    /// the legal ones but those (the current one included); a target with no such choice stays as it was.
+    /// </summary>
+    private void RetargetAtRandom(SpellOnStack item, PlayerId you)
+    {
+        var ability = item.Ability ?? CastingTargets(State.GetCard(item.Card).Definition);
+        if (ability is null || ability.Targets.Count == 0 || item.Targets.Count == 0 || State.Stack.IndexOf(item) is var at && at < 0) return;
+        int savedX = _announcedX;
+        _announcedX = item.X;
+        var targets = item.Targets.ToList();
+        try
+        {
+            for (int i = 0; i < targets.Count; i++)
+            {
+                var options = LegalTargets(SpecAt(ability, i), item.Controller, item.Card)
+                    .Where(t => !t.IsNone && t.Player != you && !(t.Card is { } c && t.StackObject is null && State.GetCard(c) is { Zone: Zone.Battlefield } p && p.Controller == you))
+                    .Distinct().ToList();
+                if (options.Count == 0) continue;
+                var pick = options[Rng.Next(options.Count)];
+                if (pick != targets[i].Target) targets[i] = new ChosenTarget(pick, VersionOf(pick));
+            }
+        }
+        finally { _announcedX = savedX; }
+        var retargeted = item with { Targets = targets };
+        State.Stack[at] = retargeted;
+        _spellsOnStack[(retargeted.Card, State.GetCard(retargeted.Card).Version)] = retargeted;
+        var newlyAimed = targets.Where((t, i) => t.Target != item.Targets[i].Target).Select(t => t.Target.Card).OfType<CardId>().ToList();
+        if (newlyAimed.Count > 0) QueueBecameTarget(retargeted, newlyAimed);
+        Emit(new ChoiceMade(item.Card, $"{State.GetCard(item.Card).Name}: targets reselected at random"));
+    }
+
     /// <summary>What a card put onto the battlefield becomes as it enters ("They're an artifact", "They are Food artifacts with …").</summary>
     private void BecomeAsItEnters(Card card, PutOntoBattlefield p, EffectContext ctx)
     {
@@ -113,6 +145,7 @@ public sealed partial class Game
         int extraThopters = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.ExtraThopterWithArtifactTokens);
         int extraMaps = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.ExtraMapWithArtifactTokens) != 0);
         int treasures = Instances(player, Replacements.FoodAlsoTreasure);
+        int extraTreasures = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.ExtraTreasureWithTreasures) != 0);
         int dragons = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.ArtifactTokensBecomeDragons);
         int eachOfThree = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.ClueFoodTreasureEach);
         int squirrels = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.TokensPlusThatManySquirrels);
@@ -170,6 +203,8 @@ public sealed partial class Game
             if (extraThopters > 0 && batch.Any(b => b.Token.Types.HasFlag(CardType.Artifact)))
                 choices.Add(("Those tokens plus a 1/1 Thopter with flying", () => { batch.Add((ThopterToken, 1, false)); extraThopters--; }));
             if (extraMutagens > 0) choices.Add(("Those tokens plus a Mutagen", () => { batch.Add((PredefinedTokens.Mutagen, 1, false)); extraMutagens--; }));
+            if (extraTreasures > 0 && batch.Any(b => b.Token.Subtypes.Contains("Treasure")))
+                choices.Add(("Those tokens plus an additional Treasure", () => { batch.Add((PredefinedTokens.Treasure, 1, false)); extraTreasures--; }));
             if (treasures > 0 && foods > 0) choices.Add(("A Treasure for each Food", () => { batch.Add((PredefinedTokens.Treasure, foods, false)); treasures--; }));
             if (dragons > 0 && batch.Any(b => b.Token.Types.HasFlag(CardType.Artifact)))
                 choices.Add(("That many 5/5 red Dragons with flying instead of the artifact tokens", () =>
@@ -236,6 +271,7 @@ public sealed partial class Game
                 if (await CreateTokenAsync(def, player, original && tapped, original && backFaceUp, original ? enterCounters : 0) is { } made)
                 {
                     all.Add(made);
+                    State.GetCard(made).CreatedBy = (source.Id, source.Version);
                     if (original) originals.Add(made);
                 }
         EndEnteringTogether();
@@ -440,13 +476,53 @@ public sealed partial class Game
                 AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(Player: searcher));
     }
 
-    private async Task<IReadOnlyList<CardId>> SearchLibraryAsync(PlayerId who, SearchLibrary search, Card source)
+    /// <summary>
+    /// "Players can't search libraries" (and "… unless they paid to ignore it this turn"): a search instruction does nothing for that player,
+    /// though a "then shuffle" still happens; "you may search … if you do, shuffle" can't be chosen.
+    /// </summary>
+    private bool CantSearch(PlayerId searcher) =>
+        State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.PlayersCantSearchLibraries
+            && !State.SearchBanIgnored.Contains((searcher, c.Id, c.Version, State.TurnNumber)));
+
+    /// <summary>
+    /// The start of a search of <paramref name="owner"/>'s library by <paramref name="searcher"/>: false (nothing looked at) when they can't search.
+    /// Otherwise the searcher looks through it (rule 701.23a) and, in their own library, may cast cards that can be cast while they search it.
+    /// </summary>
+    private async Task<bool> BeginSearchAsync(PlayerId searcher, Player owner, CardId source)
     {
-        var player = State.GetPlayer(who);
-        Look(who, player.Library); // searching is looking through the whole library (rule 701.23a)
-        SearchedOwnLibrary(who);
+        if (CantSearch(searcher))
+        {
+            Emit(new ChoiceMade(source, $"{State.GetPlayer(searcher).Name} can't search libraries") { Sentence = true });
+            return false;
+        }
+        Look(searcher, owner.Library);
+        if (owner.Id == searcher)
+        {
+            SearchedOwnLibrary(searcher);
+            await CastWhileSearchingAsync(searcher);
+        }
+        return true;
+    }
+
+    /// <summary>"While you're searching your library, you may cast this card from your library" (its costs paid, any time during the search).</summary>
+    private async Task CastWhileSearchingAsync(PlayerId searcher)
+    {
+        var player = State.GetPlayer(searcher);
+        foreach (var id in player.Library.Where(id => State.GetCard(id).Definition.CastWhileSearchingLibrary).ToList())
+        {
+            var card = State.GetCard(id);
+            if (card.Zone != Zone.Library || !CanBeCastAnyFace(card, searcher)) continue;
+            if (!await ControllerOf(searcher).ChooseYesNoAsync(ViewFor(searcher), new YesNoRequest($"Cast {card.Name} from your library while you search it?", id))) continue;
+            await CastSpellAsync(player, id);
+        }
+    }
+
+    private async Task<IReadOnlyList<CardId>> SearchLibraryAsync(PlayerId who, SearchLibrary search, Card source, PlayerId? libraryOwner = null)
+    {
+        var player = State.GetPlayer(libraryOwner ?? who);
+        bool canSearch = await BeginSearchAsync(who, player, source.Id);
         var filter = search.Filter with { Controller = ControllerFilter.Any };
-        var options = player.Library.Select(State.GetCard).Where(c => Matches(filter, c, who, source, who))
+        var options = (canSearch ? player.Library : new List<CardId>()).Select(State.GetCard).Where(c => Matches(filter, c, who, source, who))
             .Select(c => ViewBuilder.Card(State, c.Id, who, reveal: true)).ToList();
         if (options.Count > 0)
         {
@@ -459,7 +535,7 @@ public sealed partial class Game
                 Zone.Exile => "into exile",
                 _ => "into your hand",
             };
-            var request = new CardChoiceRequest($"Search your library: choose up to {search.Count} to put {where}", source.Id, options, 0,
+            var request = new CardChoiceRequest($"Search your library: choose {(search.Count >= 100 ? "any number" : $"up to {search.Count}")} to put {where}", source.Id, options, 0,
                 Math.Min(search.Count, options.Count), purpose);
             IReadOnlyList<CardId> chosen;
             if (search.Each is { } each)
@@ -569,7 +645,8 @@ public sealed partial class Game
             }
             EndEnteringTogether();
             Shuffle(player);
-            foreach (var id in onTop) { player.Library.Remove(id); player.Library.Insert(0, id); }
+            // "Put those cards on top in any order": the searcher orders them (the first one picked ends up on top).
+            foreach (var id in (await OrderAsync(who, onTop, "Choose the card to put on top next", source)).Reverse()) { player.Library.Remove(id); player.Library.Insert(0, id); }
             // The cards found are put on top after the shuffle: the searcher knows them (everyone, when they were revealed).
             Look(who, onTop);
             if (search.Reveal) RevealToAll(onTop);
@@ -669,6 +746,7 @@ public sealed partial class Game
         : cost.Sacrifice is { } s ? $"Sacrifice {SacrificeNoun(s, cost.SacrificeCount)}"
         : cost.PayLife > 0 ? $"Pay {cost.PayLife} life"
         : cost.Energy > 0 ? $"Pay {EnergyText(cost.Energy)}"
+        : cost.ExileTopmostFromGraveyard ? "Exile the top matching card of your graveyard"
         : cost.ExileFromGraveyard > 0 ? $"Exile {cost.ExileFromGraveyard} cards from your graveyard"
         : cost.ProcessOpponentsExiled ? "Put a card an opponent owns from exile into that player's graveyard"
         : cost.CollectEvidence > 0 ? $"Collect evidence {cost.CollectEvidence} (exile cards with total mana value {cost.CollectEvidence} or more from your graveyard)"
@@ -682,16 +760,21 @@ public sealed partial class Game
     /// <summary>Copies a spell on the stack (rule 707.10); the copy's controller may choose new targets.</summary>
     /// <summary>Copies of permanent spells whose token gains haste and "At the beginning of the end step, sacrifice this token" as it enters.</summary>
     private readonly HashSet<CardId> _copiesGainHasteAndSacrifice = new();
+
+    /// <summary>The color the last "one mana of any color" was added as (for "two mana of different colors").</summary>
+    private ManaType? _lastAnyColorMana;
     private readonly HashSet<CardId> _copiesGainHaste = new();
 
-    private async Task CopySpellAsync(SpellOnStack original, PlayerId controller, bool notLegendary = false, IReadOnlyList<ChosenTarget>? fixedTargets = null)
+    private async Task CopySpellAsync(SpellOnStack original, PlayerId controller, bool notLegendary = false, IReadOnlyList<ChosenTarget>? fixedTargets = null,
+        CardDefinition? definition = null)
     {
         var card = State.GetCard(original.Card);
         var id = new CardId(State.Cards.Keys.Max(k => k.Value) + 1);
-        // A copy copies the choices made when casting (rule 707.10): modes, X and whether it was kicked.
-        var definition = card.Definition with { IsToken = true };
+        // A copy copies the choices made when casting (rule 707.10): modes, X and whether it was kicked. An epic copy copies the spell as it
+        // resolved (its card has moved on since).
+        definition = (definition ?? card.Definition) with { IsToken = true };
         if (notLegendary) definition = definition with { Supertypes = definition.Supertypes & ~Supertype.Legendary }; // "except the copy isn't legendary"
-        var copy = new Card(id, definition, controller) { Zone = Zone.Stack, Controller = controller, Kicked = original.Kicked, AdditionalCostPaid = card.AdditionalCostPaid };
+        var copy = new Card(id, definition, controller) { Zone = Zone.Stack, Controller = controller, Kicked = original.Kicked, KickedWith = original.KickedWith, AdditionalCostPaid = card.AdditionalCostPaid };
         State.Cards.Add(id, copy);
         var ability = original.Ability ?? CastingTargets(card.Definition);
         IReadOnlyList<ChosenTarget> targets = fixedTargets ?? original.Targets;
@@ -818,6 +901,15 @@ public sealed partial class Game
             PlacedInUnseenOrder(ordered, who);
         }
         var rest = top.Where(id => !chosen.Contains(id)).ToList();
+        if (look.RestExiled)
+        {
+            BeginSimultaneous();
+            foreach (var id in rest) await MoveCardAsync(id, Zone.Exile);
+            EndSimultaneous();
+            results?.Exiled.AddRange(rest);
+            Emit(new LookedAtTop(who, top.Count, top.Count, Scry: false));
+            return;
+        }
         if (look.RestToHand)
         {
             foreach (var id in rest) await MoveCardAsync(id, Zone.Hand);
@@ -855,7 +947,11 @@ public sealed partial class Game
         else Rng.Shuffle(rest); // "on the bottom of your library in a random order"
         foreach (var id in rest)
         {
-            if (look.RestToGraveyard) await MoveCardAsync(id, Zone.Graveyard);
+            if (look.RestToGraveyard)
+            {
+                await MoveCardAsync(id, Zone.Graveyard);
+                if (State.GetCard(id).Zone == Zone.Graveyard) results?.PutIntoGraveyard.Add(id);
+            }
             else
             {
                 player.Library.Remove(id);
@@ -1015,6 +1111,17 @@ public sealed partial class Game
 
     /// <summary>The X announced for the ability whose targets are being chosen or checked ("target creature with power X").</summary>
     private int _announcedX = -1;
+
+    /// <summary>The land being played as it moves to the battlefield (it enters "played", rule 305.1).</summary>
+    private CardId? _playingLand;
+
+    /// <summary>Puts a land onto the battlefield as the play of a land.</summary>
+    private async Task MovePlayedLandAsync(CardId land, PlayerId controller, bool tapped = false, bool transformed = false)
+    {
+        _playingLand = land;
+        try { await MoveCardAsync(land, Zone.Battlefield, controller: controller, tapped: tapped, transformed: transformed); }
+        finally { _playingLand = null; }
+    }
 
     /// <summary>The object a pending or resolving trigger is about, while its targets are chosen and checked.</summary>
     private CardId? _triggeredSubject;

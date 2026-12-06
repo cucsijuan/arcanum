@@ -1746,6 +1746,9 @@ public partial class GameBoard : Control
                             => (a.Source, $"{x.Name} (exile): {Shorten(a.Index < x.AbilityTexts.Count ? x.AbilityTexts[a.Index] : "activate")}"),
                         // The companion waits outside the game, not on the board.
                         PutCompanionIntoHand pc => (pc.Card, $"Companion: {view.FindCard(pc.Card)?.Name ?? "your companion"} into your hand ({{3}})"),
+                        EndLicidEffect ele => (ele.Card, $"Pay to end the effect: {view.FindCard(ele.Card)?.Name ?? "it"} becomes a creature again"),
+                        PayToAvoidDelayedTrigger pad => (pad.Source, $"Pay to avoid {view.FindCard(pad.Source)?.Name ?? "it"}'s ability at your next upkeep"),
+                        IgnoreSearchBan isb => (isb.Card, $"Pay to ignore {view.FindCard(isb.Card)?.Name ?? "it"} until end of turn (you may search libraries)"),
                         _ => (default(CardId?), ""),
                     };
                     if (id is not null) AddChoiceButton(label, () => Choose(p, action));
@@ -3001,7 +3004,7 @@ public partial class GameBoard : Control
                 _announcer.Enqueue(new($"{PlayerName(rv.Player)} reveals {RevealedNames(ev, rv.Cards)}", ViewOf(ev, rv.Cards[^1]), 2.0));
                 break;
             case ChoiceMade cm:
-                _announcer.Enqueue(new($"{ev.Name(cm.Card)}: {cm.Choice} chosen", ViewOf(ev, cm.Card), 1.5));
+                _announcer.Enqueue(new(cm.Sentence ? cm.Choice : $"{ev.Name(cm.Card)}: {cm.Choice} chosen", ViewOf(ev, cm.Card), 1.5));
                 break;
             case CoinsFlipped cf:
                 _announcer.Enqueue(new($"{PlayerName(cf.Player)} flips {cf.Count} coins: {cf.Heads} heads", ViewOf(ev, cf.Source), 2.0));
@@ -3016,6 +3019,9 @@ public partial class GameBoard : Control
                 break;
             case ControlChanged cc:
                 _announcer.Enqueue(new($"{PlayerName(cc.NewController)} gains control of {ev.Name(cc.Card)}", ViewOf(ev, cc.Card), 1.5));
+                break;
+            case PermanentFlipped fl when ViewOf(ev, fl.Card) is { } flipped:
+                _announcer.Enqueue(new($"{fl.FromName} flips into {flipped.Name}", flipped, 1.5));
                 break;
             case PermanentTransformed tf when ViewOf(ev, tf.Card) is { } turned:
                 _announcer.Enqueue(new($"{turned.OtherFace?.Name ?? ev.Name(tf.Card)} transforms into {turned.Name}", turned, 1.5));

@@ -31,11 +31,20 @@ public sealed class AttackInfo
 
     /// <summary>Stays true even if every blocker later leaves combat (rule 509.1h).</summary>
     public bool IsBlocked { get; set; }
+
+    /// <summary>The attacking band it is in (rule 702.22c), for the rest of combat; 0: none.</summary>
+    public int Band { get; set; }
 }
 
 public sealed class CombatState
 {
     public AttackList Attacks { get; } = new();
+
+    /// <summary>
+    /// Attackers that left the battlefield this combat and the creatures blocking them then (last known information:
+    /// "destroy target creature blocking this creature" after sacrificing it as a cost).
+    /// </summary>
+    public Dictionary<CardId, List<(CardId Card, int Version)>> BlockersWhenLeft { get; } = new();
 
     /// <summary>Attacking creatures (objects) that "can't be blocked that combat".</summary>
     public HashSet<(CardId Card, int Version)> Unblockable { get; } = new();
@@ -57,5 +66,6 @@ public sealed class CombatState
     {
         Attacks.RemoveAll(a => a.Attacker == card);
         foreach (var attack in Attacks) attack.Blockers.Remove(card);
+        foreach (var former in BlockersWhenLeft.Values) former.RemoveAll(b => b.Card == card);
     }
 }

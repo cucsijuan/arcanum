@@ -5,9 +5,14 @@ using Arcanum.Engine.Mana;
 namespace Arcanum.Engine.Cards;
 
 /// <summary>A choice made as a permanent enters (rule 614.12).</summary>
+/// <summary>One "if …, it enters with …" bonus of <see cref="CardDefinition.EntersWithIf"/>.</summary>
+public sealed record EnterBonus(Abilities.Condition If, int Counters, IReadOnlyList<Keyword> Keywords, IReadOnlyList<Abilities.AbilityDefinition> Abilities);
+
 public enum EnterChoice { None, Color, CreatureType, CardName, OddOrEven, PayLifeOrTapped, RevealOrTapped, BeholdOrTapped, BasicLandType, LookAtOpponentsHandThenCardName, NonbasicLandCardName, Creature, CounterOnPermanent,
     /// <summary>"As this enters, each opponent reveals their hand. You choose the name of a nonland card revealed this way."</summary>
     OpponentsRevealHandsThenNonlandName,
+    /// <summary>"As this creature enters, choose a player" (any player, yourself included): <see cref="State.Card.ChosenPlayer"/>.</summary>
+    Player,
     /// <summary>"As this enters, choose Khans or Dragons": one of <see cref="CardDefinition.EnterOptions"/>.</summary>
     Option,
     /// <summary>"As this enters, choose a number."</summary>
@@ -15,7 +20,7 @@ public enum EnterChoice { None, Color, CreatureType, CardName, OddOrEven, PayLif
     /// <summary>"As this enters, choose a card type."</summary>
     CardType,
     /// <summary>"As this enters, choose a nonland card name."</summary>
-    NonlandCardName }
+    NonlandCardName, LandType }
 
 /// <summary>Replacement and rule-changing effects a permanent has while on the battlefield (rule 614).</summary>
 [Flags]
@@ -253,6 +258,9 @@ public sealed partial record CardDefinition
     /// <summary>"The first spell you cast each turn that mana from a Treasure was spent to cast has cascade."</summary>
     public bool FirstTreasureSpellHasCascade { get; init; }
 
+    /// <summary>"The first spell you cast each turn has cascade" (rule 702.85).</summary>
+    public bool FirstSpellEachTurnHasCascade { get; init; }
+
     /// <summary>"Choose a color other than red": the color letter the choice made as it enters excludes.</summary>
     public string? ChosenColorExcept { get; init; }
 
@@ -307,8 +315,17 @@ public sealed partial record CardDefinition
     /// <summary>"Enters with two +1/+1 counters and a lifelink counter on it": counters of other kinds it enters with too (same condition).</summary>
     public IReadOnlyList<(Abilities.CounterKind Kind, int Count)>? EntersWithMoreCounters { get; init; }
 
+    /// <summary>
+    /// "If this creature was kicked with its {1}{G} kicker, it enters with two +1/+1 counters on it and with trample": each bonus whose
+    /// condition holds as it enters (rule 614.1c) gives +1/+1 counters, and keywords and abilities it keeps while it stays on the battlefield.
+    /// </summary>
+    public IReadOnlyList<EnterBonus>? EntersWithIf { get; init; }
+
     /// <summary>"If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead."</summary>
     public bool OntoBattlefieldIfOpponentMakesYouDiscard { get; init; }
+
+    /// <summary>"If a spell or ability an opponent controls causes you to discard a card, you may reveal that card and put it on top of your library instead of putting it anywhere else."</summary>
+    public bool TopOfLibraryIfOpponentMakesYouDiscard { get; init; }
 
     /// <summary>"This creature enters with X +1/+1 counters on it" (X as chosen when it was cast).</summary>
     public bool EntersWithXCounters { get; init; }
@@ -340,6 +357,9 @@ public sealed partial record CardDefinition
     /// <summary>A surge foil copy (how it looks only).</summary>
     public bool Surge { get; init; }
 
+    /// <summary>A foil-etched copy (how it looks only).</summary>
+    public bool Etched { get; init; }
+
     /// <summary>A fracture foil copy (how it looks only).</summary>
     public bool Fracture { get; init; }
 
@@ -355,6 +375,9 @@ public sealed partial record CardDefinition
     /// <summary>"You have hexproof." (while this permanent is on the battlefield)</summary>
     public bool GivesControllerHexproof { get; init; }
 
+    /// <summary>"You have shroud": its controller can't be the target of spells or abilities (rule 702.18).</summary>
+    public bool GivesControllerShroud { get; init; }
+
     /// <summary>"As long as [condition], you … have hexproof": <see cref="GivesControllerHexproof"/> only while this holds.</summary>
     public Abilities.Condition? GivesControllerHexproofWhile { get; init; }
 
@@ -363,6 +386,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"Players can't gain life." (while this permanent is on the battlefield)</summary>
     public bool PlayersCantGainLife { get; init; }
+
+    /// <summary>"While voting, you get an additional vote": extra votes its controller casts with their own vote (rule 701.38).</summary>
+    public int AdditionalVotes { get; init; }
 
     /// <summary>"Your opponents can't gain life."</summary>
     public bool OpponentsCantGainLife { get; init; }
@@ -403,6 +429,22 @@ public sealed partial record CardDefinition
     /// copy without paying its mana cost" and "Exile this spell."
     /// </summary>
     public bool Paradigm { get; init; }
+
+    /// <summary>
+    /// Epic (rule 702.50a): as the spell resolves, "for the rest of the game, you can't cast spells" and "at the beginning of each of your
+    /// upkeeps for the rest of the game, copy this spell except for its epic ability. If the spell has any targets, you may choose new
+    /// targets for the copy."
+    /// </summary>
+    public bool Epic { get; init; }
+
+    /// <summary>
+    /// Offering (rule 702.48a): "You may cast this card any time you could cast an instant by sacrificing a [filter] permanent. If you do, the
+    /// total cost to cast this card is reduced by the sacrificed permanent's mana cost."
+    /// </summary>
+    public Abilities.ObjectFilter? Offering { get; init; }
+
+    /// <summary>"Counters remain on this as it moves to any zone other than a player's hand or library."</summary>
+    public bool CountersRemainExceptHandOrLibrary { get; init; }
 
     /// <summary>
     /// Cipher (rule 702.99a): as the spell's last instruction, if it's represented by a card, its controller may exile it encoded on a creature
@@ -611,6 +653,9 @@ public sealed partial record CardDefinition
     /// <summary>"This creature escapes with N +1/+1 counters on it" (702.138c): the counters it enters with when cast with escape.</summary>
     public int EscapesWithCounters { get; init; }
 
+    /// <summary>"Escapes with your choice of a +1/+1 counter or a flying counter on it": the kinds to choose one from.</summary>
+    public IReadOnlyList<Abilities.CounterKind>? EscapesWithCounterChoice { get; init; }
+
     /// <summary>Foretell (702.143): the cost of casting it from exile on a later turn after it was foretold. Read from "Foretell {cost}".</summary>
     public ManaCost? Foretell { get; init; }
 
@@ -686,6 +731,9 @@ public sealed partial record CardDefinition
     /// <summary>Its <see cref="AttackTax"/> is only on attacking its controller, not their planeswalkers ("creatures can't attack you unless …").</summary>
     public bool AttackTaxPlayerOnly { get; init; }
 
+    /// <summary>Its <see cref="AttackTax"/> is only on attacking creatures that match ("nonblack creatures can't attack you unless …").</summary>
+    public ObjectFilter? AttackTaxFilter { get; init; }
+
     /// <summary>
     /// "Each creature with one or more counters on it can't attack you or planeswalkers you control unless its controller pays {X},
     /// where X is the number of counters on that creature."
@@ -722,6 +770,10 @@ public sealed partial record CardDefinition
     /// </summary>
     public Abilities.ObjectFilter? AsEntersExileFromGraveyard { get; init; }
     public int AsEntersExileCountersEach { get; init; }
+
+    /// <summary>With <see cref="AsEntersExileFromGraveyard"/>: "as this enters, exile a creature card from a graveyard" (imprint) — exactly
+    /// one card if any can be, from any player's graveyard, not up to X from yours.</summary>
+    public bool AsEntersExileOneFromAnyGraveyard { get; init; }
 
     /// <summary>A token created by an embalm ability (not copiable in practice: a copy of it sets this anew).</summary>
     public bool Embalmed { get; init; }
@@ -799,6 +851,9 @@ public sealed partial record CardDefinition
 
     /// <summary>Devour N (702.82): as it enters, its controller may sacrifice any number of [filter: creatures]; it enters with N +1/+1 counters for each.</summary>
     public int Devour { get; init; }
+    /// <summary>Amplify N (702.38a): as it enters, its controller reveals any number of cards from their hand that share a creature type with it;
+    /// it enters with N +1/+1 counters for each.</summary>
+    public int Amplify { get; init; }
     public ObjectFilter? DevourFilter { get; init; }
 
     /// <summary>"You may exert this creature as it attacks" (701.39), when <see cref="ExertIf"/> holds (if set).</summary>
@@ -813,6 +868,9 @@ public sealed partial record CardDefinition
 
     /// <summary>Kicker cost: an optional additional cost paid as the spell is cast (rule 702.33).</summary>
     public ManaCost? Kicker { get; init; }
+
+    /// <summary>The second kicker cost of "Kicker {W} and/or {2}{B}" (rule 702.33c): paid on its own, either, both or neither.</summary>
+    public ManaCost? Kicker2 { get; init; }
 
     /// <summary>Flashback cost: the card may be cast from the graveyard for it, then exiled (rule 702.34).</summary>
     public ManaCost? Flashback { get; init; }
@@ -924,6 +982,13 @@ public sealed partial record CardDefinition
     public string? MeldsWith { get; init; }
     public CardDefinition? MeldResult { get; init; }
 
+    /// <summary>
+    /// "Choose a card name … from among [names]. Create a copy of the card with the chosen name": the names, and the cards they name
+    /// (linked by the card database; a name it doesn't know has none).
+    /// </summary>
+    public IReadOnlyList<string>? NamedCardChoices { get; init; }
+    public IReadOnlyList<CardDefinition>? NamedCards { get; init; }
+
     /// <summary>The combined back face of a meld pair: not a card of its own (it can't be put in a deck or opened in a booster).</summary>
     public bool IsMeldResult { get; init; }
 
@@ -1018,6 +1083,9 @@ public sealed partial record CardDefinition
     public bool PreventsDamageToEquippedForCounters { get; init; }
     /// <summary>"If damage would be dealt to this creature, prevent that damage and put that many +1/+1 counters on it."</summary>
     public bool PreventsDamageToSelfForCounters { get; init; }
+
+    /// <summary>"If damage would be dealt to this creature while you're the monarch, prevent that damage and put that many +1/+1 counters on it": only while this holds.</summary>
+    public Abilities.Condition? PreventsDamageToSelfForCountersWhile { get; init; }
     /// <summary>An Aura: "All damage that would be dealt to you is dealt to enchanted creature instead."</summary>
     public bool RedirectsYourDamageToEnchanted { get; init; }
 
@@ -1035,6 +1103,15 @@ public sealed partial record CardDefinition
     /// card they find. You may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color."
     /// </summary>
     public bool ControlsOpponentsSearches { get; init; }
+
+    /// <summary>"Players can't search libraries." (With <see cref="SearchBanIgnoreCost"/>: "any player may pay [it] for that player to ignore this effect until end of turn".)</summary>
+    public bool PlayersCantSearchLibraries { get; init; }
+
+    /// <summary>The cost any player may pay (a special action, rule 116.2) to ignore this permanent's "players can't search libraries" until end of turn.</summary>
+    public Mana.ManaCost? SearchBanIgnoreCost { get; init; }
+
+    /// <summary>"While you're searching your library, you may cast this card from your library."</summary>
+    public bool CastWhileSearchingLibrary { get; init; }
 
     /// <summary>"Double all damage that creatures you control with counters on them would deal."</summary>
     public bool DoublesDamageOfYourCreaturesWithCounters { get; init; }
@@ -1122,6 +1199,9 @@ public sealed partial record CardDefinition
     /// <summary>"Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced."</summary>
     public bool ExtraManaFromNonlandPermanents { get; init; }
 
+    /// <summary>"Whenever you tap a land for mana, add one mana of any type that land produced" (a triggered mana ability, rule 605.1b).</summary>
+    public bool ExtraManaFromLands { get; init; }
+
     /// <summary>
     /// "Whenever enchanted land is tapped for mana, its controller adds an additional one mana of any color" (or of the chosen color),
     /// "whenever a player taps a basic land for mana, that player adds one mana of any type that land produced": a triggered mana ability.
@@ -1162,6 +1242,12 @@ public sealed partial record CardDefinition
 
     /// <summary>Entering as a copy: "except it isn't legendary".</summary>
     public bool EntersAsCopyNotLegendary { get; init; }
+
+    /// <summary>"[This] isn't legendary if it's a token" (a characteristic-defining part of its type line).</summary>
+    public bool NotLegendaryIfToken { get; init; }
+
+    /// <summary>"If a modular triggered ability would put one or more +1/+1 counters on a creature you control, that many plus one … instead."</summary>
+    public bool ModularCountersPlusOne { get; init; }
 
     /// <summary>"Except it has 'This creature's power and toughness are each equal to [quantity]'" (a characteristic-defining ability of the copy).</summary>
     public Quantity? EntersAsCopyPowerToughnessFrom { get; init; }
@@ -1214,6 +1300,9 @@ public sealed partial record CardDefinition
     /// <summary>"During your turn, you may play cards from your graveyard."</summary>
     public bool PlayFromGraveyardOnYourTurn { get; init; }
 
+    /// <summary>"You may play lands and cast spells from your graveyard" (at any time their timing allows).</summary>
+    public bool PlayFromGraveyard { get; init; }
+
     /// <summary>"You may cast artifact spells from your graveyard by paying N life in addition to paying their other costs. If you cast a spell
     /// this way, that artifact enters with a finality counter on it."</summary>
     public int GraveyardArtifactsForLife { get; init; }
@@ -1226,6 +1315,12 @@ public sealed partial record CardDefinition
 
     /// <summary>"Kicker—Sacrifice an artifact or creature": a kicker cost that isn't mana (rule 702.33a).</summary>
     public Abilities.ExtraCost? KickerExtra { get; init; }
+
+    /// <summary>Buyback (rule 702.27a): an optional additional mana cost; if paid, the spell goes to its owner's hand as it resolves.</summary>
+    public ManaCost? Buyback { get; init; }
+
+    /// <summary>"Buyback—Sacrifice a land": a buyback cost that isn't mana.</summary>
+    public Abilities.ExtraCost? BuybackExtra { get; init; }
 
     /// <summary>"You may play lands and cast Bird spells from the top of your library": the cards on top its controller may play (rule 601.2a).</summary>
     public Abilities.ObjectFilter? LibraryTopPlay { get; init; }
@@ -1250,6 +1345,12 @@ public sealed partial record CardDefinition
     /// about the name chosen as it entered (it stops applying if the permanent loses its abilities).
     /// </summary>
     public bool OpponentsCantCastChosenName { get; init; }
+
+    /// <summary>"Your opponents can't cast spells with the same name as the exiled card": the cards exiled with this permanent.</summary>
+    public bool OpponentsCantCastExiledName { get; init; }
+
+    /// <summary>"Noncreature spells with mana value equal to the chosen number can't be cast" (every player, while it's on the battlefield).</summary>
+    public bool NoncreatureSpellsWithChosenManaValueCantBeCast { get; init; }
 
     /// <summary>Marks a token definition (tokens cease to exist outside the battlefield, rule 111.7).</summary>
     public bool IsToken { get; init; }
@@ -1283,6 +1384,9 @@ public sealed partial record CardDefinition
 
     /// <summary>Cascade instances (rule 702.85).</summary>
     public int Cascade { get; init; }
+
+    /// <summary>"This spell has cascade as long as [condition]": checked as the spell is cast.</summary>
+    public Abilities.Condition? CascadeIf { get; init; }
 
     /// <summary>
     /// Gravestorm instances (rule 702.69): "When you cast this spell, copy it for each permanent that was put into a graveyard from the
@@ -1413,6 +1517,13 @@ public sealed partial record CardDefinition
     /// <summary>"If a card or token would be put into a graveyard from anywhere, exile it instead" (while on the battlefield).</summary>
     public bool AllExiledInsteadOfGraveyard { get; init; }
 
+    /// <summary>"Planeswalkers' loyalty abilities you activate cost an additional [+N] to activate" (while on the battlefield).</summary>
+    public int LoyaltyAbilitiesCostExtra { get; init; }
+
+    /// <summary>"If a [filter] permanent, spell, or card not on the battlefield would be put into a graveyard, exile it instead"
+    /// (while on the battlefield).</summary>
+    public Abilities.ObjectFilter? ExiledInsteadOfGraveyard { get; init; }
+
     /// <summary>"Instant and sorcery spells you control have split second" (while on the battlefield).</summary>
     public bool YourInstantsAndSorceriesHaveSplitSecond { get; init; }
 
@@ -1453,6 +1564,24 @@ public sealed partial record CardDefinition
     public bool EverythingIsChosenColor { get; init; }
 
     /// <summary>
+    /// "All cards that aren't on the battlefield and spells are colorless" (the permanents part is a static ability that sets their colors):
+    /// in timestamp order with <see cref="EverythingIsChosenColor"/>.
+    /// </summary>
+    public bool EverythingIsColorless { get; init; }
+
+    /// <summary>"All creatures block each combat if able."</summary>
+    public bool AllCreaturesBlockIfAble { get; init; }
+
+    /// <summary>"The attacking player chooses how each creature blocks each combat": the active player declares every defending player's blocks.</summary>
+    public bool AttackingPlayerChoosesBlocks { get; init; }
+
+    /// <summary>"If a land is tapped for mana, it produces {B} instead of any other type and amount" (every land).</summary>
+    public bool LandsTappedProduceBlackInstead { get; init; }
+
+    /// <summary>"Players may spend mana as though it were mana of any color" (every player, every cost).</summary>
+    public bool PlayersSpendManaAsAnyColor { get; init; }
+
+    /// <summary>
     /// "[During your turn,] you may cast [filter] spells from among cards you own exiled with this [by paying an additional cost]":
     /// the cards it exiled (linked, rule 607) that its controller owns.
     /// </summary>
@@ -1468,6 +1597,9 @@ public sealed partial record CardDefinition
 
     /// <summary>Emerge (rule 702.119): cast it by sacrificing a creature and paying this cost reduced by that creature's mana value.</summary>
     public ManaCost? Emerge { get; init; }
+
+    /// <summary>"Prowl [cost]" (rule 702.76a): an alternative cost once the caster dealt combat damage to a player this turn with a creature sharing a creature type with it.</summary>
+    public ManaCost? Prowl { get; init; }
 
     /// <summary>"As long as [condition], no more than one creature can attack you each combat" (you, not your planeswalkers).</summary>
     public Abilities.Condition? OneAttackerAgainstYouWhile { get; init; }
@@ -1587,6 +1719,15 @@ public sealed partial record CardDefinition
     /// <summary>Vanishing N (rule 702.63): enters with N time counters; at the beginning of your upkeep remove one; when the last is removed, sacrifice it.</summary>
     public int Vanishing { get; init; }
 
+    /// <summary>Vanishing without a number (rule 702.63b): the upkeep and sacrifice abilities only, no time counters as it enters.</summary>
+    public bool VanishingWithoutNumber { get; init; }
+
+    /// <summary>Fading N (rule 702.32a): enters with N fade counters; at the beginning of your upkeep remove one, or sacrifice it if you can't.</summary>
+    public int Fading { get; init; }
+
+    /// <summary>Has vanishing, with a number or without.</summary>
+    public bool HasVanishing => Vanishing > 0 || VanishingWithoutNumber;
+
     /// <summary>Modular N (rule 702.43): enters with N +1/+1 counters; its dies trigger is one of its abilities.</summary>
     public int Modular { get; init; }
 
@@ -1612,6 +1753,12 @@ public sealed partial record CardDefinition
     /// transform (701.27) and then has only the back face's characteristics, whose mana value is the front face's (712.8e).
     /// </summary>
     public CardDefinition? BackFace { get; init; }
+
+    /// <summary>
+    /// A flip card's bottom half (rule 710.1): a flipped permanent has only these characteristics, with the card's mana cost and colors
+    /// (710.1a). Everywhere but the battlefield, and on it until flipped, the card has its top half's (710.2).
+    /// </summary>
+    public CardDefinition? FlippedFace { get; init; }
 
     /// <summary>
     /// A modal double-faced card (rule 712.3): <see cref="BackFace"/> is a face of its own. It's cast with the face its caster

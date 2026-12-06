@@ -26,7 +26,26 @@ public sealed record SearchLibraryOrGraveyard(ObjectFilter Filter) : HeroesEffec
 /// "Flip a coin. If you win the flip, [effects]" (rule 705): the flipping player wins half the time, or always for their first flip
 /// each turn while they control a permanent saying so (<see cref="Cards.Replacements.FirstCoinFlipEachTurnWins"/>).
 /// </summary>
-public sealed record FlipCoin(IReadOnlyList<Effect> Won, IReadOnlyList<Effect> Lost) : HeroesEffect;
+public sealed record FlipCoin(IReadOnlyList<Effect> Won, IReadOnlyList<Effect> Lost) : HeroesEffect
+{
+    /// <summary>
+    /// "Flip a coin. If it comes up heads, … If it comes up tails, …": nobody calls it, so nobody wins or loses the flip (rule 705.3); <see cref="Won"/> is
+    /// heads and <see cref="Lost"/> tails.
+    /// </summary>
+    public bool HeadsOrTails { get; init; }
+}
+
+/// <summary>"Choose a number between [Min] and [Max]": the controller's choice, read later by the "chosenNumber" quantity.</summary>
+public sealed record ChooseNumber(int Min, int Max) : HeroesEffect;
+
+/// <summary>"You may cast spells from your hand this turn without paying their mana costs."</summary>
+public sealed record CastFromHandFreeThisTurn : HeroesEffect;
+
+/// <summary>"This creature assigns no combat damage this combat": the source, in the current combat.</summary>
+public sealed record AssignsNoCombatDamageThisCombat : HeroesEffect;
+
+/// <summary>"For each planeswalker you control, you may activate one of its loyalty abilities once this turn as though none of its loyalty abilities have been activated this turn."</summary>
+public sealed record ExtraLoyaltyActivationEachPlaneswalker : HeroesEffect;
 
 /// <summary>
 /// "Copy target activated or triggered ability you control X times. You may choose new targets for the copies" (rule 707.10): each copy
@@ -123,6 +142,12 @@ public sealed record EachDealsDamageEqualToPower(Subject Sources, Subject To) : 
 
     /// <summary>"Each creature you control deals 1 damage to that creature": this much instead of each one's power.</summary>
     public int? Amount { get; init; }
+
+    /// <summary>"Each enchantment deals 2 damage to its controller": each source damages its own controller (with <see cref="Amount"/>, any source).</summary>
+    public bool ToItsController { get; init; }
+
+    /// <summary>"Each Aura attached to a creature deals 2 damage to the creature it's attached to" (with <see cref="Amount"/>).</summary>
+    public bool ToAttached { get; init; }
 }
 
 /// <summary>"Double [its] power until end of turn" / "triple [its] power and toughness": +X/+0 or +2X/+2Y (rule 701.10d-e).</summary>
@@ -130,6 +155,28 @@ public sealed record MultiplyPower(Subject What, int Factor, bool Toughness) : H
 
 /// <summary>"That creature enters with an additional +1/+1 counter on it for each …": the spell the trigger is about.</summary>
 public sealed record EntersWithAdditionalCounters(Subject What, Quantity Count) : HeroesEffect;
+
+/// <summary>"It gains bloodthirst N" (a creature spell on the stack, rule 702.54): it enters with N +1/+1 counters if an opponent was dealt damage this turn.</summary>
+public sealed record GainsBloodthirst(Subject What, int Count) : HeroesEffect;
+
+/// <summary>
+/// "You and target opponent each secretly choose a creature that player controls. Then those choices are revealed, and that player
+/// sacrifices those creatures": both choose before either choice is shown; one creature, or two.
+/// </summary>
+public sealed record BothSecretlyChooseCreatureToSacrifice(Subject Whose) : HeroesEffect;
+
+/// <summary>"Flip this creature" (rule 701.20): a flip card permanent turns to its bottom half.</summary>
+public sealed record Flip(Subject What) : HeroesEffect;
+
+/// <summary>
+/// The licid ability: "[This] loses this ability and becomes an Aura enchantment with enchant creature. Attach it to target creature. You may
+/// pay [EndCost] to end this effect." The activating player may pay the cost as a special action any time they have priority.
+/// </summary>
+public sealed record BecomeLicidAura(Mana.ManaCost EndCost) : HeroesEffect
+{
+    /// <summary>The Aura it becomes hurts the creature it enchants ("enchanted creature can't attack"): computer players aim it at opponents.</summary>
+    public bool Curse { get; init; }
+}
 
 /// <summary>"Exile [this spell], then put it onto the battlefield transformed under its owner's control [with a finality counter on it]."</summary>
 public sealed record ThisSpellOntoBattlefieldTransformed(CounterKind? WithCounter) : HeroesEffect;
@@ -235,6 +282,12 @@ public sealed record ExileUntilLesserCastFree(ObjectFilter Filter) : HeroesEffec
 
 /// <summary>"Reveal the top N cards. For each card type, you may put a card of that type from among them into your hand. The rest on the bottom in a random order."</summary>
 public sealed record RevealOnePerCardType(int Count) : HeroesEffect;
+
+/// <summary>
+/// "Reveal the top N cards of your library. For each color pair, choose a card that's exactly those colors from among them. Put the chosen
+/// cards into your hand and the rest on the bottom of your library in a random order."
+/// </summary>
+public sealed record RevealOnePerColorPair(int Count) : HeroesEffect;
 
 /// <summary>"Put a counter on it / remove a counter" bookkeeping for a mana ability: see <see cref="Cards.ManaOption"/>.</summary>
 public sealed record MarkDoneThisTurn : HeroesEffect;

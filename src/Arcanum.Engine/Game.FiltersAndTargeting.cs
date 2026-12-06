@@ -49,6 +49,7 @@ public sealed partial class Game
         if (filter.SingleTargetSpell && !(State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == obj.Id) is { } single
                                          && single.Targets.Select(t => t.Target).Where(t => t != Target.None).Distinct().Count() == 1)) return false;
         if (filter.LesserManaValueThanTriggered && !(_triggeredSubject is { } lesserThan && ManaValueOf(obj) < ManaValueOf(State.GetCard(lesserThan)))) return false;
+        if (filter.SameManaValueAsTriggered && !(_triggeredSubject is { } same && ManaValueOf(obj) == ManaValueOf(State.GetCard(same)))) return false;
         if (filter.AtMostManaValueOfTriggered && !(_triggeredSubject is { } atMost && ManaValueOf(obj) <= ManaValueOf(State.GetCard(atMost)))) return false;
         if (filter.MaxManaValueTriggeredCounters && !(_triggeredSubject is { } counted
                                                       && ManaValueOf(obj) <= TriggeredCounterTotal(State.GetCard(counted), _triggeredSubjectVersion))) return false;
@@ -56,6 +57,8 @@ public sealed partial class Game
         if (filter.MaxToughnessX && (_announcedX < 0 || obj.Toughness > _announcedX)) return false;
         if (filter.TargetsYou && !(obj.Zone == Zone.Stack && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == obj.Id) is { } spell
                                    && spell.Targets.Any(t => t.Target.Player == sourceController))) return false;
+        if (filter.TargetsYourPermanent && !(obj.Zone == Zone.Stack && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == obj.Id) is { } atYours
+                                   && atYours.Targets.Any(t => t.Target.Card is { } yc && State.GetCard(yc) is { Zone: Zone.Battlefield } yp && yp.Controller == sourceController))) return false;
         if (filter.TargetsYouOrYourPermanent && !(obj.Zone == Zone.Stack && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == obj.Id) is { } yours
                                    && yours.Targets.Any(t => t.Target.Player == sourceController
                                        || (t.Target.Card is { } tc && State.GetCard(tc) is { Zone: Zone.Battlefield } tp && tp.Controller == sourceController)))) return false;

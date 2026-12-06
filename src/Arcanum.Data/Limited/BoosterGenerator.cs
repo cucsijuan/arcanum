@@ -5,11 +5,19 @@ using Arcanum.Engine.Cards;
 
 namespace Arcanum.Data.Limited;
 
-/// <summary>A card in a booster or a pool: the card and the printing it came as (a traditional or a surge foil, or not).</summary>
+/// <summary>A card in a booster or a pool: the card and the printing it came as (a traditional, surge or foil-etched foil, or not).</summary>
 public sealed record PoolCard(string Name, string Set, string Number, string Rarity, bool Foil = false, bool Surge = false)
 {
+    /// <summary>A foil-etched copy (<see cref="Foil"/> is set too).</summary>
+    public bool Etched { get; init; }
+
     /// <summary>A deck line for this card (with its printing when it has one).</summary>
-    public DeckEntry ToEntry(int count = 1) => Set.Length == 0 ? new(count, Name) : new(count, Name, Set.ToUpperInvariant(), Number, Foil || Surge) { Surge = Surge };
+    public DeckEntry ToEntry(int count = 1) => Set.Length == 0 ? new(count, Name)
+        : new(count, Name, Set.ToUpperInvariant(), Number, Foil || Surge || Etched) { Surge = Surge, Etched = Etched };
+
+    /// <summary>This card in the finish a sheet gives.</summary>
+    internal PoolCard In(SheetSpec sheet) =>
+        sheet.Surge ? this with { Foil = true, Surge = true } : sheet.Etched ? this with { Foil = true, Etched = true } : sheet.Foil ? this with { Foil = true } : this;
 
     public static PoolCard Of(CardEntry card, Printing printing) => new(card.Name, printing.Set, printing.CollectorNumber, printing.Rarity);
 }
@@ -62,7 +70,7 @@ public sealed class BoosterGenerator : IBoosterSource
         if (sheet.Names is { } names && !names.Contains(card.Name, StringComparer.OrdinalIgnoreCase)) return false;
         if (sheet.Numbers is { } numbers && !numbers.Contains(printing.CollectorNumber, StringComparer.OrdinalIgnoreCase)) return false;
         if (sheet.Exclude.Contains(card.Name, StringComparer.OrdinalIgnoreCase)) return false;
-        if (sheet.Foil && !printing.Foil) return false;
+        if (sheet.Etched ? !printing.Etched : sheet.Foil && !printing.Foil) return false;
         if (!sheet.Foil && printing.FoilOnly) return false; // a non-foil slot never gives a printing made only in foil
         return true;
     }
@@ -100,7 +108,7 @@ public sealed class BoosterGenerator : IBoosterSource
                     foreach (var half in new[] { Entry(first)!, Entry(second)! })
                     {
                         var printed = half[random.Next(half.Length)];
-                        pack.Add(sheetSpec.Surge ? printed with { Foil = true, Surge = true } : sheetSpec.Foil ? printed with { Foil = true } : printed);
+                        pack.Add(printed.In(sheetSpec));
                     }
                     continue;
                 }
@@ -109,7 +117,7 @@ public sealed class BoosterGenerator : IBoosterSource
                 if (choices.Count == 0) choices = sheet;
                 var variants = choices[random.Next(choices.Count)];
                 var card = variants[random.Next(variants.Length)];
-                pack.Add(sheetSpec.Surge ? card with { Foil = true, Surge = true } : sheetSpec.Foil ? card with { Foil = true } : card);
+                pack.Add(card.In(sheetSpec));
             }
         }
         return pack;

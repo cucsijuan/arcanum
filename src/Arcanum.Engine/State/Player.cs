@@ -62,6 +62,12 @@ public sealed class Player
     /// <summary>Spells this player has cast this game.</summary>
     public int SpellsCastThisGame { get; set; }
 
+    /// <summary>The turn during which this player can't become the monarch ("you can't become the monarch this turn").</summary>
+    public int CantBecomeMonarchTurn { get; set; } = -1;
+
+    /// <summary>The names of the cards this player has cycled this game, once per cycle ("if you've cycled a card named ~ four or more times this game").</summary>
+    public List<string> CycledNamesThisGame { get; } = new();
+
     /// <summary>The last turn a permanent entered the battlefield face down under their control, and the last turn they turned one face up.</summary>
     public int FaceDownEnteredTurn { get; set; } = -1;
 
@@ -289,6 +295,9 @@ public sealed class Player
     /// <summary>"You can't cast spells until your next turn": ends as this player's next turn begins.</summary>
     public bool CantCastSpellsUntilNextTurn { get; set; }
 
+    /// <summary>Epic (rule 702.50a): "for the rest of the game, you can't cast spells".</summary>
+    public bool CantCastSpellsRestOfGame { get; set; }
+
     /// <summary>"The next creature card you play this turn can be played as though it had flash" (until a creature spell is cast).</summary>
     public bool NextCreatureSpellFlashThisTurn { get; set; }
 
@@ -373,6 +382,9 @@ public sealed class Player
     /// <summary>The turn this player has hexproof until its end ("you gain hexproof until end of turn").</summary>
     public int HexproofTurn { get; set; } = -1;
 
+    /// <summary>"You gain hexproof until your next turn": cleared as this player's next turn begins.</summary>
+    public bool HexproofUntilNextTurn { get; set; }
+
     /// <summary>"You gain hexproof from blue and from black until end of turn": the colors, and the turn.</summary>
     public (int Turn, IReadOnlyList<string> Colors) HexproofFromColorsThisTurn { get; set; } = (-1, Array.Empty<string>());
 
@@ -391,6 +403,8 @@ public sealed class Player
     public int TurnsToSkip { get; set; }
 
     public int CoinFlipTurn { get; set; } = -1;
+    /// <summary>The turn this player may cast spells from their hand without paying their mana costs ("this turn"); -1 for none.</summary>
+    public int CastFromHandFreeTurn { get; set; } = -1;
     public int CantLoseGameTurn { get; set; } = -1;
 
     /// <summary>The turn this player may look at and play the top card of their library (until end of turn).</summary>

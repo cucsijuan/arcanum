@@ -48,7 +48,9 @@ companion" only decide which two cards can be commanders together.
   copied once this has entered as its copy),
   `"giftTapped": true` (the gift enters tapped), `"cardRulesLevel": N` (the card-wide rules apply from Class level N).
 - `abilities`: a permanent's abilities. An entry with `static` is a static ability; one with `trigger` is a
-  triggered ability; one with `cost` is an activated ability (`"sorcery": true` limits it to sorcery timing).
+  triggered ability; one with `cost` is an activated ability (`"sorcery": true` limits it to sorcery timing). An activated
+  ability with `"effects": []` does nothing when it resolves. Rolling the planar die outside a planar game is one: the engine has
+  no planar game mode, and the card's ruling gives the roll no effect, so its script is only the cost and timing.
 
 ## Static abilities
 
@@ -64,6 +66,7 @@ companion" only decide which two cards can be commanders together.
 | `creatures` | All creatures |
 | `enchanted` | The permanent this Aura is attached to |
 | `equipped` | The creature this Equipment is attached to |
+| `selfAndPaired` | The source and the creature it is paired with (soulbond, see Keywords below); nothing while it is unpaired |
 
 `other` excludes the source itself; `subtype` limits it to one creature type. `pump` adds power/toughness and
 `keywords` grants keyword abilities while the source is on the battlefield.
@@ -110,6 +113,9 @@ A target can also be an object: `{ "kind": "permanent", "controller": "opponent"
 `filter` adds requirements (see Filters); `optional` makes it "up to one" (the player may choose none).
 With `"onlyIfGiftNotPromised": true` the target is used only when no gift was promised (`"onlyIfGiftPromised"` is the reverse).
 With `"chosenByOpponent": true` on a target object, an opponent you choose picks that target after your targets are chosen.
+A triggered ability with `"targetsChosenByTriggeredPlayer": true` has the triggered player choose its targets. A target object can add
+`"opponentOfTriggeredPlayer": true` (the player is an opponent of the triggered player) or `"moreCardsInHandThanTriggeredPlayer": true`
+(the player has more cards in hand than the triggered player).
 
 ## Subjects
 
@@ -139,7 +145,10 @@ Write a `"choose"` effect, then use `chosen` as the subject.
 
 Numbers in effects can be `3`, `"X"`, `"-X"`, `"lifeGained"`, `"life"`, `"handSize"`, `"triggerAmount"`
 ("that much"), `"triggeredPower"`, or `{ "count": filter, "times": 2 }` (permanents), `{ "graveyard": filter }`,
-`{ "attacking": filter }`, `{ "power": "self" | "target" }`, `{ "toughness": "target" }`, `{ "manaValue": "target" }`.
+`{ "attacking": filter }`, `{ "power": "self" | "target" }`, `{ "toughness": "target" }`, `{ "manaValue": "target" }`. `{ "power": "triggered" }` and `{ "toughness": "triggered" }` are the triggering object's power and
+toughness (`"triggeredPower"` and `"triggeredToughness"` are the same). `{ "graveyard": filter, "of": "target" }` counts the target
+player's graveyard or, when the target is a card, its owner's graveyard. `"equipmentAttachedToAffected"` (a quantity string) counts the Equipment
+attached to the affected creature. `"timesYouCycledThisName"` counts the cards with this card's name that you cycled this game.
 `"greatestOpponentLifeLostThisTurn"` is the most life any opponent lost this turn, and `"playersWhoDiscardedThisTurn"` is how many
 players discarded a card this turn.
 
@@ -185,6 +194,7 @@ players discarded a card this turn.
 | `blocks` / `attacksOrBlocks` | This creature blocks / attacks or blocks |
 | `creatureEnters` | A creature matching `filter` enters (default: a creature you control) |
 | `creatureDies` | A creature matching `filter` dies |
+| `hauntedCreatureDies` | The creature that a card exiled with haunt is haunting dies. The ability is the haunting card's own, and its owner controls it (see Haunt below) |
 | `landfall` | A land you control enters |
 | `gainLife` | You gain life |
 | `castSpell` | You cast a spell matching `filter` |
@@ -227,6 +237,9 @@ Every field is optional. `types` matches any of the listed card types, `not` exc
 `you` (default), `opponent` or `any`, `other` excludes the source itself and `token` limits to (or excludes)
 tokens.
 
+Filter fields for copies, lands and level up: `"createdWithThis": true` matches tokens that this permanent created. `"played": true` (or `false`) matches lands that entered by being
+played as a land play, not put onto the battlefield. `"withLevelUp": true` matches a permanent with a level up ability.
+
 ## Conditions
 
 | Value | True when |
@@ -240,6 +253,7 @@ tokens.
 | `{ "life": 10 }` | You have at least that much life |
 | `{ "not": condition }` | The condition is false |
 | `"kicked"` | The spell (or the permanent, as it entered) was kicked |
+| `{ "kickedWith": 1 }` / `{ "kickedWith": 2 }` | The first (1) or the second (2) kicker was paid (both paid: either one is true) |
 | `"opponentLostLife"` | An opponent lost life this turn |
 | `"yourTurn"` | It's your turn |
 | `{ "counters": 3 }` | The source has at least that many +1/+1 counters |
@@ -252,7 +266,10 @@ tokens.
 Comma-separated: mana symbols (`{2}{R}`, `{X}`), `{T}` (tap this permanent), `sacrifice` (sacrifice this
 permanent), `sacrifice:creature` (sacrifice another creature), `discard`, `discard:2`, `life:2`,
 `removeCounters:3` (+1/+1 counters from this permanent) and `exileFromGraveyard` (the ability is activated
-from your graveyard, exiling this card). An activated ability can add `"oncePerTurn": true` and
+from your graveyard, exiling this card). The cost token `{Q}` (the untap symbol, rule 107.6) needs this permanent tapped (and, for a
+creature, that it isn't summoning sick unless it can activate as though it had haste), and it untaps the permanent as part of paying.
+`"fromGraveyard": true` beside `"cost"` on an activated ability makes it usable only from the
+graveyard, and `exile` in that cost means "Exile this card from your graveyard" there (the same as `exileFromGraveyard`). An activated ability can add `"oncePerTurn": true` and
 `"activateIf": condition`. `forage` in a cost means the forage choice (see the section below). With
 `"tapCreaturesForMana": true`, each mana of the cost can be paid by tapping an untapped creature you control.
 
@@ -423,6 +440,7 @@ Class cards are described with the other card frames above.
 | Cards milled this way to hand | `{ "takeMilled": filter }` (all) / `{ "takeMilled": filter, "count": 2 }` (up to) |
 | Cards milled this way onto the battlefield | `{ "takeMilled": filter, "to": "battlefield" }` |
 | Remove every counter | `{ "removeAllCounters": "attached" }` |
+| Remove the counters of one kind | `{ "removeAllCounters": "attached", "kind": "+1/+1" }` (only counters of that kind; `"countersRemovedThisWay"` counts them) |
 | Exile and return at once | `{ "blink": "eachTarget" }` |
 | Shuffle into its owner's library | `{ "shuffleIntoLibrary": "self" }` |
 | Play an additional land | `{ "additionalLand": true }` |
@@ -604,7 +622,8 @@ Triggers: `dealtNoncombatDamage`, `becomesBlocked`, `youScry`, `combatDamageToYo
 ## Combat requirements and restrictions
 
 - Keywords (give them with a static `"keywords"`): `Can't attack alone`, `Can't block alone` (rule 506.5: only together with
-  another attacking / blocking creature), `Can block any number of creatures` (it divides its combat damage among the attackers
+  another attacking / blocking creature), `Can only attack alone` (it can't attack in the same declaration as another creature,
+  rule 506.5; `{"static":{"affects":"self","keywords":["Can only attack alone"]}}`), `Can block any number of creatures` (it divides its combat damage among the attackers
   it blocks as its controller chooses, rule 510.1d), `All creatures able to block it do so` (also `Lure`: each creature able to
   block it has a requirement to block it). Blocks and attacks must obey as many requirements as possible without breaking a
   restriction (rules 508.1d, 509.1c), worked out exactly together with menace, "can't be blocked by more than one", "must be
@@ -618,6 +637,13 @@ Triggers: `dealtNoncombatDamage`, `becomesBlocked`, `youScry`, `combatDamageToYo
 - Triggers `blocksOrBlockedBy` ("whenever this creature blocks or becomes blocked by a creature") and `blocksCreature`
   ("whenever this creature blocks a creature"): once per creature on the other side, which is `"triggered"`. `blocks` triggers
   once however many creatures it blocks.
+- Trigger `attacksPlayerUnblocked`: "whenever this creature attacks a player and isn't blocked". It is checked once blockers are
+  declared, for attacks on a player (not on a planeswalker); the triggered player is the defending player.
+- Effect `{ "assignsNoCombatDamageThisCombat": true }`: the source assigns no combat damage this combat (its combat damage is
+  0). The effect lasts for that combat only.
+- Filter `blockingSource` (creatures blocking the source) uses last known information when the attacking source has left the
+  battlefield this combat (for example, it was sacrificed as a cost): the creatures that blocked it when it left still count.
+  A blocker that leaves the battlefield or is removed from combat drops out.
 - `{ "tapAllToDamage": filter, "to": "target" }`: taps all your untapped permanents matching the
   filter; each one tapped this way deals damage equal to its power to the target creature, which deals damage equal to its
   power divided as its controller chooses among them, all at once.
@@ -692,7 +718,7 @@ amount: X), `exerted`. Cycling costs may include `{X}`. `"modesRepeat": true` ("
 sorcery cast with `castFromGraveyard` is exiled instead of going to a graveyard; `search` takes `"shareLandType"`, `"withExiled"` and
 `"mayBattlefieldIf": condition` (decided once the card is found: if the condition holds, you may put that card onto the battlefield
 tapped; if you don't, it goes into your hand); `returnFromGraveyard` takes `"differentManaValues"` and `"anyGraveyard"`; `revealUntil` takes
-`"attachTo"`; `reanimate` takes `"counterKinds"`; `may` takes `"else"`; `atNextUpkeep` takes `"yours"` and `"player"`; `mayPayX`
+`"attachTo"`; `reanimate` takes `"counterKinds"`; `may` takes `"else"`; `atNextUpkeep` takes `"yours"`, `"theirs"`, `"player"` and `"unlessPaid"`; `mayPayX`
 takes `"max"`; `piles` takes `"revealed"`; `exileTopPlayable` takes `"anyMana"` and several libraries; `tokens` takes `"size"` (an X/X
 token); copies take `"exileAtEndOfCombat"`; `exileUntilLeaves` takes `"castable"`.
 
@@ -773,13 +799,18 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   `{ "opponentsCastOnlyFromHandUntilYourNextTurn": true }` (until your next turn, opponents can cast spells only from their hands).
 - **Existing effects take more options**: `revealUntil` with `"rest": "shuffle"` and `"revealerPuts": true` (the revealing player puts
   the card onto the battlefield under their control), `revealTop` with `"else": [ … ]` (the revealed card is `"found"` there too),
-  `reanimate` with `"addColors": ["B"]` ("is black in addition"), `become` with `"setColors"`, `reanimateAll` with `"from": "everyone"` and
+  `reanimate` with `"addColors": ["B"]` ("is black in addition"), `become` with `"setColors"` (on a spell on the stack, the colors it has while it stays there), `reanimateAll` with `"from": "everyone"` and
   `"ownerControl": true`. `lookAtTop` with `"take": 0` only orders the cards.
 - **Quantities**: `"halfLibrary"` (half the library of the player being affected, rounded down), `"otherCreaturesSharingType"` (in a static
   `pump`: worked out for each affected creature, counting other creatures sharing a creature type with it; changelings share every type).
+- **Pump per object**: `{ "pump": [P, T], "what": subject, "perObject": true }` works out the quantities separately for each affected
+  creature, with that creature as the subject. So `{ "count": filter, "controlledBy": "defendingPlayer" }` counts the permanents of the
+  player that creature is attacking.
 - **Statics and conditions**: `"setChosenLandType": true` (with `"chooseOnEnter": "basicLandType"`: the land's land type becomes the chosen
   one; it loses its old land types and the abilities of its rules text and has the new type's mana ability, rule 305.7);
   condition `{ "topOfLibrary": filter }`.
+- **Copy spell options**: `{ "copySpell": "triggered", "by": subject }` makes the subject (e.g. `"triggeredPlayer"`) the player who copies
+  the spell and controls the copy. `{ "copySpell": "self" }` copies this spell while it resolves.
 - **Visibility (card-wide)**: `"opponentsPlayWithHandsRevealed": true` (its controller sees its opponents' hands) and
   `"playWithTopCardRevealed": true` (every player sees the top card of its controller's library).
 - **Triggers**: `enchantedControllersUpkeep` ("at the beginning of the upkeep of enchanted creature's controller"; that player is
@@ -1105,6 +1136,11 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   `abilitiesToo`, `onlyFor`.
 - **Counters**: stun counters stop any untap (one is removed instead, 122.1d); finality counters exile instead of the graveyard;
   `blight` and `point` kinds. `"countersUpTo"`, `"removeCounterFromAnyNumber"`, `"putSourceCountersOn"`, `"entersWithAdditionalCounters"`.
+- **Licid** (`"becomeLicidAura": "<cost>"`, with `"curse": true` when the Aura hurts the creature it enchants, so computer players aim it
+  at an opponent's creature): the source loses this ability and becomes an Aura enchantment with enchant creature, attached to the
+  ability's target. Its activating player may pay the cost as a special action any time they have priority, to end the effect: the
+  permanent is a creature again, unattached. If the ability's target is the source itself, it isn't attached, and the Aura rule puts it
+  in the graveyard (704.5m).
 - **Effects**: `flipCoin` (`won` / `lost`), `rollDie`, `additionalEndStep` (`"ifFirst"`), `copyAbility` (target `ability:you`, `count`),
   `copyNextInstantOrSorcery`, `meld`, `ninjutsuEnter`, `searchLibraryOrGraveyard`, `attachFormerlyAttached`, `attachAnyNumber`,
   `unattachAtNextEndStep`, `unattachWhenControlLost`, `revealAndAlternate`, `rememberChosen`, `exileTop` (`playableDuringLoreTurns`,
@@ -1316,7 +1352,8 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - `"scriedOrSurveilledThisTurn"`: you have scried or surveilled this turn.
 - `"opponentDealtNoncombatDamageThisTurn"` / `"opponentDealtNoncombatDamageLastTurn"`: an opponent was dealt noncombat damage (from any
   source) this turn / last turn.
-- `"activatedLoyaltyAbilityThisTurn"`: you have activated a loyalty ability this turn.
+- `"activatedLoyaltyAbilityThisTurn"`: you have activated a loyalty ability this turn. `{ "not": "activatedLoyaltyAbilityThisTurn" }`
+  is "if you didn't activate a loyalty ability this turn".
 - `"dealtCombatDamage"` (on the source): the source has dealt combat damage since it entered. Use `{ "not": "dealtCombatDamage" }` for
   "hasn't dealt combat damage yet".
 - `"triggeredAttacksPlayerAlone"`: the creature that triggered the ability attacks a player (not a planeswalker), and no other creature
@@ -1353,6 +1390,8 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 ### Effects
 - `{ "loyaltyAtInstantSpeed": "Seer" }`: until end of turn, you may activate the loyalty abilities of planeswalkers you control with
   that subtype at instant speed, on any turn. Still one loyalty ability per planeswalker each turn.
+- `{ "extraLoyaltyActivationEachPlaneswalker": true }`: each planeswalker you control at resolution may activate one more loyalty
+  ability this turn, as though none had been activated. Planeswalkers that come under your control later don't get it.
 - `{ "removeUpToCounters": 3, "from": subject }`: you choose how many counters of each kind to remove from each permanent of the
   subject (`"from"` defaults to `"target"`), at most 3 in all. `"kind": "<counter kind>"` limits it to one kind, and `"among": true`
   makes the limit apply to all the permanents together, not to each.
@@ -1421,6 +1460,10 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   it was a land card, and the `"ifNonland"` effects if it was a nonland card.
 - **At the beginning of the next end step**: `{ "atTheNextEndStep": { "effects": [ … ], "text": "…" }, "amount": "returned" }`. A delayed
   ability like `atNextUpkeep`, at the next end step instead of the next upkeep. The amount is worked out now and read as `"triggerAmount"`.
+- **Next upkeep of one player**: `atNextUpkeep` with `"theirs": true` and `"player": subject` triggers only at the upkeep of that player,
+  not at the next upkeep of anyone. Without a `"player"` subject nothing is created. `"unlessPaid": "{2}"` lets that player pay the cost
+  any time they have priority, as a special action. Paying removes the delayed ability. The pay choice is offered as a button
+  ("Pay to avoid … at your next upkeep").
 - **Reveal until, rest on the bottom in any order**: `"rest": "bottomAnyOrder"` on `revealUntil`. The revealing player puts the other
   cards on the bottom of their library in an order they choose. `{ "revealUntil": { "types": ["creature"] }, "to": "hand", "rest":
   "bottomAnyOrder" }`.
@@ -1471,6 +1514,14 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   It covers abilities with {T} in their cost and mana abilities that tap a creature.
 - `everythingIsChosenColor` with `"chooseOnEnter": "color"`: the source chooses a color as it enters. While it is on the battlefield,
   every card in every zone (spells and permanents too) has that color in addition to its own colors.
+- `everythingIsColorless: true`: every card that is not on the battlefield is colorless, spells included. The permanents part is a
+  static `{ "affects": "permanents", "setColors": [] }`. Chosen colors from `everythingIsChosenColor` follow timestamp order: a chosen
+  color whose source entered before this one is lost, one whose source entered after it stays.
+- `playersSpendManaAsAnyColor: true`: every player may spend mana as though it were mana of any color, for any cost. A {C} symbol
+  still needs colorless mana.
+- `landsTappedProduceBlackInstead: true`: each land tapped for mana produces one {B} instead of any other type and amount. The land's
+  other effects still happen, and a spending restriction on its mana stays. Mana doublers apply to that {B}. Mana added by triggered
+  mana abilities is not replaced.
 - `chooseColorOtherThan: "R"` with `manaAlsoChosenColor`, `chooseOnEnter: "color"` and `tapForMana`: the color chosen as it enters
   can't be red. With `manaAlsoChosenColor`, the mana ability also makes mana of the chosen color.
   `{ "chooseOnEnter": "color", "chooseColorOtherThan": "R", "tapForMana": true, "manaAlsoChosenColor": true }`.
@@ -1718,6 +1769,14 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   flanking gets -1/-1 until end of turn (one trigger per blocker). Battle cry: when it attacks, each other attacking creature gets
   +1/+0 (one trigger per instance). Mentor: when it attacks, a +1/+1 counter goes on target attacking creature with lesser power.
   Hexproof from monocolored: opponents' monocolored spells and abilities from monocolored sources can't target it.
+- **Banding** (rule 702.22): a keyword read from the card data, no script. As attackers are declared, the attacking player may form a
+  band: each attacking creature with banding picks its band mates from the other attackers at the same player or planeswalker, any
+  with banding and at most one without. A band lasts for the rest of combat, and a creature is in one band at most. If a band member
+  is blocked, the blocker blocks every other member of the band too (702.22h). Dividing combat damage: when an attacking creature is
+  blocked by a creature with banding, the defending player divides its damage (702.22j); when a blocking creature blocks a creature with
+  banding, the active player divides its damage (702.22k). When the dividing player is the opponent of the creature's controller, the
+  suggestion puts all the damage on the creature that survives it best, or on the least valuable one when none survives. The computer player forms a
+  band with every other attacker with banding and the best one without.
 - **Graft N**: scripted, not derived. The creature enters with `"entersWithCounters": N`. Its trigger is `creatureEnters` with a filter
   for other creatures (any controller), `"if": { "counters": 1 }` (it has a +1/+1 counter), `"may"`, and `{ "moveCounter": … }` from
   itself to the triggered creature (rule 702.58).
@@ -1753,6 +1812,21 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - **Teamwork N**: read from the rules text, no script. An optional additional cost: tap creatures you control with total power N
   or more. It is not crewing: a creature's crew bonus (`crewsAsThoughPowerGreater`) doesn't count. Condition `"additionalCostPaid"`.
 - **Collect evidence N**, **Earthbend N** and **Airbend** are keywords the card's script spells out (see Costs and Effects below).
+- **Soulbond** (rule 702.95): a keyword read from the card data, no script. When a soulbond creature enters, its controller may
+  pair it with one other unpaired creature they control (up to one). When another creature enters under that controller's
+  control and both are unpaired, the controller may pair the two (yes or no). A pair holds until either creature leaves the
+  battlefield, stops being a creature or changes control; then it ends for good (rule 702.95e). The shared part is a static with
+  the scope `"affects": "selfAndPaired"`, e.g. `{ "static": { "affects": "selfAndPaired", "keywords": ["Deathtouch"] } }`. It applies
+  to the source and its partner while they are paired, and to nothing otherwise.
+- **Haunt** (rule 702.55): a keyword read from the card data, no script. When a creature with haunt dies, its controller exiles it
+  haunting target creature (a triggered ability with a target, rule 702.55a). A haunt instant or sorcery
+  does the same when it is put into a graveyard after resolving. The exile applies to that same object only. While it is haunting,
+  a `"hauntedCreatureDies"` ability on the exiled card triggers when the haunted creature dies, and its owner controls it. The
+  haunting ends when either card leaves its zone.
+- **Assist** (rule 702.132): a keyword read from the card data, no script. When the spell is cast, after convoke is paid and before
+  the caster pays mana, the caster chooses another living player or "No one", if the cost left has generic mana. The chosen player
+  chooses how much generic mana to pay (0 up to the generic part of the cost) and pays it from their own mana; the caster pays the
+  rest. A payment is announced as a choice. A computer player never helps.
 
 ### Costs
 - `life:X`: "Pay X life", with X announced with the other costs.
@@ -1761,6 +1835,7 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - `exileGraveyardCards:X`: exile X cards from your graveyard, X announced. Add a type to choose the kind: `exileGraveyardCards:X:creature`.
 - `returnPermanent:land*2`: return two lands you control to their owner's hand (the number after `*`).
 - `sacrificeEach:Swamp+Forest`: sacrifice one of each named subtype, each a different permanent.
+- `sacrificeEachNamed:First Name+Second Name`: sacrifice one creature with each name, each a different creature.
 - `returnToHand`: return this permanent to its owner's hand as the cost.
 - `discardThis` (activated from the hand, e.g. channel): see "Discard this card" above.
 - `exileCardFromHand`: "Exile a card from your hand" (any card, chosen as the cost is paid). Different from `exileFromHand`, which
@@ -2101,6 +2176,9 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
 - `{ "reorderTopOf": "you", "count": 3 }`: look at the top cards of that library and put them back in any order; you choose the order.
 - `{ "revealTopDifferentPowers": quantity, "filter": filter }`: reveal the top cards; put any number of matching cards with different
   powers into your hand, the rest on the bottom in a random order.
+- `{ "revealOnePerColorPair": N }`: reveal the top N cards. For each of the ten two-color pairs you choose one revealed card that is
+  exactly those two colors (you must, when there is one). A card can be chosen once. The chosen cards go to your hand, the rest to
+  the bottom in a random order.
 - `{ "unlessSacrificesTarget": "target", "otherwise": [ effects ] }`: its controller may sacrifice it; if they don't, the `"otherwise"` effects happen.
 - `{ "targetControllerChooses": [ effects ] }`: the controller of the first two targets chooses one; the effects then use the chosen one
   as "target" and the other as "target2".
@@ -2108,6 +2186,10 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
 - `{ "exile": subject, "mayPlayThisTurn": true }`: exile it; you may play it this turn.
 - `{ "exileTopPlayable": 3, "fromBottom": true }`: the bottom card of each library instead of the top.
 - `{ "exileTopPlayable": 3, "castOnly": true, "permanentsOnly": true }`: you may cast permanent spells from among the exiled cards only.
+- `{ "exileTopPlayable": 3, "castOnly": true, "castTypes": ["instant", "sorcery"] }`: you may cast only spells with one of those card
+  types from among the exiled cards. The face actually cast counts, so an Adventure, a split half or a back face must have one of those types too.
+- `{ "exileTopPlayable": 3, "whileSourceOnBattlefield": true }`: the exiled cards stay playable only while the source object stays on the
+  battlefield. Whoever controls the source does not matter.
 - `{ "exileLibraryAllBut": 6, "faceDown": true }`: the rest of that library is exiled face down.
 - `{ "searchHandOrLibrary": filter, "alsoGraveyard": true }`: search your graveyard, hand and library.
 - `{ "castCopy": subject, "payManaCost": true }`: you may cast the copy paying its own mana cost (not free).
@@ -2122,6 +2204,7 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
 
 ### Counter kinds
 - `Pressure` is a counter kind too (`"pressure"` where the script takes a kind).
+- `Delay` is a counter kind too. It is put on a spell exiled with `"delayCounters"` (see `exileSpell` under Effects).
 - `Possession`, `Nest`, `Rev` and `Slumber` are counter kinds, named wherever the script takes one (for example
   `{ "counters": "possession" }` in a quantity).
 - `Hour` and `Skewer` are counter kinds too (`"hour"` and `"skewer"` where the script takes a kind).
@@ -2613,6 +2696,10 @@ Keys that are not listed in the earlier sections of this file.
 - `"doublesDamageOfYourSources": true`: damage dealt by sources you control is doubled (card-wide).
 - `"cantAttackPlayerAttackedThisTurn": true`: the creature can't attack a player it already attacked this turn. The record is kept
   per creature and cleared at the start of each turn.
+- `"allCreaturesBlockIfAble": true` (card-wide): while this permanent is on the battlefield, every creature that can block must
+  block each combat if able, whoever controls it (rule 509.1c). The block must satisfy it as far as the other requirements allow.
+- `"attackingPlayerChoosesBlocks": true` (card-wide): while this permanent is on the battlefield, the active player declares the
+  blocks of every defending player's creatures. The defending player still pays any block tax for those blocks.
 - `"emerge": "{6}{U}"`: Emerge (rule 702.119). The spell may be cast for this cost by sacrificing a creature you control. The cost is
   reduced by that creature's mana value. The choice of creature is offered when the spell is cast.
 - `"spellsHaveProwl": { "filter": f, "cost": "{R}" }`: spells you cast that match the filter have prowl (rule 702.76) with that cost.
@@ -2695,6 +2782,13 @@ Keys that are not listed in the earlier sections of this file.
   mana of any type may be spent to cast it.
 - `"exile": subject` with `"alsoSameName": true`: also exile every other permanent with the same name, at the same time.
 - `"exileSpell": "target"` with `"linked": true`: the spell is exiled, linked to the source.
+- `{ "exileSpell": "target", "delayCounters": quantity }`: the spell is exiled with that many delay counters. At the beginning of each
+  upkeep of the player who controlled the spell, if that card is still exiled, a delay counter is removed. With none left, the card is
+  put onto the stack as a copy of the original spell, with its original targets, modes, X and kicker. It is not cast, so there are no
+  cast triggers and no costs. Root `"minX": 1` gives "X can't be 0" for the spell.
+- Whenever a player casts an instant or sorcery card, exile it, then that player copies each card exiled with this and may cast the
+  copies free: `{ "exileSpell": "triggered", "linked": true }`, then `{ "eachPlayer": [ { "castCopiesOfExiledFree": "exiledWithThis" } ],
+  "who": "triggeredPlayer" }`. Give the filter `"token": false` so the copies (which are tokens) don't count as cards.
 - `"nextSpellThisTurnHas": "storm"` (or `"cascade"`) with `"filter": f`: the next spell you cast this turn that matches the filter has
   that keyword.
 - `"spellsCostLessThisTurn": { "filter": f, "amount": quantity, "next": true }`: spells you cast this turn that match the filter cost
@@ -3100,6 +3194,14 @@ Keys used by the super-hero set and its commander decks that the earlier section
   of a planeswalker with one more loyalty counter.
 - `"controlsOpponentsSearches": true` (root): you make the decisions for each opponent's library searches. A card found that way is
   exiled instead, and you may play it for as long as it stays exiled, spending mana as though it were mana of any color.
+- `"playersCantSearchLibraries": true` (root): players can't search libraries. A player who can't search finds nothing and looks at
+  nothing, and the game announces "<player> can't search libraries". A mandatory "then shuffle" still happens. An optional search
+  (`"optional": true`, or a "may" whose first effect is a search) isn't offered, so there is no shuffle.
+- `"searchBanIgnoreCost": "{2}"` (root, with `"playersCantSearchLibraries"`): any player may pay this cost for that player to ignore
+  the ban until end of turn. Each such permanent offers the choice to any player with priority who can pay it. The computer player
+  doesn't pay it.
+- `"castWhileSearchingLibrary": true` (root): while you search your library, you may cast this card from your library. You are asked
+  yes or no for each such card you can cast, and it is cast normally (its costs paid) during the search.
 - `"firstDrawEachTurnFourInstead": true` (root): the first card you draw each turn outside the draw step draws four cards instead of one.
 - `"manaOnlyForAnyAbility": true` (root): the mana can also be spent on any activated ability.
 - `"givesHexproofWhile": condition` (root): you have hexproof while the condition holds.
@@ -3212,7 +3314,8 @@ Keys used by the super-hero set and its commander decks that the earlier section
   permanent to another.
 - `"nextSpellFree": filter`: the next spell you cast this turn that matches the filter can be cast without paying its mana cost.
 - `"castOneExiledWithThisFree": true` with `"filter": filter`: you may cast one card exiled with this permanent without paying its
-  mana cost.
+  mana cost. With `"otherThanExiledThisWay": true` (for "if you do, you may cast a spell from among other cards exiled with this"),
+  nothing happens unless this ability's own exile happened, and the cards this ability exiled aren't options.
 - `"castCopiesOfExiledFree": "exiledForCost"` with `"max": N`: cast copies of the cards exiled to pay this ability's cost, without paying
   their mana costs. `"max"` limits how many are cast.
 - `"chooseCardName": true`: choose a card name. The source remembers it.
@@ -3300,3 +3403,280 @@ Keys that the earlier sections don't list, grouped by topic. The engine side of 
   from the cards milled this way.
 - `"counters": quantity` with `"by": subject`: the subject puts the counters (the controller when absent).
 - `"addMana": "{C}"` with `"who": subject`: the subject adds the mana (you when absent).
+
+## Reprint set vocabulary
+
+Keys that the earlier sections don't list, from a set of reprints with retro frames and etched foils. The engine side of each is in
+[engine-map.md](engine-map.md).
+
+### Keywords read from the card data
+- **Reinforce N—{cost}** (rule 702.77a): read from the keyword line, no script. Activated from the hand: `{cost}`, discard this card, put
+  N +1/+1 counters on target creature. `Reinforce X—{X}{R}{R}` takes X.
+- **Scavenge {cost}** (rule 702.97a): read from the keyword line, no script. Activated from the graveyard as a sorcery: exile the card, put
+  counters equal to its power on target creature.
+- **Outlast {cost}** (rule 702.107a): read from the keyword line, no script. `{cost}, {T}`: put a +1/+1 counter on this creature, as a
+  sorcery.
+- **Bushido N** (rule 702.45a): read from the keyword line, no script. Whenever this creature blocks or becomes blocked, it gets +N/+N
+  until end of turn. A granted bushido is written as the two triggers inside a `become` with an `"abilities"` list: one `blocks` and one
+  `becomesBlocked` trigger, each with `{ "pump": [N, N], "what": "self" }`. These are the triggers `CardFactory` builds the printed bushido from.
+- **Artifact landcycling {cost}**: a typecycling line whose type is "artifact land" searches your library for an artifact land (a land
+  that is also an artifact). Other types work as before.
+- **Vanishing** with no number: a bare `Vanishing` line (with its reminder text) gives vanishing with no number. The permanent doesn't
+  enter with time counters, and it is sacrificed when a time counter is removed from it and none are left.
+
+### Keywords (scripted)
+- `"keywords"` in a `static` ability gives the keyword to the affected permanents. For the card's own keyword, use a static with
+  `"affects": "self"`, for example `{ "static": { "affects": "self", "pump": [0, 0], "keywords": ["Artifact landwalk"] }, "text": "Artifact landwalk" }`.
+  Keyword names are the display names; the enum names (such as `ArtifactLandwalk`) parse too.
+- `"Artifact landwalk"`: landwalk for artifact lands (the defending player controls an artifact land). It needs a script.
+- `"Trample over planeswalkers"`: trample for an attacker that attacks a planeswalker. The damage left after lethal damage to the
+  blockers and to the planeswalker may go to the planeswalker's controller. It needs a script (it is named in a `"keywords"` list, with
+  Trample from the card's text).
+- `"Protection from colorless"`: protection from colorless sources. It needs a script.
+- `"Protection from permanents with corruption counters on them"`: protection from permanents with a corruption counter. Abilities
+  of those permanents can't target the creature. It needs a script. Corruption is a counter kind (`"corruption"` in a counter name).
+
+### Costs
+- `"costReductionPerCountersOn": filter` (on an activated ability): the ability costs {1} less for each +1/+1 counter on the permanents
+  that match the filter. The filter is read as "you control" unless it says otherwise. Example:
+  `{ "cost": "{5}{G}, {T}", "costReductionPerCountersOn": { "types": ["creature"] }, "effects": [{ "draw": 1 }] }`.
+- `"cost": "{1}, revealFromHand"` (on an activated ability): reveal this card from your hand as part of the cost. The ability is
+  activated from the hand and the card stays there (forecast). Example:
+  `{ "cost": "{1}, revealFromHand", "activateIf": "yourUpkeep", "oncePerTurn": true, "effects": [{ "gainLife": 1 }] }`.
+- `"cost": "{1}{R}, alsoFromGraveyard"` (on an activated ability): the ability can be activated from the battlefield or from your graveyard.
+- **Echo—Discard a card**: the keyword line is read from the rules text, no script. At the beginning of your upkeep, if this came under
+  your control since your last upkeep, you may discard a card. If you don't, sacrifice it.
+
+### Conditions
+- `"yourUpkeep"` (a condition, for example `"activateIf": "yourUpkeep"`): it is your upkeep.
+- `"moreLifeThanAnOpponent"` (a condition): you have more life than an opponent. Example: `"if": "moreLifeThanAnOpponent"` on an `"enters"` trigger.
+- `"cascadeIf"` (root, a condition): the spell has cascade as long as the condition holds, checked as it is cast. Example:
+  `{ "cascadeIf": { "cardTypesInGraveyard": 2 }, "spell": { … } }`.
+
+### Triggers and subjects
+- `"trigger": "exploits"` (this creature): when this creature exploits a creature.
+- `"trigger": "dealsCombatDamageToCreature"`: whenever this creature deals combat damage to a creature.
+- `"trigger": "creatureExiledFromBattlefield"`: whenever a creature is exiled from the battlefield. A `"filter"` can narrow it.
+- `"becameCreature"` (a subject): the permanents that became creatures earlier in the same ability, if they are still creatures on the
+  battlefield.
+- `"exileTopPlayable": N` with `"duringYourNextTurn": true`: you may play the exiled card during your next turn.
+- `"exileTopPlayable": N` with `"untilYourNextTurn": true`: the permission lasts until your next turn begins. Contrast `"untilNextTurn": true`,
+  which lasts until the end of your next turn.
+
+### Quantities
+- `{ "greatestPowerPutIntoGraveyardThisWay": filter }`: the greatest power among the cards matching the filter that were put into a
+  graveyard earlier in this ability.
+- `{ "allCountersOn": "target" }`: the number of counters of every kind on the target (its last known counters if it has left).
+- `"allSpellsCastThisTurn"`: the number of spells cast this turn by all players.
+- `"coinFlipsWon"` and `"coinFlipsLost"`: the coin flips won or lost earlier in this ability (from `"flipCoin"`).
+- `"chosenNumber"`: the number chosen by `"chooseNumber"`.
+- `"phasedOutThisWay"`: the permanents phased out by `"phaseOut"` earlier in this ability.
+- `{ "delved": filter }`: the cards exiled with delve to cast this spell that match the filter.
+
+### Filters and targets
+- `"couldProduceColorless": true` (filter): the permanent has a mana ability that can add {C}.
+- `"snowOrCouldProduceColorless": true` (filter): the permanent is snow, or it can add {C}.
+- `"manaCostIs": ["{2}"]` (filter): the card's mana cost is one of the listed costs. Lands and cards with no mana cost don't match.
+- `"loyaltyOnly": true` (on a target of `"kind": "ability"`): the target must be a loyalty ability.
+- `"singlePermanentOrPlayerTarget": true` (on a target of `"kind": "spell"`): only spells that target a single permanent or player
+  (one object, however many times it targets it) match.
+
+### Effects
+- `"gainHexproof": subject` with `"untilYourNextTurn": true`: the subject players have hexproof until your next turn. Without it, until
+  end of turn.
+- `"chooseColorOrColorless": true`: the controller chooses colorless or a color as the effect resolves. The source remembers the choice.
+- `"chooseNumber": [min, max]`: the controller chooses a number from min to max. Read it with the `"chosenNumber"` quantity. Example:
+  `{ "chooseNumber": [1, 5] }`, then `{ "repeat": "chosenNumber", … }`.
+- `"castFromHandFreeThisTurn": true`: you may cast spells from your hand this turn without paying their mana costs.
+- `"eachPlayerChoosesTypeReanimate": true` (spell): in turn order, each player chooses a creature type. Then each player returns all
+  creature cards of a type chosen this way from their graveyard to the battlefield.
+- `"stealCopyRetargetAtRandom": "target"` (spell, with `"singlePermanentOrPlayerTarget"`): gain control of the target spell, copy it,
+  and choose new targets at random for the spell and the copy. The new targets can't be you or a permanent you control.
+- `"chooseUnchosenNameCreateCopy": true` (with the root key `"namedCardChoices"`): choose a name from the list that hasn't been chosen by
+  this permanent. Create a copy of that card in exile. You may cast the copy (you pay its costs). If you don't, it ceases to exist.
+- `"phaseOut": subject`: the subject phases out. With `"untilLeaves": true`, it stays phased out until the source leaves the battlefield.
+  Without it, until its controller's next untap step.
+- `"warpWorld": true` with `"yoursPermanentsThenAuras": true`: only your permanents are shuffled into your library. The permanent cards
+  revealed (not Auras) go onto the battlefield, then the Aura cards, and the rest go to the bottom in a random order.
+- `"revealUntil": filter` with `"to"`: the zone the found card goes to: `"hand"` (the default), `"battlefield"`, `"graveyard"`,
+  `"exile"` or `"library"`.
+- `"returnWithSameName": "target"` (on a graveyard target): return the target card to your hand, and each other card with the same name
+  from that graveyard too.
+- `"mayCastFromGraveyard": filter` with `"oneSpell": true`: you may cast one spell matching the filter from your graveyard this turn. The
+  right ends after that spell is cast.
+
+### Root keys
+- `"extraManaFromLands": true`: whenever you tap a land for mana, add one mana of any type that land produced. Each such mana ability is a
+  triggered mana ability. `"extraManaFromNonlandPermanents"` does the same for nonland permanents.
+- `"givesShroud": true`: you have shroud while this is on the battlefield.
+- `"noncreatureSpellsWithChosenManaValueCantBeCast": true` (with `"chooseOnEnter": "number"`): noncreature spells with the chosen mana
+  value can't be cast by any player while this is on the battlefield. Example:
+  `{ "chooseOnEnter": "number", "numberRange": [0, 20], "noncreatureSpellsWithChosenManaValueCantBeCast": true }`.
+- `"escapesWithCounterChoice": ["+1/+1", "flying"]`: a permanent that escapes enters with one counter of a kind its controller chooses
+  from this list.
+- `"notLegendaryIfToken": true`: the card isn't legendary if it is a token.
+- `"modularCountersPlusOne": true`: while this is on the battlefield, a modular trigger that would put +1/+1 counters on a creature you
+  control puts one more.
+- `"exiledInsteadOfGraveyard": filter`: while this is on the battlefield, a card that would go to a graveyard and matches the filter is
+  exiled instead. Example: `{ "exiledInsteadOfGraveyard": { "colors": ["B"] } }`.
+- `"loyaltyAbilitiesCostExtra": N`: while this is on the battlefield, each loyalty ability you activate costs N more loyalty. The net
+  change is the ability's loyalty cost plus N.
+- `"namedCardChoices": ["Name", …]`: the card names that `"chooseUnchosenNameCreateCopy"` may choose. The card is supported only when each
+  named card is fully supported.
+- `"asEntersExileFromGraveyard": { "filter": filter, "oneFromAnyGraveyard": true }`: as this enters, exile one matching card from any
+  graveyard (any player's), if one can be.
+- `"rules": ["YouOneSpellPerTurn"]`: you can cast only one spell each turn.
+- `"preventDamageToYou": { "sources": filter, "amount": N }` (root): damage to you from matching sources is prevented, up to N. With
+  `"amount": "all"`, all of that damage is prevented.
+
+## Mana, draw, casting, damage and attack vocabulary
+
+Keys that the earlier sections don't list. The engine side of each is in [engine-map.md](engine-map.md).
+
+### Quantities, filters and subjects
+- `{ "opponentsWithHandAtLeast": 2 }` (quantity): the number of opponents with at least that many cards in hand.
+- Filter `"manaValueIsSourceCounters": "+1/+1"`: the object's mana value equals the number of counters of that kind on the source.
+  It matches nothing when there is no source.
+- Filter `"manaValueGreaterThan": quantity`: the object's mana value is more than the quantity.
+- Filter `"sameManaValueAsTriggered": true`: the object has the same mana value as the object the trigger is about.
+- Filter `"hasModular": true`: the object has modular and its text abilities.
+- Subject `"targetPlayerOrController"`: the target player, or the controller of a target permanent (its last known controller if it
+  has left).
+
+### Costs and casting
+- Cost `"exileTopmost": true` with `"exileGraveyardFilter": filter`: the cost exiles only the topmost matching card of the graveyard.
+- Cost `"discardDifferentNames": true` next to `"discardFilter"` (an ability's discard cost): the discarded cards have different names.
+- Root `"prowl": "{cost}"` (rule 702.76): the card can be cast for that cost if a creature you control dealt combat damage to a player
+  this turn and shares a creature type with the card. A changeling shares every type.
+- Condition `"escaped"` or `"prowled"` (a string): the source entered the battlefield from a cast for its escape or prowl cost.
+- Effect `{ "opponentSpellsCostMoreUntilYourNextTurn": filter, "amount": n }`: until your next turn, spells your opponents cast that
+  match the filter cost `n` more. The effect ends when your turn begins.
+- Effect `{ "cantCastNoncreatureUntilYourNextTurn": subject }`: the subject players can't cast noncreature spells until your next turn.
+- Effect `{ "cantCastSpellsThisTurn": subject }`: the subject players can't cast spells this turn.
+- Root `"opponentsCantCastExiledName": true`: while this is on the battlefield, opponents can't cast a spell with the name of a card
+  exiled with it.
+
+### Mana and abilities
+- Effect `{ "addManaAnyColor": n, "eachSeparately": true }`: each of the n mana is chosen as its own color.
+- Effect `{ "addMana": "{G}", "abilitiesToo": true }`: the mana can also pay for activated abilities, not only spells.
+- `"abilityCost": { …, "everyone": true }` (a static): the cost reduction applies to every player's abilities, not only the
+  controller's.
+- Static `"setTypes"`: the new types replace the card's types. Subtypes that don't fit the new types are dropped. A land type set by
+  another static (`setLandType`) still applies after this.
+
+### Damage, protection and combat
+- `{ "eachDealsDamageEqualToPower": sources, "to": … }` with `"to"`:
+  - no `"to"`: the damage goes to the target. Only creatures count, each dealing its power.
+  - `"itself"`: each source deals the damage to itself.
+  - `"itsController"`: each source's controller is dealt the damage.
+  - `"attachedTo"`: the permanent each source is attached to is dealt the damage (only if it is on the battlefield).
+  - With `"amount": n`, each source deals n. With `"itsController"` or `"attachedTo"`, sources that are not creatures count too.
+- Static `"protectionFromOwnColors": true` (on an Aura): the enchanted permanent has protection from each of its own colors.
+- Static `"protectionFromColorsAmongYourPermanents": true`: the enchanted permanent has protection from each color among the
+  permanents its source's controller controls.
+- Rule `"YourCreaturesCombatDamageUnpreventable"` in `"rules"`: combat damage dealt by creatures you control can't be prevented.
+- Card `"attackTaxFilter": filter`: an `"attackTax"` applies only to attackers that match the filter.
+- An `"attackTax"` quantity also honours `"attackTaxPlayerOnly": true`: attacks on planeswalkers are not taxed.
+- Target flag `"combatDamagedBySourceThisTurn": true` (in a player target): the player was dealt combat damage this turn by the
+  source. After the source has left, its last known version counts.
+
+### Draws
+- Card `"drawInstead": { "effects": […], "optional": true, "emptyLibraryOnly": true, "text": "…" }`: the controller's draws are
+  replaced by the effects. `"optional"` asks first, `"emptyLibraryOnly"` applies only when the library is empty, and `"text"` names
+  the choice. When more than one replacement applies to a draw, the controller chooses one.
+- Effect `{ "nextDrawThisTurnInstead": [effects], "text": "…" }`: the next time the controller would draw this turn, the effects happen
+  instead. The effect lasts only for the turn it was made in.
+- `"anyPlayer": true` inside `"drawInstead"`: the replacement applies to every player's draws, not only the controller's. The drawing
+  player is "you" for its effects, and that player makes the choice when `"optional"` is set.
+
+### Triggers, choices and search
+- Trigger `becomesMonstrous`: the trigger amount is X of the monstrosity, read as `"triggerAmount"`.
+- `"divideDamage": "triggerAmount"` in a triggered ability: the damage to divide is the trigger amount. The division is sized when the
+  trigger's targets are chosen.
+- Effect `{ "anyPlayerMayPay": extraCost, "effects": […] }`: each player may pay the extra cost, in turn order from the active player.
+  The first player who pays gets the effects, and no one else is asked.
+- Root `"playersPlayWithTopCardRevealed": true`: while this is on the battlefield, the top card of every library is revealed to all players.
+- Search `"count"` of 100 or more: the search asks for any number of cards.
+
+## Flip cards, enter bonuses, amplify and other vocabulary
+
+### Root keys
+- Root `"amplify": N` (rule 702.38a): as the creature enters, its controller may reveal any number of creature cards from hand that
+  share a creature type with it. It enters with N +1/+1 counters for each card revealed. The choice is asked as it enters.
+- Root `"entersWithIf": [ { "if": condition, "counters": n, "keywords": [...], "abilities": [...] } ]`: as the permanent enters, each
+  entry whose condition holds adds its counters, keywords and abilities. Use it for enter bonuses that depend on a kicker, e.g.
+  `{ "if": { "kickedWith": 1 }, "counters": 2 }`.
+- Second kicker: `"Kicker {W} and/or {2}{B}"` in the rules text is read as the second kicker (rule 702.33c, `Kicker2`, no script key).
+  The caster chooses whether to pay it; a permanent records the kickers paid, for `{ "kickedWith": 2 }`.
+- Root `"playFromGraveyard": true`: you may play lands and cast spells from your graveyard on any turn (`"playFromGraveyardOnYourTurn":
+  true` only on your turn). Pair it with `"rules": ["YouOneSpellPerTurn"]` (one spell a turn) and `"replaces": ["ExileInsteadOfYourGraveyard"]`
+  (cards that would go to your graveyard are exiled instead) when the text says so.
+- Root `"topOfLibraryIfOpponentMakesYouDiscard": true`: when an opponent's spell or ability makes you discard this card, you may reveal
+  it and put it on top of your library instead.
+- Root `"preventsDamageToSelfForCountersWhile": condition`: while the condition holds, damage to this creature is prevented and that many
+  +1/+1 counters are put on it instead. `"preventsDamageToSelfForCounters": true` does the same all the time.
+- Root `"firstSpellEachTurnHasCascade": true`: the first spell you cast each turn has cascade. Each such permanent you control adds one
+  cascade.
+- Root `"additionalVotes": N`: each permanent you control with this gives you N more votes in a vote.
+- Root `"countersRemainExceptHandOrLibrary": true`: the permanent's counters stay on it as it moves to any zone except a hand or a library.
+  When it leaves the battlefield, this applies only if it still had the ability there.
+- Root `"offering": filter` (rule 702.48a), e.g. `{ "subtype": "Goblin" }`: the card's Offering keyword needs this key. Without it the card
+  is unsupported ("offering missing from the script"). As the card is cast, its caster may sacrifice a permanent matching the filter. The
+  total cost is reduced by that permanent's mana cost, symbol by symbol: each symbol removes the same symbol, otherwise that much generic
+  is removed. With offering the card can be cast any time its caster could cast an instant. If only the offering way can pay, or the
+  timing needs it, the sacrifice is required.
+
+### Flip cards (rule 710)
+- Layout `flip`: a two-faced card. The script's top-level abilities are the top half, and `"back": { … }` is the bottom half
+  (`CardDefinition.FlippedFace`, built by `CreateFlipCard`). The bottom half has the card's mana cost and colors.
+- Effect `{ "flip": "self" }` (or another subject) turns a flip card on the battlefield to its bottom half. The top half is back when
+  it leaves the battlefield. The board announces the flip and turns the picture around.
+
+### Effects
+- `"copy": subject` with `"oneOf": true` (or `"oneOf": filter`): the controller chooses one of the matching permanents the subject
+  names on the battlefield, when more than one matches, and copies only that one.
+- `"copy": subject` with `"forItsController": true`: the token is controlled by the controller of the copied object, not by the effect's controller.
+- `{ "become": subject, "loseCreatureTypes": true }`: the subject loses all its creature types.
+- `{ "namesakesOfTargetSpell": true }`: the first target is a spell. Its controller's graveyard, hand and library are searched for cards
+  with its name, and any number of them are exiled.
+- `{ "cantBecomeMonarchThisTurn": subject }`: the subject players can't become the monarch this turn.
+- `{ "graveyardPilesOpponentExiles": filter }`: you separate the cards in your graveyard that match the filter into two piles, choosing
+  the first pile. An opponent picks the pile that is exiled, and the other pile returns to the battlefield under your control.
+- `{ "rotateNonlandControl": true }`: choose left or right. Each player gains control of all nonland permanents other than this one that the
+  next player in that direction controls.
+- `{ "revealTop": filter, "lookFirst": true }`: the top card is looked at first. Only a matching card may be revealed (kinship).
+- `{ "playTopFree": true, "staysOnTop": true }`: a card you don't play stays on top of the library instead of being exiled, and it isn't
+  revealed to the other players.
+- `{ "gainsBloodthirst": N, "what": subject }`: the subject (a creature spell on the stack) gains bloodthirst N (rule 702.54): it enters with
+  N +1/+1 counters if an opponent was dealt damage this turn.
+- `{ "castFromHandFree": filter, "sharingTypeWithTarget": true }`: the spells you may cast must share a card type with the first target
+  (for a countered spell, its card types).
+- `{ "revealRandomFromHand": subject }`: the subject reveals a random card from their hand. That card is found (use `"found"` in later effects).
+- `{ "thisSpellToHand": true }`: as this spell resolves, it goes to its owner's hand instead of its graveyard.
+- `{ "bothSecretlyChooseCreatureToSacrifice": subject }`: you and the subject player each secretly choose a creature the subject
+  controls. Nothing is shown until both have chosen, then the chosen creatures are sacrificed at the same time.
+
+### Land types and landwalk
+- `"chooseOnEnter": "landType"`: as it enters, its controller chooses any land type: the five basic land types, or Cave, Desert, Gate,
+  Lair, Locus, Mine, Planet, Power-Plant, Sphere, Tower, Town or Urza's. The choice is the card's chosen type. The computer player picks
+  the land type its opponents' lands have most.
+- Static `"landwalkChosenType": true`: the affected creature has landwalk of the chosen type. A creature can't be blocked by a creature
+  whose controller controls a land of that type.
+
+### Statics, activated abilities and costs
+- Static `"protectionFromChosenPlayer": true`: the affected permanent has protection from the player chosen for the source.
+- Activated ability `"xIs": quantity`: X is not chosen. It is the quantity's value when the ability is activated (e.g. a card's mana value).
+- Additional cost `"discard": "X"`: discard X cards, with X announced as the spell is cast or the ability is activated.
+- Effect `{ "exile": subject, "maxManaValue": quantity }`: only the objects with mana value less than or equal to the quantity are exiled.
+  The quantity is worked out as the effect happens, so it can read `"countersRemovedThisWay"` from an earlier `removeAllCounters`.
+- Effect `{ "flipCoin": true, "heads": [effects], "tails": [effects] }`: a flip nobody calls. Nobody wins or loses it, so "win a coin flip"
+  triggers and `"coinFlipsWon"` / `"coinFlipsLost"` don't count it. The first coin flip each turn still comes up heads with
+  `FirstCoinFlipEachTurnWins`, and "flip two coins, ignore one" still applies. Contrast `{ "flipCoin": true, "won": [effects], "lost": [effects] }`,
+  where the player wins or loses the flip.
+- Target option `"controlledByPlayerTarget": "target"`: the second target is controlled by the first target, which may be a player or a
+  planeswalker (then it means that planeswalker's controller).
+- `{ "addManaAnyColor": 2, "differentColors": true }`: "add two mana of different colors". Each mana is chosen separately and a color
+  can't repeat. It works with `"onlyFor"`.
+- Keyword `Epic` (rule 702.50a): read from the keyword, no script key. As the spell resolves, its controller can't cast spells for the rest
+  of the game. At the beginning of each of that player's upkeeps, a copy of the spell as it resolved is made without epic, and its
+  controller may choose new targets for the copy.

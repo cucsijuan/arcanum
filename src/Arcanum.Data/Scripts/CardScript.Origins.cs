@@ -40,6 +40,8 @@ public static partial class CardScriptParser
         // that name and exile them. That player shuffles, then draws a card for each card exiled from their hand this way."
         if (e.TryGetProperty("namesakesOfTargetGraveyardCard", out var ntg) && ntg.GetBoolean())
             return new NameThenExileFromAllZones(Subject.TargetAt(0), ObjectFilter.Anything) { FromTargetGraveyardCard = true };
+        if (e.TryGetProperty("namesakesOfTargetSpell", out var nts) && nts.GetBoolean())
+            return new NameThenExileFromAllZones(Subject.TargetAt(0), ObjectFilter.Anything) { FromTargetSpell = true };
         if (e.TryGetProperty("exileTargetThenNamesakes", out var etn) && etn.GetBoolean())
             return new NameThenExileFromAllZones(Subject.TargetAt(0), ObjectFilter.Anything) { FromTargetPermanent = true };
         if (e.TryGetProperty("exileFromOpponentsGraveyardThenNamesakes", out var efo) && efo.GetBoolean())
@@ -59,7 +61,7 @@ public static partial class CardScriptParser
             {
                 Trigger = TriggerEvent.NextUpkeep, Effects = EffectList(e.GetProperty("effects")),
                 Text = e.TryGetProperty("text", out var aeoct) ? aeoct.GetString() ?? "" : "",
-            });
+            }) { About = e.TryGetProperty("about", out var aeoca) ? ParseSubject(aeoca) : null };
         if (e.TryGetProperty("nameAndExile", out var nae))
             return new NameThenExileFromAllZones(ParseSubject(nae),
                 e.TryGetProperty("nameFilter", out var nf) ? ParseFilter(nf, ControllerFilter.Any) : ObjectFilter.Anything)

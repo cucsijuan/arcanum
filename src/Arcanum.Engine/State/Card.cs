@@ -34,12 +34,17 @@ public sealed class Card
     /// <summary>Its characteristics before text-changing effects.</summary>
     public CardDefinition UnchangedDefinition => TurnedFaceDown ? FaceDownAs ?? FaceDownCreature : EffectCopy ?? CopiedDefinition ?? (MeldPartner is not null && PrintedDefinition.MeldResult is { } melded ? melded
         : Transformed && BackFaceDefinition is { } back ? back
+        : Flipped && PrintedDefinition.FlippedFace is { } flippedFace ? flippedFace
         : AsAdventure && PrintedDefinition.Adventure is { } adventure ? adventure
         : CastHalf is { } half && PrintedDefinition.SplitHalves is { } halves ? (half == CardDefinition.FusedHalves ? PrintedDefinition.AsFused() : halves[half])
         : Zone == Zone.Battlefield && PrintedDefinition.IsRoom ? PrintedDefinition.AsRoom(UnlockedDoors)
         : Zone != Zone.Battlefield && PrintedDefinition.CreatureOffBattlefield is not null ? PrintedDefinition.AsOffBattlefield()
         : Bestowed && PrintedDefinition.Bestow is not null ? PrintedDefinition.AsBestowed()
+        : LicidEnd is not null && Zone == Zone.Battlefield ? PrintedDefinition.AsLicidAura()
         : PrintedDefinition);
+
+    /// <summary>A licid that became an Aura (until it leaves the battlefield or the effect ends): who may end the effect, and for what.</summary>
+    public (PlayerId Player, Mana.ManaCost Cost)? LicidEnd { get; internal set; }
 
     /// <summary>
     /// A spell cast bestowed, or the Aura it became (rule 702.103b): an Aura with enchant creature, not a creature. It ceases to be bestowed if
@@ -54,6 +59,9 @@ public sealed class Card
     /// that had its back face up on the stack (712.13).
     /// </summary>
     public bool Transformed { get; internal set; }
+
+    /// <summary>A flip card permanent that was flipped (rule 701.20 / 710.3): it stays flipped until it leaves the battlefield.</summary>
+    public bool Flipped { get; internal set; }
 
     /// <summary>
     /// A melded permanent (rule 712.4): the other card it is represented by. The permanent has the combined back face (its definition's
@@ -246,6 +254,12 @@ public sealed class Card
 
     /// <summary>As a spell: the mana spent to cast it.</summary>
     public int ManaSpent { get; set; }
+
+    /// <summary>As a spell, and kept as it becomes a permanent: the cards exiled with delve to cast it ("each card exiled with it").</summary>
+    public List<(Core.CardId Card, int Version)> Delved { get; } = new();
+
+    /// <summary>The creatures sacrificed to this permanent's devour as it entered, with their battlefield versions (for "the number of Goblins it devoured").</summary>
+    public List<(Core.CardId Card, int Version)> Devoured { get; } = new();
 
     /// <summary>As a spell, and kept as it becomes a permanent: how much of the mana spent to cast it was from artifact sources.</summary>
     public int ArtifactManaSpent { get; set; }
@@ -484,7 +498,8 @@ public sealed class Card
     internal HashSet<Core.PlayerId> CantAttackPlayersAndPlaneswalkers { get; } = new();
 
     /// <summary>Its supertypes now.</summary>
-    public Supertype Supertypes => Definition.Supertypes | GrantedSupertypes | (StaticLegendary ? Supertype.Legendary : 0);
+    public Supertype Supertypes => (Definition.NotLegendaryIfToken && (Definition.IsToken || PrintedDefinition.IsToken) ? Definition.Supertypes & ~Supertype.Legendary : Definition.Supertypes)
+                                   | GrantedSupertypes | (StaticLegendary ? Supertype.Legendary : 0);
 
     /// <summary>A static ability makes it legendary ("is a legendary Soldier in addition to its other types"), set with its other type changes (layer 4).</summary>
     internal bool StaticLegendary { get; set; }
@@ -549,6 +564,9 @@ public sealed class Card
     /// <summary>An effect gave it all creature types ("gains all creature types until end of turn", layer 4).</summary>
     internal bool EffectEveryCreatureType { get; set; }
 
+    /// <summary>An effect made it lose all creature types ("loses all creature types until end of turn", layer 4): changeling no longer gives them.</summary>
+    internal bool LostCreatureTypes { get; set; }
+
     /// <summary>"Creatures you control are the chosen type in addition to their other types", also as a spell and a card outside the battlefield.</summary>
     internal IReadOnlyCollection<string> ChosenCreatureTypes { get; set; } = Array.Empty<string>();
 
@@ -570,6 +588,9 @@ public sealed class Card
     /// </summary>
     public LastKnown? LastKnownOf(int version) => _lastKnownByVersion.GetValueOrDefault(version);
 
+    /// <summary>The object (id, version) whose effect created this token, for "tokens created with this creature".</summary>
+    public (CardId Source, int Version)? CreatedBy { get; set; }
+
     /// <summary>The permanent (id, version) that exiled this card "with it" (for "the exiled card").</summary>
     public (CardId Source, int Version)? ExiledWith
     {
@@ -582,6 +603,9 @@ public sealed class Card
 
     /// <summary>When it was exiled with its <see cref="ExiledWith"/> permanent, for "the last card exiled with it" (larger is later).</summary>
     public long ExiledWithOrder { get; private set; }
+
+    /// <summary>It entered the battlefield by being played as a land (rule 305.1), not put there by an effect.</summary>
+    public bool EnteredPlayed { get; set; }
 
     /// <summary>The zone it came from the last time it changed zones ("a permanent that entered from a graveyard").</summary>
     public Zone EnteredFrom { get; set; }
@@ -658,8 +682,14 @@ public sealed class Card
 
     /// <summary>Colors now (W, U, B, R, G).</summary>
     public IReadOnlyList<string> Colors => AddedColors is { Count: > 0 } added
-        ? (ColorsOverride ?? Definition.ColorList).Concat(added).Distinct().ToList()
-        : ColorsOverride ?? Definition.ColorList;
+        ? (EverythingColorless ? Array.Empty<string>() : ColorsOverride ?? Definition.ColorList).Concat(added).Distinct().ToList()
+        : EverythingColorless ? Array.Empty<string>() : ColorsOverride ?? Definition.ColorList;
+
+    /// <summary>A land whose mana abilities produce {B} instead of any other type and amount (kept current by the engine).</summary>
+    internal bool ProducesBlackInstead { get; set; }
+
+    /// <summary>A card off the battlefield (or a spell) made colorless by "all cards that aren't on the battlefield, spells, … are colorless".</summary>
+    internal bool EverythingColorless { get; set; }
 
     /// <summary>Colors every object has in addition to its own, wherever it is ("all cards, spells and permanents are the chosen color too").</summary>
     internal IReadOnlyList<string>? AddedColors { get; set; }
@@ -686,7 +716,7 @@ public sealed class Card
     /// <summary>Has this subtype (changelings have every creature type).</summary>
     public bool HasSubtype(string subtype) =>
         ((SubtypesOverride ?? Definition.Subtypes).Contains(subtype, StringComparer.OrdinalIgnoreCase) || GrantedSubtypes.Contains(subtype)
-         || ((Has(Keyword.Changeling) || ((EveryCreatureType || EffectEveryCreatureType) && IsCreature)) && !NonCreatureSubtypes.Contains(subtype))
+         || (((Has(Keyword.Changeling) && !LostCreatureTypes) || (((EveryCreatureType && !LostCreatureTypes) || EffectEveryCreatureType) && IsCreature)) && !NonCreatureSubtypes.Contains(subtype))
          || (IsCreature && ChosenCreatureTypes.Contains(subtype, StringComparer.OrdinalIgnoreCase)))
         && (TypesOverride is null || SubtypeFitsTypes(subtype));
 
@@ -735,7 +765,7 @@ public sealed class Card
         : CurrentCreatureTypes.Count;
 
     /// <summary>Whether it has every creature type now (changeling, or an effect saying so).</summary>
-    public bool HasEveryCreatureType => Has(Keyword.Changeling) || EveryCreatureType || EffectEveryCreatureType;
+    public bool HasEveryCreatureType => ((Has(Keyword.Changeling) || EveryCreatureType) && !LostCreatureTypes) || EffectEveryCreatureType;
 
     /// <summary>Its creature types now, listed (without the every-creature-type of changeling).</summary>
     public IReadOnlyList<string> CurrentCreatureTypes =>
@@ -775,6 +805,19 @@ public sealed class Card
         return current.Where(s => !replaced.Contains(SubtypeSet(s))).Concat(set).ToList();
     }
 
+    /// <summary>
+    /// Whether a subtype corresponds to one of these card types (rule 205.3d): an effect that sets an object's card types takes away
+    /// the subtypes of the types it no longer has ("is a colorless Forest land" leaves no creature types).
+    /// </summary>
+    internal static bool SubtypeFits(string subtype, CardType types) =>
+        LandTypes.Contains(subtype) ? (types & CardType.Land) != 0
+        : ArtifactTypes.Contains(subtype) ? (types & CardType.Artifact) != 0
+        : EnchantmentTypes.Contains(subtype) ? (types & CardType.Enchantment) != 0
+        : SpellTypes.Contains(subtype) ? (types & (CardType.Instant | CardType.Sorcery)) != 0
+        : PlaneswalkerTypes.Contains(subtype) ? (types & CardType.Planeswalker) != 0
+        : string.Equals(subtype, "Siege", StringComparison.OrdinalIgnoreCase) ? (types & CardType.Battle) != 0
+        : (types & (CardType.Creature | CardType.Kindred)) != 0;
+
     /// <summary>Whether a subtype is a creature type (not a land, artifact, enchantment, spell, battle or planeswalker type).</summary>
     internal static bool IsCreatureType(string subtype) => !NonCreatureSubtypes.Contains(subtype);
 
@@ -787,6 +830,9 @@ public sealed class Card
 
     /// <summary>Creature type chosen as it entered.</summary>
     public string? ChosenType { get; set; }
+
+    /// <summary>Names chosen by this object's "choose a card name that hasn't been chosen" ability.</summary>
+    public List<string> NamesChosen { get; } = new();
 
     /// <summary>The creature type was chosen secretly: only its controller sees it until it's revealed.</summary>
     public bool ChosenTypeSecret { get; set; }
@@ -856,6 +902,19 @@ public sealed class Card
             }
             // Granted ones read "this" as this permanent too ("have all activated abilities of all land cards exiled with this").
             options.AddRange(GrantedManaOptions.Select(o => Resolve(o) is var r && r.Types.Count == 0 ? r with { Amount = 0, OneOfEach = false } : r));
+            // "If a land is tapped for mana, it produces {B} instead of any other type and amount" (a replacement of what its mana abilities
+            // produce; their costs and spending restrictions stay). Applied before the mana doublers, the order its controller would pick, and
+            // before the additional mana of triggered mana abilities, which it doesn't replace.
+            if (ProducesBlackInstead)
+                for (int i = 0; i < options.Count; i++)
+                    if (options[i].Produces > 0)
+                        options[i] = options[i] with
+                        {
+                            Types = new[] { Mana.ManaType.Black }, Amount = 1, Times = 1, OneOfEach = false, Combination = false, ChosenColorMana = false,
+                            ColorsAmongYourPermanents = false, ColorsAmongMatching = null, ColorsAmongLegendaryCreatureCardsInGraveyard = false,
+                            ColorsAmongExiledWithThis = false, CommanderIdentity = false, ColorsOpponentsLandsCouldProduce = false,
+                            TypesYourLandsCouldProduce = false, ColorsYourBasicLandsCouldProduce = false,
+                        };
             if (ManaMultiplier > 1)
                 for (int i = 0; i < options.Count; i++)
                     options[i] = options[i].OneOfEach || options[i].Combination ? options[i] with { Times = options[i].Times * ManaMultiplier }
@@ -936,6 +995,9 @@ public sealed class Card
 
     /// <summary>Protection from creature types and from mana value N or greater that effects gave it (layer 6), besides its own.</summary>
     public List<string> GrantedProtectionFromSubtypes { get; } = new();
+
+    /// <summary>Landwalk of these land types that effects gave it (layer 6), such as "landwalk of the chosen type".</summary>
+    public List<string> GrantedLandwalks { get; } = new();
     public int? GrantedProtectionFromManaValueAtLeast { get; set; }
 
     /// <summary>Optional actions limited to once each turn that were done this turn ("Do this only once each turn").</summary>
@@ -992,6 +1054,15 @@ public sealed class Card
     /// <summary>Its evoke cost was paid (rule 702.74a): as a permanent, until it leaves the battlefield.</summary>
     public bool Evoked { get; set; }
 
+    /// <summary>It was cast with escape (rule 702.138): as a permanent, "it escaped" until it leaves the battlefield.</summary>
+    public bool Escaped { get; set; }
+
+    /// <summary>Its prowl cost was paid (rule 702.76): as a permanent, until it leaves the battlefield.</summary>
+    public bool Prowled { get; set; }
+
+    /// <summary>Which kicker costs were paid for it (1 the first, 2 the second, 3 both), on the stack and as a permanent.</summary>
+    public int KickedWith { get; set; }
+
     /// <summary>Its sneak cost was paid: as a spell, and as the permanent it became, until it leaves the battlefield.</summary>
     public bool Sneaked { get; set; }
 
@@ -1030,6 +1101,15 @@ public sealed class Card
     /// <summary>A loyalty ability of this planeswalker was activated this turn (one per turn, rule 606.3).</summary>
     public bool LoyaltyActivatedThisTurn { get; set; }
 
+    /// <summary>Soulbond (rule 702.95): the creature this one is paired with (its version) and the player who controlled both then.</summary>
+    public (CardId Card, int Version, PlayerId Controller)? PairedWith { get; set; }
+
+    /// <summary>Haunt (rule 702.55b): the creature (and its version) this exiled card haunts.</summary>
+    public (CardId Card, int Version)? Haunting { get; set; }
+
+    /// <summary>"You may activate one of its loyalty abilities once this turn as though none of its loyalty abilities have been activated this turn": how many such activations are left.</summary>
+    public int ExtraLoyaltyActivationsThisTurn { get; set; }
+
     /// <summary>"Triggers only once each turn" abilities that already triggered this turn.</summary>
     public HashSet<AbilityDefinition> TriggeredThisTurn { get; } = new(ReferenceEqualityComparer.Instance);
 
@@ -1051,6 +1131,8 @@ public sealed class Card
     internal void ResetStatus()
     {
         SpellKeywords.Clear();
+        PairedWith = null;
+        Haunting = null;
         if (Zone == Zone.Battlefield)
         {
             var subtypes = (SubtypesOverride ?? Definition.Subtypes).Concat(GrantedSubtypes).Where(t => TypesOverride is null || SubtypeFitsTypes(t)).ToList();
@@ -1114,6 +1196,7 @@ public sealed class Card
         ChosenPlayer = null;
         ChosenCreatureValues = null;
         Transformed = false; // it leaves the battlefield and is front face up again (712.8a)
+        Flipped = false; // a flip card is unflipped anywhere but the battlefield (710.2)
         TransformCount = 0;
         GrantedManaOptions.Clear();
         GrantedReplaces = Replacements.None;
@@ -1147,6 +1230,7 @@ public sealed class Card
         RegenerationShields = 0;
         ChosenColor = null;
         ChosenType = null;
+        NamesChosen.Clear();
         ChosenTypeSecret = false;
         ActivatedThisTurn.Clear();
         ActivationsThisTurn.Clear();
@@ -1157,6 +1241,7 @@ public sealed class Card
         FirstDrawSeenTurn = 0;
         Harnessed = false;
         LoyaltyActivatedThisTurn = false;
+        ExtraLoyaltyActivationsThisTurn = 0;
         ChosenModes.Clear();
         ActivatedEver.Clear();
         PowerUpActivations.Clear();
@@ -1187,12 +1272,15 @@ public sealed class Card
         FromLibraryToGraveyardTurn = -1;
         TextChanges.Clear();
         ManaSpent = 0;
+        Delved.Clear();
+        Devoured.Clear();
         ArtifactManaSpent = 0;
         ManaSourcesSpent.Clear();
         DesertManaSpent = 0;
         CaveManaSpent = 0;
         SpentManaTypes = Array.Empty<Mana.ManaType>();
         Bestowed = false;
+        LicidEnd = null;
         FormerHost = null;
         PaidWithTreasure = false;
         CastForWarp = false;

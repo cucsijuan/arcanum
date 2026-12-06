@@ -24,6 +24,8 @@ public enum AffectedScope
     YourPermanents,
     /// <summary>Every permanent (with a filter: "each land", "each other creature").</summary>
     AllPermanents,
+    /// <summary>Soulbond: "as long as this creature is paired with another creature, both creatures …" (nothing while unpaired).</summary>
+    SelfAndPaired,
 }
 
 /// <summary>Damage a static ability prevents to the permanents it affects.</summary>
@@ -132,11 +134,26 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>"Have protection from Ring-bearers".</summary>
     public bool ProtectionFromRingBearers { get; init; }
 
+    /// <summary>"Has protection from the chosen player" (the player chosen as the source entered).</summary>
+    public bool ProtectionFromChosenPlayer { get; init; }
+
+    /// <summary>"Cats you control have protection from Rats": protection from the creature types listed (rule 702.16).</summary>
+    public IReadOnlyList<string>? ProtectionFromSubtypes { get; init; }
+
+    /// <summary>"Enchanted creature has landwalk of the chosen type" (rule 702.14): the land type chosen for the source.</summary>
+    public bool LandwalkChosenType { get; init; }
+
     /// <summary>"Has protection from creatures" (rule 702.16): from sources of these card types.</summary>
     public Cards.CardType ProtectionFromTypes { get; init; }
 
     /// <summary>"Has protection from the chosen color. This effect doesn't remove this Aura" (the source's chosen color).</summary>
     public bool ProtectionFromChosenColor { get; init; }
+
+    /// <summary>"Each creature has protection from each of its colors": each affected object, from its own current colors.</summary>
+    public bool ProtectionFromOwnColors { get; init; }
+
+    /// <summary>"Has protection from each color among permanents you control. This effect doesn't remove this Aura."</summary>
+    public bool ProtectionFromColorsAmongYourPermanents { get; init; }
 
     /// <summary>"Has protection from each color that's not in your commander's color identity" (with no commander, from each color, rule 903.4f).</summary>
     public bool ProtectionFromColorsOutsideCommanderIdentity { get; init; }
@@ -269,4 +286,10 @@ public sealed record ExileSpell(Subject What) : Effect
 
     /// <summary>"Exile target spell" for a later "the exiled card" / "a card exiled with it": linked to the source.</summary>
     public bool Linked { get; init; }
+
+    /// <summary>
+    /// "Exiles it with X delay counters on it. At the beginning of each of that player's upkeeps, if that card is exiled, remove a delay
+    /// counter from it. If the card has no delay counters on it, the player puts it onto the stack as a copy of the original spell."
+    /// </summary>
+    public Quantity? DelayCounters { get; init; }
 }

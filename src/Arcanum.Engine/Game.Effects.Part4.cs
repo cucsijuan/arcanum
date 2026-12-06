@@ -121,7 +121,15 @@ public sealed partial class Game
             {
                 var player = State.GetPlayer(ctx.Controller);
                 if (player.Library.Count == 0) break;
-                if (rt.Optional && !await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest("Reveal the top card of your library?", ctx.Source.Id))) break;
+                if (rt.LookFirst)
+                {
+                    // Kinship: look at it; only a matching card may be revealed.
+                    var looked = State.GetCard(player.Library[0]);
+                    Look(ctx.Controller, new[] { looked.Id });
+                    if (!Matches(rt.Filter with { Controller = ControllerFilter.Any }, looked, ctx.Controller, ctx.Source, ctx.Controller)) break;
+                    if (rt.Optional && !await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest($"Reveal {looked.Name}?", looked.Id))) break;
+                }
+                else if (rt.Optional && !await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest("Reveal the top card of your library?", ctx.Source.Id))) break;
                 var top = State.GetCard(player.Library[0]);
                 Emit(new CardsRevealed(ctx.Controller, new[] { top.Id }));
                 bool hit = Matches(rt.Filter with { Controller = ControllerFilter.Any }, top, ctx.Controller, ctx.Source, ctx.Controller);
@@ -462,6 +470,9 @@ public sealed partial class Game
                 }
             }
                 break;
+            case CantBecomeMonarchThisTurn cbm:
+                foreach (var player in PlayersFor(cbm.Who, ctx).ToList()) State.GetPlayer(player).CantBecomeMonarchTurn = State.TurnNumber;
+                break;
             case BecomeMonarch bm:
             {
                 // "Its controller": the creature's controller, as it last existed if it left the battlefield.
@@ -710,7 +721,7 @@ public sealed partial class Game
                 int accepted = 0;
                 foreach (var opponent in State.ApnapOrder().Where(p => p != you).ToList())
                 {
-                    if (!await ControllerOf(opponent).ChooseYesNoAsync(ViewFor(opponent), new YesNoRequest($"{ctx.Source.Name}: search your library for a land card and put it onto the battlefield? ({State.GetPlayer(you).Name} searches again if you do)", ctx.Source.Id))) continue;
+                    if (CantSearch(opponent) || !await ControllerOf(opponent).ChooseYesNoAsync(ViewFor(opponent), new YesNoRequest($"{ctx.Source.Name}: search your library for a land card and put it onto the battlefield? ({State.GetPlayer(you).Name} searches again if you do)", ctx.Source.Id))) continue;
                     accepted++;
                     await SearchLibraryAsync(opponent, search, ctx.Source);
                 }
@@ -792,7 +803,7 @@ public sealed partial class Game
                     if (!await ControllerOf(owner.Id).ChooseYesNoAsync(ViewFor(owner.Id), new YesNoRequest($"Play {suspended.Name}?", suspended.Id))) break;
                     owner.LandsPlayedThisTurn++;
                     owner.PlayedOrCastNotFromHandThisTurn = true;
-                    await MoveCardAsync(suspended.Id, Zone.Battlefield, controller: owner.Id);
+                    await MovePlayedLandAsync(suspended.Id, owner.Id);
                     Emit(new LandPlayed(owner.Id, suspended.Id));
                     break;
                 }
@@ -932,6 +943,11 @@ public sealed partial class Game
                 foreach (var card in CardsFor(lockUntap.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
                     State.DoesntUntapWhileControlled.Add((card.Id, card.Version, ctx.Source.Id, ctx.Source.Version, ctx.Controller));
                 break;
+            case DoesntUntapWhileSourceTapped whileTapped:
+                if (ctx.Source.Zone != Zone.Battlefield || !ctx.Source.Tapped) break; // "for as long as" is already over (rule 611.2b)
+                foreach (var card in CardsFor(whileTapped.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
+                    State.DoesntUntapWhileSourceTapped.Add((card.Id, card.Version, ctx.Source.Id, ctx.Source.Version));
+                break;
             case SkipNextUntap sn:
             {
                 PlayerId? whose = sn.Player is { } who ? PlayersFor(who, ctx).Cast<PlayerId?>().FirstOrDefault() : null;
@@ -1061,7 +1077,7 @@ public sealed partial class Game
                     if (player.LandsPlayedThisTurn >= LandsAllowed(ctx.Controller)) break;
                     player.LandsPlayedThisTurn++;
                     player.PlayedOrCastNotFromHandThisTurn = true;
-                    await MoveCardAsync(hidden.Id, Zone.Battlefield, controller: ctx.Controller);
+                    await MovePlayedLandAsync(hidden.Id, ctx.Controller);
                     Emit(new LandPlayed(ctx.Controller, hidden.Id));
                     break;
                 }
@@ -1232,7 +1248,10 @@ public sealed partial class Game
             {
                 var you = ctx.Controller;
                 var linked = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
+                var exiledNow = ctx.Results.Exiled.Where(id => State.GetCard(id).Zone == Zone.Exile).ToList();
+                if (castOne.OtherThanExiledThisWay && exiledNow.Count == 0) break;
                 var castable = State.Players.SelectMany(p => p.Exile).Select(State.GetCard).Where(c => c.Zone == Zone.Exile && c.ExiledWith == linked && !c.Is(CardType.Land)
+                    && !(castOne.OtherThanExiledThisWay && exiledNow.Contains(c.Id))
                     && (castOne.Filter is not { } castFilter || Matches(castFilter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, you))
                     && HasLegalTargets(CastingTargets(c.Definition), you, c.Id)).Select(c => c.Id).ToList();
                 if (castable.Count == 0) break;
@@ -1246,10 +1265,9 @@ public sealed partial class Game
             {
                 var you = ctx.Controller;
                 var player = State.GetPlayer(you);
-                Look(you, player.Library); // searching is looking through the whole library (rule 701.23a)
-                SearchedOwnLibrary(you);
+                bool canSearch = await BeginSearchAsync(you, player, ctx.Source.Id);
                 bool Fits(Card c) => c.Owner == you && Matches(so.Filter with { Controller = ControllerFilter.Any }, c, you, ctx.Source, you);
-                var candidates = player.Library.Concat(player.Outside).Select(State.GetCard).Where(Fits).ToList();
+                var candidates = (canSearch ? player.Library : new List<CardId>()).Concat(player.Outside).Select(State.GetCard).Where(Fits).ToList();
                 // "Exactly four … with different names": with fewer different names to find, nothing is found.
                 if (candidates.Select(c => c.Name).Distinct().Count() < so.Count
                     || !await ControllerOf(you).ChooseYesNoAsync(ViewFor(you), new YesNoRequest($"{ctx.Source.Name}: find {so.Count} cards with different names?", ctx.Source.Id)))
@@ -1310,6 +1328,11 @@ public sealed partial class Game
                 if (first is null) break;
                 var graveyard = State.GetPlayer(first.Owner).Graveyard;
                 var all = graveyard.Select(State.GetCard).Where(c => c.Id == first.Id || c.Name == first.Name).Select(c => c.Id).ToList();
+                if (rs.ToHand)
+                {
+                    foreach (var id in all) await MoveCardAsync(id, Zone.Hand);
+                    break;
+                }
                 BeginEnteringTogether();
                 foreach (var id in all) await MoveCardAsync(id, Zone.Battlefield, controller: ctx.Controller, tapped: rs.Tapped);
                 EndEnteringTogether();
@@ -1654,6 +1677,9 @@ public sealed partial class Game
             }
             case ThisSpellToLibraryBottom:
                 if (ctx.Source.Zone == Zone.Stack) _spellToLibraryBottom = ctx.Source.Id;
+                break;
+            case ThisSpellToHand:
+                if (ctx.Source.Zone == Zone.Stack) _spellToHand = ctx.Source.Id;
                 break;
             case ExileThisSpell:
                 if (ctx.Source.Zone == Zone.Stack) _exileResolvingSpell = ctx.Source.Id;

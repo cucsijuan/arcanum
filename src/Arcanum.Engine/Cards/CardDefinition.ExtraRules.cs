@@ -109,6 +109,16 @@ public enum ExtraRules : long
     FreeNoncreatureOrRobotFromHandOncePerTurn = 1L << 49,
     /// <summary>"Nonland cards in your hand have miracle {0}."</summary>
     HandNonlandsHaveMiracleZero = 1L << 50,
+    /// <summary>"You can't cast more than one spell each turn."</summary>
+    YouOneSpellPerTurn = 1L << 51,
+    /// <summary>"If you would flip a coin, instead flip two coins and ignore one" (each instance doubles the coins; the player keeps one result).</summary>
+    FlipTwoCoinsIgnoreOne = 1L << 52,
+    /// <summary>"This creature can block an additional creature each combat for each Equipment attached to this creature."</summary>
+    BlocksAdditionalPerEquipment = 1L << 53,
+    /// <summary>"If you would create one or more Treasure tokens, instead create those tokens plus an additional Treasure token."</summary>
+    ExtraTreasureWithTreasures = 1L << 54,
+    /// <summary>"Combat damage that would be dealt by creatures you control can't be prevented."</summary>
+    YourCreaturesCombatDamageUnpreventable = 1L << 55,
 }
 
 public sealed partial record CardDefinition

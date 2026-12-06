@@ -154,6 +154,12 @@ public sealed class CardDatabase : ICardDatabase
         // A card with several faces whose name is its first face's (an adventurer card) is also found by that name.
         foreach (var entry in _byName.Values.Where(e => e.Name != e.Record.Name).ToList())
             _byName.TryAdd(entry.Name, entry);
+        // A card that creates copies of named cards knows them.
+        foreach (var (key, entry) in _byName.Where(kv => kv.Value.Definition.NamedCardChoices is not null).ToList())
+        {
+            var (linked, support) = LinkNamedCards(entry.Definition, entry.Support, _byName);
+            _byName[key] = new CardEntry(linked, support, entry.Record);
+        }
         // A melded permanent's combined face is found by name (to show it) but isn't a card to list, search, collect or build with.
         _sorted = _byName.Values.Distinct().Where(e => !e.Definition.IsMeldResult).OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
         Sets = _sorted.SelectMany(e => e.Record.Printings)
@@ -161,6 +167,19 @@ public sealed class CardDatabase : ICardDatabase
             .Select(g => new SetInfo(g.Key, g.First().SetName, g.Min(p => p.Released) ?? "", g.First().SetType, g.Count()))
             .OrderByDescending(s => s.Released, StringComparer.Ordinal).ThenBy(s => s.Name, StringComparer.Ordinal)
             .ToList();
+    }
+
+    /// <summary>
+    /// "Create a copy of the card with the chosen name": the definitions of the named cards, linked into the card that names them. It is
+    /// fully supported only if they all are.
+    /// </summary>
+    internal static (CardDefinition Definition, CardSupport Support) LinkNamedCards(CardDefinition definition, CardSupport support,
+        IReadOnlyDictionary<string, CardEntry> byName)
+    {
+        if (definition.NamedCardChoices is not { } names) return (definition, support);
+        var found = names.Select(n => byName.TryGetValue(n, out var e) && e.Support == CardSupport.Full ? e.Definition : null).ToList();
+        return (definition with { NamedCards = found.OfType<CardDefinition>().ToList() },
+            found.All(d => d is not null) ? support : CardSupport.Unsupported);
     }
 
     /// <summary>
@@ -184,7 +203,7 @@ public sealed class CardDatabase : ICardDatabase
             }
             if (byName.ContainsKey(record.Name)) continue;
             byName[record.Name] = new CardEntry(CardFactory.NameOf(record),
-                () => CardFactory.Create(record, scriptFor(record.OracleId)), record);
+                () => CardFactory.Create(record, scriptFor(record.OracleId)) is var (made, support) ? LinkNamedCards(made, support, byName) : default, record);
         }
         // Meld pairs (rule 712.4), as the constructor above makes them.
         var meldResults = new HashSet<CardEntry>(ReferenceEqualityComparer.Instance);

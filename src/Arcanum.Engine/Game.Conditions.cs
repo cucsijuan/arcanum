@@ -18,6 +18,7 @@ public sealed partial class Game
     private bool HoldsIn(Condition condition, EffectContext ctx) => condition switch
     {
         Evolves => EvolvesHolds(ctx),
+        SoulbondCanPair => SoulbondPartners(ctx).Count > 0,
         TurnHappened th => TurnHappenedHolds(th, ctx),
         FullParty => PartySize(ctx.Controller) == 4,
         TriggeredPlayerIsActive => ctx.Trigger?.Player is { } triggeredPlayer && triggeredPlayer == State.ActivePlayer,
@@ -117,7 +118,7 @@ public sealed partial class Game
         static bool AboutTrigger(Quantity q) => q.Parts?.Any(AboutTrigger) == true || q.Kind is QuantityKind.TriggeredBlueSymbols or QuantityKind.ManaSpent or QuantityKind.TriggerAmount or QuantityKind.TriggeredPower or QuantityKind.TriggeredToughness or QuantityKind.TriggeredColors or QuantityKind.TriggeredPlayerAttackers or QuantityKind.TriggeredPlayerAttackersAtYou or QuantityKind.TriggeredPlayerHandSize or QuantityKind.SpellsCastBeforeTriggered;
         return condition switch
         {
-            TriggeredAttacksPlayerAlone or TriggeredAttacksPlayer or TriggeredMatches or TriggeredInHand or TriggeredInExile or TriggeredInGraveyard or TriggeredPlayerHasMostLife or TriggeredHadCounters or TriggeredPlayerIsYou or TriggeredPlayerIsOpponent or TriggeredNameUnique or TriggeredPlayerHasMore or DefenderHasMoreLifeThanAnotherOpponent or DefenderHasMoreLifeThanYou or DefenderIsOpponentMonarch or DefenderIsMonarch or TriggeredAbilityCostHasX or FoundHas or CreatedHas or TriggeredPlayerFirstLossThisTurn or TriggeredPlayerFirstLossOnTheirTurn or TriggeredCrewedBySource or Evolves or TriggeredPlayerHasMoreLands or AttackersMatchChosenNumber or TriggeredPlayerIsActive or TriggeredPlayerControls or TriggeredBlockedAttackingYourOpponent or BatchHas or NotTriggeredPlayersTurn => HoldsIn(condition, ctx),
+            TriggeredAttacksPlayerAlone or TriggeredAttacksPlayer or TriggeredMatches or TriggeredInHand or TriggeredInExile or TriggeredInGraveyard or TriggeredPlayerHasMostLife or TriggeredHadCounters or TriggeredPlayerIsYou or TriggeredPlayerIsOpponent or TriggeredNameUnique or TriggeredPlayerHasMore or DefenderHasMoreLifeThanAnotherOpponent or DefenderHasMoreLifeThanYou or DefenderIsOpponentMonarch or DefenderIsMonarch or TriggeredAbilityCostHasX or FoundHas or CreatedHas or TriggeredPlayerFirstLossThisTurn or TriggeredPlayerFirstLossOnTheirTurn or TriggeredCrewedBySource or Evolves or SoulbondCanPair or TriggeredPlayerHasMoreLands or AttackersMatchChosenNumber or TriggeredPlayerIsActive or TriggeredPlayerControls or TriggeredBlockedAttackingYourOpponent or BatchHas or NotTriggeredPlayersTurn => HoldsIn(condition, ctx),
             QuantityAtLeast qa when AboutTrigger(qa.Quantity) => HoldsIn(condition, ctx),
             IncrementHolds => source.Zone == Zone.Battlefield && source.IsCreature && info?.SpellManaSpent is { } spent && (spent > source.Power || spent > source.Toughness),
             // "When this enters, if X is 5 or more": the X it was cast with (107.3m).
@@ -161,9 +162,12 @@ public sealed partial class Game
             LifeAtLeast l => player.Life >= l.Amount,
             Not n => !Holds(n.Inner, controller, source),
             WasKicked => source?.Kicked == true,
+            WasKickedWith kw => source is not null && (source.KickedWith & kw.Kicker) != 0,
             AlternativeCostWasPaid => source?.CastWithAlternativeCost == true,
             AdditionalCostWasPaid => source?.AdditionalCostPaid == true,
             WasEvoked => source?.Evoked == true,
+            Escaped => source?.Escaped == true,
+            Prowled => source?.Prowled == true,
             WasForetold => source?.CastForetold == true,
             CastUsingWebSlinging => source?.WebSlung == true,
             MayhemCostPaid => source?.CastWithMayhem == true,
@@ -196,7 +200,9 @@ public sealed partial class Game
             HasEnduringStory => player.HasEnduringStory,
             HasCitysBlessing => player.HasCitysBlessing,
             APlayerHandAtMost h => State.LivingPlayers.Any(p => p.Hand.Count <= h.Count),
+            ALibraryAtMost l => State.LivingPlayers.Any(p => p.Library.Count <= l.Count),
             YouHaveMostLife => player.Life >= State.LivingPlayers.Max(p => p.Life),
+            YouHaveMoreLifeThanAnOpponent => State.OpponentsOf(player.Id).Any(o => State.GetPlayer(o).Life < player.Life),
             OpponentHasMostLife => State.OpponentsOf(controller).Select(o => State.GetPlayer(o).Life).DefaultIfEmpty(int.MinValue).Max() >= player.Life,
             // "Attacks alone": the only creature declared as an attacker, whoever controls the ability (rule 506.5).
             AttackingCreaturesExactly ae => (State.Combat?.Attacks.Count ?? 0) == ae.Count,
@@ -277,6 +283,7 @@ public sealed partial class Game
             DuringStep ds => State.Step == ds.Step,
             YourMainPhase => State.ActivePlayer == controller && State.Step.IsMain(),
             YourEndStep => State.ActivePlayer == controller && State.Step == Step.End,
+            YourUpkeep => State.ActivePlayer == controller && State.Step == Step.Upkeep,
             ManaSpentToCast ms => source is not null && source.SpentManaTypes.Count(t => t == ms.Type) >= ms.Count,
             CreatureCardExiledWithSource => source is not null && LastCreatureExiledWith(source) is not null,
             CardsExiledWithSource => source is not null && State.Cards.Values.Any(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == source.Id && w.Version == source.Version),
@@ -347,9 +354,9 @@ public sealed partial class Game
     private static bool SharesCreatureType(Card a, Card b)
     {
         var bTypes = b.Zone != Zone.Battlefield && b.LastKnownInfo is { } lk ? lk.Subtypes : b.CurrentSubtypes;
-        bool bChangeling = b.Zone != Zone.Battlefield && b.LastKnownInfo is { } lk2 ? lk2.Keywords.Contains(Keyword.Changeling) : b.Has(Keyword.Changeling);
+        bool bChangeling = b.Zone != Zone.Battlefield && b.LastKnownInfo is { } lk2 ? lk2.Keywords.Contains(Keyword.Changeling) : b.HasEveryCreatureType;
         var aTypes = a.Zone == Zone.Battlefield ? a.CurrentSubtypes : a.Definition.Subtypes;
-        bool aChangeling = a.Zone == Zone.Battlefield ? a.Has(Keyword.Changeling) : a.Definition.KeywordAbilities.Contains(Keyword.Changeling);
+        bool aChangeling = a.Zone == Zone.Battlefield ? a.HasEveryCreatureType : a.Definition.KeywordAbilities.Contains(Keyword.Changeling);
         if (aChangeling && bChangeling) return true; // both have every creature type
         if (aChangeling && bTypes.Any(Card.IsCreatureType) || bChangeling && aTypes.Any(Card.IsCreatureType)) return true;
         return aTypes.Where(Card.IsCreatureType).Any(t => bTypes.Contains(t, StringComparer.OrdinalIgnoreCase));

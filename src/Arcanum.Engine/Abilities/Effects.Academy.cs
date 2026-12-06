@@ -62,6 +62,12 @@ public sealed record CopyForEachOtherCreatureItCouldTarget : AcademyEffect
 public sealed record ExiledPilesOpponentChooses(int Count) : AcademyEffect;
 
 /// <summary>
+/// "Separate all creature cards in your graveyard into two piles. Exile the pile of an opponent's choice and return the other to the
+/// battlefield": the controller separates the matching cards, an opponent picks the pile to exile, the other enters together.
+/// </summary>
+public sealed record GraveyardPilesOpponentExiles(ObjectFilter Filter) : AcademyEffect;
+
+/// <summary>
 /// "As many times as you choose, you may exile the top card of your library. If the total mana value of the cards exiled this way is N or
 /// less, you may cast any number of spells from among those cards without paying their mana costs."
 /// </summary>

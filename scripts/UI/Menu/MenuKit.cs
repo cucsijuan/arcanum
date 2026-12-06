@@ -14,14 +14,14 @@ public static class MenuKit
         Id = new Arcanum.Engine.Core.CardId(id), Owner = new Arcanum.Engine.Core.PlayerId(0), Controller = new Arcanum.Engine.Core.PlayerId(0),
         Zone = Arcanum.Engine.State.Zone.Hand, IsHidden = false,
         Name = d.Name, ManaCost = d.ManaCost.ToString(), Types = d.Types, Power = d.Power, Toughness = d.Toughness,
-        Keywords = d.Keywords, BasePower = d.Power, BaseToughness = d.Toughness, ImageKey = d.ImageKey, Foil = d.Foil, Surge = d.Surge, Fracture = d.Fracture,
+        Keywords = d.Keywords, BasePower = d.Power, BaseToughness = d.Toughness, ImageKey = d.ImageKey, Foil = d.Foil, Surge = d.Surge, Etched = d.Etched, Fracture = d.Fracture,
         OtherFace = d.BackFace is { } back ? new()
         {
             Id = new Arcanum.Engine.Core.CardId(id), Owner = new Arcanum.Engine.Core.PlayerId(0), Controller = new Arcanum.Engine.Core.PlayerId(0),
             Zone = Arcanum.Engine.State.Zone.Hand, IsHidden = false,
             Name = back.Name, ManaCost = back.ManaCost.ToString(), Types = back.Types, Power = back.Power, Toughness = back.Toughness,
             Keywords = back.Keywords, BasePower = back.Power, BaseToughness = back.Toughness, ImageKey = back.ImageKey ?? d.ImageKey,
-            Foil = d.Foil, Surge = d.Surge, Fracture = d.Fracture, Transformed = true, IsBackFace = true,
+            Foil = d.Foil, Surge = d.Surge, Etched = d.Etched, Fracture = d.Fracture, Transformed = true, IsBackFace = true,
         } : null,
     };
 

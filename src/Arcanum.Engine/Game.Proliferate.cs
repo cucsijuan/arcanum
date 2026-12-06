@@ -73,20 +73,25 @@ public sealed partial class Game
     }
 
     /// <summary>Phases out permanents, with anything attached to them (indirect phasing, rule 702.26g); a permanent phases out only once.</summary>
-    private void PhaseOutPermanents(IEnumerable<Card> permanents)
+    /// <returns>How many of <paramref name="permanents"/> phased out (not counting those phasing out indirectly with them).</returns>
+    private int PhaseOutPermanents(IEnumerable<Card> permanents, (Core.CardId Card, int Version)? untilLeaves = null, bool tapAsItPhasesIn = false)
     {
+        int count = 0;
         foreach (var card in permanents.Where(c => State.Battlefield.Contains(c.Id)).ToList())
         {
             // Already phased out with the permanent it's attached to.
             if (!State.Battlefield.Contains(card.Id)) continue;
+            count++;
             foreach (var phasing in State.Battlefield.Select(State.GetCard).Where(a => a.AttachedTo == card.Id).Append(card).ToList())
             {
                 State.Battlefield.Remove(phasing.Id);
                 State.Combat?.Remove(phasing.Id);
                 State.PhasedOut.Add((phasing.Id, card.Controller));
+                if (untilLeaves is { } source) State.PhasedOutUntilLeaves.Add((phasing.Id, source.Card, source.Version, tapAsItPhasesIn && phasing.Id == card.Id));
                 Emit(new PhasedOut(phasing.Id));
             }
         }
+        return count;
     }
 
     /// <summary>"Then choose any number of permanents you control that had a counter put on them this way. Those permanents phase out."</summary>

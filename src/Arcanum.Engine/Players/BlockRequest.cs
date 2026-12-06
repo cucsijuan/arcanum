@@ -53,11 +53,18 @@ public sealed record BlockRequest(
     /// </remarks>
     public IReadOnlyList<CardId> CanBlockAdditional { get; init; } = Array.Empty<CardId>();
 
-    /// <summary>Whether the creature can block more than one attacker.</summary>
-    public bool CanBlockSeveral(CardId blocker) => CanBlockAny.Contains(blocker) || CanBlockAdditional.Contains(blocker);
+    /// <summary>
+    /// More attackers a blocker can block beyond those (rule 509.1a): "can block an additional ninety-nine creatures each combat",
+    /// "an additional creature for each Equipment attached to this creature".
+    /// </summary>
+    public IReadOnlyList<ExtraBlock> ExtraBlocks { get; init; } = Array.Empty<ExtraBlock>();
 
-    /// <summary>The most attackers a creature can block.</summary>
-    private int Capacity(CardId blocker) => CanBlockAny.Contains(blocker) ? int.MaxValue : CanBlockAdditional.Contains(blocker) ? 2 : 1;
+    /// <summary>Whether the creature can block more than one attacker.</summary>
+    public bool CanBlockSeveral(CardId blocker) => Capacity(blocker) > 1;
+
+    /// <summary>The most attackers a creature can block (the "additional" abilities add up).</summary>
+    private int Capacity(CardId blocker) => CanBlockAny.Contains(blocker) ? int.MaxValue
+        : 1 + (CanBlockAdditional.Contains(blocker) ? 1 : 0) + ExtraBlocks.Where(e => e.Blocker == blocker).Sum(e => e.Count);
 
     /// <summary>Blockers that "can't block alone": they block only if another creature also blocks (rule 506.5).</summary>
     public IReadOnlyList<CardId> CantBlockAlone { get; init; } = Array.Empty<CardId>();
@@ -731,3 +738,6 @@ public sealed record BlockRequest(
         }
     }
 }
+
+/// <summary>A blocker that can block <paramref name="Count"/> more attackers than usual (rule 509.1a).</summary>
+public sealed record ExtraBlock(CardId Blocker, int Count);

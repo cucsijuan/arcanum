@@ -14,6 +14,15 @@ public abstract record HeroesCommanderEffect : Effect;
 /// </summary>
 public sealed record Evolves : Condition;
 
+/// <summary>Soulbond's intervening "if": you control both this creature and the other one (the entering one, for another creature entering), both creatures, both unpaired (rule 702.95a).</summary>
+public sealed record SoulbondCanPair : Condition;
+
+/// <summary>Haunt (rule 702.55a): exile this card from its graveyard haunting the target creature.</summary>
+public sealed record ExileHaunting(Subject Target) : HeroesCommanderEffect;
+
+/// <summary>Soulbond's pairing: this creature entered (pair with another unpaired creature you control, or not), or another creature did (pair with it, or not).</summary>
+public sealed record SoulbondPair(bool ThisEntered) : HeroesCommanderEffect;
+
 /// <summary>"Adapt N" (rule 701.46a): "If this permanent has no +1/+1 counters on it, put N +1/+1 counters on it."</summary>
 public sealed record Adapt(Quantity Count, Subject What) : HeroesCommanderEffect;
 

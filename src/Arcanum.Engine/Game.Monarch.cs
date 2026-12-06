@@ -51,7 +51,8 @@ public sealed partial class Game
     /// <summary>A player becomes the monarch; cards exiled until an opponent of their exiler does come back (rule 724.3).</summary>
     private void BecomeMonarch(PlayerId player)
     {
-        if (State.GetPlayer(player).HasLost || State.Monarch == player) return; // a player who already is the monarch doesn't become it again
+        if (State.GetPlayer(player).HasLost || State.Monarch == player) return;
+        if (State.GetPlayer(player).CantBecomeMonarchTurn == State.TurnNumber) return; // "you can't become the monarch this turn" // a player who already is the monarch doesn't become it again
         State.Monarch = player;
         MonarchSource();
         Emit(new MonarchChanged(player));

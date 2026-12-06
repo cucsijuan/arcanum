@@ -28,6 +28,20 @@ public sealed partial class Game
     }
 
     /// <summary>
+    /// "Flip this creature" (rule 701.20): a flip card permanent that isn't flipped turns to its bottom half; it stays the same object.
+    /// Anything else (not a flip card, already flipped, a copy of one that isn't a flip card itself) doesn't flip.
+    /// </summary>
+    private bool FlipPermanent(Card card)
+    {
+        if (card.Zone != Zone.Battlefield || card.Flipped || card.PrintedDefinition.FlippedFace is null || card.IsCopy) return false;
+        string before = card.Name;
+        card.Flipped = true;
+        RecomputeContinuousEffects();
+        Emit(new PermanentFlipped(card.Id, before));
+        return true;
+    }
+
+    /// <summary>
     /// "Whenever this transforms" / "transforms into [a permanent matching it]": the abilities it has right after it transformed,
     /// judged as it is then (rule 701.27e); and other permanents watching for permanents that transform.
     /// </summary>

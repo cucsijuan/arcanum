@@ -164,6 +164,7 @@ public sealed class CareerWorld
     public int Value(CardKey card)
     {
         if (card.Surge) return (int)(Value(card with { Foil = false, Surge = false }) * Content.SurgeMultiplier);
+        if (card.Etched) return (int)(Value(card with { Foil = false, Etched = false }) * Content.EtchedMultiplier);
         if (card.Foil && Cards.IsFracture(card.Name, card.Set, card.Number)) return (int)(Value(card with { Foil = false }) * Content.FractureMultiplier);
         if (card.Foil) return (int)(Value(card with { Foil = false }) * Content.FoilMultiplier);
         if (IsBasicLand(card.Name)) return 0;
@@ -249,7 +250,7 @@ public sealed class CareerWorld
                 foreach (var sheet in spec.Sheets.Keys)
                     foreach (var card in Generator(set, kind).Sheet(sheet))
                         if (seen.Add($"{card.Set.ToLowerInvariant()}|{card.Number}") && !IsBasicLand(card.Name) && Cards.SupportOf(card.Name) == CardSupport.Full)
-                            list.Add(new SingleCandidate(card with { Foil = false, Surge = false }, ArtOf(CardKey.Of(card with { Foil = false, Surge = false }))));
+                            list.Add(new SingleCandidate(card with { Foil = false, Surge = false, Etched = false }, ArtOf(CardKey.Of(card with { Foil = false, Surge = false, Etched = false }))));
             }
         }
         return list;

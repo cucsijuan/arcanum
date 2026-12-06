@@ -78,6 +78,7 @@ public sealed partial class Game
             QuantityKind.YourSourcesThatDealtDamageThisTurn => State.DamageLog.Where(d => d.Turn == State.TurnNumber && d.Amount > 0 && d.SourceController == ctx.Controller)
                 .Select(d => (d.Source, d.SourceVersion)).Distinct().Count(),
             QuantityKind.OpponentsWhoDrewTwoThisTurn => State.OpponentsOf(ctx.Controller).Count(o => State.GetPlayer(o).CardsDrawnThisTurn >= 2),
+            QuantityKind.OpponentsWithHandAtLeast => State.OpponentsOf(ctx.Controller).Count(o => State.GetPlayer(o).Hand.Count >= q.Index),
             QuantityKind.OpponentsWithTwoLandsEnteredThisTurn => State.OpponentsOf(ctx.Controller).Count(o => State.GetPlayer(o).EnteredThisTurn
                 .Count(e => State.GetCard(e.Card) is var land && (land.Version == e.Version ? land.Is(CardType.Land) : land.LastKnownInfo is { } lk && lk.Version == e.Version && lk.Types.HasFlag(CardType.Land))) >= 2),
             QuantityKind.OpponentsBelowHalfStartingLife => State.OpponentsOf(ctx.Controller).Count(o => State.GetPlayer(o).Life * 2 < Config.StartingLife),
@@ -134,11 +135,15 @@ public sealed partial class Game
                     : q.OfOpponents ? State.OpponentsOf(ctx.Controller)
                     : q.OfSourceController ? PlayersFor(new Subject(SubjectKind.SourceController), ctx)
                     : new[] { q.OfAffectedPlayer && ctx.AffectedPlayer is { } affected ? affected
-                        : q.ControlledByTarget && ctx.TargetAt(q.Index)?.Player is { } graveOwner ? graveOwner : ctx.Controller })
+                        : q.ControlledByTarget && ctx.TargetAt(q.Index)?.Player is { } graveOwner ? graveOwner
+                        // "that graveyard": the one a target card was in (its owner's).
+                        : q.ControlledByTarget && ctx.ChosenAt(q.Index)?.Card is { } graveCard ? State.GetCard(graveCard).Owner : ctx.Controller })
                 .SelectMany(p => State.GetPlayer(p).Graveyard).Select(State.GetCard)
                 .Count(c => q.Filter is null || Matches(q.Filter with { Controller = ControllerFilter.Any }, c, ctx.Controller, ctx.Source, ctx.Controller)),
+            QuantityKind.SourceCardPower => ctx.Source.Power,
             QuantityKind.SourcePower => ctx.Source.Zone == Zone.Battlefield || ctx.Source.LastKnownInfo is null ? ctx.Source.Power : ctx.Source.LastKnownInfo.Power,
             QuantityKind.TargetPower => TargetLastKnown()?.Power ?? TargetCard()?.Power ?? 0,
+            QuantityKind.TargetAllCounters => TargetLastKnown()?.Counters.Values.Sum() ?? TargetCard()?.Counters.Values.Sum() ?? 0,
             QuantityKind.TargetToughness => TargetLastKnown()?.Toughness ?? TargetCard()?.Toughness ?? 0,
             // As the chosen object last existed (rule 608.2h): a spell that left the stack keeps its X.
             QuantityKind.TargetManaValue => TargetCard() is { } tmv
@@ -160,6 +165,8 @@ public sealed partial class Game
             QuantityKind.TargetCounters => ctx.ChosenAt(q.Index)?.Card is { } countedOn && State.GetCard(countedOn) is { Zone: Zone.Battlefield } counted ? counted.CounterCount(q.Counter) : 0,
             QuantityKind.CardsInAllHands => State.LivingPlayers.Sum(p => p.Hand.Count),
             QuantityKind.YourCreaturesSharingACreatureType => YourCreaturesSharingACreatureType(ctx.Controller),
+            QuantityKind.EquipmentAttachedToAffected => (ctx.AffectedCard ?? ctx.Source) is { } equipped
+                ? State.Battlefield.Select(State.GetCard).Count(c => c.AttachedTo == equipped.Id && c.HasSubtype("Equipment")) : 0,
             QuantityKind.OtherCreaturesSharingTypeWithAffected => ctx.AffectedCard is { } affectedCard
                 ? State.Battlefield.Select(State.GetCard).Count(c => c.IsCreature && c.Id != affectedCard.Id && SharesCreatureType(c, affectedCard)) : 0,
             QuantityKind.CardsPutIntoGraveyardThisTurn => State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).CardsPutIntoGraveyardThisTurn,
@@ -188,7 +195,7 @@ public sealed partial class Game
                 .Select(c => c.ManaValue).DefaultIfEmpty(0).Max(),
             QuantityKind.OtherAttackersSharingTypeWithTriggered => ctx.Trigger?.Subject is { } attackerId && State.GetCard(attackerId) is var trig && State.Combat is { } fight
                 ? fight.Attacks.Select(a => State.GetCard(a.Attacker)).Count(o => o.Id != trig.Id && o.CurrentSubtypes.Where(Card.IsCreatureType).Any(trig.HasSubtype)
-                    || (o.Id != trig.Id && (o.Has(Keyword.Changeling) && trig.CurrentSubtypes.Any(Card.IsCreatureType) || trig.Has(Keyword.Changeling) && o.CurrentSubtypes.Any(Card.IsCreatureType))))
+                    || (o.Id != trig.Id && (o.HasEveryCreatureType && trig.CurrentSubtypes.Any(Card.IsCreatureType) || trig.HasEveryCreatureType && o.CurrentSubtypes.Any(Card.IsCreatureType))))
                 : 0,
             QuantityKind.SquadPaid => ctx.Source.SquadPaid,
             QuantityKind.OffspringPaid => (ResolvingSourceGone(ctx.Source) is { } offspringGone ? offspringGone.OffspringPaid : ctx.Source.OffspringPaid) ? 1 : 0,
@@ -235,6 +242,13 @@ public sealed partial class Game
             QuantityKind.DestroyedMatching => ctx.Results.DestroyedCards.Select(State.GetCard)
                 .Count(c => Matches(q.Filter!, c, c.LastKnownInfo?.Controller ?? c.Owner, ctx.Source, ctx.Controller, lastKnown: true)),
             QuantityKind.DamagedThisWay => ctx.Results.Damaged.Distinct().Count(),
+            QuantityKind.GreatestPowerPutIntoGraveyardThisWay => ctx.Results.PutIntoGraveyard.Select(State.GetCard)
+                .Where(c => c.Zone == Zone.Graveyard && (q.Filter is not { } gpFilter || Matches(gpFilter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller)))
+                .Select(c => c.Power).DefaultIfEmpty(0).Max(),
+            QuantityKind.CoinFlipsWon => ctx.Results.CoinFlipsWon,
+            QuantityKind.CoinFlipsLost => ctx.Results.CoinFlipsLost,
+            QuantityKind.ChosenNumber => ctx.Results.ChosenNumber,
+            QuantityKind.PhasedOutThisWay => ctx.Results.PhasedOut,
             QuantityKind.PutIntoGraveyardThisWay => q.Filter is { } putFilter
                 ? ctx.Results.PutIntoGraveyard.Select(State.GetCard).Count(c => Matches(putFilter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller))
                 : ctx.Results.PutIntoGraveyard.Count,
@@ -253,6 +267,14 @@ public sealed partial class Game
             QuantityKind.GreatestManaValue => State.PermanentsControlledBy(ctx.Controller)
                 .Where(c => q.Filter is null || Matches(q.Filter, c, c.Controller, ctx.Source, ctx.Controller))
                 .Select(c => c.ManaValue).DefaultIfEmpty(0).Max(),
+            QuantityKind.AllSpellsCastThisTurn => State.SpellsCastThisTurnCount,
+            QuantityKind.OtherSpellsCastThisTurn => Math.Max(0, State.SpellsCastThisTurnCount - (ctx.Source.WasCast ? 1 : 0)),
+            QuantityKind.LibrarySize => State.GetPlayer(ctx.Controller).Library.Count,
+            QuantityKind.DevouredCreatures => ctx.Source.Devoured.Select(d => (Card: State.GetCard(d.Card), d.Version))
+                .Count(d => d.Card.LastKnownInfo?.Version == d.Version
+                    && (q.Filter is not { } devouredFilter || Matches(devouredFilter with { Controller = ControllerFilter.Any }, d.Card, d.Card.LastKnownInfo!.Controller, ctx.Source, ctx.Controller, lastKnown: true))),
+            QuantityKind.DelvedCards => ctx.Source.Delved.Select(d => State.GetCard(d.Card)).Where((c, i) => c.Version == ctx.Source.Delved[i].Version).Count(c => c.Zone == Zone.Exile
+                && (q.Filter is not { } delvedFilter || Matches(delvedFilter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller))),
             QuantityKind.SpellsCastThisTurn => State.GetPlayer(ctx.Controller).SpellsCastThisTurn.Select(State.GetCard)
                 .Count(c => q.Filter is null || Matches(q.Filter with { Controller = ControllerFilter.Any }, c, ctx.Controller, ctx.Source, ctx.Controller)),
             QuantityKind.GreatestManaValueSpellsCast => State.GetPlayer(ctx.Controller) is var caster
@@ -312,7 +334,7 @@ public sealed partial class Game
             QuantityKind.OpponentsWithMore => State.OpponentsOf(ctx.Controller).Count(o => OpponentMeasure(q.Measure!, o) > OpponentMeasure(q.Measure!, ctx.Controller)),
             QuantityKind.AffectedManaValue or QuantityKind.AffectedAttacksThisTurn or QuantityKind.AffectedCreatureTypes or QuantityKind.FoundPower or QuantityKind.FoundToughness => EvalOrigins(q, ctx),
             QuantityKind.ManaValueSum or QuantityKind.ColorsAmongYourPermanentsAndSpellsThisTurn or QuantityKind.BlockersOfTriggered or QuantityKind.UnattachedForCostManaValue or QuantityKind.ControlGainedThisWay or QuantityKind.FoundManaValue or QuantityKind.DiscardedManaValue or QuantityKind.FoundMatching
-                or QuantityKind.CardTypesAmongDiscarded or QuantityKind.CardTypesAmongSpellsCastThisTurn or QuantityKind.CreaturesDiedThisTurn or QuantityKind.CountersRemovedThisWay
+                or QuantityKind.CardTypesAmongDiscarded or QuantityKind.CardTypesAmongSpellsCastThisTurn or QuantityKind.CreaturesDiedThisTurn or QuantityKind.CountersRemovedThisWay or QuantityKind.TimesYouCycledThisName
                 or QuantityKind.SpellsAndAbilitiesCounteredThisWay or QuantityKind.Rolled or QuantityKind.OpponentsDealtCombatDamage => EvalHeroes(q, ctx),
             QuantityKind.PermanentsSacrificedThisTurn => State.PermanentsSacrificedThisTurn,
             QuantityKind.YouSacrificedThisTurn => q.Filter is { } sacrificedKind
@@ -339,7 +361,7 @@ public sealed partial class Game
     /// <summary>Quantities that need a resolving spell's targets or results (checked only while it resolves).</summary>
     /// <summary>A quantity worked out for each object a static ability affects.</summary>
     private static bool DependsOnAffected(Quantity? q) =>
-        q is not null && (q.Kind is QuantityKind.OtherCreaturesSharingTypeWithAffected or QuantityKind.AffectedAttacksThisTurn or QuantityKind.AffectedCreatureTypes || (q.Parts?.Any(DependsOnAffected) ?? false));
+        q is not null && (q.Kind is QuantityKind.OtherCreaturesSharingTypeWithAffected or QuantityKind.EquipmentAttachedToAffected or QuantityKind.AffectedAttacksThisTurn or QuantityKind.AffectedCreatureTypes || (q.Parts?.Any(DependsOnAffected) ?? false));
 
     private static bool DependsOnTargets(Quantity q) => q.Kind is QuantityKind.TargetPower or QuantityKind.TargetToughness or QuantityKind.TargetManaValue
         or QuantityKind.X or QuantityKind.TriggerAmount or QuantityKind.TriggeredPower or QuantityKind.TriggeredToughness or QuantityKind.SacrificedPower or QuantityKind.SacrificedToughness or QuantityKind.TappedForCostPower

@@ -464,12 +464,14 @@ public partial class CardNode : Control
         Id = view.Id;
         View = view;
         ShowOtherFace(view);
+        _face.FlipH = _face.FlipV = view.Flipped; // a flipped flip card is read from its other end
 
         // A face-down spell or permanent shows the card back, with its face-down P/T on the battlefield (rule 708.2).
         bool showBack = view.IsHidden || view.FaceDown;
         _back.Visible = showBack;
         FoilShine = _foilSource is not null ? FoilShine : IsHovered ? 1 : 0;
         ((ShaderMaterial)_face.Material).SetShaderParameter("surge", view is { Surge: true, IsHidden: false } ? 1f : 0f);
+        ((ShaderMaterial)_face.Material).SetShaderParameter("etched", view is { Etched: true, IsHidden: false } ? 1f : 0f);
         ((ShaderMaterial)_face.Material).SetShaderParameter("fracture", view is { Fracture: true, IsHidden: false } ? 1f : 0f);
         if (showBack)
         {

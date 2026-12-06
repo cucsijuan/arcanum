@@ -9,7 +9,7 @@ public static partial class CareerRules
         var market = world.Content.Mart;
         if (!CareerMart.Open(world, state.Day)) throw new CareerRuleException($"{market.Name} isn't open.");
         var card = CardKey.Parse(buy.Card);
-        if (card.Surge) throw new CareerRuleException($"{card.Name} isn't listed on {market.Name} today.");
+        if (card.Surge || card.Etched) throw new CareerRuleException($"{card.Name} isn't listed on {market.Name} today.");
         if (world.Mart.Find(card.Set, card.Number) is not { } printing || !printing.Name.Equals(card.Name, StringComparison.OrdinalIgnoreCase)
             || CareerMart.Listing(state, world, printing, card.Foil, state.Day) is not { } listing)
             throw new CareerRuleException($"{card.Name} isn't listed on {market.Name} today.");

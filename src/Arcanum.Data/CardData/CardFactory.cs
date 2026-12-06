@@ -73,7 +73,7 @@ public static partial class CardFactory
         "Blitz", // the script's "blitz" cost (with "blitzExtra", "blitzFromGraveyard")
         // Keywords a script turns on with a card-wide rule ("multikicker": "{2}", "storm": true …).
         "Dethrone", "Hideaway", "Heal", "Aftermath", "Fuse",
-        "Devour", "Multikicker", "Replicate", "Escalate", "Improvise", "Myriad", "Squad", "Dash", "Warp", "Sneak", "Splice", "Miracle", "Madness", "Cleave", "Storm", "Undaunted", "Delve", "Conspire",
+        "Devour", "Amplify", "Multikicker", "Replicate", "Escalate", "Improvise", "Myriad", "Squad", "Dash", "Warp", "Sneak", "Splice", "Miracle", "Madness", "Cleave", "Storm", "Undaunted", "Delve", "Conspire",
         // Pairing rules for two commanders (deck construction); "Partner with" also has a trigger derived below.
         "Partner", "Partner with", "Friends forever", "Choose a background", "Doctor's companion",
     };
@@ -81,7 +81,7 @@ public static partial class CardFactory
     /// <summary>Keywords the engine implements. Grows as keyword support lands.</summary>
     /// <remarks>Includes keywords whose rules this factory derives from rules text (Equip, Enchant).</remarks>
     public static ISet<string> SupportedKeywords { get; } =
-        new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Jump-start", "Jump", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Disguise", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Beam me up", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Casualty", "Devoid", "Echo", "Cumulative upkeep", "Gravestorm", "Bestow", "Station", "Web-slinging", "Sunburst", "Modular", "Saddle", "Cipher" }).Concat(ScriptedKeywords),
+        new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Jump-start", "Jump", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Disguise", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Beam me up", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Epic", "Offering", "Casualty", "Devoid", "Echo", "Cumulative upkeep", "Gravestorm", "Bestow", "Station", "Web-slinging", "Sunburst", "Modular", "Saddle", "Cipher", "Reinforce", "Scavenge", "Outlast", "Bushido", "Fading", "Annihilator", "Soulshift", "Recover", "Buyback" }).Concat(ScriptedKeywords),
             StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Why <see cref="Create"/> finds the card unsupported (for tools): each failed requirement, by face.</summary>
@@ -107,7 +107,7 @@ public static partial class CardFactory
     /// that is its first face (an adventurer, a preparation card, a double-faced card), else the card's own.
     /// </summary>
     public static string NameOf(CardRecord record) =>
-        record.Layout is "adventure" or "prepare" or "transform" or "modal_dfc" && record.Faces.Count == 2 ? record.Faces[0].Name : record.Name;
+        record.Layout is "adventure" or "prepare" or "transform" or "modal_dfc" or "flip" && record.Faces.Count == 2 ? record.Faces[0].Name : record.Name;
 
     /// <summary>The mana cost <see cref="Create"/> gives the definition of a card of a single face.</summary>
     internal static ManaCost CostOf(CardRecord record)
@@ -123,6 +123,7 @@ public static partial class CardFactory
         if (record.Layout == "prepare" && record.Faces.Count == 2) return CreatePreparationCard(record, script);
         if (record.Layout == "split" && record.Faces.Count == 2) return CreateSplit(record, script);
         if (record.Layout == "transform" && record.Faces.Count == 2) return CreateTransforming(record, script);
+        if (record.Layout == "flip" && record.Faces.Count == 2) return CreateFlipCard(record, script);
         if (record.Layout == "modal_dfc" && record.Faces.Count == 2)
         {
             var (modal, modalSupport) = CreateTransforming(record, script);
@@ -165,9 +166,12 @@ public static partial class CardFactory
             EntersTapped = entersTapped || (script?.EntersTapped ?? false),
             EntersWithCounters = script?.EntersWithCounters ?? 0,
             Kicker = derived.Kicker,
+            Kicker2 = derived.Kicker2,
             Flashback = derived.Flashback,
             Foretell = ForetellCost(record.OracleText),
             Mayhem = KeywordLineCost(record.OracleText, MayhemLine()),
+            Buyback = KeywordLineCost(record.OracleText, BuybackLine()),
+            Fading = KeywordLineNumber(record.OracleText, FadingLine()) ?? 0,
             // A land's mayhem (no cost): it can be played from the graveyard the turn it was discarded.
             LandMayhem = record.TypeLine.Contains("Land") && ReminderText().Replace(record.OracleText, "").Split('\n').Any(l => l.Trim() == "Mayhem"),
             OptionalAdditionalCost = KeywordInstances(record.OracleText, "Bargain") > 0 ? BargainCost
@@ -189,6 +193,7 @@ public static partial class CardFactory
             Devoid = record.Keywords.Contains("Devoid", StringComparer.OrdinalIgnoreCase),
             Gravestorm = KeywordInstances(record.OracleText, "Gravestorm"),
             Paradigm = record.Keywords.Contains("Paradigm", StringComparer.OrdinalIgnoreCase),
+            Epic = record.Keywords.Contains("Epic", StringComparer.OrdinalIgnoreCase),
             Cipher = record.Keywords.Contains("Cipher", StringComparer.OrdinalIgnoreCase),
             Evoke = KeywordLineCost(record.OracleText, EvokeLine()) ?? (EvokeExileColor(record.OracleText) is not null ? ManaCost.Zero : null),
             EvokeExtra = EvokeExileColor(record.OracleText) is { } evokeColor
@@ -199,6 +204,7 @@ public static partial class CardFactory
             EscapesWithCounters = KeywordLineNumber(record.OracleText.Replace(record.Name, "~"), EscapesWithLine()) ?? 0,
             Toxic = KeywordLineNumber(record.OracleText, ToxicLine()) ?? 0,
             Vanishing = KeywordLineNumber(record.OracleText, VanishingLine()) ?? 0,
+            VanishingWithoutNumber = KeywordInstances(record.OracleText, "Vanishing") > 0,
             Modular = KeywordLineNumber(record.OracleText, ModularLine()) ?? 0,
             Cascade = KeywordInstances(record.OracleText, "Cascade"),
             Sunburst = KeywordInstances(record.OracleText, "Sunburst"),
@@ -222,7 +228,10 @@ public static partial class CardFactory
                          & record.Keywords.Aggregate(true, (ok, k) => Note(SupportedKeywords.Contains(k) || IsCycling(k) || IsLabel(record.OracleText.Replace(record.Name, "~"), k, record.Keywords, record.Name), record, $"keyword {k}") && ok)
                          & Note(script is not null || RulesTextIsCovered(record), record, "needs a script")
                          & Note(!MissesItsOwnProtection(record.OracleText, definition), record, "protection missing from the script")
-                         & Note(!MissesItsRenown(record, definition), record, "renown missing from the script");
+                         & Note(!MissesItsRenown(record, definition), record, "renown missing from the script")
+                         & Note(!record.Keywords.Contains("Offering", StringComparer.OrdinalIgnoreCase) || definition.Offering is not null, record, "offering missing from the script")
+                         & Note(!MissesItsAffinity(record, definition), record, "affinity missing from the script")
+                         & Note(!MissesItsBuyback(record, definition), record, "buyback cost missing from the script (\"buybackCost\")");
         return (definition, supported ? CardSupport.Full : CardSupport.Unsupported);
     }
 
@@ -302,6 +311,25 @@ public static partial class CardFactory
     }
 
     /// <summary>
+    /// A flip card (rule 710): the card is its top half, with its bottom half beside it for when it's flipped. The script describes the
+    /// top half as usual and the bottom half under <c>"back": { … }</c>. The bottom half has the card's mana cost and colors (710.1a).
+    /// </summary>
+    private static (CardDefinition Definition, CardSupport Support) CreateFlipCard(CardRecord record, Scripts.CardScript? script)
+    {
+        CardRecord HalfRecord(CardFaceRecord face) => record with
+        {
+            Layout = "normal", Name = face.Name, ManaCost = record.Faces[0].ManaCost, TypeLine = face.TypeLine, OracleText = face.OracleText,
+            Power = face.Power, Toughness = face.Toughness, Loyalty = face.Loyalty, Faces = Array.Empty<CardFaceRecord>(),
+            Keywords = record.Keywords.Where(k => face.OracleText.Contains(k, StringComparison.OrdinalIgnoreCase)).ToList(),
+        };
+        var (top, topSupport) = Create(HalfRecord(record.Faces[0]), script);
+        var (bottom, bottomSupport) = Create(HalfRecord(record.Faces[1]), script?.Back);
+        var definition = top with { FlippedFace = bottom with { Colors = top.Colors, ImageKey = top.ImageKey } };
+        bool supported = topSupport == CardSupport.Full && bottomSupport == CardSupport.Full;
+        return (definition, supported ? CardSupport.Full : CardSupport.Unsupported);
+    }
+
+    /// <summary>
     /// A split card (rule 709): two halves, each castable on its own; everywhere but the stack the card has both halves'
     /// characteristics combined. An aftermath half (702.127) can be cast only from a graveyard, and is exiled afterwards.
     /// The script describes the halves under "split": [ { … }, { … } ].
@@ -363,8 +391,18 @@ public static partial class CardFactory
                  || definition.ProtectionFromSubtypes.Count > 0
                  || definition.ProtectionFromManaValueAtLeast is not null
                  || definition.Abilities.OfType<Engine.Abilities.StaticAbility>().Any(a =>
-                        a.Affects.Scope == Engine.Abilities.AffectedScope.Self && (a.ProtectionFromRingBearers || (a.Keywords ?? Array.Empty<Engine.Cards.Keyword>()).Any(IsProtection))));
+                        a.Affects.Scope == Engine.Abilities.AffectedScope.Self && (a.ProtectionFromRingBearers || a.ProtectionFromChosenPlayer || a.ProtectionFromSubtypes is not null || a.ProtectionFromTypes != 0 || (a.Keywords ?? Array.Empty<Engine.Cards.Keyword>()).Any(IsProtection))));
     }
+
+    /// <summary>"Buyback—Sacrifice a land" (a buyback cost that isn't mana) is the script's "buybackCost".</summary>
+    private static bool MissesItsBuyback(CardRecord record, CardDefinition definition) =>
+        ReminderText().Replace(record.OracleText, "").Split('\n').Any(l => l.Trim().StartsWith("Buyback—", StringComparison.Ordinal))
+        && definition.BuybackExtra is null;
+
+    /// <summary>Affinity (rule 702.41) is a cost reduction its script gives ("costReduction" per matching permanent).</summary>
+    private static bool MissesItsAffinity(CardRecord record, CardDefinition definition) =>
+        ReminderText().Replace(record.OracleText, "").Split('\n').Any(l => l.Trim().StartsWith("Affinity for ", StringComparison.Ordinal))
+        && definition.SelfCostReduction is null;
 
     /// <summary>
     /// Renown is a keyword its script implements (a trigger that makes it renowned): a card with Renown whose script has no such
@@ -389,9 +427,12 @@ public static partial class CardFactory
             if (line == "Bargain" || MayhemLine().IsMatch(line) || (line == "Mayhem" && record.TypeLine.Contains("Land")) || TeamworkLine().IsMatch(line) || UnearthLine().IsMatch(line) || ForetellLine().IsMatch(line) || PlotLine().IsMatch(line) || MorphLine().IsMatch(line) || MegamorphLine().IsMatch(line) || DisguiseLine().IsMatch(line) || ImpendingLine().IsMatch(line) || OffspringLine().IsMatch(line)) continue;
             if (EvokeLine().IsMatch(line) || EvokeExileLine().IsMatch(line) || EncoreLine().IsMatch(line) || MobilizeLine().IsMatch(line) || HarmonizeLine().IsMatch(line) || BeamMeUpLine().IsMatch(line)) continue;
             if (FabricateLine().IsMatch(line) || EternalizeLine().IsMatch(line) || EmbalmLine().IsMatch(line) || SuspendLine().IsMatch(line) || DredgeLine().IsMatch(line) || line == "Demonstrate") continue;
-            if (CasualtyLine().IsMatch(line) || EchoLine().IsMatch(line) || CumulativeUpkeepLine().IsMatch(line) || BestowLine().IsMatch(line) || SaddleLine().IsMatch(line)) continue;
-            if (EscapeLine().IsMatch(line) || EscapesWithLine().IsMatch(line.Replace(record.Name, "~")) || ToxicLine().IsMatch(line) || VanishingLine().IsMatch(line) || ModularLine().IsMatch(line)) continue;
+            if (CasualtyLine().IsMatch(line) || EchoLine().IsMatch(line) || line == "Echo—Discard a card" || CumulativeUpkeepLine().IsMatch(line) || BestowLine().IsMatch(line) || SaddleLine().IsMatch(line)) continue;
+            if (EscapeLine().IsMatch(line) || EscapesWithLine().IsMatch(line.Replace(record.Name, "~")) || ToxicLine().IsMatch(line) || VanishingLine().IsMatch(line) || line == "Vanishing" || ModularLine().IsMatch(line)) continue;
             if (CommanderPairingLine().IsMatch(line)) continue;
+            if (FadingLine().IsMatch(line) || AnnihilatorLine().IsMatch(line) || SoulshiftLine().IsMatch(line) || RecoverLine().IsMatch(line) || BuybackLine().IsMatch(line)) continue;
+            if (line.StartsWith("Buyback—", StringComparison.Ordinal)) continue; // the script's "buybackCost" (MissesItsBuyback)
+            if (ReinforceLine().IsMatch(line) || ScavengeLine().IsMatch(line) || OutlastLine().IsMatch(line) || BushidoLine().IsMatch(line)) continue;
             // A keyword line: "Flying" or "Flying, trample".
             if (line.Split(',').Select(k => k.Trim()).All(k => record.Keywords.Contains(k, StringComparer.OrdinalIgnoreCase) || WardLine().IsMatch(k))) continue;
             return false;
@@ -521,6 +562,7 @@ public static partial class CardFactory
                 });
             if (CyclingAbility(line) is { } cycling) abilities.Add(cycling);
             if (UnearthAbility(line) is { } unearth) abilities.Add(unearth);
+            abilities.AddRange(CounterKeywordAbilities(line));
             if (EncoreAbility(line) is { } encore) abilities.Add(encore);
             if (MobilizeTrigger(line) is { } mobilize) abilities.Add(mobilize);
             if (CumulativeUpkeepLine().Match(line) is { Success: true } cumulative)
@@ -540,6 +582,22 @@ public static partial class CardFactory
                         },
                     },
                     Text = $"Cumulative upkeep {cumulative.Groups["cost"].Value} (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.)",
+                });
+            // "Echo—Discard a card" (rule 702.30a with a non-mana echo cost).
+            if (line == "Echo—Discard a card")
+                abilities.Add(new Engine.Abilities.TriggeredAbility
+                {
+                    Trigger = Engine.Abilities.TriggerEvent.YourUpkeep,
+                    Condition = new Engine.Abilities.EchoDue(),
+                    Effects = new Engine.Abilities.Effect[]
+                    {
+                        new Engine.Abilities.MayPay("Pay echo (discard a card)? (Otherwise sacrifice this permanent.)", ManaCost.Zero, new Engine.Abilities.ExtraCost(Discard: 1),
+                            Array.Empty<Engine.Abilities.Effect>())
+                        {
+                            Else = new Engine.Abilities.Effect[] { new Engine.Abilities.SacrificeIt(Engine.Abilities.Subject.Self) },
+                        },
+                    },
+                    Text = "Echo—Discard a card. (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)",
                 });
             if (EchoLine().Match(line) is { Success: true } echo)
                 abilities.Add(new Engine.Abilities.TriggeredAbility
@@ -566,7 +624,7 @@ public static partial class CardFactory
                     { "abilities": [ { "trigger": "dies",
                       "targets": [ { "kind": "creature", "filter": { "types": ["artifact"] }, "text": "target artifact creature" } ],
                       "effects": [ { "may": "Put a +1/+1 counter on target artifact creature for each +1/+1 counter on this?",
-                                     "effects": [ { "counters": { "counters": "+1/+1" }, "what": "target" } ] } ],
+                                     "effects": [ { "counters": { "counters": "+1/+1" }, "what": "target", "modular": true } ] } ],
                       "text": "When this dies, you may put a +1/+1 counter on target artifact creature for each +1/+1 counter on this." } ] }
                     """).Abilities[0] with { Text = $"{line} (This enters with {ModularLine().Match(line).Groups["n"].Value} +1/+1 counter{(ModularLine().Match(line).Groups["n"].Value == "1" ? "" : "s")} on it. When it dies, you may put its +1/+1 counters on target artifact creature.)" });
             if (FabricateLine().Match(line) is { Success: true } fabricate)
@@ -644,7 +702,8 @@ public static partial class CardFactory
         string Uses(string line)
         {
             // The label itself may start with the short name ("Lizard Formula — When Lizard … enters"): it stays as it is.
-            if (shortName.Length > 0) line = Regex.Replace(line.Replace(keyword, "\u0001"), $@"(?<![\w']){Regex.Escape(shortName)}(?![\w'])(?! — )", "~").Replace("\u0001", keyword);
+            // A label that is the short name itself ("Mira — Draw a card." on Mira, the Fractured) is kept by the " — " lookahead alone.
+            if (shortName.Length > 0) line = Regex.Replace(keyword == shortName ? line : line.Replace(keyword, "\u0001"), $@"(?<![\w']){Regex.Escape(shortName)}(?![\w'])(?! — )", "~").Replace("\u0001", keyword);
             foreach (var k in longer) line = line.Replace(k, "");
             return line;
         }
@@ -688,10 +747,12 @@ public static partial class CardFactory
         {
             var filter = type.Equals("basic land", StringComparison.OrdinalIgnoreCase)
                 ? new Engine.Abilities.ObjectFilter(CardType.Land, Supertype: Supertype.Basic, Controller: Engine.Abilities.ControllerFilter.Any)
+                : type.Equals("artifact land", StringComparison.OrdinalIgnoreCase)
+                ? new Engine.Abilities.ObjectFilter(CardType.Land, Controller: Engine.Abilities.ControllerFilter.Any) { AllTypes = CardType.Land | CardType.Artifact }
                 : new Engine.Abilities.ObjectFilter(Subtype: char.ToUpperInvariant(type[0]) + type[1..], Controller: Engine.Abilities.ControllerFilter.Any);
             effect = new Engine.Abilities.SearchLibrary(filter, 1, Engine.State.Zone.Hand) { Reveal = true };
         }
-        return new Engine.Abilities.ActivatedAbility { Cost = cost, Effects = new[] { effect }, Text = line };
+        return new Engine.Abilities.ActivatedAbility { Cost = cost, Effects = new[] { effect }, Text = line, IsCycling = true };
     }
 
     /// <summary>"Foretell [cost]": the cost of casting the card from exile on a later turn after foretelling it.</summary>
@@ -864,6 +925,159 @@ public static partial class CardFactory
         };
     }
 
+    /// <summary>
+    /// Reinforce, scavenge, outlast and bushido, from their keyword lines:
+    /// "Reinforce N—[cost]" (rule 702.77a): "[Cost], Discard this card: Put N +1/+1 counters on target creature", activated from the hand;
+    /// "Scavenge [cost]" (rule 702.97a): "[Cost], Exile this card from your graveyard: Put a number of +1/+1 counters equal to this card's
+    /// power on target creature. Activate only as a sorcery";
+    /// "Outlast [cost]" (rule 702.107a): "[Cost], {T}: Put a +1/+1 counter on this creature. Activate only as a sorcery";
+    /// "Bushido N" (rule 702.45a): "Whenever this creature blocks or becomes blocked, it gets +N/+N until end of turn".
+    /// </summary>
+    private static IEnumerable<Engine.Abilities.AbilityDefinition> CounterKeywordAbilities(string line)
+    {
+        if (ReinforceLine().Match(line) is { Success: true } reinforce)
+        {
+            var n = reinforce.Groups["n"].Value;
+            var cost = reinforce.Groups["cost"].Value;
+            yield return new Engine.Abilities.ActivatedAbility
+            {
+                Cost = new Engine.Abilities.AbilityCost(ManaCost.Parse(cost)) { FromHand = true },
+                Targets = new[] { new Engine.Abilities.TargetSpec(Engine.Abilities.TargetKind.Creature, Engine.Abilities.ControllerFilter.Any) },
+                Effects = new Engine.Abilities.Effect[]
+                {
+                    new Engine.Abilities.AddCounters(n == "X" ? new Engine.Abilities.Quantity(0, Engine.Abilities.QuantityKind.X) : int.Parse(n), Engine.Abilities.Subject.TargetAt(0)),
+                },
+                Text = $"{line} ({cost}, Discard this card: Put {(n == "1" ? "a" : n)} +1/+1 counter{(n == "1" ? "" : "s")} on target creature.)",
+            };
+        }
+        if (ScavengeLine().Match(line) is { Success: true } scavenge)
+            yield return new Engine.Abilities.ActivatedAbility
+            {
+                Cost = new Engine.Abilities.AbilityCost(ManaCost.Parse(scavenge.Groups["cost"].Value), false, true) { FromGraveyard = true },
+                SorcerySpeed = true,
+                Targets = new[] { new Engine.Abilities.TargetSpec(Engine.Abilities.TargetKind.Creature, Engine.Abilities.ControllerFilter.Any) },
+                Effects = new Engine.Abilities.Effect[]
+                {
+                    new Engine.Abilities.AddCounters(new Engine.Abilities.Quantity(0, Engine.Abilities.QuantityKind.SourceCardPower), Engine.Abilities.Subject.TargetAt(0)),
+                },
+                Text = $"{line} ({scavenge.Groups["cost"].Value}, Exile this card from your graveyard: Put a number of +1/+1 counters equal to this card's power on target creature. Scavenge only as a sorcery.)",
+            };
+        if (OutlastLine().Match(line) is { Success: true } outlast)
+            yield return new Engine.Abilities.ActivatedAbility
+            {
+                Cost = new Engine.Abilities.AbilityCost(ManaCost.Parse(outlast.Groups["cost"].Value), Tap: true),
+                SorcerySpeed = true,
+                Effects = new Engine.Abilities.Effect[] { new Engine.Abilities.AddCounters(1, Engine.Abilities.Subject.Self) },
+                Text = $"{line} ({outlast.Groups["cost"].Value}, {{T}}: Put a +1/+1 counter on this creature. Outlast only as a sorcery.)",
+            };
+        // Fading N (rule 702.32a): "This permanent enters with N fade counters on it" and "At the beginning of your upkeep, remove a fade
+        // counter from this permanent. If you can't, sacrifice the permanent."
+        if (FadingLine().IsMatch(line))
+            yield return new Engine.Abilities.TriggeredAbility
+            {
+                Trigger = Engine.Abilities.TriggerEvent.YourUpkeep,
+                Effects = new Engine.Abilities.Effect[]
+                {
+                    new Engine.Abilities.IfThen(new Engine.Abilities.SourceHasCounters(1, Engine.Abilities.CounterKind.Fade),
+                        new Engine.Abilities.Effect[] { new Engine.Abilities.RemoveCounters(1, Engine.Abilities.Subject.Self, Engine.Abilities.CounterKind.Fade) },
+                        new Engine.Abilities.Effect[] { new Engine.Abilities.SacrificeIt(Engine.Abilities.Subject.Self) }),
+                },
+                Text = $"{line} (This permanent enters with {line[7..]} fade counters on it. At the beginning of your upkeep, remove a fade counter from it. If you can't, sacrifice it.)",
+            };
+        // Annihilator N (rule 702.86a): "Whenever this creature attacks, defending player sacrifices N permanents."
+        if (AnnihilatorLine().Match(line) is { Success: true } annihilator)
+        {
+            int n = int.Parse(annihilator.Groups["n"].Value);
+            yield return new Engine.Abilities.TriggeredAbility
+            {
+                Trigger = Engine.Abilities.TriggerEvent.Attacks,
+                Effects = new Engine.Abilities.Effect[]
+                {
+                    new Engine.Abilities.Sacrifice(n, new Engine.Abilities.ObjectFilter(CardType.Land | CardType.Creature | CardType.Artifact | CardType.Enchantment | CardType.Planeswalker | CardType.Battle,
+                        Controller: Engine.Abilities.ControllerFilter.Any), new Engine.Abilities.Subject(Engine.Abilities.SubjectKind.DefendingPlayer)),
+                },
+                Text = $"{line} (Whenever this creature attacks, defending player sacrifices {n} permanent{(n == 1 ? "" : "s")}.)",
+            };
+        }
+        // Soulshift N (rule 702.46a): "When this permanent is put into a graveyard from the battlefield, you may return target Spirit card
+        // with mana value N or less from your graveyard to your hand."
+        if (SoulshiftLine().Match(line) is { Success: true } soulshift)
+        {
+            int n = int.Parse(soulshift.Groups["n"].Value);
+            yield return new Engine.Abilities.TriggeredAbility
+            {
+                Trigger = Engine.Abilities.TriggerEvent.Dies,
+                Targets = new[] { new Engine.Abilities.TargetSpec(Engine.Abilities.TargetKind.GraveyardCard, Engine.Abilities.ControllerFilter.You,
+                    new Engine.Abilities.ObjectFilter(Subtype: "Spirit", MaxManaValue: n)) },
+                Effects = new Engine.Abilities.Effect[]
+                {
+                    new Engine.Abilities.MayDo("Return the Spirit card to your hand?", new Engine.Abilities.Effect[] { new Engine.Abilities.ReturnToHand(Engine.Abilities.Subject.TargetAt(0)) }),
+                },
+                Text = $"{line} (When this creature dies, you may return target Spirit card with mana value {n} or less from your graveyard to your hand.)",
+            };
+        }
+        // Recover [cost] (rule 702.59a): "When a creature is put into your graveyard from the battlefield, you may pay [cost]. If you do,
+        // return this card from your graveyard to your hand. Otherwise, exile this card." It works only from the graveyard.
+        if (RecoverLine().Match(line) is { Success: true } recover)
+        {
+            var cost = recover.Groups["cost"].Value;
+            yield return new Engine.Abilities.TriggeredAbility
+            {
+                Trigger = Engine.Abilities.TriggerEvent.CreatureDies,
+                Filter = new Engine.Abilities.ObjectFilter(CardType.Creature, Controller: Engine.Abilities.ControllerFilter.Any, OwnedByYou: true),
+                FromGraveyard = true,
+                Effects = new Engine.Abilities.Effect[]
+                {
+                    new Engine.Abilities.MayPay($"Recover: pay {cost} to return this card to your hand? (Otherwise it's exiled.)", ManaCost.Parse(cost), null,
+                        new Engine.Abilities.Effect[] { new Engine.Abilities.ReturnToHand(Engine.Abilities.Subject.Self) })
+                    {
+                        Else = new Engine.Abilities.Effect[] { new Engine.Abilities.ExileIt(Engine.Abilities.Subject.Self) },
+                    },
+                },
+                Text = $"{line} (When a creature is put into your graveyard from the battlefield, you may pay {cost}. If you do, return this card from your graveyard to your hand. Otherwise, exile this card.)",
+            };
+        }
+        if (BushidoLine().Match(line) is { Success: true } bushido)
+        {
+            int n = int.Parse(bushido.Groups["n"].Value);
+            var text = $"{line} (Whenever this creature blocks or becomes blocked, it gets +{n}/+{n} until end of turn.)";
+            foreach (var trigger in new[] { Engine.Abilities.TriggerEvent.Blocks, Engine.Abilities.TriggerEvent.BecomesBlocked })
+                yield return new Engine.Abilities.TriggeredAbility
+                {
+                    Trigger = trigger,
+                    Effects = new Engine.Abilities.Effect[] { new Engine.Abilities.PumpUntilEndOfTurn(n, n, Engine.Abilities.Subject.Self) },
+                    Text = text,
+                };
+        }
+    }
+
+    [GeneratedRegex(@"^Reinforce (?<n>X|[0-9]+)—(?<cost>(\{[0-9WUBRGCX/]+\})+)$")]
+    private static partial Regex ReinforceLine();
+
+    [GeneratedRegex(@"^Scavenge (?<cost>(\{[0-9WUBRGCX/]+\})+)$")]
+    private static partial Regex ScavengeLine();
+
+    [GeneratedRegex(@"^Outlast (?<cost>(\{[0-9WUBRGCX/]+\})+)$")]
+    private static partial Regex OutlastLine();
+
+    [GeneratedRegex(@"^Fading (?<n>[0-9]+)$")]
+    private static partial Regex FadingLine();
+
+    [GeneratedRegex(@"^Annihilator (?<n>[0-9]+)$")]
+    private static partial Regex AnnihilatorLine();
+
+    [GeneratedRegex(@"^Soulshift (?<n>[0-9]+)$")]
+    private static partial Regex SoulshiftLine();
+
+    [GeneratedRegex(@"^Recover (?<cost>(\{[0-9WUBRGCX/]+\})+)$")]
+    private static partial Regex RecoverLine();
+
+    [GeneratedRegex(@"^Buyback (?<cost>(\{[0-9WUBRGCX/]+\})+)$")]
+    private static partial Regex BuybackLine();
+
+    [GeneratedRegex(@"^Bushido (?<n>[0-9]+)$")]
+    private static partial Regex BushidoLine();
+
     private static Engine.Abilities.ActivatedAbility? UnearthAbility(string line)
     {
         var m = UnearthLine().Match(line);
@@ -912,15 +1126,19 @@ public static partial class CardFactory
     private static partial Regex CyclingLine();
 
     /// <summary>"Kicker {2}", "Flashback {1}{R}", "Ward {2}" / "Ward—Pay 2 life" / "Ward—{3}, Pay 3 life", "This spell can't be countered".</summary>
-    private static (ManaCost? Kicker, ManaCost? Flashback, ManaCost? WardMana, int WardLife, bool CantBeCountered) DeriveCosts(string oracleText)
+    private static (ManaCost? Kicker, ManaCost? Kicker2, ManaCost? Flashback, ManaCost? WardMana, int WardLife, bool CantBeCountered) DeriveCosts(string oracleText)
     {
-        ManaCost? kicker = null, flashback = null, ward = null;
+        ManaCost? kicker = null, kicker2 = null, flashback = null, ward = null;
         int wardLife = 0;
         bool uncounterable = false;
         foreach (var rawLine in ReminderText().Replace(oracleText, "").Split('\n'))
         {
             var line = rawLine.Trim().TrimEnd('.');
-            if (KickerLine().Match(line) is { Success: true } k) kicker = ManaCost.Parse(k.Groups[1].Value);
+            if (KickerLine().Match(line) is { Success: true } k)
+            {
+                kicker = ManaCost.Parse(k.Groups[1].Value);
+                if (k.Groups["second"].Success) kicker2 = ManaCost.Parse(k.Groups["second"].Value); // "Kicker {W} and/or {2}{B}" (rule 702.33c)
+            }
             if (FlashbackLine().Match(line) is { Success: true } f) flashback = ManaCost.Parse(f.Groups[1].Value);
             // Ward can share a line with other keywords ("Trample, ward {4}").
             foreach (var part in line.Split(", "))
@@ -932,7 +1150,7 @@ public static partial class CardFactory
             }
             if (line == "This spell can't be countered") uncounterable = true;
         }
-        return (kicker, flashback, ward, wardLife, uncounterable);
+        return (kicker, kicker2, flashback, ward, wardLife, uncounterable);
     }
 
     /// <summary>Mana from "{T}: Add {G}", "{T}: Add {R} or {G}" and "{T}: Add one mana of any color" lines.</summary>
@@ -997,7 +1215,7 @@ public static partial class CardFactory
     [GeneratedRegex(@"^Enchant (creature|land|artifact|enchantment|permanent|player|opponent)( you control)?$")]
     private static partial Regex EnchantLine();
 
-    [GeneratedRegex(@"^Kicker ((\{[0-9WUBRGCX]+\})+)(\. X can't be 0)?$")]
+    [GeneratedRegex(@"^Kicker ((\{[0-9WUBRGCX]+\})+)( and/or (?<second>(\{[0-9WUBRGCX]+\})+))?(\. X can't be 0)?$")]
     private static partial Regex KickerLine();
 
     [GeneratedRegex(@"^Foretell ((\{[0-9WUBRGC]+\})+)$")]

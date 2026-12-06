@@ -38,6 +38,13 @@ public sealed partial class Game
                     SourceVersion = ExpectedSourceVersion(ctx), SourceTransforms = ctx.Source.TransformCount,
                 }, State.TurnNumber));
                 break;
+            case AtEndOfCombatDelayed { About: { } endOfCombatAbout } aboutEndOfCombat:
+                foreach (var card in CardsFor(endOfCombatAbout, ctx).Where(c => c.Zone == Zone.Battlefield).ToList()) // a creature that left is a new object (rule 400.7)
+                    State.AtEndOfCombat.Add(new DelayedTrigger(ctx.Source.Id, aboutEndOfCombat.Ability, ctx.Controller, 0)
+                    {
+                        SourceVersion = ExpectedSourceVersion(ctx), SourceTransforms = ctx.Source.TransformCount, AboutCard = (card.Id, card.Version),
+                    });
+                break;
             case AtEndOfCombatDelayed endOfCombat:
                 State.AtEndOfCombat.Add(new DelayedTrigger(ctx.Source.Id, endOfCombat.Ability, ctx.Controller, 0)
                 {
@@ -199,6 +206,12 @@ public sealed partial class Game
             if (aimed.Zone == Zone.Exile) ctx.Results.Exiled.Add(aimed.Id);
             searched = new[] { controller };
         }
+        else if (ne.FromTargetSpell)
+        {
+            if (ctx.ChosenAt(0)?.Card is not { } spellCard) return;
+            name = State.GetCard(spellCard).Name;
+            searched = new[] { ControllerOrLastKnown(State.GetCard(spellCard), ctx.ChosenVersionAt(0)) };
+        }
         else if (ne.FromTargetGraveyardCard)
         {
             var chosen = CardsFor(ne.Whose, ctx).FirstOrDefault(c => c.Zone == Zone.Graveyard);
@@ -240,9 +253,8 @@ public sealed partial class Game
             // Searching a hand and a library: the searcher sees them (rule 701.19); a graveyard is public anyway.
             if (player.Hand.Count > 0) Emit(new HandLookedAt(who, p, player.Hand.ToList()));
             Look(who, player.Hand);
-            Look(who, player.Library);
-            if (p == who) SearchedOwnLibrary(p);
-            var namesakes = player.Graveyard.Concat(player.Hand).Concat(player.Library).Where(id => HasName(State.GetCard(id), name)).ToList();
+            bool canSearch = await BeginSearchAsync(who, player, ctx.Source.Id);
+            var namesakes = player.Graveyard.Concat(player.Hand).Concat(canSearch ? player.Library : new List<CardId>()).Where(id => HasName(State.GetCard(id), name)).ToList();
             if (namesakes.Count > 0)
             {
                 // "Any number": the searcher may leave some (rule 701.19b).
@@ -305,6 +317,14 @@ public sealed partial class Game
             .Where(p => p.Definition.OpponentsCantCastChosenName && p.ChosenName is not null && !p.LosesAbilities && !p.LosesTextAbilities
                         && State.OpponentsOf(p.Controller).Contains(caster))
             .Select(p => p.ChosenName!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // "Your opponents can't cast spells with the same name as the exiled card."
+        foreach (var p in State.Battlefield.Select(State.GetCard).Where(p => p.Definition.OpponentsCantCastExiledName && !p.LosesAbilities && !p.LosesTextAbilities
+                                                                              && State.OpponentsOf(p.Controller).Contains(caster)).ToList())
+            foreach (var exiled in State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith == (p.Id, p.Version)))
+            {
+                banned.Add(exiled.Name);
+                if (exiled.PrintedDefinition.SplitHalves is { } parts) foreach (var part in parts) banned.Add(part.Name);
+            }
         if (banned.Count == 0) return false;
         // A split card not yet cast as a half can still be cast as a half whose name isn't banned.
         if (card.CastHalf is null && !card.AsAdventure && card.PrintedDefinition.SplitHalves is { } halves)

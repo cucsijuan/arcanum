@@ -58,7 +58,11 @@ public sealed record RevealTopCastFree(Subject Whose, int Count, ObjectFilter Fi
 public sealed record AtNextCombatThisTurn(Subject? About, TriggeredAbility Ability) : OriginsEffect;
 
 /// <summary>"At end of combat, [effects]": a delayed ability (rule 603.7) that triggers at the beginning of the next end of combat step.</summary>
-public sealed record AtEndOfCombatDelayed(TriggeredAbility Ability) : OriginsEffect;
+public sealed record AtEndOfCombatDelayed(TriggeredAbility Ability) : OriginsEffect
+{
+    /// <summary>"It phases out at end of combat": the permanents this names as it resolves ("triggered" in its effects), one delayed ability each.</summary>
+    public Subject? About { get; init; }
+}
 
 /// <summary>
 /// "Choose a [filter] card name. Search target opponent's graveyard, hand, and library for any number of cards with that name and
@@ -83,6 +87,12 @@ public sealed record NameThenExileFromAllZones(Subject Whose, ObjectFilter NameF
     /// card and exile them. Then that player shuffles." The target itself is one of the cards found (no draw).
     /// </summary>
     public bool FromTargetGraveyardCard { get; init; }
+
+    /// <summary>
+    /// "Search the graveyard, hand, and library of that spell's controller for any number of cards with the same name as that spell":
+    /// the target spell (countered earlier by the same effect or not); nothing else is exiled first.
+    /// </summary>
+    public bool FromTargetSpell { get; init; }
 
     /// <summary>"Up to four cards with that name": the most that may be exiled (all of them when null).</summary>
     public int? MaxCount { get; init; }

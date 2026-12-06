@@ -68,7 +68,7 @@ public sealed partial class Game
         if (filter.Keyword is { } keyword && !HasKeyword(keyword)) return false;
         if (filter.WithoutKeyword is { } without && HasKeyword(without)) return false;
         if (filter.Tapped is { } tapped && (lk?.Tapped ?? obj.Tapped) != tapped) return false;
-        if (filter.FaceDown is { } faceDown && (lk?.TurnedFaceDown ?? obj.TurnedFaceDown) != faceDown) return false;
+        if (filter.FaceDown is { } faceDown && (lk?.TurnedFaceDown ?? (obj.TurnedFaceDown || obj.Zone == Zone.Exile && obj.FaceDown)) != faceDown) return false; // a card exiled face down counts too
         if (filter.TwoOrMoreCardTypes && System.Numerics.BitOperations.PopCount((uint)(obj.Types & ~CardType.Kindred)) + (obj.Is(CardType.Kindred) ? 1 : 0) < 2) return false;
         if (filter.ManaValueParityChosen && (source?.ChosenParity is not { } mvParity || (obj.ManaValue % 2 == 0 ? "even" : "odd") != mvParity)) return false;
         if (filter.PowerParityChosen && (source?.ChosenParity is not { } powerParity || (obj.Power % 2 == 0 ? "even" : "odd") != powerParity)) return false;
@@ -108,6 +108,11 @@ public sealed partial class Game
         if (filter.AttackingYourOpponent && (State.Combat?.FindAttack(obj.Id) is not { } onOpponent || onOpponent.Planeswalker is not null
                                              || onOpponent.Defender == sourceController || !State.OpponentsOf(sourceController).Contains(onOpponent.Defender))) return false;
         if (filter.FromGraveyard && !(obj.Zone == Zone.Stack ? obj.CastFromGraveyard : obj.EnteredFrom == Zone.Graveyard)) return false;
+        if (filter.SnowOrCouldProduceColorless && !(obj.Supertypes.HasFlag(Supertype.Snow)
+                || obj.ManaOptions.Any(o => o.Produces > 0 && o.Types.Contains(Mana.ManaType.Colorless)))) return false;
+        if (filter.ManaCostIs is { } manaCosts && (obj.Definition.NoManaCost || obj.Definition.Types.HasFlag(CardType.Land)
+                || !manaCosts.Contains(obj.Definition.ManaCost.ToString()))) return false;
+        if (filter.CouldProduceColorless && !obj.ManaOptions.Any(o => o.Produces > 0 && o.Types.Contains(Mana.ManaType.Colorless))) return false;
         if (filter.EnteredOrCastFromGraveyard && !(obj.EnteredFrom == Zone.Graveyard || obj.EnteredCastFromGraveyard)) return false;
         if (filter.CastWithMana && !(obj.WasCast && obj.ManaSpent > 0)) return false;
         if (filter.Modal && (obj.Zone == Zone.Stack ? ModeChoicesOf(obj) == 0 : obj.Definition.Spell?.Modes is null)) return false;
@@ -190,17 +195,27 @@ public sealed partial class Game
             && leftTogether.Select(State.GetCard).Any(c => c.Id != obj.Id && c.Zone != Zone.Battlefield && c.LastKnownInfo is { } before
                 && before.Controller == objController && before.Types.HasFlag(CardType.Creature) && before.Power > power)) return false;
         if (filter.ManaValueIsSourcePower && (source is null || ManaValueOf(obj) != source.Power)) return false;
+        if (filter.ManaValueIsSourceCounters is { } mvck && (source is null || ManaValueOf(obj) != source.CounterCount(mvck))) return false;
         if (filter.PowerGreaterThanEachOtherCreature
             && (!obj.IsCreature || State.Battlefield.Select(State.GetCard).Any(c => c.IsCreature && c.Id != obj.Id && c.Power >= power))) return false;
         // "With the greatest mana value among creatures [and planeswalkers] they control": among the permanents of the filter's types.
         if (filter.GreatestManaValueAmongItsController && (filter.Types == 0 ? CardType.Creature : filter.Types) is var among && (obj.Types & among) != 0
             && State.PermanentsControlledBy(objController).Where(c => (c.Types & among) != 0).Any(c => ManaValueOf(c) > ManaValueOf(obj))) return false;
         if (filter.DamagedThisTurn && !DamagedThisTurnBy(obj, lastKnown, (_, _) => true)) return false;
-        if (filter.BlockingSource && (source is null || State.Combat?.FindAttack(source.Id) is not { } blocked || !blocked.Blockers.Contains(obj.Id))) return false;
+        if (filter.BlockingSource && (source is null || State.Combat is not { } fight
+            || !(fight.FindAttack(source.Id) is { } blocked ? blocked.Blockers.Contains(obj.Id)
+                // The attacker left the battlefield (sacrificed to pay the cost): the creatures blocking it then, still blocking.
+                : source.Zone != Zone.Battlefield && fight.BlockersWhenLeft.TryGetValue(source.Id, out var former) && former.Contains((obj.Id, obj.Version))))) return false;
         if (filter.DealtCombatDamageToYou && (source is null || !obj.CombatDamagedPlayers.Contains(source.Controller))) return false;
         if (filter.MaxManaValueTriggerAmount && ManaValueOf(obj) > _triggeredAmount) return false;
+        if (filter.ManaValueGreaterThan is { } mvAbove && ManaValueOf(obj) <= Eval(mvAbove, new EffectContext(sourceController, source ?? obj, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))) return false;
+        if (filter.Played is { } played && obj.EnteredPlayed != played) return false;
+        if (filter.CreatedWithThis && (source is null || obj.CreatedBy != (source.Id, source.Version))) return false;
+        if (filter.WithLevelUp && !obj.Abilities.OfType<ActivatedAbility>().Any(a => a.Text?.StartsWith("Level up", StringComparison.Ordinal) == true)) return false;
         if (filter.MaxManaValueLifeLostThisTurn && ManaValueOf(obj) > State.GetPlayer(sourceController).LifeLostThisTurn) return false;
         if (filter.MaxManaValueLifeGainedThisTurn && ManaValueOf(obj) > State.GetPlayer(sourceController).LifeGainedThisTurn) return false;
+        if (filter.MaxManaValueCountYouControl is { } counted
+            && ManaValueOf(obj) > State.PermanentsControlledBy(sourceController).Count(c => Matches(counted, c, c.Controller, source, sourceController))) return false;
         if (filter.Suspected is { } suspected && (lk?.Suspected ?? obj.Suspected) != suspected) return false;
         if (filter.TurnedFaceUpThisTurn && obj.TurnedFaceUpOnTurn != State.TurnNumber) return false;
         if (filter.YouPutPlusOneCounterOnThisTurn && (obj.CounterPutTurn != State.TurnNumber || !obj.PlusOnePuttersThisTurn.Contains(sourceController))) return false;
@@ -223,8 +238,8 @@ public sealed partial class Game
         if (filter.SharesColorWithYourLegendaryCreature && !State.PermanentsControlledBy(sourceController)
                 .Where(c => c.IsCreature && (c.Supertypes & Supertype.Legendary) != 0).Any(c => c.Colors.Intersect(colors).Any())) return false;
         if (filter.NoSharedCreatureTypeWithYours && State.PermanentsControlledBy(sourceController).Where(c => c.IsCreature)
-                .Any(c => (lk?.Subtypes ?? obj.CurrentSubtypes).Any(t => c.HasSubtype(t) && IsCreatureType(t)) || (obj.Has(Keyword.Changeling) && c.CurrentSubtypes.Any(IsCreatureType))
-                          || (c.Has(Keyword.Changeling) && (lk?.Subtypes ?? obj.CurrentSubtypes).Any(IsCreatureType)))) return false;
+                .Any(c => (lk?.Subtypes ?? obj.CurrentSubtypes).Any(t => c.HasSubtype(t) && IsCreatureType(t)) || (obj.HasEveryCreatureType && c.CurrentSubtypes.Any(IsCreatureType))
+                          || (c.HasEveryCreatureType && (lk?.Subtypes ?? obj.CurrentSubtypes).Any(IsCreatureType)))) return false;
         if (filter.GreaterPowerThanSource && (source is null || power <= SourcePowerOrLastKnown(source))) return false;
         if (filter.GreaterToughnessThanSource && (source is null || toughness <= SourceToughnessOrLastKnown(source))) return false;
         if (filter.BlockedOrBlockedByLegendaryThisTurn && !State.BlocksThisTurn.Any(b =>
@@ -232,6 +247,7 @@ public sealed partial class Game
                 || (b.Attacker == obj.Id && b.AttackerVersion == obj.Version && WasLegendary(b.Blocker, b.BlockerVersion)))) return false;
         if (filter.Historic && (types & CardType.Artifact) == 0 && (supertypes & Supertype.Legendary) == 0 && !HasSubtype("Saga")) return false;
         if (filter.HasToxic && obj.Definition.Toxic <= 0) return false;
+        if (filter.HasModular && (obj.Definition.Modular <= 0 || !obj.HasTextAbilities)) return false;
         if (filter.FromBattlefieldThisTurn && obj.LeftBattlefieldTurn != State.TurnNumber) return false;
         if (filter.PaidWithTreasure && !obj.PaidWithTreasure) return false;
         if (filter.ChosenParity && (source?.ChosenParity is not { } parity || (ManaValueOf(obj) % 2 == 0 ? "even" : "odd") != parity)) return false;
@@ -264,6 +280,8 @@ public sealed partial class Game
         RecomputeContinuousEffectsOnce();
         // A control change in this pass can change whose speed counts for a "Max speed —" ability (rule 702.178a): once more with it.
         if (RefreshMaxSpeed()) RecomputeContinuousEffectsOnce();
+        // Soulbond (702.95e): a pair breaks for good when either stops being a creature, leaves, or changes control; then once more without it.
+        if (UnpairBroken()) RecomputeContinuousEffectsOnce();
     }
 
     private void RecomputeContinuousEffectsOnce()
@@ -274,11 +292,20 @@ public sealed partial class Game
             spell.GrantedTypes = spell.Definition.Types.IsPermanent() && HasRule(spell.Controller, ExtraRules.YourNonlandPermanentsAndPermanentSpellsAreEnchantments)
                 ? CardType.Enchantment : 0;
         // "All cards that aren't on the battlefield, spells, and permanents are the chosen color in addition to their other colors."
-        var everythingColors = State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities && c.Definition.EverythingIsChosenColor && c.ChosenColor is not null)
+        // "All cards that aren't on the battlefield, spells, and permanents are colorless": in timestamp order with those (layer 5, rule 613.7),
+        // so a color added before it is gone and one added after it stays (a permanent that just entered is the newest).
+        static long Stamp(Card c) => c.Timestamp == 0 ? long.MaxValue : c.Timestamp;
+        var everythingSources = State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities).ToList();
+        long? lastColorless = everythingSources.Where(c => c.Definition.EverythingIsColorless).Select(Stamp).Cast<long?>().Max();
+        var everythingColors = everythingSources.Where(c => c.Definition.EverythingIsChosenColor && c.ChosenColor is not null && (lastColorless is null || Stamp(c) > lastColorless))
             .Select(c => c.ChosenColor!).Distinct().ToList();
-        if (everythingColors.Count > 0 || _everythingColored)
-            foreach (var card in State.Cards.Values) card.AddedColors = everythingColors.Count > 0 ? everythingColors : null;
-        _everythingColored = everythingColors.Count > 0;
+        if (everythingColors.Count > 0 || lastColorless is not null || _everythingColored)
+            foreach (var card in State.Cards.Values)
+            {
+                card.AddedColors = everythingColors.Count > 0 ? everythingColors : null;
+                card.EverythingColorless = lastColorless is not null && card.Zone != Zone.Battlefield;
+            }
+        _everythingColored = everythingColors.Count > 0 || lastColorless is not null;
         // "Land cards you own that aren't on the battlefield are Deserts in addition to their other types."
         var desertOwners = State.Battlefield.Select(State.GetCard)
             .Where(c => c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.YourLandCardsOffBattlefieldAreDeserts) != 0).Select(c => c.Controller).ToHashSet();
@@ -334,6 +361,7 @@ public sealed partial class Game
             if (card.CounterCount(CounterKind.Shadow) > 0) card.GrantedSubtypes.Add("Wraith"); // "as long as it has a shadow counter, it's a Wraith"
             card.TypesOverride = null;
             card.EffectEveryCreatureType = false;
+            card.LostCreatureTypes = false;
             card.GrantedTypes = 0;
             card.SubtypesOverride = null;
             card.ColorsOverride = null;
@@ -406,7 +434,7 @@ public sealed partial class Game
         // makes every land a Swamp, means that "each land is a Swamp" doesn't exist. Lands losing their text this way generate no static abilities below.
         foreach (var (source, ability) in Statics(a => a.SetChosenLandType || a.SetLandType is not null))
             if (LandTypeSetBy(source, ability) is not null && !source.LosesTextAbilities)
-                foreach (var affected in AffectedBy(source, ability).Where(a => a.Is(CardType.Land)).ToList())
+                foreach (var affected in AffectedBy(source, ability).Where(a => a.Is(CardType.Land) || ((ability.SetTypes ?? 0) & CardType.Land) != 0).ToList())
                     affected.LosesTextAbilities = true;
 
         // Which abilities are granted decides which static abilities apply at all in the layers before the ability layer, so that
@@ -479,6 +507,7 @@ public sealed partial class Game
             card.NameOverride = t.Name;
             card.LosesTextAbilities = t.LandTypeSet;
             card.EffectEveryCreatureType = t.EveryCreatureType;
+            card.LostCreatureTypes = t.LostCreatureTypes;
             card.StaticLegendary = t.Legendary;
         }
         object? SaveTypes(Card card) => typeStates.TryGetValue(card.Id, out var t) ? t.Clone() : null;
@@ -497,6 +526,7 @@ public sealed partial class Game
             card.NameOverride = null;
             card.LosesTextAbilities = false;
             card.EffectEveryCreatureType = false;
+            card.LostCreatureTypes = false;
             card.StaticLegendary = false;
         }
         static bool NamePart(StaticAbility a) => a.SetName is not null;
@@ -545,6 +575,13 @@ public sealed partial class Game
                 changes.Add(TypeEffect(candidate, Aspect.Types | (setsLandType ? Aspect.TextAbilities : Aspect.None), t =>
                 {
                     // "Enchanted land is the chosen type" / "Nonbasic lands are Mountains" (rule 305.7): its old land types go, its other subtypes stay.
+                    // "Enchanted permanent is a colorless Forest land": the new card types first, then the land type; subtypes of the types
+                    // it no longer has go (rule 205.3d).
+                    if (ability.SetTypes is { } types)
+                    {
+                        t.Types = types;
+                        t.Subtypes = t.Subtypes.Where(s => Card.SubtypeFits(s, types)).ToList();
+                    }
                     if (LandTypeSetBy(source, ability) is { } landType && (t.Types & CardType.Land) != 0)
                     {
                         t.Subtypes = t.Subtypes.Where(s => !Card.IsLandType(s)).Append(landType).ToList();
@@ -552,7 +589,6 @@ public sealed partial class Game
                     }
                     if (ability.EveryCreatureType) t.EveryCreatureType = true;
                     if (ability.AddLegendary) t.Legendary = true;
-                    if (ability.SetTypes is { } types) t.Types = types;
                     if (ability.SetSubtypes is { } subtypes) t.Subtypes = Card.ReplaceSubtypes(t.Subtypes, subtypes);
                     t.Types |= ability.AddTypes;
                     t.Types &= ~ability.RemoveTypes;
@@ -563,21 +599,22 @@ public sealed partial class Game
                         t.Subtypes = Card.ReplaceSubtypes(t.Subtypes, imprinted.Definition.Subtypes.Where(Card.IsCreatureType).Append("Shapeshifter").Distinct().ToList());
                 },
                 // It sets the land type of a land only: whether the object is one is part of what the effect does.
-                does: setsLandType ? targets => targets.Select(c => ((c.TypesOverride ?? c.Definition.Types) & CardType.Land) != 0 ? 1 : 0).ToArray() : null,
+                does: setsLandType ? targets => targets.Select(c => ((ability.SetTypes ?? c.TypesOverride ?? c.Definition.Types) & CardType.Land) != 0 ? 1 : 0).ToArray() : null,
                 reads: setsLandType ? Aspect.Types : Aspect.None));
             }
             for (int i = 0; i < effects.Count; i++)
             {
                 var effect = effects[i];
-                if (effect.AddTypes == 0 && effect.AddSubtypes is null && effect.SetSubtypes is null && effect.SetTypes is null && !effect.LosesLandTypes && !effect.AddsEveryCreatureType) continue;
+                if (effect.AddTypes == 0 && effect.AddSubtypes is null && effect.SetSubtypes is null && effect.SetTypes is null && !effect.LosesLandTypes && !effect.LosesCreatureTypes && !effect.AddsEveryCreatureType) continue;
                 changes.Add(LastingTypeEffect(i, Aspect.Types, t =>
                 {
                     if (effect.LosesLandTypes) t.Subtypes = t.Subtypes.Where(s => !Card.IsLandType(s)).ToList();
+                    if (effect.LosesCreatureTypes) { t.Subtypes = t.Subtypes.Where(s => !Card.IsCreatureType(s)).ToList(); t.EveryCreatureType = false; t.LostCreatureTypes = true; }
                     if (effect.SetTypes is { } types) t.Types = types;
                     if (effect.SetSubtypes is { } subtypes) { t.Subtypes = Card.ReplaceSubtypes(t.Subtypes, subtypes); t.EveryCreatureType = false; }
                     t.Types |= effect.AddTypes;
                     if (effect.AddSubtypes is { } add) t.Subtypes.AddRange(add);
-                    if (effect.AddsEveryCreatureType) t.EveryCreatureType = true;
+                    if (effect.AddsEveryCreatureType) { t.EveryCreatureType = true; t.LostCreatureTypes = false; }
                 }));
             }
             // Impending (702.176a): "as long as this permanent's impending cost was paid and it has a time counter on it, it's not a creature".
@@ -872,12 +909,18 @@ public sealed partial class Game
         foreach (var card in battlefield)
             card.ExtraBlack = card.Is(CardType.Land) && card.HasSubtype("Swamp")
                 ? battlefield.Count(c => c.Controller == card.Controller && c.HasTextAbilities && c.Definition.YourSwampsExtraBlack) : 0;
+        // "If a land is tapped for mana, it produces {B} instead of any other type and amount."
+        bool landsMakeBlack = battlefield.Any(c => c.HasTextAbilities && c.Definition.LandsTappedProduceBlackInstead);
+        foreach (var card in battlefield) card.ProducesBlackInstead = landsMakeBlack && card.Is(CardType.Land);
         int tappedWatchers = battlefield.Count(c => c.Tapped && c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.LandsTappedAddOneAndDamageWhileTapped) != 0);
         foreach (var card in battlefield)
             card.ExtraWhileWatchersTapped = (card.Is(CardType.Land) ? tappedWatchers : 0)
                 // "Whenever you tap an artifact token for mana, add one mana of any type that artifact token produced."
                 + (card.Definition.IsToken && card.Is(CardType.Artifact)
-                    ? battlefield.Count(c => c.Controller == card.Controller && c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.ArtifactTokensTappedAddOne) != 0) : 0);
+                    ? battlefield.Count(c => c.Controller == card.Controller && c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.ArtifactTokensTappedAddOne) != 0) : 0)
+                // "Whenever you tap a land / a nonland permanent for mana, add one mana of any type that permanent produced."
+                + battlefield.Count(c => c.Controller == card.Controller && c.HasTextAbilities
+                    && (card.Is(CardType.Land) ? c.Definition.ExtraManaFromLands : c.Definition.ExtraManaFromNonlandPermanents));
         foreach (var card in battlefield.Where(c => c.Definition.ExtraManaOptions.Count > 0))
         {
             card.InactiveManaOptions.Clear();
@@ -925,13 +968,16 @@ public sealed partial class Game
         public string? Name { get; set; } = name;
         public bool EveryCreatureType { get; set; }
 
+        /// <summary>An effect made it lose all creature types (after its changeling or every-creature-type rules, rule 613.3).</summary>
+        public bool LostCreatureTypes { get; set; }
+
         /// <summary>It's legendary in addition to its other supertypes.</summary>
         public bool Legendary { get; set; }
 
         /// <summary>Its land subtype was set (rule 305.7).</summary>
         public bool LandTypeSet { get; set; }
 
-        public TypeState Clone() => new(Types, Subtypes.ToList(), Colors, Name) { EveryCreatureType = EveryCreatureType, LandTypeSet = LandTypeSet, Legendary = Legendary };
+        public TypeState Clone() => new(Types, Subtypes.ToList(), Colors, Name) { EveryCreatureType = EveryCreatureType, LostCreatureTypes = LostCreatureTypes, LandTypeSet = LandTypeSet, Legendary = Legendary };
     }
 
     /// <summary>
@@ -966,6 +1012,7 @@ public sealed partial class Game
             card.ProtectedFromPlayers.Clear();
             card.ProtectionFromTypes = 0;
             card.GrantedProtectionFromSubtypes.Clear();
+            card.GrantedLandwalks.Clear();
             card.GrantedProtectionFromManaValueAtLeast = null;
             card.AuraColorProtections.Clear();
             card.StaticDamagePrevention = StaticDamagePrevention.None;
@@ -1049,7 +1096,7 @@ public sealed partial class Game
         var changes = new List<LayerEffect>();
         foreach (var candidate in StaticCandidates(context, a => a.LosesAllAbilities || a.Keywords is { Count: > 0 } || a.GrantedKeywords.Count > 0 || a.KeywordsFromExiled is not null
                                                        || a.GrantsAbilities is not null || a.GrantsMana is not null || a.GrantsWard is not null || a.GrantsWardLife > 0
-                                                       || a.GrantsGraveyardAbilities is not null || a.GrantsYourCreaturesAbilities is not null || a.GrantsExiledCreatureAbilities || a.GrantsExiledCardAbilities is not null || a.GrantsChosenLinkedCardAbilities || a.CantAttackYou || a.CantAttackYouOrPlaneswalkers || a.CantBlockYourCreatures || a.Goads || a.ProtectionFromRingBearers || a.ProtectionFromTypes != 0 || a.ProtectionFromChosenColor || a.ProtectionFromColorsOutsideCommanderIdentity
+                                                       || a.GrantsGraveyardAbilities is not null || a.GrantsYourCreaturesAbilities is not null || a.GrantsExiledCreatureAbilities || a.GrantsExiledCardAbilities is not null || a.GrantsChosenLinkedCardAbilities || a.CantAttackYou || a.CantAttackYouOrPlaneswalkers || a.CantBlockYourCreatures || a.Goads || a.ProtectionFromRingBearers || a.ProtectionFromSubtypes is not null || a.LandwalkChosenType || a.ProtectionFromChosenPlayer || a.ProtectionFromTypes != 0 || a.ProtectionFromChosenColor || a.ProtectionFromOwnColors || a.ProtectionFromColorsAmongYourPermanents || a.ProtectionFromColorsOutsideCommanderIdentity
                                                        || a.LosesKeywords is not null || a.PreventsDamage != StaticDamagePrevention.None || a.CantActivateAbilities || a.CantBeSacrificed
                                                        || a.GrantsCantBeBlockedBy is not null || a.GrantsCantBlock is not null || a.GrantsDyingTriggerBonus, locks))
         {
@@ -1057,7 +1104,8 @@ public sealed partial class Game
             var writes = Aspect.Other;
             if (ability.LosesAllAbilities || ability.GrantsAbilities is not null || ability.GrantsGraveyardAbilities is not null || ability.GrantsYourCreaturesAbilities is not null
                 || ability.GrantsExiledCreatureAbilities || ability.GrantsExiledCardAbilities is not null || ability.GrantsChosenLinkedCardAbilities) writes |= Aspect.Abilities;
-            if (ability.LosesAllAbilities || ability.GrantedKeywords.Count > 0 || ability.LosesKeywords is not null || ability.KeywordsFromExiled is not null) writes |= Aspect.Keywords;
+            if (ability.LosesAllAbilities || ability.GrantedKeywords.Count > 0 || ability.LosesKeywords is not null || ability.KeywordsFromExiled is not null
+                || ability.LandwalkChosenType) writes |= Aspect.Keywords;
             if (ability.LosesAllAbilities || ability.GrantedKeywords.Contains(Keyword.Changeling) || ability.LosesKeywords?.Contains(Keyword.Changeling) == true) writes |= Aspect.Changeling;
             // "Has all activated abilities of [filter] creatures you control that don't have the same name as this creature": the creatures
             // it takes them from now (one that lost its abilities gives none).
@@ -1093,8 +1141,16 @@ public sealed partial class Game
                 if (ability.CantAttackYouOrPlaneswalkers) card.CantAttackPlayersAndPlaneswalkers.Add(source.Controller);
                 if (ability.Goads) card.StaticGoaders.Add(source.Controller);
                 if (ability.ProtectionFromRingBearers) card.ProtectedFromRingBearers = true;
+                if (ability.ProtectionFromChosenPlayer && source.ChosenPlayer is { } protectedFrom) card.ProtectedFromPlayers.Add(protectedFrom);
+                if (ability.LandwalkChosenType && source.ChosenType is { } walkType && !card.GrantedLandwalks.Contains(walkType)) card.GrantedLandwalks.Add(walkType);
+                if (ability.ProtectionFromSubtypes is { } protSubtypes) card.GrantedProtectionFromSubtypes.AddRange(protSubtypes.Except(card.GrantedProtectionFromSubtypes).ToList());
                 card.ProtectionFromTypes |= ability.ProtectionFromTypes;
                 if (ability.ProtectionFromChosenColor && source.ChosenColor is { } chosenColor) card.AuraColorProtections.Add((chosenColor, source.Id));
+                if (ability.ProtectionFromOwnColors)
+                    foreach (var ownColor in card.Colors) card.AuraColorProtections.Add((ownColor, source.Id));
+                if (ability.ProtectionFromColorsAmongYourPermanents)
+                    foreach (var color in State.PermanentsControlledBy(source.Controller).SelectMany(p => p.Colors).Distinct().ToList())
+                        card.AuraColorProtections.Add((color, source.Id));
                 if (ability.ProtectionFromColorsOutsideCommanderIdentity)
                 {
                     var identity = CommanderIdentityTypes(source.Controller);
@@ -1186,7 +1242,7 @@ public sealed partial class Game
             _cantActivate = card.AbilitiesCantBeActivated, _cantBeSacrificed = card.StaticCantBeSacrificed;
         private readonly int _dyingTriggerBonus = card.DyingTriggerBonus;
         private readonly CardType _protectionFromTypes = card.ProtectionFromTypes;
-        private readonly string[] _protectionFromSubtypes = card.GrantedProtectionFromSubtypes.ToArray();
+        private readonly string[] _protectionFromSubtypes = card.GrantedProtectionFromSubtypes.ToArray(), _landwalks = card.GrantedLandwalks.ToArray();
         private readonly int? _protectionFromManaValue = card.GrantedProtectionFromManaValueAtLeast;
         private readonly StaticDamagePrevention _prevention = card.StaticDamagePrevention;
         private readonly Keyword[] _keywords = card.GrantedKeywords.ToArray(), _lostKeywords = card.LostKeywords.ToArray();
@@ -1209,6 +1265,7 @@ public sealed partial class Game
             card.DyingTriggerBonus = _dyingTriggerBonus;
             card.ProtectionFromTypes = _protectionFromTypes;
             Put(card.GrantedProtectionFromSubtypes, _protectionFromSubtypes);
+            Put(card.GrantedLandwalks, _landwalks);
             card.GrantedProtectionFromManaValueAtLeast = _protectionFromManaValue;
             card.StaticDamagePrevention = _prevention;
             Put(card.GrantedKeywords, _keywords);
@@ -1248,6 +1305,7 @@ public sealed partial class Game
         card.GrantedWards.Clear();
         card.GrantedWardLives.Clear();
         card.GrantedKeywords.Clear();
+        card.GrantedLandwalks.Clear();
         card.GrantedAbilities.Clear();
         card.GrantedManaOptions.Clear();
     }
@@ -1265,6 +1323,7 @@ public sealed partial class Game
             AffectedScope.YourPermanents => battlefield.Where(c => c.Controller == source.Controller),
             AffectedScope.AllPermanents => battlefield,
             AffectedScope.OpponentsPermanents => battlefield.Where(c => State.OpponentsOf(source.Controller).Contains(c.Controller)),
+            AffectedScope.SelfAndPaired when source.PairedWith is { } pair => battlefield.Where(c => c.Id == source.Id || c.Id == pair.Card && c.Version == pair.Version),
             _ => Array.Empty<Card>(),
         };
         if (filter.Other) candidates = candidates.Where(c => c.Id != source.Id);

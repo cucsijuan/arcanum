@@ -291,6 +291,35 @@ public sealed partial class Game
                     await CopySpellAsync(spell, spell.Controller, fixedTargets: new[] { new ChosenTarget(Target.Of(other.Id), other.Version) });
                 break;
             }
+            case GraveyardPilesOpponentExiles gpo:
+            {
+                var player = State.GetPlayer(ctx.Controller);
+                var cards = player.Graveyard.Where(id => Matches(gpo.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), ctx.Controller, ctx.Source, ctx.Controller)).ToList();
+                if (cards.Count == 0) break;
+                var first = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
+                    $"{ctx.Source.Name}: separate the cards into two piles: choose the first pile (the rest are the second)", ctx.Source.Id,
+                    cards.Select(id => ViewBuilder.Card(State, id, ctx.Controller)).ToList(), 0, cards.Count, CardChoicePurpose.Keep));
+                Require(first.All(cards.Contains) && first.Distinct().Count() == first.Count, "Choose among the cards in your graveyard.");
+                var second = cards.Where(id => !first.Contains(id)).ToList();
+                var opponent = await ChooseOpponentAsync(ctx.Controller, ctx.Source, "Choose the opponent who picks the pile to exile") ?? State.OpponentsOf(ctx.Controller).First();
+                var labels = new[]
+                {
+                    $"Pile 1 ({first.Count}): {string.Join(", ", first.Select(id => State.GetCard(id).Name))}",
+                    $"Pile 2 ({second.Count}): {string.Join(", ", second.Select(id => State.GetCard(id).Name))}",
+                };
+                int pick = await ControllerOf(opponent).ChooseOptionAsync(ViewFor(opponent),
+                    new OptionRequest($"Choose the pile {player.Name} exiles (the other returns to the battlefield)", ctx.Source.Id, labels, OptionKind.Other));
+                Require(pick is 0 or 1, "Choose one of the piles.");
+                Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(opponent).Name} exiles pile {pick + 1}"));
+                var (exiled, returned) = pick == 0 ? (first.ToList(), second) : (second, first.ToList());
+                BeginSimultaneous();
+                foreach (var id in exiled.Where(id => State.GetCard(id).Zone == Zone.Graveyard)) await MoveCardAsync(id, Zone.Exile);
+                EndSimultaneous();
+                BeginEnteringTogether();
+                foreach (var id in returned.Where(id => State.GetCard(id).Zone == Zone.Graveyard)) await MoveCardAsync(id, Zone.Battlefield, controller: ctx.Controller);
+                EndEnteringTogether();
+                break;
+            }
             case ExiledPilesOpponentChooses piles:
             {
                 var player = State.GetPlayer(ctx.Controller);
@@ -395,7 +424,7 @@ public sealed partial class Game
             case FlipCoinsSkipTurns flips:
             {
                 int heads = 0;
-                for (int i = 0; i < flips.Coins; i++) if (Rng.Next(2) == 0) heads++;
+                for (int i = 0; i < flips.Coins; i++) if (await FlipOneCoinAsync(ctx.Controller, ctx.Source, "heads", "tails")) heads++;
                 Emit(new CoinsFlipped(ctx.Source.Id, ctx.Controller, flips.Coins, heads));
                 foreach (var player in PlayersFor(flips.Who, ctx).ToList()) State.GetPlayer(player).TurnsToSkip += heads;
                 break;

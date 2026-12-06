@@ -91,7 +91,7 @@ public sealed partial class Game
                 var r = c.Definition.DamageToYouReductions[i];
                 if (!Matches(r.Sources, source, SourceController(source), c, c.Controller, lastKnown: SourceLeftBattlefield(source))) continue;
                 int n = r.Amount;
-                yield return new DamageModifier($"prevent{n}", $"preventYou:{c.Id.Value}:{i}", $"Prevent {n} of it ({c.Name})", d =>
+                yield return new DamageModifier(n == int.MaxValue ? "preventAll" : $"prevent{n}", $"preventYou:{c.Id.Value}:{i}", n == int.MaxValue ? $"Prevent all of it ({c.Name})" : $"Prevent {n} of it ({c.Name})", d =>
                 {
                     notePrevented(Math.Min(n, d));
                     return Math.Max(0, d - n);

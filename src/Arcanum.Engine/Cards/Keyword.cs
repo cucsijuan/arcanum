@@ -159,6 +159,26 @@ public enum Keyword
     HexproofFromMulticolored,
     /// <summary>"Can't be beamed up": it can't be the creature returned to pay a beam me up cost.</summary>
     CantBeBeamedUp,
+    /// <summary>Artifact landwalk (rule 702.14c): can't be blocked as long as the defending player controls an artifact land.</summary>
+    ArtifactLandwalk,
+    /// <summary>Trample over planeswalkers (rule 702.19c): trample, and damage to a planeswalker it attacks past lethal may go to that planeswalker's controller.</summary>
+    TrampleOverPlaneswalkers,
+    /// <summary>Protection from colorless (rule 702.16): from colorless sources.</summary>
+    ProtectionFromColorless,
+    /// <summary>"Protection from permanents with corruption counters on them" (rule 702.16): from permanents with a corruption counter.</summary>
+    ProtectionFromCorruptedPermanents,
+    /// <summary>"Can block an additional ninety-nine creatures each combat" (rule 509.1a): it can block up to one hundred attackers.</summary>
+    CanBlockAdditionalNinetyNine,
+    /// <summary>"Can only attack alone" (rule 506.5): it can't attack while other creatures attack.</summary>
+    CanOnlyAttackAlone,
+    /// <summary>Soulbond (rule 702.95): pairs with another unpaired creature you control when either enters.</summary>
+    Soulbond,
+    /// <summary>Haunt (rule 702.55): exiled haunting a creature when it dies (or, for a spell, after it resolves).</summary>
+    Haunt,
+    /// <summary>Assist (rule 702.132): another player can pay up to the generic part of this spell's total cost.</summary>
+    Assist,
+    /// <summary>Banding (rule 702.22): attacks in bands; the attacking player divides the damage of creatures blocking it, the defending player that of creatures it blocks.</summary>
+    Banding,
 }
 
 public static class Keywords
@@ -202,6 +222,10 @@ public static class Keywords
         Keyword.MustBeBlocked => "Must be blocked",
         Keyword.CantBeBlockedByMoreThanOne => "Can't be blocked by more than one creature",
         Keyword.NonbasicLandwalk => "Nonbasic landwalk",
+        Keyword.ArtifactLandwalk => "Artifact landwalk",
+        Keyword.TrampleOverPlaneswalkers => "Trample over planeswalkers",
+        Keyword.ProtectionFromColorless => "Protection from colorless",
+        Keyword.ProtectionFromCorruptedPermanents => "Protection from permanents with corruption counters on them",
         Keyword.UntapsByRemovingCounter => "Untaps only by removing a +1/+1 counter",
         Keyword.AssignsDamageByToughness => "Assigns combat damage equal to its toughness",
         Keyword.AttacksEachCombat => "Attacks each combat if able",
@@ -217,6 +241,12 @@ public static class Keywords
         Keyword.CanAttackWithDefender => "Can attack as though it didn't have defender",
         Keyword.CanBlockAdditional => "Can block an additional creature each combat",
         Keyword.CanBlockOnlyFlyers => "Can block only creatures with flying",
+        Keyword.CanBlockAdditionalNinetyNine => "Can block an additional ninety-nine creatures each combat",
+        Keyword.CanOnlyAttackAlone => "Can only attack alone",
+        Keyword.Soulbond => "Soulbond",
+        Keyword.Haunt => "Haunt",
+        Keyword.Assist => "Assist",
+        Keyword.Banding => "Banding",
         Keyword.OneAttackerAtMost => "No more than one creature can attack this planeswalker each combat",
         Keyword.AssignsNegativePowerAsPositive => "Assigns combat damage as though its negative power were positive",
         Keyword.CantBecomeUntapped => "Can't become untapped",
@@ -232,7 +262,7 @@ public static class Keywords
     public static Keyword? ProtectionFrom(string color) => color switch
     {
         "W" => Keyword.ProtectionFromWhite, "U" => Keyword.ProtectionFromBlue, "B" => Keyword.ProtectionFromBlack,
-        "R" => Keyword.ProtectionFromRed, "G" => Keyword.ProtectionFromGreen, _ => null,
+        "R" => Keyword.ProtectionFromRed, "G" => Keyword.ProtectionFromGreen, "C" => Keyword.ProtectionFromColorless, _ => null,
     };
 
     private static string Normalize(string name) => name.Replace(" ", "").Replace("-", "").Replace("'", "").ToLowerInvariant();

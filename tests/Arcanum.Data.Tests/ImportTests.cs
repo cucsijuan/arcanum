@@ -100,6 +100,16 @@ public class ImportTests
     }
 
     [Fact]
+    public void FactoryReadsASecondKickerFromAnOrKickerLine()
+    {
+        var json = """{"oracle_id":"dual-warden-kicker","name":"Dual Warden","layout":"normal","mana_cost":"{1}","type_line":"Creature — Spirit","oracle_text":"Kicker {W} and/or {2}{B}","power":"2","toughness":"2","keywords":["Kicker"]}""";
+        var record = OracleJsonl.Import(new MemoryStream(Encoding.UTF8.GetBytes(json))).Single();
+        var (definition, _) = CardFactory.Create(record);
+        Assert.Equal(ManaCost.Parse("{W}"), definition.Kicker);
+        Assert.Equal(ManaCost.Parse("{2}{B}"), definition.Kicker2);
+    }
+
+    [Fact]
     public void KeywordCardsBecomeSupportedOnceTheKeywordIs()
     {
         var lancer = OracleJsonl.Import(Gzip(Fixture)).Single(r => r.Name == "Sky Lancer");

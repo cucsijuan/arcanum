@@ -40,6 +40,7 @@ public static class Evaluation
         GainControl { NewController: null } => true,
         PumpUntilEndOfTurn p => p.Power.Estimate + p.Toughness.Estimate < 0,
         AddCounters a => a.Kind == CounterKind.MinusOneMinusOne,
+        BecomeLicidAura licid => licid.Curse,
         _ => false,
     };
 
@@ -126,6 +127,7 @@ public static class Evaluation
 
     public static bool RefersToTarget(Effect effect, int index) =>
         effect is DealDamageDivided or DealDamageDividedEvenly // among all the targets
+        || effect is BecomeLicidAura && index == 0 // "attach it to target creature"
         || SubjectOf(effect) is { Kind: SubjectKind.Target } s && s.Index == index
         || SubjectOf(effect) is { Kind: SubjectKind.EachTarget } each && index >= each.Index;
 

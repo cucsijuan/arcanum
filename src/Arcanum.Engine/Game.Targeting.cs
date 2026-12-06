@@ -95,8 +95,13 @@ public sealed partial class Game
         if (spec.Optional) yield return Target.None;
 
         if (spec.Kind is TargetKind.Any or TargetKind.Player or TargetKind.PlayerOrPlaneswalker or TargetKind.PermanentOrPlayer)
-            foreach (var p in State.LivingPlayers.Where(p => ControllerOk(p.Id) && !(spec.NotTriggeredPlayer && p.Id == _triggeredPlayer) && (!spec.ActivePlayerOnly || p.Id == State.ActivePlayer)))
+            foreach (var p in State.LivingPlayers.Where(p => ControllerOk(p.Id) && !(spec.NotTriggeredPlayer && p.Id == _triggeredPlayer)
+                && (!spec.OpponentOfTriggeredPlayer || _triggeredPlayer is { } them && State.OpponentsOf(them).Contains(p.Id))
+                && (!spec.MoreCardsInHandThanTriggeredPlayer || _triggeredPlayer is { } fewer && p.Hand.Count > State.GetPlayer(fewer).Hand.Count)
+                && (!spec.CombatDamagedBySourceThisTurn || p.CombatDamageSourcesThisTurn.Contains((sourceCard.Id,
+                    sourceCard.Zone == Zone.Battlefield ? sourceCard.Version : sourceCard.LastKnownInfo?.Version ?? sourceCard.Version))) && (!spec.ActivePlayerOnly || p.Id == State.ActivePlayer)))
                 if (!PlayerHasHexproof(p.Id, controller) && !PlayerProtectedFromSource(p.Id, sourceCard)
+                    && !State.PermanentsControlledBy(p.Id).Any(c => c.HasTextAbilities && c.Definition.GivesControllerShroud)
                     && !(p.Id != controller && p.HexproofFromColorsThisTurn.Turn == State.TurnNumber && State.GetPlayer(controller).IgnoresHexproofTurn != State.TurnNumber
                          && ColorsOf(sourceCard).Any(p.HexproofFromColorsThisTurn.Colors.Contains)))
                     yield return Target.Of(p.Id);
@@ -105,7 +110,8 @@ public sealed partial class Game
         {
             case TargetKind.Spell:
                 foreach (var spell in State.Stack.OfType<SpellOnStack>().Where(s => s.Card != source && ControllerOk(s.Controller)))
-                    if (FilterOk(State.GetCard(spell.Card)) && (!spec.SingleTargetOnly || spell.Targets.Count == 1)) yield return Target.Of(spell.Card);
+                    if (FilterOk(State.GetCard(spell.Card)) && (!spec.SingleTargetOnly || spell.Targets.Count == 1)
+                        && (!spec.SinglePermanentOrPlayerTargetOnly || TargetsOnlyOnePermanentOrPlayer(spell))) yield return Target.Of(spell.Card);
                 yield break;
             case TargetKind.SpellOrPermanent:
             case TargetKind.SpellOrCreature:
@@ -137,6 +143,7 @@ public sealed partial class Game
             case TargetKind.Ability:
                 // "Target activated or triggered ability you control from a creature source": the filter is about the source.
                 foreach (var item in State.Stack.OfType<AbilityOnStack>().Where(s => ControllerOk(s.Controller) && (!spec.TriggeredAbilitiesOnly || s.Ability is TriggeredAbility)
+                             && (!spec.LoyaltyAbilitiesOnly || s.Ability is ActivatedAbility { Cost: { Loyalty: not null } or { LoyaltyX: true } })
                              && (spec.Filter is null || FilterOk(State.GetCard(s.SourceCard)))))
                     yield return Target.OfStack(item.Id);
                 yield break;
@@ -201,6 +208,11 @@ public sealed partial class Game
             && (source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lkm ? lkm.ManaValue : ManaValueOf(source)) >= leastValue) return true;
         var colors = source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lki ? lki.Colors : source.Colors;
         if (colors.Count >= 2 && card.Has(Keyword.ProtectionFromMulticolored)) return true;
+        if (colors.Count == 0 && card.Has(Keyword.ProtectionFromColorless)) return true;
+        // A permanent (not a spell) with a corruption counter, as it last existed on the battlefield.
+        if (card.Has(Keyword.ProtectionFromCorruptedPermanents)
+            && (source.Zone == Zone.Battlefield ? source.CounterCount(CounterKind.Corruption) > 0
+                : source.Zone != Zone.Stack && source.LastKnownInfo is { } lkc2 && lkc2.Counters.GetValueOrDefault(CounterKind.Corruption) > 0)) return true;
         if (card.AuraColorProtections.Any(p => p.Aura != source.Id && colors.Contains(p.Color))) return true;
         return colors.Any(c => Keywords.ProtectionFrom(c) is { } protection && card.Has(protection));
     }
@@ -223,7 +235,7 @@ public sealed partial class Game
         State.GetPlayer(player).Protected // protection from everything: nothing can target them
         || PlayerProtectedFrom(player, targetingPlayer)
         || (player != targetingPlayer && State.GetPlayer(targetingPlayer).IgnoresHexproofTurn != State.TurnNumber
-            && (State.GetPlayer(player).HexproofTurn == State.TurnNumber
+            && (State.GetPlayer(player).HexproofTurn == State.TurnNumber || State.GetPlayer(player).HexproofUntilNextTurn
                 || State.PermanentsControlledBy(player).Any(c => c.Definition.GivesControllerHexproof && c.HasTextAbilities
                     && (c.Definition.GivesControllerHexproofWhile is not { } hexWhile || Holds(hexWhile, c.Controller, c)))));
 
@@ -338,9 +350,11 @@ public sealed partial class Game
         }
         if (spec.OwnedByTarget is { } ownerIndex
             && (ownerIndex >= before.Count || before[ownerIndex].Player is not { } owner || candidate.Card is not { } owned || State.GetCard(owned).Owner != owner)) return false;
+        // "… that player controls" ("that player or that planeswalker's controller": a permanent target stands for its controller).
         if (spec.ControlledByPlayerTarget is { } controllerIndex
-            && (controllerIndex >= before.Count || before[controllerIndex].Player is not { } targetedController || candidate.Card is not { } controlled
-                || State.GetCard(controlled).Controller != targetedController)) return false;
+            && (controllerIndex >= before.Count
+                || (before[controllerIndex].Player ?? (before[controllerIndex].Card is { } walker ? State.GetCard(walker).Controller : null)) is not { } targetedController
+                || candidate.Card is not { } controlled || State.GetCard(controlled).Controller != targetedController)) return false;
         var earlier = before.Where(t => !t.IsNone).ToList();
         if (ability.TargetsTotalPowerAtMost is { } powerMax && candidate.Card is { } powered
             && earlier.Where(t => t.Card is not null).Sum(t => State.GetCard(t.Card!.Value).Power) + State.GetCard(powered).Power > powerMax)
@@ -375,6 +389,11 @@ public sealed partial class Game
         }
         return true;
     }
+
+    /// <summary>"A spell that targets only a single permanent or player": one object, a player or a permanent, however many times.</summary>
+    private bool TargetsOnlyOnePermanentOrPlayer(StackItem item) =>
+        item.Targets.Select(t => t.Target).Where(t => !t.IsNone).Distinct().ToList() is [var only]
+        && (only.Player is not null || only.Card is { } c && only.StackObject is null && State.GetCard(c).Zone == Zone.Battlefield);
 
     private static TargetSpec SpecAt(AbilityDefinition ability, int index) => ability.Targets[Math.Min(index, ability.Targets.Count - 1)];
 
@@ -417,7 +436,8 @@ public sealed partial class Game
         {
             var warded = State.GetCard(target!.Value);
             if (warded.Zone != Zone.Battlefield || warded.Controller == item.Controller) continue;
-            Queue(warded.Id, TriggerEvent.BecomesTargetOfOpponent, warded.Controller, new TriggerInfo(Player: item.Controller));
+            // Amount: the targeting spell or ability, for "counter that spell or ability unless its controller pays {2}".
+            Queue(warded.Id, TriggerEvent.BecomesTargetOfOpponent, warded.Controller, new TriggerInfo(Player: item.Controller, Amount: item.Id));
             // Each instance of ward triggers separately (rule 702.21b): printed, then granted by other permanents.
             var wards = new List<(ManaCost Mana, int Life)>();
             if (warded.HasTextAbilities && (warded.Definition.WardMana is not null || warded.Definition.WardLife > 0)) wards.Add((warded.Definition.WardMana ?? ManaCost.Zero, warded.Definition.WardLife));

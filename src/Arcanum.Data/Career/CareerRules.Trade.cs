@@ -189,7 +189,7 @@ public static partial class CareerRules
     }
 
     private static PoolCard ToPool(CareerWorld world, CardKey card) =>
-        new(card.Name, card.Set.ToLowerInvariant(), card.Number, RarityOf(world, card), card.Foil, card.Surge);
+        new(card.Name, card.Set.ToLowerInvariant(), card.Number, RarityOf(world, card), card.Foil, card.Surge) { Etched = card.Etched };
 
     // ---------------------------------------------------------------- the player's posts
 

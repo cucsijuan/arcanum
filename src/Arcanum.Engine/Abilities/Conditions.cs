@@ -35,6 +35,9 @@ public sealed record TopOfLibrary(ObjectFilter Filter) : Condition;
 /// <summary>"If it was kicked" / "if this spell was kicked".</summary>
 public sealed record WasKicked : Condition;
 
+/// <summary>"If it was kicked with its {W} kicker": the first (1) or second (2) kicker cost of "Kicker {W} and/or {2}{B}" was paid.</summary>
+public sealed record WasKickedWith(int Kicker) : Condition;
+
 /// <summary>"If this spell's additional cost was paid": its optional additional cost (<see cref="Cards.CardDefinition.OptionalAdditionalCost"/>).</summary>
 public sealed record AdditionalCostWasPaid : Condition;
 
@@ -43,6 +46,12 @@ public sealed record AlternativeCostWasPaid : Condition;
 
 /// <summary>"If its evoke cost was paid" (rule 702.74a): the permanent was cast for its evoke cost.</summary>
 public sealed record WasEvoked : Condition;
+
+/// <summary>"Unless it escaped": the source permanent was cast with escape (rule 702.138).</summary>
+public sealed record Escaped : Condition;
+
+/// <summary>"If its prowl cost was paid": the source permanent was cast for a prowl cost (rule 702.76).</summary>
+public sealed record Prowled : Condition;
 
 /// <summary>"If this spell was foretold": cast for its foretell cost.</summary>
 public sealed record WasForetold : Condition;
@@ -428,8 +437,14 @@ public sealed record NotTriggeredPlayersTurn : Condition;
 /// <summary>"While you have the most life or are tied for most life".</summary>
 public sealed record YouHaveMostLife : Condition;
 
+/// <summary>"If you have more life than an opponent".</summary>
+public sealed record YouHaveMoreLifeThanAnOpponent : Condition;
+
 /// <summary>"If a player has N or fewer cards in hand".</summary>
 public sealed record APlayerHandAtMost(int Count) : Condition;
+
+/// <summary>"If a library has twenty or fewer cards in it": any living player's library.</summary>
+public sealed record ALibraryAtMost(int Count) : Condition;
 
 /// <summary>"If you put a Cave onto the battlefield this way": a permanent that entered through this ability matches.</summary>
 public sealed record EnteredThisWayMatches(ObjectFilter Filter) : Condition;
@@ -605,6 +620,8 @@ public sealed record YourMainPhase : Condition;
 
 /// <summary>"During your end step".</summary>
 public sealed record YourEndStep : Condition;
+/// <summary>"Activate only during your upkeep" (forecast).</summary>
+public sealed record YourUpkeep : Condition;
 
 /// <summary>"If {W}{W} was spent to cast it": at least <paramref name="Count"/> mana of that type paid for the source as it was cast.</summary>
 public sealed record ManaSpentToCast(Mana.ManaType Type, int Count) : Condition;

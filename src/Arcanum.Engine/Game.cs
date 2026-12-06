@@ -241,7 +241,7 @@ public sealed partial class Game
                     {
                         var prowler = State.GetPlayer(damager.Controller);
                         prowler.ProwlTypesThisTurn.UnionWith(damager.CurrentSubtypes.Where(IsCreatureType));
-                        if (damager.Has(Keyword.Changeling) || damager.EveryCreatureType || damager.EffectEveryCreatureType) prowler.ProwlEveryTypeThisTurn = true;
+                        if (damager.HasEveryCreatureType) prowler.ProwlEveryTypeThisTurn = true;
                         if (prowler.ProwlEveryTypeThisTurn && prowler.ProwlTypesThisTurn.Count == 0) prowler.ProwlTypesThisTurn.Add("Shapeshifter");
                     }
                 }

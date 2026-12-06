@@ -64,7 +64,10 @@ public sealed partial class Game
                     AddPending(watch.Source, watch.Ability, watch.Controller, new TriggerInfo(exiled.Card, State.GetCard(exiled.Card).Version, exiled.LastController));
                 }
             if (State.GetCard(exiled.Card).LastKnownInfo is { } exiledLki && (exiledLki.Types & CardType.Creature) != 0)
+            {
                 QueueObservers(TriggerEvent.CreatureDiesOrExiled, State.GetCard(exiled.Card), exiled.LastController);
+                QueueObservers(TriggerEvent.CreatureExiledFromBattlefield, State.GetCard(exiled.Card), exiled.LastController);
+            }
         }
         // "Whenever a creature you control leaves the battlefield" (judged as it last existed there).
         if (e is CardMoved { From: Zone.Battlefield } departed && WasCreature(State.GetCard(departed.Card)))
@@ -81,6 +84,14 @@ public sealed partial class Game
                     AddPending(damager.Id, ability, damager.Controller, About(State.GetCard(hurtId), State.GetCard(hurtId).Controller, damageToCreature.Amount));
         if (e is DamageDealt { TargetPlayer: { } batchVictim } toAPlayer && State.GetCard(toAPlayer.Source) is { } batchDealer)
             _damageToPlayersBatch.Add((batchDealer.Id, batchDealer.Version, SourceController(batchDealer), batchVictim));
+        // "Whenever this creature deals damage to a player" (combat or noncombat damage; the triggered player is that player).
+        if (e is DamageDealt { TargetPlayer: { } anyVictim } toAnyPlayer && State.GetCard(toAnyPlayer.Source) is { } playerDealer)
+            Queue(playerDealer.Id, TriggerEvent.DealsDamageToPlayer, SourceController(playerDealer), new TriggerInfo(playerDealer.Id, playerDealer.Version, anyVictim, toAnyPlayer.Amount));
+        // "Whenever an opponent is dealt damage" (by one source at a time; the amount is that source's damage).
+        if (e is DamageDealt { TargetPlayer: { } hurtOpponent } opponentHurt)
+            foreach (var observer in State.Battlefield.Select(State.GetCard).Where(c => State.OpponentsOf(c.Controller).Contains(hurtOpponent)).ToList())
+                foreach (var ability in TriggerAbilitiesOf(observer).Where(a => a.Trigger == TriggerEvent.OpponentDealtDamage))
+                    AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(Player: hurtOpponent, Amount: opponentHurt.Amount));
         // "Whenever this creature deals damage to an opponent" (combat or noncombat damage).
         if (e is DamageDealt { TargetPlayer: { } victim } toPlayer && State.GetCard(toPlayer.Source) is { } dealer
             && State.OpponentsOf(SourceController(dealer)).Contains(victim))
@@ -258,6 +269,11 @@ public sealed partial class Game
                 QueueObservers(TriggerEvent.PermanentDies, State.GetCard(m.Card), m.LastController); // any permanent type: "a creature or planeswalker you control dies"
                 if (!WasCreature(State.GetCard(m.Card))) break;
                 Queue(m.Card, TriggerEvent.Dies, m.LastController);
+                if (State.GetCard(m.Card).LastKnownInfo is { } hauntInfo)
+                {
+                    if (hauntInfo.Keywords.Contains(Keyword.Haunt)) QueueHaunt(State.GetCard(m.Card), m.LastController);
+                    QueueHauntedDies(m.Card, hauntInfo.Version);
+                }
                 if (State.GetCard(m.Card).LastKnownInfo is { } diedAs)
                     foreach (var watch in State.WhenDiesThisTurn.Where(w => w.Card == m.Card && w.Version == diedAs.Version && (w.Turn == State.TurnNumber || w.Turn < 0) && (!w.UnderControllersControl || w.Controller == m.LastController)).ToList())
                     {
@@ -425,6 +441,11 @@ public sealed partial class Game
                         AddPending(saga.Id, ability, saga.Controller, new TriggerInfo(Amount: chapter));
                 break;
             }
+            case EnergyChanged energy when energy.Amount > 0:
+                foreach (var observer in State.PermanentsControlledBy(energy.Player).ToList())
+                    foreach (var ability in observer.Abilities.OfType<TriggeredAbility>().Where(a => a.Trigger == TriggerEvent.YouGetEnergy))
+                        AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(Player: energy.Player, Amount: energy.Amount));
+                break;
             case PlayerCountersPut pcp:
                 foreach (var observer in State.Battlefield.Select(State.GetCard).ToList())
                     foreach (var ability in observer.Abilities.OfType<TriggeredAbility>().Where(a => a.Trigger == TriggerEvent.CountersPlaced && a.OrPlayer))
@@ -715,6 +736,9 @@ public sealed partial class Game
                 var source = State.GetCard(cd2.Source);
                 NoteCombatDamage(source, null, cd2.Amount);
                 var damaged = State.GetCard(dealtTo);
+                // "Whenever this creature deals combat damage to a creature": that creature is "triggered".
+                if (damaged.IsCreature)
+                    Queue(cd2.Source, TriggerEvent.DealsCombatDamageToCreature, source.Controller, new TriggerInfo(damaged.Id, damaged.Version, damaged.Controller, cd2.Amount));
                 if (damaged.Is(CardType.Planeswalker))
                 {
                     Queue(cd2.Source, TriggerEvent.DealsCombatDamageToPlayerOrPlaneswalker, source.Controller, About(source, damaged.Controller, cd2.Amount));
@@ -776,6 +800,13 @@ public sealed partial class Game
                 break;
             }
             case StepBegan { Step: Step.Upkeep } s:
+                foreach (var epic in State.Epics.Where(e => e.Controller == s.ActivePlayer).ToList())
+                    _pendingTriggers.Add(new PendingTrigger(epic.Source, EpicAbility(epic), epic.Controller));
+                // "At the beginning of each of that player's upkeeps, if that card is exiled" (intervening if, rule 603.4).
+                foreach (var delayed in State.DelayedSpells.Where(d => d.Player == s.ActivePlayer).ToList())
+                    if (State.GetCard(delayed.Card) is { Zone: Zone.Exile } delayedCard && delayedCard.Version == delayed.Version)
+                        _pendingTriggers.Add(new PendingTrigger(delayed.Card, DelayedSpellAbility(delayed), delayed.Player));
+                    else State.DelayedSpells.Remove(delayed);
                 // Delayed abilities waiting for "the next upkeep" (rule 603.7).
                 foreach (var delayed in State.AtNextUpkeep.Where(d => d.OnlyAtUpkeepOf is null || d.OnlyAtUpkeepOf == s.ActivePlayer).ToList())
                 {
@@ -788,7 +819,7 @@ public sealed partial class Game
                 }
                 foreach (var card in PermanentsAndEmblemsOf(s.ActivePlayer)) Queue(card.Id, TriggerEvent.YourUpkeep, s.ActivePlayer);
                 // Vanishing (702.63a): "at the beginning of your upkeep, if this permanent has a time counter on it, remove a time counter from it".
-                foreach (var card in State.PermanentsControlledBy(s.ActivePlayer).Where(c => c.HasTextAbilities && c.Definition.Vanishing > 0 && c.CounterCount(CounterKind.Time) > 0).ToList())
+                foreach (var card in State.PermanentsControlledBy(s.ActivePlayer).Where(c => c.HasTextAbilities && c.Definition.HasVanishing && c.CounterCount(CounterKind.Time) > 0).ToList())
                     _pendingTriggers.Add(new PendingTrigger(card.Id, VanishingUpkeep, s.ActivePlayer) { SourceVersion = card.Version });
                 // Suspend (702.62a): "at the beginning of your upkeep, if this card is suspended, remove a time counter from it".
                 foreach (var card in State.GetPlayer(s.ActivePlayer).Exile.Select(State.GetCard).Where(c => c.Suspended && c.CounterCount(CounterKind.Time) > 0).ToList())
@@ -973,7 +1004,7 @@ public sealed partial class Game
     {
         info ??= new TriggerInfo(subject.Id, subject.Version, subjectController);
         // A creature that died is judged as it last existed on the battlefield (rule 603.10a).
-        bool lastKnown = trigger is TriggerEvent.CreatureDies or TriggerEvent.PermanentDies or TriggerEvent.PermanentLeaves or TriggerEvent.PermanentLeavesWithoutDying or TriggerEvent.CreatureDiesOrExiled or TriggerEvent.CreatureExploits;
+        bool lastKnown = trigger is TriggerEvent.CreatureDies or TriggerEvent.PermanentDies or TriggerEvent.PermanentLeaves or TriggerEvent.PermanentLeavesWithoutDying or TriggerEvent.CreatureDiesOrExiled or TriggerEvent.CreatureExiledFromBattlefield or TriggerEvent.CreatureExploits;
         foreach (var (observer, abilities) in Observers())
         {
             // "While this card is in your graveyard": a card that got there in this same event (the dying creature itself, or one leaving the
@@ -1247,6 +1278,7 @@ public sealed partial class Game
         if (entering.Evoked && entering.Definition.Evoke is null) AddPending(id, GrantedEvokeSacrifice, entering.Controller);
         if (entering.IsCreature) QueueObservers(TriggerEvent.CreatureEnters, entering, entering.Controller);
         if (entering.IsCreature) QueueEvolve(entering);
+        if (entering.IsCreature) QueueSoulbond(entering);
         if (entering.IsCreature && entering.Has(Keyword.Exploit)) AddPending(id, ExploitOnEnter, entering.Controller); // 702.110a
         // "Whenever a nontoken creature an opponent controls enters this turn" (a delayed triggered ability made by a resolved spell).
         if (entering.IsCreature)
@@ -1454,6 +1486,22 @@ public sealed partial class Game
         Text = "Melee: this creature gets +1/+1 until end of turn for each opponent you attacked with a creature this combat.",
     };
 
+    /// <summary>The upkeep ability of a spell exiled with delay counters.</summary>
+    private static TriggeredAbility DelayedSpellAbility(DelayedSpell delayed) => new()
+    {
+        Trigger = TriggerEvent.YourUpkeep,
+        Effects = new Effect[] { new CountDownDelayedSpell(delayed) },
+        Text = "At the beginning of your upkeep, if this card is exiled, remove a delay counter from it. If it has no delay counters on it, put it onto the stack as a copy of the original spell.",
+    };
+
+    /// <summary>Epic's delayed ability (rule 702.50a), for the spell it copies.</summary>
+    private static TriggeredAbility EpicAbility(EpicTrigger epic) => new()
+    {
+        Trigger = TriggerEvent.YourUpkeep,
+        Effects = new Effect[] { new CopyEpicSpell(epic) },
+        Text = $"Epic — At the beginning of your upkeep, copy {epic.Definition.Name} except for its epic ability. You may choose new targets for the copy.",
+    };
+
     /// <summary>Paradigm's delayed ability (rule 702.192a), for the spell it copies.</summary>
     private static TriggeredAbility ParadigmAbility(CardDefinition spell) => new()
     {
@@ -1576,6 +1624,7 @@ public sealed partial class Game
                 int enteredX = trigger.Ability.Trigger == TriggerEvent.EntersBattlefield ? State.GetCard(trigger.Source).CastX : 0;
                 ability = WithRepeatedTargets(ability, player, State.GetCard(trigger.Source), trigger.Info, enteredX);
                 _triggeredPlayer = trigger.Info?.Player;
+                _choosingTrigger = trigger.Info; // a divided "X damage" where X is the trigger's amount (Monstrosity X)
                 // "X target creatures" with fewer than X to choose from: the targets can't all be chosen (rule 603.3d).
                 if (!ReferenceEquals(ability, trigger.Ability) && !HasLegalTargets(ability, player, trigger.Source))
                 {
@@ -1590,8 +1639,8 @@ public sealed partial class Game
                     targets = (await ChooseTargetsAsync(player, ability, trigger.Source, ability.Text, canCancel: false,
                         chooser: ability.TargetsChosenByTriggeredPlayer && trigger.Info?.Player is { } choosing && !State.GetPlayer(choosing).HasLost ? choosing : null))!;
                 }
-                finally { _announcedX = savedX; }
-                var division = await ChooseDivisionAsync(player, ability, trigger.Source, targets); // rule 603.3d
+                finally { _announcedX = savedX; _choosingTrigger = null; }
+                var division = await ChooseDivisionAsync(player, ability, trigger.Source, targets, trigger.Info); // rule 603.3d
                 Emit(new AbilityTriggered(player, trigger.Source, ability.Text));
                 any = true;
                 PushStack(new AbilityOnStack(trigger.Source, ability, player, targets)

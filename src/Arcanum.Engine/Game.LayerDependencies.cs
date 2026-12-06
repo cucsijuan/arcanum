@@ -342,6 +342,7 @@ public sealed partial class Game
             AffectedScope.YourCreatures or AffectedScope.OpponentsCreatures => Aspect.Types | Aspect.Control,
             AffectedScope.AllCreatures => Aspect.Types,
             AffectedScope.YourPermanents or AffectedScope.OpponentsPermanents => Aspect.Control,
+            AffectedScope.SelfAndPaired => Aspect.None, // the pair is kept apart from the layers, unpaired between passes
             AffectedScope.Self or AffectedScope.Enchanted or AffectedScope.Equipped or AffectedScope.AllPermanents => Aspect.None,
             _ => Aspect.All,
         }) | (affects.Subtype is null ? Aspect.None : SubtypeReads);

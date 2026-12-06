@@ -99,6 +99,25 @@ public sealed record ManaCost
     private int ColoredRequirementOf(ManaType color) =>
         Pips.Count(p => p == color) + Hybrid.Count(p => p.First == color || p.Second == color) + Phyrexian.Count(p => p == color);
 
+    /// <summary>
+    /// This cost reduced by another mana cost, symbol by symbol (offering, rule 702.48a: "reduced by the sacrificed permanent's mana cost"): each
+    /// symbol of <paramref name="by"/> takes off the same symbol here, else that much generic mana; its generic part takes off generic mana.
+    /// </summary>
+    public ManaCost MinusManaCost(ManaCost by)
+    {
+        var pips = Pips.ToList();
+        var hybrid = Hybrid.ToList();
+        var phyrexian = Phyrexian.ToList();
+        var monoHybrid = MonoHybrid.ToList();
+        int generic = by.Generic;
+        foreach (var pip in by.Pips) if (!pips.Remove(pip)) generic++;
+        foreach (var pip in by.Hybrid) if (!hybrid.Remove(pip)) generic++;
+        foreach (var pip in by.Phyrexian) if (!phyrexian.Remove(pip)) generic++;
+        foreach (var pip in by.MonoHybrid) if (!monoHybrid.Remove(pip)) generic += 2;
+        return new ManaCost(Generic, pips, hybrid, XCount) { Phyrexian = phyrexian, MonoHybrid = monoHybrid, PendingGenericReduction = PendingGenericReduction }
+            .MinusGeneric(generic);
+    }
+
     /// <summary>The sum of two costs (a spell's cost plus kicker, for example).</summary>
     public ManaCost Plus(ManaCost other) =>
         new(Generic + other.Generic, Pips.Concat(other.Pips).ToList(), Hybrid.Concat(other.Hybrid).ToList(), XCount + other.XCount)

@@ -124,6 +124,24 @@ public sealed partial class BotController : IPlayerController
         if (request.Prompt.Contains("card type", StringComparison.OrdinalIgnoreCase)
             && request.Options.ToList().FindIndex(o => o.Equals("Creature", StringComparison.OrdinalIgnoreCase)) is var creature and >= 0)
             return Task.FromResult(creature);
+        // "Choose a land type" (landwalk of the chosen type): the type the opponents' lands have most.
+        if (request.Prompt.EndsWith(": choose a land type", StringComparison.Ordinal))
+        {
+            var theirLands = view.Battlefield.Where(c => c.Controller != _me && !c.IsHidden && _definitions(c.Id) is { } d && d.Types.HasFlag(Arcanum.Engine.Cards.CardType.Land)).ToList();
+            var counts = request.Options.Select(o => theirLands.Count(c => _definitions(c.Id)!.Subtypes.Contains(o))).ToList();
+            return Task.FromResult(counts.IndexOf(counts.Max()));
+        }
+        // "Choose a player" for its own permanent (protection from the chosen player): an opponent, the one with the most life.
+        if (request.Prompt.EndsWith("choose a player", StringComparison.OrdinalIgnoreCase)
+            && view.Players.Where(p => p.Id != _me && request.Options.Contains(p.Name)).OrderByDescending(p => p.Life).FirstOrDefault() is { } foe)
+            return Task.FromResult(request.Options.ToList().IndexOf(foe.Name));
+        // An opponent's piles, one of which they get back ("the pile … exiles (the other returns to the battlefield)"): exile the bigger one.
+        if (request.Prompt.Contains("exiles (the other returns", StringComparison.Ordinal))
+        {
+            static int Size(string label) => label.IndexOf('(') is var open and >= 0 && label.IndexOf(')', open) is var close and > 0
+                && int.TryParse(label[(open + 1)..close], out var n) ? n : 0;
+            return Task.FromResult(Size(request.Options[0]) >= Size(request.Options[^1]) ? 0 : request.Options.Count - 1);
+        }
         var mine = view.Battlefield.Where(c => c.Controller == _me).Concat(view.Self.Hand).Where(c => !c.IsHidden).ToList();
         int best = 0, bestScore = -1;
         for (int i = 0; i < request.Options.Count; i++)
@@ -239,6 +257,8 @@ public sealed partial class BotController : IPlayerController
     public Task<int> ChooseNumberAsync(GameView view, NumberRequest request)
     {
         if (view.Viewer != _me) return For(view).ChooseNumberAsync(view, request);
+        // Assist: another player's spell; no help for an opponent.
+        if (request.Prompt.StartsWith("Assist:", StringComparison.Ordinal)) return Task.FromResult(request.Min);
         int chosen = request.Prompt.Contains("loyalty counters", StringComparison.Ordinal) ? Math.Max(request.Min, request.Max - 1) : request.Max;
         if (request.Prompt.Contains("pay X life", StringComparison.Ordinal))
         {
@@ -248,6 +268,18 @@ public sealed partial class BotController : IPlayerController
         // "You may pay any amount of life": keep at least half of it, and never go below 7.
         if (request.Prompt.Contains("pay how much life", StringComparison.Ordinal))
             chosen = Math.Max(request.Min, Math.Min(request.Max, view.Self.Life - Math.Max(7, (view.Self.Life + 1) / 2)));
+        // "Target artifact with mana value X", "target creature with power X": the largest X that one of the opponents' permanents has
+        // (one of ours when none fits), so the spell has a target.
+        if (request.Prompt.EndsWith(": choose X", StringComparison.Ordinal) && request.Source is { } exactFor
+            && Rules(view, exactFor) is { } exactRules
+            && (exactRules.Spell?.Targets ?? exactRules.Abilities.OfType<ActivatedAbility>().SelectMany(a => a.Targets))
+                .FirstOrDefault(t => t.Filter is { ManaValueIsX: true } or { PowerIsX: true }) is { } exact)
+        {
+            int ValueOf(CardView c) => exact.Filter!.ManaValueIsX ? ManaValue(c.ManaCost) - System.Text.RegularExpressions.Regex.Matches(c.ManaCost ?? "", @"\{X\}").Count : c.Power ?? -1;
+            var fits = view.Battlefield.Where(c => !c.IsHidden && Matches(c, exact.Kind)).Select(c => (Value: ValueOf(c), Theirs: c.Controller != _me))
+                .Where(f => f.Value >= request.Min && f.Value <= request.Max).ToList();
+            if (fits.Count > 0) chosen = fits.OrderByDescending(f => f.Theirs).ThenByDescending(f => f.Value).First().Value;
+        }
         if (request.Source is { } source) _announcedX[source] = chosen; // X is announced before targets (rule 601.2b)
         return Task.FromResult(chosen);
     }
@@ -298,6 +330,14 @@ public sealed partial class BotController : IPlayerController
         double Value(CardView c) => request.Purpose == CardChoicePurpose.Sacrifice ? KeepValue(c) + OnBoardSynergy(view, c)
             : ((c.Types & CardType.Creature) != 0 ? CreatureValue(c) : 1 + ManaValue(c.ManaCost))
               + (request.Purpose is CardChoicePurpose.ToHand or CardChoicePurpose.ToBattlefield or CardChoicePurpose.Keep ? Wanted(view, c, lands) : 0);
+
+        // Banding (rule 702.22c): every other attacker with banding, and the best one without.
+        if (request.Prompt.StartsWith("Form a band with", StringComparison.Ordinal))
+        {
+            bool Bands(CardView c) => c.Keywords.Contains("Banding");
+            var band = request.Options.Where(Bands).Concat(request.Options.Where(c => !Bands(c)).OrderByDescending(Value).Take(1));
+            return Task.FromResult<IReadOnlyList<CardId>>(band.Select(c => c.Id).ToList());
+        }
 
         IEnumerable<CardView> picks = request.Purpose switch
         {
@@ -440,7 +480,8 @@ public sealed partial class BotController : IPlayerController
 
         // End of the opponent's turn: use instant-speed removal and pingers we held back.
         if (!myTurn && view.Step == Step.End && emptyStack)
-            return (BestSpell(view, legal, mainPhase: false) is { } removal && !Slips() ? removal : null)
+            return (legal.OfType<PayToAvoidDelayedTrigger>().FirstOrDefault() as PlayerAction)
+                   ?? (BestSpell(view, legal, mainPhase: false) is { } removal && !Slips() ? removal : null)
                    ?? UsefulActivation(view, legal) ?? (PlayerAction)PassPriority.Instance;
 
         return PassPriority.Instance;
@@ -1305,6 +1346,14 @@ public sealed partial class BotController : IPlayerController
     public async Task<IReadOnlyList<BlockDeclaration>> DeclareBlockersAsync(GameView view, BlockRequest request)
     {
         if (view.Viewer != _me) return await For(view).DeclareBlockersAsync(view, request);
+        // Choosing an opponent's blocks ("the attacking player chooses how each creature blocks").
+        if (request.Attackers.Select(view.FindCard).Any(a => a?.Controller == _me))
+        {
+            var hostile = HostileBlocks(view, request);
+            if (!request.IsLegal(hostile, out _)) hostile = request.Complete(hostile).ToList();
+            if (hostile.Count > 0) await PaceAsync();
+            return hostile;
+        }
         RememberAttacks(view);
         var blocks = PlanBlocks(view, request);
         // Requirements (lures, "must be blocked") and restrictions: the closest legal declaration to the plan (rule 509.1c).
@@ -1318,6 +1367,31 @@ public sealed partial class BotController : IPlayerController
         }
         if (Search is not null && request.TaxPerBlocker is null) blocks = (await SearchBlocksAsync(view, request, blocks)).ToList();
         if (blocks.Count > 0) await PaceAsync();
+        return blocks;
+    }
+
+    /// <summary>
+    /// An opponent's blocks chosen by us as the attacking player: only the creatures that must block do, each where it dies without killing
+    /// our attacker if it can, else where it costs us the least (damage piled on one attacker counts).
+    /// </summary>
+    private static List<BlockDeclaration> HostileBlocks(GameView view, BlockRequest request)
+    {
+        var blocks = new List<BlockDeclaration>();
+        var damageOn = new Dictionary<CardId, int>();
+        foreach (var blocker in request.MustBlock.Select(view.FindCard).OfType<CardView>().OrderByDescending(CreatureValue))
+        {
+            if (!request.CanBlock.TryGetValue(blocker.Id, out var options) || options.Count == 0) continue;
+            double Score(CardId attackerId)
+            {
+                if (view.FindCard(attackerId) is not { } attacker) return double.MinValue;
+                bool blockerDies = (attacker.Power ?? 0) >= RemainingToughness(blocker);
+                bool attackerDies = damageOn.GetValueOrDefault(attackerId) + (blocker.Power ?? 0) >= RemainingToughness(attacker);
+                return (blockerDies ? CreatureValue(blocker) : 0) - (attackerDies ? CreatureValue(attacker) : 0);
+            }
+            var best = options.OrderByDescending(Score).First();
+            damageOn[best] = damageOn.GetValueOrDefault(best) + (blocker.Power ?? 0);
+            blocks.Add(new BlockDeclaration(blocker.Id, best));
+        }
         return blocks;
     }
 

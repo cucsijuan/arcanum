@@ -24,6 +24,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>"Sacrifice three artifact tokens with different names": the sacrificed permanents must have different names.</summary>
     public bool SacrificeDifferentNames { get; init; }
 
+    /// <summary>"Discard three cards with different names": the discarded cards must have different names.</summary>
+    public bool DiscardDifferentNames { get; init; }
+
     /// <summary>"Tap N untapped [filter] you control" (e.g. ten Elves).</summary>
     public ObjectFilter? TapCreatures { get; init; }
     public int TapCount { get; init; }
@@ -115,6 +118,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>The exiled cards must match this ("exile a creature card from your graveyard").</summary>
     public ObjectFilter? ExileFromGraveyardFilter { get; init; }
 
+    /// <summary>"Exile the top creature card of your graveyard": only the topmost card matching <see cref="ExileFromGraveyardFilter"/> can be exiled.</summary>
+    public bool ExileTopmostFromGraveyard { get; init; }
+
     /// <summary>"Put a card an opponent owns from exile into that player's graveyard" (processors).</summary>
     public bool ProcessOpponentsExiled { get; init; }
 
@@ -136,6 +142,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
 
     /// <summary>"Blight X": the spell's X counters (<see cref="Blight"/> once X is announced).</summary>
     public bool BlightX { get; init; }
+
+    /// <summary>"Discard X land cards": the spell's X cards (<see cref="Discard"/> once X is announced).</summary>
+    public bool DiscardX { get; init; }
 
     /// <summary>
     /// Waterbend {N} (a keyword action): pay {N}, where the payer may tap untapped artifacts and creatures they control, each paying for

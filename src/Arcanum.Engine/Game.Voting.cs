@@ -27,6 +27,8 @@ public sealed partial class Game
         var votes = new List<(PlayerId Voter, string Choice)>();
         var labels = new List<string>();
         foreach (var voter in voters)
+        // "While voting, you get an additional vote": the voter casts them all in their turn to vote.
+        for (int voteNumber = 0, voteCount = 1 + State.PermanentsControlledBy(voter).Where(c => c.HasTextAbilities).Sum(c => c.Definition.AdditionalVotes); voteNumber < voteCount; voteNumber++)
         {
             string? choice = null;
             string label = "";

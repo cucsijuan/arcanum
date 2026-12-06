@@ -208,6 +208,37 @@ public class CardCacheTests : IDisposable
     }
 
     [Fact]
+    public void ACardThatCopiesNamedCardsKnowsThemHoweverTheDatabaseIsMade()
+    {
+        const string Ability = """
+            { "namedCardChoices": [NAMES], "abilities": [{ "cost": "{T}", "effects": [{ "chooseUnchosenNameCreateCopy": true }],
+              "text": "{T}: Choose a card name that hasn't been chosen. Create a copy of the card with the chosen name. You may cast the copy." }] }
+            """;
+        var scripts = new Dictionary<string, CardScript>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["o-archivist"] = CardScriptParser.Parse(Ability.Replace("NAMES", "\"Plain Bear\"")),
+            ["o-dreamer"] = CardScriptParser.Parse(Ability.Replace("NAMES", "\"Plain Bear\", \"Missing Card\"")),
+        };
+        var records = new List<CardRecord>
+        {
+            new() { OracleId = "o-bear", Name = "Plain Bear", Layout = "normal", ManaCost = "{1}{G}", TypeLine = "Creature — Bear", Power = "2", Toughness = "2", Colors = new[] { "G" } },
+            new() { OracleId = "o-archivist", Name = "Old Archivist", Layout = "normal", ManaCost = "{5}", TypeLine = "Creature — Human Wizard", Power = "5", Toughness = "5",
+                OracleText = "{T}: Choose a card name that hasn't been chosen. Create a copy of the card with the chosen name. You may cast the copy." },
+            new() { OracleId = "o-dreamer", Name = "Idle Dreamer", Layout = "normal", ManaCost = "{5}", TypeLine = "Creature — Human Wizard", Power = "5", Toughness = "5",
+                OracleText = "{T}: Choose a card name that hasn't been chosen. Create a copy of the card with the chosen name. You may cast the copy." },
+        };
+        var eager = new CardDatabase(records, scripts);
+        var onDemand = CardDatabase.MadeOnDemand(records, id => scripts.GetValueOrDefault(id));
+        var cached = RoundTrip(eager, id => scripts.GetValueOrDefault(id));
+        foreach (var db in new[] { eager, onDemand, cached })
+        {
+            Assert.Equal(new[] { "Plain Bear" }, db.Find("Old Archivist")!.Definition.NamedCards!.Select(d => d.Name));
+            Assert.Equal(CardSupport.Full, db.Find("Old Archivist")!.Support);
+            Assert.Equal(CardSupport.Unsupported, db.Find("Idle Dreamer")!.Support); // one of its names isn't a card it can make
+        }
+    }
+
+    [Fact]
     public void RecordsAloneAreWrittenAndReadBack()
     {
         var token = FullRecord with { OracleId = "o-token", Name = "Spirit", Layout = "token", Faces = Array.Empty<CardFaceRecord>() };

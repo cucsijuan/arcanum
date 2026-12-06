@@ -44,6 +44,8 @@ public sealed partial class Game
         Madness,
         /// <summary>A countered spell put onto the battlefield under the countering spell's controller's control instead of into its owner's graveyard.</summary>
         BattlefieldInsteadOfGraveyard,
+        /// <summary>"If a spell or ability an opponent controls causes you to discard a card, you may reveal that card and put it on top of your library instead" (<see cref="ZoneReplacement.By"/>).</summary>
+        TopOfLibraryInsteadOfDiscard,
     }
 
     /// <summary>One replacement effect that would modify where a card goes (rule 614.1a).</summary>
@@ -53,7 +55,7 @@ public sealed partial class Game
         public bool YoursToExile { get; init; }
 
         /// <summary>The affected player may decline it ("may put it into the command zone instead").</summary>
-        public bool Optional => Kind == ZoneReplacementKind.CommandZone;
+        public bool Optional => Kind is ZoneReplacementKind.CommandZone or ZoneReplacementKind.TopOfLibraryInsteadOfDiscard;
     }
 
     /// <summary>Where a card goes once every replacement effect that modifies its zone change has been applied.</summary>
@@ -76,6 +78,10 @@ public sealed partial class Game
         if (from == Zone.Battlefield && to != Zone.Exile && State.ExileIfLeaves.Contains((card.Id, card.Version))) list.Add(new(ZoneReplacementKind.ExileIfLeaves));
         if (to is Zone.Hand or Zone.Library && from != to && Config.Commander is not null && card.IsCommander)
             list.Add(new(ZoneReplacementKind.CommandZone));
+        // "… put it on top of your library instead of putting it anywhere else" (a permanent the discarding player controls).
+        if (discardedByOpponent && from == Zone.Hand && to != Zone.Library)
+            list.AddRange(State.PermanentsControlledBy(card.Owner).Where(c => c.HasTextAbilities && c.Definition.TopOfLibraryIfOpponentMakesYouDiscard)
+                .Select(c => new ZoneReplacement(ZoneReplacementKind.TopOfLibraryInsteadOfDiscard, c)));
         if (to == Zone.Graveyard)
         {
             if (from == Zone.Battlefield && (State.ExileIfDies.Contains((card.Id, card.Version))
@@ -116,6 +122,9 @@ public sealed partial class Game
                 list.Add(new(ZoneReplacementKind.ExileInstantsAndSorceries));
             if (State.Battlefield.Select(State.GetCard).FirstOrDefault(c => c.HasTextAbilities && c.Definition.AllExiledInsteadOfGraveyard) is { } restInPeace)
                 list.Add(new ZoneReplacement(ZoneReplacementKind.ExileAllInsteadOfGraveyard, restInPeace));
+            list.AddRange(State.Battlefield.Select(State.GetCard)
+                .Where(c => c.HasTextAbilities && c.Definition.ExiledInsteadOfGraveyard is { } only && Matches(only, card, card.Controller, c, c.Controller))
+                .Select(c => new ZoneReplacement(ZoneReplacementKind.ExileAllInsteadOfGraveyard, c)));
         }
         // A card entering the battlefield from anywhere but the stack wasn't cast (rule 601.2a puts a spell on the stack first);
         // nor was a copy of a permanent spell (rule 707.12) resolving from the stack.
@@ -131,7 +140,7 @@ public sealed partial class Game
 
     private static Zone Destination(ZoneReplacement replacement) => replacement.Kind switch
     {
-        ZoneReplacementKind.ShuffleIntoLibrary or ZoneReplacementKind.BottomInsteadOfGraveyard => Zone.Library,
+        ZoneReplacementKind.ShuffleIntoLibrary or ZoneReplacementKind.BottomInsteadOfGraveyard or ZoneReplacementKind.TopOfLibraryInsteadOfDiscard => Zone.Library,
         ZoneReplacementKind.CommandZone => Zone.Command,
         ZoneReplacementKind.OntoBattlefieldInsteadOfDiscard or ZoneReplacementKind.BattlefieldInsteadOfGraveyard => Zone.Battlefield,
         _ => Zone.Exile,
@@ -156,6 +165,7 @@ public sealed partial class Game
         ZoneReplacementKind.ExiledInsteadOfOpponentsGraveyard => $"Exile it ({replacement.By!.Name}, {State.GetPlayer(replacement.By.Controller).Name})",
         ZoneReplacementKind.Madness => $"Exile it (madness: {card.Name} may then be cast for {card.Definition.Madness})",
         ZoneReplacementKind.BattlefieldInsteadOfGraveyard => "Put it onto the battlefield (the spell that countered it)",
+        ZoneReplacementKind.TopOfLibraryInsteadOfDiscard => $"Reveal it and put it on top of your library ({replacement.By!.Name})",
         _ => "Put it into the command zone",
     };
 
@@ -182,7 +192,8 @@ public sealed partial class Game
                 var zoneName = to.ToString().ToLowerInvariant();
                 if (options.Count == 1)
                 {
-                    var request = new Players.YesNoRequest($"Put {card.Name} into the command zone instead of your {zoneName}?", card.Id);
+                    var request = new Players.YesNoRequest(options[0].Kind == ZoneReplacementKind.CommandZone
+                        ? $"Put {card.Name} into the command zone instead of your {zoneName}?" : $"{Describe(options[0], card)} instead of putting it into your {zoneName}?", card.Id);
                     if (!await ControllerOf(chooser).ChooseYesNoAsync(ViewFor(chooser), request)) pick = null;
                 }
                 else
@@ -203,6 +214,7 @@ public sealed partial class Game
             }
             applied.Add(chosen);
             to = Destination(chosen);
+            if (chosen.Kind == ZoneReplacementKind.TopOfLibraryInsteadOfDiscard) Emit(new CardsRevealed(card.Owner, new[] { card.Id }));
             if (chosen.Kind == ZoneReplacementKind.ShuffleIntoLibrary) shuffle = true;
         }
         return new MovePlan(to, shuffle, applied);
@@ -229,6 +241,10 @@ public sealed partial class Game
 
     /// <summary>The spell resolving now that was cast for its evoke cost (rule 702.74a).</summary>
     private CardId? _enteringEvoked;
+    private CardId? _enteringEscaped;
+    private CardId? _enteringProwled;
+    /// <summary>The kicker costs paid for the permanent spell now resolving (<see cref="Card.KickedWith"/>).</summary>
+    private (CardId Card, int With)? _enteringKickedWith;
     /// <summary>The spell resolving now that was cast using web-slinging (rule 702.188a).</summary>
     private CardId? _enteringWebSlung;
     /// <summary>The total mana value of the permanents just returned to hand to pay a cost (web-slinging's returned creature).</summary>
@@ -289,18 +305,22 @@ public sealed partial class Game
             if (_pendingCopyCounterKinds.Remove((id, card.Version), out var copiedKinds))
                 withCounters = (withCounters ?? Array.Empty<(Abilities.CounterKind, int)>()).Concat(copiedKinds).ToList();
             // "As this enters, exile up to X creature cards from your graveyard. It enters with three +1/+1 counters for each one" (rule 614.1c).
+            // "As this enters, exile a creature card from a graveyard" (imprint): exactly one, from any graveyard.
+            bool exileOne = EnteringFace(card, transformed).AsEntersExileOneFromAnyGraveyard;
             if (EnteringFace(card, transformed).AsEntersExileFromGraveyard is { } asEntersExile
-                && (_enteringCastX is { } enteringX && enteringX.Card == id ? enteringX.X : 0) is var exileUpTo and > 0)
+                && (exileOne ? 1 : _enteringCastX is { } enteringX && enteringX.Card == id ? enteringX.X : 0) is var exileUpTo and > 0)
             {
-                var exilable = State.GetPlayer(newController).Graveyard.Select(State.GetCard)
+                var exilable = (exileOne ? State.ApnapOrder().SelectMany(p => State.GetPlayer(p).Graveyard) : State.GetPlayer(newController).Graveyard).Select(State.GetCard)
                     .Where(c => c.Id != id && Matches(asEntersExile with { Controller = Abilities.ControllerFilter.Any }, c, c.Owner, card, newController)).ToList();
                 if (exilable.Count > 0)
                 {
                     int most = Math.Min(exileUpTo, exilable.Count);
+                    int least = exileOne ? 1 : 0;
                     var picked = await ControllerOf(newController).ChooseCardsAsync(ViewFor(newController), new Players.CardChoiceRequest(
-                        $"{card.Name}: exile up to {most} card{(most == 1 ? "" : "s")} from your graveyard", id,
-                        exilable.Select(c => ViewBuilder.Card(State, c.Id, newController)).ToList(), 0, most, Players.CardChoicePurpose.Keep));
-                    Require(picked.Count <= most && picked.Distinct().Count() == picked.Count && picked.All(p => exilable.Any(c => c.Id == p)), $"Choose up to {most} of them.");
+                        exileOne ? $"{card.Name}: exile a card from a graveyard" : $"{card.Name}: exile up to {most} card{(most == 1 ? "" : "s")} from your graveyard", id,
+                        exilable.Select(c => ViewBuilder.Card(State, c.Id, newController)).ToList(), least, most, Players.CardChoicePurpose.Keep));
+                    Require(picked.Count >= least && picked.Count <= most && picked.Distinct().Count() == picked.Count && picked.All(p => exilable.Any(c => c.Id == p)),
+                        exileOne ? "Choose one of them." : $"Choose up to {most} of them.");
                     int enteringVersion = card.Version + 1;
                     BeginSimultaneous();
                     foreach (var p in picked) await MoveCardAsync(p, Zone.Exile);
@@ -577,7 +597,8 @@ public sealed partial class Game
                         && (enchant.Filter is not { } f || Matches(f with { Controller = Abilities.ControllerFilter.Any }, h, h.Controller, aura, controller))
                         && !h.Has(Cards.Keyword.ProtectionFromEverything) && !h.ProtectedFromPlayers.Contains(controller)
                         && (h.ProtectionFromTypes & auraDefinition.Types) == 0
-                        && !colors.Any(c => Cards.Keywords.ProtectionFrom(c) is { } protection && h.Has(protection)))
+                        && !colors.Any(c => Cards.Keywords.ProtectionFrom(c) is { } protection && h.Has(protection))
+                        && !(!colors.Any() && h.Has(Cards.Keyword.ProtectionFromColorless)))
             .Select(h => h.Id).ToList();
     }
 
@@ -635,6 +656,7 @@ public sealed partial class Game
                 foreach (var watcher in State.Battlefield.Select(State.GetCard).Where(w => w.ChosenCreature is { } chosen && chosen.Card == id && chosen.Version == card.Version).ToList())
                     Queue(watcher.Id, Abilities.TriggerEvent.ChosenCreatureLeaves, watcher.Controller, new TriggerInfo(id, card.Version, card.Controller));
                 card.WasAttacking = State.Combat?.FindAttack(id) is not null;
+                if (State.Combat?.FindAttack(id) is { } leftAttack) State.Combat.BlockersWhenLeft[id] = leftAttack.Blockers.Select(b => (b, State.GetCard(b).Version)).ToList();
                 card.WasBlocking = State.Combat?.IsBlocking(id) == true;
                 State.Battlefield.Remove(id);
                 State.Combat?.Remove(id);
@@ -662,13 +684,19 @@ public sealed partial class Game
         var spentToCast = from == Zone.Stack && to == Zone.Battlefield ? card.SpentManaTypes : null; // what paid for the spell stays known (rule 601.2h)
         int manaSpentToCast = spentToCast is not null ? card.ManaSpent : 0;
         int artifactManaSpentToCast = spentToCast is not null ? card.ArtifactManaSpent : 0;
+        var delvedToCast = spentToCast is not null ? card.Delved.ToList() : null; // "exiled with delve to cast it" stays known too
         // Cast bestowed, it's a bestowed Aura spell on the stack, and the bestowed Aura it becomes as it resolves (702.103b).
         bool staysBestowed = card.Bestowed && (to == Zone.Stack || (from == Zone.Stack && to == Zone.Battlefield));
         // A Room spell becomes a Room with the door that was cast unlocked; put onto the battlefield any other way, its doors are locked (709.5e).
         int? castDoor = from == Zone.Stack && to == Zone.Battlefield && card.PrintedDefinition.IsRoom ? card.CastHalf : null;
+        // "Counters remain on this as it moves to any zone other than a player's hand or library" (from the battlefield, only if it still had the ability).
+        var keptCounters = to is not (Zone.Hand or Zone.Library) && card.Counters.Count > 0
+                           && (from == Zone.Battlefield ? card.HasTextAbilities && card.Definition.CountersRemainExceptHandOrLibrary : card.PrintedDefinition.CountersRemainExceptHandOrLibrary)
+            ? card.Counters.Where(kv => kv.Value > 0).ToList() : null;
         card.ResetStatus();
+        if (keptCounters is not null) foreach (var (kind, n) in keptCounters) card.Counters[kind] = n;
         if (castDoor is { } door) card.UnlockedDoors = 1 << door;
-        if (spentToCast is not null) { card.SpentManaTypes = spentToCast; card.ManaSpent = manaSpentToCast; card.ArtifactManaSpent = artifactManaSpentToCast; }
+        if (spentToCast is not null) { card.SpentManaTypes = spentToCast; card.ManaSpent = manaSpentToCast; card.ArtifactManaSpent = artifactManaSpentToCast; card.Delved.AddRange(delvedToCast!); }
         card.Bestowed = staysBestowed;
         card.TurnedFaceDown = staysFaceDown || (to == Zone.Battlefield && _enteringFaceDown == id);
         if (to == Zone.Battlefield && _enteringFaceDown == id) card.FaceDownAs = _enteringFaceDownAs;
@@ -704,12 +732,16 @@ public sealed partial class Game
         _pendingCopyOrigins.Remove((id, card.Version - 1));
         card.ZoneChangedTurn = State.TurnNumber;
         card.EnteredFrom = from;
+        card.EnteredPlayed = to == Zone.Battlefield && _playingLand == id;
         card.Kicked = kicked;
         card.TimesKicked = to == Zone.Battlefield ? timesKicked : 0;
         card.SquadPaid = to == Zone.Battlefield ? squadPaid : 0;
         card.Impended = to == Zone.Battlefield && _enteringImpended == id;
         card.OffspringPaid = to == Zone.Battlefield && _enteringOffspring == id;
         card.Evoked = to == Zone.Battlefield && _enteringEvoked == id;
+        card.Escaped = to == Zone.Battlefield && _enteringEscaped == id;
+        card.Prowled = to == Zone.Battlefield && _enteringProwled == id;
+        card.KickedWith = to == Zone.Battlefield && _enteringKickedWith is { } kw && kw.Card == id ? kw.With : 0;
         card.Sneaked = to == Zone.Battlefield && _enteringSneaked == id;
         card.WebSlung = to == Zone.Battlefield && _enteringWebSlung == id;
         card.PutOntoBattlefieldBy = to == Zone.Battlefield ? _puttingOntoBattlefieldBy : null;
@@ -770,12 +802,23 @@ public sealed partial class Game
                     enterCounters.Add((card.Definition.EntersWithCounterKind, card.Definition.EntersWithCounters));
                     if (card.Definition.EntersWithMoreCounters is { } more) enterCounters.AddRange(more);
                 }
+                foreach (var bonus in card.Definition.EntersWithIf ?? Array.Empty<Cards.EnterBonus>())
+                {
+                    if (!Holds(bonus.If, card.Controller, card)) continue;
+                    if (bonus.Counters > 0) enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, bonus.Counters));
+                    if (bonus.Keywords.Count > 0 || bonus.Abilities.Count > 0)
+                        State.LastingEffects.Add(new UntilEndOfTurnEffect(id, card.Version, 0, 0, bonus.Keywords)
+                        {
+                            Abilities = bonus.Abilities.Select(a => BindGranter(a, card.Controller)).ToList(), Timestamp = NewTimestamp(),
+                        });
+                }
                 if (card.Definition.EntersWithCountersFrom is { } countFrom)
                     enterCounters.Add((card.Definition.EntersWithCounterKind, // X is the X it was cast with (rule 107.3m)
                         Math.Max(0, Eval(countFrom, new EffectContext(card.Controller, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>(), card.CastX)))));
                 if (card.Definition.Loyalty is { } loyalty) // 306.5b
                     enterCounters.Add((Abilities.CounterKind.Loyalty, Math.Max(0, loyalty - (_enteringFewerLoyalty is { } fewer && fewer.Card == id ? fewer.Fewer : 0))));
                 if (card.Definition.Vanishing > 0) enterCounters.Add((Abilities.CounterKind.Time, card.Definition.Vanishing)); // 702.63a
+                if (card.Definition.Fading > 0) enterCounters.Add((Abilities.CounterKind.Fade, card.Definition.Fading)); // 702.32a
                 if (card.Definition.Modular > 0) enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, card.Definition.Modular)); // 702.43a
                 int sunburst = card.Definition.Sunburst + (from == Zone.Stack && State.SunburstOnEnter.Remove((id, card.Version - 1)) ? 1 : 0);
                 if (sunburst > 0 && from == Zone.Stack
@@ -806,7 +849,7 @@ public sealed partial class Game
                 if (ExtraEnterCounters(card) is var extraCounters and > 0) enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, extraCounters));
                 enterCounters.AddRange(CounterKindsFromOthers(card));
                 if (card.Definition.ChooseOnEnter != Cards.EnterChoice.None || card.Definition.Devour > 0 || card.Definition.EntersRemovingCountersFrom is not null || RiotInstances(card) > 0
-                    || card.Definition.EntersDiscardingForKeywordCounters is not null || UnleashInstances(card) > 0)
+                    || card.Definition.EntersDiscardingForKeywordCounters is not null || UnleashInstances(card) > 0 || card.Definition.Amplify > 0)
                     State.PendingEnterChoices.Add((id, card.Version));
                 break;
             case Zone.Stack:
@@ -862,6 +905,21 @@ public sealed partial class Game
                 copy.CopyEndsWhenLeaves = null;
             }
             if (copies.Count > 0) RecomputeContinuousEffects();
+            // "… phase out until this leaves the battlefield": they phase in now (rule 702.26). "Permanents can't phase in" doesn't
+            // end the effect early: they stay phased out, now until their controller's untap step.
+            var phasedIn = State.PhasedOutUntilLeaves.Where(u => u.Source == id && u.SourceVersion == leavingVersion).ToList();
+            bool phasingInBarred = State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.PermanentsCantPhaseIn);
+            foreach (var entry in phasedIn)
+            {
+                State.PhasedOutUntilLeaves.Remove(entry);
+                if (phasingInBarred) continue;
+                State.PhasedOut.RemoveAll(p => p.Card == entry.Card);
+                if (State.GetCard(entry.Card).Zone != Zone.Battlefield) continue;
+                State.Battlefield.Add(entry.Card);
+                if (entry.Tap) State.GetCard(entry.Card).Tapped = true; // "tap that creature as it phases in" (it phases in tapped: no "becomes tapped" event)
+                Emit(new PhasedIn(entry.Card));
+            }
+            if (phasedIn.Count > 0) RecomputeContinuousEffects();
         }
         // "Exile those tokens when [this] leaves the battlefield" triggers (rule 603.7).
         if (from == Zone.Battlefield && State.ExileWhenSourceLeaves.Where(l => l.Source == id && l.SourceVersion == leavingVersion).ToList() is { Count: > 0 } leaveLinks)
@@ -972,6 +1030,24 @@ public sealed partial class Game
         var revealers = depth > 8 ? new List<Card>() : State.PermanentsControlledBy(playerId)
             .Where(c => !applied.Contains(c.Id) && c.HasTextAbilities && c.Definition.DrawRevealKindInstead).ToList();
         options.AddRange(revealers.Select(r => (r, $"{r.Name}: choose land or nonland and reveal until one instead")));
+        // "If you would draw a card, [you may] … instead" and "the next time you would draw a card this turn, … instead".
+        var others = new Dictionary<int, (Card Source, IReadOnlyList<Abilities.Effect> Effects, IReadOnlyList<ChosenTarget> Targets, bool Optional, DrawShield? Shield)>();
+        if (depth <= 8)
+        {
+            foreach (var c in State.Battlefield.Select(State.GetCard).Where(c => (c.Controller == playerId || c.HasTextAbilities && c.Definition.DrawInsteadAnyPlayer)
+                         && !applied.Contains(c.Id) && c.HasTextAbilities && c.Definition.DrawInstead is not null
+                         && (!c.Definition.DrawInsteadEmptyLibraryOnly || player.Library.Count == 0)).ToList())
+            {
+                others[options.Count] = (c, c.Definition.DrawInstead!, Array.Empty<ChosenTarget>(), c.Definition.DrawInsteadOptional, null);
+                options.Add((c, $"{c.Name}: {c.Definition.DrawInsteadText ?? "instead of drawing"}"));
+            }
+            foreach (var shield in State.NextDrawShields.Where(s => s.Player == playerId && s.Turn == State.TurnNumber).ToList())
+            {
+                var shieldSource = State.GetCard(shield.Source);
+                others[options.Count] = (shieldSource, shield.Effects, shield.Targets, false, shield);
+                options.Add((shieldSource, $"{shieldSource.Name}: {shield.Text}"));
+            }
+        }
         if (options.Count > 0)
         {
             int pick = options.Count == 1 ? 0 : await ControllerOf(playerId).ChooseOptionAsync(ViewFor(playerId), new Players.OptionRequest(
@@ -980,6 +1056,18 @@ public sealed partial class Game
             Require(pick >= 0 && pick < options.Count, "Choose one of the replacement effects.");
             var chosen = options[pick].Card;
             var nowApplied = new HashSet<CardId>(applied) { chosen.Id };
+            if (others.TryGetValue(pick, out var other))
+            {
+                if (other.Optional && !await ControllerOf(playerId).ChooseYesNoAsync(ViewFor(playerId), new Players.YesNoRequest($"{options[pick].Label}?", chosen.Id)))
+                {
+                    await DrawOneAsync(playerId, depth, nowApplied); // not applied: the draw (or another replacement) happens
+                    return;
+                }
+                if (other.Shield is { } used) State.NextDrawShields.Remove(used); // "the next time": used up
+                Emit(new Events.ChoiceMade(chosen.Id, $"{player.Name}: {options[pick].Label}"));
+                await ApplyAllAsync(other.Effects, new EffectContext(playerId, chosen, other.Targets, other.Targets.Select(_ => true).ToArray()));
+                return;
+            }
             if (chosen == maniac)
             {
                 if (!CantWin(playerId))

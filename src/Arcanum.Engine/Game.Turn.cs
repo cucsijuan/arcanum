@@ -200,6 +200,10 @@ public sealed partial class Game
             Emit(new PlayerControlled(State.ActivePlayer, latest.Controller));
         }
         State.GetPlayer(State.ActivePlayer).CantCastSpellsUntilNextTurn = false;
+        State.OpponentSpellTaxesUntilYourNextTurn.RemoveAll(t => t.Owner == State.ActivePlayer);
+        State.NextDrawShields.Clear(); // "this turn" only
+        State.NoncreatureForbiddenUntilYourNextTurn.RemoveAll(t => t.Owner == State.ActivePlayer);
+        State.GetPlayer(State.ActivePlayer).HexproofUntilNextTurn = false;
         State.CantAttackUntilProtectedsTurn.RemoveAll(r => r.Protected == State.ActivePlayer);
         // "Until your next turn": those emblems of the player whose turn begins end now.
         foreach (var emblem in State.EmblemsUntilOwnersNextTurn.Where(e => State.GetCard(e).Owner == State.ActivePlayer).ToList())
@@ -332,6 +336,7 @@ public sealed partial class Game
             card.TriggeredGroupsThisTurn.Clear();
             card.DoneThisTurn.Clear();
             card.LoyaltyActivatedThisTurn = false;
+            card.ExtraLoyaltyActivationsThisTurn = 0;
             card.ResolvedThisTurn.Clear();
             card.CombatDamagedPlayers.Clear();
             card.AttacksThisTurn = 0;
@@ -411,7 +416,8 @@ public sealed partial class Game
             case Step.Untap:
                 // Phased-out permanents of the active player phase in first (rule 502.1), unless "permanents can't phase in".
                 bool phasingInBarred = State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.PermanentsCantPhaseIn);
-                foreach (var phased in State.PhasedOut.Where(p => p.Controller == State.ActivePlayer && !phasingInBarred).ToList())
+                foreach (var phased in State.PhasedOut.Where(p => p.Controller == State.ActivePlayer && !phasingInBarred
+                             && !State.PhasedOutUntilLeaves.Any(u => u.Card == p.Card)).ToList())
                 {
                     State.PhasedOut.Remove(phased);
                     if (State.GetCard(phased.Card).Zone != Zone.Battlefield) continue;
@@ -457,7 +463,9 @@ public sealed partial class Game
                 bool creaturesStayTapped = State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.CreaturesDontUntap);
                 State.DoesntUntapWhileControlled.RemoveAll(l => State.GetCard(l.Card) is not { Zone: Zone.Battlefield } held || held.Version != l.Version
                     || State.GetCard(l.Source) is not { Zone: Zone.Battlefield } src || src.Version != l.SourceVersion || src.Controller != l.Controller);
-                var lockedTapped = State.DoesntUntapWhileControlled.Select(l => l.Card).ToHashSet();
+                State.DoesntUntapWhileSourceTapped.RemoveAll(l => State.GetCard(l.Card) is not { Zone: Zone.Battlefield } held || held.Version != l.Version
+                    || State.GetCard(l.Source) is not { Zone: Zone.Battlefield, Tapped: true } src || src.Version != l.SourceVersion);
+                var lockedTapped = State.DoesntUntapWhileControlled.Select(l => l.Card).Concat(State.DoesntUntapWhileSourceTapped.Select(l => l.Card)).ToHashSet();
                 int untappedThisStep = 0;
                 foreach (var permanent in State.PermanentsControlledBy(State.ActivePlayer).Where(c => c.Tapped && !(c.Definition.DoesntUntap && c.HasTextAbilities) && !c.Has(Cards.Keyword.DoesntUntap)
                              && !(creaturesStayTapped && c.IsCreature) && !exerted.Contains(c) && !lockedTapped.Contains(c.Id)).ToList())
@@ -641,6 +649,7 @@ public sealed partial class Game
         State.ExileIfDies.Clear();
         State.OpponentsCreaturesExileIfDie.Clear();
         State.CombatDamagePrevented.Clear();
+        State.NoCombatDamageThisCombat.Clear();
         foreach (var emblem in State.EmblemsUntilEndOfTurn)
         {
             State.Emblems.Remove(emblem);

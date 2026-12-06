@@ -36,6 +36,21 @@ public sealed record TurnFaceUp(CardId Card, bool ForManaCost = false) : PlayerA
 /// <summary>Unlock a locked door of a Room you control (0 the left door, 1 the right), a special action paying that door's mana cost (rules 709.5, 116.2m).</summary>
 public sealed record UnlockDoor(CardId Card, int Door) : PlayerAction;
 
+/// <summary>
+/// Pay the cost a permanent names to ignore its "players can't search libraries" until end of turn (a special action any time the player has
+/// priority, rule 116.2).
+/// </summary>
+public sealed record IgnoreSearchBan(CardId Card) : PlayerAction;
+
+/// <summary>
+/// Pay the cost of a delayed ability about you ("you get another poison counter at the beginning of your next upkeep unless you pay {2} before
+/// that step") to remove it: a special action any time you have priority. Source is the object that created it.
+/// </summary>
+public sealed record PayToAvoidDelayedTrigger(CardId Source) : PlayerAction;
+
+/// <summary>"You may pay {W} to end this effect": end a licid's Aura effect (a special action any time you have priority).</summary>
+public sealed record EndLicidEffect(CardId Card) : PlayerAction;
+
 /// <summary>Pay {3} and put your companion from outside the game into your hand (a special action, rules 702.139a, 116.2g).</summary>
 public sealed record PutCompanionIntoHand(CardId Card) : PlayerAction;
 

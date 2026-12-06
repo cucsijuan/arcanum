@@ -70,8 +70,8 @@ public sealed partial class Game
         var who = ctx.Controller;
         var player = State.GetPlayer(who);
         var found = new List<CardId>();
-        SearchedOwnLibrary(who);
-        foreach (var color in s.Colors)
+        bool canSearch = await BeginSearchAsync(who, player, ctx.Source.Id);
+        foreach (var color in canSearch ? s.Colors : Array.Empty<string>())
         {
             var options = player.Library.Where(id => !found.Contains(id) && State.GetCard(id).Colors.Contains(color)).ToList();
             if (options.Count == 0) continue;

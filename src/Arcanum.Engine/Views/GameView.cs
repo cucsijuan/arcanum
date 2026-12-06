@@ -70,6 +70,8 @@ public sealed record CardView
     public bool Foil { get; init; }
     /// <summary>A surge foil copy: the client draws the surge pattern.</summary>
     public bool Surge { get; init; }
+    /// <summary>A foil-etched copy: the client draws the etched shine.</summary>
+    public bool Etched { get; init; }
     /// <summary>A fracture foil copy: the client draws the fracture pattern.</summary>
     public bool Fracture { get; init; }
 
@@ -119,6 +121,9 @@ public sealed record CardView
 
     /// <summary>A double-faced permanent with its back face up (rule 701.27g).</summary>
     public bool Transformed { get; init; }
+
+    /// <summary>A flipped flip card (rule 710): its picture is shown turned around, the bottom half upright.</summary>
+    public bool Flipped { get; init; }
 
     /// <summary>This view shows a double-faced card's back face (its picture is the back's).</summary>
     public bool IsBackFace { get; init; }

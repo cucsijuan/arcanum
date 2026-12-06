@@ -36,6 +36,11 @@ public sealed partial class Game
                 ctx.Results.Sacrificed.Add(victim.Id);
                 // "Whenever a creature you control exploits a creature": that creature, as it last existed on the battlefield.
                 QueueObservers(TriggerEvent.CreatureExploits, victim, who);
+                // "When this creature exploits a creature" (looking back in time if it sacrificed itself).
+                var exploiter = ctx.Source;
+                var exploiterAbilities = exploiter.Zone == Zone.Battlefield ? exploiter.Abilities : exploiter.LastKnownInfo?.Abilities ?? exploiter.Abilities;
+                foreach (var ability in exploiterAbilities.OfType<TriggeredAbility>().Where(a => a.Trigger == TriggerEvent.SelfExploits))
+                    AddPending(exploiter.Id, ability, who, new TriggerInfo(victim.Id, victim.Version, who));
                 break;
             }
             case UntilYourNextTurnWhenever later:

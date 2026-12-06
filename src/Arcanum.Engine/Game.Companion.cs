@@ -67,6 +67,58 @@ public sealed partial class Game
             yield return new PutCompanionIntoHand(companion);
     }
 
+    /// <summary>"Any player may pay {2} for that player to ignore this effect until end of turn": one action for each such permanent not ignored yet.</summary>
+    private IEnumerable<PlayerAction> IgnoreSearchBanActions(PlayerId playerId) =>
+        State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities && c.Definition.PlayersCantSearchLibraries && c.Definition.SearchBanIgnoreCost is { } cost
+                && !State.SearchBanIgnored.Contains((playerId, c.Id, c.Version, State.TurnNumber)) && ManaPayment.FindPlan(State, playerId, cost) is not null)
+            .Select(c => new IgnoreSearchBan(c.Id)).ToList();
+
+    /// <summary>"Unless they pay {2} before that step": one action for each source with a payable delayed ability about this player.</summary>
+    private IEnumerable<PlayerAction> AvoidDelayedTriggerActions(PlayerId playerId) =>
+        State.AtNextUpkeep.Where(d => d.About == playerId && d.AvoidCost is { } cost && ManaPayment.FindPlan(State, playerId, cost) is not null)
+            .Select(d => d.Source).Distinct().Select(source => new PayToAvoidDelayedTrigger(source)).ToList();
+
+    private async Task<bool> PayToAvoidDelayedTriggerAsync(Player player, PayToAvoidDelayedTrigger action)
+    {
+        var delayed = State.AtNextUpkeep.FirstOrDefault(d => d.About == player.Id && d.AvoidCost is not null && d.Source == action.Source);
+        Require(delayed is not null, "Nothing to pay for there.");
+        if (!await PayManaAsync(player, action.Source, delayed!.AvoidCost!, null)) return false;
+        State.AtNextUpkeep.Remove(delayed);
+        Emit(new ChoiceMade(action.Source, $"{player.Name} pays {delayed.AvoidCost} to avoid {State.GetCard(action.Source).Name}'s delayed ability") { Sentence = true });
+        return true;
+    }
+
+    /// <summary>"You may pay {W} to end this effect": the licids that became Auras whose effect this player may end now.</summary>
+    private IEnumerable<PlayerAction> EndLicidActions(PlayerId playerId) =>
+        State.Battlefield.Select(State.GetCard).Where(c => c.LicidEnd is { } end && end.Player == playerId && ManaPayment.FindPlan(State, playerId, end.Cost) is not null)
+            .Select(c => new EndLicidEffect(c.Id)).ToList();
+
+    private async Task<bool> EndLicidEffectAsync(Player player, EndLicidEffect action)
+    {
+        var card = State.GetCard(action.Card);
+        Require(card.Zone == Zone.Battlefield && card.LicidEnd is { } end && end.Player == player.Id, "Nothing to end there.");
+        var cost = card.LicidEnd!.Value.Cost;
+        if (!await PayManaAsync(player, card.Id, cost, null)) return false;
+        if (card.Zone != Zone.Battlefield || card.LicidEnd is null) return true;
+        // The effect ends: a creature again, no longer attached to anything (rule 301.5c, 704.5p).
+        card.LicidEnd = null;
+        if (card.AttachedTo is not null) card.AttachedTo = null;
+        RecomputeContinuousEffects();
+        Emit(new ChoiceMade(card.Id, $"{player.Name} pays {cost} to end the effect: {card.Name} is a creature again") { Sentence = true });
+        return true;
+    }
+
+    private async Task<bool> IgnoreSearchBanAsync(Player player, IgnoreSearchBan action)
+    {
+        var card = State.GetCard(action.Card);
+        Require(card.Zone == Zone.Battlefield && card.HasTextAbilities && card.Definition.PlayersCantSearchLibraries && card.Definition.SearchBanIgnoreCost is not null
+                && !State.SearchBanIgnored.Contains((player.Id, card.Id, card.Version, State.TurnNumber)), "Nothing to ignore there.");
+        if (!await PayManaAsync(player, card.Id, card.Definition.SearchBanIgnoreCost!, null)) return false;
+        State.SearchBanIgnored.Add((player.Id, card.Id, card.Version, State.TurnNumber));
+        Emit(new ChoiceMade(card.Id, $"{player.Name} pays {card.Definition.SearchBanIgnoreCost} to ignore {card.Name} until end of turn") { Sentence = true });
+        return true;
+    }
+
     private async Task<bool> PutCompanionIntoHandAsync(Player player, PutCompanionIntoHand action)
     {
         Require(player.Companion == action.Card && !player.CompanionTaken && player.Outside.Contains(action.Card)

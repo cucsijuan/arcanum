@@ -101,6 +101,22 @@ public sealed partial class Game
                 Emit(new ChoiceMade(taken.Id, $"now controlled by {State.GetPlayer(ctx.Controller).Name}"));
                 break;
             }
+            case StealCopyRetargetAtRandom steal:
+            {
+                if (CardsFor(steal.What, ctx).FirstOrDefault(c => c.Zone == Zone.Stack) is not { } taken
+                    || State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == taken.Id) is not { } spell) break;
+                taken.Controller = ctx.Controller;
+                var stolen = spell with { Controller = ctx.Controller };
+                State.Stack[State.Stack.IndexOf(spell)] = stolen;
+                _spellsOnStack[(taken.Id, taken.Version)] = stolen;
+                Emit(new ChoiceMade(taken.Id, $"now controlled by {State.GetPlayer(ctx.Controller).Name}"));
+                int before = State.Stack.Count;
+                if (!taken.Definition.CantBeCopied) await CopySpellAsync(stolen, ctx.Controller, fixedTargets: stolen.Targets);
+                var retarget = new List<SpellOnStack> { stolen };
+                if (State.Stack.Count > before && State.Stack[^1] is SpellOnStack copied) retarget.Add(copied);
+                foreach (var item in retarget) RetargetAtRandom(item, ctx.Controller);
+                break;
+            }
             case ChangeTarget { AllTargets: true } changeAll:
             {
                 var target = changeAll.What.Kind == SubjectKind.Target ? ctx.TargetAt(changeAll.What.Index) : null;
@@ -152,9 +168,8 @@ public sealed partial class Game
                 {
                     var owner = State.GetPlayer(p);
                     // Searching another player's library: its cards are looked at, then that player shuffles (rule 701.23).
-                    Look(ctx.Controller, owner.Library);
-                    if (p == ctx.Controller) SearchedOwnLibrary(p);
-                    var options = owner.Library.Select(State.GetCard).Where(c => Matches(take.Filter with { Controller = ControllerFilter.Any }, c, p, ctx.Source, ctx.Controller))
+                    bool canSearch = await BeginSearchAsync(ctx.Controller, owner, ctx.Source.Id);
+                    var options = (canSearch ? owner.Library : new List<CardId>()).Select(State.GetCard).Where(c => Matches(take.Filter with { Controller = ControllerFilter.Any }, c, p, ctx.Source, ctx.Controller))
                         .Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList();
                     if (options.Count > 0)
                     {
@@ -366,6 +381,8 @@ public sealed partial class Game
                     hits = hits.Where(keep.Contains).ToList();
                 }
                 ctx.Results.Found.AddRange(hits); // "when you reveal a creature card this way", "that card's mana value"
+                // "Put the revealed cards on the bottom of your library in a random order": the card found goes there with the rest.
+                if (ru.To == Zone.Library) { revealed.AddRange(hits); hits = new List<CardId>(); }
                 if (hits.Count > 0) BeginEnteringTogether();
                 foreach (var hit in exiling ? new List<CardId>() : hits)
                 {
@@ -592,6 +609,8 @@ public sealed partial class Game
                     break;
                 }
                 var originals = cs.What.Kind == SubjectKind.Triggered ? (ctx.Trigger?.Subject is { } ts ? new[] { ts } : Array.Empty<CardId>())
+                    // "Copy this spell" as it resolves.
+                    : cs.What.Kind == SubjectKind.Self && _resolvingSpell is { } selfSpell && selfSpell.Card == ctx.Source.Id ? new[] { ctx.Source.Id }
                     : cs.What.Kind is SubjectKind.EachTarget or SubjectKind.CastThisWay ? CardsFor(cs.What, ctx).Select(c => c.Id).ToArray()
                     : CardsFor(cs.What, ctx).Take(1).Select(c => c.Id).ToArray();
                 int copies = Eval(cs.Count, ctx);
@@ -600,10 +619,13 @@ public sealed partial class Game
                     // "Copy that spell" still copies a spell that has left the stack, as it last existed there (rule 707.10, 608.2h).
                     var original = State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == oid)
                                    ?? (cs.What.Kind == SubjectKind.Triggered && ctx.Trigger is { } copiedAbout
-                                       && _spellsOnStack.TryGetValue((oid, copiedAbout.SubjectVersion), out var gone) ? gone : null);
+                                       && _spellsOnStack.TryGetValue((oid, copiedAbout.SubjectVersion), out var gone) ? gone : null)
+                                   // "Copy this spell" while it resolves: it's no longer on the stack, but it's still this spell.
+                                   ?? (_resolvingSpell is { } resolvingSelf && resolvingSelf.Card == oid ? resolvingSelf : null);
                     if (original is null) continue;
                     if (State.GetCard(oid).Definition.CantBeCopied) continue; // "This spell can't be copied."
-                    var copiers = cs.EachOtherPlayer ? State.ApnapOrder().Where(p => p != original.Controller).ToList() : new List<PlayerId> { ctx.Controller };
+                    var copiers = cs.EachOtherPlayer ? State.ApnapOrder().Where(p => p != original.Controller).ToList()
+                        : cs.By is { } by ? PlayersFor(by, ctx).Take(1).ToList() : new List<PlayerId> { ctx.Controller };
                     foreach (var copier in copiers)
                         for (int i = 0; i < copies; i++)
                         {
@@ -651,16 +673,30 @@ public sealed partial class Game
                 }
                 break;
             }
+            case AddManaOfAnyColor { EachSeparately: true } eachColor:
+            {
+                int manaCount = eachColor.CountFrom is { } each ? Eval(each, ctx) : eachColor.Count;
+                var chosenColors = new List<ManaType>();
+                for (int n = 0; n < manaCount; n++)
+                {
+                    _lastAnyColorMana = null;
+                    await ApplyAsync(eachColor with { EachSeparately = false, Count = 1, CountFrom = null, ExceptColors = eachColor.DifferentColors ? chosenColors.ToList() : null }, ctx);
+                    if (_lastAnyColorMana is { } added) chosenColors.Add(added);
+                }
+                break;
+            }
             case AddManaOfAnyColor anyColor:
                 foreach (var adder in anyColor.Who is { } manaWho ? PlayersFor(manaWho, ctx).ToList() : new List<PlayerId> { ctx.Controller })
                 {
                     var allColors = new[] { ManaType.White, ManaType.Blue, ManaType.Black, ManaType.Red, ManaType.Green };
                     var colors = anyColor.CommanderIdentity ? allColors.Where(CommanderIdentityTypes(adder).Contains).ToArray() : allColors;
+                    if (anyColor.ExceptColors is { } taken) colors = colors.Where(c => !taken.Contains(c)).ToArray(); // "of different colors"
                     if (colors.Length == 0) continue; // a colorless identity: no mana (rule 903.4f)
                     int i = colors.Length == 1 ? 0 : await ControllerOf(adder).ChooseOptionAsync(ViewFor(adder), new OptionRequest("Choose a color of mana", ctx.Source.Id,
                         colors.Select(c => ColorNames[Array.IndexOf(allColors, c)]).ToList(), OptionKind.Color));
                     Require(i >= 0 && i < colors.Length, "Choose a color.");
                     var type = colors[i];
+                    _lastAnyColorMana = type;
                     if (anyColor.SourceBecomesThatColor && SourceOnBattlefield(ctx))
                         State.UntilEndOfTurn.Add(new UntilEndOfTurnEffect(ctx.Source.Id, ctx.Source.Version, 0, 0, Array.Empty<Keyword>())
                             { SetColors = new[] { ColorLetters[Array.IndexOf(allColors, type)] }, Timestamp = NewTimestamp() });
@@ -782,7 +818,9 @@ public sealed partial class Game
                         : new PlayableFromExile(id, State.GetCard(id).Version, ctx.Controller, int.MaxValue) { AnyManaType = true });
                 break;
             case PlayersGainHexproof ph:
-                foreach (var player in PlayersFor(ph.Who, ctx)) State.GetPlayer(player).HexproofTurn = State.TurnNumber;
+                foreach (var player in PlayersFor(ph.Who, ctx))
+                    if (ph.UntilYourNextTurn) State.GetPlayer(player).HexproofUntilNextTurn = true;
+                    else State.GetPlayer(player).HexproofTurn = State.TurnNumber;
                 break;
             case BecomeClassLevel bcl:
                 // The level of the Class the ability came from, if it is still that permanent (rule 716.2a).
@@ -808,7 +846,8 @@ public sealed partial class Game
             case ReturnExiledWithThis rew:
             {
                 var exiled = State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == ctx.Source.Id
-                                                           && (w.Version == ctx.Source.Version || w.Version == ctx.Source.Version - 1)).ToList();
+                                                           && (w.Version == ctx.Source.Version || w.Version == ctx.Source.Version - 1)
+                                                           && (rew.Filter is not { } rewf || Matches(rewf with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller))).ToList();
                 if (rew.Count > 0 && exiled.Count > rew.Count)
                 {
                     var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest($"Choose {rew.Count} exiled card(s) to put into its owner's hand",
@@ -820,7 +859,7 @@ public sealed partial class Game
                 {
                     // "Return those cards to the battlefield under their owner's control": all at once.
                     BeginSimultaneous();
-                    foreach (var card in exiled) await MoveCardAsync(card.Id, Zone.Battlefield, controller: card.Owner);
+                    foreach (var card in exiled) await MoveCardAsync(card.Id, Zone.Battlefield, controller: rew.UnderYourControl ? ctx.Controller : card.Owner);
                     EndSimultaneous();
                 }
                 else foreach (var card in exiled) await MoveCardAsync(card.Id, Zone.Hand);
@@ -861,9 +900,8 @@ public sealed partial class Game
             case SearchAndExileWithThis se:
             {
                 var player = State.GetPlayer(ctx.Controller);
-                Look(ctx.Controller, player.Library); // searching is looking through the whole library (rule 701.23a)
-                SearchedOwnLibrary(ctx.Controller);
-                var options = player.Library.Select(State.GetCard).Where(c => Matches(se.Filter with { Controller = ControllerFilter.Any }, c, ctx.Controller, ctx.Source, ctx.Controller))
+                bool canSearch = await BeginSearchAsync(ctx.Controller, player, ctx.Source.Id);
+                var options = (canSearch ? player.Library : new List<CardId>()).Select(State.GetCard).Where(c => Matches(se.Filter with { Controller = ControllerFilter.Any }, c, ctx.Controller, ctx.Source, ctx.Controller))
                     .Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList();
                 if (options.Count > 0)
                 {
@@ -912,6 +950,12 @@ public sealed partial class Game
                 int? toughness = b.Toughness ?? (b.ToughnessFrom is { } tf && !b.Continuous ? Eval(tf, ctx) : null);
                 foreach (var card in CardsFor(b.What, ctx).ToList())
                 {
+                    // "Target spell becomes colorless": for as long as it stays on the stack (it's a new object once it leaves, rule 400.7).
+                    if (card.Zone == Zone.Stack)
+                    {
+                        if (b.SetColors is { } spellColors) card.ColorsOverride = spellColors;
+                        continue;
+                    }
                     bool stats = !b.PowerOnlyIfCreature || card.IsCreature;
                     var becomes = new UntilEndOfTurnEffect(card.Id, card.Version, 0, 0, b.Keywords ?? (IReadOnlyList<Keyword>)Array.Empty<Keyword>())
                     {
@@ -923,12 +967,13 @@ public sealed partial class Game
                         WhileControlledBy = b.WhileYouControlSource ? ctx.Controller : null,
                         LosesAbilities = b.LosesAbilities, AddsEveryCreatureType = b.EveryCreatureType, SetTypes = b.SetTypes,
                         WhileCounter = b.WhileCounter,
-                        LosesLandTypes = b.LosesLandTypes,
+                        LosesLandTypes = b.LosesLandTypes, LosesCreatureTypes = b.LosesCreatureTypes,
                         GrantsMana = b.GrantsMana,
                         GrantsReplaces = b.GrantsReplaces,
                         Timestamp = NewTimestamp(),
                     };
                     (b.Permanent || b.WhileSourceRemains || b.WhileYouControlSource || b.WhileSourceTapped || b.WhileCounter is not null || b.UntilYourNextTurn || b.UntilEndOfYourNextTurn ? State.LastingEffects : State.UntilEndOfTurn).Add(becomes);
+                    ctx.Results.Became.Add(card.Id);
                 }
                 break;
             }
@@ -966,7 +1011,12 @@ public sealed partial class Game
             case RemoveCounters rc:
             {
                 int count = Eval(rc.Count, ctx);
-                foreach (var card in CardsFor(rc.What, ctx).ToList()) RemoveCountersFrom(card, rc.Kind, count);
+                foreach (var card in CardsFor(rc.What, ctx).ToList())
+                {
+                    int before = card.CounterCount(rc.Kind);
+                    RemoveCountersFrom(card, rc.Kind, count);
+                    ctx.Results.CountersRemoved += before - card.CounterCount(rc.Kind); // "for each counter removed this way"
+                }
                 break;
             }
             case ShuffleGraveyardIntoLibrary sg:
@@ -998,7 +1048,7 @@ public sealed partial class Game
                     {
                         if (am.NotForSpellsFromHand)
                             State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, false, ManaRider.None) { NotForSpellsFromHand = true, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
-                        else if (am.OnlyFor is { } only) State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, only, false, ManaRider.None) { ForUnlock = am.ForUnlock, AnyAbility = am.AnyAbility, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
+                        else if (am.OnlyFor is { } only) State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { ForUnlock = am.ForUnlock, AnyAbility = am.AnyAbility, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
                         else AddPoolMana(State.GetPlayer(manaTo), type, ctx.Source);
                         Emit(new ManaAdded(manaTo, type, ctx.Source.Id));
                     }
@@ -1158,13 +1208,16 @@ public sealed partial class Game
             case SearchLibrary sl:
                 foreach (var searcher in (sl.Who is { } who ? PlayersFor(who, ctx) : new[] { ctx.Controller }).ToList())
                 {
-                    if (sl.Optional && !await ControllerOf(searcher).ChooseYesNoAsync(ViewFor(searcher), new YesNoRequest("Search your library?", ctx.Source.Id))) continue;
+                    // "You may search …": not a choice for a player who can't search (and so no shuffle either).
+                    if (sl.Optional && (CantSearch(searcher) || !await ControllerOf(searcher).ChooseYesNoAsync(ViewFor(searcher), new YesNoRequest("Search your library?", ctx.Source.Id)))) continue;
                     var search = sl.MaxManaValueX ? sl with { Filter = sl.Filter with { MaxManaValue = ctx.X } } : sl;
                     if (sl.CountFrom is { } countFrom) search = search with { Count = Eval(countFrom, ctx) };
                     if (sl.ManaValueIs is { } exactValue && Eval(exactValue, ctx) is var exact) search = search with { Filter = search.Filter with { MinManaValue = exact, MaxManaValue = exact } };
                     if (search.Count <= 0) continue;
                     _searchWithExiled = sl.WithExiled ? ctx.Results.Exiled.ToList() : new List<CardId>();
-                    ctx.Results.Found.AddRange(await SearchLibraryAsync(searcher, search, ctx.Source));
+                    PlayerId? libraryOwner = sl.LibraryOf is { } libraryOf ? PlayersFor(libraryOf, ctx).Cast<PlayerId?>().FirstOrDefault() : null;
+                    if (sl.LibraryOf is not null && libraryOwner is null) continue;
+                    ctx.Results.Found.AddRange(await SearchLibraryAsync(searcher, search, ctx.Source, libraryOwner));
                 }
                 break;
             case Sacrifice sac:
@@ -1382,7 +1435,11 @@ public sealed partial class Game
                 if (m.OncePerTurn && ctx.Source.DoneThisTurn.Contains(m)) break; // "Do this only once each turn"
                 var decider = m.Who is { } mayWho ? PlayersFor(mayWho, ctx).Cast<PlayerId?>().FirstOrDefault() : ctx.Controller;
                 if (decider is null) { if (m.Else is { } noOne) await ApplyAllAsync(noOne, ctx); break; }
-                if (await ControllerOf(decider.Value).ChooseYesNoAsync(ViewFor(decider.Value), new YesNoRequest(m.Prompt, ctx.Source.Id)))
+                // "You may search your library … If you do, shuffle": a player who can't search can't choose to (so doesn't shuffle).
+                bool searchFirst = m.Effects.FirstOrDefault() is SearchLibrary or SearchLibraryTakeOnto or SearchAndExileWithThis or SearchThenNameCard
+                    or SearchOneOfEachColor or SearchLibraryAndOutsideOpponentChooses;
+                if (!(searchFirst && CantSearch(decider.Value))
+                    && await ControllerOf(decider.Value).ChooseYesNoAsync(ViewFor(decider.Value), new YesNoRequest(m.Prompt, ctx.Source.Id)))
                 {
                     if (m.OncePerTurn) ctx.Source.DoneThisTurn.Add(m);
                     await ApplyAllAsync(m.Effects, ctx);
@@ -1452,7 +1509,7 @@ public sealed partial class Game
                 foreach (var player in PlayersFor(l.Who, ctx))
                 {
                     int before = State.GetPlayer(player).Life;
-                    ChangeLife(player, -Eval(l.Amount, ctx with { AffectedPlayer = player }));
+                    ChangeLife(player, -Math.Max(0, Eval(l.Amount, ctx with { AffectedPlayer = player }))); // a negative amount is zero (rule 107.1b)
                     ctx.Results.LifeLost += Math.Max(0, before - State.GetPlayer(player).Life);
                 }
                 break;
@@ -1481,6 +1538,7 @@ public sealed partial class Game
                     ? new[] { tc }
                     : x.What.Kind == SubjectKind.Self && SourceIn(ctx, Zone.Graveyard) ? new[] { ctx.Source } // "exile this card from your graveyard"
                     : CardsFor(x.What, ctx).ToArray();
+                if (x.MaxManaValue is { } mostValue && Eval(mostValue, ctx) is var most) exiling = exiling.Where(c => ManaValueOf(c) <= most).ToArray();
                 if (x.AlsoSameName)
                     exiling = exiling.Concat(State.Battlefield.Select(State.GetCard)
                         .Where(p => exiling.All(e => e.Id != p.Id) && exiling.Any(e => e.Zone == Zone.Battlefield && HasName(p, e.Name)))).ToArray();

@@ -55,6 +55,27 @@ public sealed partial record CardDefinition
     /// </summary>
     public bool DrawRevealKindInstead { get; init; }
 
+    /// <summary>"Players play with the top card of their libraries revealed."</summary>
+    public bool PlayersPlayWithTopCardRevealed { get; init; }
+
+    /// <summary>
+    /// "If you would draw a card[ while your library has no cards in it], [you may] [effects] instead": a replacement of each of
+    /// its controller's draws (see <see cref="DrawInsteadOptional"/>, <see cref="DrawInsteadEmptyLibraryOnly"/>).
+    /// </summary>
+    public IReadOnlyList<Effect>? DrawInstead { get; init; }
+
+    /// <summary>"You may … instead": the player chooses whether this replacement applies.</summary>
+    public bool DrawInsteadOptional { get; init; }
+
+    /// <summary>"… while your library has no cards in it".</summary>
+    public bool DrawInsteadEmptyLibraryOnly { get; init; }
+
+    /// <summary>"If a player would draw a card, that player … instead": every player's draws, not only its controller's (the drawer is "you" for the effects).</summary>
+    public bool DrawInsteadAnyPlayer { get; init; }
+
+    /// <summary>How the replacement is offered ("put a study counter on it instead").</summary>
+    public string? DrawInsteadText { get; init; }
+
     /// <summary>"The first time you would draw a card each turn except the first card you draw during each of your draw steps, you draw four cards instead."</summary>
     public bool FirstDrawEachTurnFourInstead { get; init; }
 

@@ -240,7 +240,8 @@ public sealed partial class Game
         }
         var source = part.Source;
         bool preventable = State.DamageCantBePreventedTurn != State.TurnNumber && !part.Unpreventable // "damage can't be prevented (this turn)"
-                           && !State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && (c.Definition.DamageCantBePrevented || (part.Combat && c.Definition.CombatDamageCantBePrevented)));
+                           && !State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && (c.Definition.DamageCantBePrevented || (part.Combat && c.Definition.CombatDamageCantBePrevented)
+                               || (part.Combat && source.IsCreature && source.Controller == c.Controller && (c.Definition.ExtraRules & ExtraRules.YourCreaturesCombatDamageUnpreventable) != 0)));
         if (preventable)
         {
             // "Prevent all damage" shields that are used up or make something happen are each a choice of their own. The
@@ -296,7 +297,9 @@ public sealed partial class Game
                         return 0;
                     }));
             // "If damage would be dealt to this creature, prevent that damage and put that many +1/+1 counters on it."
-            if (part.ToCard is { IsCreature: true } selfCounted && selfCounted.Zone == Zone.Battlefield && selfCounted.HasTextAbilities && selfCounted.Definition.PreventsDamageToSelfForCounters)
+            if (part.ToCard is { IsCreature: true } selfCounted && selfCounted.Zone == Zone.Battlefield && selfCounted.HasTextAbilities
+                && (selfCounted.Definition.PreventsDamageToSelfForCounters
+                    || (selfCounted.Definition.PreventsDamageToSelfForCountersWhile is { } selfCountedWhile && Holds(selfCountedWhile, selfCounted.Controller, selfCounted))))
                 Add(new DamageModifier("preventCounters", $"preventCountersSelf:{selfCounted.Id}", $"Prevent it and put that many +1/+1 counters on {selfCounted.Name}", n =>
                 {
                     notePrevented(n);
@@ -679,7 +682,7 @@ public sealed partial class Game
             if (part.CountExcess) report.ExcessDamage += Math.Max(0, amount - lethalBefore); // rule 120.4a
         }
         Emit(new DamageDealt(source.Id, target.Id, null, amount, part.Combat));
-        Queue(target.Id, TriggerEvent.DealtDamage, target.Controller, new TriggerInfo(target.Id, target.Version, Amount: amount)); // once for each source
+        Queue(target.Id, TriggerEvent.DealtDamage, target.Controller, new TriggerInfo(target.Id, target.Version, source.Controller, amount)); // once for each source (the player: its controller)
         foreach (var attached in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo == target.Id).ToList())
             Queue(attached.Id, TriggerEvent.AttachedDealtDamage, attached.Controller, new TriggerInfo(target.Id, target.Version, Amount: amount));
         if (!part.Combat)
@@ -704,7 +707,7 @@ public sealed partial class Game
         card.Counters[kind] = card.CounterCount(kind) - removed;
         Emit(new CountersRemoved(card.Id, kind, removed));
         // Vanishing (702.63a): "When the last time counter is removed from this permanent, sacrifice it."
-        if (kind == CounterKind.Time && card.CounterCount(kind) == 0 && card.Zone == Zone.Battlefield && card.HasTextAbilities && card.Definition.Vanishing > 0)
+        if (kind == CounterKind.Time && card.CounterCount(kind) == 0 && card.Zone == Zone.Battlefield && card.HasTextAbilities && card.Definition.HasVanishing)
             _pendingTriggers.Add(new PendingTrigger(card.Id, VanishingSacrifice, card.Controller) { SourceVersion = card.Version });
     }
 
@@ -740,11 +743,14 @@ public sealed partial class Game
     /// What the ability divides among its targets ("5 damage divided as you choose", "distribute three +1/+1 counters"): the
     /// amount and the range of target indices it's divided among; null if it divides nothing.
     /// </summary>
-    private (int Total, int From, int To)? DividedAmong(AbilityDefinition? ability, int targetCount, PlayerId player, CardId source)
+    /// <summary>The triggered ability whose targets are being chosen, while they are (its amount can size a division).</summary>
+    private TriggerInfo? _choosingTrigger;
+
+    private (int Total, int From, int To)? DividedAmong(AbilityDefinition? ability, int targetCount, PlayerId player, CardId source, TriggerInfo? trigger = null)
     {
         if (ability is null) return null;
         // "X damage divided …, where X is … as you cast this spell": worked out as the division is announced.
-        var ctx = new EffectContext(player, State.GetCard(source), Array.Empty<ChosenTarget>(), Array.Empty<bool>(), Math.Max(0, _announcedX));
+        var ctx = new EffectContext(player, State.GetCard(source), Array.Empty<ChosenTarget>(), Array.Empty<bool>(), Math.Max(0, _announcedX)) { Trigger = trigger ?? _choosingTrigger };
         int? TotalOf(IEnumerable<Effect> effects) => effects.Select(e => e switch
         {
             DealDamageDivided dd => dd.TotalFrom is { } from ? Math.Max(0, Eval(from, ctx)) : dd.Total,
@@ -770,9 +776,9 @@ public sealed partial class Game
     /// The division of damage or counters among the chosen targets, announced as the spell is cast or the ability is put on the
     /// stack (rules 601.2d, 602.2b, 603.3d): at least 1 to each. Null when the ability divides nothing.
     /// </summary>
-    private async Task<IReadOnlyList<int>?> ChooseDivisionAsync(PlayerId player, AbilityDefinition? ability, CardId source, IReadOnlyList<ChosenTarget> targets)
+    private async Task<IReadOnlyList<int>?> ChooseDivisionAsync(PlayerId player, AbilityDefinition? ability, CardId source, IReadOnlyList<ChosenTarget> targets, TriggerInfo? trigger = null)
     {
-        if (DividedAmong(ability, targets.Count, player, source) is not var (total, from, to)) return null;
+        if (DividedAmong(ability, targets.Count, player, source, trigger) is not var (total, from, to)) return null;
         var division = new int[targets.Count];
         var chosen = Enumerable.Range(from, Math.Max(0, Math.Min(to, targets.Count) - from)).Where(i => !targets[i].Target.IsNone).ToList();
         int remaining = total;

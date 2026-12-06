@@ -33,6 +33,9 @@ public sealed record SheetSpec
     /// <summary>The sheet's cards are surge foils (a foil treatment with its own pattern; implies <see cref="Foil"/>).</summary>
     public bool Surge { get; init; }
 
+    /// <summary>The sheet's cards are foil-etched (only printings made etched; implies <see cref="Foil"/>).</summary>
+    public bool Etched { get; init; }
+
     /// <summary>Pairs of card names on this sheet that a pair slot gives together ("2 cards from the same set of echoed pairs").</summary>
     public IReadOnlyList<(string First, string Second)> Pairs { get; init; } = Array.Empty<(string, string)>();
 }
@@ -187,8 +190,10 @@ public sealed record SetDefinition
                 Names = Strings(s, "names"),
                 Numbers = Strings(s, "numbers")?.SelectMany(ExpandRange).ToList(),
                 Exclude = Strings(s, "exclude") ?? new List<string>(),
-                Foil = s.TryGetProperty("foil", out var fo) && fo.GetBoolean() || s.TryGetProperty("surge", out var su) && su.GetBoolean(),
+                Foil = s.TryGetProperty("foil", out var fo) && fo.GetBoolean() || s.TryGetProperty("surge", out var su) && su.GetBoolean()
+                       || s.TryGetProperty("etched", out var et) && et.GetBoolean(),
                 Surge = s.TryGetProperty("surge", out var surge) && surge.GetBoolean(),
+                Etched = s.TryGetProperty("etched", out var etched) && etched.GetBoolean(),
                 Pairs = s.TryGetProperty("pairs", out var pr)
                     ? pr.EnumerateArray().Select(p => (p[0].GetString()!, p[1].GetString()!)).ToList()
                     : Array.Empty<(string, string)>(),

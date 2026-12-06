@@ -20,14 +20,18 @@ public class SetGamesTests
     {
         var dir = Environment.GetEnvironmentVariable("ARCANUM_MODULE_PATH");
         var code = Environment.GetEnvironmentVariable("ARCANUM_SMOKE_SET");
-        if (string.IsNullOrEmpty(dir) || string.IsNullOrEmpty(code)) return;
+        // ARCANUM_SMOKE_CARDS: a file of card names (one per line) to play with instead of a set's cards (a reprint list's cards).
+        var namesFile = Environment.GetEnvironmentVariable("ARCANUM_SMOKE_CARDS");
+        if (string.IsNullOrEmpty(dir) || string.IsNullOrEmpty(code) && string.IsNullOrEmpty(namesFile)) return;
         var cardFile = RealCardData.Require(dir);
         int games = int.TryParse(Environment.GetEnvironmentVariable("ARCANUM_SMOKE_GAMES"), out var n) ? n : 40;
         var module = Arcanum.Data.Modules.ContentModule.Load(dir);
         using var file = File.OpenRead(cardFile);
         var db = new CardDatabase(OracleJsonl.Import(file, module.Sources.Cards.ToFilter()), module.LoadScripts());
-        var set = module.LoadSets().First(s => s.Code == code);
-        var pool = set.Cards.Select(name => db.TryGet(name, set.Code, null, out var d) ? d : null).OfType<CardDefinition>()
+        var set = string.IsNullOrEmpty(namesFile) ? module.LoadSets().First(s => s.Code == code) : null;
+        var names = set?.Cards ?? File.ReadAllLines(namesFile!).Where(l => l.Trim().Length > 0).Select(l => l.Trim()).ToList();
+        code ??= Path.GetFileNameWithoutExtension(namesFile);
+        var pool = names.Select(name => set is not null ? db.TryGet(name, set.Code, null, out var d) ? d : null : db.Find(name)?.Definition).OfType<CardDefinition>()
             .Where(d => !d.Is(CardType.Land) || (d.Supertypes & Supertype.Basic) == 0).ToList();
         var basics = new Dictionary<string, CardDefinition>();
         foreach (var (color, land) in new[] { ("W", "Plains"), ("U", "Island"), ("B", "Swamp"), ("R", "Mountain"), ("G", "Forest") })

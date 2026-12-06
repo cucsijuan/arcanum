@@ -474,12 +474,14 @@ public static class CardCache
             for (int i = 0; i < records.Length; i++) records[i] = Record();
 
             var entries = new CardEntry[Int()];
+            Dictionary<string, CardEntry>? byName = null; // filled below, before any definition is made
             for (int i = 0; i < entries.Length; i++)
             {
                 var record = records[Int()];
                 string name = String()!;
                 var support = (CardSupport)Int();
-                CardDefinition Make() => CardFactory.Create(record, scriptFor(record.OracleId)).Definition;
+                CardDefinition Make() => CardFactory.Create(record, scriptFor(record.OracleId)).Definition is var made && made.NamedCardChoices is not null
+                    ? CardDatabase.LinkNamedCards(made, CardSupport.Full, byName!).Definition : made;
                 Func<CardDefinition> make;
                 byte kind = Byte();
                 switch (kind)
@@ -501,7 +503,7 @@ public static class CardCache
             }
 
             int names = Int();
-            var byName = new Dictionary<string, CardEntry>(names, StringComparer.OrdinalIgnoreCase);
+            byName = new Dictionary<string, CardEntry>(names, StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < names; i++)
             {
                 string name = String()!;

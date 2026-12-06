@@ -59,6 +59,8 @@ public enum QuantityKind
     GraveyardCount,
     /// <summary>The source's power.</summary>
     SourcePower,
+    /// <summary>The power of the source card as it is now, in whatever zone (scavenge: "this card's power" once it's exiled from the graveyard).</summary>
+    SourceCardPower,
     /// <summary>The power of the target at <see cref="Quantity.Index"/>.</summary>
     TargetPower,
     /// <summary>The toughness of the target at <see cref="Quantity.Index"/>.</summary>
@@ -108,6 +110,10 @@ public enum QuantityKind
 
     /// <summary>Cards a "toGraveyard" effect of this ability put into a graveyard ("for each card put into a graveyard this way").</summary>
     PutIntoGraveyardThisWay,
+    /// <summary>The coin flips won during this effect ("for each flip you win").</summary>
+    CoinFlipsWon,
+    /// <summary>The greatest power among the cards matching <see cref="Quantity.Filter"/> this effect put into a graveyard (0 if none).</summary>
+    GreatestPowerPutIntoGraveyardThisWay,
 
     /// <summary>Half the starting life total, rounded up.</summary>
     HalfStartingLifeRoundedUp,
@@ -128,6 +134,22 @@ public enum QuantityKind
     TriggeredColors,
     /// <summary>Spells matching the filter the controller cast this turn.</summary>
     SpellsCastThisTurn,
+    /// <summary>Spells all players cast this turn (Thrasta: "for each other spell cast this turn", counted while it's being cast).</summary>
+    AllSpellsCastThisTurn,
+    /// <summary>"Each other spell cast this turn": spells cast this turn by all players, not counting the source if it was cast.</summary>
+    OtherSpellsCastThisTurn,
+    /// <summary>The number of cards in the controller's library.</summary>
+    LibrarySize,
+    /// <summary>Cards matching the filter exiled with delve to cast the source (still in exile).</summary>
+    DelvedCards,
+    /// <summary>"The number of Goblins it devoured": the creatures sacrificed to the source's devour, as they last existed on the battlefield.</summary>
+    DevouredCreatures,
+    /// <summary>Coin flips this effect's controller lost ("for each flip you lose").</summary>
+    CoinFlipsLost,
+    /// <summary>The number chosen by this effect ("choose a number between 1 and 5").</summary>
+    ChosenNumber,
+    /// <summary>Permanents this effect phased out ("for each creature that phased out this way").</summary>
+    PhasedOutThisWay,
 
     /// <summary>The greatest mana value among the spells matching the filter you've cast this turn (as they were on the stack).</summary>
     GreatestManaValueSpellsCast,
@@ -193,6 +215,8 @@ public enum QuantityKind
     ExiledForCostManaValue,
     /// <summary>The counters of kind <see cref="Quantity.Counter"/> on the target at <see cref="Quantity.Index"/> ("the number of +1/+1 counters on that creature").</summary>
     TargetCounters,
+    /// <summary>The number of counters of all kinds on the target at <see cref="Quantity.Index"/> (as it last existed on the battlefield).</summary>
+    TargetAllCounters,
     /// <summary>Total power of your attacking creatures matching the filter ("their total power").</summary>
     AttackingPower,
     /// <summary>Cards in all players' hands.</summary>
@@ -254,6 +278,8 @@ public enum QuantityKind
     AmassedPower,
     /// <summary>Other creatures on the battlefield that share a creature type with the object a static ability is affecting ("for each other creature … that shares at least one creature type with it").</summary>
     OtherCreaturesSharingTypeWithAffected,
+    /// <summary>"For each Equipment attached to it": Equipment attached to the affected creature (worked out for each one a static affects).</summary>
+    EquipmentAttachedToAffected,
     /// <summary>The greatest number of creatures you control that have a creature type in common.</summary>
     YourCreaturesSharingACreatureType,
     /// <summary>Half the cards in the library of the player being affected (or else the controller's), rounded down.</summary>
@@ -512,6 +538,8 @@ public enum QuantityKind
     OpponentsWhoDrewTwoThisTurn,
     /// <summary>"For each opponent who had two or more lands enter the battlefield under their control this turn".</summary>
     OpponentsWithTwoLandsEnteredThisTurn,
+    /// <summary>"The number of your opponents with N or more cards in hand" (N in <see cref="Quantity.Index"/>).</summary>
+    OpponentsWithHandAtLeast,
     /// <summary>"The number of card types among cards in your opponents' graveyards".</summary>
     CardTypesInOpponentsGraveyards,
     /// <summary>"For each mana from a Desert spent to cast this spell".</summary>
@@ -522,6 +550,8 @@ public enum QuantityKind
     CardTypesAmongPermanents,
     /// <summary>"Creatures with different powers": the number of different powers among matching permanents you control.</summary>
     DistinctPowers,
+    /// <summary>"The number of times you've cycled a card with this card's name this game".</summary>
+    TimesYouCycledThisName,
 }
 
 /// <summary>

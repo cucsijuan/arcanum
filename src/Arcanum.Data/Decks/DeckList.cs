@@ -13,19 +13,22 @@ public sealed record DeckEntry(int Count, string Name, string? Set = null, strin
     /// <summary>A surge foil (a foil with the surge treatment; <see cref="Foil"/> is set too).</summary>
     public bool Surge { get; init; }
 
+    /// <summary>A foil-etched copy (<see cref="Foil"/> is set too).</summary>
+    public bool Etched { get; init; }
+
     /// <summary>Whether two entries name the same card in the same printing and finish.</summary>
-    public bool SameCard(string name, string? set, string? number, bool foil = false, bool surge = false) =>
+    public bool SameCard(string name, string? set, string? number, bool foil = false, bool surge = false, bool etched = false) =>
         Name.Equals(name, StringComparison.OrdinalIgnoreCase)
         && string.Equals(Set, set, StringComparison.OrdinalIgnoreCase)
         && string.Equals(Number, number, StringComparison.OrdinalIgnoreCase)
-        && Foil == foil && Surge == surge;
+        && Foil == foil && Surge == surge && Etched == etched;
 }
 
 /// <summary>
 /// Plain-text deck list: one "count name" per line ("4 Glade Cub"), "#" comments, blank lines ignored.
 /// A "Sideboard" line starts the sideboard section. A set code in parentheses and a collector number after the name
-/// ("4 Glade Cub (ABC) 123") choose the printing, and with it the card's art; "*F*" at the end makes the copies foil
-/// (as deck sites write it). "# token: Name|power/toughness|colors = id id…" lines choose the pictures the deck's tokens
+/// ("4 Glade Cub (ABC) 123") choose the printing, and with it the card's art; "*F*" at the end makes the copies foil, "*S*"
+/// surge foil, "*E*" foil-etched (as deck sites write them). "# token: Name|power/toughness|colors = id id…" lines choose the pictures the deck's tokens
 /// of that kind are shown with; to deck sites they are comments.
 /// </summary>
 public sealed partial class DeckList
@@ -81,13 +84,15 @@ public sealed partial class DeckList
 
             bool surge = line.EndsWith(SurgeMark, StringComparison.OrdinalIgnoreCase);
             if (surge) line = line[..^SurgeMark.Length].TrimEnd();
-            bool foil = surge || line.EndsWith(FoilMark, StringComparison.OrdinalIgnoreCase);
-            if (foil && !surge) line = line[..^FoilMark.Length].TrimEnd();
+            bool etched = !surge && line.EndsWith(EtchedMark, StringComparison.OrdinalIgnoreCase);
+            if (etched) line = line[..^EtchedMark.Length].TrimEnd();
+            bool foil = surge || etched || line.EndsWith(FoilMark, StringComparison.OrdinalIgnoreCase);
+            if (foil && !surge && !etched) line = line[..^FoilMark.Length].TrimEnd();
             var match = EntryLine().Match(line);
             if (!match.Success) throw new FormatException($"Can't read deck line '{line}'.");
             section.Add(new DeckEntry(int.Parse(match.Groups["count"].Value), match.Groups["name"].Value.Trim(),
                 match.Groups["set"].Success && match.Groups["set"].Value.Trim() is { Length: > 0 } set ? set.ToUpperInvariant() : null,
-                match.Groups["number"].Success ? match.Groups["number"].Value : null, foil) { Surge = surge });
+                match.Groups["number"].Success ? match.Groups["number"].Value : null, foil) { Surge = surge, Etched = etched });
         }
         return deck;
     }
@@ -107,6 +112,7 @@ public sealed partial class DeckList
                 if (e.Set is not null) sb.Append(" (").Append(e.Set).Append(')');
                 if (e.Set is not null && e.Number is not null) sb.Append(' ').Append(e.Number);
                 if (e.Surge) sb.Append(' ').Append(SurgeMark);
+                else if (e.Etched) sb.Append(' ').Append(EtchedMark);
                 else if (e.Foil) sb.Append(' ').Append(FoilMark);
                 sb.Append('\n');
             }
@@ -126,11 +132,14 @@ public sealed partial class DeckList
     /// <summary>The end of a line of surge foil copies.</summary>
     private const string SurgeMark = "*S*";
 
+    /// <summary>The end of a line of foil-etched copies.</summary>
+    private const string EtchedMark = "*E*";
+
     /// <summary>Adds (or with a negative <paramref name="delta"/> removes) copies of a card (in a given printing and finish) in a section.</summary>
-    public static void Adjust(List<DeckEntry> section, string name, int delta, string? set = null, string? number = null, bool foil = false, bool surge = false)
+    public static void Adjust(List<DeckEntry> section, string name, int delta, string? set = null, string? number = null, bool foil = false, bool surge = false, bool etched = false)
     {
-        foil |= surge;
-        int index = section.FindIndex(e => e.SameCard(name, set, number, foil, surge));
+        foil |= surge || etched;
+        int index = section.FindIndex(e => e.SameCard(name, set, number, foil, surge, etched));
         int count = (index >= 0 ? section[index].Count : 0) + delta;
         if (index >= 0)
         {
@@ -139,7 +148,7 @@ public sealed partial class DeckList
         }
         else if (count > 0)
         {
-            section.Add(new DeckEntry(count, name, set, number, foil) { Surge = surge });
+            section.Add(new DeckEntry(count, name, set, number, foil) { Surge = surge, Etched = etched });
         }
     }
 
@@ -149,6 +158,7 @@ public sealed partial class DeckList
         if (database is not CardData.CardDatabase cards) return database.TryGet(entry.Name, out definition);
         if (!cards.TryGet(entry.Name, entry.Set, entry.Number, entry.Foil, out definition)) return false;
         if (entry.Surge && definition.Foil) definition = definition with { Surge = true };
+        if (entry.Etched && definition.Foil) definition = definition with { Etched = true };
         return true;
     }
 

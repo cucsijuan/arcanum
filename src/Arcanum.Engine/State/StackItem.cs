@@ -25,6 +25,9 @@ public abstract record StackItem(PlayerId Controller, IReadOnlyList<ChosenTarget
     /// <summary>The kicker cost was paid.</summary>
     public bool Kicked { get; init; }
 
+    /// <summary>The buyback cost was paid: the spell goes to its owner's hand as it resolves (rule 702.27a).</summary>
+    public bool BuybackPaid { get; init; }
+
     /// <summary>Permanents sacrificed to pay its costs (for "the sacrificed creature's toughness").</summary>
     public IReadOnlyList<CardId> SacrificedForCost { get; init; } = Array.Empty<CardId>();
 
@@ -91,6 +94,12 @@ public sealed record SpellOnStack(CardId Card, PlayerId Controller, IReadOnlyLis
 
     /// <summary>Cast with escape (rule 702.138): the permanent it becomes "escaped".</summary>
     public bool Escaped { get; init; }
+
+    /// <summary>Cast for a prowl cost (rule 702.76).</summary>
+    public bool Prowled { get; init; }
+
+    /// <summary>Which kicker costs were paid: 1 the first, 2 the second (<see cref="Cards.CardDefinition.Kicker2"/>), 3 both.</summary>
+    public int KickedWith { get; init; }
 
     /// <summary>Its offspring cost was paid (rule 702.175a).</summary>
     public bool OffspringPaid { get; init; }
