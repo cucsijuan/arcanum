@@ -98,6 +98,17 @@ public class DeckBuildingTests
     }
 
     [Fact]
+    public void TheCoverCardRoundTripsAsACommentLine()
+    {
+        var deck = DeckList.Parse("# cover: Glade Cub\n4 Glade Cub\n20 Forest\n");
+        Assert.Equal("Glade Cub", deck.Cover);
+        Assert.Equal(2, deck.Main.Count);
+        var again = DeckList.Parse(deck.Export());
+        Assert.Equal("Glade Cub", again.Cover);
+        Assert.Null(DeckList.Parse("4 Glade Cub\n").Cover);
+    }
+
+    [Fact]
     public void AdjustAddsAndRemovesCopies()
     {
         var deck = new DeckList();

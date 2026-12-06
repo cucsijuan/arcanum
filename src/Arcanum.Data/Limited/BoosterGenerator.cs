@@ -40,6 +40,8 @@ public sealed class BoosterGenerator : IBoosterSource
     private readonly BoosterSpec _spec;
     // Each sheet entry is one card with every printing it has on that sheet (alternate arts share the card's chance).
     private readonly Dictionary<string, List<PoolCard[]>> _sheets = new();
+    // A run sheet's printings in their printed order (see SheetSpec.Run).
+    private readonly Dictionary<string, List<PoolCard>> _runs = new();
 
     public SetDefinition Set { get; }
 
@@ -53,7 +55,20 @@ public sealed class BoosterGenerator : IBoosterSource
             var code = sheet.Set ?? set.Code;
             var printings = cards.PrintingsIn(code).Where(x => Fits(sheet, x.Card, x.Printing)).ToList();
             _sheets[name] = printings.GroupBy(x => x.Card.Name).Select(g => g.Select(x => PoolCard.Of(x.Card, x.Printing)).ToArray()).ToList();
+            if (sheet.Run is { } run)
+            {
+                var byNumber = printings.GroupBy(x => x.Printing.CollectorNumber, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => PoolCard.Of(g.First().Card, g.First().Printing), StringComparer.OrdinalIgnoreCase);
+                // A number the card data doesn't have leaves the run empty, so the pack check reports the sheet.
+                _runs[name] = run.All(byNumber.ContainsKey) ? run.Select(n => byNumber[n]).ToList() : new List<PoolCard>();
+                if (_runs[name].Count == 0) _sheets[name].Clear();
+            }
         }
+        // A slot cuts from print runs or draws from ordinary sheets, not both.
+        foreach (var slot in _spec.Variants.SelectMany(v => v.Slots).Concat(_spec.Slots))
+            if (slot.Sheets.Keys.Any(_spec.Sheets.ContainsKey) && slot.Sheets.Keys.Any(k => _spec.Sheets.TryGetValue(k, out var sh) && sh.Run is not null)
+                && slot.Sheets.Keys.Any(k => _spec.Sheets.TryGetValue(k, out var sh) && sh.Run is null))
+                throw new InvalidOperationException($"A slot of '{set.Code}' {_spec.Name} mixes print-run sheets with other sheets.");
     }
 
     /// <summary>Cards on a sheet (for checks and tests).</summary>
@@ -91,6 +106,17 @@ public sealed class BoosterGenerator : IBoosterSource
         }
         foreach (var slot in slots)
         {
+            // A slot cut from a print run: its cards in a row from one place on the strip.
+            if (!slot.Pair && slot.Sheets.Keys.Any(_runs.ContainsKey))
+            {
+                var runName = PickSheet(slot, random);
+                var strip = _runs[runName];
+                if (strip.Count == 0) continue;
+                var runSpec = _spec.Sheets[runName];
+                int start = random.Next(strip.Count);
+                for (int i = 0; i < slot.Count; i++) pack.Add(strip[(start + i) % strip.Count].In(runSpec));
+                continue;
+            }
             for (int i = 0; i < slot.Count; i++)
             {
                 var sheetName = PickSheet(slot, random);

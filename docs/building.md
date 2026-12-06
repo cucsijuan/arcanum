@@ -84,6 +84,9 @@ Environment variables useful while developing and testing:
 | `ARCANUM_AUTOPLAY=showcase:<Decision>` | Autoplay until the first decision of that type, then freeze (screenshots) |
 | `ARCANUM_TEST_UNDO=1` | With autoplay, undo now and then to exercise replay |
 | `ARCANUM_OPEN_DECK=<n>` | Deck builder opens the n-th deck |
+| `ARCANUM_DECK_VIEW=0\|1\|2` | Deck builder opens on its search (0), its deck view (1) or its stats (2) |
+| `ARCANUM_DECK_PICKER=1\|2` | Deck builder opens the deck picker; 2 opens it on the ready-made decks |
+| `ARCANUM_SMALL_SCREEN=1` | Draws the interface as on a handheld screen (the small-screen layouts, bigger text and controls), to test them on a computer |
 | `ARCANUM_SUGGEST=1` | With `ARCANUM_OPEN_DECK`: the deck builder opens on the suggestions (commander decks, and decks in a format the module's deck search covers); with `ARCANUM_OPEN=career ARCANUM_CAREER_PAGE=decks`, the career deck desk does, for the first career deck |
 | `ARCANUM_DESK_FORMATS=<id>,<id>,...` | With `ARCANUM_OPEN=career ARCANUM_CAREER_PAGE=decks`: switches the first career deck's format to each id in turn (half a second apart) |
 | `ARCANUM_OPEN=career` | The main menu opens the career at once; `ARCANUM_CAREER_PAGE=<page>` then opens a page (`decks`, `event`, `enter` enters today's first event, paying with boosters for a draft that takes them, else cash; the full list is in `CareerScreen.cs`) |

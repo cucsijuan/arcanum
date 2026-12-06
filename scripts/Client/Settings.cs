@@ -188,8 +188,11 @@ public static class Settings
         _ => SmallScreen,
     };
 
-    /// <summary>A screen held in the hands (a handheld console, a phone): text and controls are drawn bigger on it.</summary>
-    public static bool SmallScreen => ScreenInches() is { } inches && inches < CompactBelowInches;
+    /// <summary>
+    /// A screen held in the hands (a handheld console, a phone): text and controls are drawn bigger on it.
+    /// ARCANUM_SMALL_SCREEN=1 draws the interface as on one (testing the handheld layouts on a computer).
+    /// </summary>
+    public static bool SmallScreen => OS.GetEnvironment("ARCANUM_SMALL_SCREEN") == "1" || ScreenInches() is { } inches && inches < CompactBelowInches;
 
     /// <summary>How much bigger the interface is drawn on a small screen, on top of the interface scale setting.</summary>
     public const float SmallScreenScale = 1.5f;

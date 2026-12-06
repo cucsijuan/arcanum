@@ -701,7 +701,7 @@ The deck builder and the career deck desk can show the community statistics of t
 | Parsing the commander page and average deck, `Slug` (page name) | `Arcanum.Data/Decks/CommanderInsights.cs` |
 | Source URLs (`commanderInsights` in the module's `sources.json`), `CommanderInsightsUrl` | `Arcanum.Data/Modules/ContentModule.cs` |
 | Download, cache in `user://commander_insights`, offline fallback | `scripts/Client/CommanderInsightsSource.cs` |
-| Search / Suggestions switch, sections, sort, variants, average deck | `scripts/UI/Menu/DeckBuilder.cs` |
+| Search / Suggestions switch, sections, sort, variants, average deck | `scripts/UI/Menu/DeckBuilder.Search.cs` |
 | Career desk: Suggestions button, owned / not yours, average deck (owned copies only), collection grouped by canonical name | `scripts/UI/Career/DeckDesk.cs` |
 | Tests | `tests/Arcanum.Data.Tests/CommanderInsightsTests.cs` |
 
@@ -716,7 +716,7 @@ engine never reads it.
 | Parsing search and deck pages, key cards, color fit, suggestions in the `CommanderInsights` shape, average deck | `Arcanum.Data/Decks/SimilarDecks.cs` |
 | Source URLs and format ids (`deckSearch`, `DeckSearchSource`), `ModuleSources.DeckSearch` | `Arcanum.Data/Modules/ContentModule.cs` |
 | Finding similar decks, download, cache in `user://deck_search`, spaced requests, `SuggestAsync`, `Average`, `LastFound` | `scripts/Client/SimilarDecksSource.cs` |
-| Search / Suggestions switch for those formats | `scripts/UI/Menu/DeckBuilder.cs` |
+| Search / Suggestions switch for those formats | `scripts/UI/Menu/DeckBuilder.Search.cs` |
 | Career desk: casual suggestions, share of owned cards per deck, average deck (owned copies only) | `scripts/UI/Career/DeckDesk.cs` |
 | Tests | `tests/Arcanum.Data.Tests/SimilarDecksTests.cs` |
 
@@ -809,9 +809,31 @@ screen searches.
 | `CardDatabase.Filter(text, extra)` | `Arcanum.Data/CardData/CardDatabase.cs` |
 | Search box: reads the filter, warnings in the tooltip and the amber text, help line from `SearchTerms.Help` | `scripts/UI/Menu/CardSearchBox.cs` |
 | Career desk terms (`usd`, `price`, `p`; `qty`, `copies`, `owned`: copies not in decks while the toggle is on) | `scripts/UI/Career/DeckDesk.cs` (`CareerTerms`) |
-| Deck builder prices: tile tag, deck list total, price sorts of suggestions (`PriceOf`) | `scripts/UI/Menu/DeckBuilder.cs` |
+| Deck builder prices: tile tag, deck list total, price sorts of suggestions (`PriceOf`) | `scripts/UI/Menu/DeckBuilder.cs`, `DeckBuilder.Stacks.cs`, `DeckBuilder.Search.cs`, `DeckBuilder.Stats.cs` |
 | Other face beside a large menu preview (`ShowsOtherFace`); menu card views with their other face (`CardViewOf`) | `scripts/UI/Board/CardNode.cs`, `scripts/UI/Menu/MenuKit.cs` |
 | Tests | `tests/Arcanum.Data.Tests/CardSearchTests.cs` |
+
+## Deck screens
+
+The deck builder has three views. The deck picker opens over any screen that asks for a deck. Both are drawn in the shared
+rounded style. The deck summaries and statistics are not rules: the engine never reads them.
+
+| Piece | Where |
+|-------|-------|
+| Deck summary (`DeckSummaries.Describe`): kind, set (a ready-made deck's file name prefix when its cards come from that set, else the one set its cards come from, null when they mix), colors, price, covers, legal formats; `StatCards`, `Group`, `GroupOrder` | `src/Arcanum.Data/Decks/DeckSummary.cs` |
+| Statistics (`DeckStatistics`): curve by color (`Curve`), color demand and the lands that make each color (`ColorDemand`, `ColorSources`), card types, `Exactly` and `AtLeast` (hypergeometric), `LandDrops` | `src/Arcanum.Data/Decks/DeckStatistics.cs` |
+| Cover card: `DeckList.Cover`, read from the `# cover: <card name>` line by `Parse` and written by `Export`; `DeckSummaries.Covers` uses it first, then the commanders, then the most expensive spell | `src/Arcanum.Data/Decks/DeckList.cs`, `src/Arcanum.Data/Decks/DeckSummary.cs` |
+| The picker (`DeckPicker.Open`, `DeckPickerActions`): My decks and Premade tabs; premade decks by format (a deck under every format it is legal in), by set, and Custom (mixed sets, by kind); the groups at the left, the tiles in a grid, the chosen deck's details beside (legal formats, types, `MiniCurve`) with View, Play, Open, Copy to my decks, Duplicate and Delete. A premade deck is only copied. Controller: L / R switch the tabs, A opens, X views, Y plays, + copies, B closes | `scripts/UI/Decks/DeckPicker.cs` |
+| A deck tile: the art of the cover card (loaded when in view), a border in the deck's colors in diagonal bands, split art for two commanders, the set code top left, the kind top right, the name fitted then cut short | `scripts/UI/Decks/DeckTile.cs`, `shaders/deck_tile.gdshader` |
+| Deck builder header (the "← / DECKS ▾" links over the name, the view switch, format, Cards and Price chips, the Legal pill that opens Stats, Import / Export / Save; on the compact layout the controller's + saves from the footer), the views (`View`: Search, Stacks, Stats), their switch (ZL / ZR), the button hint bar, the read-only View mode with its Edit button | `scripts/UI/Menu/DeckBuilder.cs` |
+| Search view: filter panel (search, color discs, mana value, type and set, rarity, the Playable only and Legal in the format switches), results bar (count, sort, Images / List, pages), results grid with price tags and ×N badges, the right rail (section switch, cards by type, the deck curve, See the whole deck); on the compact layout the search well, filter chips and the focus panel; Suggestions | `scripts/UI/Menu/DeckBuilder.Search.cs` |
+| My deck view: Stacks / List / Text, Group and Sort, stacks with count badges, the pointed card large beside it with copies, printing, foil, move to the other section and cover; "Add a card by name" (PC only); sections | `scripts/UI/Menu/DeckBuilder.Stacks.cs` |
+| Stats view, in panels: Mana curve, Colors, Types, Lands in the opening hand, Land chances by turn (playing first / second), Price; on PC also Sample hand (`DealHand`, London mulligan) and Validation (the handheld layout leaves those two out; X there opens a sample hand) | `scripts/UI/Menu/DeckBuilder.Stats.cs` |
+| Game setup from the picker: `PlaySetup.WithDeck` (a static `DeckInfo`) puts that deck in the first seat, in its format when it is legal there, else in the first format it is legal in | `scripts/UI/Menu/PlaySetup.cs` |
+| Rounded style, drawn in code: `RoundFrame` (a `StyleBox`), `RoundKind` (with `Flat`, the unchosen option of a switch), the palette, `Panel`, `Well`, `Strip`, `Control`, `StyleButton`, `StyleOption`, `StyleField`, and the helpers `HintBar`, `Button`, `Field`, `Framed`, `Chip`, `Title`, `Label`, `Wrap` (wrapping text with tight lines), `Switch` / `SetSwitch` (the segmented switch), `Key` (a controller button), `Pill` / `SetPill` (the Legal pill), `RuleHeading` (a group heading with its count and a gold rule). The controls `RoundSwitch` (on / off), `Diamond` and `RoundBar` (a chart bar with rounded corners per side, solid or a gradient). `Clear(node)` removes the children and then frees them: use it instead of a `QueueFree` loop, since queued children still count in a layout | `scripts/UI/RoundStyle.cs` |
+| Small screen layouts: `Settings.SmallScreen` is also true with `ARCANUM_SMALL_SCREEN=1` | `scripts/Client/Settings.cs` |
+| Stray controller events (a flight throttle under `ARCANUM_NO_PAD=1`): `PadFocus.IsStray` | `scripts/UI/PadFocus.cs` |
+| Tests | `tests/Arcanum.Data.Tests/DeckSummaryTests.cs`, `DeckStatisticsTests.cs`, `DeckBuildingTests.cs` (the cover line) |
 
 ## Set scenes
 
@@ -928,6 +950,7 @@ service seals a career's checked actions, and online career events run through i
 | Client: cloud sync unpacks, reads and compares the careers on a worker thread, and checks this device's files again before it replaces them (`SameFiles`) | `scripts/Client/CareerService.cs` (`SyncOnce`, `TakeBundle`) |
 | Client: work the career's screens need, worked out ahead on a lowest-priority thread at start and when the season changes (`PrepareTrading`: `CareerWorld.PrepareTrading`, `CareerMarket.Prepare`, the definitions of owned cards) | `scripts/Client/CareerService.cs`, `src/Arcanum.Data/Career/CareerWorld.cs`, `src/Arcanum.Data/Career/CareerMarket.cs` |
 | Client: a career's deck files, the player's deck texts kept by time and size until `Forget()` (called when the career's files are replaced). `Peek` gives a starter deck's shared list (`SharedDeck`) without a copy | `scripts/Client/DeckStore.cs`, `scripts/Client/CareerService.cs` |
+| Client: the deck picker's summaries (`DeckCatalog.Get`), worked out on a background thread by `DescribeAsync` the first time a deck is listed and kept until its file changes (`Forget` when a deck is saved or deleted) | `scripts/Client/DeckCatalog.cs` |
 | Client: large scene pictures of the career screens read in the background at start (`ScenePictures.ReadAhead`, `ScenePictures.Load`) | `scripts/Client/ScenePictures.cs`, `scripts/Client/App.cs` |
 | Client: card pictures. A picture is looked for on disk, read and decoded on a decoding thread (`Decode`), and one that is missing is then downloaded. The prefetch list is checked by a worker (`Prefetch`), downloads are saved by a saving thread (`Save`, their bytes kept in `_saving` meanwhile), and requests use threads. Nothing reads or writes a picture on the main thread: file access there costs milliseconds each on a console's memory card | `scripts/Client/CardImageCache.cs` |
 | Client: settings. `Settings.Save` writes the file on a worker, one write after another; `Settings.Flush` waits (up to 2 s) for them when the game exits (`App._ExitTree`) | `scripts/Client/Settings.cs`, `scripts/Client/App.cs` |

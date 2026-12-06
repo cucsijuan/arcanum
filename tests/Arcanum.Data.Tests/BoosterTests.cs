@@ -145,6 +145,55 @@ public class BoosterTests
     }
 
     [Fact]
+    public void APrintRunGivesItsCardsInARowFromARandomPlace()
+    {
+        // A strip of commons in printed order (card 3 printed twice), and a slot that cuts three cards from it.
+        const string json = """
+            {
+              "code": "abc", "name": "Alphabet",
+              "booster": {
+                "name": "Test Booster",
+                "sheets": {
+                  "strip": { "run": ["1", "2", "3", "4", "3", "5"] },
+                  "uncommon": { "rarity": "uncommon", "booster": true }
+                },
+                "slots": [ { "count": 3, "sheets": { "strip": 1 } }, { "count": 1, "sheet": "uncommon" } ]
+              },
+              "cards": ["Card 1"]
+            }
+            """;
+        var gen = new BoosterGenerator(SetDefinition.Parse(json), Database());
+        string[] run = { "1", "2", "3", "4", "3", "5" };
+        var starts = new HashSet<int>();
+        var random = new Random(5);
+        for (int i = 0; i < 300; i++)
+        {
+            var cut = gen.Open(random).Take(3).Select(c => c.Number).ToArray();
+            int start = Enumerable.Range(0, run.Length).Single(k => Enumerable.Range(0, 3).All(j => run[(k + j) % run.Length] == cut[j]));
+            starts.Add(start);
+        }
+        Assert.Equal(run.Length, starts.Count); // every place on the strip, wrapping around at its end
+        Assert.Equal(5, gen.Sheet("strip").Count); // the distinct printings of the run
+    }
+
+    [Fact]
+    public void ASlotCannotMixAPrintRunWithOtherSheets()
+    {
+        const string json = """
+            {
+              "code": "abc", "name": "Alphabet",
+              "booster": {
+                "name": "Test Booster",
+                "sheets": { "strip": { "run": ["1", "2"] }, "uncommon": { "rarity": "uncommon", "booster": true } },
+                "slots": [ { "count": 2, "sheets": { "strip": 1, "uncommon": 1 } } ]
+              },
+              "cards": ["Card 1"]
+            }
+            """;
+        Assert.Throws<InvalidOperationException>(() => new BoosterGenerator(SetDefinition.Parse(json), Database()));
+    }
+
+    [Fact]
     public void OnlyRepeatableSheetsCanRepeatACardInTheBooster()
     {
         // Eight commons, then a slot that is a common or (as a foil) any common again.

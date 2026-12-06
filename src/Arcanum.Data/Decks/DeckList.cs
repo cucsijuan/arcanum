@@ -47,6 +47,14 @@ public sealed partial class DeckList
 
     private const string TokenLine = "# token:";
 
+    /// <summary>
+    /// The card whose art stands for the deck where decks are listed (a "# cover: Name" line; deck sites read it as a
+    /// comment). Null: the deck picker chooses (the commanders, else the most expensive card).
+    /// </summary>
+    public string? Cover { get; set; }
+
+    private const string CoverLine = "# cover:";
+
     public static DeckList Parse(string text)
     {
         var deck = new DeckList();
@@ -58,6 +66,11 @@ public sealed partial class DeckList
                 && ids.Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } pictures)
             {
                 deck.TokenArt[kind.Trim()] = pictures.ToList();
+                continue;
+            }
+            if (line.StartsWith(CoverLine, StringComparison.OrdinalIgnoreCase))
+            {
+                deck.Cover = line[CoverLine.Length..].Trim() is { Length: > 0 } cover ? cover : null;
                 continue;
             }
             if (line.Length == 0 || line.StartsWith('#') || line.StartsWith("//")) continue;
@@ -120,7 +133,8 @@ public sealed partial class DeckList
         Section("Commander", Commander);
         Section("Deck", Main);
         Section("Sideboard", Sideboard);
-        if (TokenArt.Count > 0) sb.Append('\n');
+        if (TokenArt.Count > 0 || Cover is not null) sb.Append('\n');
+        if (Cover is not null) sb.Append(CoverLine).Append(' ').Append(Cover).Append('\n');
         foreach (var (kind, pictures) in TokenArt.Where(t => t.Value.Count > 0).OrderBy(t => t.Key, StringComparer.OrdinalIgnoreCase))
             sb.Append(TokenLine).Append(' ').Append(kind).Append(" = ").Append(string.Join(' ', pictures)).Append('\n');
         return sb.ToString();

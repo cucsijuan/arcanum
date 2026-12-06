@@ -202,10 +202,14 @@ public partial class PadFocus : CanvasLayer
 
     private static readonly bool NoPad = OS.GetEnvironment("ARCANUM_NO_PAD") == "1";
 
+    /// <summary>A controller's press to leave alone: test runs with ARCANUM_NO_PAD=1 (a stray device such as a flight throttle).</summary>
+    public static bool IsStray(InputEvent @event) =>
+        @event is InputEventJoypadButton or InputEventJoypadMotion && NoPad && @event.Device != PadScript.Scripted;
+
     public override void _UnhandledInput(InputEvent @event)
     {
         // ARCANUM_NO_PAD=1 (test runs): controllers don't press back, so a stray device (a flight throttle) leaves screens be.
-        if (@event is InputEventJoypadButton or InputEventJoypadMotion && NoPad && @event.Device != PadScript.Scripted) return;
+        if (IsStray(@event)) return;
         if (!@event.IsActionPressed("ui_cancel") || GetTree().Root.GetEmbeddedSubwindows().Any(w => w.Visible)) return;
         var back = ScreenChoices(Scope()).OfType<BaseButton>().FirstOrDefault(b => b.HasMeta(BackMeta) && !b.Disabled);
         if (back is null) return;

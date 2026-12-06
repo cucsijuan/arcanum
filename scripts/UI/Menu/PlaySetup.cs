@@ -110,8 +110,21 @@ public partial class PlaySetup : Control
         AddChild(start);
 
         BuildModes();
-        ChooseMode(Settings.Current.PlayMode);
+        if (WithDeck is { } chosen && _allDecks.FirstOrDefault(d => d.Path == chosen.Path) is { } preset)
+        {
+            // Come to play a deck (from the deck picker): its own format when it is legal there, else the first it is.
+            var formats = App.Instance.Formats.Where(f => !f.Limited).ToList();
+            var format = formats.FirstOrDefault(f => f.Id == preset.FormatId && LegalDecks(f).Contains(preset))
+                         ?? formats.FirstOrDefault(f => LegalDecks(f).Contains(preset));
+            ChooseMode(format?.Id ?? Settings.Current.PlayMode);
+            if (_decks.Contains(preset)) BuildSeats(new[] { preset.Name });
+        }
+        else ChooseMode(Settings.Current.PlayMode);
+        WithDeck = null;
     }
+
+    /// <summary>A deck to play: the next time this screen opens, the first seat has it, in a format it is legal in.</summary>
+    public static DeckInfo? WithDeck { get; set; }
 
     /// <summary>One button per format of the content (limited aside), then draft and sealed when there are cards to open.</summary>
     private void BuildModes()
