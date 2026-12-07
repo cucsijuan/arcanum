@@ -175,13 +175,12 @@ public sealed class PlayFrame
         FooterButtons.AddChild(RoundStyle.HintBar(("B", "Back")));
     }
 
-    /// <summary>A footer button (the main one in Bebas capitals).</summary>
+    /// <summary>A footer button: every button has the same text, size and height; the main one only has the highlight fill.</summary>
     public Button FooterButton(string text, Action action, bool primary = false)
     {
-        var button = RoundStyle.Button(primary ? text.ToUpperInvariant() : text, primary ? RoundKind.Primary : RoundKind.Button, primary ? Px(22) : Px(16));
-        if (primary && RoundStyle.SpacedTitleFont(Px(22)) is { } font) button.AddThemeFontOverride("font", font);
-        Pad(button, primary ? Px(35) : Px(23), 0);
-        button.CustomMinimumSize = new Vector2(0, primary ? Px(48) : Px(41));
+        var button = RoundStyle.Button(text, primary ? RoundKind.Primary : RoundKind.Button, Px(16));
+        Pad(button, Px(23), 0);
+        button.CustomMinimumSize = new Vector2(0, Px(41));
         button.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         button.Pressed += action;
         FooterButtons.AddChild(button);
@@ -204,7 +203,7 @@ public sealed class PlayFrame
     public static StyleBoxFlat Band(float alpha, bool top)
     {
         var box = new StyleBoxFlat { BgColor = new Color(10 / 255f, 7 / 255f, 19 / 255f, alpha), BorderColor = new Color("e2b04a") with { A = 0.5f } };
-        if (top) box.BorderWidthTop = 1; else box.BorderWidthBottom = 1;
+        if (top) box.BorderWidthTop = 2; else box.BorderWidthBottom = 2;
         return box;
     }
 
@@ -247,11 +246,9 @@ public sealed class PlayFrame
     /// <summary>A row of the nav: chosen, it is the highlighted one.</summary>
     public Button NavItem(string text, bool chosen, Action pressed, bool enabled = true)
     {
-        var item = RoundStyle.Button(text, chosen ? RoundKind.Primary : RoundKind.Flat, Compact ? 15 : Px(16));
+        var item = RoundStyle.Button(text, chosen ? RoundKind.Chosen : RoundKind.Flat, Compact ? 15 : Px(16));
         item.Alignment = HorizontalAlignment.Left;
         Pad(item, Px(10), Compact ? 4 : Px(6));
-        if (!chosen)
-            foreach (var name in new[] { "font_color", "font_hover_color", "font_focus_color" }) item.AddThemeColorOverride(name, RoundStyle.Text);
         item.Disabled = !enabled;
         // A choice that can't change (a room already open) still reads as the list does.
         item.AddThemeColorOverride("font_disabled_color", chosen ? RoundStyle.TextOnHighlight : RoundStyle.Text);
@@ -265,10 +262,19 @@ public sealed class PlayFrame
     /// The kinds of game down the left: the content's formats ("Constructed"), the game modes ("Variants") and, when cards
     /// can be opened, draft and sealed ("Limited"). <paramref name="enabled"/> false shows the choice without letting it change.
     /// </summary>
-    public void BuildFormatNav(string chosen, Action<string> choose, bool enabled = true)
+    public void BuildFormatNav(string chosen, Action<string> choose, bool enabled = true, OnlineChoices? online = null, bool showFormats = true)
     {
         RoundStyle.Clear(Nav);
         var formats = App.Instance.Formats.Where(f => !f.Limited).ToList();
+        if (online is not null)
+        {
+            // Playing online: open a room of one's own or join someone else's, above the kinds of game.
+            if (!Compact) Nav.AddChild(Indent(Heading("Online")));
+            Nav.AddChild(NavItem("Open a room", !online.Joining, online.OpenRoom));
+            Nav.AddChild(NavItem("Join a game", online.Joining, online.Join));
+            if (!showFormats) return;
+            Nav.AddChild(Divider(Compact ? 6 : 8));
+        }
         if (Compact)
         {
             // L and R go through the kinds of game; only the chosen one's section is open, the others a line each.
@@ -282,6 +288,7 @@ public sealed class PlayFrame
             head.AddChild(RoundStyle.Key("R"));
             Nav.AddChild(head);
         }
+        int start = Nav.GetChildCount();
         void Section(string name, IEnumerable<(string Id, string Name, string Tip)> items, bool first)
         {
             var list = items.ToList();
@@ -289,12 +296,12 @@ public sealed class PlayFrame
             if (Compact && list.All(i => i.Id != chosen))
             {
                 var closed = NavItem((name == "Limited" ? string.Join(" · ", list.Select(i => i.Name)) : name) + " ▸", false, () => choose(list[0].Id), enabled);
-                foreach (var color in new[] { "font_color", "font_hover_color", "font_focus_color" }) closed.AddThemeColorOverride(color, RoundStyle.Dim);
+                RoundStyle.ListRow(closed, false, null, RoundStyle.Dim);
                 closed.TooltipText = string.Join(", ", list.Select(i => i.Name));
                 Nav.AddChild(closed);
                 return;
             }
-            if (Compact && Nav.GetChildCount() > 1)
+            if (Compact && Nav.GetChildCount() > start)
             {
                 // A handheld screen names the open section only when closed ones come before it.
                 Nav.AddChild(Divider(6));
@@ -317,6 +324,9 @@ public sealed class PlayFrame
         if (App.Instance.Cards is not null)
             Section("Limited", new[] { ("draft", "Draft", DraftText), ("sealed", "Sealed", SealedText) }, false);
     }
+
+    /// <summary>The online rows of the nav: whether joining is the page shown, and what each row does.</summary>
+    public sealed record OnlineChoices(bool Joining, Action OpenRoom, Action Join);
 
     public const string DraftText = "Open boosters at a table, take one card and pass the rest. With what you took you build a deck and play the event's rounds.";
     public const string SealedText = "Open six boosters, build a deck from what you get and play the event's rounds.";

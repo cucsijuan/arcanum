@@ -32,6 +32,8 @@ public partial class OnlineScreen : Control
 
     public override async void _Ready()
     {
+        _backToPlay = BackToPlay;
+        BackToPlay = false;
         SetAnchorsPreset(LayoutPreset.FullRect);
         MenuKit.AddBackdrop(this);
         var loading = RoundStyle.Label(App.Instance.ContentStatus, 16, RoundStyle.Dim);
@@ -204,20 +206,17 @@ public partial class OnlineScreen : Control
             AddChild(_page);
             _frame = kind switch
             {
-                PageKind.Join => PlayFrame.Build(_page, "Join a game", ToMenu, null, nav: false, aside: false),
+                PageKind.Join => PlayFrame.Build(_page, "Play", _backToPlay ? OpenInPlay : ToMenu, LeaveOnline, aside: false),
                 PageKind.Host => PlayFrame.Build(_page, "Play", () => AskClose(ToMenu), LeaveOnline, compactAside: true),
                 _ => PlayFrame.Build(_page, "Room", LeaveRoom, null, nav: false, compactAside: true),
             };
             if (kind == PageKind.Join)
             {
-                var link = _frame.HeaderLink("Open a room of your own in Play  →", OpenInPlay, "Rooms are opened from Play: choose Online, the kind of game and your deck");
-                link.Visible = !_frame.Compact;
+                // Joining is one of the online choices of Play: its tab and its row in the nav.
+                RoundStyle.SetSwitch(_frame.OpponentTabs, (int)PlayFrame.Opponents.Online, RoundStyle.Text);
+                _frame.BuildFormatNav("", _ => { }, online: new PlayFrame.OnlineChoices(true, OpenInPlay, () => { }), showFormats: false);
+                _frame.NavPanel.Visible = !_frame.Compact;
                 if (_found is null) SearchLobbies();
-            }
-            else if (kind == PageKind.Host)
-            {
-                var link = _frame.HeaderLink("Join a game  →", () => AskClose(() => { }), "Close this room to join someone else's");
-                link.Visible = !_frame.Compact;
             }
         }
         RoundStyle.Clear(_frame.Center);
@@ -233,6 +232,10 @@ public partial class OnlineScreen : Control
         Online.Leave();
         App.Instance.GoTo(App.MainMenuScene);
     }
+
+    /// <summary>Set when the join page is opened from Play: going back returns there instead of to the menu.</summary>
+    public static bool BackToPlay { get; set; }
+    private bool _backToPlay;
 
     private static void OpenInPlay()
     {
@@ -338,9 +341,8 @@ public partial class OnlineScreen : Control
         {
             var code = Section("With a code", "The code the person who opened the room gave you.");
             code.Box.AddChild(_codeField);
-            var join = RoundStyle.Button("JOIN", RoundKind.Primary, f.Px(21));
-            if (RoundStyle.SpacedTitleFont(f.Px(21)) is { } font) join.AddThemeFontOverride("font", font);
-            join.CustomMinimumSize = new Vector2(0, f.Px(44));
+            var join = RoundStyle.Button("Join", RoundKind.Primary, f.Px(16));
+            join.CustomMinimumSize = new Vector2(0, f.Px(41));
             join.Pressed += JoinByCode;
             code.Box.AddChild(join);
             left.AddChild(code.Panel);
@@ -579,7 +581,7 @@ public partial class OnlineScreen : Control
         if (host)
         {
             string chosen = isEvent ? (state.Event!.StartsWith("Draft") ? "draft" : "sealed") : format?.Id ?? "";
-            f.BuildFormatNav(chosen, _ => { }, enabled: false);
+            f.BuildFormatNav(chosen, _ => { }, enabled: false, online: new PlayFrame.OnlineChoices(false, () => { }, () => AskClose(() => { })));
             f.NavPanel.Visible = !f.Compact;
         }
         int taken = state.Seats.Count(s => s.Kind != LobbySeatKind.Open);

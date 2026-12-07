@@ -543,10 +543,8 @@ public partial class DeckBuilder
         scroll.AddChild(inset);
         _rail.AddChild(scroll);
         _rail.AddChild(CurveWithRule(_railCurve));
-        var full = RoundStyle.Button("SEE THE WHOLE DECK  →", RoundKind.Button, Px(18));
-        if (RoundStyle.SpacedTitleFont(Px(18)) is { } font) full.AddThemeFontOverride("font", new FontVariation { BaseFont = font, SpacingGlyph = Mathf.RoundToInt(Px(18) * 0.08f) });
-        full.AddThemeColorOverride("font_color", RoundStyle.Gold);
-        full.CustomMinimumSize = new Vector2(0, Px(44));
+        var full = RoundStyle.Button("See the whole deck  →", RoundKind.Button, Px(16));
+        full.CustomMinimumSize = new Vector2(0, Px(41));
         full.Pressed += () => ShowView(View.Stacks);
         _rail.AddChild(full);
         return RoundStyle.Framed(_rail, Px(14));

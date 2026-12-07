@@ -16,6 +16,11 @@ public enum RoundKind
     SmallOn,
     /// <summary>An option of a switch that isn't chosen: only its text, on the switch's dark strip.</summary>
     Flat,
+    /// <summary>
+    /// The chosen option of a switch or the chosen row of a list: the highlight fill alone, no lines. It shows a choice,
+    /// so it must not look like a button.
+    /// </summary>
+    Chosen,
 }
 
 /// <summary>
@@ -35,6 +40,8 @@ public static class RoundStyle
     public static readonly Color ButtonFill = new("21143a");
     /// <summary>The choice to make and the chosen option.</summary>
     public static readonly Color Highlight = new("5c2e87");
+    /// <summary>The dark violet behind a switch option or a list row under the pointer or the controller's focus.</summary>
+    public static readonly Color HighlightDim = new("3a1d5c");
     /// <summary>The gold of panel lines.</summary>
     public static readonly Color PanelLine = new("cf9c3e");
     /// <summary>The gold of control lines.</summary>
@@ -83,11 +90,13 @@ public static class RoundStyle
     /// <summary>One state of a control of the given kind.</summary>
     public static RoundFrame Control(RoundKind kind, UiArt.ButtonState state = UiArt.ButtonState.Normal)
     {
-        if (kind == RoundKind.Flat)
+        if (kind is RoundKind.Flat or RoundKind.Chosen)
         {
+            // Options and rows: a fill and no lines. The chosen one is the highlight; another under the pointer or the
+            // focus is the dark violet.
             var flat = new RoundFrame { Fill = Colors.Transparent, Line = Colors.Transparent, Radius = 10, LineWidth = 0, Padding = new Vector2(16, 8) };
-            if (state is UiArt.ButtonState.Hover or UiArt.ButtonState.Focus) flat.Fill = Highlight with { A = 0.35f };
-            if (state == UiArt.ButtonState.Focus) flat.Glow = Gold with { A = 0.45f };
+            if (kind == RoundKind.Chosen) flat.Fill = state == UiArt.ButtonState.Focus ? Colors.Transparent : Highlight;
+            else if (state is UiArt.ButtonState.Hover or UiArt.ButtonState.Focus or UiArt.ButtonState.Pressed) flat.Fill = HighlightDim;
             return flat;
         }
         bool small = kind is RoundKind.Small or RoundKind.SmallOn;
@@ -128,7 +137,7 @@ public static class RoundStyle
         button.AddThemeStyleboxOverride("hover_pressed", Control(kind, UiArt.ButtonState.Pressed));
         button.AddThemeStyleboxOverride("disabled", Control(kind, UiArt.ButtonState.Disabled));
         button.AddThemeStyleboxOverride("focus", Control(kind, UiArt.ButtonState.Focus));
-        var text = kind is RoundKind.Primary or RoundKind.SmallOn ? TextOnHighlight : kind == RoundKind.Flat ? Dim : Text;
+        var text = kind is RoundKind.Primary or RoundKind.SmallOn or RoundKind.Chosen ? TextOnHighlight : kind == RoundKind.Flat ? Dim : Text;
         foreach (var color in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color" })
             button.AddThemeColorOverride(color, text);
         button.AddThemeColorOverride("font_disabled_color", Dim with { A = 0.7f });
@@ -141,23 +150,29 @@ public static class RoundStyle
     /// chosen row keeps its highlight box. <paramref name="text"/> is the label carrying the row's text when the button
     /// has none of its own.
     /// </summary>
-    public static void ListRow(Button row, bool chosen, Godot.Label? text = null)
+    public static void ListRow(Button row, bool chosen, Godot.Label? text = null, Color? normal = null)
     {
         PadFocus.ShowsOwnFocus(row);
         Godot.StyleBox focus = chosen
             ? new StyleBoxEmpty()
-            : new RoundFrame { Fill = Highlight with { A = 0.35f }, Line = Colors.Transparent, LineWidth = 0, Radius = 10 };
+            : new RoundFrame { Fill = HighlightDim, Line = Colors.Transparent, LineWidth = 0, Radius = 10 };
         row.AddThemeStyleboxOverride("focus", focus);
-        var colors = new[] { "font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color" };
-        var normal = text?.GetThemeColor("font_color") ?? row.GetThemeColor("font_color");
-        void Show(bool gold)
-        {
-            var color = gold ? Gold : normal;
-            if (text is not null) text.AddThemeColorOverride("font_color", color);
-            else foreach (var name in colors) row.AddThemeColorOverride(name, color);
-        }
-        row.FocusEntered += () => Show(PadFocus.UsingButtons);
-        row.FocusExited += () => Show(false);
+        // Set again when the row changes (a switch's option chosen or not); the focus handlers are added once.
+        row.SetMeta("row_normal", normal ?? (chosen ? TextOnHighlight : Text));
+        ShowRowFocus(row, text, row.HasFocus() && PadFocus.UsingButtons);
+        if (row.HasMeta("row_hooked")) return;
+        row.SetMeta("row_hooked", true);
+        row.FocusEntered += () => ShowRowFocus(row, text, PadFocus.UsingButtons);
+        row.FocusExited += () => ShowRowFocus(row, text, false);
+    }
+
+    private static void ShowRowFocus(Button row, Godot.Label? text, bool gold)
+    {
+        var color = gold ? Gold : row.GetMeta("row_normal").AsColor();
+        if (text is not null) text.AddThemeColorOverride("font_color", color);
+        else
+            foreach (var name in new[] { "font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color" })
+                row.AddThemeColorOverride(name, color);
     }
 
     /// <summary>Gives a drop-down (or a picker button) the rounded look, its text at <paramref name="size"/>.</summary>
@@ -285,7 +300,7 @@ public static class RoundStyle
         {
             int index = i;
             var button = Button(titles ? labels[i].ToUpperInvariant() : labels[i], RoundKind.Flat, size);
-            StyleSwitchOption(button, false);
+            StyleSwitchOption(button, false, Dim);
             if (titles && SpacedTitleFont(size) is { } font) button.AddThemeFontOverride("font", font);
             if (button.GetThemeFont("font") is { } used)
                 width = Mathf.Max(width, used.GetStringSize(button.Text, HorizontalAlignment.Left, -1, size).X);
@@ -309,21 +324,19 @@ public static class RoundStyle
         for (int i = 0; i < options.Count; i++)
         {
             var font = options[i].GetThemeFont("font");
-            StyleSwitchOption(options[i], i == on);
+            StyleSwitchOption(options[i], i == on, i == on ? TextOnHighlight : offText ?? Dim);
             options[i].AddThemeFontOverride("font", font);
-            if (i != on && offText is { } color)
-                foreach (var name in new[] { "font_color", "font_hover_color", "font_focus_color" }) options[i].AddThemeColorOverride(name, color);
         }
     }
 
     /// <summary>
-    /// A switch option's look, chosen or not. Both looks have the same padding, and focus is a gold line drawn inside the
-    /// box instead of the glow other buttons get, which would spill over the next option.
+    /// A switch option's look, chosen or not: the highlight fill alone when chosen, the dark violet under the pointer.
+    /// Like a list's row it shows the controller's focus itself (gold text), with no ring spilling over the next option.
     /// </summary>
-    private static void StyleSwitchOption(Button button, bool on)
+    private static void StyleSwitchOption(Button button, bool on, Color text)
     {
-        StyleButton(button, on ? RoundKind.Primary : RoundKind.Flat);
-        button.AddThemeStyleboxOverride("focus", new RoundFrame { Fill = Colors.Transparent, Line = Gold, LineWidth = 2, Radius = 10, Padding = new Vector2(16, 8) });
+        StyleButton(button, on ? RoundKind.Chosen : RoundKind.Flat);
+        ListRow(button, on, null, text);
     }
 
     /// <summary>A controller button's name as the mockups draw it: a light disc ("A", "+"), or a light rounded tab for the shoulder buttons ("L", "ZR").</summary>

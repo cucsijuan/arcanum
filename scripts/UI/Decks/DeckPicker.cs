@@ -563,8 +563,9 @@ public partial class DeckPicker : Control
     private void ShowTab(DeckInfo? choose)
     {
         var off = TitleTabs ? RoundKind.Flat : RoundKind.Button;
-        RoundStyle.StyleButton(_mineTab, _premade ? off : RoundKind.Primary);
-        RoundStyle.StyleButton(_premadeTab, _premade ? RoundKind.Primary : off);
+        var on = TitleTabs ? RoundKind.Chosen : RoundKind.Primary;
+        RoundStyle.StyleButton(_mineTab, _premade ? off : on);
+        RoundStyle.StyleButton(_premadeTab, _premade ? on : off);
         _mineTab.Text = $"My decks  {_decks.Count(d => !d.IsStarter)}";
         _premadeTab.Text = $"Premade  {_decks.Count(d => d.IsStarter)}";
         if (TitleTabs)
@@ -615,16 +616,15 @@ public partial class DeckPicker : Control
                         if (RoundStyle.TitleFont is { } bebas) head.AddThemeFontOverride("font", new FontVariation { BaseFont = bebas, SpacingGlyph = Px(2) });
                         PlayFrame.Pad(head, Px(8), Px(2));
                     }
-                    RoundStyle.ListRow(head, false);
+                    RoundStyle.ListRow(head, false, null, RoundStyle.Gold);
                     head.Pressed += () => { if (!_closedSections.Remove(name)) _closedSections.Add(name); BuildNav(); };
                     _nav.AddChild(head);
                 }
             }
             if (section.Length > 0 && _closedSections.Contains(section)) continue;
             var key = KeyOf(group);
-            var item = RoundStyle.Button("", key == _groupKey ? RoundKind.Primary : RoundKind.Button, 15);
+            var item = RoundStyle.Button("", key == _groupKey ? RoundKind.Chosen : RoundKind.Flat, 15);
             item.CustomMinimumSize = new Vector2(0, _compact ? 30 : Seat ? Px(30) : 38);
-            if ((_compact || Seat) && key != _groupKey) item.Flat = true;
             item.ClipText = true;
             var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
             row.SetAnchorsPreset(LayoutPreset.FullRect);
@@ -820,10 +820,9 @@ public partial class DeckPicker : Control
         if (_actions.Use is { } use)
         {
             if (_compact) return; // A, X and Y in the footer
-            var main = Action("USE THIS DECK", () => Do(use, info), RoundKind.Primary);
-            if (RoundStyle.SpacedTitleFont(Px(21)) is { } font) main.AddThemeFontOverride("font", font);
-            main.AddThemeFontSizeOverride("font_size", Px(21));
-            main.CustomMinimumSize = new Vector2(0, Px(50));
+            var main = Action("Use this deck", () => Do(use, info), RoundKind.Primary);
+            main.AddThemeFontSizeOverride("font_size", Px(16));
+            main.CustomMinimumSize = new Vector2(0, Px(41));
             buttons.AddChild(main);
             Add(row, "View list", () => ShowList(info));
             Add(row, "Random", UseRandom);

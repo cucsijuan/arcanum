@@ -126,7 +126,7 @@ public partial class DeckBuilder : Control
     private void BuildHeader()
     {
         var back = new Panel { AnchorRight = 1, OffsetBottom = HeaderHeight, MouseFilter = MouseFilterEnum.Stop };
-        back.AddThemeStyleboxOverride("panel", Band(0.85f, 0.5f));
+        back.AddThemeStyleboxOverride("panel", Band(0.85f, 0.5f, 2));
         AddChild(back);
         var bar = new HBoxContainer { AnchorRight = 1, OffsetLeft = _compact ? 16 : 24, OffsetRight = _compact ? -16 : -24, OffsetBottom = HeaderHeight };
         bar.AddThemeConstantOverride("separation", _compact ? 12 : 19);
@@ -227,10 +227,10 @@ public partial class DeckBuilder : Control
     }
 
     /// <summary>The dark band behind the header (and the deck view's tool bar), a gold line under it.</summary>
-    private static StyleBoxFlat Band(float alpha, float line)
+    private static StyleBoxFlat Band(float alpha, float line, int width = 1)
     {
         var box = new StyleBoxFlat { BgColor = new Color(10 / 255f, 7 / 255f, 19 / 255f, alpha), BorderColor = new Color("e2b04a") with { A = line } };
-        box.BorderWidthBottom = 1;
+        box.BorderWidthBottom = width;
         return box;
     }
 

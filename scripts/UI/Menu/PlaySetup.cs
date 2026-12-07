@@ -56,8 +56,6 @@ public partial class PlaySetup : Control
         if (OpenOnline) _opponents = PlayFrame.Opponents.Online;
         OpenOnline = false;
         _frame = PlayFrame.Build(this, "Play", () => App.Instance.GoTo(App.MainMenuScene), ChooseOpponents);
-        _frame.HeaderLink("Join a game  →", () => App.Instance.GoTo(App.OnlineScene), "Join someone else's room with an invite code or an address, or from the open rooms");
-        if (_frame.Compact) _frame.HeaderRight.GetChild<Control>(0).Visible = false;
 
         var loading = RoundStyle.Label(App.Instance.ContentStatus, 16, RoundStyle.Dim);
         _frame.Center.AddChild(loading);
@@ -158,7 +156,10 @@ public partial class PlaySetup : Control
     {
         if (!IsInsideTree()) return;
         RoundStyle.SetSwitch(_frame.OpponentTabs, (int)_opponents, RoundStyle.Text);
-        _frame.BuildFormatNav(_modeId, id => ChooseMode(id));
+        var online = _opponents == PlayFrame.Opponents.Online
+            ? new PlayFrame.OnlineChoices(false, () => { }, () => { OnlineScreen.BackToPlay = true; App.Instance.GoTo(App.OnlineScene); })
+            : null;
+        _frame.BuildFormatNav(_modeId, id => ChooseMode(id), online: online);
         RoundStyle.Clear(_frame.Center);
         RoundStyle.Clear(_frame.Aside);
         RoundStyle.Clear(_frame.FooterButtons);
