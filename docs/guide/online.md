@@ -25,49 +25,43 @@ If the Discord app is open on this computer, your Discord profile can also show 
 the game's format or event, its turn and your life total, or the career screen you are on. This needs no sign-in. Turn it off with **Show activity on Discord**, in the same
 **Online** section of the settings.
 
-## The online screen
-
-From the main menu, choose **Online**. It has two choices:
-
-- **Host a game** opens a lobby that others join.
-- **Join a game** joins a lobby someone else opened.
-
 ## Host a game
 
-On the host page, choose what to play:
+From the main menu, choose **Play**, then **Online** in the switch at the top. Choose the format on the left: a
+constructed format, a variant, or a draft or sealed event. The middle holds the seats, each with its deck. The right
+panel has the room's settings:
 
-- **Play**: **Game (bring a deck)**, **Draft** or **Sealed**.
-- **Format**: for a game, the format of your deck. For a draft or sealed event, the **Boosters** source and **Matches**
-  (best of one or three).
-- **Players**: the number of seats.
-- **Port**: the port the game listens on. The default is 47013. Change it only if it is in use.
+- **Players**: the number of seats. For a draft or sealed event, the **Table** size and **Matches** (best of one or
+  three), and the **Boosters** source.
+- **Port**: under **Advanced**. The port the game listens on. The default is 47013. Change it only if it is in use.
 
-Click **Host**. The lobby then opens with:
+Click **Open room** (the **+** button on a controller). The room then opens on the online screen, with:
 
 - The **invite code**, in the form `ABC-DEF`, with a **Copy** button. Give it to the players who should join.
 - The addresses to give to players on other networks, each with a **Copy** button.
-- The seats. Each seat shows a player or a free seat. Free seats can be given to the computer: use **Computer**
-  (or **Change deck** for a computer seat that already has a deck).
-- **Start game**, once the seats are ready. If something is missing, the lobby says what.
-- A fill option gives the computer every seat nobody took.
-- **Leave** to close the lobby.
+- The seats. Each seat shows a player or a free seat. A free seat can be given to the computer with **Put the computer
+  here** (or **Computer**). **Free seat** removes whoever sits there.
+- **Fill with the computer** gives the computer every seat nobody took.
+- **Start game** (or **Start event**) starts it. **Close room** asks first and sends everyone in the room away.
 
-The lobby is listed in the **Open lobbies** list of the network or service it was opened on.
+The room is listed among the open rooms of the network or service it was opened on.
 
 For a game on another network, the host's router must let the players in. The game tries this on its own (UPnP). If it
 fails, forward the port yourself. A firewall on the host's computer must also allow the port.
 
 ## Join a game
 
-Choose **Join a game**, then one of three ways in:
+Choose **Join game** on the main menu. The page has three ways in:
 
-- **Invite code**: type the code the host gave you and click **Join with code**.
-- **Address**: type the host's address and click **Join**. Use the host's local address on the same network.
-- **Open lobbies**: click **Refresh** to list the lobbies that are open. Pick one and click **Join**. The list shows
-  only lobbies with the same game version and content module and with free seats.
+- **With a code**: type the code the host gave you and click **JOIN**.
+- **With an address**: type the host's address and click **Join**. Use the host's local address on the same network.
+- **Open rooms**: click **Refresh** to list the rooms that are open. The table shows the host, the game, the format,
+  the players and whether the room is on the local network or the internet. Pick one and click **Join**. The list shows
+  only rooms with the same game version and content module and with free seats.
 
-Choose the deck you bring. A deck is only listed if it is legal in the lobby's format. In a draft or sealed event, you
-build your deck from the boosters you open in the event.
+To join another room, close the one you host first. Choose the deck you bring. Only decks legal in the room's format are
+offered. In a draft or sealed event, you build your deck from the boosters you open in the event. In the room you have
+joined, **Change deck** picks another deck and **Leave** leaves the room.
 
 ## Events
 
@@ -96,4 +90,4 @@ event again, and the players get back in with their seats.
 
 ## Leave a game
 
-**Leave** in the lobby closes it. In a game, the menu's **Main menu** item returns you to the main menu.
+**Close room** in your room closes it. In a room you joined, **Leave** leaves it. In a game, the menu's **Main menu** item returns you to the main menu.

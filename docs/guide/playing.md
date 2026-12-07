@@ -6,12 +6,14 @@ This page explains the game board and the controls. For setting up a game, see [
 
 1. From the main menu, choose **Play**.
 2. Choose a mode at the top: each constructed format of the content module, or **Draft** and **Sealed**.
-3. Choose **Vs computer** (the computer plays the other seats) or **Hotseat** (everyone plays on this device).
+3. Choose **Vs computer** (the computer plays the other seats), **Hotseat** (everyone plays on this device) or **Online** (others join your room; see [Online](online.md)).
 4. Choose the number of players (2, 3 or 4) and check the name and deck of each seat.
 5. Click **Start game**.
 
 A deck is only listed when it is legal in the chosen format. If none is, the screen says so and points you to
-[Decks](decks.md).
+[Decks](decks.md). On a handheld, in a constructed format, **Y** renames the focused seat.
+
+In a room (see [Online](online.md)), **Start game** is always offered. While the room can't start yet, clicking it says why.
 
 ## The board
 

@@ -56,9 +56,9 @@ Use the mouse, or the arrow keys and Enter. Esc goes back from a submenu.
 
 | Item | What it is |
 |------|------------|
-| **Play** | Start a game against the computer or on one device: constructed formats, Commander, Draft or Sealed. See [Playing](playing.md) and [Limited](limited.md). |
+| **Play** | Start a game against the computer, on one device, or online (open a room others join): constructed formats, Commander, Draft or Sealed. See [Playing](playing.md) and [Limited](limited.md). |
 | **Career** | Your life as a card player: daily matches, boosters, a collection and a store. See [Career](career.md). |
-| **Online** | Host a game or join one. See [Online](online.md). |
+| **Join game** | Join someone's room with an invite code or an address, or from the open rooms. See [Online](online.md). |
 | **Decks** | Build, import and export decks. See [Decks](decks.md). |
 | **Settings** | Gameplay, appearance, audio and video. See [Settings](settings.md). |
 | **Extras** | Sandbox (a prepared board for trying rules), card data and the module, and the about page. |

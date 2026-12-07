@@ -92,10 +92,10 @@ public sealed record CardQuery
     /// <summary>A search in the card search language (<see cref="CardSearch"/>): loose words search names.</summary>
     public string Text { get; init; } = "";
 
-    /// <summary>Color letters (W, U, B, R, G); a card matches if it has any of them.</summary>
+    /// <summary>Color letters (W, U, B, R, G); a card matches if it has all of them (other colors too are fine).</summary>
     public IReadOnlySet<string> Colors { get; init; } = new HashSet<string>();
 
-    /// <summary>Also match colorless cards.</summary>
+    /// <summary>Only colorless cards (when no <see cref="Colors"/> are given; a card can't be colorless and colored).</summary>
     public bool Colorless { get; init; }
 
     /// <summary>Card types; a card matches if it has any of them.</summary>
@@ -477,7 +477,7 @@ public sealed class CardDatabase : ICardDatabase
             if (query.ManaValueMax is { } max && entry.ManaValue > max) continue;
             if (query.Colors.Count > 0 || query.Colorless)
             {
-                bool colorMatch = r.Colors.Any(query.Colors.Contains) || (query.Colorless && r.Colors.Count == 0);
+                bool colorMatch = query.Colors.Count > 0 ? query.Colors.All(r.Colors.Contains) : r.Colors.Count == 0;
                 if (!colorMatch) continue;
             }
             if (query.LegalIn is { } format && !(r.Legalities.TryGetValue(format, out var status) && status is "legal" or "restricted")) continue;

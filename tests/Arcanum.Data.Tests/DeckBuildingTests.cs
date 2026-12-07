@@ -20,6 +20,7 @@ public class DeckBuildingTests
         Card("Forest", "Basic Land — Forest", "", Array.Empty<string>(), text: "({T}: Add {G}.)"),
         Card("Glade Cub", "Creature — Bear", "{1}{G}", new[] { "G" }, p: "2", t: "2"),
         Card("Ember Bolt", "Instant", "{R}", new[] { "R" }, text: "Ember Bolt deals 3 damage to any target."),
+        Card("Ashen Pact", "Sorcery", "{B}{R}", new[] { "B", "R" }, text: "Each player sacrifices a creature."),
         Card("Sky Lancer", "Creature — Bird", "{2}{W}", new[] { "W" }, text: "Flying", p: "2", t: "2"),
         Card("Old Relic", "Artifact", "{3}", Array.Empty<string>(), new Dictionary<string, string> { ["eternal"] = "restricted" }),
         Card("Forbidden Idol", "Artifact", "{1}", Array.Empty<string>(), new Dictionary<string, string> { ["eternal"] = "banned" }),
@@ -30,6 +31,9 @@ public class DeckBuildingTests
     {
         Assert.Equal(new[] { "Ember Bolt" }, Db.Search(new CardQuery { Text = "o:damage" }).Select(e => e.Name));
         Assert.Equal(new[] { "Glade Cub" }, Db.Search(new CardQuery { Colors = new HashSet<string> { "G" } }).Select(e => e.Name));
+        // Several colors: a card needs all of them (and may have others).
+        Assert.Equal(new[] { "Ashen Pact" }, Db.Search(new CardQuery { Colors = new HashSet<string> { "B", "R" } }).Select(e => e.Name));
+        Assert.Equal(new[] { "Ashen Pact", "Ember Bolt" }, Db.Search(new CardQuery { Colors = new HashSet<string> { "R" } }).Select(e => e.Name));
         Assert.Equal(new[] { "Glade Cub", "Sky Lancer" }, Db.Search(new CardQuery { Types = CardType.Creature }).Select(e => e.Name));
         Assert.Equal(new[] { "Forbidden Idol", "Forest" }, Db.Search(new CardQuery { ManaValueMax = 1, Colorless = true }).Select(e => e.Name));
         Assert.DoesNotContain(Db.Search(new CardQuery { LegalIn = "eternal" }), e => e.Name == "Forbidden Idol");

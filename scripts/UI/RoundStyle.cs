@@ -187,14 +187,9 @@ public static class RoundStyle
         {
             var hint = new HBoxContainer();
             hint.AddThemeConstantOverride("separation", 7);
-            var key = new PanelContainer { CustomMinimumSize = new Vector2(30, 30) };
-            key.AddThemeStyleboxOverride("panel", new RoundFrame { Fill = ButtonFill, Line = LineBright, Radius = 15, Padding = new Vector2(6, 0) });
-            var name = Title(button, 17, Gold);
-            name.HorizontalAlignment = HorizontalAlignment.Center;
-            name.VerticalAlignment = VerticalAlignment.Center;
-            key.AddChild(name);
-            hint.AddChild(key);
-            var text = Label(does, 16, Text);
+            // "L R": a key each.
+            foreach (var name in button.Split(' ', StringSplitOptions.RemoveEmptyEntries)) hint.AddChild(Key(name, 13));
+            var text = Label(does, 15, Text);
             text.VerticalAlignment = VerticalAlignment.Center;
             hint.AddChild(text);
             bar.AddChild(hint);
@@ -248,29 +243,40 @@ public static class RoundStyle
 
     /// <summary>
     /// A switch: its options side by side on a dark strip, the chosen one a <see cref="RoundKind.Primary"/> button and the
-    /// others only their text. <paramref name="titles"/> sets them in Bebas capitals (the views' tabs).
+    /// others only their text. <paramref name="titles"/> sets them in Bebas capitals (the views' tabs). Every option has the
+    /// same width (the widest label's) and the chosen and focused looks stay inside each option's box, so choosing one never
+    /// moves, resizes or overlaps the others.
     /// </summary>
     public static (PanelContainer Strip, List<Button> Options) Switch(IReadOnlyList<string> labels, int size, Action<int> chosen, bool titles = false, float height = 36)
     {
         var strip = new PanelContainer();
-        strip.AddThemeStyleboxOverride("panel", new RoundFrame { Fill = WellFill, Line = Line, Radius = 12, Padding = new Vector2(3, 3) });
+        strip.AddThemeStyleboxOverride("panel", new RoundFrame { Fill = WellFill, Line = Line, Radius = 12, Padding = new Vector2(4, 4) });
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 2);
+        row.AddThemeConstantOverride("separation", SwitchGap);
         strip.AddChild(row);
         var options = new List<Button>();
+        float width = 0;
         for (int i = 0; i < labels.Count; i++)
         {
             int index = i;
             var button = Button(titles ? labels[i].ToUpperInvariant() : labels[i], RoundKind.Flat, size);
+            StyleSwitchOption(button, false);
             if (titles && SpacedTitleFont(size) is { } font) button.AddThemeFontOverride("font", font);
-            button.CustomMinimumSize = new Vector2(0, height);
+            if (button.GetThemeFont("font") is { } used)
+                width = Mathf.Max(width, used.GetStringSize(button.Text, HorizontalAlignment.Left, -1, size).X);
             button.SizeFlagsHorizontal = Godot.Control.SizeFlags.ExpandFill;
+            button.ClipText = true;
             button.Pressed += () => chosen(index);
             options.Add(button);
             row.AddChild(button);
         }
+        // Room for the label, the padding of either look, and a little air on both sides.
+        foreach (var button in options) button.CustomMinimumSize = new Vector2(Mathf.Ceil(width) + 2 * 16 + 12, height);
         return (strip, options);
     }
+
+    /// <summary>The room between a switch's options.</summary>
+    private const int SwitchGap = 4;
 
     /// <summary>Shows option <paramref name="on"/> of a <see cref="Switch"/> as the chosen one.</summary>
     public static void SetSwitch(IReadOnlyList<Button> options, int on, Color? offText = null)
@@ -278,18 +284,28 @@ public static class RoundStyle
         for (int i = 0; i < options.Count; i++)
         {
             var font = options[i].GetThemeFont("font");
-            StyleButton(options[i], i == on ? RoundKind.Primary : RoundKind.Flat);
+            StyleSwitchOption(options[i], i == on);
             options[i].AddThemeFontOverride("font", font);
             if (i != on && offText is { } color)
                 foreach (var name in new[] { "font_color", "font_hover_color", "font_focus_color" }) options[i].AddThemeColorOverride(name, color);
         }
     }
 
+    /// <summary>
+    /// A switch option's look, chosen or not. Both looks have the same padding, and focus is a gold line drawn inside the
+    /// box instead of the glow other buttons get, which would spill over the next option.
+    /// </summary>
+    private static void StyleSwitchOption(Button button, bool on)
+    {
+        StyleButton(button, on ? RoundKind.Primary : RoundKind.Flat);
+        button.AddThemeStyleboxOverride("focus", new RoundFrame { Fill = Colors.Transparent, Line = Gold, LineWidth = 2, Radius = 10, Padding = new Vector2(16, 8) });
+    }
+
     /// <summary>A controller button's name as the mockups draw it: a light disc ("A", "+"), or a light rounded tab for the shoulder buttons ("L", "ZR").</summary>
-    public static PanelContainer Key(string name, int size = 14)
+    public static PanelContainer Key(string name, int size = 13)
     {
         bool shoulder = name is "L" or "R" or "ZL" or "ZR" or "L R";
-        var key = new PanelContainer { MouseFilter = Godot.Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(size + 12, size + 12), SizeFlagsVertical = Godot.Control.SizeFlags.ShrinkCenter };
+        var key = new PanelContainer { MouseFilter = Godot.Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(size + 11, size + 11), SizeFlagsVertical = Godot.Control.SizeFlags.ShrinkCenter };
         var box = new StyleBoxFlat { BgColor = Text, ContentMarginLeft = 5, ContentMarginRight = 5 };
         box.SetCornerRadiusAll(shoulder ? 6 : 99);
         key.AddThemeStyleboxOverride("panel", box);
@@ -362,6 +378,63 @@ public static class RoundStyle
         if (BodyFont is { } font) label.AddThemeFontOverride("font", font);
         return label;
     }
+
+    /// <summary>
+    /// Sets the lines of every label, button and field under <paramref name="root"/> as tall as the mockups' pages draw
+    /// them, now and whenever one is added later (a part built again). The fonts' own line height is about twice their
+    /// size; a page's is 1.2 times (1 for big titles, about 1.35 for wrapped notes).
+    /// </summary>
+    public static void TightLines(Godot.Control root)
+    {
+        if (root.HasMeta("tight_lines")) return;
+        if (root.GetTree() is not { } tree) { root.Ready += () => TightLines(root); return; }
+        root.SetMeta("tight_lines", true);
+        void Added(Node node)
+        {
+            if (node is Godot.Control control && (node == root || root.IsAncestorOf(node)))
+                Callable.From(() => { if (GodotObject.IsInstanceValid(control)) Tighten(control); }).CallDeferred();
+        }
+        tree.NodeAdded += Added;
+        root.TreeExiting += () => tree.NodeAdded -= Added;
+        TightenAll(root);
+    }
+
+    private static void TightenAll(Node node)
+    {
+        if (node is Godot.Control control) Tighten(control);
+        foreach (var child in node.GetChildren()) TightenAll(child);
+    }
+
+    private static readonly Dictionary<(Font, int, int), FontVariation> TightFonts = new();
+
+    /// <summary>One control's lines (see <see cref="TightLines"/>); a control already set is left as it is.</summary>
+    public static void Tighten(Godot.Control control)
+    {
+        if (control is not (Godot.Label or Godot.Button or LineEdit) || control.HasMeta("tight")) return;
+        control.SetMeta("tight", true);
+        var font = control.GetThemeFont("font");
+        int size = control.GetThemeFontSize("font_size");
+        if (font is null || size <= 0) return;
+        bool title = IsTitle(font);
+        bool wrapped = control is Godot.Label { AutowrapMode: not TextServer.AutowrapMode.Off };
+        float height = title && size >= 26 ? 1f : wrapped ? 1.35f : 1.2f;
+        int spare = Mathf.RoundToInt(font.GetHeight(size) - height * size);
+        if (spare <= 0) return;
+        if (!TightFonts.TryGetValue((font, size, spare), out var tight))
+        {
+            // A variation of a variation drops the inner one's letter spacing: copy it instead. Bebas's capitals sit high
+            // in its line, so most of its spare room comes off the bottom.
+            tight = font is FontVariation variation ? (FontVariation)variation.Duplicate() : new FontVariation { BaseFont = font };
+            int top = title ? spare / 4 : spare / 2;
+            tight.SpacingTop -= top;
+            tight.SpacingBottom -= spare - top;
+            TightFonts[(font, size, spare)] = tight;
+        }
+        control.AddThemeFontOverride("font", tight);
+        if (wrapped) control.AddThemeConstantOverride("line_spacing", 0);
+    }
+
+    private static bool IsTitle(Font font) => font == TitleFont || font is FontVariation { BaseFont: { } inner } && IsTitle(inner);
 
     /// <summary>Makes a label wrap, with its lines set as close as body text (the font's own line height is loose).</summary>
     public static void Wrap(Godot.Label label)
@@ -505,6 +578,25 @@ public partial class RoundSwitch : Button
         float knob = h - 6;
         var center = new Vector2(ButtonPressed ? rect.End.X - 3 - knob / 2 : rect.Position.X + 3 + knob / 2, rect.Position.Y + h / 2);
         DrawCircle(center, knob / 2, ButtonPressed ? RoundStyle.Gold : new Color("6d6380"), true, -1, true);
+    }
+}
+
+/// <summary>A thin gold line that fades out at both ends, as the mockups part a panel's sections.</summary>
+public partial class FadeDivider : Godot.Control
+{
+    public FadeDivider()
+    {
+        CustomMinimumSize = new Vector2(0, 1);
+        MouseFilter = MouseFilterEnum.Ignore;
+    }
+
+    public override void _Draw()
+    {
+        float y = Mathf.Round(Size.Y / 2), mid = Size.X / 2;
+        var on = new Color("e2b04a") with { A = 0.6f };
+        var off = on with { A = 0 };
+        DrawPolygon(new[] { new Vector2(0, y), new Vector2(mid, y), new Vector2(mid, y + 1), new Vector2(0, y + 1) }, new[] { off, on, on, off });
+        DrawPolygon(new[] { new Vector2(mid, y), new Vector2(Size.X, y), new Vector2(Size.X, y + 1), new Vector2(mid, y + 1) }, new[] { on, off, off, on });
     }
 }
 

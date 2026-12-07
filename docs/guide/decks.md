@@ -35,7 +35,7 @@ average mana value. Then choose an action:
 | **Delete** | Your decks: deletes the deck after a confirmation. This can't be undone. |
 
 The picker's header has **+ New deck** to start an empty deck, and **Import list** to paste a deck list (on a
-handheld screen, import is in the deck builder's **⋯** menu instead). The **✕** button closes the picker.
+handheld screen, import is in the deck builder's **⋯** menu instead). The **✕** button closes the picker (on a handheld screen there is no **✕**: **B** goes back).
 
 A premade deck isn't changed. Saving it in the deck builder saves a copy among your decks.
 
@@ -74,7 +74,7 @@ filters are behind a **Filters** button, and a search well and chips above the r
 
 - Type a name, or use the filters, to find cards. **Playable only** hides cards the engine can't run yet. **Legal in the
   format** hides cards that aren't legal in the deck's format.
-- The filters are colors, mana value, type, set and rarity. A set's filter shows that set's printings and their art.
+- The filters are colors, mana value, type, set and rarity. A set's filter shows that set's printings and their art. When you pick several colors, a card must have all of them.
 - Sort by **Name**, **Mana value**, **Color**, **Rarity**, **Price: lowest** or **Price: highest**.
 - Switch the results between **Images** and **List**. **‹** and **›** turn the pages.
 - Click a card to add a copy to the deck. Right-click a card to take a copy out.
@@ -194,8 +194,10 @@ In the deck builder:
 | **B** | Goes back. |
 | **+** | Saves the deck. |
 
-In the deck picker, **L** and **R** switch between My decks and Premade, **A** opens the deck, **X** views it, **Y** plays
-it, **+** copies it to your decks, and **B** closes the picker.
+In the deck picker, **ZL** and **ZR** switch between My decks and Premade, **L** and **R** go through the groups, **−**
+searches, **A** opens the deck, **X** views it, **Y** plays it, **+** copies it to your decks, and **B** closes the picker.
+When a game asks for a deck, the picker shows **A** to use the deck, **X** to view its list and **Y** to pick one at
+random.
 
 ## Where decks are saved
 

@@ -277,7 +277,15 @@ public partial class DeckBuilder
         disc.AddThemeStyleboxOverride("focus", Box(true, true));
         void Fade() => disc.SelfModulate = new Color(1, 1, 1, disc.ButtonPressed ? 1 : 0.5f);
         Fade();
-        disc.Toggled += _ => { Fade(); RunSearch(); };
+        disc.Toggled += on =>
+        {
+            // The colors chosen must all be on a card, so colorless and a color exclude each other.
+            if (on)
+                foreach (var (other, toggle) in _colorToggles)
+                    if (other != color && (color == "C" || other == "C") && toggle.ButtonPressed) toggle.SetPressedNoSignal(false);
+            foreach (var toggle in _colorToggles.Values) toggle.SelfModulate = new Color(1, 1, 1, toggle.ButtonPressed ? 1 : 0.5f);
+            RunSearch();
+        };
         return disc;
     }
 
@@ -349,12 +357,15 @@ public partial class DeckBuilder
         bar.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         var (strip, modes) = RoundStyle.Switch(new[] { "Images", "List" }, Px(14), i => SetListResults(i == 1), height: Px(32));
         strip.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        foreach (var mode in modes) mode.CustomMinimumSize = new Vector2(Px(64), mode.CustomMinimumSize.Y);
         _resultModes = modes;
         RoundStyle.SetSwitch(modes, 0);
         bar.AddChild(strip);
         _resultInfo.AddThemeFontSizeOverride("font_size", Px(15));
         _resultInfo.VerticalAlignment = VerticalAlignment.Center;
+        // As wide as the longest page count, so a new count doesn't slide the switch beside it.
+        _resultInfo.HorizontalAlignment = HorizontalAlignment.Center;
+        if (_resultInfo.GetThemeFont("font") is { } infoFont)
+            _resultInfo.CustomMinimumSize = new Vector2(Mathf.Ceil(infoFont.GetStringSize("Page 8888 of 8888", HorizontalAlignment.Left, -1, Px(15)).X), 0);
         bar.AddChild(_resultInfo);
         _prev.CustomMinimumSize = _next.CustomMinimumSize = new Vector2(Px(38), Px(38));
         foreach (var arrow in new[] { _prev, _next })
@@ -570,7 +581,7 @@ public partial class DeckBuilder
         {
             if (stretch) continue;
             option.SizeFlagsHorizontal = SizeFlags.Fill;
-            option.CustomMinimumSize = new Vector2(Px(84), option.CustomMinimumSize.Y);
+            option.CustomMinimumSize = new Vector2(Mathf.Max(Px(84), option.CustomMinimumSize.X), option.CustomMinimumSize.Y);
         }
         RoundStyle.SetSwitch(options, on);
         if (options.Count > on && RoundStyle.BoldFont is { } bold) options[on].AddThemeFontOverride("font", bold);

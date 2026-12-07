@@ -78,7 +78,7 @@ public partial class DeckBuilder
         {
             var (strip, modes) = RoundStyle.Switch(new[] { "Stacks", "List", "Text" }, Px(15), i => { _stackMode = (StackMode)i; RefreshStacks(); }, height: Px(36));
             strip.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            foreach (var mode in modes) mode.CustomMinimumSize = new Vector2(Px(56), mode.CustomMinimumSize.Y);
+            foreach (var mode in modes) mode.CustomMinimumSize = new Vector2(Mathf.Max(Px(56), mode.CustomMinimumSize.X), mode.CustomMinimumSize.Y);
             _stackModeButtons = modes;
             bar.AddChild(strip);
         }

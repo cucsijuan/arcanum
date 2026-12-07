@@ -40,7 +40,6 @@ public partial class MainMenu : Control
         if (OS.GetEnvironment("ARCANUM_OPEN") == "online" && !_opened)
         {
             _opened = true;
-            OnlineScreen.Page = OnlineScreen.OnlinePage.Both;
             Callable.From(() => App.Instance.GoTo(App.OnlineScene)).CallDeferred();
         }
         else if (OS.GetEnvironment("ARCANUM_OPEN") == "settings" && !_opened)
@@ -118,9 +117,7 @@ public partial class MainMenu : Control
         holder.AddChild(_heading);
         column.AddChild(holder);
 
-        if (OpenOnline) ShowItems("Online", OnlineItems());
-        else ShowItems(null, MainItems());
-        OpenOnline = false;
+        ShowItems(null, MainItems());
         AddChild(column);
         _column = column;
         Resized += QueueFit;
@@ -236,7 +233,6 @@ public partial class MainMenu : Control
             ("Not now", OnlineService.DeclineRejoin),
             ("Get back in", () =>
             {
-                OnlineScreen.Page = OnlineScreen.OnlinePage.Join;
                 OnlineScreen.RejoinOnOpen = true;
                 App.Instance.GoTo(App.OnlineScene);
             }));
@@ -248,13 +244,14 @@ public partial class MainMenu : Control
     {
         var items = new List<(string, string, Action)>
         {
-            ("Play", "Start a game: constructed formats, commander, draft or sealed", () => App.Instance.GoTo(App.PlaySetupScene)),
+            ("Play", "Start a game against the computer, on this device or online: constructed formats, commander, draft or sealed", () => App.Instance.GoTo(App.PlaySetupScene)),
             ("Career", "Life as a card player: daily matches, boosters, a collection and the store's regulars", () =>
             {
                 App.Instance.Career.NeedsCloudCheck = true; // from the menu: the cloud's career is fetched first
                 App.Instance.GoTo(App.CareerScene);
             }),
-            ("Online", "Host a game or join one", () => ShowItems("Online", OnlineItems())),
+            ("Join game", "Join someone's room with an invite code or an address, or from the open rooms (rooms are opened from Play)",
+                () => App.Instance.GoTo(App.OnlineScene)),
             ("Decks", "Build, import and export decks", () => App.Instance.GoTo(App.DeckBuilderScene)),
             ("Settings", "Gameplay, appearance, audio and video", () => App.Instance.GoTo(App.SettingsScene)),
             ("Extras", "Sandbox, card data and about", () => App.Instance.GoTo(App.ExtrasScene)),
@@ -262,22 +259,6 @@ public partial class MainMenu : Control
         if (!OS.HasFeature("mobile")) items.Add(("Quit", "Close the game", App.Instance.QuitGame));
         return items;
     }
-
-    private List<(string Text, string Hint, Action Action)> OnlineItems() => new()
-    {
-        ("Host a game", "Open a lobby for a game or an event that others join over the internet or your network", () => OpenOnlinePage(OnlineScreen.OnlinePage.Host)),
-        ("Join a game", "Join with an invite code or an address, or choose an open lobby", () => OpenOnlinePage(OnlineScreen.OnlinePage.Join)),
-        ("Back", "Back to the main menu", () => ShowItems(null, MainItems())),
-    };
-
-    private static void OpenOnlinePage(OnlineScreen.OnlinePage page)
-    {
-        OnlineScreen.Page = page;
-        App.Instance.GoTo(App.OnlineScene);
-    }
-
-    /// <summary>Set when coming back from the online screen: the menu opens on its Online submenu.</summary>
-    public static bool OpenOnline { get; set; }
 
     /// <summary>Shows a list of options (a submenu under <paramref name="heading"/>, or the main menu), easing in from the left.</summary>
     private void ShowItems(string? heading, IReadOnlyList<(string Text, string Hint, Action Action)> items)

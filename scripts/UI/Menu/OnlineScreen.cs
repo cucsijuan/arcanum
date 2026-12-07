@@ -1,57 +1,44 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Arcanum.Client;
+using Arcanum.Data.Formats;
 using Arcanum.Engine.Core;
+using Arcanum.Net.Lobby;
 using Arcanum.Net.Protocol;
-using Arcanum.UI.Board;
+using Arcanum.Net.Services;
+using Arcanum.UI.Decks;
 using Godot;
 
 namespace Arcanum.UI.Menu;
 
 /// <summary>
-/// Online play by direct connection: host a game (others join with this device's address) or join one, then wait in
-/// the lobby until the host starts. The host fills free seats with the computer. Opened from the main menu's Online
-/// submenu it shows one side, hosting or joining (with the open lobbies); otherwise both.
+/// Online play by direct connection, in the frame of the play screens. With no room it is the join page: an invite code, an
+/// address, or one of the open rooms (rooms are opened from Play). In a room it shows the seats with their decks: the host's
+/// room keeps Play's header (Online chosen, the kind of game shown but fixed) with the invite code and the buttons to fill
+/// seats with the computer and start; a guest sees the seats, changes their deck and waits for the host to start.
 /// </summary>
 public partial class OnlineScreen : Control
 {
-    public enum OnlinePage { Both, Host, Join }
-
-    /// <summary>Which side the screen shows, chosen in the main menu's Online submenu.</summary>
-    public static OnlinePage Page { get; set; } = OnlinePage.Both;
-
     /// <summary>Set when the player chose, at the start of the game, to get back into their unfinished game.</summary>
     public static bool RejoinOnOpen { get; set; }
 
+    private enum PageKind { None, Join, Host, Guest }
+
     private readonly List<DeckInfo> _decks = new();
-    private readonly VBoxContainer _root = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-    private readonly Label _status = MenuKit.Hint("");
-    private OptionButton? _deck;
+    private Control? _page;
+    private PlayFrame _frame = null!;
+    private PageKind _kind;
+    private float _leftTrigger, _rightTrigger;
     private static OnlineService Online => App.Instance.Online;
 
     public override async void _Ready()
     {
         SetAnchorsPreset(LayoutPreset.FullRect);
         MenuKit.AddBackdrop(this);
-        MenuKit.AddHeader(this, Page switch { OnlinePage.Host => "Host a game", OnlinePage.Join => "Join a game", _ => "Online" }, () =>
-        {
-            Online.Leave();
-            MainMenu.OpenOnline = Page != OnlinePage.Both; // back to the submenu it was opened from
-            App.Instance.GoTo(App.MainMenuScene);
-        });
-
-        var scroll = new ScrollContainer { AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 140, OffsetTop = 100, OffsetRight = -140, OffsetBottom = -60,
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        AddChild(scroll);
-        _root.AddThemeConstantOverride("separation", 20);
-        scroll.AddChild(_root);
-
-        _status.AnchorTop = 1; _status.AnchorBottom = 1; _status.AnchorRight = 1;
-        _status.OffsetLeft = 140; _status.OffsetTop = -52; _status.OffsetRight = -140;
-        AddChild(_status);
-
-        var loading = MenuKit.Hint(App.Instance.ContentStatus);
-        _root.AddChild(loading);
+        var loading = RoundStyle.Label(App.Instance.ContentStatus, 16, RoundStyle.Dim);
+        loading.SetAnchorsPreset(LayoutPreset.Center);
+        AddChild(loading);
         await App.Instance.ContentReady;
+        if (!IsInstanceValid(this)) return;
         loading.QueueFree();
         _decks.AddRange(App.Instance.Decks.List(App.Instance.Module));
 
@@ -61,52 +48,10 @@ public partial class OnlineScreen : Control
         Rebuild();
         AutoStart();
         OfferRejoin();
-        OfferAccount();
+        OnlinePrompts.OfferAccount(this, Rebuild, ShowStatus);
     }
 
-    private static bool _accountDeclined;
     private static bool _replayed;
-
-    /// <summary>
-    /// Playing on the internet needs a Discord sign-in: offered here (once per session when declined; the local network
-    /// works without it, and the settings sign in too).
-    /// </summary>
-    private void OfferAccount()
-    {
-        if (!Online.NeedsAccount || _accountDeclined || Online.IsActive || OS.GetEnvironment("ARCANUM_ONLINE_HOST").Length > 0
-            || OS.GetEnvironment("ARCANUM_ONLINE_JOIN").Length > 0 || OS.GetEnvironment("ARCANUM_ONLINE_CODE").Length > 0) return;
-        MenuKit.Modal(this, "Play on the internet",
-            "Sign in with Discord to host and join games on the internet. Your online identity follows your Discord account to any computer; " +
-            "the game only learns your Discord user id and name. Games on the local network don't need it.", null,
-            ("Local network only", () => _accountDeclined = true),
-            ("Sign in with Discord", SignInWithDiscord));
-    }
-
-    private async void SignInWithDiscord()
-    {
-        ShowStatus(Account.HasBrowser ? "Waiting for Discord in your browser…" : "Waiting for the sign-in on your phone or computer…");
-        Control? codeDialog = null;
-        try
-        {
-            using var cancel = new CancellationTokenSource(TimeSpan.FromMinutes(Account.HasBrowser ? 5 : 10));
-            var name = await Account.SignInWithDiscordAsync(cancel.Token, code => codeDialog = AccountPrompt.ShowCode(this, code, cancel));
-            if (IsInstanceValid(codeDialog)) codeDialog!.QueueFree();
-            if (!IsInstanceValid(this)) return;
-            AccountPrompt.OfferName(this, name, Rebuild);
-            ShowStatus("Signed in with Discord.");
-            Online.SignIn(PlayerName);
-        }
-        catch (OperationCanceledException)
-        {
-            if (IsInstanceValid(codeDialog)) codeDialog!.QueueFree();
-            if (IsInstanceValid(this)) ShowStatus("Not signed in; you can sign in from the settings.");
-        }
-        catch (Exception e)
-        {
-            if (IsInstanceValid(codeDialog)) codeDialog!.QueueFree();
-            if (IsInstanceValid(this)) ShowStatus(e is System.Net.Http.HttpRequestException ? "The sign-in service can't be reached; try again later." : e.Message);
-        }
-    }
 
     /// <summary>
     /// Quick testing without the menus: ARCANUM_ONLINE_HOST=port[,players] hosts with the first deck (the computer takes
@@ -215,15 +160,9 @@ public partial class OnlineScreen : Control
         Online.Status -= ShowStatus;
     }
 
-    private void ShowStatus(string text) => _status.Text = text;
-
-    private void Rebuild()
+    private void ShowStatus(string text)
     {
-        if (!IsInsideTree()) return;
-        Presence.ShowScreen(App.OnlineScene); // who has joined the lobby
-        foreach (var child in _root.GetChildren()) child.QueueFree();
-        if (Online.Lobby is { } lobby) BuildLobby(lobby);
-        else BuildStart();
+        if (IsInsideTree()) MenuKit.Toast(this, text);
     }
 
     private static string PlayerName => Settings.PlayerName;
@@ -246,7 +185,353 @@ public partial class OnlineScreen : Control
             ("Get back in", () => Online.Rejoin(PlayerName)));
     }
 
-    // ------------------------------------------------------------------ the deck, chosen in the lobby
+    // ------------------------------------------------------------------ the page
+
+    private PageKind KindNow => Online.Lobby is null ? PageKind.Join : Online.IsHosting ? PageKind.Host : PageKind.Guest;
+
+    /// <summary>Redraws the page; the frame itself is built again only when the page changes (join, host's room, guest's room).</summary>
+    private void Rebuild()
+    {
+        if (!IsInsideTree()) return;
+        Presence.ShowScreen(App.OnlineScene); // who has joined the lobby
+        var kind = KindNow;
+        if (kind != _kind)
+        {
+            _kind = kind;
+            _page?.QueueFree();
+            _page = new Control { MouseFilter = MouseFilterEnum.Ignore };
+            _page.SetAnchorsPreset(LayoutPreset.FullRect);
+            AddChild(_page);
+            _frame = kind switch
+            {
+                PageKind.Join => PlayFrame.Build(_page, "Join a game", ToMenu, null, nav: false, aside: false),
+                PageKind.Host => PlayFrame.Build(_page, "Play", () => AskClose(ToMenu), LeaveOnline, compactAside: true),
+                _ => PlayFrame.Build(_page, "Room", LeaveRoom, null, nav: false, compactAside: true),
+            };
+            if (kind == PageKind.Join)
+            {
+                var link = _frame.HeaderLink("Open a room of your own in Play  →", OpenInPlay, "Rooms are opened from Play: choose Online, the kind of game and your deck");
+                link.Visible = !_frame.Compact;
+                if (_found is null) SearchLobbies();
+            }
+            else if (kind == PageKind.Host)
+            {
+                var link = _frame.HeaderLink("Join a game  →", () => AskClose(() => { }), "Close this room to join someone else's");
+                link.Visible = !_frame.Compact;
+            }
+        }
+        RoundStyle.Clear(_frame.Center);
+        RoundStyle.Clear(_frame.Aside);
+        RoundStyle.Clear(_frame.FooterButtons);
+        _frame.FooterHint.Visible = true;
+        if (kind == PageKind.Join) BuildJoin();
+        else BuildRoom(Online.Lobby!);
+    }
+
+    private static void ToMenu()
+    {
+        Online.Leave();
+        App.Instance.GoTo(App.MainMenuScene);
+    }
+
+    private static void OpenInPlay()
+    {
+        PlaySetup.LastOpponents = PlayFrame.Opponents.Online;
+        App.Instance.GoTo(App.PlaySetupScene);
+    }
+
+    private void LeaveRoom()
+    {
+        Online.Leave();
+        Rebuild();
+    }
+
+    /// <summary>The header switch in the host's room: another choice than online closes the room first.</summary>
+    private void LeaveOnline(PlayFrame.Opponents opponents)
+    {
+        RoundStyle.SetSwitch(_frame.OpponentTabs, (int)PlayFrame.Opponents.Online, RoundStyle.Text);
+        if (opponents == PlayFrame.Opponents.Online) return;
+        AskClose(() =>
+        {
+            PlaySetup.LastOpponents = opponents;
+            App.Instance.GoTo(App.PlaySetupScene);
+        });
+    }
+
+    /// <summary>Closing the room sends everyone in it away: asked first when someone else is in it.</summary>
+    private void AskClose(Action then)
+    {
+        void Close()
+        {
+            Online.Leave();
+            if (IsInsideTree()) Rebuild();
+            then();
+        }
+        bool others = Online.Lobby?.State?.Seats.Skip(1).Any(s => s.Kind == LobbySeatKind.Person) == true;
+        if (!others)
+        {
+            Close();
+            return;
+        }
+        MenuKit.Modal(this, "Close the room?", "Everyone in it is sent away.", null, ("Keep it open", () => { }), ("Close the room", Close));
+    }
+
+    private void CloseToPlay() => AskClose(() =>
+    {
+        PlaySetup.LastOpponents = PlayFrame.Opponents.Online;
+        App.Instance.GoTo(App.PlaySetupScene);
+    });
+
+    // ------------------------------------------------------------------ joining
+
+    private IReadOnlyList<LobbyListing>? _found;
+    private bool _searching;
+    private static string _code = "";
+    private LineEdit? _codeField, _addressField;
+    private Button? _firstRoom;
+
+    private void BuildJoin()
+    {
+        var f = _frame;
+        _firstRoom = null;
+        var row = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        row.AddThemeConstantOverride("separation", f.Compact ? 12 : f.Px(16));
+        f.Center.AddChild(row);
+
+        // An invite code, an address.
+        var left = new VBoxContainer { CustomMinimumSize = new Vector2(f.Compact ? 330 : f.Px(420), 0) };
+        left.AddThemeConstantOverride("separation", f.Px(16));
+        row.AddChild(left);
+
+        _codeField = new LineEdit { Text = _code, PlaceholderText = "ABC-DEF", Alignment = HorizontalAlignment.Center, MaxLength = 8 };
+        RoundStyle.StyleField(_codeField);
+        _codeField.AddThemeFontSizeOverride("font_size", f.Compact ? 32 : f.Px(34));
+        if (RoundStyle.TitleFont is { } title)
+            _codeField.AddThemeFontOverride("font", new FontVariation { BaseFont = title, SpacingGlyph = f.Px(7) });
+        _codeField.AddThemeColorOverride("font_color", RoundStyle.TextOnHighlight);
+        _codeField.CustomMinimumSize = new Vector2(0, f.Compact ? 56 : f.Px(64));
+        _codeField.TextChanged += text => _code = text;
+        _codeField.TextSubmitted += _ => JoinByCode();
+        _addressField = RoundStyle.Field($"192.168.1.20:{OnlineService.DefaultPort}", f.Compact ? 15 : f.Px(15));
+        _addressField.Text = Settings.Current.LastHostAddress;
+        _addressField.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _addressField.CustomMinimumSize = new Vector2(0, f.Compact ? 36 : f.Px(42));
+        _addressField.TextSubmitted += _ => JoinByAddress();
+
+        if (f.Compact)
+        {
+            // One panel: the code and the address, each typed with a button of the controller.
+            var box = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+            box.AddThemeConstantOverride("separation", 10);
+            box.AddChild(RoundStyle.Title("WITH A CODE", 22));
+            box.AddChild(_codeField);
+            box.AddChild(KeyLine("Y", "Type the code"));
+            box.AddChild(f.Divider());
+            box.AddChild(RoundStyle.Title("WITH AN ADDRESS", 22));
+            box.AddChild(_addressField);
+            box.AddChild(KeyLine("X", "Type the address"));
+            var panel = RoundStyle.Framed(box, 14);
+            panel.SizeFlagsVertical = SizeFlags.ExpandFill;
+            left.AddChild(panel);
+        }
+        else
+        {
+            var code = Section("With a code", "The code the person who opened the room gave you.");
+            code.Box.AddChild(_codeField);
+            var join = RoundStyle.Button("JOIN", RoundKind.Primary, f.Px(21));
+            if (RoundStyle.SpacedTitleFont(f.Px(21)) is { } font) join.AddThemeFontOverride("font", font);
+            join.CustomMinimumSize = new Vector2(0, f.Px(44));
+            join.Pressed += JoinByCode;
+            code.Box.AddChild(join);
+            left.AddChild(code.Panel);
+
+            var address = Section("With an address", "For the local network, or an address you were given.");
+            var line = new HBoxContainer();
+            line.AddThemeConstantOverride("separation", 8);
+            line.AddChild(_addressField);
+            var go = f.SeatButton("Join", JoinByAddress);
+            go.CustomMinimumSize = new Vector2(f.Px(90), f.Px(42));
+            line.AddChild(go);
+            address.Box.AddChild(line);
+            left.AddChild(address.Panel);
+
+            left.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
+            var note = RoundStyle.Label("Once in, you see the room: your seat, the deck you bring (chosen with the same deck picker) and the other players until the host starts.", f.Px(13), RoundStyle.Dim);
+            RoundStyle.Wrap(note);
+            left.AddChild(note);
+        }
+
+        row.AddChild(Rooms());
+
+        if (f.Compact)
+        {
+            f.SetPadHints(("A", "Join the room"), ("+", "Refresh"));
+            if (_firstRoom is { } first)
+                Callable.From(() => { if (IsInstanceValid(first) && first.IsInsideTree() && GetViewport().GuiGetFocusOwner() is null) first.GrabFocus(); }).CallDeferred();
+            return;
+        }
+        f.FooterHint.Text = "Enter an invite code or an address, or choose one of the open rooms";
+        f.FooterButton("Back", ToMenu);
+    }
+
+    private (PanelContainer Panel, VBoxContainer Box) Section(string title, string text)
+    {
+        var box = new VBoxContainer();
+        box.AddThemeConstantOverride("separation", _frame.Px(10));
+        box.AddChild(RoundStyle.Title(title.ToUpperInvariant(), _frame.Px(24)));
+        var line = RoundStyle.Label(text, _frame.Px(14), RoundStyle.Dim);
+        RoundStyle.Wrap(line);
+        box.AddChild(line);
+        return (RoundStyle.Framed(box, _frame.Px(14)), box);
+    }
+
+    private static HBoxContainer KeyLine(string key, string text)
+    {
+        var line = new HBoxContainer();
+        line.AddThemeConstantOverride("separation", 7);
+        line.AddChild(RoundStyle.Key(key));
+        line.AddChild(RoundStyle.Label(text, 14, RoundStyle.Dim));
+        return line;
+    }
+
+    private void JoinByCode()
+    {
+        if (_code.Trim().Length == 0) ShowStatus("Enter the invite code the host gave you.");
+        else Online.JoinByCode(PlayerName, _code.Trim());
+    }
+
+    private void JoinByAddress()
+    {
+        var address = _addressField?.Text.Trim() ?? "";
+        if (address.Length == 0) ShowStatus("Enter the host's address.");
+        else Online.Join(PlayerName, address);
+    }
+
+    // The columns of the open rooms: host, game, format, players, where.
+    private static readonly float[] Columns = { 1.4f, 1, 1, 0.7f, 0.9f };
+
+    /// <summary>The open rooms the online services list, on the local network and (signed in) on the internet.</summary>
+    private Control Rooms()
+    {
+        var f = _frame;
+        var box = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        box.AddThemeConstantOverride("separation", f.Compact ? 8 : f.Px(10));
+        var head = new HBoxContainer();
+        head.AddThemeConstantOverride("separation", 12);
+        head.AddChild(RoundStyle.Title("OPEN ROOMS", f.Compact ? 22 : f.Px(24)));
+        var where = RoundStyle.Label("Local network and internet", f.Compact ? 14 : f.Px(14), RoundStyle.Dim);
+        where.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        head.AddChild(where);
+        head.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        if (!f.Compact)
+        {
+            var refresh = f.SeatButton(_searching ? "Searching…" : "Refresh", SearchLobbies);
+            refresh.Disabled = _searching;
+            head.AddChild(refresh);
+        }
+        box.AddChild(head);
+        box.AddChild(RoomRow(new[] { "Host", "Game", "Format", "Players", "Where" }, null, -1));
+        if (_found is null || _found.Count == 0)
+        {
+            var none = RoundStyle.Label(_found is null || _searching ? "Looking for rooms…" : "No open room was found.", f.Compact ? 15 : f.Px(15), RoundStyle.Dim);
+            none.HorizontalAlignment = HorizontalAlignment.Center;
+            box.AddChild(none);
+        }
+        else
+            for (int i = 0; i < _found.Count; i++)
+            {
+                var listing = _found[i];
+                bool commander = listing.Commander && !listing.Format.Contains("Commander", StringComparison.OrdinalIgnoreCase);
+                string game = listing.Event is { } ev ? ev.Split(" · ")[0] : "Game";
+                string format = listing.Event is { } e2 ? string.Join(" · ", e2.Split(" · ").Skip(1)) : listing.Format + (commander ? " (Commander)" : "");
+                var cells = new[]
+                {
+                    listing.HostName, game, format.Length == 0 ? "—" : format, $"{listing.Seats - listing.OpenSeats} / {listing.Seats}",
+                    listing.Address is null ? "Internet" : "Local network",
+                };
+                box.AddChild(RoomRow(cells, () => Online.JoinListing(PlayerName, listing), i));
+            }
+        box.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
+        if (!f.Compact)
+        {
+            var note = RoundStyle.Label($"Rooms on the internet show with the account signed in; without it, only those of the local network. {Online.InternetStatus}", f.Px(13), RoundStyle.Dim);
+            RoundStyle.Wrap(note);
+            box.AddChild(note);
+        }
+        var panel = RoundStyle.Framed(box, f.Compact ? 14 : f.Px(14));
+        panel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        panel.SizeFlagsVertical = SizeFlags.ExpandFill;
+        return panel;
+    }
+
+    /// <summary>A line of the open rooms (the column names when <paramref name="join"/> is null), every other one shaded.</summary>
+    private Control RoomRow(string[] cells, Action? join, int index)
+    {
+        var f = _frame;
+        bool heading = join is null;
+        var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        line.AddThemeConstantOverride("separation", f.Px(14));
+        for (int c = 0; c < cells.Length; c++)
+        {
+            var label = RoundStyle.Label(cells[c], heading ? (f.Compact ? 13 : f.Px(13)) : (f.Compact ? 15 : f.Px(15)),
+                heading || c == 4 && !f.Compact ? RoundStyle.Dim : RoundStyle.Text);
+            if (c == 0 && !heading && RoundStyle.BoldFont is { } bold) label.AddThemeFontOverride("font", bold);
+            label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            label.SizeFlagsStretchRatio = Columns[c];
+            label.ClipText = true;
+            label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            label.VerticalAlignment = VerticalAlignment.Center;
+            label.MouseFilter = MouseFilterEnum.Ignore;
+            line.AddChild(label);
+        }
+        if (!f.Compact)
+        {
+            if (heading) line.AddChild(new Control { CustomMinimumSize = new Vector2(f.Px(84), 0) });
+            else
+            {
+                var go = f.SeatButton("Join", join!);
+                go.CustomMinimumSize = new Vector2(f.Px(84), f.Px(34));
+                line.AddChild(go);
+            }
+        }
+        var frame = new RoundFrame { Fill = index >= 0 && index % 2 == 0 ? new Color(33 / 255f, 20 / 255f, 58 / 255f, 0.55f) : Colors.Transparent,
+            Line = Colors.Transparent, LineWidth = 0, Radius = 9, Padding = new Vector2(12, heading ? 0 : 8) };
+        if (f.Compact && !heading)
+        {
+            // The whole line takes the controller: A joins.
+            var button = new Button { FocusMode = FocusModeEnum.All, CustomMinimumSize = new Vector2(0, 40) };
+            foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed" }) button.AddThemeStyleboxOverride(state, frame);
+            button.AddThemeStyleboxOverride("focus", new RoundFrame { Fill = Colors.Transparent, Line = RoundStyle.LineBright, LineWidth = 2, Radius = 9, Padding = Vector2.Zero });
+            button.Pressed += join;
+            if (index == 0) _firstRoom = button;
+            line.SetAnchorsPreset(LayoutPreset.FullRect);
+            line.OffsetLeft = 12;
+            line.OffsetRight = -12;
+            button.AddChild(line);
+            return button;
+        }
+        var panel = new PanelContainer();
+        panel.AddThemeStyleboxOverride("panel", frame);
+        panel.AddChild(line);
+        return panel;
+    }
+
+    private async void SearchLobbies()
+    {
+        if (_searching) return;
+        _searching = true;
+        if (_kind == PageKind.Join) Rebuild();
+        try { _found = await Online.SearchLobbiesAsync(); }
+        catch (Exception e)
+        {
+            _found = Array.Empty<LobbyListing>();
+            ShowStatus($"Couldn't look for rooms: {e.Message}");
+        }
+        _searching = false;
+        if (IsInsideTree() && _kind == PageKind.Join) Rebuild();
+    }
+
+    // ------------------------------------------------------------------ the room
 
     /// <summary>The decks offered in a lobby: those legal in its format (by name), all of them when the format isn't known here.</summary>
     private List<DeckInfo> LobbyDecks(string formatName)
@@ -254,349 +539,392 @@ public partial class OnlineScreen : Control
         if (_lobbyDecksFor == formatName) return _lobbyDecks;
         _lobbyDecksFor = formatName;
         _lobbyDecks.Clear();
-        var format = App.Instance.Online.LobbyModeFormat ?? App.Instance.Formats.FirstOrDefault(f => f.Name == formatName);
+        var format = LobbyFormat(formatName);
         _lobbyDecks.AddRange(format is null || App.Instance.Cards is not { } cards ? _decks
-            : _decks.Where(d => Arcanum.Data.Formats.DeckValidator.Validate(App.Instance.Decks.Load(d).Deck, format, cards)
-                .All(i => i.Severity != Arcanum.Data.Formats.IssueSeverity.Error)));
+            : _decks.Where(d => DeckValidator.Validate(App.Instance.Decks.Peek(d), format, cards).All(i => i.Severity != IssueSeverity.Error)));
         return _lobbyDecks;
     }
 
     private readonly List<DeckInfo> _lobbyDecks = new();
     private string? _lobbyDecksFor;
 
+    private static FormatRules? LobbyFormat(string formatName) =>
+        App.Instance.Online.LobbyModeFormat ?? App.Instance.Formats.FirstOrDefault(f => f.Name == formatName && !f.Limited);
+
     /// <summary>The deck last chosen for online games, by name.</summary>
     private static string? _lastDeckName;
 
-    // ------------------------------------------------------------------ host or join
-
-    private void BuildStart()
-    {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 20);
-
-        var host = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        host.AddThemeConstantOverride("separation", 10);
-        host.AddChild(MenuKit.SectionTitle("Host a game"));
-        host.AddChild(MenuKit.Hint("Other players join with your address. On another network, your router must let them in (it's tried automatically)."));
-        var kind = MenuKit.Options(new[] { "Game (bring a deck)", "Draft", "Sealed" }, _kind);
-        host.AddChild(MenuKit.Row("Play", kind, 90));
-        bool limited = _kind > 0;
-        var formats = App.Instance.Formats;
-        var format = MenuKit.Options(formats.Select(f => f.Name), Math.Max(0, formats.FindIndex(f => f.Id == Settings.Current.PlayMode)));
-        var sources = App.Instance.Limited.Sources();
-        var source = MenuKit.Options(sources.Select(x => x.Name), Math.Min(_sourceIndex, Math.Max(0, sources.Count - 1)));
-        source.ItemSelected += i => _sourceIndex = (int)i;
-        var bestOf = MenuKit.Options(new[] { "Best of one", "Best of three" }, _bestOfIndex);
-        bestOf.ItemSelected += i => _bestOfIndex = (int)i;
-        if (limited)
-        {
-            host.AddChild(MenuKit.Row("Boosters", source, 90));
-            host.AddChild(MenuKit.Row("Matches", bestOf, 90));
-        }
-        else host.AddChild(MenuKit.Row("Format", format, 90));
-        var players = MenuKit.Options(Enumerable.Range(2, limited ? 7 : 3).Select(n => $"{n} players"), Math.Min(_playersIndex, limited ? 6 : 2));
-        players.ItemSelected += i => _playersIndex = (int)i;
-        host.AddChild(MenuKit.Row("Players", players, 90));
-        kind.ItemSelected += i =>
-        {
-            _kind = (int)i;
-            Rebuild();
-        };
-        if (limited) host.AddChild(MenuKit.Hint("Free seats can be given to the computer in the lobby. Everyone gets a time limit for each pick and for building their deck."));
-        var port = MenuKit.TextField(OnlineService.DefaultPort.ToString(), "Port");
-        host.AddChild(MenuKit.Row("Port", port, 90));
-        var hostButton = BoardStyle.MakePrimaryButton("Host", 20);
-        hostButton.CustomMinimumSize = new Vector2(200, 50);
-        hostButton.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
-        hostButton.Pressed += () =>
-        {
-            if (!int.TryParse(port.Text, out int p) || p is < 1 or > 65535)
-            {
-                ShowStatus("The port must be a number from 1 to 65535.");
-                return;
-            }
-            if (!limited) Online.Host(PlayerName, formats[format.Selected], players.Selected + 2, p);
-            else if (sources.Count == 0) ShowStatus("No set with boosters or cube is available.");
-            else Online.HostEvent(PlayerName, _kind == 1 ? Arcanum.Data.Limited.LimitedMode.Draft : Arcanum.Data.Limited.LimitedMode.Sealed,
-                sources[source.Selected], bestOf.Selected == 0 ? 1 : 3, players.Selected + 2, p);
-        };
-        host.AddChild(hostButton);
-        if (OnlineService.HasSavedEvent)
-        {
-            var resumeEvent = BoardStyle.MakeButton("Resume interrupted event", 16);
-            resumeEvent.TooltipText = "Host again the draft or sealed event that was running when this device stopped hosting.";
-            resumeEvent.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
-            resumeEvent.Pressed += () => Online.ResumeSavedEvent(PlayerName);
-            host.AddChild(resumeEvent);
-        }
-        if (OnlineService.HasSavedGame)
-        {
-            var resume = BoardStyle.MakeButton("Resume interrupted game", 16);
-            resume.TooltipText = "Host again the game that was running when this device stopped hosting; players get back in with their seats.";
-            resume.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
-            resume.Pressed += () => Online.ResumeSavedGame();
-            host.AddChild(resume);
-        }
-        if (Settings.Current.RecordGames && OnlineService.LatestRecording() is { } recording)
-        {
-            var replay = BoardStyle.MakeButton("Replay the last recording", 16);
-            replay.TooltipText = $"Testing: play {System.IO.Path.GetFileName(recording)} again on this device, every recorded choice in order; then the first seat is yours and the computer takes the others.";
-            replay.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
-            replay.Pressed += () => Online.ReplayRecording(recording);
-            host.AddChild(replay);
-        }
-        var hostCard = MenuKit.Card(host);
-        hostCard.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        if (Page != OnlinePage.Join) row.AddChild(hostCard);
-
-        var join = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        join.AddThemeConstantOverride("separation", 10);
-        join.AddChild(MenuKit.SectionTitle("Join a game"));
-        join.AddChild(MenuKit.Hint("Enter the host's invite code, or their address."));
-        var code = MenuKit.TextField("", "ABC-DEF");
-        join.AddChild(MenuKit.Row("Invite code", code, 90));
-        var codeButton = BoardStyle.MakeButton("Join with code", 16);
-        codeButton.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
-        codeButton.Pressed += () => Online.JoinByCode(PlayerName, code.Text);
-        join.AddChild(codeButton);
-        var address = MenuKit.TextField(Settings.Current.LastHostAddress, $"192.168.1.20:{OnlineService.DefaultPort}");
-        join.AddChild(MenuKit.Row("Address", address, 90));
-        var joinButton = BoardStyle.MakePrimaryButton("Join", 20);
-        joinButton.CustomMinimumSize = new Vector2(200, 50);
-        joinButton.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
-        joinButton.Pressed += () => Online.Join(PlayerName, address.Text);
-        join.AddChild(joinButton);
-        var joinCard = MenuKit.Card(join);
-        joinCard.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        if (Page != OnlinePage.Host) row.AddChild(joinCard);
-
-        _root.AddChild(row);
-        if (Page != OnlinePage.Host) _root.AddChild(BuildBrowser());
-    }
-
-    // ------------------------------------------------------------------ lobby browser
-
-    private IReadOnlyList<Arcanum.Net.Services.LobbyListing>? _found;
-    private bool _searching;
-
-    /// <summary>Open lobbies the online services list (on the local network for now), each joinable with the chosen deck.</summary>
-    private Control BuildBrowser()
-    {
-        var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 10);
-        var header = new HBoxContainer();
-        header.AddThemeConstantOverride("separation", 12);
-        var title = MenuKit.SectionTitle("Open lobbies");
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        header.AddChild(title);
-        var refresh = BoardStyle.MakeButton(_searching ? "Searching…" : "Refresh", 16);
-        refresh.Disabled = _searching;
-        refresh.Pressed += SearchLobbies;
-        header.AddChild(refresh);
-        box.AddChild(header);
-        box.AddChild(MenuKit.Hint($"Lobbies on: {Online.Services.Name}. {Online.InternetStatus}"));
-        if (_found is null) box.AddChild(MenuKit.Hint(_searching ? "Looking for lobbies…" : "Press Refresh to look for lobbies."));
-        else if (_found.Count == 0) box.AddChild(MenuKit.Hint("No open lobby was found."));
-        else foreach (var listing in _found) box.AddChild(ListingRow(listing));
-        return MenuKit.Card(box);
-    }
-
-    private Control ListingRow(Arcanum.Net.Services.LobbyListing listing)
-    {
-        var line = new HBoxContainer();
-        line.AddThemeConstantOverride("separation", 12);
-        string what = listing.Event ?? (listing.Commander ? $"{listing.Format} (Commander)" : listing.Format);
-        var label = BoardStyle.MakeLabel($"{listing.HostName} · {what} · {listing.OpenSeats} of {listing.Seats} seats free", 16);
-        label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        line.AddChild(label);
-        var join = BoardStyle.MakePrimaryButton("Join", 16);
-        join.Pressed += () => Online.JoinListing(PlayerName, listing);
-        line.AddChild(join);
-        return line;
-    }
-
-    private async void SearchLobbies()
-    {
-        if (_searching) return;
-        _searching = true;
-        Rebuild();
-        try { _found = await Online.SearchLobbiesAsync(); }
-        catch (Exception e)
-        {
-            _found = Array.Empty<Arcanum.Net.Services.LobbyListing>();
-            ShowStatus($"Couldn't look for lobbies: {e.Message}");
-        }
-        _searching = false;
-        if (IsInsideTree()) Rebuild();
-    }
-
-    private static int _kind, _sourceIndex, _bestOfIndex, _playersIndex;
-
-    // ------------------------------------------------------------------ lobby
-
     /// <summary>The lobby the default deck was sent to (once each).</summary>
-    private Arcanum.Net.Lobby.LobbyClient? _sentDefaultTo;
+    private LobbyClient? _sentDefaultTo;
 
-    private void BuildLobby(Arcanum.Net.Lobby.LobbyClient lobby)
+    private DeckInfo? LocalDeck(string? name) => name is null ? null : _decks.FirstOrDefault(d => d.Name == name);
+
+    private void BuildRoom(LobbyClient lobby)
     {
-        var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 12);
+        var f = _frame;
         var state = lobby.State;
-        box.AddChild(MenuKit.SectionTitle(state is null ? "Joining…" : $"Lobby · {state.Event ?? state.Format}"));
-        if (Online.LobbyModeFormat is { Description.Length: > 0 } mode) box.AddChild(MenuKit.Hint($"Game mode: {mode.Description}"));
-
-        if (Online.IsHosting && Online.PublishedLobby is { } published)
+        var hosted = Online.HostedLobby;
+        bool host = _kind == PageKind.Host;
+        if (host) RoundStyle.SetSwitch(f.OpponentTabs, (int)PlayFrame.Opponents.Online, RoundStyle.Text);
+        if (state is null)
         {
-            var line = new HBoxContainer();
-            line.AddThemeConstantOverride("separation", 10);
-            line.AddChild(BoardStyle.MakeLabel($"Invite code: {Arcanum.Net.Services.InviteCode.Display(published.InviteCode)}", 18));
-            var copy = BoardStyle.MakeButton("Copy", 13);
-            copy.Pressed += () => DisplayServer.ClipboardSet(Arcanum.Net.Services.InviteCode.Display(published.InviteCode));
-            line.AddChild(copy);
-            box.AddChild(line);
-            box.AddChild(MenuKit.Hint($"The lobby is listed in the lobby browser ({Online.Services.Name})."));
+            f.Center.AddChild(f.TitleBlock("Joining…", "Waiting for the host's room to answer."));
+            f.FooterHint.Text = "";
+            if (f.Compact) f.SetPadHints();
+            else f.FooterButton("Leave", LeaveRoom);
+            return;
         }
-        if (Online.IsHosting && Online.ShareAddresses.Count > 0)
+        bool isEvent = state.Event is not null;
+        var format = isEvent ? null : LobbyFormat(state.Format);
+        if (host)
         {
-            box.AddChild(MenuKit.Hint("Or give the other players one of these addresses:"));
-            foreach (var address in Online.ShareAddresses)
-            {
-                var line = new HBoxContainer();
-                line.AddThemeConstantOverride("separation", 10);
-                line.AddChild(BoardStyle.MakeLabel(address, 16));
-                var copy = BoardStyle.MakeButton("Copy", 13);
-                string text = address.Split(' ')[0];
-                copy.Pressed += () => DisplayServer.ClipboardSet(text);
-                line.AddChild(copy);
-                box.AddChild(line);
-            }
+            string chosen = isEvent ? (state.Event!.StartsWith("Draft") ? "draft" : "sealed") : format?.Id ?? "";
+            f.BuildFormatNav(chosen, _ => { }, enabled: false);
+            f.NavPanel.Visible = !f.Compact;
         }
+        int taken = state.Seats.Count(s => s.Kind != LobbySeatKind.Open);
+        int open = state.Seats.Count - taken;
 
-        if (state is not null)
+        // The title: what is played, and (fixed once the room is open) how many play.
+        string name = state.Event ?? format?.Name ?? state.Format;
+        if (f.Compact)
+            f.Center.AddChild(f.TitleBlock(host ? $"Room open · {name}" : $"Room · {name}",
+                $"{taken} of {state.Seats.Count} players · " + (host ? "free seats wait for someone or for the computer" : "waiting for the host to start")));
+        else
         {
-            for (int i = 0; i < state.Seats.Count; i++) box.AddChild(SeatRow(i, state.Seats[i], lobby.Seat == i));
-
-            if (state.Event is null)
+            string description = isEvent ? (state.Event!.StartsWith("Draft") ? PlayFrame.DraftText : PlayFrame.SealedText) : format?.Description ?? "";
+            Control? count = null;
+            if (host)
             {
-                // The deck is chosen here, among those legal in the lobby's format; until one is sent, the last one used goes.
-                var decks = LobbyDecks(state.Format);
-                if (decks.Count == 0) box.AddChild(MenuKit.Hint($"No deck of yours is legal in {state.Format}: build one under Decks."));
-                else
+                var counts = isEvent ? Enumerable.Range(2, 7).ToList() : Enumerable.Range(2, 3).ToList();
+                var (box, options) = f.LabelledSwitch(isEvent ? "Table" : "Players", counts.Select(n => n.ToString()).ToList(),
+                    Math.Max(0, counts.IndexOf(state.Seats.Count)), _ => { }, isEvent ? 360 : 180);
+                // Fixed once the room is open, but drawn as the setup screen drew it.
+                foreach (var option in options)
                 {
-                    int chosen = Math.Max(0, decks.FindIndex(d => d.Name == _lastDeckName));
-                    _deck = MenuKit.Options(decks.Select(d => d.Name), chosen);
-                    _deck.CustomMinimumSize = new Vector2(360, 0);
-                    _deck.ItemSelected += i =>
-                    {
-                        _lastDeckName = decks[(int)i].Name;
-                        Online.SubmitDeck(decks[(int)i]);
-                    };
-                    box.AddChild(MenuKit.Row("Your deck", _deck, 120));
-                    if (lobby.Seat is int seat && seat >= 0 && seat < state.Seats.Count && state.Seats[seat].Deck is null && _sentDefaultTo != lobby && !lobby.Started)
-                    {
-                        // Sent after this redraw (it runs inside the service's change notice), while the lobby still waits.
-                        _sentDefaultTo = lobby;
-                        var deck = decks[chosen];
-                        Callable.From(() =>
-                        {
-                            if (Online.Lobby == lobby && !lobby.Started && Online.Session is null) Online.SubmitDeck(deck);
-                        }).CallDeferred();
-                    }
+                    option.Disabled = option != options[Math.Max(0, counts.IndexOf(state.Seats.Count))];
+                    option.AddThemeColorOverride("font_disabled_color", RoundStyle.Text);
+                    option.AddThemeStyleboxOverride("disabled", option.GetThemeStylebox("normal"));
                 }
+                count = box;
             }
-            else box.AddChild(MenuKit.Hint("Decks come from the boosters opened in the event."));
+            f.Center.AddChild(f.TitleBlock(name, description, count));
         }
 
-        var actions = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
-        actions.AddThemeConstantOverride("separation", 12);
-        var leave = BoardStyle.MakeButton("Leave", 18);
-        leave.CustomMinimumSize = new Vector2(140, 50);
-        leave.Pressed += () =>
+        var seats = new List<PlayFrame.SeatView>();
+        for (int i = 0; i < state.Seats.Count; i++) seats.Add(RoomSeat(i, state.Seats[i], lobby.Seat == i, state, hosted, format));
+        f.Center.AddChild(f.Seats(seats));
+
+        if (!isEvent) SendDefaultDeck(lobby, state);
+        BuildRoomAside(state, host, taken, format);
+
+        // The footer: what the room waits for, and its buttons (the controller's on a handheld screen).
+        string? problem = hosted?.StartProblem;
+        if (f.Compact)
         {
-            Online.Leave();
-            Rebuild();
-        };
-        actions.AddChild(leave);
-        if (Online.HostedLobby is { } hosted)
-        {
-            var problem = hosted.StartProblem;
-            if (problem is not null) actions.AddChild(MenuKit.Hint(problem));
-            if (hosted.State.Seats.Any(s => s.Kind == LobbySeatKind.Open))
-            {
-                var fill = BoardStyle.MakeButton("\U0001F916 Fill free seats with the computer", 16);
-                fill.CustomMinimumSize = new Vector2(0, 50);
-                fill.TooltipText = "The computer plays every seat nobody took (with its own decks, or its own boosters in an event)";
-                fill.Pressed += Online.FillWithComputer;
-                actions.AddChild(fill);
-            }
-            var start = BoardStyle.MakePrimaryButton("Start game", 20);
-            start.CustomMinimumSize = new Vector2(220, 50);
-            start.Disabled = problem is not null;
-            start.Pressed += Online.StartGame;
-            actions.AddChild(start);
+            if (host) f.SetPadHints(("A", "Change deck"), ("X", "Put the computer"), ("Y", "Free the seat"), ("+", "Start game"), ("−", "Close room"));
+            else f.SetPadHints(("A", "Change deck"));
+            f.FocusSeat(f.FocusedSeat);
+            return;
         }
-        else actions.AddChild(MenuKit.Hint("Waiting for the host to start…"));
-        box.AddChild(actions);
-        _root.AddChild(MenuKit.Card(box));
+        if (host && hosted is not null)
+        {
+            f.FooterHint.Text = problem is not null && open == 0 ? problem
+                : open > 0 ? $"{open} free seat{(open == 1 ? "" : "s")} · The game can start when they are taken or filled with the computer"
+                : "Every seat is taken: the game can start";
+            f.FooterButton("Close room", CloseToPlay);
+            if (open > 0)
+            {
+                var fill = f.FooterButton("Fill with the computer", Online.FillWithComputer);
+                fill.TooltipText = "The computer plays every seat nobody took (with its own decks, or its own boosters in an event)";
+            }
+            // Always offered: while the room can't start, it says why instead.
+            var start = f.FooterButton(isEvent ? "Start event" : "Start game", () =>
+            {
+                if (Online.HostedLobby?.StartProblem is { } why) ShowStatus(why);
+                else Online.StartGame();
+            }, primary: true);
+            start.TooltipText = problem ?? "";
+        }
+        else
+        {
+            f.FooterHint.Text = "Waiting for the host to start…";
+            f.FooterButton("Leave", LeaveRoom);
+        }
     }
 
-    private Control SeatRow(int index, LobbySeat seat, bool isMe)
+    /// <summary>Until a deck is sent, the last one used goes (once, after this redraw, while the lobby still waits).</summary>
+    private void SendDefaultDeck(LobbyClient lobby, LobbyState state)
     {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 12);
-        string who = seat.Kind switch
+        int seat = lobby.Seat;
+        if (seat < 0 || seat >= state.Seats.Count || state.Seats[seat].Deck is not null || _sentDefaultTo == lobby || lobby.Started) return;
+        var decks = LobbyDecks(state.Format);
+        if (decks.Count == 0) return;
+        _sentDefaultTo = lobby;
+        var deck = decks.FirstOrDefault(d => d.Name == _lastDeckName) ?? decks[0];
+        Callable.From(() =>
         {
-            LobbySeatKind.Open => "Free seat",
-            LobbySeatKind.Computer => $"🤖 {seat.Name}",
-            _ => seat.Name + (isMe ? " (you)" : "") + (seat.Connected ? "" : " · disconnected"),
-        };
-        var name = BoardStyle.MakeLabel($"{index + 1}. {who}", 17, seat.Kind == LobbySeatKind.Open ? BoardStyle.TextDim : BoardStyle.Text);
-        name.CustomMinimumSize = new Vector2(320, 0);
-        row.AddChild(name);
-        if (seat.Kind != LobbySeatKind.Open)
-        {
-            var deck = seat.Problem is { } p ? $"{seat.Deck ?? "No deck"} — {p}" : seat.Deck ?? "";
-            var label = MenuKit.Hint(deck);
-            if (seat.Problem is not null) label.AddThemeColorOverride("font_color", BoardStyle.Attacking);
-            row.AddChild(label);
-        }
-        else row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+            if (Online.Lobby == lobby && !lobby.Started && Online.Session is null) Online.SubmitDeck(deck);
+        }).CallDeferred();
+    }
 
-        if (Online.HostedLobby is { } hosted && index > 0)
-        {
-            var computerDecks = LobbyDecks(hosted.State.Format); // the computer's decks are legal in the lobby's format too
-            var computerDeck = MenuKit.Options(computerDecks.Select(d => d.Name), computerDecks.Count == 0 ? 0 : index % computerDecks.Count);
-            computerDeck.CustomMinimumSize = new Vector2(240, 0);
-            computerDeck.TooltipText = "Deck for the computer";
-            bool isEvent = hosted.Settings.Event is not null; // the computer drafts or opens its own cards
-            var computer = BoardStyle.MakeButton(seat.Kind == LobbySeatKind.Computer && !isEvent ? "Change deck" : "Computer", 14);
-            computer.TooltipText = "The computer plays this seat";
-            computer.Pressed += () =>
+    private PlayFrame.SeatView RoomSeat(int index, LobbySeat seat, bool isMe, LobbyState state, LobbyHost? hosted, FormatRules? format)
+    {
+        var f = _frame;
+        bool isEvent = state.Event is not null;
+        bool canHost = hosted is not null && index > 0;
+        if (seat.Kind == LobbySeatKind.Open)
+            return new PlayFrame.SeatView
             {
-                string name = index == 1 && hosted.Settings.Seats == 2 ? "Computer" : $"Computer {index}";
-                if (isEvent)
-                {
-                    hosted.SetComputer(index, name, "", "");
-                    return;
-                }
-                if (computerDeck.Selected < 0 || computerDeck.Selected >= computerDecks.Count) return;
-                var info = computerDecks[computerDeck.Selected];
-                var (list, _) = App.Instance.Decks.Load(info);
-                hosted.SetComputer(index, name, info.Name, list.Export());
+                Who = "Free seat", Number = index + 1, Free = true, FreeText = "Waiting for someone to join…",
+                Buttons = canHost && !f.Compact ? new() { f.SeatButton("Put the computer here", () => PutComputer(index), "The computer plays this seat") } : new(),
+                Pressed = canHost ? () => PutComputer(index) : null,
             };
-            if (seat.Kind == LobbySeatKind.Open || (seat.Kind == LobbySeatKind.Person && !seat.Connected) || (seat.Kind == LobbySeatKind.Computer && !isEvent))
-            {
-                if (!isEvent) row.AddChild(computerDeck);
-                row.AddChild(computer);
-            }
-            if (seat.Kind != LobbySeatKind.Open)
-            {
-                var free = BoardStyle.MakeButton("Free", 14);
-                free.TooltipText = "Remove whoever sits here";
-                free.Pressed += () => hosted.Open(index);
-                row.AddChild(free);
-            }
+
+        string who = isMe ? (index == 0 && Online.IsHosting ? "You · host" : "You") : index == 0 ? $"{seat.Name} · host" : seat.Name;
+        bool computer = seat.Kind == LobbySeatKind.Computer;
+        bool ready = isEvent || seat.Deck is not null && seat.Problem is null;
+        string state2 = computer ? "computer" : !seat.Connected ? "disconnected" : ready ? "ready" : "connected";
+        var deck = isEvent ? null : LocalDeck(seat.Deck);
+        string line;
+        bool problem = false;
+        if (isEvent) line = computer ? "Drafts and builds its own deck" : "Plays the deck built from the event's boosters";
+        else if (seat.Problem is { } p)
+        {
+            line = $"{seat.Deck ?? "No deck"}: {p}";
+            problem = true;
         }
-        return row;
+        else if (deck is not null && format is not null) (line, problem) = PlayFrame.DeckLine(deck, format);
+        else line = seat.Deck is null ? "No deck chosen yet" : "legal";
+
+        Action? change = null;
+        if (isMe && !isEvent) change = PickMyDeck;
+        else if (canHost && computer && !isEvent) change = () => PickComputerDeck(index);
+        var buttons = new List<Button>();
+        if (!f.Compact)
+        {
+            if (change is not null) buttons.Add(f.SeatButton("Change deck", change));
+            if (canHost && seat.Kind == LobbySeatKind.Person && !seat.Connected)
+                buttons.Add(f.SeatButton("Computer", () => PutComputer(index), "The computer plays this seat"));
+            if (canHost) buttons.Add(f.SeatButton("Free seat", () => hosted!.Open(index), "Remove whoever sits here"));
+        }
+        return new PlayFrame.SeatView
+        {
+            Who = who, Number = index + 1, State = state2, StateGood = seat.Connected || computer,
+            Deck = deck, DeckName = isEvent ? "Deck from the event" : seat.Deck, Line = line, LineIsProblem = problem,
+            Buttons = buttons, DeckPressed = change, Pressed = change,
+        };
+    }
+
+    private string ComputerName(int index, LobbyHost hosted) => index == 1 && hosted.Settings.Seats == 2 ? "Computer" : $"Computer {index}";
+
+    /// <summary>The computer takes a seat: in an event it opens its own cards; in a game it plays one of the legal decks.</summary>
+    private void PutComputer(int index)
+    {
+        if (Online.HostedLobby is not { } hosted || index <= 0 || index >= hosted.State.Seats.Count) return;
+        if (hosted.Settings.Event is not null)
+        {
+            hosted.SetComputer(index, ComputerName(index, hosted), "", "");
+            return;
+        }
+        var decks = LobbyDecks(hosted.State.Format);
+        if (decks.Count == 0)
+        {
+            ShowStatus($"No deck is legal in {hosted.State.Format} for the computer.");
+            return;
+        }
+        var info = decks[index % decks.Count];
+        hosted.SetComputer(index, ComputerName(index, hosted), info.Name, App.Instance.Decks.Load(info).Deck.Export());
+    }
+
+    private void PickMyDeck()
+    {
+        if (Online.Lobby?.State is not { } state || Online.Lobby.Seat is var seat && seat < 0) return;
+        OpenPicker(state, $"Seat {seat + 1} · You", LocalDeck(state.Seats.ElementAtOrDefault(seat)?.Deck), deck =>
+        {
+            _lastDeckName = deck.Name;
+            Online.SubmitDeck(deck);
+        });
+    }
+
+    private void PickComputerDeck(int index)
+    {
+        if (Online.HostedLobby is not { } hosted || index >= hosted.State.Seats.Count) return;
+        var seat = hosted.State.Seats[index];
+        OpenPicker(hosted.State, $"Seat {index + 1} · {seat.Name}", LocalDeck(seat.Deck),
+            deck => hosted.SetComputer(index, seat.Kind == LobbySeatKind.Computer ? seat.Name : ComputerName(index, hosted), deck.Name,
+                App.Instance.Decks.Load(deck).Deck.Export()));
+    }
+
+    /// <summary>The deck picker, offering the decks legal in the room's format.</summary>
+    private void OpenPicker(LobbyState state, string subtitle, DeckInfo? current, Action<DeckInfo> use)
+    {
+        var legal = LobbyDecks(state.Format).Select(d => d.Path).ToHashSet();
+        if (legal.Count == 0)
+        {
+            ShowStatus($"No deck of yours is legal in {state.Format}: build one under Decks.");
+            return;
+        }
+        DeckPicker.Open(this, new DeckPickerActions
+        {
+            Title = "Choose a deck",
+            Subtitle = subtitle,
+            Only = d => legal.Contains(d.Path),
+            OnlyLabel = $"Only legal in {state.Format}",
+            CurrentPath = current?.Path,
+            Use = use,
+        });
+    }
+
+    /// <summary>The right panel: the invite code and addresses (the host's), then the rules.</summary>
+    private void BuildRoomAside(LobbyState state, bool host, int taken, FormatRules? format)
+    {
+        var f = _frame;
+        int small = f.Compact ? 13 : f.Px(13), text = f.Compact ? 14 : f.Px(14);
+        string? code = host && Online.PublishedLobby is { } published ? InviteCode.Display(published.InviteCode) : null;
+        if (f.Compact)
+        {
+            if (host)
+            {
+                f.Aside.AddChild(f.Heading("Invite code"));
+                f.Aside.AddChild(CodeWell(code));
+                f.Aside.AddChild(Wrapped("Listed among the open rooms of the local network and of the internet.", text));
+                foreach (var address in Online.ShareAddresses) f.Aside.AddChild(Wrapped($"Local network: {address.Split(' ')[0]}", small));
+            }
+            else
+            {
+                f.Aside.AddChild(f.Heading("Rules"));
+                f.Aside.AddChild(f.Facts(RoomFacts(state, taken, format)));
+            }
+            return;
+        }
+        if (host)
+        {
+            f.Aside.AddChild(f.Heading("Room open"));
+            f.Aside.AddChild(Wrapped("Give them the code. The room is also listed among the open rooms of the local network and of the internet.", text));
+            f.Aside.AddChild(Wrapped("Invite code", small));
+            var line = new HBoxContainer();
+            line.AddThemeConstantOverride("separation", 8);
+            var well = CodeWell(code);
+            well.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            line.AddChild(well);
+            var copy = f.SeatButton("Copy", () =>
+            {
+                DisplayServer.ClipboardSet(code ?? "");
+                ShowStatus("Invite code copied.");
+            });
+            copy.Disabled = code is null;
+            line.AddChild(copy);
+            f.Aside.AddChild(line);
+            if (Online.ShareAddresses.Count > 0)
+            {
+                f.Aside.AddChild(Wrapped("On the local network", small));
+                foreach (var address in Online.ShareAddresses)
+                {
+                    string plain = address.Split(' ')[0];
+                    var link = RoundStyle.Button(plain, RoundKind.Flat, f.Px(15));
+                    PlayFrame.Pad(link, 0, 0);
+                    link.Alignment = HorizontalAlignment.Left;
+                    link.TooltipText = "Copy the address";
+                    link.AddThemeColorOverride("font_color", RoundStyle.Text);
+                    link.Pressed += () =>
+                    {
+                        DisplayServer.ClipboardSet(plain);
+                        ShowStatus("Address copied.");
+                    };
+                    f.Aside.AddChild(link);
+                }
+            }
+            f.Aside.AddChild(f.Divider());
+        }
+        f.Aside.AddChild(f.Heading("Rules"));
+        f.Aside.AddChild(f.Facts(RoomFacts(state, taken, format)));
+        f.Aside.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
+        f.Aside.AddChild(f.Divider());
+        f.Aside.AddChild(Wrapped(host
+            ? "The kind of game and the players are chosen before the room opens; the port is in Play's options."
+            : "The host starts the game; until then you can change your deck.", small));
+    }
+
+    private List<(string, string)> RoomFacts(LobbyState state, int taken, FormatRules? format)
+    {
+        if (state.Event is { } ev) return new() { ("Event", ev), ("Players", $"{taken} of {state.Seats.Count}") };
+        var facts = new List<(string, string)> { ("Format", format?.Name ?? state.Format), ("Players", $"{taken} of {state.Seats.Count}") };
+        if (format is not null) facts.Add(("Life", format.StartingLife.ToString()));
+        return facts;
+    }
+
+    private Label Wrapped(string text, int size)
+    {
+        var label = RoundStyle.Label(text, size, RoundStyle.Dim);
+        RoundStyle.Wrap(label);
+        return label;
+    }
+
+    /// <summary>The invite code in large spaced capitals on a dark well.</summary>
+    private PanelContainer CodeWell(string? code)
+    {
+        var f = _frame;
+        var label = RoundStyle.Title(code ?? "…", f.Compact ? 30 : f.Px(30), code is null ? RoundStyle.Dim : RoundStyle.TextOnHighlight);
+        if (RoundStyle.TitleFont is { } font) label.AddThemeFontOverride("font", new FontVariation { BaseFont = font, SpacingGlyph = f.Px(6) });
+        label.HorizontalAlignment = HorizontalAlignment.Center;
+        label.TooltipText = code is null ? "The code comes once the room is listed" : "";
+        label.MouseFilter = MouseFilterEnum.Pass;
+        var well = new PanelContainer();
+        well.AddThemeStyleboxOverride("panel", RoundStyle.Well());
+        well.AddChild(label);
+        return well;
+    }
+
+    // ------------------------------------------------------------------ the controller
+
+    /// <summary>
+    /// Handheld controls. Joining: Y types the code, X the address, + looks for rooms again. In the host's room: ZL/ZR leave
+    /// online play for another choice (closing the room), X puts the computer on the chosen seat, Y frees it, + starts and −
+    /// closes the room.
+    /// </summary>
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (PadFocus.IsStray(@event) || !IsVisibleInTree() || PadFocus.IsCovered(this) || _page is null) return;
+        if (_kind == PageKind.Host && @event is InputEventJoypadMotion { Axis: JoyAxis.TriggerLeft or JoyAxis.TriggerRight } trigger)
+        {
+            ref float last = ref trigger.Axis == JoyAxis.TriggerLeft ? ref _leftTrigger : ref _rightTrigger;
+            bool pressed = trigger.AxisValue > 0.6f && last <= 0.6f;
+            last = trigger.AxisValue;
+            if (!pressed) return;
+            LeaveOnline(trigger.Axis == JoyAxis.TriggerLeft ? PlayFrame.Opponents.Hotseat : PlayFrame.Opponents.Computer);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (@event is not InputEventJoypadButton { Pressed: true } pad) return;
+        switch (_kind, pad.ButtonIndex)
+        {
+            case (PageKind.Join, JoyButton.Y):
+                _codeField?.GrabFocus();
+                break;
+            case (PageKind.Join, JoyButton.X):
+                _addressField?.GrabFocus();
+                break;
+            case (PageKind.Join, JoyButton.Start):
+                SearchLobbies();
+                break;
+            case (PageKind.Host, JoyButton.X):
+                if (Online.Lobby?.State?.Seats.ElementAtOrDefault(_frame.FocusedSeat) is { } seat
+                    && (seat.Kind == LobbySeatKind.Open || seat.Kind == LobbySeatKind.Person && !seat.Connected)) PutComputer(_frame.FocusedSeat);
+                break;
+            case (PageKind.Host, JoyButton.Y):
+                if (_frame.FocusedSeat > 0 && Online.HostedLobby is { } hosted) hosted.Open(_frame.FocusedSeat);
+                break;
+            case (PageKind.Host, JoyButton.Start):
+                if (Online.HostedLobby?.StartProblem is { } problem) ShowStatus(problem);
+                else Online.StartGame();
+                break;
+            case (PageKind.Host, JoyButton.Back):
+                CloseToPlay();
+                break;
+            default:
+                return;
+        }
+        GetViewport().SetInputAsHandled();
     }
 }

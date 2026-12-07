@@ -170,7 +170,7 @@ public partial class DeckBuilder : Control
         if (_compact) bar.AddChild(RoundStyle.Key("ZL"));
         var (strip, tabs) = RoundStyle.Switch(_compact ? CompactViewNames : ViewNames, _compact ? 18 : 23, i => ShowView((View)i), titles: true, height: _compact ? 40 : 50);
         strip.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        foreach (var tab in tabs) tab.CustomMinimumSize = new Vector2(_compact ? 0 : 150, tab.CustomMinimumSize.Y);
+        foreach (var tab in tabs) tab.CustomMinimumSize = new Vector2(Mathf.Max(_compact ? 0 : 150, tab.CustomMinimumSize.X), tab.CustomMinimumSize.Y);
         _viewTabs = tabs;
         bar.AddChild(strip);
         if (_compact) bar.AddChild(RoundStyle.Key("ZR"));

@@ -10,7 +10,7 @@ against the computer players at your table. Both appear in **Play** when the con
 
 1. From the main menu, choose **Play**.
 2. Choose **Draft** or **Sealed** at the top of the mode list.
-3. Choose the **Boosters** source. It lists the sets that have boosters, and any cube you added.
+3. Choose the **Boosters** source. It lists the sets that have boosters, and any cube you added. Each set is a tile in its booster's colors, with the set's name on it.
 4. Choose the number of players: **Draft table** for a draft, **Players** for a sealed event. Choose 2 to 8.
 5. Choose **Best of one** or **Best of three** for the matches.
 6. Click **Start draft** or **Start sealed**.

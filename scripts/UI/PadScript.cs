@@ -6,7 +6,7 @@ namespace Arcanum.UI;
 
 /// <summary>
 /// ARCANUM_PAD_KEYS="w12 r r d a b" (testing): presses the controller's buttons in that order (l, r, u, d the arrows,
-/// a confirm, b back, x the left face button; w&lt;seconds&gt; waits; c&lt;x&gt;,&lt;y&gt; clicks the mouse there, h&lt;x&gt;,&lt;y&gt; moves it
+/// a confirm, b back, x the left face button, y the top one, L / R the shoulders, + / - the plus and minus buttons; w&lt;seconds&gt; waits; c&lt;x&gt;,&lt;y&gt; clicks the mouse there, h&lt;x&gt;,&lt;y&gt; moves it
 /// there, k&lt;Key&gt; presses that keyboard key, e.g. kT), with what has
 /// the focus printed after each, then quits. The waiting starts once the cards are loaded. With ARCANUM_SHOTS a picture is left after each press
 /// (pad_01_r.png…).
@@ -68,6 +68,7 @@ public partial class PadScript : Node
         {
             "l" => JoyButton.DpadLeft, "r" => JoyButton.DpadRight, "u" => JoyButton.DpadUp, "d" => JoyButton.DpadDown,
             "a" => Mapped("ui_accept"), "b" => Mapped("ui_cancel"), "x" => PadFocus.AltButton,
+            "y" => JoyButton.Y, "L" => JoyButton.LeftShoulder, "R" => JoyButton.RightShoulder, "+" => JoyButton.Start, "-" => JoyButton.Back,
             _ => throw new ArgumentException($"ARCANUM_PAD_KEYS: {step}?"),
         };
         Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = true, Device = Scripted });
