@@ -345,7 +345,7 @@ public partial class DeckPicker : Control
         // No close button on the screen: B goes back through an unseen one.
         var back = new Button { Flat = true, FocusMode = FocusModeEnum.None, MouseFilter = MouseFilterEnum.Ignore, Modulate = Colors.Transparent };
         back.Pressed += Cancel;
-        PadFocus.BackButton(back);
+        PadFocus.UnseenBackButton(back);
         header.AddChild(back);
 
         var body = new HBoxContainer { AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 12, OffsetRight = -12, OffsetTop = bandHeight + 12, OffsetBottom = -footHeight - 12 };
@@ -615,6 +615,7 @@ public partial class DeckPicker : Control
                         if (RoundStyle.TitleFont is { } bebas) head.AddThemeFontOverride("font", new FontVariation { BaseFont = bebas, SpacingGlyph = Px(2) });
                         PlayFrame.Pad(head, Px(8), Px(2));
                     }
+                    RoundStyle.ListRow(head, false);
                     head.Pressed += () => { if (!_closedSections.Remove(name)) _closedSections.Add(name); BuildNav(); };
                     _nav.AddChild(head);
                 }
@@ -638,6 +639,7 @@ public partial class DeckPicker : Control
             count.VerticalAlignment = VerticalAlignment.Center;
             row.AddChild(count);
             item.AddChild(row);
+            RoundStyle.ListRow(item, key == _groupKey, label);
             item.TooltipText = group.Label;
             item.Pressed += () => { _groupKey = key; BuildNav(); ShowGroup(); };
             _nav.AddChild(item);

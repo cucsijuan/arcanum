@@ -135,6 +135,31 @@ public static class RoundStyle
         if (BodyFont is { } font) button.AddThemeFontOverride("font", font);
     }
 
+    /// <summary>
+    /// A list's row (a nav's kinds of game, a picker's groups) shows the controller's focus itself, with no ring or glow
+    /// over its own box: its text turns gold and, when it isn't the chosen row, a faint highlight shows behind it. The
+    /// chosen row keeps its highlight box. <paramref name="text"/> is the label carrying the row's text when the button
+    /// has none of its own.
+    /// </summary>
+    public static void ListRow(Button row, bool chosen, Godot.Label? text = null)
+    {
+        PadFocus.ShowsOwnFocus(row);
+        Godot.StyleBox focus = chosen
+            ? new StyleBoxEmpty()
+            : new RoundFrame { Fill = Highlight with { A = 0.35f }, Line = Colors.Transparent, LineWidth = 0, Radius = 10 };
+        row.AddThemeStyleboxOverride("focus", focus);
+        var colors = new[] { "font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color" };
+        var normal = text?.GetThemeColor("font_color") ?? row.GetThemeColor("font_color");
+        void Show(bool gold)
+        {
+            var color = gold ? Gold : normal;
+            if (text is not null) text.AddThemeColorOverride("font_color", color);
+            else foreach (var name in colors) row.AddThemeColorOverride(name, color);
+        }
+        row.FocusEntered += () => Show(PadFocus.UsingButtons);
+        row.FocusExited += () => Show(false);
+    }
+
     /// <summary>Gives a drop-down (or a picker button) the rounded look, its text at <paramref name="size"/>.</summary>
     public static void StyleOption(BaseButton option, int size = 16)
     {
@@ -418,17 +443,29 @@ public static class RoundStyle
         bool title = IsTitle(font);
         bool wrapped = control is Godot.Label { AutowrapMode: not TextServer.AutowrapMode.Off };
         float height = title && size >= 26 ? 1f : wrapped ? 1.35f : 1.2f;
-        int spare = Mathf.RoundToInt(font.GetHeight(size) - height * size);
-        if (spare <= 0) return;
-        if (!TightFonts.TryGetValue((font, size, spare), out var tight))
+        int line = Mathf.RoundToInt(height * size);
+        if (!TightFonts.TryGetValue((font, size, line), out var tight))
         {
-            // A variation of a variation drops the inner one's letter spacing: copy it instead. Bebas's capitals sit high
-            // in its line, so most of its spare room comes off the bottom.
+            // A page sets a line around its font alone: the font's own ascent and descent, with the rest of the line's
+            // height shared equally above and below, which puts the baseline at `target`. Here a control is as tall as
+            // the tallest of the font and its symbol fallbacks (`full`) plus the spacing, but its text is set by the
+            // fonts it uses: a run as high as the font's own ascent plus the top spacing and as deep as its descent
+            // plus the bottom spacing (none, when that is below zero), centered in the control. Cutting the same from
+            // the top and the bottom would leave the text high; split the cut so the baseline lands on `target`.
+            var own = font.GetRids();
+            if (own.Count == 0) return;
+            var server = TextServerManager.GetPrimaryInterface();
+            float ascent = (float)server.FontGetAscent(own[0], size), descent = (float)server.FontGetDescent(own[0], size);
+            int full = Mathf.RoundToInt(font.GetHeight(size)), cut = line - full;
+            float target = ascent + (line - ascent - descent) / 2;
+            // Baseline = (line + ascent + top) / 2 while the run has no depth, else (full - ascent - descent) / 2 + ascent + top.
+            int top = Mathf.RoundToInt(2 * target - line - ascent);
+            if (descent + cut - top > 0) top = Mathf.RoundToInt(target - ascent - (full - ascent - descent) / 2);
+            // A variation of a variation drops the inner one's letter spacing: copy it instead.
             tight = font is FontVariation variation ? (FontVariation)variation.Duplicate() : new FontVariation { BaseFont = font };
-            int top = title ? spare / 4 : spare / 2;
-            tight.SpacingTop -= top;
-            tight.SpacingBottom -= spare - top;
-            TightFonts[(font, size, spare)] = tight;
+            tight.SpacingTop += top;
+            tight.SpacingBottom += cut - top;
+            TightFonts[(font, size, line)] = tight;
         }
         control.AddThemeFontOverride("font", tight);
         if (wrapped) control.AddThemeConstantOverride("line_spacing", 0);

@@ -54,6 +54,12 @@ public partial class PadFocus : CanvasLayer
     /// <summary>On a panel's answer: the panel (the arrows move between its answers first).</summary>
     private const string PanelMeta = "pad_panel";
 
+    /// <summary>On a control that shows its own focus (a list's row): no ring is drawn around it.</summary>
+    private const string OwnLookMeta = "pad_own_look";
+
+    /// <summary>On a back button nobody sees (a handheld screen's): B presses it, the arrows never reach it.</summary>
+    private const string UnseenMeta = "pad_unseen";
+
     /// <summary>The controller button that right-clicks the focused card (the left face button).</summary>
     public const JoyButton AltButton = JoyButton.X;
 
@@ -200,6 +206,16 @@ public partial class PadFocus : CanvasLayer
     /// <summary>The button the controller's back button (or Esc) presses while its screen shows and nothing is open over it.</summary>
     public static void BackButton(BaseButton button) => button.SetMeta(BackMeta, true);
 
+    /// <summary>A back button that isn't shown: B presses it, but the arrows and the focus never go to it.</summary>
+    public static void UnseenBackButton(BaseButton button)
+    {
+        button.SetMeta(BackMeta, true);
+        button.SetMeta(UnseenMeta, true);
+    }
+
+    /// <summary>A control that shows the focus itself (a list's row: its text turns gold), so no ring is drawn around it.</summary>
+    public static void ShowsOwnFocus(Control control) => control.SetMeta(OwnLookMeta, true);
+
     private static readonly bool NoPad = OS.GetEnvironment("ARCANUM_NO_PAD") == "1";
 
     /// <summary>A controller's press to leave alone: test runs with ARCANUM_NO_PAD=1 (a stray device such as a flight throttle).</summary>
@@ -316,6 +332,7 @@ public partial class PadFocus : CanvasLayer
         Control? first = null;
         foreach (var button in ScreenChoices(Scope()))
         {
+            if (button.HasMeta(UnseenMeta)) continue;
             Mark(button, ScreenMeta);
             if (button is BaseButton { Disabled: true }) continue;
             var at = button.GetGlobalRect().Position;
@@ -365,6 +382,7 @@ public partial class PadFocus : CanvasLayer
         float best = float.MaxValue;
         foreach (var choice in ScreenChoices(Scope()))
         {
+            if (choice.HasMeta(UnseenMeta)) continue;
             Mark(choice, ScreenMeta);
             if (choice is BaseButton { Disabled: true }) continue;
             float distance = Shown(choice).GetCenter().DistanceSquaredTo(at.GetCenter());
@@ -398,7 +416,7 @@ public partial class PadFocus : CanvasLayer
         {
             var child = node.GetChild(i);
             if (child.IsQueuedForDeletion() || child is CanvasItem { Visible: false }) continue;
-            if (child is BaseButton button) found.Add(button);
+            if (child is BaseButton button) { if (!button.HasMeta(UnseenMeta)) found.Add(button); }
             else AddChoices(child, found);
         }
     }
@@ -577,7 +595,7 @@ public partial class PadFocus : CanvasLayer
         }
         // The career's website draws its own selection (a computer's highlight), so no ring there.
         bool show = UsingButtons && owner is not null && owner.HasMeta(ChoiceMeta) && owner.IsVisibleInTree()
-                    && !(owner is BaseButton && InWebsite(owner));
+                    && !(owner is BaseButton && InWebsite(owner)) && !owner.HasMeta(OwnLookMeta);
         _ring.Visible = show;
         if (!show) return;
         // Inside a list scrolled by hand (the right stick, a finger) the focused answer may be partly or wholly out of

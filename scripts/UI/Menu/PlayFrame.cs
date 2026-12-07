@@ -78,7 +78,7 @@ public sealed class PlayFrame
             // No link on a handheld screen, but B still goes back through an unseen one.
             var hidden = new Button { Flat = true, FocusMode = Control.FocusModeEnum.None, MouseFilter = Control.MouseFilterEnum.Ignore, Modulate = Colors.Transparent };
             hidden.Pressed += back;
-            PadFocus.BackButton(hidden);
+            PadFocus.UnseenBackButton(hidden);
             bar.AddChild(hidden);
         }
         left.AddChild(RoundStyle.Title(title.ToUpperInvariant(), Compact ? 28 : Px(34)));
@@ -191,7 +191,7 @@ public sealed class PlayFrame
     /// <summary>A button in the header's right slot.</summary>
     public Button HeaderLink(string text, Action action, string tip)
     {
-        var button = RoundStyle.Button(text, RoundKind.Button, Compact ? 15 : Px(15));
+        var button = RoundStyle.Button(text, RoundKind.Button, Compact ? 16 : Px(17));
         button.CustomMinimumSize = new Vector2(Compact ? 0 : Px(260), Px(38));
         button.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         button.TooltipText = tip;
@@ -256,6 +256,7 @@ public sealed class PlayFrame
         // A choice that can't change (a room already open) still reads as the list does.
         item.AddThemeColorOverride("font_disabled_color", chosen ? RoundStyle.TextOnHighlight : RoundStyle.Text);
         item.AddThemeStyleboxOverride("disabled", item.GetThemeStylebox("normal"));
+        RoundStyle.ListRow(item, chosen);
         item.Pressed += pressed;
         return item;
     }
