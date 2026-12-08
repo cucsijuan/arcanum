@@ -150,8 +150,21 @@ public class MeshRadioTests
     /// Radios on a mesh, as their client interface shows them: each answers the configuration request, carries packets to
     /// the radio they are for, and reports to the sender the destination's acknowledgement.
     /// </summary>
+    [Fact]
+    public async Task APacketTheRadioRefusesSaysTheRadiosOwnCode()
+    {
+        var mesh = new SimulatedMesh { RefuseWith = 35 };
+        await using var field = await mesh.Connect(Field, ("Home base", "HOME", Home));
+        using var sender = new MeshMessenger(field) { BusyWait = TimeSpan.Zero };
+        var error = await Assert.ThrowsAsync<MeshSendException>(() => sender.SendAsync(Home, MeshMessageKind.Request, 1, new byte[10], null, default));
+        Assert.Contains("didn't take the packet", error.Message);
+        Assert.Contains("code 35", error.Message);
+        Assert.Contains("12 free places", error.Message);
+    }
+
     private sealed class SimulatedMesh
     {
+        public int RefuseWith;
         private readonly Dictionary<uint, SimulatedRadio> _radios = new();
         public readonly List<FromRadio.Packet> Sent = new();
         public int LoseFirstPackets;
@@ -245,6 +258,17 @@ public class MeshRadioTests
             }
             else if (reader.Packet() is { } packet)
             {
+                if (_mesh.RefuseWith != 0)
+                {
+                    var queue = new ProtoWriter();
+                    queue.Varint(1, (ulong)_mesh.RefuseWith);
+                    queue.Varint(2, 12);
+                    queue.Varint(4, packet.Id);
+                    var refused = new ProtoWriter();
+                    refused.Message(11, queue);
+                    Send(refused);
+                    return;
+                }
                 _ = Task.Run(() => _mesh.Carry(_num, packet.To, packet.Id, packet.Payload));
             }
         }

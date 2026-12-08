@@ -22,7 +22,7 @@ public sealed class MeshRadio : IAsyncDisposable
     private readonly Stream _stream;
     private readonly SemaphoreSlim _writing = new(1, 1);
     private readonly CancellationTokenSource _stop = new();
-    private readonly ConcurrentDictionary<uint, TaskCompletionSource<int>> _waiting = new();
+    private readonly ConcurrentDictionary<uint, TaskCompletionSource<MeshSendResult>> _waiting = new();
     private readonly ConcurrentDictionary<uint, MeshNode> _nodes = new();
     private TaskCompletionSource<bool> _configured = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private uint _configNonce;
@@ -71,18 +71,19 @@ public sealed class MeshRadio : IAsyncDisposable
 
     /// <summary>
     /// Sends <paramref name="payload"/> to <paramref name="to"/> on <paramref name="port"/> and waits for the mesh's word on
-    /// it: 0 when the other node acknowledged it, else the radio's routing error (or -1 when the radio didn't queue it).
+    /// it: error 0 when the other node acknowledged it, else the radio's routing error, or its refusal when it didn't
+    /// queue the packet (<see cref="MeshSendResult.Refused"/>).
     /// </summary>
     /// <exception cref="TimeoutException">No word in <see cref="AckTimeout"/>.</exception>
-    public async Task<int> SendPacketAsync(uint to, int port, byte[] payload, CancellationToken cancel = default)
+    public async Task<MeshSendResult> SendPacketAsync(uint to, int port, byte[] payload, CancellationToken cancel = default)
     {
         if (payload.Length > MeshProto.MaxPayload) throw new ArgumentException($"A packet carries at most {MeshProto.MaxPayload} bytes.", nameof(payload));
         uint id;
-        TaskCompletionSource<int> done;
+        TaskCompletionSource<MeshSendResult> done;
         do
         {
             id = (uint)RandomNumberGenerator.GetInt32(1, int.MaxValue);
-            done = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+            done = new TaskCompletionSource<MeshSendResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         } while (!_waiting.TryAdd(id, done));
         _destinations[id] = to;
         try
@@ -200,10 +201,10 @@ public sealed class MeshRadio : IAsyncDisposable
                 // For a packet to one node, only that node's acknowledgement says it arrived; this radio's own "none" is
                 // only that a neighbour passed it on. Errors come from this radio.
                 if (routing.Error != 0 || !_destinations.TryGetValue(routing.RequestId, out uint to) || to == MeshProto.Broadcast || routing.From == to)
-                    waiting.TrySetResult(routing.Error);
+                    waiting.TrySetResult(new MeshSendResult(routing.Error));
                 break;
             case FromRadio.QueueStatus queue when queue.Result != 0 && _waiting.TryGetValue(queue.PacketId, out var refused):
-                refused.TrySetResult(-1);
+                refused.TrySetResult(new MeshSendResult(queue.Result, Refused: true, Free: queue.Free));
                 break;
             case FromRadio.Packet packet:
                 Received?.Invoke(packet);
@@ -236,3 +237,10 @@ public sealed class MeshRadio : IAsyncDisposable
         _stop.Dispose();
     }
 }
+
+/// <summary>
+/// What became of a packet sent: <paramref name="Error"/> 0 when the other node acknowledged it, else the radio's error
+/// number. <paramref name="Refused"/>: the radio didn't take the packet into its send queue at all (its answer to the
+/// packet), with <paramref name="Free"/> places left in that queue.
+/// </summary>
+public readonly record struct MeshSendResult(int Error, bool Refused = false, uint Free = 0);

@@ -44,6 +44,30 @@ public partial class CareerTests
     }
 
     [Fact]
+    public void ActionsKeepTheJsonTheirSealsWereMadeOf()
+    {
+        // Seals hash each action's JSON: a field added to an action later must not change how the actions written
+        // before it look, or every career sealed until then stops being covered.
+        var journal = new List<CareerAction>
+        {
+            new StartCareer(T0, 42, "starter"),
+            new FinishEvent(T0.AddHours(3), 2, 1, 0, 3, null, "t-1", 8, true),
+        };
+        var written = new[]
+        {
+            "{\"do\":\"start\",\"seed\":42,\"deck\":\"starter\",\"utc\":\"2026-10-12T10:00:00Z\"}",
+            "{\"do\":\"finishEvent\",\"wins\":2,\"losses\":1,\"draws\":0,\"place\":3,\"pool\":null,\"table\":\"t-1\",\"players\":8,\"pvp\":true,\"utc\":\"2026-10-12T13:00:00Z\"}",
+        };
+        var hash = new byte[32];
+        foreach (var json in written) hash = SHA256.HashData(hash.Concat(System.Text.Encoding.UTF8.GetBytes(json)).ToArray());
+        Assert.Equal(Convert.ToHexString(hash).ToLowerInvariant(), CareerSeals.Hash(journal, 2));
+
+        // A value in the new field is written (and hashed) as usual.
+        var met = new FinishEvent(T0.AddHours(3), 2, 1, 0, 3, Met: new[] { "r1|deck|1" });
+        Assert.Contains("\"met\":[\"r1|deck|1\"]", JsonSerializer.Serialize<CareerAction>(met, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
+    }
+
+    [Fact]
     public void TheServiceReplaysANewCareerAndSealsIt()
     {
         var journal = PlayedJournal();
@@ -150,9 +174,10 @@ public partial class CareerTests
 
     [Theory]
     [InlineData("9.9.8", 1, true)]   // the previous version, before the service changed: taken as it computed it
-    [InlineData("9.9.7", 1, false)]  // an older version: checked with today's rules
+    [InlineData("9.9.7", 1, true)]   // an older version too: a career unchecked for a while went through several
+    [InlineData("9.9.9", 1, false)]  // the service's own version: checked with its rules
     [InlineData("9.9.8", -1, false)] // dated after the service changed
-    public void ActionsOfThePreviousVersionAreTakenAsItComputedThem(string playedWith, int hoursAfterChange, bool accepted)
+    public void ActionsOfOlderVersionsAreTakenAsTheyComputedThem(string playedWith, int hoursAfterChange, bool accepted)
     {
         var journal = PlayedJournal();
         var changed = T0.AddMinutes(30).AddHours(hoursAfterChange);
@@ -162,7 +187,7 @@ public partial class CareerTests
         journal.Add(new StartDaily(T0.AddHours(3), "cash"));
         var versions = new List<CareerVersion> { new(0, playedWith, Content), new(5, Game, Content, before) };
         var checker = new CareerChecker(c => c == Content ? World() : null, Game, DateTime.MinValue, SealKey, "t1", () => T0.AddDays(2),
-            previousGame: "9.9.8", switchedAt: changed);
+            switchedAt: changed);
         var (_, stored) = checker.Check("player", null, Sync(journal.Take(2).ToList()));
         var (response, next) = checker.Check("player", stored, Sync(journal.Skip(2).ToList(), 2, stored!.Seal.Hash) with { Versions = versions });
         if (accepted)
@@ -177,5 +202,26 @@ public partial class CareerTests
             Assert.Equal(CareerSyncStatus.Rejected, response.Status);
             Assert.Equal(4, response.Seal!.Count);
         }
+    }
+
+    [Fact]
+    public void ACareerThroughSeveralOlderVersionsIsBridgedOneVersionAtATime()
+    {
+        var journal = PlayedJournal();
+        journal.Add(new OpenBooster(T0.AddMinutes(29), "old-set")); // 4: played with 9.9.6, whose content had the set
+        var first = CareerRules.Replay(journal.Take(4), World());
+        first.Cash = 4321;
+        journal.Add(new OpenBooster(T0.AddMinutes(40), "old-set")); // 5: played with 9.9.7, which had it too
+        var second = CareerRules.Replay(journal.Take(4), World());
+        second.Cash = 5432;
+        journal.Add(new StartDaily(T0.AddHours(3), "cash"));          // 6: today's version
+        var versions = new List<CareerVersion> { new(0, "9.9.6", Content), new(5, "9.9.7", Content, first), new(6, Game, Content, second) };
+        var checker = new CareerChecker(c => c == Content ? World() : null, Game, DateTime.MinValue, SealKey, "t1", () => T0.AddDays(2),
+            switchedAt: T0.AddHours(2));
+        var (_, stored) = checker.Check("player", null, Sync(journal.Take(2).ToList()));
+        var (response, next) = checker.Check("player", stored, Sync(journal.Skip(2).ToList(), 2, stored!.Seal.Hash) with { Versions = versions });
+        Assert.Equal(CareerSyncStatus.Ok, response.Status);
+        Assert.Equal(7, response.Seal!.Count);
+        Assert.Equal(5432, next!.State.Cash);
     }
 }

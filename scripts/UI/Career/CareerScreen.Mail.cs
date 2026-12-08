@@ -68,7 +68,8 @@ public partial class CareerScreen
             var day = Today;
             int left = CareerRules.DailiesLeft(State, World, Career.Now);
             int played = World.Content.Dailies.PerDay - left;
-            var received = ChallengesReceived(day);
+            // A challenge kept with an older content version may name a deck it no longer has: it is left out.
+            var received = ChallengesReceived(day).Where(r => World.HasDeck(r.Value.Deck)).ToDictionary(r => r.Key, r => r.Value);
             if (left > 0)
             {
                 var (opponent, deck) = CareerRules.NextDailyOpponent(State, World, Career.Now);

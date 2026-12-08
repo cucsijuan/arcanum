@@ -379,12 +379,15 @@ public sealed partial class CareerService
         {
             var remote = remoteBytes is null ? null : CareerBundle.Unpack(remoteBytes);
             var sync = CareerCloud.Compare(local, remote, key);
-            bool apart = sync == CloudSync.Conflict;
-            return (remote, sync, apart ? CareerCloud.Read(local!, key) : null, apart ? CareerCloud.Read(remote!, key) : null);
+            bool read = sync is CloudSync.Conflict or CloudSync.Download;
+            return (remote, sync, read && local is not null ? CareerCloud.Read(local, key) : null, read ? CareerCloud.Read(remote!, key) : null);
         });
+        // What happened, for the player: the cloud had nothing newer, got this device's, or gave its own.
+        var done = "Saved to the cloud";
         switch (sync)
         {
             case CloudSync.Same:
+                done = "Up to date with the cloud";
                 break;
             case CloudSync.Upload:
                 SetActivity("Saving your career to the cloud…");
@@ -398,6 +401,7 @@ public sealed partial class CareerService
                 }
                 SetActivity("Getting your career from the cloud…");
                 TakeBundle(remote!, local);
+                done = Brought(mine, theirs);
                 break;
             case CloudSync.Conflict:
                 SetActivity("");
@@ -421,10 +425,11 @@ public sealed partial class CareerService
                         return;
                     }
                     TakeBundle(remote!, local);
+                    done = Brought(null, theirs);
                 }
                 break;
         }
-        SetCloud($"Saved to the cloud ({DateTime.Now:HH:mm}).");
+        SetCloud($"{done} ({DateTime.Now:HH:mm}).");
         SetActivity("");
         // With the internet here, a device set to check its career over a mesh radio gets its relay key for later.
         if (Settings.Current.MeshRadio && !MeshRelay.HasKey && await MeshRelay.EnsureKeyAsync() is { } noKey) GD.Print($"Mesh radio: {noKey}");
@@ -435,6 +440,20 @@ public sealed partial class CareerService
             SetCheck($"Not checked by the career service: {e.GetBaseException().Message}", differs: false);
         }
     }
+
+    /// <summary>What the cloud's copy brought to this device's career (<paramref name="mine"/>, null when it is replaced).</summary>
+    private static string Brought(CareerSave? mine, CareerSave? theirs)
+    {
+        int actions = (theirs?.Journal.Count ?? 0) - (mine?.Journal.Count ?? 0);
+        if (mine is null || theirs is null || actions < 0) return "Brought from the cloud";
+        return actions == 0 ? "Brought from the cloud: decks or event changed elsewhere"
+            : $"Brought from the cloud: {actions} action{(actions == 1 ? "" : "s")} played elsewhere";
+    }
+
+    /// <summary>Statuses that say the career and the cloud's are the same now (<see cref="CloudStatus"/>).</summary>
+    public static bool InStep(string status) =>
+        status.StartsWith("Saved to", StringComparison.Ordinal) || status.StartsWith("Up to date", StringComparison.Ordinal)
+        || status.StartsWith("Brought from", StringComparison.Ordinal);
 
     private void SetActivity(string activity)
     {

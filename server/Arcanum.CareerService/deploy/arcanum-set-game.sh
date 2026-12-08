@@ -1,8 +1,8 @@
 #!/bin/sh
 # Writes the game version the career service checks (/etc/arcanum-career/game.env), run by deploy.sh with sudo:
 # installed as /usr/local/sbin/arcanum-set-game, the one root command the deploy user may run besides the restarts.
-# When the version changes, the one before it and the time of the change are kept: careers played with the previous
-# version before then are taken as it computed them where today's rules differ (see CareerChecker).
+# When the version changes, the one before it and the time of the change are kept: careers played with an older version
+# before then are taken as it computed them where today's rules differ (see CareerChecker).
 set -eu
 game=${1:?game version}
 echo "$game" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "not a version: $game" >&2; exit 1; }

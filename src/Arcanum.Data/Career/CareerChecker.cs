@@ -30,7 +30,6 @@ public sealed class CareerChecker
     private readonly string _keyId;
     private readonly Func<DateTime> _clock;
     private readonly Func<string, FinishEvent, string?> _onlineResult;
-    private readonly string? _previousGame;
     private readonly DateTime _switchedAt;
 
     /// <param name="worldFor">The career world of a content ("id version"), or null when the service doesn't have it.</param>
@@ -39,18 +38,18 @@ public sealed class CareerChecker
     /// Careers started before this (when the service began checking careers) are taken as they are when their journal no
     /// longer replays: the rules and content they were played with changed since.
     /// </param>
-    /// <param name="previousGame">
-    /// The game version this service checked before <paramref name="switchedAt"/>: actions played with it before then that
-    /// today's rules don't accept are taken as that version computed them (the state the game kept when it updated).
+    /// <param name="switchedAt">
+    /// Since when this service runs <paramref name="game"/>: actions played before then with an older game version (any of
+    /// them) that today's rules don't accept are taken as that version computed them, from the state the game kept when it
+    /// next updated. Without it (default) every action is checked with today's rules.
     /// </param>
     /// <param name="onlineResult">
     /// Checks a player's result of an online table against the result the service confirmed: null when it is that one,
     /// otherwise why not. Without it no online result is accepted.
     /// </param>
     public CareerChecker(Func<string, CareerWorld?> worldFor, string game, DateTime importBefore, ECDsa key, string keyId, Func<DateTime>? clock = null,
-        Func<string, FinishEvent, string?>? onlineResult = null, string? previousGame = null, DateTime switchedAt = default)
+        Func<string, FinishEvent, string?>? onlineResult = null, DateTime switchedAt = default)
     {
-        _previousGame = previousGame;
         _switchedAt = switchedAt;
         _onlineResult = onlineResult ?? ((_, _) => "Online results can't be checked here.");
         _worldFor = worldFor;
@@ -116,7 +115,7 @@ public sealed class CareerChecker
     }
 
     /// <summary>
-    /// Where the state was taken as the previous game version had it: at action <see cref="At"/> (local), the state
+    /// Where the state was taken as an older game version had it: at action <see cref="At"/> (local), the state
     /// becomes <see cref="State"/> and checking goes on from action <see cref="To"/>.
     /// </summary>
     private sealed record Jump(int At, int To, CareerState State);
@@ -160,15 +159,16 @@ public sealed class CareerChecker
     }
 
     /// <summary>
-    /// The version change after the journal's action <paramref name="index"/> when that action was played with the previous
-    /// game version before the service changed (and the game kept the state at the change); otherwise null.
+    /// The version change after the journal's action <paramref name="index"/> when that action was played with an older
+    /// game version before the service changed to its own (and the game kept the state at the next change of game or
+    /// content version); otherwise null. A career unchecked for a while can go through several versions: each is bridged in turn.
     /// </summary>
     private CareerVersion? PreviousVersionUntil(int index, CareerAction action, IReadOnlyList<CareerVersion> versions)
     {
-        if (_previousGame is null || action.Utc >= _switchedAt) return null;
+        if (_switchedAt == default || action.Utc >= _switchedAt) return null;
         var played = versions.LastOrDefault(v => v.From <= index);
-        if (played?.Game != _previousGame) return null;
-        return versions.FirstOrDefault(v => v.From > index && v.Before is not null && v.Game != _previousGame);
+        if (played is null || played.Game == _game) return null;
+        return versions.FirstOrDefault(v => v.From > index && v.Before is not null && (v.Game != played.Game || v.Content != played.Content));
     }
 
     /// <summary>Applies the actions that held again from <paramref name="state"/>, taking the previous version's state where it was taken.</summary>

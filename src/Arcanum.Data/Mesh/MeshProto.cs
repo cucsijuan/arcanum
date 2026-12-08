@@ -9,8 +9,14 @@ namespace Arcanum.Data.Mesh;
 /// </summary>
 public static class MeshProto
 {
-    /// <summary>Most bytes an application payload may carry in one packet.</summary>
-    public const int MaxPayload = 233;
+    /// <summary>
+    /// Most bytes an application payload may carry in one packet to one node. The radio fits the encoded Data in one
+    /// transmission of 255 bytes: 16 of header and, for a direct message encrypted with the node's public key, 12 more,
+    /// leave 227. The Data takes 3 bytes for the private port, 3 for the payload's field and length, and 2 for the
+    /// bitfield the radio adds to what a client sends: 219 for the payload (233, the field's own limit, is refused as too
+    /// large).
+    /// </summary>
+    public const int MaxPayload = 219;
 
     /// <summary>Port numbers: the routing replies (acknowledgements), and the one private applications use.</summary>
     public const int RoutingPort = 5, PrivatePort = 256;

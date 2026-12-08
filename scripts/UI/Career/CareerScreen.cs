@@ -328,7 +328,7 @@ public partial class CareerScreen : Control
         money.OffsetRight = -20;
         money.OffsetTop = 20;
         _hud.AddChild(money);
-        // What the career is doing with the cloud: shown while it saves or fetches, then "Saved" for a moment.
+        // What the career is doing with the cloud: shown while it saves or fetches, then what came of it for a moment.
         _cloudTag = CareerStyle.Tag(_cloud);
         _cloudTag.SetAnchorsPreset(LayoutPreset.TopRight);
         _cloudTag.GrowHorizontal = GrowDirection.Begin;
@@ -371,13 +371,15 @@ public partial class CareerScreen : Control
             return;
         }
         if (!_cloudTag.Visible) return; // nothing was going on to report the end of
-        if (Career.CloudStatus.StartsWith("Saved", StringComparison.Ordinal)) _cloud.Text = "Saved to the cloud";
+        bool inStep = CareerService.InStep(Career.CloudStatus);
+        // Up to date, saved, or brought from the cloud (what it brought): the status without its time.
+        if (inStep) _cloud.Text = Career.CloudStatus[..Career.CloudStatus.LastIndexOf(" (", StringComparison.Ordinal)];
         else
         {
             // Not saved: the reason stays on the PC's home page; here it shows a while longer.
             _cloud.Text = "Not saved to the cloud (see the PC)";
         }
-        await ToSignal(GetTree().CreateTimer(_cloud.Text.StartsWith("Saved", StringComparison.Ordinal) ? 3 : 8), SceneTreeTimer.SignalName.Timeout);
+        await ToSignal(GetTree().CreateTimer(inStep ? 4 : 8), SceneTreeTimer.SignalName.Timeout);
         if (IsInstanceValid(this) && shown == _cloudShown) _cloudTag.Visible = false;
     }
 

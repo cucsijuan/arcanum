@@ -131,30 +131,44 @@ public static class MeshRelay
     /// Sends a career sync to the bridge node and waits for the career service's answer (null, and why, when there is none).
     /// <paramref name="progress"/> hears how far it got.
     /// </summary>
-    public static async Task<(CareerSyncResponse? Response, string? Failure)> SyncAsync(CareerSyncRequest request, IProgress<string>? progress, CancellationToken cancel)
+    public static Task<(CareerSyncResponse? Response, string? Failure)> SyncAsync(CareerSyncRequest request, IProgress<string>? progress, CancellationToken cancel) =>
+        AskAsync(key => CareerRelay.Request(key, request), CareerRelay.ReadAnswer, "Not checked over the radio", "too many actions for one message. Check the career online.",
+            progress, cancel);
+
+    /// <summary>
+    /// Asks the bridge node for what this device's career lacks of the cloud's (<see cref="CareerPull"/>) and waits for the
+    /// career service's answer (null, and why, when there is none).
+    /// </summary>
+    public static Task<(CareerPullResponse? Response, string? Failure)> PullAsync(CareerPullRequest request, IProgress<string>? progress, CancellationToken cancel) =>
+        AskAsync(key => CareerRelay.Request(key, request), CareerRelay.ReadPullAnswer, "Not brought over the radio", "the request is too large for one message.",
+            progress, cancel);
+
+    private static async Task<(T? Response, string? Failure)> AskAsync<T>(Func<RelayKey, byte[]> make, Func<RelayKey, byte[], byte[], T?> read, string failed,
+        string tooLarge, IProgress<string>? progress, CancellationToken cancel) where T : class
     {
-        if (Key is not { } key) return (null, "Not checked over the radio: this device has no relay key yet (it gets one while online).");
-        if (!MeshNode.TryParse(S.MeshRadioNode, out uint bridge)) return (null, "Not checked over the radio: choose the bridge node first.");
+        if (Key is not { } key) return (null, $"{failed}: this device has no relay key yet (it gets one while online).");
+        if (!MeshNode.TryParse(S.MeshRadioNode, out uint bridge)) return (null, $"{failed}: choose the bridge node first.");
         if (!await Using.WaitAsync(0, cancel)) return (null, "The radio is busy.");
         try
         {
-            var body = await Task.Run(() => CareerRelay.Request(key, request), cancel);
-            if (body.Length > MeshMessenger.MaxMessage) return (null, "Not checked over the radio: too many actions for one message. Check the career online.");
+            var body = await Task.Run(() => make(key), cancel);
+            if (body.Length > MeshMessenger.MaxMessage) return (null, $"{failed}: {tooLarge}");
             progress?.Report("Connecting to the radio…");
             await using var radio = await ConnectAsync(cancel);
             using var messenger = new MeshMessenger(radio);
             var parts = new Progress<(int Sent, int Parts)>(p => progress?.Report(p.Sent < p.Parts
                 ? $"Sending over the radio: part {p.Sent + 1} of {p.Parts}…"
                 : "Sent. Waiting for the career service's answer over the radio…"));
-            var (kind, answer) = await messenger.RequestAsync(bridge, body, ReplyTimeout, parts, cancel);
-            if (kind == MeshMessageKind.Error) return (null, $"Not checked over the radio: {Encoding.UTF8.GetString(answer)}");
-            var response = await Task.Run(() => CareerRelay.ReadAnswer(key, body, answer), cancel);
-            return response is null ? (null, "Not checked over the radio: the answer wasn't signed by the career service.") : (response, null);
+            var replyParts = new Progress<(int Got, int Parts)>(p => progress?.Report($"Receiving the answer over the radio: part {p.Got} of {p.Parts}…"));
+            var (kind, answer) = await messenger.RequestAsync(bridge, body, ReplyTimeout, parts, cancel, replyParts);
+            if (kind == MeshMessageKind.Error) return (null, $"{failed}: {Encoding.UTF8.GetString(answer)}");
+            var response = await Task.Run(() => read(key, body, answer), cancel);
+            return response is null ? (null, $"{failed}: the answer wasn't signed by the career service.") : (response, null);
         }
         catch (Exception e) when (e is IOException or TimeoutException or MeshSendException or System.Net.Sockets.SocketException or InvalidDataException or JsonException
             or ArgumentException or InvalidOperationException or EntryPointNotFoundException or DllNotFoundException)
         {
-            return (null, $"Not checked over the radio: {e.Message}");
+            return (null, $"{failed}: {e.Message}");
         }
         finally { Using.Release(); }
     }

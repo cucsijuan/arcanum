@@ -26,10 +26,14 @@ public sealed class MeshMessenger : IDisposable
     /// <summary>How many times a part is sent before the message is given up.</summary>
     public const int Attempts = 4;
 
+    /// <summary>How long to wait before sending again when the radio was busy (refused the packet, airtime, rate limit).</summary>
+    public TimeSpan BusyWait { get; init; } = TimeSpan.FromSeconds(30);
+
     private readonly MeshRadio _radio;
     private readonly ConcurrentDictionary<(uint From, MeshMessageKind Kind, ushort Id), Incoming> _incoming = new();
     private readonly ConcurrentDictionary<(uint From, MeshMessageKind Kind, ushort Id), DateTime> _done = new();
     private readonly ConcurrentDictionary<(uint From, ushort Id), TaskCompletionSource<(MeshMessageKind, byte[])>> _replies = new();
+    private readonly ConcurrentDictionary<(uint From, ushort Id), Action<int, int>> _replyParts = new();
 
     /// <summary>A whole request arrived: its sender, its number and its bytes (raised on the radio's reading thread).</summary>
     public event Action<uint, ushort, byte[]>? RequestReceived;
@@ -42,10 +46,12 @@ public sealed class MeshMessenger : IDisposable
 
     /// <summary>
     /// Sends a request to <paramref name="to"/> and waits for its reply (a <see cref="MeshMessageKind.Reply"/> or
-    /// <see cref="MeshMessageKind.Error"/>). <paramref name="progress"/> hears each part sent and the part count.
+    /// <see cref="MeshMessageKind.Error"/>). <paramref name="progress"/> hears each part sent and the part count;
+    /// <paramref name="received"/> each part of the reply that arrives and theirs. The wait runs out
+    /// <paramref name="replyTimeout"/> after the request went or the reply's last part came, so a long reply has time.
     /// </summary>
     public async Task<(MeshMessageKind Kind, byte[] Body)> RequestAsync(uint to, byte[] body, TimeSpan replyTimeout,
-        IProgress<(int Sent, int Parts)>? progress = null, CancellationToken cancel = default)
+        IProgress<(int Sent, int Parts)>? progress = null, CancellationToken cancel = default, IProgress<(int Got, int Parts)>? received = null)
     {
         ushort id;
         TaskCompletionSource<(MeshMessageKind, byte[])> reply;
@@ -57,15 +63,26 @@ public sealed class MeshMessenger : IDisposable
         try
         {
             await SendAsync(to, MeshMessageKind.Request, id, body, progress, cancel);
-            using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-            limit.CancelAfter(replyTimeout);
-            try { return await reply.Task.WaitAsync(limit.Token); }
-            catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
+            long last = DateTime.UtcNow.Ticks;
+            _replyParts[(to, id)] = (got, parts) =>
             {
-                throw new TimeoutException("No reply came over the mesh.");
+                Interlocked.Exchange(ref last, DateTime.UtcNow.Ticks);
+                received?.Report((got, parts));
+            };
+            while (true)
+            {
+                var left = replyTimeout - (DateTime.UtcNow - new DateTime(Interlocked.Read(ref last), DateTimeKind.Utc));
+                if (left <= TimeSpan.Zero) throw new TimeoutException("No reply came over the mesh.");
+                var check = left < TimeSpan.FromSeconds(5) ? left : TimeSpan.FromSeconds(5);
+                if (await Task.WhenAny(reply.Task, Task.Delay(check, cancel)) == reply.Task) return await reply.Task;
+                cancel.ThrowIfCancellationRequested();
             }
         }
-        finally { _replies.TryRemove((to, id), out _); }
+        finally
+        {
+            _replies.TryRemove((to, id), out _);
+            _replyParts.TryRemove((to, id), out _);
+        }
     }
 
     /// <summary>Answers request <paramref name="id"/> of <paramref name="to"/>.</summary>
@@ -85,14 +102,17 @@ public sealed class MeshMessenger : IDisposable
             {
                 try
                 {
-                    int error = await _radio.SendPacketAsync(to, MeshProto.PrivatePort, parts[i], cancel);
+                    var sent = await _radio.SendPacketAsync(to, MeshProto.PrivatePort, parts[i], cancel);
+                    int error = sent.Error;
                     if (error == 0)
                     {
                         why = null;
                         break;
                     }
-                    why = RoutingError(error);
-                    if (error is -1 or 9 or 38) await Task.Delay(TimeSpan.FromSeconds(30), cancel); // queue full, airtime or rate limit: wait first
+                    why = sent.Refused
+                        ? $"the radio didn't take the packet ({RoutingError(error)}, code {error}; {sent.Free} free places in its send queue)"
+                        : $"{RoutingError(error)} (code {error})";
+                    if (sent.Refused || error is 9 or 38) await Task.Delay(BusyWait, cancel); // queue full, airtime or rate limit: wait first
                 }
                 catch (TimeoutException e) { why = e.Message; }
             }
@@ -137,6 +157,8 @@ public sealed class MeshMessenger : IDisposable
         if (incoming.Parts.Length != count) return;
         incoming.Parts[index] ??= packet.Payload[HeaderSize..];
         incoming.Last = DateTime.UtcNow;
+        if (kind != MeshMessageKind.Request && _replyParts.TryGetValue((packet.From, id), out var heard))
+            heard(incoming.Parts.Count(p => p is not null), count);
         if (incoming.Parts.Any(p => p is null)) return;
         _incoming.TryRemove(key, out _);
         _done[key] = DateTime.UtcNow;
@@ -158,7 +180,6 @@ public sealed class MeshMessenger : IDisposable
     /// <summary>What the radio's routing error numbers mean, for the player.</summary>
     public static string RoutingError(int error) => error switch
     {
-        -1 => "the radio's send queue is full",
         1 => "no route to the node",
         2 => "the node refused it",
         3 => "timed out",
@@ -173,7 +194,7 @@ public sealed class MeshMessenger : IDisposable
         34 or 39 => "the encryption to that node failed",
         35 => "the radio doesn't have that node's public key yet",
         38 => "too many packets: the radio is holding back",
-        _ => $"error {error}",
+        _ => "an error the game doesn't know",
     };
 
     public void Dispose() => _radio.Received -= OnPacket;

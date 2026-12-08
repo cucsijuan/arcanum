@@ -629,6 +629,10 @@ developer runs. That is the career service (built in C5, below).
   ECDSA P-256 signature of the player, count and hash (`arcanum-career-seal-v1`). The game carries the public keys
   (`CareerSeals.PublicKeys`, key id `k1`), so it can tell a genuine seal from a made-up one. A career is *checked* when
   its seal covers the whole journal.
+  The hash reads each action's JSON (`CareerSeals.Hash`, camelCase), so an action's JSON must not change once careers are sealed.
+  A field added later to an existing action is optional and left out of the JSON while it has no value (`JsonIgnore` with
+  `WhenWritingNull` or `WhenWritingDefault`, as fits), so older actions keep their exact JSON. New action types are fine.
+  Add the new field to `ActionsKeepTheJsonTheirSealsWereMadeOf` (`tests/Arcanum.Data.Tests/CareerSealTests.cs`).
 - **Profile = seal + journal.** The service keeps the career it checked (journal, the state it gives, the seal). A new
   device or a career that went apart takes that profile (`GET /career/profile`). The cloud files hold the game's
   copy, which is not trusted on its own.
@@ -650,9 +654,11 @@ developer runs. That is the career service (built in C5, below).
   version left it. The game drops a kept state once the service has sealed past its change (`DropCheckedVersionStates`),
   and a sync sends only the versions after the checked count, with their states.
 - **Game version changes:** the service checks with the rules of its own game version (`Career:Game`). An action that
-  doesn't hold with them is still accepted when it was played with the previous version (`Career:PreviousGame`) and is
-  dated before the change (`Career:Since`): the service takes the state the game kept at the next change of version and
-  checks on from there. Actions in between are taken as the previous version computed them. Other failures are rejected
+  doesn't hold with them is still accepted when it was played with any older game version and is dated before
+  `Career:Since` (the time this version started being checked). Actions played with the service's own version, or dated
+  after `Career:Since`, are checked with today's rules only. Without `Career:Since` nothing is bridged. For a bridged
+  action the service takes the state the game kept at the next change of game or content version and checks on from
+  there, so a career left unchecked through several versions is bridged one version at a time. Other failures are rejected
   as before. This applies to careers the service hasn't seen and to checked ones. The reason: the same seed can give
   other cards after a rules or content change, so actions played offline before an update would otherwise be refused.
   The kept state is the game's own, so this is a small window of trust, like the import of careers older than the
@@ -712,8 +718,8 @@ Notes:
   redeploys it after each game release, so careers of that release are checked. Syncs from another version get `Unsupported` until then.
   `deploy.sh` writes `/etc/arcanum-career/game.env` with `Career__Game`. When the version differs from the one in that
   file, it also writes `Career__PreviousGame` (the version deployed before; empty on the first deploy) and `Career__Since` (the
-  UTC time of the deploy). A redeploy of the same version leaves the file as it is. The two take part in the game version
-  change rule (see *The career service that seals careers*).
+  UTC time of the deploy). The service no longer reads `Career__PreviousGame`; `Career__Since` alone sets the game version
+  change rule (see *The career service that seals careers*). A redeploy of the same version leaves the file as it is.
 
 Restoring a backup (see *Backups*): stop the service, put the copy back, start it again. On the machine:
 
@@ -760,17 +766,18 @@ a cloud sync succeeds over the internet. Signing out clears the key.
 | Part | Size | Content |
 |---|---|---|
 | Version | 1 byte | `1` |
-| Operation | 1 byte | `1` (sync) |
+| Operation | 1 byte | `1` (sync) or `2` (latest career, see below) |
 | Key id | 8 bytes | the relay key's id |
-| Body | the rest | the `CareerSyncRequest` as JSON, deflated |
+| Body | the rest | the `CareerSyncRequest` (operation `1`) or `CareerPullRequest` (operation `2`) as JSON, deflated |
 | MAC | 16 bytes | HMAC-SHA256 with the key's secret, cut to 16 bytes, over everything before it |
 
-**Answer.** The `CareerSyncResponse` as JSON, deflated, then 16 bytes: HMAC-SHA256 with the same secret over the
+**Answer.** The `CareerSyncResponse` (or `CareerPullResponse`) as JSON, deflated, then 16 bytes: HMAC-SHA256 with the same secret over the
 request's MAC followed by the answer's body. The device checks this MAC before it reads the answer.
 
 **Service.** `POST /career/relay` takes the raw request with no sign-in. It finds the key by its id, checks the MAC,
-runs the sync for the key's player and returns the signed answer. It answers 413 when the body is over 1 MiB, 400 when
-the bytes are not a relay sync or can't be read, and 401 for an unknown key or a bad MAC. The decompressed JSON is
+runs the sync for the key's player and returns the signed answer; an operation `2` request is answered from the player's
+cloud career instead (`CareerPull.Answer`, the file `career.zip`). It answers 413 when the body is over 1 MiB, 400 when
+the bytes are not a relay sync or pull or can't be read, and 401 for an unknown key or a bad MAC. The decompressed JSON is
 limited to 4 MiB. Each use notes the key's last use time. `POST /career/relay-key` has the sign-in rate limit;
 `POST /career/relay` has the career rate limit.
 
@@ -803,9 +810,31 @@ the radio must be set to pair without a PIN)), the bridge node, the state of the
 progress. "Look for nodes" opens a window of the nodes the radio has heard, the last heard first. Each row has a
 round chip with the node's short name, its long name, and its id and time heard. Picking one saves it, and the row
 then shows the chip and the long name. The check sends only the actions the service hasn't checked yet. A
-request must fit one message of at most 255 parts of 228 bytes (about 56 KB). A bigger one is not sent, and the
-player is asked to check online. The device waits up to 15 minutes for the answer. When the check changes the career,
-the new seal goes to the cloud once the internet is back.
+request must fit one message of at most 255 parts of 214 bytes (about 53 KB). A bigger one is not sent, and the
+player is asked to check online. The device waits up to 15 minutes for the answer, counted from the request's send or
+from the last part of the answer that came. The device shows each part of the answer as it arrives ("Receiving the answer
+over the radio: part X of Y"). When the check changes the career, the new seal goes to the cloud once the internet is back.
+
+**Latest career.** The same radio path brings the career as another device left it in the cloud ("Latest career" in the
+same settings section, button "Bring"). Only what the device lacks is sent (`CareerPull`, `CareerPullRequest`,
+`CareerPullResponse`; code in `src/Arcanum.Data/Career/CareerPull.cs` and `scripts/Client/CareerService.Pull.cs`).
+
+- The request has the journal's length, its marks, and the hash of each other file in the career folder. A mark is a
+  point of the journal: its end, then 1, 2, 4… actions before it, then its start (`CareerPull.Marks`). Each mark has the
+  start of the journal's hash up to that point.
+- The service finds the latest mark that both journals share. Its answer has the status (`CareerPullStatus`: `NoCareer`,
+  `Ended`, `Same`, `Ahead`, `Behind` or `Apart`), the cloud's actions after that mark, the version changes, the seal,
+  the content, the state's hash (`CareerPull.StateHash`, members in name order), the files that differ (null: delete),
+  and the cloud's journal length and hash. The service keeps the state of a version change only where it has not sealed
+  yet. The state itself is sent only when the request asks for it (`WithState`).
+- The device plays the cloud's actions with the career rules, and bridges a version change with the kept state as the
+  service does. It takes the result only when its state's hash equals the cloud's. Otherwise it asks again with
+  `WithState`.
+- `Apart`: the player chooses whether to keep this device's career or take the cloud's. Taking it needs the state. A
+  device that went on from the cloud's career between two marks looks `Apart` to the service; the cloud's journal hash
+  shows that it is `Ahead` (`CareerPull.StatusFor`), and then nothing is taken.
+- The result is taken as a cloud download is: this device's files go to a backup zip first.
+- Sizes: a few actions fit in a few parts. An answer with the state is about 39 KB: it fits one message (255 parts of 214 bytes) and the home node bridge's answer limit (40 KB, its firmware's MAX_ANSWER_BYTES).
 
 ## Circuit: qualifying events (C6)
 

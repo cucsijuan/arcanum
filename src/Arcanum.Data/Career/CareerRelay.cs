@@ -11,15 +11,17 @@ namespace Arcanum.Data.Career;
 /// while it was online (<c>POST /career/relay-key</c>); the relay only carries bytes and holds no secret. The service
 /// signs its answer with the same key, so the device knows it came from the service.
 /// <para>
-/// A request: <see cref="Version"/>, <see cref="SyncOp"/>, the key id (<see cref="KeyIdSize"/> bytes), the
-/// <see cref="CareerSyncRequest"/> as deflated JSON, then <see cref="MacSize"/> bytes of HMAC-SHA256 (key) of all
-/// before. An answer: the <see cref="CareerSyncResponse"/> as deflated JSON, then the HMAC of the request's MAC and that.
-/// Sending a request again does nothing more: a sync builds on the seal it names (<see cref="CareerSyncRequest.Base"/>).
+/// A request: <see cref="Version"/>, what it asks (<see cref="SyncOp"/>: a <see cref="CareerSyncRequest"/>;
+/// <see cref="PullOp"/>: a <see cref="CareerPullRequest"/>), the key id (<see cref="KeyIdSize"/> bytes), the request as
+/// deflated JSON, then <see cref="MacSize"/> bytes of HMAC-SHA256 (key) of all before. An answer: the response
+/// (<see cref="CareerSyncResponse"/> or <see cref="CareerPullResponse"/>) as deflated JSON, then the HMAC of the request's
+/// MAC and that. Sending a request again does nothing more: a sync builds on the seal it names
+/// (<see cref="CareerSyncRequest.Base"/>), and a pull only reads.
 /// </para>
 /// </summary>
 public static class CareerRelay
 {
-    public const byte Version = 1, SyncOp = 1;
+    public const byte Version = 1, SyncOp = 1, PullOp = 2;
     public const int KeyIdSize = 8, KeySize = 32, MacSize = 16;
     private const int HeaderSize = 2 + KeyIdSize;
 
@@ -31,12 +33,16 @@ public static class CareerRelay
     /// <summary>A new key, as the service gives it.</summary>
     public static RelayKey NewKey() => new(Convert.ToBase64String(RandomNumberGenerator.GetBytes(KeyIdSize)), Convert.ToBase64String(RandomNumberGenerator.GetBytes(KeySize)));
 
-    public static byte[] Request(RelayKey key, CareerSyncRequest request)
+    public static byte[] Request(RelayKey key, CareerSyncRequest request) => Request(key, SyncOp, request);
+
+    public static byte[] Request(RelayKey key, CareerPullRequest request) => Request(key, PullOp, request);
+
+    private static byte[] Request<T>(RelayKey key, byte op, T request)
     {
         var keyId = key.IdBytes();
         using var body = new MemoryStream();
         body.WriteByte(Version);
-        body.WriteByte(SyncOp);
+        body.WriteByte(op);
         body.Write(keyId);
         using (var deflate = new DeflateStream(body, CompressionLevel.SmallestSize, leaveOpen: true))
             JsonSerializer.Serialize(deflate, request, Web);
@@ -46,10 +52,18 @@ public static class CareerRelay
 
     /// <summary>The key id a request names, or null when it isn't one.</summary>
     public static string? KeyIdOf(ReadOnlySpan<byte> request) =>
-        request.Length < HeaderSize + MacSize || request[0] != Version || request[1] != SyncOp ? null : Convert.ToBase64String(request.Slice(2, KeyIdSize));
+        request.Length < HeaderSize + MacSize || request[0] != Version || request[1] is not (SyncOp or PullOp) ? null : Convert.ToBase64String(request.Slice(2, KeyIdSize));
 
-    /// <summary>The request, when <paramref name="key"/> signed it; null otherwise.</summary>
-    public static CareerSyncRequest? Open(byte[] key, byte[] request)
+    /// <summary>What a request asks (<see cref="SyncOp"/> or <see cref="PullOp"/>); read it once <see cref="KeyIdOf"/> took it.</summary>
+    public static byte OpOf(ReadOnlySpan<byte> request) => request[1];
+
+    /// <summary>The sync, when <paramref name="key"/> signed it; null otherwise.</summary>
+    public static CareerSyncRequest? Open(byte[] key, byte[] request) => OpOf(request) == SyncOp ? Open<CareerSyncRequest>(key, request) : null;
+
+    /// <summary>The pull, when <paramref name="key"/> signed it; null otherwise.</summary>
+    public static CareerPullRequest? OpenPull(byte[] key, byte[] request) => OpOf(request) == PullOp ? Open<CareerPullRequest>(key, request) : null;
+
+    private static T? Open<T>(byte[] key, byte[] request) where T : class
     {
         if (KeyIdOf(request) is null) return null;
         var signed = request.AsSpan(0, request.Length - MacSize);
@@ -63,11 +77,15 @@ public static class CareerRelay
             if (limited.Length + read > MaxJson) throw new InvalidDataException("The request is too large.");
             limited.Write(buffer, 0, read);
         }
-        return JsonSerializer.Deserialize<CareerSyncRequest>(limited.ToArray(), Web);
+        return JsonSerializer.Deserialize<T>(limited.ToArray(), Web);
     }
 
     /// <summary>The service's answer to <paramref name="request"/>, signed.</summary>
-    public static byte[] Answer(byte[] key, byte[] request, CareerSyncResponse response)
+    public static byte[] Answer(byte[] key, byte[] request, CareerSyncResponse response) => Answer<CareerSyncResponse>(key, request, response);
+
+    public static byte[] Answer(byte[] key, byte[] request, CareerPullResponse response) => Answer<CareerPullResponse>(key, request, response);
+
+    private static byte[] Answer<T>(byte[] key, byte[] request, T response)
     {
         using var body = new MemoryStream();
         using (var deflate = new DeflateStream(body, CompressionLevel.SmallestSize, leaveOpen: true))
@@ -77,13 +95,17 @@ public static class CareerRelay
     }
 
     /// <summary>The service's answer, when it signed it for this <paramref name="request"/>; null otherwise.</summary>
-    public static CareerSyncResponse? ReadAnswer(RelayKey key, byte[] request, byte[] answer)
+    public static CareerSyncResponse? ReadAnswer(RelayKey key, byte[] request, byte[] answer) => ReadAnswer<CareerSyncResponse>(key, request, answer);
+
+    public static CareerPullResponse? ReadPullAnswer(RelayKey key, byte[] request, byte[] answer) => ReadAnswer<CareerPullResponse>(key, request, answer);
+
+    private static T? ReadAnswer<T>(RelayKey key, byte[] request, byte[] answer) where T : class
     {
         if (answer.Length <= MacSize) return null;
         var signed = answer.AsSpan(0, answer.Length - MacSize);
         if (!CryptographicOperations.FixedTimeEquals(AnswerMac(key.KeyBytes(), request, signed), answer.AsSpan(answer.Length - MacSize))) return null;
         using var deflate = new DeflateStream(new MemoryStream(answer, 0, signed.Length), CompressionMode.Decompress);
-        return JsonSerializer.Deserialize<CareerSyncResponse>(deflate, Web);
+        return JsonSerializer.Deserialize<T>(deflate, Web);
     }
 
     private static byte[] AnswerMac(byte[] key, byte[] request, ReadOnlySpan<byte> answer)

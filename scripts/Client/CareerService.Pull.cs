@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using Arcanum.Data.Career;
+using Godot;
+
+namespace Arcanum.Client;
+
+/// <summary>
+/// The latest career brought over a mesh radio (<see cref="CareerPull"/>, <see cref="MeshRelay"/>): a device without the
+/// internet asks the career service for what its career lacks of the cloud's copy, and takes it as the cloud sync would
+/// (this device's files are kept in a backup zip first).
+/// </summary>
+public sealed partial class CareerService
+{
+    /// <summary>
+    /// Brings the cloud's career over the radio; the answer says how it went, for the player. When this device's career
+    /// and the cloud's went apart, <paramref name="takeTheirs"/> asks the player (where they meet, this device's journal
+    /// length, the cloud's) whether to take the cloud's.
+    /// </summary>
+    public async Task<string> PullByRadioAsync(Func<int, int, int, Task<bool>> takeTheirs, IProgress<string>? progress = null, CancellationToken cancel = default)
+    {
+        if (World is not { } world) return "Card data isn't available: the career can't be brought.";
+        var local = LocalBundle();
+        var mine = _save;
+        var journal = (IReadOnlyList<CareerAction>?)mine?.Journal.ToArray() ?? Array.Empty<CareerAction>();
+        var files = local?.Files.Where(f => f.Key != CareerBundle.SaveName).ToDictionary(f => f.Key, f => CareerPull.FileHash(f.Value)) ?? new Dictionary<string, string>();
+        // Without a career here every action would have to be played from the start, through every version since: the
+        // state comes too.
+        var request = await Task.Run(() => new CareerPullRequest(journal.Count, CareerPull.Marks(journal), files, WithState: mine is null), cancel);
+        progress?.Report("Asking for the latest career over the radio…");
+        var (response, failure) = await MeshRelay.PullAsync(request, progress, cancel);
+        if (response is null) return failure ?? "Not brought over the radio.";
+        if (!ReferenceEquals(_save, mine)) return "The career changed meanwhile: ask again.";
+
+        switch (CareerPull.StatusFor(journal, response))
+        {
+            case CareerPullStatus.NoCareer:
+                return response.Reason ?? "The cloud has no career.";
+            case CareerPullStatus.Same:
+                return "This device already has the latest career.";
+            case CareerPullStatus.Ahead:
+                return "This device's career went further than the cloud's: nothing to bring (Check now sends its actions).";
+            case CareerPullStatus.Ended:
+                if (local is not null && local.SavedUtc >= response.SavedUtc)
+                    return "The career was ended on another device before this one's latest change: this one stays.";
+                TakeBundle(new CareerBundle { SavedUtc = response.SavedUtc }, local);
+                return "The career was ended on another device: it is ended here too.";
+            case CareerPullStatus.Apart when response.Actions is null:
+                return response.Reason ?? "This device's career and the cloud's aren't the same career.";
+            case CareerPullStatus.Apart:
+                if (!await takeTheirs(response.From, journal.Count, response.Count)) return "This device's career stays as it is.";
+                break;
+        }
+
+        CareerSave? Merge(CareerSave from, CareerPullResponse answer)
+        {
+            try { return CareerPull.Merge(from, answer, world); }
+            catch (InvalidDataException e) { GD.Print($"Career: the career brought over the radio doesn't fit: {e.Message}"); return null; }
+        }
+        // The same actions on both sides with other decks or event files: the newer side's stay, as the cloud sync does.
+        if (response.Status == CareerPullStatus.Behind && response.Actions is { Count: 0 } && response.From == journal.Count
+            && local is not null && local.SavedUtc >= response.SavedUtc)
+            return "This device's decks and event are newer than the cloud's: nothing to bring.";
+        var save = mine is null ? null : await Task.Run(() => Merge(mine, response), cancel);
+        if (save is null && response.State is null)
+        {
+            // Playing the actions here doesn't come to the cloud's state (or can't, from where both meet): the state comes too.
+            progress?.Report("Asking for the career's state too over the radio…");
+            (response, failure) = await MeshRelay.PullAsync(request with { WithState = true }, progress, cancel);
+            if (response is null) return failure ?? "Not brought over the radio.";
+            if (response.Status is not (CareerPullStatus.Behind or CareerPullStatus.Apart)) return "The cloud's career changed meanwhile: ask again.";
+        }
+        if (!ReferenceEquals(_save, mine)) return "The career changed meanwhile: ask again.";
+        save ??= await Task.Run(() => Merge(mine ?? new CareerSave(), response), cancel);
+        if (save is null) return "The cloud's career doesn't come out the same here: bring it with the internet.";
+
+        var remote = new CareerBundle { SavedUtc = response.SavedUtc };
+        if (local is not null)
+            foreach (var (path, data) in local.Files)
+                if (path != CareerBundle.SaveName) remote.Files[path] = data;
+        foreach (var (path, data) in response.Files ?? new Dictionary<string, byte[]?>())
+            if (data is null) remote.Files.Remove(path);
+            else remote.Files[path] = data;
+        remote.Files[CareerBundle.SaveName] = await Task.Run(() => save.Write(CareerSave.DefaultKey), cancel);
+        int brought = save.Journal.Count - response.From, changed = response.Files?.Count ?? 0;
+        TakeBundle(remote, local);
+        GD.Print($"Career: brought over the radio, {brought} action{(brought == 1 ? "" : "s")} from action {response.From}, " +
+            $"{changed} file{(changed == 1 ? "" : "s")} changed ({string.Join(", ", response.Files?.Keys ?? Enumerable.Empty<string>())}).");
+        var actions = $"{brought} action{(brought == 1 ? "" : "s")} played elsewhere";
+        var decks = $"{changed} deck or event file{(changed == 1 ? "" : "s")} changed elsewhere";
+        return $"The latest career is here: {(brought > 0 && changed > 0 ? $"{actions}, {decks}" : brought > 0 ? actions : decks)}.";
+    }
+}

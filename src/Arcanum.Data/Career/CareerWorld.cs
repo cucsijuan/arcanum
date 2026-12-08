@@ -137,6 +137,13 @@ public sealed class CareerWorld
         return kind is null ? title : $"{title} ({kind})";
     }
 
+    /// <summary>The content has a deck by this name (a deck recorded by an older content version may be gone).</summary>
+    public bool HasDeck(string name)
+    {
+        lock (_kept) if (_decks.ContainsKey(name)) return true;
+        return _readDeck(name) is not null;
+    }
+
     public DeckList Deck(string name)
     {
         lock (_kept)

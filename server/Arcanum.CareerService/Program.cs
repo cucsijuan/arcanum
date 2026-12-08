@@ -32,8 +32,7 @@ builder.Services.AddSingleton(services =>
     return new CareerChecker(worlds.For, config["Career:Game"] ?? throw new InvalidOperationException("Career:Game (the game version) isn't set."),
         DateTime.Parse(config["Career:ImportBefore"] ?? "2026-11-01T00:00:00Z", null, System.Globalization.DateTimeStyles.AdjustToUniversal),
         key, config["Career:SealKeyId"] ?? "k1", onlineResult: services.GetRequiredService<EventDesk>().Check,
-        // The version checked before this one, and since when this one is (deploy.sh writes both when the version changes).
-        previousGame: config["Career:PreviousGame"],
+        // Since when this version is checked (deploy.sh writes it when the version changes).
         switchedAt: config["Career:Since"] is { } since ? DateTime.Parse(since, null, System.Globalization.DateTimeStyles.AdjustToUniversal) : default);
 });
 builder.Services.AddRateLimiter(options =>
@@ -147,7 +146,8 @@ app.MapPost("/career/relay-key", async (HttpRequest http, EosIdentity eos, Caree
     })
     .RequireRateLimiting("auth");
 
-// A sync a relay carried (CareerRelay): signed with the player's relay key instead of a sign-in; the answer is signed too.
+// A sync or a pull a relay carried (CareerRelay): signed with the player's relay key instead of a sign-in; the answer is
+// signed too. A pull answers from the player's cloud copy of the career (CareerPull) with what the device lacks.
 app.MapPost("/career/relay", async (HttpRequest http, CareerStore store, CareerChecker checker, ILogger<CareerStore> log, CancellationToken cancel) =>
     {
         if (http.ContentLength is null or > RelayLimit) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
@@ -159,6 +159,26 @@ app.MapPost("/career/relay", async (HttpRequest http, CareerStore store, CareerC
         (string Player, byte[] Key)? found;
         using (var db = store.Open()) found = store.RelayKeyOf(db, keyId);
         if (found is not { } relay) return Results.Unauthorized();
+        if (CareerRelay.OpOf(bytes) == CareerRelay.PullOp)
+        {
+            CareerPullRequest? pull;
+            try { pull = CareerRelay.OpenPull(relay.Key, bytes); }
+            catch (Exception e) when (e is InvalidDataException or System.Text.Json.JsonException) { return Results.BadRequest("The pull can't be read."); }
+            if (pull is null) return Results.Unauthorized();
+            byte[]? cloud;
+            using (var db = store.Open())
+            {
+                cloud = store.CloudFile(db, relay.Player, CareerStore.CareerCloudName);
+                store.RelayKeyUsed(db, keyId);
+            }
+            CareerBundle? bundle = null;
+            try { if (cloud is not null) bundle = CareerBundle.Unpack(cloud); }
+            catch (InvalidDataException) { }
+            var answer = CareerPull.Answer(bundle, pull, CareerSave.DefaultKey);
+            log.LogInformation("Relayed pull for {Player}: {Status} from {From}, {Actions} actions{State}", relay.Player, answer.Status, answer.From,
+                answer.Actions?.Count ?? 0, answer.State is null ? "" : " and the state");
+            return Results.Bytes(CareerRelay.Answer(relay.Key, bytes, answer), "application/octet-stream");
+        }
         CareerSyncRequest? request;
         try { request = CareerRelay.Open(relay.Key, bytes); }
         catch (Exception e) when (e is InvalidDataException or System.Text.Json.JsonException) { return Results.BadRequest("The sync can't be read."); }

@@ -91,6 +91,43 @@ public partial class SettingsScreen
         };
         box.AddChild(Row("Check now", Pair(sendState, send), "Sends the career's actions the career service hasn't checked to the bridge " +
             "node, and waits for the answer (it can take minutes). The status shows how far it got."));
+
+        var pullState = BoardStyle.MakeLabel("", 15);
+        pullState.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        pullState.VerticalAlignment = VerticalAlignment.Center;
+        pullState.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        var pull = BoardStyle.MakeButton("Bring", 15, compact: true);
+        pull.Pressed += async () =>
+        {
+            if (_meshWork is not null) return;
+            using var work = _meshWork = new CancellationTokenSource();
+            pull.Disabled = true;
+            var progress = new Progress<string>(text => { if (IsInstanceValid(pullState)) pullState.Text = text; });
+            try
+            {
+                var text = await App.Instance.Career.PullByRadioAsync(AskTakeTheirs, progress, work.Token);
+                if (IsInstanceValid(pullState)) pullState.Text = text;
+            }
+            catch (OperationCanceledException) { }
+            finally
+            {
+                _meshWork = null;
+                if (IsInstanceValid(pull)) pull.Disabled = false;
+            }
+        };
+        box.AddChild(Row("Latest career", Pair(pullState, pull), "Asks the bridge node for the career as another device left it in the " +
+            "cloud, and brings only what this device lacks (it can take minutes). This device's files are kept in a backup first."));
+    }
+
+    /// <summary>Asks whether to take the cloud's career when this device's and the cloud's went apart.</summary>
+    private Task<bool> AskTakeTheirs(int from, int mine, int theirs)
+    {
+        var answer = new TaskCompletionSource<bool>();
+        MenuKit.Modal(this, "The careers went apart",
+            $"This device's career and the cloud's are the same up to action {from}, then each went on: this one has {mine - from} more " +
+            $"action{(mine - from == 1 ? "" : "s")}, the cloud's {theirs - from}. Take the cloud's? This device's is kept in a backup zip.", null,
+            ("Keep this one", () => answer.TrySetResult(false)), ("Take the cloud's", () => answer.TrySetResult(true)));
+        return answer.Task;
     }
 
     private Label? _keyState;

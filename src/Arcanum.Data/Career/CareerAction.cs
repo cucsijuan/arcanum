@@ -73,8 +73,13 @@ public sealed record EnterEvent(DateTime Utc, string Event, string Pay, string? 
 /// another person played at it (then the prizes are the online ones). <paramref name="Met"/>: the store's regulars the
 /// player played in it, each "id|module deck|1" for a match won ("0" lost), for the player's record against them.
 /// </summary>
+/// <remarks>
+/// A field added after careers were sealed is left out of the JSON while it has no value: the seal hashes each action's
+/// JSON (<see cref="CareerSeals.Hash"/>), so the actions written before it came must keep writing exactly as they did.
+/// </remarks>
 public sealed record FinishEvent(DateTime Utc, int Wins, int Losses, int Draws, int Place, IReadOnlyList<string>? Pool = null,
-    string? Table = null, int Players = 0, bool Pvp = false, IReadOnlyList<string>? Met = null) : CareerAction(Utc);
+    string? Table = null, int Players = 0, bool Pvp = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Met = null) : CareerAction(Utc);
 
 /// <summary>Takes one of today's offers at the store (its index among them).</summary>
 public sealed record TakeOffer(DateTime Utc, int Offer) : CareerAction(Utc);

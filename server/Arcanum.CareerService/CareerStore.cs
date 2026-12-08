@@ -96,6 +96,9 @@ public sealed class CareerStore
     /// <summary>Largest cloud file, and how many a player may keep (a career with all its decks is tens of kilobytes).</summary>
     public const int CloudFileLimit = 1 << 20, CloudFilesPerPlayer = 8;
 
+    /// <summary>The cloud file the game keeps the career in (its save and the career's other files, a <c>CareerBundle</c>).</summary>
+    public const string CareerCloudName = "career.zip";
+
     /// <summary>A cloud file's name: lower case letters, digits, dots, dashes and underscores (career.zip).</summary>
     public static bool CloudName(string name) => System.Text.RegularExpressions.Regex.IsMatch(name, "^[a-z0-9][a-z0-9._-]{0,63}$");
 
