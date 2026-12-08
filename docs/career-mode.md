@@ -684,14 +684,15 @@ career rules library as the game, without a second copy in another language).
 |---|---|
 | Machine | Always Free compute VM `VM.Standard.E2.1.Micro` (x86, 1 GB RAM + 2 GB swap; Ampere had no capacity), Ubuntu 24.04; ASP.NET runtime (`aspnetcore-runtime-8.0`) from Ubuntu's packages, service built for `linux-x64`; about 420 MB in use with the career world warm |
 | Service | ASP.NET minimal API in its own project (e.g. `server/Arcanum.CareerService`), referencing `Arcanum.Data` for the career rules |
-| Endpoints | `POST /career/sync` (actions → checked and sealed, or refused), `GET /career/profile` (the checked career, for a new install); online events: `POST /events/checkin`, `GET /events/table` (the player's table for a start, seated on first ask after it), `GET /events/tables/{id}`, `POST /events/tables/{id}/code` (host's lobby code), `POST /events/tables/{id}/report` (host's report of the table), `POST /events/tables/{id}/result` (each person's own result), `GET /leaderboard/{rank\|month}`; `POST /auth/discord` (OAuth code → Discord tokens, keeps the client secret), `POST /auth/discord/refresh`, `POST /auth/link` and `POST /auth/link/poll`, `GET /link`, `GET /link/go`, `GET /link/callback` (device sign-in, see *Accounts*), `GET /cloud/{name}` and `PUT /cloud/{name}` (cloud files), `GET /lobbies`, `GET /lobbies/code/{code}`, WebSocket `/play/host` and `/play/join?lobby=` (internet lobbies and relay for the console, see [online-services.md](online-services.md)), `GET /health` (also the service's clock). The season files are static files, `GET /career/season/<module id>.json`, served by Caddy |
+| Endpoints | `POST /career/sync` (actions → checked and sealed, or refused), `POST /career/relay-key` (signed in: a relay key for checking over a mesh radio), `POST /career/relay` (a sync a mesh bridge carried, signed with the relay key, see *Checking the career over a mesh radio*), `GET /career/profile` (the checked career, for a new install); online events: `POST /events/checkin`, `GET /events/table` (the player's table for a start, seated on first ask after it), `GET /events/tables/{id}`, `POST /events/tables/{id}/code` (host's lobby code), `POST /events/tables/{id}/report` (host's report of the table), `POST /events/tables/{id}/result` (each person's own result), `GET /leaderboard/{rank\|month}`; `POST /auth/discord` (OAuth code → Discord tokens, keeps the client secret), `POST /auth/discord/refresh`, `POST /auth/link` and `POST /auth/link/poll`, `GET /link`, `GET /link/go`, `GET /link/callback` (device sign-in, see *Accounts*), `GET /cloud/{name}` and `PUT /cloud/{name}` (cloud files), `GET /lobbies`, `GET /lobbies/code/{code}`, WebSocket `/play/host` and `/play/join?lobby=` (internet lobbies and relay for the console, see [online-services.md](online-services.md)), `GET /health` (also the service's clock). The season files are static files, `GET /career/season/<module id>.json`, served by Caddy |
 | Auth | EOS Connect ID token in each request (`Authorization: Bearer`), RS256, keys from EOS's JWKS (fetched again at most once a minute for an unknown key id); expiry, issuer, product and deployment ids (`Eos` in `appsettings.json`) are checked; the player id is the token's subject, never from the body |
-| Data | SQLite `career.db` in the service's state folder (`/var/lib/arcanum-career`): `careers` (per player: the checked career, journal, state and seal, compressed), `refused` (the reason of each refused sync; no journal), `cloud` (each player's cloud files), and for online events `checkins`, `seated`, `tables` (each table and its host's report) and `results` (each person's own result) |
+| Data | SQLite `career.db` in the service's state folder (`/var/lib/arcanum-career`): `careers` (per player: the checked career, journal, state and seal, compressed), `refused` (the reason of each refused sync; no journal), `cloud` (each player's cloud files), `relay_keys` (each player's relay keys, 4 at most, with the time each was last used), and for online events `checkins`, `seated`, `tables` (each table and its host's report) and `results` (each person's own result) |
 | Keys | ECDSA P-256 sealing key, `/etc/arcanum-career/seal-key.pem`, readable by root only, made once by `setup.sh` on the machine and never copied off it; systemd gives the service a copy (`LoadCredential`). Its public key (base64, SubjectPublicKeyInfo) is in `CareerSeals.PublicKeys` under the key id `k1`, which each seal names, so a key can be rotated (a retired key stays listed) |
 | HTTPS | Reverse proxy with automatic certificates (Caddy, `deploy/Caddyfile`) on a domain or free subdomain (`arcanum-career.duckdns.org`); the season files are served from `/srv/arcanum-career`, everything else goes to the service on `127.0.0.1:5080`; only ports 80/443 open in the VM's security list and firewall |
 | Running | systemd unit `arcanum-career.service` with restart (`server/Arcanum.CareerService/deploy`): `setup.sh` once on the machine (packages, user, sealing key, Caddy, `arcanum-set-game` in `/usr/local/sbin`); `deploy-user-setup.sh <public key file> [user@host]` once, from a computer with full access, creates the `deploy` user the release workflow uses (see Notes); `deploy.sh [user@host]` takes a backup first (when backups are set up), builds and copies the service over SSH, writes the game version it checks (`Career__Game`, from `project.godot`; when the version changes, also `Career__PreviousGame` and `Career__Since`) and restarts it; `publish-content.sh <module dir> [user@host] [card data file]` puts a content module version on the machine (the card data file is built with PrepareCardData and SupportDump, see [building.md](building.md)); `publish-season.sh` checks and puts a season file; `backup-setup.sh <puller public key file> [user@host]` sets up the backups (see *Backups*). Secrets in `/etc/arcanum-career/secrets.env` on the machine only (`Discord__ClientSecret=…`). The release workflow runs `deploy-service.yml` (`deploy.sh` as user `deploy`) after a tag's release is published; the deploy key and host key are secrets of the `career-service` environment, which only tags `v*` may use |
 | Content and world | `/var/lib/arcanum-career/content/<module id>/<version>/` holds the module and the game's compact card data (`cards.jsonl.gz`). `CareerWorlds` builds the career world of the newest content at start and every 5 minutes (so the first sync doesn't wait), keeps one world (rebuilt when the season file changes) |
 | Backups | `career-backup` (`deploy/career-backup.sh`, run daily at 04:00 UTC by `arcanum-backup.timer` as user `arcanum`) copies `career.db` with `sqlite3 .backup` (the database is in WAL mode, so a plain file copy is unsafe), checks it with `PRAGMA integrity_check` and writes a gzipped copy `career-YYYY-MM-DD-HHMM.db.gz` to `/var/lib/arcanum-career/backups`; the machine keeps the last 3 days. A backup machine that is always on fetches them at 04:30 UTC with `backup-pull.sh` (as user `arcanum-backup`, set up by `backup-pull-setup.sh`) into `/var/lib/arcanum-backup/arcanum-career-backups`: every copy of the last 7 days, the newest of each week for 5 weeks and of each month for a year. Its unit fails when the newest copy is more than a day old. The service's machine gives that user read-only access to the backups folder only (`backup-setup.sh`, `rrsync -ro`). The sealing key is not backed up (see *Restoring a backup*) |
+| Mesh bridge | `server/Arcanum.MeshBridge`, unit `deploy/arcanum-mesh-bridge.service`: see *Checking the career over a mesh radio*. Runs on a machine at home next to the home radio (it needs no .NET: published self-contained). Once: `dotnet publish server/Arcanum.MeshBridge -c Release -r linux-x64 --self-contained -o /opt/arcanum-mesh-bridge`; `install -m 644 deploy/arcanum-mesh-bridge.service /etc/systemd/system/` and `systemctl daemon-reload`; `/etc/arcanum-mesh-bridge.env` with `RADIO_ADDRESS=` the radio's network address (or its serial device; the service is in group `dialout`; or `listen:<port>` for a sleeping bridge node, see *Checking the career over a mesh radio*); then `systemctl enable --now arcanum-mesh-bridge` (it doesn't start while the env file is missing). Usage: `Arcanum.MeshBridge <radio address, serial device or listen:<port>> [career service url]` (the service URL defaults to the career service's address) |
 | Limits | rate limits per address (the address Caddy passes on): 30 requests a minute for careers, cloud files and events, 10 a minute for sign-ins (a device's link polls: 60 a minute), 60 a minute for lobby lists and invite codes; at most 20,000 actions in one sync |
 
 Notes:
@@ -740,6 +741,71 @@ online games need a host (*Decisions to take*, 2).
 
 Decided for the circuit (design): the circuit's regional qualifiers and regional championships use the real formats,
 constructed included, instead of option 2. The risk is accepted for now; see *Circuit*, *Formats*.
+
+#### Checking the career over a mesh radio
+
+Experimental. A device without the internet can still have its new actions checked. The request goes over a mesh
+radio to a bridge node that has the internet. The bridge passes it to the career service and sends the answer back.
+The checks are the same as for a sync over the internet (see *The career service that seals careers*). The code is in
+`src/Arcanum.Data/Career/CareerRelay.cs` (format), `scripts/Client/MeshRelay.cs` (device) and `server/Arcanum.MeshBridge`
+(bridge). The radio's own protocol is in [engine-map.md](engine-map.md#mesh-radio-experimental).
+
+**Relay key.** The service gives a device a key while the device is online and the player is signed in
+(`POST /career/relay-key`). A player keeps up to 4 keys; a new one pushes out the oldest. A key is an 8-byte id and a
+32-byte secret, both base64. The device keeps it in `user://relay-key.json`. It asks for one when the setting is on and
+a cloud sync succeeds over the internet. Signing out clears the key.
+
+**Request.** One byte string:
+
+| Part | Size | Content |
+|---|---|---|
+| Version | 1 byte | `1` |
+| Operation | 1 byte | `1` (sync) |
+| Key id | 8 bytes | the relay key's id |
+| Body | the rest | the `CareerSyncRequest` as JSON, deflated |
+| MAC | 16 bytes | HMAC-SHA256 with the key's secret, cut to 16 bytes, over everything before it |
+
+**Answer.** The `CareerSyncResponse` as JSON, deflated, then 16 bytes: HMAC-SHA256 with the same secret over the
+request's MAC followed by the answer's body. The device checks this MAC before it reads the answer.
+
+**Service.** `POST /career/relay` takes the raw request with no sign-in. It finds the key by its id, checks the MAC,
+runs the sync for the key's player and returns the signed answer. It answers 413 when the body is over 1 MiB, 400 when
+the bytes are not a relay sync or can't be read, and 401 for an unknown key or a bad MAC. The decompressed JSON is
+limited to 4 MiB. Each use notes the key's last use time. `POST /career/relay-key` has the sign-in rate limit;
+`POST /career/relay` has the career rate limit.
+
+**Why it is safe.** The bridge and the radio carry bytes only. They hold no secret, so they can't change a request or
+make an answer that the device accepts. The service accepts a sync only on the seal the request names (`Base`), so a
+request that arrives twice is not applied twice. Re-sending is harmless.
+
+**Bridge.** `Arcanum.MeshBridge <radio address, serial device or listen:<port>> [career service url]`. With a radio
+address or serial device it connects to the radio (a network address, or a serial device such as `/dev/ttyACM0` or
+`COM3`). For each request from a mesh node it posts the body to `career/relay` on the service and sends the answer back
+to that node as a reply. If the service answers with an error, the node gets an error with the status and the start of
+the service's answer. If the service can't be reached, the node gets an error saying so. One request is open per node: a
+second one from the same node while the first is open is dropped. When the radio goes, the bridge reconnects every 15
+seconds. Install and run it as in the mesh bridge row of the hosting table (see *Career service hosting*).
+
+With `listen:<port>` (`RADIO_ADDRESS=listen:4404` in the env file) the bridge does not talk to a radio. It listens for
+plain HTTP on that port for a bridge node that sleeps to save battery: a microcontroller next to the home radio, on the
+radio's client interface over its serial pins. The node puts each request together from its parts with its network
+off. It turns the network on for one HTTP POST of the whole request to `/relay`, with a Content-Length, and sends the
+parts of the answer back over the mesh with the network off again. The status of the answer says what the node does:
+200, the body is the reply, sent as a reply message; 502, the service refused the request or can't be reached, the body
+is a short text, sent as an error message; 504, the service didn't answer within 20 seconds; 404, a path other than
+`/relay` or a method other than POST; 413, an empty body or one longer than the longest mesh message. This mode is for the home network only.
+Requests and answers are signed by the device and the service, so the bridge holds no secret. The device's side does
+not change: it sends to the home radio's node as before.
+
+**Device.** Settings > Gameplay > "Mesh radio (experimental)" has the switch "Check the career by radio", the radio's
+address (a computer: its network address or serial device; a console: its USB port, or Bluetooth (being tested;
+the radio must be set to pair without a PIN)), the bridge node, the state of the relay key, and "Check now" with its
+progress. "Look for nodes" opens a window of the nodes the radio has heard, the last heard first. Each row has a
+round chip with the node's short name, its long name, and its id and time heard. Picking one saves it, and the row
+then shows the chip and the long name. The check sends only the actions the service hasn't checked yet. A
+request must fit one message of at most 255 parts of 228 bytes (about 56 KB). A bigger one is not sent, and the
+player is asked to check online. The device waits up to 15 minutes for the answer. When the check changes the career,
+the new seal goes to the cloud once the internet is back.
 
 ## Circuit: qualifying events (C6)
 

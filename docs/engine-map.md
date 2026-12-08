@@ -8,7 +8,7 @@ Where things live in the rules engine and how a new mechanic goes in. The script
 | Project | What it holds |
 |---------|---------------|
 | `src/Arcanum.Engine` | The rules: game state, turn structure, priority, stack, combat, abilities, mana. No card names. |
-| `src/Arcanum.Data` | Card data import (`CardData/`), script parsing (`Scripts/`), formats and deck checks (`Formats/`), boosters and limited (`Limited/`), career, modules. |
+| `src/Arcanum.Data` | Card data import (`CardData/`), script parsing (`Scripts/`), formats and deck checks (`Formats/`), boosters and limited (`Limited/`), career, modules, the mesh radio client (`Mesh/`, see [Mesh radio](#mesh-radio-experimental)). |
 | `src/Arcanum.Bots` | The computer players (`BotController`, its deck plan, and search by simulation in `Simulation/`). See [Computer players](#computer-players). |
 | `scripts/` | The Godot client (UI, board, menus). |
 | `tools/SupportDump` | Lists which cards are fully supported and why not (`support.tsv`, `why.tsv`). |
@@ -972,6 +972,31 @@ service seals a career's checked actions, and online career events run through i
 | Client: file times where the file system can't set them (`file-times.json`) | `scripts/Client/FileTimes.cs` |
 | Client: online event screen and standings | `scripts/UI/Career/EventScreen.Online.cs`, `scripts/UI/Career/CareerScreen.Standings.cs` |
 | Tests | `tests/Arcanum.Data.Tests/CareerSealTests.cs`, `tests/Arcanum.Data.Tests/OnlineEventsTests.cs`, `tests/Arcanum.Service.Tests/LobbyRelayTests.cs` |
+
+## Mesh radio (experimental)
+
+A mesh radio carries the career checks of a device without the internet to a bridge node that has it (see
+[career-mode.md](career-mode.md#checking-the-career-over-a-mesh-radio)). The radio's client interface is a protocol
+buffer subset written by hand. The radio is reached over a serial device (a computer's, or the console's USB host) or
+over the network.
+
+| Piece | Where |
+|-------|-------|
+| Protocol buffer subset of the radio's client interface (the messages this client uses) | `src/Arcanum.Data/Mesh/MeshProto.cs` |
+| Client over a byte stream: frames (`0x94 0xC3`, a two-byte length, then the message), the `want_config` handshake, the node list, packets with `want_ack` and an acknowledgement for each (`MeshRadio`) | `src/Arcanum.Data/Mesh/MeshRadio.cs` |
+| Messages cut into numbered parts (228 bytes of body after a 5-byte header), each part acknowledged and sent again up to 4 times; request and reply by message number; kinds `Request`, `Reply`, `Error` (`MeshMessenger`, `MeshMessageKind`) | `src/Arcanum.Data/Mesh/MeshMessenger.cs` |
+| Opens a radio on a computer: a serial device through `stty` (Linux) or `mode` (Windows), or TCP port 4403 (`MeshLinks`) | `src/Arcanum.Data/Mesh/MeshLinks.cs` |
+| Career relay: relay key, signed request and answer, deflated JSON (`CareerRelay`, `RelayKey`) | `src/Arcanum.Data/Career/CareerRelay.cs` |
+| Service: relay keys (`CareerStore.NewRelayKey`, `RelayKeyOf`, `RelayKeyUsed`), endpoints `POST /career/relay-key` and `POST /career/relay` (the sync shared with `/career/sync` in `Sync`) | `server/Arcanum.CareerService/CareerStore.cs`, `server/Arcanum.CareerService/Program.cs` |
+| Bridge: connects to the radio and carries requests to the service; reconnects every 15 s; with `listen:<port>` it serves HTTP `POST /relay` for a sleeping bridge node instead | `server/Arcanum.MeshBridge/Program.cs`; systemd unit `server/Arcanum.MeshBridge/deploy/arcanum-mesh-bridge.service` (install steps in [career-mode.md](career-mode.md)) |
+| Client: relay key (kept in `user://relay-key.json`, fetched by `EnsureKeyAsync`, cleared on sign-out), radio connection and the sync over it (`ConnectAsync`, `NodesAsync`, `SyncAsync`) | `scripts/Client/MeshRelay.cs` |
+| Client: a USB serial device on the console's USB host, a `Stream` over the console build's native `usb_serial_*` functions | `scripts/Client/ConsoleUsbSerial.cs` |
+| Client: a Bluetooth LE radio on the console, a `Stream` over the native `ble_radio_*` functions (one message per write and per read; the frames are made here; FromRadio is polled every 300 ms when empty) | `scripts/Client/ConsoleBleRadio.cs` |
+| Client: check over the radio (`CheckByRadioAsync`; `CheckWith` is shared with the internet check) and the relay key after a cloud sync | `scripts/Client/CareerService.Check.cs`, `scripts/Client/CareerService.cs` |
+| Client: settings fields `MeshRadio`, `MeshRadioLink` (`usb` or `bluetooth`), `MeshRadioAddress`, `MeshRadioNode` (id), `MeshRadioNodeName` (long name), `MeshRadioNodeShort` (short name) | `scripts/Client/Settings.cs` |
+| Client: the settings section "Mesh radio (experimental)" under Gameplay (switch, the radio's link on a console: "USB cable" or "Bluetooth (testing)", address or USB port, bridge node picker (`ShowNodePicker`: the heard nodes, last heard first, each a `NodeChip` colored from its number, with `Heard` for the time), relay key state, "Check now") | `scripts/UI/Menu/SettingsScreen.Mesh.cs` |
+| Client: signing out clears the relay key | `scripts/Client/Account.cs` |
+| Tests: simulated radios (connecting, node ids, long messages in parts, lost and repeated parts, a relayed check) and relay keys (signed requests, the newest 4 kept) | `tests/Arcanum.Data.Tests/MeshRadioTests.cs`, `tests/Arcanum.Service.Tests/RelayKeyTests.cs` |
 
 ## Adding a mechanic
 

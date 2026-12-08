@@ -99,32 +99,73 @@ app.MapGet("/link/callback", async (string? code, string? state, string? error, 
 var warm = new Timer(_ => app.Services.GetRequiredService<CareerWorlds>().Warm(), null, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(5));
 app.Lifetime.ApplicationStopping.Register(() => warm.Dispose());
 
+// The most bytes a relayed sync may have (a relay carries far less).
+const int RelayLimit = 1 << 20;
+
 // One sync at a time per player, so two devices can't both build on the same seal.
 var syncing = new ConcurrentDictionary<string, SemaphoreSlim>();
 
 // A career's new actions, checked with the rules and sealed (see CareerChecker).
+async Task<CareerSyncResponse> Sync(string player, CareerSyncRequest request, CareerStore store, CareerChecker checker, ILogger log, CancellationToken cancel)
+{
+    var gate = syncing.GetOrAdd(player, _ => new SemaphoreSlim(1, 1));
+    await gate.WaitAsync(cancel);
+    try
+    {
+        using var db = store.Open();
+        var (response, next) = checker.Check(player, store.Career(db, player), request);
+        if (next is not null) store.Save(db, player, next);
+        if (response.Status == CareerSyncStatus.Rejected)
+        {
+            store.Refused(db, player, response.Reason ?? "");
+            log.LogInformation("Career sync of {Player} refused: {Reason}", player, response.Reason);
+        }
+        return response;
+    }
+    finally
+    {
+        gate.Release();
+    }
+}
+
 app.MapPost("/career/sync", async (HttpRequest http, CareerSyncRequest request, EosIdentity eos, CareerStore store, CareerChecker checker, ILogger<CareerStore> log, CancellationToken cancel) =>
     {
         if (!eos.Configured) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
         if (await eos.PlayerAsync(http, cancel) is not { } player) return Results.Unauthorized();
-        var gate = syncing.GetOrAdd(player, _ => new SemaphoreSlim(1, 1));
-        await gate.WaitAsync(cancel);
-        try
-        {
-            using var db = store.Open();
-            var (response, next) = checker.Check(player, store.Career(db, player), request);
-            if (next is not null) store.Save(db, player, next);
-            if (response.Status == CareerSyncStatus.Rejected)
-            {
-                store.Refused(db, player, response.Reason ?? "");
-                log.LogInformation("Career sync of {Player} refused: {Reason}", player, response.Reason);
-            }
-            return Results.Ok(response);
-        }
-        finally
-        {
-            gate.Release();
-        }
+        return Results.Ok(await Sync(player, request, store, checker, log, cancel));
+    })
+    .RequireRateLimiting("career");
+
+// A relay key for checking the career without the internet (CareerRelay): the device keeps it, and signs with it the
+// syncs a relay (a mesh radio, say) carries here.
+app.MapPost("/career/relay-key", async (HttpRequest http, EosIdentity eos, CareerStore store, CancellationToken cancel) =>
+    {
+        if (!eos.Configured) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        if (await eos.PlayerAsync(http, cancel) is not { } player) return Results.Unauthorized();
+        using var db = store.Open();
+        return Results.Ok(store.NewRelayKey(db, player));
+    })
+    .RequireRateLimiting("auth");
+
+// A sync a relay carried (CareerRelay): signed with the player's relay key instead of a sign-in; the answer is signed too.
+app.MapPost("/career/relay", async (HttpRequest http, CareerStore store, CareerChecker checker, ILogger<CareerStore> log, CancellationToken cancel) =>
+    {
+        if (http.ContentLength is null or > RelayLimit) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+        using var read = new MemoryStream();
+        await http.Body.CopyToAsync(read, cancel);
+        if (read.Length > RelayLimit) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+        var bytes = read.ToArray();
+        if (CareerRelay.KeyIdOf(bytes) is not { } keyId) return Results.BadRequest("Not a relayed career sync.");
+        (string Player, byte[] Key)? found;
+        using (var db = store.Open()) found = store.RelayKeyOf(db, keyId);
+        if (found is not { } relay) return Results.Unauthorized();
+        CareerSyncRequest? request;
+        try { request = CareerRelay.Open(relay.Key, bytes); }
+        catch (Exception e) when (e is InvalidDataException or System.Text.Json.JsonException) { return Results.BadRequest("The sync can't be read."); }
+        if (request is null) return Results.Unauthorized();
+        var response = await Sync(relay.Player, request, store, checker, log, cancel);
+        using (var db = store.Open()) store.RelayKeyUsed(db, keyId);
+        return Results.Bytes(CareerRelay.Answer(relay.Key, bytes, response), "application/octet-stream");
     })
     .RequireRateLimiting("career");
 

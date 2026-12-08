@@ -426,6 +426,8 @@ public sealed partial class CareerService
         }
         SetCloud($"Saved to the cloud ({DateTime.Now:HH:mm}).");
         SetActivity("");
+        // With the internet here, a device set to check its career over a mesh radio gets its relay key for later.
+        if (Settings.Current.MeshRadio && !MeshRelay.HasKey && await MeshRelay.EnsureKeyAsync() is { } noKey) GD.Print($"Mesh radio: {noKey}");
         // The career service checks what's new; its seal then goes to the cloud too.
         try { if (await CheckOnce()) _syncAgain = true; }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidDataException)

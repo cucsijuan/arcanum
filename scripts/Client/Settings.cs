@@ -54,6 +54,22 @@ public sealed class SettingsData
     /// <summary>Show on the player's Discord profile what they are doing in the game (when the Discord app runs).</summary>
     public bool DiscordActivity { get; set; } = true;
 
+    // Mesh radio (experimental): the career checked without the internet, through a mesh radio and a bridge node.
+
+    /// <summary>Checking the career through a mesh radio is on.</summary>
+    public bool MeshRadio { get; set; }
+
+    /// <summary>Where the radio is, on a computer: a serial device ("/dev/ttyACM0", "COM3") or its network address. Consoles use their USB host.</summary>
+    public string MeshRadioAddress { get; set; } = "";
+
+    /// <summary>How a console reaches the radio: "usb" (its USB host) or "bluetooth" (experimental).</summary>
+    public string MeshRadioLink { get; set; } = "usb";
+
+    /// <summary>The bridge node checks go to ("!" and its number in hex), and its name as the radio knew it.</summary>
+    public string MeshRadioNode { get; set; } = "";
+    public string MeshRadioNodeName { get; set; } = "";
+    public string MeshRadioNodeShort { get; set; } = "";
+
     // Gameplay
     /// <summary>Animation speed multiplier: 0.5 = slower, 2 = faster.</summary>
     public double AnimationSpeed { get; set; } = 1.0;

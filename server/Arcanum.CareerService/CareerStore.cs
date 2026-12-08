@@ -25,6 +25,7 @@ public sealed class CareerStore
             CREATE TABLE IF NOT EXISTS refused (id INTEGER PRIMARY KEY, player TEXT NOT NULL, at TEXT NOT NULL, reason TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS cloud (player TEXT NOT NULL, name TEXT NOT NULL, data BLOB NOT NULL, updated TEXT NOT NULL,
                                               PRIMARY KEY (player, name));
+            CREATE TABLE IF NOT EXISTS relay_keys (id TEXT PRIMARY KEY, player TEXT NOT NULL, key BLOB NOT NULL, created TEXT NOT NULL, used TEXT);
             """);
     }
 
@@ -61,6 +62,34 @@ public sealed class CareerStore
 
     public void Refused(SqliteConnection db, string player, string reason) =>
         Execute(db, "INSERT INTO refused (player, at, reason) VALUES ($p, $a, $r)", ("$p", player), ("$a", DateTime.UtcNow.ToString("O")), ("$r", reason));
+
+    // ------------------------------------------------------------------ relay keys (CareerRelay)
+
+    /// <summary>The most relay keys a player keeps (one for each device that checks its career through a relay).</summary>
+    public const int RelayKeysPerPlayer = 4;
+
+    /// <summary>Gives the player a new relay key; their oldest go past <see cref="RelayKeysPerPlayer"/>.</summary>
+    public RelayKey NewRelayKey(SqliteConnection db, string player)
+    {
+        var key = CareerRelay.NewKey();
+        Execute(db, "INSERT INTO relay_keys (id, player, key, created) VALUES ($i, $p, $k, $c)",
+            ("$i", key.Id), ("$p", player), ("$k", key.KeyBytes()), ("$c", DateTime.UtcNow.ToString("O")));
+        Execute(db, "DELETE FROM relay_keys WHERE player = $p AND id NOT IN (SELECT id FROM relay_keys WHERE player = $p ORDER BY created DESC LIMIT $n)",
+            ("$p", player), ("$n", RelayKeysPerPlayer));
+        return key;
+    }
+
+    /// <summary>The player and secret of a relay key, or null when there is no such key.</summary>
+    public (string Player, byte[] Key)? RelayKeyOf(SqliteConnection db, string id)
+    {
+        using var command = Command(db, "SELECT player, key FROM relay_keys WHERE id = $i", ("$i", id));
+        using var row = command.ExecuteReader();
+        return row.Read() ? (row.GetString(0), (byte[])row[1]) : null;
+    }
+
+    /// <summary>Notes when a relay key was last used.</summary>
+    public void RelayKeyUsed(SqliteConnection db, string id) =>
+        Execute(db, "UPDATE relay_keys SET used = $u WHERE id = $i", ("$i", id), ("$u", DateTime.UtcNow.ToString("O")));
 
     // ------------------------------------------------------------------ the players' cloud files
 

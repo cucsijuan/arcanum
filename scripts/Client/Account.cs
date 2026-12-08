@@ -101,6 +101,7 @@ public static class Account
         _refreshToken = null;
         _access = null;
         Save();
+        MeshRelay.ForgetKey(); // it belongs to the account signed out
         Changed?.Invoke();
     }
 

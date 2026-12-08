@@ -1,0 +1,30 @@
+# The mesh bridge (server/Arcanum.MeshBridge): carries career checks from the mesh to the career service.
+# Install (the program is published self-contained, so the machine needs no .NET):
+#   dotnet publish server/Arcanum.MeshBridge -c Release -r linux-x64 --self-contained -o /opt/arcanum-mesh-bridge
+#   install -m 644 this file /etc/systemd/system/; systemctl daemon-reload
+#   /etc/arcanum-mesh-bridge.env: RADIO_ADDRESS=<the radio's network address, or its serial device such as /dev/ttyACM0,
+#     or listen:<port> for bridge nodes that post whole requests over HTTP (see Program.cs)>
+#   systemctl enable --now arcanum-mesh-bridge
+[Unit]
+Description=Arcanum mesh bridge
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/arcanum-mesh-bridge.env
+
+[Service]
+Type=simple
+DynamicUser=yes
+# For a radio on USB: the serial devices belong to this group.
+SupplementaryGroups=dialout
+EnvironmentFile=/etc/arcanum-mesh-bridge.env
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+ExecStart=/opt/arcanum-mesh-bridge/Arcanum.MeshBridge ${RADIO_ADDRESS}
+Restart=always
+RestartSec=15
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

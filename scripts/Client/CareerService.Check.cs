@@ -63,6 +63,40 @@ public sealed partial class CareerService
     /// <summary>Sends what the service hasn't checked; true when the career changed (its seal), so the cloud gets it too.</summary>
     private async Task<bool> CheckOnce()
     {
+        if (await UncheckedAsync() == 0) return false;
+        if (await App.Instance.Online.IdTokenAsync() is not { } token)
+        {
+            SetCheck("Not checked by the career service: sign in with Discord (online events need a checked career).", differs: false);
+            return false;
+        }
+        using var http = await Task.Run(() => Service(token));
+        return await CheckWith("by the career service", async request =>
+        {
+            using var body = new ByteArrayContent(await Task.Run(() => JsonSerializer.SerializeToUtf8Bytes(request, Web)));
+            body.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
+            using var reply = await Task.Run(() => http.PostAsync("career/sync", body));
+            if (!reply.IsSuccessStatusCode) return (null, $"Not checked by the career service ({(int)reply.StatusCode}).");
+            var answer = await reply.Content.ReadAsByteArrayAsync();
+            return (await Task.Run(() => JsonSerializer.Deserialize<CareerSyncResponse>(answer, Web)) ?? throw new InvalidDataException("The career service's answer is empty."), null);
+        });
+    }
+
+    /// <summary>How many of the career's actions the career service hasn't checked.</summary>
+    public async Task<int> UncheckedAsync()
+    {
+        if (_save is not { } save || save.Journal.Count == 0 || CareerSeals.PublicKeys.Count == 0) return 0;
+        int checkedCount = save.Seal is { } seal && await CoveredAsync(seal, save.Journal) ? seal.Count : 0;
+        int count = save.Journal.Count - checkedCount;
+        if (count == 0) SetCheck("Checked by the career service.", differs: false);
+        return count;
+    }
+
+    /// <summary>
+    /// Sends what the service hasn't checked with <paramref name="send"/> (which gives the service's answer, or why there is
+    /// none) and takes the answer; true when the career changed (its seal). <paramref name="how"/> ends the status lines.
+    /// </summary>
+    private async Task<bool> CheckWith(string how, Func<CareerSyncRequest, Task<(CareerSyncResponse? Response, string? Failure)>> send)
+    {
         if (_save is not { } save || save.Journal.Count == 0 || CareerSeals.PublicKeys.Count == 0) return false;
         int checkedCount = save.Seal is { } seal && await CoveredAsync(seal, save.Journal) ? seal.Count : 0;
         if (checkedCount == save.Journal.Count)
@@ -70,12 +104,6 @@ public sealed partial class CareerService
             SetCheck("Checked by the career service.", differs: false);
             return false;
         }
-        if (await App.Instance.Online.IdTokenAsync() is not { } token)
-        {
-            SetCheck("Not checked by the career service: sign in with Discord (online events need a checked career).", differs: false);
-            return false;
-        }
-        using var http = await Task.Run(() => Service(token));
         for (int attempt = 0; attempt < 2; attempt++)
         {
             // What is sent is this moment's career, put together here (a state the career may change is copied) and
@@ -86,21 +114,15 @@ public sealed partial class CareerService
             var versions = save.Versions.Select(v => v.From > checkedCount ? v : v with { Before = null }).ToList();
             var state = checkedCount == 0 ? CareerChecker.Copy(save.State) : null;
             int start = checkedCount;
-            using var body = new ByteArrayContent(await Task.Run(() => JsonSerializer.SerializeToUtf8Bytes(
-                new CareerSyncRequest(_contentId, OnlineService.Version, start, CareerSeals.Hash(journal, start), journal.Skip(start).ToList(), state, versions), Web)));
-            body.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
-            using var reply = await Task.Run(() => http.PostAsync("career/sync", body));
-            if (!reply.IsSuccessStatusCode)
+            var request = await Task.Run(() => new CareerSyncRequest(_contentId, OnlineService.Version, start, CareerSeals.Hash(journal, start),
+                journal.Skip(start).ToList(), state, versions));
+            var (response, failure) = await send(request);
+            if (response is null)
             {
-                SetCheck($"Not checked by the career service ({(int)reply.StatusCode}).", differs: false);
+                SetCheck(failure ?? $"Not checked {how}.", differs: false);
                 return false;
             }
-            var answer = await reply.Content.ReadAsByteArrayAsync();
-            var (response, genuine) = await Task.Run(() =>
-            {
-                var response = JsonSerializer.Deserialize<CareerSyncResponse>(answer, Web) ?? throw new InvalidDataException("The career service's answer is empty.");
-                return (response, response.Seal is { } s && s.Count <= journal.Length && CareerSeals.Covers(s, journal) ? s : null);
-            });
+            var genuine = await Task.Run(() => response.Seal is { } s && s.Count <= journal.Length && CareerSeals.Covers(s, journal) ? s : null);
             if (!ReferenceEquals(_save, save)) return false; // another career took its place meanwhile
             switch (response.Status)
             {
@@ -127,6 +149,20 @@ public sealed partial class CareerService
             }
         }
         return false;
+    }
+
+    /// <summary>
+    /// Sends the actions the career service hasn't checked through a mesh radio (<see cref="MeshRelay"/>), for a device
+    /// without the internet; the status says how it went. False when there was nothing to send or it didn't get through.
+    /// </summary>
+    public async Task<bool> CheckByRadioAsync(IProgress<string>? progress = null, CancellationToken cancel = default)
+    {
+        int count = await UncheckedAsync();
+        if (count == 0) return false;
+        progress?.Report($"Sending {count} action{(count == 1 ? "" : "s")} over the radio…");
+        bool changed = await CheckWith("over the radio", request => MeshRelay.SyncAsync(request, progress, cancel));
+        if (changed) SyncSoon(); // the cloud gets the seal once the internet is back
+        return changed;
     }
 
     /// <summary>
