@@ -274,6 +274,8 @@ public sealed partial class Game
             player.CardsLeftGraveyardThisTurn = 0;
             player.CardsPutIntoGraveyardThisTurn = 0;
             player.CreatureCardsPutIntoGraveyardThisTurn = 0;
+            player.CreatureSpellCounteredByOpponentThisTurn = false;
+            player.NoncreaturePermanentDestroyedByOpponentThisTurn = false;
             player.DescendedThisTurn = false;
             player.TimesDescendedThisTurn = 0;
             player.CreaturesExiledThisTurn = 0;

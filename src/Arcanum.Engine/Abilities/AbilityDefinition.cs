@@ -927,6 +927,14 @@ public enum TriggerEvent
     /// <summary>"Whenever a player cycles a card" on a permanent (Player = who cycled; Card = the card cycled). "You cycle" adds the
     /// triggered-player-is-you condition; "another card" needs nothing more, since a permanent on the battlefield isn't cycled.</summary>
     PlayerCycles,
+    /// <summary>"Whenever an opponent shuffles their library" (Player = that opponent).</summary>
+    OpponentShufflesLibrary,
+    /// <summary>"Whenever a spell or ability you control counters a spell" (Subject = the countered spell, as a card in its new zone).</summary>
+    YourSpellOrAbilityCountersSpell,
+    /// <summary>"Whenever a source you control deals damage to an opponent" (each source and each opponent; Subject = that source, Player = that opponent).</summary>
+    YourSourceDealsDamageToOpponent,
+    /// <summary>"Whenever a creature you control deals combat damage to a creature" (Filter = the creature dealing it; Subject = that creature).</summary>
+    CreatureDealsCombatDamageToCreature,
 }
 
 /// <summary>"When/Whenever/At [event], [effect]." (rule 603).</summary>
@@ -1512,6 +1520,9 @@ public sealed record ObjectFilter(
 
     /// <summary>"Of the chosen type", where the source's choice is a card type ("Spells you cast of the chosen type").</summary>
     public bool ChosenCardType { get; init; }
+
+    /// <summary>"That has the same name as a card in your graveyard" (the graveyard of the filter's controller; not the object itself).</summary>
+    public bool SharesNameWithYourGraveyard { get; init; }
 
     /// <summary>"With no abilities": no rules text in other zones; on the battlefield, none left (lost) or none at all.</summary>
     public bool NoAbilities { get; init; }

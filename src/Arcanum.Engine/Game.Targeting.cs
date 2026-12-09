@@ -177,6 +177,8 @@ public sealed partial class Game
             if (card.Controller != controller && !ignoresHexproof && card.HexproofFromColorsThisTurn.Turn == State.TurnNumber
                 && ColorsOf(sourceCard).Any(card.HexproofFromColorsThisTurn.Colors.Contains)) continue;
             if (ProtectedFrom(card, sourceCard)) continue; // 702.16b
+            // "Can't be the target of spells or abilities your opponents control this turn."
+            if (card.UntargetableByOpponentsOf.Any(u => u.Turn == State.TurnNumber && State.OpponentsOf(u.Player).Contains(controller))) continue;
             if (CantBeTargetedBy(card, sourceCard)) continue; // "can't be the target of nongreen spells or abilities from nongreen sources"
             if (card.Controller != controller && !ignoresHexproof && card.HasTextAbilities && (card.Definition.HexproofFromTypes & sourceCard.Types) != 0) continue;
             yield return Target.Of(card.Id);

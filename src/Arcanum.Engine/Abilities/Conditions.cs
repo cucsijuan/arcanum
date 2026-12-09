@@ -89,6 +89,30 @@ public sealed record SourceInExile : Condition;
 /// <summary>"If an opponent searched their library this turn."</summary>
 public sealed record OpponentSearchedLibraryThisTurn : Condition;
 
+/// <summary>"If an opponent had N or more [type] enter the battlefield under their control this turn" (Traps).</summary>
+public sealed record OpponentHadPermanentsEnterThisTurn(Cards.CardType Types, int AtLeast) : Condition;
+
+/// <summary>"If an opponent gained life this turn".</summary>
+public sealed record OpponentGainedLifeThisTurn : Condition;
+
+/// <summary>"If an opponent drew N or more cards this turn".</summary>
+public sealed record OpponentDrewThisTurn(int AtLeast) : Condition;
+
+/// <summary>"If an opponent had N or more cards put into their graveyard from anywhere this turn".</summary>
+public sealed record OpponentCardsPutIntoGraveyardThisTurn(int AtLeast) : Condition;
+
+/// <summary>"If you've been dealt damage by N or more creatures this turn" (different creatures, as they were then).</summary>
+public sealed record CreaturesDealtDamageToYouThisTurn(int AtLeast) : Condition;
+
+/// <summary>"If a noncreature permanent under your control was destroyed this turn by a spell or ability an opponent controlled".</summary>
+public sealed record NoncreaturePermanentDestroyedByOpponentThisTurn : Condition;
+
+/// <summary>"If a creature spell you cast this turn was countered by a spell or ability an opponent controlled".</summary>
+public sealed record CreatureSpellCounteredByOpponentThisTurn : Condition;
+
+/// <summary>"If N or more creatures are attacking" (whoever controls them).</summary>
+public sealed record CreaturesAttackingAtLeast(int AtLeast) : Condition;
+
 /// <summary>"If an opponent cast [N] or more spells this turn."</summary>
 public sealed record OpponentCastSpellsThisTurnAtLeast(int Count) : Condition;
 

@@ -57,7 +57,8 @@ public sealed record AbilityResolved(CardId Source, string Text) : GameEvent;
 public sealed record FizzledOnResolution(CardId Source) : GameEvent;
 /// <summary>A triggered ability with no legal targets is removed from the stack instead of being put on it (rule 603.3d).</summary>
 public sealed record TriggerRemovedNoTargets(PlayerId Controller, CardId Source, string Text) : GameEvent;
-public sealed record SpellCountered(CardId Card) : GameEvent;
+/// <summary>A spell was countered; <paramref name="By"/> controlled the spell or ability that countered it.</summary>
+public sealed record SpellCountered(CardId Card, PlayerId? By = null) : GameEvent;
 /// <param name="By">The player whose spell, ability or cost put them (null: not known).</param>
 /// <summary>Counters were removed from a permanent.</summary>
 public sealed record CountersRemoved(CardId Card, Abilities.CounterKind Kind, int Count) : GameEvent;

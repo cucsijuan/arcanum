@@ -188,6 +188,10 @@ public sealed partial class Game
             upkeeper.PreviousUpkeepStamp = upkeeper.UpkeepStamp;
             upkeeper.UpkeepStamp = NewTimestamp();
         }
+        // "If a noncreature permanent under your control was destroyed this turn by a spell or ability an opponent controlled".
+        if (e is PermanentDestroyed { By: { } destroyer } destroyed && State.GetCard(destroyed.Card).LastKnownInfo is { } destroyedAs
+            && !destroyedAs.Types.HasFlag(Cards.CardType.Creature) && State.OpponentsOf(destroyedAs.Controller).Contains(destroyer))
+            State.GetPlayer(destroyedAs.Controller).NoncreaturePermanentDestroyedByOpponentThisTurn = true;
         if (e is CardMoved { From: Zone.Battlefield, To: Zone.Graveyard } fromField)
         {
             State.PermanentsPutIntoGraveyardThisTurn++;

@@ -310,6 +310,9 @@ public sealed record PreventionShield(int Turn, bool CombatOnly)
     /// <summary>"The next time …": the shield is used up by the first damage it prevents.</summary>
     public bool NextTimeOnly { get; init; }
 
+    /// <summary>"Prevent the next N damage …": how much it can still prevent; it goes when this reaches 0 (null: no limit).</summary>
+    public int? Remaining { get; set; }
+
     /// <summary>"When damage is prevented this way, …": a reflexive trigger about the source (its controller as the player, the amount prevented).</summary>
     public Abilities.TriggeredAbility? WhenPrevented { get; init; }
 
@@ -387,6 +390,9 @@ public sealed record DamageRecord(int Turn, CardId Source, int SourceVersion, Ca
 {
     /// <summary>Who controlled the source as it dealt the damage ("damage dealt to it this turn by sources they controlled").</summary>
     public PlayerId? SourceController { get; init; }
+
+    /// <summary>The source was a creature as it dealt the damage ("dealt damage by two or more creatures this turn").</summary>
+    public bool SourceWasCreature { get; init; }
 }
 
 /// <summary>
@@ -910,6 +916,9 @@ public sealed partial class GameState
 
     /// <summary>"If a source you control would deal damage this turn to an opponent or a permanent an opponent controls, it deals triple that damage instead."</summary>
     public List<(PlayerId Player, int Turn)> DamageTripled { get; } = new();
+
+    /// <summary>"If any source you control would deal damage … this turn, it deals double that damage instead": one entry per such effect.</summary>
+    public List<(PlayerId Player, int Turn)> DamageDoubled { get; } = new();
 
     /// <summary>The monarch (rule 724), if there is one, and the object standing for the monarch's inherent triggered abilities.</summary>
     public PlayerId? Monarch { get; set; }

@@ -1769,6 +1769,9 @@ public sealed partial class Game
         // Targets the spell has only when its optional additional cost was paid (bargained).
         if (ability?.Targets.Any(t => t.OnlyIfAdditionalCostPaid) == true && !choices.AdditionalCostPaid)
             ability = ability with { Targets = ability.Targets.Where(t => !t.OnlyIfAdditionalCostPaid).ToList() };
+        // Targets the spell has only when it was kicked.
+        if (ability?.Targets.Any(t => t.OnlyIfKicked) == true && !choices.Kicked)
+            ability = ability with { Targets = ability.Targets.Where(t => !t.OnlyIfKicked).ToList() };
         // Targets the spell has only when cast during its caster's main phase.
         if (ability?.Targets.Any(t => t.OnlyIfCastDuringYourMainPhase) == true && !(State.ActivePlayer == player.Id && State.Step.IsMain()))
             ability = ability with { Targets = ability.Targets.Where(t => !t.OnlyIfCastDuringYourMainPhase).ToList() };

@@ -327,6 +327,9 @@ public sealed partial record CardDefinition
     /// <summary>"If a spell or ability an opponent controls causes you to discard a card, you may reveal that card and put it on top of your library instead of putting it anywhere else."</summary>
     public bool TopOfLibraryIfOpponentMakesYouDiscard { get; init; }
 
+    /// <summary>The creature's own "if this creature would die, put it on the bottom of its owner's library instead".</summary>
+    public bool LibraryBottomInsteadOfDying { get; init; }
+
     /// <summary>"This creature enters with X +1/+1 counters on it" (X as chosen when it was cast).</summary>
     public bool EntersWithXCounters { get; init; }
 
@@ -1166,6 +1169,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"Your opponents can't cast spells from anywhere other than their hands."</summary>
     public bool OpponentsCastOnlyFromHand { get; init; }
+
+    /// <summary>"Your opponents can't cast spells of the chosen color" (the color chosen as it entered).</summary>
+    public bool OpponentsCantCastChosenColor { get; init; }
 
     /// <summary>"Each opponent who attacked you or a planeswalker you control this turn can't cast spells."</summary>
     public bool OpponentsWhoAttackedYouCantCast { get; init; }

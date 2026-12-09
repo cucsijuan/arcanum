@@ -247,7 +247,7 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
 }
 
 public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divinity, Revival, Page, Wish, Soul, Incubation, Fellowship, Bait, Stash, Lore, Hone, Quest, Trample, Indestructible, Lifelink, Shadow, Hope, Influence, Burden,
-    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay }
+    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon }
 
 /// <summary>Look at the top N cards of your library; put any number on the bottom, the rest back on top (rule 701.22).</summary>
 public sealed record Scry(int Count) : Effect
@@ -819,7 +819,23 @@ public sealed record PutTriggeredCounters(Subject To) : Effect;
 /// "You may cast a [filter] spell with mana value N or less from your graveyard without paying its mana cost" (one); with
 /// <see cref="ExileAfter"/>, "if that spell would be put into your graveyard, exile it instead".
 /// </summary>
-public sealed record CastFromGraveyardFree(ObjectFilter Filter, Quantity MaxManaValue, bool ExileAfter) : Effect;
+/// <summary>"If that creature dies this way, create a [token]. Its power is equal to that creature's power and its toughness is equal to that creature's toughness" (each creature destroyed this way that died).</summary>
+public sealed record TokenWithDestroyedStats(CardDefinition Token) : Effect;
+
+/// <summary>"Put this creature and each creature it's blocking on top of their owners' libraries, then those players shuffle."</summary>
+public sealed record SelfAndBlockedOnTopThenShuffle : Effect;
+
+/// <summary>"Skip your next turn": each such player skips their next turn (one more turn to skip).</summary>
+public sealed record SkipNextTurn(Subject Who) : Effect;
+
+/// <summary>"Target creature can't be the target of spells or abilities your opponents control this turn."</summary>
+public sealed record UntargetableByOpponentsThisTurn(Subject What) : Effect;
+
+public sealed record CastFromGraveyardFree(ObjectFilter Filter, Quantity MaxManaValue, bool ExileAfter) : Effect
+{
+    /// <summary>"Cast any number of …": the controller keeps casting matching cards, one at a time, until they stop.</summary>
+    public bool AnyNumber { get; init; }
+}
 
 /// <summary>"Target opponent exiles a creature they control and their graveyard": that player chooses the creature.</summary>
 public sealed record ExilesCreatureAndGraveyard(Subject Who) : Effect;
@@ -1754,7 +1770,11 @@ public sealed record CantActivateThisTurn(Subject What) : Effect;
 public sealed record SpellGains(Subject What, IReadOnlyList<Cards.Keyword> Keywords) : Effect;
 
 /// <summary>"Target creature blocks that creature this combat if able."</summary>
-public sealed record BlocksThisCombatIfAble(Subject Blocker, Subject Attacker) : Effect;
+public sealed record BlocksThisCombatIfAble(Subject Blocker, Subject Attacker) : Effect
+{
+    /// <summary>"… blocks it this turn if able": the requirement holds in every combat of this turn.</summary>
+    public bool ThisTurn { get; init; }
+}
 
 /// <summary>
 /// Craft's effect: "Return this card to the battlefield transformed under its owner's control" (rule 702.167a). The cards exiled to
@@ -2459,6 +2479,9 @@ public sealed record PlayerMayPay(Subject Who, Quantity Generic, IReadOnlyList<E
 /// </summary>
 public sealed record PreventDamageThisTurn(bool CombatOnly, Subject? DealtBy = null, ObjectFilter? Sources = null, bool ToYou = false) : Effect
 {
+    /// <summary>"Prevent the next N damage that would be dealt to [it] this turn" (with <see cref="To"/>; the target may be a player).</summary>
+    public Quantity? Next { get; init; }
+
     /// <summary>"For each 1 damage prevented this way, …" (any damage the shield prevents; the amount is that damage).</summary>
     public IReadOnlyList<Effect>? WhenPrevented { get; init; }
 
@@ -2507,6 +2530,9 @@ public sealed record AttacksSourceNextTurn(Subject What) : Effect;
 
 /// <summary>"If a source you control would deal damage this turn to an opponent or a permanent an opponent controls, it deals triple that damage instead."</summary>
 public sealed record TripleDamageThisTurn : Effect;
+
+/// <summary>"If any source you control would deal damage to a permanent or player this turn, it deals double that damage to that permanent or player instead."</summary>
+public sealed record DoubleDamageOfYourSourcesThisTurn : Effect;
 
 /// <summary>Fateful hour: "you can't lose life this turn, you can't lose the game this turn, and your opponents can't win the game this turn".</summary>
 public sealed record CantLoseThisTurn : Effect;

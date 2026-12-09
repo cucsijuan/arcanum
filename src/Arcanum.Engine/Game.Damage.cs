@@ -458,16 +458,26 @@ public sealed partial class Game
     /// ("the next time"), or something happens because damage was prevented this way.
     /// </summary>
     private bool HasCostOrEffect(PreventionShield shield, Card source) =>
-        shield.NextTimeOnly || shield.WhenPrevented is not null || (shield.WhenCreatureDamagePrevented is not null && shield.SourceCard is not null && WasCreature(source));
+        shield.NextTimeOnly || shield.Remaining is not null || shield.WhenPrevented is not null || (shield.WhenCreatureDamagePrevented is not null && shield.SourceCard is not null && WasCreature(source));
 
     /// <summary>A "prevent all damage" shield that is used up or makes something happen, as a choice of its own (rule 616.1).</summary>
     private DamageModifier ShieldModifier(PreventionShield shield, Card source, Action<int> notePrevented)
     {
         string from = shield.SourceCard is { } id ? State.GetCard(id).Name : "a prevention effect";
-        string label = shield.NextTimeOnly ? $"Prevent all of it ({from}, which is used up)" : $"Prevent all of it ({from})";
+        string label = shield.Remaining is { } left ? $"Prevent {left} of it ({from})"
+            : shield.NextTimeOnly ? $"Prevent all of it ({from}, which is used up)" : $"Prevent all of it ({from})";
         return new DamageModifier($"preventShield:{shield.Id}", $"preventShield:{shield.Id}", label, n =>
         {
             if (!State.PreventionShields.Contains(shield)) return n; // used up by another part of this event
+            // "Prevent the next N damage": it prevents up to what is left of it, then is used up (rule 615.7).
+            if (shield.Remaining is { } remaining)
+            {
+                int prevented = Math.Min(n, remaining);
+                shield.Remaining = remaining - prevented;
+                if (shield.Remaining <= 0) State.PreventionShields.Remove(shield);
+                notePrevented(prevented);
+                return n - prevented;
+            }
             notePrevented(n);
             // "Whenever damage from a creature is prevented this way, …"
             if (shield.WhenCreatureDamagePrevented is { } whenPrevented && shield.SourceCard is { } shieldCard && WasCreature(source))
@@ -556,6 +566,11 @@ public sealed partial class Game
             int i = 0;
             foreach (var _ in State.DamageTripled.Where(t => t.Player == controller && t.Turn == State.TurnNumber))
                 result.Add(($"triple:{controller.Value}:{i++}", "Triple it", 3));
+        }
+        {
+            int i = 0;
+            foreach (var _ in State.DamageDoubled.Where(t => t.Player == controller && t.Turn == State.TurnNumber))
+                result.Add(($"doubleTurn:{controller.Value}:{i++}", "Double it", 2));
         }
         // "If a source you control would deal damage to a permanent or player, it deals triple that damage … instead."
         foreach (var c in State.PermanentsControlledBy(controller).Where(c => c.HasTextAbilities && c.Definition.TriplesDamageOfYourSources))

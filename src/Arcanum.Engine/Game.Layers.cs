@@ -251,6 +251,8 @@ public sealed partial class Game
         if (filter.FromBattlefieldThisTurn && obj.LeftBattlefieldTurn != State.TurnNumber) return false;
         if (filter.PaidWithTreasure && !obj.PaidWithTreasure) return false;
         if (filter.ChosenParity && (source?.ChosenParity is not { } parity || (ManaValueOf(obj) % 2 == 0 ? "even" : "odd") != parity)) return false;
+        if (filter.SharesNameWithYourGraveyard
+            && !State.GetPlayer(sourceController).Graveyard.Any(id => id != obj.Id && State.GetCard(id).Name == obj.Name)) return false;
         if (filter.SharesNameWithYourLegendary
             && !State.PermanentsControlledBy(sourceController).Any(c => (c.Supertypes & Supertype.Legendary) != 0 && c.Name == obj.Name)) return false;
         if (filter.Multicolored is { } multi && (colors.Count > 1) != multi) return false;

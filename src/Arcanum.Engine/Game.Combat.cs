@@ -418,7 +418,7 @@ public sealed partial class Game
                 CantBlockAlone = possible.Where(id => State.GetCard(id).Has(Keyword.CantBlockAlone)).ToList(),         // 506.5
                 MustBlock = possible.Where(id => State.GetCard(id).Has(Keyword.BlocksEachCombat) || AllCreaturesBlock()).ToList(), // 509.1c
                 OneBlockingCreature = State.OneBlockerThisCombat.Any(o => o.Player == defender && o.Combat == State.CombatSerial),
-                MustBlockPairs = State.BlockRequirementsThisCombat.Where(r => r.Combat == State.CombatSerial && possible.Contains(r.Blocker)
+                MustBlockPairs = State.BlockRequirementsThisCombat.Where(r => (r.Combat == State.CombatSerial || r.Combat == -State.TurnNumber) && possible.Contains(r.Blocker)
                         && State.GetCard(r.Blocker).Version == r.BlockerVersion && attackers.Any(a => a.Id == r.Attacker && a.Version == r.AttackerVersion))
                     .Select(r => new BlockDeclaration(r.Blocker, r.Attacker)).ToList(),
             };

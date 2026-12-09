@@ -65,7 +65,7 @@ public sealed partial class Game
                     {
                         // "If that spell is countered this way, exile it instead of putting it into its owner's graveyard."
                         if (cu.ExileIfCountered) State.ExileInsteadOfGraveyard.Add((sp.Card, State.GetCard(sp.Card).Version));
-                        await CounterSpellOnStackAsync(sp.Card);
+                        await CounterSpellOnStackAsync(sp.Card, ctx.Controller);
                     }
                 }
                 else if (AbilityCanBeCountered())
@@ -1180,7 +1180,7 @@ public sealed partial class Game
             case BlocksThisCombatIfAble bta:
                 foreach (var blocker in CardsFor(bta.Blocker, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
                     foreach (var attacker in CardsFor(bta.Attacker, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
-                        State.BlockRequirementsThisCombat.Add((blocker.Id, blocker.Version, attacker.Id, attacker.Version, State.CombatSerial));
+                        State.BlockRequirementsThisCombat.Add((blocker.Id, blocker.Version, attacker.Id, attacker.Version, bta.ThisTurn ? -State.TurnNumber : State.CombatSerial));
                 break;
             case SpellGains sg:
                 foreach (var spell in CardsFor(sg.What, ctx).Where(c => c.Zone == Zone.Stack))

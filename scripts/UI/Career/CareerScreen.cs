@@ -1547,7 +1547,8 @@ public partial class CareerScreen : Control
             row.AddThemeConstantOverride("separation", 12);
             var name = CareerStyle.Text(precon.Name ?? DeckTitle(precon.Deck), 20);
             name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            name.TooltipText = string.Join("\n\n", decks.Select(d => decks.Count > 1 ? $"{DeckTitle(d.Name)}\n{DeckSummary(d.Deck)}" : DeckSummary(d.Deck)));
+            name.TooltipText = string.Join("\n\n", decks.Select(d => decks.Count > 1 ? $"{DeckTitle(d.Name)}\n{DeckSummary(d.Deck)}" : DeckSummary(d.Deck)))
+                               + (precon.Boosters > 0 && precon.BoosterSet is { } packed ? $"\n\nWith {precon.Boosters} {World.BoosterName(CareerRules.SealedKey(packed, null))}{(precon.Boosters == 1 ? "" : "s")}." : "");
             name.MouseFilter = MouseFilterEnum.Pass;
             row.AddChild(name);
             var buy = CareerStyle.Button($"Buy · {CareerRules.Money(price)}", () =>
@@ -1557,7 +1558,7 @@ public partial class CareerScreen : Control
                     Career.Do(new BuyPrecon(Career.Now, precon.Deck));
                     foreach (var (deckName, deck) in decks)
                         Career.Decks.Save(UniqueDeckName(DeckTitle(deckName)), deck.Commander.Count > 0 ? CareerRules.Commander : "casual", deck);
-                    MenuKit.Toast(this, "Added to your collection and your decks");
+                    MenuKit.Toast(this, precon.Boosters > 0 ? "Added to your collection and your decks, the boosters to your sealed products" : "Added to your collection and your decks");
                 });
                 RefreshNote();
             }, 18, primary: true);

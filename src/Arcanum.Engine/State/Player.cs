@@ -258,6 +258,12 @@ public sealed class Player
     /// <summary>Creature cards (not tokens) put into this player's graveyard from anywhere this turn.</summary>
     public int CreatureCardsPutIntoGraveyardThisTurn { get; set; }
 
+    /// <summary>A creature spell this player cast was countered this turn by a spell or ability an opponent controlled.</summary>
+    public bool CreatureSpellCounteredByOpponentThisTurn { get; set; }
+
+    /// <summary>A noncreature permanent this player controlled was destroyed this turn by a spell or ability an opponent controlled.</summary>
+    public bool NoncreaturePermanentDestroyedByOpponentThisTurn { get; set; }
+
     /// <summary>A permanent card was put into this player's graveyard from anywhere this turn (descend).</summary>
     public bool DescendedThisTurn { get; set; }
 

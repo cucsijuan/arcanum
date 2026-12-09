@@ -114,6 +114,9 @@ public sealed record TargetSpec(TargetKind Kind, ControllerFilter Controller = C
     /// <summary>A target the spell has only if its optional additional cost was paid ("If this spell was bargained, target land you control …").</summary>
     public bool OnlyIfAdditionalCostPaid { get; init; }
 
+    /// <summary>"If this spell was kicked, it deals 5 damage to target player": the spell has this target only if it was kicked (rule 601.2c).</summary>
+    public bool OnlyIfKicked { get; init; }
+
     /// <summary>"If you cast this spell during your main phase, you may [also target] …": the target exists only then.</summary>
     public bool OnlyIfCastDuringYourMainPhase { get; init; }
 

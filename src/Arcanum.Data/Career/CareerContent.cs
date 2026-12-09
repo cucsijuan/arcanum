@@ -488,6 +488,12 @@ public sealed record PreconSpec(string Deck, int Price = 0)
     /// <summary>The product's name when it is more than one deck.</summary>
     public string? Name { get; init; }
 
+    /// <summary>Sealed boosters of <see cref="BoosterSet"/> packed with the deck (an intro pack holds its deck and a booster).</summary>
+    public int Boosters { get; init; }
+
+    /// <summary>The set code of <see cref="Boosters"/> (its play or draft booster).</summary>
+    public string? BoosterSet { get; init; }
+
     /// <summary>Every deck the product contains, <see cref="Deck"/> first.</summary>
     public IEnumerable<string> AllDecks => With.Prepend(Deck);
 }

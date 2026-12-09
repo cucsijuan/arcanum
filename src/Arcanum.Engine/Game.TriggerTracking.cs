@@ -66,6 +66,7 @@ public sealed partial class Game
         State.DamageLog.Add(new DamageRecord(State.TurnNumber, source.Id, DamageSourceVersion(source), target?.Id, target?.Version ?? 0, dealt.TargetPlayer, dealt.Amount)
         {
             SourceController = source.Zone is Zone.Battlefield or Zone.Stack || source.LastKnownInfo is null ? source.Controller : source.LastKnownInfo.Controller,
+            SourceWasCreature = source.Zone == Zone.Battlefield ? source.IsCreature : source.LastKnownInfo is { } lk && lk.Version == DamageSourceVersion(source) && lk.Types.HasFlag(Cards.CardType.Creature),
         });
     }
 

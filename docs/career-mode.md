@@ -54,6 +54,9 @@ day starts (real day, UTC reset)
 - **Cash ($)** is the only currency. No real money anywhere, nothing purchasable outside the game.
 - **Boosters** from the content module's sets that have a booster definition; sets without one (companion/commander sets)
   are sold as their preconstructed decks. The store has a *featured set* each week (from the config).
+- **Intro packs:** a store precon entry may give `"boosters": N` and `"boosterSet": "<code>"`. Such a deck is an intro pack: the deck
+  plus N sealed boosters of that set. On purchase the boosters join the player's sealed products, and the store's tooltip for the
+  deck names them.
 - **Gift decks:** the module's `giftDecks` are the stores' free decks (welcome decks). The store does not sell them. A
   prize with `giftDeck` gives one at random: one of the prize's set (the featured set; a draft's set) when that set has
   any, otherwise one of all of them. The pick comes from the career seed, the event and its start day, so a replayed

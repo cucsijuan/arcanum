@@ -968,13 +968,23 @@ public sealed partial class Game
                     await CastNowWithoutPayingAsync(player, id);
     }
 
-    /// <summary>Removes a spell from the stack to its owner's graveyard (exile if it was cast with flashback).</summary>
-    private async Task CounterSpellOnStackAsync(CardId spellCard)
+    /// <summary>
+    /// Removes a spell from the stack to its owner's graveyard (exile if it was cast with flashback). <paramref name="by"/> controls the
+    /// spell or ability that counters it.
+    /// </summary>
+    private async Task CounterSpellOnStackAsync(CardId spellCard, PlayerId by)
     {
         var item = State.Stack.OfType<SpellOnStack>().FirstOrDefault(sp => sp.Card == spellCard);
+        var spell = State.GetCard(spellCard);
+        // "If a creature spell you cast this turn was countered by a spell or ability an opponent controlled": a copy wasn't cast (rule 707.10).
+        if (item is not null && spell.IsCreature && !spell.IsCopy && !spell.Definition.IsToken && State.OpponentsOf(item.Controller).Contains(by))
+            State.GetPlayer(item.Controller).CreatureSpellCounteredByOpponentThisTurn = true;
         State.Stack.RemoveAll(s => s is SpellOnStack sp && sp.Card == spellCard);
         await MoveCardAsync(spellCard, item?.Flashback == true ? Zone.Exile : Zone.Graveyard);
-        Emit(new SpellCountered(spellCard));
+        Emit(new SpellCountered(spellCard, by));
+        foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == by))
+            foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.YourSpellOrAbilityCountersSpell))
+                AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(spellCard, spell.Version, by));
     }
 
     /// <summary>A card's colors: from its mana cost, or its definition (tokens).</summary>

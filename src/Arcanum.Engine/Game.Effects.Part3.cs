@@ -365,7 +365,7 @@ public sealed partial class Game
                     if (item is SpellOnStack spell && State.GetCard(spell.Card) is { Zone: Zone.Stack } spellCard && CanBeCountered(spellCard))
                     {
                         ctx.Results.Countered.Add((spell.Card, spellCard.Version));
-                        await CounterSpellOnStackAsync(spell.Card);
+                        await CounterSpellOnStackAsync(spell.Card, ctx.Controller);
                     }
                     else if (item is AbilityOnStack ability && AbilityCanBeCountered())
                     {
@@ -404,7 +404,7 @@ public sealed partial class Game
                     && onStack.Version == ctx.Trigger.SubjectVersion && CanBeCountered(onStack))
                 {
                     ctx.Results.Countered.Add((triggeredSpell, onStack.Version));
-                    await CounterSpellOnStackAsync(triggeredSpell);
+                    await CounterSpellOnStackAsync(triggeredSpell, ctx.Controller);
                 }
                 else if (c.What.Kind == SubjectKind.Target && ctx.TargetAt(c.What.Index)?.Card is { } spellCard && CanBeCountered(State.GetCard(spellCard)))
                 {
@@ -418,7 +418,7 @@ public sealed partial class Game
                     bool toYourBattlefield = c.BattlefieldInsteadIf is { } bif && countered.Zone == Zone.Stack && !countered.Definition.IsToken
                                              && Matches(bif with { Controller = ControllerFilter.Any }, countered, countered.Controller, ctx.Source, ctx.Controller);
                     if (toYourBattlefield) State.BattlefieldInsteadOfGraveyard[(spellCard, countered.Version)] = ctx.Controller;
-                    await CounterSpellOnStackAsync(spellCard);
+                    await CounterSpellOnStackAsync(spellCard, ctx.Controller);
                     State.BattlefieldInsteadOfGraveyard.Remove((spellCard, countered.Version));
                     if (exilePlayable && countered.Zone == Zone.Exile)
                         State.PlayableFromExile.Add(new PlayableFromExile(spellCard, countered.Version, ctx.Controller, int.MaxValue, WithoutPaying: true));

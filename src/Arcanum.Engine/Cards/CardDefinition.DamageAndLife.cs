@@ -76,6 +76,9 @@ public sealed partial record CardDefinition
     /// <summary>How the replacement is offered ("put a study counter on it instead").</summary>
     public string? DrawInsteadText { get; init; }
 
+    /// <summary>"As long as [condition], if you would draw a card, …": <see cref="DrawInstead"/> applies only while this holds.</summary>
+    public Abilities.Condition? DrawInsteadWhile { get; init; }
+
     /// <summary>"The first time you would draw a card each turn except the first card you draw during each of your draw steps, you draw four cards instead."</summary>
     public bool FirstDrawEachTurnFourInstead { get; init; }
 

@@ -549,6 +549,9 @@ public sealed class Card
     /// <summary>"Permanents you control gain hexproof from blue and from black until end of turn": the colors, and the turn.</summary>
     public (int Turn, IReadOnlyList<string> Colors) HexproofFromColorsThisTurn { get; set; } = (-1, Array.Empty<string>());
 
+    /// <summary>"It can't be the target of spells or abilities your opponents control this turn": the player whose opponents can't, and the turn.</summary>
+    public List<(Core.PlayerId Player, int Turn)> UntargetableByOpponentsOf { get; } = new();
+
     /// <summary>When it last came under its current controller's control (it entered, or its control changed): for echo (rule 702.30a).</summary>
     public long ControlStamp { get; set; }
 
@@ -1181,6 +1184,7 @@ public sealed class Card
         GrantedAbilities.Clear();
         Timestamp = 0;
         HexproofFromColorsThisTurn = (-1, Array.Empty<string>());
+        UntargetableByOpponentsOf.Clear();
         Impended = false;
         TypesOverride = null;
         GrantedTypes = 0;

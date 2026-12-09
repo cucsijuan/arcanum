@@ -506,10 +506,21 @@ public sealed partial class Game
                 }
                 break;
             case PreventDamageThisTurn { To: { } shielded } pdt:
+            {
+                int? next = pdt.Next is { } nextQty ? Math.Max(0, Eval(nextQty, ctx)) : null;
+                if (next == 0) break;
+                // "Prevent the next N damage that would be dealt to any target this turn": the target may be a player.
+                if (next is not null && shielded.Kind == SubjectKind.Target && ctx.TargetAt(shielded.Index) is { Player: { } shieldedPlayer })
+                {
+                    State.PreventionShields.Add(new PreventionShield(State.TurnNumber, pdt.CombatOnly)
+                        { ToPlayer = shieldedPlayer, Remaining = next, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp() });
+                    break;
+                }
                 foreach (var card in CardsFor(shielded, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
                     State.PreventionShields.Add(new PreventionShield(State.TurnNumber, pdt.CombatOnly)
-                        { ToObject = (card.Id, card.Version), CountersInstead = pdt.CountersInstead, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp() });
+                        { ToObject = (card.Id, card.Version), CountersInstead = pdt.CountersInstead, Remaining = next, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp() });
                 break;
+            }
             case AttacksSourceNextTurn asn:
                 AddAttackSourceRequirements(asn, ctx);
                 break;
@@ -535,6 +546,9 @@ public sealed partial class Game
                 break;
             case TripleDamageThisTurn:
                 State.DamageTripled.Add((ctx.Controller, State.TurnNumber));
+                break;
+            case DoubleDamageOfYourSourcesThisTurn:
+                State.DamageDoubled.Add((ctx.Controller, State.TurnNumber));
                 break;
             case CantLoseThisTurn:
                 State.GetPlayer(ctx.Controller).CantLoseLifeTurn = State.TurnNumber;
@@ -1299,6 +1313,10 @@ public sealed partial class Game
                 Shuffle(player);
                 break;
             }
+            case UntargetableByOpponentsThisTurn ubo:
+                foreach (var card in CardsFor(ubo.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
+                    card.UntargetableByOpponentsOf.Add((ctx.Controller, State.TurnNumber));
+                break;
             case BecomeChosenColorWithHexproof bc:
             {
                 if (ctx.Source.ChosenColor is not { } color) break;
@@ -1414,6 +1432,34 @@ public sealed partial class Game
                         library.Add(top);
                         Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(ctx.Controller).Name} puts the top card of {State.GetPlayer(owner).Name}'s library on the bottom"));
                     }
+                }
+                break;
+            case SkipNextTurn snt:
+                foreach (var player in PlayersFor(snt.Who, ctx).ToList()) State.GetPlayer(player).TurnsToSkip++;
+                break;
+            case SelfAndBlockedOnTopThenShuffle:
+            {
+                var moving = new List<Card>();
+                if (ctx.Source.Zone == Zone.Battlefield && IsSourceObject(ctx)) moving.Add(ctx.Source);
+                if (State.Combat is { } fight)
+                    moving.AddRange(fight.Attacks.Where(a => a.Blockers.Contains(ctx.Source.Id)).Select(a => State.GetCard(a.Attacker))
+                        .Where(c => c.Zone == Zone.Battlefield && c.IsCreature));
+                if (moving.Count == 0) break;
+                // They are put on top at the same time; then each of those players shuffles once.
+                var owners = moving.Select(c => c.Owner).Distinct().ToList();
+                BeginSimultaneous();
+                foreach (var card in moving) await MoveCardAsync(card.Id, Zone.Library);
+                EndSimultaneous();
+                foreach (var owner in State.ApnapOrder().Where(owners.Contains).ToList()) Shuffle(State.GetPlayer(owner));
+                break;
+            }
+            case TokenWithDestroyedStats tw:
+                foreach (var died in ctx.Results.DestroyedCards.Select(State.GetCard).ToList())
+                {
+                    // It died (destroyed into the graveyard), judged by its power and toughness as it last existed on the battlefield.
+                    if (died.LastKnownInfo is not { } lki || !lki.Types.HasFlag(CardType.Creature)) continue;
+                    var token = tw.Token with { Power = lki.Power, Toughness = lki.Toughness, PowerFrom = null, ToughnessFrom = null };
+                    ctx.Results.Created.AddRange((await CreateTokenEventAsync(ctx.Controller, token, 1, false, ctx.Source)).Originals);
                 }
                 break;
             case CopiesOfDestroyedHalved ch:

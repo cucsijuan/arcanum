@@ -112,6 +112,7 @@ to them as `"target"` (first), `"target2"`, `"target3"`, ...
 A target can also be an object: `{ "kind": "permanent", "controller": "opponent", "filter": { "types": ["artifact", "enchantment"] }, "optional": true }`.
 `filter` adds requirements (see Filters); `optional` makes it "up to one" (the player may choose none).
 With `"onlyIfGiftNotPromised": true` the target is used only when no gift was promised (`"onlyIfGiftPromised"` is the reverse).
+With `"onlyIfKicked": true` the spell has the target only when it was kicked (rule 601.2c).
 With `"chosenByOpponent": true` on a target object, an opponent you choose picks that target after your targets are chosen.
 A triggered ability with `"targetsChosenByTriggeredPlayer": true` has the triggered player choose its targets. A target object can add
 `"opponentOfTriggeredPlayer": true` (the player is an opponent of the triggered player) or `"moreCardsInHandThanTriggeredPlayer": true`
@@ -219,6 +220,10 @@ that many (no limit when 0). A creature with every creature type makes the count
 | `permanentBecomesTargetOfAny` | A permanent matching `filter` (default: a creature you control) becomes the target of a spell or ability, whoever controls it. `"other": true` leaves out the source |
 | `cardsPutIntoLibrary` | One or more cards are put into a library from anywhere. One action triggers it once, however many cards it moves |
 | `opponentMills` | An opponent mills one or more cards. Once per mill |
+| `opponentShufflesLibrary` | An opponent shuffles their library (the triggered player is that opponent) |
+| `yourSpellOrAbilityCountersSpell` | A spell or ability you control counters a spell |
+| `yourSourceDealsDamageToOpponent` | A source you control deals damage to an opponent. It triggers once for each source and each opponent: the triggered object is that source and the triggered player is that opponent |
+| `creatureCombatDamageToCreature` | A creature matching `filter` deals combat damage to a creature. The filter applies to the creature dealing the damage |
 
 `"nth": 2` limits a trigger to the Nth such event of the turn ("your second card each turn").
 
@@ -241,6 +246,7 @@ tokens.
 
 Filter fields for copies, lands and level up: `"createdWithThis": true` matches tokens that this permanent created. `"played": true` (or `false`) matches lands that entered by being
 played as a land play, not put onto the battlefield. `"withLevelUp": true` matches a permanent with a level up ability.
+`"sharesNameWithYourGraveyard": true` matches a card with the same name as a card in the graveyard of the filter's controller (not the object itself).
 
 ## Conditions
 
@@ -263,6 +269,14 @@ played as a land play, not put onto the battlefield. `"withLevelUp": true` match
 | `"sourceWasNonlandCreature"` | The source was a nonland creature as it last existed (its last known information) |
 | `"firstTappedThisTurn"` | The source became tapped this turn for the first time that turn (the tap count of this turn is one) |
 | `"triggeredExploitedBySource"` | The creature the trigger is about was sacrificed to this source's exploit (rule 702.110), e.g. an `"if"` on a `creatureExploits` trigger |
+| `{ "opponentHadEnter": ["creature"], "count": 2 }` | An opponent had at least `count` (default 1) permanents of the listed card types enter the battlefield under their control this turn |
+| `"opponentGainedLifeThisTurn"` | An opponent gained life this turn |
+| `{ "opponentDrew": 3 }` | An opponent drew at least that many cards this turn |
+| `{ "opponentCardsToGraveyard": 3 }` | At least that many cards were put into an opponent's graveyard from anywhere this turn |
+| `{ "creaturesDealtDamageToYou": 2 }` | At least that many different creatures (each as it was when it dealt the damage) dealt damage to you this turn |
+| `"noncreaturePermanentDestroyedByOpponentThisTurn"` | A noncreature permanent you control was destroyed this turn by a spell or ability an opponent controlled |
+| `"creatureSpellCounteredByOpponentThisTurn"` | A creature spell you cast this turn was countered by a spell or ability an opponent controlled |
+| `{ "creaturesAttacking": 3 }` | At least that many creatures are attacking, whoever controls them |
 
 ## Costs
 
@@ -757,6 +771,8 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   `"fromOpponents": true` (only damage from sources an opponent of the effect's controller controls); `"whenCreatureDamagePrevented":
   [effects]` with `"whenPreventedText"` ("whenever damage from a creature is prevented this way, …": a delayed triggered ability for
   the rest of the turn about the creature that would have dealt the damage, subject `"triggered"`; the text is its rules text).
+  `"next": N` (a quantity, with `"to"`; the target may be a player): prevent the next N damage that would be dealt to that object or
+  player this turn. The shield is used up after N damage is prevented.
   Static: `"preventDamage": "all" | "noncombat"` (to the affected permanents, e.g.
   `"affects": "equipped"`). Replacements: `PreventOneDamageFromOpponentsSources` ("if a source an opponent controls would deal damage to
   you, prevent 1 of that damage", per source and event), `PreventDamageRemoveCounters` ("prevent that damage and remove that many +1/+1
@@ -1969,7 +1985,8 @@ Numbers in effects can also be these strings:
 Each is one flag or one value, in the effect list. Where each one runs is in docs/engine-map.md.
 - `castFromGraveyardFree`: filter. The controller may cast one matching spell card from their graveyard without paying its mana
   cost, as the effect resolves. `"maxManaValue"` (quantity) and `"exileAfter": true` ("if it would be put into your graveyard,
-  exile it instead") are optional.
+  exile it instead") are optional. `"anyNumber": true` lets the controller cast any number of matching cards this way, one at a time,
+  until they stop.
 - `exilesCreatureAndGraveyard`: subject. Each such player exiles a creature they control, then exiles their graveyard. The
   player chooses the creature.
 - `exileRandomFromGraveyardPlayable`: flag. Exile a random card from your graveyard; you may play it this turn.
@@ -1996,6 +2013,19 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
   turn without paying its mana cost.
 - `opponentShufflesOneCastRestFree`: flag. An opponent chooses one of the cards found and exiled; it is shuffled into your library.
   You may cast the other cards without paying their mana costs, one at a time, in any order.
+
+- `blocksThisCombatIfAble`: the subject that must block. `"attacker"` (a subject, default `"self"`) is the creature it must block. With
+  `"thisTurn": true` the requirement holds in every combat this turn, not only the next one.
+- `untargetableByOpponents`: subject. Each such object can't be the target of spells or abilities the effect's controller's opponents
+  control this turn.
+- `doubleDamageOfYourSources`: flag. This turn, if any source you control would deal damage to a permanent or player, it deals double
+  that damage instead.
+- `tokenWithDestroyedStats`: a token spec (as in `tokens`). After a `destroy` in the same effect list, for each creature destroyed this
+  way that died (an indestructible one doesn't), a token with its last power and toughness is created.
+- `selfAndBlockedOnTopThenShuffle`: flag. Put this creature and each creature it's blocking on top of their owners' libraries, then
+  those players shuffle.
+- `skipNextTurn`: subject. Each such player skips their next turn. Each use adds one more turn to skip.
+- Counter kind `eon` exists (for example, an extra turn paid with an eon counter).
 
 ### Card-wide flags
 - `"canAttackPlayersWhoAttackedYou": true`: the creature can attack players who attacked you during their last turn as though it
@@ -2044,6 +2074,9 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
   to trigger.
 - `"allExiledInsteadOfGraveyard": true`: while this is on the battlefield, a card or token that would be put into a graveyard from
   anywhere is exiled instead.
+- `"libraryBottomInsteadOfDying": true`: if this creature would die, it goes to the bottom of its owner's library instead.
+- `"opponentsCantCastChosenColor": true` (with `"chooseOnEnter": "color"`): your opponents can't cast spells of the color chosen as this
+  permanent entered. You can still cast them.
 
 ## Sacrifice deck vocabulary
 
@@ -3619,6 +3652,7 @@ Keys that the earlier sections don't list. The engine side of each is in [engine
   instead. The effect lasts only for the turn it was made in.
 - `"anyPlayer": true` inside `"drawInstead"`: the replacement applies to every player's draws, not only the controller's. The drawing
   player is "you" for its effects, and that player makes the choice when `"optional"` is set.
+- `"while": condition` inside `"drawInstead"`: the replacement applies only while the condition holds. Otherwise the draw is not replaced.
 
 ### Triggers, choices and search
 - Trigger `becomesMonstrous`: the trigger amount is X of the monstrosity, read as `"triggerAmount"`.

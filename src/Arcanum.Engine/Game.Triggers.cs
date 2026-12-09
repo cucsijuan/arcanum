@@ -83,7 +83,14 @@ public sealed partial class Game
                 if (Matches(ability.Filter ?? ObjectFilter.Anything, State.GetCard(hurtId), State.GetCard(hurtId).Controller, damager, damager.Controller, lastKnown: true))
                     AddPending(damager.Id, ability, damager.Controller, About(State.GetCard(hurtId), State.GetCard(hurtId).Controller, damageToCreature.Amount));
         if (e is DamageDealt { TargetPlayer: { } batchVictim } toAPlayer && State.GetCard(toAPlayer.Source) is { } batchDealer)
+        {
             _damageToPlayersBatch.Add((batchDealer.Id, batchDealer.Version, SourceController(batchDealer), batchVictim));
+            // "Whenever a source you control deals damage to an opponent" (once for each source and each opponent it damages).
+            var dealerController = SourceController(batchDealer);
+            if (State.OpponentsOf(dealerController).Contains(batchVictim))
+                foreach (var card in State.PermanentsControlledBy(dealerController).ToList())
+                    Queue(card.Id, TriggerEvent.YourSourceDealsDamageToOpponent, dealerController, new TriggerInfo(batchDealer.Id, batchDealer.Version, batchVictim, toAPlayer.Amount));
+        }
         // "Whenever this creature deals damage to a player" (combat or noncombat damage; the triggered player is that player).
         if (e is DamageDealt { TargetPlayer: { } anyVictim } toAnyPlayer && State.GetCard(toAnyPlayer.Source) is { } playerDealer)
             Queue(playerDealer.Id, TriggerEvent.DealsDamageToPlayer, SourceController(playerDealer), new TriggerInfo(playerDealer.Id, playerDealer.Version, anyVictim, toAnyPlayer.Amount));
@@ -738,7 +745,11 @@ public sealed partial class Game
                 var damaged = State.GetCard(dealtTo);
                 // "Whenever this creature deals combat damage to a creature": that creature is "triggered".
                 if (damaged.IsCreature)
+                {
                     Queue(cd2.Source, TriggerEvent.DealsCombatDamageToCreature, source.Controller, new TriggerInfo(damaged.Id, damaged.Version, damaged.Controller, cd2.Amount));
+                    // "Whenever a creature you control deals combat damage to a creature" (that creature is "triggered").
+                    QueueObservers(TriggerEvent.CreatureDealsCombatDamageToCreature, source, source.Controller, new TriggerInfo(source.Id, source.Version, source.Controller, cd2.Amount));
+                }
                 if (damaged.Is(CardType.Planeswalker))
                 {
                     Queue(cd2.Source, TriggerEvent.DealsCombatDamageToPlayerOrPlaneswalker, source.Controller, About(source, damaged.Controller, cd2.Amount));

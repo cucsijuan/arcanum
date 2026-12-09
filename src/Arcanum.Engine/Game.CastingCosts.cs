@@ -845,6 +845,9 @@ public sealed partial class Game
         // "Can't cast spells from anywhere other than their hands."
         || card.Zone != Zone.Hand && State.CastOnlyFromHand.Any(r => r.Restricted == caster)
         || card.Zone != Zone.Hand && State.OpponentsOf(caster).Any(o => State.PermanentsControlledBy(o).Any(c => c.HasTextAbilities && c.Definition.OpponentsCastOnlyFromHand))
+        // "Your opponents can't cast spells of the chosen color."
+        || State.OpponentsOf(caster).Any(o => State.PermanentsControlledBy(o).Any(c => c.HasTextAbilities && c.Definition.OpponentsCantCastChosenColor
+                                                                                       && c.ChosenColor is { } banned && ColorsOf(card).Contains(banned)))
         // "Players can't play cards from their hand" (until a player's next turn).
         || card.Zone == Zone.Hand && State.NoPlaysFromHandUntil.Count > 0
         // "You can't cast permanent spells."

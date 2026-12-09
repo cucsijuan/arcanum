@@ -46,6 +46,8 @@ public sealed partial class Game
         BattlefieldInsteadOfGraveyard,
         /// <summary>"If a spell or ability an opponent controls causes you to discard a card, you may reveal that card and put it on top of your library instead" (<see cref="ZoneReplacement.By"/>).</summary>
         TopOfLibraryInsteadOfDiscard,
+        /// <summary>The creature's own "if this creature would die, put it on the bottom of its owner's library instead".</summary>
+        LibraryBottomInsteadOfDying,
     }
 
     /// <summary>One replacement effect that would modify where a card goes (rule 614.1a).</summary>
@@ -89,6 +91,8 @@ public sealed partial class Game
                 list.Add(new(ZoneReplacementKind.ExileIfDies));
             if (from == Zone.Battlefield && card.IsCreature && (card.Replaces & Cards.Replacements.ExileInsteadOfDying) != 0)
                 list.Add(new(ZoneReplacementKind.ExileInsteadOfDying));
+            if (from == Zone.Battlefield && card.IsCreature && card.HasTextAbilities && card.Definition.LibraryBottomInsteadOfDying)
+                list.Add(new(ZoneReplacementKind.LibraryBottomInsteadOfDying));
             if (from == Zone.Battlefield && card.CounterCount(Abilities.CounterKind.Finality) > 0) list.Add(new(ZoneReplacementKind.Finality));
             if ((card.Replaces & Cards.Replacements.ShuffleIntoLibraryInsteadOfGraveyard) != 0) list.Add(new(ZoneReplacementKind.ShuffleIntoLibrary));
             if (discarded && from == Zone.Hand && card.Definition.Madness is not null && card.HasTextAbilities) list.Add(new(ZoneReplacementKind.Madness));
@@ -140,7 +144,8 @@ public sealed partial class Game
 
     private static Zone Destination(ZoneReplacement replacement) => replacement.Kind switch
     {
-        ZoneReplacementKind.ShuffleIntoLibrary or ZoneReplacementKind.BottomInsteadOfGraveyard or ZoneReplacementKind.TopOfLibraryInsteadOfDiscard => Zone.Library,
+        ZoneReplacementKind.ShuffleIntoLibrary or ZoneReplacementKind.BottomInsteadOfGraveyard or ZoneReplacementKind.TopOfLibraryInsteadOfDiscard
+            or ZoneReplacementKind.LibraryBottomInsteadOfDying => Zone.Library,
         ZoneReplacementKind.CommandZone => Zone.Command,
         ZoneReplacementKind.OntoBattlefieldInsteadOfDiscard or ZoneReplacementKind.BattlefieldInsteadOfGraveyard => Zone.Battlefield,
         _ => Zone.Exile,
@@ -161,6 +166,7 @@ public sealed partial class Game
         ZoneReplacementKind.OntoBattlefieldInsteadOfDiscard => $"Put it onto the battlefield ({card.Name}: an opponent made you discard it)",
         ZoneReplacementKind.ExileUncastEntering => "Exile it (it would enter the battlefield without being cast)",
         ZoneReplacementKind.ExileInsteadOfDying => $"Exile it ({card.Name} would die)",
+        ZoneReplacementKind.LibraryBottomInsteadOfDying => $"Put it on the bottom of its owner's library ({card.Name} would die)",
         ZoneReplacementKind.Finality => $"Exile it ({card.Name} has a finality counter)",
         ZoneReplacementKind.ExiledInsteadOfOpponentsGraveyard => $"Exile it ({replacement.By!.Name}, {State.GetPlayer(replacement.By.Controller).Name})",
         ZoneReplacementKind.Madness => $"Exile it (madness: {card.Name} may then be cast for {card.Definition.Madness})",
@@ -638,6 +644,7 @@ public sealed partial class Game
         {
             if (applied.Kind == ZoneReplacementKind.ExileInsteadOfGraveyard) State.ExileInsteadOfGraveyard.Remove((id, card.Version));
             if (applied.Kind == ZoneReplacementKind.BattlefieldInsteadOfGraveyard && State.BattlefieldInsteadOfGraveyard.Remove((id, card.Version), out var taker)) controller = taker;
+            if (applied.Kind == ZoneReplacementKind.LibraryBottomInsteadOfDying) toBottom = true;
             if (applied.Kind == ZoneReplacementKind.BottomInsteadOfGraveyard)
             {
                 State.BottomInsteadOfGraveyard.Remove((id, card.Version));
@@ -1036,7 +1043,8 @@ public sealed partial class Game
         {
             foreach (var c in State.Battlefield.Select(State.GetCard).Where(c => (c.Controller == playerId || c.HasTextAbilities && c.Definition.DrawInsteadAnyPlayer)
                          && !applied.Contains(c.Id) && c.HasTextAbilities && c.Definition.DrawInstead is not null
-                         && (!c.Definition.DrawInsteadEmptyLibraryOnly || player.Library.Count == 0)).ToList())
+                         && (!c.Definition.DrawInsteadEmptyLibraryOnly || player.Library.Count == 0)
+                         && (c.Definition.DrawInsteadWhile is not { } drawInsteadWhile || Holds(drawInsteadWhile, c.Controller, c))).ToList())
             {
                 others[options.Count] = (c, c.Definition.DrawInstead!, Array.Empty<ChosenTarget>(), c.Definition.DrawInsteadOptional, null);
                 options.Add((c, $"{c.Name}: {c.Definition.DrawInsteadText ?? "instead of drawing"}"));
@@ -1140,6 +1148,9 @@ public sealed partial class Game
         foreach (var id in player.Library) State.GetCard(id).KnownTo.Clear();
         RecomputeContinuousEffects(); // "as long as the top card of your library is …"
         Emit(new LibraryShuffled(player.Id));
+        foreach (var (observer, abilities) in Observers().Where(o => State.OpponentsOf(o.Card.Controller).Contains(player.Id)))
+            foreach (var ability in abilities.Where(a => a.Trigger == Abilities.TriggerEvent.OpponentShufflesLibrary))
+                AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(Player: player.Id));
     }
 
     /// <summary><paramref name="who"/> looks at these cards: they know them where they are, and as they move from there.</summary>

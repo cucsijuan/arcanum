@@ -895,7 +895,15 @@ public static partial class CareerRules
         int price = world.PreconPrice(precon);
         Pay(state, price);
         foreach (var card in cards) state.AddCard(CardKey.Of(card), 1);
-        state.Note(buy.Utc, precon.With.Count > 0 ? $"Bought {precon.Name ?? "a set of preconstructed decks"} ({cards.Count} cards)." : $"Bought a preconstructed deck ({cards.Count} cards).");
+        // "Intro pack": the deck and the boosters packed with it.
+        string withBoosters = "";
+        if (precon.Boosters > 0 && precon.BoosterSet is { } boosterSet)
+        {
+            var key = SealedKey(boosterSet, null);
+            state.AddSealed(key, precon.Boosters);
+            withBoosters = $" and {precon.Boosters} {world.BoosterName(key)}{(precon.Boosters == 1 ? "" : "s")}";
+        }
+        state.Note(buy.Utc, precon.With.Count > 0 ? $"Bought {precon.Name ?? "a set of preconstructed decks"} ({cards.Count} cards{withBoosters})." : $"Bought a preconstructed deck ({cards.Count} cards{withBoosters}).");
         return new CareerResult(cards, -price);
     }
 

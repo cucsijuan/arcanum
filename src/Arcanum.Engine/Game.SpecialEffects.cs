@@ -16,17 +16,22 @@ public sealed partial class Game
     {
         var who = ctx.Controller;
         int max = Eval(cfg.MaxManaValue, ctx);
-        var options = State.GetPlayer(who).Graveyard.Select(State.GetCard)
-            .Where(c => !c.Is(CardType.Land) && ManaValueOf(c) <= max && Matches(cfg.Filter with { Controller = ControllerFilter.Any }, c, who, ctx.Source, who)
-                        && HasLegalTargets(CastingTargets(c.Definition), who, c.Id)).ToList();
-        if (options.Count == 0) return;
-        var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
-            $"{ctx.Source.Name}: you may cast one of these from your graveyard without paying its mana cost", ctx.Source.Id,
-            options.Select(c => ViewBuilder.Card(State, c.Id, who)).ToList(), 0, 1, CardChoicePurpose.Keep));
-        if (pick.Count != 1 || options.All(c => c.Id != pick[0])) return;
-        // "If that spell would be put into your graveyard, exile it instead" (not when it would go anywhere else).
-        if (await CastNowWithoutPayingAsync(State.GetPlayer(who), pick[0]) && cfg.ExileAfter)
-            State.ExileInsteadOfGraveyard.Add((pick[0], State.GetCard(pick[0]).Version));
+        // "Cast any number of …": one at a time, each choice made after the previous spell is on the stack.
+        while (true)
+        {
+            var options = State.GetPlayer(who).Graveyard.Select(State.GetCard)
+                .Where(c => !c.Is(CardType.Land) && ManaValueOf(c) <= max && Matches(cfg.Filter with { Controller = ControllerFilter.Any }, c, who, ctx.Source, who)
+                            && HasLegalTargets(CastingTargets(c.Definition), who, c.Id)).ToList();
+            if (options.Count == 0) return;
+            var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
+                $"{ctx.Source.Name}: you may cast {(cfg.AnyNumber ? "any number" : "one")} of these from your graveyard without paying its mana cost", ctx.Source.Id,
+                options.Select(c => ViewBuilder.Card(State, c.Id, who)).ToList(), 0, 1, CardChoicePurpose.Keep));
+            if (pick.Count != 1 || options.All(c => c.Id != pick[0])) return;
+            // "If that spell would be put into your graveyard, exile it instead" (not when it would go anywhere else).
+            if (await CastNowWithoutPayingAsync(State.GetPlayer(who), pick[0]) && cfg.ExileAfter)
+                State.ExileInsteadOfGraveyard.Add((pick[0], State.GetCard(pick[0]).Version));
+            if (!cfg.AnyNumber) return;
+        }
     }
 
     /// <summary>Each such player chooses a creature they control and exiles it, then exiles their graveyard.</summary>
