@@ -40,13 +40,13 @@ public class MeshRadioTests
         await using var home = await mesh.Connect(Home, ("Field", "FLD", Field));
         using var sender = new MeshMessenger(field);
         using var bridge = new MeshMessenger(home);
-        bridge.RequestReceived += (from, id, body) => _ = bridge.ReplyAsync(from, id, MeshMessageKind.Reply, body.Reverse().ToArray());
+        bridge.RequestReceived += (from, id, body) => _ = bridge.ReplyAsync(from, id, MeshMessageKind.Reply, Enumerable.Reverse(body).ToArray());
 
         var body = Enumerable.Range(0, 1000).Select(i => (byte)(i * 7)).ToArray();
         var progress = new List<(int, int)>();
         var (kind, reply) = await sender.RequestAsync(Home, body, TimeSpan.FromSeconds(10), new SyncProgress(progress));
         Assert.Equal(MeshMessageKind.Reply, kind);
-        Assert.Equal(body.Reverse(), reply);
+        Assert.Equal(Enumerable.Reverse(body), reply);
         int parts = (1000 + MeshMessenger.PartSize - 1) / MeshMessenger.PartSize;
         Assert.Equal(parts, mesh.Sent.Count(p => p.From == Field));
         Assert.All(mesh.Sent, p => Assert.True(p.Payload.Length <= MeshProto.MaxPayload));
