@@ -5,7 +5,7 @@ using Godot;
 
 namespace Arcanum.UI.Menu;
 
-/// <summary>Sandbox, card data maintenance and about/license information.</summary>
+/// <summary>Sandbox, card data maintenance, the mesh radio and about/license information.</summary>
 public partial class Extras : Control
 {
     public override void _Ready()
@@ -14,9 +14,13 @@ public partial class Extras : Control
         MenuKit.AddBackdrop(this);
         MenuKit.AddHeader(this, "Extras");
 
-        var root = new VBoxContainer { AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 140, OffsetTop = 110, OffsetRight = -140, OffsetBottom = -40 };
+        // The cards scroll, to the button the controller's focus moves to.
+        var scroll = new ScrollContainer { AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 140, OffsetTop = 110, OffsetRight = -140, OffsetBottom = -40,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
+        AddChild(scroll);
+        var root = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         root.AddThemeConstantOverride("separation", 20);
-        AddChild(root);
+        scroll.AddChild(root);
 
         var data = new VBoxContainer();
         data.AddThemeConstantOverride("separation", 10);
@@ -60,6 +64,8 @@ public partial class Extras : Control
         sandbox.AddChild(start);
         root.AddChild(MenuKit.Card(sandbox));
 
+        root.AddChild(MeshRadioCard());
+
         var about = new VBoxContainer();
         about.AddThemeConstantOverride("separation", 10);
         about.AddChild(MenuKit.SectionTitle("About"));
@@ -76,6 +82,11 @@ public partial class Extras : Control
         source.Pressed += () => OS.ShellOpen(App.SourceUrl);
         about.AddChild(source);
         root.AddChild(MenuKit.Card(about));
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationPredelete) _meshWork?.Cancel();
     }
 
     private void ChooseModuleZip()

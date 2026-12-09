@@ -271,7 +271,6 @@ public partial class SettingsScreen : Control
             i => { S.DecisionSeconds = limits[i].Item1; Settings.Save(); }),
             "For games you host: how long each player has for a decision before the computer makes it for them (they keep playing afterwards). " +
             "Passing priority with your stops never counts. Players who disconnect have their own wait."));
-        AddMeshRadio(box);
         return box;
     }
 
@@ -324,7 +323,6 @@ public partial class SettingsScreen : Control
         if (what == NotificationPredelete)
         {
             _discordSignIn?.Cancel();
-            _meshWork?.Cancel();
         }
     }
 

@@ -804,9 +804,9 @@ is a short text, sent as an error message; 504, the service didn't answer within
 Requests and answers are signed by the device and the service, so the bridge holds no secret. The device's side does
 not change: it sends to the home radio's node as before.
 
-**Device.** Settings > Gameplay > "Mesh radio (experimental)" has the switch "Check the career by radio", the radio's
+**Device.** Extras > "Mesh radio (experimental)" has the switch "Use the radio", the radio's
 address (a computer: its network address or serial device; a console: its USB port, or Bluetooth (being tested;
-the radio must be set to pair without a PIN)), the bridge node, the state of the relay key, and "Check now" with its
+the radio must be set to pair without a PIN)), the bridge node, the state of the relay key, and "Send unchecked actions" with its
 progress. "Look for nodes" opens a window of the nodes the radio has heard, the last heard first. Each row has a
 round chip with the node's short name, its long name, and its id and time heard. Picking one saves it, and the row
 then shows the chip and the long name. The check sends only the actions the service hasn't checked yet. A
@@ -815,8 +815,8 @@ player is asked to check online. The device waits up to 15 minutes for the answe
 from the last part of the answer that came. The device shows each part of the answer as it arrives ("Receiving the answer
 over the radio: part X of Y"). When the check changes the career, the new seal goes to the cloud once the internet is back.
 
-**Latest career.** The same radio path brings the career as another device left it in the cloud ("Latest career" in the
-same settings section, button "Bring"). Only what the device lacks is sent (`CareerPull`, `CareerPullRequest`,
+**Bring the latest career.** The same radio path brings the career as another device left it in the cloud (button
+"Bring the latest career" in the same Extras card, its answer on the same status line). Only what the device lacks is sent (`CareerPull`, `CareerPullRequest`,
 `CareerPullResponse`; code in `src/Arcanum.Data/Career/CareerPull.cs` and `scripts/Client/CareerService.Pull.cs`).
 
 - The request has the journal's length, its marks, and the hash of each other file in the career folder. A mark is a

@@ -111,8 +111,8 @@ public static partial class SettingsKit
         return row;
     }
 
-    /// <summary>An On/Off switch: the chosen half is highlighted.</summary>
-    public static Control OnOff(bool on, Action<bool> changed)
+    /// <summary>An On/Off switch (or two other words for its halves): the chosen half is highlighted.</summary>
+    public static Control OnOff(bool on, Action<bool> changed, string onText = "On", string offText = "Off")
     {
         var row = new HBoxContainer { CustomMinimumSize = new Vector2(ControlWidth, 0) };
         row.AddThemeConstantOverride("separation", 0);
@@ -136,7 +136,7 @@ public static partial class SettingsKit
         for (int i = 0; i < 2; i++)
         {
             bool value = i == 0;
-            var half = halves[i] = new Button { Text = value ? "On" : "Off", FocusMode = Control.FocusModeEnum.None, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 32) };
+            var half = halves[i] = new Button { Text = value ? onText : offText, FocusMode = Control.FocusModeEnum.None, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 32) };
             half.AddThemeFontSizeOverride("font_size", 16);
             half.Pressed += () =>
             {

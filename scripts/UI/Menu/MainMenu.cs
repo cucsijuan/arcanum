@@ -47,6 +47,11 @@ public partial class MainMenu : Control
             _opened = true;
             Callable.From(() => App.Instance.GoTo(App.SettingsScene)).CallDeferred();
         }
+        else if (OS.GetEnvironment("ARCANUM_OPEN") == "extras" && !_opened)
+        {
+            _opened = true;
+            Callable.From(() => App.Instance.GoTo(App.ExtrasScene)).CallDeferred();
+        }
         else if (OS.GetEnvironment("ARCANUM_OPEN") == "career" && !_opened)
         {
             _opened = true;
@@ -254,7 +259,7 @@ public partial class MainMenu : Control
                 () => App.Instance.GoTo(App.OnlineScene)),
             ("Decks", "Build, import and export decks", () => App.Instance.GoTo(App.DeckBuilderScene)),
             ("Settings", "Gameplay, appearance, audio and video", () => App.Instance.GoTo(App.SettingsScene)),
-            ("Extras", "Sandbox, card data and about", () => App.Instance.GoTo(App.ExtrasScene)),
+            ("Extras", "Sandbox, card data, mesh radio and about", () => App.Instance.GoTo(App.ExtrasScene)),
         };
         if (!OS.HasFeature("mobile")) items.Add(("Quit", "Close the game", App.Instance.QuitGame));
         return items;

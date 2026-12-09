@@ -6,117 +6,142 @@ using Godot;
 
 namespace Arcanum.UI.Menu;
 
-/// <summary>Settings: the career checked over a mesh radio (experimental, see <see cref="MeshRelay"/>).</summary>
-public partial class SettingsScreen
+/// <summary>Extras: the career checked and brought over a mesh radio (experimental, see <see cref="MeshRelay"/>).</summary>
+public partial class Extras
 {
-    private const string MeshHelp = "Experimental. Where there is no internet, your career's new actions can still be checked by the career " +
-        "service: they go over a mesh radio plugged into this device to a bridge node at home that has the internet, and the answer " +
-        "comes back the same way. A check takes a few packets; on European frequencies the radio may wait a while between them.";
+    private const string MeshHelp = "Experimental. Where there is no internet, your career can still reach the career service: it " +
+        "goes over a mesh radio plugged into this device to a bridge node at home that has the internet, and the answer comes back " +
+        "the same way. It takes a few packets; on European frequencies the radio may wait a while between them.";
+
+    private static SettingsData S => Settings.Current;
 
     private CancellationTokenSource? _meshWork;
+    private Label? _meshState;
 
-    private void AddMeshRadio(VBoxContainer box)
+    /// <summary>The mesh radio's card: the switch, where the radio is, the bridge node, the relay key and what to send.</summary>
+    private Control MeshRadioCard()
     {
-        box.AddChild(SettingsKit.Section("Mesh radio (experimental)"));
-        box.AddChild(Switch("Check the career by radio", S.MeshRadio, on =>
-            {
-                S.MeshRadio = on;
-                if (on && !MeshRelay.HasKey) _ = GetRelayKey();
-            },
-            MeshHelp + " Turning it on while online gets this device a relay key from the career service, which it needs to sign the checks."));
+        var box = new VBoxContainer();
+        box.AddThemeConstantOverride("separation", 12);
+        box.AddChild(MenuKit.SectionTitle("Mesh radio (experimental)"));
+        box.AddChild(MenuKit.Hint(MeshHelp));
+
+        box.AddChild(Line("Use the radio", SettingsKit.OnOff(S.MeshRadio, on =>
+        {
+            S.MeshRadio = on;
+            Settings.Save();
+            if (on && !MeshRelay.HasKey) _ = GetRelayKey();
+        })));
 
         if (MeshRelay.UsesConsoleUsb)
         {
-            var links = new[] { ("usb", "USB cable"), ("bluetooth", "Bluetooth (testing)") };
-            box.AddChild(Row("Radio", SettingsKit.Choice(links.Select(l => l.Item2).ToList(), Math.Max(0, Array.FindIndex(links, l => l.Item1 == S.MeshRadioLink)),
-                    i => { S.MeshRadioLink = links[i].Item1; Settings.Save(); }),
-                "USB cable: plug the radio into a USB port of the dock, or into the console's USB-C port with an OTG adapter; radios with a " +
-                "native USB port or a CP210x or CH340 USB serial chip work. Bluetooth (still being tested): the console finds the radio " +
-                "nearby by its service; set the radio's Bluetooth to pair without a PIN, since the console can't pair with one."));
+            // Two halves the controller reaches, as the switch above.
+            box.AddChild(Line("Radio", SettingsKit.OnOff(S.MeshRadioLink != "bluetooth", usb =>
+            {
+                S.MeshRadioLink = usb ? "usb" : "bluetooth";
+                Settings.Save();
+            }, "USB cable", "Bluetooth (testing)")));
+            box.AddChild(MenuKit.Hint("USB cable: plug the radio into a USB port of the dock, or into the console's USB-C port with an OTG " +
+                "adapter; radios with a native USB port or a CP210x or CH340 USB serial chip work. Bluetooth (still being tested): set the " +
+                "radio's Bluetooth to pair without a PIN, since the console can't pair with one."));
         }
         else
         {
             var address = MenuKit.TextField(S.MeshRadioAddress, "/dev/ttyACM0, COM3 or 192.168.1.50");
+            address.CustomMinimumSize = new Vector2(SettingsKit.ControlWidth, 0);
             address.TextChanged += text =>
             {
                 S.MeshRadioAddress = text.Trim();
                 Settings.Save();
             };
-            box.AddChild(Row("Radio", address, "Where the radio is: its serial device when it is plugged into this computer (/dev/ttyACM0 or " +
-                "/dev/ttyUSB0, COM3 on Windows), or its network address when it is on Wi-Fi (port 4403 unless another is given)."));
+            box.AddChild(Line("Radio", address));
+            box.AddChild(MenuKit.Hint("Its serial device when it is plugged into this computer (/dev/ttyACM0 or /dev/ttyUSB0, COM3 on " +
+                "Windows), or its network address when it is on Wi-Fi (port 4403 unless another is given)."));
         }
 
-        box.AddChild(Row("Bridge node", BridgeNode(), "The node at home that passes checks on to the career service (it runs the " +
-            "game's mesh bridge). Look for nodes with the radio plugged in, then pick it from the nodes the radio has heard."));
+        box.AddChild(Line("Bridge node", BridgeNode()));
 
         var keyState = BoardStyle.MakeLabel("", 16);
-        keyState.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         keyState.VerticalAlignment = VerticalAlignment.Center;
-        var keyButton = BoardStyle.MakeButton("Get it", 15, compact: true);
+        keyState.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var keyButton = MeshButton("Get it");
         _keyState = keyState;
         _keyButton = keyButton;
         keyButton.Pressed += () => _ = GetRelayKey();
-        box.AddChild(Row("Relay key", Pair(keyState, keyButton), "The key this device signs its checks with, so the career service knows they " +
-            "are yours. It comes from the career service while this device is online and signed in with Discord, and is dropped when you sign out."));
+        var key = new HBoxContainer { CustomMinimumSize = new Vector2(SettingsKit.ControlWidth, 0) };
+        key.AddThemeConstantOverride("separation", 12);
+        key.AddChild(keyState);
+        key.AddChild(keyButton);
+        box.AddChild(Line("Relay key", key));
         ShowKey(null);
 
-        var sendState = BoardStyle.MakeLabel("", 15);
-        sendState.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        sendState.VerticalAlignment = VerticalAlignment.Center;
-        sendState.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        var send = BoardStyle.MakeButton("Send", 15, compact: true);
-        send.Pressed += async () =>
+        // What to do over the radio; how it goes shows under the buttons, as long as it needs to be.
+        var send = MeshButton("Send unchecked actions");
+        var pull = MeshButton("Bring the latest career");
+        var state = BoardStyle.MakeLabel("Send: the career service checks the actions it hasn't seen. Bring: what this device lacks of the " +
+            "career as another device left it in the cloud (this device's files are kept in a backup first). Each can take minutes.", 18);
+        state.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        state.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _meshState = state;
+        send.Pressed += () => RunMesh(send, async (progress, cancel) =>
         {
-            if (_meshWork is not null) return;
-            using var work = _meshWork = new CancellationTokenSource();
-            send.Disabled = true;
-            var progress = new Progress<string>(text => { if (IsInstanceValid(sendState)) sendState.Text = text; });
-            try
-            {
-                var career = App.Instance.Career;
-                if (!career.HasCareer) sendState.Text = "There is no career on this device.";
-                else if (await career.UncheckedAsync() == 0) sendState.Text = "Nothing to send: the career service checked every action.";
-                else
-                {
-                    await career.CheckByRadioAsync(progress, work.Token);
-                    if (IsInstanceValid(sendState)) sendState.Text = career.CheckStatus;
-                }
-            }
-            catch (OperationCanceledException) { }
-            finally
-            {
-                _meshWork = null;
-                if (IsInstanceValid(send)) send.Disabled = false;
-            }
-        };
-        box.AddChild(Row("Check now", Pair(sendState, send), "Sends the career's actions the career service hasn't checked to the bridge " +
-            "node, and waits for the answer (it can take minutes). The status shows how far it got."));
+            var career = App.Instance.Career;
+            if (!career.HasCareer) return "There is no career on this device.";
+            if (await career.UncheckedAsync() == 0) return "Nothing to send: the career service checked every action.";
+            await career.CheckByRadioAsync(progress, cancel);
+            return career.CheckStatus;
+        });
+        pull.Pressed += () => RunMesh(pull, (progress, cancel) => App.Instance.Career.PullByRadioAsync(AskTakeTheirs, progress, cancel));
+        var buttons = new HBoxContainer();
+        buttons.AddThemeConstantOverride("separation", 12);
+        buttons.AddChild(send);
+        buttons.AddChild(pull);
+        box.AddChild(buttons);
+        box.AddChild(state);
+        return MenuKit.Card(box);
+    }
 
-        var pullState = BoardStyle.MakeLabel("", 15);
-        pullState.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        pullState.VerticalAlignment = VerticalAlignment.Center;
-        pullState.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        var pull = BoardStyle.MakeButton("Bring", 15, compact: true);
-        pull.Pressed += async () =>
+    /// <summary>Runs one thing over the radio at a time, its progress and answer in the status under the buttons.</summary>
+    private async void RunMesh(Button button, Func<IProgress<string>, CancellationToken, Task<string>> work)
+    {
+        if (_meshWork is not null) return;
+        using var cancel = _meshWork = new CancellationTokenSource();
+        button.Disabled = true;
+        var progress = new Progress<string>(text => { if (IsInstanceValid(_meshState)) _meshState!.Text = text; });
+        try
         {
-            if (_meshWork is not null) return;
-            using var work = _meshWork = new CancellationTokenSource();
-            pull.Disabled = true;
-            var progress = new Progress<string>(text => { if (IsInstanceValid(pullState)) pullState.Text = text; });
-            try
-            {
-                var text = await App.Instance.Career.PullByRadioAsync(AskTakeTheirs, progress, work.Token);
-                if (IsInstanceValid(pullState)) pullState.Text = text;
-            }
-            catch (OperationCanceledException) { }
-            finally
-            {
-                _meshWork = null;
-                if (IsInstanceValid(pull)) pull.Disabled = false;
-            }
-        };
-        box.AddChild(Row("Latest career", Pair(pullState, pull), "Asks the bridge node for the career as another device left it in the " +
-            "cloud, and brings only what this device lacks (it can take minutes). This device's files are kept in a backup first."));
+            var text = await work(progress, cancel.Token);
+            if (IsInstanceValid(_meshState)) _meshState!.Text = text;
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            _meshWork = null;
+            if (IsInstanceValid(button)) button.Disabled = false;
+        }
+    }
+
+    private static Button MeshButton(string text)
+    {
+        var button = BoardStyle.MakeButton(text, 16);
+        button.CustomMinimumSize = new Vector2(Math.Max(160, text.Length * 11 + 40), 44);
+        button.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        return button;
+    }
+
+    /// <summary>A setting's name and its control on one line.</summary>
+    private static Control Line(string name, Control control)
+    {
+        var line = new HBoxContainer();
+        line.AddThemeConstantOverride("separation", 16);
+        var label = BoardStyle.MakeLabel(name, 17);
+        label.CustomMinimumSize = new Vector2(180, 0);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        line.AddChild(label);
+        control.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        control.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        line.AddChild(control);
+        return line;
     }
 
     /// <summary>Asks whether to take the cloud's career when this device's and the cloud's went apart.</summary>
@@ -171,7 +196,7 @@ public partial class SettingsScreen
         }
         holder.AddChild(note);
         ShowChosen();
-        var look = BoardStyle.MakeButton("Look for nodes", 15, compact: true);
+        var look = MeshButton("Look for nodes");
         look.Pressed += async () =>
         {
             if (_meshWork is not null) return;
@@ -300,14 +325,5 @@ public partial class SettingsScreen
         label.MouseFilter = MouseFilterEnum.Ignore;
         chip.AddChild(label);
         return chip;
-    }
-
-    private static Control Pair(Control state, Control button)
-    {
-        var row = new HBoxContainer { CustomMinimumSize = new Vector2(SettingsKit.ControlWidth, 0) };
-        row.AddThemeConstantOverride("separation", 12);
-        row.AddChild(state);
-        row.AddChild(button);
-        return row;
     }
 }
