@@ -45,6 +45,13 @@ public sealed partial class Game
         if (e is CardMoved { From: Zone.Library or Zone.Graveyard, To: Zone.Exile } exiledFromZone) QueueObservers(TriggerEvent.ExiledFromLibraryOrGraveyard, State.GetCard(exiledFromZone.Card), exiledFromZone.Owner);
         if (e is CardMoved { From: Zone.Graveyard or Zone.Battlefield, To: Zone.Exile } exiledCard && !State.GetCard(exiledCard.Card).PrintedDefinition.IsToken)
             QueueObservers(TriggerEvent.ExiledFromGraveyardOrBattlefield, State.GetCard(exiledCard.Card), exiledCard.From == Zone.Battlefield ? exiledCard.LastController : exiledCard.Owner);
+        // "When that token leaves the battlefield": the watched object, wherever it went.
+        if (e is CardMoved { From: Zone.Battlefield } watchedLeaving && State.WhenLeaves.Count > 0)
+            foreach (var watch in State.WhenLeaves.Where(w => w.Card == watchedLeaving.Card && w.Version == (State.GetCard(watchedLeaving.Card).LastKnownInfo?.Version ?? w.Version)).ToList())
+            {
+                State.WhenLeaves.Remove(watch);
+                AddPending(watch.Source, watch.Ability, watch.Controller, new TriggerInfo(watchedLeaving.Card, State.GetCard(watchedLeaving.Card).Version, watchedLeaving.LastController) { Found = watch.Found });
+            }
         if (e is CardMoved { From: Zone.Battlefield, To: not Zone.Graveyard } leaving)
         {
             Queue(leaving.Card, TriggerEvent.LeavesBattlefield, leaving.LastController);
@@ -389,7 +396,9 @@ public sealed partial class Game
                 // Exalted (702.83): a creature attacking alone gets +1/+1 for each instance among its controller's permanents.
                 if (a.Count == 1 && State.Combat?.Attacks.FirstOrDefault(x => State.GetCard(x.Attacker).Controller == a.Player) is { } alone)
                     foreach (var card in State.PermanentsControlledBy(a.Player).Where(c => c.Has(Keyword.Exalted)).ToList())
-                        AddPending(card.Id, ExaltedTrigger, a.Player, new TriggerInfo(alone.Attacker, State.GetCard(alone.Attacker).Version, a.Player));
+                        // Each exalted counter is an instance of its own (rule 122.1b), beside the one the permanent has otherwise.
+                        for (int i = Math.Max(1, card.CounterCount(CounterKind.Exalted) + (card.ExaltedApartFromCounters ? 1 : 0)); i > 0; i--)
+                            AddPending(card.Id, ExaltedTrigger, a.Player, new TriggerInfo(alone.Attacker, State.GetCard(alone.Attacker).Version, a.Player));
                 break;
             // "Whenever this creature blocks" triggers once even when it blocks several attackers (rule 509.3c): on its first block.
             case BlockerDeclared b when State.Combat is not { } blockCombat || blockCombat.Attacks.Count(a => a.Blockers.Contains(b.Blocker)) <= 1:
@@ -654,7 +663,7 @@ public sealed partial class Game
                         bool aimedHit = spellTargets is not null
                             && (ability.SpellTargets is { } aimed && spellTargets.Any(t => t.Target.Card is { } tc && State.GetCard(tc) is var tcard && Matches(aimed, tcard, tcard.Controller, observer, observer.Controller))
                                 || ability.SpellTargetsOpponent && spellTargets.Any(t => t.Target.Player is { } tp && State.OpponentsOf(observer.Controller).Contains(tp)));
-                        if (ability.SpellTargetsOnlyOne && spellTargets?.Select(t => t.Target).Distinct().Count() != 1) aimedHit = false;
+                        if (ability.SpellTargetsOnlyOne && spellTargets?.Select(t => t.Target).Where(t => !t.IsNone).Distinct().Count() != 1) aimedHit = false;
                         bool aims = ability.SpellTargets is not null || ability.SpellTargetsOpponent;
                         if (aims && !aimedHit && !ability.FilterOrSpellTargets) continue;
                         if ((ability.Trigger is TriggerEvent.YouCastSpell or TriggerEvent.YouCastOrCopySpell && mine || ability.Trigger == TriggerEvent.OpponentCastsSpell && !mine
@@ -796,6 +805,8 @@ public sealed partial class Game
             case StepBegan { Step: Step.PostcombatMain } s:
                 ReleaseAtYourNextMainPhase(s.ActivePlayer, precombat: false);
                 foreach (var card in PermanentsAndEmblemsOf(s.ActivePlayer)) Queue(card.Id, TriggerEvent.YourPostcombatMain, s.ActivePlayer);
+                foreach (var aura in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedPlayer == s.ActivePlayer).ToList())
+                    Queue(aura.Id, TriggerEvent.EnchantedPlayersPostcombatMain, aura.Controller, new TriggerInfo(Player: s.ActivePlayer));
                 foreach (var card in PermanentsAndEmblemsOf(s.ActivePlayer)) Queue(card.Id, TriggerEvent.YourMainPhase, s.ActivePlayer);
                 if (CountMainPhase() == 2)
                     foreach (var card in PermanentsAndEmblemsOf(s.ActivePlayer)) Queue(card.Id, TriggerEvent.YourSecondMainPhase, s.ActivePlayer);
@@ -859,7 +870,10 @@ public sealed partial class Game
                 foreach (var delayed in State.AtNextEndStepTriggers.ToList())
                 {
                     State.AtNextEndStepTriggers.Remove(delayed);
-                    _pendingTriggers.Add(new PendingTrigger(delayed.Source, delayed.Ability, delayed.Controller, new TriggerInfo(Player: delayed.About, Amount: delayed.Amount))
+                    var endStepInfo = new TriggerInfo(Player: delayed.About, Amount: delayed.Amount) { Batch = delayed.AboutBatch };
+                    // An intervening "if" ("if any of those cards remain exiled"): it triggers only if that holds now (rule 603.4).
+                    if (delayed.Ability.Condition is { } endStepIf && !HoldsAtTrigger(endStepIf, delayed.Controller, State.GetCard(delayed.Source), endStepInfo)) continue;
+                    _pendingTriggers.Add(new PendingTrigger(delayed.Source, delayed.Ability, delayed.Controller, endStepInfo)
                     {
                         SourceTransforms = delayed.SourceTransforms, SourceVersion = delayed.SourceVersion ?? -1,
                     });
@@ -955,7 +969,7 @@ public sealed partial class Game
                 if (Matches((ability.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, moved, moved.Owner, observer, observer.Controller))
                     AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(moved.Id, moved.Version, moved.Owner));
         foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == moved.Owner).ToList())
-            foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.CardPutIntoYourGraveyard && (a.FromZone is not { } fromZone || fromZone == from)))
+            foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.CardPutIntoYourGraveyard && (a.FromZone is not { } fromZone || fromZone == from) && a.NotFromZone != from))
                 if (Matches((ability.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, moved, moved.Owner, observer, observer.Controller))
                     AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(moved.Id, moved.Version, moved.Owner, 1)); // one card ("that many", summed over a batch)
     }
@@ -1092,7 +1106,9 @@ public sealed partial class Game
     /// <summary>An ability with an intervening "if" clause triggers only if the condition holds now (rule 603.4).</summary>
     private void AddPending(CardId source, TriggeredAbility ability, PlayerId controller, TriggerInfo? info = null)
     {
-        if (ability.Condition is { } condition && !HoldsAtTrigger(condition, controller, State.GetCard(source), info)) return;
+        // Other damage dealt at the same time may be what makes it excess: checked once all of it has been dealt.
+        bool aboutExcess = ability.Condition is QuantityAtLeast { Quantity.Kind: QuantityKind.TriggeredExcessDamageThisTurn };
+        if (ability.Condition is { } condition && !aboutExcess && !HoldsAtTrigger(condition, controller, State.GetCard(source), info)) return;
         if (ability.TriggerCondition is { } when && !HoldsAtTrigger(when, controller, State.GetCard(source), info)) return;
         if (ability.NthOfTurn is { } nth && NthOfTurnFor(ability, State.GetCard(source), controller, info) is var nthNow
             && (ability.NthOrEarlier ? nthNow < 1 || nthNow > nth : nthNow != nth)) return;
@@ -1112,7 +1128,16 @@ public sealed partial class Game
             return;
         }
         if (ability.Batched && info?.Subject is { } firstOfBatch) info = info with { Batch = new() { (firstOfBatch, info.SubjectVersion) } };
-        if (ability.OncePerTurn && (ability.OncePerTurnGroup is { } group ? !State.GetCard(source).TriggeredGroupsThisTurn.Add(group) : !State.GetCard(source).TriggeredThisTurn.Add(ability))) return;
+        // Granted abilities are rebuilt with each layer pass, so they are counted by granter and text, not by reference.
+        int limit = ability.TimesPerTurn > 0 ? ability.TimesPerTurn : ability.OncePerTurn && ability.GrantedBy is not null && ability.OncePerTurnGroup is null ? 1 : 0;
+        if (limit > 0)
+        {
+            var counts = State.GetCard(source).TriggerCountsThisTurn;
+            string key = $"{ability.GrantedBy?.Value}|{ability.Text}"; // each instance (one per granting object) counts on its own
+            if (counts.GetValueOrDefault(key) >= limit) return;
+            counts[key] = counts.GetValueOrDefault(key) + 1;
+        }
+        else if (ability.OncePerTurn && (ability.OncePerTurnGroup is { } group ? !State.GetCard(source).TriggeredGroupsThisTurn.Add(group) : !State.GetCard(source).TriggeredThisTurn.Add(ability))) return;
         if (ability.OnlyOnce && !State.GetCard(source).TriggeredEver.Add(ability)) return;
         var pending = new PendingTrigger(source, ability, controller, info) { SourceVersion = State.GetCard(source).Version };
         _pendingTriggers.Add(pending);
@@ -1200,6 +1225,11 @@ public sealed partial class Game
 
     private int ExtraTriggersFor(Card source)
     {
+        // "If a triggered ability of a colorless spell you control … triggers": a spell's own triggered ability ("when you cast this spell").
+        if (source.Zone == Zone.Stack)
+            return State.Battlefield.Select(State.GetCard).Sum(permanent => permanent.Abilities.OfType<StaticAbility>().Count(st => st.ExtraTriggers && st.ExtraTriggersSpells
+                && permanent.Controller == source.Controller && (st.While is not { } spellCond || Holds(spellCond, permanent.Controller, permanent))
+                && (st.Filter is not { } spellFilter || Matches(spellFilter with { Controller = ControllerFilter.Any }, source, source.Controller, permanent, permanent.Controller))));
         if (source.Zone != Zone.Battlefield) return 0;
         var battlefield = State.Battlefield.Select(State.GetCard).ToList();
         int extra = 0;
@@ -1592,7 +1622,9 @@ public sealed partial class Game
     /// Puts waiting triggered abilities on the stack in APNAP order (603.3b), choosing their targets. A trigger
     /// with no legal targets is removed (603.3d). Returns true if anything was put on the stack.
     /// </summary>
-    private async Task<bool> PutPendingTriggersOnStackAsync()
+    private Task<bool> PutPendingTriggersOnStackAsync() => AsAbilityTargeting(true, PutPendingTriggersOnStackUnwrappedAsync);
+
+    private async Task<bool> PutPendingTriggersOnStackUnwrappedAsync()
     {
         // State triggers (rule 603.8) trigger as soon as their condition is true, and not again while one waits or is on the stack.
         foreach (var watcher in State.Battlefield.Select(State.GetCard).ToList())
@@ -1602,7 +1634,8 @@ public sealed partial class Game
                     AddPending(watcher.Id, ability, watcher.Controller);
         FlushDamageToPlayersBatch();
         if (_pendingTriggers.Count == 0) return false;
-        var pending = _pendingTriggers.ToList();
+        var pending = _pendingTriggers.Where(p => p.Ability.Condition is not QuantityAtLeast { Quantity.Kind: QuantityKind.TriggeredExcessDamageThisTurn } excess
+            || HoldsAtTrigger(excess, p.Controller, State.GetCard(p.Source), p.Info)).ToList();
         _pendingTriggers.Clear();
         bool any = false;
         foreach (var player in State.ApnapOrder().ToList())

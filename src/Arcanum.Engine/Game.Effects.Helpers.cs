@@ -356,6 +356,9 @@ public sealed partial class Game
     /// <summary>Where a token kind with no picture in the game gets one (the client's card data); null leaves it without.</summary>
     public Func<CardDefinition, string?>? TokenPicture { get; set; }
 
+    /// <summary>While set, Aura and Equipment tokens being created enter attached to this permanent.</summary>
+    private CardId? _tokensEnterAttachedTo;
+
     private async Task<CardId?> CreateTokenAsync(CardDefinition definition, PlayerId controller, bool tapped = false, bool backFaceUp = false, int enterCounters = 0)
     {
         var token = definition with { IsToken = true };
@@ -375,6 +378,11 @@ public sealed partial class Game
         }
         State.Cards.Add(id, card);
         State.Battlefield.Add(id);
+        // "A token that's a copy of that Aura attached to that creature": it enters attached (rule 303.4f / 301.5c).
+        if (_tokensEnterAttachedTo is { } enterHost && State.GetCard(enterHost) is { Zone: Zone.Battlefield } enterHostCard
+            && ((card.HasSubtype("Equipment") && enterHostCard.IsCreature)
+                || (card.HasSubtype("Aura") && (card.Definition.EnchantTarget is not { } enchantSpec || CanEnchant(card, enchantSpec, enterHostCard)))))
+            BecomeAttached(card, enterHost);
         EnterAttackingIfReplaced(card);
         State.GetPlayer(controller).CreatedTokenThisTurn = true;
         // It enters with the counters other permanents give it (rule 614.1c), so they are there when its enters triggers are collected.
@@ -748,6 +756,7 @@ public sealed partial class Game
         : cost.Energy > 0 ? $"Pay {EnergyText(cost.Energy)}"
         : cost.ExileTopmostFromGraveyard ? "Exile the top matching card of your graveyard"
         : cost.ExileFromGraveyard > 0 ? $"Exile {cost.ExileFromGraveyard} cards from your graveyard"
+        : cost.ExileCardTypes > 0 ? $"Exile cards from your graveyard with {cost.ExileCardTypes} or more card types among them"
         : cost.ProcessOpponentsExiled ? "Put a card an opponent owns from exile into that player's graveyard"
         : cost.CollectEvidence > 0 ? $"Collect evidence {cost.CollectEvidence} (exile cards with total mana value {cost.CollectEvidence} or more from your graveyard)"
         : cost.ExileYouControl is not null ? "Exile a permanent you control"
@@ -798,12 +807,18 @@ public sealed partial class Game
         && !State.Battlefield.Select(State.GetCard).Any(p => p.HasTextAbilities && p.Definition.SpellsCantBeCountered) // "Spells can't be countered."
         && State.GetPlayer(spell.Controller).SpellsCantBeCounteredTurn != State.TurnNumber; // "Spells you control can't be countered this turn."
 
-    private async Task LookAtTopTakeAsync(PlayerId who, LookAtTopTake look, Card source, EffectResults? results = null)
+    private async Task LookAtTopTakeAsync(PlayerId who, LookAtTopTake look, Card source, EffectResults? results = null, Func<Task<ObjectFilter?>>? beforeTake = null)
     {
         var player = State.GetPlayer(who);
         var top = player.Library.Take(look.Count).ToList();
         if (top.Count == 0) return;
         Look(who, top);
+        if (beforeTake is not null)
+        {
+            // "Then you may sacrifice a creature. If you do, you may put …": the cards stay looked at; the filter is known only now.
+            var after = await beforeTake();
+            look = after is null ? look with { Take = 0 } : look with { Filter = after };
+        }
         if (look.RevealAll) Emit(new CardsRevealed(who, top));
         var options = top.Select(id => ViewBuilder.Card(State, id, who, reveal: true)).ToList();
         var eligible = top.Where(id => look.Filter is null || Matches(look.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), who, source, who)).ToList();
@@ -851,6 +866,15 @@ public sealed partial class Game
             Require(chosen.Count <= look.Take && chosen.Distinct().Count() == chosen.Count && chosen.All(eligible.Contains), "Choose among the matching cards.");
         }
         if (look.Reveal && !look.RevealAll && chosen.Count > 0) Emit(new CardsRevealed(who, chosen.ToList()));
+        // "If you don't, put a card from among them into your hand."
+        CardId? elseToHand = null;
+        if (look.ElseOneToHand && chosen.Count == 0)
+        {
+            var one = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest($"Look at the top {top.Count}: choose a card to put into your hand", source.Id,
+                options, 1, 1, CardChoicePurpose.ToHand));
+            Require(one.Count == 1 && top.Contains(one[0]), "Choose one of the cards.");
+            elseToHand = one[0];
+        }
         BeginEnteringTogether();
         foreach (var id in chosen)
         {
@@ -886,6 +910,11 @@ public sealed partial class Game
                 State.PlayableFromExile.Add(new PlayableFromExile(id, State.GetCard(id).Version, who, State.TurnNumber));
         }
         EndEnteringTogether();
+        if (elseToHand is { } toHand)
+        {
+            await MoveCardAsync(toHand, Zone.Hand);
+            if (State.GetCard(toHand).Zone == Zone.Hand) results?.Found.Add(toHand);
+        }
         if (look.RestShuffled)
         {
             Shuffle(player);
@@ -900,7 +929,7 @@ public sealed partial class Game
             player.Library.InsertRange(0, ordered);
             PlacedInUnseenOrder(ordered, who);
         }
-        var rest = top.Where(id => !chosen.Contains(id)).ToList();
+        var rest = top.Where(id => !chosen.Contains(id) && id != elseToHand).ToList();
         if (look.RestExiled)
         {
             BeginSimultaneous();
@@ -1193,6 +1222,7 @@ public sealed partial class Game
     private void BecomeAttached(Card attachment, CardId host)
     {
         attachment.AttachedTo = host;
+        attachment.ReconfiguredTo = null; // attached by other means than reconfigure (the reconfigure attach sets it again)
         attachment.Timestamp = 0;
         Emit(new BecameAttached(attachment.Id, host));
     }

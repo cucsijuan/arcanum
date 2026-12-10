@@ -20,7 +20,12 @@ public sealed partial class Game
         + (!entering.IsCreature ? 0 : State.GetPlayer(entering.Controller).Graveyard.Select(State.GetCard)
             .Count(g => g.Definition.GraveyardEnterBonus is { } bonus && Matches(bonus with { Controller = ControllerFilter.Any }, entering, entering.Controller, g, entering.Controller))
         // "Each creature you control enters with an additional +1/+1 counter on it for each mana from an artifact source spent to cast it."
-        + State.PermanentsControlledBy(entering.Controller).Count(c => c.Definition.CountersPerArtifactManaSpent && c.HasTextAbilities) * entering.ArtifactManaSpent);
+        + State.PermanentsControlledBy(entering.Controller).Count(c => c.Definition.CountersPerArtifactManaSpent && c.HasTextAbilities) * entering.ArtifactManaSpent
+        // A granted bloodthirst N ("each other colorless creature you control has bloodthirst 2"): each instance on its own (702.54c).
+        + (!entering.IsCreature || !State.OpponentsOf(entering.Controller).Any(o => State.GetPlayer(o).DamageTakenThisTurn > 0) ? 0
+            : State.PermanentsControlledBy(entering.Controller).Where(c => c.Id != entering.Id && c.HasTextAbilities && c.Definition.OthersBloodthirst > 0
+                    && (c.Definition.OthersBloodthirstFilter is not { } bf || Matches(bf with { Controller = ControllerFilter.Any }, entering, entering.Controller, c, c.Controller)))
+                .Sum(c => c.Definition.OthersBloodthirst)));
 
     /// <summary>The permanents of the entering object's controller whose "each other … you control enters with counters" applies to it.</summary>
     private IEnumerable<Card> OthersGivingEnterCounters(Card entering) =>
@@ -55,7 +60,7 @@ public sealed partial class Game
         (CounterKind.Shadow, Keyword.Shadow), (CounterKind.FirstStrike, Keyword.FirstStrike), (CounterKind.DoubleStrike, Keyword.DoubleStrike),
         (CounterKind.Deathtouch, Keyword.Deathtouch), (CounterKind.Flying, Keyword.Flying), (CounterKind.Haste, Keyword.Haste),
         (CounterKind.Hexproof, Keyword.Hexproof), (CounterKind.Menace, Keyword.Menace), (CounterKind.Reach, Keyword.Reach),
-        (CounterKind.Vigilance, Keyword.Vigilance), (CounterKind.Decayed, Keyword.Decayed),
+        (CounterKind.Vigilance, Keyword.Vigilance), (CounterKind.Decayed, Keyword.Decayed), (CounterKind.Exalted, Keyword.Exalted),
     };
 
     /// <summary>The keyword counters a discarded card's keywords give (flying, first strike, double strike, deathtouch, hexproof, haste,

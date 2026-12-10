@@ -71,6 +71,7 @@ public sealed partial class Game
         if (filter.FaceDown is { } faceDown && (lk?.TurnedFaceDown ?? (obj.TurnedFaceDown || obj.Zone == Zone.Exile && obj.FaceDown)) != faceDown) return false; // a card exiled face down counts too
         if (filter.TwoOrMoreCardTypes && System.Numerics.BitOperations.PopCount((uint)(obj.Types & ~CardType.Kindred)) + (obj.Is(CardType.Kindred) ? 1 : 0) < 2) return false;
         if (filter.ManaValueParityChosen && (source?.ChosenParity is not { } mvParity || (obj.ManaValue % 2 == 0 ? "even" : "odd") != mvParity)) return false;
+        if (filter.ManaValueParity is { } fixedParity && (obj.ManaValue % 2 == 0 ? "even" : "odd") != fixedParity) return false;
         if (filter.PowerParityChosen && (source?.ChosenParity is not { } powerParity || (obj.Power % 2 == 0 ? "even" : "odd") != powerParity)) return false;
         if (filter.NotNamedLikeSource && source is not null && HasName(obj, source.Name)) return false;
         if (filter.NotNamedLikeYourRooms)
@@ -132,6 +133,7 @@ public sealed partial class Game
         if (filter.BaseToughness is { } baseToughness && obj.BaseToughness != baseToughness) return false;
         if (filter.BasePowerOrToughness is { } baseStat && obj.BasePower != baseStat && obj.BaseToughness != baseStat) return false;
         if (filter.PowerAboveBase && !(obj.IsCreature && obj.Power > obj.BasePower)) return false;
+        if (filter.BasePowerOrToughnessAtMost is { } baseMax && !(obj.BasePower <= baseMax || obj.BaseToughness <= baseMax)) return false;
         if (filter.ControlledByMonarch && State.Monarch != objController) return false;
         if (filter.DiscardedOrMilledThisTurn && !(obj.Zone == Zone.Graveyard && (obj.DiscardedTurn == State.TurnNumber || obj.FromLibraryToGraveyardTurn == State.TurnNumber))) return false;
         if (filter.ControllerCombatDamagedBySubtype is { } hurtBy
@@ -140,7 +142,8 @@ public sealed partial class Game
                 .Count(c => Matches(yardFilter with { Controller = ControllerFilter.Any }, c, c.Owner, source, sourceController))) return false;
         if (filter.WasCast is { } wasCast && obj.WasCast != wasCast) return false;
         if (filter.NotPutByThis && source is not null && obj.PutOntoBattlefieldBy == source.Id) return false;
-        if (filter.FromExile && !(obj.Zone == Zone.Stack ? obj.CastFromExile : obj.EnteredFrom == Zone.Exile)) return false;
+        // A spell cast from exile, a card in exile being cast (its costs are worked out there), or a permanent that entered from exile.
+        if (filter.FromExile && !(obj.Zone == Zone.Stack ? obj.CastFromExile : obj.Zone == Zone.Exile || obj.EnteredFrom == Zone.Exile)) return false;
         if (filter.HasXInCost && obj.Definition.ManaCost.XCount == 0) return false;
         if (filter.ExiledWithSource && (source is null || obj.Zone != Zone.Exile || obj.ExiledWith is not { } with || with.Source != source.Id || with.Version != source.Version)) return false;
         if (filter.ManaValueIsX && obj.ManaValue != _announcedX) return false;
@@ -533,7 +536,7 @@ public sealed partial class Game
         }
         static bool NamePart(StaticAbility a) => a.SetName is not null;
         static bool TypePart(StaticAbility a) => a.SetTypes is not null || a.SetSubtypes is not null || a.AddTypes != 0 || a.AddSubtypes is not null || a.AddChosenType
-                                                 || a.SetChosenLandType || a.SetLandType is not null || a.CreatureTypesOfLastExiled || a.RemoveTypes != 0 || a.EveryCreatureType || a.AddLegendary;
+                                                 || a.SetChosenLandType || a.SetLandType is not null || a.CreatureTypesOfLastExiled || a.RemoveTypes != 0 || a.EveryCreatureType || a.EveryLandType || a.AddLegendary;
         static bool ColorPart(StaticAbility a) => a.SetColors is not null || a.SetChosenColor;
         var typeStatics = StaticCandidates(context, a => NamePart(a) || TypePart(a) || ColorPart(a), locks);
         LayerEffect TypeEffect(StaticSource candidate, Aspect writes, Action<TypeState> change, Func<IReadOnlyList<Card>, object?>? does = null, Aspect reads = Aspect.None) =>
@@ -590,6 +593,7 @@ public sealed partial class Game
                         t.LandTypeSet = true;
                     }
                     if (ability.EveryCreatureType) t.EveryCreatureType = true;
+                    if (ability.EveryLandType && (t.Types & CardType.Land) != 0) t.Subtypes.AddRange(LandTypes);
                     if (ability.AddLegendary) t.Legendary = true;
                     if (ability.SetSubtypes is { } subtypes) t.Subtypes = Card.ReplaceSubtypes(t.Subtypes, subtypes);
                     t.Types |= ability.AddTypes;
@@ -618,6 +622,26 @@ public sealed partial class Game
                     if (effect.AddSubtypes is { } add) t.Subtypes.AddRange(add);
                     if (effect.AddsEveryCreatureType) { t.EveryCreatureType = true; t.LostCreatureTypes = false; }
                 }));
+            }
+            // Reconfigure (702.151b): an Equipment attached with reconfigure stops being a creature until it becomes unattached.
+            foreach (var reconfigured in battlefield.Where(c => c.ReconfiguredTo is not null))
+            {
+                var only = new[] { reconfigured };
+                changes.Add(new LayerEffect
+                {
+                    Key = new EffectKey(ReconfigureEffectKind, reconfigured.Id, 0),
+                    Timestamp = reconfigured.Timestamp,
+                    Source = reconfigured,
+                    Writes = Aspect.Types,
+                    Exists = () => reconfigured.ReconfiguredTo is { } host && reconfigured.AttachedTo == host,
+                    Targets = () => only,
+                    Apply = _ =>
+                    {
+                        var t = TypesOf(reconfigured);
+                        t.Types &= ~CardType.Creature;
+                        Settle(reconfigured, t);
+                    },
+                });
             }
             // Impending (702.176a): "as long as this permanent's impending cost was paid and it has a time counter on it, it's not a creature".
             foreach (var impended in battlefield.Where(c => c.Impended))
@@ -897,7 +921,8 @@ public sealed partial class Game
         // "Whenever you tap a permanent for {C}, add an additional {C}": the extra mana of abilities that add only {C}.
         foreach (var card in battlefield)
             card.ManaMultiplier = (int)Math.Pow(3, battlefield.Count(c => c.Controller == card.Controller && c.HasTextAbilities
-                && (c.Definition.TripleManaFromPermanents || (c.Definition.TripleManaFromBasicLands && card.Is(CardType.Land) && (card.Supertypes & Supertype.Basic) != 0))));
+                && (c.Definition.TripleManaFromPermanents || (c.Definition.TripleManaFromBasicLands && card.Is(CardType.Land) && (card.Supertypes & Supertype.Basic) != 0))))
+                * (int)Math.Pow(2, battlefield.Count(c => c.Controller == card.Controller && c.HasTextAbilities && c.Definition.DoubleManaFromPermanents));
         foreach (var card in battlefield)
             card.ExtraColorless = battlefield.Count(c => c.Controller == card.Controller && ((c.Replaces & Replacements.ExtraColorlessWhenTappedForColorless) != 0
                 || (card.Is(CardType.Land) && (c.Replaces & Replacements.ExtraColorlessWhenLandTappedForColorless) != 0)));
@@ -1050,6 +1075,7 @@ public sealed partial class Game
         // Keyword counters give their keyword (rule 122.1b).
         foreach (var card in battlefield)
         {
+            card.ExaltedApartFromCounters = card.Has(Keyword.Exalted);
             foreach (var (counter, keyword) in KeywordCounters)
                 if (card.CounterCount(counter) > 0) card.GrantedKeywords.Add(keyword);
             // A suspected permanent has menace and "This creature can't block" for as long as it's suspected (701.60c).

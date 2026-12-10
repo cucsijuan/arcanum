@@ -134,6 +134,31 @@ public sealed class ManaPool
         counts[(int)type] = total;
     }
 
+    /// <summary>
+    /// The mana added since <paramref name="before"/> is added again until there are <paramref name="times"/> times as much, with the same
+    /// restrictions and duration ("it produces twice as much of that mana instead").
+    /// </summary>
+    /// <returns>The type of each mana added.</returns>
+    public IReadOnlyList<ManaType> MultiplyAddedSince(ManaPool before, int times)
+    {
+        var added = new List<ManaType>();
+        for (int i = 0; i < _amounts.Length; i++)
+        {
+            int extra = Math.Max(0, _amounts[i] - before._amounts[i]) * (times - 1);
+            _untilEndOfTurn[i] += Math.Max(0, _untilEndOfTurn[i] - before._untilEndOfTurn[i]) * (times - 1);
+            _untilEndOfCombat[i] += Math.Max(0, _untilEndOfCombat[i] - before._untilEndOfCombat[i]) * (times - 1);
+            _amounts[i] += extra;
+            added.AddRange(Enumerable.Repeat((ManaType)i, extra));
+        }
+        foreach (var unit in _special.Skip(before._special.Count).ToList())
+            for (int n = 1; n < times; n++)
+            {
+                _special.Add(unit);
+                added.Add(unit.Type);
+            }
+        return added;
+    }
+
     public ManaPool Clone()
     {
         var copy = new ManaPool();

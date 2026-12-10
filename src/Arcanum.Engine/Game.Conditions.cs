@@ -34,10 +34,14 @@ public sealed partial class Game
         TargetMatches t => ctx.ChosenAt(t.Index)?.Card is { } id && State.GetCard(id) is var card
                            && Matches(t.Filter with { Controller = ControllerFilter.Any }, card, card.Controller, ctx.Source, ctx.Controller),
         Not { Inner: QuantityLessThan or TargetMatches or YouSacrificedThisWay or CreatedThisWay or TargetLifeExactly or XAtLeast or TriggeredWasAttacking or TriggeredExploitedBySource or TriggeredHasCounters or TargetAttachedTo or QuantityAtLeast or TargetControlledByYou } n => !HoldsIn(n.Inner, ctx),
+        YouControl { ExceptTarget: true } yx => State.Battlefield.Select(State.GetCard)
+            .Count(c => (ctx.ChosenAt(0)?.Card is not { } excepted || c.Id != excepted) && Matches(yx.Filter, c, c.Controller, ctx.Source, ctx.Controller)) >= yx.AtLeast,
         TargetLifeExactly t => ctx.ChosenAt(t.Index)?.Player is { } p && State.GetPlayer(p).Life == t.Life,
         XAtLeast x => ctx.X >= x.AtLeast,
         ActivatedThisTurn a => ctx.ActivatedIndex is { } activated && ctx.Source.ActivationsThisTurn.GetValueOrDefault(activated) >= a.Times,
         YouSacrificedThisWay => ctx.Results.YouSacrificed,
+        ReturnedForCostHadNonbasicLandType => ctx.Results.ReturnedForCost.Any(r => State.GetCard(r.Card).LastKnownOf(r.Version)?.Subtypes.Intersect(Card.NonbasicLandTypes, StringComparer.OrdinalIgnoreCase).Any() == true),
+        SpellCouldTargetAnotherOpponentsPermanent => ctx.Trigger is { } aiming && SpellOfTrigger(aiming) is { } aimedSpell && AnotherOpponentsTargets(aimedSpell, ctx.Controller).Count > 0,
         MilledShareAllTypes => ctx.Results.Milled.Count >= 2 && ctx.Results.Milled.Select(id => State.GetCard(id).Definition.Types).Distinct().Count() < ctx.Results.Milled.Count,
         YouDiscardedThisWay => ctx.Results.Discarded.Any(id => State.GetCard(id).Owner == ctx.Controller),
         CastThisWay => ctx.Results.CastThisWay,
@@ -116,10 +120,14 @@ public sealed partial class Game
     private bool HoldsAtTrigger(Condition condition, PlayerId controller, Card source, TriggerInfo? info)
     {
         var ctx = new EffectContext(controller, source, Array.Empty<ChosenTarget>(), Array.Empty<bool>()) { Trigger = info };
-        static bool AboutTrigger(Quantity q) => q.Parts?.Any(AboutTrigger) == true || q.Kind is QuantityKind.TriggeredBlueSymbols or QuantityKind.ManaSpent or QuantityKind.TriggerAmount or QuantityKind.TriggeredPower or QuantityKind.TriggeredToughness or QuantityKind.TriggeredColors or QuantityKind.TriggeredPlayerAttackers or QuantityKind.TriggeredPlayerAttackersAtYou or QuantityKind.TriggeredPlayerHandSize or QuantityKind.SpellsCastBeforeTriggered;
+        static bool AboutTrigger(Quantity q) => q.Parts?.Any(AboutTrigger) == true || q.Kind is QuantityKind.TriggeredBlueSymbols or QuantityKind.ManaSpent or QuantityKind.TriggerAmount or QuantityKind.TriggeredPower or QuantityKind.TriggeredToughness or QuantityKind.TriggeredColors or QuantityKind.TriggeredPlayerAttackers or QuantityKind.TriggeredPlayerAttackersAtYou or QuantityKind.TriggeredPlayerHandSize or QuantityKind.SpellsCastBeforeTriggered
+            or QuantityKind.TriggeredCommanderCasts or QuantityKind.TriggeredPlusOneCounters or QuantityKind.TriggeredSpellTargets or QuantityKind.TriggeredSpellPermanentOrPlayerTargets
+            or QuantityKind.TriggeredPlayers or QuantityKind.TriggeredCounterCount or QuantityKind.TriggeredPowerToughnessDifference or QuantityKind.TriggeredSpellX
+            or QuantityKind.TriggeredSpellColorsSpent or QuantityKind.TriggeredPlayerNoncreatureSpellsThisTurn or QuantityKind.TriggeredManaValue
+            or QuantityKind.TriggeredSpellModeChoices or QuantityKind.TriggeredExcessDamageThisTurn;
         return condition switch
         {
-            TriggeredAttacksPlayerAlone or TriggeredAttacksPlayer or TriggeredMatches or TriggeredInHand or TriggeredInExile or TriggeredInGraveyard or TriggeredPlayerHasMostLife or TriggeredHadCounters or TriggeredPlayerIsYou or TriggeredPlayerIsOpponent or TriggeredNameUnique or TriggeredPlayerHasMore or DefenderHasMoreLifeThanAnotherOpponent or DefenderHasMoreLifeThanYou or DefenderIsOpponentMonarch or DefenderIsMonarch or TriggeredAbilityCostHasX or FoundHas or CreatedHas or TriggeredPlayerFirstLossThisTurn or TriggeredPlayerFirstLossOnTheirTurn or TriggeredCrewedBySource or Evolves or SoulbondCanPair or TriggeredPlayerHasMoreLands or AttackersMatchChosenNumber or TriggeredPlayerIsActive or TriggeredPlayerControls or TriggeredBlockedAttackingYourOpponent or BatchHas or NotTriggeredPlayersTurn => HoldsIn(condition, ctx),
+            TriggeredAttacksPlayerAlone or TriggeredAttacksPlayer or TriggeredMatches or TriggeredInHand or TriggeredInExile or TriggeredInGraveyard or TriggeredPlayerHasMostLife or TriggeredHadCounters or TriggeredPlayerIsYou or TriggeredPlayerIsOpponent or TriggeredNameUnique or TriggeredPlayerHasMore or DefenderHasMoreLifeThanAnotherOpponent or DefenderHasMoreLifeThanYou or DefenderIsOpponentMonarch or DefenderIsMonarch or TriggeredAbilityCostHasX or FoundHas or CreatedHas or TriggeredPlayerFirstLossThisTurn or TriggeredPlayerFirstLossOnTheirTurn or TriggeredCrewedBySource or Evolves or SoulbondCanPair or TriggeredPlayerHasMoreLands or AttackersMatchChosenNumber or TriggeredPlayerIsActive or TriggeredPlayerControls or TriggeredBlockedAttackingYourOpponent or BatchHas or NotTriggeredPlayersTurn or SpellCouldTargetAnotherOpponentsPermanent => HoldsIn(condition, ctx),
             QuantityAtLeast qa when AboutTrigger(qa.Quantity) => HoldsIn(condition, ctx),
             IncrementHolds => source.Zone == Zone.Battlefield && source.IsCreature && info?.SpellManaSpent is { } spent && (spent > source.Power || spent > source.Toughness),
             // "When this enters, if X is 5 or more": the X it was cast with (107.3m).
@@ -211,6 +219,8 @@ public sealed partial class Game
             SourceSaddled => source is not null && IsSaddled(source),
             HasEnduringStory => player.HasEnduringStory,
             HasCitysBlessing => player.HasCitysBlessing,
+            AdditionalCostOptionPaid acop => source?.AdditionalCostOptionPaid == acop.Index,
+            AttachedToAnotherPlayers => source?.AttachedTo is { } host && State.GetCard(host) is { Zone: Zone.Battlefield } hostCard && hostCard.Controller != controller,
             APlayerHandAtMost h => State.LivingPlayers.Any(p => p.Hand.Count <= h.Count),
             ALibraryAtMost l => State.LivingPlayers.Any(p => p.Library.Count <= l.Count),
             YouHaveMostLife => player.Life >= State.LivingPlayers.Max(p => p.Life),
@@ -239,7 +249,7 @@ public sealed partial class Game
             All a => a.Conditions.All(c => Holds(c, controller, source)),
             TotalPowerAtLeast t => State.PermanentsControlledBy(controller).Where(c => c.IsCreature).Sum(c => c.Power) >= t.Amount,
             MoreVotes or ReceivedNoVotes or AllChose or PlayerChose => true, // checked where known (effects)
-            TargetMatches or TargetLifeExactly or XAtLeast or YouSacrificedThisWay or CastThisWay or CreatedThisWay or TriggeredWasAttacking or TriggeredExploitedBySource or TriggeredHasCounters or TargetAttachedTo or QuantityAtLeast or TargetControlledByYou or TriggeredMatches or SacrificedMatches => true, // checked where known (effects)
+            TargetMatches or ReturnedForCostHadNonbasicLandType or SpellCouldTargetAnotherOpponentsPermanent or TargetLifeExactly or XAtLeast or YouSacrificedThisWay or CastThisWay or CreatedThisWay or TriggeredWasAttacking or TriggeredExploitedBySource or TriggeredHasCounters or TargetAttachedTo or QuantityAtLeast or TargetControlledByYou or TriggeredMatches or SacrificedMatches => true, // checked where known (effects)
             Abilities.IsRingBearer => source is not null && RingBearerOf(controller)?.Id == source.Id,
             TriggeredPlayerAttackedYou => true, // checked where known (effects)
             EquippedInCombatWith eq => source?.AttachedTo is { } holderId && State.Combat is { } fight && (

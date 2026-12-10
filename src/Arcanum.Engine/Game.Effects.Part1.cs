@@ -556,14 +556,22 @@ public sealed partial class Game
                 }
                 break;
             }
-            case ManifestFromHand:
+            case ManifestFromHand mfh:
             {
-                var hand = State.GetPlayer(ctx.Controller).Hand.ToList();
-                if (hand.Count == 0) break;
-                var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest($"{ctx.Source.Name}: manifest a card from your hand",
-                    ctx.Source.Id, hand.Select(id => ViewBuilder.Card(State, id, ctx.Controller)).ToList(), 1, 1, CardChoicePurpose.ToBattlefield));
-                Require(pick.Count == 1 && hand.Contains(pick[0]), "Choose a card from your hand.");
-                if (await ManifestAsync(ctx.Controller, pick[0]) is { } made) ctx.Results.Created.Add(made);
+                var manifesters = mfh.Who is { } manifestWho ? PlayersFor(manifestWho, ctx).Distinct().ToList() : new List<PlayerId> { ctx.Controller };
+                foreach (var manifester in State.ApnapOrder().Where(manifesters.Contains).ToList())
+                {
+                    var hand = State.GetPlayer(manifester).Hand.ToList();
+                    int howMany = Math.Min(mfh.Count, hand.Count);
+                    if (howMany == 0) continue;
+                    var pick = await ControllerOf(manifester).ChooseCardsAsync(ViewFor(manifester), new CardChoiceRequest(
+                        howMany == 1 ? $"{ctx.Source.Name}: manifest a card from your hand" : $"{ctx.Source.Name}: manifest {howMany} cards from your hand",
+                        ctx.Source.Id, hand.Select(id => ViewBuilder.Card(State, id, manifester)).ToList(), howMany, howMany, CardChoicePurpose.ToBattlefield));
+                    Require(pick.Count == howMany && pick.Distinct().Count() == howMany && pick.All(hand.Contains), "Choose cards from your hand.");
+                    // One at a time (701.40c).
+                    foreach (var card in pick)
+                        if (await ManifestAsync(manifester, card) is { } made) ctx.Results.Created.Add(made);
+                }
                 break;
             }
             case EachPlayerChoosesYourOpponentsCreatureToDestroy eachChooses:
@@ -961,6 +969,9 @@ public sealed partial class Game
             case AcademyEffect academy:
                 await ApplyAcademyAsync(academy, ctx);
                 break;
+            case HorizonsEffect horizons:
+                await ApplyHorizonsAsync(horizons, ctx);
+                break;
             case OriginsEffect origins:
                 await ApplyOriginsAsync(origins, ctx);
                 break;
@@ -1013,6 +1024,8 @@ public sealed partial class Game
             case CreateTokenCopy tc:
             {
                 int count = Eval(tc.Count, ctx);
+                if (tc.SetPowerFrom is { } spf) tc = tc with { SetPower = Eval(spf, ctx) };
+                if (tc.SetToughnessFrom is { } stf) tc = tc with { SetToughness = Eval(stf, ctx) };
                 // The original may be a permanent, or a card (in exile or a graveyard) for "a copy of it".
                 var original = tc.Of.Kind == SubjectKind.Self ? ctx.Source
                     : tc.Of.Kind == SubjectKind.Target && ctx.ChosenAt(tc.Of.Index)?.Card is { } chosenCard ? State.GetCard(chosenCard)
@@ -1066,7 +1079,11 @@ public sealed partial class Game
                 var tokenCopy = Except(copied) with { BackFace = copied.BackFace is { } copiedBack ? Except(copiedBack) : null };
                 PlayerId? creatorOrNone = tc.ForItsController ? original?.Controller ?? ctx.Controller : tc.For is { } creatorSubject ? PlayersFor(creatorSubject, ctx).Cast<PlayerId?>().FirstOrDefault() : ctx.Controller;
                 if (creatorOrNone is not { } creator) break;
-                foreach (var made in (await CreateTokenEventAsync(creator, tokenCopy, count, tc.Tapped, ctx.Source, backFaceUp)).Originals)
+                _tokensEnterAttachedTo = tc.AttachTo is { } tokenHost ? CardsFor(tokenHost, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield)?.Id : null;
+                List<CardId> madeCopies;
+                try { madeCopies = (await CreateTokenEventAsync(creator, tokenCopy, count, tc.Tapped, ctx.Source, backFaceUp)).Originals; }
+                finally { _tokensEnterAttachedTo = null; }
+                foreach (var made in madeCopies)
                 {
                     ctx.Results.Created.Add(made);
                     if (original is { Zone: not Zone.Battlefield }) State.GetCard(made).CopiedFromCard = (original.Id, original.Version);
@@ -1218,6 +1235,15 @@ public sealed partial class Game
             case PreventCombatDamageTo pc:
                 foreach (var card in CardsFor(pc.What, ctx)) State.CombatDamagePrevented.Add((card.Id, card.Version));
                 break;
+            case LookAtTopTake { BeforeTake: { } beforeTake } ltb:
+                await LookAtTopTakeAsync(ctx.Controller, ltb with { Count = ltb.CountFrom is { } lbCount ? Eval(lbCount, ctx) : ltb.Count, Take = ltb.Take < 0 ? 99 : ltb.Take },
+                    ctx.Source, ctx.Results, async () =>
+                    {
+                        await ApplyAllAsync(beforeTake, ctx);
+                        if (ltb.TakeIf is { } takeIf && !HoldsIn(takeIf, ctx)) return null;
+                        return ltb.MaxManaValueFrom is { } lbMax ? (ltb.Filter ?? ObjectFilter.Anything) with { MaxManaValue = Eval(lbMax, ctx) } : ltb.Filter ?? ObjectFilter.Anything;
+                    });
+                break;
             case LookAtTopTake lt:
                 await LookAtTopTakeAsync(ctx.Controller, lt with
                 {
@@ -1238,10 +1264,13 @@ public sealed partial class Game
                     // "You may pay one or more {E}": X is 1 to the energy the player has.
                     max = State.GetPlayer(ctx.Controller).Energy;
                     if (mx.Max is { } energyCap) max = Math.Min(max, Eval(energyCap, ctx));
-                    if (max <= 0) break;
-                    int paid = await ControllerOf(ctx.Controller).ChooseNumberAsync(ViewFor(ctx.Controller), new NumberRequest(mx.Prompt, ctx.Source.Id, 0, max));
-                    Require(paid >= 0 && paid <= max, $"Pay between 0 and {max} energy.");
-                    if (paid == 0) break;
+                    int paid = max <= 0 ? 0 : await ControllerOf(ctx.Controller).ChooseNumberAsync(ViewFor(ctx.Controller), new NumberRequest(mx.Prompt, ctx.Source.Id, 0, max));
+                    Require(paid >= 0 && paid <= Math.Max(0, max), $"Pay between 0 and {max} energy.");
+                    if (paid == 0)
+                    {
+                        if (mx.EvenZero) await ApplyAllAsync(mx.Effects, ctx with { X = 0 });
+                        break;
+                    }
                     PayEnergy(ctx.Controller, paid, ctx.Source.Id);
                     await ApplyAllAsync(mx.Effects, ctx with { X = paid });
                     break;
@@ -1536,7 +1565,8 @@ public sealed partial class Game
                     var keep = new HashSet<CardId>();
                     foreach (var type in ko.Kinds ?? new[] { CardType.Artifact, CardType.Creature, CardType.Enchantment, CardType.Land, CardType.Planeswalker })
                     {
-                        var ofType = mine.Where(c => c.Is(type)).ToList();
+                        // "From among the nonland permanents they control": lands aren't chosen (nor sacrificed).
+                        var ofType = mine.Where(c => c.Is(type) && !(ko.NonlandOnly && c.Is(CardType.Land))).ToList();
                         if (ofType.Count == 0) continue;
                         var options = ofType.Select(c => ViewBuilder.Card(State, c.Id, chooser)).ToList();
                         var pick = ofType.Count == 1 ? new[] { ofType[0].Id } : await ControllerOf(chooser).ChooseCardsAsync(ViewFor(chooser),

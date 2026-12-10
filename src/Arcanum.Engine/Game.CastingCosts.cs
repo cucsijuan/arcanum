@@ -20,7 +20,7 @@ public sealed partial class Game
     /// <summary>Airbend's cost (rule 701.65a: "for {2} rather than its mana cost").</summary>
     private static readonly ManaCost AirbendCost = ManaCost.Parse("{2}");
 
-    private enum CastingWayKind { ManaCost, Dash, Warp, Alternative, WithoutPaying, PayLife, Overload, Blitz, Foretold, Impending, FaceDown, Escape, Evoke, Harmonize, RuleAlternative, FreeFromExile, LifeOncePerTurn, Bestow, Sneak, FreeUpToTimeCounters, Cleave, Spectacle, Emerge, Prowl, PayEnergy, Evidence, BeamMeUp, WebSlinging }
+    private enum CastingWayKind { ManaCost, Dash, Warp, Alternative, WithoutPaying, PayLife, Overload, Blitz, Foretold, Impending, FaceDown, Escape, Evoke, Harmonize, RuleAlternative, FreeFromExile, LifeOncePerTurn, Bestow, Sneak, FreeUpToTimeCounters, Cleave, Spectacle, Emerge, Prowl, PayEnergy, Evidence, BeamMeUp, WebSlinging, Prototype }
 
     /// <summary>
     /// One way to pay for casting a card: the cost it's cast for (its mana cost, or the flashback or miracle cost it's being
@@ -36,6 +36,8 @@ public sealed partial class Game
         public int Waterbend { get; init; }
         /// <summary>Beam me up granted by a permanent that can't be the creature returned for it.</summary>
         public CardId? BeamExcept { get; init; }
+        /// <summary>"If you cast a spell this way, you may cast it as though it had flash."</summary>
+        public bool AsThoughFlash { get; init; }
     }
 
     /// <summary>Everything announced for a spell (601.2b) that changes what casting it costs.</summary>
@@ -177,7 +179,7 @@ public sealed partial class Game
         // Beam me up is a permission of its own: from the graveyard the plain mana cost needs another one.
         bool otherPermission = GraveyardCastByOtherPermission(card) || OncePerTurnGraveyardPermissions(card, caster).Count > 0
             || card.Definition.Flashback is not null || HasGrantedFlashback(card) || MayhemCastable(card);
-        return (otherPermission ? ways : ways.Where(w => w.Kind != CastingWayKind.ManaCost).ToList()).Concat(beams).ToList();
+        return (otherPermission ? ways : ways.Where(w => w.Kind is not (CastingWayKind.ManaCost or CastingWayKind.Prototype)).ToList()).Concat(beams).ToList();
     }
 
     private List<CastingWay> CastingWaysCore(Card card, PlayerId caster)
@@ -268,6 +270,9 @@ public sealed partial class Game
         if (card.Zone == Zone.Hand && card.Types.IsPermanent())
             foreach (var granted in GrantedEvokeCosts(card, caster).Where(g => !ways.Any(w => w.Kind == CastingWayKind.Evoke && w.Mana.Equals(g))))
                 ways.Add(new(CastingWayKind.Evoke, granted));
+        // "You may cast this card from your graveyard using its bestow ability": only bestowed, unless something else allows it.
+        if (BestowFromGraveyard(card) && !GraveyardCastByOtherPermission(card) && OncePerTurnGraveyardPermissions(card, caster).Count == 0)
+            return new() { new(CastingWayKind.Bestow, card.PrintedDefinition.Bestow!) };
         if (card.Definition.Blitz is { } blitz && (card.Zone == Zone.Hand || BlitzFromGraveyard(card)))
         {
             // 702.152a; "you may cast this card from your graveyard using its blitz ability": only that way, unless something else allows it.
@@ -297,6 +302,10 @@ public sealed partial class Game
             ways.Add(new(CastingWayKind.Alternative, fromGraveyard));
         }
         if (card.Definition.Emerge is { } emerge) ways.Add(new(CastingWayKind.Emerge, emerge)); // an alternative cost (702.119a)
+        // "Each creature spell you cast has emerge. The emerge cost is equal to its mana cost."
+        if (card.Is(CardType.Creature) && !card.Definition.NoManaCost && card.Definition.Emerge != card.Definition.ManaCost
+            && State.PermanentsControlledBy(caster).Any(p => p.HasTextAbilities && p.Definition.CreatureSpellsHaveEmerge))
+            ways.Add(new(CastingWayKind.Emerge, card.Definition.ManaCost));
         // "Dinosaur spells you cast have prowl {2}{R}" (702.76a): castable for it if the caster dealt combat damage to a player this turn
         // with a creature that had one of the spell's creature types.
         if (card.Definition.Prowl is { } ownProwl && Prowls(card, caster)) ways.Add(new(CastingWayKind.Prowl, ownProwl));
@@ -312,6 +321,7 @@ public sealed partial class Game
             ways.Add(new(CastingWayKind.Spectacle, spectacle));
         if (card.Definition.Impending is { } impending) ways.Add(new(CastingWayKind.Impending, impending)); // 702.176a
         if (card.PrintedDefinition.Bestow is { } bestow && !card.TurnedFaceDown) ways.Add(new(CastingWayKind.Bestow, bestow)); // 702.103a
+        if (card.PrintedDefinition.Prototype is { } prototype && !card.TurnedFaceDown) ways.Add(new(CastingWayKind.Prototype, prototype.Cost)); // 702.160a
         if (card.Zone == Zone.Hand && card.PrintedDefinition.TurnFaceUpCost is not null) ways.Add(new(CastingWayKind.FaceDown, FaceDownCastCost)); // 702.37c, 702.168a
         if (card.Definition.AlternativeCost is { } alt && (alt.If is null || Holds(alt.If, caster, card))) ways.Add(new(CastingWayKind.Alternative, alt.Cost));
         // "You may pay eight {E} rather than pay the mana cost for permanent spells you cast": one way per amount (the cheapest is enough).
@@ -319,6 +329,10 @@ public sealed partial class Game
             && State.PermanentsControlledBy(caster).Where(p => p.HasTextAbilities && p.Definition.PermanentSpellsForEnergy > 0)
                 .Select(p => p.Definition.PermanentSpellsForEnergy).DefaultIfEmpty(0).Min() is > 0 and var energyCost)
             ways.Add(new(CastingWayKind.PayEnergy, ManaCost.Zero) { Energy = energyCost });
+        // "You may cast creature spells with mana value 3 or less by paying {E} rather than paying their mana costs" (and as though they had flash).
+        if (!card.Definition.NoManaCost)
+            foreach (var grant in SpellsForEnergyGrants(card, caster).Distinct())
+                ways.Add(new(CastingWayKind.PayEnergy, ManaCost.Zero) { Energy = grant.Energy, AsThoughFlash = grant.AsThoughFlash });
         // "You may collect evidence 10 rather than pay the mana cost for spells you cast": the smallest amount is enough.
         if (!card.Definition.NoManaCost
             && State.PermanentsControlledBy(caster).Where(p => p.HasTextAbilities && p.Definition.SpellsForEvidence > 0)
@@ -391,7 +405,7 @@ public sealed partial class Game
         if (c.Kicked2 && card.Definition.Kicker2 is { } kicker2) cost = cost.Plus(kicker2);
         if (c.BuybackPaid && card.Definition.Buyback is { } buyback) cost = cost.Plus(buyback);
         for (int i = 0; i < c.KickCount; i++) cost = cost.Plus(card.Definition.Multikicker!);
-        for (int i = 0; i < c.ReplicateCount; i++) cost = cost.Plus(card.Definition.Replicate!);
+        if (card.Definition.Replicate is { } replicateMana) for (int i = 0; i < c.ReplicateCount; i++) cost = cost.Plus(replicateMana);
         for (int i = 0; i < c.SquadCount; i++) cost = cost.Plus(card.Definition.Squad!);
         if (c.OffspringPaid && card.Definition.Offspring is { } offspring) cost = cost.Plus(offspring);
         foreach (var granted in c.GrantedOffspringPaid) cost = cost.Plus(granted);
@@ -460,6 +474,9 @@ public sealed partial class Game
         }
         // With mana of any type, a {2/W} is best paid as one mana of its color (any mana does).
         if (anyType) return new ManaCost(Math.Max(0, cost.ManaValue - cost.Phyrexian.Count - cost.MonoHybrid.Count - cost.PendingGenericReduction), Array.Empty<ManaType>()) { Phyrexian = cost.Phyrexian };
+        // "You may spend colorless mana as though it were mana of any color to cast that spell": each colored symbol may take {C} too.
+        if (card.Zone == Zone.Exile && State.PlayableFromExile.Any(p => p.Card == card.Id && p.Version == card.Version && p.ColorlessAsAnyColor))
+            cost = cost with { ColorlessPaysColored = true };
         return BlackLifeRule(caster, cost);
     }
 
@@ -502,6 +519,8 @@ public sealed partial class Game
             costs.Add(holder.Definition.CastExiledWithThisExtra);
         if (c.Way.Kind == CastingWayKind.Alternative) costs.Add(card.Definition.AlternativeCost?.Extra);
         if (c.Way.Energy > 0) costs.Add(new ExtraCost { Energy = c.Way.Energy });
+        if (c.Way.Kind == CastingWayKind.Bestow && card.PrintedDefinition.BestowExtra is { } bestowExtra) costs.Add(bestowExtra); // "Bestow—{R}, Collect evidence 6"
+        if (c.ReplicateCount > 0 && card.Definition.ReplicateEnergy > 0) costs.Add(new ExtraCost { Energy = c.ReplicateCount * card.Definition.ReplicateEnergy }); // "Replicate—Pay {E}{E}{E}"
         if (c.Way.Evidence > 0) costs.Add(new ExtraCost { CollectEvidence = c.Way.Evidence });
         if (c.Way.Waterbend > 0) costs.Add(new ExtraCost { Waterbend = c.Way.Waterbend });
         // Beam me up: "if you also return a creature you control to its owner's hand".
@@ -682,7 +701,24 @@ public sealed partial class Game
                 : OfferingSacrifices(card, caster, c) is [var offered, ..] ? new[] { c, c with { OfferingSacrificed = offered } } : new[] { c })
             .Where(c => c.Way.Kind == CastingWayKind.Emerge && c.EmergeSacrificed is null ? false
                 : c.Way.Kind == CastingWayKind.FaceDown ? AsFaceDown(card, () => CanPayToCast(card, caster, c))
+                : c.Way.Kind == CastingWayKind.Bestow ? CanBeBestowed(card, caster, c)
                 : CanPayToCast(card, caster, c) || SacrificeAnyCounts(card, caster, c).Count > 0).ToList();
+    }
+
+    /// <summary>
+    /// Cast bestowed, it's an Aura spell with enchant creature (702.103b): it needs a creature to target (601.2c), isn't a creature spell for
+    /// "can't cast noncreature spells", and is paid for as the spell it is.
+    /// </summary>
+    private bool CanBeBestowed(Card card, PlayerId caster, CastingChoices c)
+    {
+        bool before = card.Bestowed;
+        card.Bestowed = true;
+        try
+        {
+            return !NoncreatureForbidden(card, caster) && HasLegalTargets(CastingTargets(card.Definition), caster, card.Id)
+                && (CanPayToCast(card, caster, c) || SacrificeAnyCounts(card, caster, c).Count > 0);
+        }
+        finally { card.Bestowed = before; }
     }
 
     /// <summary>Permanents the caster could sacrifice for offering (702.48a) with the spell still paid for, greatest mana value first.</summary>
@@ -693,7 +729,7 @@ public sealed partial class Game
 
     /// <summary>Creatures the caster could sacrifice for emerge (702.119a) with the spell still paid for, greatest mana value first.</summary>
     private List<CardId> EmergeSacrifices(Card card, PlayerId caster, CastingChoices c) =>
-        State.PermanentsControlledBy(caster).Where(p => p.IsCreature && p.Id != card.Id).OrderByDescending(ManaValueOf)
+        State.PermanentsControlledBy(caster).Where(p => (card.Definition.EmergeFromArtifact ? p.Is(CardType.Artifact) : p.IsCreature) && p.Id != card.Id).OrderByDescending(ManaValueOf)
             .Where(p => CanPayToCast(card, caster, c with { EmergeSacrificed = p.Id })).Select(p => p.Id).ToList();
 
     /// <summary>
@@ -768,10 +804,17 @@ public sealed partial class Game
             ? PayableCastingWays(card, caster, flashExtra: true).Where(c => c.Way.Kind != CastingWayKind.Sneak).ToList()
             : new List<CastingChoices>();
         if (SneakCosts(card, caster).Count > 0) payable.AddRange(PayableCastingWays(card, caster, flashExtra: false).Where(c => c.Way.Kind == CastingWayKind.Sneak));
+        payable.AddRange(PayableCastingWays(card, caster, flashExtra: false).Where(c => c.Way.AsThoughFlash));
         // Offering: any time its caster could cast an instant, by sacrificing a permanent for it (702.48a).
         if (card.Definition.Offering is not null) payable.AddRange(PayableCastingWays(card, caster, flashExtra: false).Where(c => c.OfferingSacrificed is not null));
         return payable;
     }
+
+    /// <summary>The permanents' "you may cast [these] spells by paying {E} rather than paying their mana costs" that apply to this card.</summary>
+    private IEnumerable<SpellsForEnergyGrant> SpellsForEnergyGrants(Card card, PlayerId caster) =>
+        State.PermanentsControlledBy(caster).Where(p => p.HasTextAbilities && p.Definition.SpellsForEnergy is not null)
+            .Select(p => (Permanent: p, Grant: p.Definition.SpellsForEnergy!))
+            .Where(g => Matches(g.Grant.Filter with { Controller = ControllerFilter.Any }, card, caster, g.Permanent, caster)).Select(g => g.Grant);
 
     /// <summary>Whether the card may be cast now without paying extra for flash: an instant, flash, or a permission to cast it as though it had flash.</summary>
     private bool TimingAllows(Card card, PlayerId caster, bool sorcerySpeed) =>
@@ -971,6 +1014,7 @@ public sealed partial class Game
                 CastingWayKind.Sneak => $"Cast {card.Name} for its sneak cost {ways[1].Mana} (returning an unblocked attacker you control to its owner's hand)?",
                 CastingWayKind.FaceDown => $"Cast {card.Name} face down as a 2/2 creature for {ways[1].Mana}?",
                 CastingWayKind.PayEnergy => $"Cast {card.Name} by paying {ways[1].Energy} energy rather than its mana cost?",
+                CastingWayKind.Prototype => $"Cast {card.Name} prototyped for {ways[1].Mana} ({card.PrintedDefinition.Prototype!.Power}/{card.PrintedDefinition.Prototype.Toughness})?",
                 CastingWayKind.Evidence => $"Cast {card.Name} by collecting evidence {ways[1].Evidence} rather than paying its mana cost?",
                 CastingWayKind.WithoutPaying => card.Definition.ManaCost.XCount > 0 ? $"Cast {card.Name} without paying its mana cost (X = 0)?" : $"Cast {card.Name} without paying its mana cost?",
                 _ when ways[1].Waterbend > 0 => $"Cast {card.Name} by waterbending {{{ways[1].Waterbend}}} rather than paying its mana cost?",
@@ -1001,6 +1045,7 @@ public sealed partial class Game
             CastingWayKind.FaceDown => $"Face down for {w.Mana}",
             CastingWayKind.WithoutPaying => "Without paying its mana cost",
             CastingWayKind.PayEnergy => $"Pay {w.Energy} energy",
+            CastingWayKind.Prototype => $"Prototype {w.Mana}",
             CastingWayKind.Evidence => $"Collect evidence {w.Evidence}",
             _ when w.Waterbend > 0 => $"Waterbend {{{w.Waterbend}}}",
             _ => $"Pay {w.Mana} instead of the mana cost",

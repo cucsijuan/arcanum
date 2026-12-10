@@ -101,6 +101,23 @@ public sealed partial class Game
                 Emit(new ChoiceMade(taken.Id, $"now controlled by {State.GetPlayer(ctx.Controller).Name}"));
                 break;
             }
+            case ChooseAmong among:
+            {
+                var options = CardsFor(among.Among, ctx).Distinct()
+                    .Where(c => among.Filter is not { } amongFilter || Matches(amongFilter with { Controller = ControllerFilter.Any }, c, c.Zone == Zone.Battlefield ? c.Controller : c.Owner, ctx.Source, ctx.Controller)).ToList();
+                int most = Math.Min(options.Count, Math.Max(0, Eval(among.UpTo, ctx)));
+                if (most == 0) break;
+                int least = among.Required ? most : 0;
+                var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
+                    among.Required ? $"{ctx.Source.Name}: choose {most}" : $"{ctx.Source.Name}: choose up to {most}", ctx.Source.Id,
+                    options.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller)).ToList(), least, most, CardChoicePurpose.Keep));
+                Require(pick.Count >= least && pick.Count <= most && pick.Distinct().Count() == pick.Count && pick.All(p => options.Any(c => c.Id == p)), $"Choose up to {most} of them.");
+                foreach (var id in pick) Emit(new ChoiceMade(id, "chosen"));
+                ctx.Results.Chosen.AddRange(pick);
+                // Cards chosen among exiled or graveyard cards ("a creature card exiled with this creature") stay "chosen" there.
+                ctx.Results.ChosenElsewhere.AddRange(pick.Select(State.GetCard).Where(c => c.Zone != Zone.Battlefield).Select(c => (c.Id, c.Version)));
+                break;
+            }
             case StealCopyRetargetAtRandom steal:
             {
                 if (CardsFor(steal.What, ctx).FirstOrDefault(c => c.Zone == Zone.Stack) is not { } taken
@@ -335,10 +352,17 @@ public sealed partial class Game
                     }
                     if (revealedHit is { } free && HasLegalTargets(CastingTargets(State.GetCard(free).Definition), ctx.Controller, free)
                         && (!ru.CastByDiscarding || State.GetPlayer(ctx.Controller).Hand.Count > 0)
+                        && (!ru.CastForEnergy || State.GetPlayer(ctx.Controller).Energy >= State.GetCard(free).ManaValue)
+                        && (!ru.CastForLife || State.GetCard(free).ManaValue == 0 || State.GetPlayer(ctx.Controller).Life >= State.GetCard(free).ManaValue) // rule 119.4
                         && await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest(ru.CastByDiscarding
-                            ? $"Cast {State.GetCard(free).Name} by discarding a card rather than paying its mana cost?" : $"Cast {State.GetCard(free).Name} without paying its mana cost?", free)))
+                            ? $"Cast {State.GetCard(free).Name} by discarding a card rather than paying its mana cost?"
+                            : ru.CastForEnergy ? $"Cast {State.GetCard(free).Name} by paying {State.GetCard(free).ManaValue} energy rather than its mana cost?"
+                            : ru.CastForLife ? $"Cast {State.GetCard(free).Name} by paying {State.GetCard(free).ManaValue} life rather than its mana cost?"
+                            : $"Cast {State.GetCard(free).Name} without paying its mana cost?", free)))
                     {
                         if (ru.CastByDiscarding) _castFreeExtra[free] = new ExtraCost(Discard: 1);
+                        if (ru.CastForEnergy && State.GetCard(free).ManaValue > 0) _castFreeExtra[free] = new ExtraCost { Energy = State.GetCard(free).ManaValue };
+                        if (ru.CastForLife && State.GetCard(free).ManaValue > 0) _castFreeExtra[free] = new ExtraCost(PayLife: State.GetCard(free).ManaValue);
                         try { await CastNowWithoutPayingAsync(State.GetPlayer(ctx.Controller), free, hasteAndSacrifice: ru.CreatureHasteAndSacrifice && State.GetCard(free).IsCreature); }
                         finally { _castFreeExtra.Remove(free); }
                     }
@@ -955,6 +979,9 @@ public sealed partial class Game
                     if (card.Zone == Zone.Stack)
                     {
                         if (b.SetColors is { } spellColors) card.ColorsOverride = spellColors;
+                        // "This spell gains '…'": kept by the permanent the spell becomes (rule 400.7a).
+                        if (b.Abilities is { Count: > 0 } spellGains && b.Permanent)
+                            State.LastingEffects.Add(new UntilEndOfTurnEffect(card.Id, card.Version, 0, 0, Array.Empty<Keyword>()) { Abilities = spellGains.Select(a => BindGranter(a, ctx.Controller)).ToList(), Timestamp = NewTimestamp() });
                         continue;
                     }
                     bool stats = !b.PowerOnlyIfCreature || card.IsCreature;
@@ -1049,6 +1076,8 @@ public sealed partial class Game
                     {
                         if (am.NotForSpellsFromHand)
                             State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, false, ManaRider.None) { NotForSpellsFromHand = true, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
+                        else if (am.Rider != ManaRider.None || am.XCostsOnly)
+                            State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, am.AbilitiesToo, am.Rider) { XCostsOnly = am.XCostsOnly, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
                         else if (am.OnlyFor is { } only) State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { ForUnlock = am.ForUnlock, AnyAbility = am.AnyAbility, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
                         else AddPoolMana(State.GetPlayer(manaTo), type, ctx.Source);
                         Emit(new ManaAdded(manaTo, type, ctx.Source.Id));
@@ -1213,12 +1242,17 @@ public sealed partial class Game
                     if (sl.Optional && (CantSearch(searcher) || !await ControllerOf(searcher).ChooseYesNoAsync(ViewFor(searcher), new YesNoRequest("Search your library?", ctx.Source.Id)))) continue;
                     var search = sl.MaxManaValueX ? sl with { Filter = sl.Filter with { MaxManaValue = ctx.X } } : sl;
                     if (sl.CountFrom is { } countFrom) search = search with { Count = Eval(countFrom, ctx) };
+                    if (sl.MaxManaValueFrom is { } maxFrom) search = search with { Filter = search.Filter with { MaxManaValue = Eval(maxFrom, ctx) } };
                     if (sl.ManaValueIs is { } exactValue && Eval(exactValue, ctx) is var exact) search = search with { Filter = search.Filter with { MinManaValue = exact, MaxManaValue = exact } };
                     if (search.Count <= 0) continue;
                     _searchWithExiled = sl.WithExiled ? ctx.Results.Exiled.ToList() : new List<CardId>();
                     PlayerId? libraryOwner = sl.LibraryOf is { } libraryOf ? PlayersFor(libraryOf, ctx).Cast<PlayerId?>().FirstOrDefault() : null;
                     if (sl.LibraryOf is not null && libraryOwner is null) continue;
-                    ctx.Results.Found.AddRange(await SearchLibraryAsync(searcher, search, ctx.Source, libraryOwner));
+                    var searched = await SearchLibraryAsync(searcher, search, ctx.Source, libraryOwner);
+                    ctx.Results.Found.AddRange(searched);
+                    if (sl.Linked)
+                        foreach (var exiled in searched.Select(State.GetCard).Where(c => c.Zone == Zone.Exile))
+                            exiled.ExiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
                 }
                 break;
             case Sacrifice sac:
@@ -1523,10 +1557,11 @@ public sealed partial class Game
                 {
                     if (await SurvivesDestructionAsync(card, !d.CantBeRegenerated)) continue;
                     bool creature = card.IsCreature;
-                    ctx.Results.DestroyedControllers.Add(card.Controller);
+                    var destroyedController = card.Controller;
+                    ctx.Results.DestroyedControllers.Add(destroyedController);
                     await MoveCardAsync(card.Id, Zone.Graveyard);
                     ctx.Results.Destroyed++;
-                    if (card.Zone == Zone.Graveyard) ctx.Results.DestroyedCards.Add(card.Id);
+                    if (card.Zone == Zone.Graveyard) { ctx.Results.DestroyedCards.Add(card.Id); ctx.Results.DestroyedToGraveyardControllers.Add(destroyedController); }
                     Emit(new PermanentDestroyed(card.Id, ctx.Controller));
                     if (creature && card.Zone == Zone.Graveyard) Emit(new CreatureDied(card.Id));
                 }
@@ -1559,6 +1594,8 @@ public sealed partial class Game
                         {
                             WhileControlling = (ctx.Source.Id, ExpectedSourceVersion(ctx) ?? ctx.Source.Version), MadeOnTurn = State.TurnNumber,
                         });
+                    if (x.YouMayCastColorlessAsAnyColor && card.Zone == Zone.Exile)
+                        State.PlayableFromExile.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, int.MaxValue) { CastOnly = true, ColorlessAsAnyColor = true, MadeOnTurn = State.TurnNumber });
                     if (x.YouMayPlayAnyMana && card.Zone == Zone.Exile)
                         State.PlayableFromExile.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, int.MaxValue) { AnyManaType = true, MadeOnTurn = State.TurnNumber });
                     if (x.Airbend && card.Zone == Zone.Exile)

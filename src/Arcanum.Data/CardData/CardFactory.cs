@@ -24,7 +24,7 @@ public static partial class CardFactory
     };
 
     // A meld card is a card with one face; the combined back face is a record of its own (linked by CardDatabase).
-    private static readonly HashSet<string> SingleFaceLayouts = new(StringComparer.Ordinal) { "normal", "token", "saga", "meld", "class", "case", "leveler" };
+    private static readonly HashSet<string> SingleFaceLayouts = new(StringComparer.Ordinal) { "normal", "token", "saga", "meld", "class", "case", "leveler", "prototype" };
 
     /// <summary>
     /// Keyword actions and ability words the card source lists as keywords but that only label rules text a card
@@ -42,6 +42,7 @@ public static partial class CardFactory
         "Bloodthirst", // the script's "entersWithCounters" (and "entersWithCountersIf" for a number) (rule 702.54)
         "Prowl", // the script's "spellsHaveProwl" (rule 702.76)
         "Lieutenant", "Enrage", "Celebration", "Pack tactics", "Imprint", "Living weapon", "Backup", "Proliferate", "Discover", "Read ahead",
+        "Reconfigure", // the script's attach ("reconfigure": true) and "unattach" abilities (rule 702.151)
         "Endure", // a keyword action: the script's "endure" effect
         "Face a dilemma", // the script's "youFaceDilemma" trigger and "facedDilemmaThisTurn" condition
         "Assimilate", // a keyword action: the script's "assimilate" effect
@@ -81,7 +82,7 @@ public static partial class CardFactory
     /// <summary>Keywords the engine implements. Grows as keyword support lands.</summary>
     /// <remarks>Includes keywords whose rules this factory derives from rules text (Equip, Enchant).</remarks>
     public static ISet<string> SupportedKeywords { get; } =
-        new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Jump-start", "Jump", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Disguise", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Beam me up", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Epic", "Offering", "Casualty", "Devoid", "Echo", "Cumulative upkeep", "Gravestorm", "Bestow", "Station", "Web-slinging", "Sunburst", "Modular", "Saddle", "Cipher", "Reinforce", "Scavenge", "Outlast", "Bushido", "Fading", "Annihilator", "Soulshift", "Recover", "Buyback" }).Concat(ScriptedKeywords),
+        new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Jump-start", "Jump", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Disguise", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Beam me up", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Epic", "Offering", "Casualty", "Devoid", "Echo", "Cumulative upkeep", "Gravestorm", "Bestow", "Station", "Web-slinging", "Sunburst", "Modular", "Saddle", "Cipher", "Reinforce", "Scavenge", "Outlast", "Bushido", "Fading", "Annihilator", "Soulshift", "Recover", "Buyback", "Prototype" }).Concat(ScriptedKeywords),
             StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Why <see cref="Create"/> finds the card unsupported (for tools): each failed requirement, by face.</summary>
@@ -181,6 +182,8 @@ public static partial class CardFactory
             Disguise = KeywordLineCost(record.OracleText, DisguiseLine()),
             Impending = KeywordLineCost(record.OracleText, ImpendingLine()),
             Bestow = KeywordLineCost(record.OracleText, BestowLine()),
+            Prototype = ReminderText().Replace(record.OracleText, "").Split('\n').Select(l => PrototypeLine().Match(l.Trim())).FirstOrDefault(m => m.Success) is { } proto
+                ? new Engine.Cards.PrototypeFace(ManaCost.Parse(proto.Groups["cost"].Value), int.Parse(proto.Groups["p"].Value), int.Parse(proto.Groups["t"].Value)) : null,
             Offspring = KeywordLineCost(record.OracleText, OffspringLine()),
             Harmonize = KeywordLineCost(record.OracleText, HarmonizeLine()),
             BeamMeUp = KeywordLineCost(record.OracleText, BeamMeUpLine()),
@@ -199,8 +202,9 @@ public static partial class CardFactory
             EvokeExtra = EvokeExileColor(record.OracleText) is { } evokeColor
                 ? new Engine.Abilities.ExtraCost { ExileFromHand = new Engine.Abilities.ObjectFilter(Colors: new[] { evokeColor }, Controller: Engine.Abilities.ControllerFilter.Any) } : null,
             ImpendingCount = ImpendingCount(record.OracleText),
-            Escape = KeywordLineCost(record.OracleText, EscapeLine()),
-            EscapeExtra = KeywordLineNumber(record.OracleText, EscapeLine()) is int escapeExiles and > 0 ? new Engine.Abilities.ExtraCost { ExileFromGraveyard = escapeExiles } : null,
+            Escape = KeywordLineCost(record.OracleText, EscapeLine()) ?? KeywordLineCost(record.OracleText, EscapeTypesLine()),
+            EscapeExtra = KeywordLineNumber(record.OracleText, EscapeLine()) is int escapeExiles and > 0 ? new Engine.Abilities.ExtraCost { ExileFromGraveyard = escapeExiles }
+                : KeywordLineNumber(record.OracleText, EscapeTypesLine()) is int escapeTypes and > 0 ? new Engine.Abilities.ExtraCost { ExileCardTypes = escapeTypes } : null,
             EscapesWithCounters = KeywordLineNumber(record.OracleText.Replace(record.Name, "~"), EscapesWithLine()) ?? 0,
             Toxic = KeywordLineNumber(record.OracleText, ToxicLine()) ?? 0,
             Vanishing = KeywordLineNumber(record.OracleText, VanishingLine()) ?? 0,
@@ -231,7 +235,8 @@ public static partial class CardFactory
                          & Note(!MissesItsRenown(record, definition), record, "renown missing from the script")
                          & Note(!record.Keywords.Contains("Offering", StringComparer.OrdinalIgnoreCase) || definition.Offering is not null, record, "offering missing from the script")
                          & Note(!MissesItsAffinity(record, definition), record, "affinity missing from the script")
-                         & Note(!MissesItsBuyback(record, definition), record, "buyback cost missing from the script (\"buybackCost\")");
+                         & Note(!MissesItsBuyback(record, definition), record, "buyback cost missing from the script (\"buybackCost\")")
+                         & Note(!MissesItsBestowExtra(record, definition), record, "bestow cost part missing from the script (\"bestowExtra\")");
         return (definition, supported ? CardSupport.Full : CardSupport.Unsupported);
     }
 
@@ -394,6 +399,11 @@ public static partial class CardFactory
                         a.Affects.Scope == Engine.Abilities.AffectedScope.Self && (a.ProtectionFromRingBearers || a.ProtectionFromChosenPlayer || a.ProtectionFromSubtypes is not null || a.ProtectionFromTypes != 0 || (a.Keywords ?? Array.Empty<Engine.Cards.Keyword>()).Any(IsProtection))));
     }
 
+    /// <summary>"Bestow—{R}, Collect evidence 6": the part after the mana is the script's "bestowExtra".</summary>
+    private static bool MissesItsBestowExtra(CardRecord record, CardDefinition definition) =>
+        ReminderText().Replace(record.OracleText, "").Split('\n').Any(l => BestowLine().Match(l.Trim().TrimEnd('.')) is { Success: true } m && m.Groups["extra"].Success)
+        && definition.BestowExtra is null;
+
     /// <summary>"Buyback—Sacrifice a land" (a buyback cost that isn't mana) is the script's "buybackCost".</summary>
     private static bool MissesItsBuyback(CardRecord record, CardDefinition definition) =>
         ReminderText().Replace(record.OracleText, "").Split('\n').Any(l => l.Trim().StartsWith("Buyback—", StringComparison.Ordinal))
@@ -427,8 +437,8 @@ public static partial class CardFactory
             if (line == "Bargain" || MayhemLine().IsMatch(line) || (line == "Mayhem" && record.TypeLine.Contains("Land")) || TeamworkLine().IsMatch(line) || UnearthLine().IsMatch(line) || ForetellLine().IsMatch(line) || PlotLine().IsMatch(line) || MorphLine().IsMatch(line) || MegamorphLine().IsMatch(line) || DisguiseLine().IsMatch(line) || ImpendingLine().IsMatch(line) || OffspringLine().IsMatch(line)) continue;
             if (EvokeLine().IsMatch(line) || EvokeExileLine().IsMatch(line) || EncoreLine().IsMatch(line) || MobilizeLine().IsMatch(line) || HarmonizeLine().IsMatch(line) || BeamMeUpLine().IsMatch(line)) continue;
             if (FabricateLine().IsMatch(line) || EternalizeLine().IsMatch(line) || EmbalmLine().IsMatch(line) || SuspendLine().IsMatch(line) || DredgeLine().IsMatch(line) || line == "Demonstrate") continue;
-            if (CasualtyLine().IsMatch(line) || EchoLine().IsMatch(line) || line == "Echo—Discard a card" || CumulativeUpkeepLine().IsMatch(line) || BestowLine().IsMatch(line) || SaddleLine().IsMatch(line)) continue;
-            if (EscapeLine().IsMatch(line) || EscapesWithLine().IsMatch(line.Replace(record.Name, "~")) || ToxicLine().IsMatch(line) || VanishingLine().IsMatch(line) || line == "Vanishing" || ModularLine().IsMatch(line)) continue;
+            if (CasualtyLine().IsMatch(line) || EchoLine().IsMatch(line) || line == "Echo—Discard a card" || CumulativeUpkeepLine().IsMatch(line) || BestowLine().IsMatch(line) || SaddleLine().IsMatch(line) || PrototypeLine().IsMatch(line)) continue;
+            if (EscapeLine().IsMatch(line) || EscapeTypesLine().IsMatch(line) || EscapesWithLine().IsMatch(line.Replace(record.Name, "~")) || ToxicLine().IsMatch(line) || VanishingLine().IsMatch(line) || line == "Vanishing" || ModularLine().IsMatch(line)) continue;
             if (CommanderPairingLine().IsMatch(line)) continue;
             if (FadingLine().IsMatch(line) || AnnihilatorLine().IsMatch(line) || SoulshiftLine().IsMatch(line) || RecoverLine().IsMatch(line) || BuybackLine().IsMatch(line)) continue;
             if (line.StartsWith("Buyback—", StringComparison.Ordinal)) continue; // the script's "buybackCost" (MissesItsBuyback)
@@ -877,8 +887,12 @@ public static partial class CardFactory
     [GeneratedRegex(@"^Cumulative upkeep (?<cost>(\{[0-9WUBRGCX/]+\})+)$")]
     private static partial Regex CumulativeUpkeepLine();
 
-    [GeneratedRegex(@"^Bestow (?<cost>(\{[0-9WUBRGCX/]+\})+)$")]
+    [GeneratedRegex(@"^Bestow(?: |—)(?<cost>(\{[0-9WUBRGCX/]+\})+)(?<extra>, .+)?$")]
     private static partial Regex BestowLine();
+
+    /// <summary>"Prototype {3}{R} — 2/2" (rule 702.160).</summary>
+    [GeneratedRegex(@"^Prototype (?<cost>(\{[0-9WUBRGCX/]+\})+) — (?<p>\d+)/(?<t>\d+)$")]
+    private static partial Regex PrototypeLine();
 
     [GeneratedRegex(@"^Casualty (?<n>[0-9]+)$")]
     private static partial Regex CasualtyLine();
@@ -1084,7 +1098,10 @@ public static partial class CardFactory
         if (!m.Success) return null;
         return new Engine.Abilities.ActivatedAbility
         {
-            Cost = new Engine.Abilities.AbilityCost(ManaCost.Parse(m.Groups[1].Value)) { FromGraveyard = true },
+            // "Unearth—Pay eight {E}": the cost is energy, not mana.
+            Cost = m.Groups["energy"].Success
+                ? new Engine.Abilities.AbilityCost(ManaCost.Zero) { FromGraveyard = true, Extra = new Engine.Abilities.ExtraCost { Energy = Array.IndexOf(NumberWords, m.Groups["energy"].Value) } }
+                : new Engine.Abilities.AbilityCost(ManaCost.Parse(m.Groups[1].Value)) { FromGraveyard = true },
             SorcerySpeed = true,
             Effects = new Engine.Abilities.Effect[]
             {
@@ -1233,7 +1250,7 @@ public static partial class CardFactory
     [GeneratedRegex(@"^Plot ((\{[0-9WUBRGC]+\})+)$")]
     private static partial Regex PlotLine();
 
-    [GeneratedRegex(@"^Unearth ((\{[0-9WUBRGC]+\})+)$")]
+    [GeneratedRegex(@"^Unearth(?: ((\{[0-9WUBRGC]+\})+)|—Pay (?<energy>[a-z]+) \{E\})$")]
     private static partial Regex UnearthLine();
 
     [GeneratedRegex(@"^Morph (?<cost>(\{[0-9WUBRGC]+\})+)$")]
@@ -1291,6 +1308,9 @@ public static partial class CardFactory
 
     [GeneratedRegex(@"^Escape—(?<cost>(\{[0-9WUBRGC]+\})+), Exile (?<n>[a-z]+|[0-9]+) other cards from your graveyard$")]
     private static partial Regex EscapeLine();
+
+    [GeneratedRegex(@"^Escape—(?<cost>(\{[0-9WUBRGC]+\})+), Exile any number of other cards from your graveyard with (?<n>[a-z]+|[0-9]+) or more card types among them$")]
+    private static partial Regex EscapeTypesLine();
 
     [GeneratedRegex(@"^(?:~|This creature|This permanent) escapes with (?:an?|(?<n>[a-z]+|[0-9]+)) \+1/\+1 counters? on it$")]
     private static partial Regex EscapesWithLine();

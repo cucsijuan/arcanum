@@ -6,7 +6,11 @@ namespace Arcanum.Engine.Cards;
 
 /// <summary>A choice made as a permanent enters (rule 614.12).</summary>
 /// <summary>One "if …, it enters with …" bonus of <see cref="CardDefinition.EntersWithIf"/>.</summary>
-public sealed record EnterBonus(Abilities.Condition If, int Counters, IReadOnlyList<Keyword> Keywords, IReadOnlyList<Abilities.AbilityDefinition> Abilities);
+public sealed record EnterBonus(Abilities.Condition If, int Counters, IReadOnlyList<Keyword> Keywords, IReadOnlyList<Abilities.AbilityDefinition> Abilities)
+{
+    /// <summary>Counters of other kinds it enters with ("a trample counter on it").</summary>
+    public IReadOnlyList<(Abilities.CounterKind Kind, int Count)> OtherCounters { get; init; } = Array.Empty<(Abilities.CounterKind, int)>();
+}
 
 public enum EnterChoice { None, Color, CreatureType, CardName, OddOrEven, PayLifeOrTapped, RevealOrTapped, BeholdOrTapped, BasicLandType, LookAtOpponentsHandThenCardName, NonbasicLandCardName, Creature, CounterOnPermanent,
     /// <summary>"As this enters, each opponent reveals their hand. You choose the name of a nonland card revealed this way."</summary>
@@ -366,6 +370,9 @@ public sealed partial record CardDefinition
     /// <summary>A fracture foil copy (how it looks only).</summary>
     public bool Fracture { get; init; }
 
+    /// <summary>A ripple foil copy (how it looks only).</summary>
+    public bool Ripple { get; init; }
+
     /// <summary>"This spell can't be countered."</summary>
     public bool CantBeCountered { get; init; }
 
@@ -399,6 +406,9 @@ public sealed partial record CardDefinition
     /// <summary>Multikicker (702.33c), replicate (702.56), squad (702.157): additional costs that may be paid any number of times.</summary>
     public ManaCost? Multikicker { get; init; }
     public ManaCost? Replicate { get; init; }
+
+    /// <summary>"Replicate—Pay {E}{E}{E}": a replicate cost of that much energy (0: none).</summary>
+    public int ReplicateEnergy { get; init; }
     public ManaCost? Squad { get; init; }
 
     /// <summary>
@@ -425,6 +435,9 @@ public sealed partial record CardDefinition
     /// hand." Only with at least N cards in the library (702.52b).
     /// </summary>
     public int Dredge { get; init; }
+
+    /// <summary>"Land cards in your graveyard have dredge 2": the dredge this permanent gives its controller's graveyard lands (0: none).</summary>
+    public int GraveyardLandsHaveDredge { get; init; }
 
     /// <summary>
     /// Paradigm (rule 702.192a): "If this is the first time a spell you control with this spell's name has resolved this game, at the
@@ -538,6 +551,16 @@ public sealed partial record CardDefinition
     /// <summary>"You may pay N {E} rather than pay the mana cost for permanent spells you cast" (0: no).</summary>
     public int PermanentSpellsForEnergy { get; init; }
 
+    /// <summary>
+    /// "You may cast creature spells with mana value 3 or less by paying {E} rather than paying their mana costs. If you cast a spell this way,
+    /// you may cast it as though it had flash": the spells, the energy and whether it gives flash.
+    /// </summary>
+    public SpellsForEnergyGrant? SpellsForEnergy { get; init; }
+
+    /// <summary>"Each other colorless creature you control has bloodthirst 2": the creatures matching <see cref="OthersBloodthirstFilter"/> enter with that many +1/+1 counters if an opponent was dealt damage this turn (rule 702.54a).</summary>
+    public int OthersBloodthirst { get; init; }
+    public Abilities.ObjectFilter? OthersBloodthirstFilter { get; init; }
+
     /// <summary>"You may collect evidence N rather than pay the mana cost for spells you cast" (0: no).</summary>
     public int SpellsForEvidence { get; init; }
 
@@ -617,6 +640,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"Creature spells you cast have convoke": the spells this permanent gives convoke.</summary>
     public Abilities.ObjectFilter? SpellsHaveConvoke { get; init; }
+
+    /// <summary>"Each creature spell you cast has emerge. The emerge cost is equal to its mana cost."</summary>
+    public bool CreatureSpellsHaveEmerge { get; init; }
 
     /// <summary>"Each noncreature spell you cast has conspire": the spells this permanent gives conspire.</summary>
     public Abilities.ObjectFilter? SpellsHaveConspire { get; init; }
@@ -946,6 +972,9 @@ public sealed partial record CardDefinition
     /// <summary>"If this card is in your opening hand, you may begin the game with it on the battlefield."</summary>
     public bool StartsOnBattlefieldFromOpeningHand { get; init; }
 
+    /// <summary>"You may reveal this card from your opening hand. If you do, at the beginning of your first upkeep, …": that delayed ability.</summary>
+    public Abilities.TriggeredAbility? OpeningHandRevealFirstUpkeep { get; init; }
+
     /// <summary>
     /// The opening-hand option (<see cref="StartsOnBattlefieldFromOpeningHand"/>) only for a player who isn't the starting player,
     /// with a counter on it, and exiling cards from the hand if they do.
@@ -974,6 +1003,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"Merfolk and Druid cards in your graveyard have retrace": the cards of its controller's graveyard that match (rule 702.81).</summary>
     public ObjectFilter? GrantsRetraceInGraveyard { get; init; }
+
+    /// <summary>"During your turn, … cards in your graveyard have retrace": the retrace above only during its controller's turn.</summary>
+    public bool GrantsRetraceYourTurnOnly { get; init; }
 
     /// <summary>"If you do [cast it from your graveyard this way], it enters with a finality counter on it."</summary>
     public bool GraveyardCastFinality { get; init; }
@@ -1105,6 +1137,9 @@ public sealed partial record CardDefinition
     /// <summary>"Double all damage [this creature] would deal."</summary>
     public bool DoublesOwnDamage { get; init; }
 
+    /// <summary>"If a source would deal damage to the chosen player or a permanent they control, it deals double that damage instead."</summary>
+    public bool DoublesDamageToChosenPlayer { get; init; }
+
     /// <summary>"If a source would deal damage to you, prevent that damage and put a [kind] counter on this."</summary>
     public Abilities.CounterKind? PreventDamageToYouAddCounter { get; init; }
 
@@ -1202,6 +1237,12 @@ public sealed partial record CardDefinition
 
     /// <summary>"You may spend mana as though it were mana of any color to cast [these] spells."</summary>
     public Abilities.ObjectFilter? AnyColorForSpells { get; init; }
+
+    /// <summary>"If you tap a permanent for mana, it produces twice as much of that mana instead."</summary>
+    public bool DoubleManaFromPermanents { get; init; }
+
+    /// <summary>"During each of your turns, you may play a land and cast a spell from among cards in graveyards that were put there from libraries this turn."</summary>
+    public bool PlaysMilledCards { get; init; }
 
     /// <summary>"If you tap a permanent for mana, it produces three times as much of that mana instead."</summary>
     public bool TripleManaFromPermanents { get; init; }
@@ -1594,6 +1635,15 @@ public sealed partial record CardDefinition
     /// <summary>"Players may spend mana as though it were mana of any color" (every player, every cost).</summary>
     public bool PlayersSpendManaAsAnyColor { get; init; }
 
+    /// <summary>"If you would get one or more {E}, you get that many plus one {E} instead."</summary>
+    public bool ExtraEnergy { get; init; }
+
+    /// <summary>"If you would get one or more {E}, you get twice that many {E} instead."</summary>
+    public bool DoubleEnergy { get; init; }
+
+    /// <summary>"Creature spells you cast have demonstrate": the spells matching it get a demonstrate trigger as they're cast.</summary>
+    public Abilities.ObjectFilter? SpellsHaveDemonstrate { get; init; }
+
     /// <summary>
     /// "[During your turn,] you may cast [filter] spells from among cards you own exiled with this [by paying an additional cost]":
     /// the cards it exiled (linked, rule 607) that its controller owns.
@@ -1610,6 +1660,9 @@ public sealed partial record CardDefinition
 
     /// <summary>Emerge (rule 702.119): cast it by sacrificing a creature and paying this cost reduced by that creature's mana value.</summary>
     public ManaCost? Emerge { get; init; }
+
+    /// <summary>"Emerge from artifact": the permanent sacrificed for emerge is an artifact instead of a creature.</summary>
+    public bool EmergeFromArtifact { get; init; }
 
     /// <summary>"Prowl [cost]" (rule 702.76a): an alternative cost once the caster dealt combat damage to a player this turn with a creature sharing a creature type with it.</summary>
     public ManaCost? Prowl { get; init; }
@@ -1707,6 +1760,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"Creatures don't untap during their controllers' untap steps."</summary>
     public bool CreaturesDontUntap { get; init; }
+
+    /// <summary>"Players can't untap more than one nonbasic land during their untap steps."</summary>
+    public bool UntapAtMostOneNonbasicLand { get; init; }
 
     /// <summary>"Whenever you tap a creature for mana, add an additional {G}."</summary>
     public bool ExtraGreenWhenYouTapCreatureForMana { get; init; }

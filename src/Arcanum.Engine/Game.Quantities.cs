@@ -58,6 +58,8 @@ public sealed partial class Game
                 ? Math.Max(0, State.GetPlayer(chosenOne).Hand.Count - State.GetPlayer(ctx.Controller).Hand.Count) : 0,
             QuantityKind.GreatestPowerInYourGraveyard => State.GetPlayer(ctx.Controller).Graveyard.Select(State.GetCard)
                 .Where(c => Matches(q.Filter! with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller)).Select(c => c.Definition.Power ?? 0).DefaultIfEmpty(0).Max(),
+            QuantityKind.GreatestPowerInAllGraveyards => State.Players.SelectMany(p => p.Graveyard).Select(State.GetCard)
+                .Where(c => Matches(q.Filter! with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller)).Select(c => Math.Max(0, c.Power)).DefaultIfEmpty(0).Max(),
             QuantityKind.GreatestPowerAmong => State.Battlefield.Select(State.GetCard)
                 .Where(c => Matches(q.Filter!, c, c.Controller, ctx.Source, ctx.Controller)).Select(c => c.Power).DefaultIfEmpty(0).Max(),
             QuantityKind.PermanentCount => State.Battlefield.Select(State.GetCard)
@@ -144,6 +146,7 @@ public sealed partial class Game
             QuantityKind.SourcePower => ctx.Source.Zone == Zone.Battlefield || ctx.Source.LastKnownInfo is null ? ctx.Source.Power : ctx.Source.LastKnownInfo.Power,
             QuantityKind.TargetPower => TargetLastKnown()?.Power ?? TargetCard()?.Power ?? 0,
             QuantityKind.TargetAllCounters => TargetLastKnown()?.Counters.Values.Sum() ?? TargetCard()?.Counters.Values.Sum() ?? 0,
+            QuantityKind.TargetColors => TargetLastKnown()?.Colors.Count ?? (TargetCard() is { } colored ? ColorsOf(colored).Count : 0),
             QuantityKind.TargetToughness => TargetLastKnown()?.Toughness ?? TargetCard()?.Toughness ?? 0,
             // As the chosen object last existed (rule 608.2h): a spell that left the stack keeps its X.
             QuantityKind.TargetManaValue => TargetCard() is { } tmv
@@ -293,6 +296,16 @@ public sealed partial class Game
             QuantityKind.CardTypesAmongBatch => new[] { CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Instant, CardType.Kindred, CardType.Land, CardType.Planeswalker, CardType.Sorcery }
                 .Count(t => (ctx.Trigger?.Batch ?? new List<(CardId, int)>()).Select(b => State.GetCard(b.Card)).Concat(ctx.Trigger?.Subject is { } one && ctx.Trigger.Batch is null ? new[] { State.GetCard(one) } : Array.Empty<Card>())
                     .Any(c => c.Definition.Is(t))),
+            QuantityKind.CreatedThisWay => ctx.Results.Created.Count,
+            QuantityKind.PlayersWhoLostTheGame => State.Players.Count(p => p.HasLost),
+            QuantityKind.ChosenTotalPower => ctx.Results.Chosen.Select(State.GetCard).Where(c => c.Zone == Zone.Battlefield).Sum(c => c.Power),
+            QuantityKind.ChosenTotalToughness => ctx.Results.Chosen.Select(State.GetCard).Where(c => c.Zone == Zone.Battlefield).Sum(c => c.Toughness),
+            QuantityKind.YourNontokenCreaturesDiedThisTurn => State.GetPlayer(ctx.Controller).NontokenCreaturesDiedThisTurn,
+            QuantityKind.TriggeredExcessDamageThisTurn => ctx.Trigger?.Subject is { } excessId && State.GetCard(excessId) is { } excessCard
+                && excessCard.ExcessDamageThisTurn.Turn == State.TurnNumber && excessCard.ExcessDamageThisTurn.Version == (ctx.Trigger.SubjectVersion) ? excessCard.ExcessDamageThisTurn.Amount : 0,
+            // A face-down exiled card has no mana cost, so mana value 0 (rule 708.2).
+            QuantityKind.GreatestManaValueInExile => State.Players.SelectMany(p => p.Exile).Select(State.GetCard).Select(c => c.FaceDown ? 0 : ManaValueOf(c)).DefaultIfEmpty(0).Max(),
+            QuantityKind.EnergyPaidOrLostThisTurn => State.GetPlayer(ctx.Controller).EnergyPaidOrLostThisTurn,
             QuantityKind.OpponentsLifeLostThisTurn => State.OpponentsOf(ctx.Controller).Sum(o => State.GetPlayer(o).LifeLostThisTurn),
             QuantityKind.GreatestOpponentLifeLostThisTurn => State.OpponentsOf(ctx.Controller).Select(o => State.GetPlayer(o).LifeLostThisTurn).DefaultIfEmpty(0).Max(),
             QuantityKind.SourceSpellX => State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == ctx.Source.Id)?.X ?? ctx.Trigger?.SpellX ?? 0,
@@ -306,6 +319,7 @@ public sealed partial class Game
             QuantityKind.TriggeredToughness => ctx.Trigger is { Subject: { } tt } aboutT ? TriggeredToughnessOf(State.GetCard(tt), aboutT.SubjectVersion) : 0,
             QuantityKind.RingBearerPower => RingBearerOf(ctx.Controller) is { } bearer ? bearer.Power : 0,
             QuantityKind.Sum => q.Parts?.Sum(part => Eval(part, ctx)) ?? 0,
+            QuantityKind.BatchCount => CardsFor(new Subject(SubjectKind.Batch), ctx).Count(),
             QuantityKind.BatchTotalPower => ctx.Trigger?.Batch?.Sum(b => State.GetCard(b.Card) is var bc && bc.Zone != Zone.Battlefield && bc.LastKnownInfo is { } bl ? bl.Power : bc.Power) ?? 0,
             QuantityKind.RedNoncombatDamageThisTurn => State.GetPlayer(ctx.Controller).RedNoncombatDamageThisTurn,
             QuantityKind.MaxOf => q.Parts?.Select(part => Eval(part, ctx)).DefaultIfEmpty(0).Max() ?? 0,
@@ -363,7 +377,7 @@ public sealed partial class Game
     private static bool DependsOnAffected(Quantity? q) =>
         q is not null && (q.Kind is QuantityKind.OtherCreaturesSharingTypeWithAffected or QuantityKind.EquipmentAttachedToAffected or QuantityKind.AffectedAttacksThisTurn or QuantityKind.AffectedCreatureTypes || (q.Parts?.Any(DependsOnAffected) ?? false));
 
-    private static bool DependsOnTargets(Quantity q) => q.Kind is QuantityKind.TargetPower or QuantityKind.TargetToughness or QuantityKind.TargetManaValue
+    private static bool DependsOnTargets(Quantity q) => q.Kind is QuantityKind.TargetPower or QuantityKind.TargetToughness or QuantityKind.TargetManaValue or QuantityKind.TargetColors
         or QuantityKind.X or QuantityKind.TriggerAmount or QuantityKind.TriggeredPower or QuantityKind.TriggeredToughness or QuantityKind.SacrificedPower or QuantityKind.SacrificedToughness or QuantityKind.TappedForCostPower
         or QuantityKind.LifeLostThisWay or QuantityKind.MilledThisWay or QuantityKind.DestroyedThisWay or QuantityKind.ExcessDamage or QuantityKind.ExiledThisWay
         or QuantityKind.DiscardedThisWay or QuantityKind.ReturnedThisWay or QuantityKind.EnteredThisWay or QuantityKind.GreatestDiscardedByAPlayerThisWay or QuantityKind.GreatestManaValueDiscardedThisWay or QuantityKind.EvidenceX or QuantityKind.TargetsTotalPower or QuantityKind.MilledManaValue or QuantityKind.TappedThisWay or QuantityKind.ManaSpent

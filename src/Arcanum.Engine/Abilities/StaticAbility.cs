@@ -62,6 +62,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>"Is all creature types" (layer 4).</summary>
     public bool EveryCreatureType { get; init; }
 
+    /// <summary>"Is every land type in addition to its other types" (layer 4): basic land types bring their mana abilities (rule 305.6).</summary>
+    public bool EveryLandType { get; init; }
+
     /// <summary>"Enchanted land is the chosen color" (layer 5): the source's chosen color replaces the affected object's colors.</summary>
     public bool SetChosenColor { get; init; }
 
@@ -236,6 +239,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>With <see cref="ExtraTriggers"/>: Equipment attached to the source trigger an additional time too ("of Cloud or an Equipment attached to it").</summary>
     public bool ExtraTriggersAttached { get; init; }
 
+    /// <summary>With <see cref="ExtraTriggers"/>: also triggered abilities of its controller's spells that match the filter ("a colorless spell you control").</summary>
+    public bool ExtraTriggersSpells { get; init; }
+
     /// <summary>"Its activated abilities can't be activated" (mana abilities included).</summary>
     public bool CantActivateAbilities { get; init; }
 
@@ -244,7 +250,11 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
 }
 
 /// <summary>Attach the source Aura/Equipment to a permanent ("Equip {2}").</summary>
-public sealed record AttachSelf(Subject To) : Effect;
+public sealed record AttachSelf(Subject To) : Effect
+{
+    /// <summary>Reconfigure (rule 702.151): attached this way, the Equipment stops being a creature until it becomes unattached (702.151b).</summary>
+    public bool Reconfigure { get; init; }
+}
 
 /// <summary>"This permanent becomes saddled until end of turn" (saddle, rule 702.171a).</summary>
 public sealed record BecomeSaddled : Effect

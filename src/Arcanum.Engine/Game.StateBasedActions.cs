@@ -73,7 +73,9 @@ public sealed partial class Game
                 if (!(card.AttachedTo == becameAura.Creature && State.GetCard(becameAura.Creature) is { Zone: Zone.Battlefield, IsCreature: true } back && back.Version == becameAura.CreatureVersion))
                     toGraveyard.Add(card);
             }
-            else if (card.AttachedTo is { } equipped && (State.GetCard(equipped) is not { Zone: Zone.Battlefield, IsCreature: true } eq || ProtectedFrom(eq, card)))
+            else if (card.AttachedTo is { } equipped && (State.GetCard(equipped) is not { Zone: Zone.Battlefield, IsCreature: true } eq || ProtectedFrom(eq, card)
+                         // An Equipment that's also a creature can't equip a creature unless it has reconfigure (301.5c, 704.5n).
+                         || (card.IsCreature && card.HasSubtype("Equipment") && !card.Definition.Keywords.Contains("Reconfigure", StringComparer.OrdinalIgnoreCase))))
             {
                 unattach.Add(card);
             }

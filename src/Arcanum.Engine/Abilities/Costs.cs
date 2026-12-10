@@ -15,6 +15,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>"Exile any number of black cards from your graveyard with fifteen or more black mana symbols among their mana costs" (with <see cref="ExileFromGraveyardFilter"/>).</summary>
     public int ExileBlackSymbols { get; init; }
 
+    /// <summary>"Exile any number of other cards from your graveyard with four or more card types among them" (escape).</summary>
+    public int ExileCardTypes { get; init; }
+
     /// <summary>"Ward—Get five poison counters": the payer gets this many poison counters (always payable).</summary>
     public int GetPoison { get; init; }
 
@@ -123,6 +126,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
 
     /// <summary>"Put a card an opponent owns from exile into that player's graveyard" (processors).</summary>
     public bool ProcessOpponentsExiled { get; init; }
+
+    /// <summary>How many cards <see cref="ProcessOpponentsExiled"/> puts ("put two cards your opponents own from exile into their owners' graveyards"); 0 means one.</summary>
+    public int ProcessCount { get; init; }
 
     /// <summary>"Put a [filter] card exiled with [this] into its owner's graveyard".</summary>
     public ObjectFilter? ReturnExiledWithSource { get; init; }
@@ -235,4 +241,9 @@ public enum ManaRider { None, HasteForDragonCreatureSpells, CopyRedInstantOrSorc
     /// it into its owner's graveyard as it resolves" (exiled with the mana's source).</summary>
     MayExileSmallInstantOrSorceryWithSource,
     /// <summary>"If that mana is spent to cast a non-Human creature spell, that creature enters with an additional +1/+1 counter on it" (one per such mana).</summary>
-    NonHumanCreatureEntersWithCounter }
+    NonHumanCreatureEntersWithCounter,
+    /// <summary>"If any of that mana is spent on a creature spell, it gains haste until end of turn."</summary>
+    HasteForCreatureSpells,
+    /// <summary>"When you spend this mana to cast a spell or activate an ability, copy that spell or ability. You may choose new targets for the copy."</summary>
+    CopySpellOrAbility,
+}

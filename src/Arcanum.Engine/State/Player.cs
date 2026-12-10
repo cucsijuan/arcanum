@@ -121,6 +121,9 @@ public sealed class Player
     /// <summary>Energy counters (rule 122.1b, the {E} symbol, 107.14): got and paid by effects and costs.</summary>
     public int Energy { get; set; }
 
+    /// <summary>Energy paid or lost this turn ("if you've paid or lost four or more {E} this turn").</summary>
+    public int EnergyPaidOrLostThisTurn { get; set; }
+
     /// <summary>
     /// The player's speed (rule 702.179): 0 while they have none, otherwise 1 to 4. It stays for the rest of the game, even after the
     /// permanents with "Start your engines!" leave.
@@ -192,6 +195,9 @@ public sealed class Player
 
     /// <summary>Creatures that died under this player's control this turn.</summary>
     public int CreaturesDiedThisTurn { get; set; }
+
+    /// <summary>Nontoken creatures that died under this player's control this turn.</summary>
+    public int NontokenCreaturesDiedThisTurn { get; set; }
 
     /// <summary>Tokens this player created this turn.</summary>
     public int TokensCreatedThisTurn { get; set; }
@@ -457,7 +463,11 @@ public sealed class Player
 
 /// <summary>A reduction that lasts the turn: spells matching <paramref name="Filter"/> the player casts cost <paramref name="Amount"/> less.</summary>
 /// <param name="Next">Only the next matching spell this turn ("the next instant or sorcery spell you cast this turn costs {X} less").</param>
-public sealed record SpellCostReductionThisTurn(Arcanum.Engine.Abilities.ObjectFilter Filter, int Amount, bool Next = false);
+public sealed record SpellCostReductionThisTurn(Arcanum.Engine.Abilities.ObjectFilter Filter, int Amount, bool Next = false)
+{
+    /// <summary>"Until your next turn, …": lasts until its player's next turn begins.</summary>
+    public bool UntilYourNextTurn { get; init; }
+}
 
 /// <summary>The four kinds of bending (keyword actions): waterbend, earthbend, firebend, airbend.</summary>
 [Flags]

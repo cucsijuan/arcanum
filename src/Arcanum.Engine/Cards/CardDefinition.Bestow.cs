@@ -9,6 +9,12 @@ public sealed partial record CardDefinition
     /// </summary>
     public Mana.ManaCost? Bestow { get; init; }
 
+    /// <summary>"Bestow—{R}, Collect evidence 6": the bestow cost's part that isn't mana.</summary>
+    public Abilities.ExtraCost? BestowExtra { get; init; }
+
+    /// <summary>"You may cast this card from your graveyard using its bestow ability."</summary>
+    public bool BestowFromGraveyard { get; init; }
+
     /// <summary>The card as a bestowed Aura, kept per definition object (not in a field: "with" would copy it).</summary>
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardDefinition, CardDefinition> Bestowed = new();
 

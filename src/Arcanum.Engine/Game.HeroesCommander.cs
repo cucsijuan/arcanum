@@ -161,6 +161,7 @@ public sealed partial class Game
     /// <summary>Improvise (702.126): printed on the spell, or given to it by a permanent its caster controls ("nonartifact spells you cast have improvise").</summary>
     private bool HasImprovise(Card card, PlayerId caster) =>
         card.Definition.Improvise
+        || State.NextSpellImprovise.Any(g => g.Player == caster && g.Turn == State.TurnNumber && Matches(g.Spells with { Controller = ControllerFilter.Any }, card, caster, card, caster))
         || State.PermanentsControlledBy(caster).Any(p => p.HasTextAbilities && p.Abilities.OfType<SpellsHaveImprovise>().Any(g =>
             Matches(g.Spells with { Controller = ControllerFilter.Any }, card, caster, p, caster)));
 
@@ -215,6 +216,7 @@ public sealed partial class Game
             {
                 // 701.50e: in turn order, each player has the permanents they control connive one at a time, in the order they choose.
                 var conniving = StillActing(connive.What, ctx);
+                int conniveN = connive.Count is { } cn ? Math.Max(0, Eval(cn, ctx)) : 1;
                 foreach (var player in State.ApnapOrder())
                 {
                     var theirs = conniving.Where(x => x.Controller == player).Select(x => x.Card).ToList();
@@ -230,7 +232,7 @@ public sealed partial class Game
                             next = theirs.First(c => c.Id == picked[0]);
                         }
                         theirs.Remove(next);
-                        await ConniveAsync(next, player, ctx);
+                        await ConniveAsync(next, player, ctx, conniveN);
                     }
                 }
                 break;
@@ -790,6 +792,37 @@ public sealed partial class Game
                 }
                 break;
             }
+            case RemoveACounter removeOne:
+            {
+                foreach (var card in CardsFor(removeOne.What, ctx).Where(c => c.Zone == Zone.Battlefield).Distinct().ToList())
+                {
+                    var kinds = card.Counters.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToList();
+                    if (kinds.Count == 0) continue;
+                    int i = kinds.Count == 1 ? 0 : await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller), new OptionRequest(
+                        $"{ctx.Source.Name}: remove which counter from {card.Name}?", ctx.Source.Id, kinds.Select(k => CounterName(k)).ToList(), OptionKind.Other));
+                    Require(i >= 0 && i < kinds.Count, "Choose one of the counters.");
+                    Emit(new ChoiceMade(ctx.Source.Id, $"removed a {CounterName(kinds[i])} counter from {card.Name}"));
+                    RemoveCountersFrom(card, kinds[i], 1);
+                    ctx.Results.CountersRemoved++;
+                }
+                foreach (var player in PlayersFor(removeOne.What, ctx).Distinct().Select(State.GetPlayer).ToList())
+                {
+                    var kinds = PlayerCounterKinds(player);
+                    if (kinds.Count == 0) continue;
+                    int i = kinds.Count == 1 ? 0 : await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller), new OptionRequest(
+                        $"{ctx.Source.Name}: remove which counter from {player.Name}?", ctx.Source.Id, kinds, OptionKind.Other));
+                    Require(i >= 0 && i < kinds.Count, "Choose one of the counters.");
+                    Emit(new ChoiceMade(ctx.Source.Id, $"removed a {kinds[i]} counter from {player.Name}"));
+                    switch (kinds[i])
+                    {
+                        case "poison": player.Poison--; break;
+                        case "experience": player.Experience--; break;
+                        default: player.Energy--; player.EnergyPaidOrLostThisTurn++; break;
+                    }
+                    ctx.Results.CountersRemoved++;
+                }
+                break;
+            }
             case BecomeCopy becomeCopy:
             {
                 Card? target;
@@ -827,10 +860,11 @@ public sealed partial class Game
                 };
                 foreach (var card in CardsFor(becomeCopy.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
                 {
+                    var forThis = becomeCopy.KeepPrintedAbilities ? copiable with { Abilities = copiable.Abilities.Concat(card.PrintedDefinition.Abilities).ToList() } : copiable;
                     // A lasting copy effect with a later timestamp overrides an "until end of turn" one for good (rule 613.7).
                     if (becomeCopy.Lasting) card.CopiedBeforeEndOfTurn = null;
                     else if (!card.CopyEndsAtCleanup && card.CopyEndsAtTurnOf is null && card.CopyEndsWhenLeaves is null) card.CopiedBeforeEndOfTurn = card.CopiedDefinition;
-                    card.CopiedDefinition = copiable;
+                    card.CopiedDefinition = forThis;
                     card.CopyEndsAtCleanup = !becomeCopy.Lasting && !becomeCopy.UntilYourNextTurn && !becomeCopy.UntilSourceLeaves;
                     card.CopyEndsAtTurnOf = becomeCopy.UntilYourNextTurn ? ctx.Controller : null;
                     card.CopyEndsWhenLeaves = becomeCopy.UntilSourceLeaves ? (ctx.Source.Id, ctx.Source.Version) : null;
@@ -900,16 +934,17 @@ public sealed partial class Game
         return top is null ? null : false;
     }
 
-    private async Task ConniveAsync(Card conniver, PlayerId controller, EffectContext ctx)
+    private async Task ConniveAsync(Card conniver, PlayerId controller, EffectContext ctx, int n = 1)
     {
         int version = conniver.Version;
         // "If a creature you control would connive, instead you draw a card, then that creature connives" (each such permanent once).
         int extra = State.PermanentsControlledBy(controller).Count(c => c.HasTextAbilities && c.Definition.DrawBeforeConnive && conniver.IsCreature);
         if (extra > 0) await DrawAsync(controller, extra);
-        await DrawAsync(controller, 1);
-        var discarded = await DiscardAsync(controller, 1, controller);
-        bool nonland = discarded.Any(id => !State.GetCard(id).Is(CardType.Land));
-        if (nonland && conniver.Version == version && StillThere(conniver, controller)) PutCounters(conniver, CounterKind.PlusOnePlusOne, 1, controller);
+        // Connive N (701.50e): draw N, discard N, then a +1/+1 counter for each nonland card discarded this way.
+        if (n > 0) await DrawAsync(controller, n);
+        var discarded = n > 0 ? await DiscardAsync(controller, n, controller) : Array.Empty<CardId>();
+        int nonland = discarded.Count(id => !State.GetCard(id).Is(CardType.Land));
+        if (nonland > 0 && conniver.Version == version && StillThere(conniver, controller)) PutCounters(conniver, CounterKind.PlusOnePlusOne, nonland, controller);
         Emit(new ChoiceMade(conniver.Id, "connived"));
         // "Whenever a creature you control connives" (rule 701.50c: it connives even if it left the battlefield).
         foreach (var (observer, abilities) in Observers().ToList())
@@ -1091,7 +1126,11 @@ public sealed partial class Game
         card.Zone == Zone.Graveyard && card.Definition.WarpFromGraveyard && card.Definition.Warp is not null && !card.Is(CardType.Land);
 
     /// <summary>The card's own ability lets it be cast from its owner's graveyard (blitz or warp "from your graveyard").</summary>
-    private static bool OwnGraveyardCastAbility(Card card) => BlitzFromGraveyard(card) || WarpFromGraveyard(card);
+    private static bool OwnGraveyardCastAbility(Card card) => BlitzFromGraveyard(card) || WarpFromGraveyard(card) || BestowFromGraveyard(card);
+
+    /// <summary>"You may cast this card from your graveyard using its bestow ability."</summary>
+    private static bool BestowFromGraveyard(Card card) =>
+        card.Zone == Zone.Graveyard && card.Definition.BestowFromGraveyard && card.PrintedDefinition.Bestow is not null;
 
     private static bool BlitzFromGraveyard(Card card) =>
         card.Zone == Zone.Graveyard && card.Definition.BlitzFromGraveyard && card.Definition.Blitz is not null && !card.Is(CardType.Land);
@@ -1106,6 +1145,7 @@ public sealed partial class Game
     {
         var text = card.Definition.Escape?.ToString() ?? "";
         if (card.Definition.EscapeExtra is { ExileFromGraveyard: > 0 } extra) text += $", exile {extra.ExileFromGraveyard} other cards from your graveyard";
+        else if (card.Definition.EscapeExtra is { ExileCardTypes: > 0 } typesExtra) text += $", exile other cards from your graveyard with {typesExtra.ExileCardTypes} or more card types among them";
         return text;
     }
 

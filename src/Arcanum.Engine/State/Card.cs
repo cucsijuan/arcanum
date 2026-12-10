@@ -40,6 +40,7 @@ public sealed class Card
         : Zone == Zone.Battlefield && PrintedDefinition.IsRoom ? PrintedDefinition.AsRoom(UnlockedDoors)
         : Zone != Zone.Battlefield && PrintedDefinition.CreatureOffBattlefield is not null ? PrintedDefinition.AsOffBattlefield()
         : Bestowed && PrintedDefinition.Bestow is not null ? PrintedDefinition.AsBestowed()
+        : Prototyped && PrintedDefinition.Prototype is not null ? PrintedDefinition.AsPrototyped()
         : LicidEnd is not null && Zone == Zone.Battlefield ? PrintedDefinition.AsLicidAura()
         : PrintedDefinition);
 
@@ -51,6 +52,9 @@ public sealed class Card
     /// its target is illegal as it resolves (702.103e) or it becomes unattached (702.103f).
     /// </summary>
     public bool Bestowed { get; internal set; }
+
+    /// <summary>A spell cast prototyped, or the permanent it became (rule 718.3b): it has the prototype's mana cost, color, power and toughness.</summary>
+    public bool Prototyped { get; internal set; }
 
     /// <summary>
     /// A double-faced permanent with its back face up (rule 701.27g: a "transformed permanent"), or a modal double-faced spell cast
@@ -276,6 +280,9 @@ public sealed class Card
     /// <summary>The mana spent to cast it, by type: as a spell, and kept as it becomes a permanent ("if {W}{W} was spent to cast it").</summary>
     public IReadOnlyList<Mana.ManaType> SpentManaTypes { get; set; } = Array.Empty<Mana.ManaType>();
 
+    /// <summary>Whether it has exalted other than from exalted counters (set as continuous effects are applied): each counter adds an instance.</summary>
+    public bool ExaltedApartFromCounters { get; set; }
+
     /// <summary>The spell it was (version) and its mana value with X, as it last existed on the stack.</summary>
     public (int Version, int ManaValue)? LastOnStack { get; set; }
 
@@ -403,6 +410,9 @@ public sealed class Card
     public int TapTurn { get; set; } = -1;
     public int TapsThisTurn { get; set; }
     public int Damage { get; set; }
+
+    /// <summary>Excess damage this object was dealt (rule 120.4a): the turn, its version then, and the total that turn.</summary>
+    public (int Turn, int Version, int Amount) ExcessDamageThisTurn { get; set; }
 
     /// <summary>
     /// True once the controller has controlled this permanent continuously since their most recent
@@ -557,6 +567,9 @@ public sealed class Card
 
     /// <summary>Its impending cost was paid as it was cast (rule 702.176a).</summary>
     public bool Impended { get; set; }
+
+    /// <summary>The creature this Equipment was attached to with reconfigure: while it stays attached to it, it isn't a creature (rule 702.151b).</summary>
+    public CardId? ReconfiguredTo { get; set; }
 
     /// <summary>Its offspring cost was paid as it was cast (rule 702.175a).</summary>
     public bool OffspringPaid { get; set; }
@@ -740,7 +753,10 @@ public sealed class Card
         : Is(CardType.Creature) || Is(CardType.Kindred);
 
     private static readonly HashSet<string> LandTypes = new(StringComparer.OrdinalIgnoreCase)
-        { "Plains", "Island", "Swamp", "Mountain", "Forest", "Desert", "Gate", "Lair", "Locus", "Mine", "Power-Plant", "Tower", "Urza's", "Cave", "Sphere", "Town" };
+        { "Plains", "Island", "Swamp", "Mountain", "Forest", "Desert", "Gate", "Lair", "Locus", "Mine", "Power-Plant", "Tower", "Urza's", "Cave", "Sphere", "Town", "Planet" };
+
+    /// <summary>Every land type that isn't a basic one (rule 205.3i).</summary>
+    public static IReadOnlyList<string> NonbasicLandTypes { get; } = LandTypes.Except(new[] { "Plains", "Island", "Swamp", "Mountain", "Forest" }).OrderBy(t => t, StringComparer.Ordinal).ToList();
 
     private static readonly HashSet<string> ArtifactTypes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -1084,6 +1100,9 @@ public sealed class Card
     /// <summary>Cast for its own alternative cost (<see cref="Cards.CardDefinition.AlternativeCost"/>), for "if the {1}{B} cost was paid".</summary>
     public bool CastWithAlternativeCost { get; set; }
 
+    /// <summary>Which of its additional cost alternatives was paid to cast it (index into the definition's options; null: none).</summary>
+    public int? AdditionalCostOptionPaid { get; set; }
+
     /// <summary>As a spell: the creatures tapped to pay for it with convoke (rule 702.51c), as the objects they were.</summary>
     public List<(CardId Card, int Version)> Convokers { get; set; } = new();
 
@@ -1118,6 +1137,9 @@ public sealed class Card
 
     /// <summary>"Triggers only once each turn" abilities that already triggered this turn.</summary>
     public HashSet<AbilityDefinition> TriggeredThisTurn { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>How many times each limited ability (by its text) triggered this turn ("triggers only twice each turn").</summary>
+    public Dictionary<string, int> TriggerCountsThisTurn { get; } = new();
 
     /// <summary>Groups of triggers sharing "this ability triggers only once each turn" that triggered this turn.</summary>
     public HashSet<string> TriggeredGroupsThisTurn { get; } = new();
@@ -1220,6 +1242,7 @@ public sealed class Card
         CastWithMayhem = false;
         CastAtInstantSpeed = false;
         CastWithAlternativeCost = false;
+        AdditionalCostOptionPaid = null;
         TimesKicked = 0;
         SquadPaid = 0;
         Renowned = false;
@@ -1244,6 +1267,7 @@ public sealed class Card
         StaticDamagePrevention = StaticDamagePrevention.None;
         AbilitiesCantBeActivated = false;
         TriggeredThisTurn.Clear();
+        TriggerCountsThisTurn.Clear();
         TriggeredGroupsThisTurn.Clear();
         FirstDrawSeenTurn = 0;
         Harnessed = false;
@@ -1286,6 +1310,7 @@ public sealed class Card
         DesertManaSpent = 0;
         CaveManaSpent = 0;
         SpentManaTypes = Array.Empty<Mana.ManaType>();
+        Prototyped = false;
         Bestowed = false;
         LicidEnd = null;
         FormerHost = null;

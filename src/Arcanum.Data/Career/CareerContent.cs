@@ -43,6 +43,9 @@ public sealed record CareerContent
     /// <summary>A fracture foil's value as a multiple of the card's.</summary>
     public double FractureMultiplier { get; init; } = 4;
 
+    /// <summary>A ripple foil's value as a multiple of the card's.</summary>
+    public double RippleMultiplier { get; init; } = 4;
+
     /// <summary>What the store pays for a card, as a fraction of its value.</summary>
     public double SellRate { get; init; } = 0.5;
 

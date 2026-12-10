@@ -123,6 +123,8 @@ public enum TargetRule
     DifferentControllers,
     /// <summary>Every target card is in the same graveyard ("from a single graveyard").</summary>
     SameGraveyard,
+    /// <summary>Each target card is in the graveyard of the player targeted before it ("X target cards from target player's graveyard").</summary>
+    TargetPlayersGraveyard,
     /// <summary>The targets share a card type ("two target nonland permanents that share a card type").</summary>
     ShareCardType,
     /// <summary>Different objects controlled by the same player ("another target creature that player controls").</summary>
@@ -184,6 +186,9 @@ public sealed record AbilityCost(ManaCost Mana, bool Tap = false, bool Sacrifice
 
     /// <summary>"Pay X life": X as announced for the ability's other costs (rule 601.2b via 602.2b).</summary>
     public bool PayLifeX { get; init; }
+
+    /// <summary>"Pay X {E}": X is announced as the ability is activated (before targets), up to the energy the player has.</summary>
+    public bool EnergyX { get; init; }
 
     /// <summary>"Exile X cards from your graveyard": X as announced.</summary>
     public bool ExileGraveyardX { get; init; }
@@ -935,6 +940,8 @@ public enum TriggerEvent
     YourSourceDealsDamageToOpponent,
     /// <summary>"Whenever a creature you control deals combat damage to a creature" (Filter = the creature dealing it; Subject = that creature).</summary>
     CreatureDealsCombatDamageToCreature,
+    /// <summary>"At the beginning of each of enchanted player's postcombat main phases" (player: that player).</summary>
+    EnchantedPlayersPostcombatMain,
 }
 
 /// <summary>"When/Whenever/At [event], [effect]." (rule 603).</summary>
@@ -1006,11 +1013,17 @@ public sealed record TriggeredAbility : AbilityDefinition
     /// <summary>Put-into-your-graveyard triggers: only cards that came from this zone ("from your library").</summary>
     public State.Zone? FromZone { get; init; }
 
+    /// <summary>"From anywhere other than the battlefield": the zone the card must not have come from.</summary>
+    public State.Zone? NotFromZone { get; init; }
+
     /// <summary>A batched trigger whose amount is the total of the batch ("that much damage" from one or more creatures).</summary>
     public bool SumBatchAmounts { get; init; }
 
     /// <summary>"This ability triggers only once each turn."</summary>
     public bool OncePerTurn { get; init; }
+
+    /// <summary>"This ability triggers only twice each turn": at most this many times per turn for each object (0: no limit).</summary>
+    public int TimesPerTurn { get; init; }
 
     /// <summary>With <see cref="OncePerTurn"/>: one ability written as several triggers ("when this enters and whenever you gain life") shares the limit.</summary>
     public string? OncePerTurnGroup { get; init; }
@@ -1162,6 +1175,12 @@ public sealed record ObjectFilter(
 
     /// <summary>Its mana value has the parity the source chose ("of the chosen quality"; zero is even).</summary>
     public bool ManaValueParityChosen { get; init; }
+
+    /// <summary>Its mana value is "odd" or "even": the parity a lasting effect fixed as it began (the chosen quality then).</summary>
+    public string? ManaValueParity { get; init; }
+
+    /// <summary>"Each with base power or toughness N or less" (the base values, rule 208.4): either one at most this.</summary>
+    public int? BasePowerOrToughnessAtMost { get; init; }
 
     /// <summary>"Other than enchanted creature": not the object the source is attached to.</summary>
     public bool NotAttachedToSource { get; init; }
@@ -1378,6 +1397,9 @@ public sealed record ObjectFilter(
     /// <summary>"With power less than or equal to [a quantity]" (evaluated as the effect resolves: "that land's power").</summary>
     public Quantity? MaxPowerFrom { get; init; }
 
+    /// <summary>"With power X or greater" (with <see cref="MaxPowerFrom"/> too: "power equal to X"), X worked out as the effect resolves.</summary>
+    public Quantity? MinPowerFrom { get; init; }
+
     /// <summary>"A transformed permanent" (true: back face up, rule 701.27g) or a double-faced permanent front face up (false).</summary>
     public bool? Transformed { get; init; }
 
@@ -1591,6 +1613,8 @@ public sealed record ObjectFilter(
     public IReadOnlyList<string>? NotSubtypes { get; init; }
     /// <summary>Has every one of these subtypes ("a Spider Hero card").</summary>
     public IReadOnlyList<string>? AllSubtypes { get; init; }
+    /// <summary>Has devoid (rule 702.114): "a spell with devoid".</summary>
+    public bool Devoid { get; init; }
 
     public static readonly ObjectFilter Anything = new(Controller: ControllerFilter.Any);
 

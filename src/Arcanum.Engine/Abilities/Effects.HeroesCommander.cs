@@ -44,7 +44,8 @@ public sealed record Explore(Subject What) : HeroesCommanderEffect;
 /// goes on the conniving permanent. One that has left the battlefield still connives, for its last controller (701.50c). Several
 /// connive one at a time: in turn order, each player chooses which of theirs connives next (701.50e).
 /// </summary>
-public sealed record Connive(Subject What) : HeroesCommanderEffect;
+/// <summary>Connive (701.50a), or connive N with <paramref name="Count"/> (701.50e: draw N, discard N, a +1/+1 counter for each nonland card discarded).</summary>
+public sealed record Connive(Subject What, Quantity? Count = null) : HeroesCommanderEffect;
 
 /// <summary>Rebound's delayed ability (rule 702.88a): "you may cast this card from exile without paying its mana cost".</summary>
 public sealed record CastReboundedFree : HeroesCommanderEffect;
@@ -211,6 +212,9 @@ public sealed record CastExiledFreeAnyNumber(bool OwnersLoseLife) : HeroesComman
 /// <summary>"For each kind of counter on target permanent or player, give that permanent or player another counter of that kind."</summary>
 public sealed record AnotherCounterOfEachKind(Subject What) : HeroesCommanderEffect;
 
+/// <summary>"Remove a counter from target permanent or opponent": one counter of a kind the controller chooses (any kind it has).</summary>
+public sealed record RemoveACounter(Subject What) : HeroesCommanderEffect;
+
 /// <summary>"Until end of turn, creatures you control with toughness greater than their power assign combat damage equal to their toughness rather than their power."</summary>
 public sealed record ToughnessAboveAssignsThisTurn : HeroesCommanderEffect;
 
@@ -275,6 +279,9 @@ public sealed record BecomeCopy(Subject What, Subject Target, string? ExceptName
     public bool OfExiledCard { get; init; }
     public IReadOnlyList<string> Keywords { get; init; } = Array.Empty<string>();
     public bool KeepThisAbility { get; init; }
+
+    /// <summary>"Except it has this ability and [its other ability]": the copy also has every ability printed on the object that becomes the copy.</summary>
+    public bool KeepPrintedAbilities { get; init; }
 
     /// <summary>"And it's legendary in addition to its other types".</summary>
     public bool AddLegendary { get; init; }

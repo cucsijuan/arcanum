@@ -54,7 +54,7 @@ public sealed partial class Game
         public override int GetHashCode() => HashCode.Combine(_kind, _card, _index, _ability is null ? 0 : RuntimeHelpers.GetHashCode(_ability));
     }
 
-    private const int StaticEffectKind = 0, LastingEffectKind = 1, ImpendingEffectKind = 2, HoneEffectKind = 3, DefinedEffectKind = 4, ControlEffectKind = 5, AttachedCopyEffectKind = 6;
+    private const int StaticEffectKind = 0, LastingEffectKind = 1, ImpendingEffectKind = 2, HoneEffectKind = 3, DefinedEffectKind = 4, ControlEffectKind = 5, AttachedCopyEffectKind = 6, ReconfigureEffectKind = 7;
 
     /// <summary>One continuous effect, as it applies in one layer or sublayer.</summary>
     private sealed class LayerEffect
@@ -382,6 +382,11 @@ public sealed partial class Game
         {
             QuantityKind.Fixed or QuantityKind.CountersOnSource or QuantityKind.SourceCounters or QuantityKind.HandSize or QuantityKind.YourLife => Aspect.None,
             QuantityKind.PermanentCount => Aspect.Control | FilterReads(quantity.Filter ?? ObjectFilter.YourCreatures),
+            // Whose graveyard, and what the cards there are: their power and toughness only for a filter that asks for them.
+            QuantityKind.CardsInAllGraveyards or QuantityKind.OpponentsGraveyardCount => Aspect.Control,
+            QuantityKind.CardTypesInAllGraveyards or QuantityKind.CardTypesInOpponentsGraveyards or QuantityKind.CardTypesInYourGraveyard
+                or QuantityKind.PermanentTypesInYourGraveyard => Aspect.Control | Aspect.Types | Aspect.TextAbilities | Aspect.Copy,
+            QuantityKind.GraveyardCount => Aspect.Control | Aspect.Types | Aspect.TextAbilities | Aspect.Copy | FilterReads(quantity.Filter),
             _ => Aspect.All,
         };
     }

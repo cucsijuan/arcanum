@@ -326,6 +326,38 @@ public sealed partial class Game
                     State.UntilEndOfTurn.Add(new UntilEndOfTurnEffect(card.Id, card.Version, 0, 0, keywords) { Timestamp = NewTimestamp() });
                 break;
             }
+            case ExileHand exileHand:
+                BeginSimultaneous();
+                foreach (var who in PlayersFor(exileHand.Who, ctx).Distinct().ToList())
+                    foreach (var id in State.GetPlayer(who).Hand.ToList())
+                    {
+                        await MoveCardAsync(id, Zone.Exile);
+                        if (State.GetCard(id).Zone == Zone.Exile) ctx.Results.Exiled.Add(id);
+                    }
+                EndSimultaneous();
+                break;
+            case GrantJumpStart gjs:
+                foreach (var card in CardsFor(gjs.What, ctx).Where(c => c.Zone == Zone.Graveyard).ToList())
+                    State.JumpStartGranted.Add((card.Id, card.Version, State.TurnNumber));
+                break;
+            case WhenLeaves wl:
+                foreach (var card in CardsFor(wl.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
+                    State.WhenLeaves.Add(new LeavesWatch(card.Id, card.Version, ctx.Source.Id, ctx.Controller,
+                        new TriggeredAbility { Trigger = TriggerEvent.LeavesBattlefield, Effects = wl.Effects, Text = wl.Text },
+                        wl.CarryExiled ? ctx.Results.Exiled.ToList() : new List<CardId>()));
+                break;
+            case TurnExiledFaceUp turnUp:
+                foreach (var card in CardsFor(turnUp.What, ctx).Where(c => c.Zone == Zone.Exile).ToList())
+                {
+                    if (card.FaceDown)
+                    {
+                        card.FaceDown = false;
+                        RevealToAll(new[] { card.Id });
+                        Emit(new CardsRevealed(card.Owner, new[] { card.Id }));
+                    }
+                    ctx.Results.Found.Add(card.Id);
+                }
+                break;
             case ExileHandDownTo eh:
                 foreach (var who in PlayersFor(eh.Who, ctx).ToList())
                 {
@@ -585,6 +617,7 @@ public sealed partial class Game
                     if (hidden.Zone != Zone.Exile) continue;
                     if (!etf.Unseen) Look(ctx.Controller, new[] { topCard });
                     hidden.ExiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
+                    ctx.Results.Exiled.Add(topCard); // "the exiled card"
                 }
                 break;
             case PlayOneExiledWithThisFree pe:
@@ -1415,7 +1448,7 @@ public sealed partial class Game
                 State.GetPlayer(ctx.Controller).NextNoncreatureSpellAffinityThisTurn++;
                 break;
             case SpellsCostLessThisTurn scl:
-                State.GetPlayer(ctx.Controller).SpellCostReductionsThisTurn.Add(new SpellCostReductionThisTurn(scl.Filter, Math.Max(0, Eval(scl.Amount, ctx)), scl.Next));
+                State.GetPlayer(ctx.Controller).SpellCostReductionsThisTurn.Add(new SpellCostReductionThisTurn(scl.Filter, Math.Max(0, Eval(scl.Amount, ctx)), scl.Next) { UntilYourNextTurn = scl.UntilYourNextTurn });
                 break;
             case LookAtTopMayBottom lb:
                 foreach (var owner in PlayersFor(lb.Who, ctx).ToList())
@@ -1771,6 +1804,9 @@ public sealed partial class Game
                 RecomputeContinuousEffects();
                 break;
             }
+            case NextSpellThisTurnGains { Improvise: true } ni:
+                State.NextSpellImprovise.Add((ctx.Controller, State.TurnNumber, ni.Spells));
+                break;
             case NextSpellThisTurnGains { Undaunted: true } nu:
                 State.NextSpellUndaunted.Add((ctx.Controller, State.TurnNumber, nu.Spells));
                 break;

@@ -21,6 +21,13 @@ public sealed partial class Game
     private bool HasLegalTargets(AbilityDefinition? ability, PlayerId controller, CardId source)
     {
         if (ability is null) return true;
+        // A spell's targets (cast or checked from inside an ability's resolution) are a spell's, not an ability's.
+        if (ability is SpellAbility && _abilityTargeting)
+        {
+            _abilityTargeting = false;
+            try { return HasLegalTargets(ability, controller, source); }
+            finally { _abilityTargeting = true; }
+        }
         if (ability.Modes is { } modes)
             return modes.Count(m => m.TargetRule == TargetRule.None
                     ? m.Targets.All(spec => IsUpTo(spec) || LegalTargets(spec, controller, source).Any())
@@ -78,6 +85,17 @@ public sealed partial class Game
         return _triggeredDefender;
     }
 
+    /// <summary>Targets are being chosen or checked for an activated or triggered ability (not a spell): "hexproof from activated and triggered abilities".</summary>
+    private bool _abilityTargeting;
+
+    private async Task<T> AsAbilityTargeting<T>(bool ability, Func<Task<T>> body)
+    {
+        bool before = _abilityTargeting;
+        _abilityTargeting = ability;
+        try { return await body(); }
+        finally { _abilityTargeting = before; }
+    }
+
     private IEnumerable<Target> LegalTargets(TargetSpec spec, PlayerId controller, CardId source)
     {
         bool ControllerOk(PlayerId owner) => spec.Controller switch
@@ -96,6 +114,7 @@ public sealed partial class Game
 
         if (spec.Kind is TargetKind.Any or TargetKind.Player or TargetKind.PlayerOrPlaneswalker or TargetKind.PermanentOrPlayer)
             foreach (var p in State.LivingPlayers.Where(p => ControllerOk(p.Id) && !(spec.NotTriggeredPlayer && p.Id == _triggeredPlayer)
+                && (!spec.PlayerMustBeOpponent || State.OpponentsOf(controller).Contains(p.Id))
                 && (!spec.OpponentOfTriggeredPlayer || _triggeredPlayer is { } them && State.OpponentsOf(them).Contains(p.Id))
                 && (!spec.MoreCardsInHandThanTriggeredPlayer || _triggeredPlayer is { } fewer && p.Hand.Count > State.GetPlayer(fewer).Hand.Count)
                 && (!spec.CombatDamagedBySourceThisTurn || p.CombatDamageSourcesThisTurn.Contains((sourceCard.Id,
@@ -173,10 +192,12 @@ public sealed partial class Game
             bool ignoresHexproof = card.Controller != controller && (State.GetPlayer(controller).IgnoresHexproofTurn == State.TurnNumber
                 || (card.IsCreature && State.OpponentsOf(controller).Contains(card.Controller) && HasRule(controller, ExtraRules.OpponentsCreaturesTargetableAndWardless)));
             if (card.Has(Keyword.Shroud) || (card.Has(Keyword.Hexproof) && card.Controller != controller && !ignoresHexproof)) continue; // 702.18, 702.11
-            if (card.Controller != controller && !ignoresHexproof && HexproofFrom(card, sourceCard)) continue;
+            if (card.Controller != controller && !ignoresHexproof && (HexproofFrom(card, sourceCard) || (_abilityTargeting && card.Has(Keyword.HexproofFromAbilities)))) continue;
             if (card.Controller != controller && !ignoresHexproof && card.HexproofFromColorsThisTurn.Turn == State.TurnNumber
                 && ColorsOf(sourceCard).Any(card.HexproofFromColorsThisTurn.Colors.Contains)) continue;
             if (ProtectedFrom(card, sourceCard)) continue; // 702.16b
+            // A spell being cast, whose targets are checked before it reaches the stack, is a spell (rule 601.2a).
+            if (!_abilityTargeting && sourceCard.Zone != Zone.Battlefield && card.Has(Keyword.ProtectionFromSpellsAndCastThisTurn)) continue;
             // "Can't be the target of spells or abilities your opponents control this turn."
             if (card.UntargetableByOpponentsOf.Any(u => u.Turn == State.TurnNumber && State.OpponentsOf(u.Player).Contains(controller))) continue;
             if (CantBeTargetedBy(card, sourceCard)) continue; // "can't be the target of nongreen spells or abilities from nongreen sources"
@@ -210,6 +231,9 @@ public sealed partial class Game
             && (source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lkm ? lkm.ManaValue : ManaValueOf(source)) >= leastValue) return true;
         var colors = source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lki ? lki.Colors : source.Colors;
         if (colors.Count >= 2 && card.Has(Keyword.ProtectionFromMulticolored)) return true;
+        // A spell (an object on the stack), or a permanent that entered this turn as a spell that resolved.
+        if (card.Has(Keyword.ProtectionFromSpellsAndCastThisTurn)
+            && (source.Zone == Zone.Stack || (source.Zone == Zone.Battlefield && source.WasCast && source.ZoneChangedTurn == State.TurnNumber))) return true;
         if (colors.Count == 0 && card.Has(Keyword.ProtectionFromColorless)) return true;
         // A permanent (not a spell) with a corruption counter, as it last existed on the battlefield.
         if (card.Has(Keyword.ProtectionFromCorruptedPermanents)
@@ -280,6 +304,8 @@ public sealed partial class Game
         int? maxCount = null, int? exactCount = null, PlayerId? chooser = null, Func<Target, IReadOnlyList<Target>, bool>? alsoAllowed = null)
     {
         if (ability is null || ability.Targets.Count == 0) return Array.Empty<ChosenTarget>();
+        if (ability is SpellAbility && _abilityTargeting)
+            return await AsAbilityTargeting(false, () => ChooseTargetsAsync(player, ability, source, text, canCancel, affordable, maxCount, exactCount, chooser, alsoAllowed));
         // "Of an opponent's choice": your targets first, then the opponent you choose picks theirs among those legal for you.
         if (chooser is null && exactCount is null && ability.Targets.Any(t => t.ChosenByOpponent))
         {
@@ -380,6 +406,8 @@ public sealed partial class Game
                 return !earlier.Contains(candidate) && (candidate.Card is not { } sc || earlier.All(t => t.Card is not { } e || State.GetCard(e).Controller == State.GetCard(sc).Controller));
             case TargetRule.DifferentControllers:
                 return candidate.Card is not { } c || earlier.All(t => t.Card is not { } e || State.GetCard(e).Controller != State.GetCard(c).Controller);
+            case TargetRule.TargetPlayersGraveyard:
+                return candidate.Card is not { } inGrave || earlier.Any(t => t.Player == State.GetCard(inGrave).Owner) && !earlier.Contains(candidate);
             case TargetRule.SameGraveyard:
                 return candidate.Card is not { } g || earlier.All(t => t.Card is not { } e || State.GetCard(e).Owner == State.GetCard(g).Owner);
             case TargetRule.ShareCreatureType:

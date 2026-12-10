@@ -185,6 +185,10 @@ public sealed record PlayableFromExile(CardId Card, int Version, PlayerId Player
     /// <summary>A permission kept in step with "play cards in your graveyard you've surveilled this turn" (<see cref="Cards.CardDefinition.PlaySurveilledForLife"/>).</summary>
     public bool FromSurveilled { get; init; }
 
+    /// <summary>A permission kept in step with "play a land and cast a spell from among cards put into graveyards from libraries this turn"
+    /// (<see cref="Cards.CardDefinition.PlaysMilledCards"/>): the permanent that gives it.</summary>
+    public (CardId Card, int Version)? MilledHolder { get; init; }
+
     /// <summary>Cast for this cost rather than its mana cost (airbend: "its owner may cast it for {2}"); only spells, no land play.</summary>
     public Mana.ManaCost? AltCost { get; init; }
 
@@ -202,6 +206,9 @@ public sealed record PlayableFromExile(CardId Card, int Version, PlayerId Player
 
     /// <summary>With <see cref="AnyManaType"/>: only "as though it were mana of any color", so a {C} still needs colorless mana.</summary>
     public bool AnyColorOnly { get; init; }
+
+    /// <summary>"You may spend colorless mana as though it were mana of any color to cast that spell."</summary>
+    public bool ColorlessAsAnyColor { get; init; }
 
     /// <summary>"Until the end of your next turn": lasts through that player's first turn after <see cref="MadeOnTurn"/>.</summary>
     public PlayerId? UntilEndOfNextTurnOf { get; init; }
@@ -342,6 +349,9 @@ public sealed record EpicTrigger(CardId Source, PlayerId Controller, SpellOnStac
 /// </summary>
 public sealed record DelayedSpell(CardId Card, int Version, PlayerId Player, SpellOnStack Spell, bool Kicked, int KickedWith, int TimesKicked, bool AdditionalCostPaid);
 
+/// <summary>A delayed "when [that object] leaves the battlefield" ability: the object (version), its source and controller, and the cards it is about.</summary>
+public sealed record LeavesWatch(CardId Card, int Version, CardId Source, PlayerId Controller, Abilities.TriggeredAbility Ability, List<CardId> Found);
+
 public sealed record DelayedTrigger(CardId Source, Abilities.TriggeredAbility Ability, PlayerId Controller, int Amount)
 {
     /// <summary>"Your next first main phase": released only as a precombat main phase begins.</summary>
@@ -361,6 +371,9 @@ public sealed record DelayedTrigger(CardId Source, Abilities.TriggeredAbility Ab
 
     /// <summary>The object the delayed ability is about ("sacrifice that token").</summary>
     public (CardId Card, int Version)? AboutCard { get; init; }
+
+    /// <summary>"Those cards": the objects the delayed ability is about, as the trigger's batch.</summary>
+    public List<(CardId Card, int Version)>? AboutBatch { get; init; }
 
     /// <summary>The delayed ability triggers for creatures with this name (whoever controls them), not for its controller's creatures.</summary>
     public string? CreatureNamed { get; init; }
@@ -486,6 +499,9 @@ public sealed partial class GameState
     /// <summary>"Target creature card in your graveyard gains embalm until end of turn": the card, the granting permanent and the turn.</summary>
     public List<(CardId Card, int Version, CardId Granter, int Turn)> EmbalmGranted { get; } = new();
 
+    /// <summary>Cards in a graveyard that have jump-start until the end of that turn ("target instant or sorcery card in your graveyard gains jump-start").</summary>
+    public List<(CardId Card, int Version, int Turn)> JumpStartGranted { get; } = new();
+
     /// <summary>"Until end of turn, if you would put one or more +1/+1 counters on a creature you control, put that many plus one … instead."</summary>
     public List<(PlayerId Player, int Turn)> CountersPlusOneThisTurn { get; } = new();
 
@@ -500,6 +516,9 @@ public sealed partial class GameState
 
     /// <summary>"The next [matching] spell you cast this turn has undaunted": each grant until a matching spell is cast.</summary>
     public List<(PlayerId Player, int Turn, Abilities.ObjectFilter Spells)> NextSpellUndaunted { get; } = new();
+
+    /// <summary>"The next spell you cast this turn has improvise": each grant until a matching spell is cast.</summary>
+    public List<(PlayerId Player, int Turn, Abilities.ObjectFilter Spells)> NextSpellImprovise { get; } = new();
 
     /// <summary>"If a source you control would deal noncombat damage to a permanent or player this turn, it deals that much damage plus X instead."</summary>
     public List<(PlayerId Player, CardId Source, int Amount, int Turn)> NoncombatDamageBonusThisTurn { get; } = new();
@@ -546,6 +565,9 @@ public sealed partial class GameState
     /// <summary>"When that creature dies this turn, …": delayed triggers watching one creature (as that object) for the rest of the turn.</summary>
     public List<(CardId Card, int Version, int Turn, CardId Source, PlayerId Controller, Abilities.TriggeredAbility Ability, bool UnderControllersControl, bool OrExiled)> WhenDiesThisTurn { get; } = new();
 
+    /// <summary>"When that token leaves the battlefield, …": delayed abilities watching one object (rule 603.7c), used once.</summary>
+    public List<LeavesWatch> WhenLeaves { get; } = new();
+
     /// <summary>"Gains harmonize until end of turn. Its harmonize cost is equal to its mana cost": cards in graveyards, as those objects.</summary>
     public List<(CardId Card, int Version, int Turn)> HarmonizeGranted { get; } = new();
 
@@ -563,6 +585,9 @@ public sealed partial class GameState
 
     /// <summary>"Once during each of your turns, you may cast … from your graveyard": the permanents (as these objects) whose permission was used, by turn.</summary>
     public HashSet<(CardId Source, int Version, int Turn)> GraveyardCastsUsed { get; } = new();
+
+    /// <summary>The land and the spell already played this turn through each permanent that lets cards put into graveyards from libraries be played.</summary>
+    public HashSet<(CardId Source, int Version, int Turn, bool Land)> MilledPlaysUsed { get; } = new();
 
     /// <summary>The permanents whose "once each turn, you may cast … from the top of your library" was used, by turn.</summary>
     public HashSet<(CardId Source, int Version, int Turn)> LibraryTopCastsUsed { get; } = new();

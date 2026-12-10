@@ -57,6 +57,10 @@ public sealed record ExileIt(Subject What) : Effect
     /// spent to cast that spell."</summary>
     public bool YouMayPlayAnyMana { get; init; }
 
+    /// <summary>"You may cast that card for as long as it remains exiled, and you may spend colorless mana as though it were mana of any color
+    /// to cast that spell."</summary>
+    public bool YouMayCastColorlessAsAnyColor { get; init; }
+
     /// <summary>"Its owner may play it for as long as it remains exiled."</summary>
     public bool OwnerMayPlay { get; init; }
 
@@ -247,7 +251,7 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
 }
 
 public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divinity, Revival, Page, Wish, Soul, Incubation, Fellowship, Bait, Stash, Lore, Hone, Quest, Trample, Indestructible, Lifelink, Shadow, Hope, Influence, Burden,
-    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon }
+    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything }
 
 /// <summary>Look at the top N cards of your library; put any number on the bottom, the rest back on top (rule 701.22).</summary>
 public sealed record Scry(int Count) : Effect
@@ -372,6 +376,9 @@ public sealed record SearchLibrary(ObjectFilter Filter, int Count, State.Zone To
     /// <summary>"Exile it face down": the card found is exiled face down (the searcher knows it).</summary>
     public bool FaceDown { get; init; }
 
+    /// <summary>The card exiled this way is linked to the source ("the exiled card" in its later abilities).</summary>
+    public bool Linked { get; init; }
+
     /// <summary>"Search your library for a Forest card and a Plains card": one card for each of these filters, chosen one at a time.</summary>
     public IReadOnlyList<ObjectFilter>? Each { get; init; }
 
@@ -416,6 +423,9 @@ public sealed record SearchLibrary(ObjectFilter Filter, int Count, State.Zone To
 
     /// <summary>"With mana value equal to 1 plus the sacrificed artifact's mana value": worked out on resolution.</summary>
     public Quantity? ManaValueIs { get; init; }
+
+    /// <summary>"With mana value less than or equal to [quantity]" (your devotion to black, ...).</summary>
+    public Quantity? MaxManaValueFrom { get; init; }
 
     /// <summary>"Basic land cards that share a land type".</summary>
     public bool ShareLandType { get; init; }
@@ -542,6 +552,9 @@ public sealed record CreateTokenCopy(Subject Of, Quantity Count, bool Haste = fa
     /// <summary>"For each creature target player controls, create a token that's a copy of that creature": one copy of each object.</summary>
     public bool Each { get; init; }
 
+    /// <summary>"Create a token that's a copy of that permanent attached to that creature": an Aura or Equipment copy enters attached to it.</summary>
+    public Subject? AttachTo { get; init; }
+
     /// <summary>"Sacrifice that token at the beginning of the next upkeep."</summary>
     public bool SacrificeAtNextUpkeep { get; init; }
 
@@ -570,6 +583,9 @@ public sealed record CreateTokenCopy(Subject Of, Quantity Count, bool Haste = fa
     public IReadOnlyList<string>? AddSubtypes { get; init; }
 
     /// <summary>"Except it's a 3/3 black Wraith with menace" / "except it's a Food artifact … and it loses all other card types".</summary>
+    /// <summary>"Except its power is equal to the total power of those creatures": worked out as the effect resolves (overrides <see cref="SetPower"/>).</summary>
+    public Quantity? SetPowerFrom { get; init; }
+    public Quantity? SetToughnessFrom { get; init; }
     public int? SetPower { get; init; }
     public int? SetToughness { get; init; }
     /// <summary>"A red Balloon in addition to its other colors": colors added to the copied ones.</summary>
@@ -665,6 +681,9 @@ public sealed record LookAtTopTake(int Count, ObjectFilter? Filter, int Take, St
 
     /// <summary>"Put all land cards revealed this way onto the battlefield tapped and put all creature cards revealed this way into your hand": taken lands go onto the battlefield tapped instead.</summary>
     public bool LandsToBattlefieldTapped { get; init; }
+
+    /// <summary>"If you don't, put a card from among them into your hand": when nothing was taken, one of the cards (any) goes to the hand.</summary>
+    public bool ElseOneToHand { get; init; }
     /// <summary>"Cloak N of them": the cards taken are cloaked (put onto the battlefield face down as 2/2 creatures with ward {2}).</summary>
     public bool Cloak { get; init; }
 
@@ -736,6 +755,13 @@ public sealed record LookAtTopTake(int Count, ObjectFilter? Filter, int Take, St
 
     /// <summary>With <see cref="MaxTotalManaValue"/>: at most this many cards ("up to two … with total mana value 6 or less"); 0 for any number.</summary>
     public int MaxTotalCards { get; init; }
+
+    /// <summary>Done after looking and before choosing ("look at the top seven cards. Then you may sacrifice a creature. If you do, …"):
+    /// the filter's <see cref="MaxManaValueFrom"/> is worked out after these.</summary>
+    public IReadOnlyList<Effect>? BeforeTake { get; init; }
+
+    /// <summary>With <see cref="BeforeTake"/>: nothing is taken unless this holds afterwards ("if you do").</summary>
+    public Condition? TakeIf { get; init; }
 }
 
 /// <summary>"[Player] reveals their hand; you choose a [filter] card from it; they discard it."</summary>
@@ -973,6 +999,12 @@ public sealed record ShuffleGraveyardIntoLibrary(Subject Who) : Effect;
 /// <summary>Add mana to the controller's pool.</summary>
 public sealed record AddMana(IReadOnlyList<Mana.ManaType> Types) : Effect
 {
+    /// <summary>A rider on the mana ("if any of that mana is spent on a creature spell, it gains haste until end of turn").</summary>
+    public ManaRider Rider { get; init; }
+
+    /// <summary>"Spend this mana only on costs that contain {X}."</summary>
+    public bool XCostsOnly { get; init; }
+
     /// <summary>"Add {R} for each …": the mana is added this many times.</summary>
     public Quantity? Times { get; init; }
 
@@ -1172,6 +1204,24 @@ public sealed record ProtectionFromColorsOf(Subject Of, Subject What) : Effect;
 /// <summary>"If its controller has more than four cards in hand, they exile cards from their hand equal to the difference".</summary>
 public sealed record ExileHandDownTo(int Keep, Subject Who) : Effect;
 
+/// <summary>"Exile your hand": every card in the player's hand, at once (the cards are "exiled this way").</summary>
+public sealed record ExileHand(Subject Who) : Effect;
+
+/// <summary>"Turn the exiled card face up": those exiled face down are turned face up (revealed to all); all of them are "found" for what follows.</summary>
+public sealed record TurnExiledFaceUp(Subject What) : Effect;
+
+/// <summary>"Target instant or sorcery card in your graveyard gains jump-start until end of turn" (rule 702.133).</summary>
+public sealed record GrantJumpStart(Subject What) : Effect;
+
+/// <summary>
+/// "When that token leaves the battlefield, [effects]": a delayed triggered ability (rule 603.7) about that object. With
+/// <see cref="CarryExiled"/>, the cards this ability exiled are "found" for its effects ("put the exiled card into your hand").
+/// </summary>
+public sealed record WhenLeaves(Subject What, IReadOnlyList<Effect> Effects, string Text) : Effect
+{
+    public bool CarryExiled { get; init; }
+}
+
 /// <summary>"You may pay {X}. When you do, [effects]" — the effects use the X paid.</summary>
 public sealed record MayPayX(string Prompt, IReadOnlyList<Effect> Effects) : Effect
 {
@@ -1186,6 +1236,9 @@ public sealed record MayPayX(string Prompt, IReadOnlyList<Effect> Effects) : Eff
 
     /// <summary>"You may pay one or more {E}": X is paid in energy counters (1 or more), not mana.</summary>
     public bool Energy { get; init; }
+
+    /// <summary>The effects happen even when nothing is paid ("with mana value less than or equal to the amount of {E} paid": X is 0).</summary>
+    public bool EvenZero { get; init; }
 }
 
 /// <summary>"Choose a counter on [it]. Put another counter of that kind on it."</summary>
@@ -1587,6 +1640,12 @@ public sealed record RevealUntil(ObjectFilter Filter, State.Zone To) : Effect
     /// <summary>With <see cref="CastFree"/>: "you may cast that card by discarding a card rather than paying its mana cost".</summary>
     public bool CastByDiscarding { get; init; }
 
+    /// <summary>With <see cref="CastFree"/>: "you may cast that card by paying an amount of {E} equal to its mana value rather than paying its mana cost".</summary>
+    public bool CastForEnergy { get; init; }
+
+    /// <summary>"You may cast that card by paying life equal to the spell's mana value rather than paying its mana cost."</summary>
+    public bool CastForLife { get; init; }
+
     /// <summary>With <see cref="CastFree"/>: the other exiled cards stay in exile (instead of going to the bottom of the library).</summary>
     public bool RestStaysExiled { get; init; }
 
@@ -1972,6 +2031,9 @@ public sealed record TakeMilled(ObjectFilter? Filter, int Count) : Effect
     /// <summary>"Then put an instant … card from among the milled cards into your hand": not optional (as many as there are, up to the count).</summary>
     public bool Required { get; init; }
 
+    /// <summary>"Put any number of land cards from among them onto the battlefield tapped": they enter tapped (with <see cref="ToBattlefield"/>).</summary>
+    public bool Tapped { get; init; }
+
     /// <summary>"Put a creature or land card from among the milled cards on top of your library" instead of into the hand.</summary>
     public bool ToTop { get; init; }
 
@@ -2197,6 +2259,9 @@ public sealed record AtNextUpkeep(TriggeredAbility Ability, Quantity? Amount = n
     /// <summary>The delayed ability is about this object ("that card"): its first card.</summary>
     public Subject? AboutCard { get; init; }
 
+    /// <summary>The delayed ability is about all these objects ("those cards"): subject <c>batch</c> when it triggers.</summary>
+    public Subject? AboutAll { get; init; }
+
     /// <summary>"At the beginning of their next upkeep": only at the upkeep of <see cref="Player"/>.</summary>
     public bool Theirs { get; init; }
 
@@ -2322,6 +2387,12 @@ public sealed record CastFromHandFree(ObjectFilter Filter, Quantity MaxManaValue
 /// <summary>"Put any number of [filter] cards from your hand onto the battlefield."</summary>
 public sealed record PutFromHand(ObjectFilter Filter) : Effect
 {
+    /// <summary>"Tapped and attacking that opponent": attacking the player the source attacks (the trigger's attacker), not a chosen one.</summary>
+    public bool AttackingSameDefender { get; init; }
+
+    /// <summary>"Target opponent may put a creature card from their hand onto the battlefield": that player chooses, from their own hand (null: you).</summary>
+    public Subject? Who { get; init; }
+
     /// <summary>"Up to N of them" (N worked out as it resolves; null: any number, or one with <see cref="One"/>).</summary>
     public Quantity? UpTo { get; init; }
 
@@ -2354,6 +2425,12 @@ public sealed record DestroyAllButChosen(ObjectFilter Filter, int Keep) : Effect
 
 /// <summary>"Put a card from your hand on the bottom of your library" (N cards).</summary>
 public sealed record HandToBottom(int Count) : Effect;
+
+/// <summary>"Reveal any number of [filter] cards in your hand": the revealed cards are found ("for each card revealed this way").</summary>
+public sealed record RevealAnyNumberFromHand(ObjectFilter Filter) : Effect;
+
+/// <summary>"Reveal a card from your hand or the top card of your library. If you reveal a [filter] card this way, put it onto the battlefield."</summary>
+public sealed record RevealHandOrTopPut(ObjectFilter Filter) : Effect;
 
 /// <summary>"Tap any number of untapped [filter] you control" (counted as tapped this way).</summary>
 public sealed record TapAnyNumber(ObjectFilter Filter) : Effect;
@@ -2627,7 +2704,11 @@ public sealed record NextSpellOfChosenTypeFlash : Effect;
 public sealed record GrantEscapeThisTurn(ObjectFilter Filter, Mana.ManaCost Cost, int Exile) : Effect;
 
 /// <summary>"Spells you cast this turn that are black and/or red cost {X} less to cast, where X is ...": X is fixed as this resolves.</summary>
-public sealed record SpellsCostLessThisTurn(ObjectFilter Filter, Quantity Amount, bool Next = false) : Effect;
+public sealed record SpellsCostLessThisTurn(ObjectFilter Filter, Quantity Amount, bool Next = false) : Effect
+{
+    /// <summary>"Until your next turn, … spells you cast cost {1} less to cast."</summary>
+    public bool UntilYourNextTurn { get; init; }
+}
 
 /// <summary>"If you do, repeat this process": the resolving ability's effects happen again from the start.</summary>
 public sealed record RepeatProcess : Effect;
@@ -3024,6 +3105,16 @@ public sealed record GainControlOfSpell(Subject What) : Effect;
 /// </summary>
 public sealed record StealCopyRetargetAtRandom(Subject What) : Effect;
 
+/// <summary>"Choose up to N of [them]": the controller picks among the subject's objects; then subject <c>chosen</c>.</summary>
+public sealed record ChooseAmong(Subject Among, Quantity UpTo) : Effect
+{
+    /// <summary>Only those matching ("a creature card exiled with this creature").</summary>
+    public ObjectFilter? Filter { get; init; }
+
+    /// <summary>"Put a creature card …": exactly that many when there are enough (not "up to").</summary>
+    public bool Required { get; init; }
+}
+
 /// <summary>Madness's trigger (rule 702.35a): the owner may cast the exiled card for its madness cost; if they don't, it goes to their graveyard.</summary>
 public sealed record CastWithMadness : Effect;
 
@@ -3044,6 +3135,9 @@ public sealed record NextSpellThisTurnGains(ObjectFilter Spells, bool Cascade) :
 {
     /// <summary>"The next [matching] spell you cast this turn has undaunted" (it costs {1} less for each opponent).</summary>
     public bool Undaunted { get; init; }
+
+    /// <summary>"The next spell you cast this turn has improvise".</summary>
+    public bool Improvise { get; init; }
 }
 
 /// <summary>"Exile each permanent with the most votes or tied for most votes."</summary>
@@ -3207,7 +3301,14 @@ public sealed record CastFromPlayersHandFree(Subject Of) : Effect
 public sealed record PutOwnedExiledOntoBattlefield(ObjectFilter Filter, Subject OwnedBy) : Effect;
 
 /// <summary>"Manifest a card from your hand" (rule 701.40a).</summary>
-public sealed record ManifestFromHand : Effect;
+public sealed record ManifestFromHand : Effect
+{
+    /// <summary>"Manifest two cards from their hands": how many each player manifests.</summary>
+    public int Count { get; init; } = 1;
+
+    /// <summary>"Up to two target players each manifest …" (null: you).</summary>
+    public Subject? Who { get; init; }
+}
 
 /// <summary>"Starting with the next opponent in turn order, each player chooses a creature you don't control. Destroy the chosen creatures."</summary>
 public sealed record EachPlayerChoosesYourOpponentsCreatureToDestroy : Effect

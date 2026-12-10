@@ -37,6 +37,8 @@ public static partial class CardScriptParser
             {
                 PlayableDuringLoreTurns = e.TryGetProperty("playableDuringLoreTurns", out var pdl) && pdl.GetBoolean(),
                 Linked = e.TryGetProperty("linked", out var etl) && etl.GetBoolean(),
+                AndAtRandomFrom = e.TryGetProperty("andAtRandomFrom", out var eta)
+                    ? eta.EnumerateArray().Select(z => Enum.Parse<Engine.State.Zone>(z.GetString()!, ignoreCase: true)).ToList() : null,
                 FaceDown = e.TryGetProperty("faceDown", out var etfd) && etfd.GetBoolean(),
                 UntilTotalManaValue = e.TryGetProperty("untilTotalManaValue", out var etu) ? etu.GetInt32() : 0,
                 OwnerMayPlayUntilEndOfTheirNextTurn = e.TryGetProperty("ownerMayPlayUntilEndOfNextTurn", out var etop) && etop.GetBoolean(),
@@ -75,6 +77,7 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("thisSpellOntoBattlefieldTransformed", out var tsb))
             return new ThisSpellOntoBattlefieldTransformed(tsb.ValueKind == JsonValueKind.String ? ParseCounterKind(tsb.GetString()) : null);
         if (e.TryGetProperty("unattachAtNextEndStep", out _)) return new UnattachAtNextEndStep();
+        if (e.TryGetProperty("unattach", out var unat)) return new Unattach(ParseSubject(unat)); // "Unattach this permanent" (reconfigure)
         if (e.TryGetProperty("castExiledNow", out var cen))
             return new CastExiledNow(ParseSubject(cen), e.TryGetProperty("else", out var cel) ? EffectList(cel) : Array.Empty<Effect>())
             {
@@ -83,7 +86,13 @@ public static partial class CardScriptParser
                 BottomInstead = e.TryGetProperty("bottomInstead", out var ceb) && ceb.GetBoolean(),
             };
         if (e.TryGetProperty("playableThisTurn", out var ptt))
-            return new PlayableThisTurn(ParseSubject(ptt), e.TryGetProperty("anyMana", out var pam) && pam.GetBoolean());
+            return new PlayableThisTurn(ParseSubject(ptt), e.TryGetProperty("anyMana", out var pam) && pam.GetBoolean())
+            {
+                UntilEndOfYourNextTurn = e.TryGetProperty("untilEndOfYourNextTurn", out var pun) && pun.GetBoolean(),
+                OwnedOnly = e.TryGetProperty("ownedOnly", out var pow) && pow.GetBoolean(),
+                Filter = e.TryGetProperty("filter", out var ptf) ? ParseFilter(ptf, ControllerFilter.Any) : null,
+                WithoutPaying = e.TryGetProperty("free", out var ptfr) && ptfr.GetBoolean(),
+            };
         if (e.TryGetProperty("meld", out _)) return new Meld();
         if (e.TryGetProperty("handToTop", out var htt)) return new HandToTop(htt.GetInt32());
         if (e.TryGetProperty("commanderToHand", out _)) return new CommanderToHand();
@@ -107,6 +116,7 @@ public static partial class CardScriptParser
         {
             ToBattlefield = e.TryGetProperty("to", out var slgt) && slgt.GetString() == "battlefield",
             WithCounters = e.TryGetProperty("counters", out var slgc) ? ParseQuantity(slgc) : null,
+            MaxManaValueFrom = e.TryGetProperty("maxManaValue", out var slgm) ? ParseQuantity(slgm) : null,
         };
         if (e.TryGetProperty("putSourceCountersOn", out var psc)) return new PutSourceCountersOn(ParseSubject(psc));
         if (e.TryGetProperty("attachFormerlyAttached", out var afa))

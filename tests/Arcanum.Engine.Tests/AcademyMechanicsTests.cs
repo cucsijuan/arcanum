@@ -155,6 +155,23 @@ public class AcademyMechanicsTests
     }
 
     [Fact]
+    public async Task WithNoCreatureToEnchantTheCardIsCastOnlyAsACreature()
+    {
+        var s = new Scenario();
+        s.Lands(P0, 3);
+        s.Add(P0, GenericCards.Plains);
+        var spirit = s.InHand(P0, Bestowal());
+        bool asked = false;
+        s.Attacker.YesNo = (_, r) => { asked |= r.Prompt.Contains("bestowed"); return r.Prompt.Contains("bestowed"); };
+        CastFirst(s, spirit);
+        await s.RunUntilTurn();
+        Assert.False(asked);
+        Assert.Empty(s.Game.FailedActions);
+        Assert.Equal(Zone.Battlefield, s.Card(spirit).Zone);
+        Assert.True(s.Card(spirit).IsCreature);
+    }
+
+    [Fact]
     public async Task WhenTheEnchantedCreatureLeavesTheBestowedCardBecomesACreature()
     {
         var s = new Scenario();

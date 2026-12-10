@@ -179,6 +179,10 @@ public enum Keyword
     Assist,
     /// <summary>Banding (rule 702.22): attacks in bands; the attacking player divides the damage of creatures blocking it, the defending player that of creatures it blocks.</summary>
     Banding,
+    /// <summary>"Hexproof from activated and triggered abilities" (rule 702.11d): opponents' activated and triggered abilities can't target it.</summary>
+    HexproofFromAbilities,
+    /// <summary>"Protection from spells and from permanents that were cast this turn" (rule 702.16).</summary>
+    ProtectionFromSpellsAndCastThisTurn,
 }
 
 public static class Keywords
@@ -234,6 +238,8 @@ public static class Keywords
         Keyword.BattleCry => "Battle cry",
         Keyword.HexproofFromMonocolored => "Hexproof from monocolored",
         Keyword.HexproofFromMulticolored => "Hexproof from multicolored",
+        Keyword.HexproofFromAbilities => "Hexproof from activated and triggered abilities",
+        Keyword.ProtectionFromSpellsAndCastThisTurn => "Protection from spells and from permanents that were cast this turn",
         Keyword.Lure => "All creatures able to block it do so",
         Keyword.CanBlockAnyNumber => "Can block any number of creatures",
         Keyword.CantAttackAlone => "Can't attack alone",

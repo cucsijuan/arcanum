@@ -12,6 +12,11 @@ public sealed partial class Game
     {
         var p = State.GetPlayer(player);
         if (amount <= 0 || p.HasLost) return;
+        // "If you would get one or more {E}, you get that many plus one {E} instead" (each such permanent adds one).
+        // Replacement effects on getting energy, applied one at a time (the player would choose the order: plus one before doubling is the larger total).
+        amount += State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.ExtraEnergy);
+        // "If you would get one or more {E}, you get twice that many {E} instead."
+        for (int i = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.DoubleEnergy); i > 0; i--) amount *= 2;
         p.Energy += amount;
         Emit(new EnergyChanged(player, amount, p.Energy, source));
         Emit(new PlayerCountersPut(player, amount, player));
@@ -24,6 +29,7 @@ public sealed partial class Game
         Require(amount <= p.Energy, $"{p.Name} has only {p.Energy} energy.");
         if (amount <= 0) return;
         p.Energy -= amount;
+        p.EnergyPaidOrLostThisTurn += amount;
         Emit(new EnergyChanged(player, -amount, p.Energy, source));
     }
 

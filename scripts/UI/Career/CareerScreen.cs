@@ -1467,8 +1467,9 @@ public partial class CareerScreen : Control
         box.AddChild(Scrolled(grid));
     }
 
-    /// <summary>"foil", "surge foil", "foil-etched" or "fracture foil".</summary>
-    private string FoilWord(CardKey card) => card.Surge ? "surge foil" : card.Etched ? "foil-etched" : World.Cards.IsFracture(card.Name, card.Set, card.Number) ? "fracture foil" : "foil";
+    /// <summary>"foil", "surge foil", "foil-etched", "fracture foil" or "ripple foil".</summary>
+    private string FoilWord(CardKey card) => card.Surge ? "surge foil" : card.Etched ? "foil-etched" : World.Cards.IsFracture(card.Name, card.Set, card.Number) ? "fracture foil"
+        : World.Cards.IsRipple(card.Name, card.Set, card.Number) ? "ripple foil" : "foil";
 
     /// <summary>"Foil", "Special art", "Special art · foil" (collector-only arts say so), or null for a plain card.</summary>
     private string? ArtTag(CardKey card, CardArt art)
@@ -1478,7 +1479,7 @@ public partial class CareerScreen : Control
         if (art == CardArt.SpecialCollector) parts.Add("Collector art");
         if (card.Surge) parts.Add("Surge foil");
         else if (card.Etched) parts.Add("Foil-etched");
-        else if (card.Foil) parts.Add(FoilWord(card) == "fracture foil" ? "Fracture foil" : "Foil");
+        else if (card.Foil) parts.Add(FoilWord(card) switch { "fracture foil" => "Fracture foil", "ripple foil" => "Ripple foil", _ => "Foil" });
         return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
 

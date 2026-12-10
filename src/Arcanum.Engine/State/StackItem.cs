@@ -43,6 +43,9 @@ public abstract record StackItem(PlayerId Controller, IReadOnlyList<ChosenTarget
     /// <summary>The Equipment unattached to pay its cost.</summary>
     public IReadOnlyList<(CardId Card, int Version)> UnattachedForCost { get; init; } = Array.Empty<(CardId, int)>();
 
+    /// <summary>Permanents returned to their owner's hand to pay its costs, with the object version they had on the battlefield.</summary>
+    public IReadOnlyList<(CardId Card, int Version)> ReturnedForCost { get; init; } = Array.Empty<(CardId, int)>();
+
     /// <summary>The card the spell is, or the source of the ability.</summary>
     public abstract CardId SourceCard { get; }
 }
@@ -167,6 +170,9 @@ public sealed record TriggerInfo(CardId? Subject = null, int SubjectVersion = 0,
 
     /// <summary>"When you cast this spell": the spell's X, remembered if the spell leaves the stack before the trigger resolves.</summary>
     public int? SpellX { get; init; }
+
+    /// <summary>For "when you spend this mana to activate an ability, copy that ability": that ability, as it was put on the stack.</summary>
+    public AbilityOnStack? AbilityObject { get; init; }
 
     /// <summary>For "whenever players finish voting": every vote cast, in order (voter, choice).</summary>
     public IReadOnlyList<(PlayerId Voter, string Choice)>? Votes { get; init; }

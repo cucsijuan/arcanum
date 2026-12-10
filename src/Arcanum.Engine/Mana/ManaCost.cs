@@ -41,6 +41,9 @@ public sealed record ManaCost
     /// </summary>
     public int PendingGenericReduction { get; init; }
 
+    /// <summary>"You may spend colorless mana as though it were mana of any color to cast that spell": each colored symbol may also take {C}.</summary>
+    public bool ColorlessPaysColored { get; init; }
+
     /// <summary>
     /// How many of the generic mana are {S} symbols (rule 107.4h): each paid with one mana from a snow source. Counted in
     /// <see cref="Generic"/> (each is mana value 1), so a cost that drops this only treats them as generic.
@@ -48,7 +51,7 @@ public sealed record ManaCost
     public int Snow { get; init; }
 
     /// <summary>The cost with its {S} symbols taken out (paid separately, from snow sources).</summary>
-    public ManaCost WithoutSnow() => Snow == 0 ? this : new ManaCost(Generic - Snow, Pips, Hybrid, XCount) { Phyrexian = Phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction };
+    public ManaCost WithoutSnow() => Snow == 0 ? this : new ManaCost(Generic - Snow, Pips, Hybrid, XCount) { Phyrexian = Phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, ColorlessPaysColored = ColorlessPaysColored };
 
     public ManaCost(int generic, IReadOnlyList<ManaType> pips, IReadOnlyList<HybridPip>? hybrid = null, int xCount = 0)
     {
@@ -65,13 +68,13 @@ public sealed record ManaCost
     public bool IsConcrete => Hybrid.Count == 0 && XCount == 0 && Phyrexian.Count == 0 && MonoHybrid.Count == 0;
 
     /// <summary>This cost plus extra generic mana (cost increases such as commander tax).</summary>
-    public ManaCost PlusGeneric(int extra) => extra == 0 ? this : new ManaCost(Generic + extra, Pips, Hybrid, XCount) { Phyrexian = Phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, Snow = Snow };
+    public ManaCost PlusGeneric(int extra) => extra == 0 ? this : new ManaCost(Generic + extra, Pips, Hybrid, XCount) { Phyrexian = Phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, ColorlessPaysColored = ColorlessPaysColored, Snow = Snow };
 
     /// <summary>This cost with up to <paramref name="amount"/> less generic mana (cost reductions; {S} symbols aren't generic, rule 118.7a).</summary>
     public ManaCost MinusGeneric(int amount) => amount <= 0 ? this : new ManaCost(Math.Max(Snow, Generic - amount), Pips, Hybrid, XCount)
     {
         Phyrexian = Phyrexian, MonoHybrid = MonoHybrid, Snow = Snow,
-        PendingGenericReduction = PendingGenericReduction + (MonoHybrid.Count > 0 ? Math.Max(0, amount - (Generic - Snow)) : 0),
+        ColorlessPaysColored = ColorlessPaysColored, PendingGenericReduction = PendingGenericReduction + (MonoHybrid.Count > 0 ? Math.Max(0, amount - (Generic - Snow)) : 0),
     };
 
     /// <summary>
@@ -91,7 +94,7 @@ public sealed record ManaCost
             if (h >= 0) { hybrid.RemoveAt(h); continue; }
             if (!phyrexian.Remove(color)) break;
         }
-        return new ManaCost(Generic, pips, hybrid, XCount) { Phyrexian = phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, Snow = Snow };
+        return new ManaCost(Generic, pips, hybrid, XCount) { Phyrexian = phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, ColorlessPaysColored = ColorlessPaysColored, Snow = Snow };
     }
 
     /// <summary>
@@ -123,7 +126,7 @@ public sealed record ManaCost
         foreach (var pip in by.Hybrid) if (!hybrid.Remove(pip)) generic++;
         foreach (var pip in by.Phyrexian) if (!phyrexian.Remove(pip)) generic++;
         foreach (var pip in by.MonoHybrid) if (!monoHybrid.Remove(pip)) generic += 2;
-        return new ManaCost(Generic, pips, hybrid, XCount) { Phyrexian = phyrexian, MonoHybrid = monoHybrid, PendingGenericReduction = PendingGenericReduction, Snow = Snow }
+        return new ManaCost(Generic, pips, hybrid, XCount) { Phyrexian = phyrexian, MonoHybrid = monoHybrid, PendingGenericReduction = PendingGenericReduction, ColorlessPaysColored = ColorlessPaysColored, Snow = Snow }
             .MinusGeneric(generic);
     }
 
@@ -132,11 +135,11 @@ public sealed record ManaCost
         new(Generic + other.Generic, Pips.Concat(other.Pips).ToList(), Hybrid.Concat(other.Hybrid).ToList(), XCount + other.XCount)
         {
             Phyrexian = Phyrexian.Concat(other.Phyrexian).ToList(), MonoHybrid = MonoHybrid.Concat(other.MonoHybrid).ToList(),
-            PendingGenericReduction = PendingGenericReduction + other.PendingGenericReduction, Snow = Snow + other.Snow,
+            ColorlessPaysColored = ColorlessPaysColored || other.ColorlessPaysColored, PendingGenericReduction = PendingGenericReduction + other.PendingGenericReduction, Snow = Snow + other.Snow,
         };
 
     /// <summary>The cost with each {X} replaced by <paramref name="x"/> generic mana.</summary>
-    public ManaCost WithX(int x) => XCount == 0 ? this : new ManaCost(Generic + x * XCount, Pips, Hybrid) { Phyrexian = Phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, Snow = Snow };
+    public ManaCost WithX(int x) => XCount == 0 ? this : new ManaCost(Generic + x * XCount, Pips, Hybrid) { Phyrexian = Phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, ColorlessPaysColored = ColorlessPaysColored, Snow = Snow };
 
     /// <summary>
     /// The ways to pay its Phyrexian symbols (rule 107.4f): each set of them paid with life instead of mana, as the mana cost left (its other
@@ -156,17 +159,34 @@ public sealed record ManaCost
             for (int i = 0; i < Phyrexian.Count; i++)
                 if ((mask & (1 << i)) == 0) pips.Add(Phyrexian[i]);
                 else life += 2;
-            yield return (new ManaCost(Generic, pips, Hybrid, XCount) { MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, Snow = Snow }, life);
+            yield return (new ManaCost(Generic, pips, Hybrid, XCount) { MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, Snow = Snow, ColorlessPaysColored = ColorlessPaysColored }, life);
         }
     }
 
     /// <summary>The cost with its colored pips of <paramref name="type"/> made Phyrexian ("you may pay 2 life rather than pay that mana").</summary>
     public ManaCost PhyrexianFor(ManaType type) =>
         Pips.Contains(type) ? new ManaCost(Generic, Pips.Where(p => p != type).ToList(), Hybrid, XCount)
-        { Phyrexian = Phyrexian.Concat(Pips.Where(p => p == type)).ToList(), MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, Snow = Snow } : this;
+        { Phyrexian = Phyrexian.Concat(Pips.Where(p => p == type)).ToList(), MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, Snow = Snow, ColorlessPaysColored = ColorlessPaysColored } : this;
 
     /// <summary>Every concrete cost this one can be paid as, choosing a half of each hybrid symbol.</summary>
-    public IEnumerable<ManaCost> Variants()
+    public IEnumerable<ManaCost> Variants() => ColorlessPaysColored ? ConcreteVariants().SelectMany(WithColorlessForColored).Distinct() : ConcreteVariants();
+
+    /// <summary>A concrete cost with any number of its colored symbols paid with {C} instead (each choice once).</summary>
+    private static IEnumerable<ManaCost> WithColorlessForColored(ManaCost v)
+    {
+        var colored = v.Pips.Where(p => p != ManaType.Colorless).GroupBy(p => p).Select(g => (Type: g.Key, Count: g.Count())).ToList();
+        IEnumerable<List<ManaType>> Expand(int index)
+        {
+            if (index == colored.Count) { yield return v.Pips.Where(p => p == ManaType.Colorless).ToList(); yield break; }
+            foreach (var rest in Expand(index + 1))
+                for (int asColorless = 0; asColorless <= colored[index].Count; asColorless++)
+                    yield return rest.Concat(Enumerable.Repeat(colored[index].Type, colored[index].Count - asColorless))
+                        .Concat(Enumerable.Repeat(ManaType.Colorless, asColorless)).ToList();
+        }
+        foreach (var pips in Expand(0)) yield return new ManaCost(v.Generic, pips, null, v.XCount) { Snow = v.Snow };
+    }
+
+    private IEnumerable<ManaCost> ConcreteVariants()
     {
         if (Hybrid.Count == 0 && MonoHybrid.Count == 0)
         {

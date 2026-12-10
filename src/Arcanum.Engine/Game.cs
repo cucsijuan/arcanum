@@ -222,6 +222,7 @@ public sealed partial class Game
                 State.CreatureDeathsThisTurn.Add(m.Card);
                 if (!State.GetCard(m.Card).Definition.IsToken) State.NontokenCreaturesDiedThisTurn++;
                 State.GetPlayer(m.LastController).CreaturesDiedThisTurn++;
+                if (!State.GetCard(m.Card).Definition.IsToken) State.GetPlayer(m.LastController).NontokenCreaturesDiedThisTurn++;
                 State.GetPlayer(m.LastController).CreaturesLeftThisTurn++;
                 State.GetPlayer(m.LastController).PermanentLeftThisTurn = true;
                 break;
@@ -415,6 +416,15 @@ public sealed partial class Game
                     Require(chosen.Count == exile && chosen.Distinct().Count() == exile && chosen.All(hand.Contains), "Exile cards from your hand.");
                     foreach (var h in chosen) await MoveCardAsync(h, Zone.Exile);
                 }
+            }
+        // "You may reveal this card from your opening hand. If you do, at the beginning of your first upkeep, …" (rule 103.6, after mulligans).
+        foreach (var playerId in State.ApnapOrder().ToList())
+            foreach (var id in State.GetPlayer(playerId).Hand.Where(c => State.GetCard(c).Definition.OpeningHandRevealFirstUpkeep is not null).ToList())
+            {
+                var card = State.GetCard(id);
+                if (!await ControllerOf(playerId).ChooseYesNoAsync(ViewFor(playerId), new YesNoRequest($"Reveal {card.Name} from your opening hand?", id))) continue;
+                Emit(new CardsRevealed(playerId, new[] { id }));
+                State.AtNextUpkeep.Add(new DelayedTrigger(id, card.Definition.OpeningHandRevealFirstUpkeep!, playerId, 0) { OnlyAtUpkeepOf = playerId });
             }
         await DeliverModeEventsAsync();
         await RunModeAsync((m, h) => m.StartAsync(h));

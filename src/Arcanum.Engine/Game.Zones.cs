@@ -680,6 +680,7 @@ public sealed partial class Game
         var meldPartnerLeaving = from == Zone.Battlefield && card.MeldPartner is { } leavingPartner ? leavingPartner : null;
         // A promised gift stays known to the permanent a spell becomes ("when it enters, they draw a card", rule 702.174).
         var giftTo = from == Zone.Stack && to == Zone.Battlefield && card.GiftPromised ? card.GiftTo : null;
+        int? resolvingSpellVersion = from == Zone.Stack && to == Zone.Battlefield ? card.Version : null;
         bool castFromGraveyard = from == Zone.Stack && to == Zone.Battlefield && card.CastFromGraveyard;
         bool castFromExile = from == Zone.Stack && to == Zone.Battlefield && card.CastFromExile;
         // A prepared creature leaving the battlefield stops being prepared: the copy of its prepare spell in exile ceases to exist.
@@ -694,6 +695,8 @@ public sealed partial class Game
         var delvedToCast = spentToCast is not null ? card.Delved.ToList() : null; // "exiled with delve to cast it" stays known too
         // Cast bestowed, it's a bestowed Aura spell on the stack, and the bestowed Aura it becomes as it resolves (702.103b).
         bool staysBestowed = card.Bestowed && (to == Zone.Stack || (from == Zone.Stack && to == Zone.Battlefield));
+        // A prototyped spell becomes a prototyped permanent; in any other zone it has its normal characteristics (718.3c, 718.4).
+        bool staysPrototyped = card.Prototyped && (to == Zone.Stack || (from == Zone.Stack && to == Zone.Battlefield));
         // A Room spell becomes a Room with the door that was cast unlocked; put onto the battlefield any other way, its doors are locked (709.5e).
         int? castDoor = from == Zone.Stack && to == Zone.Battlefield && card.PrintedDefinition.IsRoom ? card.CastHalf : null;
         // "Counters remain on this as it moves to any zone other than a player's hand or library" (from the battlefield, only if it still had the ability).
@@ -705,6 +708,7 @@ public sealed partial class Game
         if (castDoor is { } door) card.UnlockedDoors = 1 << door;
         if (spentToCast is not null) { card.SpentManaTypes = spentToCast; card.ManaSpent = manaSpentToCast; card.ArtifactManaSpent = artifactManaSpentToCast; card.Delved.AddRange(delvedToCast!); }
         card.Bestowed = staysBestowed;
+        card.Prototyped = staysPrototyped;
         card.TurnedFaceDown = staysFaceDown || (to == Zone.Battlefield && _enteringFaceDown == id);
         if (to == Zone.Battlefield && _enteringFaceDown == id) card.FaceDownAs = _enteringFaceDownAs;
         else if (staysFaceDown) card.FaceDownAs = stayingFaceDownAs;
@@ -713,6 +717,11 @@ public sealed partial class Game
         card.EnteredCastFromExile = castFromExile;
         card.GiftPromised = giftTo is not null;
         card.GiftTo = giftTo;
+        // Effects that changed the characteristics of the permanent spell keep applying to the permanent it becomes (rule 400.7a).
+        if (resolvingSpellVersion is { } spellVersion)
+            foreach (var list in new[] { State.LastingEffects, State.UntilEndOfTurn })
+                for (int i = 0; i < list.Count; i++)
+                    if (list[i].Card == id && list[i].Version == spellVersion) list[i] = list[i] with { Version = card.Version };
         // A double-faced card enters front face up unless it's put onto the battlefield transformed (rule 712.14).
         card.Transformed = transformed && to == Zone.Battlefield && card.IsDoubleFaced;
         card.MeldPartner = null;
@@ -744,6 +753,7 @@ public sealed partial class Game
         card.TimesKicked = to == Zone.Battlefield ? timesKicked : 0;
         card.SquadPaid = to == Zone.Battlefield ? squadPaid : 0;
         card.Impended = to == Zone.Battlefield && _enteringImpended == id;
+        card.ReconfiguredTo = null; // a new object (rule 400.7)
         card.OffspringPaid = to == Zone.Battlefield && _enteringOffspring == id;
         card.Evoked = to == Zone.Battlefield && _enteringEvoked == id;
         card.Escaped = to == Zone.Battlefield && _enteringEscaped == id;
@@ -813,6 +823,7 @@ public sealed partial class Game
                 {
                     if (!Holds(bonus.If, card.Controller, card)) continue;
                     if (bonus.Counters > 0) enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, bonus.Counters));
+                    enterCounters.AddRange(bonus.OtherCounters);
                     if (bonus.Keywords.Count > 0 || bonus.Abilities.Count > 0)
                         State.LastingEffects.Add(new UntilEndOfTurnEffect(id, card.Version, 0, 0, bonus.Keywords)
                         {
@@ -992,16 +1003,21 @@ public sealed partial class Game
         // it lets another replacement apply and each draw that one makes can be dredged in turn (the player's order, 616.1).
         if (depth <= 8)
         {
-            var dredgers = player.Graveyard.Select(State.GetCard).Where(c => c.Definition.Dredge > 0 && c.Definition.Dredge <= player.Library.Count).ToList();
+            // Its own dredge, and dredge a permanent gives it ("land cards in your graveyard have dredge 2"): each instance is a way.
+            var grantedLandDredge = State.PermanentsControlledBy(playerId).Where(p => p.HasTextAbilities && p.Definition.GraveyardLandsHaveDredge > 0)
+                .Select(p => p.Definition.GraveyardLandsHaveDredge).Distinct().ToList();
+            var dredgers = player.Graveyard.Select(State.GetCard)
+                .SelectMany(c => (c.Is(Cards.CardType.Land) ? grantedLandDredge.Append(c.Definition.Dredge) : new[] { c.Definition.Dredge }).Distinct().Select(n => (Card: c, N: n)))
+                .Where(d => d.N > 0 && d.N <= player.Library.Count).ToList();
             if (dredgers.Count > 0)
             {
-                var labels = dredgers.Select(c => $"Dredge {c.Definition.Dredge}: {c.Name} (mill {c.Definition.Dredge}, return it to your hand)").Prepend("Draw a card").ToList();
-                int pick = await ControllerOf(playerId).ChooseOptionAsync(ViewFor(playerId), new Players.OptionRequest("Dredge instead of drawing?", dredgers[0].Id, labels, Players.OptionKind.Other));
+                var labels = dredgers.Select(d => $"Dredge {d.N}: {d.Card.Name} (mill {d.N}, return it to your hand)").Prepend("Draw a card").ToList();
+                int pick = await ControllerOf(playerId).ChooseOptionAsync(ViewFor(playerId), new Players.OptionRequest("Dredge instead of drawing?", dredgers[0].Card.Id, labels, Players.OptionKind.Other));
                 Require(pick >= 0 && pick < labels.Count, "Choose to draw or one of the dredge cards.");
                 if (pick > 0)
                 {
-                    var dredged = dredgers[pick - 1];
-                    await ApplyAsync(new Abilities.Mill(dredged.Definition.Dredge, Abilities.Subject.You), new EffectContext(playerId, dredged, Array.Empty<ChosenTarget>(), Array.Empty<bool>()));
+                    var (dredged, dredgeN) = dredgers[pick - 1];
+                    await ApplyAsync(new Abilities.Mill(dredgeN, Abilities.Subject.You), new EffectContext(playerId, dredged, Array.Empty<ChosenTarget>(), Array.Empty<bool>()));
                     if (dredged.Zone == Zone.Graveyard) await MoveCardAsync(dredged.Id, Zone.Hand);
                     Emit(new Events.ChoiceMade(dredged.Id, $"{player.Name} dredges {dredged.Name}"));
                     return;

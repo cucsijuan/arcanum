@@ -38,6 +38,7 @@ public sealed record CardScript(
     public CompanionCondition? Companion { get; init; }
     public IReadOnlyList<string>? CreatureTypeChoices { get; init; }
     public ObjectFilter? SpellsHaveConvoke { get; init; }
+    public bool CreatureSpellsHaveEmerge { get; init; }
     public ObjectFilter? SpellsHaveConspire { get; init; }
     public ObjectFilter? SpellsHaveCasualty { get; init; }
     public int SpellsHaveCasualtyN { get; init; } = 1;
@@ -107,6 +108,7 @@ public sealed record CardScript(
     public ObjectFilter? CostIncreaseIfTargetsFilter { get; init; }
     public ObjectFilter? CastSpellsFree { get; init; }
     public bool StartsOnBattlefield { get; init; }
+    public TriggeredAbility? OpeningHandReveal { get; init; }
     public bool WebSlingingCountersFromReturned { get; init; }
     public ManaRider ManaRider { get; init; }
     public ObjectFilter? ManaOnlyFor { get; init; }
@@ -162,6 +164,9 @@ public sealed record CardScript(
     public bool EverythingIsChosenColor { get; init; }
     public bool EverythingIsColorless { get; init; }
     public bool PlayersSpendManaAsAnyColor { get; init; }
+    public bool ExtraEnergy { get; init; }
+    public bool DoubleEnergy { get; init; }
+    public ObjectFilter? SpellsHaveDemonstrate { get; init; }
     public bool LandsTappedProduceBlackInstead { get; init; }
     public bool AllCreaturesBlockIfAble { get; init; }
     public bool AttackingPlayerChoosesBlocks { get; init; }
@@ -170,6 +175,7 @@ public sealed record CardScript(
     public bool CastExiledWithThisEachPlayerNotOwned { get; init; }
     public bool CastExiledWithThisAnyMana { get; init; }
     public Engine.Mana.ManaCost? Emerge { get; init; }
+    public bool EmergeFromArtifact { get; init; }
     public Engine.Mana.ManaCost? Prowl { get; init; }
     public Condition? OneAttackerAgainstYouWhile { get; init; }
     public int SacrificeAnyReductionEach { get; init; } = 1;
@@ -203,6 +209,7 @@ public sealed record CardScript(
     public bool PreventsHalfDamageToYou { get; init; }
     public bool DamageToYouAsInfectAtZeroLife { get; init; }
     public bool CreaturesDontUntap { get; init; }
+    public bool UntapAtMostOneNonbasicLand { get; init; }
     public bool ExtraGreenWhenYouTapCreatureForMana { get; init; }
     public bool FreeUpToTimeCountersOncePerTurn { get; init; }
     public bool YourCreaturesCantHaveMinusCounters { get; init; }
@@ -261,17 +268,23 @@ public sealed record CardScript(
     public bool EnterAlsoChooseColor { get; init; }
     public ManaCost? Multikicker { get; init; }
     public ManaCost? Replicate { get; init; }
+    public int ReplicateEnergy { get; init; }
     public ManaCost? Squad { get; init; }
     public ManaCost? Dash { get; init; }
     public ManaCost? Warp { get; init; }
     public ManaCost? Blitz { get; init; }
     public ExtraCost? BlitzExtra { get; init; }
     public bool BlitzFromGraveyard { get; init; }
+    public ExtraCost? BestowExtra { get; init; }
+    public bool BestowFromGraveyard { get; init; }
     public bool WarpFromGraveyard { get; init; }
     public bool FirstSpellEachTurnFree { get; init; }
 
     /// <summary>"You may pay N {E} rather than pay the mana cost for permanent spells you cast" (0: no).</summary>
     public int PermanentSpellsForEnergy { get; init; }
+    public SpellsForEnergyGrant? SpellsForEnergy { get; init; }
+    public int OthersBloodthirst { get; init; }
+    public ObjectFilter? OthersBloodthirstFilter { get; init; }
     public int SpellsForEvidence { get; init; }
     public (ObjectFilter Cards, ManaCost Cost)? GrantsWarp { get; init; }
     public (ObjectFilter Spells, ManaCost Cost)? GrantsWebSlinging { get; init; }
@@ -295,6 +308,8 @@ public sealed record CardScript(
     public bool GraveyardCastFinality { get; init; }
     public Condition? GraveyardCastIf { get; init; }
     public ObjectFilter? GrantsRetraceInGraveyard { get; init; }
+    public bool GrantsRetraceYourTurnOnly { get; init; }
+    public int GraveyardLandsHaveDredge { get; init; }
     public ManaCost? Escalate { get; init; }
     public ExtraCost? EscalateExtra { get; init; }
     public bool Improvise { get; init; }
@@ -370,6 +385,7 @@ public sealed record CardScript(
     public bool RedirectsYourDamageToEnchanted { get; init; }
     public bool DoublesEquippedDamage { get; init; }
     public bool DoublesOwnDamage { get; init; }
+    public bool DoublesDamageToChosenPlayer { get; init; }
     public CounterKind? PreventDamageToYouAddCounter { get; init; }
     public bool ControlsOpponentsSearches { get; init; }
     public bool PlayersCantSearchLibraries { get; init; }
@@ -404,6 +420,9 @@ public sealed record CardScript(
     public ObjectFilter? EntersRemovingCountersFrom { get; init; }
     public bool LibraryTopSpellsForLife { get; init; }
     public bool TripleManaFromPermanents { get; init; }
+    public bool DoubleManaFromPermanents { get; init; }
+    public bool PlaysMilledCards { get; init; }
+    public bool EveryNonbasicLandType { get; init; }
     public bool TripleManaFromBasicLands { get; init; }
     public bool PayLifeExilesLibraryInstead { get; init; }
     public bool AnyColorForYourCreatureAbilities { get; init; }
@@ -517,6 +536,7 @@ public sealed record CardScript(
         Companion = Companion ?? d.Companion,
         CreatureTypeChoices = CreatureTypeChoices ?? d.CreatureTypeChoices,
         SpellsHaveConvoke = SpellsHaveConvoke ?? d.SpellsHaveConvoke,
+        CreatureSpellsHaveEmerge = CreatureSpellsHaveEmerge || d.CreatureSpellsHaveEmerge,
         SpellsHaveConspire = SpellsHaveConspire ?? d.SpellsHaveConspire,
         SpellsHaveCasualty = SpellsHaveCasualty ?? d.SpellsHaveCasualty,
         SpellsHaveCasualtyN = SpellsHaveCasualty is not null ? SpellsHaveCasualtyN : d.SpellsHaveCasualtyN,
@@ -592,6 +612,7 @@ public sealed record CardScript(
         CostIncreaseIfTargetsFilter = CostIncreaseIfTargetsFilter ?? d.CostIncreaseIfTargetsFilter,
         CastSpellsFree = CastSpellsFree ?? d.CastSpellsFree,
         StartsOnBattlefieldFromOpeningHand = StartsOnBattlefield,
+        OpeningHandRevealFirstUpkeep = OpeningHandReveal ?? d.OpeningHandRevealFirstUpkeep,
         WebSlingingCountersFromReturned = WebSlingingCountersFromReturned,
         ManaRider = ManaRider,
         ManaOnlyFor = ManaOnlyFor,
@@ -636,6 +657,9 @@ public sealed record CardScript(
         EverythingIsChosenColor = EverythingIsChosenColor,
         EverythingIsColorless = EverythingIsColorless,
         PlayersSpendManaAsAnyColor = PlayersSpendManaAsAnyColor,
+        ExtraEnergy = ExtraEnergy || d.ExtraEnergy,
+        DoubleEnergy = DoubleEnergy || d.DoubleEnergy,
+        SpellsHaveDemonstrate = SpellsHaveDemonstrate ?? d.SpellsHaveDemonstrate,
         LandsTappedProduceBlackInstead = LandsTappedProduceBlackInstead,
         AllCreaturesBlockIfAble = AllCreaturesBlockIfAble,
         AttackingPlayerChoosesBlocks = AttackingPlayerChoosesBlocks,
@@ -644,6 +668,7 @@ public sealed record CardScript(
         CastExiledWithThisEachPlayerNotOwned = CastExiledWithThisEachPlayerNotOwned,
         CastExiledWithThisAnyMana = CastExiledWithThisAnyMana,
         Emerge = Emerge ?? d.Emerge,
+        EmergeFromArtifact = EmergeFromArtifact || d.EmergeFromArtifact,
         Prowl = Prowl ?? d.Prowl,
         OneAttackerAgainstYouWhile = OneAttackerAgainstYouWhile ?? d.OneAttackerAgainstYouWhile,
         SacrificeAnyReductionEach = SacrificeAnyReductionEach != 1 ? SacrificeAnyReductionEach : d.SacrificeAnyReductionEach,
@@ -677,6 +702,7 @@ public sealed record CardScript(
         PreventsHalfDamageToYou = PreventsHalfDamageToYou,
         DamageToYouAsInfectAtZeroLife = DamageToYouAsInfectAtZeroLife,
         CreaturesDontUntap = CreaturesDontUntap,
+        UntapAtMostOneNonbasicLand = UntapAtMostOneNonbasicLand,
         ExtraGreenWhenYouTapCreatureForMana = ExtraGreenWhenYouTapCreatureForMana,
         FreeUpToTimeCountersOncePerTurn = FreeUpToTimeCountersOncePerTurn,
         YourCreaturesCantHaveMinusCounters = YourCreaturesCantHaveMinusCounters,
@@ -731,15 +757,21 @@ public sealed record CardScript(
         EnterAlsoChooseColor = EnterAlsoChooseColor || d.EnterAlsoChooseColor,
         Multikicker = Multikicker ?? d.Multikicker,
         Replicate = Replicate ?? d.Replicate,
+        ReplicateEnergy = ReplicateEnergy > 0 ? ReplicateEnergy : d.ReplicateEnergy,
         Squad = Squad ?? d.Squad,
         Dash = Dash ?? d.Dash,
         Warp = Warp ?? d.Warp,
         Blitz = Blitz ?? d.Blitz,
         BlitzExtra = BlitzExtra ?? d.BlitzExtra,
         BlitzFromGraveyard = BlitzFromGraveyard || d.BlitzFromGraveyard,
+        BestowExtra = BestowExtra ?? d.BestowExtra,
+        BestowFromGraveyard = BestowFromGraveyard || d.BestowFromGraveyard,
         WarpFromGraveyard = WarpFromGraveyard || d.WarpFromGraveyard,
         FirstSpellEachTurnFree = FirstSpellEachTurnFree || d.FirstSpellEachTurnFree,
         PermanentSpellsForEnergy = PermanentSpellsForEnergy > 0 ? PermanentSpellsForEnergy : d.PermanentSpellsForEnergy,
+        SpellsForEnergy = SpellsForEnergy ?? d.SpellsForEnergy,
+        OthersBloodthirst = OthersBloodthirst > 0 ? OthersBloodthirst : d.OthersBloodthirst,
+        OthersBloodthirstFilter = OthersBloodthirstFilter ?? d.OthersBloodthirstFilter,
         SpellsForEvidence = SpellsForEvidence > 0 ? SpellsForEvidence : d.SpellsForEvidence,
         GrantsWarp = GrantsWarp ?? d.GrantsWarp,
         GrantsWebSlinging = GrantsWebSlinging ?? d.GrantsWebSlinging,
@@ -761,6 +793,8 @@ public sealed record CardScript(
         CantCastDuringFirstTurns = CantCastDuringFirstTurns > 0 ? CantCastDuringFirstTurns : d.CantCastDuringFirstTurns,
         GraveyardCastIf = GraveyardCastIf ?? d.GraveyardCastIf,
         GrantsRetraceInGraveyard = GrantsRetraceInGraveyard ?? d.GrantsRetraceInGraveyard,
+        GrantsRetraceYourTurnOnly = GrantsRetraceYourTurnOnly || d.GrantsRetraceYourTurnOnly,
+        GraveyardLandsHaveDredge = GraveyardLandsHaveDredge > 0 ? GraveyardLandsHaveDredge : d.GraveyardLandsHaveDredge,
         GraveyardCastFinality = GraveyardCastFinality || d.GraveyardCastFinality,
         Escalate = Escalate ?? d.Escalate,
         EscalateExtra = EscalateExtra ?? d.EscalateExtra,
@@ -837,6 +871,7 @@ public sealed record CardScript(
         RedirectsYourDamageToEnchanted = RedirectsYourDamageToEnchanted || d.RedirectsYourDamageToEnchanted,
         DoublesEquippedDamage = DoublesEquippedDamage || d.DoublesEquippedDamage,
         DoublesOwnDamage = DoublesOwnDamage || d.DoublesOwnDamage,
+        DoublesDamageToChosenPlayer = DoublesDamageToChosenPlayer || d.DoublesDamageToChosenPlayer,
         PreventDamageToYouAddCounter = PreventDamageToYouAddCounter ?? d.PreventDamageToYouAddCounter,
         ControlsOpponentsSearches = ControlsOpponentsSearches || d.ControlsOpponentsSearches,
         PlayersCantSearchLibraries = PlayersCantSearchLibraries || d.PlayersCantSearchLibraries,
@@ -866,6 +901,10 @@ public sealed record CardScript(
         EntersRemovingCountersFrom = EntersRemovingCountersFrom ?? d.EntersRemovingCountersFrom,
         LibraryTopSpellsForLife = LibraryTopSpellsForLife || d.LibraryTopSpellsForLife,
         TripleManaFromPermanents = TripleManaFromPermanents || d.TripleManaFromPermanents,
+        DoubleManaFromPermanents = DoubleManaFromPermanents || d.DoubleManaFromPermanents,
+        PlaysMilledCards = PlaysMilledCards || d.PlaysMilledCards,
+        // "This land is every nonbasic land type" (a characteristic-defining ability, rule 604.3: in every zone).
+        Subtypes = EveryNonbasicLandType ? d.Subtypes.Union(Engine.State.Card.NonbasicLandTypes).ToList() : d.Subtypes,
         TripleManaFromBasicLands = TripleManaFromBasicLands || d.TripleManaFromBasicLands,
         PayLifeExilesLibraryInstead = PayLifeExilesLibraryInstead || d.PayLifeExilesLibraryInstead,
         AnyColorForYourCreatureAbilities = AnyColorForYourCreatureAbilities || d.AnyColorForYourCreatureAbilities,
@@ -1071,7 +1110,9 @@ public static partial class CardScriptParser
                         SpellsToo = Bool(a, "spellsToo"),
                         SumBatchAmounts = Bool(a, "sumAmounts"),
                         FromZone = a.TryGetProperty("fromZone", out var fz) ? Enum.Parse<Engine.State.Zone>(fz.GetString()!, ignoreCase: true) : null,
+                        NotFromZone = a.TryGetProperty("notFromZone", out var nfz) ? Enum.Parse<Engine.State.Zone>(nfz.GetString()!, ignoreCase: true) : null,
                         OncePerTurn = Bool(a, "oncePerTurn") || a.TryGetProperty("oncePerTurnGroup", out _),
+                        TimesPerTurn = a.TryGetProperty("timesPerTurn", out var tpt) ? tpt.GetInt32() : 0,
                         OncePerTurnGroup = a.TryGetProperty("oncePerTurnGroup", out var optg) ? optg.GetString() : null,
                         OnlyOnce = Bool(a, "onlyOnce"),
                         TargetsSource = Bool(a, "targetsSource"),
@@ -1187,6 +1228,7 @@ public static partial class CardScriptParser
             Entwine = root.TryGetProperty("entwine", out var entw) ? ManaCost.Parse(entw.GetString()!) : null,
             MaxX = root.TryGetProperty("maxX", out var maxX) ? ParseQuantity(maxX) : null,
             SpellsHaveConvoke = root.TryGetProperty("spellsHaveConvoke", out var shcv) ? ParseFilter(shcv, ControllerFilter.Any) : null,
+            CreatureSpellsHaveEmerge = Bool(root, "creatureSpellsHaveEmerge"),
             SpellsFromHandGainEvoke = root.TryGetProperty("spellsFromHandGainEvoke", out var sge) ? ParseFilter(sge.GetProperty("filter"), ControllerFilter.Any) : null,
             GrantedEvokeCost = root.TryGetProperty("spellsFromHandGainEvoke", out var sgc) ? ManaCost.Parse(sgc.GetProperty("cost").GetString()!) : null,
             SpellsHaveConspire = root.TryGetProperty("spellsHaveConspire", out var shcs) ? ParseFilter(shcs, ControllerFilter.Any) : null,
@@ -1209,7 +1251,11 @@ public static partial class CardScriptParser
             EntersWithIf = root.TryGetProperty("entersWithIf", out var ewi)
                 ? ewi.EnumerateArray().Select(b => new EnterBonus(ParseCondition(b.GetProperty("if")), b.TryGetProperty("counters", out var ebc) ? ebc.GetInt32() : 0,
                     ParseKeywords(b) ?? Array.Empty<Keyword>(),
-                    b.TryGetProperty("abilities", out var eba) ? Parse("{\"abilities\":" + eba.GetRawText() + "}").Abilities : Array.Empty<AbilityDefinition>())).ToList()
+                    b.TryGetProperty("abilities", out var eba) ? Parse("{\"abilities\":" + eba.GetRawText() + "}").Abilities : Array.Empty<AbilityDefinition>())
+                    {
+                        // "counterKinds": { "trample": 1 }: counters of other kinds it enters with.
+                        OtherCounters = b.TryGetProperty("counterKinds", out var ebk) ? ebk.EnumerateObject().Select(k => (ParseCounterKind(k.Name), k.Value.GetInt32())).ToList() : Array.Empty<(CounterKind, int)>(),
+                    }).ToList()
                 : null,
             // "entersWithMoreCounters": { "lifelink": 1 } (besides "entersWithCounters", under the same condition)
             EntersWithMoreCounters = root.TryGetProperty("entersWithMoreCounters", out var ewm)
@@ -1276,6 +1322,7 @@ public static partial class CardScriptParser
             CostIncreaseIfTargetsFilter = root.TryGetProperty("costIncreaseIfTargets", out var ciif) ? ParseFilter(ciif.GetProperty("filter"), ControllerFilter.Any) : null,
             CastSpellsFree = root.TryGetProperty("castSpellsFree", out var csf) ? ParseFilter(csf, ControllerFilter.Any) : null,
             StartsOnBattlefield = Bool(root, "startsOnBattlefield"),
+            OpeningHandReveal = root.TryGetProperty("openingHandReveal", out var ohr) ? Parse("{\"abilities\":[" + ohr.GetRawText() + "]}").Abilities.OfType<TriggeredAbility>().FirstOrDefault() : null,
             WebSlingingCountersFromReturned = Bool(root, "webSlingingCountersFromReturned"),
             ManaRider = root.TryGetProperty("manaRider", out var mr) ? Enum.Parse<ManaRider>(mr.GetString()!, ignoreCase: true) : ManaRider.None,
             ManaOnlyFor = root.TryGetProperty("manaOnlyFor", out var mof) ? ParseFilter(mof, ControllerFilter.Any) : null,
@@ -1372,6 +1419,9 @@ public static partial class CardScriptParser
             EverythingIsChosenColor = Bool(root, "everythingIsChosenColor"),
             EverythingIsColorless = Bool(root, "everythingIsColorless"),
             PlayersSpendManaAsAnyColor = Bool(root, "playersSpendManaAsAnyColor"),
+            ExtraEnergy = Bool(root, "extraEnergy"),
+            DoubleEnergy = Bool(root, "doubleEnergy"),
+            SpellsHaveDemonstrate = root.TryGetProperty("spellsHaveDemonstrate", out var shd) ? ParseFilter(shd, ControllerFilter.Any) : null,
             LandsTappedProduceBlackInstead = Bool(root, "landsTappedProduceBlackInstead"),
             AllCreaturesBlockIfAble = Bool(root, "allCreaturesBlockIfAble"),
             AttackingPlayerChoosesBlocks = Bool(root, "attackingPlayerChoosesBlocks"),
@@ -1381,6 +1431,7 @@ public static partial class CardScriptParser
             CastExiledWithThisAnyMana = root.TryGetProperty("castExiledWithThis", out var cewam) && Bool(cewam, "anyMana"),
             // "emerge": "{6}{U}"; "spellsHaveProwl": { "filter": f, "cost": "{2}{R}" }
             Emerge = root.TryGetProperty("emerge", out var emg) ? Engine.Mana.ManaCost.Parse(emg.GetString()!) : null,
+            EmergeFromArtifact = root.TryGetProperty("emergeFrom", out var emf) && emf.GetString() == "artifact",
             Prowl = root.TryGetProperty("prowl", out var prw) ? Engine.Mana.ManaCost.Parse(prw.GetString()!) : null,
             // "oneAttackerAgainstYou": condition; "sacrificeAnyReduction": 2 (with "additionalSacrificeAny")
             OneAttackerAgainstYouWhile = root.TryGetProperty("oneAttackerAgainstYou", out var oaay) ? ParseCondition(oaay) : null,
@@ -1415,6 +1466,7 @@ public static partial class CardScriptParser
             PreventsHalfDamageToYou = Bool(root, "preventsHalfDamageToYou"),
             DamageToYouAsInfectAtZeroLife = Bool(root, "damageToYouAsInfectAtZeroLife"),
             CreaturesDontUntap = Bool(root, "creaturesDontUntap"),
+            UntapAtMostOneNonbasicLand = Bool(root, "untapAtMostOneNonbasicLand"),
             ExtraGreenWhenYouTapCreatureForMana = Bool(root, "extraGreenWhenYouTapCreatureForMana"),
             FreeUpToTimeCountersOncePerTurn = Bool(root, "freeUpToTimeCountersOncePerTurn"),
             YourCreaturesCantHaveMinusCounters = Bool(root, "yourCreaturesCantHaveMinusCounters"),
@@ -1471,15 +1523,25 @@ public static partial class CardScriptParser
             EnterAlsoChooseColor = Bool(root, "enterAlsoChooseColor"),
             Multikicker = root.TryGetProperty("multikicker", out var mk) ? ManaCost.Parse(mk.GetString()!) : null,
             Replicate = root.TryGetProperty("replicate", out var rpl) ? ManaCost.Parse(rpl.GetString()!) : null,
+            ReplicateEnergy = root.TryGetProperty("replicateEnergy", out var rple) ? rple.GetInt32() : 0,
+            OthersBloodthirst = root.TryGetProperty("othersHaveBloodthirst", out var ohb) ? ohb.GetInt32() : 0,
+            OthersBloodthirstFilter = root.TryGetProperty("othersBloodthirstFilter", out var obf) ? ParseFilter(obf, ControllerFilter.Any) : null,
             Squad = root.TryGetProperty("squad", out var sqd) ? ManaCost.Parse(sqd.GetString()!) : null,
             Dash = root.TryGetProperty("dash", out var dsh) ? ManaCost.Parse(dsh.GetString()!) : null,
             Warp = root.TryGetProperty("warp", out var wrp) ? ManaCost.Parse(wrp.GetString()!) : null,
             Blitz = root.TryGetProperty("blitz", out var blz) ? ManaCost.Parse(blz.GetString()!) : null,
             BlitzExtra = root.TryGetProperty("blitzExtra", out var blx) ? ParseExtraCost(blx) : null,
             BlitzFromGraveyard = Bool(root, "blitzFromGraveyard"),
+            BestowExtra = root.TryGetProperty("bestowExtra", out var bex) ? ParseExtraCost(bex) : null,
+            BestowFromGraveyard = Bool(root, "bestowFromGraveyard"),
             WarpFromGraveyard = Bool(root, "warpFromGraveyard"),
             FirstSpellEachTurnFree = Bool(root, "firstSpellEachTurnFree"),
             PermanentSpellsForEnergy = root.TryGetProperty("permanentSpellsForEnergy", out var psfe) ? psfe.GetInt32() : 0,
+            // "spellsForEnergy": { "filter": f, "energy": 1, "flash": true }
+            SpellsForEnergy = root.TryGetProperty("spellsForEnergy", out var sfe)
+                ? new SpellsForEnergyGrant(ParseFilter(sfe.GetProperty("filter"), ControllerFilter.Any), sfe.TryGetProperty("energy", out var sfen) ? sfen.GetInt32() : 1,
+                    sfe.TryGetProperty("flash", out var sffl) && sffl.GetBoolean())
+                : null,
             SpellsForEvidence = root.TryGetProperty("spellsForEvidence", out var sfev) ? sfev.GetInt32() : 0,
             Sneak = root.TryGetProperty("sneak", out var snk) ? ManaCost.Parse(snk.GetString()!) : null,
             GraveyardSneak = root.TryGetProperty("graveyardSneak", out var gsn) ? (ParseFilter(gsn.GetProperty("filter"), ControllerFilter.Any), ManaCost.Parse(gsn.GetProperty("cost").GetString()!)) : null,
@@ -1502,6 +1564,8 @@ public static partial class CardScriptParser
             CantCastDuringFirstTurns = root.TryGetProperty("cantCastDuringFirstTurns", out var ccft) ? ccft.GetInt32() : 0,
             GraveyardCastIf = root.TryGetProperty("graveyardCastIf", out var gci) ? ParseCondition(gci) : null,
             GrantsRetraceInGraveyard = root.TryGetProperty("grantsRetraceInGraveyard", out var grig) ? ParseFilter(grig, ControllerFilter.Any) : null,
+            GrantsRetraceYourTurnOnly = Bool(root, "retraceYourTurnOnly"),
+            GraveyardLandsHaveDredge = root.TryGetProperty("graveyardLandsHaveDredge", out var glhd) ? glhd.GetInt32() : 0,
             GraveyardCastFinality = Bool(root, "graveyardCastFinality"),
             Escalate = root.TryGetProperty("escalate", out var esc) ? ManaCost.Parse(esc.GetString()!) : null,
             EscalateExtra = root.TryGetProperty("escalateExtra", out var escx) ? ParseExtraCost(escx) : null,
@@ -1578,6 +1642,7 @@ public static partial class CardScriptParser
             RedirectsYourDamageToEnchanted = Bool(root, "redirectsYourDamageToEnchanted"),
             DoublesEquippedDamage = Bool(root, "doublesEquippedDamage"),
             DoublesOwnDamage = Bool(root, "doublesOwnDamage"),
+            DoublesDamageToChosenPlayer = Bool(root, "doublesDamageToChosenPlayer"),
             ControlsOpponentsSearches = Bool(root, "controlsOpponentsSearches"),
             PlayersCantSearchLibraries = Bool(root, "playersCantSearchLibraries"),
             SearchBanIgnoreCost = root.TryGetProperty("searchBanIgnoreCost", out var sbic) ? ManaCost.Parse(sbic.GetString()!) : null,
@@ -1621,6 +1686,9 @@ public static partial class CardScriptParser
                 : null,
             LibraryTopSpellsForLife = Bool(root, "libraryTopSpellsForLife"),
             TripleManaFromPermanents = Bool(root, "tripleManaFromPermanents"),
+            DoubleManaFromPermanents = Bool(root, "doubleManaFromPermanents"),
+            PlaysMilledCards = Bool(root, "playsMilledCards"),
+            EveryNonbasicLandType = Bool(root, "everyNonbasicLandType"),
             TripleManaFromBasicLands = Bool(root, "tripleManaFromBasicLands"),
             PayLifeExilesLibraryInstead = Bool(root, "payLifeExilesLibraryInstead"),
             AnyColorForYourCreatureAbilities = Bool(root, "anyColorForYourCreatureAbilities"),
@@ -1790,6 +1858,8 @@ public static partial class CardScriptParser
         e.TryGetProperty("life", out var l) ? l.GetInt32() : 0)
     {
         TapCreatures = e.TryGetProperty("tap", out var t) ? ParseFilter(t, ControllerFilter.You) : null,
+        ProcessOpponentsExiled = e.TryGetProperty("process", out var prc), // "put N cards your opponents own from exile into their owners' graveyards"
+        ProcessCount = e.TryGetProperty("process", out var prn) && prn.ValueKind == JsonValueKind.Number ? prn.GetInt32() : 0,
         RevealFromHandOrPay = e.TryGetProperty("revealFromHandOrPay", out var rfho) ? ParseFilter(rfho, ControllerFilter.Any) : null,
         RevealOrPay = e.TryGetProperty("orPay", out var rop) ? rop.GetInt32() : 0,
         DiscardAtRandom = e.TryGetProperty("discardAtRandom", out var dar) && dar.GetBoolean(),
@@ -1898,6 +1968,7 @@ public static partial class CardScriptParser
             ToughnessBonus = pt[1].IsFixed ? null : pt[1],
             AddSubtypes = s.TryGetProperty("addSubtypes", out var st) ? st.EnumerateArray().Select(x => x.GetString()!).ToList() : null,
             EveryCreatureType = Bool(s, "everyCreatureType"),
+            EveryLandType = Bool(s, "everyLandType"),
             SetChosenColor = Bool(s, "setChosenColor"),
             AddChosenType = Bool(s, "addChosenType"),
             SetChosenLandType = Bool(s, "setChosenLandType"),
@@ -1943,6 +2014,7 @@ public static partial class CardScriptParser
             GrantsWardLife = s.TryGetProperty("grantsWardLife", out var gwl) ? gwl.GetInt32() : 0,
             ExtraTriggers = Bool(s, "extraTriggers"),
             ExtraTriggersAttached = Bool(s, "extraTriggersAttached"),
+            ExtraTriggersSpells = Bool(s, "extraTriggersSpells"),
             GrantsDyingTriggerBonus = Bool(s, "grantsDyingTriggerBonus"),
             RemoveTypes = s.TryGetProperty("removeTypes", out var rmt) ? ParseTypes(rmt) : 0,
             GrantsYourCreaturesAbilities = s.TryGetProperty("yourCreaturesAbilities", out var yca) ? ParseFilter(yca, ControllerFilter.Any) : null,
@@ -2002,6 +2074,7 @@ public static partial class CardScriptParser
             ControlledByTriggeredPlayer = Bool(e, "controlledByTriggeredPlayer"),
             NotTriggeredPlayer = Bool(e, "notTriggeredPlayer"),
             OpponentOfTriggeredPlayer = Bool(e, "opponentOfTriggeredPlayer"),
+            PlayerMustBeOpponent = Bool(e, "playerOpponent"),
             MoreCardsInHandThanTriggeredPlayer = Bool(e, "moreCardsInHandThanTriggeredPlayer"),
             CombatDamagedBySourceThisTurn = Bool(e, "combatDamagedBySourceThisTurn"),
             ActivePlayerOnly = Bool(e, "activePlayer"),
@@ -2017,6 +2090,7 @@ public static partial class CardScriptParser
             OnlyIfGiftPromised = Bool(e, "onlyIfGiftPromised"),
             OnlyIfAdditionalCostPaid = Bool(e, "onlyIfAdditionalCostPaid"),
             OnlyIfKicked = Bool(e, "onlyIfKicked"),
+            OnlyIfNotKicked = Bool(e, "onlyIfNotKicked"),
             OnlyIfCastDuringYourMainPhase = Bool(e, "onlyIfMainPhase"),
             OnlyIfGiftNotPromised = Bool(e, "onlyIfGiftNotPromised"),
         };
@@ -2083,6 +2157,8 @@ public static partial class CardScriptParser
         "batch" => new Subject(SubjectKind.Batch),
         "opponentsWhoDiscardedHand" => new Subject(SubjectKind.OpponentsWhoDiscardedHand),
         "chosen" => new Subject(SubjectKind.Chosen),
+        "tappedThisWay" => new Subject(SubjectKind.TappedThisWay),
+        "nontokenAttachedToTriggered" => new Subject(SubjectKind.NontokenAttachedToTriggered),
         "chosenPlayer" => new Subject(SubjectKind.ChosenPlayer),
         "exiled" => new Subject(SubjectKind.ExiledThisWay),
         "exiledWithThis" => new Subject(SubjectKind.ExiledWithSource),
@@ -2094,6 +2170,7 @@ public static partial class CardScriptParser
         "opponentsWhoVotedWithYou" => new Subject(SubjectKind.OpponentsWhoVotedWithYou),
         "youAndOpponentsWhoVotedWithYou" => new Subject(SubjectKind.YouAndOpponentsWhoVotedWithYou),
         "controllersOfDestroyed" => new Subject(SubjectKind.ControllersOfDestroyed),
+        "eachDestroyedToGraveyardController" => new Subject(SubjectKind.EachDestroyedToGraveyardController),
         "controllersOfExiled" => new Subject(SubjectKind.ControllersOfExiled),
         "playersDamagedThisWay" => new Subject(SubjectKind.PlayersDamagedThisWay),
         "playersWhoDrewThisWay" => new Subject(SubjectKind.PlayersWhoDrewThisWay),
@@ -2135,6 +2212,7 @@ public static partial class CardScriptParser
         }
         : e.TryGetProperty("discarded", out var df) ? new Subject(SubjectKind.Discarded, Filter: ParseFilter(df, ControllerFilter.Any))
         : e.TryGetProperty("milled", out var mf) ? new Subject(SubjectKind.Milled, Filter: ParseFilter(mf, ControllerFilter.Any))
+        : e.TryGetProperty("inYourGraveyard", out var iyg) ? new Subject(SubjectKind.InYourGraveyard, Filter: ParseFilter(iyg, ControllerFilter.Any))
         : e.TryGetProperty("exiledWithThis", out var ewt) ? new Subject(SubjectKind.ExiledWithSource, Filter: ParseFilter(ewt, ControllerFilter.Any))
         : e.TryGetProperty("choose", out var cf) ? new Subject(SubjectKind.ChooseOne, Filter: ParseFilter(cf, ControllerFilter.You))
         : e.TryGetProperty("damagedThisWay", out var dtw) ? new Subject(SubjectKind.DamagedThisWay, Filter: ParseFilter(dtw, ControllerFilter.Any))
@@ -2275,6 +2353,7 @@ public static partial class CardScriptParser
         "equippedAttacks" or "enchantedAttacks" => TriggerEvent.EquippedAttacks,
         "equippedAttacksOrBlocks" or "enchantedAttacksOrBlocks" => TriggerEvent.EquippedAttacksOrBlocks,
         "postcombatMain" => TriggerEvent.YourPostcombatMain,
+        "enchantedPlayersPostcombatMain" => TriggerEvent.EnchantedPlayersPostcombatMain,
         "mainPhase" => TriggerEvent.YourMainPhase,
         "cardPutIntoGraveyard" => TriggerEvent.CardPutIntoGraveyardNotFromBattlefield,
         "cardPutIntoYourGraveyard" => TriggerEvent.CardPutIntoYourGraveyard,
@@ -2471,6 +2550,8 @@ public static partial class CardScriptParser
             ToughnessAbovePower = Bool(f, "toughnessAbovePower"),
             MaxPowerPlusToughness = f.TryGetProperty("maxPowerPlusToughness", out var mppt) ? mppt.GetInt32() : null,
             MaxPowerFrom = f.TryGetProperty("maxPowerFrom", out var mpf) ? ParseQuantity(mpf) : null,
+            MinPowerFrom = f.TryGetProperty("minPowerFrom", out var mnpf) ? ParseQuantity(mnpf) : null,
+            BasePowerOrToughnessAtMost = f.TryGetProperty("basePowerOrToughnessAtMost", out var bpt) ? bpt.GetInt32() : null,
             Transformed = OptBool("transformed"),
             WithCounterKind = f.TryGetProperty("hasCounterKind", out var hck) ? ParseCounterKind(hck.GetString()) : null,
             WithoutCounterKind = f.TryGetProperty("noCounterKind", out var nck) ? ParseCounterKind(nck.GetString()) : null,
@@ -2592,6 +2673,7 @@ public static partial class CardScriptParser
             InZone = f.TryGetProperty("zone", out var fz) ? Enum.Parse<Engine.State.Zone>(fz.GetString()!, ignoreCase: true) : null,
             HasFlashback = Bool(f, "hasFlashback"),
             HasAdventure = Bool(f, "hasAdventure"),
+            Devoid = Bool(f, "devoid"),
         };
     }
 
@@ -2644,6 +2726,8 @@ public static partial class CardScriptParser
                 "triggeredWasAttacking" => new TriggeredWasAttacking(),
                 "triggeredExploitedBySource" => new TriggeredExploitedBySource(),
                 "youSacrificed" => new YouSacrificedThisWay(),
+                "returnedHadNonbasicLandType" => new ReturnedForCostHadNonbasicLandType(),
+                "spellCouldTargetAnotherOpponentsPermanent" => new SpellCouldTargetAnotherOpponentsPermanent(),
                 "youDiscarded" => new YouDiscardedThisWay(),
                 "sourceEnteredThisTurn" => new SourceEnteredThisTurn(),
                 "primeLandCount" => new PrimeLandCount(),
@@ -2682,6 +2766,7 @@ public static partial class CardScriptParser
                 "triggeredPlayerIsActive" => new TriggeredPlayerIsActive(),
                 "giftPromised" => new GiftPromised(),
                 "citysBlessing" => new HasCitysBlessing(),
+                "attachedToAnotherPlayers" => new AttachedToAnotherPlayers(),
                 "opponentHasMostLife" => new OpponentHasMostLife(),
                 "youHaveMostLife" => new YouHaveMostLife(),
                 "moreLifeThanAnOpponent" => new YouHaveMoreLifeThanAnOpponent(),
@@ -2775,7 +2860,8 @@ public static partial class CardScriptParser
         if (c.TryGetProperty("creaturesDealtDamageToYou", out var cdty)) return new CreaturesDealtDamageToYouThisTurn(cdty.GetInt32());
         if (c.TryGetProperty("creaturesAttacking", out var cat)) return new CreaturesAttackingAtLeast(cat.GetInt32());
         if (c.TryGetProperty("control", out var control))
-            return new YouControl(ParseFilter(control), c.TryGetProperty("count", out var count) ? count.GetInt32() : 1);
+            return new YouControl(ParseFilter(control), c.TryGetProperty("count", out var count) ? count.GetInt32() : 1)
+                { ExceptTarget = c.TryGetProperty("exceptTarget", out var yce) && yce.GetBoolean() };
         if (c.TryGetProperty("life", out var life)) return new LifeAtLeast(life.GetInt32());
         if (c.TryGetProperty("counters", out var anyCounters) && c.TryGetProperty("kind", out var anyKind) && anyKind.GetString() == "any")
             return new SourceHasCountersOfAnyKind(anyCounters.GetInt32());
@@ -2825,6 +2911,7 @@ public static partial class CardScriptParser
         if (c.TryGetProperty("chosenIs", out var chi)) return new ChosenMatches(ParseFilter(chi, ControllerFilter.Any));
         if (c.TryGetProperty("controlGreaterManaValueThanTarget", out var cgmv)) return new ControlGreaterManaValueThanTarget(ParseFilter(cgmv, ControllerFilter.You));
         if (c.TryGetProperty("targetGreatestPower", out var tgp)) return new TargetHasGreatestPower(ParseSubject(tgp.GetString()).Index);
+        if (c.TryGetProperty("additionalCostOptionPaid", out var acopi)) return new AdditionalCostOptionPaid(acopi.GetInt32());
         if (c.TryGetProperty("sacrificed", out var sacd)) return new SacrificedMatches(ParseFilter(sacd, ControllerFilter.Any));
         if (c.TryGetProperty("not", out var inner)) return new Not(ParseCondition(inner));
         if (c.TryGetProperty("step", out var stp)) return new DuringStep(Enum.Parse<Engine.State.Step>(stp.GetString()!, ignoreCase: true));
@@ -2987,6 +3074,7 @@ public static partial class CardScriptParser
                     "desertManaSpent" => new Quantity(0, QuantityKind.DesertManaSpentOnSource),
                     "caveManaSpent" => new Quantity(0, QuantityKind.CaveManaSpentOnSource),
                     "batchTotalPower" => new Quantity(0, QuantityKind.BatchTotalPower),
+                    "batchCount" => new Quantity(0, QuantityKind.BatchCount),
                     "redNoncombatDamageThisTurn" => new Quantity(0, QuantityKind.RedNoncombatDamageThisTurn),
                     "creaturesLeftYourControlThisTurn" => new Quantity(0, QuantityKind.CreaturesLeftYourControlThisTurn),
                     "greatestDiscardedByAPlayer" => new Quantity(0, QuantityKind.GreatestDiscardedByAPlayerThisWay),
@@ -3008,6 +3096,14 @@ public static partial class CardScriptParser
                     "beheldPower" => new Quantity(0, QuantityKind.BeheldPower),
                     "spellX" => new Quantity(0, QuantityKind.SourceSpellX),
                     "opponentsLifeLostThisTurn" => new Quantity(0, QuantityKind.OpponentsLifeLostThisTurn),
+                    "energyPaidOrLostThisTurn" => new Quantity(0, QuantityKind.EnergyPaidOrLostThisTurn),
+                    "createdThisWay" => new Quantity(0, QuantityKind.CreatedThisWay),
+                    "playersWhoLostTheGame" => new Quantity(0, QuantityKind.PlayersWhoLostTheGame),
+                    "chosenTotalPower" => new Quantity(0, QuantityKind.ChosenTotalPower),
+                    "chosenTotalToughness" => new Quantity(0, QuantityKind.ChosenTotalToughness),
+                    "yourNontokenCreaturesDiedThisTurn" => new Quantity(0, QuantityKind.YourNontokenCreaturesDiedThisTurn),
+                    "triggeredExcessDamageThisTurn" => new Quantity(0, QuantityKind.TriggeredExcessDamageThisTurn),
+                    "greatestManaValueInExile" => new Quantity(0, QuantityKind.GreatestManaValueInExile),
                     "greatestOpponentLifeLostThisTurn" => new Quantity(0, QuantityKind.GreatestOpponentLifeLostThisTurn),
                     "destroyedManaValue" => new Quantity(0, QuantityKind.DestroyedManaValue),
                     "targetsOnBattlefield" => new Quantity(0, QuantityKind.TargetsOnBattlefield),
@@ -3062,6 +3158,7 @@ public static partial class CardScriptParser
             var innerQuantity = ParseQuantity(inner);
             return innerQuantity with { Multiplier = times, Offset = innerQuantity.Offset + offset };
         }
+        if (e.TryGetProperty("greatestPowerInAllGraveyards", out var gpag)) return new Quantity(0, QuantityKind.GreatestPowerInAllGraveyards, ParseFilter(gpag, ControllerFilter.Any), times);
         if (e.TryGetProperty("greatestPowerInGraveyard", out var gpg)) return new Quantity(0, QuantityKind.GreatestPowerInYourGraveyard, ParseFilter(gpg, ControllerFilter.Any), times);
         if (e.TryGetProperty("milled", out var mil)) return new Quantity(0, QuantityKind.MilledThisWay, ParseFilter(mil, ControllerFilter.Any), times, Offset: offset);
         if (e.TryGetProperty("targetPlayersNotDiscarding", out var tpnd)) return new Quantity(0, QuantityKind.TargetPlayersNotDiscarding, ParseFilter(tpnd, ControllerFilter.Any));
@@ -3071,6 +3168,7 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("ownedInExile", out var oie)) return new Quantity(0, QuantityKind.OwnedInExile, ParseFilter(oie, ControllerFilter.Any), times, Offset: offset);
         if (e.TryGetProperty("opponentsWithHandAtMost", out var owh)) return new Quantity(owh.GetInt32(), QuantityKind.OpponentsWithHandAtMost);
         // { "putIntoGraveyardThisWay": filter }: "for each land card put into a graveyard this way".
+        if (e.TryGetProperty("colorsOf", out var colorsOf)) return new Quantity(0, QuantityKind.TargetColors, Multiplier: times, Index: ParseSubject(colorsOf.GetString()).Index);
         if (e.TryGetProperty("allCountersOn", out var aco)) return new Quantity(0, QuantityKind.TargetAllCounters, Multiplier: times, Index: ParseSubject(aco.GetString()).Index);
         if (e.TryGetProperty("greatestPowerPutIntoGraveyardThisWay", out var gppg)) return new Quantity(0, QuantityKind.GreatestPowerPutIntoGraveyardThisWay, ParseFilter(gppg, ControllerFilter.Any), times);
         if (e.TryGetProperty("putIntoGraveyardThisWay", out var pigf)) return new Quantity(0, QuantityKind.PutIntoGraveyardThisWay, ParseFilter(pigf, ControllerFilter.Any), times);
@@ -3209,7 +3307,7 @@ public static partial class CardScriptParser
         bool forage = false;
         int blight = 0;
         int energy = 0;
-        bool discardHand = false, payLifeX = false, exileGraveyardX = false;
+        bool discardHand = false, payLifeX = false, exileGraveyardX = false, energyX = false;
         int returnCount = 1;
         List<ObjectFilter>? sacrificeEach = null;
         ObjectFilter? discardFilter = null;
@@ -3253,6 +3351,7 @@ public static partial class CardScriptParser
             else if (lower.StartsWith("discard:") && !char.IsDigit(lower[8])) { discard = 1; discardFilter = new ObjectFilter(ParseTypeList(part[8..]), Controller: ControllerFilter.Any); } // "discard:creature", a creature card
             else if (lower.StartsWith("discard:")) discard = int.Parse(lower[8..]);
             else if (lower == "life:x") payLifeX = true; // "Pay X life"
+            else if (lower == "energy:x") energyX = true; // "Pay X {E}"
             else if (lower == "life:commandercolors") lifeFromCommanderColors = true;
             else if (lower.StartsWith("returnpermanent:"))
             {
@@ -3424,7 +3523,7 @@ public static partial class CardScriptParser
             Extra = extra, UntapSelf = untapSelf, FromGraveyard = fromGraveyard, AlsoFromGraveyard = alsoFromGraveyard, BottomFromGraveyard = bottomFromGraveyard, RemoveCounters = removeCounters, RemoveCounterKind = removeKind, ExileSelf = exileSelf, Ninjutsu = ninjutsu, DiscardX = discardX, SacrificeX = sacrificeX, TapX = tapX, RemoveCountersX = removeCountersX, RemoveSelfCountersX = removeSelfCountersX,
             Loyalty = loyalty, LoyaltyX = loyaltyX, FromHand = discardThis, ExileFromHand = exileFromHand, StaysInHand = staysInHand, RevealFromHand = revealFromHand,
             AddCounters = addCounters, AddCounterKind = addKind, ReturnSelfToHand = returnToHand, UnattachEquipment = unattachEquipment, SelfToLibraryBottom = selfToLibraryBottom, ExertSelf = exertSelf, TapGranter = tapGranter, ExileGranter = exileGranter, SacrificeGranter = sacrificeGranter, SnowMana = snow,
-            PayLifeX = payLifeX, ExileGraveyardX = exileGraveyardX,
+            PayLifeX = payLifeX, ExileGraveyardX = exileGraveyardX, EnergyX = energyX,
         };
     }
 
@@ -3452,6 +3551,7 @@ public static partial class CardScriptParser
 
         if (ParseCrossoverEffect(e) is { } crossover) return crossover;
         if (ParseOriginsEffect(e) is { } origins) return origins;
+        if (ParseHorizonsEffect(e) is { } horizons) return horizons;
         if (ParseHeroesCommanderEffect(e) is { } heroesCommander) return heroesCommander;
         if (ParseAcademyEffect(e) is { } academy) return academy;
         if (ParseEnergySpeedEffect(e) is { } energySpeed) return energySpeed;
@@ -3513,7 +3613,8 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("eachCreatureDamagesController", out var ecdc)) return new EachCreatureDamagesController(ecdc.GetInt32());
         if (e.TryGetProperty("returnRandomToHand", out var rrth)) return new ReturnRandomToHand(ParseQuantity(rrth));
         if (e.TryGetProperty("reanimateRandom", out var rrnd)) return new ReanimateRandom(rrnd.GetInt32(), ParseFilter(e.GetProperty("filter"), ControllerFilter.Any));
-        if (Flag("manifestFromHand")) return new ManifestFromHand();
+        if (e.TryGetProperty("manifestFromHand", out var mfh))
+            return new ManifestFromHand { Count = mfh.ValueKind == JsonValueKind.Number ? mfh.GetInt32() : 1, Who = e.TryGetProperty("who", out var mfw) ? ParseSubject(mfw) : null };
         if (Flag("eachPlayerChoosesCreatureToDestroy")) return new EachPlayerChoosesYourOpponentsCreatureToDestroy();
         // "Starting with you, each player may choose an artifact or enchantment you don't control. Destroy each permanent chosen this way."
         if (e.TryGetProperty("eachPlayerChoosesToDestroy", out var epcd))
@@ -3590,7 +3691,7 @@ public static partial class CardScriptParser
         if (Value("exile") is { } exile)
             return new ExileIt(exile) { WithCounter = Str("withCounter") is { } wc ? ParseCounterKind(wc) : null, ExceptCreatedThisWay = Flag("exceptCreated"), Linked = Flag("linked"), PlayableThisTurn = Flag("mayPlayThisTurn"),
                 CastableUntilEndOfNextTurn = Flag("mayCastUntilEndOfNextTurn"), OwnerMayPlayUntilEndOfTheirNextTurn = Flag("ownerMayPlayUntilEndOfNextTurn"), Airbend = Flag("airbend"), WaterbendCast = Flag("waterbendCast"),
-                OwnerMayPlay = Flag("ownerMayPlay"), YouMayPlayAnyMana = Flag("youMayPlayAnyMana"), AlsoSameName = Flag("alsoSameName"),
+                OwnerMayPlay = Flag("ownerMayPlay"), YouMayPlayAnyMana = Flag("youMayPlayAnyMana"), YouMayCastColorlessAsAnyColor = Flag("youMayCastColorlessAsAnyColor"), AlsoSameName = Flag("alsoSameName"),
                 CastThisTurnAnyManaExileInstead = Flag("mayCastThisTurnAnyMana"), YouMayPlayWhileYouControlSource = Flag("youMayPlayWhileYouControlThis"),
                 MaxManaValue = e.TryGetProperty("maxManaValue", out var exmv) ? ParseQuantity(exmv) : null };
         if (Flag("loseGame")) return new LoseGame { Who = e.TryGetProperty("who", out var lgw) ? ParseSubject(lgw) : null };
@@ -3646,7 +3747,7 @@ public static partial class CardScriptParser
                 ExilePlayable = Flag("exilePlayable"),
             };
         if (Flag("attachToRandomOtherOpponent")) return new AttachToRandomOtherOpponent();
-        if (Value("attach") is { } attach) return e.TryGetProperty("to", out var attachTo) ? new Attach(attach, ParseSubject(attachTo)) : new AttachSelf(attach);
+        if (Value("attach") is { } attach) return e.TryGetProperty("to", out var attachTo) ? new Attach(attach, ParseSubject(attachTo)) : new AttachSelf(attach) { Reconfigure = Flag("reconfigure") };
         if (Value("reanimate") is { } reanimate) return ParseEntering(e, reanimate);
         if (Value("toGraveyard") is { } toGraveyard) return new PutIntoGraveyard(toGraveyard);
         if (e.TryGetProperty("lifeBecomes", out _)) return new LifeTotalBecomes(Qty("lifeBecomes"), Subj("who", "you"));
@@ -3687,8 +3788,10 @@ public static partial class CardScriptParser
         if (Value("turnFaceUpElseExileCast") is { } tfuec) return new TurnFaceUpElseExileCast(tfuec);
         if (e.TryGetProperty("putOneExiledOntoBattlefield", out var poeb)) return new PutOneExiledOntoBattlefield(ParseFilter(poeb, ControllerFilter.Any)) { All = Flag("all") };
         if (Flag("chooseUnchosenNameCreateCopy")) return new ChooseUnchosenNameCreateCopy();
-        if (Value("gainControlOfSpell") is { } gcos) return new GainControlOfSpell(gcos);
         if (Value("stealCopyRetargetAtRandom") is { } scra) return new StealCopyRetargetAtRandom(scra);
+        if (Value("chooseAmong") is { } chooseAmong)
+            return new ChooseAmong(chooseAmong, Qty("upTo")) { Filter = e.TryGetProperty("filter", out var caf) ? ParseFilter(caf, ControllerFilter.Any) : null, Required = Flag("required") };
+        if (Value("gainControlOfSpell") is { } gcos) return new GainControlOfSpell(gcos);
         if (e.TryGetProperty("simultaneously", out var sim)) return new Simultaneously(EffectList(sim));
         if (Value("suspect") is { } suspect) return new Suspect(suspect);
         if (Value("unsuspect") is { } unsuspect) return new Suspect(unsuspect, No: true);
@@ -3702,6 +3805,12 @@ public static partial class CardScriptParser
         if (Value("eachToADifferentOpponent") is { } toOpponents) return new EachToADifferentOpponent(toOpponents);
         if (Value("protectionFromChosenType") is { } pfct) return new ProtectionFromChosenType(pfct);
         if (Value("protectionFromColorsOf") is { } pfco) return new ProtectionFromColorsOf(pfco, Subj("what", "self"));
+        if (Value("exileHand") is { } exh) return new ExileHand(exh);
+        if (Value("turnExiledFaceUp") is { } tefu) return new TurnExiledFaceUp(tefu);
+        if (Value("grantJumpStart") is { } gjs) return new GrantJumpStart(gjs);
+        if (e.TryGetProperty("whenLeaves", out var wlv))
+            return new WhenLeaves(ParseSubject(wlv), EffectList(e.GetProperty("effects")), e.TryGetProperty("text", out var wlt) ? wlt.GetString()! : "When it leaves the battlefield")
+                { CarryExiled = Flag("carryExiled") };
         if (e.TryGetProperty("exileHandDownTo", out _)) return new ExileHandDownTo(Int("exileHandDownTo"), Subj("who", "you"));
         if (e.TryGetProperty("returnFromGraveyard", out var rfg))
             return new ReturnFromGraveyard(ParseFilter(rfg, ControllerFilter.Any), e.TryGetProperty("count", out var rc) && rc.ValueKind == JsonValueKind.Number ? rc.GetInt32() : 1,
@@ -3755,6 +3864,8 @@ public static partial class CardScriptParser
                 From = e.TryGetProperty("from", out var ruf) ? ParseSubject(ruf) : null,
                 CastFree = Flag("castFree"),
                 CastByDiscarding = Flag("castByDiscarding"),
+                CastForEnergy = Flag("castForEnergy"),
+                CastForLife = Flag("castForLife"),
                 RestStaysExiled = Str("rest") == "exile",
                 CreatureHasteAndSacrifice = Flag("creatureHasteAndSacrifice"),
                 AttachTo = e.TryGetProperty("attachTo", out var ruat) ? ParseSubject(ruat) : null,
@@ -3869,7 +3980,7 @@ public static partial class CardScriptParser
                     ? bgr.EnumerateArray().Aggregate(Replacements.None, (acc, x) => acc | Enum.Parse<Replacements>(x.GetString()!)) : Replacements.None,
             };
         if (Str("mayPayX") is { } payX) return new MayPayX(payX, Effects(e)) { Max = e.TryGetProperty("max", out var mpxm) ? ParseQuantity(mpxm) : null, ManaType = e.TryGetProperty("manaType", out var mpxt) ? ParseManaTypes(mpxt.GetString()!).Single() : null,
-            EachTime = e.TryGetProperty("eachTime", out var mpxe) ? ManaCost.Parse(mpxe.GetString()!) : null, Energy = Flag("energy") };
+            EachTime = e.TryGetProperty("eachTime", out var mpxe) ? ManaCost.Parse(mpxe.GetString()!) : null, Energy = Flag("energy"), EvenZero = Flag("evenZero") };
         if (Flag("noMaxHandSize")) return new NoMaximumHandSizeForever { UntilYourNextTurn = Flag("untilYourNextTurn") };
         if (Flag("ignoreHexproof")) return new IgnoreHexproofThisTurn();
         if (Value("gainHexproof") is { } ghp) return new PlayersGainHexproof(ghp) { UntilYourNextTurn = Flag("untilYourNextTurn") };
@@ -3971,6 +4082,8 @@ public static partial class CardScriptParser
                 OneOfFilter = e.TryGetProperty("oneOf", out var oofl) && oofl.ValueKind == JsonValueKind.Object ? ParseFilter(oofl, ControllerFilter.Any) : null,
                 For = e.TryGetProperty("for", out var cfor) ? ParseSubject(cfor) : null,
                 SetPower = e.TryGetProperty("setPower", out var csp) ? csp.GetInt32() : null,
+                SetPowerFrom = e.TryGetProperty("setPowerFrom", out var cspf) ? ParseQuantity(cspf) : null,
+                SetToughnessFrom = e.TryGetProperty("setToughnessFrom", out var cstf) ? ParseQuantity(cstf) : null,
                 SetToughness = e.TryGetProperty("setToughness", out var cst) ? cst.GetInt32() : null,
                 SetColors = e.TryGetProperty("setColors", out var csc2) ? csc2.EnumerateArray().Select(x => x.GetString()!).ToList() : null,
                 AddColors = e.TryGetProperty("addColors", out var cac2) ? cac2.EnumerateArray().Select(x => x.GetString()!).ToList() : null,
@@ -3987,6 +4100,7 @@ public static partial class CardScriptParser
                 AttackingTriggeredPlayer = Flag("attackingTriggeredPlayer"),
                 GainsHaste = Flag("gainsHaste"),
                 Each = Flag("each"),
+                AttachTo = e.TryGetProperty("attachTo", out var tcat) ? ParseSubject(tcat) : null,
                 ForItsController = Flag("forItsController"),
                 SacrificeAtNextUpkeep = Flag("sacrificeAtNextUpkeep"),
                 SacrificeAtYourNextEndStep = Flag("sacrificeAtYourNextEndStep"),
@@ -4016,6 +4130,8 @@ public static partial class CardScriptParser
                 Str("rest") == "graveyard")
             {
                 Tapped = Flag("tapped"),
+                BeforeTake = e.TryGetProperty("beforeTake", out var lbt) ? EffectList(lbt) : null,
+                TakeIf = e.TryGetProperty("takeIf", out var lti) ? ParseCondition(lti) : null,
                 RestShuffled = Str("rest") == "shuffle",
                 RestToHand = Str("rest") == "hand",
                 RestExiled = Str("rest") == "exile",
@@ -4033,6 +4149,7 @@ public static partial class CardScriptParser
                 CastTakenFree = Flag("castFree"),
                 MayTransform = Flag("mayTransform"),
                 LandsToBattlefieldTapped = Flag("landsToBattlefieldTapped"),
+                ElseOneToHand = Flag("elseOneToHand"),
                 Cloak = Str("to") == "cloak",
                 MaxTotalManaValue = e.TryGetProperty("maxTotalManaValue", out var lmtv) ? lmtv.GetInt32() : 0,
                 MaxTotalCards = e.TryGetProperty("maxTotalManaValue", out _) && e.TryGetProperty("take", out var ltc) && ltc.ValueKind == JsonValueKind.Number ? ltc.GetInt32() : 0,
@@ -4082,6 +4199,8 @@ public static partial class CardScriptParser
                 AnyAbility = Flag("anyAbility"),
                 AbilitiesToo = Flag("abilitiesToo"),
                 NotForSpellsFromHand = Flag("notForSpellsFromHand"),
+                Rider = Str("rider") is { } addRider ? Enum.Parse<ManaRider>(addRider, ignoreCase: true) : ManaRider.None,
+                XCostsOnly = Flag("xCostsOnly"),
                 Who = Value("who"),
             };
         if (Value("bite") is { } biter) return new DealsDamageEqualToPower(biter, Subj("to", "target2"))
@@ -4111,6 +4230,7 @@ public static partial class CardScriptParser
                 OneToBattlefieldRestToHand = Flag("split"),
                 OpponentChoosesToGraveyard = e.TryGetProperty("opponentChoosesToGraveyard", out var octg) ? octg.GetInt32() : 0,
                 FaceDown = Flag("faceDown"),
+                Linked = Flag("linked"),
                 MayBattlefieldIf = e.TryGetProperty("mayBattlefieldIf", out var mbi) ? ParseCondition(mbi) : null,
                 BattlefieldInsteadIf = e.TryGetProperty("battlefieldInsteadIf", out var bii) ? ParseCondition(bii) : null,
                 BattlefieldInsteadIfFound = e.TryGetProperty("battlefieldInsteadIfFound", out var biif) ? ParseFilter(biif, ControllerFilter.Any) : null,
@@ -4120,6 +4240,7 @@ public static partial class CardScriptParser
                 Reveal = Flag("reveal"),
                 MaxManaValueX = Flag("maxManaValueX"),
                 ManaValueIs = e.TryGetProperty("manaValueIs", out var smvi) ? ParseQuantity(smvi) : null,
+                MaxManaValueFrom = e.TryGetProperty("maxManaValue", out var smmv) ? ParseQuantity(smmv) : null,
                 ShareLandType = Flag("shareLandType"),
                 WithExiled = Flag("withExiled"),
                 DifferentNames = Flag("differentNames"),
@@ -4158,7 +4279,7 @@ public static partial class CardScriptParser
                 Name = "Human Soldier", Types = CardType.Creature, Subtypes = new[] { "Human", "Soldier" }, Power = 1, Toughness = 1, Colors = new[] { "W" }, IsToken = true,
             }, Subj("who", "you"));
         if (e.TryGetProperty("takeMilled", out var tkm))
-            return new TakeMilled(tkm.ValueKind == JsonValueKind.Object ? ParseFilter(tkm, ControllerFilter.Any) : null, e.TryGetProperty("count", out var tkc) ? tkc.GetInt32() : -1) { ToTop = Str("to") == "top", ToBattlefield = Str("to") == "battlefield", Required = Flag("required"),
+            return new TakeMilled(tkm.ValueKind == JsonValueKind.Object ? ParseFilter(tkm, ControllerFilter.Any) : null, e.TryGetProperty("count", out var tkc) ? tkc.GetInt32() : -1) { ToTop = Str("to") == "top", ToBattlefield = Str("to") == "battlefield", Required = Flag("required"), Tapped = Flag("tapped"),
                 FromGraveyardOf = e.TryGetProperty("fromGraveyardOf", out var tkg) ? ParseSubject(tkg) : null };
         if (Flag("chooseColor")) return new ChooseColorNow();
         if (Flag("chooseColorOrColorless")) return new ChooseColorNow { OrColorless = true };
@@ -4197,8 +4318,10 @@ public static partial class CardScriptParser
         if (Flag("rotateNonlandControl")) return new RotateNonlandControl();
         if (Value("exchangeControl") is { } exc) return new ExchangeControl(exc, Subj("with", "target2"));
         if (e.TryGetProperty("atTheNextEndStep", out var ane))
-            return new AtNextUpkeep(new TriggeredAbility { Trigger = TriggerEvent.NextUpkeep, Targets = Targets(ane), Effects = Effects(ane), Text = Text(ane) },
-                e.TryGetProperty("amount", out var anea2) ? ParseQuantity(anea2) : null) { EndStep = true };
+            return new AtNextUpkeep(new TriggeredAbility { Trigger = TriggerEvent.NextUpkeep, Targets = Targets(ane), Effects = Effects(ane), Text = Text(ane),
+                    Condition = ane.TryGetProperty("if", out var aneif) ? ParseCondition(aneif) : null },
+                e.TryGetProperty("amount", out var anea2) ? ParseQuantity(anea2) : null)
+            { EndStep = true, AboutAll = e.TryGetProperty("aboutAll", out var aneall) ? ParseSubject(aneall) : null };
         if (e.TryGetProperty("atNextUpkeep", out var anu))
             return new AtNextUpkeep(new TriggeredAbility { Trigger = TriggerEvent.NextUpkeep, Targets = Targets(anu), Effects = Effects(anu), Text = Text(anu) },
                 e.TryGetProperty("amount", out var anua) ? ParseQuantity(anua) : null)
@@ -4291,6 +4414,8 @@ public static partial class CardScriptParser
         if (Flag("exileMostVoted")) return new ExileMostVotedPermanents();
         if (Str("nextSpellThisTurnHas") == "undaunted")
             return new NextSpellThisTurnGains(ParseFilter(e.GetProperty("filter"), ControllerFilter.Any), false) { Undaunted = true };
+        if (Str("nextSpellThisTurnHas") == "improvise")
+            return new NextSpellThisTurnGains(e.TryGetProperty("filter", out var nsif) ? ParseFilter(nsif, ControllerFilter.Any) : ObjectFilter.Anything, false) { Improvise = true };
         if (Str("nextSpellThisTurnHas") is { } nsk)
             return new NextSpellThisTurnGains(ParseFilter(e.GetProperty("filter"), ControllerFilter.Any), nsk switch
             {
@@ -4371,7 +4496,7 @@ public static partial class CardScriptParser
             return new GrantEscapeThisTurn(ParseFilter(gett, ControllerFilter.Any), ManaCost.Parse(e.GetProperty("cost").GetString()!), e.GetProperty("exile").GetInt32());
         if (e.TryGetProperty("spellsCostLessThisTurn", out var sclt))
             return new SpellsCostLessThisTurn(ParseFilter(sclt.GetProperty("filter"), ControllerFilter.Any), ParseQuantity(sclt.GetProperty("amount")),
-                sclt.TryGetProperty("next", out var scltNext) && scltNext.GetBoolean());
+                sclt.TryGetProperty("next", out var scltNext) && scltNext.GetBoolean()) { UntilYourNextTurn = sclt.TryGetProperty("untilYourNextTurn", out var scltU) && scltU.GetBoolean() };
         if (Flag("repeatProcess")) return new RepeatProcess();
         if (Value("lookAtTopMayBottom") is { } ltb) return new LookAtTopMayBottom(ltb);
         if (Value("exileLibrary") is { } exl) return new ExileLibrary(exl);
@@ -4444,6 +4569,7 @@ public static partial class CardScriptParser
         if (Value("transform") is { } transform) return new Transform(transform);
         if (Value("regenerate") is { } regen) return new Regenerate(regen);
         if (Flag("populate")) return new Populate();
+        if (e.TryGetProperty("fabricate", out var fabn) && fabn.ValueKind == JsonValueKind.Number) return new Fabricate(fabn.GetInt32()); // a granted "fabricate N"
         if (Flag("myriad"))
             return new Myriad { Mandatory = Flag("mandatory"), PlayerOnly = Flag("playerOnly"), NotLegendary = Flag("notLegendary"), SacrificeAtEndOfCombat = Flag("sacrificeAtEndOfCombat") };
         if (Flag("proliferate")) return new Proliferate { ThenPhaseOutChosen = Flag("thenPhaseOutChosen") };
@@ -4469,10 +4595,14 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("castFromHandFree", out var cfh))
             return new CastFromHandFree(ParseFilter(cfh, ControllerFilter.Any), e.TryGetProperty("maxManaValue", out _) ? Qty("maxManaValue") : 99)
                 { LesserSharingTypeWithTriggered = Flag("lesserSharingTypeWithTriggered"), SharingTypeWithTarget = Flag("sharingTypeWithTarget"), AnyNumber = Flag("anyNumber") };
+        if (e.TryGetProperty("revealAnyNumberFromHand", out var ranh)) return new RevealAnyNumberFromHand(ParseFilter(ranh, ControllerFilter.Any));
+        if (e.TryGetProperty("revealHandOrTopPut", out var rhot)) return new RevealHandOrTopPut(ParseFilter(rhot, ControllerFilter.Any));
         if (e.TryGetProperty("putFromHand", out var pfh))
             return new PutFromHand(ParseFilter(pfh, ControllerFilter.Any))
             {
-                One = Flag("one"), Tapped = Flag("tapped"), Attacking = Flag("attacking"), OrGraveyard = Flag("orGraveyard"),
+                One = Flag("one"), Tapped = Flag("tapped"), Attacking = Flag("attacking") || Flag("attackingSameDefender"), OrGraveyard = Flag("orGraveyard"),
+                AttackingSameDefender = Flag("attackingSameDefender"),
+                Who = e.TryGetProperty("who", out var pfw) ? ParseSubject(pfw) : null,
                 WithCounter = Str("withCounter") is { } pwc ? ParseCounterKind(pwc) : null,
                 EnterCountersIf = e.TryGetProperty("enterCountersIf", out var peci)
                     ? peci.EnumerateArray().Select(x => (ParseCounterKind(x.GetProperty("kind").GetString()!), ParseQuantity(x.GetProperty("count")), ParseFilter(x.GetProperty("if"), ControllerFilter.Any))).ToList()

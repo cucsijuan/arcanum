@@ -17,7 +17,7 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("adapt", out var adapt)) return new Adapt(ParseQuantity(adapt), What());
         if (e.TryGetProperty("monstrosity", out var monstrosity)) return new Monstrosity(ParseQuantity(monstrosity), What());
         if (e.TryGetProperty("explore", out var explore)) return new Explore(ParseSubject(explore));
-        if (e.TryGetProperty("connive", out var connive)) return new Connive(ParseSubject(connive));
+        if (e.TryGetProperty("connive", out var connive)) return new Connive(ParseSubject(connive), e.TryGetProperty("count", out var conniveCount) ? ParseQuantity(conniveCount) : null);
         if (e.TryGetProperty("opponentSplitsExiled", out _)) return new OpponentSplitsExiled();
         if (e.TryGetProperty("opponentsChooseFromYourGraveyard", out var ocg)) return new OpponentsChooseFromYourGraveyard(ParseFilter(ocg, ControllerFilter.Any));
         if (e.TryGetProperty("exileRandomFromOpponentsGraveyards", out _)) return new ExileRandomFromOpponentsGraveyards();
@@ -99,6 +99,7 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("redirectYourDamageToThisTurn", out var rydt)) return new RedirectYourDamageToThisTurn(ParseSubject(rydt));
         if (e.TryGetProperty("toughnessAboveAssignsThisTurn", out _)) return new ToughnessAboveAssignsThisTurn();
         if (e.TryGetProperty("anotherCounterOfEachKind", out var acek)) return new AnotherCounterOfEachKind(ParseSubject(acek));
+        if (e.TryGetProperty("removeACounter", out var rac)) return new RemoveACounter(ParseSubject(rac));
         if (e.TryGetProperty("becomeCopy", out var bc))
             return new BecomeCopy(ParseSubject(bc), e.TryGetProperty("target", out var bct) ? ParseSubject(bct) : Subject.TargetAt(0),
                 e.TryGetProperty("exceptName", out var bcn) ? bcn.GetString() : null)
@@ -107,6 +108,7 @@ public static partial class CardScriptParser
                 UntilYourNextTurn = e.TryGetProperty("untilYourNextTurn", out var bcu) && bcu.GetBoolean(),
                 UntilSourceLeaves = e.TryGetProperty("untilSourceLeaves", out var bcsl) && bcsl.GetBoolean(),
                 AddLegendary = e.TryGetProperty("addLegendary", out var bcal) && bcal.GetBoolean(),
+                KeepPrintedAbilities = e.TryGetProperty("keepPrintedAbilities", out var bckp) && bckp.GetBoolean(),
                 NotLegendary = e.TryGetProperty("notLegendary", out var bcnl) && bcnl.GetBoolean(),
                 AddSubtypes = e.TryGetProperty("addSubtypes", out var bcas) ? bcas.EnumerateArray().Select(x => x.GetString()!).ToList() : null,
                 AddTypes = e.TryGetProperty("addTypes", out var bcat) ? CardScriptParser.ParseTypes(bcat) : 0,

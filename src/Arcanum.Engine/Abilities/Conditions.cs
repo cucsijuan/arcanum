@@ -21,7 +21,11 @@ public sealed record GainedLifeThisTurn(int AtLeast = 1) : Condition;
 public sealed record CardsInGraveyard(int AtLeast, ObjectFilter? Filter = null) : Condition;
 
 /// <summary>"If you control [N or more] [objects]" — e.g. ferocious is a creature with power 4 or greater.</summary>
-public sealed record YouControl(ObjectFilter Filter, int AtLeast = 1) : Condition;
+public sealed record YouControl(ObjectFilter Filter, int AtLeast = 1) : Condition
+{
+    /// <summary>"… other than that creature": the (first) target doesn't count.</summary>
+    public bool ExceptTarget { get; init; }
+}
 
 /// <summary>"If you have N or more life".</summary>
 public sealed record LifeAtLeast(int Amount) : Condition;
@@ -176,6 +180,12 @@ public sealed record SourceHadCounters(CounterKind? Kind) : Condition;
 /// <summary>This effect sacrificed at least one permanent of yours.</summary>
 public sealed record YouSacrificedThisWay : Condition;
 
+/// <summary>"That land had a nonbasic land type": a permanent returned to hand to pay the ability's cost, as it last existed on the battlefield.</summary>
+public sealed record ReturnedForCostHadNonbasicLandType : Condition;
+
+/// <summary>"If another opponent controls one or more nonland permanents that spell could target" (about the triggering spell's single target).</summary>
+public sealed record SpellCouldTargetAnotherOpponentsPermanent : Condition;
+
 /// <summary>"If you do" after "you may cast that card": the effect cast a spell.</summary>
 public sealed record CastThisWay : Condition;
 
@@ -262,6 +272,12 @@ public sealed record OpponentHasMostLife : Condition;
 
 /// <summary>"If you have the city's blessing" (ascend).</summary>
 public sealed record HasCitysBlessing : Condition;
+
+/// <summary>"As long as another player controls enchanted creature": the permanent this is attached to is controlled by someone else.</summary>
+public sealed record AttachedToAnotherPlayers : Condition;
+
+/// <summary>"If the modified creature was sacrificed": this spell was cast paying the additional cost alternative at that index.</summary>
+public sealed record AdditionalCostOptionPaid(int Index) : Condition;
 
 /// <summary>Exactly N creatures are attacking ("attacks alone": 1, the only creature declared as an attacker).</summary>
 public sealed record AttackingCreaturesExactly(int Count) : Condition;

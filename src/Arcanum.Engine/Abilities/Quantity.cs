@@ -452,6 +452,8 @@ public enum QuantityKind
     BeheldPower,
     /// <summary>"The greatest power among [filter] cards in your graveyard" (0 without one).</summary>
     GreatestPowerInYourGraveyard,
+    /// <summary>"The greatest power among creature cards in all graveyards" (the filter), counting the power a characteristic-defining ability gives.</summary>
+    GreatestPowerInAllGraveyards,
     /// <summary>The X of the source spell on the stack ("when you cast this spell, … X …").</summary>
     SourceSpellX,
     /// <summary>"The total amount of life your opponents lost this turn" / "for each 1 life your opponents have lost this turn".</summary>
@@ -554,6 +556,26 @@ public enum QuantityKind
     TimesYouCycledThisName,
     /// <summary>"For each creature type among creatures you control", at most Value (when above 0): a creature with every creature type has them all.</summary>
     CreatureTypesAmongYours,
+    /// <summary>"For each of its colors": the number of colors of the chosen object, as it last existed if it left.</summary>
+    TargetColors,
+    /// <summary>How many of the trigger's batch of objects are still the same objects ("if any of those cards remain exiled").</summary>
+    BatchCount,
+    /// <summary>Energy the controller paid or lost this turn.</summary>
+    EnergyPaidOrLostThisTurn,
+    /// <summary>How many objects this effect created (tokens, manifested cards: "for each card manifested this way").</summary>
+    CreatedThisWay,
+    /// <summary>The greatest mana value among cards in exile (all players').</summary>
+    GreatestManaValueInExile,
+    /// <summary>The excess damage (rule 120.4a) the triggering creature was dealt this turn ("if that creature was dealt excess damage this turn, … that excess damage").</summary>
+    TriggeredExcessDamageThisTurn,
+    /// <summary>How many players have lost the game ("for each player who has lost the game").</summary>
+    PlayersWhoLostTheGame,
+    /// <summary>Nontoken creatures that died under the controller's control this turn.</summary>
+    YourNontokenCreaturesDiedThisTurn,
+    /// <summary>The total power of the objects chosen by this effect ("the total power of those creatures").</summary>
+    ChosenTotalPower,
+    /// <summary>The total toughness of the objects chosen by this effect.</summary>
+    ChosenTotalToughness,
 }
 
 /// <summary>

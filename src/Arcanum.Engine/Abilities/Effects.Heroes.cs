@@ -20,6 +20,9 @@ public sealed record SearchLibraryOrGraveyard(ObjectFilter Filter) : HeroesEffec
 
     /// <summary>"With X additional +1/+1 counters on it".</summary>
     public Quantity? WithCounters { get; init; }
+
+    /// <summary>"With mana value less than or equal to the number of creatures sacrificed this way": worked out as it resolves.</summary>
+    public Quantity? MaxManaValueFrom { get; init; }
 }
 
 /// <summary>
@@ -90,6 +93,9 @@ public sealed record RememberChosen : HeroesEffect;
 /// <summary>"[Player] exiles the top N cards of their library" (not playable; the cards are "exiled this way").</summary>
 public sealed record ExileTop(Quantity Count, Subject Who) : HeroesEffect
 {
+    /// <summary>"…, a card at random from their graveyard, and a card at random from their hand": one card at random from each zone, in the same event.</summary>
+    public IReadOnlyList<State.Zone>? AndAtRandomFrom { get; init; }
+
     /// <summary>"Exile the top card of your library face down" (no one may look at it).</summary>
     public bool FaceDown { get; init; }
 
@@ -198,7 +204,20 @@ public sealed record CastExiledNow(Subject What, IReadOnlyList<Effect> Else) : H
 }
 
 /// <summary>"You may play [the exiled card] this turn[, and mana of any type can be spent to cast it]."</summary>
-public sealed record PlayableThisTurn(Subject What, bool AnyMana) : HeroesEffect;
+public sealed record PlayableThisTurn(Subject What, bool AnyMana) : HeroesEffect
+{
+    /// <summary>"… until the end of your next turn" (instead of this turn).</summary>
+    public bool UntilEndOfYourNextTurn { get; init; }
+
+    /// <summary>"Cards you own exiled this way": only those the controller owns.</summary>
+    public bool OwnedOnly { get; init; }
+
+    /// <summary>"You may cast instant and sorcery spells from among them": only cards matching.</summary>
+    public ObjectFilter? Filter { get; init; }
+
+    /// <summary>"… without paying their mana costs".</summary>
+    public bool WithoutPaying { get; init; }
+}
 
 /// <summary>"Remove a [kind] counter from each of any number of [filter] you control": the counters removed are counted ("removed this way").</summary>
 public sealed record RemoveCounterFromAnyNumber(ObjectFilter Filter, CounterKind Kind) : HeroesEffect;

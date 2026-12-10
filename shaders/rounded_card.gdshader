@@ -6,7 +6,8 @@
 // rainbow running down the card; the pattern stays put on the card while its colors and shine turn with the pointer (as
 // tilting the card would), and drift slowly on their own. A fracture foil is a holographic glitter of small triangular chips
 // pointing every way over silver: each chip is a tiny mirror with its own tilt and a color a little off the rainbow that sweeps
-// across the card; turning the card (the pointer) lights other chips and shifts the colors. A foil-etched card shines on its
+// across the card; turning the card (the pointer) lights other chips and shifts the colors. A ripple foil has soft wavy rings
+// that spread from a few points, like ripples on a pool, each ring a halo with its own turn of the rainbow. A foil-etched card shines on its
 // frame and not its picture: a soft, frosted silver with a fine grain and only a faint rainbow, brightest where the pointer is.
 shader_type canvas_item;
 
@@ -20,6 +21,8 @@ uniform vec2 foil_at = vec2(0.5);
 uniform float surge = 0.0;
 // A fracture foil (1) or not (0).
 uniform float fracture = 0.0;
+// A ripple foil (1) or not (0).
+uniform float ripple = 0.0;
 // A foil-etched card (1) or not (0).
 uniform float etched = 0.0;
 // Drawn in greys, darker (1), as a card the player doesn't have; or in color (0).
@@ -169,6 +172,25 @@ void fragment() {
 		float m = chip.z * (0.15 + 0.55 * facing * facing) * light * fracture;
 		vec3 tinted = clamp(tex.rgb * (0.45 + 0.8 * rainbow) + rainbow * 0.2 * facing, 0.0, 1.0);
 		tex.rgb = mix(tex.rgb, tinted, m);
+	}
+	if (ripple > 0.0) {
+		// Rings around three points, bent by a slow flow so they waver; each part of the card shows the nearest set.
+		vec2 pos = UV * vec2(rect_size.x / rect_size.y, 1.0);
+		vec2 bend = vec2(fbm(pos * 3.0, 3), fbm(pos * 3.0 + vec2(5.2, 1.3), 3)) * 0.09;
+		float d1 = length(pos + bend - vec2(0.22, 0.2));
+		float d2 = length(pos + bend - vec2(0.66, 0.58));
+		float d3 = length(pos + bend - vec2(0.1, 0.95));
+		// Each set's crests catch the light: thin, with a soft foot, fainter farther out.
+		float c1 = smoothstep(-0.1, 1.0, sin(d1 * 80.0)) / (1.0 + d1 * 1.1);
+		float c2 = smoothstep(-0.1, 1.0, sin(d2 * 80.0)) / (1.0 + d2 * 1.1);
+		float c3 = smoothstep(-0.1, 1.0, sin(d3 * 80.0)) / (1.0 + d3 * 1.1);
+		float n1 = smoothstep(0.12, -0.12, d1 - min(d2, d3)), n2 = smoothstep(0.12, -0.12, d2 - min(d1, d3)), n3 = smoothstep(0.12, -0.12, d3 - min(d1, d2));
+		float crest = max(c1 * n1, max(c2 * n2, c3 * n3));
+		float hue = fract(min(d1, min(d2, d3)) * 1.6 + UV.y * 0.35 + (foil_at.x - foil_at.y) * 0.6 + TIME * 0.02) * 360.0;
+		vec3 rainbow = hsl(hue, 0.8, 0.62);
+		float light = (0.35 + 0.65 * foil) * clamp(1.25 - length(UV - foil_at) * 0.9, 0.3, 1.0);
+		vec3 tinted = clamp(tex.rgb * (0.45 + 0.9 * rainbow) + rainbow * 0.2, 0.0, 1.0);
+		tex.rgb = mix(tex.rgb, tinted, crest * 0.85 * light * ripple);
 	}
 	if (grey > 0.0) {
 		float l = dot(tex.rgb, vec3(0.299, 0.587, 0.114));

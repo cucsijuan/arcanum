@@ -158,6 +158,16 @@ public sealed partial class Game
                                 LoreSource = (ctx.Source.Id, ExpectedSourceVersion(ctx) ?? ctx.Source.Version),
                             });
                     }
+                if (et.AndAtRandomFrom is { } randomZones)
+                    foreach (var player in PlayersFor(et.Who, ctx).ToList())
+                        foreach (var zone in randomZones)
+                        {
+                            var pool = zone switch { Zone.Hand => State.GetPlayer(player).Hand, Zone.Graveyard => State.GetPlayer(player).Graveyard, _ => State.GetPlayer(player).Library };
+                            if (pool.Count == 0) continue;
+                            var picked = pool[Rng.Next(pool.Count)];
+                            await MoveCardAsync(picked, Zone.Exile);
+                            if (State.GetCard(picked).Zone == Zone.Exile) ctx.Results.Exiled.Add(picked);
+                        }
                 EndSimultaneous();
                 break;
             case DoubleDamageToPlayerUntilYourNextTurn dd:
@@ -534,11 +544,15 @@ public sealed partial class Game
                 break;
             }
             case PlayableThisTurn pt:
-                foreach (var card in (pt.What.Kind == SubjectKind.ExiledThisWay ? ctx.Results.Exiled.Select(State.GetCard) : CardsFor(pt.What, ctx)).Where(c => c.Zone == Zone.Exile).ToList())
-                    State.PlayableFromExile.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, State.TurnNumber) { AnyManaType = pt.AnyMana });
+                foreach (var card in (pt.What.Kind == SubjectKind.ExiledThisWay ? ctx.Results.Exiled.Select(State.GetCard) : CardsFor(pt.What, ctx))
+                             .Where(c => c.Zone == Zone.Exile && (!pt.OwnedOnly || c.Owner == ctx.Controller)
+                                         && (pt.Filter is not { } playFilter || Matches(playFilter, c, c.Owner, ctx.Source, ctx.Controller))).ToList())
+                    State.PlayableFromExile.Add(pt.UntilEndOfYourNextTurn
+                        ? new PlayableFromExile(card.Id, card.Version, ctx.Controller, int.MaxValue, pt.WithoutPaying) { AnyManaType = pt.AnyMana, UntilEndOfNextTurnOf = ctx.Controller, MadeOnTurn = State.TurnNumber }
+                        : new PlayableFromExile(card.Id, card.Version, ctx.Controller, State.TurnNumber, pt.WithoutPaying) { AnyManaType = pt.AnyMana });
                 break;
             case SearchLibraryOrGraveyard s:
-                await SearchLibraryOrGraveyardAsync(s, ctx);
+                await SearchLibraryOrGraveyardAsync(s.MaxManaValueFrom is { } slgMax ? s with { Filter = s.Filter with { MaxManaValue = Eval(slgMax, ctx) } } : s, ctx);
                 break;
             case PutSourceCountersOn p:
             {

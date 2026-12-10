@@ -75,6 +75,9 @@ public sealed record CardView
     /// <summary>A fracture foil copy: the client draws the fracture pattern.</summary>
     public bool Fracture { get; init; }
 
+    /// <summary>A ripple foil copy: the client draws the ripples.</summary>
+    public bool Ripple { get; init; }
+
     // What effects changed compared with the printed card (shown beside the card preview).
     public Supertype Supertypes { get; init; }
     public IReadOnlyList<string> Subtypes { get; init; } = Array.Empty<string>();

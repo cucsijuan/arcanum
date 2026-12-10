@@ -577,6 +577,9 @@ public sealed partial class Game
             result.Add(($"triple:{c.Id}", $"Triple it ({c.Name})", 3));
         foreach (var c in State.PermanentsControlledBy(controller).Where(c => c.HasTextAbilities && c.Definition.DoublesDamageOfYourSources))
             result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
+        // "If a source would deal damage to the chosen player or a permanent they control, it deals double that damage instead."
+        foreach (var c in State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities && c.Definition.DoublesDamageToChosenPlayer && c.ChosenPlayer == victim))
+            result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
         // "Double all damage [this creature] would deal."
         if (source.Zone == Zone.Battlefield && source.HasTextAbilities && source.Definition.DoublesOwnDamage)
             result.Add(($"double:{source.Id}", $"Double it ({source.Name})", 2));
@@ -691,6 +694,9 @@ public sealed partial class Game
         if (wither) PutCounters(target, CounterKind.MinusOneMinusOne, amount, source.Controller);
         else target.Damage += amount;
         if (HasDeathtouch(source)) target.DamagedByDeathtouch = true;
+        if (amount > lethalBefore) // the excess damage it was dealt this turn (rule 120.4a)
+            target.ExcessDamageThisTurn = (State.TurnNumber, target.Version, (target.ExcessDamageThisTurn.Turn == State.TurnNumber && target.ExcessDamageThisTurn.Version == target.Version
+                ? target.ExcessDamageThisTurn.Amount : 0) + amount - lethalBefore);
         if (part.Report is { } report)
         {
             report.Damaged.Add(target.Id);

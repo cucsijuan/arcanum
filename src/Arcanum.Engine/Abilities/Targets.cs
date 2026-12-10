@@ -85,6 +85,9 @@ public sealed record TargetSpec(TargetKind Kind, ControllerFilter Controller = C
     /// <summary>"Target player who … is their opponent": an opponent of the player the trigger is about.</summary>
     public bool OpponentOfTriggeredPlayer { get; init; }
 
+    /// <summary>"Target permanent or opponent": the player choices are only the controller's opponents.</summary>
+    public bool PlayerMustBeOpponent { get; init; }
+
     /// <summary>"Target player who has more cards in hand than they do": than the player the trigger is about.</summary>
     public bool MoreCardsInHandThanTriggeredPlayer { get; init; }
 
@@ -116,6 +119,9 @@ public sealed record TargetSpec(TargetKind Kind, ControllerFilter Controller = C
 
     /// <summary>"If this spell was kicked, it deals 5 damage to target player": the spell has this target only if it was kicked (rule 601.2c).</summary>
     public bool OnlyIfKicked { get; init; }
+
+    /// <summary>The target exists only if the spell wasn't kicked ("If this spell was kicked, instead choose target creature").</summary>
+    public bool OnlyIfNotKicked { get; init; }
 
     /// <summary>"If you cast this spell during your main phase, you may [also target] …": the target exists only then.</summary>
     public bool OnlyIfCastDuringYourMainPhase { get; init; }
@@ -278,6 +284,8 @@ public enum SubjectKind
     PlayersDamagedThisWay,
     /// <summary>"For each land destroyed this way, its controller …": the controllers of the permanents destroyed this way, once each destroyed permanent.</summary>
     ControllersOfDestroyed,
+    /// <summary>The controller of each permanent destroyed and put into a graveyard this way, once per permanent (APNAP order).</summary>
+    EachDestroyedToGraveyardController,
     /// <summary>The controllers of the permanents exiled this way, one entry for each permanent ("its controller draws a card").</summary>
     ControllersOfExiled,
     /// <summary>"Each player who drew a card this way".</summary>
@@ -320,6 +328,12 @@ public enum SubjectKind
     PlayersOtherThanTargetController,
     /// <summary>"That permanent's controller or that player": the target player, or the controller of the target permanent (as it last existed).</summary>
     TargetPlayerOrController,
+    /// <summary>Permanents this spell or ability tapped ("creatures tapped this way").</summary>
+    TappedThisWay,
+    /// <summary>The nontoken permanents attached to the triggering object ("for each nontoken permanent attached to it").</summary>
+    NontokenAttachedToTriggered,
+    /// <summary>"For each creature card in your graveyard": the cards in the controller's graveyard matching the filter.</summary>
+    InYourGraveyard,
 }
 
 public sealed record Subject(SubjectKind Kind, int Index = 0, ObjectFilter? Filter = null)

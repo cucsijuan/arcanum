@@ -234,6 +234,7 @@ public sealed partial class Game
         foreach (var player in State.Players)
         {
             player.CreaturesDiedThisTurn = 0;
+            player.NontokenCreaturesDiedThisTurn = 0;
             player.TokensCreatedThisTurn = 0;
             player.CardsToGraveyardFromHandOrLibraryThisTurn = 0;
             player.PlayersAttackedThisTurn.Clear();
@@ -254,7 +255,7 @@ public sealed partial class Game
             player.NextCreatureSpellFlashThisTurn = false;
             player.NextSpellOfTypeFreeThisTurn.Clear();
             player.NextSpellFreeThisTurn.Clear();
-            player.SpellCostReductionsThisTurn.Clear();
+            player.SpellCostReductionsThisTurn.RemoveAll(r => !r.UntilYourNextTurn || player.Id == State.ActivePlayer);
             player.CreatureSpellsUncounterableThisTurn = false;
             player.TreasureSpellsThisTurn = 0;
             player.NoLegendRuleThisTurn = false;
@@ -289,6 +290,7 @@ public sealed partial class Game
             player.BentThisTurn = Bending.None;
             player.ManaSpentOnSpellsThisTurn = 0;
             player.LifeLostThisTurn = 0;
+            player.EnergyPaidOrLostThisTurn = 0;
             player.CardsDrawnThisTurn = 0;
             player.DrawnThisTurn.Clear();
             player.LifeGainsThisTurn = 0;
@@ -335,6 +337,7 @@ public sealed partial class Game
             card.ManaOptionsUsedThisTurn.Clear();
             card.ActivationsThisTurn.Clear();
             card.TriggeredThisTurn.Clear();
+            card.TriggerCountsThisTurn.Clear();
             card.TriggeredGroupsThisTurn.Clear();
             card.DoneThisTurn.Clear();
             card.LoyaltyActivatedThisTurn = false;
@@ -349,6 +352,7 @@ public sealed partial class Game
                                                        && ownerLast != State.TurnNumber));
         State.FlashbackGranted.RemoveAll(p => p.UntilTurn < State.TurnNumber);
         State.EmbalmGranted.RemoveAll(g => g.Turn < State.TurnNumber);
+        State.JumpStartGranted.RemoveAll(g => g.Turn < State.TurnNumber);
         State.ExiledWithPlayRights.RemoveAll(r => r.Turn < State.TurnNumber);
         State.PlayableFromExile.RemoveAll(p => p.UntilTurn < State.TurnNumber
                                                || (p.UntilEndOfNextTurnOf is { } who && State.LastTurnOf.TryGetValue(who, out var last) && last > p.MadeOnTurn
@@ -469,8 +473,18 @@ public sealed partial class Game
                     || State.GetCard(l.Source) is not { Zone: Zone.Battlefield, Tapped: true } src || src.Version != l.SourceVersion);
                 var lockedTapped = State.DoesntUntapWhileControlled.Select(l => l.Card).Concat(State.DoesntUntapWhileSourceTapped.Select(l => l.Card)).ToHashSet();
                 int untappedThisStep = 0;
-                foreach (var permanent in State.PermanentsControlledBy(State.ActivePlayer).Where(c => c.Tapped && !(c.Definition.DoesntUntap && c.HasTextAbilities) && !c.Has(Cards.Keyword.DoesntUntap)
-                             && !(creaturesStayTapped && c.IsCreature) && !exerted.Contains(c) && !lockedTapped.Contains(c.Id)).ToList())
+                var untapping = State.PermanentsControlledBy(State.ActivePlayer).Where(c => c.Tapped && !(c.Definition.DoesntUntap && c.HasTextAbilities) && !c.Has(Cards.Keyword.DoesntUntap)
+                             && !(creaturesStayTapped && c.IsCreature) && !exerted.Contains(c) && !lockedTapped.Contains(c.Id)).ToList();
+                // "Players can't untap more than one nonbasic land during their untap steps": the player chooses which one (rule 502.3).
+                if (State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.UntapAtMostOneNonbasicLand)
+                    && untapping.Where(c => c.Is(Cards.CardType.Land) && (c.Supertypes & Cards.Supertype.Basic) == 0).ToList() is { Count: > 1 } nonbasics)
+                {
+                    var keep = await ControllerOf(State.ActivePlayer).ChooseCardsAsync(ViewFor(State.ActivePlayer), new CardChoiceRequest(
+                        "Choose the nonbasic land to untap", nonbasics[0].Id, nonbasics.Select(c => Views.ViewBuilder.Card(State, c.Id, State.ActivePlayer)).ToList(), 1, 1, CardChoicePurpose.Keep));
+                    Require(keep.Count == 1 && nonbasics.Any(c => c.Id == keep[0]), "Choose one of the nonbasic lands.");
+                    untapping.RemoveAll(c => nonbasics.Contains(c) && c.Id != keep[0]);
+                }
+                foreach (var permanent in untapping)
                 {
                     // A stun counter is removed instead of untapping (rule 122.1d).
                     if (permanent.CounterCount(Abilities.CounterKind.Stun) > 0)
