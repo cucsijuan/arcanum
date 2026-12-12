@@ -76,13 +76,29 @@ public sealed class CareerWorld
         }
     }
 
-    /// <summary>The kinds of boosters the store sells of a set: null (its play or draft booster) first, then its others with a price.</summary>
-    public IReadOnlyList<string?> BoosterKinds(string set) =>
-        !SellsBoosters(set) ? Array.Empty<string?>()
+    /// <summary>
+    /// The kinds of boosters the store sells of a set on a day: null (its play or draft booster) first, then its others
+    /// with a price. From <see cref="CareerContent.StandardBoostersSince"/>, only for sets in the rotating format and the
+    /// week's featured set.
+    /// </summary>
+    public IReadOnlyList<string?> BoosterKinds(string set, DateOnly day) =>
+        !StoreSellsBoosters(set, day) ? Array.Empty<string?>()
             : new string?[] { null }.Concat(Sets[set].Boosters.Keys.Where(Content.BoosterPrices.ContainsKey)).ToList();
+
+    /// <summary>Whether the store's booster rack has a set's boosters on a day (see <see cref="BoosterKinds"/>).</summary>
+    public bool StoreSellsBoosters(string set, DateOnly day) =>
+        SellsBoosters(set) && (!CareerMart.StandardBoostersOnly(this, day) || Mart.InStandard(set, day) || IsShipment(set, day));
+
+    /// <summary>Whether a set is on the rack only this week: the featured set, out of the rotating format.</summary>
+    public bool IsShipment(string set, DateOnly day) =>
+        CareerMart.StandardBoostersOnly(this, day) && !Mart.InStandard(set, day) && FeaturedSet(day).Equals(set, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A booster kind's price on a day (the season may change it).</summary>
     public int BoosterPrice(string? kind, DateOnly day) => Season.BoosterPrice(Content, kind, day);
+
+    /// <summary>What the store asks for a set's booster of a kind on a day: its usual price, or a shipment's market base price (<see cref="CareerMart.BoosterBasePrice"/>).</summary>
+    public int StoreBoosterPrice(string set, string? kind, DateOnly day) =>
+        IsShipment(set, day) ? CareerMart.BoosterBasePrice(this, set, kind, day) : BoosterPrice(kind, day);
 
     /// <summary>The store's calendar on a day: the content's events with the season's changes in force.</summary>
     public IReadOnlyList<EventSpec> Events(DateOnly day) => Season.Events(Content, day);

@@ -54,6 +54,14 @@ day starts (real day, UTC reset)
 - **Cash ($)** is the only currency. No real money anywhere, nothing purchasable outside the game.
 - **Boosters** from the content module's sets that have a booster definition; sets without one (companion/commander sets)
   are sold as their preconstructed decks. The store has a *featured set* each week (from the config).
+  From the content's `standardBoostersSince` day the rack sells only the boosters of sets in the rotating format that day
+  (the market catalog's `standard` history) plus the week's featured set. When the featured set is out of the format it is
+  a *shipment*: the boosters note shows the owner's story (one of the content's `shipments`, picked each week, with the set's
+  name) and those boosters cost their market base price (below). Before that day, or without the key or the format history,
+  the store sells every set's boosters. Owned boosters of sets off the rack are opened from *Your other boosters*.
+  - **Market base price:** the set's real-world price of that kind, scaled by the store's price of the kind against the
+    median real-world price of that kind among the rack's sets that day (the play booster's scale when fewer than three
+    of them have that kind). Never below the store's price; the store's price when no real-world price is known.
 - **Intro packs:** a store precon entry may give `"boosters": N` and `"boosterSet": "<code>"`. Such a deck is an intro pack: the deck
   plus N sealed boosters of that set. On purchase the boosters join the player's sealed products, and the store's tooltip for the
   deck names them.
@@ -89,6 +97,12 @@ day starts (real day, UTC reset)
   - **Buying:** a purchase takes one copy from a seller at their price, and the card goes to the collection. A
     seller's copies are sold out for that day only. Everything is worked out from the career's seed, the day and the
     printing, so the career service checks a purchase by replaying it, like the rest of the journal.
+  - **Sealed boosters:** from `standardBoostersSince`, the boosters of the store's sets out of the rotating format are
+    listed too (of every kind the store sells, the play or draft booster included). Each day each kind is listed by
+    chance (`mart.boosterListed`, times the set's era), with its own seed. Sellers, copies and noise work as for cards, and
+    each seller says where the boosters came from (`mart.boosterStories`). The base price is the booster's market base
+    price. Buying one adds a sealed booster to the player's sealed products (journal action `BuyMartBooster`). The
+    browser's *Boosters* link lists them with their pack pictures.
 - **Card prices:** derived in-game from rarity, set and in-game demand (how often the card shows up in winning decks of
   computer opponents and events), with slow drift. Not real-world prices.
 - **Trades with opponents:** an opponent offers specific cards for specific cards (they want what fits their deck),
@@ -246,6 +260,12 @@ printings and their real-world prices are in `career/mart.json.gz`, which the mo
 | `mart.copies` | weights of 1, 2, 3, 4 copies a seller has |
 | `mart.noise`, `most` | the cheapest seller's markup (up to 5%) and the most the other sellers ask, as a multiple of the base (3) |
 | `mart.nicknames` | seller names besides the store's regulars and visitors |
+| `mart.boosterListed` | the chance a sealed booster kind is listed on a day, by kind (`booster` for the play or draft booster, `set`, `collector`, `jumpstart`), before the era multiplier |
+| `mart.boosterStories` | where a seller's boosters came from, one each |
+
+The store's keys are in the same file, at the top level and beside the market's. `standardBoostersSince` is the day the
+store sells only the rotating format's boosters (and the week's set); absent: the store sells every set's boosters.
+`shipments` is a list of `{title, text}`: the owner's story for a featured set out of the format, with `{set}` filled in.
 
 ## Mailbox
 
@@ -960,7 +980,7 @@ C1–C3 are fully useful without any online part, so the mode can ship early as 
 
 ## Boosters
 
-The store sells every kind of booster each set was sold in (play or draft, set, collector), each sheet with its exact
+The store (and, for sets out of the rotating format, the market) sells every kind of booster each set was sold in (play or draft, set, collector), each sheet with its exact
 printings (their own art), traditional and surge foils at their real rates; limited events open only the play or
 draft booster. A card is a foil, or a surge foil, only where that printing was made so. Pending (urgent): the third
 set's set booster's reprint-list slot (see the roadmap's backlog).

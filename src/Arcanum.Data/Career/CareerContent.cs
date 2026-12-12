@@ -17,6 +17,16 @@ public sealed record CareerContent
     /// <summary>The prices of the sets' other boosters by kind (set, collector...); a kind without a price isn't sold.</summary>
     public IReadOnlyDictionary<string, int> BoosterPrices { get; init; } = new Dictionary<string, int> { ["set"] = 600, ["collector"] = 2500 };
 
+    /// <summary>
+    /// From this day the store sells only the boosters of its sets in the rotating format (the market catalog's
+    /// <see cref="MartCatalog.Standard"/>) and of the week's featured set; the online market lists the others now and
+    /// then (<see cref="CareerMart.BoosterListings"/>). Null: the store sells every set's boosters.
+    /// </summary>
+    public DateOnly? StandardBoostersSince { get; init; }
+
+    /// <summary>How the store got the week's featured set when it is out of the rotating format (one picked each week; "{set}" is filled in).</summary>
+    public IReadOnlyList<ShipmentSpec> Shipments { get; init; } = Array.Empty<ShipmentSpec>();
+
     /// <summary>Default price of a preconstructed deck (a <see cref="PreconSpec"/> can set its own).</summary>
     public int PreconPrice { get; init; } = 2000;
 
@@ -159,6 +169,13 @@ public sealed record DeckPitch(string KeyCard, string Text = "", string Style = 
 /// The mailbox. Texts may hold {owner}, {store}, {forum}, {mart}, {player}, {cash}, {boosters}, {featured}, {perDay},
 /// {win}, {winBoosters}; a challenge's also {name} (the regular), {style} and {colors} (their deck's).
 /// </summary>
+/// <summary>The store owner's story of a shipment of an older set: a headline and the text ("{set}" is filled in).</summary>
+public sealed record ShipmentSpec
+{
+    public string Title { get; init; } = "";
+    public string Text { get; init; } = "";
+}
+
 public sealed record MailSpec
 {
     /// <summary>The mail service's name, shown on the browser's tab and the mailbox page.</summary>

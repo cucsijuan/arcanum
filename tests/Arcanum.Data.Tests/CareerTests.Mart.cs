@@ -14,7 +14,7 @@ public partial class CareerTests
     /// The test set's printings in a gzipped catalog: commons at 2 euro cents, a rare at 10 euros (foil 25), the mythic at
     /// 40 cents (cheaper than the store asks), card 2 also as a special art (number 2a), the basic land; set "abc" new.
     /// </summary>
-    private static MartCatalog MartCatalogOf(string era = "new")
+    private static MartCatalog MartCatalogOf(string era = "new", object? standard = null, object? boosters = null)
     {
         var rows = new List<object?[]>();
         for (int i = 1; i <= 10; i++) rows.Add(new object?[] { $"Card {i}", "abc", $"{i}", "c", 3, 2, 30 });
@@ -24,7 +24,8 @@ public partial class CareerTests
         rows.Add(new object?[] { "Card 18", "abc", "18", "m", 1, 40, null });
         rows.Add(new object?[] { "Card 19", "abc", "19", "c", 1, 5, null });
         rows.Add(new object?[] { "Card 2", "abc", "2a", "c", 7, 50, 300 });
-        var json = JsonSerializer.Serialize(new { midSince = "2003-07-28", newSince = "2023-09-08", eras = new Dictionary<string, string> { ["abc"] = era }, printings = rows });
+        var json = JsonSerializer.Serialize(new { midSince = "2003-07-28", newSince = "2023-09-08", eras = new Dictionary<string, string> { ["abc"] = era, ["DEF"] = "new" },
+            standard = standard ?? Array.Empty<object>(), boosters = boosters ?? new Dictionary<string, Dictionary<string, int>>(), printings = rows });
         var bytes = new MemoryStream();
         using (var gzip = new GZipStream(bytes, CompressionLevel.Fastest, leaveOpen: true)) gzip.Write(Encoding.UTF8.GetBytes(json));
         bytes.Position = 0;
@@ -192,5 +193,144 @@ public partial class CareerTests
         Assert.Equal(first.Select(l => (l.Card, string.Join(",", l.Sellers))), again.Select(l => (l.Card, string.Join(",", l.Sellers))));
         var next = CareerMart.Listed(state, world, day.AddDays(1)).Select(l => l.Printing.Key + l.Foil).ToList();
         Assert.NotEqual(first.Select(l => l.Printing.Key + l.Foil), next);
+    }
+
+    // ---------------------------------------------------------------- sealed boosters
+
+    /// <summary>
+    /// Two store sets: "def" in the rotating format (its booster 4.50 euros; the store asks $4.00), "abc" out of it (9 euros,
+    /// mid era); the store sells only the format's boosters from 2026-10-14; the featured set alternates week by week.
+    /// </summary>
+    private static (CareerState State, List<CareerAction> Journal, CareerWorld World) BoosterMartCareer(string since = "\"standardBoostersSince\": \"2026-10-14\",")
+    {
+        var standard = new object[]
+        {
+            new { since = "2026-01-01", sets = new[] { "ABC", "DEF" } },
+            new { since = "2026-10-01", sets = new[] { "DEF" } },
+        };
+        var boosters = new Dictionary<string, Dictionary<string, int>> { ["ABC"] = new() { [""] = 900 }, ["DEF"] = new() { [""] = 450 } };
+        var content = CareerContent.Parse(ContentJson.Replace("\"challengesPerWeek\": 2", "\"challengesPerWeek\": 0")
+            .Replace("\"sets\": [\"abc\"],", "\"sets\": [\"abc\", \"def\"], " + since
+                + " \"shipments\": [{ \"title\": \"Found in the basement\", \"text\": \"A case of {set}.\" }],"
+                + " \"mart\": { \"since\": \"2026-10-12\", \"nicknames\": [\"Nick\", \"Pat\", \"Lou\"], \"boosterListed\": { \"booster\": 1 },"
+                + " \"boosterStories\": [\"From the attic.\", \"Estate sale.\", \"Closing store.\"] },")
+            .Replace("\"featured\": [\"abc\"],", "\"featured\": [\"abc\", \"def\"],"));
+        var sets = new[] { SetDefinition.Parse(SetJson), SetDefinition.Parse(SetJson.Replace("\"abc\"", "\"def\"").Replace("Alphabet", "Defined")) };
+        var world = new CareerWorld(content, Database(), sets, name => Decks.GetValueOrDefault(name))
+        {
+            Mart = MartCatalogOf("mid", standard, boosters),
+        };
+        var state = new CareerState();
+        var journal = new List<CareerAction> { new StartCareer(T0, 42, "starter") };
+        CareerRules.Apply(state, journal[0], world);
+        return (state, journal, world);
+    }
+
+    [Fact]
+    public void TheMartCatalogKeepsTheRotatingFormatsHistoryAndBoosterPrices()
+    {
+        var (_, _, world) = BoosterMartCareer();
+        Assert.True(world.Mart.KnowsStandard);
+        Assert.True(world.Mart.InStandard("abc", new DateOnly(2026, 9, 30)));
+        Assert.False(world.Mart.InStandard("abc", new DateOnly(2026, 10, 1)));
+        Assert.True(world.Mart.InStandard("def", new DateOnly(2026, 10, 1)));
+        // The first list also covers the days before it.
+        Assert.True(world.Mart.InStandard("abc", new DateOnly(2025, 1, 1)));
+        Assert.Equal(900, world.Mart.BoosterEur("abc", null));
+        Assert.Null(world.Mart.BoosterEur("abc", "collector"));
+        Assert.False(MartCatalogOf().KnowsStandard);
+    }
+
+    [Fact]
+    public void TheStoreSellsTheRotatingFormatsBoostersAndTheWeeksShipment()
+    {
+        var (state, _, world) = BoosterMartCareer();
+        // Before the switch day the store sells every set's boosters, at the usual price.
+        var before = new DateOnly(2026, 10, 13);
+        Assert.Equal(new string?[] { null }, world.BoosterKinds("abc", before));
+        Assert.Equal(world.BoosterPrice(null, before), world.StoreBoosterPrice("abc", null, before));
+        Assert.Empty(CareerMart.SellableBoosters(world, before));
+
+        bool shipment = false, gone = false;
+        for (int d = 2; d < 16; d++)
+        {
+            var day = T0.AddDays(d);
+            var today = CareerRules.DayOf(day);
+            Assert.NotEmpty(world.BoosterKinds("def", today));
+            Assert.Equal(world.BoosterPrice(null, today), world.StoreBoosterPrice("def", null, today));
+            if (world.FeaturedSet(today) == "abc")
+            {
+                // The week's set, out of the format: on the rack at its market base (9 euros scaled as 4.50 euros is to the store's $4.00).
+                shipment = true;
+                Assert.True(world.IsShipment("abc", today));
+                Assert.Equal(800, world.StoreBoosterPrice("abc", null, today));
+                state.Cash = 10_000;
+                CareerRules.Apply(state, new BuyBooster(day, "abc", null), world);
+                Assert.Equal(10_000 - 800, state.Cash);
+            }
+            else
+            {
+                gone = true;
+                Assert.Empty(world.BoosterKinds("abc", today));
+                Assert.Throws<CareerRuleException>(() => CareerRules.Apply(state, new BuyBooster(day, "abc", null), world));
+            }
+        }
+        Assert.True(shipment && gone);
+
+        // Without the switch day nothing changes.
+        var (_, _, always) = BoosterMartCareer(since: "");
+        Assert.NotEmpty(always.BoosterKinds("abc", new DateOnly(2026, 12, 1)));
+        Assert.Empty(CareerMart.SellableBoosters(always, new DateOnly(2026, 12, 1)));
+    }
+
+    [Fact]
+    public void TheMartListsOlderBoostersWithTheirSellersStories()
+    {
+        var (state, _, world) = BoosterMartCareer();
+        var day = new DateOnly(2026, 10, 20);
+        Assert.Equal(new[] { ("abc", (string?)null) }, CareerMart.SellableBoosters(world, day));
+        int listed = 0;
+        for (int d = 0; d < 60; d++)
+        {
+            var on = day.AddDays(d);
+            if (CareerMart.BoosterListing(state, world, "abc", null, on) is not { } listing) continue;
+            listed++;
+            Assert.Equal(800, listing.BasePrice);
+            Assert.InRange(listing.Sellers[0].Price, 800, 840);
+            Assert.All(listing.Sellers, s => Assert.Contains(s.Story, world.Content.Mart.BoosterStories));
+            Assert.Equal(Math.Min(listing.Sellers.Count, 3), listing.Sellers.Select(s => s.Story).Distinct().Count()); // each their own while they last
+            Assert.Equal(listing, CareerMart.BoosterListing(state, world, "abc", null, on) with { Sellers = listing.Sellers });
+            Assert.Equal(listing.Sellers, CareerMart.BoosterListing(state, world, "abc", null, on)!.Sellers);
+        }
+        // Chance 1 times the mid era's 0.6.
+        Assert.InRange(listed, 20, 52);
+        Assert.Null(CareerMart.BoosterListing(state, world, "def", null, day));
+    }
+
+    [Fact]
+    public void BuyingABoosterOnTheMartAddsItSealedAndReplays()
+    {
+        var (state, journal, world) = BoosterMartCareer();
+        var day = Enumerable.Range(2, 30).Select(d => T0.AddDays(d))
+            .First(d => CareerMart.BoosterListing(state, world, "abc", null, CareerRules.DayOf(d)) is not null);
+        var listing = CareerMart.BoosterListing(state, world, "abc", null, CareerRules.DayOf(day))!;
+        var seller = listing.Sellers[0];
+        int cash = state.Cash, sealedBefore = state.Sealed.GetValueOrDefault("abc");
+        for (int i = 0; i < seller.Copies; i++)
+            Do(state, journal, world, new BuyMartBooster(day.AddMinutes(i), "abc", null, seller.Index));
+        Assert.Equal(cash - seller.Price * seller.Copies, state.Cash);
+        Assert.Equal(sealedBefore + seller.Copies, state.Sealed["abc"]);
+        Assert.Equal(0, CareerMart.CopiesLeft(state, listing, seller, CareerRules.DayOf(day)));
+        Assert.Throws<CareerRuleException>(() => CareerRules.Apply(state, new BuyMartBooster(day.AddMinutes(30), "abc", null, seller.Index), world));
+        Assert.Throws<CareerRuleException>(() => CareerRules.Apply(state, new BuyMartBooster(day.AddMinutes(30), "def", null, 0), world));
+        Assert.Throws<CareerRuleException>(() => CareerRules.Apply(state, new BuyMartBooster(day.AddMinutes(30), "abc", null, listing.Sellers.Count), world));
+
+        var replayed = CareerRules.Replay(journal, world);
+        Assert.Equal(state.Sealed, replayed.Sealed);
+        Assert.Equal(state.Cash, replayed.Cash);
+        Assert.Equal(state.MartBought, replayed.MartBought);
+        // The action survives the journal's JSON.
+        var json = JsonSerializer.Serialize<CareerAction>(journal[^1]);
+        Assert.Equal(journal[^1], JsonSerializer.Deserialize<CareerAction>(json));
     }
 }

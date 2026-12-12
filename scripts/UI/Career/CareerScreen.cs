@@ -235,7 +235,8 @@ public partial class CareerScreen : Control
                 // The market's results for a search (mart:<search>), or the first result's page (martcard:<search>).
                 _site = Site.Mart;
                 _martQuery = mart.Contains(':') ? test[(test.IndexOf(':') + 1)..] : "";
-                if (mart.StartsWith("martcard:") && MartSearch(Today).Found is [var first, ..]) _martCard = (first.Printing.Key, first.Foil);
+                if (mart.StartsWith("martcard:") && MartBoosters(Today).FirstOrDefault() is { } firstBooster) _martBooster = firstBooster.Key;
+                else if (mart.StartsWith("martcard:") && MartSearch(Today).Found is [var first, ..]) _martCard = (first.Printing.Key, first.Foil);
                 OpenWeb(WebPage.Forum, instant: true);
                 return true;
             case var buy when buy.StartsWith("buy:"):
@@ -399,9 +400,10 @@ public partial class CareerScreen : Control
     private void Back()
     {
         if (_note is not null) CloseNote();
-        else if (_web is not null && _site == Site.Mart && _martCard is not null)
+        else if (_web is not null && _site == Site.Mart && (_martCard is not null || _martBooster is not null))
         {
             _martCard = null; // a card's page on the market goes back to the results first
+            _martBooster = null;
             ShowWebPage();
         }
         else if (_web is not null) CloseWeb();
@@ -1371,22 +1373,80 @@ public partial class CareerScreen : Control
         Refresh();
     }
 
+    // The week's shipment notice: the store owner's handwriting on a taped-up card.
+    private static readonly Color NoticeFill = new("e7d5ad");
+    private static readonly Color NoticeEdge = new("a88848");
+    private static readonly Color NoticeTitle = new("7a4e12");
+    private static readonly Color NoticeText = new("5a4a30");
+
     private void BoostersNote(VBoxContainer box)
     {
-        var featured = World.FeaturedSet(CareerRules.DayOf(Career.Now));
-        box.AddChild(CareerStyle.Text($"Every kind of booster each set was sold in. You have {CareerRules.Money(State.Cash)}.", 22, CareerStyle.InkDim, wrap: true));
+        var day = CareerRules.DayOf(Career.Now);
+        var featured = World.FeaturedSet(day);
+        bool standardOnly = CareerMart.StandardBoostersOnly(World, day);
+        var sets = World.Content.Sets.Where(s => World.StoreSellsBoosters(s, day)).ToList();
+        var shipment = sets.FirstOrDefault(s => World.IsShipment(s, day));
+        box.AddChild(CareerStyle.Text(standardOnly
+            ? $"This week's boosters and every booster still in Standard. You have {CareerRules.Money(State.Cash)}."
+            : $"Every kind of booster each set was sold in. You have {CareerRules.Money(State.Cash)}.", 22, CareerStyle.InkDim, wrap: true));
         var list = new VBoxContainer();
         list.AddThemeConstantOverride("separation", 8);
-        foreach (var set in World.Content.Sets.Where(World.SellsBoosters))
+        if (shipment is not null)
+        {
+            // Inner padding all round: nothing touches the notice's dashed edge.
+            var notice = new DashedPanel { Radius = 6, Fill = NoticeFill, Line = NoticeEdge, LineWidth = 2, Dash = 6 };
+            var pad = new StyleBoxFlat { BgColor = Colors.Transparent, ContentMarginLeft = 24, ContentMarginRight = 24, ContentMarginTop = 18, ContentMarginBottom = 18 };
+            notice.AddThemeStyleboxOverride("panel", pad);
+            var inside = new VBoxContainer();
+            inside.AddThemeConstantOverride("separation", 8);
+            var stories = World.Content.Shipments;
+            var story = stories.Count == 0 ? null : stories[CareerRandom.For(State.Seed, "shipment", CareerRules.WeekOf(day)).Next(stories.Count)];
+            string setName = World.SetName(shipment);
+            inside.AddChild(CareerStyle.Text($"★ This week only: {(story is null ? $"{setName} is back" : story.Title.ToLowerInvariant())}", 22, NoticeTitle, wrap: true));
+            if (story is not null)
+            {
+                inside.AddChild(CareerStyle.Text($"\"{story.Text.Replace("{set}", setName)}\"", 18, NoticeText, wrap: true));
+                var signed = CareerStyle.Text($"— {World.Content.Mail.Owner}", 18, NoticeText);
+                signed.HorizontalAlignment = HorizontalAlignment.Right;
+                inside.AddChild(signed);
+            }
+            var rows = new VBoxContainer();
+            rows.AddThemeConstantOverride("separation", 8);
+            BoosterRows(rows, shipment, day, featured, " (this week)", World.BoosterKinds(shipment, day), canBuy: true);
+            inside.AddChild(rows);
+            notice.AddChild(inside);
+            list.AddChild(notice);
+            list.AddChild(CareerStyle.Text("STANDARD", 18, CareerStyle.PaperEdge));
+        }
+        foreach (var set in sets)
+            if (set != shipment) BoosterRows(list, set, day, featured, "  (featured)", World.BoosterKinds(set, day), canBuy: true);
+        // Boosters the player has of sets no longer on the rack (bought on the market, or before): open them here.
+        var others = State.Sealed.Where(s => s.Value > 0).Select(s => CareerRules.ParseSealed(s.Key))
+            .Where(s => World.Sets.ContainsKey(s.Set) && !World.BoosterKinds(s.Set, day).Contains(s.Kind))
+            .GroupBy(s => s.Set).OrderBy(g => World.Content.Sets.ToList().IndexOf(g.Key)).ToList();
+        if (others.Count > 0)
+        {
+            list.AddChild(CareerStyle.Text("YOUR OTHER BOOSTERS", 18, CareerStyle.PaperEdge));
+            foreach (var group in others)
+                BoosterRows(list, group.Key, day, featured, "", group.Select(s => s.Kind).OrderBy(k => k is null ? "" : k).ToList(), canBuy: false);
+        }
+        box.AddChild(Scrolled(list));
+        if (standardOnly)
+            box.AddChild(CareerStyle.Text($"Older boosters turn up on {World.Content.Mart.Name} now and then.", 18, CareerStyle.InkDim, wrap: true));
+    }
+
+    /// <summary>A set's rows in the boosters note: each kind with its price, Buy and Open (equal-width buttons).</summary>
+    private void BoosterRows(VBoxContainer list, string set, DateOnly day, string featured, string featuredMark, IReadOnlyList<string?> kinds, bool canBuy)
+    {
         {
             bool first = true;
-            foreach (var kind in World.BoosterKinds(set))
+            foreach (var kind in kinds)
             {
                 var key = CareerRules.SealedKey(set, kind);
-                int price = World.BoosterPrice(kind, CareerRules.DayOf(Career.Now));
+                int price = canBuy ? World.StoreBoosterPrice(set, kind, day) : 0;
                 var row = new HBoxContainer();
                 row.AddThemeConstantOverride("separation", 12);
-                var name = CareerStyle.Text(World.BoosterName(key) + (first && set.Equals(featured, StringComparison.OrdinalIgnoreCase) ? "  (featured)" : ""), first ? 22 : 20,
+                var name = CareerStyle.Text(World.BoosterName(key) + (first && set.Equals(featured, StringComparison.OrdinalIgnoreCase) ? featuredMark : ""), first ? 22 : 20,
                     first ? CareerStyle.Ink : CareerStyle.PaperEdge, wrap: true); // a long name takes two lines instead of widening the note
                 name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
                 name.VerticalAlignment = VerticalAlignment.Center;
@@ -1401,16 +1461,18 @@ public partial class CareerScreen : Control
                 var buy = CareerStyle.Button($"Buy · {CareerRules.Money(price)}", () => { Try(() => Career.Do(new BuyBooster(Career.Now, set, kind))); RefreshNote(); }, 20, primary: true);
                 buy.Disabled = State.Cash < price;
                 buy.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-                row.AddChild(buy);
+                buy.CustomMinimumSize = new Vector2(170, 0);
+                if (canBuy) row.AddChild(buy);
+                else buy.Free();
                 var open = CareerStyle.Button("Open", () => OpenBooster(key), 20);
                 open.Disabled = owned == 0;
                 open.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+                open.CustomMinimumSize = new Vector2(80, 0);
                 row.AddChild(open);
                 list.AddChild(row);
                 first = false;
             }
         }
-        box.AddChild(Scrolled(list));
     }
 
     private static bool _sellingAtCounter;

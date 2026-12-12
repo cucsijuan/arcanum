@@ -61,6 +61,18 @@ public sealed record MartSpec
 
     /// <summary>Sellers' names besides the regulars and visitors.</summary>
     public IReadOnlyList<string> Nicknames { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// Chance a sealed booster of a store set out of the rotating format is listed on a day, by kind ("booster": the play
+    /// or draft booster; "set", "collector"...), times its set's era (see <see cref="CareerContent.StandardBoostersSince"/>).
+    /// </summary>
+    public IReadOnlyDictionary<string, double> BoosterListed { get; init; } = new Dictionary<string, double>
+    {
+        ["booster"] = 0.6, ["set"] = 0.4, ["collector"] = 0.25, ["jumpstart"] = 0.4,
+    };
+
+    /// <summary>Where a seller says their boosters came from (one each).</summary>
+    public IReadOnlyList<string> BoosterStories { get; init; } = Array.Empty<string>();
 }
 
 /// <summary>A printing the market can list: its card, rarity, set era and real-world prices (euro cents, null: that finish isn't sold).</summary>
@@ -81,6 +93,16 @@ public sealed class MartCatalog
 
     public IReadOnlyList<MartPrinting> Printings { get; }
 
+    /// <summary>The rotating format's sets (upper-case codes), each list from the day it was first seen; the first also covers the days before it.</summary>
+    public IReadOnlyList<(DateOnly Since, IReadOnlySet<string> Sets)> Standard { get; init; } = Array.Empty<(DateOnly, IReadOnlySet<string>)>();
+
+    /// <summary>Real-world prices of sealed boosters (euro cents) by set code (upper case) and kind ("" for the play or draft booster).</summary>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>> Boosters { get; init; } =
+        new Dictionary<string, IReadOnlyDictionary<string, int>>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Set eras by code ("new", "mid", "old").</summary>
+    public IReadOnlyDictionary<string, string> Eras { get; init; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
     public MartCatalog(IReadOnlyList<MartPrinting> printings)
     {
         Printings = printings;
@@ -89,6 +111,25 @@ public sealed class MartCatalog
     }
 
     public MartPrinting? Find(string set, string number) => _byKey.GetValueOrDefault($"{set}|{number}");
+
+    /// <summary>Whether the catalog knows the rotating format's sets.</summary>
+    public bool KnowsStandard => Standard.Count > 0;
+
+    /// <summary>Whether a set is in the rotating format on a day.</summary>
+    public bool InStandard(string set, DateOnly day)
+    {
+        if (Standard.Count == 0) return false;
+        var sets = Standard[0].Sets;
+        foreach (var (since, list) in Standard)
+            if (since <= day) sets = list;
+        return sets.Contains(set.ToUpperInvariant());
+    }
+
+    /// <summary>A sealed booster's real-world price (euro cents), null when unknown.</summary>
+    public int? BoosterEur(string set, string? kind) =>
+        Boosters.TryGetValue(set, out var kinds) && kinds.TryGetValue(kind ?? "", out var cents) ? cents : null;
+
+    public string EraOf(string set) => Eras.GetValueOrDefault(set, "old");
 
     private static readonly Dictionary<string, string> Rarities = new()
     {
@@ -114,12 +155,33 @@ public sealed class MartCatalog
             printings.Add(new MartPrinting(row[0].GetString()!, set, row[2].GetString()!, Rarities.GetValueOrDefault(row[3].GetString() ?? "c", "common"),
                 (flags & 4) != 0, eur, foil, eras.GetValueOrDefault(set, "old")));
         }
-        return new MartCatalog(printings);
+        var standard = new List<(DateOnly, IReadOnlySet<string>)>();
+        if (root.TryGetProperty("standard", out var history))
+            foreach (var entry in history.EnumerateArray())
+                standard.Add((DateOnly.Parse(entry.GetProperty("since").GetString()!, System.Globalization.CultureInfo.InvariantCulture),
+                    entry.GetProperty("sets").EnumerateArray().Select(s => s.GetString()!.ToUpperInvariant()).ToHashSet()));
+        standard.Sort((a, b) => a.Item1.CompareTo(b.Item1));
+        var boosters = new Dictionary<string, IReadOnlyDictionary<string, int>>(StringComparer.OrdinalIgnoreCase);
+        if (root.TryGetProperty("boosters", out var sealedPrices))
+            foreach (var set in sealedPrices.EnumerateObject())
+                boosters[set.Name] = set.Value.EnumerateObject().ToDictionary(k => k.Name, k => k.Value.GetInt32());
+        return new MartCatalog(printings) { Standard = standard, Boosters = boosters, Eras = eras };
     }
 }
 
 /// <summary>One seller of a listing: their asking price (cents) and how many copies they have (before the player bought any).</summary>
-public sealed record MartSeller(int Index, string Name, int Price, int Copies);
+public sealed record MartSeller(int Index, string Name, int Price, int Copies)
+{
+    /// <summary>Where a seller of a sealed booster says it came from (null for cards).</summary>
+    public string? Story { get; init; }
+}
+
+/// <summary>A sealed booster listed on a day (set code lower case, kind null for the play or draft booster) with its sellers.</summary>
+public sealed record MartBoosterListing(string Set, string? Kind, string Era, int BasePrice, IReadOnlyList<MartSeller> Sellers)
+{
+    /// <summary>The unopened boosters' key (<see cref="CareerRules.SealedKey"/>).</summary>
+    public string Key => CareerRules.SealedKey(Set, Kind);
+}
 
 /// <summary>A printing listed on a day, foil or not, with its sellers (cheapest first) and the base price they start from.</summary>
 public sealed record MartListing(MartPrinting Printing, bool Foil, int BasePrice, IReadOnlyList<MartSeller> Sellers)
@@ -163,7 +225,17 @@ public static class CareerMart
         if (random.NextDouble() >= Chance(spec, printing, foil)) return null;
 
         int basePrice = BasePrice(state, world, printing, foil, day);
-        int sellers = 1 + Weighted(random, spec.Sellers.GetValueOrDefault(printing.Era) ?? new[] { 1 });
+        return new MartListing(printing, foil, basePrice, Sellers(world, random, printing.Era, basePrice, stories: false));
+    }
+
+    /// <summary>
+    /// A listing's sellers: how many by era, the cheapest near the base price and the others up to <see cref="MartSpec.Most"/>
+    /// times it, each with a name, copies and (for boosters) where theirs came from.
+    /// </summary>
+    private static List<MartSeller> Sellers(CareerWorld world, Random random, string era, int basePrice, bool stories)
+    {
+        var spec = world.Content.Mart;
+        int sellers = 1 + Weighted(random, spec.Sellers.GetValueOrDefault(era) ?? new[] { 1 });
         var names = SellerNames(world);
         var prices = new List<int>();
         int cheapest = (int)Math.Round(basePrice * (1 + random.NextDouble() * spec.Noise));
@@ -177,14 +249,105 @@ public static class CareerMart
         }
         prices.Sort();
         var list = new List<MartSeller>();
+        var tales = spec.BoosterStories.ToList();
         foreach (int price in prices)
         {
             string name = names.Count == 0 ? "A player" : names[random.Next(names.Count)];
             if (names.Count > 0) names.Remove(name);
-            list.Add(new MartSeller(list.Count, name, price, 1 + Weighted(random, spec.Copies)));
+            var seller = new MartSeller(list.Count, name, price, 1 + Weighted(random, spec.Copies));
+            if (stories && tales.Count > 0)
+            {
+                string story = tales[random.Next(tales.Count)];
+                if (tales.Count > 1) tales.Remove(story);
+                seller = seller with { Story = story };
+            }
+            list.Add(seller);
         }
-        return new MartListing(printing, foil, basePrice, list);
+        return list;
     }
+
+    // ---------------------------------------------------------------- sealed boosters
+
+    /// <summary>
+    /// Whether the store sells only the rotating format's boosters (and the week's set) on a day: from the content's
+    /// <see cref="CareerContent.StandardBoostersSince"/>, once the catalog knows the format's sets. The market lists the others.
+    /// </summary>
+    public static bool StandardBoostersOnly(CareerWorld world, DateOnly day) =>
+        world.Content.StandardBoostersSince is { } since && day >= since && world.Mart.KnowsStandard;
+
+    /// <summary>
+    /// A sealed booster's base price: its real-world price scaled as the store's price of that kind is to the middle
+    /// real-world price of the store's boosters of that kind in the rotating format that day (the play or draft booster's
+    /// scale when fewer than three such sets have one), never under the store's price of that kind. Without a real-world
+    /// price, the store's price.
+    /// </summary>
+    public static int BoosterBasePrice(CareerWorld world, string set, string? kind, DateOnly day)
+    {
+        int store = world.BoosterPrice(kind, day);
+        if (world.Mart.BoosterEur(set, kind) is not { } eur) return store;
+        var (reference, storeReference) = BoosterScale(world, kind, day);
+        if (reference <= 0) return store;
+        return Math.Max(store, (int)Math.Round(eur * (double)storeReference / reference));
+    }
+
+    /// <summary>The middle real-world price (euro cents) of a kind among the store's sets in the rotating format, and the store's price it stands for.</summary>
+    private static (double Reference, int Store) BoosterScale(CareerWorld world, string? kind, DateOnly day)
+    {
+        var prices = ReferencePrices(world, kind, day);
+        if (prices.Count < 3 && !string.IsNullOrEmpty(kind)) return BoosterScale(world, null, day);
+        return (Median(prices), world.BoosterPrice(kind, day));
+    }
+
+    private static List<int> ReferencePrices(CareerWorld world, string? kind, DateOnly day) =>
+        world.Content.Sets.Where(s => world.SellsBoosters(s) && world.Mart.InStandard(s, day)
+                                      && (string.IsNullOrEmpty(kind) || world.Sets[s].Boosters.ContainsKey(kind)))
+            .Select(s => world.Mart.BoosterEur(s, kind)).OfType<int>().ToList();
+
+    private static double Median(List<int> values)
+    {
+        if (values.Count == 0) return 0;
+        values.Sort();
+        int mid = values.Count / 2;
+        return values.Count % 2 == 1 ? values[mid] : (values[mid - 1] + values[mid]) / 2.0;
+    }
+
+    /// <summary>The sealed boosters the market can list on a day: every kind the store prices of its sets out of the rotating format, with a real-world price.</summary>
+    public static IEnumerable<(string Set, string? Kind)> SellableBoosters(CareerWorld world, DateOnly day)
+    {
+        if (!Open(world, day) || !StandardBoostersOnly(world, day)) yield break;
+        foreach (var set in world.Content.Sets)
+        {
+            if (!world.SellsBoosters(set) || world.Mart.InStandard(set, day)) continue;
+            foreach (var kind in new string?[] { null }.Concat(world.Sets[set].Boosters.Keys.Where(world.Content.BoosterPrices.ContainsKey)))
+                if (world.Mart.BoosterEur(set, kind) is not null) yield return (set.ToLowerInvariant(), kind);
+        }
+    }
+
+    /// <summary>Every sealed booster listed on a day, with its sellers, in the store's set order.</summary>
+    public static IEnumerable<MartBoosterListing> BoosterListings(CareerState state, CareerWorld world, DateOnly day) =>
+        SellableBoosters(world, day).Select(b => BoosterListing(state, world, b.Set, b.Kind, day)).OfType<MartBoosterListing>();
+
+    /// <summary>A sealed booster's listing on a day, or null when it isn't listed that day.</summary>
+    public static MartBoosterListing? BoosterListing(CareerState state, CareerWorld world, string set, string? kind, DateOnly day)
+    {
+        if (!SellableBoosters(world, day).Contains((set.ToLowerInvariant(), string.IsNullOrEmpty(kind) ? null : kind))) return null;
+        kind = string.IsNullOrEmpty(kind) ? null : kind;
+        var spec = world.Content.Mart;
+        string era = world.Mart.EraOf(set);
+        long hash = 17;
+        foreach (char c in CareerRules.SealedKey(set, kind).ToUpperInvariant()) hash = hash * 31 + c;
+        var random = CareerRandom.For(state.Seed, "martbooster", day.DayNumber, hash);
+        double chance = spec.BoosterListed.GetValueOrDefault(kind ?? "booster", 0) * spec.Eras.GetValueOrDefault(era, 1);
+        if (random.NextDouble() >= chance) return null;
+        int basePrice = BoosterBasePrice(world, set, kind, day);
+        return new MartBoosterListing(set.ToLowerInvariant(), kind, era, basePrice, Sellers(world, random, era, basePrice, stories: true));
+    }
+
+    /// <summary>Boosters a seller still has today (after what the player bought).</summary>
+    public static int CopiesLeft(CareerState state, MartBoosterListing listing, MartSeller seller, DateOnly day) =>
+        Math.Max(0, seller.Copies - state.MartBought.GetValueOrDefault(BoughtKey(day, listing, seller.Index)));
+
+    internal static string BoughtKey(DateOnly day, MartBoosterListing listing, int seller) => $"{day.DayNumber}:booster:{listing.Key}:{seller}";
 
     /// <summary>
     /// What a copy costs before the sellers' own markups: <see cref="MartSpec.Base"/> plus <see cref="MartSpec.PerEuro"/>

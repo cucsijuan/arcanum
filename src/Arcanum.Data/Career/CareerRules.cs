@@ -73,6 +73,7 @@ public static partial class CareerRules
                 BuyPlaymat buy => Buy(state, buy, world),
                 UsePlaymat use => Use(state, use),
                 BuyFromMart buy => Buy(state, buy, world),
+                BuyMartBooster buy => Buy(state, buy, world),
                 _ => throw new CareerRuleException($"Unknown career action {action.GetType().Name}."),
             };
         }
@@ -879,9 +880,9 @@ public static partial class CareerRules
     private static CareerResult Buy(CareerState state, BuyBooster buy, CareerWorld world)
     {
         var key = SealedKey(buy.Set, buy.Kind);
-        if (!world.BoosterKinds(buy.Set.ToLowerInvariant()).Contains(string.IsNullOrEmpty(buy.Kind) ? null : buy.Kind))
+        if (!world.BoosterKinds(buy.Set.ToLowerInvariant(), state.Day).Contains(string.IsNullOrEmpty(buy.Kind) ? null : buy.Kind))
             throw new CareerRuleException($"The store doesn't sell {world.BoosterName(key)}s.");
-        int price = world.BoosterPrice(buy.Kind, state.Day);
+        int price = world.StoreBoosterPrice(buy.Set, string.IsNullOrEmpty(buy.Kind) ? null : buy.Kind, state.Day);
         Pay(state, price);
         state.AddSealed(key, 1);
         state.Note(buy.Utc, $"Bought a {world.BoosterName(key)}.");

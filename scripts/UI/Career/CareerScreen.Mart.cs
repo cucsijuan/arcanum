@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Arcanum.Client;
 using Arcanum.Data.Career;
 using Arcanum.Data.CardData;
 using Arcanum.UI.Board;
@@ -24,6 +25,7 @@ public partial class CareerScreen
     private string _martQuery = "";
     private int _martPageIndex;
     private (string Key, bool Foil)? _martCard; // the card's page open, or null for the results
+    private string? _martBooster; // a sealed booster's page open (its sealed key), or null
     private (string Query, int Day, List<(MartPrinting Printing, bool Foil)> Found, IReadOnlyList<string> Warnings)? _martFound;
 
     /// <summary>The browser's tabs under its title bar: the mailbox, the store's website and the market.</summary>
@@ -94,6 +96,12 @@ public partial class CareerScreen
         body.AddChild(header);
 
         var day = CareerRules.DayOf(Career.Now);
+        if (_martBooster is { } sealedKey)
+        {
+            var (set, kind) = CareerRules.ParseSealed(sealedKey);
+            MartBoosterPage(body, set, kind, day);
+            return;
+        }
         if (_martCard is { } open && World.Mart.Find(open.Key.Split('|')[0], open.Key.Split('|')[1]) is { } printing)
         {
             MartCardPage(body, printing, open.Foil, day);
@@ -108,7 +116,7 @@ public partial class CareerScreen
         // The search: the deck builder's (names, t:, o:, s:, r>=rare, is:foil...).
         var search = new HBoxContainer();
         search.AddThemeConstantOverride("separation", 8);
-        var box = new LineEdit { Text = _martQuery, PlaceholderText = "Search cards…  (t:dragon  r>=rare  s:woe  is:foil)", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var box = new LineEdit { Text = _martQuery, PlaceholderText = "Search cards…  (t:dragon  r>=rare  s:woe  is:foil  is:booster)", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         box.AddThemeFontSizeOverride("font_size", 18);
         void Go(string text)
         {
@@ -127,17 +135,20 @@ public partial class CareerScreen
         quick.AddThemeConstantOverride("h_separation", 16);
         quick.AddChild(CareerStyle.Text("Browse:", 16, CareerStyle.InkDim));
         var featured = World.FeaturedSet(day);
+        bool boosters = CareerMart.SellableBoosters(World, day).Any();
         foreach (var (text, query) in new[] { ("Everything", ""), ("Rares and mythics", "r>=rare"), ("Mythics", "r:mythic"), ("Foils", "is:foil"),
-                     ($"This week's set ({featured.ToUpperInvariant()})", $"s:{featured}") })
+                     ("Boosters", BoosterQuery), ($"This week's set ({featured.ToUpperInvariant()})", $"s:{featured}") })
         {
+            if (query == BoosterQuery && !boosters) continue;
             var link = CareerStyle.LinkButton(text, query == _martQuery, 16);
             link.Pressed += () => Go(query);
             quick.AddChild(link);
         }
         body.AddChild(quick);
 
-        var (found, warnings) = MartSearch(day);
-        CardSearchBox.Show(box, Cards.Filter(_martQuery));
+        var packs = MartBoosters(day);
+        var (found, warnings) = _martQuery == BoosterQuery ? (new List<(MartPrinting, bool)>(), (IReadOnlyList<string>)Array.Empty<string>()) : MartSearch(day);
+        CardSearchBox.Show(box, Cards.Filter(_martQuery == BoosterQuery ? "" : _martQuery));
         if (warnings.Count > 0) body.AddChild(CareerStyle.Text(string.Join(" ", warnings), 16, CareerStyle.Bad, wrap: true));
 
         // As many cards a page as the screen holds.
@@ -147,12 +158,14 @@ public partial class CareerScreen
         int columns = Math.Max(1, (int)((screen.X - 40 + gap) / (cellW + gap)));
         int rows = Math.Max(1, (int)((screen.Y - 330 + gap) / (cellH + gap)));
         int perPage = columns * rows;
-        int pages = Math.Max(1, (found.Count + perPage - 1) / perPage);
+        int total = packs.Count + found.Count;
+        int pages = Math.Max(1, (total + perPage - 1) / perPage);
         _martPageIndex = Math.Clamp(_martPageIndex, 0, pages - 1);
 
         var summary = new HBoxContainer();
-        var count = CareerStyle.Text(found.Count == 0 ? (_martQuery.Length == 0 ? "Nothing is listed today." : "No listing matches.")
-            : $"{found.Count:N0} listings{(_martQuery.Length > 0 ? $" for \"{_martQuery}\"" : " today")}", 18, CareerStyle.InkDim);
+        var count = CareerStyle.Text(total == 0 ? (_martQuery.Length == 0 ? "Nothing is listed today." : _martQuery == BoosterQuery ? "No boosters are listed today." : "No listing matches.")
+            : _martQuery == BoosterQuery ? $"{total} booster{(total == 1 ? "" : "s")} listed today"
+            : $"{total:N0} listings{(_martQuery.Length > 0 ? $" for \"{_martQuery}\"" : " today")}", 18, CareerStyle.InkDim);
         count.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         summary.AddChild(count);
         var prev = CareerStyle.LinkButton("< Previous", false, 18);
@@ -169,7 +182,10 @@ public partial class CareerScreen
         var grid = new GridContainer { Columns = columns };
         grid.AddThemeConstantOverride("h_separation", (int)gap);
         grid.AddThemeConstantOverride("v_separation", (int)gap);
-        foreach (var (printing, foil) in found.Skip(_martPageIndex * perPage).Take(perPage))
+        int skip = _martPageIndex * perPage;
+        foreach (var pack in packs.Skip(skip).Take(perPage))
+            grid.AddChild(MartBoosterCell(pack, cellW, grid.GetChildCount() == 0));
+        foreach (var (printing, foil) in found.Skip(Math.Max(0, skip - packs.Count)).Take(perPage - grid.GetChildCount()))
         {
             if (CareerMart.Listing(State, World, printing, foil, day) is not { } listing) continue;
             var cell = new VBoxContainer { CustomMinimumSize = new Vector2(cellW, 0) };
@@ -194,6 +210,178 @@ public partial class CareerScreen
             grid.AddChild(cell);
         }
         body.AddChild(grid);
+        if (_martQuery == BoosterQuery)
+            body.AddChild(CareerStyle.Text("Sealed boosters from sets out of Standard, a few on any day. Searching a set (s:mh2) shows its boosters first.", 16, CareerStyle.InkDim, wrap: true));
+    }
+
+    private const string BoosterQuery = "is:booster";
+
+    /// <summary>
+    /// The day's sealed booster listings the search shows ahead of the cards: all of them for "is:booster" or no search,
+    /// a set's for a search of just "s:&lt;set&gt;", none otherwise.
+    /// </summary>
+    private List<MartBoosterListing> MartBoosters(DateOnly day)
+    {
+        var query = _martQuery.Trim();
+        string? set = query.StartsWith("s:", StringComparison.OrdinalIgnoreCase) && !query.Contains(' ') ? query[2..] : null;
+        if (query.Length > 0 && query != BoosterQuery && set is null) return new List<MartBoosterListing>();
+        return CareerMart.BoosterListings(State, World, day).Where(b => set is null || b.Set.Equals(set, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    /// <summary>A booster's picture: its pack image (the kind's own, else the set's) fitted in a size.</summary>
+    private Control PackPicture(string set, string? kind, Vector2 size)
+    {
+        var picture = new TextureRect
+        {
+            CustomMinimumSize = size, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Pass,
+        };
+        if (World.Sets.TryGetValue(set, out var definition) && (definition.BoosterOf(kind)?.PackImage ?? definition.PackImage) is { } url)
+        {
+            if (TrimmedPacks.TryGetValue(url, out var kept)) picture.Texture = kept;
+            else
+                CardImageCache.Request(CardImageCache.UrlKey(url), texture =>
+                {
+                    var trimmed = TrimmedPacks[url] = Trimmed(texture);
+                    if (IsInstanceValid(picture)) picture.Texture = trimmed;
+                });
+        }
+        return picture;
+    }
+
+    private static readonly Dictionary<string, Texture2D> TrimmedPacks = new();
+
+    /// <summary>A pack photo without the white (or transparent) margin around the pack, so it sits on the page like the pack itself.</summary>
+    private static Texture2D Trimmed(Texture2D texture)
+    {
+        var image = texture.GetImage();
+        if (image is null) return texture;
+        if (image.IsCompressed()) image.Decompress();
+        int w = image.GetWidth(), h = image.GetHeight();
+        bool Blank(int x, int y)
+        {
+            var c = image.GetPixel(x, y);
+            return c.A < 0.1f || (c.R > 0.94f && c.G > 0.94f && c.B > 0.94f);
+        }
+        bool RowBlank(int y) { for (int x = 0; x < w; x += 2) if (!Blank(x, y)) return false; return true; }
+        bool ColumnBlank(int x, int top, int bottom) { for (int y = top; y < bottom; y += 2) if (!Blank(x, y)) return false; return true; }
+        int y0 = 0, y1 = h - 1;
+        while (y0 < y1 && RowBlank(y0)) y0++;
+        while (y1 > y0 && RowBlank(y1)) y1--;
+        int x0 = 0, x1 = w - 1;
+        while (x0 < x1 && ColumnBlank(x0, y0, y1)) x0++;
+        while (x1 > x0 && ColumnBlank(x1, y0, y1)) x1--;
+        if (x0 == 0 && y0 == 0 && x1 == w - 1 && y1 == h - 1 || x1 - x0 < 16 || y1 - y0 < 16) return texture;
+        return ImageTexture.CreateFromImage(image.GetRegion(new Rect2I(x0, y0, x1 - x0 + 1, y1 - y0 + 1)));
+    }
+
+    /// <summary>A booster's kind as the grid shows it ("Play", "Collector"...).</summary>
+    private string KindLabel(string set, string? kind)
+    {
+        string name = World.BoosterName(CareerRules.SealedKey(set, kind));
+        string setName = World.SetName(set);
+        string rest = name.StartsWith(setName, StringComparison.OrdinalIgnoreCase) ? name[setName.Length..].Trim() : name;
+        return rest.EndsWith(" Booster") ? rest[..^8] : rest.Length == 0 ? "Booster" : rest;
+    }
+
+    private Control MartBoosterCell(MartBoosterListing pack, float cellW, bool first)
+    {
+        var cell = new VBoxContainer { CustomMinimumSize = new Vector2(cellW, 0) };
+        cell.AddThemeConstantOverride("separation", 2);
+        void Open()
+        {
+            _martBooster = pack.Key;
+            ShowWebPage();
+        }
+        var picture = PackPicture(pack.Set, pack.Kind, new Vector2(cellW, 153));
+        picture.GuiInput += e => { if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) Open(); };
+        picture.MouseDefaultCursorShape = CursorShape.PointingHand;
+        cell.AddChild(picture);
+        var label = CareerStyle.Text($"{pack.Set.ToUpperInvariant()} · {KindLabel(pack.Set, pack.Kind)}", 14, CareerStyle.InkDim);
+        label.ClipText = true;
+        label.CustomMinimumSize = new Vector2(cellW, 0);
+        cell.AddChild(label);
+        var open = CareerStyle.Button($"from {CareerRules.Money(pack.Sellers[0].Price)}", Open, 16);
+        if (first) PadFocus.Prefer(open);
+        open.TooltipText = $"{World.BoosterName(pack.Key)}: {pack.Sellers.Count} seller{(pack.Sellers.Count == 1 ? "" : "s")}";
+        cell.AddChild(open);
+        return cell;
+    }
+
+    /// <summary>A sealed booster's page: the pack large, what it is, and its sellers with where theirs came from.</summary>
+    private void MartBoosterPage(VBoxContainer body, string set, string? kind, DateOnly day)
+    {
+        var back = CareerStyle.LinkButton("< Back to the results", false, 18);
+        PadFocus.Prefer(back);
+        back.Pressed += () => { _martBooster = null; ShowWebPage(); };
+        back.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        body.AddChild(back);
+        var key = CareerRules.SealedKey(set, kind);
+        var listing = CareerMart.BoosterListing(State, World, set, kind, day);
+        _martPreferredBuy = false;
+        var row = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        row.AddThemeConstantOverride("separation", 24);
+        body.AddChild(row);
+
+        var holder = new PanelContainer { CustomMinimumSize = new Vector2(250, 349), SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        holder.AddThemeStyleboxOverride("panel", CareerStyle.Box(new Color("e7ebf1"), null, 0, 6, 8));
+        holder.AddChild(PackPicture(set, kind, new Vector2(234, 333)));
+        row.AddChild(holder);
+
+        var info = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        info.AddThemeConstantOverride("separation", 8);
+        row.AddChild(info);
+        info.AddChild(CareerStyle.Text(World.BoosterName(key), 30, CareerStyle.Ink, wrap: true));
+        var tags = new List<string> { "Sealed booster", $"{World.SetName(set)} ({set.ToUpperInvariant()})" };
+        if (World.Sets.TryGetValue(set, out var definition) && DateOnly.TryParse(definition.Released, System.Globalization.CultureInfo.InvariantCulture, out var released))
+            tags.Add($"released {released.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}");
+        info.AddChild(CareerStyle.Text(string.Join(" · ", tags), 18, CareerStyle.InkDim, wrap: true));
+        int owned = State.Sealed.GetValueOrDefault(key);
+        if (owned > 0) info.AddChild(CareerStyle.Text($"You have {owned} unopened.", 16, CareerStyle.Good));
+
+        if (listing is null)
+        {
+            info.AddChild(CareerStyle.Text("Nobody sells it today. Listings change every day.", 20, CareerStyle.Bad, wrap: true));
+            return;
+        }
+        info.AddChild(new HSeparator());
+        info.AddChild(CareerStyle.Text("Sellers", 22, MartNavy));
+        foreach (var seller in listing.Sellers)
+        {
+            int left = CareerMart.CopiesLeft(State, listing, seller, day);
+            var line = new HBoxContainer();
+            line.AddThemeConstantOverride("separation", 12);
+            var who = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            who.AddThemeConstantOverride("separation", 0);
+            var name = CareerStyle.Text(seller.Name, 20, CareerStyle.Ink);
+            name.ClipText = true;
+            who.AddChild(name);
+            if (seller.Story is { } story) who.AddChild(CareerStyle.Text($"\"{story}\"", 15, CareerStyle.InkDim, wrap: true));
+            line.AddChild(who);
+            var available = CareerStyle.Text(left == 0 ? "sold out" : $"{left} available", 18, left == 0 ? CareerStyle.InkDim : CareerStyle.Good);
+            available.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            line.AddChild(available);
+            var price = CareerStyle.Text(CareerRules.Money(seller.Price), 22, MartBlue);
+            price.CustomMinimumSize = new Vector2(110, 0);
+            price.HorizontalAlignment = HorizontalAlignment.Right;
+            price.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            line.AddChild(price);
+            var buy = CareerStyle.Button("Buy", () =>
+            {
+                Try(() =>
+                {
+                    Career.Do(new BuyMartBooster(Career.Now, listing.Set, listing.Kind, seller.Index));
+                    MenuKit.Toast(this, $"A {World.BoosterName(key)} is yours, from {seller.Name}.");
+                });
+                ShowWebPage();
+            }, 18, primary: true);
+            buy.Disabled = left == 0 || State.Cash < seller.Price;
+            buy.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            if (!buy.Disabled && !_martPreferredBuy) { PadFocus.Prefer(buy); _martPreferredBuy = true; }
+            line.AddChild(buy);
+            info.AddChild(line);
+        }
+        info.AddChild(CareerStyle.Text("Boosters bought here go to your sealed products, ready to open in the store's boosters note.", 16, CareerStyle.InkDim, wrap: true));
     }
 
     /// <summary>The day's listings the search finds, by name (worked out once per search and day).</summary>

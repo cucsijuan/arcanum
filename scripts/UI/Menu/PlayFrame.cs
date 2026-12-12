@@ -683,6 +683,9 @@ public partial class DashedPanel : PanelContainer
 {
     public float Radius { get; set; } = 10;
     public Color Fill { get; set; } = Colors.Transparent;
+    public Color Line { get; set; } = new Color("e2b04a") with { A = 0.45f };
+    public float LineWidth { get; set; } = 1;
+    public float Dash { get; set; } = 4;
 
     public DashedPanel()
     {
@@ -700,12 +703,13 @@ public partial class DashedPanel : PanelContainer
             fill.SetCornerRadiusAll(Mathf.RoundToInt(Radius));
             DrawStyleBox(fill, new Rect2(Vector2.Zero, Size));
         }
-        var line = new Color("e2b04a") with { A = 0.45f };
-        float r = Radius, dash = 4;
+        var line = Line;
+        float r = Radius, dash = Dash, width = LineWidth;
+        rect = rect.Grow(-(width - 1) / 2);
         // The straight sides dashed, the corners as quarter arcs.
         void Side(Vector2 from, Vector2 to)
         {
-            if (from.DistanceTo(to) > 0) DrawDashedLine(from, to, line, 1, dash, true);
+            if (from.DistanceTo(to) > 0) DrawDashedLine(from, to, line, width, dash, true);
         }
         var (x0, y0, x1, y1) = (rect.Position.X, rect.Position.Y, rect.End.X, rect.End.Y);
         Side(new Vector2(x0 + r, y0), new Vector2(x1 - r, y0));
@@ -713,6 +717,6 @@ public partial class DashedPanel : PanelContainer
         Side(new Vector2(x0, y0 + r), new Vector2(x0, y1 - r));
         Side(new Vector2(x1, y0 + r), new Vector2(x1, y1 - r));
         foreach (var (center, start) in new[] { (new Vector2(x0 + r, y0 + r), Mathf.Pi), (new Vector2(x1 - r, y0 + r), 1.5f * Mathf.Pi), (new Vector2(x1 - r, y1 - r), 0f), (new Vector2(x0 + r, y1 - r), 0.5f * Mathf.Pi) })
-            DrawArc(center, r, start, start + Mathf.Pi / 2, 8, line, 1, true);
+            DrawArc(center, r, start, start + Mathf.Pi / 2, 8, line, width, true);
     }
 }
