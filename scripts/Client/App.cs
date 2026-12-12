@@ -276,13 +276,13 @@ public partial class App : Node
         foreach (var path in new[]
                  {
                      "res://fonts/alegreya-sans/AlegreyaSans-Medium.ttf", "res://fonts/bebas-neue/BebasNeue-Regular.ttf",
-                     "res://fonts/lt-museum/LTMuseum-Bold.ttf", "res://fonts/ortica/Ortica-Bold.otf", "res://fonts/pixelify-sans/PixelifySans.ttf",
+                     "res://fonts/lt-museum/LTMuseum-Bold.ttf", "res://fonts/ortica/Ortica-Bold.otf", "res://fonts/career-pixel/CareerPixel.ttf",
                  })
             if (ResourceLoader.Exists(path) && GD.Load<Font>(path) is { } font)
             {
                 // The loaded font is shared by everything using it, as long as it stays loaded: a font only code
                 // loads would come back without them.
-                font.Fallbacks = path.Contains("pixelify") && compact.Count > 0 ? compact : symbols;
+                font.Fallbacks = path.Contains("career-pixel") && compact.Count > 0 ? compact : symbols;
                 _symbolFonts.Add(font);
             }
         ThemeDB.FallbackFont.Fallbacks = symbols;

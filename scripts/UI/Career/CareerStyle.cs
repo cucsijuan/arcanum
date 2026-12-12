@@ -9,7 +9,7 @@ namespace Arcanum.UI.Career;
 /// </summary>
 public static class CareerStyle
 {
-    public const string FontPath = "res://fonts/pixelify-sans/PixelifySans.ttf";
+    public const string FontPath = "res://fonts/career-pixel/CareerPixel.ttf";
 
     public static readonly Color Ink = new("1d1b19");
     public static readonly Color InkDim = new("5c564d");
