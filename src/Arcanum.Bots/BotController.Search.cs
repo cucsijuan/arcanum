@@ -26,6 +26,9 @@ public sealed partial class BotController
     public static long LongestSearchTicks;
     public static int GaveUp;
 
+    /// <summary>Searched decisions where another option beat the rules of thumb's choice (for measuring).</summary>
+    public static int Overridden;
+
     private async Task<double[]?> TimedScoreAsync<T>(IReadOnlyList<T> options, Func<T, IPlayerController, IPlayerController> answer, int seed)
     {
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -76,9 +79,53 @@ public sealed partial class BotController
         foreach (var land in legal.OfType<PlayLand>().GroupBy(l => Rules(view, l.Card)?.Name).Select(g => g.First())) Add(land);
         foreach (var cast in legal.OfType<CastSpell>().GroupBy(c => (Rules(view, c.Card)?.Name, c.Adventure, c.Back)).Select(g => g.First())) Add(cast);
         foreach (var other in legal.Where(a => a is ActivateAbility ? Acts(a) : a is UnlockDoor or TurnFaceUp)) Add(other);
-        if (options.Count < 2) return planned;
-        var scores = await TimedScoreAsync(options, (option, rollout) => FirstAnswer.Action(option, rollout), ++_searches + view.TurnNumber * 100);
-        return Pick(options, scores);
+        // The planned spell or ability aimed at other targets than the rules of thumb's: the opponents' most valuable permanents.
+        var aimed = Improved(Improvements.SearchTargets) ? AimedAlternatives(view, planned) : new List<(CardId Source, Arcanum.Engine.Abilities.Target Target)>();
+        if (options.Count + aimed.Count < 2) return planned;
+        var all = options.Select(o => (Action: o, Aim: ((CardId Source, Arcanum.Engine.Abilities.Target Target)?)null))
+            .Concat(aimed.Select(a => (Action: planned, Aim: ((CardId Source, Arcanum.Engine.Abilities.Target Target)?)a))).ToList();
+        var scores = await TimedScoreAsync(all, (option, rollout) => option.Aim is { } aim
+            ? FirstAnswer.Action(option.Action, aim.Source, aim.Target, rollout)
+            : FirstAnswer.Action(option.Action, rollout), ++_searches + view.TurnNumber * 100);
+        var chosen = Pick(all, scores);
+        if (chosen.Aim is { } target) _aimed = target;
+        return chosen.Action;
+    }
+
+    /// <summary>A target the search chose for the action it returned, used when the game asks for that action's target.</summary>
+    private (CardId Source, Arcanum.Engine.Abilities.Target Target)? _aimed;
+
+    /// <summary>How many other targets the search tries for a planned spell or ability that harms its target.</summary>
+    private const int AimedTargets = 3;
+
+    /// <summary>
+    /// For a planned spell or ability with one target that it harms: the opponents' permanents it could aim at instead,
+    /// the most valuable first (the game checks each one's legality when it asks; an illegal one falls back to the rules of thumb).
+    /// </summary>
+    private List<(CardId Source, Arcanum.Engine.Abilities.Target Target)> AimedAlternatives(GameView view, PlayerAction planned)
+    {
+        var none = new List<(CardId, Arcanum.Engine.Abilities.Target)>();
+        Arcanum.Engine.Abilities.AbilityDefinition? ability;
+        CardId source;
+        switch (planned)
+        {
+            case CastSpell cast:
+                ability = SpellRules(view, cast)?.Spell;
+                source = cast.Card;
+                break;
+            case ActivateAbility act:
+                ability = Rules(view, act.Source)?.Abilities.ElementAtOrDefault(act.Index);
+                source = act.Source;
+                break;
+            default:
+                return none;
+        }
+        if (ability is null || ability.Targets.Count != 1 || ability.Modes is not null || !Evaluation.TargetIsHarmed(ability, 0)
+            || !Evaluation.OnBattlefield(ability.Targets[0].Kind)) return none;
+        return view.Battlefield.Where(c => c.Controller != _me && !c.IsHidden && (c.Types & CardType.Land) == 0)
+            .OrderByDescending(c => (c.Power is null ? Evaluation.PermanentValue(c) : Evaluation.CreatureValue(c)) + OnBoardSynergy(view, c) + ThreatBonus(view, c))
+            .Take(AimedTargets)
+            .Select(c => (source, Arcanum.Engine.Abilities.Target.Of(c.Id))).ToList();
     }
 
     private async Task<IReadOnlyList<AttackDeclaration>> SearchAttacksAsync(GameView view, IReadOnlyList<CardId> possibleAttackers,
@@ -126,6 +173,7 @@ public sealed partial class BotController
         int best = 0;
         for (int i = 1; i < options.Count; i++)
             if (scores[i] > scores[best] + (best == 0 ? SearchMargin : 0)) best = i;
+        if (best != 0) Interlocked.Increment(ref Overridden);
         return options[best];
     }
 }

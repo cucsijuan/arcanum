@@ -1,7 +1,11 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\Arcanum.Engine\Arcanum.Engine.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Positions\position-weights.json" LogicalName="Arcanum.Bots.Positions.position-weights.json" />
   </ItemGroup>
 
   <PropertyGroup>

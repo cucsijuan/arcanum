@@ -76,6 +76,15 @@ public sealed class Simulator
     /// </summary>
     public TimeSpan? Budget { get; set; }
 
+    /// <summary>
+    /// How the positions reached are scored: the position evaluator (null: the former count of life, permanents and cards,
+    /// kept for measuring the two against each other).
+    /// </summary>
+    public Positions.PositionEvaluator? Evaluator { get; init; } = new();
+
+    /// <summary>The improvements the bots playing the games on use (see <see cref="BotController.Improve"/>).</summary>
+    public Improvements Improve { get; init; } = Improvements.All;
+
     /// <summary>Copy the game at a decision where it can be (see <see cref="GameRecording.Live"/>) instead of rebuilding it.</summary>
     public bool UseCopies { get; set; } = true;
 
@@ -148,7 +157,7 @@ public sealed class Simulator
         Func<CardId, CardDefinition?> rules = id => game!.State.Cards.TryGetValue(id, out var c) ? c.Definition : null;
         var bots = _recording.Seats.Select((s, i) =>
         {
-            var bot = new BotController(new PlayerId(i)) { AlwaysKeep = true };
+            var bot = new BotController(new PlayerId(i)) { AlwaysKeep = true, Improve = Improve };
             bot.UseCardRules(rules);
             // Only the searching seat knows its deck list: the others are played without a plan (their lists are hidden from it).
             if (i == _me.Value) bot.KnowDeck(s.Deck, s.Commanders);
@@ -186,7 +195,7 @@ public sealed class Simulator
         Func<CardId, CardDefinition?> rules = id => game!.State.Cards.TryGetValue(id, out var c) ? c.Definition : null;
         var controllers = _recording.Seats.Select((s, i) =>
         {
-            var bot = new BotController(new PlayerId(i)) { AlwaysKeep = true };
+            var bot = new BotController(new PlayerId(i)) { AlwaysKeep = true, Improve = Improve };
             bot.UseCardRules(rules);
             // Only the searching seat knows its deck list: the others are played without a plan (their lists are hidden from it).
             if (i == _me.Value) bot.KnowDeck(s.Deck, s.Commanders);
@@ -259,6 +268,7 @@ public sealed class Simulator
     /// </summary>
     private double Score(GameState state)
     {
+        if (Evaluator is { } evaluator) return evaluator.Score(state, _me);
         if (state.Winner is { } winner) return winner == _me ? 1 : 0;
         var me = state.GetPlayer(_me);
         if (me.HasLost) return 0;
@@ -283,10 +293,16 @@ public sealed class FirstAnswer : IPlayerController
     private PlayerAction? _action;
     private IReadOnlyList<AttackDeclaration>? _attacks;
     private IReadOnlyList<BlockDeclaration>? _blocks;
+    private CardId? _targetSource;
+    private Arcanum.Engine.Abilities.Target _target;
 
     private FirstAnswer(IPlayerController then) => _then = then;
 
     public static FirstAnswer Action(PlayerAction action, IPlayerController then) => new(then) { _action = action };
+
+    /// <summary>The action, and its first target once the game asks for it (when that target is legal then; otherwise the other controller chooses).</summary>
+    public static FirstAnswer Action(PlayerAction action, CardId source, Arcanum.Engine.Abilities.Target target, IPlayerController then) =>
+        new(then) { _action = action, _targetSource = source, _target = target };
     public static FirstAnswer Attacks(IReadOnlyList<AttackDeclaration> attacks, IPlayerController then) => new(then) { _attacks = attacks };
     public static FirstAnswer Blocks(IReadOnlyList<BlockDeclaration> blocks, IPlayerController then) => new(then) { _blocks = blocks };
 
@@ -313,7 +329,16 @@ public sealed class FirstAnswer : IPlayerController
     public Task<bool> KeepHandAsync(GameView view, int mulligansTaken) => _then.KeepHandAsync(view, mulligansTaken);
     public Task<IReadOnlyList<CardId>> ChooseCardsToBottomAsync(GameView view, int count) => _then.ChooseCardsToBottomAsync(view, count);
     public Task<IReadOnlyList<ManaTap>?> ChooseManaPaymentAsync(GameView view, ManaPaymentRequest request) => _then.ChooseManaPaymentAsync(view, request);
-    public Task<IReadOnlyList<Arcanum.Engine.Abilities.Target>?> ChooseTargetsAsync(GameView view, TargetRequest request) => _then.ChooseTargetsAsync(view, request);
+    public Task<IReadOnlyList<Arcanum.Engine.Abilities.Target>?> ChooseTargetsAsync(GameView view, TargetRequest request)
+    {
+        if (_targetSource is { } source && request.Source == source)
+        {
+            _targetSource = null;
+            if (request.Specs.Count == 1 && request.Legal.Count > 0 && request.Legal[0].Contains(_target))
+                return Task.FromResult<IReadOnlyList<Arcanum.Engine.Abilities.Target>?>(new[] { _target });
+        }
+        return _then.ChooseTargetsAsync(view, request);
+    }
     public Task<IReadOnlyList<BlockDeclaration>> DeclareBlockersAsync(GameView view, BlockRequest request)
     {
         if (_blocks is { } blocks)

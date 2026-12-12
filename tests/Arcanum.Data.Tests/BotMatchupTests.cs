@@ -103,6 +103,12 @@ public class BotMatchupTests
                                     plan.SeedSlips(seed);
                                     plain.SeedSlips(seed);
                                 }
+                                // ARCANUM_MATCHUP_IMPROVE=<Improvements>: the measured bot plays with those improvements, the other with none (the earlier play).
+                                if (Enum.TryParse<Improvements>(Environment.GetEnvironmentVariable("ARCANUM_MATCHUP_IMPROVE"), out var improve))
+                                {
+                                    plan.Improve = improve;
+                                    plain.Improve = Improvements.None;
+                                }
                                 var seats = pf
                                     ? new[] { new PlayerSetup("P", plan, planDeck.Cards), new PlayerSetup("Q", plain, plainDeck.Cards) }
                                     : new[] { new PlayerSetup("Q", plain, plainDeck.Cards), new PlayerSetup("P", plan, planDeck.Cards) };
@@ -119,8 +125,22 @@ public class BotMatchupTests
                                             Budget = int.TryParse(Environment.GetEnvironmentVariable("ARCANUM_MATCHUP_BUDGET"), out var ms) ? TimeSpan.FromMilliseconds(ms) : null,
                                             // ARCANUM_MATCHUP_COPY=0: rebuild the game for every rollout instead of copying it.
                                             UseCopies = Environment.GetEnvironmentVariable("ARCANUM_MATCHUP_COPY") != "0",
+                                            // ARCANUM_MATCHUP_EVAL=old: score positions with the former count instead of the position evaluator.
+                                            Evaluator = Environment.GetEnvironmentVariable("ARCANUM_MATCHUP_EVAL") == "old" ? null : new Arcanum.Bots.Positions.PositionEvaluator(),
+                                            Improve = Enum.TryParse<Improvements>(Environment.GetEnvironmentVariable("ARCANUM_MATCHUP_IMPROVE"), out var searchImprove) ? searchImprove : Improvements.All,
                                         };
                                     live = recording;
+                                    // ARCANUM_MATCHUP_SEARCH_BOTH=1: the other bot thinks ahead too, as the earlier bot did (former
+                                    // position score, no improvements), so the measure is the improved bot against the earlier one.
+                                    if (Environment.GetEnvironmentVariable("ARCANUM_MATCHUP_SEARCH_BOTH") == "1")
+                                        plain.Search = new Arcanum.Bots.Simulation.Simulator(recording, plain.Player)
+                                        {
+                                            // ARCANUM_MATCHUP_SEARCH_OTHER=<rollouts>x<horizon>: its own shape (default: the measured bot's).
+                                            Rollouts = Environment.GetEnvironmentVariable("ARCANUM_MATCHUP_SEARCH_OTHER")?.Split('x') is [var ro, _] ? int.Parse(ro) : plan.Search.Rollouts,
+                                            Horizon = Environment.GetEnvironmentVariable("ARCANUM_MATCHUP_SEARCH_OTHER")?.Split('x') is [_, var ho] ? int.Parse(ho) : plan.Search.Horizon,
+                                            Budget = plan.Search.Budget, UseCopies = plan.Search.UseCopies,
+                                            Evaluator = null, Improve = Improvements.None,
+                                        };
                                 }
                                 var game = new Game(config, seats);
                                 if (live is not null) live.Live = () => game;
@@ -166,7 +186,7 @@ public class BotMatchupTests
         double err = Math.Sqrt(rate * (1 - rate) / played);
         if (BotController.SearchedDecisions > 0)
             Console.WriteLine($"search: {BotController.SearchedDecisions} decisions, {TimeSpan.FromTicks(0).Add(System.Diagnostics.Stopwatch.GetElapsedTime(0, BotController.SearchTicks / BotController.SearchedDecisions)).TotalMilliseconds:0} ms each, longest {System.Diagnostics.Stopwatch.GetElapsedTime(0, BotController.LongestSearchTicks).TotalMilliseconds:0} ms; " +
-                              $"{Arcanum.Bots.Simulation.Simulator.RoundsPlayed / (double)Math.Max(1, BotController.SearchedDecisions):0.0} rounds each, {Arcanum.Bots.Simulation.Simulator.OutOfTime} out of time, {Arcanum.Bots.Simulation.Simulator.CopiedRollouts} rollouts copied/{Arcanum.Bots.Simulation.Simulator.ReplayedRollouts} rebuilt, {turns / (double)Math.Max(1, played):0.0} turns/game, searching {System.Diagnostics.Stopwatch.GetElapsedTime(0, BotController.SearchTicks).TotalSeconds / Math.Max(1, turns / 2.0):0.00} s per own turn");
+                              $"{Arcanum.Bots.Simulation.Simulator.RoundsPlayed / (double)Math.Max(1, BotController.SearchedDecisions):0.0} rounds each, {Arcanum.Bots.Simulation.Simulator.OutOfTime} out of time, {BotController.Overridden} overridden, {Arcanum.Bots.Simulation.Simulator.CopiedRollouts} rollouts copied/{Arcanum.Bots.Simulation.Simulator.ReplayedRollouts} rebuilt, {turns / (double)Math.Max(1, played):0.0} turns/game, searching {System.Diagnostics.Stopwatch.GetElapsedTime(0, BotController.SearchTicks).TotalSeconds / Math.Max(1, turns / 2.0):0.00} s per own turn");
         Console.WriteLine($"matchup: {decks.Count} decks, {played} games, plan bot {rate:P1} ± {2 * err:P1} (95%), {timeouts} timeouts/errors");
         foreach (var (name, (score, count)) in perDeck.OrderBy(kv => kv.Value.Score / Math.Max(1, kv.Value.Games)))
             Console.WriteLine($"   {name,-34} {score / Math.Max(1, count):P0} of {count}");
@@ -231,10 +251,26 @@ public class BotMatchupTests
                     try
                     {
                         var bots = Enumerable.Range(0, 4).Select(i => new BotController(new PlayerId(i)) { UsePlan = i == planSeat, Parts = parts }).ToList();
+                        // ARCANUM_MATCHUP_SAME=1: every seat plays with its plan; ARCANUM_MATCHUP_IMPROVE: only the measured seat has the improvements.
+                        if (Environment.GetEnvironmentVariable("ARCANUM_MATCHUP_SAME") == "1") foreach (var b in bots) b.UsePlan = true;
+                        if (Enum.TryParse<Improvements>(Environment.GetEnvironmentVariable("ARCANUM_MATCHUP_IMPROVE"), out var improve))
+                            foreach (var b in bots) b.Improve = b.Player.Value == planSeat ? improve : Improvements.None;
                         var setups = bots.Select((bot, i) => new PlayerSetup($"P{i}", bot, table[i].Main, table[i].Commander)).ToArray();
                         var game = new Game(new GameConfig { Seed = seed, StartingLife = 40, Commander = new CommanderRules() }, setups);
                         Func<CardId, CardDefinition?> rules = id => game.State.Cards.TryGetValue(id, out var c) ? c.Definition : null;
                         for (int i = 0; i < 4; i++) { bots[i].UseCardRules(rules); bots[i].KnowDeck(table[i].Main, table[i].Commander); }
+                        // ARCANUM_MATCHUP_LOG=<dir>: one log per game, as in the two-player measure.
+                        if (Environment.GetEnvironmentVariable("ARCANUM_MATCHUP_LOG") is { } logDir)
+                            game.EventRaised += e =>
+                            {
+                                if (e is Arcanum.Engine.Events.PriorityGiven or Arcanum.Engine.Events.ManaAdded or Arcanum.Engine.Events.StepBegan) return;
+                                var st = game.State;
+                                string Name(string id) => int.TryParse(id, out var v) && st.Cards.Keys.FirstOrDefault(k => k.Value == v) is { } cid && st.Cards.TryGetValue(cid, out var card) ? card.Name : "#" + id;
+                                var line = System.Text.RegularExpressions.Regex.Replace(e.ToString() ?? "", "#(\\d+)", m => Name(m.Groups[1].Value));
+                                if (e is Arcanum.Engine.Events.TurnBegan)
+                                    line += "\n   " + string.Join("\n   ", st.Players.Select(p => $"P{p.Id.Value}{(p.Id.Value == planSeat ? "*" : "")} life {p.Life} hand: {string.Join(", ", p.Hand.Select(h => st.GetCard(h).Name))}; board: {string.Join(", ", st.Battlefield.Select(st.GetCard).Where(c => c.Controller == p.Id).Select(c => c.Name + (c.IsCreature ? $" {c.Power}/{c.Toughness}" : "") + (c.IsCommander ? " (C)" : "")))}"));
+                                lock (gate) File.AppendAllText(Path.Combine(logDir, $"cmd-{seed}-{planSeat}.log"), $"T{st.TurnNumber} P{st.ActivePlayer.Value} {st.Step} | {line}\n");
+                            };
                         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(150));
                         bool done = true;
                         try { await game.RunAsync(cts.Token); }

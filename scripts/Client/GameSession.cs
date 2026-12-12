@@ -231,9 +231,11 @@ public sealed class GameSession : IBoardSession
         if (!thinks) return null;
         var budget = int.TryParse(forced, out var ms) ? TimeSpan.FromMilliseconds(ms) : SearchBudget;
         var shape = OS.GetEnvironment("ARCANUM_BOT_SEARCH_SHAPE").Split('x');
-        // Devices with few processors (a handheld console) play 2 games for 2 turns: most of the strength (measured), in time.
-        int fallback = System.Environment.ProcessorCount >= 6 ? 4 : 2;
-        int rollouts = int.TryParse(shape[0], out var r) ? r : fallback, horizon = shape.Length > 1 && int.TryParse(shape[1], out var h) ? h : fallback;
+        // 8 games for 1 turn each, scored by the position evaluator: as strong as 4 games for 4 turns (measured) at half the
+        // cost. Devices with few processors (a handheld console) play 2 games for 2 turns: most of the strength, in time.
+        bool many = System.Environment.ProcessorCount >= 6;
+        int rollouts = int.TryParse(shape[0], out var r) ? r : many ? 8 : 2;
+        int horizon = shape.Length > 1 && int.TryParse(shape[1], out var h) ? h : many ? 1 : 2;
         return new Arcanum.Net.Host.ComputerSearch(budget, rollouts, horizon, Candidates(limitedSet));
     }
 

@@ -40,7 +40,7 @@ public sealed partial class BotController : IPlayerController
     {
         if (!_controlled.TryGetValue(view.Viewer, out var bot))
         {
-            bot = new BotController(view.Viewer) { AlwaysKeep = AlwaysKeep, Pace = Pace, Level = Level };
+            bot = new BotController(view.Viewer) { AlwaysKeep = AlwaysKeep, Pace = Pace, Level = Level, Improve = Improve };
             bot.UseCardRules(_definitions);
             _controlled[view.Viewer] = bot;
         }
@@ -107,7 +107,9 @@ public sealed partial class BotController : IPlayerController
         // The modes it must choose, then the optional ones only when they do something for it ("one or both" with
         // nothing worth the second mode is cast with one).
         int count = Math.Max(request.Min, Math.Min(request.Max, ranked.Count(i => scores[i] > 0)));
-        var chosen = ranked.Take(Math.Min(count, ranked.Count)).OrderBy(i => i).ToList();
+        var chosen = Improved(Improvements.LifeSafeModes) && ability?.Modes is { } all
+            ? LifeSafeModes(view, ranked, count, request.Min, i => ModeLifeCost(all[i]))
+            : ranked.Take(Math.Min(count, ranked.Count)).OrderBy(i => i).ToList();
         _lastModes[request.Source] = chosen;
         return Task.FromResult<IReadOnlyList<int>?>(chosen);
     }
@@ -459,8 +461,13 @@ public sealed partial class BotController : IPlayerController
         if (myTurn && view.Step.IsMain() && emptyStack)
         {
             // A land card first; a modal double-faced card's land face only when there's no other land to play.
-            if (Uses(PlanParts.Lands) && legal.OfType<PlayLand>().ToList() is { Count: > 1 } many && ChooseLand(view, many) is { } chosen) return chosen;
-            if (legal.OfType<PlayLand>().OrderBy(l => l.Back).FirstOrDefault() is { } land) return land;
+            var lands = legal.OfType<PlayLand>().ToList();
+            // A land that returns a land we control to the hand as it enters, with no other land to return: it would only
+            // bounce itself, every turn.
+            if (Improved(Improvements.BounceLands) && !view.Battlefield.Any(c => c.Controller == _me && (c.Types & CardType.Land) != 0))
+                lands = lands.Where(l => !BouncesALand(view, l)).ToList();
+            if (Uses(PlanParts.Lands) && lands.Count > 1 && ChooseLand(view, lands) is { } chosen) return chosen;
+            if (lands.OrderBy(l => l.Back).FirstOrDefault() is { } land) return land;
             // A face-down creature it can turn face up: before combat, so it attacks as what it really is.
             if (view.Step == Step.PrecombatMain && legal.OfType<TurnFaceUp>().FirstOrDefault() is { } faceUp) return faceUp;
             if (BestSpell(view, legal, mainPhase: true) is { } spell) return SlipSpell(view, legal, spell);
@@ -576,13 +583,17 @@ public sealed partial class BotController : IPlayerController
                 }
                 score = 1 + spent + (rules.Is(CardType.Creature) ? 1 : 0);
                 if (rules.EnchantTarget is not null) score = AuraScore(view, rules, spent);
+                // An Equipment with no creature of ours to carry it waits for one (unless there's nothing else to do).
+                else if (Improved(Improvements.EquipmentNeedsCreature) && rules.Subtypes.Contains("Equipment") && !rules.IsCreature()
+                         && !view.Battlefield.Any(c => c.Controller == _me && (c.Types & CardType.Creature) != 0)) score = 0.6;
             }
             if (score > 0) score += PlanBonus(view, rules, mainPhase);
             if (score > 0.5) scored.Add((cast, score, spent));
             if (score > bestScore) { bestScore = score; best = cast; }
         }
-        if (Uses(PlanParts.Curve) && mainPhase && scored.Count > 1) return BestUseOfMana(view, scored) ?? best;
-        return best;
+        var chosen = Uses(PlanParts.Curve) && mainPhase && scored.Count > 1 ? BestUseOfMana(view, scored) ?? best : best;
+        if (Improved(Improvements.SweeperFirst) && mainPhase && chosen is not null) chosen = SweeperBefore(view, scored, chosen);
+        return chosen;
     }
 
     /// <summary>Net value of an effect hitting every permanent matching the filter: theirs minus ours.</summary>
@@ -819,6 +830,7 @@ public sealed partial class BotController : IPlayerController
             {
                 // A Class's next level: its new section is the point of the card.
                 if (ability.Effects.Any(e => e is DrawCards or CreateTokens or BecomeClassLevel)) return activate;
+                if (Improved(Improvements.MoreActivations) && FreeValue(ability)) return activate;
                 continue;
             }
             if (!TargetIsHarmed(ability, 0)) continue;
@@ -989,6 +1001,13 @@ public sealed partial class BotController : IPlayerController
     public Task<IReadOnlyList<Target>?> ChooseTargetsAsync(GameView view, TargetRequest request)
     {
         if (view.Viewer != _me) return For(view).ChooseTargetsAsync(view, request);
+        // The target the search chose for this spell or ability, when it is still legal.
+        if (_aimed is { } aimed)
+        {
+            _aimed = null;
+            if (aimed.Source == request.Source && request.Specs.Count == 1 && request.Legal.Count > 0 && request.Legal[0].Contains(aimed.Target))
+                return Task.FromResult<IReadOnlyList<Target>?>(new[] { aimed.Target });
+        }
         var ability = FindAbility(view, request);
         _x = _announcedX.TryGetValue(request.Source, out var announced) ? announced : null;
         try { return Task.FromResult(ChooseTargets(view, request, ability)); }
@@ -1007,6 +1026,13 @@ public sealed partial class BotController : IPlayerController
             if (extra && !request.CanAddMore(i)) break;
             var allowed = request.LegalAt(i).Where(t => request.IsAllowed(i, t, chosen)).ToList();
             var real = allowed.Where(t => !t.IsNone).ToList();
+            if (Improved(Improvements.PunishingTargets) && real.Count > 0 && AffordableTargets(view, real, chosen) is var affordable && affordable.Count < real.Count)
+            {
+                // Every target would cost too much life: a spell being cast is called off; extra targets stop here.
+                if (affordable.Count == 0 && extra) break;
+                if (affordable.Count == 0 && request.CanCancel) return null;
+                if (affordable.Count > 0) real = affordable;
+            }
             // A modal spell's target is judged by the effects of the mode it belongs to.
             var (part, at) = ModePart(ability, specIndex(i));
             if (extra)
@@ -1135,7 +1161,7 @@ public sealed partial class BotController : IPlayerController
             .Select(t => (Target: t, Card: view.FindCard(t.Card!.Value)!))
             .ToList();
         // In multiplayer, a creature matters more when its controller is the biggest threat to us.
-        double Weight(CardView c) => (CreatureValue(c) + OnBoardSynergy(view, c)) * (view.Players.Count(p => !p.HasLost) > 2 ? 1 + Threat(view, c.Controller) / 30 : 1);
+        double Weight(CardView c) => (CreatureValue(c) + OnBoardSynergy(view, c) + ThreatBonus(view, c)) * (view.Players.Count(p => !p.HasLost) > 2 ? 1 + Threat(view, c.Controller) / 30 : 1);
         if (OnlyLethalHarm(ability, index))
         {
             // "Gets -2/-2" (with damage or not) only matters to a creature it kills; in a combat it changes, CombatTrick aims it.
@@ -1160,7 +1186,7 @@ public sealed partial class BotController : IPlayerController
             return killable.Card is not null ? killable.Target : null;
         }
         var best = creatures.Count > 1 && Slips() ? SlipPick(creatures)
-            : creatures.OrderByDescending(x => x.Card.Power is null ? PermanentValue(x.Card) + OnBoardSynergy(view, x.Card) : Weight(x.Card)).FirstOrDefault();
+            : creatures.OrderByDescending(x => x.Card.Power is null ? PermanentValue(x.Card) + OnBoardSynergy(view, x.Card) + ThreatBonus(view, x.Card) : Weight(x.Card)).FirstOrDefault();
         if (best.Card is not null) return best.Target;
         var opponent = options.FirstOrDefault(t => t.Player is { } pl && pl != _me);
         return opponent.Player is not null ? opponent : null;
@@ -1256,7 +1282,7 @@ public sealed partial class BotController : IPlayerController
 
         // Otherwise pressure the biggest threat rather than the weakest player: hitting someone who is no danger
         // spends creatures we may need against the strong ones. Creatures that only defend well stay home.
-        var candidates = attackers.Where(a => !IsDefensive(a)).ToList();
+        var candidates = attackers.Where(a => !IsDefensive(a) && !(Improved(Improvements.TapEngines) && TapEngine(view, a))).ToList();
         if (defenders.Count > 1)
         {
             // Keep blockers back against whoever could hit us hardest next turn: creatures that block their attackers
@@ -1301,6 +1327,7 @@ public sealed partial class BotController : IPlayerController
                 break;
             }
         }
+        if (Improved(Improvements.Crackback)) KeepHomeAgainstCrackback(view, declarations);
         // Creatures that attack each combat if able always go (at the biggest threat).
         foreach (var forced in attackers.Where(a => a.AttacksEachCombat && declarations.All(d => d.Attacker != a.Id)))
             declarations.Add(new AttackDeclaration(forced.Id, byThreat[0]));
