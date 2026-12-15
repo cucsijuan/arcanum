@@ -166,6 +166,12 @@ public partial class DeckDesk : Control
     private readonly CheckButton _ownedOnly = new() { Text = "Only mine", FocusMode = FocusModeEnum.None };
     private readonly Label _noteInfo = CareerStyle.Text("", 15, CareerStyle.Ink, wrap: true);
     private bool _suggesting;
+
+    /// <summary>
+    /// The basic land whose printings the collection side shows to choose from (null: the collection). Testing:
+    /// ARCANUM_DECK_BASIC=&lt;basic land name&gt; opens the desk showing that land's printings.
+    /// </summary>
+    private string? _basicChoice = OS.GetEnvironment("ARCANUM_DECK_BASIC") is { Length: > 0 } testBasic ? testBasic : null;
     private CommanderInsights? _insights;
     private string? _insightsKey;
     private string _insightsSlug = "";
@@ -662,6 +668,11 @@ public partial class DeckDesk : Control
         if (_suggesting)
         {
             ShowSuggestionPage(page);
+            return;
+        }
+        if (_basicChoice is { } basic)
+        {
+            ShowBasicPrintings(basic, page);
             return;
         }
         if (_pick?.Browse == true)
@@ -1164,6 +1175,52 @@ public partial class DeckDesk : Control
 
     // ---------------------------------------------------------------- the deck
 
+    /// <summary>The printing the deck plays of a basic land (its last copy's; null: the usual one).</summary>
+    private DeckEntry? BasicPrinting(string name) =>
+        _deck.Main.LastOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(e.Set));
+
+    /// <summary>
+    /// The printings of a basic land the deck can play, on the collection side: the usual one and each one the collection has
+    /// (a basic land is unlocked by owning a copy; the deck then plays any number of it).
+    /// </summary>
+    private void ShowBasicPrintings(string name, int page)
+    {
+        var owned = Career.State.Cards.Select(c => c.Card).Where(k => k.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+            .Distinct().OrderBy(k => k.Set).ThenBy(k => k.Number.Length).ThenBy(k => k.Number).ThenBy(k => k.Foil).ToList();
+        var options = new List<DeckEntry?> { null };
+        options.AddRange(owned.Select(k => (DeckEntry?)k.ToEntry()));
+        int pageSize = GridColumns * Rows;
+        int pages = TurnTo(page, options.Count);
+        var current = BasicPrinting(name);
+        foreach (var option in options.Skip(_page * pageSize).Take(pageSize))
+        {
+            var entry = option ?? new DeckEntry(1, name, null, null);
+            bool inUse = option is null ? current is null
+                : current is not null && string.Equals(current.Set, option.Set, StringComparison.OrdinalIgnoreCase) && current.Number == option.Number
+                  && current.Foil == option.Foil && current.Etched == option.Etched;
+            var tile = Tile(Definition(entry), false);
+            Badge(tile, inUse ? "In your deck" : option is null ? "The usual one" : $"{option.Set} {option.Number}{(option.Foil ? " foil" : "")}", inUse);
+            var card = tile.GetChild<CardNode>(0);
+            card.TooltipText = inUse ? $"Your deck plays this {name}" : $"Play this {name} in your deck (every copy)";
+            card.Clicked += _ => UseBasicPrinting(name, option);
+            _grid.AddChild(tile);
+        }
+        _pageInfo.Text = $"Choose the {name} your deck plays · {owned.Count} unlocked · page {_page + 1} of {pages} · click the land again to go back";
+    }
+
+    /// <summary>Every copy of a basic land in the deck becomes this printing (null: the usual one).</summary>
+    private void UseBasicPrinting(string name, DeckEntry? printing)
+    {
+        int count = _deck.Main.Where(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Sum(e => e.Count);
+        _deck.Main.RemoveAll(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (count > 0)
+            DeckList.Adjust(_deck.Main, name, count, printing?.Set, printing?.Number, printing?.Foil ?? false, printing?.Surge ?? false, printing?.Etched ?? false);
+        _basicChoice = null;
+        Dirty();
+        Refresh();
+        ShowPage(0);
+    }
+
     private int InDeck(string name) => _deck.Main.Concat(_deck.Commander).Where(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Sum(e => e.Count);
 
     /// <summary>A legendary creature can lead a Commander deck.</summary>
@@ -1297,12 +1354,33 @@ public partial class DeckDesk : Control
             cell.AddThemeConstantOverride("separation", 2);
             cell.AddChild(CareerStyle.Button("-", () => { Remove(name); }, _compact ? 16 : 18));
             var label = CareerStyle.Text($" {name[0]} {count} ", _compact ? 17 : 20, fg);
-            var chip = new PanelContainer();
-            chip.AddThemeStyleboxOverride("panel", CareerStyle.Box(bg, null, 0, 6, 4));
+            label.MouseFilter = MouseFilterEnum.Ignore;
+            var chip = new PanelContainer { MouseDefaultCursorShape = CursorShape.PointingHand };
+            bool choosing = _basicChoice == name;
+            chip.AddThemeStyleboxOverride("panel", CareerStyle.Box(bg, choosing ? CareerStyle.Gold : null, choosing ? 2 : 0, 6, 4));
             chip.AddChild(label);
-            chip.TooltipText = name;
+            var printing = BasicPrinting(name);
+            // Career decks: the printing played can be any one of that land the collection has (unlocked once, any number of copies).
+            bool canChoose = _pool is null && _pick is null;
+            chip.TooltipText = canChoose
+                ? $"{name}{(printing is { Set: { Length: > 0 } set } ? $" ({set} {printing.Number}{(printing.Foil ? ", foil" : "")})" : "")}\nClick to choose which {name} your deck plays"
+                : name;
+            if (canChoose)
+                chip.GuiInput += input =>
+                {
+                    if (input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+                    _basicChoice = _basicChoice == name ? null : name;
+                    Refresh();
+                    ShowPage(0);
+                };
             cell.AddChild(chip);
-            var add = CareerStyle.Button("+", () => { DeckList.Adjust(_deck.Main, name, 1); Dirty(); Refresh(); }, _compact ? 16 : 18);
+            var add = CareerStyle.Button("+", () =>
+            {
+                var with = BasicPrinting(name);
+                DeckList.Adjust(_deck.Main, name, 1, with?.Set, with?.Number, with?.Foil ?? false, with?.Surge ?? false, with?.Etched ?? false);
+                Dirty();
+                Refresh();
+            }, _compact ? 16 : 18);
             add.Disabled = limit is not null && count >= limit.GetValueOrDefault(name);
             cell.AddChild(add);
             _basics.AddChild(cell);

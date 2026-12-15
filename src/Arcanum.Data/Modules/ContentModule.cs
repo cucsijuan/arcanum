@@ -72,7 +72,7 @@ public sealed record ModuleSources(string UserAgent, CardSource Cards, ImageSour
 public sealed class ContentModule
 {
     /// <summary>Engine API version this build understands; modules declaring a newer one are rejected.</summary>
-    public const int SupportedApiVersion = 39;
+    public const int SupportedApiVersion = 40;
 
     public string Directory { get; }
     public ModuleManifest Manifest { get; }
@@ -345,6 +345,20 @@ public sealed class ContentModule
         }
         catch (Exception e) when (e is IOException or InvalidDataException or JsonException or InvalidOperationException or KeyNotFoundException)
         { errors?.Add($"mart.json.gz: {e.Message}"); return Career.MartCatalog.Empty; }
+    }
+
+    /// <summary>The drop shop's drops and their days in career/drops.json.gz, or an empty catalog when the module has none.</summary>
+    public Career.DropCatalog LoadDrops(List<string>? errors = null)
+    {
+        var file = Path.Combine(Directory, "career", "drops.json.gz");
+        if (!File.Exists(file)) return Career.DropCatalog.Empty;
+        try
+        {
+            using var input = File.OpenRead(file);
+            return Career.DropCatalog.Parse(input);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
+        { errors?.Add($"drops.json.gz: {e.Message}"); return Career.DropCatalog.Empty; }
     }
 
     /// <summary>The career settings in career/career.json, or null when the module has no career.</summary>

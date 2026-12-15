@@ -341,6 +341,7 @@ Costs: loyalty `+1` / `-3`, `addCounters:1:page`, `removeCounters:3:incubation`,
 `loseGame`, `untapUpTo`, `poison`, `endTurn`, `additionalCombat`, `copySpell`, `copyNextInstantOrSorcery`,
 `castFromLibraryTopsFree`, `returnExiledWithThis`, `searchExileWithThis`, `grantFlashback`,
 `castFromGraveyardThisTurn`, `noMaxHandSize`, `returnNextEndStepOneFewer`, `destroyManaValueXDamaged`, `changeTarget`.
+- `loseGame` with `"unlessControls": filter`: only the players who control no permanent matching the filter lose the game.
 Quantities also: `sacrificedToughness`, `lifeLostThisWay`, `destroyedThisWay`, `excessDamage`, `triggeredColors`,
 `opponentsGraveyards`, `greatestOtherPower`, `{ "milled": f }`, `{ "exiled": f }`, `{ "distinctManaValues": f }`,
 `{ "spellsCast": f, "offset": -1 }`, `{ "counters": "soul" }`. Conditions also: `castFromHand`, `youSacrificed`,
@@ -600,6 +601,8 @@ Triggers: `dealtNoncombatDamage`, `becomesBlocked`, `youScry`, `combatDamageToYo
   "effects": [ … ] }` (the revealed card is `"found"`), `revealUntil` with `"count"`, `"tapped"` and `"rest": "graveyard"`,
   `{ "piles": 4, "opponentSeparates": true }`, `{ "guessTop": 2, "right": [ … ], "wrong": [ … ] }`,
   `{ "revealTopPutAny": quantity, "filter": f }`, `lookAtTop` with a quantity.
+- **Name and reveal**: `{ "nameNonlandRevealTop": 4 }`: choose a nonland card name, reveal the top N cards of your library, put those
+  with the chosen name into your hand and the rest into your graveyard.
 - **Damage**: `damage` with `"excessToController": true`, `{ "damageCantBePrevented": true }`; triggers
   `excessNoncombatDamage` (amount: the excess) and `dealsDamageTo` (this creature dealt damage to a `filter` creature).
 - **Combat**: `{ "goad": "target" }`, `{ "removeFromCombat": "self" }`, keywords `Must be blocked`, `Can't be blocked by more
@@ -1605,6 +1608,8 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - Activated ability with `"fromExile": true`: the ability works only while its card is in exile, and its owner activates it.
 - Static scope `"permanents:opponents"`: the static ability applies to permanents your opponents control.
 - Static `"exiledCreatureAbilities": true`: the source has the activated abilities of the creature cards exiled with it.
+- Static `{ "affects": "self", "otherPlaneswalkersLoyaltyAbilities": true }`: the source has all loyalty abilities (as printed) of all
+  other planeswalkers on the battlefield. Activating one of them uses this permanent's loyalty.
 - Static `grantsManaOnlyFor`: restricts the mana the static grants to the given use.
 - Activated ability with `"onlyOpponents": true`: only the controller's opponents may activate it. The controller can't.
 - Activated ability with `"anyPlayer": true`: any player may activate it ("Any player may activate this ability").
@@ -2969,6 +2974,8 @@ Keys that are not listed in the earlier sections of this file.
 - `"mayPay"` with `"energyFrom": quantity`: the payment is that many energy counters.
 - `"mayPayX"` with `"energy": true`: X is paid in energy counters, not mana.
 - `{ "abilityCost": { "sources": filter, "amount": N, "exhaustOnly": true } }`: the reduction applies only to exhaust abilities.
+- `{ "abilityCost": { "sources": filter, "amount": N, "while": "yourTurn" } }`: the reduction applies only while the condition holds
+  (here, during your turn). The condition is any card condition, such as `"yourTurn"`.
 - `{ "abilityCost": { "amount": N, "firstOfArtifactEachTurn": true } }`: the first activated ability of an artifact that you activate each
   turn costs that much less. Mana abilities count as activations for this too.
 - `"revealChosenPlayer": true` (on an activated ability, next to its `"cost"`): the ability can be activated only while its source has a
@@ -3270,6 +3277,12 @@ Keys used by the super-hero set and its commander decks that the earlier section
 - `"playersCantSearchLibraries": true` (root): players can't search libraries. A player who can't search finds nothing and looks at
   nothing, and the game announces "<player> can't search libraries". A mandatory "then shuffle" still happens. An optional search
   (`"optional": true`, or a "may" whose first effect is a search) isn't offered, so there is no shuffle.
+- `"opponentsCantMakeThemSearch": true` (root): spells and abilities your opponents control can't cause their controller to search
+  their library. The controller of the spell or ability being carried out is the one who causes it. A player searching their own
+  library because of their own spell finds nothing, and the game announces that they can't search.
+- `"opponentsCantMakeYouDiscardOrSacrifice": true` (root): spells and abilities your opponents control can't cause you to discard
+  cards or sacrifice permanents. Costs you pay for your own spells and abilities are not affected. Mana abilities count as their
+  activator's.
 - `"searchBanIgnoreCost": "{2}"` (root, with `"playersCantSearchLibraries"`): any player may pay this cost for that player to ignore
   the ban until end of turn. Each such permanent offers the choice to any player with priority who can pay it. The computer player
   doesn't pay it.
@@ -3601,6 +3614,8 @@ Keys that the earlier sections don't list, from a set of reprints with retro fra
 - `"rules": ["YouOneSpellPerTurn"]`: you can cast only one spell each turn.
 - `"preventDamageToYou": { "sources": filter, "amount": N }` (root): damage to you from matching sources is prevented, up to N. With
   `"amount": "all"`, all of that damage is prevented.
+- `"preventsNoncombatDamageToYouAndOtherPermanents": true` (root): all noncombat damage that would be dealt to you and to other
+  permanents you control is prevented.
 
 ## Mana, draw, casting, damage and attack vocabulary
 
@@ -3822,6 +3837,8 @@ Keys that the earlier sections don't list. The engine side of each is in [engine
   enter attached to that creature.
 - `{ "becomeCopy": subject, "keepPrintedAbilities": true }`: the copy also has every ability printed on the object that becomes the copy.
 - `{ "exileHand": subject }`: exile every card in the player's hand at once (they are "exiled this way").
+- `{ "exileHandCardOrPermanent": "opponents" }`: each of those players chooses a card from their hand or a permanent they control
+  (in turn order), then the chosen cards are exiled at once.
 - `{ "turnExiledFaceUp": subject }`: the cards exiled face down are turned face up. They are revealed and found for what follows.
 - `{ "revealAnyNumberFromHand": filter }`: reveal any number of matching cards in your hand. The revealed cards are found.
 - `{ "revealHandOrTopPut": filter }`: reveal a card from your hand or the top card of your library. If it matches, put it onto the battlefield.

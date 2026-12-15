@@ -50,6 +50,8 @@ await ReadPublished();
 var soldSets = content.Sets.Where(s => sets.TryGetValue(s, out var d) && d.Booster is not null)
     .Select(s => new { code = s.ToLowerInvariant(), name = sets[s].Name }).ToList();
 var kinds = content.BoosterPrices.Keys.ToList();
+var drops = module.LoadDrops();
+string DropName(string id) => drops.Find(id) is { } d ? string.Join(", ", d.Products.Select(p => p.Name)) : id;
 
 DateOnly Today() => DateOnly.FromDateTime(DateTime.UtcNow);
 
@@ -57,6 +59,8 @@ DateOnly Today() => DateOnly.FromDateTime(DateTime.UtcNow);
 List<string> Check(CareerSeason season)
 {
     var problems = season.Problems(content, sets, decks, formatIds).ToList();
+    foreach (var c in season.Changes.Where(c => !string.IsNullOrEmpty(c.Drop) && drops.Find(c.Drop!) is null))
+        problems.Add($"The change from {c.From:yyyy-MM-dd} puts drop '{c.Drop}' on sale: the module has no such drop.");
     if (published?.ChangedPast(season, Today()) is { } past) problems.Add(past);
     return problems;
 }
@@ -89,6 +93,8 @@ app.MapGet("/api/content", () => Results.Json(new
     tiers = content.Tiers.Select(t => t.Name),
     decks = decks.OrderBy(d => d),
     formats = formats.Select(f => new { id = f.Id, name = f.Name }),
+    drops = drops.Drops.Select(d => new { id = d.Id, name = DropName(d.Id) }),
+    dropsSince = content.Drops.Since,
     publishedNote,
 }, web));
 
@@ -143,6 +149,9 @@ app.MapPost("/api/calendar", (JsonObject body) =>
         var cancelled = content.Events.Where(e => CareerRules.Happens(e, day) && season.Events(content, day).All(x => x.Id != e.Id))
             .Select(e => new { e.Id, e.Name, change = CancelledBy(e.Id) });
         var featured = season.FeaturedSet(content, day);
+        // The drop shop's drop that day: the season's choice, else the schedule's ("" or none: no drop).
+        string? chosenDrop = season.DropOn(day);
+        string? drop = content.Drops.Since is { } since && day >= since ? chosenDrop ?? drops.Schedule.GetValueOrDefault(day) : null;
         return new
         {
             date = day,
@@ -154,6 +163,9 @@ app.MapPost("/api/calendar", (JsonObject body) =>
             featuredChanged = featured != season.RotationSet(content, day),
             prices = new[] { (string?)null }.Concat(kinds).ToDictionary(k => k ?? "play", k => season.BoosterPrice(content, k, day)),
             news = season.On(day).Select(c => c.News).OfType<string>(),
+            drop = string.IsNullOrEmpty(drop) ? null : drop,
+            dropName = string.IsNullOrEmpty(drop) ? null : DropName(drop),
+            dropChanged = chosenDrop is not null,
             changes = inForce.Select(x => x.i),
         };
     });

@@ -176,6 +176,9 @@ public sealed record CareerSeason
         return price;
     }
 
+    /// <summary>The drop a change puts on a day (its first day), the last such change winning; null: the schedule's.</summary>
+    public string? DropOn(DateOnly day) => Changes.LastOrDefault(c => c.From == day && c.Drop is not null)?.Drop;
+
     /// <summary>The changes in force on a day.</summary>
     public IEnumerable<SeasonChange> On(DateOnly day) => Changes.Where(c => c.From <= day && (c.Until is not { } until || day <= until));
 
@@ -222,6 +225,9 @@ public sealed record SeasonChange(DateOnly From, DateOnly? Until = null)
 
     /// <summary>A line for the store's news while it applies.</summary>
     public string? News { get; init; }
+
+    /// <summary>The drop shop's drop on the change's first day (a drop's id) instead of the schedule's; "" for no drop that day.</summary>
+    public string? Drop { get; init; }
 }
 
 /// <summary>A weekly rotation of featured sets.</summary>

@@ -393,6 +393,9 @@ public sealed record CardScript(
     public CounterKind? PreventDamageToYouAddCounter { get; init; }
     public bool ControlsOpponentsSearches { get; init; }
     public bool PlayersCantSearchLibraries { get; init; }
+    public bool OpponentsCantMakeThemSearch { get; init; }
+    public bool PreventsNoncombatDamageToYouAndOtherPermanents { get; init; }
+    public bool OpponentsCantMakeYouDiscardOrSacrifice { get; init; }
     public ManaCost? SearchBanIgnoreCost { get; init; }
     public bool CastWhileSearchingLibrary { get; init; }
     public bool DoublesDamageOfYourCreaturesWithCounters { get; init; }
@@ -889,6 +892,9 @@ public sealed record CardScript(
         PreventDamageToYouAddCounter = PreventDamageToYouAddCounter ?? d.PreventDamageToYouAddCounter,
         ControlsOpponentsSearches = ControlsOpponentsSearches || d.ControlsOpponentsSearches,
         PlayersCantSearchLibraries = PlayersCantSearchLibraries || d.PlayersCantSearchLibraries,
+        OpponentsCantMakeThemSearch = OpponentsCantMakeThemSearch || d.OpponentsCantMakeThemSearch,
+        PreventsNoncombatDamageToYouAndOtherPermanents = PreventsNoncombatDamageToYouAndOtherPermanents || d.PreventsNoncombatDamageToYouAndOtherPermanents,
+        OpponentsCantMakeYouDiscardOrSacrifice = OpponentsCantMakeYouDiscardOrSacrifice || d.OpponentsCantMakeYouDiscardOrSacrifice,
         SearchBanIgnoreCost = SearchBanIgnoreCost ?? d.SearchBanIgnoreCost,
         CastWhileSearchingLibrary = CastWhileSearchingLibrary || d.CastWhileSearchingLibrary,
         DoublesDamageOfYourCreaturesWithCounters = DoublesDamageOfYourCreaturesWithCounters || d.DoublesDamageOfYourCreaturesWithCounters,
@@ -1053,6 +1059,7 @@ public static partial class CardScriptParser
                         PowerUpOnly = Bool(ac, "powerUpOnly"),
                         FirstOfArtifactEachTurn = Bool(ac, "firstOfArtifactEachTurn"),
                         AllPlayers = Bool(ac, "everyone"),
+                        While = ac.TryGetProperty("while", out var acw) ? ParseCondition(acw) : null,
                     });
                 }
                 else if (a.TryGetProperty("spellsHaveImprovise", out var shi))
@@ -1671,6 +1678,9 @@ public static partial class CardScriptParser
             DoublesDamageToChosenPlayer = Bool(root, "doublesDamageToChosenPlayer"),
             ControlsOpponentsSearches = Bool(root, "controlsOpponentsSearches"),
             PlayersCantSearchLibraries = Bool(root, "playersCantSearchLibraries"),
+            OpponentsCantMakeThemSearch = Bool(root, "opponentsCantMakeThemSearch"),
+            PreventsNoncombatDamageToYouAndOtherPermanents = Bool(root, "preventsNoncombatDamageToYouAndOtherPermanents"),
+            OpponentsCantMakeYouDiscardOrSacrifice = Bool(root, "opponentsCantMakeYouDiscardOrSacrifice"),
             SearchBanIgnoreCost = root.TryGetProperty("searchBanIgnoreCost", out var sbic) ? ManaCost.Parse(sbic.GetString()!) : null,
             CastWhileSearchingLibrary = Bool(root, "castWhileSearchingLibrary"),
             PreventDamageToYouAddCounter = root.TryGetProperty("preventDamageToYouAddCounter", out var pdyac) ? ParseCounterKind(pdyac.GetString()) : null,
@@ -2064,6 +2074,7 @@ public static partial class CardScriptParser
                 ? sgr.EnumerateArray().Aggregate(Replacements.None, (acc, x) => acc | Enum.Parse<Replacements>(x.GetString()!)) : Replacements.None,
             RemoveTypes = s.TryGetProperty("removeTypes", out var rmt) ? ParseTypes(rmt) : 0,
             GrantsYourCreaturesAbilities = s.TryGetProperty("yourCreaturesAbilities", out var yca) ? ParseFilter(yca, ControllerFilter.Any) : null,
+            GrantsOtherPlaneswalkersLoyaltyAbilities = Bool(s, "otherPlaneswalkersLoyaltyAbilities"),
             GrantsGraveyardAbilities = s.TryGetProperty("graveyardAbilities", out var ga) ? ParseFilter(ga, ControllerFilter.Any) : null,
             GrantsExiledCreatureAbilities = Bool(s, "exiledCreatureAbilities"),
             GrantsChosenLinkedCardAbilities = Bool(s, "chosenExiledCardAbilities"),
@@ -3763,7 +3774,10 @@ public static partial class CardScriptParser
                 OwnerMayPlay = Flag("ownerMayPlay"), YouMayPlayAnyMana = Flag("youMayPlayAnyMana"), YouMayCastColorlessAsAnyColor = Flag("youMayCastColorlessAsAnyColor"), AlsoSameName = Flag("alsoSameName"),
                 CastThisTurnAnyManaExileInstead = Flag("mayCastThisTurnAnyMana"), YouMayPlayWhileYouControlSource = Flag("youMayPlayWhileYouControlThis"),
                 MaxManaValue = e.TryGetProperty("maxManaValue", out var exmv) ? ParseQuantity(exmv) : null };
-        if (Flag("loseGame")) return new LoseGame { Who = e.TryGetProperty("who", out var lgw) ? ParseSubject(lgw) : null };
+        if (Flag("loseGame")) return new LoseGame { Who = e.TryGetProperty("who", out var lgw) ? ParseSubject(lgw) : null,
+            UnlessControls = e.TryGetProperty("unlessControls", out var lguc) ? ParseFilter(lguc, ControllerFilter.Any) : null };
+        if (e.TryGetProperty("exileHandCardOrPermanent", out var ehcp)) return new ExileHandCardOrPermanent(ParseSubject(ehcp));
+        if (e.TryGetProperty("nameNonlandRevealTop", out _)) return new NameNonlandRevealTop(Int("nameNonlandRevealTop"));
         if (Value("removeFromCombat") is { } rfc) return new RemoveFromCombat(rfc);
         if (e.TryGetProperty("guessTop", out _)) return new GuessTopCard(Int("guessTop"), EffectList(e.GetProperty("right")), EffectList(e.GetProperty("wrong")));
         if (e.TryGetProperty("sacrificeAnyNumber", out var sany)) return new SacrificeAnyNumber(ParseFilter(sany, ControllerFilter.You));

@@ -25,10 +25,12 @@ public sealed partial class Game
         _triggeredFound = (item as AbilityOnStack)?.Trigger?.Found;
         _announcedX = item.X;
         var savedSource = _resolvingSource;
+        var savedController = _resolvingController;
         _resolvingSource = item is AbilityOnStack { SourceVersion: { } resolvingVersion }
             ? (source.Id, resolvingVersion, LeftBattlefieldVersion(ability, source, resolvingVersion)) : null;
+        _resolvingController = item.Controller;
         try { return await ApplyResolutionCoreAsync(item, ability, source); }
-        finally { _resolvingSource = savedSource; }
+        finally { _resolvingSource = savedSource; _resolvingController = savedController; }
     }
 
     private async Task<bool> ApplyResolutionCoreAsync(StackItem item, AbilityDefinition ability, Card source)
@@ -75,6 +77,13 @@ public sealed partial class Game
     /// <c>LeftVersion</c>: the object that left the battlefield as the ability triggered or was activated (<see cref="LeftBattlefieldVersion"/>).
     /// </summary>
     private (CardId Card, int Version, int? LeftVersion)? _resolvingSource;
+
+    /// <summary>
+    /// The controller of the spell or ability being carried out (a resolving one, or a mana ability being activated): who "causes"
+    /// what its instructions make a player do (searches, discards, sacrifices). Null outside them (turn-based actions, state-based
+    /// actions, costs paid while casting or activating).
+    /// </summary>
+    private PlayerId? _resolvingController;
 
     /// <summary>"If this is untapped": as the resolving ability's source last existed on the battlefield if it left (rules 603.4, 608.2h).</summary>
     /// <summary>Saddled (rule 702.171b): it became saddled this turn as the object it is, and the cleanup step hasn't ended it.</summary>

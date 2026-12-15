@@ -79,6 +79,7 @@ public partial class CareerScreen
             for (int k = played - 1; k >= 0; k--)
                 if (received.TryGetValue(k, out var seen) && World.Content.Opponents.FirstOrDefault(o => o.Id == seen.Opponent) is { } opponent)
                     list.Add(ChallengeMail(day, k, opponent, seen.Deck, current: false));
+            list.AddRange(DropMails());
             var started = CareerRules.DayOf(State.StartedUtc);
             var featured = ("featured", World.SetName(World.FeaturedSet(started)));
             list.Add(new Mail("gift", owner, Fill(mail.GiftSubject, featured), started, page =>

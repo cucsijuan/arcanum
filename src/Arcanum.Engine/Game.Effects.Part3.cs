@@ -19,8 +19,46 @@ public sealed partial class Game
         {
             case LoseGame lg:
                 foreach (var loser in (lg.Who is { } who ? PlayersFor(who, ctx) : new[] { ctx.Controller }).ToList())
-                    if (!CantLose(loser)) Lose(loser, $"{ctx.Source.Name}");
+                    if (!CantLose(loser) && (lg.UnlessControls is not { } spared
+                            || !State.PermanentsControlledBy(loser).Any(c => Matches(spared, c, loser, ctx.Source, ctx.Controller))))
+                        Lose(loser, $"{ctx.Source.Name}");
                 break;
+            case NameNonlandRevealTop nrt:
+            {
+                if (await ChooseCardNameAsync(ctx.Controller, ctx.Source.Id, $"{ctx.Source.Name}: choose a nonland card name", nonland: true) is not { } named) break;
+                Emit(new ChoiceMade(ctx.Source.Id, named));
+                var revealed = State.GetPlayer(ctx.Controller).Library.Take(nrt.Count).ToList();
+                if (revealed.Count == 0) break;
+                RevealToAll(revealed);
+                Emit(new CardsRevealed(ctx.Controller, revealed));
+                var withName = revealed.Where(c => string.Equals(State.GetCard(c).PrintedDefinition.Name, named, StringComparison.OrdinalIgnoreCase)).ToList();
+                BeginSimultaneous();
+                foreach (var id in withName) await MoveCardAsync(id, Zone.Hand);
+                foreach (var id in revealed.Except(withName)) await MoveCardAsync(id, Zone.Graveyard);
+                EndSimultaneous();
+                break;
+            }
+            case ExileHandCardOrPermanent ehp:
+            {
+                // Each player chooses in turn order (rule 101.4), then the chosen cards are exiled at once.
+                var picked = new List<CardId>();
+                foreach (var who in PlayersFor(ehp.Who, ctx).ToList())
+                {
+                    var player = State.GetPlayer(who);
+                    var options = player.Hand.Select(id => ViewBuilder.Card(State, id, who))
+                        .Concat(State.PermanentsControlledBy(who).Select(c => ViewBuilder.Card(State, c.Id, who))).ToList();
+                    if (options.Count == 0) continue;
+                    var chosen = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
+                        $"{ctx.Source.Name}: exile a card from your hand or a permanent you control", ctx.Source.Id, options, 1, 1, CardChoicePurpose.Sacrifice));
+                    Require(chosen.Count == 1 && options.Any(o => o.Id == chosen[0]), "Choose a card from your hand or a permanent you control.");
+                    picked.Add(chosen[0]);
+                }
+                BeginSimultaneous();
+                foreach (var id in picked)
+                    if (State.GetCard(id).Zone is Zone.Hand or Zone.Battlefield) await MoveCardAsync(id, Zone.Exile);
+                EndSimultaneous();
+                break;
+            }
             case RemoveFromCombat rc:
                 foreach (var card in (rc.What.Kind == SubjectKind.Self ? (IsSourceObject(ctx) ? new[] { ctx.Source } : Array.Empty<Card>()) : CardsFor(rc.What, ctx)).ToList())
                     State.Combat?.Remove(card.Id);

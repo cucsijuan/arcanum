@@ -1943,7 +1943,22 @@ public sealed record LoseGame : Effect
 {
     /// <summary>Who loses: the controller by default ("that player loses the game").</summary>
     public Subject? Who { get; init; }
+
+    /// <summary>"Each opponent who doesn't control a [filter] loses the game": only those who control none.</summary>
+    public ObjectFilter? UnlessControls { get; init; }
 }
+
+/// <summary>
+/// "Each opponent exiles a card from their hand or a permanent they control": each player chooses one (in turn order), then they're
+/// exiled at once.
+/// </summary>
+public sealed record ExileHandCardOrPermanent(Subject Who) : Effect;
+
+/// <summary>
+/// "Choose a nonland card name, then reveal the top N cards of your library. Put all cards with the chosen name from among them into
+/// your hand and the rest into your graveyard."
+/// </summary>
+public sealed record NameNonlandRevealTop(int Count) : Effect;
 
 /// <summary>"At the beginning of [that player]'s next end step, …" (a delayed triggered ability, rule 603.7).</summary>
 public sealed record AtPlayersNextEndStep(Subject Whose, TriggeredAbility Ability) : Effect

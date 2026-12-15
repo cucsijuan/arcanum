@@ -37,8 +37,17 @@ public sealed partial class CareerService
     private CareerSave? _save;
     private string _contentId = "";
     private ContentModule? _module;
+
+    /// <summary>The content module's folder (its own pictures: the drop shop's logo and pack), or null before one is loaded.</summary>
+    public string? ModuleDirectory => _module?.Directory;
     private CardDatabase? _cards;
     private TimeSpan _clockOffset;
+
+    /// <summary>Testing: ARCANUM_CLOCK=&lt;UTC time, e.g. 2026-12-16T18:05&gt; runs the career's clock from that time (offline careers only).</summary>
+    private static readonly TimeSpan TestClockShift =
+        OS.GetEnvironment("ARCANUM_CLOCK") is { Length: > 0 } clock && OS.GetEnvironment("ARCANUM_CAREER_OFFLINE") == "1"
+        && DateTime.TryParse(clock, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var at)
+            ? at - DateTime.UtcNow : TimeSpan.Zero;
 
     public CareerWorld? World { get; private set; }
 
@@ -132,7 +141,7 @@ public sealed partial class CareerService
     {
         var module = _module!;
         var deckNames = module.DeckNames().ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return new CareerWorld(content, _cards!, module.LoadSets(), name => deckNames.Contains(name) ? module.ReadDeck(name) : null, module.LoadFormats(), season) { Mart = module.LoadMart() };
+        return new CareerWorld(content, _cards!, module.LoadSets(), name => deckNames.Contains(name) ? module.ReadDeck(name) : null, module.LoadFormats(), season) { Mart = module.LoadMart(), Drops = module.LoadDrops() };
     }
 
     // ---------------------------------------------------------------- the season and the clock
@@ -207,7 +216,7 @@ public sealed partial class CareerService
     {
         get
         {
-            var now = DateTime.UtcNow + _clockOffset;
+            var now = DateTime.UtcNow + _clockOffset + TestClockShift;
             return _save is { } save && save.State.LastUtc > now ? save.State.LastUtc : now;
         }
     }

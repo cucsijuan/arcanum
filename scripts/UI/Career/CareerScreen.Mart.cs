@@ -14,7 +14,7 @@ namespace Arcanum.UI.Career;
 /// </summary>
 public partial class CareerScreen
 {
-    private enum Site { Mail, Store, Mart }
+    private enum Site { Mail, Store, Mart, Drops }
 
     private static readonly Color MartBlue = new("1457b8");
     private static readonly Color MartNavy = new("0b2a5b");
@@ -39,9 +39,10 @@ public partial class CareerScreen
         string store = World.Content.StoreName.Split(" & ")[0];
         int unread = UnreadMail();
         var mail = World.Content.Mail.Service + (unread > 0 ? $" ({unread})" : "");
-        foreach (var (site, text) in new[] { (Site.Mail, mail), (Site.Store, store), (Site.Mart, World.Content.Mart.Name) })
+        foreach (var (site, text) in new[] { (Site.Mail, mail), (Site.Store, store), (Site.Mart, World.Content.Mart.Name), (Site.Drops, World.Content.Drops.Name) })
         {
             if (site == Site.Mart && (!Career.HasCareer || !CareerMart.Open(World, CareerRules.DayOf(Career.Now)))) continue;
+            if (site == Site.Drops && !DropsOpen) continue;
             bool current = site == _site;
             var tab = new Button { Text = text, FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand, ClipText = true };
             tab.CustomMinimumSize = new Vector2(230, 0);
@@ -55,7 +56,7 @@ public partial class CareerScreen
             foreach (var name in new[] { "normal", "hover", "pressed", "focus" }) tab.AddThemeStyleboxOverride(name, face);
             foreach (var name in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color" })
                 tab.AddThemeColorOverride(name, current ? CareerStyle.Ink : CareerStyle.InkDim);
-            tab.Icon = Icon(site switch { Site.Mart => MartLogoSvg, Site.Mail => MailIconSvg, _ => StoreIconSvg }, 30);
+            tab.Icon = Icon(site switch { Site.Mart => MartLogoSvg, Site.Mail => MailIconSvg, Site.Drops => DropIconSvg, _ => StoreIconSvg }, 30);
             tab.Pressed += () =>
             {
                 if (site == Site.Mail && _site == Site.Mail) _mailOpen = null; // the mailbox's tab goes back to the inbox

@@ -110,6 +110,44 @@ day starts (real day, UTC reset)
 - **Opportunity offers** (the "random dilemmas"): rare one-off offers when entering the store (a card below price, a
   stake match, a sealed booster box at a discount). One choice, then gone.
 
+### Drop shop
+
+The drop shop is the computer's third website, a browser tab beside the mail, the store and the market (the tab shows once the
+shop is open). It sells *drops*: groups of limited
+products (a few special printings in a box, sometimes with a bonus card) at their original prices. Its name, text, pictures and
+timings are the module's `drops` section (`career/career.json`); the drops and their days are the module's `career/drops.json.gz`.
+The shop opens on the module's `since` day. Earlier careers see none of it.
+
+- **Drop days:** the schedule's days (the module's catalog plans them as the 1st and 16th of each month). A season change's
+  *Drop* field puts another drop on its first day; an empty value means no drop that day. A drop that is not in the module is a
+  problem in the season editor.
+- **Openings:** a drop day opens at each of the module's `openings` (UTC times, earliest first). The sale of a drop runs from its
+  first opening.
+- **Most wanted products** (*hot*): sold only in the first `hotMinutes` after each opening. Between openings they are restocking
+  and come back at the next opening. After the last opening they are sold out.
+- **Other products:** on sale from the first opening for `regularHours`, then sold out.
+- **Drop special:** each drop day sells one more product, the *drop special*, taken from the products of another drop (a
+  different one each day; the module's catalog draws it). It is never a most wanted product: it is on sale for the whole
+  day, and the page shows it last, tagged *DROP SPECIAL*. It opens with its own cards and bonus card. A day's special is
+  not one of its own drop's products, and a day already played keeps its special. The page centers the product grid and a
+  product's cards.
+- **Stock:** the page shows how much of a product is left. A hot product runs down over its window, the others over their hours.
+- **Limit:** a player can order `limit` copies of a product in each drop.
+- **Queue:** the page holds the player for `queueSeconds` (5 in the module) before the products show. Nothing in the rules checks it.
+- **Orders:** buying takes the price from cash. The order arrives in the mailbox the next UTC day, as a mail with *Open your pack*.
+  Opening it works like a booster: the product's fixed cards, then one bonus card drawn by weight. The bonus card comes from the
+  career seed, the stream `drop` and the order's id, so a replayed journal gives the same card. The page lists the orders on
+  their way and the arrived ones not yet opened. An order for the drop special keeps its id, `special:<drop>/<product>`.
+- **Products:** a product is sold only when every card it holds (its bonus cards too) is fully supported and printed in the card
+  data. The module's catalog builds the list; see the module's `docs/set-workflow.md`, *Drop shop catalog*.
+- **Names:** a product's name drops the series' own name in front, repeatedly, so the shop shows its title. A collaboration
+  name loses its brand in front and reads "<shop name>: <title>"; a collaboration with no title of its own keeps the brand.
+  Other names keep any brand they contain. The finish suffix (*Foil*, *Rainbow Foil*, *Etched* and the like) stays on the name.
+- **Journal:** `buyDrop` (the drop's day and the product) and `openDrop` (the order's id).
+- **Testing:** `ARCANUM_CAREER_PAGE=drops` opens the shop's page; `drops:queue` shows the queue, `drops:in` lets the player in,
+  `drops:product` opens the first product's page, and `drops:open` orders the first product it can and opens an arrived order.
+  `ARCANUM_CLOCK=<UTC time>` runs an offline career's clock from that time (with `ARCANUM_CAREER_OFFLINE=1`), for the openings.
+
 ### Reputation and tiers
 
 Reputation from playing (dailies, events, challenges) unlocks tiers; tiers unlock events and stronger opponents.
@@ -387,6 +425,13 @@ shows them and the pointer's position; Ctrl+click copies a point).
   career's own rules). The owned cards are grouped by canonical
   name (a two-faced card saved under either name counts once). Playmats will be changeable: a picture
   in `mats/` is drawn over the mat's area (`mats/default.jpg` for now).
+- **Basic lands:** clicking a basic land's chip in the basic-lands bar turns the collection side to that land's printings:
+  the usual one (*The usual one*) and each printing of that land the collection has. Owning one copy unlocks the land; the
+  deck then plays any number of it. Picking a printing makes every copy of that land in the deck that printing, and the
+  chip's *+* adds copies of the deck's printing. Clicking the chip again goes back to the collection. Only a career deck
+  offers this (not an event's pool or a card pick). Basic lands stay free by name in the career's deck rules. Testing:
+  `ARCANUM_DECK_BASIC=<basic land name>` with `ARCANUM_OPEN=career` and `ARCANUM_CAREER_PAGE=decks` opens the desk on that
+  land's printings.
 - **Commander suggestions:** on a Commander deck with its commander chosen, and a module with the commander statistics,
   a *Suggestions* button sits in the top row. It swaps the filters for a group, sort, variant (all decks, budget,
   expensive, a theme), *Only mine* and *Use average deck*. The mat shows every suggested card (basic lands left out),

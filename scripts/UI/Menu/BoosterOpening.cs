@@ -44,6 +44,9 @@ public partial class BoosterOpening : Control
     private readonly (double Top, double Bottom) _seals;
     private readonly bool _automatic;
 
+    /// <summary>The pack's picture when it isn't downloaded (a module's own pack art); it wins over the image's address.</summary>
+    public Image? Picture { get; init; }
+
     /// <summary>Testing (ARCANUM_OPEN=booster): the pack waits for a swipe however long it takes.</summary>
     public bool WaitsForSwipe { get; init; }
     private readonly string _label;
@@ -151,8 +154,8 @@ public partial class BoosterOpening : Control
         ((MeshInstance3D)model.FindChild("Body", true, false)!).MaterialOverride = _material;
         _strip = (MeshInstance3D)model.FindChild("Strip", true, false)!;
         ((MeshInstance3D)_strip).MaterialOverride = _stripMaterial;
-        SetPicture(null);
-        if (_imageUrl is not null) CardImageCache.Request(CardImageCache.UrlKey(_imageUrl), texture => { if (IsInstanceValid(this)) SetPicture(texture.GetImage()); });
+        SetPicture(Picture);
+        if (Picture is null && _imageUrl is not null) CardImageCache.Request(CardImageCache.UrlKey(_imageUrl), texture => { if (IsInstanceValid(this)) SetPicture(texture.GetImage()); });
 
         // A plain pack carries the name of what it holds.
         _name.Text = _label;

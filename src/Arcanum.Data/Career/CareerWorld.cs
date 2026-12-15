@@ -23,6 +23,9 @@ public sealed class CareerWorld
     /// <summary>The printings the online market can list, with their real-world prices (the module's; empty: the market is closed).</summary>
     public MartCatalog Mart { get; init; } = MartCatalog.Empty;
 
+    /// <summary>The drops the drop shop sells and their days (the module's; empty: the shop is closed).</summary>
+    public DropCatalog Drops { get; init; } = DropCatalog.Empty;
+
     /// <summary>The season's changes to the calendar and prices (see <see cref="CareerSeason"/>).</summary>
     public CareerSeason Season { get; }
     public CardDatabase Cards { get; }

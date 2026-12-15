@@ -381,6 +381,9 @@ public sealed record ActivatedAbility : AbilityDefinition
 /// <summary>"Activated abilities of Foods you control cost {1} less to activate" / "Equip abilities you activate cost {1} less" (generic mana only).</summary>
 public sealed record AbilityCostReduction(ObjectFilter Sources, int Amount, bool EquipOnly) : AbilityDefinition
 {
+    /// <summary>Only while this holds ("during your turn, … equip abilities you activate cost {1} less").</summary>
+    public Condition? While { get; init; }
+
     /// <summary>"Activated abilities of creatures cost {1} less": it applies to every player's abilities, not only its controller's.</summary>
     public bool AllPlayers { get; init; }
 

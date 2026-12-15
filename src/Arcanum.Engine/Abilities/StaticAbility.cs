@@ -188,6 +188,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>"Has all activated abilities of [filter] creatures you control that don't have the same name as this creature."</summary>
     public ObjectFilter? GrantsYourCreaturesAbilities { get; init; }
 
+    /// <summary>"Has all loyalty abilities of all other planeswalkers on the battlefield."</summary>
+    public bool GrantsOtherPlaneswalkersLoyaltyAbilities { get; init; }
+
     /// <summary>"Have all activated abilities of all creature cards exiled with this creature."</summary>
     public bool GrantsExiledCreatureAbilities { get; init; }
 

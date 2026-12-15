@@ -488,9 +488,21 @@ public sealed partial class Game
     /// "Players can't search libraries" (and "… unless they paid to ignore it this turn"): a search instruction does nothing for that player,
     /// though a "then shuffle" still happens; "you may search … if you do, shuffle" can't be chosen.
     /// </summary>
-    private bool CantSearch(PlayerId searcher) =>
+    private bool CantSearch(PlayerId searcher, PlayerId? owner = null) =>
         State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.PlayersCantSearchLibraries
-            && !State.SearchBanIgnored.Contains((searcher, c.Id, c.Version, State.TurnNumber)));
+            && !State.SearchBanIgnored.Contains((searcher, c.Id, c.Version, State.TurnNumber)))
+        // "Spells and abilities your opponents control can't cause their controller to search their library."
+        || (_resolvingController == searcher && (owner ?? searcher) == searcher
+            && State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.OpponentsCantMakeThemSearch
+                && State.OpponentsOf(c.Controller).Contains(searcher)));
+
+    /// <summary>
+    /// "Spells and abilities your opponents control can't cause you to discard cards or sacrifice permanents": whether the spell or
+    /// ability being carried out (or <paramref name="causedBy"/>) is an opponent's and <paramref name="who"/> controls such a permanent.
+    /// </summary>
+    private bool ShieldedFromOpponentsDiscardOrSacrifice(PlayerId who, PlayerId? causedBy = null) =>
+        (causedBy ?? _resolvingController) is { } cause && State.OpponentsOf(who).Contains(cause)
+        && State.PermanentsControlledBy(who).Any(c => c.HasTextAbilities && c.Definition.OpponentsCantMakeYouDiscardOrSacrifice);
 
     /// <summary>
     /// The start of a search of <paramref name="owner"/>'s library by <paramref name="searcher"/>: false (nothing looked at) when they can't search.
@@ -498,7 +510,7 @@ public sealed partial class Game
     /// </summary>
     private async Task<bool> BeginSearchAsync(PlayerId searcher, Player owner, CardId source)
     {
-        if (CantSearch(searcher))
+        if (CantSearch(searcher, owner.Id))
         {
             Emit(new ChoiceMade(source, $"{State.GetPlayer(searcher).Name} can't search libraries") { Sentence = true });
             return false;
@@ -712,6 +724,7 @@ public sealed partial class Game
     /// <summary>Whether a player can sacrifice the permanent ("this artifact can't be sacrificed", "you can't sacrifice those creatures this turn").</summary>
     private bool CanBeSacrificedBy(Card card, PlayerId player) =>
         !(card.Definition.CantBeSacrificed && card.HasTextAbilities) && !card.StaticCantBeSacrificed
+        && !(card.Controller == player && ShieldedFromOpponentsDiscardOrSacrifice(player))
         && !State.CantSacrificeThisTurn.Any(r => r.Card == card.Id && r.Version == card.Version && r.Player == player && r.Turn == State.TurnNumber);
 
     private async Task SacrificePermanentAsync(CardId id)
@@ -1070,6 +1083,7 @@ public sealed partial class Game
     /// </summary>
     private async Task DiscardCardAsync(PlayerId who, CardId card, PlayerId? causedBy, bool byEffect = false)
     {
+        if (ShieldedFromOpponentsDiscardOrSacrifice(who, causedBy)) return;
         var discarded = State.GetCard(card);
         bool byOpponent = causedBy is { } cause && State.OpponentsOf(who).Contains(cause);
         // "If an effect causes you to discard a card, … you may put it on top of your library instead of into your graveyard."
@@ -1109,7 +1123,7 @@ public sealed partial class Game
     {
         var hand = State.GetPlayer(who).Hand.ToList();
         count = Math.Min(count, hand.Count);
-        if (count <= 0) return Array.Empty<CardId>();
+        if (count <= 0 || ShieldedFromOpponentsDiscardOrSacrifice(who, causedBy)) return Array.Empty<CardId>();
         Rng.Shuffle(hand);
         var chosen = hand.Take(count).ToList();
         BeginSimultaneous();
@@ -1122,7 +1136,7 @@ public sealed partial class Game
     {
         var player = State.GetPlayer(who);
         count = Math.Min(count, player.Hand.Count);
-        if (count == 0) return Array.Empty<CardId>();
+        if (count == 0 || ShieldedFromOpponentsDiscardOrSacrifice(who, causedBy)) return Array.Empty<CardId>();
         var chosen = await ControllerOf(who).ChooseDiscardAsync(ViewFor(who), count);
         Require(chosen.Count == count && chosen.Distinct().Count() == count && chosen.All(player.Hand.Contains),
             $"Must discard exactly {count} distinct cards from hand.");

@@ -231,6 +231,28 @@ public partial class CareerScreen : Control
                                  && CareerRules.EventsOn(World, CareerRules.DayOf(Career.Now)).FirstOrDefault(e => e.Id == online[7..]) is { Online: not null } onlineEvent:
                 EnterOnlineForTest(onlineEvent);
                 return true;
+            case var drops when drops == "drops" || drops.StartsWith("drops:"):
+                // The drop shop: drops (its page), drops:queue (in the queue), drops:in (let in), drops:product (the first product's page),
+                // drops:open (orders the first product it can, then opens an arrived order).
+                _site = Site.Drops;
+                if (CareerDrops.Current(World, Career.Now) is { } live)
+                {
+                    int opening = OpeningAt(live.Day, Career.Now);
+                    if (drops == "drops:queue") { _dropQueueUntil = Career.Now.AddSeconds(30); _dropQueueFrom = 4321; }
+                    if (drops is "drops:in" or "drops:open") _dropInside = (live.Day, opening);
+                    if (drops == "drops:product") _dropProduct = live.Drop.Products[0].Id;
+                    if (drops == "drops:open" && CareerDrops.Arrived(State, Today).FirstOrDefault() is { } arrived)
+                    {
+                        OpenWeb(WebPage.Forum, instant: true);
+                        OpenDropOrder(arrived.Id);
+                        return true;
+                    }
+                    if (drops == "drops:open")
+                        foreach (var p in live.Drop.Products.Where(p => CareerDrops.Status(World, live.Day, p, Career.Now) == DropStatus.Open))
+                            try { Career.Do(new BuyDrop(Career.Now, live.Day, p.Id)); } catch (CareerRuleException) { }
+                }
+                OpenWeb(WebPage.Forum, instant: true);
+                return true;
             case var mart when mart == "mart" || mart.StartsWith("mart:") || mart.StartsWith("martcard:"):
                 // The market's results for a search (mart:<search>), or the first result's page (martcard:<search>).
                 _site = Site.Mart;
@@ -654,8 +676,11 @@ public partial class CareerScreen : Control
         var url = World.Content.StoreName.ToLowerInvariant().Replace(" & ", "and").Replace(' ', '-').Replace("'", "");
         bool mart = _site == Site.Mart && Career.HasCareer && CareerMart.Open(World, CareerRules.DayOf(Career.Now));
         if (!mart && _site == Site.Mart) _site = Site.Store;
+        if (_site == Site.Drops && !DropsOpen) _site = Site.Store;
+        var dropsName = World.Content.Drops.Name;
         var martName = World.Content.Mart.Name;
         var title = CareerStyle.Text(_site == Site.Mail ? $"{World.Content.Mail.Service}  —  Inbox"
+            : _site == Site.Drops ? $"{dropsName}  —  www.{dropsName.ToLowerInvariant().Replace(' ', '-')}.com"
             : mart ? $"{martName}  —  www.{martName.ToLowerInvariant().Replace(' ', '-')}.com" : $"{World.Content.StoreName}  —  www.{url}.com", 20, Colors.White);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         title.ClipText = true;
@@ -682,6 +707,11 @@ public partial class CareerScreen : Control
         if (mart)
         {
             MartSite();
+            return;
+        }
+        if (_site == Site.Drops)
+        {
+            DropsSite();
             return;
         }
 
@@ -1836,14 +1866,31 @@ public partial class CareerScreen : Control
         }
         Refresh();
         if (_note is not null) DrawNote();
+        int left = State.Sealed.GetValueOrDefault(key);
+        BoosterOpening? opening = null;
+        if (BoosterOpening.Available && Settings.Current.BoosterOpening != "skip" && World.Sets.TryGetValue(set, out var definition))
+        {
+            var spec = definition.BoosterOf(kind);
+            opening = new BoosterOpening(spec?.PackImage ?? definition.PackImage,
+                spec?.PackImage is not null ? spec.PackImageSeals ?? (0.07, 0.06) : definition.PackImageSeals,
+                World.BoosterName(key), automatic: Settings.Current.BoosterOpening == "auto");
+        }
+        ShowOpened(World.BoosterName(key), cards, opening, $"Open another ({left} left)", left > 0 ? () => OpenBooster(key) : null);
+    }
 
+    /// <summary>
+    /// What a pack held, over the screen: its cards turn over once <paramref name="opening"/> (the pack in 3D, null for
+    /// none) tears open; <paramref name="another"/> opens the next one (null: the button is off).
+    /// </summary>
+    private void ShowOpened(string title, IReadOnlyList<PoolCard> cards, BoosterOpening? opening, string anotherText, Action? another)
+    {
         var overlay = new Control { ZIndex = 60, MouseFilter = MouseFilterEnum.Stop, Theme = CareerStyle.Notes };
         overlay.SetAnchorsPreset(LayoutPreset.FullRect);
         overlay.AddChild(new ColorRect { Color = new Color(0, 0, 0, 0.8f), AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore });
         var box = new VBoxContainer { AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 40, OffsetTop = 40, OffsetRight = -40, OffsetBottom = -30 };
         box.AddThemeConstantOverride("separation", 16);
         overlay.AddChild(box);
-        box.AddChild(CareerStyle.Text($"{World.BoosterName(key)}", 34, CareerStyle.Gold));
+        box.AddChild(CareerStyle.Text(title, 34, CareerStyle.Gold));
         var flow = new Control { MouseFilter = MouseFilterEnum.Pass };
         var nodes = new List<CardNode>();
         foreach (var card in cards)
@@ -1863,9 +1910,8 @@ public partial class CareerScreen : Control
         box.AddChild(MenuKit.FittedCards(flow, cards.Count, TileSize, 10));
         var actions = new HBoxContainer();
         actions.AddThemeConstantOverride("separation", 12);
-        int left = State.Sealed.GetValueOrDefault(key);
-        var again = CareerStyle.Button($"Open another ({left} left)", () => { overlay.QueueFree(); _preview.Visible = false; OpenBooster(key); }, 22, primary: true);
-        again.Disabled = left == 0;
+        var again = CareerStyle.Button(anotherText, () => { overlay.QueueFree(); _preview.Visible = false; another?.Invoke(); }, 22, primary: true);
+        again.Disabled = another is null;
         actions.AddChild(again);
         var done = CareerStyle.Button("Done", () => { overlay.QueueFree(); _preview.Visible = false; }, 22);
         PadFocus.BackButton(done);
@@ -1876,13 +1922,9 @@ public partial class CareerScreen : Control
         MoveChild(_preview, GetChildCount() - 1);
 
         // The booster opens in 3D first, then the cards turn over.
-        if (BoosterOpening.Available && Settings.Current.BoosterOpening != "skip" && World.Sets.TryGetValue(set, out var definition))
+        if (opening is not null)
         {
             foreach (var node in nodes) node.Modulate = Colors.Transparent;
-            var spec = definition.BoosterOf(kind);
-            var opening = new BoosterOpening(spec?.PackImage ?? definition.PackImage,
-                spec?.PackImage is not null ? spec.PackImageSeals ?? (0.07, 0.06) : definition.PackImageSeals,
-                World.BoosterName(key), automatic: Settings.Current.BoosterOpening == "auto");
             opening.Opened += _ => Reveal(nodes);
             // The buttons go to the first card once the pack is gone.
             opening.TreeExited += () => Callable.From(() => { if (IsInstanceValid(overlay) && !overlay.IsQueuedForDeletion()) PadFocus.Prefer(nodes.FirstOrDefault()); }).CallDeferred();

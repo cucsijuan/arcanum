@@ -63,6 +63,8 @@
   .chip.pin { background: var(--pin); }
   .chip.cancel { background: transparent; color: var(--cancel); text-decoration: line-through; }
   .chip.news { background: transparent; color: var(--accent); }
+  .chip.drop { background: #1b1b1f; color: #e0c98f; }
+  .chip.drop.changed { outline: 1px solid #e0c98f; }
   .chip.price { background: transparent; color: var(--good); }
   .legend { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; color: var(--dim); font-size: 12px; align-items: center; }
   .legend .chip { display: inline-block; }
@@ -183,6 +185,7 @@ const mondayOf = s => addDays(s, -((parse(s).getUTCDay() + 6) % 7));
 const short = s => parse(s).toLocaleDateString("en", { month: "short", day: "numeric", timeZone: "UTC" });
 const money = cents => "$" + (cents / 100).toFixed(2);
 const setName = code => (C.sets.find(s => s.code === code) || { name: code }).name;
+const dropName = id => ((C.drops || []).find(d => d.id === id) || { name: id }).name;
 const formatName = id => (C.formats.find(f => f.id === id) || { name: id }).name;
 const today = () => C.today;
 // The first Monday a new rotation can start on (after today: today has been played).
@@ -190,7 +193,7 @@ const nextMonday = () => addDays(mondayOf(today()), 7);
 // A UTC time of day ("20:00") in this computer's time.
 const local = t => { const [h, m] = t.split(":").map(Number); return new Date(Date.UTC(2026, 0, 1, h, m)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " here"; };
 const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "event";
-const emptyChange = (from, until) => ({ from, until, events: [], cancel: [], featured: null, boosterPrice: null, boosterPrices: {}, news: null });
+const emptyChange = (from, until) => ({ from, until, events: [], cancel: [], featured: null, boosterPrice: null, boosterPrices: {}, news: null, drop: null });
 
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -287,7 +290,8 @@ async function drawCalendar() {
           (e.starts ? `\nOnline at ${e.starts.map(t => `${t} UTC (${local(t)})`).join(", ")}${e.pvpOnly ? ", PvP only" : ", or offline any time"}` : "") },
         (e.pvpOnly ? "⚔ " : e.starts ? "◷ " : "") + e.name)),
       day.cancelled.map(x => el("span", { class: "chip cancel" }, x.name)),
-      day.news.map(n => el("span", { class: "chip news", title: n }, "✉ " + n)));
+      day.news.map(n => el("span", { class: "chip news", title: n }, "✉ " + n)),
+      day.drop ? el("span", { class: "chip drop" + (day.dropChanged ? " changed" : ""), title: "Drop shop: " + day.dropName + (day.dropChanged ? " (chosen by a change)" : " (the schedule's)") }, "◆ " + day.dropName) : null);
     cell.addEventListener("click", () => { selected = day.date; setView("day"); refresh(); });
     grid.append(cell);
   });
@@ -442,6 +446,7 @@ async function drawDay() {
   panel.append(el("div", { class: "hint" }, "Featured: ", el("button", { class: "link", onclick: () => { focusWeek = mondayOf(day.date); setView("featured"); refresh(); } }, day.featuredName),
     ` · play boosters ${money(day.prices.play)}` + Object.entries(day.prices).filter(([k]) => k !== "play").map(([k, v]) => ` · ${k} ${money(v)}`).join("")));
   for (const n of day.news) panel.append(el("div", { class: "hint" }, "✉ " + n));
+  if (day.drop) panel.append(el("div", { class: "hint" }, `◆ Drop shop: ${day.dropName} (${day.dropChanged ? "chosen by a change" : "the schedule's"})`));
   if (!day.events.length && !day.cancelled.length) panel.append(el("p", { class: "hint" }, "No events on this day."));
   for (const e of day.events) panel.append(drawDayEvent(day, e, past));
   for (const x of day.cancelled) {
@@ -504,6 +509,7 @@ function describeChange(c) {
   if (c.featured) parts.push("features " + setName(c.featured));
   if (c.boosterPrice != null || Object.keys(c.boosterPrices).length) parts.push("prices");
   if (c.news) parts.push("news");
+  if (c.drop != null) parts.push(c.drop === "" ? "no drop" : "drop " + dropName(c.drop));
   const days = c.until ? (c.until === c.from ? short(c.from) : `${short(c.from)} – ${short(c.until)}`) : `from ${short(c.from)} on`;
   return `${days}: ${parts.join("; ") || "nothing yet"}`;
 }
@@ -563,6 +569,8 @@ function drawChange(c, i) {
   panel.append(field("Days", el("span", { class: "row", style: "margin:0" }, date(c.from, v => c.from = v, { ...lock, min: addDays(today(), 1) }), "to",
     date(c.until, v => c.until = v, { disabled: !!ended, min: started ? today() : c.from })), "no last day: from then on"));
   panel.append(field("Featured set", choice([["", "— the rotation's —"], ...C.sets.map(s => [s.code, s.name])], c.featured, v => c.featured = v || null, lock), "on these days"));
+  panel.append(field("Drop", choice([["", "— the schedule's —"], ["-", "No drop"], ...(C.drops || []).map(d => [d.id, `${d.id}: ${d.name}`])],
+    c.drop == null ? "" : c.drop === "" ? "-" : c.drop, v => c.drop = v === "" ? null : v === "-" ? "" : v, lock), "the drop shop's drop on the first day"));
   panel.append(field("News", text(c.news, v => c.news = v || null, { ...lock, style: "flex:1", placeholder: "A line on the store's events page" })));
   const prices = el("details", { class: "more", open: c.boosterPrice != null || Object.keys(c.boosterPrices).length > 0 }, el("summary", {}, "Booster prices"));
   prices.append(field("Play boosters", dollars(c.boosterPrice, v => c.boosterPrice = v, { placeholder: money(C.boosterPrice).slice(1), ...lock }), "empty: the usual " + money(C.boosterPrice)));

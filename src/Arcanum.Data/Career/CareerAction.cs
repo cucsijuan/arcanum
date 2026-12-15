@@ -32,6 +32,8 @@ namespace Arcanum.Data.Career;
 [JsonDerivedType(typeof(UsePlaymat), "usePlaymat")]
 [JsonDerivedType(typeof(BuyFromMart), "buyMart")]
 [JsonDerivedType(typeof(BuyMartBooster), "buyMartBooster")]
+[JsonDerivedType(typeof(BuyDrop), "buyDrop")]
+[JsonDerivedType(typeof(OpenDrop), "openDrop")]
 public abstract record CareerAction(DateTime Utc);
 
 /// <summary>A new career: its seed and the preconstructed deck chosen to start with.</summary>
@@ -120,3 +122,9 @@ public sealed record BuyPlaymat(DateTime Utc, string Playmat) : CareerAction(Utc
 
 /// <summary>Puts one of the player's playmats on the table, or none (an empty id).</summary>
 public sealed record UsePlaymat(DateTime Utc, string Playmat) : CareerAction(Utc);
+
+/// <summary>Orders a product of the drop shop's drop of a day (<see cref="CareerDrops"/>): it arrives by mail the next day.</summary>
+public sealed record BuyDrop(DateTime Utc, DateOnly Day, string Product) : CareerAction(Utc);
+
+/// <summary>Opens an order from the drop shop that has arrived (its id): its cards, and its bonus card from the career seed and the order.</summary>
+public sealed record OpenDrop(DateTime Utc, int Order) : CareerAction(Utc);

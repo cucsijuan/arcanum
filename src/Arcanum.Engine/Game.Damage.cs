@@ -519,6 +519,10 @@ public sealed partial class Game
         else if (targetCard is not null && targetCard.IsCreature
                  && State.PermanentsControlledBy(targetCard.Controller).FirstOrDefault(c => c.Id != targetCard.Id && (c.Replaces & Replacements.PreventNoncombatDamageToYourOtherCreatures) != 0) is { } guard)
             return guard.Name;
+        // "Prevent all noncombat damage that would be dealt to you and other permanents you control."
+        if (!combat && (targetCard?.Controller ?? targetPlayer) is { } guarded
+            && State.PermanentsControlledBy(guarded).FirstOrDefault(c => c.Id != targetCard?.Id && c.HasTextAbilities && c.Definition.PreventsNoncombatDamageToYouAndOtherPermanents) is { } warden)
+            return warden.Name;
         // "During your turn, prevent all damage that would be dealt to [this]."
         if (targetCard is not null && (targetCard.Replaces & Replacements.PreventDamageToSelfDuringYourTurn) != 0 && State.ActivePlayer == targetCard.Controller)
             return targetCard.Name;

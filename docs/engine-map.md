@@ -780,6 +780,7 @@ engine never reads it.
 | Finding similar decks, download, cache in `user://deck_search`, spaced requests, `SuggestAsync`, `Average`, `LastFound` | `scripts/Client/SimilarDecksSource.cs` |
 | Search / Suggestions switch for those formats | `scripts/UI/Menu/DeckBuilder.Search.cs` |
 | Career desk: casual suggestions, share of owned cards per deck, average deck (owned copies only) | `scripts/UI/Career/DeckDesk.cs` |
+| Career desk: basic-land chips choose the printing (`_basicChoice`, `ShowBasicPrintings`, `UseBasicPrinting`, `BasicPrinting`; the `+` adds the deck's printing); test hook `ARCANUM_DECK_BASIC` | `scripts/UI/Career/DeckDesk.cs` |
 | Tests | `tests/Arcanum.Data.Tests/SimilarDecksTests.cs` |
 
 ## Computer players
@@ -981,6 +982,26 @@ printing, and the printings come from the module's `career/mart.json.gz`.
 | Test hook: `ARCANUM_CAREER_PAGE=mart`, `mart:<search>`, `martcard:<search>` | `scripts/UI/Career/CareerScreen.cs` (`RunTestHooks`) |
 | Tests | `tests/Arcanum.Data.Tests/CareerTests.Mart.cs` |
 | Printings and real-world prices (module repository): built by `tools/mart_prices.py`, run before each release | module repository: `tools/mart_prices.py`, `career/mart.json.gz` |
+
+## Career drop shop
+
+The drop shop, the computer's third website. Product rules are in [career-mode.md](career-mode.md), *Drop shop*. Drop days,
+sales and orders are pure functions of the career's seed, the day and the journal.
+
+| Piece | Where |
+|---|---|
+| Content: `DropSpec` (`since`, `name`, `tagline`, `intro`, `openings`, `hotMinutes`, `regularHours`, `limit`, `queueSeconds`, `logo`, `pack`, `packSeals`, `mailSubject`, `mail`), `CareerContent.Drops` | `src/Arcanum.Data/Career/CareerDrops.cs`, `src/Arcanum.Data/Career/CareerContent.cs` |
+| Catalog: `Drop`, `DropProduct` (`Cards`, `Bonus` by weight, `Price`, `Foil`, `Hot`, `Special`), `DropCatalog` (`Parse` of the gzipped file, `Drops`, `Schedule`, `Specials`, `Find`, `Product(drop, product)`, which also resolves `special:<drop>/<product>`), `SpecialPrefix`, `ContentModule.LoadDrops` reads `career/drops.json.gz` | `src/Arcanum.Data/Career/CareerDrops.cs`, `src/Arcanum.Data/Modules/ContentModule.cs` |
+| Days and sales: `Open` (from `since`, with drops), `DropOn` (the season's drop, else the schedule, with the day's drop special appended last), `Openings`, `Closes`, `Current`, `Status` (`DropStatus`: `Upcoming`, `Open`, `Restocking`, `SoldOut`), `StockLeft`, `Ordered`, `Arrived`, `OnTheWay` | `src/Arcanum.Data/Career/CareerDrops.cs` |
+| Season's drop on a change's first day: `SeasonChange.Drop` (`""` for none), `CareerSeason.DropOn` | `src/Arcanum.Data/Career/CareerSeason.cs` |
+| Orders: `BuyDrop` (discriminator `buyDrop`, rule `Buy`: pays the price, adds a `DropOrder` that arrives the next day), `OpenDrop` (`openDrop`, rule `Open`: the fixed cards, then the bonus card drawn with `CareerRandom` for `"drop"` and the order id), `DropProductOf` | `src/Arcanum.Data/Career/CareerAction.cs`, `src/Arcanum.Data/Career/CareerRules.Drops.cs` |
+| Journal: `CareerState.DropOrders` (`DropOrder`: `Id`, `Day`, `Drop`, `Product`, `Bought`, `Opened`) | `src/Arcanum.Data/Career/CareerState.cs` |
+| Screen: the website (countdown, queue, product grid and page, orders), the mail "Open your pack" (`DropMails`), which opens the booster opening with the module's pack picture. The drop special is tagged *DROP SPECIAL* and shown last | `scripts/UI/Career/CareerScreen.Drops.cs`, `scripts/UI/Career/CareerScreen.Mail.cs`, `scripts/UI/Menu/BoosterOpening.cs` |
+| Client: the career service's clock (`TestClockShift`, `ARCANUM_CLOCK`, offline careers only) | `scripts/Client/CareerService.cs` |
+| Season editor: the change's *Drop* field, the calendar's drop chip, a problem for an unknown drop id | `tools/SeasonEditor/Program.cs`, `tools/SeasonEditor/wwwroot/index.html` |
+| Test hooks: `ARCANUM_CAREER_PAGE=drops`, `drops:queue`, `drops:in`, `drops:product`, `drops:open` | `scripts/UI/Career/CareerScreen.cs` (`RunTestHooks`) |
+| Tests | `tests/Arcanum.Data.Tests/CareerTests.Drops.cs` |
+| Catalog from the series' set file and the support dump (module repository): built by `tools/drop_catalog.py` (with the drop specials in the schedule and the product names), rerun before each release | module repository: `tools/drop_catalog.py`, `career/drops.json.gz`, `career/drops-retail.tsv`, `career/drops-names.json` |
 
 ## Career mailbox and guided tour
 

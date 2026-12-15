@@ -74,6 +74,8 @@ public static partial class CareerRules
                 UsePlaymat use => Use(state, use),
                 BuyFromMart buy => Buy(state, buy, world),
                 BuyMartBooster buy => Buy(state, buy, world),
+                BuyDrop buy => Buy(state, buy, world),
+                OpenDrop open => Open(state, open, world),
                 _ => throw new CareerRuleException($"Unknown career action {action.GetType().Name}."),
             };
         }

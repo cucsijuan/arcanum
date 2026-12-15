@@ -1185,6 +1185,15 @@ public sealed partial record CardDefinition
     /// <summary>"Players can't search libraries." (With <see cref="SearchBanIgnoreCost"/>: "any player may pay [it] for that player to ignore this effect until end of turn".)</summary>
     public bool PlayersCantSearchLibraries { get; init; }
 
+    /// <summary>"Prevent all noncombat damage that would be dealt to you and other permanents you control."</summary>
+    public bool PreventsNoncombatDamageToYouAndOtherPermanents { get; init; }
+
+    /// <summary>"Spells and abilities your opponents control can't cause their controller to search their library."</summary>
+    public bool OpponentsCantMakeThemSearch { get; init; }
+
+    /// <summary>"Spells and abilities your opponents control can't cause you to discard cards or sacrifice permanents."</summary>
+    public bool OpponentsCantMakeYouDiscardOrSacrifice { get; init; }
+
     /// <summary>The cost any player may pay (a special action, rule 116.2) to ignore this permanent's "players can't search libraries" until end of turn.</summary>
     public Mana.ManaCost? SearchBanIgnoreCost { get; init; }
 

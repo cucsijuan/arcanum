@@ -199,6 +199,9 @@ public sealed class CareerState
     public List<string> Playmats { get; set; } = new();
     public string Playmat { get; set; } = "";
 
+    /// <summary>Orders from the drop shop, oldest first (see <see cref="CareerDrops"/>).</summary>
+    public List<DropOrder> DropOrders { get; set; } = new();
+
     public int Wins { get; set; }
     public int Losses { get; set; }
     public int Reputation { get; set; }

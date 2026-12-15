@@ -1244,6 +1244,7 @@ public sealed partial class Game
         foreach (var reducer in State.PermanentsControlledBy(player).Concat(State.OpponentsOf(player).SelectMany(State.PermanentsControlledBy)).ToList())
             foreach (var r in reducer.Abilities.OfType<AbilityCostReduction>())
                 if ((reducer.Controller == player || r.AllPlayers) && (!r.EquipOnly || ability.IsEquip) && (!r.ExhaustOnly || ability.Exhaust) && (!r.PowerUpOnly || ability.PowerUp) && (!r.PlotOnly || ability.Cost is { Plot: true, FromHand: true }) && (!r.NinjutsuOnly || ability.Cost.Ninjutsu) && Matches(r.Sources with { Controller = ControllerFilter.Any }, source, source.Controller, reducer, player)
+                    && (r.While is not { } reduceWhile || Holds(reduceWhile, reducer.Controller, reducer))
                     && (!r.FirstTargetingYourCreatureOnYourTurn || FirstTargetingOwnCreatureApplies(source, ability, player, targets))
                     && (!r.FirstOfArtifactEachTurn || (source.IsArtifact && State.GetPlayer(player).ArtifactAbilityActivationsThisTurn == 0))
                     && (!r.TargetingSelf || (targets is not null ? targets.Any(t => t.Target.Card == reducer.Id)
@@ -3747,6 +3748,14 @@ public sealed partial class Game
     }
 
     private async Task TapForManaAsync(Player player, ManaTap tap)
+    {
+        var savedController = _resolvingController;
+        _resolvingController = player.Id; // a mana ability's own instructions (rule 605.3b), even while paying during a resolution
+        try { await TapForManaCoreAsync(player, tap); }
+        finally { _resolvingController = savedController; }
+    }
+
+    private async Task TapForManaCoreAsync(Player player, ManaTap tap)
     {
         var source = State.GetCard(tap.Source);
         if (source.IsArtifact) player.ArtifactAbilityActivationsThisTurn++; // a mana ability is an activated ability too

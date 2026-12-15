@@ -1137,13 +1137,13 @@ public sealed partial class Game
         var changes = new List<LayerEffect>();
         foreach (var candidate in StaticCandidates(context, a => a.LosesAllAbilities || a.Keywords is { Count: > 0 } || a.GrantedKeywords.Count > 0 || a.KeywordsFromExiled is not null
                                                        || a.GrantsAbilities is not null || a.GrantsMana is not null || a.GrantsWard is not null || a.GrantsWardLife > 0
-                                                       || a.GrantsGraveyardAbilities is not null || a.GrantsYourCreaturesAbilities is not null || a.GrantsExiledCreatureAbilities || a.GrantsExiledCardAbilities is not null || a.GrantsChosenLinkedCardAbilities || a.CantAttackYou || a.CantAttackYouOrPlaneswalkers || a.CantBlockYourCreatures || a.Goads || a.ProtectionFromRingBearers || a.ProtectionFromSubtypes is not null || a.LandwalkChosenType || a.ProtectionFromChosenPlayer || a.ProtectionFromTypes != 0 || a.ProtectionFromChosenColor || a.ProtectionFromOwnColors || a.ProtectionFromColorsAmongYourPermanents || a.ProtectionFromColorsOutsideCommanderIdentity
+                                                       || a.GrantsGraveyardAbilities is not null || a.GrantsYourCreaturesAbilities is not null || a.GrantsOtherPlaneswalkersLoyaltyAbilities || a.GrantsExiledCreatureAbilities || a.GrantsExiledCardAbilities is not null || a.GrantsChosenLinkedCardAbilities || a.CantAttackYou || a.CantAttackYouOrPlaneswalkers || a.CantBlockYourCreatures || a.Goads || a.ProtectionFromRingBearers || a.ProtectionFromSubtypes is not null || a.LandwalkChosenType || a.ProtectionFromChosenPlayer || a.ProtectionFromTypes != 0 || a.ProtectionFromChosenColor || a.ProtectionFromOwnColors || a.ProtectionFromColorsAmongYourPermanents || a.ProtectionFromColorsOutsideCommanderIdentity
                                                        || a.LosesKeywords is not null || a.PreventsDamage != StaticDamagePrevention.None || a.CantActivateAbilities || a.CantBeSacrificed
                                                        || a.GrantsCantBeBlockedBy is not null || a.GrantsCantBlock is not null || a.GrantsDyingTriggerBonus || a.GrantsReplaces != Cards.Replacements.None, locks))
         {
             var (source, ability, _) = candidate;
             var writes = Aspect.Other;
-            if (ability.LosesAllAbilities || ability.GrantsAbilities is not null || ability.GrantsGraveyardAbilities is not null || ability.GrantsYourCreaturesAbilities is not null
+            if (ability.LosesAllAbilities || ability.GrantsAbilities is not null || ability.GrantsGraveyardAbilities is not null || ability.GrantsYourCreaturesAbilities is not null || ability.GrantsOtherPlaneswalkersLoyaltyAbilities
                 || ability.GrantsExiledCreatureAbilities || ability.GrantsExiledCardAbilities is not null || ability.GrantsChosenLinkedCardAbilities) writes |= Aspect.Abilities;
             if (ability.LosesAllAbilities || ability.GrantedKeywords.Count > 0 || ability.LosesKeywords is not null || ability.KeywordsFromExiled is not null
                 || ability.LandwalkChosenType) writes |= Aspect.Keywords;
@@ -1213,6 +1213,12 @@ public sealed partial class Game
                         .Select(a => a with { GrantedBy = source.Id }));
                     card.GrantedManaOptions.AddRange(others.SelectMany(c => c.PrintedManaOptions()));
                 }
+                // "Has all loyalty abilities of all other planeswalkers on the battlefield" (as printed: the other planeswalkers' own).
+                if (ability.GrantsOtherPlaneswalkersLoyaltyAbilities)
+                    card.GrantedAbilities.AddRange(State.Battlefield.Select(State.GetCard)
+                        .Where(c => c.Id != card.Id && c.Is(CardType.Planeswalker) && !c.TurnedFaceDown && !c.LosesAbilities)
+                        .SelectMany(c => c.Definition.Abilities.OfType<ActivatedAbility>().Where(a => a.Cost.Loyalty is not null || a.Cost.LoyaltyX))
+                        .Select(a => a with { GrantedBy = source.Id }));
                 if (ability.GrantsExiledCreatureAbilities)
                     card.GrantedAbilities.AddRange(State.Cards.Values
                         .Where(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == source.Id && w.Version == source.Version && c.Definition.IsCreature())
@@ -1238,7 +1244,7 @@ public sealed partial class Game
                 }
             },
             does: ability.GrantsYourCreaturesAbilities is null ? null : targets => targets.SelectMany(t => Lenders(t).Select(c => c.Id.Value).Append(-1)).ToArray(),
-            reads: ability.GrantsYourCreaturesAbilities is null ? Aspect.None : Aspect.All,
+            reads: ability.GrantsYourCreaturesAbilities is null && !ability.GrantsOtherPlaneswalkersLoyaltyAbilities ? Aspect.None : Aspect.All,
             spawns: ability.GrantsAbilities?.Any(g => g is StaticAbility) == true, locked: locks));
         }
         for (int i = 0; i < effects.Count; i++)
