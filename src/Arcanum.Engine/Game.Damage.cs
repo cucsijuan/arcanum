@@ -419,9 +419,10 @@ public sealed partial class Game
                     notePrevented(n - 1);
                     return 1;
                 }) { PlainPrevention = true });
-        // "If a source would deal damage to you or a Hero you control, prevent all but 1 of that damage."
+        // "If a source would deal damage to you or a Hero you control, prevent all but 1 of that damage." (also an emblem's: "… to you or
+        // a planeswalker you control …")
         if (preventable && (part.ToPlayer ?? (part.ToCard is { Zone: Zone.Battlefield } toCard ? toCard.Controller : null)) is { } shieldedPlayer)
-            foreach (var shield in State.PermanentsControlledBy(shieldedPlayer).Where(c => c.HasTextAbilities && c.Definition.PreventAllButOneToYouAnd is { } kept
+            foreach (var shield in PermanentsAndEmblemsOf(shieldedPlayer).Where(c => (c.HasTextAbilities || c.Definition.IsEmblem) && c.Definition.PreventAllButOneToYouAnd is { } kept
                          && (part.ToPlayer is not null || Matches(kept with { Controller = ControllerFilter.Any }, part.ToCard!, part.ToCard!.Controller, c, c.Controller))).ToList())
                 Add(new DamageModifier($"allButOneYou:{shield.Id}", $"allButOneYou:{shield.Id}", $"Prevent all but 1 of it ({shield.Name})", n =>
                 {

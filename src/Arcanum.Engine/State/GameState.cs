@@ -254,6 +254,9 @@ public sealed record PlayableFromExile(CardId Card, int Version, PlayerId Player
     /// <summary>"You may cast it if it's an instant or sorcery spell": only a spell with one of these types (0: any).</summary>
     public Cards.CardType CastTypes { get; init; }
 
+    /// <summary>"You may cast noncreature spells from among them": not a spell with any of these types (0: none ruled out).</summary>
+    public Cards.CardType NotCastTypes { get; init; }
+
     /// <summary>"When you play a card this way": the source and its ability that triggers then.</summary>
     public (CardId Source, Abilities.TriggeredAbility Ability)? WhenPlayed { get; init; }
 

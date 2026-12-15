@@ -38,6 +38,8 @@ companion" only decide which two cards can be commanders together.
   `"costReduction": { "amount": 3, "if": condition }` (or `"perPermanent": filter` / `"perGraveyardCard": filter`),
   `"entersWithCounters": "X"`. Kicker, flashback, ward and "can't be countered" are also read from the rules text.
   More card-wide keys: `"doublesCountersYouPut": true` (counters you put are doubled), `"damageCantBePrevented": true`,
+  `"ignoresOpponentsHexproof": true` (while you control it, your spells and abilities can target your opponents and their hexproof permanents
+  as though they didn't have hexproof), `"revealsFirstDrawEachTurn": true` (the first card you draw on each of your turns is revealed; see `youRevealFirstDraw`),
   `"additionalSacrificeAny": filter` (an additional cost: sacrifice any number of matching permanents, {1} less for each),
   `"castFromGraveyard": filter` with `"castFromGraveyardCost"` (an extra cost) and `"castFromGraveyardWhile"` (a condition),
   `"entersAsCopyAddSubtypes": [...]`, `"entersAsCopyAddKeywords": [...]` and `"entersAsCopyAddAbilities": [ability, …]` (the copy also
@@ -94,6 +96,10 @@ player") needs the targets to be different players.
 matching the filter cost that much less (generic mana only). With `"color": "{U}"` the reduction takes that colored
 symbol off the cost instead; it never pays generic mana.
 
+Card-wide cost increase on targeting: `{ "targetingCostIncrease": { "filter": f, "amount": 2, "spells": true } }` in `abilities`. Spells
+your opponents cast that target a matching permanent (the filter's controller defaults to `you`) cost `amount` more. `"abilities": true`
+in the same object does the same for their activated abilities.
+
 ## Targets
 
 Each entry adds one target, chosen when the spell is cast or the ability is put on the stack. Effects refer
@@ -134,6 +140,7 @@ Effects say who or what they affect with these values:
 | `targetOwner` | The owner of the first target |
 | `triggered` / `triggeredPlayer` | The object / player the trigger event was about ("that creature", "that player") |
 | `triggeredPlayerOpponents` | The opponents of the triggered player |
+| `chosenPlayer` | The player an earlier effect chose; if none did, the player chosen as the source entered (`"chooseOnEnter": "player"`) |
 | `{ "each": filter }` | Every permanent matching the filter (controller defaults to any) |
 
 A `{ "choose": filter }` subject is valid only for attaching (`"attach"` with `"to"`). Anywhere else the parser rejects it.
@@ -171,7 +178,7 @@ that many (no limit when 0). A creature with every creature type makes the count
 | Counters | `{ "counters": 1, "what": "self" }` / `{ "counters": 1, "what": "target", "kind": "-1/-1" }` |
 | Attach this Aura/Equipment | `{ "attach": "target" }` |
 | Tokens | `{ "tokens": 2, "token": { "name": "Soldier", "types": "Creature — Soldier", "power": 1, "toughness": 1, "keywords": [], "colors": ["W"] } }` |
-| Predefined tokens | `{ "tokens": 1, "token": "Treasure" }` (also `"Food"`, `"Clue"`, `"Map"`) |
+| Predefined tokens | `{ "tokens": 1, "token": "Treasure" }` (also `"Food"`, `"Clue"`, `"Map"`; `"for": subject` says who gets them, default `you`, e.g. `"targetOwner"` or `"triggeredPlayer"`) |
 | Scry / surveil | `{ "scry": 2 }` / `{ "surveil": 1 }` |
 | Fight | `{ "fight": "target", "with": "target2" }` (or `"fight": "self"`) |
 | Discard (the player chooses) | `{ "discard": 1, "who": "opponents" }` |
@@ -224,6 +231,8 @@ that many (no limit when 0). A creature with every creature type makes the count
 | `yourSpellOrAbilityCountersSpell` | A spell or ability you control counters a spell |
 | `yourSourceDealsDamageToOpponent` | A source you control deals damage to an opponent. It triggers once for each source and each opponent: the triggered object is that source and the triggered player is that opponent |
 | `creatureCombatDamageToCreature` | A creature matching `filter` deals combat damage to a creature. The filter applies to the creature dealing the damage |
+| `creatureDamageToPlayerOrPlaneswalker` | A creature matching `filter` deals damage, combat or not, to a player or planeswalker. The triggered object is that creature, the triggered player is the player (or the planeswalker's controller) and the amount is the damage |
+| `youRevealFirstDraw` | You reveal the first card you draw on your turn (card-wide `"revealsFirstDrawEachTurn": true`). The filter applies to the revealed card, e.g. `{ "types": ["land"] }` |
 
 `"nth": 2` limits a trigger to the Nth such event of the turn ("your second card each turn").
 
@@ -236,7 +245,7 @@ nothing on resolution unless it still holds.
 { "types": ["instant", "sorcery"], "not": ["creature"], "subtype": "Elf", "controller": "you", "other": true, "minPower": 4, "token": false }
 ```
 
-Also: `maxPower`, `maxPowerFrom` (a quantity: the power is at most that), `minToughness`, `minManaValue`, `maxManaValue`, `colors` (any of), `keyword` / `without`,
+Also: `hasCounters` (`true` or `false`: has, or has none of, +1/+1 counters), `maxPower`, `maxPowerFrom` (a quantity: the power is at most that), `minToughness`, `minManaValue`, `maxManaValue`, `colors` (any of), `keyword` / `without`,
 `tapped`, `inCombat` (attacking or blocking), `attacking`, `blocking`, `multicolored`, `colorless`, `enchanted` (an Aura is attached), `equipped`, `commander`, `supertype` (`"basic"`), `notSubtype`, `unblocked` (an attacking creature that isn't blocked; it matches from the declare blockers step
 through the end of combat).
 
@@ -524,7 +533,8 @@ Activated abilities: `"equip": true` marks equip abilities written in a script (
 `sacrifice:artifact|creature`, `sacrifice:Goblin` (another permanent with that subtype).
 
 Static abilities: `"grantsWard": "{1}"`, `"extraTriggers": true` (triggered abilities of affected permanents trigger an
-additional time), `"graveyardAbilities": filter` (has the activated abilities of matching cards in your graveyard).
+additional time), `"graveyardAbilities": filter` (has the activated abilities of matching cards in your graveyard; `"allGraveyards": true` is every
+graveyard, mana abilities included).
 `spellCost` also takes a quantity as `amount`, `"firstOfTurn"` and `"grantsFlash"`.
 
 Card-wide rules: `"gift": "Treasure"` (or a token), `"flashIf": condition`, `"attackTax": "{1}"` with `"attackTaxIf"`,
@@ -604,7 +614,8 @@ Triggers: `dealtNoncombatDamage`, `becomesBlocked`, `youScry`, `combatDamageToYo
 - **Name and reveal**: `{ "nameNonlandRevealTop": 4 }`: choose a nonland card name, reveal the top N cards of your library, put those
   with the chosen name into your hand and the rest into your graveyard.
 - **Damage**: `damage` with `"excessToController": true`, `{ "damageCantBePrevented": true }`; triggers
-  `excessNoncombatDamage` (amount: the excess) and `dealsDamageTo` (this creature dealt damage to a `filter` creature).
+  `excessNoncombatDamage` (amount: the excess) and `dealsDamageTo` (this creature dealt damage to a `filter` creature; a planeswalker
+  filter works too, and the triggered object is the damaged permanent).
 - **Combat**: `{ "goad": "target" }`, `{ "removeFromCombat": "self" }`, keywords `Must be blocked`, `Can't be blocked by more
   than one`, `Nonbasic landwalk`, `Assigns damage by toughness`, `Untaps by removing counter`; condition
   `{ "equippedInCombatWith": filter }`; trigger `equippedBlocksOrBlocked` with `{ "loseAllAbilities": "triggered" }`.
@@ -776,6 +787,7 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   the rest of the turn about the creature that would have dealt the damage, subject `"triggered"`; the text is its rules text).
   `"next": N` (a quantity, with `"to"`; the target may be a player): prevent the next N damage that would be dealt to that object or
   player this turn. The shield is used up after N damage is prevented.
+  `"untilYourNextTurn": true` with `"to"` or `"dealtBy"`: the shield lasts until your next turn begins, not only this turn.
   Static: `"preventDamage": "all" | "noncombat"` (to the affected permanents, e.g.
   `"affects": "equipped"`). Replacements: `PreventOneDamageFromOpponentsSources` ("if a source an opponent controls would deal damage to
   you, prevent 1 of that damage", per source and event), `PreventDamageRemoveCounters` ("prevent that damage and remove that many +1/+1
@@ -794,7 +806,8 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   ("destroy one of them at random", among the targets still legal).
 - **Triggers**: `dealsDamageToOpponent` ("whenever this creature deals damage to an opponent", combat or not; `triggeredPlayer` is that
   player), `becomesTargetOfAny` ("when this becomes the target of a spell or ability", anyone's), `attachedBecomesTarget` ("when enchanted
-  creature becomes the target of a spell or ability"), `counterRemoved` (once for each counter removed; `"counterKind"`, default +1/+1),
+  creature becomes the target of a spell or ability"), `counterRemoved` (once for each counter removed; `"counterKind"`, default +1/+1; `"batched": true` is once per removal event, "one or more
+  counters are removed", with the amount the number removed),
   `playerTapsLandForMana` ("whenever a player taps a land for mana": not a mana ability, it goes on the stack, also when lands are tapped
   while paying).
 - **Static abilities**: `"loseKeywords": ["Flying"]` ("loses flying", in timestamp order with grants), `"cantActivate": true` ("its
@@ -869,7 +882,7 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - **Effects**: `pump` takes `"cantBeBlockedBy": filter` (until end of turn, creatures matching the filter can't block it: `{ "maxPower": 2 }`;
   "can't be blocked except by Spirits" is `{ "notSubtype": "Spirit" }`, also card-wide as `"cantBeBlockedBy"`); `damage` takes
   `"cantBePrevented": true` (only that damage, rule 615.12); `{ "ignoreHexproof": true }` (until end of turn your spells and abilities can
-  target hexproof opponents and their hexproof creatures); `{ "mayCastFromGraveyard": filter }` (until end of turn you may cast
+  target hexproof opponents and their hexproof creatures; the card-wide `"ignoresOpponentsHexproof"` does it while you control the permanent); `{ "mayCastFromGraveyard": filter }` (until end of turn you may cast
   matching spells from your graveyard, paying their costs; they go to the graveyard as usual); `exileTopPlayable` takes `"castOnly": true`
   (spells only, no lands); `reanimate` takes `"exileIfLeaves": true` ("if it would leave the battlefield, exile it instead of putting it
   anywhere else") and counter kinds `corpse` and `gold` exist; `lookAtTop` takes `"required": true` ("put one of them into your hand",
@@ -968,7 +981,9 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 
 - **Prevention shield on one object**: `{ "preventDamage": true, "to": "target" }` (any subject, e.g. `"self"`): "prevent all damage that
   would be dealt to it this turn". The shield is on the object as it is now: if it leaves the battlefield and comes back it's a new object
-  without the shield. Add `"combatOnly": true` for combat damage only.
+  without the shield. Add `"combatOnly": true` for combat damage only. With `"untilYourNextTurn": true` it lasts until your next turn
+  begins. Damage the object would deal is `{ "preventDamage": true, "dealtBy": "target", "untilYourNextTurn": true }`: "until your next
+  turn, prevent all damage that would be dealt to and dealt by target permanent" is the two effects, one with `"to"` and one with `"dealtBy"`.
 - **Damage plus N** (card-wide): `"damageBonus": { "sources": filter, "amount": 1 }` ("if another red source you control would deal damage
   to a permanent or player, it deals that much damage plus 1 instead": `"sources": { "colors": ["R"], "other": true }`). The filter's
   controller defaults to `you` and `other` excludes the permanent itself; a source that has just left the battlefield is judged as it last
@@ -1022,7 +1037,8 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - **Batching per controller**: `"batchedPerController": true` instead of `"batched": true`: once for each controller of the card that
   the simultaneous events are about (the trigger's subject).
 - **Conditions**: `{ "spellsCastLastTurn": 2 }` (a player cast that many spells during the previous turn, whoever's turn it was; usable
-  as an intervening `"if"`), `{ "dealtDamageThisTurn": 3 }` (the source has dealt that much damage this turn, all of it after prevention
+  as an intervening `"if"`), `"anotherCreatureEnteredLastTurn"` (you had another creature, not this object, enter the battlefield under
+  your control last turn), `{ "dealtDamageThisTurn": 3 }` (the source has dealt that much damage this turn, all of it after prevention
   and replacement, combat or not; counted for the object it is: an ability resolving after its source left counts what that object
   dealt, rule 400.7).
 - **Players dealt damage**: subject `"playersDamagedThisWay"` (players this spell or ability dealt damage to, prevented damage left out).
@@ -1665,6 +1681,8 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - `sacrifice` with `"otherwiseDiscard": 1`: a player who sacrifices nothing discards that many cards instead.
 - `blink` with `"underYourControl": true`: the card returns under your control.
 - `gainControl` with `"whileCounter": "shield"`: control lasts while the permanent has a shield counter.
+- Emblem with `"preventAllButOneToYouAnd": filter`: the emblem's version of the card-wide key (damage to you or to a `filter` permanent you
+  control: all but 1 is prevented).
 - Emblem with `"replaces"` and `"emblemText"`: the emblem replaces the named rule, and `emblemText` is its text.
 - Emblem with `"grantsRetraceInGraveyard": filter`, `"abilities": []` and `"emblemText"`: the cards in its owner's graveyard that match
   have retrace (rule 702.81), so each can be cast from there by discarding a land card as well as paying its other costs.
@@ -2256,6 +2274,10 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
 - `{ "exileTopPlayable": 3, "castOnly": true, "permanentsOnly": true }`: you may cast permanent spells from among the exiled cards only.
 - `{ "exileTopPlayable": 3, "castOnly": true, "castTypes": ["instant", "sorcery"] }`: you may cast only spells with one of those card
   types from among the exiled cards. The face actually cast counts, so an Adventure, a split half or a back face must have one of those types too.
+- `{ "exileTopPlayable": 3, "notCastTypes": ["creature"] }`: you may cast noncreature spells from among the exiled cards (the opposite of
+  `castTypes`: spells with one of those types are not allowed). The face actually cast counts, as with `castTypes`.
+- `{ "exileTopPlayable": 3, "free": true }`: the cards may be played without paying their mana costs.
+- `{ "exileTopPlayable": 3, "chooseOne": false }`: all of the exiled cards may be played, not just one (`chooseOne` defaults to true).
 - `{ "exileTopPlayable": 3, "whileSourceOnBattlefield": true }`: the exiled cards stay playable only while the source object stays on the
   battlefield. Whoever controls the source does not matter.
 - `{ "exileLibraryAllBut": 6, "faceDown": true }`: the rest of that library is exiled face down.
@@ -2839,7 +2861,9 @@ Keys that are not listed in the earlier sections of this file.
 - `"lookAtTopExileOneFaceDown": 3` with `"of": subject`: look at the top 3 cards of that library, and exile one of them face down (`"exileCount": N` exiles N). You
   may cast that card for as long as it stays exiled, and mana of any type may be spent to cast it. The others go in a random order to
   the bottom of the library. `"rest": "graveyard"` puts them in the graveyard instead. `"castOnly": true` allows casting only, and
-  `"anyColorMana": true` allows any type of mana to be spent as though it were any color.
+  `"anyColorMana": true` allows any type of mana to be spent as though it were any color. `"castTypes": [types]` allows only spells of
+  those types. `"normalMana": true` means the mana is spent as usual (no "mana of any type"). `"restAnyOrder": true` puts the rest on the
+  bottom in an order you choose, not a random one.
 - `"eachOpponentChooses": [ "fame", "fortune" ]` with `"then": [ [ effects ], [ effects ] ]`: each opponent chooses an option, in turn
   order. Then each option's effects happen once for each player who chose it, and that player is the chosen player.
 - `"mayRemoveCounterFromExiled": "hit"` with `"then": [ … ]`: you may remove a counter of that kind from a card that the `"ownedBy"`
@@ -3267,7 +3291,7 @@ Keys used by the super-hero set and its commander decks that the earlier section
 - `"doublesEquippedDamage": true` (root, on an Equipment): damage the equipped creature would deal is doubled.
 - `"doublesOwnDamage": true` (root, on a creature): damage this creature would deal is doubled.
 - `"preventAllButOneToYouAnd": filter` (root): each time damage would be dealt to you or to a creature you control that matches the
-  filter, all but 1 of that damage is prevented.
+  filter, all but 1 of that damage is prevented. An emblem takes the same key (see Emblem above).
 - `"attacksMostLifeOpponentUnless": "Card name"` (root): the creature attacks the opponent with the most life each combat, unless you
   control a permanent with that name.
 - `"entersAsCopyExtraCounter": true` (root, with `"entersAsCopy"`): a copy of a creature enters with one more +1/+1 counter, and a copy

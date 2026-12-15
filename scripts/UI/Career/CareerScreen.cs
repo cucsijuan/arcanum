@@ -308,6 +308,7 @@ public partial class CareerScreen : Control
             case "store": GoTo(Place.Store); return true;
             case "tour": StartTour(); return true;
             case "mail": OpenWeb(WebPage.Matches, instant: true); return true;
+            case "log": _site = Site.Store; OpenWeb(WebPage.Cards, instant: true); return true;
             case var mail when mail.StartsWith("mail:"):
                 // A mail of the mailbox: welcome, gift, daily (today's current challenge).
                 OpenWeb(WebPage.Matches, instant: true);
@@ -1291,7 +1292,7 @@ public partial class CareerScreen : Control
         {
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", 12);
-            var name = CareerStyle.Text($"{count} × {World.BoosterName(set)}", 22);
+            var name = CareerStyle.Text($"{count} × {World.BoosterName(set)}", 22, wrap: true);
             name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             row.AddChild(name);
             row.AddChild(CareerStyle.Button("Open one", () => OpenBooster(set), 20, primary: true));

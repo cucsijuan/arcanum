@@ -559,6 +559,10 @@ public enum TriggerEvent
     CreatureDealsCombatDamageToPlayer,
     /// <summary>"Whenever a [filter] creature deals combat damage to a player or planeswalker".</summary>
     CreatureDealsCombatDamageToPlayerOrPlaneswalker,
+    /// <summary>"Whenever a [filter] creature deals damage to a player or planeswalker" (any damage; the creature is "triggered").</summary>
+    CreatureDealsDamageToPlayerOrPlaneswalker,
+    /// <summary>"Whenever you reveal a [filter] card this way" (the first card drawn on each of your turns, <c>RevealsFirstDrawEachTurn</c>).</summary>
+    YouRevealFirstDraw,
     /// <summary>"At the beginning of each end step" / "the end step".</summary>
     EachEndStep,
     /// <summary>"At the beginning of each combat".</summary>

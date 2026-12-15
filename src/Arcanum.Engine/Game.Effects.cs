@@ -396,6 +396,8 @@ public sealed partial class Game
             .Select(i => ctx.TargetAt(i)?.Player).Where(p => p is not null).Select(p => p!.Value).ToList(),
         SubjectKind.Triggered when ctx.Trigger?.Subject is { } c => new[] { State.GetCard(c).Controller },
         SubjectKind.ChosenPlayer when ctx.Results.ChosenPlayer is { } picked => new[] { picked },
+        // "The chosen player": the player chosen as the source entered ("as this enters, choose a player").
+        SubjectKind.ChosenPlayer when ctx.Source.ChosenPlayer is { } enteredChoice => new[] { enteredChoice },
         SubjectKind.ControllersOfDestroyed => State.ApnapOrder().Where(ctx.Results.DestroyedControllers.Contains).ToList(),
         SubjectKind.EachDestroyedToGraveyardController => State.ApnapOrder().SelectMany(p => ctx.Results.DestroyedToGraveyardControllers.Where(c => c == p)).ToList(),
         // "For each permanent exiled this way, its controller …": one entry per permanent, with the controller it last had.

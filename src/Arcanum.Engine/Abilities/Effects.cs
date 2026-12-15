@@ -1383,6 +1383,9 @@ public sealed record CreateEmblem(string Name, IReadOnlyList<AbilityDefinition> 
     /// <summary>"[Cards] in your graveyard have retrace" (rule 702.81): the cards of its owner's graveyard it grants retrace to.</summary>
     public ObjectFilter? GrantsRetraceInGraveyard { get; init; }
 
+    /// <summary>"If a source would deal damage to you or a [filter] you control, prevent all but 1 of that damage."</summary>
+    public ObjectFilter? PreventAllButOneToYouAnd { get; init; }
+
     /// <summary>The picture of the emblem's printing (set from the card data); null shows the card that made it.</summary>
     public string? ImageKey { get; init; }
 
@@ -1456,6 +1459,9 @@ public sealed record ExileTopPlayable(int Count, bool ChooseOne = true, bool Unt
     /// <summary>"You may play those cards until your next end step."</summary>
     /// <summary>"You may cast it if it's an instant or sorcery spell": only spells with one of these types (the face being cast).</summary>
     public Cards.CardType CastTypes { get; init; }
+
+    /// <summary>"You may cast noncreature spells from among those cards": not spells with any of these types.</summary>
+    public Cards.CardType NotCastTypes { get; init; }
 
     /// <summary>"Until your next turn, you may cast it": the permission ends as the controller's next turn begins.</summary>
     public bool UntilYourNextTurn { get; init; }
@@ -3340,6 +3346,12 @@ public sealed record LookAtTopExileOneFaceDown(int Count, Subject Of) : Effect
     /// <summary>"You may cast that card": not a land.</summary>
     public bool CastOnly { get; init; }
     public bool AnyColorOnly { get; init; }
+    /// <summary>"You may cast it if it's a creature spell": only spells with one of these types (0: any).</summary>
+    public Cards.CardType CastTypes { get; init; }
+    /// <summary>Paid with mana as usual (not "as though it were mana of any type").</summary>
+    public bool NormalMana { get; init; }
+    /// <summary>"Put the rest on the bottom of your library in any order" (not a random order).</summary>
+    public bool RestAnyOrder { get; init; }
 }
 
 /// <summary>

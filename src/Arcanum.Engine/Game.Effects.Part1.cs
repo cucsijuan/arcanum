@@ -527,9 +527,15 @@ public sealed partial class Game
                 }
                 else
                 {
-                    Rng.Shuffle(rest); // "on the bottom of that library in a random order"
-                    foreach (var id in rest) { library.Remove(id); library.Add(id); }
-                    PlacedInUnseenOrder(rest, null);
+                    if (lx.RestAnyOrder)
+                        // "On the bottom of your library in any order": the controller orders them.
+                        foreach (var id in await OrderAsync(ctx.Controller, rest, "Choose the card to put on the bottom next", ctx.Source)) { library.Remove(id); library.Add(id); }
+                    else
+                    {
+                        Rng.Shuffle(rest); // "on the bottom of that library in a random order"
+                        foreach (var id in rest) { library.Remove(id); library.Add(id); }
+                        PlacedInUnseenOrder(rest, null);
+                    }
                 }
                 foreach (var exiledId in picked)
                     if (State.GetCard(exiledId) is { Zone: Zone.Exile } exiledCard)
@@ -537,7 +543,7 @@ public sealed partial class Game
                         ctx.Results.Exiled.Add(exiledId);
                         State.PlayableFromExile.Add(new PlayableFromExile(exiledId, exiledCard.Version, ctx.Controller, int.MaxValue)
                         {
-                            AnyManaType = true, AnyColorOnly = lx.AnyColorOnly, CastOnly = lx.CastOnly, MadeOnTurn = State.TurnNumber,
+                            AnyManaType = !lx.NormalMana, AnyColorOnly = lx.AnyColorOnly, CastOnly = lx.CastOnly, MadeOnTurn = State.TurnNumber, CastTypes = lx.CastTypes,
                         });
                     }
                 break;
@@ -1406,6 +1412,7 @@ public sealed partial class Game
                     // that spell's name and colors as the source of what it does.
                     // Shown with its printing's picture, or the picture of the card that made it when the emblem was never printed.
                     var emblem = new Card(id, new CardDefinition { Name = ce.Name, Abilities = ce.Abilities, IsEmblem = true, IsToken = true, Replaces = ce.Replaces, GrantsRetraceInGraveyard = ce.GrantsRetraceInGraveyard,
+                        PreventAllButOneToYouAnd = ce.PreventAllButOneToYouAnd,
                         ImageKey = ce.ImageKey ?? (ctx.Source.Definition.IsEmblem ? ctx.Source.Definition.ImageKey : ctx.Source.PrintedDefinition.ImageKey),
                         Colors = ce.UntilEndOfYourNextTurn ? ctx.Source.Colors.ToList() : Array.Empty<string>(),
                         OracleText = ce.EmblemText ?? string.Join("\n", ce.Abilities.Select(a => a.Text)) }, emblemOwner)
@@ -1503,7 +1510,7 @@ public sealed partial class Game
                         WhileOnBattlefield = ep.WhileSourceOnBattlefield ? (ctx.Source.Id, ExpectedSourceVersion(ctx) ?? ctx.Source.Version) : null,
                         UntilAnotherFrom = ep.UntilAnotherExiled ? exiledBy : null,
                         Group = onceGroup, MaxManaValue = ep.MaxManaValue,
-                        CastTypes = ep.CastTypes, UntilTurnOf = ep.UntilYourNextTurn ? ctx.Controller : null,
+                        CastTypes = ep.CastTypes, NotCastTypes = ep.NotCastTypes, UntilTurnOf = ep.UntilYourNextTurn ? ctx.Controller : null,
                     });
                 // "At the beginning of your next end step, [this] deals N damage to each opponent for each of those cards that are still exiled."
                 if (ep.DamagePerStillExiled > 0)

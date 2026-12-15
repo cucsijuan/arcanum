@@ -335,6 +335,7 @@ public sealed partial class Game
             SourceSolved => source is { Zone: Zone.Battlefield, Solved: true },
             SourcePrepared => source is { Zone: Zone.Battlefield, PreparedCopy: not null },
             SpellsCastLastTurn sl => AnyPlayerCastLastTurn(sl.AtLeast),
+            AnotherCreatureEnteredLastTurn => State.GetPlayer(controller).CreaturesEnteredLastTurn.Any(e => source is null || e.Card != source.Id || e.Version != source.Version),
             SourceDealtDamageThisTurn dd => source is not null && DamageDealtThisTurnBy(source.Id, SourceObjectVersion(source, null)) >= dd.AtLeast,
             SourceTransformed => source is { Zone: Zone.Battlefield, Transformed: true, IsDoubleFaced: true },
             SourceHasDealtDamage => source?.HasDealtDamage == true,

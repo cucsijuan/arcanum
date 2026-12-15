@@ -90,6 +90,10 @@ public sealed partial class Game
             foreach (var ability in TriggerAbilitiesOf(damager).Where(a => a.Trigger == TriggerEvent.DealsDamageToCreature))
                 if (Matches(ability.Filter ?? ObjectFilter.Anything, State.GetCard(hurtId), State.GetCard(hurtId).Controller, damager, damager.Controller, lastKnown: true))
                     AddPending(damager.Id, ability, damager.Controller, About(State.GetCard(hurtId), State.GetCard(hurtId).Controller, damageToCreature.Amount));
+        // "Whenever a [filter] creature deals damage to a player or planeswalker" (combat or not; filtered by the observer).
+        if (e is DamageDealt anyHit && State.GetCard(anyHit.Source) is { } hitter && (hitter.Zone == Zone.Battlefield ? hitter.IsCreature : WasCreature(hitter))
+            && (anyHit.TargetPlayer ?? (anyHit.TargetCard is { } hitCard && State.GetCard(hitCard).Is(CardType.Planeswalker) ? State.GetCard(hitCard).Controller : null)) is { } hitPlayer)
+            QueueObservers(TriggerEvent.CreatureDealsDamageToPlayerOrPlaneswalker, hitter, hitter.Controller, About(hitter, hitPlayer, anyHit.Amount));
         if (e is DamageDealt { TargetPlayer: { } batchVictim } toAPlayer && State.GetCard(toAPlayer.Source) is { } batchDealer)
         {
             _damageToPlayersBatch.Add((batchDealer.Id, batchDealer.Version, SourceController(batchDealer), batchVictim));
@@ -555,8 +559,11 @@ public sealed partial class Game
                 // Once for each counter removed ("whenever a +1/+1 counter is removed from this creature").
                 var from = State.GetCard(removed.Card);
                 foreach (var ability in TriggerAbilitiesOf(from).Where(a => a.Trigger == TriggerEvent.CounterRemoved && (a.AnyCounterKind || a.CounterKind == removed.Kind)))
-                    for (int n = 0; n < removed.Count; n++)
-                        AddPending(from.Id, ability, from.Controller, new TriggerInfo(from.Id, from.Version, from.Controller, 1));
+                    if (ability.Batched) // "Whenever one or more loyalty counters are removed from this, … that much …"
+                        AddPending(from.Id, ability, from.Controller, new TriggerInfo(from.Id, from.Version, from.Controller, removed.Count));
+                    else
+                        for (int n = 0; n < removed.Count; n++)
+                            AddPending(from.Id, ability, from.Controller, new TriggerInfo(from.Id, from.Version, from.Controller, 1));
                 break;
             }
             case TappedForMana tfm when State.GetCard(tfm.Source).Is(CardType.Artifact):

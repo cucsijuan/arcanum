@@ -393,6 +393,10 @@ public sealed class Player
     /// <summary>Permanents that entered the battlefield under this player's control this turn (card, version).</summary>
     public List<(CardId Card, int Version)> EnteredThisTurn { get; } = new();
 
+    /// <summary>Creatures that entered the battlefield under this player's control this turn, and last turn (card, version).</summary>
+    public List<(CardId Card, int Version)> CreaturesEnteredThisTurn { get; } = new();
+    public List<(CardId Card, int Version)> CreaturesEnteredLastTurn { get; } = new();
+
     /// <summary>"You can't lose life this turn" / "you can't lose the game this turn and your opponents can't win the game this turn": the turn it applies to.</summary>
     public int CantLoseLifeTurn { get; set; } = -1;
 

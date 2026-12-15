@@ -550,7 +550,8 @@ public sealed partial class Game
                 }
                 foreach (var card in CardsFor(shielded, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
                     State.PreventionShields.Add(new PreventionShield(State.TurnNumber, pdt.CombatOnly)
-                        { ToObject = (card.Id, card.Version), CountersInstead = pdt.CountersInstead, Remaining = next, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp() });
+                        { ToObject = (card.Id, card.Version), CountersInstead = pdt.CountersInstead, Remaining = next, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp(),
+                          UntilTurnOf = pdt.UntilYourNextTurn ? ctx.Controller : null });
                 break;
             }
             case AttacksSourceNextTurn asn:
@@ -559,7 +560,8 @@ public sealed partial class Game
             case PreventDamageThisTurn pdt:
                 if (pdt.DealtBy is { } by)
                     foreach (var card in CardsFor(by, ctx).ToList())
-                        State.PreventionShields.Add(new PreventionShield(State.TurnNumber, pdt.CombatOnly) { DealtBy = (card.Id, card.Version) });
+                        State.PreventionShields.Add(new PreventionShield(State.TurnNumber, pdt.CombatOnly)
+                            { DealtBy = (card.Id, card.Version), UntilTurnOf = pdt.UntilYourNextTurn ? ctx.Controller : null });
                 else State.PreventionShields.Add(new PreventionShield(State.TurnNumber, pdt.CombatOnly)
                 {
                     UntilTurnOf = pdt.UntilYourNextTurn ? ctx.Controller : null,

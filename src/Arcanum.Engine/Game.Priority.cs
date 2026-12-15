@@ -527,7 +527,7 @@ public sealed partial class Game
         // be one, unless another way to cast it from exile covers that face.
         bool FaceAllowed(Card card)
         {
-            if (card.Zone != Zone.Exile || !State.PlayableFromExile.Any(p => p.Card == card.Id && p.CastTypes != 0)) return true;
+            if (card.Zone != Zone.Exile || !State.PlayableFromExile.Any(p => p.Card == card.Id && (p.CastTypes != 0 || p.NotCastTypes != 0))) return true;
             _exileFaceStrict = true;
             try { return Castable().Contains(card.Id); }
             finally { _exileFaceStrict = false; }
@@ -966,6 +966,9 @@ public sealed partial class Game
                                            // "If it's an instant or sorcery spell": the face being cast; when listing, an Adventure counts too.
                                            && (p.CastTypes == 0 || (c.Definition.Types & p.CastTypes) != 0
                                                || !_exileFaceStrict && !c.AsAdventure && c.PrintedDefinition.Adventure is { } adventure && (adventure.Types & p.CastTypes) != 0)
+                                           // "Noncreature spells from among them": the face being cast; when listing, an Adventure counts too.
+                                           && (p.NotCastTypes == 0 || (c.Definition.Types & p.NotCastTypes) == 0
+                                               || !_exileFaceStrict && !c.AsAdventure && c.PrintedDefinition.Adventure is { } notAdventure && (notAdventure.Types & p.NotCastTypes) == 0)
                                            && !(p.LaterTurnOnly && State.TurnNumber <= p.MadeOnTurn)
                                            && (p.While is not { } condition || Holds(condition, player, null))
                                            && (p.LoreSource is not { } lore || State.LoreCounterTurns.Contains((lore.Card, lore.Version, State.TurnNumber)))

@@ -1162,6 +1162,16 @@ public sealed partial class Game
             // "cards drawn this turn" and "whenever you draw a card" triggers.
             await MoveCardAsync(top, Zone.Hand);
             Emit(new CardDrawn(playerId, top));
+            // "Reveal the first card you draw on each of your turns. Whenever you reveal a land card this way, …"
+            if (player.CardsDrawnThisTurn == 1 && State.ActivePlayer == playerId && State.GetCard(top).Zone == Zone.Hand
+                && State.PermanentsControlledBy(playerId).Where(c => c.HasTextAbilities && c.Definition.RevealsFirstDrawEachTurn).ToList() is { Count: > 0 } firstDrawRevealers)
+            {
+                Emit(new CardsRevealed(playerId, new[] { top }));
+                foreach (var revealer in firstDrawRevealers)
+                    foreach (var ability in revealer.Abilities.OfType<Abilities.TriggeredAbility>().Where(a => a.Trigger == Abilities.TriggerEvent.YouRevealFirstDraw))
+                        if (Matches((ability.Filter ?? Abilities.ObjectFilter.Anything) with { Controller = Abilities.ControllerFilter.Any }, State.GetCard(top), playerId, revealer, revealer.Controller))
+                            AddPending(revealer.Id, ability, revealer.Controller, new TriggerInfo(top, State.GetCard(top).Version, playerId));
+            }
             // Miracle: the first card a player draws in a turn may be revealed as it's drawn (702.94a).
             if (MiracleCost(State.GetCard(top)) is not null && player.CardsDrawnThisTurn == 1 && State.GetCard(top).Zone == Zone.Hand)
                 _pendingTriggers.Add(new PendingTrigger(top, MiracleTrigger, playerId, new TriggerInfo(top, State.GetCard(top).Version, playerId)));

@@ -276,6 +276,8 @@ public sealed partial class Game
             }
             case CardMoved { To: Zone.Battlefield } entered:
                 State.GetPlayer(State.GetCard(entered.Card).Controller).EnteredThisTurn.Add((entered.Card, State.GetCard(entered.Card).Version));
+                if (State.GetCard(entered.Card).IsCreature)
+                    State.GetPlayer(State.GetCard(entered.Card).Controller).CreaturesEnteredThisTurn.Add((entered.Card, State.GetCard(entered.Card).Version));
                 break;
             case CardMoved { From: Zone.Battlefield } left:
                 State.GetPlayer(left.LastController).PermanentLeftThisTurn = true;

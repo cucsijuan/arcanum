@@ -121,7 +121,7 @@ public sealed partial class Game
                     sourceCard.Zone == Zone.Battlefield ? sourceCard.Version : sourceCard.LastKnownInfo?.Version ?? sourceCard.Version))) && (!spec.ActivePlayerOnly || p.Id == State.ActivePlayer)))
                 if (!PlayerHasHexproof(p.Id, controller) && !PlayerProtectedFromSource(p.Id, sourceCard)
                     && !State.PermanentsControlledBy(p.Id).Any(c => c.HasTextAbilities && c.Definition.GivesControllerShroud)
-                    && !(p.Id != controller && p.HexproofFromColorsThisTurn.Turn == State.TurnNumber && State.GetPlayer(controller).IgnoresHexproofTurn != State.TurnNumber
+                    && !(p.Id != controller && p.HexproofFromColorsThisTurn.Turn == State.TurnNumber && !IgnoresHexproof(controller)
                          && ColorsOf(sourceCard).Any(p.HexproofFromColorsThisTurn.Colors.Contains)))
                     yield return Target.Of(p.Id);
 
@@ -189,7 +189,7 @@ public sealed partial class Game
         {
             if (!ControllerOk(card.Controller) || !MatchesKind(card, spec.Kind) || !FilterOk(card)) continue;
             // "As though they didn't have hexproof": a hexproof opponent's creature can be targeted (the abilities still stop other things).
-            bool ignoresHexproof = card.Controller != controller && (State.GetPlayer(controller).IgnoresHexproofTurn == State.TurnNumber
+            bool ignoresHexproof = card.Controller != controller && (IgnoresHexproof(controller)
                 || (card.IsCreature && State.OpponentsOf(controller).Contains(card.Controller) && HasRule(controller, ExtraRules.OpponentsCreaturesTargetableAndWardless)));
             if (card.Has(Keyword.Shroud) || (card.Has(Keyword.Hexproof) && card.Controller != controller && !ignoresHexproof)) continue; // 702.18, 702.11
             if (card.Controller != controller && !ignoresHexproof && (HexproofFrom(card, sourceCard) || (_abilityTargeting && card.Has(Keyword.HexproofFromAbilities)))) continue;
@@ -256,12 +256,17 @@ public sealed partial class Game
     private bool PlayerProtectedFromSource(PlayerId player, Card? source) =>
         source is not null && (PlayerProtectionFromTypes(player) & (source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lk ? lk.Types : source.Types)) != 0;
 
+    /// <summary>"As though they didn't have hexproof": this turn (an activated ability) or while the player controls a permanent saying so.</summary>
+    private bool IgnoresHexproof(PlayerId targetingPlayer) =>
+        State.GetPlayer(targetingPlayer).IgnoresHexproofTurn == State.TurnNumber
+        || State.PermanentsControlledBy(targetingPlayer).Any(c => c.HasTextAbilities && c.Definition.IgnoresOpponentsHexproof);
+
     /// <summary>"You have hexproof" (a permanent with that static ability) protects a player from opponents' targeting.</summary>
     private bool PlayerHasHexproof(PlayerId player, PlayerId targetingPlayer) =>
         State.GetPlayer(player).Protected // protection from everything: nothing can target them
         || State.GetPlayer(player).ShroudTurn == State.TurnNumber // shroud: not even their own spells and abilities (702.18a)
         || PlayerProtectedFrom(player, targetingPlayer)
-        || (player != targetingPlayer && State.GetPlayer(targetingPlayer).IgnoresHexproofTurn != State.TurnNumber
+        || (player != targetingPlayer && !IgnoresHexproof(targetingPlayer)
             && (State.GetPlayer(player).HexproofTurn == State.TurnNumber || State.GetPlayer(player).HexproofUntilNextTurn
                 || State.PermanentsControlledBy(player).Any(c => c.Definition.GivesControllerHexproof && c.HasTextAbilities
                     && (c.Definition.GivesControllerHexproofWhile is not { } hexWhile || Holds(hexWhile, c.Controller, c)))));

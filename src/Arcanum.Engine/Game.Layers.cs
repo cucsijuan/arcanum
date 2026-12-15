@@ -1201,10 +1201,14 @@ public sealed partial class Game
                 }
                 // "Has all activated abilities of all [filter] cards in your graveyard."
                 if (ability.GrantsGraveyardAbilities is { } fromGraveyard)
-                    card.GrantedAbilities.AddRange(State.GetPlayer(source.Controller).Graveyard.Select(State.GetCard)
-                        .Where(c => Matches(fromGraveyard with { Controller = ControllerFilter.Any }, c, c.Owner, source, source.Controller))
-                        .SelectMany(c => c.Definition.Abilities.OfType<ActivatedAbility>().Where(a => !a.Cost.FromGraveyard && !a.Cost.FromHand))
+                {
+                    // "… of all creature cards in all graveyards" (mana abilities too).
+                    var lenders = (ability.GraveyardAbilitiesFromAllGraveyards ? State.Players.SelectMany(p => p.Graveyard) : State.GetPlayer(source.Controller).Graveyard)
+                        .Select(State.GetCard).Where(c => Matches(fromGraveyard with { Controller = ControllerFilter.Any }, c, c.Owner, source, source.Controller)).ToList();
+                    card.GrantedAbilities.AddRange(lenders.SelectMany(c => c.Definition.Abilities.OfType<ActivatedAbility>().Where(a => !a.Cost.FromGraveyard && !a.Cost.FromHand))
                         .Select(a => a with { GrantedBy = source.Id }));
+                    if (ability.GraveyardAbilitiesFromAllGraveyards) card.GrantedManaOptions.AddRange(lenders.SelectMany(c => c.PrintedManaOptions()));
+                }
                 // "Has all activated abilities of creatures you control that don't have the same name as this creature" (as printed, mana abilities too).
                 if (ability.GrantsYourCreaturesAbilities is not null)
                 {

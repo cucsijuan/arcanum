@@ -244,6 +244,9 @@ public sealed partial class Game
             player.SacrificedThisTurn.Clear();
             player.PermanentLeftThisTurn = false;
             player.EnteredThisTurn.Clear();
+            player.CreaturesEnteredLastTurn.Clear();
+            player.CreaturesEnteredLastTurn.AddRange(player.CreaturesEnteredThisTurn);
+            player.CreaturesEnteredThisTurn.Clear();
             player.NoncombatDamageTakenLastTurn = player.DamageTakenThisTurn - player.CombatDamageTakenThisTurn;
             player.ScriedOrSurveilledThisTurn = false;
             player.SurveilledThisTurn = 0;

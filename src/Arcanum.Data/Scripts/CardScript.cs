@@ -23,6 +23,8 @@ public sealed record CardScript(
     public int? CantBeCounteredIfXAtLeast { get; init; }
     public bool GivesControllerHexproof { get; init; }
     public bool GivesControllerShroud { get; init; }
+    public bool IgnoresOpponentsHexproof { get; init; }
+    public bool RevealsFirstDrawEachTurn { get; init; }
     public Condition? GivesControllerHexproofWhile { get; init; }
     public IReadOnlyList<string> HexproofFrom { get; init; } = Array.Empty<string>();
     public bool PlayersCantGainLife { get; init; }
@@ -534,6 +536,8 @@ public sealed record CardScript(
         CantBeCounteredIfXAtLeast = CantBeCounteredIfXAtLeast ?? d.CantBeCounteredIfXAtLeast,
         GivesControllerHexproof = GivesControllerHexproof,
         GivesControllerShroud = GivesControllerShroud || d.GivesControllerShroud,
+        IgnoresOpponentsHexproof = IgnoresOpponentsHexproof || d.IgnoresOpponentsHexproof,
+        RevealsFirstDrawEachTurn = RevealsFirstDrawEachTurn || d.RevealsFirstDrawEachTurn,
         GivesControllerHexproofWhile = GivesControllerHexproofWhile,
         HexproofFromColors = HexproofFrom.Count > 0 ? HexproofFrom : d.HexproofFromColors,
         PlayersCantGainLife = PlayersCantGainLife,
@@ -1244,6 +1248,8 @@ public static partial class CardScriptParser
             CantBeCounteredIfXAtLeast = root.TryGetProperty("uncounterableIfXAtLeast", out var ucx) ? ucx.GetInt32() : null,
             GivesControllerHexproof = Bool(root, "givesHexproof") || root.TryGetProperty("givesHexproofWhile", out _),
             GivesControllerShroud = Bool(root, "givesShroud"),
+            IgnoresOpponentsHexproof = Bool(root, "ignoresOpponentsHexproof"),
+            RevealsFirstDrawEachTurn = Bool(root, "revealsFirstDrawEachTurn"),
             GivesControllerHexproofWhile = root.TryGetProperty("givesHexproofWhile", out var ghw) ? ParseCondition(ghw) : null,
             HexproofFrom = root.TryGetProperty("hexproofFrom", out var hf) ? hf.EnumerateArray().Select(x => x.GetString()!).ToList() : Array.Empty<string>(),
             PlayersCantGainLife = Bool(root, "playersCantGainLife"),
@@ -2074,6 +2080,7 @@ public static partial class CardScriptParser
                 ? sgr.EnumerateArray().Aggregate(Replacements.None, (acc, x) => acc | Enum.Parse<Replacements>(x.GetString()!)) : Replacements.None,
             RemoveTypes = s.TryGetProperty("removeTypes", out var rmt) ? ParseTypes(rmt) : 0,
             GrantsYourCreaturesAbilities = s.TryGetProperty("yourCreaturesAbilities", out var yca) ? ParseFilter(yca, ControllerFilter.Any) : null,
+            GraveyardAbilitiesFromAllGraveyards = Bool(s, "allGraveyards"),
             GrantsOtherPlaneswalkersLoyaltyAbilities = Bool(s, "otherPlaneswalkersLoyaltyAbilities"),
             GrantsGraveyardAbilities = s.TryGetProperty("graveyardAbilities", out var ga) ? ParseFilter(ga, ControllerFilter.Any) : null,
             GrantsExiledCreatureAbilities = Bool(s, "exiledCreatureAbilities"),
@@ -2344,6 +2351,8 @@ public static partial class CardScriptParser
         "exiledFromLibraryOrGraveyard" => TriggerEvent.ExiledFromLibraryOrGraveyard,
         "exiledFromGraveyardOrBattlefield" => TriggerEvent.ExiledFromGraveyardOrBattlefield,
         "creatureCombatDamageToPlayerOrPlaneswalker" => TriggerEvent.CreatureDealsCombatDamageToPlayerOrPlaneswalker,
+        "creatureDamageToPlayerOrPlaneswalker" => TriggerEvent.CreatureDealsDamageToPlayerOrPlaneswalker,
+        "youRevealFirstDraw" => TriggerEvent.YouRevealFirstDraw,
         "precombatMain" => TriggerEvent.YourPrecombatMain,
         "eachPrecombatMain" => TriggerEvent.EachPrecombatMain,
         "putIntoGraveyard" => TriggerEvent.PutIntoGraveyard,
@@ -2756,6 +2765,7 @@ public static partial class CardScriptParser
             return c.GetString() switch
             {
                 "raid" => new AttackedThisTurn(),
+                "anotherCreatureEnteredLastTurn" => new AnotherCreatureEnteredLastTurn(),
                 "morbid" => new CreatureDiedThisTurn(),
                 "threshold" => new CardsInGraveyard(7),
                 "ferocious" => new YouControl(new ObjectFilter(CardType.Creature, MinPower: 4)),
@@ -4104,6 +4114,7 @@ public static partial class CardScriptParser
             Replaces = Parse(e.GetRawText()).Replaces,
             EmblemText = Str("emblemText"),
             GrantsRetraceInGraveyard = e.TryGetProperty("grantsRetraceInGraveyard", out var emblemRetrace) ? ParseFilter(emblemRetrace, ControllerFilter.Any) : null,
+            PreventAllButOneToYouAnd = e.TryGetProperty("preventAllButOneToYouAnd", out var emblemAllButOne) ? ParseFilter(emblemAllButOne, ControllerFilter.Any) : null,
             UntilEndOfTurn = Flag("untilEndOfTurn"),
             UntilYourNextTurn = Flag("untilYourNextTurn"),
             UntilEndOfYourNextTurn = Flag("untilEndOfYourNextTurn"),
@@ -4130,6 +4141,7 @@ public static partial class CardScriptParser
                 Player = e.TryGetProperty("player", out var etpl) ? ParseSubject(etpl) : null,
                 UntilYourNextEndStep = Flag("untilYourNextEndStep"),
                 CastTypes = e.TryGetProperty("castTypes", out var etct) ? ParseTypes(etct) : 0,
+                NotCastTypes = e.TryGetProperty("notCastTypes", out var etnct) ? ParseTypes(etnct) : 0,
                 UntilYourNextTurn = Flag("untilYourNextTurn"),
                 WhileYouControlSource = Flag("whileYouControlSource"),
                 OnceEachTurnThisTurn = Flag("onceEachTurnThisTurn"),
@@ -4651,6 +4663,8 @@ public static partial class CardScriptParser
             return new LookAtTopExileOneFaceDown(latx.GetInt32(), Subj("of", "target"))
             {
                 RestToGraveyard = Str("rest") == "graveyard", CastOnly = Flag("castOnly"), AnyColorOnly = Flag("anyColorMana"),
+                CastTypes = e.TryGetProperty("castTypes", out var latct) ? ParseTypes(latct) : 0,
+                NormalMana = Flag("normalMana"), RestAnyOrder = Flag("restAnyOrder"),
                 ExileCount = e.TryGetProperty("exileCount", out var latxn) ? latxn.GetInt32() : 1,
             };
         if (e.TryGetProperty("exileRandomFromGraveyard", out var erfg))

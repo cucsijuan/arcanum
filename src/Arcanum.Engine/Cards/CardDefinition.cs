@@ -388,6 +388,13 @@ public sealed partial record CardDefinition
     /// <summary>"You have shroud": its controller can't be the target of spells or abilities (rule 702.18).</summary>
     public bool GivesControllerShroud { get; init; }
 
+    /// <summary>"Your opponents and permanents your opponents control with hexproof can be the targets of spells and abilities you control as
+    /// though they didn't have hexproof."</summary>
+    public bool IgnoresOpponentsHexproof { get; init; }
+
+    /// <summary>"Reveal the first card you draw on each of your turns" (with <c>youRevealFirstDraw</c> triggers).</summary>
+    public bool RevealsFirstDrawEachTurn { get; init; }
+
     /// <summary>"As long as [condition], you … have hexproof": <see cref="GivesControllerHexproof"/> only while this holds.</summary>
     public Abilities.Condition? GivesControllerHexproofWhile { get; init; }
 

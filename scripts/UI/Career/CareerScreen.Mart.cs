@@ -28,6 +28,8 @@ public partial class CareerScreen
     private string? _martBooster; // a sealed booster's page open (its sealed key), or null
     private (string Query, int Day, List<(MartPrinting Printing, bool Foil)> Found, IReadOnlyList<string> Warnings)? _martFound;
 
+    private const float TabWidth = 230;
+
     /// <summary>The browser's tabs under its title bar: the mailbox, the store's website and the market.</summary>
     private Control BrowserTabs()
     {
@@ -45,7 +47,6 @@ public partial class CareerScreen
             if (site == Site.Drops && !DropsOpen) continue;
             bool current = site == _site;
             var tab = new Button { Text = text, FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand, ClipText = true };
-            tab.CustomMinimumSize = new Vector2(230, 0);
             tab.AddThemeFontSizeOverride("font_size", 18);
             tab.AddThemeConstantOverride("h_separation", 10);
             tab.Alignment = HorizontalAlignment.Left;
@@ -67,6 +68,25 @@ public partial class CareerScreen
             row.AddChild(tab);
         }
         bar.AddChild(row);
+        // The tabs are TabWidth wide while they fit; on a narrow screen (a handheld) they share the bar instead of
+        // pushing the page wider than the screen. Their size follows the bar's, which doesn't grow with them.
+        var tabs = row.GetChildren().OfType<Button>().ToList();
+        foreach (var tab in tabs) tab.CustomMinimumSize = Vector2.Zero;
+        bar.Resized += () =>
+        {
+            float room = bar.Size.X - 8 - 6 * (tabs.Count - 1);
+            float width = Math.Min(TabWidth, MathF.Floor(room / Math.Max(1, tabs.Count)));
+            bool narrow = width < TabWidth;
+            foreach (var tab in tabs)
+            {
+                tab.CustomMinimumSize = new Vector2(width, 0);
+                // Narrow tabs: smaller text and padding, so the names still fit.
+                tab.AddThemeFontSizeOverride("font_size", narrow ? 15 : 18);
+                tab.AddThemeConstantOverride("h_separation", narrow ? 6 : 10);
+                foreach (var name in new[] { "normal", "hover", "pressed", "focus" })
+                    if (tab.GetThemeStylebox(name) is StyleBoxFlat face) face.ContentMarginLeft = face.ContentMarginRight = narrow ? 8 : 14;
+            }
+        };
         return bar;
     }
 

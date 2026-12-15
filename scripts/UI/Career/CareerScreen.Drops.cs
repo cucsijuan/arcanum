@@ -77,18 +77,30 @@ public partial class CareerScreen
         right.AddChild(cash);
         top.AddChild(right);
         header.AddChild(top);
-        outer.AddChild(header);
 
         var body = new VBoxContainer();
         body.AddThemeConstantOverride("separation", 16);
         var padded = new MarginContainer();
         foreach (var side in new[] { "left", "right", "top", "bottom" }) padded.AddThemeConstantOverride("margin_" + side, 20);
         padded.AddChild(body);
-        outer.AddChild(Scrolled(padded));
+        if (Settings.SmallScreen)
+        {
+            // A handheld's page is short: the header scrolls away with the page instead of taking a third of it.
+            var whole = new VBoxContainer();
+            whole.AddThemeConstantOverride("separation", 0);
+            whole.AddChild(header);
+            whole.AddChild(padded);
+            outer.AddChild(Scrolled(whole));
+        }
+        else
+        {
+            outer.AddChild(header);
+            outer.AddChild(Scrolled(padded));
+        }
 
         if (shop.Tagline.Length > 0)
         {
-            var tagline = CareerStyle.Text(shop.Tagline, 18, DropDim);
+            var tagline = CareerStyle.Text(shop.Tagline, 18, DropDim, wrap: true);
             tagline.HorizontalAlignment = HorizontalAlignment.Center;
             body.AddChild(tagline);
         }
@@ -96,7 +108,7 @@ public partial class CareerScreen
         var current = CareerDrops.Current(World, now);
         if (current is not { } drop)
         {
-            body.AddChild(DropPanelBox(CareerStyle.Text("No drop is scheduled yet. Come back soon.", 22, DropText)));
+            body.AddChild(DropPanelBox(CareerStyle.Text("No drop is scheduled yet. Come back soon.", 22, DropText, wrap: true)));
             DropOrders(body, now);
             DropIntro(body);
             return;
@@ -234,16 +246,17 @@ public partial class CareerScreen
             {
                 var queue = new VBoxContainer();
                 queue.AddThemeConstantOverride("separation", 6);
-                queue.AddChild(CareerStyle.Text("You're in line. Don't close this page.", 22, DropText));
+                queue.AddChild(CareerStyle.Text("You're in line. Don't close this page.", 22, DropText, wrap: true));
                 _dropQueueBar = new ProgressBar { MinValue = 0, MaxValue = 100, ShowPercentage = false, CustomMinimumSize = new Vector2(520, 22) };
                 _dropQueueBar.AddThemeStyleboxOverride("background", CareerStyle.Box(DropBlack, DropLine, 2, 4));
                 _dropQueueBar.AddThemeStyleboxOverride("fill", CareerStyle.Box(DropGold, null, 0, 4));
                 queue.AddChild(_dropQueueBar);
-                _dropQueueText = CareerStyle.Text($"Players ahead of you: {_dropQueueFrom:N0}", 18, DropDim);
+                _dropQueueText = CareerStyle.Text($"Players ahead of you: {_dropQueueFrom:N0}", 18, DropDim, wrap: true);
                 queue.AddChild(_dropQueueText);
                 var holder = new CenterContainer();
                 holder.AddChild(queue);
                 column.AddChild(holder);
+                ScrollIntoView(holder);
             }
             else if (_dropInside != (day, opening))
             {
@@ -260,7 +273,7 @@ public partial class CareerScreen
             }
             else
             {
-                var inLabel = CareerStyle.Text("You're in. Order before it's gone!", 20, DropGold);
+                var inLabel = CareerStyle.Text("You're in. Order before it's gone!", 20, DropGold, wrap: true);
                 inLabel.HorizontalAlignment = HorizontalAlignment.Center;
                 column.AddChild(inLabel);
             }
@@ -427,11 +440,24 @@ public partial class CareerScreen
         if (product.Bonus.Count > 0)
         {
             int total = product.Bonus.Sum(b => b.Weight);
-            column.AddChild(CareerStyle.Text($"Plus one bonus card, drawn from {product.Bonus.Count}:", 18, DropText));
+            column.AddChild(CareerStyle.Text($"Plus one bonus card, drawn from {product.Bonus.Count}:", 18, DropText, wrap: true));
             column.AddChild(CareerStyle.Text(string.Join(", ", product.Bonus.Select(b => b.Weight * product.Bonus.Count == total ? b.Card.Name : $"{b.Card.Name} ({(double)b.Weight / total:P0})")), 16, DropDim, wrap: true));
         }
         column.AddChild(DropSaleLine(day, product, now));
         body.AddChild(DropPanelBox(column));
+    }
+
+    /// <summary>Scrolls the page to show a part of it once it's laid out (the queue is below the fold on a small screen).</summary>
+    private async void ScrollIntoView(Control control)
+    {
+        for (int frame = 0; frame < 2; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!IsInstanceValid(control) || !control.IsInsideTree()) return;
+        for (var up = control.GetParent(); up != null; up = up.GetParent())
+            if (up is ScrollContainer scroll)
+            {
+                scroll.EnsureControlVisible(control);
+                return;
+            }
     }
 
     /// <summary>The player's orders: on their way, and arrived ones waiting in the mailbox.</summary>
@@ -446,7 +472,7 @@ public partial class CareerScreen
         foreach (var order in waiting)
         {
             var name = World.Drops.Find(order.Drop)?.Product(order.Product)?.Name ?? order.Product;
-            column.AddChild(CareerStyle.Text(order.Bought >= today ? $"{name}: on its way, arrives tomorrow" : $"{name}: in your mailbox", 18, order.Bought >= today ? DropText : DropGold));
+            column.AddChild(CareerStyle.Text(order.Bought >= today ? $"{name}: on its way, arrives tomorrow" : $"{name}: in your mailbox", 18, order.Bought >= today ? DropText : DropGold, wrap: true));
         }
         body.AddChild(DropPanelBox(column));
     }
