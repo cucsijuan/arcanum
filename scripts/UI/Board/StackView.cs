@@ -79,7 +79,6 @@ public partial class StackView : Control
             label.AddThemeConstantOverride("outline_size", 6);
             label.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.9f));
             label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            label.AddThemeConstantOverride("line_spacing", -4);
             label.Size = new Vector2(RowWidth - BoardStyle.BattlefieldCardSize.X - 6, 0);
             _content.AddChild(label);
             _labels.Add(label);

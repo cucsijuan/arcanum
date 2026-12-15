@@ -1,0 +1,128 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-07T13:20:00Z"
+ },
+ "title": "Pantalla de juego — mockups",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "1 · Jugar contra la computadora",
+   "is_interactive": true
+  },
+  "Sala.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "2 · Online: sala abierta"
+  },
+  "Mazo.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "3 · Elegir el mazo de un asiento"
+  },
+  "Limitado.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "4 · Limitado: draft"
+  },
+  "Unirse.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "5 · Unirse a una partida (ex menú Online)"
+  },
+  "ConsolaJugar.dc.html": {
+   "x": 0,
+   "y": 2310,
+   "w": 1280,
+   "h": 720,
+   "title": "6 · Consola: jugar"
+  },
+  "ConsolaSala.dc.html": {
+   "x": 1360,
+   "y": 2310,
+   "w": 1280,
+   "h": 720,
+   "title": "7 · Consola: sala online"
+  },
+  "ConsolaUnirse.dc.html": {
+   "x": 2720,
+   "y": 2310,
+   "w": 1280,
+   "h": 720,
+   "title": "8 · Consola: unirse"
+  },
+  "ConsolaMazo.dc.html": {
+   "x": 0,
+   "y": 3110,
+   "w": 1280,
+   "h": 720,
+   "title": "9 · Consola: elegir mazo"
+  },
+  "ConsolaLimitado.dc.html": {
+   "x": 1360,
+   "y": 3110,
+   "w": 1280,
+   "h": 720,
+   "title": "10 · Consola: draft"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Sala.dc.html",
+  "Mazo.dc.html",
+  "Limitado.dc.html",
+  "Unirse.dc.html",
+  "ConsolaJugar.dc.html",
+  "ConsolaSala.dc.html",
+  "ConsolaUnirse.dc.html",
+  "ConsolaMazo.dc.html",
+  "ConsolaLimitado.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "kind": "title1",
+   "text": "Jugar: una sola pantalla para computadora, hotseat y online",
+   "x": 0,
+   "y": -300,
+   "maxW": 4480
+  },
+  "t2": {
+   "kind": "title1",
+   "text": "Consola portátil (1280×720, control y pantalla táctil)",
+   "x": 0,
+   "y": 2040,
+   "maxW": 4000
+  },
+  "n1": {
+   "text": "Menú principal: Play abre esta pantalla (con Online elegido se abre la sala). La entrada Online pasa a ser «Join game» y abre directo la pantalla 5; el submenú Host/Join desaparece.",
+   "x": 3040,
+   "y": 1020,
+   "w": 420,
+   "fill": "purple"
+  },
+  "n2": {
+   "text": "Consola: el selector de mazos ocupa toda la pantalla; ZL/ZR cambia entre mis mazos y prearmados, L/R recorre las categorías, − abre el teclado para buscar. En draft/sealed: A elige el sobre resaltado, X pasa a mesa y partidas, R3 abre el cubo, − continúa el evento sin terminar e Y lo abandona.",
+   "x": 2720,
+   "y": 3110,
+   "w": 420,
+   "fill": "purple"
+  }
+ },
+ "designSystems": []
+}

@@ -20,6 +20,12 @@ public partial class ScrollGestures : Node
     /// <summary>Scroll speed with the stick pushed all the way (pixels a second).</summary>
     private const float StickSpeed = 1600f;
 
+    /// <summary>
+    /// A control with this meta (a ScrollContainer) has the right stick scroll that container while the focus is in the
+    /// control: a panel whose texts scroll above answers that stay in place.
+    /// </summary>
+    public const string ScrollsMeta = "stick_scrolls";
+
     /// <summary>Mouse events made from touches carry this device id.</summary>
     private const int EmulatedMouse = -1;
 
@@ -135,8 +141,13 @@ public partial class ScrollGestures : Node
     private static ScrollBar? ScrollableAround(Node node, bool vertical)
     {
         for (Node? n = node; n is not null; n = n.GetParent())
+        {
             if (n is Control control && Bar(control, vertical) is { } bar)
                 return bar;
+            if (n.HasMeta(ScrollsMeta) && n.GetMeta(ScrollsMeta).As<Control>() is { } other && IsInstanceValid(other)
+                && Bar(other, vertical) is { } otherBar)
+                return otherBar;
+        }
         return null;
     }
 

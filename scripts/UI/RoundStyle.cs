@@ -486,12 +486,8 @@ public static class RoundStyle
 
     private static bool IsTitle(Font font) => font == TitleFont || font is FontVariation { BaseFont: { } inner } && IsTitle(inner);
 
-    /// <summary>Makes a label wrap, with its lines set as close as body text (the font's own line height is loose).</summary>
-    public static void Wrap(Godot.Label label)
-    {
-        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        label.AddThemeConstantOverride("line_spacing", -Mathf.RoundToInt(label.GetThemeFontSize("font_size") * 0.55f));
-    }
+    /// <summary>Makes a label wrap (its lines are set at the normal spacing, see <see cref="TextLines"/>).</summary>
+    public static void Wrap(Godot.Label label) => label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 }
 
 /// <summary>

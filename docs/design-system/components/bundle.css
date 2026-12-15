@@ -1,0 +1,92 @@
+@import url("https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Alegreya+Sans:wght@400;500;700&display=swap");
+/* Arcanum — the rounded gold look as CSS classes, for mockups and previews.
+   Every value comes from tokens.json (tokens.css); the game draws the same shapes in RoundStyle / RoundFrame. */
+.ds-screen{box-sizing:border-box;background:radial-gradient(ellipse at 20% 0%,var(--nebula-glow-top) 0%,transparent 55%),radial-gradient(ellipse at 90% 100%,var(--nebula-glow-bottom) 0%,transparent 50%),var(--nebula-base);color:var(--text);font-family:var(--font-body);font-size:16px;line-height:1.2}
+.ds-screen a{color:var(--gold);text-decoration:none}.ds-screen a:hover{color:var(--gold-hover)}
+.ds-screen button,.ds-screen input{font-family:inherit}
+/* panel: double gold line, rounded, a diamond in each corner; the 16px border is the panel's padding */
+.fp{border:16px solid transparent;border-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2272%22 height=%2272%22 viewBox=%220 0 72 72%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23ecc56a%22/%3E%3Cstop offset=%22.5%22 stop-color=%22%23cf9c3e%22/%3E%3Cstop offset=%221%22 stop-color=%22%23e6bb5e%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x=%222%22 y=%222%22 width=%2268%22 height=%2268%22 rx=%2216%22 fill=%22%23140d22%22 fill-opacity=%22.94%22/%3E%3Crect x=%222%22 y=%222%22 width=%2268%22 height=%2268%22 rx=%2216%22 fill=%22none%22 stroke=%22url%28%23g%29%22 stroke-width=%222.4%22/%3E%3Crect x=%227.5%22 y=%227.5%22 width=%2257%22 height=%2257%22 rx=%2211%22 fill=%22none%22 stroke=%22url%28%23g%29%22 stroke-width=%221.1%22 stroke-opacity=%22.7%22/%3E%3Cg transform=%22translate%280,0%29 scale%281,1%29%22%3E%3Cpath d=%22M6.7 6.7 L10.2 10.2%22 stroke=%22url%28%23g%29%22 stroke-width=%221.2%22/%3E%3Cpath d=%22M8.6 4.9 L12.3 8.6 L8.6 12.3 L4.9 8.6 Z%22 fill=%22url%28%23g%29%22/%3E%3C/g%3E%3Cg transform=%22translate%2872,0%29 scale%28-1,1%29%22%3E%3Cpath d=%22M6.7 6.7 L10.2 10.2%22 stroke=%22url%28%23g%29%22 stroke-width=%221.2%22/%3E%3Cpath d=%22M8.6 4.9 L12.3 8.6 L8.6 12.3 L4.9 8.6 Z%22 fill=%22url%28%23g%29%22/%3E%3C/g%3E%3Cg transform=%22translate%280,72%29 scale%281,-1%29%22%3E%3Cpath d=%22M6.7 6.7 L10.2 10.2%22 stroke=%22url%28%23g%29%22 stroke-width=%221.2%22/%3E%3Cpath d=%22M8.6 4.9 L12.3 8.6 L8.6 12.3 L4.9 8.6 Z%22 fill=%22url%28%23g%29%22/%3E%3C/g%3E%3Cg transform=%22translate%2872,72%29 scale%28-1,-1%29%22%3E%3Cpath d=%22M6.7 6.7 L10.2 10.2%22 stroke=%22url%28%23g%29%22 stroke-width=%221.2%22/%3E%3Cpath d=%22M8.6 4.9 L12.3 8.6 L8.6 12.3 L4.9 8.6 Z%22 fill=%22url%28%23g%29%22/%3E%3C/g%3E%3C/svg%3E") 24 fill / 16px stretch}
+/* well: text fields and sunken values */
+.fw{border:10px solid var(--well-fill);border-radius:var(--radius-well);background:var(--well-fill);box-shadow:var(--shadow-control-line);outline:1px solid var(--line-faint);outline-offset:-6px}
+/* plain button */
+.fb{border:9px solid var(--button-fill);border-radius:var(--radius-control);background:var(--button-fill);box-shadow:var(--shadow-control-line);outline:1px solid var(--line-faint);outline-offset:-5px;color:var(--text)}
+/* primary button: the choice to make; same size, font and case as .fb, only the fill and line differ */
+.fpr{border:9px solid var(--highlight);border-radius:var(--radius-control);background:var(--highlight);box-shadow:var(--shadow-primary-line);outline:1px solid rgba(245,217,143,.45);outline-offset:-5px;color:var(--text-on-highlight)}
+/* switch strip and its options */
+.fc{border:4px solid var(--well-fill);border-radius:var(--radius-well);background:var(--well-fill);box-shadow:var(--shadow-control-line)}
+.sw{flex:1;text-align:center;padding:9px 0;font-family:var(--font-display);font-size:19px;letter-spacing:.06em;color:var(--text);border-radius:var(--radius-option);box-sizing:border-box}
+.sw:hover{background:var(--highlight-dim)}
+/* chosen option: the violet fill alone, no lines (lines mean a button) */
+.sw-on,.sw-on:hover{background:var(--highlight);color:var(--text-on-highlight)}
+/* type */
+.t{font-family:var(--font-display);letter-spacing:.06em;font-weight:400}
+.h{font-family:var(--font-display);font-size:17px;letter-spacing:.12em;color:var(--gold)}
+/* nav rows */
+.row{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:var(--radius-row)}
+.row:hover{background:var(--highlight-dim)}
+/* chosen row: the violet fill alone, no lines */
+.on,.on:hover{background:var(--highlight);color:var(--text-on-highlight)}
+/* chips and pills */
+.chip{padding:1px 9px;border-radius:var(--radius-pill);border:1px solid var(--line-soft);background:rgba(7,5,13,.7);color:var(--gold);font-size:13px}
+.ok{padding:1px 9px;border-radius:var(--radius-pill);border:1px solid var(--ok-line);background:var(--ok-fill);color:var(--ok-text);font-size:13px}
+.bad{padding:1px 9px;border-radius:var(--radius-pill);border:1px solid var(--bad-line);background:var(--bad-fill);color:var(--bad-text);font-size:13px}
+/* fade divider */
+.div{height:1px;background:linear-gradient(90deg,transparent,var(--line-soft),transparent)}
+/* controller keys */
+.k{display:inline-flex;align-items:center;justify-content:center;min-width:var(--key-size);height:var(--key-size);padding:0 5px;box-sizing:border-box;border-radius:var(--radius-pill);background:var(--key-disc);color:var(--key-ink);font-weight:700;font-size:13px}
+.kr{border-radius:var(--radius-key-tab)}
+/* toggle */
+.tg{display:inline-block;width:40px;height:22px;border-radius:var(--radius-pill);background:var(--well-fill);border:1px solid rgba(226,176,74,.5);position:relative;box-sizing:border-box}
+.tg::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--toggle-off)}
+.tg.tg-on{background:var(--highlight);border-color:#e2b04a}.tg.tg-on::after{left:auto;right:3px;background:var(--gold)}
+/* dashed free place */
+.dash{border:1.5px dashed rgba(226,176,74,.55);border-radius:var(--radius-well);background:rgba(10,7,19,.35)}
+
+/* ---- Career mode: its own look (CareerStyle.cs). Pixel font, old-browser websites, paper notes over pixel art. ----
+   Buttons are Godot bevels: a 2px edge in the face lightened 0.5 all round (the shadow is set but has size 0, so it is
+   not drawn), padding 14px x 6px measured from the outer edge. Disabled buttons, primary ones too, take the theme's
+   disabled face with ink at 0.45. Text is never flush with an edge: framed boxes keep their padding. */
+@font-face{font-family:"Career Pixel";src:url("../fonts/CareerPixel.ttf") format("truetype")}
+.cr{font-family:"Career Pixel",sans-serif;font-size:22px;line-height:1.2;color:var(--career-ink,#1d1b19)}
+.cr-btn{font:inherit;font-size:20px;line-height:1.25;padding:4px 12px;border:2px solid var(--career-web-edge,#ebe8e2);background:var(--career-web-face,#d6d0c4);color:var(--career-ink,#1d1b19);cursor:pointer;border-radius:0}
+.cr-btn:hover{background:var(--career-web-hover,#dbd6cb)}
+.cr-btn.primary{background:var(--career-primary,#3d7a4a);border-color:var(--career-primary-edge,#9ebda5);color:#fff}
+.cr-btn.primary:hover{background:var(--career-primary-hover,#548a60)}
+.cr-btn:disabled,.cr-btn.primary:disabled{background:var(--career-web-disabled,#c8c6c1);border-color:var(--career-web-disabled-edge,#e4e3e0);color:rgba(29,27,25,.45);cursor:default}
+.cr-btn.fixed{min-width:150px;text-align:center}
+.cr-note .cr-btn:not(.primary){background:var(--career-note-face,#e3c88f);border-color:var(--career-note-edge,#f1e4c7)}
+.cr-note .cr-btn:disabled{background:var(--career-note-disabled,#cdc3ac);border-color:var(--career-note-disabled-edge,#e6e1d6)}
+.cr-link{color:var(--career-link,#1f4fbf);text-decoration:none;cursor:pointer}
+.cr-link.current{color:var(--career-ink,#1d1b19);border-bottom:3px solid var(--career-ink,#1d1b19)}
+.cr-dim{color:var(--career-ink-dim,#5c564d)}
+.cr-good{color:var(--career-good,#1e7a3c)}
+.cr-bad{color:var(--career-bad,#b3261e)}
+/* paper note: Paper, 4px PaperEdge border, radius 6, 24px padding; title 34px in PaperEdge */
+.cr-note{box-sizing:border-box;background:var(--career-paper,#f1e6cc);border:4px solid var(--career-paper-edge,#6b4a2b);border-radius:6px;padding:24px;display:flex;flex-direction:column;gap:12px}
+.cr-note-title{font-size:34px;color:var(--career-paper-edge,#6b4a2b)}
+.cr-row{display:flex;align-items:center;gap:12px}.cr-row .grow{flex:1}
+.cr-row .main{font-size:22px}.cr-row .kind{font-size:20px;color:var(--career-paper-edge,#6b4a2b)}
+/* The week's shipment notice inside the boosters note */
+.cr-notice{box-sizing:border-box;background:var(--notice-fill,#e7d5ad);border:2px dashed var(--notice-line,#a88848);border-radius:6px;padding:24px;display:flex;flex-direction:column;gap:12px}
+.cr-notice-title{font-size:22px;color:var(--notice-title,#7a4e12)}.cr-notice-text{font-size:18px;line-height:1.35;color:var(--notice-text,#5a4a30)}
+/* HUD tag over the art */
+.cr-tag{display:inline-block;background:var(--career-tag-fill,rgba(20,15,13,.82));border:2px solid var(--career-gold,#ffd16b);border-radius:8px;padding:4px 12px;font-size:20px;color:var(--career-tag-text,#fff2d9)}
+/* browser window */
+.cr-window{box-sizing:border-box;background:var(--career-chrome,#c9c2b3);border:2px solid var(--career-ink-dim,#5c564d)}
+.cr-titlebar{background:var(--career-titlebar,#24345e);color:#fff;font-size:20px;padding:3px 6px;display:flex;justify-content:space-between;align-items:center}
+.cr-titlebar .cr-btn{font-size:16px;padding:0 8px}
+.cr-tabs{display:flex;gap:6px;padding:4px 4px 0}
+.cr-tab{min-width:230px;box-sizing:border-box;font-size:18px;padding:6px 14px;border:1px solid var(--career-ink-dim,#5c564d);border-bottom:0;border-radius:6px 6px 0 0;background:#b9b3a5;color:var(--career-ink-dim,#5c564d);display:flex;gap:10px;align-items:center}
+.cr-tab.current{background:var(--career-page,#f4f1ea);color:var(--career-ink,#1d1b19)}
+.cr-page{background:var(--career-page,#f4f1ea);padding:18px}
+/* CardMart */
+.mart-page{background:var(--mart-page,#f5f8fc);padding:14px;display:flex;flex-direction:column;gap:10px}
+.mart-banner{background:var(--mart-navy,#0b2a5b);border-radius:8px;padding:8px;display:flex;align-items:center;gap:12px;color:#fff}
+.mart-banner .name{font-size:36px}.mart-banner .motto{font-size:16px;color:var(--mart-motto,#a9c6f2);flex:1}.mart-banner .cash{font-size:18px}
+.mart-grid{display:flex;flex-wrap:wrap;gap:12px}
+.mart-cell{width:128px;display:flex;flex-direction:column;gap:2px}
+.mart-cell .pic{width:110px;height:153px;display:flex;align-items:center;justify-content:center}
+.mart-cell .pic img{max-width:110px;max-height:153px;object-fit:contain}
+.mart-cell .label{font-size:14px;color:var(--career-ink-dim,#5c564d)}
+.mart-cell .cr-btn{font-size:16px;width:128px}
+.mart-price{font-size:22px;color:var(--mart-blue,#1457b8);width:110px;text-align:right}

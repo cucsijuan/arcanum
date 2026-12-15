@@ -1,0 +1,305 @@
+/* Arcanum — Design System — generated from tokens.json */
+:root, [data-theme="nebula"] {
+  --night: #07050d; /* Deepest ground: behind every screen and the darkest edge of the nebula. */
+  --nebula-base: #0c0817; /* Screen background color under the two nebula glows. */
+  --nebula-glow-top: #3a1d5c; /* Top-left radial glow of the screen background (ellipse at 20% 0%, fades out by 55%). */
+  --nebula-glow-bottom: #2a1550; /* Bottom-right radial glow of the screen background (ellipse at 90% 100%, fades out by 50%). */
+  --panel-fill: #140d22f0; /* Panel fill (RoundStyle.PanelFill): deep violet, slightly see-through over the nebula. */
+  --well-fill: #0a0713; /* Text fields, the strip behind a switch's options, card wells (RoundStyle.WellFill). */
+  --button-fill: #21143a; /* Plain button fill (RoundStyle.ButtonFill). */
+  --highlight: #5c2e87; /* The choice to make (primary button), the chosen switch option and the chosen nav row (RoundStyle.Highlight). Text on it is text-on-highlight. */
+  --highlight-dim: #3a1d5c; /* Mouse hover and controller focus on a nav row or switch option that is not chosen (RoundStyle.HighlightDim). */
+  --header-fill: rgba(10, 7, 19, 0.85); /* Screen header and footer bars, over the nebula. */
+  --panel-line: #cf9c3e; /* Gold of the panel frame's double line and corner diamonds (the SVG frame runs #ecc56a → #cf9c3e → #e6bb5e top to bottom). */
+  --line: #c9963a; /* Gold 1px line of plain controls, wells and switch strips (RoundStyle.Line). */
+  --line-bright: #e9c065; /* Brighter gold line of the primary button, the chosen option and focus rings (RoundStyle.LineBright). */
+  --line-soft: rgba(226, 176, 74, 0.6); /* Fade dividers, chip borders, the header's bottom line at 0.5. */
+  --line-faint: rgba(226, 176, 74, 0.25); /* The faint inner line 4–6px inside buttons and wells. */
+  --gold: #f5d98f; /* Titles, section headings, links and the text of chips (RoundStyle.Gold). Readable on every fill. */
+  --gold-hover: #fff0c4; /* Link text under the pointer. */
+  --text: #ece6f5; /* Body text and button labels on panel, well and button fills (RoundStyle.Text). */
+  --dim: #b3a8c7; /* Secondary text: labels, counts, descriptions, seat numbers (RoundStyle.Dim). 7:1 on panel-fill. */
+  --text-on-highlight: #fff3cf; /* Text on highlight fills and over deck art (RoundStyle.TextOnHighlight). */
+  --key-disc: #ece6f5; /* Controller key discs in hint bars; their letter is key-ink. */
+  --key-ink: #140d22; /* Letter on a key disc. */
+  --ok-fill: #10301c; /* Fill of the green status pill (Legal, Ready). */
+  --ok-line: #4fb06a; /* Border of the green status pill. */
+  --ok-text: #8fe8ad; /* Text of the green status pill and inline 'legal' words. */
+  --bad-fill: #3a1510; /* Fill of the red status pill (a problem to fix). */
+  --bad-line: #d0603f; /* Border of the red status pill. */
+  --bad-text: #ffab90; /* Text of the red status pill and destructive links (Delete). */
+  --toggle-off: #6d6380; /* Knob of a toggle that is off (on: gold knob on highlight). */
+  --mana-w: #e9dfb8; /* White band of a deck tile's color border. */
+  --mana-u: #3f7fc4; /* Blue band of a deck tile's color border. */
+  --mana-b: #6a5f70; /* Black band of a deck tile's color border. */
+  --mana-r: #c44a30; /* Red band of a deck tile's color border. */
+  --mana-g: #3a8a4f; /* Green band of a deck tile's color border. */
+  --mana-c: #8d8e96; /* Colorless deck tile border. */
+  --career-ink: #1d1b19; /* Career text on the web page and on paper (CareerStyle.Ink). */
+  --career-ink-dim: #5c564d; /* Career secondary text, placeholders, field edges (InkDim). */
+  --career-link: #1f4fbf; /* Website links and the unread mail dot (Link). */
+  --career-good: #1e7a3c; /* Done, owned, copies available (Good). */
+  --career-bad: #b3261e; /* Warnings and errors on the career pages (Bad). */
+  --career-page: #f4f1ea; /* The store website's page and the current browser tab (Page). */
+  --career-titlebar: #24345e; /* Browser title bar, store site title, focus lines (TitleBar). */
+  --career-chrome: #c9c2b3; /* Browser window and tab bar (Chrome). */
+  --career-paper: #f1e6cc; /* Paper notes over the art, tour bubbles, event notes (Paper). */
+  --career-paper-edge: #6b4a2b; /* Paper note border and note titles, secondary rows in notes (PaperEdge). */
+  --career-gold: #ffd16b; /* The HUD tags' edge and the hotspot glow (Gold = 1, 0.82, 0.42). */
+  --career-selection: #c7d8ff; /* A website link chosen with the d-pad (Selection). */
+  --career-tag-fill: rgba(20,15,13,0.82); /* HUD tags over the art: date, cash, Close (0.08, 0.06, 0.05, 0.82). */
+  --career-tag-text: #fff2d9; /* Text in HUD tags and on the event table (1, 0.95, 0.85). */
+  --career-web-face: #d6d0c4; /* Plain button face on the websites (Web theme). */
+  --career-web-edge: #ebe8e2; /* Plain website button edge: web face lightened 0.5. */
+  --career-web-hover: #dbd6cb; /* Plain website button hover: web face lightened 0.12. */
+  --career-web-disabled: #c8c6c1; /* Disabled website button (plain or primary): web face 0.6 toward #bfbfbf. */
+  --career-web-disabled-edge: #e4e3e0; /* Edge of a disabled website button. */
+  --career-note-face: #e3c88f; /* Plain (wooden) button face on paper notes (Notes theme). */
+  --career-note-edge: #f1e4c7; /* Plain note button edge: note face lightened 0.5. */
+  --career-note-hover: #e6cf9c; /* Plain note button hover. */
+  --career-note-disabled: #cdc3ac; /* Disabled note button (plain or primary). */
+  --career-note-disabled-edge: #e6e1d6; /* Edge of a disabled note button. */
+  --career-primary: #3d7a4a; /* Primary button face: Buy, Search, Next (white text). */
+  --career-primary-edge: #9ebda5; /* Primary button edge: primary lightened 0.5. */
+  --career-primary-hover: #548a60; /* Primary button hover: lightened 0.12. */
+  --career-field: #ffffff; /* Text fields on the websites. */
+  --career-field-paper: #fbf5e6; /* Text fields on notes, tooltips, forum post stock. */
+  --mart-navy: #0b2a5b; /* CardMart banner and the Sellers heading. */
+  --mart-blue: #1457b8; /* CardMart prices and the logo ring. */
+  --mart-page: #f5f8fc; /* CardMart page. */
+  --mart-motto: #a9c6f2; /* CardMart motto on the navy banner. */
+  --forum-felt: #2f5d3a; /* Forum board header (green felt). */
+  --forum-felt-dark: #23472c; /* Forum board header edge. */
+  --forum-cardboard: #8a6a45; /* Forum list and post edges; row dividers at 0.35. */
+  --forum-author: #efe4c8; /* Forum post author column. */
+  --monitor-shell: #d9d1bd; /* The computer's casing. */
+  --monitor-shell-edge: #a99f87; /* The casing's edge. */
+  --monitor-bezel: #1b1d22; /* The screen bezel. */
+  --monitor-bezel-edge: #8e856f; /* The bezel's edge. */
+  --notice-fill: #e7d5ad; /* The week's shipment notice on the boosters note (the featured set out of Standard). */
+  --notice-line: #a88848; /* The notice's 2px dashed edge. */
+  --notice-title: #7a4e12; /* The notice's title (the story's headline). */
+  --notice-text: #5a4a30; /* The notice's story text and the owner's signature. */
+  --shadow-control-line: 0 0 0 1px #c9963a; /* The 1px gold line of a plain button, well or strip (drawn outside the fill). */
+  --shadow-primary-line: 0 0 0 1px #e9c065; /* The brighter line of a primary button. */
+  --shadow-focus: 0 0 0 3px #e9c065, 0 0 18px rgba(233, 192, 101, 0.6); /* Controller focus ring on cards and tiles (handheld). */
+  --shadow-glow: 0 0 12px rgba(245, 217, 143, 0.55); /* Focus glow of buttons (RoundFrame.Glow, gold at 0.55). */
+}
+:root {
+  --space-2: 2px; /* Gap between nav rows; title block gap on handheld. */
+  --space-4: 4px; /* Gap between switch options and inside the switch strip; title block gap on PC. */
+  --space-6: 6px; /* Nav row vertical padding; rules grid row gap. */
+  --space-8: 8px; /* Gap inside a seat card's rows; nav section bottom margin. */
+  --space-10: 10px; /* Nav row horizontal padding; divider margins; aside gap. */
+  --space-12: 12px; /* Center column gap; outer margin on handheld. */
+  --space-14: 14px; /* Gap between seat cards and between tiles; rules grid column gap. */
+  --space-16: 16px; /* Panel padding (the frame's border width) and the gap between nav, center and aside. */
+  --space-20: 20px; /* Header gap; body side margin on PC. */
+  --space-24: 24px; /* Header side padding on PC. */
+  --header-height: 76px; /* Header bar on PC (mockup px; ×1.2 in the game). Handheld: 60px. */
+  --footer-height: 64px; /* Footer bar on PC (×1.2 in the game). Handheld: 44px with the hint bar. */
+  --nav-width: 250px; /* Left nav panel on PC (×1.2). Handheld: 200px. */
+  --aside-width: 290px; /* Right rules / detail panel on PC (×1.2). */
+  --key-size: 24px; /* Height and least width of a controller key disc. */
+  --career-note-padding: 24px; /* Inside a paper note (DrawNote margin). */
+  --career-notice-padding: 24px; /* Inside the weekly notice box (24 left/right, 18 top/bottom): nothing touches its edge. */
+  --career-button-pad-x: 14px; /* Bevel button content margin left/right (border included). */
+  --career-button-pad-y: 6px; /* Bevel button content margin top/bottom (Slim makes it smaller in bars). */
+  --career-web-padding: 18px; /* Store website page margin. */
+  --mart-padding: 14px; /* CardMart page margin. */
+  --mart-cell-width: 128px; /* CardMart grid cell; card or pack 110x153 inside. */
+  --mart-cell-gap: 12px; /* Between CardMart grid cells. */
+  --radius-key-tab: 6px; /* Shoulder-button keys (L, R, ZL, ZR) in hint bars. */
+  --radius-row: 7px; /* Nav rows, small toggles, seat art corners. */
+  --radius-option: 9px; /* A switch option inside its strip. */
+  --radius-control: 10px; /* Buttons (plain and primary). */
+  --radius-panel-inner: 11px; /* Inner line of the panel frame; game panels (RoundStyle.Panel Radius 11). */
+  --radius-well: 12px; /* Text fields, switch strips, deck and booster tiles. */
+  --radius-panel: 16px; /* Outer line of the panel frame. */
+  --radius-pill: 999px; /* Status pills, chips, key discs, toggles. */
+  --radius-career-note: 6px; /* Paper notes, event notes, browser tabs (top corners). */
+  --radius-career-tag: 8px; /* HUD tags, hotspot name tags, CardMart banner. */
+  --radius-career-bubble: 10px; /* Tour bubbles, deck window, forum posts. */
+  --radius-monitor: 34px; /* The computer's casing (bezel 20px). */
+  --pc-design-width: 1440px; /* PC mockups are drawn at 1440×900; the game scales every px by 1.2 (PlayFrame.S) on a 1920×1080 window. */
+  --handheld-design-width: 1280px; /* Handheld mockups are 1280×720 and map 1:1 (ARCANUM_SMALL_SCREEN=1). */
+  --compact-below: 1700px; /* Windows narrower than this use the compact (handheld) layout. */
+  --font-display: "Bebas Neue", sans-serif;
+  --font-body: "Alegreya Sans", sans-serif;
+  --font-pixel: "Career Pixel", sans-serif;
+  --text-screen-title: 400 34px/1 var(--font-display); /* The screen's name in the header, gold, uppercase. Handheld 28px. */
+  --text-page-title: 400 32px/1 var(--font-display); /* The chosen thing's name above the center column (the game kind, the deck). Handheld 26px. */
+  --text-tab: 400 19px/1.2 var(--font-display); /* Header switch options (views, opponents). Handheld 17px. */
+  --text-card-title: 400 20px/1.2 var(--font-display); /* Seat names, deck names in detail panels; gold. */
+  --text-heading: 400 17px/1.2 var(--font-display); /* Section headings inside panels and nav lists; gold, uppercase. */
+  --text-back-link: 400 15px/1.2 var(--font-display); /* The way back, above the screen title; gold link. */
+  --text-body: 500 16px/1.2 var(--font-body); /* Default text, nav rows, button labels. */
+  --text-body-small: 500 15px/1.2 var(--font-body); /* Rules grids, field text, secondary buttons, descriptions under a page title (dim). */
+  --text-wrapped: 500 15px/1.35 var(--font-body); /* Any text that wraps over several lines. */
+  --text-caption: 500 14px/1.2 var(--font-body); /* Summaries under seat art, field labels; dim. */
+  --text-meta: 500 13px/1.2 var(--font-body); /* Seat numbers, pill and chip text, hint keys. */
+  --text-strong: 700 17px/1.2 var(--font-body); /* Deck name over its art (text-on-highlight), counts and values. In the game: Alegreya Sans embolden 0.7 (RoundStyle.BoldFont). */
+  --text-career-site-title: 400 36px/1.2 var(--font-pixel); /* Website names: the store site title (career-titlebar), the CardMart name (white on navy). */
+  --text-career-note-title: 400 34px/1.2 var(--font-pixel); /* Paper note titles (career-paper-edge), deck window titles. */
+  --text-career-page-title: 400 30px/1.2 var(--font-pixel); /* A card's or thread's name on its page; event results. */
+  --text-career-heading: 400 26px/1.2 var(--font-pixel); /* Forum boards, challenges, mail subjects, event headings. */
+  --text-career-body: 400 22px/1.2 var(--font-pixel); /* Default size (theme DefaultFontSize): links, note rows, page text. */
+  --text-career-row: 400 20px/1.2 var(--font-pixel); /* Note buttons and secondary rows, seller names, HUD tags, window title. */
+  --text-career-small: 400 18px/1.2 var(--font-pixel); /* Tabs, mail rows, search field, CardMart buttons, tooltips. */
+  --text-career-caption: 400 16px/1.2 var(--font-pixel); /* Footnotes, motto, Browse links, grid buttons. */
+  --text-career-tiny: 400 14px/1.2 var(--font-pixel); /* Grid cell labels, forum badges. */
+}
+.screen-title {
+  font-family: var(--font-display);
+  font-size: 34px;
+  line-height: 1;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+}
+.page-title {
+  font-family: var(--font-display);
+  font-size: 32px;
+  line-height: 1;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+}
+.tab {
+  font-family: var(--font-display);
+  font-size: 19px;
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+}
+.card-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+}
+.heading {
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+}
+.back-link {
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+}
+.body {
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.body-small {
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.wrapped {
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.caption {
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.meta {
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.strong {
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.career-site-title {
+  font-family: var(--font-pixel);
+  font-size: 36px;
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.career-note-title {
+  font-family: var(--font-pixel);
+  font-size: 34px;
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.career-page-title {
+  font-family: var(--font-pixel);
+  font-size: 30px;
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.career-heading {
+  font-family: var(--font-pixel);
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.career-body {
+  font-family: var(--font-pixel);
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.career-row {
+  font-family: var(--font-pixel);
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.career-small {
+  font-family: var(--font-pixel);
+  font-size: 18px;
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.career-caption {
+  font-family: var(--font-pixel);
+  font-size: 16px;
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.career-tiny {
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+@font-face {
+  font-family: "Career Pixel";
+  src: url("fonts/CareerPixel.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}

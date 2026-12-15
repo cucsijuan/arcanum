@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Consola: mazo en pilas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Alegreya+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07050d}
+a{color:#f5d98f}a:hover{color:#fff0c4}
+button,input{font-family:inherit}
+.fp{border:16px solid transparent;border-image:url(./frame-panel.svg) 24 fill / 16px stretch}
+.fw{border:12px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-7px}
+.fb{border:9px solid #21143a;border-radius:10px;background:#21143a;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-5px}
+.fpr{border:9px solid #5c2e87;border-radius:10px;background:#5c2e87;box-shadow:0 0 0 1px #e9c065;outline:1px solid rgba(245,217,143,.45);outline-offset:-5px}
+.fc{border:8px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a}
+.fs{border:1px solid #c9963a;border-radius:7px;background:#21143a;box-shadow:inset 0 0 0 2px #21143a,inset 0 0 0 3px rgba(226,176,74,.22)}
+.fs-on{border:1px solid #e9c065;border-radius:7px;background:#5c2e87;box-shadow:inset 0 0 0 2px #5c2e87,inset 0 0 0 3px rgba(245,217,143,.45)}
+.k{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:#ece6f5;color:#140d22;font-weight:700;font-size:13px}
+.kr{border-radius:6px}
+</style>
+</helmet>
+<div style="position:relative;width:1280px;height:720px;box-sizing:border-box;background:radial-gradient(ellipse at 20% 0%,#3a1d5c 0%,transparent 55%),radial-gradient(ellipse at 90% 100%,#2a1550 0%,transparent 50%),#0c0817;color:#ece6f5;font-family:'Alegreya Sans',sans-serif;font-size:16px;display:flex;flex-direction:column"><header style="height:60px;flex:none;box-sizing:border-box;display:flex;align-items:center;gap:14px;padding:0 16px;background:rgba(10,7,19,.85);border-bottom:1px solid rgba(226,176,74,.5)">
+<span style="font-family:'Bebas Neue',sans-serif;font-size:25px;letter-spacing:.04em;color:#f5d98f;white-space:nowrap">Brasas del Bosque *</span>
+<div style="flex:1"></div>
+<span class="k kr">ZL</span>
+<div class="fc" style="display:flex;gap:2px;padding:1px"><span style="padding:8px 16px;font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:.06em">Cartas</span><span class="fpr" style="padding:0 12px;font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:.06em;color:#fff3cf">Mazo</span><span style="padding:8px 16px;font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:.06em">Estadísticas</span></div>
+<span class="k kr">ZR</span>
+<div style="flex:1"></div>
+<span style="font-weight:700">60/60</span>
+<span style="padding:2px 10px;border-radius:999px;border:1px solid #4fb06a;background:#10301c;color:#8fe8ad;font-weight:700">✓ Legal</span>
+</header><div style="height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid rgba(226,176,74,.3)">
+<span class="k kr">L</span>
+<div class="fc" style="display:flex;padding:0"><span class="fpr" style="padding:0 8px;color:#fff3cf;font-weight:700">Principal 60</span><span style="padding:6px 12px;color:#b3a8c7">Side 15</span><span style="padding:6px 12px;color:#b3a8c7">Fichas 2</span></div>
+<span class="k kr">R</span>
+<div style="flex:1"></div>
+<span class="fs" style="padding:5px 10px">Pilas ▾</span>
+<span class="fs" style="padding:5px 10px">Agrupar: Tipo ▾</span>
+</div>
+<div style="flex:1;display:flex;gap:12px;padding:12px;min-height:0">
+<main style="flex:1;min-width:0;display:flex;gap:10px;overflow:hidden">
+<sc-for list="{{cols}}" as="col" hint-placeholder-count="5">
+<section style="width:150px;flex:none;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;gap:6px;padding:0 2px 8px;font-family:'Bebas Neue',sans-serif;font-size:17px;letter-spacing:.08em;color:#f5d98f"><span>{{col.title}}</span><div style="flex:1;height:1px;background:rgba(226,176,74,.5)"></div><span>{{col.n}}</span></div>
+<sc-for list="{{col.cards}}" as="c" hint-placeholder-count="4">
+<div style="{{c.box}}">
+<div style="display:flex;align-items:center;gap:6px;padding:6px 7px;background:rgba(0,0,0,.5);font-size:12px;font-weight:700">
+<span style="padding:0 5px;border-radius:3px;background:#5c2e87;border:1px solid #f5d98f;color:#fff3cf">{{c.n}}</span><span style="flex:1;white-space:nowrap;overflow:hidden">{{c.name}}</span><span style="color:#f5d98f">{{c.cost}}</span></div>
+<sc-if value="{{c.last}}" hint-placeholder-val="{{false}}"><div style="{{c.art}}"></div><div style="padding:4px 7px;font-size:10px;background:rgba(0,0,0,.5)">{{c.type}}</div></sc-if>
+</div>
+</sc-for>
+</section>
+</sc-for>
+</main>
+<aside class="fp" style="width:250px;flex:none;box-sizing:border-box;padding:0;display:flex;flex-direction:column;gap:8px">
+<div style="height:250px;border-radius:12px;border:2px solid #c79a2e;background:#111;display:flex;flex-direction:column;overflow:hidden">
+<div style="display:flex;justify-content:space-between;padding:6px 9px;background:rgba(0,0,0,.5);font-weight:700"><span>Trampera Astuta</span><span style="color:#f5d98f">RG</span></div>
+<div style="height:110px;background:#7d6a2c"></div>
+<div style="padding:5px 9px;font-size:13px;background:rgba(0,0,0,.5)">Criatura — Trasgo</div>
+<div style="padding:8px 9px;font-size:13px;color:#d9d1e6">[texto de la carta]</div>
+</div>
+<div style="display:flex;justify-content:space-between"><span>Copias: <b style="color:#f5d98f">4</b></span><span style="color:#b3a8c7">€ 0,90 c/u</span></div>
+<span class="fs" style="padding:6px 10px">Set XYZ · 131 ▾</span>
+<div style="flex:1"></div>
+<span style="color:#b3a8c7;font-size:13px;line-height:1.4">La cruceta mueve entre pilas y dentro de cada una; con el dedo se toca la carta.</span>
+</aside>
+</div>
+<footer style="height:44px;flex:none;display:flex;align-items:center;gap:22px;padding:0 18px;background:rgba(10,7,19,.92);border-top:1px solid rgba(226,176,74,.5);font-size:15px"><span style="display:flex;align-items:center;gap:7px"><span class="k">A</span>Sumar una</span><span style="display:flex;align-items:center;gap:7px"><span class="k">Y</span>Restar una</span><span style="display:flex;align-items:center;gap:7px"><span class="k">X</span>Impresión y foil</span><span style="display:flex;align-items:center;gap:7px"><span class="k">−</span>Pasar al side</span><span style="display:flex;align-items:center;gap:7px"><span class="k">B</span>Volver</span><div style="flex:1"></div><span style="display:flex;align-items:center;gap:7px"><span class="k">+</span>Guardar</span></footer></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+const col = { W:'#e9dfb8', U:'#3f7fc4', B:'#5c5260', R:'#c44a30', G:'#3a8a4f', C:'#8d8e96', M:'#c79a2e' };
+const make = (title, list) => {
+  const cards = list.map(([n,name,cost,c,type], i) => {
+    const last = i === list.length - 1;
+    return { n, name, cost, type, last,
+      box: (name==='Trampera Astuta' ? 'box-shadow:0 0 0 2px #fff3cf,0 0 0 4px #e9c065,0 0 16px rgba(245,217,143,.6);' : '') + 'display:flex;flex-direction:column;border-radius:9px;overflow:hidden;background:#111;border:2px solid ' + col[c] + ';' + (last ? 'height:200px;' : 'height:28px;margin-bottom:2px;') + 'box-shadow:0 3px 10px rgba(0,0,0,.6)',
+      art: 'height:96px;background:' + col[c] + ';opacity:.55' };
+  });
+  return { title, n: list.reduce((s,x)=>s+x[0],0), cards };
+};
+const cols = [
+  make('Criaturas', [[4,'Guía del Matorral','G','G','Criatura — Elfo'],[4,'Lobo de la Ceniza','1R','R','Criatura — Lobo'],[4,'Trampera Astuta','RG','M','Criatura — Trasgo'],[4,'Cazadora del Valle','1G','G','Criatura — Humana'],[3,'Jabalí Furioso','1RG','M','Criatura — Jabalí'],[2,'Raíz Antigua','3G','G','Criatura — Árbol'],[1,'Dragón Ancestral','4RR','R','Criatura — Dragón']]),
+  make('Instantáneos', [[4,'Corte Rápido','R','R','Instantáneo'],[3,'Aullido Feral','G','G','Instantáneo'],[2,'Chispa Errante','R','R','Instantáneo']]),
+  make('Conjuros', [[3,'Brote Salvaje','1G','G','Conjuro'],[1,'Furia del Volcán','2RR','R','Conjuro']]),
+  make('Encantamientos', [[1,'Pacto de las Llamas','2R','R','Encantamiento']]),
+  make('Tierras', [[4,'Senda Quemada','','C','Tierra'],[10,'Montaña','','C','Tierra básica'],[10,'Bosque','','C','Tierra básica']])
+];
+return { cols };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Marco redondeado</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Alegreya+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07050d}
+button,input{font-family:inherit}
+.fp{border:16px solid transparent;border-image:url(./frame-panel.svg) 24 fill / 16px stretch}
+.fpx{border:32px solid transparent;border-image:url(./frame-panel.svg) 24 fill / 32px stretch}
+.fw{border:12px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-7px}
+.fb{border:9px solid #21143a;border-radius:10px;background:#21143a;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-5px}
+.fpr{border:9px solid #5c2e87;border-radius:10px;background:#5c2e87;box-shadow:0 0 0 1px #e9c065;outline:1px solid rgba(245,217,143,.45);outline-offset:-5px}
+.fc{border:8px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a}
+.fs{border:1px solid #c9963a;border-radius:7px;background:#21143a;box-shadow:inset 0 0 0 2px #21143a,inset 0 0 0 3px rgba(226,176,74,.22)}
+.fs-on{border:1px solid #e9c065;border-radius:7px;background:#5c2e87;box-shadow:inset 0 0 0 2px #5c2e87,inset 0 0 0 3px rgba(245,217,143,.45)}
+</style>
+</helmet>
+<div style="width:1440px;height:460px;box-sizing:border-box;padding:40px;background:radial-gradient(ellipse at 20% 0%,#3a1d5c 0%,transparent 55%),#0c0817;color:#ece6f5;font-family:'Alegreya Sans',sans-serif;font-size:15px;display:flex;gap:40px;align-items:flex-start">
+<div style="display:flex;flex-direction:column;gap:10px">
+<span style="font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:.1em;color:#f5d98f">Marco de panel, al doble de tamaño</span>
+<div class="fpx" style="width:340px;height:260px;box-sizing:border-box;padding:8px;color:#b3a8c7;line-height:1.5">Doble línea dorada con esquinas redondeadas y el rombo con su tirante en cada esquina, como el marco cuadrado del juego pero más fino. Se arma igual que los marcos actuales: una imagen chica cortada en nueve partes.</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<span style="font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:.1em;color:#f5d98f">Tamaño real</span>
+<div class="fp" style="width:260px;height:150px;box-sizing:border-box;padding:4px;display:flex;flex-direction:column;gap:8px">
+<span style="font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:.08em;color:#f5d98f">Panel</span>
+<input class="fw" value="Campo de texto" style="height:42px;box-sizing:border-box;padding:0 4px;color:#ece6f5;font-size:15px">
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:14px">
+<span style="font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:.1em;color:#f5d98f">Botones y selectores</span>
+<div style="display:flex;gap:10px;align-items:center">
+<button class="fb" style="padding:4px 12px;color:#ece6f5;font-size:15px">Normal</button>
+<button class="fpr" style="padding:4px 16px;color:#fff3cf;font-size:15px;font-weight:700">Principal</button>
+<button class="fb" style="padding:4px 12px;color:#ece6f5;font-size:15px;box-shadow:0 0 14px rgba(245,217,143,.5);border-radius:10px">Con foco</button>
+</div>
+<div class="fc" style="display:flex;gap:4px;padding:2px;align-self:flex-start">
+<span class="fpr" style="padding:2px 14px;font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:.06em;color:#fff3cf">Elegida</span>
+<span style="padding:11px 22px;font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:.06em">Otra</span>
+<span style="padding:11px 22px;font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:.06em">Otra más</span>
+</div>
+<div style="display:flex;align-items:center;gap:6px;width:420px"><div style="flex:1;height:1px;background:rgba(226,176,74,.55)"></div><div style="width:6px;height:6px;transform:rotate(45deg);background:#e2b04a"></div><div style="flex:1;height:1px;background:rgba(226,176,74,.55)"></div></div>
+<p style="margin:0;width:420px;color:#b3a8c7;line-height:1.5">Títulos en Bebas Neue y texto en Alegreya Sans, las fuentes que ya trae el juego. Fondo de nebulosa violeta y dorado para lo elegido.</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":460}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

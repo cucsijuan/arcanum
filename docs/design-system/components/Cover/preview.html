@@ -1,0 +1,33 @@
+<!-- @dsCard height=288 -->
+<div class="ds-screen" style="position:relative;width:960px;height:288px;overflow:hidden">
+<!--
+blocks: highlight 240x176 slab, panel-fill 176x112 framed in panel-line, gold 112x64, nebula-glow-top 96x200 bleeding off the top, line-bright 64x64
+arrangement: one tall slab with satellites, bleeding off the top and right edges, all right of x=480
+pattern: the corner diamond (the system's own motif) at each framed block's corners, double hairline frames at the panel's inset (5.5px)
+scales: gaps space-16 / space-24, corners radius-panel (16) and radius-control (10), diamonds 8px
+-->
+<style>
+.c-hl{fill:var(--highlight)}.c-pf{fill:var(--panel-fill)}.c-gold{fill:var(--gold)}.c-glow{fill:var(--nebula-glow-top)}.c-lb{fill:var(--line-bright)}
+.c-line{fill:none;stroke:var(--panel-line);stroke-width:2.4}.c-inner{fill:none;stroke:var(--panel-line);stroke-width:1.1;opacity:.7}
+.c-dia{fill:var(--line-bright)}
+</style>
+<svg width="960" height="288" viewBox="0 0 960 288" style="position:absolute;inset:0">
+<rect class="c-glow" x="520" y="-16" width="96" height="200" rx="16"/>
+<rect class="c-hl" x="632" y="40" width="240" height="176" rx="16"/>
+<rect class="c-line" x="632" y="40" width="240" height="176" rx="16"/>
+<rect class="c-inner" x="637.5" y="45.5" width="229" height="165" rx="11"/>
+<rect class="c-pf" x="888" y="120" width="176" height="112" rx="16"/>
+<rect class="c-line" x="888" y="120" width="176" height="112" rx="16"/>
+<rect class="c-gold" x="520" y="200" width="112" height="64" rx="10"/>
+<rect class="c-lb" x="888" y="40" width="64" height="64" rx="10"/>
+<g class="c-dia">
+<path d="M640.6 44 l4 4 -4 4 -4 -4z"/><path d="M863.4 44 l4 4 -4 4 -4 -4z"/><path d="M640.6 204 l4 4 -4 4 -4 -4z"/><path d="M863.4 204 l4 4 -4 4 -4 -4z"/>
+<path d="M896.6 124 l4 4 -4 4 -4 -4z"/><path d="M896.6 220 l4 4 -4 4 -4 -4z"/>
+<path d="M752 248 l8 8 -8 8 -8 -8z"/><path d="M776 248 l8 8 -8 8 -8 -8z" opacity=".55"/><path d="M800 248 l8 8 -8 8 -8 -8z" opacity=".3"/>
+</g>
+</svg>
+<div style="position:absolute;left:48px;bottom:40px;max-width:420px">
+<div style="font-family:var(--font-display);font-size:120px;line-height:.92;letter-spacing:.04em;color:var(--gold)">Arcanum</div>
+<div style="margin-top:12px;font-size:14px;color:var(--dim)">Gold double lines on a violet night: the look of the game's screens.</div>
+</div>
+</div>

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Estadísticas del mazo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Alegreya+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07050d}
+a{color:#f5d98f}a:hover{color:#fff0c4}
+button,input{font-family:inherit}
+.fp{border:16px solid transparent;border-image:url(./frame-panel.svg) 24 fill / 16px stretch}
+.fw{border:12px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-7px}
+.fb{border:9px solid #21143a;border-radius:10px;background:#21143a;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-5px}
+.fpr{border:9px solid #5c2e87;border-radius:10px;background:#5c2e87;box-shadow:0 0 0 1px #e9c065;outline:1px solid rgba(245,217,143,.45);outline-offset:-5px}
+.fc{border:8px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a}
+.fs{border:1px solid #c9963a;border-radius:7px;background:#21143a;box-shadow:inset 0 0 0 2px #21143a,inset 0 0 0 3px rgba(226,176,74,.22)}
+.fs-on{border:1px solid #e9c065;border-radius:7px;background:#5c2e87;box-shadow:inset 0 0 0 2px #5c2e87,inset 0 0 0 3px rgba(245,217,143,.45)}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;background:radial-gradient(ellipse at 20% 0%,#3a1d5c 0%,transparent 55%),radial-gradient(ellipse at 90% 100%,#2a1550 0%,transparent 50%),#0c0817;color:#ece6f5;font-family:'Alegreya Sans',sans-serif;font-size:15px;display:flex;flex-direction:column">
+
+<header style="height:76px;flex:none;box-sizing:border-box;display:flex;align-items:center;gap:16px;padding:0 20px;background:rgba(10,7,19,.85);border-bottom:1px solid rgba(226,176,74,.5)">
+<div style="display:flex;flex-direction:column;min-width:250px">
+<span style="font-family:'Bebas Neue',sans-serif;font-size:14px;letter-spacing:.14em;color:#b3a8c7">Mazos ▾</span>
+<span style="font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:.04em;color:#f5d98f;line-height:1">Brasas del Bosque *</span>
+</div>
+<div class="fc" style="display:flex;gap:4px;padding:2px">
+<a href="Main.dc.html" style="padding:11px 22px;font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:.06em;color:#ece6f5;text-decoration:none">Buscar cartas</a>
+<a href="Mazo.dc.html" style="padding:11px 22px;font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:.06em;color:#ece6f5;text-decoration:none">Mi mazo</a>
+<span class="fpr" style="padding:2px 14px;font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:.06em;color:#fff3cf">Estadísticas</span>
+</div>
+<div style="flex:1"></div>
+<span class="fb" style="padding:2px 8px">Estándar ▾</span>
+<span style="font-weight:700">60 / 60</span>
+<span style="color:#b3a8c7">€ 84,20</span>
+<span style="padding:4px 12px;border-radius:999px;border:1px solid #4fb06a;background:#10301c;color:#8fe8ad;font-weight:700">✓ Legal</span>
+<button class="fb" style="padding:3px 10px;color:#ece6f5;font-size:15px">Importar</button>
+<button class="fb" style="padding:3px 10px;color:#ece6f5;font-size:15px">Exportar</button>
+<button class="fpr" style="padding:3px 14px;color:#fff3cf;font-size:15px;font-weight:700">Guardar</button>
+</header>
+
+<div style="flex:1;box-sizing:border-box;padding:18px 20px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:262px 262px minmax(0,1fr);gap:16px">
+
+<section class="fp" style="padding:2px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;justify-content:space-between"><h2 style="margin:0;font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:22px;letter-spacing:.07em;color:#f5d98f">Curva de maná</h2><span style="color:#b3a8c7">Promedio 2,03 · sin tierras</span></div>
+<div style="flex:1;display:flex;align-items:flex-end;gap:10px">
+<sc-for list="{{curve}}" as="b" hint-placeholder-count="8">
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px">
+<span style="font-size:11px;font-weight:600">{{b.n}}</span>
+<div style="width:100%;display:flex;flex-direction:column;border-radius:4px 4px 0 0;overflow:hidden"><div style="{{b.m}}"></div><div style="{{b.g}}"></div><div style="{{b.r}}"></div></div>
+<span style="font-size:11px;color:#b3a8c7">{{b.k}}</span></div>
+</sc-for>
+</div>
+<div style="display:flex;gap:14px;font-size:11px;color:#b3a8c7"><span><span style="color:#e0694c">■</span> Rojo</span><span><span style="color:#4fb06a">■</span> Verde</span><span><span style="color:#d9ad45">■</span> Multicolor</span></div>
+</section>
+
+<section class="fp" style="padding:2px;display:flex;flex-direction:column;gap:12px">
+<h2 style="margin:0;font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:22px;letter-spacing:.07em;color:#f5d98f">Colores: lo que piden vs. lo que dan tus tierras</h2>
+<sc-for list="{{colors}}" as="c" hint-placeholder-count="2">
+<div style="display:flex;flex-direction:column;gap:5px">
+<div style="display:flex;justify-content:space-between"><span style="font-weight:600">{{c.name}}</span><span style="color:#b3a8c7">{{c.pips}} símbolos · {{c.src}} fuentes</span></div>
+<div style="height:10px;border-radius:5px;background:#241a36"><div style="{{c.need}}"></div></div>
+<div style="height:10px;border-radius:5px;background:#241a36"><div style="{{c.give}}"></div></div>
+</div>
+</sc-for>
+<p style="margin:0;color:#b3a8c7;font-size:12px;line-height:1.5">Barra de arriba: costos de las cartas. Abajo: tierras que producen ese color.</p>
+</section>
+
+<section class="fp" style="padding:2px;display:flex;flex-direction:column;gap:9px">
+<div style="display:flex;justify-content:space-between"><h2 style="margin:0;font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:22px;letter-spacing:.07em;color:#f5d98f">Tipos</h2><span style="color:#b3a8c7">vs. promedio de la comunidad</span></div>
+<sc-for list="{{types}}" as="t" hint-placeholder-count="5">
+<div style="display:flex;align-items:center;gap:10px"><span style="width:110px">{{t.name}}</span>
+<div style="flex:1;height:12px;border-radius:6px;background:#241a36"><div style="{{t.bar}}"></div></div>
+<span style="width:26px;text-align:right;font-weight:600">{{t.n}}</span><span style="width:34px;text-align:right;color:#b3a8c7">{{t.avg}}</span></div>
+</sc-for>
+</section>
+
+<section class="fp" style="padding:2px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;justify-content:space-between"><h2 style="margin:0;font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:22px;letter-spacing:.07em;color:#f5d98f">Tierras en la mano inicial</h2><span style="color:#7fe0a0;font-weight:600">84,3 % con 2–5</span></div>
+<div style="flex:1;display:flex;align-items:flex-end;gap:10px">
+<sc-for list="{{hand}}" as="h" hint-placeholder-count="8">
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px"><span style="font-size:10px;font-weight:600">{{h.p}}</span><div style="{{h.bar}}"></div><span style="font-size:11px;color:#b3a8c7">{{h.k}}</span></div>
+</sc-for>
+</div>
+<span style="color:#b3a8c7;font-size:12px">7 cartas de 60, con 24 tierras</span>
+</section>
+
+<section class="fp" style="padding:2px;display:flex;flex-direction:column;gap:9px">
+<div style="display:flex;justify-content:space-between"><h2 style="margin:0;font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:22px;letter-spacing:.07em;color:#f5d98f">Tierra para cada turno</h2><span style="color:#b3a8c7">jugando primero ▾</span></div>
+<sc-for list="{{turns}}" as="t" hint-placeholder-count="5">
+<div style="display:flex;align-items:center;gap:10px"><span style="width:150px">{{t.label}}</span>
+<div style="flex:1;height:12px;border-radius:6px;background:#241a36"><div style="{{t.bar}}"></div></div>
+<span style="width:48px;text-align:right;font-weight:600">{{t.p}}</span></div>
+</sc-for>
+</section>
+
+<section class="fp" style="padding:2px;display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:22px;letter-spacing:.07em;color:#f5d98f">Precio</h2><span style="font-size:22px;font-weight:700;color:#f5d98f">€ 84,20</span></div>
+<span style="color:#b3a8c7;font-size:12px">Principal € 71,40 · Side € 12,80 · todas con precio</span>
+<sc-for list="{{prices}}" as="p" hint-placeholder-count="5">
+<div style="display:flex;gap:10px;padding:3px 0;border-bottom:1px solid rgba(226,176,74,.3)"><span style="width:22px;color:#f5d98f">{{p.n}}</span><span style="flex:1">{{p.name}}</span><span>€ {{p.total}}</span></div>
+</sc-for>
+</section>
+
+<section class="fp" style="grid-column:span 2;padding:2px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:center;gap:12px"><h2 style="margin:0;font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:22px;letter-spacing:.07em;color:#f5d98f">Mano de prueba <span style="color:#f5d98f;font-size:11px;font-weight:500">· nuevo</span></h2><div style="flex:1"></div>
+<button class="fb" style="padding:2px 10px;color:#ece6f5;font-size:15px">Robar una</button>
+<button class="fb" style="padding:2px 10px;color:#ece6f5;font-size:15px">Mulligan</button>
+<button class="fpr" style="padding:2px 14px;color:#fff3cf;font-size:15px;font-weight:700">Nueva mano</button></div>
+<div style="flex:1;display:flex;gap:12px">
+<sc-for list="{{sample}}" as="s" hint-placeholder-count="7">
+<div style="{{s.box}}"><div style="padding:5px 6px;font-size:10px;font-weight:600;background:rgba(0,0,0,.5)">{{s.name}}</div></div>
+</sc-for>
+</div>
+</section>
+
+<section class="fp" style="padding:2px;display:flex;flex-direction:column;gap:8px">
+<h2 style="margin:0;font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:22px;letter-spacing:.07em;color:#f5d98f">Validación</h2>
+<span style="color:#7fe0a0;font-weight:600">✓ Legal en Estándar</span>
+<span>60 cartas en el principal, 15 en el side</span>
+<span>Todas las cartas jugables</span>
+<span style="color:#b3a8c7;font-size:12px;line-height:1.5">Si hubiera problemas aparecen acá, con un clic que lleva a la carta en la vista del mazo.</span>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const px = 8;
+const seg = (n, c) => 'height:' + (n*px) + 'px;background:' + c;
+const cv = [[0,0,0],[6,7,0],[4,7,4],[1,0,3],[1,2,0],[0,0,0],[1,0,0],[0,0,0]];
+const curve = cv.map(([r,g,m], i) => ({ k: i===7?'7+':String(i), n: r+g+m, r: seg(r,'#e0694c'), g: seg(g,'#4fb06a'), m: seg(m,'#d9ad45') }));
+const colors = [
+  { name:'Rojo', pips:22, src:14, need:'width:' + (22/24*100) + '%;height:100%;border-radius:5px;background:#e0694c', give:'width:' + (14/24*100) + '%;height:100%;border-radius:5px;background:#9a4a38' },
+  { name:'Verde', pips:23, src:14, need:'width:' + (23/24*100) + '%;height:100%;border-radius:5px;background:#4fb06a', give:'width:' + (14/24*100) + '%;height:100%;border-radius:5px;background:#3a7a4c' }];
+const types = [['Criaturas',22,'20,4'],['Instantáneos',9,'7,1'],['Conjuros',4,'5,3'],['Encantamientos',1,'2,0'],['Tierras',24,'23,6']]
+  .map(([name,n,avg]) => ({ name, n, avg, bar:'width:' + (n/24*100) + '%;height:100%;border-radius:6px;background:#f5d98f' }));
+const hp = [2.2,12.1,26.9,30.9,19.6,6.9,1.3,0.1];
+const hand = hp.map((p,k) => ({ k:String(k), p: String(p).replace('.',',') + '%', bar:'width:100%;border-radius:4px 4px 0 0;height:' + Math.max(2,Math.round(p*3.4)) + 'px;background:' + (k>=2&&k<=5 ? '#f5d98f' : '#5a5b63') }));
+const tp = [['1 tierra en el turno 1',97.8],['2 tierras en el turno 2',91.0],['3 tierras en el turno 3',78.9],['4 tierras en el turno 4',63.2],['5 tierras en el turno 5',46.7]];
+const turns = tp.map(([label,p]) => ({ label, p: String(p).replace('.',',') + ' %', bar:'width:' + p + '%;height:100%;border-radius:6px;background:linear-gradient(90deg,#5c2e87,#9a6ad0)' }));
+const prices = [[1,'Dragón Ancestral','12,50'],[4,'Senda Quemada','19,60'],[2,'Raíz Antigua','5,60'],[1,'Furia del Volcán','3,40'],[3,'Jabalí Furioso','3,30']].map(([n,name,total]) => ({ n, name, total }));
+const sc = { R:'#c44a30', G:'#3a8a4f', M:'#c79a2e', C:'#8d8e96' };
+const sample = [['Montaña','C'],['Guía del Matorral','G'],['Trampera Astuta','M'],['Bosque','C'],['Corte Rápido','R'],['Raíz Antigua','G'],['Senda Quemada','C']]
+  .map(([name,c]) => ({ name, box:'flex:1;height:128px;border-radius:8px;overflow:hidden;background:#111;border:2px solid ' + sc[c] }));
+return { curve, colors, types, hand, turns, prices, sample };
+}
+}
+</script>
+</body>
+</html>

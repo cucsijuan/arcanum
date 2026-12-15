@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Consola: buscar cartas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Alegreya+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07050d}
+a{color:#f5d98f}a:hover{color:#fff0c4}
+button,input{font-family:inherit}
+.fp{border:16px solid transparent;border-image:url(./frame-panel.svg) 24 fill / 16px stretch}
+.fw{border:12px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-7px}
+.fb{border:9px solid #21143a;border-radius:10px;background:#21143a;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-5px}
+.fpr{border:9px solid #5c2e87;border-radius:10px;background:#5c2e87;box-shadow:0 0 0 1px #e9c065;outline:1px solid rgba(245,217,143,.45);outline-offset:-5px}
+.fc{border:8px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a}
+.fs{border:1px solid #c9963a;border-radius:7px;background:#21143a;box-shadow:inset 0 0 0 2px #21143a,inset 0 0 0 3px rgba(226,176,74,.22)}
+.fs-on{border:1px solid #e9c065;border-radius:7px;background:#5c2e87;box-shadow:inset 0 0 0 2px #5c2e87,inset 0 0 0 3px rgba(245,217,143,.45)}
+.k{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:#ece6f5;color:#140d22;font-weight:700;font-size:13px}
+.kr{border-radius:6px}
+</style>
+</helmet>
+<div style="position:relative;width:1280px;height:720px;box-sizing:border-box;background:radial-gradient(ellipse at 20% 0%,#3a1d5c 0%,transparent 55%),radial-gradient(ellipse at 90% 100%,#2a1550 0%,transparent 50%),#0c0817;color:#ece6f5;font-family:'Alegreya Sans',sans-serif;font-size:16px;display:flex;flex-direction:column"><header style="height:60px;flex:none;box-sizing:border-box;display:flex;align-items:center;gap:14px;padding:0 16px;background:rgba(10,7,19,.85);border-bottom:1px solid rgba(226,176,74,.5)">
+<span style="font-family:'Bebas Neue',sans-serif;font-size:25px;letter-spacing:.04em;color:#f5d98f;white-space:nowrap">Brasas del Bosque *</span>
+<div style="flex:1"></div>
+<span class="k kr">ZL</span>
+<div class="fc" style="display:flex;gap:2px;padding:1px"><span class="fpr" style="padding:0 12px;font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:.06em;color:#fff3cf">Cartas</span><span style="padding:8px 16px;font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:.06em">Mazo</span><span style="padding:8px 16px;font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:.06em">Estadísticas</span></div>
+<span class="k kr">ZR</span>
+<div style="flex:1"></div>
+<span style="font-weight:700">60/60</span>
+<span style="padding:2px 10px;border-radius:999px;border:1px solid #4fb06a;background:#10301c;color:#8fe8ad;font-weight:700">✓ Legal</span>
+</header><div style="flex:1;display:flex;gap:12px;padding:12px;min-height:0">
+<main style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:8px">
+<span class="fw" style="flex:1;padding:2px 4px;color:#b3a8c7">⌕ t:criatura o:prisa</span>
+<span class="fs-on" style="padding:6px 10px">Rojo · Verde</span>
+<span class="fs-on" style="padding:6px 10px">MV 2–3</span>
+<span class="fs" style="padding:6px 10px;display:flex;gap:6px;align-items:center"><span class="k">−</span>Filtros</span>
+</div>
+<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="10">
+<div style="{{c.frame}}">
+<div style="display:flex;justify-content:space-between;padding:4px 6px;background:rgba(0,0,0,.5);font-size:11px;font-weight:700"><span style="white-space:nowrap;overflow:hidden">{{c.name}}</span><span style="color:#f5d98f">{{c.cost}}</span></div>
+<div style="{{c.art}}"></div>
+<div style="flex:1"></div>
+<div style="display:flex;justify-content:space-between;padding:5px 6px"><span style="font-size:12px;padding:0 5px;border-radius:4px;background:rgba(7,5,13,.8)">€ {{c.price}}</span><sc-if value="{{c.inDeck}}" hint-placeholder-val="{{false}}"><span style="font-size:12px;padding:0 6px;border-radius:4px;background:#5c2e87;border:1px solid #f5d98f;color:#fff3cf;font-weight:700">×{{c.count}}</span></sc-if></div>
+</div>
+</sc-for>
+</div>
+<div style="display:flex;justify-content:center;align-items:center;gap:12px;color:#b3a8c7"><span class="k kr">L</span>Página 2 de 86<span class="k kr">R</span></div>
+</main>
+<aside class="fp" style="width:300px;flex:none;box-sizing:border-box;padding:2px;display:flex;flex-direction:column;gap:8px">
+<div style="height:300px;border-radius:12px;border:2px solid #c79a2e;background:#111;display:flex;flex-direction:column;overflow:hidden">
+<div style="display:flex;justify-content:space-between;padding:6px 9px;background:rgba(0,0,0,.5);font-weight:700"><span>Jabalí Furioso</span><span style="color:#f5d98f">1RG</span></div>
+<div style="height:130px;background:#7d6a2c"></div>
+<div style="padding:5px 9px;font-size:13px;background:rgba(0,0,0,.5)">Criatura — Jabalí</div>
+<div style="padding:8px 9px;font-size:13px;line-height:1.4;color:#d9d1e6">[texto de la carta]</div>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center"><span>En el mazo: <b style="color:#f5d98f">3</b></span><span style="color:#b3a8c7">€ 1,10 c/u</span></div>
+<div style="display:flex;align-items:flex-end;gap:5px;height:44px;padding-top:6px;border-top:1px solid rgba(226,176,74,.4)">
+<sc-for list="{{curve}}" as="b" hint-placeholder-count="8"><div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px"><div style="{{b.bar}}"></div><span style="font-size:10px;color:#b3a8c7">{{b.k}}</span></div></sc-for>
+</div>
+<span style="color:#b3a8c7;font-size:13px;line-height:1.4">El panel muestra la carta con foco. Con el dedo: tocar una vez la muestra, tocar de nuevo la agrega.</span>
+</aside>
+</div><footer style="height:44px;flex:none;display:flex;align-items:center;gap:22px;padding:0 18px;background:rgba(10,7,19,.92);border-top:1px solid rgba(226,176,74,.5);font-size:15px"><span style="display:flex;align-items:center;gap:7px"><span class="k">A</span>Agregar</span><span style="display:flex;align-items:center;gap:7px"><span class="k">Y</span>Sacar</span><span style="display:flex;align-items:center;gap:7px"><span class="k">X</span>Impresión y foil</span><span style="display:flex;align-items:center;gap:7px"><span class="k">−</span>Filtros</span><span style="display:flex;align-items:center;gap:7px"><span class="k">B</span>Volver</span><div style="flex:1"></div><span style="display:flex;align-items:center;gap:7px"><span class="k kr">+</span>Guardar</span></footer></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+const col = { W:'#e9dfb8', U:'#3f7fc4', B:'#5c5260', R:'#c44a30', G:'#3a8a4f', C:'#8d8e96', M:'#c79a2e' };
+const raw = [['Lobo de la Ceniza','1R','R','0,25',4],['Guía del Matorral','G','G','0,40',4],['Jabalí Furioso','1RG','M','1,10',3],['Chispa Errante','R','R','0,15',0],['Brote Salvaje','1G','G','0,30',0],
+['Halcón de Brasas','2R','R','0,20',0],['Raíz Antigua','3G','G','2,80',2],['Cazadora del Valle','1G','G','0,60',4],['Furia del Volcán','2RR','R','3,40',1],['Trampera Astuta','RG','M','0,90',4]];
+const cards = raw.map(([name,cost,c,price,count],i) => ({ name, cost, price, count, inDeck: count>0,
+  frame: 'height:226px;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;background:#0d0a14;' + (i===2 ? 'border:2px solid #fff3cf;box-shadow:0 0 0 3px #e9c065,0 0 18px rgba(245,217,143,.6);transform:scale(1.04)' : count>0 ? 'border:2px solid #f5d98f;box-shadow:0 0 0 2px rgba(92,46,135,.9)' : 'border:2px solid ' + col[c]),
+  art: 'height:104px;background:' + col[c] + ';opacity:.55' }));
+const counts = [0,13,15,4,3,0,1,0];
+const curve = counts.map((n,i) => ({ k: i===7?'7+':String(i), bar: 'width:100%;border-radius:3px 3px 0 0;background:linear-gradient(#e9c065,#a8762a);height:' + Math.round(n/15*30) + 'px' }));
+return { cards, curve };
+}
+}
+</script>
+</body>
+</html>

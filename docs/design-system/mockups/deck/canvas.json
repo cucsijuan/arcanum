@@ -1,0 +1,262 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Abrir.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "4 · Abrir mazo (en el editor)",
+      "w": 1440,
+      "x": 1520,
+      "y": 1020
+    },
+    "Arte.dc.html": {
+      "h": 640,
+      "title": "5 · Arte de los mazos",
+      "w": 1440,
+      "x": 3040,
+      "y": 1020
+    },
+    "ConsolaCartas.dc.html": {
+      "h": 720,
+      "title": "6 · Consola: buscar cartas",
+      "w": 1280,
+      "x": 0,
+      "y": 2280
+    },
+    "ConsolaMazo.dc.html": {
+      "h": 720,
+      "title": "8 · Consola: mazo en pilas",
+      "w": 1280,
+      "x": 2720,
+      "y": 2280
+    },
+    "ConsolaMazos.dc.html": {
+      "h": 720,
+      "title": "7 · Consola: elegir mazo",
+      "w": 1280,
+      "x": 1360,
+      "y": 2280
+    },
+    "ConsolaStats.dc.html": {
+      "h": 720,
+      "title": "9 · Consola: estadísticas",
+      "w": 1280,
+      "x": 4080,
+      "y": 2280
+    },
+    "Main.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "1 · Buscar cartas",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Marco.dc.html": {
+      "h": 460,
+      "title": "0 · El marco nuevo",
+      "w": 1440,
+      "x": 0,
+      "y": 1020
+    },
+    "Mazo.dc.html": {
+      "h": 900,
+      "title": "2 · Mi mazo (pilas)",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "Stats.dc.html": {
+      "h": 900,
+      "title": "3 · Estadísticas",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-06T19:39:46Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "t1",
+    "t2",
+    "note-mn53yn",
+    "note-87zv0d",
+    "note-u1uw2i",
+    "note-e4soks",
+    "note-4cqex4",
+    "note-gvvd4j",
+    "note-blevco",
+    "note-6vsn6t",
+    "note-ug7pww",
+    "note-2oe0nt",
+    "note-mzobpz",
+    "note-1f2kez",
+    "note-bzjxd7",
+    "note-ulvwkl"
+  ],
+  "notes": {
+    "note-1f2kez": {
+      "bold": false,
+      "kind": "title1",
+      "size": 24,
+      "text": "ento",
+      "w": 240,
+      "x": 2103,
+      "y": 977
+    },
+    "note-2oe0nt": {
+      "bold": false,
+      "kind": "title1",
+      "size": 24,
+      "text": "ento",
+      "w": 240,
+      "x": 4195,
+      "y": 2069
+    },
+    "note-4cqex4": {
+      "bold": false,
+      "kind": "title1",
+      "size": 24,
+      "text": "ento",
+      "w": 240,
+      "x": 2342,
+      "y": 3152
+    },
+    "note-6vsn6t": {
+      "bold": false,
+      "kind": "title1",
+      "size": 24,
+      "text": "ento",
+      "w": 240,
+      "x": 3366,
+      "y": 3282
+    },
+    "note-87zv0d": {
+      "bold": false,
+      "kind": "title1",
+      "size": 24,
+      "text": "ento",
+      "w": 240,
+      "x": 1927,
+      "y": 3249
+    },
+    "note-blevco": {
+      "bold": false,
+      "kind": "title1",
+      "size": 24,
+      "text": "ento",
+      "w": 240,
+      "x": 2224,
+      "y": 3205
+    },
+    "note-bzjxd7": {
+      "bold": false,
+      "kind": "title1",
+      "size": 24,
+      "text": "ento",
+      "w": 240,
+      "x": 2837,
+      "y": 982
+    },
+    "note-e4soks": {
+      "bold": false,
+      "kind": "title1",
+      "size": 24,
+      "text": "ento",
+      "w": 240,
+      "x": 1636,
+      "y": 3159
+    },
+    "note-gvvd4j": {
+      "bold": false,
+      "kind": "title1",
+      "size": 24,
+      "text": "ento",
+      "w": 240,
+      "x": 2185,
+      "y": 3307
+    },
+    "note-mn53yn": {
+      "bold": false,
+      "kind": "title1",
+      "size": 24,
+      "text": "ento",
+      "w": 240,
+      "x": 1133,
+      "y": 3187
+    },
+    "note-mzobpz": {
+      "bold": false,
+      "kind": "title1",
+      "size": 24,
+      "text": "ento",
+      "w": 240,
+      "x": 1480,
+      "y": 956
+    },
+    "note-u1uw2i": {
+      "bold": false,
+      "kind": "title1",
+      "size": 24,
+      "text": "ento",
+      "w": 240,
+      "x": 1607,
+      "y": 3130
+    },
+    "note-ug7pww": {
+      "bold": false,
+      "kind": "title1",
+      "size": 24,
+      "text": "ento",
+      "w": 240,
+      "x": 3852,
+      "y": 3205
+    },
+    "note-ulvwkl": {
+      "bold": false,
+      "kind": "title1",
+      "size": 24,
+      "text": "ento",
+      "w": 240,
+      "x": 3655,
+      "y": 979
+    },
+    "t1": {
+      "kind": "title1",
+      "maxW": 4480,
+      "text": "Editor de mazos: tres vistas",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "t2": {
+      "kind": "title1",
+      "maxW": 5360,
+      "text": "Consola portátil (1280×720, control y pantalla táctil)",
+      "w": 240,
+      "x": 0,
+      "y": 2010
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Mazo.dc.html",
+    "Stats.dc.html",
+    "Marco.dc.html",
+    "Abrir.dc.html",
+    "Arte.dc.html",
+    "ConsolaCartas.dc.html",
+    "ConsolaMazos.dc.html",
+    "ConsolaMazo.dc.html",
+    "ConsolaStats.dc.html"
+  ],
+  "pages": [],
+  "title": "Editor de mazos — mockups"
+}

@@ -117,6 +117,8 @@ public partial class App : Node
         AddChild(Online);
         // Controllers and touch screens: sliding a finger and the right stick scroll; the left stick moves a pointer.
         AddChild(new Arcanum.UI.ScrollGestures());
+        // Every label's lines at a normal spacing (the symbol fonts' tall lines would spread them).
+        AddChild(new Arcanum.UI.TextLines());
         // Controllers and keys: a panel of choices takes the focus on its answer (before the pointer, which gets the
         // buttons first while it shows).
         AddChild(new Arcanum.UI.PadFocus());

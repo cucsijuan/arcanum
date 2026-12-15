@@ -116,7 +116,6 @@ public partial class SettingsScreen : Control
         _description.SizeFlagsVertical = beside ? SizeFlags.ShrinkBegin : SizeFlags.ShrinkEnd;
         int font = beside ? 22 : 17;
         _description.AddThemeFontSizeOverride("font_size", font);
-        _description.AddThemeConstantOverride("line_spacing", beside ? 6 : 0);
         _description.CustomMinimumSize = new Vector2(0, beside ? 0 : 3 * (font + 6));
         _description.VerticalAlignment = VerticalAlignment.Top;
     }

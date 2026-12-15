@@ -301,7 +301,6 @@ public partial class CareerScreen
         foreach (var label in new[] { name, about })
         {
             label.HorizontalAlignment = HorizontalAlignment.Center;
-            label.AddThemeConstantOverride("line_spacing", 0);
             column.AddChild(label);
         }
         tile.AddChild(column);
@@ -366,7 +365,6 @@ public partial class CareerScreen
         if (pitch is { Text.Length: > 0 })
         {
             var about = CareerStyle.Text(Fill(pitch.Text), 20, CareerStyle.Ink, wrap: true);
-            about.AddThemeConstantOverride("line_spacing", 2);
             column.AddChild(about);
         }
         column.AddChild(CareerStyle.Text(DeckSummary(list) + ".", 16, CareerStyle.InkDim, wrap: true));

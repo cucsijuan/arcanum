@@ -61,7 +61,8 @@ public partial class GameBoard : Control
     private readonly Label _decisionTimer = BoardStyle.MakeLabel("", 14, BoardStyle.Attacking, bold: true);
     private readonly PanelContainer _actionPanel = new();
     private readonly Label _prompt = BoardStyle.MakeLabel("", 15);
-    private readonly HBoxContainer _actionButtons = new();
+    // A flow: on a narrow panel (a handheld screen) the answers go on two lines instead of widening it off the screen.
+    private readonly HFlowContainer _actionButtons = new();
     private readonly PanelContainer _logPanel = new();
     private readonly RichTextLabel _log = new();
     private readonly Label _logBadge = BoardStyle.MakeLabel("", 10, Colors.White);
@@ -111,6 +112,11 @@ public partial class GameBoard : Control
     private readonly List<Arcanum.Engine.Abilities.Target> _chosenTargets = new(); // targets picked so far
     private readonly VBoxContainer _actionExtra = new();
     private readonly VBoxContainer _actionBox = new();
+    /// <summary>
+    /// The panel's prompt and texts, between its title and its answers: past the height the panel has room for they scroll,
+    /// so a long text never pushes the answers off the screen (see <c>FitPanelHeight</c>).
+    /// </summary>
+    private readonly ScrollContainer _actionScroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
     private readonly Dictionary<CardId, int> _damageSplit = new(); // blocker -> damage, for an unconfirmed assignment
     private int _damageToPlayer;                                   // trample damage to the defending player
     private readonly ArrowLayer _arrows = new();
@@ -615,15 +621,29 @@ public partial class GameBoard : Control
         actionBox.AddThemeConstantOverride("separation", 6);
         _stepLabel.HorizontalAlignment = HorizontalAlignment.Center;
         _prompt.HorizontalAlignment = HorizontalAlignment.Center;
-        _actionButtons.Alignment = BoxContainer.AlignmentMode.Center;
-        _actionButtons.AddThemeConstantOverride("separation", 8);
+        _actionButtons.Alignment = FlowContainer.AlignmentMode.Center;
+        _actionButtons.AddThemeConstantOverride("h_separation", 8);
+        _actionButtons.AddThemeConstantOverride("v_separation", 4);
         _decisionTimer.HorizontalAlignment = HorizontalAlignment.Center;
         _decisionTimer.Visible = false;
         actionBox.AddChild(_decisionTimer);
         actionBox.AddChild(_stepLabel);
-        actionBox.AddChild(_prompt);
         _actionExtra.AddThemeConstantOverride("separation", 6);
-        actionBox.AddChild(_actionExtra);
+        var actionText = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        actionText.AddThemeConstantOverride("separation", 6);
+        actionText.AddChild(_prompt);
+        actionText.AddChild(_actionExtra);
+        _actionScroll.AddChild(actionText);
+        // Texts that change while the panel is up (a payment, a count) refit its height.
+        actionText.MinimumSizeChanged += () =>
+        {
+            if (_panelFitQueued) return;
+            _panelFitQueued = true;
+            Callable.From(() => { _panelFitQueued = false; if (_actionPanel.Visible) FitPanelHeightNow(); }).CallDeferred();
+        };
+        // The right stick scrolls the texts while the focus is on an answer.
+        _actionBox.SetMeta(Arcanum.UI.ScrollGestures.ScrollsMeta, _actionScroll);
+        actionBox.AddChild(_actionScroll);
         actionBox.AddChild(_actionButtons);
         _actionPanel.AddChild(actionBox);
         BuildPanelTab();
@@ -1420,6 +1440,7 @@ public partial class GameBoard : Control
         foreach (var child in _actionExtra.GetChildren()) child.QueueFree();
         _primaryAction = null;
         _actionExtra.Visible = false;
+        _actionScroll.ScrollVertical = 0;
         bool asked = decision is not null && !view.IsGameOver && !LargeMulligan(decision);
         _panelAway = asked && IsPanelAway(decision);
         _actionPanel.Visible = asked && !_panelAway;
@@ -1685,24 +1706,36 @@ public partial class GameBoard : Control
                     // The compact board shows it large (card and whole text).
                     bool large = _compact;
                     var caster = view.Players[top.Controller.Value].Name;
-                    var title = BoardStyle.MakeLabel($"{caster}: {name}{(top.AbilityText is null ? "" : " (ability)")}", large ? 26 : 15, BoardStyle.Text, bold: true);
+                    // An ability says what it will do (its effect), not its whole line; a spell shows its rules text.
+                    var parts = top.AbilityText is { } abilityText ? Arcanum.Engine.Views.AbilityTextParts.Of(abilityText) : null;
+                    bool triggered = parts?.Triggered == true;
+                    var title = BoardStyle.MakeLabel($"{caster}: {name}{(parts is null ? "" : triggered ? " (triggered ability)" : " (ability)")}", large ? 22 : 15, BoardStyle.Text, bold: true);
                     // Large: a long name wraps instead of widening the panel over the card beside it.
                     if (large) title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                     _actionExtra.AddChild(title);
-                    var rules = top.AbilityText ?? top.Card.OracleText;
-                    if (rules.Length > 0)
+                    Label Wrapped(string line, int size, Color color)
                     {
-                        var text = BoardStyle.MakeLabel(large || rules.Length <= 170 ? rules : rules[..167] + "\u2026", large ? 20 : 13, large ? BoardStyle.Text : BoardStyle.TextDim);
-                        text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-                        text.CustomMinimumSize = new Vector2(large ? 0 : 360, 0);
-                        _actionExtra.AddChild(text);
+                        var label = BoardStyle.MakeLabel(large || line.Length <= 170 ? line : line[..167] + "\u2026", size, color);
+                        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                        label.CustomMinimumSize = new Vector2(large ? 0 : 360, 0);
+                        _actionExtra.AddChild(label);
+                        return label;
                     }
+                    if (parts is not null)
+                    {
+                        // Why it triggered, small; then what it will do if nobody responds.
+                        if (triggered) Wrapped(parts.Condition!, large ? 15 : 12, BoardStyle.TextDim);
+                        Wrapped("If it resolves:", large ? 15 : 12, BoardStyle.TextDim);
+                        Wrapped(parts.Effect, large ? 20 : 14, BoardStyle.Text);
+                    }
+                    else if (top.Card.OracleText.Length > 0)
+                        Wrapped(top.Card.OracleText, large ? 18 : 13, large ? BoardStyle.Text : BoardStyle.TextDim);
                     // An "up to" target may have been left unchosen.
                     var targets = top.Targets.Where(t => !t.IsNone).ToList();
                     if (targets.Count > 0)
                     {
-                        var names = targets.Select(t => t.Player is { } pl ? view.Players[pl.Value].Name : view.FindCard(t.Card!.Value)?.Name ?? "?");
-                        _actionExtra.AddChild(BoardStyle.MakeLabel("\u2192 " + string.Join(", ", names), large ? 20 : 14, BoardStyle.Playable));
+                        var names = targets.Select(t => t.Player is { } pl ? (pl == Bottom ? "you" : view.Players[pl.Value].Name) : view.FindCard(t.Card!.Value)?.Name ?? "?");
+                        _actionExtra.AddChild(BoardStyle.MakeLabel($"\u2192 Target{(targets.Count > 1 ? "s" : "")}: " + string.Join(", ", names), large ? 20 : 14, BoardStyle.Playable));
                     }
                     if (large)
                     {
@@ -1710,7 +1743,12 @@ public partial class GameBoard : Control
                         // The small stack is under this view: what waits below the top is named here.
                         if (view.Stack.Count > 1)
                         {
-                            var below = BoardStyle.MakeLabel("Below it on the stack: " + string.Join(", ", view.Stack.Take(view.Stack.Count - 1).Reverse().Select(i => i.Card.Name ?? "?")), 18, BoardStyle.TextDim);
+                            // The same name in a row once, with a count ("Grim Vigil ×13").
+                            var runs = new List<(string Name, int Count)>();
+                            foreach (var item in view.Stack.Take(view.Stack.Count - 1).Reverse())
+                                if (runs.Count > 0 && runs[^1].Name == (item.Card.Name ?? "?")) runs[^1] = (runs[^1].Name, runs[^1].Count + 1);
+                                else runs.Add((item.Card.Name ?? "?", 1));
+                            var below = BoardStyle.MakeLabel("Below it on the stack: " + string.Join(", ", runs.Select(r => r.Count > 1 ? $"{r.Name} \u00d7{r.Count}" : r.Name)), 15, BoardStyle.TextDim);
                             below.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                             _actionExtra.AddChild(below);
                         }
@@ -3111,7 +3149,8 @@ public partial class GameBoard : Control
         string TargetName(Arcanum.Engine.Abilities.Target t) =>
             t.Player is { } p ? (p == Bottom ? "you" : PlayerName(p)) : t.Card is { } c ? ev.Name(c) : "an ability";
         var head = $"{PlayerName(player)} {verb} {ev.Name(source)}";
-        var rest = (abilityText is { Length: > 0 } ? $"\n{abilityText}" : "")
+        // An ability is said by its effect (what it will do): the trigger condition or cost is what just happened.
+        var rest = (abilityText is { Length: > 0 } ? $"\n{Arcanum.Engine.Views.AbilityTextParts.Of(abilityText).Effect}" : "")
                    + (targets.Count > 0 ? $"\n\u2192 {string.Join(", ", targets.Select(TargetName))}" : "");
         // The same ability of the same card with the same targets, again and again (a trigger for each creature that died):
         // said once, with how many times. Another card with the same ability is said on its own.

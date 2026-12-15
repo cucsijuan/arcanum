@@ -53,7 +53,6 @@ public partial class CareerGuide : Control
         column.AddChild(CareerStyle.Text(speaker, 20, CareerStyle.PaperEdge));
         _text = CareerStyle.Text("", 21, CareerStyle.Ink, wrap: true);
         _text.CustomMinimumSize = new Vector2(500, 0);
-        _text.AddThemeConstantOverride("line_spacing", 2);
         column.AddChild(_text);
         var buttons = new HBoxContainer();
         buttons.AddThemeConstantOverride("separation", 12);

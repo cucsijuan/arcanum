@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Consola: draft</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Alegreya+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07050d}
+a{color:#f5d98f;text-decoration:none}a:hover{color:#fff0c4}
+button,input{font-family:inherit}
+.fp{border:16px solid transparent;border-image:url(./frame-panel.svg) 24 fill / 16px stretch}
+.fw{border:10px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-6px}
+.fb{border:9px solid #21143a;border-radius:10px;background:#21143a;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-5px}
+.fpr{border:9px solid #5c2e87;border-radius:10px;background:#5c2e87;box-shadow:0 0 0 1px #e9c065;outline:1px solid rgba(245,217,143,.45);outline-offset:-5px}
+.fc{border:4px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a}
+.t{font-family:'Bebas Neue',sans-serif;letter-spacing:.06em}
+.h{font-family:'Bebas Neue',sans-serif;font-size:17px;letter-spacing:.12em;color:#f5d98f}
+.sw{flex:1;text-align:center;padding:9px 0;font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:.06em;color:#ece6f5;border-radius:9px;box-sizing:border-box;border:1px solid transparent}
+.sw-on{background:#5c2e87;border-color:#e9c065;color:#fff3cf;box-shadow:inset 0 0 0 3px #5c2e87,inset 0 0 0 4px rgba(245,217,143,.45)}
+.row{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:7px}
+.on{background:#5c2e87;box-shadow:inset 0 0 0 1px #e9c065;color:#fff3cf}
+.chip{padding:1px 9px;border-radius:999px;border:1px solid rgba(226,176,74,.6);background:rgba(7,5,13,.7);color:#f5d98f;font-size:13px}
+.ok{padding:1px 9px;border-radius:999px;border:1px solid #4fb06a;background:#10301c;color:#8fe8ad;font-size:13px}
+.div{height:1px;background:linear-gradient(90deg,transparent,rgba(226,176,74,.6),transparent)}
+.k{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:#ece6f5;color:#140d22;font-weight:700;font-size:13px}
+.kr{border-radius:6px}
+</style>
+</helmet>
+<div style="position:relative;width:1280px;height:720px;box-sizing:border-box;background:radial-gradient(ellipse at 20% 0%,#3a1d5c 0%,transparent 55%),radial-gradient(ellipse at 90% 100%,#2a1550 0%,transparent 50%),#0c0817;color:#ece6f5;font-family:'Alegreya Sans',sans-serif;font-size:16px;display:flex;flex-direction:column">
+<header style="height:60px;flex:none;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:0 16px;background:rgba(10,7,19,.85);border-bottom:1px solid rgba(226,176,74,.5)">
+<h1 class="t" style="margin:0;width:200px;font-weight:400;font-size:28px;color:#f5d98f">Jugar</h1>
+<div style="flex:1"></div><span class="k kr">ZL</span>
+<div class="fc" style="display:flex;gap:3px;width:440px"><span class="sw sw-on" style="font-size:17px;padding:6px 0">Computadora</span><span class="sw" style="font-size:17px;padding:6px 0">Hotseat</span><span class="sw" style="font-size:17px;padding:6px 0">Online</span></div>
+<span class="k kr">ZR</span><div style="flex:1"></div><span style="width:200px"></span>
+</header>
+<div style="flex:1;min-height:0;display:flex;gap:12px;padding:12px">
+<nav class="fp" aria-label="Tipo de partida" style="width:200px;flex:none;box-sizing:border-box;display:flex;flex-direction:column;gap:1px;font-size:15px">
+<div style="display:flex;align-items:center;gap:6px;padding:0 6px 4px"><span class="k kr">L</span><span class="h" style="flex:1;text-align:center">Formato</span><span class="k kr">R</span></div>
+<span style="padding:4px 10px;color:#b3a8c7">Construido ▸</span><span style="padding:4px 10px;color:#b3a8c7">Variantes ▸</span>
+<div class="div" style="margin:6px 0"></div>
+<span class="h" style="padding:0 10px 2px;font-size:15px">Limitado</span>
+<span class="row on" style="padding:4px 10px">Draft</span><span class="row" style="padding:4px 10px">Sealed</span>
+</nav>
+<main style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;flex-direction:column;gap:2px"><h2 class="t" style="margin:0;font-weight:400;font-size:28px;line-height:1;color:#f5d98f">Draft</h2><span style="color:#b3a8c7;font-size:14px">3 sobres · mesa de 8: vos y 7 computadoras · al mejor de 1</span></div>
+<div class="fp" style="box-sizing:border-box;display:flex;align-items:center;gap:16px">
+<div style="flex:1;display:flex;flex-direction:column;gap:1px"><span class="t" style="font-size:19px;color:#f5d98f">Tenés un draft sin terminar</span><span style="color:#b3a8c7;font-size:14px">[set] · ronda 2 de 3 · 1 partida ganada</span></div>
+<span style="display:flex;align-items:center;gap:6px;font-size:15px"><span class="k">−</span>Continuar</span>
+<span style="display:flex;align-items:center;gap:6px;font-size:15px;color:#ff9a8a"><span class="k">Y</span>Abandonar</span>
+</div>
+<div style="display:flex;align-items:baseline;gap:10px"><span class="h">Sobres</span><span style="color:#b3a8c7;font-size:14px">el set del que se abren los sobres</span></div>
+<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:3px">
+<sc-for list="{{packs}}" as="p" hint-placeholder-count="10">
+<div style="{{p.card}}"><div style="{{p.art}}"><span style="position:absolute;top:5px;left:5px;padding:0 6px;border-radius:5px;font-size:11px;font-weight:700;background:rgba(7,5,13,.8);border:1px solid rgba(226,176,74,.6);color:#f5d98f">{{p.code}}</span></div><span style="display:block;padding:4px 2px 0;font-size:13px;color:#ece6f5">{{p.name}}</span></div>
+</sc-for>
+</div>
+<div style="flex:1"></div>
+<div style="display:flex;gap:22px;align-items:center">
+<div style="display:flex;align-items:center;gap:8px"><span class="h" style="font-size:14px">Mesa</span>
+<div class="fc" style="display:flex;gap:3px;width:330px"><sc-for list="{{table}}" as="n" hint-placeholder-count="7"><span class="{{n.cls}}" style="font-size:16px;padding:3px 0">{{n.n}}</span></sc-for></div></div>
+<div style="display:flex;align-items:center;gap:8px"><span class="h" style="font-size:14px">Partidas</span>
+<div class="fc" style="display:flex;gap:3px;width:250px"><span class="sw sw-on" style="font-size:16px;padding:3px 0">Al mejor de 1</span><span class="sw" style="font-size:16px;padding:3px 0">Al mejor de 3</span></div></div>
+</div>
+</main>
+</div>
+<footer style="height:44px;flex:none;display:flex;align-items:center;gap:22px;padding:0 18px;background:rgba(10,7,19,.92);border-top:1px solid rgba(226,176,74,.5);font-size:15px"><span style="display:flex;align-items:center;gap:7px"><span class="k">A</span>Elegir sobres</span><span style="display:flex;align-items:center;gap:7px"><span class="k">X</span>Mesa y partidas</span><span style="display:flex;align-items:center;gap:7px"><span class="k">R3</span>Usar un cubo</span><span style="display:flex;align-items:center;gap:7px"><span class="k">+</span>Empezar draft</span><div style="flex:1"></div><span style="display:flex;align-items:center;gap:7px"><span class="k">B</span>Volver</span></footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+const pc = { w:'#e9dfb8', u:'#3f7fc4', b:'#6a5f70', r:'#c44a30', g:'#3a8a4f' };
+const PAL = { r:['#2a0b0b','#a8361c','#ffcf6b','#5a1a12','#1e0907','70%'], g:['#14301c','#5d8a3a','#f0e6a0','#1f4a24','#0e2312','20%'], w:['#3a3448','#c9c2b0','#fff8e0','#6b6658','#2c2a26','60%'], u:['#0c2340','#3c86b8','#e9f4ff','#173a5c','#0a1a2c','75%'], b:['#120d16','#4b3a52','#d9c9ff','#2a1f30','#0b070d','25%'] };
+const ringOf = (cols) => { const cs = cols.split('').map(c => pc[c]); const n = cs.length; return 'display:block;padding:4px;border-radius:11px;background:linear-gradient(120deg,' + cs.map((c,i) => c + ' ' + (i*100/n) + '%,' + c + ' ' + ((i+1)*100/n) + '%').join(',') + ')'; };
+const sceneOf = (name, cols) => { const s = PAL[cols[name.length % cols.length]]; return {
+  sky: 'position:absolute;inset:0;background:linear-gradient(' + s[0] + ',' + s[1] + ')',
+  sun: 'position:absolute;width:26px;height:26px;border-radius:999px;left:' + s[5] + ';top:12px;background:' + s[2] + ';box-shadow:0 0 22px ' + s[2],
+  hill: 'position:absolute;inset:0;background:' + s[3] + ';clip-path:polygon(0 72%,22% 40%,40% 62%,63% 28%,86% 58%,100% 46%,100% 100%,0 100%)',
+  front: 'position:absolute;inset:0;background:' + s[4] + ';clip-path:polygon(0 86%,30% 70%,55% 84%,80% 68%,100% 80%,100% 100%,0 100%)' }; };
+const PK = [['#3a1d5c','#c44a30'],['#0c2340','#3c86b8'],['#14301c','#5d8a3a'],['#2a0b0b','#ffcf6b'],['#120d16','#9b7bd6']];
+const packs = Array.from({length:10},(_,i) => { const c = PK[i % PK.length]; return { code:'SET'+(i+1), name:'[set '+(i+1)+']',
+  art: 'position:relative;height:84px;border-radius:9px;background:linear-gradient(160deg,' + c[1] + ' 0%,' + c[0] + ' 70%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),inset 0 10px 0 rgba(255,255,255,.08),inset 0 -10px 0 rgba(0,0,0,.25)',
+  card: 'padding:5px;border-radius:12px;background:' + (i===0 ? '#2a1748;box-shadow:0 0 0 2px #fff3cf,0 0 0 5px #e9c065,0 0 18px rgba(245,217,143,.55)' : 'rgba(10,7,19,.6);box-shadow:0 0 0 1px rgba(201,150,58,.7)') }; });
+const table = [2,3,4,5,6,7,8].map(n => ({ n, cls: 'sw' + (n===8 ? ' sw-on' : '') }));
+return { packs, table };
+
+}
+}
+</script>
+</body>
+</html>

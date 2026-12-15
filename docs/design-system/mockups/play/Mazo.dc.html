@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Elegir el mazo de un asiento</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Alegreya+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07050d}
+button,input{font-family:inherit}
+.fp{border:16px solid transparent;border-image:url(./frame-panel.svg) 24 fill / 16px stretch}
+.fw{border:10px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-6px}
+.fb{border:9px solid #21143a;border-radius:10px;background:#21143a;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-5px}
+.fpr{border:9px solid #5c2e87;border-radius:10px;background:#5c2e87;box-shadow:0 0 0 1px #e9c065;outline:1px solid rgba(245,217,143,.45);outline-offset:-5px}
+.fc{border:4px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a}
+.t{font-family:'Bebas Neue',sans-serif;letter-spacing:.06em}
+.h{font-family:'Bebas Neue',sans-serif;font-size:17px;letter-spacing:.12em;color:#f5d98f}
+.sw{flex:1;text-align:center;padding:7px 0;font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:.06em;color:#ece6f5;border-radius:9px;border:1px solid transparent}
+.sw-on{background:#5c2e87;border-color:#e9c065;color:#fff3cf;box-shadow:inset 0 0 0 3px #5c2e87,inset 0 0 0 4px rgba(245,217,143,.45)}
+.ok{padding:1px 9px;border-radius:999px;border:1px solid #4fb06a;background:#10301c;color:#8fe8ad;font-size:13px}
+</style>
+</helmet>
+<div style="position:relative;width:1440px;height:900px;font-family:'Alegreya Sans',sans-serif;color:#ece6f5">
+<dc-import name="Main" hint-size="1440px,900px"></dc-import>
+<div style="position:absolute;inset:0;background:rgba(5,3,10,.76);display:flex;align-items:center;justify-content:center">
+<div class="fp" role="dialog" aria-label="Elegir mazo" style="width:1300px;height:780px;box-sizing:border-box;padding:4px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:center;gap:14px">
+<div style="display:flex;flex-direction:column"><span class="t" style="font-size:15px;letter-spacing:.14em;color:#b3a8c7">Asiento 2 · Computadora 1</span><span class="t" style="font-size:30px;line-height:1;color:#f5d98f">Elegir mazo</span></div>
+<div class="fc" style="display:flex;gap:4px;width:340px"><span class="sw">Mis mazos 6</span><span class="sw sw-on">Prearmados 214</span></div>
+<span class="ok" style="font-size:14px;padding:3px 12px">Solo legales en Commander</span>
+<div style="flex:1"></div>
+<input class="fw" placeholder="Buscar mazo por nombre o carta…" style="width:300px;height:42px;box-sizing:border-box;padding:0 4px;color:#ece6f5;font-size:15px">
+<button class="fb" aria-label="Cerrar" style="width:42px;height:42px;padding:0;color:#f5d98f;font-size:18px">✕</button>
+</div>
+<div style="display:flex;align-items:center;gap:6px"><div style="flex:1;height:1px;background:rgba(226,176,74,.5)"></div><div style="width:6px;height:6px;transform:rotate(45deg);background:#cf9c3e"></div><div style="flex:1;height:1px;background:rgba(226,176,74,.5)"></div></div>
+<div style="flex:1;display:flex;gap:16px;min-height:0">
+<nav aria-label="Categorías" style="width:230px;flex:none;display:flex;flex-direction:column;gap:2px">
+<span class="h" style="padding:2px 8px">Por set</span>
+<sc-for list="{{sets}}" as="n" hint-placeholder-count="9"><button style="{{n.style}}"><span>{{n.label}}</span><span style="color:#b3a8c7">{{n.n}}</span></button></sc-for>
+<span class="h" style="padding:12px 8px 2px">Custom</span>
+<button style="display:flex;justify-content:space-between;padding:6px 10px;border-radius:7px;background:none;border:0;color:#ece6f5;font-size:15px"><span>Sets mezclados</span><span style="color:#b3a8c7">8</span></button>
+</nav>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:baseline;gap:10px"><span class="t" style="font-size:24px;color:#f5d98f">Commander · todos</span><span style="color:#b3a8c7">214 mazos</span></div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-content:start;padding:2px">
+<sc-for list="{{decks}}" as="d" hint-placeholder-count="12">
+<button aria-label="{{d.name}}" style="{{d.card}}"><div style="{{d.ring}}"><div style="position:relative;height:118px;border-radius:7px;overflow:hidden">
+<div style="{{d.sc.sky}}"></div><div style="{{d.sc.sun}}"></div><div style="{{d.sc.hill}}"></div><div style="{{d.sc.front}}"></div>
+<span style="position:absolute;top:6px;left:6px;padding:0 6px;border-radius:5px;font-size:11px;font-weight:700;background:rgba(7,5,13,.8);border:1px solid rgba(226,176,74,.6);color:#f5d98f">{{d.set}}</span>
+<div style="position:absolute;left:0;right:0;bottom:0;padding:18px 8px 5px;background:linear-gradient(transparent,rgba(7,5,13,.92));text-align:left"><span style="font-weight:700;color:#fff3cf;font-size:15px">{{d.name}}</span></div>
+</div></div></button>
+</sc-for>
+</div>
+</div>
+<aside style="width:290px;flex:none;display:flex;flex-direction:column;gap:10px;padding-left:16px;border-left:1px solid rgba(226,176,74,.35)">
+<div style="{{sel.ring}}"><div style="position:relative;height:150px;border-radius:7px;overflow:hidden"><div style="{{sel.sc.sky}}"></div><div style="{{sel.sc.sun}}"></div><div style="{{sel.sc.hill}}"></div><div style="{{sel.sc.front}}"></div></div></div>
+<span class="t" style="font-size:26px;color:#f5d98f;line-height:1">Mareas del archivo</span>
+<span style="color:#b3a8c7;font-size:14px">Prearmado · Commander · 100 cartas · guiado por Oseli, Guardiana</span>
+<div style="display:flex;flex-wrap:wrap;gap:6px"><span class="ok">Commander</span><span class="ok">Casual</span></div>
+<span style="color:#b3a8c7;font-size:13px;line-height:1.45">[resumen de la lista: criaturas, hechizos, tierras y la curva]</span>
+<div style="flex:1"></div>
+<button class="fpr t" style="padding:4px;color:#fff3cf;font-size:21px">Usar este mazo</button>
+<div style="display:flex;gap:8px"><button class="fb" style="flex:1;padding:2px;color:#ece6f5;font-size:15px">Ver lista</button><button class="fb" style="flex:1;padding:2px;color:#ece6f5;font-size:15px">Uno al azar</button></div>
+</aside>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const pc = { w:'#e9dfb8', u:'#3f7fc4', b:'#6a5f70', r:'#c44a30', g:'#3a8a4f' };
+const PAL = { r:['#2a0b0b','#a8361c','#ffcf6b','#5a1a12','#1e0907','70%'], g:['#14301c','#5d8a3a','#f0e6a0','#1f4a24','#0e2312','20%'], w:['#3a3448','#c9c2b0','#fff8e0','#6b6658','#2c2a26','60%'], u:['#0c2340','#3c86b8','#e9f4ff','#173a5c','#0a1a2c','75%'], b:['#120d16','#4b3a52','#d9c9ff','#2a1f30','#0b070d','25%'] };
+const ringOf = (cols) => { const cs = cols.split('').map(c => pc[c]); const n = cs.length; return 'padding:4px;border-radius:11px;background:linear-gradient(120deg,' + cs.map((c,i) => c + ' ' + (i*100/n) + '%,' + c + ' ' + ((i+1)*100/n) + '%').join(',') + ')'; };
+const sceneOf = (name, cols) => { const s = PAL[cols[name.length % cols.length]]; return {
+  sky: 'position:absolute;inset:0;background:linear-gradient(' + s[0] + ',' + s[1] + ')',
+  sun: 'position:absolute;width:26px;height:26px;border-radius:999px;left:' + s[5] + ';top:12px;background:' + s[2] + ';box-shadow:0 0 22px ' + s[2],
+  hill: 'position:absolute;inset:0;background:' + s[3] + ';clip-path:polygon(0 72%,22% 40%,40% 62%,63% 28%,86% 58%,100% 46%,100% 100%,0 100%)',
+  front: 'position:absolute;inset:0;background:' + s[4] + ';clip-path:polygon(0 86%,30% 70%,55% 84%,80% 68%,100% 80%,100% 100%,0 100%)' }; };
+const dl = [['Mareas del archivo','ub','C24'],['Fuego y escamas','rg','C24'],['Legión del alba','wr','C23'],['Cosecha sombría','bg','C23'],['Coro de hierro','wu','C22'],['Bestias del pantano','bg','C22'],['Chispas errantes','ur','C21'],['Jardín eterno','wg','C21'],['Pacto de ceniza','br','C20'],['Vientos del norte','wu','C20'],['Los cinco senderos','wubrg','C19'],['Raíces y runas','ug','C19']];
+const decks = dl.map(([name,cols,set]) => ({ name, set, ring: ringOf(cols), sc: sceneOf(name, cols),
+  card: 'padding:0;border:0;background:none;cursor:pointer;border-radius:11px;' + (name==='Mareas del archivo' ? 'box-shadow:0 0 0 2px #fff3cf,0 0 0 5px #e9c065,0 0 20px rgba(245,217,143,.6)' : 'box-shadow:0 0 0 1px rgba(201,150,58,.7)') }));
+const sel = { ring: ringOf('ub'), sc: sceneOf('Mareas del archivo','ub') };
+const sl = [['Todos',214],['C24',16],['C23',20],['C22',18],['C21',15],['C20',15],['C19',12],['y 30 más…','']];
+const sets = sl.map(([label,n],i) => ({ label, n, style: 'display:flex;justify-content:space-between;padding:6px 10px;border-radius:7px;border:0;font-size:15px;color:#ece6f5;' + (i===0 ? 'background:#5c2e87;box-shadow:inset 0 0 0 1px #e9c065;color:#fff3cf' : 'background:none') }));
+return { decks, sel, sets };
+}
+}
+</script>
+</body>
+</html>

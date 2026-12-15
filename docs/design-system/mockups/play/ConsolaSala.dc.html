@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Consola: sala online</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Alegreya+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07050d}
+a{color:#f5d98f;text-decoration:none}a:hover{color:#fff0c4}
+button,input{font-family:inherit}
+.fp{border:16px solid transparent;border-image:url(./frame-panel.svg) 24 fill / 16px stretch}
+.fw{border:10px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-6px}
+.fb{border:9px solid #21143a;border-radius:10px;background:#21143a;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-5px}
+.fpr{border:9px solid #5c2e87;border-radius:10px;background:#5c2e87;box-shadow:0 0 0 1px #e9c065;outline:1px solid rgba(245,217,143,.45);outline-offset:-5px}
+.fc{border:4px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a}
+.t{font-family:'Bebas Neue',sans-serif;letter-spacing:.06em}
+.h{font-family:'Bebas Neue',sans-serif;font-size:17px;letter-spacing:.12em;color:#f5d98f}
+.sw{flex:1;text-align:center;padding:9px 0;font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:.06em;color:#ece6f5;border-radius:9px;box-sizing:border-box;border:1px solid transparent}
+.sw-on{background:#5c2e87;border-color:#e9c065;color:#fff3cf;box-shadow:inset 0 0 0 3px #5c2e87,inset 0 0 0 4px rgba(245,217,143,.45)}
+.row{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:7px}
+.on{background:#5c2e87;box-shadow:inset 0 0 0 1px #e9c065;color:#fff3cf}
+.chip{padding:1px 9px;border-radius:999px;border:1px solid rgba(226,176,74,.6);background:rgba(7,5,13,.7);color:#f5d98f;font-size:13px}
+.ok{padding:1px 9px;border-radius:999px;border:1px solid #4fb06a;background:#10301c;color:#8fe8ad;font-size:13px}
+.div{height:1px;background:linear-gradient(90deg,transparent,rgba(226,176,74,.6),transparent)}
+.k{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:#ece6f5;color:#140d22;font-weight:700;font-size:13px}
+.kr{border-radius:6px}
+</style>
+</helmet>
+<div style="position:relative;width:1280px;height:720px;box-sizing:border-box;background:radial-gradient(ellipse at 20% 0%,#3a1d5c 0%,transparent 55%),radial-gradient(ellipse at 90% 100%,#2a1550 0%,transparent 50%),#0c0817;color:#ece6f5;font-family:'Alegreya Sans',sans-serif;font-size:16px;display:flex;flex-direction:column">
+<header style="height:60px;flex:none;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:0 16px;background:rgba(10,7,19,.85);border-bottom:1px solid rgba(226,176,74,.5)">
+<h1 class="t" style="margin:0;width:200px;font-weight:400;font-size:28px;color:#f5d98f">Jugar</h1>
+<div style="flex:1"></div><span class="k kr">ZL</span>
+<div class="fc" style="display:flex;gap:3px;width:440px"><span class="sw" style="font-size:17px;padding:6px 0">Computadora</span><span class="sw" style="font-size:17px;padding:6px 0">Hotseat</span><span class="sw sw-on" style="font-size:17px;padding:6px 0">Online</span></div>
+<span class="k kr">ZR</span><div style="flex:1"></div><span style="width:200px"></span>
+</header><div style="flex:1;min-height:0;display:flex;gap:12px;padding:12px">
+<main style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;flex-direction:column;gap:2px"><h2 class="t" style="margin:0;font-weight:400;font-size:28px;line-height:1;color:#f5d98f">Sala abierta · Commander</h2><span style="color:#b3a8c7;font-size:14px">2 de 4 jugadores · los asientos libres esperan a alguien o a la computadora</span></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><sc-for list="{{seats}}" as="s" hint-placeholder-count="4">
+<div style="{{s.box}}">
+<div style="display:flex;align-items:center;gap:8px"><span class="t" style="font-size:19px;color:#f5d98f">{{s.who}}</span><div style="flex:1"></div><span style="{{s.stateStyle}}">{{s.state}}</span></div>
+<div style="{{s.ring}}"><div style="position:relative;height:88px;border-radius:7px;overflow:hidden">
+<div style="{{s.sc.sky}}"></div><div style="{{s.sc.sun}}"></div><div style="{{s.sc.hill}}"></div><div style="{{s.sc.front}}"></div>
+<div style="position:absolute;left:0;right:0;bottom:0;padding:14px 10px 5px;background:linear-gradient(transparent,rgba(7,5,13,.92))"><span style="font-weight:700;color:#fff3cf;font-size:16px">{{s.deck}}</span></div>
+</div></div>
+<span style="color:#b3a8c7;font-size:14px">{{s.line}}</span>
+</div>
+</sc-for></div>
+</main>
+<aside class="fp" style="width:270px;flex:none;box-sizing:border-box;display:flex;flex-direction:column;gap:8px">
+<span class="h">Código de invitación</span>
+<span class="fw t" style="text-align:center;font-size:30px;letter-spacing:.2em;color:#fff3cf">KQX-27M</span>
+<span style="color:#b3a8c7;font-size:14px;line-height:1.4">Listada en las salas abiertas de la red local y de internet.</span>
+<span style="color:#b3a8c7;font-size:13px">Red local: 192.168.1.20:47013</span>
+<div style="flex:1"></div>
+</aside>
+</div>
+<footer style="height:44px;flex:none;display:flex;align-items:center;gap:22px;padding:0 18px;background:rgba(10,7,19,.92);border-top:1px solid rgba(226,176,74,.5);font-size:15px"><span style="display:flex;align-items:center;gap:7px"><span class="k">A</span>Cambiar mazo</span><span style="display:flex;align-items:center;gap:7px"><span class="k">X</span>Poner a la computadora</span><span style="display:flex;align-items:center;gap:7px"><span class="k">Y</span>Liberar asiento</span><span style="display:flex;align-items:center;gap:7px"><span class="k">+</span>Empezar partida</span><span style="display:flex;align-items:center;gap:7px"><span class="k">−</span>Cerrar sala</span><div style="flex:1"></div><span style="display:flex;align-items:center;gap:7px"><span class="k">B</span>Volver</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+const pc = { w:'#e9dfb8', u:'#3f7fc4', b:'#6a5f70', r:'#c44a30', g:'#3a8a4f' };
+const PAL = { r:['#2a0b0b','#a8361c','#ffcf6b','#5a1a12','#1e0907','70%'], g:['#14301c','#5d8a3a','#f0e6a0','#1f4a24','#0e2312','20%'], w:['#3a3448','#c9c2b0','#fff8e0','#6b6658','#2c2a26','60%'], u:['#0c2340','#3c86b8','#e9f4ff','#173a5c','#0a1a2c','75%'], b:['#120d16','#4b3a52','#d9c9ff','#2a1f30','#0b070d','25%'] };
+const ringOf = (cols) => { const cs = cols.split('').map(c => pc[c]); const n = cs.length; return 'display:block;padding:4px;border-radius:11px;background:linear-gradient(120deg,' + cs.map((c,i) => c + ' ' + (i*100/n) + '%,' + c + ' ' + ((i+1)*100/n) + '%').join(',') + ')'; };
+const sceneOf = (name, cols) => { const s = PAL[cols[name.length % cols.length]]; return {
+  sky: 'position:absolute;inset:0;background:linear-gradient(' + s[0] + ',' + s[1] + ')',
+  sun: 'position:absolute;width:26px;height:26px;border-radius:999px;left:' + s[5] + ';top:12px;background:' + s[2] + ';box-shadow:0 0 22px ' + s[2],
+  hill: 'position:absolute;inset:0;background:' + s[3] + ';clip-path:polygon(0 72%,22% 40%,40% 62%,63% 28%,86% 58%,100% 46%,100% 100%,0 100%)',
+  front: 'position:absolute;inset:0;background:' + s[4] + ';clip-path:polygon(0 86%,30% 70%,55% 84%,80% 68%,100% 80%,100% 100%,0 100%)' }; };
+const sl = [['Tú · anfitrión','','Fuego y escamas','Varra, la Brasa','rg'],['Lucía','','Mareas del archivo','Oseli, Guardiana','ub'],['Asiento libre','','Esperando…','','w'],['Asiento libre','','Esperando…','','w']];
+const tag = 'padding:0 8px;border-radius:999px;font-size:13px;background:#10301c;border:1px solid #4fb06a;color:#8fe8ad';
+const seats = sl.map(([who,name,deck,cmd,cols],i) => ({ who, deck, line: cmd ? '100 cartas · guiado por ' + cmd : 'Nadie todavía', state: i < 2 ? (i ? 'conectada' : 'listo') : '', stateStyle: i < 2 ? tag : 'display:none', box: 'box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:12px;background:rgba(10,7,19,.7);' + (i===2 ? 'box-shadow:0 0 0 2px #fff3cf,0 0 0 5px #e9c065,0 0 18px rgba(245,217,143,.55)' : 'box-shadow:0 0 0 1px #c9963a') + (i > 1 ? ';opacity:.75' : ''), ring: i < 2 ? ringOf(cols) : 'padding:4px;border-radius:11px;border:1px dashed rgba(226,176,74,.5)', sc: i < 2 ? sceneOf(deck, cols) : { sky: 'position:absolute;inset:0;background:#120d1f' } }));
+const constructed = ['Casual','Standard','Pioneer','Modern','Legacy','Vintage','Pauper','Commander'].map(name => ({ name, cls: 'row' + (name==='Commander' ? ' on' : '') }));
+return { seats, constructed };
+}
+}
+</script>
+</body>
+</html>

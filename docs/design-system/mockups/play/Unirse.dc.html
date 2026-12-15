@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Unirse a una partida</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Alegreya+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07050d}
+a{color:#f5d98f;text-decoration:none}a:hover{color:#fff0c4}
+button,input{font-family:inherit}
+.fp{border:16px solid transparent;border-image:url(./frame-panel.svg) 24 fill / 16px stretch}
+.fw{border:10px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-6px}
+.fb{border:9px solid #21143a;border-radius:10px;background:#21143a;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-5px}
+.fpr{border:9px solid #5c2e87;border-radius:10px;background:#5c2e87;box-shadow:0 0 0 1px #e9c065;outline:1px solid rgba(245,217,143,.45);outline-offset:-5px}
+.fc{border:4px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a}
+.t{font-family:'Bebas Neue',sans-serif;letter-spacing:.06em}
+.h{font-family:'Bebas Neue',sans-serif;font-size:17px;letter-spacing:.12em;color:#f5d98f}
+.sw{flex:1;text-align:center;padding:9px 0;font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:.06em;color:#ece6f5;border-radius:9px;box-sizing:border-box;border:1px solid transparent}
+.sw-on{background:#5c2e87;border-color:#e9c065;color:#fff3cf;box-shadow:inset 0 0 0 3px #5c2e87,inset 0 0 0 4px rgba(245,217,143,.45)}
+.row{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:7px}
+.on{background:#5c2e87;box-shadow:inset 0 0 0 1px #e9c065;color:#fff3cf}
+.chip{padding:1px 9px;border-radius:999px;border:1px solid rgba(226,176,74,.6);background:rgba(7,5,13,.7);color:#f5d98f;font-size:13px}
+.ok{padding:1px 9px;border-radius:999px;border:1px solid #4fb06a;background:#10301c;color:#8fe8ad;font-size:13px}
+.div{height:1px;background:linear-gradient(90deg,transparent,rgba(226,176,74,.6),transparent)}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;background:radial-gradient(ellipse at 20% 0%,#3a1d5c 0%,transparent 55%),radial-gradient(ellipse at 90% 100%,#2a1550 0%,transparent 50%),#0c0817;color:#ece6f5;font-family:'Alegreya Sans',sans-serif;font-size:16px;display:flex;flex-direction:column">
+<header style="height:76px;flex:none;box-sizing:border-box;display:flex;align-items:center;gap:20px;padding:0 24px;background:rgba(10,7,19,.85);border-bottom:1px solid rgba(226,176,74,.5)">
+<div style="display:flex;flex-direction:column"><a href="#" class="t" style="font-size:15px;letter-spacing:.14em">← Inicio</a><h1 class="t" style="margin:0;font-size:34px;line-height:1;font-weight:400;color:#f5d98f">Unirse a una partida</h1></div>
+<div style="flex:1"></div>
+<a href="Sala.dc.html" class="fb" style="color:#ece6f5;font-size:15px;padding:2px 10px">Abrir una sala propia en Jugar →</a>
+</header>
+<div style="flex:1;min-height:0;display:flex;gap:16px;padding:18px 20px">
+<div style="width:420px;flex:none;display:flex;flex-direction:column;gap:16px">
+<section class="fp" style="box-sizing:border-box;display:flex;flex-direction:column;gap:10px">
+<h2 class="t" style="margin:0;font-weight:400;font-size:24px;color:#f5d98f">Con un código</h2>
+<span style="color:#b3a8c7;font-size:14px">El código que te pasó quien abrió la sala.</span>
+<input class="fw t" aria-label="Código de invitación" placeholder="ABC-DEF" style="height:64px;box-sizing:border-box;text-align:center;font-size:34px;letter-spacing:.2em;color:#fff3cf">
+<a href="#" class="fpr t" style="text-align:center;color:#fff3cf;font-size:21px;padding:2px">Unirse</a>
+</section>
+<section class="fp" style="box-sizing:border-box;display:flex;flex-direction:column;gap:10px">
+<h2 class="t" style="margin:0;font-weight:400;font-size:24px;color:#f5d98f">Con una dirección</h2>
+<span style="color:#b3a8c7;font-size:14px">Para la red local o una dirección que te pasaron.</span>
+<div style="display:flex;gap:8px"><input class="fw" aria-label="Dirección" value="192.168.1.20:47013" style="flex:1;min-width:0;height:42px;box-sizing:border-box;padding:0 4px;color:#ece6f5;font-size:15px"><a href="#" class="fb" style="color:#ece6f5;padding:2px 14px">Unirse</a></div>
+</section>
+<div style="flex:1"></div>
+<span style="color:#b3a8c7;font-size:13px;line-height:1.4">Al entrar ves la sala: tu asiento, el mazo que llevás (con el mismo selector de mazos) y los demás jugadores hasta que el anfitrión empiece.</span>
+</div>
+<section class="fp" style="flex:1;min-width:0;box-sizing:border-box;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:12px"><h2 class="t" style="margin:0;font-weight:400;font-size:24px;color:#f5d98f">Salas abiertas</h2><span style="color:#b3a8c7;font-size:14px">Red local e internet</span><div style="flex:1"></div><button class="fb" style="color:#ece6f5;font-size:15px;padding:0 6px">Actualizar</button></div>
+<div style="display:grid;grid-template-columns:1.4fr 1fr 1fr .7fr .9fr auto;gap:0 14px;padding:0 12px;color:#b3a8c7;font-size:13px"><span>Anfitrión</span><span>Juego</span><span>Formato</span><span>Jugadores</span><span>Dónde</span><span style="width:84px"></span></div>
+<sc-for list="{{rooms}}" as="r" hint-placeholder-count="6">
+<div style="{{r.style}}"><span style="font-weight:700">{{r.host}}</span><span>{{r.kind}}</span><span>{{r.fmt}}</span><span>{{r.players}}</span><span style="color:#b3a8c7">{{r.where}}</span><a href="#" class="fb" style="width:66px;text-align:center;color:#ece6f5;font-size:15px">Unirse</a></div>
+</sc-for>
+<div style="flex:1"></div>
+<span style="color:#b3a8c7;font-size:13px">Las salas de internet aparecen con la cuenta conectada; sin ella, solo las de la red local.</span>
+</section>
+</div>
+<footer style="height:64px;flex:none;box-sizing:border-box;display:flex;align-items:center;gap:16px;padding:0 24px;background:rgba(10,7,19,.92);border-top:1px solid rgba(226,176,74,.5)">
+<span style="color:#b3a8c7;font-size:14px">Esta pantalla reemplaza al menú Online: abrir una sala ahora se hace desde Jugar.</span>
+<div style="flex:1"></div>
+<a href="#" class="fb" style="color:#ece6f5;padding:2px 14px">Volver</a>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const rl = [['Lucía','Partida','Commander','2 / 4','Red local'],['Marcos','Draft','—','5 / 8','Internet'],['Sofi','Partida','Standard','1 / 2','Internet'],['Nico','Sealed','—','3 / 6','Internet'],['Juli','Partida','Pauper','1 / 2','Red local']];
+const rooms = rl.map(([host,kind,fmt,players,where],i) => ({ host, kind, fmt, players, where,
+  style: 'display:grid;grid-template-columns:1.4fr 1fr 1fr .7fr .9fr auto;gap:0 14px;align-items:center;padding:8px 12px;border-radius:9px;font-size:15px;' + (i % 2 ? '' : 'background:rgba(33,20,58,.55)') }));
+return { rooms };
+}
+}
+</script>
+</body>
+</html>

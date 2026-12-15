@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Consola: elegir mazo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Alegreya+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07050d}
+a{color:#f5d98f}a:hover{color:#fff0c4}
+button,input{font-family:inherit}
+.fp{border:16px solid transparent;border-image:url(./frame-panel.svg) 24 fill / 16px stretch}
+.fw{border:12px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-7px}
+.fb{border:9px solid #21143a;border-radius:10px;background:#21143a;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-5px}
+.fpr{border:9px solid #5c2e87;border-radius:10px;background:#5c2e87;box-shadow:0 0 0 1px #e9c065;outline:1px solid rgba(245,217,143,.45);outline-offset:-5px}
+.fc{border:8px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a}
+.fs{border:1px solid #c9963a;border-radius:7px;background:#21143a;box-shadow:inset 0 0 0 2px #21143a,inset 0 0 0 3px rgba(226,176,74,.22)}
+.fs-on{border:1px solid #e9c065;border-radius:7px;background:#5c2e87;box-shadow:inset 0 0 0 2px #5c2e87,inset 0 0 0 3px rgba(245,217,143,.45)}
+.k{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:#ece6f5;color:#140d22;font-weight:700;font-size:13px}
+.kr{border-radius:6px}
+</style>
+</helmet>
+<div style="position:relative;width:1280px;height:720px;box-sizing:border-box;background:radial-gradient(ellipse at 20% 0%,#3a1d5c 0%,transparent 55%),radial-gradient(ellipse at 90% 100%,#2a1550 0%,transparent 50%),#0c0817;color:#ece6f5;font-family:'Alegreya Sans',sans-serif;font-size:16px;display:flex;flex-direction:column"><header style="height:60px;flex:none;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:0 16px;background:rgba(10,7,19,.85);border-bottom:1px solid rgba(226,176,74,.5)">
+<span style="font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:.06em;color:#f5d98f">Mazos</span>
+<div style="flex:1"></div>
+<span class="k kr">L</span>
+<div class="fc" style="display:flex;gap:2px;padding:1px">
+<span style="padding:8px 16px;font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:.06em">Mis mazos 6</span>
+<span class="fpr" style="padding:0 12px;font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:.06em;color:#fff3cf">Prearmados 385</span>
+</div>
+<span class="k kr">R</span>
+<div style="flex:1"></div>
+<span class="fw" style="width:220px;padding:1px 4px;color:#b3a8c7;display:flex;gap:6px;align-items:center"><span class="k">−</span>Buscar</span>
+</header>
+<div style="flex:1;display:flex;gap:12px;padding:12px;min-height:0">
+<nav class="fp" aria-label="Categorías" style="width:220px;flex:none;box-sizing:border-box;padding:0;display:flex;flex-direction:column;gap:2px;overflow:hidden;font-size:15px">
+<span style="padding:0 8px;font-family:'Bebas Neue',sans-serif;font-size:17px;letter-spacing:.12em;color:#f5d98f">Por formato ▸</span>
+<span style="padding:8px 8px 2px;font-family:'Bebas Neue',sans-serif;font-size:17px;letter-spacing:.12em;color:#f5d98f">Por set ▾</span>
+<sc-for list="{{sets}}" as="s" hint-placeholder-count="8"><span style="{{s.style}}"><span>{{s.code}}</span><span style="color:#b3a8c7">{{s.n}}</span></span></sc-for>
+<span style="padding:2px 8px 2px 18px;color:#b3a8c7;font-size:14px">y 34 más…</span>
+<span style="padding:8px 8px 2px;font-family:'Bebas Neue',sans-serif;font-size:17px;letter-spacing:.12em;color:#f5d98f">Custom ▸</span>
+</nav>
+<main style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:.06em;color:#f5d98f">BAS · Basalto</span><span style="color:#b3a8c7">20 mazos</span></div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+<sc-for list="{{decks}}" as="d" hint-placeholder-count="8">
+<div style="{{d.card}}"><div style="{{d.ring}}"><div style="position:relative;height:150px;border-radius:7px;overflow:hidden">
+<div style="{{d.sc.sky}}"></div><div style="{{d.sc.sun}}"></div><div style="{{d.sc.hill}}"></div><div style="{{d.sc.front}}"></div>
+<span style="position:absolute;top:6px;left:6px;padding:0 6px;border-radius:5px;font-size:12px;font-weight:700;background:rgba(7,5,13,.8);border:1px solid rgba(226,176,74,.6);color:#f5d98f">BAS</span>
+<span style="position:absolute;top:6px;right:6px;padding:0 7px;border-radius:999px;font-size:12px;background:rgba(7,5,13,.8);border:1px solid rgba(226,176,74,.6);color:#f5d98f">{{d.kind}}</span>
+<div style="position:absolute;left:0;right:0;bottom:0;padding:20px 8px 6px;background:linear-gradient(transparent,rgba(7,5,13,.92))"><span style="{{d.titleStyle}}">{{d.name}}</span></div>
+</div></div></div>
+</sc-for>
+</div>
+<div style="flex:1"></div>
+<div style="display:flex;justify-content:center;color:#b3a8c7;font-size:14px">▼ 12 mazos más</div>
+</main>
+<aside class="fp" style="width:250px;flex:none;box-sizing:border-box;padding:0;display:flex;flex-direction:column;gap:6px">
+<span style="font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:.05em;color:#f5d98f;line-height:1">Senda del poder</span>
+<span style="color:#b3a8c7;font-size:14px">De inicio · BAS · 60 cartas · € 18,40</span>
+<div style="display:flex;flex-wrap:wrap;gap:5px">
+<span style="padding:0 8px;border-radius:999px;border:1px solid #4fb06a;background:#10301c;color:#8fe8ad;font-size:13px">Estándar</span><span style="padding:0 8px;border-radius:999px;border:1px solid #4fb06a;background:#10301c;color:#8fe8ad;font-size:13px">Pioneer</span><span style="padding:0 8px;border-radius:999px;border:1px solid #4fb06a;background:#10301c;color:#8fe8ad;font-size:13px">Modern</span><span style="padding:0 8px;border-radius:999px;border:1px solid #4fb06a;background:#10301c;color:#8fe8ad;font-size:13px">Casual</span>
+</div>
+<span style="color:#b3a8c7;font-size:14px;line-height:1.4">[resumen: criaturas, hechizos, tierras y curva]</span>
+<div style="flex:1"></div>
+<span style="color:#b3a8c7;font-size:13px;line-height:1.4">Los prearmados no se editan: con + se copian a Mis mazos.</span>
+</aside>
+</div><footer style="height:44px;flex:none;display:flex;align-items:center;gap:22px;padding:0 18px;background:rgba(10,7,19,.92);border-top:1px solid rgba(226,176,74,.5);font-size:15px"><span style="display:flex;align-items:center;gap:7px"><span class="k">A</span>Abrir</span><span style="display:flex;align-items:center;gap:7px"><span class="k">X</span>Ver</span><span style="display:flex;align-items:center;gap:7px"><span class="k">Y</span>Jugar</span><span style="display:flex;align-items:center;gap:7px"><span class="k">+</span>Copiar a mis mazos</span><div style="flex:1"></div><span style="display:flex;align-items:center;gap:7px"><span class="k">B</span>Cerrar</span></footer><p style="margin: 0; position: absolute; left: 1076px; top: 40px">ento</p><p style="margin: 0; position: absolute; left: 356px; top: 350px">ento</p><p style="margin: 0; position: absolute; left: 539px; top: 189px">ento</p></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+const pc = { w:'#e9dfb8', u:'#3f7fc4', b:'#6a5f70', r:'#c44a30', g:'#3a8a4f' };
+const PAL = { r:['#2a0b0b','#a8361c','#ffcf6b','#5a1a12','#1e0907','70%'], g:['#14301c','#5d8a3a','#f0e6a0','#1f4a24','#0e2312','20%'], w:['#3a3448','#c9c2b0','#fff8e0','#6b6658','#2c2a26','60%'], u:['#0c2340','#3c86b8','#e9f4ff','#173a5c','#0a1a2c','75%'], b:['#120d16','#4b3a52','#d9c9ff','#2a1f30','#0b070d','25%'] };
+const ringOf = (cols) => { const cs = cols.split('').map(c => pc[c]); const n = cs.length; return 'padding:4px;border-radius:12px;background:linear-gradient(120deg,' + cs.map((c,i) => c + ' ' + (i*100/n) + '%,' + c + ' ' + ((i+1)*100/n) + '%').join(',') + ')'; };
+const sceneOf = (name, cols) => { const s = PAL[cols[name.length % cols.length]]; return {
+  sky: 'position:absolute;inset:0;background:linear-gradient(' + s[0] + ',' + s[1] + ')',
+  sun: 'position:absolute;width:30px;height:30px;border-radius:999px;left:' + s[5] + ';top:16px;background:' + s[2] + ';box-shadow:0 0 22px ' + s[2],
+  hill: 'position:absolute;inset:0;background:' + s[3] + ';clip-path:polygon(0 72%,22% 40%,40% 62%,63% 28%,86% 58%,100% 46%,100% 100%,0 100%)',
+  front: 'position:absolute;inset:0;background:' + s[4] + ';clip-path:polygon(0 86%,30% 70%,55% 84%,80% 68%,100% 80%,100% 100%,0 100%)' }; };
+const dl = [['Alas arcanas','De inicio','wu'],['Garras del bosque','De inicio','wg'],['Ofrendas del osario','De inicio','bg'],['Saber de la tierra','De inicio','ug'],['Fuerza de la legión','De inicio','wr'],['Senda del poder','De inicio','rg'],['Asalto temerario','De inicio','br'],['Hambre de sangre','De inicio','wb']];
+const decks = dl.map(([name,kind,cols]) => ({ name, kind, ring: ringOf(cols), sc: sceneOf(name, cols),
+  card: 'border-radius:12px;' + (name==='Senda del poder' ? 'box-shadow:0 0 0 2px #fff3cf,0 0 0 5px #e9c065,0 0 20px rgba(245,217,143,.6);transform:scale(1.04)' : 'box-shadow:0 0 0 1px rgba(201,150,58,.7)'),
+  titleStyle: 'display:block;font-weight:700;color:#fff3cf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:' + Math.max(13, Math.min(16, 16 - (name.length - 14) * 0.3)) + 'px' }));
+const sl = [['AUR',20],['BAS',20],['CIN',15],['DUN',15],['ECO',15],['FOG',14],['GLA',13],['HIE',12]];
+const sets = sl.map(([code,n]) => ({ code, n, style: 'display:flex;justify-content:space-between;padding:4px 8px 4px 18px;border-radius:7px;' + (code==='BAS' ? 'background:#5c2e87;box-shadow:inset 0 0 0 1px #e9c065' : '') }));
+return { decks, sets };
+}
+}
+</script>
+</body>
+</html>

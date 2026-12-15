@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Limitado: draft</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Alegreya+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07050d}
+a{color:#f5d98f;text-decoration:none}a:hover{color:#fff0c4}
+button,input{font-family:inherit}
+.fp{border:16px solid transparent;border-image:url(./frame-panel.svg) 24 fill / 16px stretch}
+.fw{border:10px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-6px}
+.fb{border:9px solid #21143a;border-radius:10px;background:#21143a;box-shadow:0 0 0 1px #c9963a;outline:1px solid rgba(226,176,74,.25);outline-offset:-5px}
+.fpr{border:9px solid #5c2e87;border-radius:10px;background:#5c2e87;box-shadow:0 0 0 1px #e9c065;outline:1px solid rgba(245,217,143,.45);outline-offset:-5px}
+.fc{border:4px solid #0a0713;border-radius:12px;background:#0a0713;box-shadow:0 0 0 1px #c9963a}
+.t{font-family:'Bebas Neue',sans-serif;letter-spacing:.06em}
+.h{font-family:'Bebas Neue',sans-serif;font-size:17px;letter-spacing:.12em;color:#f5d98f}
+.sw{flex:1;text-align:center;padding:9px 0;font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:.06em;color:#ece6f5;border-radius:9px;box-sizing:border-box;border:1px solid transparent}
+.sw-on{background:#5c2e87;border-color:#e9c065;color:#fff3cf;box-shadow:inset 0 0 0 3px #5c2e87,inset 0 0 0 4px rgba(245,217,143,.45)}
+.row{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:7px}
+.on{background:#5c2e87;box-shadow:inset 0 0 0 1px #e9c065;color:#fff3cf}
+.chip{padding:1px 9px;border-radius:999px;border:1px solid rgba(226,176,74,.6);background:rgba(7,5,13,.7);color:#f5d98f;font-size:13px}
+.ok{padding:1px 9px;border-radius:999px;border:1px solid #4fb06a;background:#10301c;color:#8fe8ad;font-size:13px}
+.div{height:1px;background:linear-gradient(90deg,transparent,rgba(226,176,74,.6),transparent)}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;background:radial-gradient(ellipse at 20% 0%,#3a1d5c 0%,transparent 55%),radial-gradient(ellipse at 90% 100%,#2a1550 0%,transparent 50%),#0c0817;color:#ece6f5;font-family:'Alegreya Sans',sans-serif;font-size:16px;display:flex;flex-direction:column">
+<header style="height:76px;flex:none;box-sizing:border-box;display:flex;align-items:center;gap:20px;padding:0 24px;background:rgba(10,7,19,.85);border-bottom:1px solid rgba(226,176,74,.5)">
+<div style="display:flex;flex-direction:column;width:260px"><a href="#" class="t" style="font-size:15px;letter-spacing:.14em">← Inicio</a><h1 class="t" style="margin:0;font-size:34px;line-height:1;font-weight:400;color:#f5d98f">Jugar</h1></div>
+<div style="flex:1;display:flex;justify-content:center">
+<div class="fc" style="display:flex;gap:4px;width:600px">
+<a class="sw sw-on" href="Main.dc.html">Contra la computadora</a>
+<a class="sw" href="Main.dc.html">Hotseat</a>
+<a class="sw" href="Sala.dc.html">Online</a>
+</div></div>
+<a href="Unirse.dc.html" class="fb" style="width:260px;box-sizing:border-box;text-align:center;padding:2px 0;color:#ece6f5;font-size:15px">Unirse a una partida →</a>
+</header>
+<div style="flex:1;min-height:0;display:flex;gap:16px;padding:18px 20px">
+<nav class="fp" aria-label="Tipo de partida" style="width:250px;flex:none;box-sizing:border-box;display:flex;flex-direction:column;gap:2px">
+<span class="h" style="padding:0 10px 4px">Construido</span>
+<sc-for list="{{constructed}}" as="f" hint-placeholder-count="8"><a href="#" class="{{f.cls}}" style="color:inherit">{{f.name}}</a></sc-for>
+<div class="div" style="margin:10px 0"></div>
+<span class="h" style="padding:0 10px 4px">Variantes</span>
+<a href="#" class="row" style="color:inherit">Life Race</a><a href="#" class="row" style="color:inherit">Overflow</a><a href="#" class="row" style="color:inherit">Sudden Death</a>
+<div class="div" style="margin:10px 0"></div>
+<span class="h" style="padding:0 10px 4px">Limitado</span>
+<a href="Limitado.dc.html" class="row on">Draft</a><a href="#" class="row" style="color:inherit">Sealed</a>
+</nav>
+<main style="flex:1;min-width:0;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;flex-direction:column;gap:4px">
+<h2 class="t" style="margin:0;font-size:32px;font-weight:400;line-height:1;color:#f5d98f">Draft</h2>
+<span style="color:#b3a8c7;font-size:15px">Abrí sobres en una mesa, elegí una carta y pasá el resto. Con lo que elegiste armás un mazo y jugás las partidas del evento.</span>
+</div>
+<div class="fp" style="box-sizing:border-box;display:flex;align-items:center;gap:14px">
+<div style="flex:1;display:flex;flex-direction:column;gap:2px"><span class="t" style="font-size:20px;color:#f5d98f">Tenés un draft sin terminar</span><span style="color:#b3a8c7;font-size:14px">[set] · ronda 2 de 3 · 1 partida ganada</span></div>
+<button class="fb" style="color:#ff9a8a;font-size:15px;padding:0 6px">Abandonar</button>
+<button class="fpr" style="color:#fff3cf;font-size:15px;font-weight:700;padding:0 10px">Continuar</button>
+</div>
+<div style="display:flex;align-items:baseline;gap:10px"><span class="h">Sobres</span><span style="color:#b3a8c7;font-size:14px">el set del que se abren los sobres</span><div style="flex:1"></div><button class="fb" style="color:#ece6f5;font-size:15px;padding:0 6px">Usar un cubo…</button></div>
+<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px">
+<sc-for list="{{packs}}" as="p" hint-placeholder-count="10">
+<button style="{{p.card}}"><div style="{{p.art}}"><span style="position:absolute;top:6px;left:6px;padding:0 6px;border-radius:5px;font-size:11px;font-weight:700;background:rgba(7,5,13,.8);border:1px solid rgba(226,176,74,.6);color:#f5d98f">{{p.code}}</span></div><span style="display:block;padding:6px 2px 0;font-size:14px;color:#ece6f5;text-align:left">{{p.name}}</span></button>
+</sc-for>
+</div>
+<div style="display:flex;gap:28px;align-items:flex-end">
+<div style="display:flex;flex-direction:column;gap:4px"><span class="h" style="font-size:14px">Mesa</span>
+<div class="fc" style="display:flex;gap:3px;width:420px"><sc-for list="{{table}}" as="n" hint-placeholder-count="7"><span class="{{n.cls}}" style="font-size:17px;padding:5px 0">{{n.n}}</span></sc-for></div></div>
+<div style="display:flex;flex-direction:column;gap:4px"><span class="h" style="font-size:14px">Partidas</span>
+<div class="fc" style="display:flex;gap:3px;width:300px"><span class="sw sw-on" style="font-size:17px;padding:5px 0">Al mejor de 1</span><span class="sw" style="font-size:17px;padding:5px 0">Al mejor de 3</span></div></div>
+</div>
+</main>
+<aside class="fp" style="width:290px;flex:none;box-sizing:border-box;display:flex;flex-direction:column;gap:10px">
+<span class="h">El evento</span>
+<div style="display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px">
+<span style="color:#b3a8c7">Sobres</span><span>3 de [set elegido]</span>
+<span style="color:#b3a8c7">Mesa</span><span>8 jugadores: vos y 7 computadoras</span>
+<span style="color:#b3a8c7">Partidas</span><span>Al mejor de 1</span>
+</div>
+<div class="div"></div>
+<span style="color:#b3a8c7;font-size:13px;line-height:1.4">Con Online elegido arriba, el draft se abre como sala: los asientos libres los ocupan otros jugadores o la computadora.</span>
+<div style="flex:1"></div>
+</aside>
+</div>
+<footer style="height:64px;flex:none;box-sizing:border-box;display:flex;align-items:center;gap:16px;padding:0 24px;background:rgba(10,7,19,.92);border-top:1px solid rgba(226,176,74,.5)">
+<span style="color:#b3a8c7;font-size:14px">Empezar uno nuevo abandona el draft sin terminar</span>
+<div style="flex:1"></div>
+<a href="#" class="fb" style="color:#ece6f5;padding:2px 14px">Volver</a>
+<a href="#" class="fpr t" style="color:#fff3cf;padding:2px 26px;font-size:22px">Empezar draft</a>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const pc = { w:'#e9dfb8', u:'#3f7fc4', b:'#6a5f70', r:'#c44a30', g:'#3a8a4f' };
+const PAL = { r:['#2a0b0b','#a8361c','#ffcf6b','#5a1a12','#1e0907','70%'], g:['#14301c','#5d8a3a','#f0e6a0','#1f4a24','#0e2312','20%'], w:['#3a3448','#c9c2b0','#fff8e0','#6b6658','#2c2a26','60%'], u:['#0c2340','#3c86b8','#e9f4ff','#173a5c','#0a1a2c','75%'], b:['#120d16','#4b3a52','#d9c9ff','#2a1f30','#0b070d','25%'] };
+const ringOf = (cols) => { const cs = cols.split('').map(c => pc[c]); const n = cs.length; return 'display:block;padding:4px;border-radius:11px;background:linear-gradient(120deg,' + cs.map((c,i) => c + ' ' + (i*100/n) + '%,' + c + ' ' + ((i+1)*100/n) + '%').join(',') + ')'; };
+const sceneOf = (name, cols) => { const s = PAL[cols[name.length % cols.length]]; return {
+  sky: 'position:absolute;inset:0;background:linear-gradient(' + s[0] + ',' + s[1] + ')',
+  sun: 'position:absolute;width:26px;height:26px;border-radius:999px;left:' + s[5] + ';top:12px;background:' + s[2] + ';box-shadow:0 0 22px ' + s[2],
+  hill: 'position:absolute;inset:0;background:' + s[3] + ';clip-path:polygon(0 72%,22% 40%,40% 62%,63% 28%,86% 58%,100% 46%,100% 100%,0 100%)',
+  front: 'position:absolute;inset:0;background:' + s[4] + ';clip-path:polygon(0 86%,30% 70%,55% 84%,80% 68%,100% 80%,100% 100%,0 100%)' }; };
+const PK = [['#3a1d5c','#c44a30'],['#0c2340','#3c86b8'],['#14301c','#5d8a3a'],['#2a0b0b','#ffcf6b'],['#120d16','#9b7bd6']];
+const pl = [['SET1','[set 1]'],['SET2','[set 2]'],['SET3','[set 3]'],['SET4','[set 4]'],['SET5','[set 5]'],['SET6','[set 6]'],['SET7','[set 7]'],['SET8','[set 8]'],['SET9','[set 9]'],['SET10','[set 10]']];
+const packs = pl.map(([code,name],i) => { const c = PK[i % PK.length]; return { code, name,
+  art: 'position:relative;height:118px;border-radius:9px;background:linear-gradient(160deg,' + c[1] + ' 0%,' + c[0] + ' 70%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),inset 0 10px 0 rgba(255,255,255,.08),inset 0 -10px 0 rgba(0,0,0,.25)',
+  card: 'padding:6px;border:0;border-radius:12px;cursor:pointer;background:' + (i===0 ? '#2a1748;box-shadow:0 0 0 2px #fff3cf,0 0 0 5px #e9c065,0 0 18px rgba(245,217,143,.55)' : 'rgba(10,7,19,.6);box-shadow:0 0 0 1px rgba(201,150,58,.7)') }; });
+const table = [2,3,4,5,6,7,8].map(n => ({ n, cls: 'sw' + (n===8 ? ' sw-on' : '') }));
+const seats = [];
+const constructed = ['Casual','Standard','Pioneer','Modern','Legacy','Vintage','Pauper','Commander'].map(name => ({ name, cls: 'row' }));
+return { seats, constructed, packs, table };
+}
+}
+</script>
+</body>
+</html>

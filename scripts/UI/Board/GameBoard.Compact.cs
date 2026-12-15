@@ -511,6 +511,7 @@ public partial class GameBoard
         ScalePanelText(1);
         if (!_compact)
         {
+            FitButtons(float.MaxValue); // the full board's answers stay on one line
             _actionCard.Visible = false;
             _actionPanel.AnchorLeft = _actionPanel.AnchorRight = 1;
             _actionPanel.AnchorTop = _actionPanel.AnchorBottom = 0.75f;
@@ -518,9 +519,10 @@ public partial class GameBoard
             _actionPanel.GrowVertical = GrowDirection.Both;
             _actionPanel.OffsetLeft = _actionPanel.OffsetRight = -16;
             _actionPanel.OffsetTop = _actionPanel.OffsetBottom = 0;
+            FitPanelHeight();
             return;
         }
-        const float margin = 12;
+        float margin = PanelMargin;
         // Between the card and the panel.
         const float gap = 16;
         float right = -_stepTrack.Size.X - 16;
@@ -532,7 +534,13 @@ public partial class GameBoard
         _actionPanel.OffsetTop = _actionPanel.OffsetBottom = -margin;
         if (!_actionCard.Visible)
         {
-            _actionPanel.OffsetLeft = right; // as wide as its text
+            // As wide as its text; wrapped text (rules text, a list) wraps at under half the screen.
+            FitButtons(Size.X * 0.5f);
+            float own = WrapPanelText(0);
+            float wide = own > 0 ? Mathf.Max(own, Mathf.Min(Size.X * 0.45f, Size.X + right - (PlayerListRight + margin))) : own;
+            if (WrapPanelText(wide) > 0) _actionPanel.OffsetLeft = right - wide;
+            else _actionPanel.OffsetLeft = right;
+            FitPanelHeight();
             return;
         }
 
@@ -547,11 +555,16 @@ public partial class GameBoard
         {
             ScalePanelText(scale);
             // Its own width, as its text lays out now (the panel is never narrower than that, whatever its offsets say).
+            // The text gets smaller before the answers go on two lines.
+            FitButtons(scale > 0.7f ? float.MaxValue : Size.X * 0.5f);
+            WrapPanelText(0);
             float needed = _actionPanel.GetCombinedMinimumSize().X;
             width = Mathf.Max(needed, Mathf.Min(Size.X / 2, room - gap - readable * BoardStyle.PreviewSize.X / BoardStyle.PreviewSize.Y));
             if (CardHeight(width) >= readable) break;
         }
         _actionPanel.OffsetLeft = right - width;
+        WrapPanelText(width);
+        FitPanelHeight();
 
         // The card: as big as the room left of the panel allows, its foot on the same line.
         float height = Mathf.Max(0, CardHeight(width));
@@ -564,6 +577,94 @@ public partial class GameBoard
         _actionCard.OffsetTop = -margin - size.Y;
         _actionCard.Size = size;
         if (_actionCardView is { } shown) _actionCard.Setup(shown, showCostPips: false); // after sizing: its sharp picture is made at this size
+    }
+
+    /// <summary>
+    /// Gives the panel's wrapping labels the width they will have in a panel <paramref name="width"/> wide; with 0 they are
+    /// left out while the panel's own width is measured (a wrapping label is as wide as it is given, so it would keep the
+    /// width it had). Returns the panel's own width when it has wrapping labels, else 0.
+    /// </summary>
+    private float WrapPanelText(float width)
+    {
+        var wrapping = _actionBox.FindChildren("*", "Label", true, false).OfType<Label>()
+            .Where(l => l.AutowrapMode != TextServer.AutowrapMode.Off && !l.IsQueuedForDeletion()).ToList();
+        if (wrapping.Count == 0) return 0;
+        if (width <= 0)
+        {
+            var shown = wrapping.Where(l => l.Visible).ToList();
+            foreach (var label in shown) label.Visible = false;
+            float own = _actionPanel.GetCombinedMinimumSize().X;
+            foreach (var label in shown) label.Visible = true;
+            return Mathf.Max(own, 1);
+        }
+        var box = (StyleBox)_actionPanel.GetThemeStylebox("panel");
+        float inner = Mathf.Max(0, width - box.GetMargin(Side.Left) - box.GetMargin(Side.Right));
+        foreach (var label in wrapping) label.CustomMinimumSize = new Vector2(inner, label.CustomMinimumSize.Y);
+        return _actionPanel.GetCombinedMinimumSize().X;
+    }
+
+    /// <summary>
+    /// Keeps the answers on one line while that line fits in a panel <paramref name="cap"/> wide; past that they go on
+    /// more lines (the row is a flow, whose own width is only its widest answer).
+    /// </summary>
+    private void FitButtons(float cap)
+    {
+        var box = (StyleBox)_actionPanel.GetThemeStylebox("panel");
+        var children = _actionButtons.GetChildren().OfType<Control>().Where(c => !c.IsQueuedForDeletion() && c.Visible).ToList();
+        _actionButtons.CustomMinimumSize = Vector2.Zero;
+        float line = children.Sum(c => c.GetCombinedMinimumSize().X) + Math.Max(0, children.Count - 1) * _actionButtons.GetThemeConstant("h_separation");
+        _actionButtons.CustomMinimumSize = new Vector2(Mathf.Min(line, cap - box.GetMargin(Side.Left) - box.GetMargin(Side.Right)), 0);
+    }
+
+    /// <summary>
+    /// Sets the panel's height to what its content needs now: a Control keeps the size it had (a long text a moment ago),
+    /// so without this the panel only ever grows, up and off the screen. Never taller than the screen: past that its texts
+    /// scroll between its title and its answers, which stay in sight.
+    /// </summary>
+    private void FitPanelHeight()
+    {
+        FitPanelHeightNow();
+        // A wrapping label knows its height at its new width only after the next layout: fitted again then.
+        int fit = ++_panelFits, frames = 0;
+        GetTree().ProcessFrame += Again;
+        void Again()
+        {
+            if (fit != _panelFits || ++frames >= 2 || !IsInstanceValid(this)) GetTree().ProcessFrame -= Again;
+            if (fit == _panelFits && IsInstanceValid(this)) FitPanelHeightNow();
+        }
+    }
+
+    private int _panelFits;
+    private bool _panelFitQueued;
+
+    /// <summary>Space kept between the panel and the screen's top and bottom edges.</summary>
+    private float PanelMargin => _compact ? 12 : 16;
+
+    private void FitPanelHeightNow()
+    {
+        float margin = PanelMargin;
+        var text = _actionScroll.GetChild<Control>(0);
+        // The panel without its texts (title, answers, frame), then the texts up to the room left.
+        _actionScroll.CustomMinimumSize = Vector2.Zero;
+        float rest = _actionPanel.GetCombinedMinimumSize().Y;
+        float room = Size.Y - 2 * margin - rest;
+        float texts = Mathf.Min(text.GetCombinedMinimumSize().Y, Mathf.Max(48, room));
+        _actionScroll.CustomMinimumSize = new Vector2(0, texts);
+        float height = _actionPanel.GetCombinedMinimumSize().Y;
+        if (_compact)
+        {
+            // Standing on the bottom edge.
+            _actionPanel.OffsetBottom = -margin;
+            _actionPanel.OffsetTop = -margin - height;
+        }
+        else
+        {
+            // Centred on three quarters of the screen's height, moved up as far as it must to stay on it.
+            float anchor = Size.Y * 0.75f;
+            float centre = Mathf.Max(margin + height / 2, Mathf.Min(anchor, Size.Y - margin - height / 2));
+            _actionPanel.OffsetTop = centre - height / 2 - anchor;
+            _actionPanel.OffsetBottom = _actionPanel.OffsetTop + height;
+        }
     }
 
     /// <summary>The size a control of the action panel was made with (see <see cref="ScalePanelText"/>).</summary>

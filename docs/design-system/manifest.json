@@ -1,0 +1,360 @@
+{
+  "manifestVersion": 3,
+  "name": "Arcanum — Design System",
+  "namespace": "Arcanum",
+  "files": [
+    "assets/Deck builder mockups/README.md",
+    "assets/Play mockups/README.md",
+    "components/BoosterTile/README.md",
+    "components/Button/README.md",
+    "components/CareerBrowser/README.md",
+    "components/CareerButton/README.md",
+    "components/CareerNote/README.md",
+    "components/CareerTag/README.md",
+    "components/DeckTile/README.md",
+    "components/Divider/README.md",
+    "components/Field/README.md",
+    "components/HintBar/README.md",
+    "components/MartGrid/README.md",
+    "components/NavList/README.md",
+    "components/Panel/README.md",
+    "components/Pill/README.md",
+    "components/ScreenFrame/README.md",
+    "components/SeatCard/README.md",
+    "components/Switch/README.md",
+    "components/Toggle/README.md",
+    "components/bundle.css",
+    "fonts/CareerPixel.ttf",
+    "mockups/deck/Abrir.dc.html",
+    "mockups/deck/Arte.dc.html",
+    "mockups/deck/ConsolaCartas.dc.html",
+    "mockups/deck/ConsolaMazo.dc.html",
+    "mockups/deck/ConsolaMazos.dc.html",
+    "mockups/deck/ConsolaStats.dc.html",
+    "mockups/deck/Main.dc.html",
+    "mockups/deck/Marco.dc.html",
+    "mockups/deck/Mazo.dc.html",
+    "mockups/deck/Stats.dc.html",
+    "mockups/deck/canvas.json",
+    "mockups/deck/frame-button.svg",
+    "mockups/deck/frame-chip.svg",
+    "mockups/deck/frame-panel.svg",
+    "mockups/deck/frame-primary.svg",
+    "mockups/play/ConsolaJugar.dc.html",
+    "mockups/play/ConsolaLimitado.dc.html",
+    "mockups/play/ConsolaMazo.dc.html",
+    "mockups/play/ConsolaSala.dc.html",
+    "mockups/play/ConsolaUnirse.dc.html",
+    "mockups/play/Limitado.dc.html",
+    "mockups/play/Main.dc.html",
+    "mockups/play/Mazo.dc.html",
+    "mockups/play/Sala.dc.html",
+    "mockups/play/Unirse.dc.html",
+    "mockups/play/canvas.json",
+    "mockups/play/frame-panel.svg",
+    "tokens.css"
+  ],
+  "libraries": [],
+  "components": [
+    {
+      "name": "BoosterTile",
+      "group": "Screens",
+      "summary": "A booster to choose for draft or sealed: the pack's art filling the tile's width, placed so the set's name on the pack shows, over a gradient of the pack's own…"
+    },
+    {
+      "name": "Button",
+      "group": "Actions",
+      "summary": "Buttons: plain (button-fill, gold line) for actions, primary (highlight, bright line) for the one choice to make on a screen, disabled dimmed, and a gold glow…"
+    },
+    {
+      "name": "CareerBrowser",
+      "group": "Career",
+      "summary": "The room's computer: a beige casing, a dark bezel and an old browser window whose tabs are the mailbox, the store's website and CardMart."
+    },
+    {
+      "name": "CareerButton",
+      "group": "Career",
+      "summary": "The career's buttons are old raised bevels in the pixel font: a flat face with a 2px edge in the face lightened 0.5 all round."
+    },
+    {
+      "name": "CareerNote",
+      "group": "Career",
+      "summary": "A paper note over the store's or room's picture: the booster rack, the preconstructed decks, the counter, event results."
+    },
+    {
+      "name": "CareerTag",
+      "group": "Career",
+      "summary": "A small dark tag with a gold edge over the pixel art: the date, cash and dailies left at the top right, the way back (\"Close\", \"Back home\", \"Exit\") at the top…"
+    },
+    {
+      "name": "DeckTile",
+      "group": "Screens",
+      "summary": "A deck as the deck picker shows it: the art of the card that stands for it inside a rounded border in the deck's colors as diagonal bands (mana-* tokens; two c…"
+    },
+    {
+      "name": "Divider",
+      "group": "Surfaces",
+      "summary": "Dividers part a panel's sections: a 1px gold line fading out at both ends."
+    },
+    {
+      "name": "Field",
+      "group": "Inputs",
+      "summary": "A text field is a well: the darkest fill, a gold line and a faint inner line, text at 15–16px, placeholder in dim."
+    },
+    {
+      "name": "HintBar",
+      "group": "Navigation",
+      "summary": "The controller hint bar along the bottom of a handheld screen: each button as a light disc (or a rounded tab for shoulder buttons) with what it does beside it;…"
+    },
+    {
+      "name": "MartGrid",
+      "group": "Career",
+      "summary": "CardMart's results: a paged grid of cells, each a card or a sealed booster's pack with a label and a \"From $price\" button."
+    },
+    {
+      "name": "NavList",
+      "group": "Navigation",
+      "summary": "The nav list down the left of a screen: Bebas headings per section, flat rows in Alegreya 16, the chosen row the highlight fill alone (no lines, no panel borde…"
+    },
+    {
+      "name": "Panel",
+      "group": "Surfaces",
+      "summary": "A panel frames a block of a screen: the double gold line with rounded corners and a diamond in each corner, on the see-through violet panel fill."
+    },
+    {
+      "name": "Pill",
+      "group": "Status",
+      "summary": "Pills show a state; chips show a tag."
+    },
+    {
+      "name": "ScreenFrame",
+      "group": "Screens",
+      "summary": "The frame every redesigned screen shares: a header (back link and title on the left, a switch in the middle, an optional slot on the right), then the nav panel…"
+    },
+    {
+      "name": "SeatCard",
+      "group": "Screens",
+      "summary": "A seat in a game: a panel with the player's name (Bebas, gold), the seat number, their deck's art with its name over a dark shade, a one-line summary and the c…"
+    },
+    {
+      "name": "Switch",
+      "group": "Actions",
+      "summary": "A switch picks one of a few options: a dark strip with the options side by side; the chosen one is the highlight fill alone (no lines, so it never reads as a b…"
+    },
+    {
+      "name": "Toggle",
+      "group": "Inputs",
+      "summary": "A toggle for an on/off option: a pill track (well fill, soft gold line) with a knob; on, the track turns highlight and the knob gold."
+    }
+  ],
+  "assetGroups": [
+    {
+      "name": "Play mockups",
+      "tile": "l",
+      "order": [
+        "play-Main.png",
+        "play-Sala.png",
+        "play-Mazo.png",
+        "play-Limitado.png",
+        "play-Unirse.png",
+        "play-ConsolaJugar.png",
+        "play-ConsolaSala.png",
+        "play-ConsolaUnirse.png",
+        "play-ConsolaMazo.png",
+        "play-ConsolaLimitado.png"
+      ],
+      "files": [
+        {
+          "path": "assets/Play mockups/play-Main.png",
+          "id": "54ad5a0fd686ae5d279dee6afcd9b8d1"
+        },
+        {
+          "path": "assets/Play mockups/play-Sala.png",
+          "id": "afd31828fca1b9234de423dafa79994b"
+        },
+        {
+          "path": "assets/Play mockups/play-Mazo.png",
+          "id": "bb8a92b87f53021ed1bf0c5e53448e2b"
+        },
+        {
+          "path": "assets/Play mockups/play-Limitado.png",
+          "id": "1648817fc579bb7421ce7f589307df3e"
+        },
+        {
+          "path": "assets/Play mockups/play-Unirse.png",
+          "id": "71e308fc4f0b4dc0e738dadc4e31743f"
+        },
+        {
+          "path": "assets/Play mockups/play-ConsolaJugar.png",
+          "id": "76a02efa158da888fc6733fb0c54b8e4"
+        },
+        {
+          "path": "assets/Play mockups/play-ConsolaSala.png",
+          "id": "660dde4f34c27a8a3b65e5b0723cbd3b"
+        },
+        {
+          "path": "assets/Play mockups/play-ConsolaUnirse.png",
+          "id": "ca4471d4e9d492284a807dab54aeb175"
+        },
+        {
+          "path": "assets/Play mockups/play-ConsolaMazo.png",
+          "id": "ed4c557e77950dbc4a4b4fed2d245f5b"
+        },
+        {
+          "path": "assets/Play mockups/play-ConsolaLimitado.png",
+          "id": "ffb4e4b14b66081ffd0503fd52d9e3a7"
+        }
+      ]
+    },
+    {
+      "name": "Deck builder mockups",
+      "tile": "l",
+      "order": [
+        "deck-Mazo.png",
+        "deck-Stats.png",
+        "deck-Marco.png",
+        "deck-Arte.png",
+        "deck-ConsolaCartas.png",
+        "deck-ConsolaMazo.png",
+        "deck-ConsolaStats.png"
+      ],
+      "files": [
+        {
+          "path": "assets/Deck builder mockups/deck-Mazo.png",
+          "id": "ff1c356290e972e03560be081adeca96"
+        },
+        {
+          "path": "assets/Deck builder mockups/deck-Stats.png",
+          "id": "a2e37566a1b03dfb11fd5591d9a6e51e"
+        },
+        {
+          "path": "assets/Deck builder mockups/deck-Marco.png",
+          "id": "55adae9503a0d1490491866d41d2f5ed"
+        },
+        {
+          "path": "assets/Deck builder mockups/deck-Arte.png",
+          "id": "83c16a7db0cbf6d7e2864dfccb566dd3"
+        },
+        {
+          "path": "assets/Deck builder mockups/deck-ConsolaCartas.png",
+          "id": "3ae3f6c901131845d6a34c66e231ded3"
+        },
+        {
+          "path": "assets/Deck builder mockups/deck-ConsolaMazo.png",
+          "id": "4a893776e5d923a7abe2c14109f09916"
+        },
+        {
+          "path": "assets/Deck builder mockups/deck-ConsolaStats.png",
+          "id": "dd5382860747b20beb959643f981fe04"
+        }
+      ]
+    }
+  ],
+  "storage": {
+    "files": {
+      "assets/Deck builder mockups/deck-Arte.png": {
+        "store": "blob",
+        "id": "83c16a7db0cbf6d7e2864dfccb566dd3",
+        "bytes": 262594,
+        "type": "image/png"
+      },
+      "assets/Deck builder mockups/deck-ConsolaCartas.png": {
+        "store": "blob",
+        "id": "3ae3f6c901131845d6a34c66e231ded3",
+        "bytes": 171039,
+        "type": "image/png"
+      },
+      "assets/Deck builder mockups/deck-ConsolaMazo.png": {
+        "store": "blob",
+        "id": "4a893776e5d923a7abe2c14109f09916",
+        "bytes": 327125,
+        "type": "image/png"
+      },
+      "assets/Deck builder mockups/deck-ConsolaStats.png": {
+        "store": "blob",
+        "id": "dd5382860747b20beb959643f981fe04",
+        "bytes": 221272,
+        "type": "image/png"
+      },
+      "assets/Deck builder mockups/deck-Marco.png": {
+        "store": "blob",
+        "id": "55adae9503a0d1490491866d41d2f5ed",
+        "bytes": 156909,
+        "type": "image/png"
+      },
+      "assets/Deck builder mockups/deck-Mazo.png": {
+        "store": "blob",
+        "id": "ff1c356290e972e03560be081adeca96",
+        "bytes": 422843,
+        "type": "image/png"
+      },
+      "assets/Deck builder mockups/deck-Stats.png": {
+        "store": "blob",
+        "id": "a2e37566a1b03dfb11fd5591d9a6e51e",
+        "bytes": 287700,
+        "type": "image/png"
+      },
+      "assets/Play mockups/play-ConsolaJugar.png": {
+        "store": "blob",
+        "id": "76a02efa158da888fc6733fb0c54b8e4",
+        "bytes": 296623,
+        "type": "image/png"
+      },
+      "assets/Play mockups/play-ConsolaLimitado.png": {
+        "store": "blob",
+        "id": "ffb4e4b14b66081ffd0503fd52d9e3a7",
+        "bytes": 340460,
+        "type": "image/png"
+      },
+      "assets/Play mockups/play-ConsolaMazo.png": {
+        "store": "blob",
+        "id": "ed4c557e77950dbc4a4b4fed2d245f5b",
+        "bytes": 332773,
+        "type": "image/png"
+      },
+      "assets/Play mockups/play-ConsolaSala.png": {
+        "store": "blob",
+        "id": "660dde4f34c27a8a3b65e5b0723cbd3b",
+        "bytes": 296292,
+        "type": "image/png"
+      },
+      "assets/Play mockups/play-ConsolaUnirse.png": {
+        "store": "blob",
+        "id": "ca4471d4e9d492284a807dab54aeb175",
+        "bytes": 124370,
+        "type": "image/png"
+      },
+      "assets/Play mockups/play-Limitado.png": {
+        "store": "blob",
+        "id": "1648817fc579bb7421ce7f589307df3e",
+        "bytes": 444462,
+        "type": "image/png"
+      },
+      "assets/Play mockups/play-Main.png": {
+        "store": "blob",
+        "id": "54ad5a0fd686ae5d279dee6afcd9b8d1",
+        "bytes": 374631,
+        "type": "image/png"
+      },
+      "assets/Play mockups/play-Mazo.png": {
+        "store": "blob",
+        "id": "bb8a92b87f53021ed1bf0c5e53448e2b",
+        "bytes": 216998,
+        "type": "image/png"
+      },
+      "assets/Play mockups/play-Sala.png": {
+        "store": "blob",
+        "id": "afd31828fca1b9234de423dafa79994b",
+        "bytes": 343911,
+        "type": "image/png"
+      },
+      "assets/Play mockups/play-Unirse.png": {
+        "store": "blob",
+        "id": "71e308fc4f0b4dc0e738dadc4e31743f",
+        "bytes": 226055,
+        "type": "image/png"
+      }
+    },
+    "blobBytesUsed": 20466058
+  }
+}
