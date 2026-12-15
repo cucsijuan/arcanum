@@ -344,7 +344,7 @@ public sealed partial class Game
                 foreach (var card in CardsFor(wl.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
                     State.WhenLeaves.Add(new LeavesWatch(card.Id, card.Version, ctx.Source.Id, ctx.Controller,
                         new TriggeredAbility { Trigger = TriggerEvent.LeavesBattlefield, Effects = wl.Effects, Text = wl.Text },
-                        wl.CarryExiled ? ctx.Results.Exiled.ToList() : new List<CardId>()));
+                        wl.CarryExiled ? ctx.Results.Exiled.ToList() : wl.CarryExiledForCost ? ctx.Results.ExiledForCost.ToList() : new List<CardId>()));
                 break;
             case TurnExiledFaceUp turnUp:
                 foreach (var card in CardsFor(turnUp.What, ctx).Where(c => c.Zone == Zone.Exile).ToList())

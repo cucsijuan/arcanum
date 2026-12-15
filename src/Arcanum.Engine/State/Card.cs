@@ -241,6 +241,9 @@ public sealed class Card
     /// <summary>Whether its definition's "as you cast this spell" condition held as it was cast.</summary>
     public bool AsCastConditionHeld { get; set; }
 
+    /// <summary>The definition's <c>AsCastQuantity</c> as it stood when this spell was cast ("for each … you controlled as you cast this spell").</summary>
+    public int AsCastQuantityValue { get; set; }
+
     /// <summary>As a spell: cast from exile ("if this spell was cast from exile").</summary>
     public bool CastFromExile { get; set; }
 
@@ -419,6 +422,9 @@ public sealed class Card
     /// turn began. Creatures without it are "summoning sick" (rule 302.6).
     /// </summary>
     public bool ControlledSinceTurnStart { get; set; }
+
+    /// <summary>The controllers of the sources that dealt this permanent damage, by turn and object version ("a creature dealt damage this turn by a source you controlled").</summary>
+    public List<(int Turn, int Version, PlayerId Controller)> DamagedThisTurnBy { get; } = new();
 
     /// <summary>Dealt damage by a source with deathtouch since the last state-based action check (rule 704.5h).</summary>
     public bool DamagedByDeathtouch { get; set; }

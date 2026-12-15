@@ -136,6 +136,7 @@ public sealed partial class Game
             QuantityKind.GraveyardCount => (q.OfEveryone ? State.Players.Select(p => p.Id)
                     : q.OfOpponents ? State.OpponentsOf(ctx.Controller)
                     : q.OfSourceController ? PlayersFor(new Subject(SubjectKind.SourceController), ctx)
+                    : q.OfPlayers is { } ofPlayers ? PlayersFor(ofPlayers, ctx)
                     : new[] { q.OfAffectedPlayer && ctx.AffectedPlayer is { } affected ? affected
                         : q.ControlledByTarget && ctx.TargetAt(q.Index)?.Player is { } graveOwner ? graveOwner
                         // "that graveyard": the one a target card was in (its owner's).
@@ -172,6 +173,8 @@ public sealed partial class Game
                 ? State.Battlefield.Select(State.GetCard).Count(c => c.AttachedTo == equipped.Id && c.HasSubtype("Equipment")) : 0,
             QuantityKind.OtherCreaturesSharingTypeWithAffected => ctx.AffectedCard is { } affectedCard
                 ? State.Battlefield.Select(State.GetCard).Count(c => c.IsCreature && c.Id != affectedCard.Id && SharesCreatureType(c, affectedCard)) : 0,
+            QuantityKind.OtherCreaturesYouControlNamedLikeAffected => ctx.AffectedCard is { FaceDown: false } namedLike && !string.IsNullOrEmpty(namedLike.Name)
+                ? State.PermanentsControlledBy(namedLike.Controller).Count(c => c.IsCreature && !c.FaceDown && c.Id != namedLike.Id && c.Name == namedLike.Name) : 0,
             QuantityKind.CardsPutIntoGraveyardThisTurn => State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).CardsPutIntoGraveyardThisTurn,
             QuantityKind.CreatureCardsPutIntoGraveyardThisTurn => State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).CreatureCardsPutIntoGraveyardThisTurn,
             QuantityKind.ArtifactsPutIntoGraveyardThisTurn => State.ArtifactsPutIntoGraveyardThisTurn,
@@ -298,6 +301,8 @@ public sealed partial class Game
                     .Any(c => c.Definition.Is(t))),
             QuantityKind.CreatedThisWay => ctx.Results.Created.Count,
             QuantityKind.PlayersWhoLostTheGame => State.Players.Count(p => p.HasLost),
+            QuantityKind.AsCastQuantity => ctx.Source.AsCastQuantityValue,
+            QuantityKind.TimesThisResolvedThisTurn => ctx.Ability is { } resolvingAbility ? ctx.Source.ResolvedThisTurn.GetValueOrDefault(resolvingAbility) : 0,
             QuantityKind.ChosenTotalPower => ctx.Results.Chosen.Select(State.GetCard).Where(c => c.Zone == Zone.Battlefield).Sum(c => c.Power),
             QuantityKind.ChosenTotalToughness => ctx.Results.Chosen.Select(State.GetCard).Where(c => c.Zone == Zone.Battlefield).Sum(c => c.Toughness),
             QuantityKind.YourNontokenCreaturesDiedThisTurn => State.GetPlayer(ctx.Controller).NontokenCreaturesDiedThisTurn,
@@ -339,7 +344,7 @@ public sealed partial class Game
             QuantityKind.Difference or QuantityKind.AbsoluteDifference or QuantityKind.Per or QuantityKind.CardTypesInAllGraveyards or QuantityKind.CardTypesInOpponentsGraveyards or QuantityKind.CardTypesInYourGraveyard or QuantityKind.PermanentTypesInYourGraveyard or QuantityKind.CardTypesYouSacrificedThisTurn or QuantityKind.ColorsAmongYourPermanents or QuantityKind.YourPermanentsOpponentsControl or QuantityKind.CounterKindsOnSource or QuantityKind.ExiledManaValue
                 or QuantityKind.PlayersWhoLostLifeThisTurn or QuantityKind.OpponentsWhoLostLifeThisTurn or QuantityKind.OpponentsCombatDamagedBySourceOrDragon or QuantityKind.GreatestPowerAsCast or QuantityKind.TriggeredCounterCount or QuantityKind.SacrificedManaValue
                 or QuantityKind.EnteredThisTurnCount or QuantityKind.EnteredThisTurnEver or QuantityKind.OpponentsControlling or QuantityKind.TriggeredPlusOneCounters
-                or QuantityKind.DamageToOpponentsThisTurn
+                or QuantityKind.DamageToOpponentsThisTurn or QuantityKind.SourceDamageToTriggeredPlayerThisTurn
                 => EvalHeroesCommander(q, ctx),
             QuantityKind.HalfRoundedUp => (Math.Max(0, Eval(q.Parts![0], ctx)) + 1) / 2, // rule 107.1a
             QuantityKind.HalfRoundedDown => Math.Max(0, Eval(q.Parts![0], ctx)) / 2,
@@ -375,7 +380,7 @@ public sealed partial class Game
     /// <summary>Quantities that need a resolving spell's targets or results (checked only while it resolves).</summary>
     /// <summary>A quantity worked out for each object a static ability affects.</summary>
     private static bool DependsOnAffected(Quantity? q) =>
-        q is not null && (q.Kind is QuantityKind.OtherCreaturesSharingTypeWithAffected or QuantityKind.EquipmentAttachedToAffected or QuantityKind.AffectedAttacksThisTurn or QuantityKind.AffectedCreatureTypes || (q.Parts?.Any(DependsOnAffected) ?? false));
+        q is not null && (q.Kind is QuantityKind.OtherCreaturesSharingTypeWithAffected or QuantityKind.OtherCreaturesYouControlNamedLikeAffected or QuantityKind.EquipmentAttachedToAffected or QuantityKind.AffectedAttacksThisTurn or QuantityKind.AffectedCreatureTypes || (q.Parts?.Any(DependsOnAffected) ?? false));
 
     private static bool DependsOnTargets(Quantity q) => q.Kind is QuantityKind.TargetPower or QuantityKind.TargetToughness or QuantityKind.TargetManaValue or QuantityKind.TargetColors
         or QuantityKind.X or QuantityKind.TriggerAmount or QuantityKind.TriggeredPower or QuantityKind.TriggeredToughness or QuantityKind.SacrificedPower or QuantityKind.SacrificedToughness or QuantityKind.TappedForCostPower

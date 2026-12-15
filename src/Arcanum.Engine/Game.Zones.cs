@@ -87,7 +87,8 @@ public sealed partial class Game
         if (to == Zone.Graveyard)
         {
             if (from == Zone.Battlefield && (State.ExileIfDies.Contains((card.Id, card.Version))
-                                             || (card.IsCreature && State.OpponentsCreaturesExileIfDie.Any(p => State.OpponentsOf(p).Contains(card.Controller)))))
+                                             || (card.IsCreature && State.OpponentsCreaturesExileIfDie.Any(p => State.OpponentsOf(p).Contains(card.Controller)))
+                                             || (card.IsCreature && State.AllCreaturesExileIfDieTurn == State.TurnNumber)))
                 list.Add(new(ZoneReplacementKind.ExileIfDies));
             if (from == Zone.Battlefield && card.IsCreature && (card.Replaces & Cards.Replacements.ExileInsteadOfDying) != 0)
                 list.Add(new(ZoneReplacementKind.ExileInsteadOfDying));
@@ -549,6 +550,8 @@ public sealed partial class Game
         // "Except it has vanishing 3 if that creature doesn't have vanishing."
         if (entering.CopyGetsVanishingIfNone > 0 && values.Vanishing == 0) values = values with { Vanishing = entering.CopyGetsVanishingIfNone };
         if (entering.EntersAsCopyAddTypes != 0) values = values with { Types = values.Types | entering.EntersAsCopyAddTypes };
+        if (entering.EntersAsCopySetTypes is { } copyTypes)
+            values = values with { Types = copyTypes, Subtypes = values.Subtypes.Where(s => Card.SubtypeFits(s, copyTypes)).ToList() };
         if (entering.EntersAsCopyAddSubtypes is { } extraSubtypes) values = values with { Subtypes = values.Subtypes.Concat(extraSubtypes).Distinct().ToList() };
         if (entering.EntersAsCopyAddKeywords is { } extraKeywords) values = values with { Keywords = values.Keywords.Concat(extraKeywords).Distinct().ToList() };
         if (entering.EntersAsCopyAddAbilities is { } extraAbilities) values = values with { Abilities = values.Abilities.Concat(extraAbilities).ToList() };
@@ -830,6 +833,14 @@ public sealed partial class Game
                             Abilities = bonus.Abilities.Select(a => BindGranter(a, card.Controller)).ToList(), Timestamp = NewTimestamp(),
                         });
                 }
+                // "The next time one or more enchantment creatures you control enter this turn": all those entering together get the counters.
+                if (card.IsCreature && card.Is(Cards.CardType.Enchantment))
+                    foreach (var next in State.NextEnchantmentCreaturesEnterWithCounters.Where(n => n.Player == card.Controller && n.Turn == State.TurnNumber).ToList())
+                    {
+                        enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, next.Counters));
+                        if (_enteringTogether is null) State.NextEnchantmentCreaturesEnterWithCounters.Remove(next);
+                        else _enterBonusesUsed.Add(next);
+                    }
                 if (card.Definition.EntersWithCountersFrom is { } countFrom)
                     enterCounters.Add((card.Definition.EntersWithCounterKind, // X is the X it was cast with (rule 107.3m)
                         Math.Max(0, Eval(countFrom, new EffectContext(card.Controller, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>(), card.CastX)))));

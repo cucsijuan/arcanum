@@ -51,7 +51,8 @@ public static partial class CardScriptParser
             };
         if (e.TryGetProperty("distributeCountersAmong", out var dca))
             return new DistributeCountersAmong(ParseFilter(dca, ControllerFilter.Any), ParseQuantity(e.GetProperty("count")),
-                ParseCounterKind(e.TryGetProperty("kind", out var dck) ? dck.GetString() : "+1/+1"));
+                ParseCounterKind(e.TryGetProperty("kind", out var dck) ? dck.GetString() : "+1/+1"))
+            { ControlledBy = e.TryGetProperty("controlledBy", out var dcab) ? ParseSubject(dcab.GetString()) : null };
         if (e.TryGetProperty("attackTaxUntilYourNextTurn", out var atx)) return new AttackTaxUntilYourNextTurn(Arcanum.Engine.Mana.ManaCost.Parse(atx.GetString()!));
         if (e.TryGetProperty("distributeCountersFromSelf", out var dcs)) return new DistributeSourceCounters(ParseCounterKind(dcs.GetString()));
         if (e.TryGetProperty("sacrificeAllBut", out var sab))
@@ -149,6 +150,7 @@ public static partial class CardScriptParser
                 "triggeredCounterCount" => new Quantity(0, QuantityKind.TriggeredCounterCount),
                 "sacrificedManaValue" => new Quantity(0, QuantityKind.SacrificedManaValue),
                 "damageToOpponentsThisTurn" => new Quantity(0, QuantityKind.DamageToOpponentsThisTurn),
+                "sourceDamageToTriggeredPlayerThisTurn" => new Quantity(0, QuantityKind.SourceDamageToTriggeredPlayerThisTurn),
                 "opponentsCombatDamagedBySelfOrDragon" => new Quantity(0, QuantityKind.OpponentsCombatDamagedBySourceOrDragon),
                 _ => null,
             };

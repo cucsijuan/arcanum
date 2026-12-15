@@ -202,11 +202,15 @@ public sealed partial class Game
         var who = ctx.Controller;
         var options = State.GetPlayer(who).Graveyard.Select(State.GetCard).Where(c => Matches(o.Filter with { Controller = ControllerFilter.Any }, c, who, ctx.Source, who)).ToList();
         if (options.Count == 0) return;
-        if (await ChooseOpponentAsync(who, ctx.Source, $"{ctx.Source.Name}: choose an opponent to choose the card") is not { } chooser) return;
+        PlayerId? named = o.Chooser is { } chooserSubject ? PlayersFor(chooserSubject, ctx).Cast<PlayerId?>().FirstOrDefault() : null;
+        if (o.Chooser is not null && named is null) return;
+        if ((named ?? await ChooseOpponentAsync(who, ctx.Source, $"{ctx.Source.Name}: choose an opponent to choose the card")) is not { } chooser) return;
         var pick = await ControllerOf(chooser).ChooseCardsAsync(ViewFor(chooser), new CardChoiceRequest(
             $"{ctx.Source.Name}: choose a card from {State.GetPlayer(who).Name}'s graveyard to return to their hand", ctx.Source.Id,
             options.Select(c => ViewBuilder.Card(State, c.Id, chooser)).ToList(), 1, 1, CardChoicePurpose.ToHand));
         Require(pick.Count == 1 && options.Any(c => c.Id == pick[0]), "Choose one of the cards.");
+        Emit(new Events.ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(chooser).Name} chooses {State.GetCard(pick[0]).Name}"));
+        ctx.Results.Found.Add(pick[0]); // "the mana value of that card"
         await MoveCardAsync(pick[0], Zone.Hand);
     }
 

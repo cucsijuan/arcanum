@@ -20,7 +20,12 @@ public static partial class CardScriptParser
         Subject Who(string name, string fallback) => e.TryGetProperty(name, out var v) ? ParseSubject(v) : ParseSubject(fallback);
 
         if (e.TryGetProperty("shuffleIntoLibraries", out var sil))
-            return new ShuffleIntoLibraries(ParseSubject(sil), Flag("hand"), Flag("graveyard"), Flag("permanents")) { DrawThatMany = Flag("drawThatMany") };
+            return new ShuffleIntoLibraries(ParseSubject(sil), Flag("hand"), Flag("graveyard"), Flag("permanents") || e.TryGetProperty("permanentFilter", out _))
+            {
+                DrawThatMany = Flag("drawThatMany"),
+                PermanentFilter = e.TryGetProperty("permanentFilter", out var silf) ? ParseFilter(silf, ControllerFilter.Any) : null,
+                RevealCreatureIfNontokenShuffled = Flag("revealCreatureIfNontokenShuffled"),
+            };
         if (e.TryGetProperty("eachPutsFromHand", out var eph))
             return new EachPutsFromHand(Who("who", "everyone"), ParseFilter(eph, ControllerFilter.Any)) { Max = e.TryGetProperty("max", out var ephm) ? ephm.GetInt32() : 0 };
         if (e.TryGetProperty("revealTopCastFree", out var rtc))
@@ -39,7 +44,12 @@ public static partial class CardScriptParser
         // "Exile a card from an opponent's graveyard. Then search its owner's graveyard, hand, and library for any number of cards with
         // that name and exile them. That player shuffles, then draws a card for each card exiled from their hand this way."
         if (e.TryGetProperty("namesakesOfTargetGraveyardCard", out var ntg) && ntg.GetBoolean())
-            return new NameThenExileFromAllZones(Subject.TargetAt(0), ObjectFilter.Anything) { FromTargetGraveyardCard = true };
+            return new NameThenExileFromAllZones(Subject.TargetAt(0), ObjectFilter.Anything)
+            {
+                FromTargetGraveyardCard = true,
+                ExileTargetFirst = e.TryGetProperty("exileTargetFirst", out var etf) && etf.GetBoolean(),
+                PlayOneWhileYouControl = e.TryGetProperty("playOneWhileYouControl", out var powc) && powc.GetBoolean(),
+            };
         if (e.TryGetProperty("namesakesOfTargetSpell", out var nts) && nts.GetBoolean())
             return new NameThenExileFromAllZones(Subject.TargetAt(0), ObjectFilter.Anything) { FromTargetSpell = true };
         if (e.TryGetProperty("exileTargetThenNamesakes", out var etn) && etn.GetBoolean())

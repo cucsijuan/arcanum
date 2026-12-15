@@ -175,6 +175,7 @@ public sealed partial class Game
                     await MoveCardAsync(id, rg.To, controller: who, tapped: rg.Tapped && rg.To == Zone.Battlefield,
                         withCounters: rg.EntersWithCounter is { } enterKind && rg.To == Zone.Battlefield ? new[] { (enterKind, 1) } : null);
                     if (rg.To == Zone.Battlefield && State.GetCard(id).Zone == Zone.Battlefield) ctx.Results.Entered.Add(id);
+                    if (rg.To == Zone.Hand && State.GetCard(id).Zone == Zone.Hand) ctx.Results.Returned.Add(id); // "if you can't, draw a card"
                 }
                 break;
             }
@@ -1491,6 +1492,32 @@ public sealed partial class Game
             case YouCantCastSpellsUntilYourNextTurn:
                 State.GetPlayer(ctx.Controller).CantCastSpellsUntilNextTurn = true;
                 break;
+            case AddOrRemoveEachCounterKind aor:
+                foreach (var card in CardsFor(aor.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
+                    foreach (var kind in card.Counters.Where(k => k.Value > 0).Select(k => k.Key).ToList())
+                    {
+                        // The kinds on it as the effect begins; each is a choice of its own.
+                        int add = await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller), new OptionRequest(
+                            $"{ctx.Source.Name}: {CounterName(kind)} counters on {card.Name}", ctx.Source.Id,
+                            new[] { $"Put another {CounterName(kind)} counter on it", $"Remove a {CounterName(kind)} counter from it" }, OptionKind.Other));
+                        if (add == 0) PutCounters(card, kind, 1, ctx.Controller);
+                        else RemoveCountersFrom(card, kind, 1);
+                    }
+                break;
+            case NextEnchantmentCreaturesEnterWithCounters necc:
+                State.NextEnchantmentCreaturesEnterWithCounters.Add((ctx.Controller, State.TurnNumber, necc.Counters));
+                break;
+            case OpponentsCantCastSameManaValueUntilYourNextTurn:
+            {
+                if (ctx.Trigger?.Subject is not { } castSpell) break;
+                // The spell's mana value on the stack ({X} counts as the X chosen).
+                var spellCard = State.GetCard(castSpell);
+                int bannedValue = ManaValueOf(spellCard);
+                foreach (var opponent in State.OpponentsOf(ctx.Controller).ToList())
+                    State.ManaValuesForbiddenUntilYourNextTurn.Add((ctx.Controller, opponent, bannedValue));
+                Emit(new ChoiceMade(ctx.Source.Id, $"Opponents can't cast spells with mana value {bannedValue} until {State.GetPlayer(ctx.Controller).Name}'s next turn"));
+                break;
+            }
             case YouCantCastSpellsThisTurn:
                 State.SpellsForbiddenFor.Add((ctx.Controller, State.TurnNumber));
                 break;
@@ -1660,15 +1687,21 @@ public sealed partial class Game
             {
                 var who = ctx.Controller;
                 var player = State.GetPlayer(who);
+                int? budget = cg.TotalManaValueAtMost;
+                for (int round = 0; round < Math.Max(1, cg.Count); round++)
+                {
                 int? maxValue = cg.MaxManaValue is { } mmv ? Eval(mmv, ctx) : null;
+                // "With total mana value 6 or less": what the spells already cast this way leave.
+                if (budget is { } left) maxValue = Math.Min(maxValue ?? int.MaxValue, left);
                 IEnumerable<Card> pool = cg.Card is { } targeted ? CardsFor(targeted, ctx).Concat(ctx.ChosenAt(targeted.Index)?.Card is { } tc ? new[] { State.GetCard(tc) } : Array.Empty<Card>()).Distinct()
                     : cg.FromMilled ? ctx.Results.Milled.Select(State.GetCard)
                     : cg.FromExile ? player.Exile.Select(State.GetCard)
                     : (cg.Of is { } of ? PlayersFor(of, ctx) : new[] { who }).SelectMany(p => State.GetPlayer(p).Graveyard).Select(State.GetCard);
+                if (cg.AlsoFromHand) pool = pool.Concat(player.Hand.Select(State.GetCard));
                 var fromZone = cg.FromExile ? Zone.Exile : Zone.Graveyard;
                 var permissions = cg.FromExile ? State.PlayableFromExile : State.PlayableFromGraveyard;
                 var castable = pool
-                    .Where(c => c.Zone == fromZone && CastableFaces(c, Fits).Count > 0)
+                    .Where(c => (c.Zone == fromZone || (cg.AlsoFromHand && c.Zone == Zone.Hand)) && CastableFaces(c, Fits).Count > 0)
                     .ToList();
                 // A face of the card that's of the kind this effect lets a player cast, and castable with its permission.
                 bool Fits(Card c) => !c.Is(CardType.Land) && Matches(cg.Filter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, who)
@@ -1687,10 +1720,11 @@ public sealed partial class Game
                     }
                 }
                 if (castable.Count == 0) break;
+                bool castThisRound = false;
                 // "For each player, you may cast a card that player milled this way": one choice per owner, in turn order.
                 foreach (var group in cg.PerPlayer ? State.ApnapOrder().Select(o => castable.Where(c => c.Owner == o).ToList()).Where(g => g.Count > 0).ToList() : new List<List<Card>> { castable })
                 {
-                var offered = group.Where(c => c.Zone == fromZone).ToList();
+                var offered = group.Where(c => c.Zone == fromZone || (cg.AlsoFromHand && c.Zone == Zone.Hand)).ToList();
                 if (offered.Count == 0) continue;
                 var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(cg.Free ? "You may cast a spell without paying its mana cost" : cg.FromExile ? "You may cast a spell from exile" : "You may cast a spell from your graveyard", ctx.Source.Id,
                     offered.Select(c => ViewBuilder.Card(State, c.Id, who)).ToList(), 0, 1, CardChoicePurpose.ToBattlefield));
@@ -1703,7 +1737,8 @@ public sealed partial class Game
                 {
                     // "If that spell would be put into a graveyard, exile it instead."
                     bool castNow = await CastSpellAsync(player, card.Id, faceAllowed: Fits);
-                    if (castNow) { ctx.Results.CastThisWay = true; ctx.Results.CastCards.Add(card.Id); }
+                    if (castNow) { ctx.Results.CastThisWay = true; ctx.Results.CastCards.Add(card.Id); castThisRound = true; }
+                    if (castNow && budget is not null) budget -= ManaValueOf(card);
                     if (castNow && !cg.NoExile && (!cg.FromExile || cg.ExileInstead)) State.ExileInsteadOfGraveyard.Add((card.Id, card.Version));
                 }
                 finally
@@ -1712,6 +1747,8 @@ public sealed partial class Game
                     _castFree.Remove(card.Id);
                     permissions.Remove(permission);
                 }
+                }
+                if (!castThisRound) break; // declined: no more this way
                 }
                 break;
             }

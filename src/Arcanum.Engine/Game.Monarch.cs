@@ -127,6 +127,9 @@ public sealed partial class Game
         if (regenerate) options.Add("Regenerate");
         if (surgeon is not null) options.Add($"{surgeon.Name}: remove its +1/+1 counters");
         options.AddRange(umbras.Select(a => $"Umbra armor: destroy {a.Name}"));
+        // "If enchanted land would be destroyed, instead sacrifice this Aura and that land gains indestructible until end of turn."
+        var savers = State.Battlefield.Select(State.GetCard).Where(a => a.AttachedTo == card.Id && a.HasTextAbilities && a.Definition.SacrificeToSaveEnchanted).ToList();
+        options.AddRange(savers.Select(a => $"{a.Name}: sacrifice it instead"));
         if (options.Count == 0) return false;
         int pick = options.Count == 1 ? 0 : await ControllerOf(card.Controller).ChooseOptionAsync(ViewFor(card.Controller),
             new OptionRequest($"{card.Name} would be destroyed: which applies?", card.Id, options, OptionKind.Other));
@@ -158,6 +161,15 @@ public sealed partial class Game
             return true;
         }
         if (surgeon is not null) pick--;
+        if (pick >= umbras.Count)
+        {
+            var saver = savers[pick - umbras.Count];
+            Emit(new ChoiceMade(card.Id, $"{saver.Name} is sacrificed instead and {card.Name} gains indestructible until end of turn"));
+            await SacrificePermanentAsync(saver.Id);
+            State.UntilEndOfTurn.Add(new UntilEndOfTurnEffect(card.Id, card.Version, 0, 0, new[] { Keyword.Indestructible }) { Timestamp = NewTimestamp() });
+            RecomputeContinuousEffects();
+            return true;
+        }
         var aura = umbras[pick];
         card.Damage = 0;
         card.DamagedByDeathtouch = false;

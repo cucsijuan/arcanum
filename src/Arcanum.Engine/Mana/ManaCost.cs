@@ -4,15 +4,15 @@ using System.Text;
 namespace Arcanum.Engine.Mana;
 
 /// <summary>A hybrid symbol such as {G/W}: paid with either type of mana.</summary>
-public readonly record struct HybridPip(ManaType First, ManaType Second)
+/// <summary>A hybrid symbol; <paramref name="Phyrexian"/> for a Phyrexian hybrid one ({G/U/P}), also payable with 2 life (rule 107.4f).</summary>
+public readonly record struct HybridPip(ManaType First, ManaType Second, bool Phyrexian = false)
 {
-    public override string ToString() => $"{{{First.ToSymbol()}/{Second.ToSymbol()}}}";
+    public override string ToString() => Phyrexian ? $"{{{First.ToSymbol()}/{Second.ToSymbol()}/P}}" : $"{{{First.ToSymbol()}/{Second.ToSymbol()}}}";
 }
 
 /// <summary>
 /// A mana cost such as {2}{G}{G}, {X}{R} or {1}{G/W}. Payment works on concrete costs: X is replaced by the chosen
 /// number (<see cref="WithX"/>) and each hybrid symbol by one of its halves (<see cref="Variants"/>).
-/// Phyrexian symbols aren't supported yet.
 /// </summary>
 public sealed record ManaCost
 {
@@ -147,21 +147,32 @@ public sealed record ManaCost
     /// </summary>
     public IEnumerable<(ManaCost Mana, int Life)> LifeOptions()
     {
-        if (Phyrexian.Count == 0)
+        if (!HasLifeSymbols)
         {
             yield return (this, 0);
             yield break;
         }
-        for (int mask = 0; mask < 1 << Phyrexian.Count; mask++)
+        var lifeHybrid = Hybrid.Where(h => h.Phyrexian).ToList();
+        var plainHybrid = Hybrid.Where(h => !h.Phyrexian).ToList();
+        int symbols = Phyrexian.Count + lifeHybrid.Count;
+        for (int mask = 0; mask < 1 << symbols; mask++)
         {
             var pips = Pips.ToList();
+            var hybrid = plainHybrid.ToList();
             int life = 0;
-            for (int i = 0; i < Phyrexian.Count; i++)
-                if ((mask & (1 << i)) == 0) pips.Add(Phyrexian[i]);
-                else life += 2;
-            yield return (new ManaCost(Generic, pips, Hybrid, XCount) { MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, Snow = Snow, ColorlessPaysColored = ColorlessPaysColored }, life);
+            for (int i = 0; i < symbols; i++)
+                if ((mask & (1 << i)) != 0) life += 2;
+                else if (i < Phyrexian.Count) pips.Add(Phyrexian[i]);
+                else hybrid.Add(lifeHybrid[i - Phyrexian.Count] with { Phyrexian = false }); // paid with mana: an ordinary hybrid symbol
+            yield return (new ManaCost(Generic, pips, hybrid, XCount) { MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, Snow = Snow, ColorlessPaysColored = ColorlessPaysColored }, life);
         }
     }
+
+    /// <summary>Whether some symbol can be paid with life: a Phyrexian or Phyrexian hybrid symbol (rule 107.4f).</summary>
+    public bool HasLifeSymbols => Phyrexian.Count > 0 || Hybrid.Any(h => h.Phyrexian);
+
+    /// <summary>How many symbols can be paid with life (Phyrexian and Phyrexian hybrid symbols).</summary>
+    public int LifeSymbolCount => Phyrexian.Count + Hybrid.Count(h => h.Phyrexian);
 
     /// <summary>The cost with its colored pips of <paramref name="type"/> made Phyrexian ("you may pay 2 life rather than pay that mana").</summary>
     public ManaCost PhyrexianFor(ManaType type) =>
@@ -236,6 +247,9 @@ public sealed record ManaCost
             else if (symbol is "S" or "s") { generic++; snow++; }
             else if (symbol.Length == 1 && ManaTypeExtensions.TryParse(symbol[0], out var type)) pips.Add(type);
             else if (symbol.Length == 3 && symbol[1] == '/' && symbol[2] is 'P' or 'p' && ManaTypeExtensions.TryParse(symbol[0], out var ph)) phyrexian.Add(ph);
+            else if (symbol.Length == 5 && symbol[1] == '/' && symbol[3] == '/' && symbol[4] is 'P' or 'p'
+                     && ManaTypeExtensions.TryParse(symbol[0], out var pha) && ManaTypeExtensions.TryParse(symbol[2], out var phb))
+                hybrid.Add(new HybridPip(pha, phb, Phyrexian: true));
             else if (symbol.Length == 3 && symbol[0] == '2' && symbol[1] == '/' && ManaTypeExtensions.TryParse(symbol[2], out var mh)) mono.Add(mh);
             else if (symbol.Length == 3 && symbol[1] == '/' && ManaTypeExtensions.TryParse(symbol[0], out var a) && ManaTypeExtensions.TryParse(symbol[2], out var b)
                      && symbol[2] != 'P' && symbol[2] != 'p')

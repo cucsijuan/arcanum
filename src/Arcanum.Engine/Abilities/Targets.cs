@@ -56,6 +56,9 @@ public sealed record TargetSpec(TargetKind Kind, ControllerFilter Controller = C
 
     /// <summary>The rule between this mode's targets (a mode's own "targetRule"), from <see cref="ModeStart"/> on.</summary>
     public TargetRule ModeRule { get; init; }
+
+    /// <summary>"Any number of target nonland permanents with total mana value 6 or less": the targets chosen for specs with this limit add up to it at most.</summary>
+    public int? TotalManaValueAtMost { get; init; }
     public int ModeStart { get; init; }
 
     /// <summary>The chosen object must be attached to the target chosen for requirement N ("Equipment attached to that creature").</summary>

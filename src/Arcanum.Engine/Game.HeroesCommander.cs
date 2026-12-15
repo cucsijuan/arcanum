@@ -330,7 +330,9 @@ public sealed partial class Game
             case DistributeCountersAmong dca:
             {
                 int left = Math.Max(0, Eval(dca.Count, ctx));
-                var among = State.Battlefield.Select(State.GetCard).Where(c => Matches(dca.Among, c, ctx.Controller, ctx.Source, ctx.Controller)).ToList();
+                var amongControllers = dca.ControlledBy is { } amongBy ? PlayersFor(amongBy, ctx).ToHashSet() : null;
+                var among = State.Battlefield.Select(State.GetCard).Where(c => Matches(dca.Among, c, ctx.Controller, ctx.Source, ctx.Controller)
+                    && (amongControllers is null || amongControllers.Contains(c.Controller))).ToList();
                 var given = new Dictionary<CardId, int>();
                 while (left > 0 && among.Count > 0)
                 {
@@ -1262,6 +1264,8 @@ public sealed partial class Game
         QuantityKind.OpponentsControlling => State.OpponentsOf(ctx.Controller).Count(o => State.PermanentsControlledBy(o)
             .Any(c => Matches((q.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, c, o, ctx.Source, ctx.Controller))),
         QuantityKind.SacrificedManaValue => ctx.Results.Sacrificed.Select(State.GetCard).Sum(c => c.LastKnownInfo?.ManaValue ?? ManaValueOf(c)),
+        QuantityKind.SourceDamageToTriggeredPlayerThisTurn => ctx.Trigger?.Player is { } damagedPlayer
+            ? State.GetPlayer(damagedPlayer).DamageBySourceThisTurn.GetValueOrDefault((ctx.Source.Id, ctx.Source.Version)) : 0,
         QuantityKind.DamageToOpponentsThisTurn => State.OpponentsOf(ctx.Controller).Sum(o => State.GetPlayer(o).DamageTakenThisTurn),
         QuantityKind.TriggeredPlusOneCounters => TriggeredCounters(ctx).GetValueOrDefault(CounterKind.PlusOnePlusOne),
         QuantityKind.TriggeredCounterCount => ctx.Trigger is { Subject: { } about } info

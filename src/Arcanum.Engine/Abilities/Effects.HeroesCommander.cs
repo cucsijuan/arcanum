@@ -140,7 +140,11 @@ public sealed record Earthbend(Subject What, Quantity Count) : HeroesCommanderEf
 /// "Distribute three stun counters among any number of tapped creatures your opponents control": not targeted, so the permanents
 /// matching <paramref name="Among"/> are chosen as it resolves; all the counters are given out if any permanent matches.
 /// </summary>
-public sealed record DistributeCountersAmong(ObjectFilter Among, Quantity Count, CounterKind Kind) : HeroesCommanderEffect;
+public sealed record DistributeCountersAmong(ObjectFilter Among, Quantity Count, CounterKind Kind) : HeroesCommanderEffect
+{
+    /// <summary>"Among any number of creatures target player controls": only permanents those players control.</summary>
+    public Subject? ControlledBy { get; init; }
+}
 
 /// <summary>Firebending N's effect: "add N {R}. This mana lasts until end of combat." (the ability's controller firebends).</summary>
 public sealed record Firebend(Quantity Count) : HeroesCommanderEffect;

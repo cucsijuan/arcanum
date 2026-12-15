@@ -504,10 +504,21 @@ public sealed partial class Game
                         $"Face-down pile ({faceDown.Count} cards)",
                     };
                 int chosen = await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller),
-                    new OptionRequest("Choose the pile you put into your hand (the other goes to your graveyard)", ctx.Source.Id, labels, OptionKind.Other));
+                    new OptionRequest(pl.RestOnBottom ? "Choose the pile you put into your hand (the other goes on the bottom of your library)"
+                        : "Choose the pile you put into your hand (the other goes to your graveyard)", ctx.Source.Id, labels, OptionKind.Other));
                 var toHand = chosen == 0 ? faceUp : faceDown;
                 foreach (var id in toHand) await MoveCardAsync(id, Zone.Hand);
-                foreach (var id in top.Where(id => !toHand.Contains(id))) await MoveCardAsync(id, Zone.Graveyard);
+                var rest = top.Where(id => !toHand.Contains(id)).ToList();
+                if (pl.RestOnBottom)
+                {
+                    // "On the bottom of your library in any order": the controller orders them (the first one picked goes lowest).
+                    foreach (var id in await OrderAsync(ctx.Controller, rest, "Choose the card to put on the bottom next", ctx.Source))
+                    {
+                        player.Library.Remove(id);
+                        player.Library.Add(id);
+                    }
+                }
+                else foreach (var id in rest) await MoveCardAsync(id, Zone.Graveyard);
                 break;
             }
             case Piles pl:
@@ -1244,15 +1255,30 @@ public sealed partial class Game
                     if (sl.CountFrom is { } countFrom) search = search with { Count = Eval(countFrom, ctx) };
                     if (sl.MaxManaValueFrom is { } maxFrom) search = search with { Filter = search.Filter with { MaxManaValue = Eval(maxFrom, ctx) } };
                     if (sl.ManaValueIs is { } exactValue && Eval(exactValue, ctx) is var exact) search = search with { Filter = search.Filter with { MinManaValue = exact, MaxManaValue = exact } };
+                    if (sl.SameNameAs is { } namedAs)
+                    {
+                        if (CardsFor(namedAs, ctx).FirstOrDefault() is not { FaceDown: false } namesake || string.IsNullOrEmpty(namesake.Name)) continue;
+                        search = search with { Filter = search.Filter with { Name = namesake.Name } };
+                    }
                     if (search.Count <= 0) continue;
+                    if (sl.AttachTo is { } searchHost)
+                    {
+                        if (CardsFor(searchHost, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield) is not { } hostCard) continue;
+                        search = search with { AttachToCard = hostCard.Id };
+                    }
                     _searchWithExiled = sl.WithExiled ? ctx.Results.Exiled.ToList() : new List<CardId>();
-                    PlayerId? libraryOwner = sl.LibraryOf is { } libraryOf ? PlayersFor(libraryOf, ctx).Cast<PlayerId?>().FirstOrDefault() : null;
-                    if (sl.LibraryOf is not null && libraryOwner is null) continue;
-                    var searched = await SearchLibraryAsync(searcher, search, ctx.Source, libraryOwner);
-                    ctx.Results.Found.AddRange(searched);
-                    if (sl.Linked)
-                        foreach (var exiled in searched.Select(State.GetCard).Where(c => c.Zone == Zone.Exile))
-                            exiled.ExiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
+                    // "For each player, search that player's library": every listed library in turn order, each shuffled by its owner.
+                    var libraryOwners = sl.LibraryOf is { } libraryOf
+                        ? State.ApnapOrder().Where(PlayersFor(libraryOf, ctx).ToList().Contains).Select(p => (PlayerId?)p).ToList()
+                        : new List<PlayerId?> { null };
+                    foreach (var libraryOwner in libraryOwners)
+                    {
+                        var searched = await SearchLibraryAsync(searcher, search, ctx.Source, libraryOwner);
+                        ctx.Results.Found.AddRange(searched);
+                        if (sl.Linked)
+                            foreach (var exiled in searched.Select(State.GetCard).Where(c => c.Zone == Zone.Exile))
+                                exiled.ExiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
+                    }
                 }
                 break;
             case Sacrifice sac:

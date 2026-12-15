@@ -183,6 +183,10 @@ public enum Keyword
     HexproofFromAbilities,
     /// <summary>"Protection from spells and from permanents that were cast this turn" (rule 702.16).</summary>
     ProtectionFromSpellsAndCastThisTurn,
+    /// <summary>"Can't crew Vehicles": it can't be tapped to pay a crew cost.</summary>
+    CantCrew,
+    /// <summary>"Its activated abilities can't be activated unless they're mana abilities."</summary>
+    CantActivateNonManaAbilities,
 }
 
 public static class Keywords
@@ -216,6 +220,8 @@ public static class Keywords
         Keyword.CantAttack => "Can't attack",
         Keyword.DoesntUntap => "Doesn't untap",
         Keyword.CantBeBeamedUp => "Can't be beamed up",
+        Keyword.CantCrew => "Can't crew Vehicles",
+        Keyword.CantActivateNonManaAbilities => "Its activated abilities can't be activated unless they're mana abilities",
         Keyword.ProtectionFromEverything => "Protection from everything",
         Keyword.ProtectionFromWhite => "Protection from white",
         Keyword.ProtectionFromBlue => "Protection from blue",

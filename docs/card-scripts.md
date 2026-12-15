@@ -1076,6 +1076,14 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   removed this way" (a mana ability, rule 605.1a). Paying a cost uses as many counters as needed; activated on its own, the player chooses
   how many. Counter kind `storage`.
 - `endTurn` exiles the spell that ends the turn too (rule 723.1b).
+- `shuffleIntoLibraries` takes `"permanentFilter": filter`: only the permanents that match the filter are shuffled (it also works
+  with `"permanents": true`). `"revealCreatureIfNontokenShuffled": true`: each player who put a nontoken card into their library this
+  way reveals cards from the top of that library until a creature card. That creature enters the battlefield under that player's control,
+  all at the same time, and the other revealed cards are shuffled back.
+- `{ "namesakesOfTargetGraveyardCard": true, "exileTargetFirst": true, "playOneWhileYouControl": true }`: as the namesakes effect above,
+  but the target card is exiled first (and counts among the exiled cards). `"playOneWhileYouControl"`: you may play one of the exiled cards
+  (any mana type may pay for it) for as long as you control the permanent that exiled them. Playing one ends the others' permission.
+- `"piles": N` takes `"restOnBottom": true`: the pile you don't put into your hand goes on the bottom of your library.
 
 ## Cost filters, counts, conditions and casting restrictions
 
@@ -1944,6 +1952,7 @@ Numbers in effects can also be these strings:
   of any color."
 - `"crewsAsThoughPowerGreater": N` (token): it crews Vehicles and saddles Mounts as though its power were N greater. Not for
   teamwork. Ignored once it has lost all its abilities.
+- `"crewOnly": true` (token, with `"crewsAsThoughPowerGreater"`): the bonus applies only when it crews. Saddling ignores it.
 
 ### Targets
 - `"distinctFrom": n` on a target: this target must be different from the other targets from slot n on (not from the earlier
@@ -3906,3 +3915,101 @@ Keys that the earlier sections don't list. The engine side of each is in [engine
 ### Counter kinds
 - `oil`, `fate`, `everything`, `collection` and `exalted` are counter kinds (`"oil"` and so on where the script takes a kind). Exalted counters
   are keyword counters: each one is an extra instance of exalted.
+
+## Ninjutsu, exile-and-play, copies and counter vocabulary
+
+### Root keys
+- `"handCreaturesHaveNinjutsu": "{2}{U}{B}"`: each creature card in your hand has ninjutsu with that cost, while this permanent is on the
+  battlefield under your control. Activating one fires `youActivateNinjutsu` (below).
+- `"entersAsCopySetTypes": ["artifact"]`: the copy that this permanent enters as has these card types instead of the original's. Subtypes
+  that no longer fit the types are dropped (rule 205.3d). Use it with `"entersAsCopy"`, `"entersAsCopyAddSubtypes"` and
+  `"entersAsCopyAddAbilities"`.
+- `"equippedHasKeywordsOfExiled": ["Flying", "protection"]`: the equipped creature has each listed keyword that a card exiled with this
+  Equipment has (layer 6). `"protection"` stands for every protection keyword.
+- `"yourSpellsCostLessPerTarget": true`: for each permanent you control with it, each spell you cast costs {1} less for each of its
+  targets. `"opponentSpellsCostMorePerTarget": true`: for each permanent an opponent controls with it, each spell that opponent casts costs
+  {1} more for each of its targets.
+- `"sacrificeToSaveEnchanted": true` (on an Aura): when the enchanted permanent would be destroyed, this Aura is sacrificed instead and the
+  permanent survives. If other destruction replacements also apply, its controller picks one.
+- `"loyaltyAtInstantSpeedIfEnteredThisTurn": true` (a planeswalker): its loyalty abilities can be activated at instant speed on the turn
+  it entered.
+- `"additionalExileFromHandAny": filter`: casting this spell may exile any number of cards from your hand that match the filter as an
+  additional cost (the caster chooses how many). Each one reduces the cost by {2}.
+- `"additionalTapAny": filter`: casting this spell may tap any number of permanents you control that match the filter as an additional
+  cost. Each one reduces the cost by {1}.
+- `"asCastQuantity": quantity`: a quantity fixed as the spell is cast. The quantity string `"asCastQuantity"` reads the value in effects.
+- `"costReduction": [ {…}, {…} ]`: an array of cost reductions, each applied in turn (see Costs below).
+- `"grantsReplaces": ["YouCantLose"]` on a static ability: the replacement names listed (names of the replacement enum) are granted to the
+  card for as long as the static ability applies.
+
+### Costs
+- `"abilityCost": { "amount": 1, "ninjutsuOnly": true }`: a cost reduction for the ninjutsu abilities you activate, not for other abilities.
+- `"cost": "…", "exileYouControl": filter, "exileYouControlCount": N`: exile N permanents you control that match the filter as the cost
+  (N defaults to 1).
+- `"xFromSacrificedManaValue": { "targetBelowX": true }` on an ability: the targets must be cards with a mana value below X, the mana
+  value of the sacrificed permanent.
+- `"costReduction"` as an array: each entry is one reduction. The entries are applied one after another.
+- Phyrexian hybrid symbols in a mana cost string: `"{G/U/P}"` is paid with G, with U, or with 2 life (rule 107.4f). No key is needed.
+
+### Triggers
+- `"trigger": "youActivateNinjutsu"`: whenever you activate a ninjutsu ability, including one granted by `handCreaturesHaveNinjutsu`.
+- `"trigger": "permanentReturnedToHand"` with a `"filter"`: whenever a permanent matching the filter goes from the battlefield to hand.
+  `"batched": true` and `"oncePerTurn": true` work as on other triggers.
+- `"trigger": "becomesCrewed"`: on a Vehicle, whenever a crew ability of it resolves. The trigger is about that Vehicle, and the crews made
+  this turn count for `"nth"`.
+- `"trigger": "equippedBecomesBlocked"`: on an Equipment, whenever the creature it is attached to becomes blocked.
+- `"trigger": "dealsDamageToPlayer"` reads `"sourceDamageToTriggeredPlayerThisTurn"` (quantity below) for the damage it dealt that player
+  this turn.
+
+### Conditions
+- `{ "enchantmentPutIntoYourGraveyardFromBattlefieldThisTurn": true }`: an enchantment was put into your graveyard from the battlefield
+  this turn.
+
+### Quantities
+- `"sourceDamageToTriggeredPlayerThisTurn"`: the damage this source dealt to the triggered player this turn. Only that source's damage counts.
+- `"timesThisResolvedThisTurn"`: how many times this ability has resolved this turn. The current resolution counts.
+- `"asCastQuantity"`: the value fixed as the spell was cast (root key above).
+- `"otherCreaturesYouControlNamedLikeAffected"`: the number of other creatures you control with the name of the affected creature.
+- `{ "graveyard": filter, "of": "defendingPlayer" }`: counts the graveyard of the defending player (the player being attacked).
+
+### Filters
+- `"notNamedLikeYour": "Aura"` (with `"subtype": "Aura"` on a search, for example): the object can't have the name of a permanent you
+  control that has that subtype. The name is compared, not the type.
+- `"maxToughnessFrom": quantity` and `"maxManaValueFrom": quantity`: the object's toughness or mana value is at most the quantity. The
+  quantity is read for the source's controller.
+- `"enteredFromHand": true`: the permanent entered the battlefield from its owner's hand.
+- `"dealtDamageThisTurnByYourSource": true`: the creature was dealt damage this turn by a source you control.
+- `"manaValueLessThanX": true`: the object's mana value is less than the X announced for the spell (used on targets).
+
+### Effects
+- `{ "castFromGraveyard": filter, "alsoFromHand": true, "count": N, "totalManaValueAtMost": N, "free": true }`: you may cast up to N
+  matching cards from your graveyard, or from your hand with `"alsoFromHand"`, with the total mana value at most N when that is given.
+  `"free"` makes them cost no mana.
+- `{ "search": filter, "libraryOf": subject, "to": "exile" }`: search every library the subject names (for example `"everyone"`), one
+  after the other in turn order. Each library's owner shuffles it.
+- `{ "search": filter, "to": "battlefield", "attachTo": "self" }`: a found Aura is attached to the subject when it enters the battlefield
+  (rule 303.4g). `"attachTo"` takes a subject, for example `"target"`.
+- `{ "search": filter, "sameNameAs": subject }`: the search finds cards with the same name as the subject.
+- `{ "exileTopPlayable": N, "playLimit": M }`: the cards exiled this way may be played, and you may play M of them in total (the rest stay
+  playable until the last allowed one is played).
+- `{ "lookAtTop": 3, "take": 1, "to": "exile", "faceDown": true, "exileCounter": "hatching" }`: the card exiled face down gets a counter of
+  that kind (`"exileCounter"` takes a counter kind).
+- `{ "opponentChoosesFromYourGraveyard": filter, "chooser": subject }`: a card from your graveyard that matches the filter returns to your
+  hand. The chooser (the named subject, or an opponent you choose when none is named) picks it, and the chosen card is the found card.
+- `{ "addOrRemoveEachCounterKind": subject }`: for each kind of counter on the subject (a permanent), you choose to put another counter of
+  that kind on it or to remove one. Each kind is a choice of its own.
+- `{ "distributeCountersAmong": filter, "count": N, "kind": "+1/+1", "controlledBy": subject }`: the targets must be controlled by the
+  subject (for example `"opponent"`).
+- `{ "nextEnchantmentCreaturesEnterWithCounters": N }`: the next time one or more enchantment creatures you control enter this turn, each
+  of them enters with N +1/+1 counters.
+- `{ "creaturesExiledIfDieThisTurn": true }`: until end of turn, each creature (of any player) that would die is exiled instead.
+- `{ "opponentsCantCastSameManaValueUntilYourNextTurn": true }` (on a cast trigger): opponents can't cast spells with the mana value of the
+  spell that was cast, until your next turn. X spells are checked after X is chosen.
+- `{ "whenLeaves": subject, "effects": […], "carryExiledForCost": true }`: the cards exiled to pay the ability's cost are carried into the
+  delayed ability, so its effects can refer to them (for example to return them when the object leaves the battlefield).
+
+### Keywords and rules text
+- `"keywords": ["CantCrew"]`: it can't be tapped to pay a crew cost (a Vehicle can't be crewed by it).
+- `"keywords": ["CantActivateNonManaAbilities"]`: its activated abilities can't be activated unless they are mana abilities.
+- Read from the rules text, no key: a `Reconfigure {cost}` line gives both reconfigure abilities (attach and unattach, rule 702.151), unless a
+  script ability's text starts with `Reconfigure`. A `Crew N` line gives the crew ability when the script has no crew cost ability.

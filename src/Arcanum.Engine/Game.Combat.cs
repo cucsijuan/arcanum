@@ -457,6 +457,10 @@ public sealed partial class Game
             {
                 Queue(attacker, Abilities.TriggerEvent.BecomesBlocked, State.GetCard(attacker).Controller);
                 QueueCreatureBecameBlocked(State.GetCard(attacker));
+                // "Whenever equipped creature becomes blocked": once, about that creature.
+                foreach (var equipment in State.Battlefield.Select(State.GetCard).Where(e => e.AttachedTo == attacker).ToList())
+                    Queue(equipment.Id, Abilities.TriggerEvent.EquippedBecomesBlocked, equipment.Controller,
+                        new TriggerInfo(attacker, State.GetCard(attacker).Version, State.GetCard(attacker).Controller));
             }
             // "When enchanted creature blocks": once however many creatures it blocks.
             foreach (var blocker in declared.Select(b => b.Blocker).Distinct())

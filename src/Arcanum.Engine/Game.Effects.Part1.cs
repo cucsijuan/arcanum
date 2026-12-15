@@ -1226,8 +1226,9 @@ public sealed partial class Game
                 foreach (var (card, by) in raised) PutCounters(card, CounterKind.PlusOnePlusOne, by, ctx.Controller);
                 break;
             }
-            case OpponentsCreaturesExiledIfDieThisTurn:
-                State.OpponentsCreaturesExileIfDie.Add(ctx.Controller);
+            case OpponentsCreaturesExiledIfDieThisTurn exileIfDie:
+                if (exileIfDie.AllCreatures) State.AllCreaturesExileIfDieTurn = State.TurnNumber;
+                else State.OpponentsCreaturesExileIfDie.Add(ctx.Controller);
                 break;
             case ExileIfDiesThisTurn ed:
                 foreach (var card in CardsFor(ed.What, ctx)) State.ExileIfDies.Add((card.Id, card.Version));
@@ -1487,6 +1488,7 @@ public sealed partial class Game
                     if (_usedPlayGroups.Contains(onceGroup)) playable = Array.Empty<CardId>();
                 }
                 else if (ep.OneOfThemThisTurn) onceGroup = ++_playGroups;
+                else if (ep.PlayLimit > 0) _playGroupUsesLeft[onceGroup = ++_playGroups] = ep.PlayLimit;
                 var exiledBy = (ctx.Source.Id, ExpectedSourceVersion(ctx) ?? ctx.Source.Version);
                 // "Until you exile another card with [this]": the earlier card's permission ends now.
                 if (ep.UntilAnotherExiled && top.Count > 0) State.PlayableFromExile.RemoveAll(p => p.UntilAnotherFrom == exiledBy);

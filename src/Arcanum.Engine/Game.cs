@@ -197,6 +197,8 @@ public sealed partial class Game
             State.PermanentsPutIntoGraveyardThisTurn++;
             var left = State.GetCard(fromField.Card);
             if ((left.LastKnownInfo?.Types ?? left.Definition.Types).HasFlag(Cards.CardType.Artifact)) State.ArtifactsPutIntoGraveyardThisTurn++;
+            if ((left.LastKnownInfo?.Types ?? left.Definition.Types).HasFlag(Cards.CardType.Enchantment))
+                State.GetPlayer(left.Owner).EnchantmentPutIntoGraveyardFromBattlefieldThisTurn = true;
         }
         if (e is CardMoved { To: Zone.Graveyard } toAnyYard && State.GetCard(toAnyYard.Card) is { Definition.IsToken: false } yardBound)
         {
@@ -231,6 +233,8 @@ public sealed partial class Game
                 break;
             case DamageDealt { TargetPlayer: { } hurtPlayer } dealt:
                 State.GetPlayer(hurtPlayer).DamageTakenThisTurn += dealt.Amount;
+                var bySource = (dealt.Source, State.GetCard(dealt.Source).Version);
+                State.GetPlayer(hurtPlayer).DamageBySourceThisTurn[bySource] = State.GetPlayer(hurtPlayer).DamageBySourceThisTurn.GetValueOrDefault(bySource) + dealt.Amount;
                 NoteRedNoncombatDamage(dealt);
                 if (dealt.IsCombat)
                 {
@@ -252,6 +256,14 @@ public sealed partial class Game
                 }
                 if (dealt.IsCombat && State.GetCard(dealt.Source).IsCreature) State.GetPlayer(hurtPlayer).CombatDamagedByNames.Add(State.GetCard(dealt.Source).Name);
                 break;
+            case DamageDealt { TargetCard: { } hurtCard } dealtToCard:
+            {
+                if (!dealtToCard.IsCombat) NoteRedNoncombatDamage(dealtToCard);
+                var hurt = State.GetCard(hurtCard);
+                hurt.DamagedThisTurnBy.RemoveAll(d => d.Turn != State.TurnNumber || d.Version != hurt.Version);
+                hurt.DamagedThisTurnBy.Add((State.TurnNumber, hurt.Version, State.GetCard(dealtToCard.Source).Controller));
+                break;
+            }
             case DamageDealt { IsCombat: false } dealtToObject:
                 NoteRedNoncombatDamage(dealtToObject);
                 break;

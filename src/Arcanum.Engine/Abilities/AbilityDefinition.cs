@@ -354,6 +354,9 @@ public sealed record ActivatedAbility : AbilityDefinition
     public bool XFromExiledManaValue { get; init; }
     public int TargetManaValueOffset { get; init; }
 
+    /// <summary>With <see cref="XFromSacrificedManaValue"/>: "target … with mana value less than X" instead of exactly X plus the offset.</summary>
+    public bool TargetManaValueBelowX { get; init; }
+
     /// <summary>"This ability costs {N} less to activate if [condition]."</summary>
     public Condition? CostReductionIf { get; init; }
 
@@ -383,6 +386,9 @@ public sealed record AbilityCostReduction(ObjectFilter Sources, int Amount, bool
 
     /// <summary>"Plotting cards from your hand costs {2} less": only the plot special action (rule 702.170a).</summary>
     public bool PlotOnly { get; init; }
+
+    /// <summary>"Ninjutsu abilities you activate cost {1} less to activate": only ninjutsu (and commander ninjutsu) abilities.</summary>
+    public bool NinjutsuOnly { get; init; }
 
     /// <summary>"Exhaust abilities of other permanents you control cost {2} less to activate": only exhaust abilities.</summary>
     public bool ExhaustOnly { get; init; }
@@ -797,6 +803,8 @@ public enum TriggerEvent
     YourCreatureAttackingTriggersItsAbility,
     /// <summary>"Whenever you activate an exhaust ability" (mana abilities too; the trigger's amount is the ability's stack object, 0 for a mana ability).</summary>
     YouActivateExhaust,
+    /// <summary>"Whenever you activate a ninjutsu ability" (commander ninjutsu too).</summary>
+    YouActivateNinjutsu,
     /// <summary>"Whenever you activate a power-up ability".</summary>
     YouActivatePowerUp,
     /// <summary>"Whenever this creature becomes tapped to pay a teamwork cost".</summary>
@@ -857,6 +865,8 @@ public enum TriggerEvent
     DealsCombatDamageToPlayerOrPlaneswalker,
     /// <summary>"Whenever another permanent you control leaves the battlefield" — matched against <see cref="TriggeredAbility.Filter"/> as it last existed.</summary>
     PermanentLeaves,
+    /// <summary>"Whenever one or more noncreature permanents are returned to hand": a permanent went from the battlefield to a hand (judged as it last existed there).</summary>
+    PermanentReturnedToHand,
     /// <summary>"When this dies or is put into exile from the battlefield."</summary>
     DiesOrExiled,
     /// <summary>"When a [type] is championed with this creature" (rule 702.72): the trigger is about the exiled card.</summary>
@@ -942,6 +952,10 @@ public enum TriggerEvent
     CreatureDealsCombatDamageToCreature,
     /// <summary>"At the beginning of each of enchanted player's postcombat main phases" (player: that player).</summary>
     EnchantedPlayersPostcombatMain,
+    /// <summary>"Whenever this Vehicle becomes crewed": its crew ability resolved (rule 702.122d).</summary>
+    BecomesCrewed,
+    /// <summary>"Whenever equipped creature becomes blocked": once however many creatures block it; about that creature.</summary>
+    EquippedBecomesBlocked,
 }
 
 /// <summary>"When/Whenever/At [event], [effect]." (rule 603).</summary>
@@ -1166,6 +1180,9 @@ public sealed record ObjectFilter(
 
     /// <summary>"That doesn't have the same name as a token you control" (the filter's controller's tokens).</summary>
     public bool NotNamedLikeYourTokens { get; init; }
+
+    /// <summary>"With a different name than each Aura you control": the subtype of the filter's controller's permanents it mustn't share a name with.</summary>
+    public string? NotNamedLikeYour { get; init; }
 
     /// <summary>"That doesn't have the same name as another permanent you control".</summary>
     public bool NotNamedLikeYourOtherPermanents { get; init; }
@@ -1400,6 +1417,19 @@ public sealed record ObjectFilter(
     /// <summary>"With power X or greater" (with <see cref="MaxPowerFrom"/> too: "power equal to X"), X worked out as the effect resolves.</summary>
     public Quantity? MinPowerFrom { get; init; }
 
+    /// <summary>"With toughness X or less, where X is [a quantity]": worked out for the source's controller when the object is
+    /// checked (as targets are chosen and again as the ability resolves).</summary>
+    public Quantity? MaxToughnessFrom { get; init; }
+
+    /// <summary>"With mana value X or less, where X is [a quantity]": worked out like <see cref="MaxToughnessFrom"/>.</summary>
+    public Quantity? MaxManaValueFrom { get; init; }
+
+    /// <summary>"Enters from your hand": it was put onto the battlefield straight from a hand (ninjutsu, "put … from your hand"), not cast.</summary>
+    public bool EnteredFromHand { get; init; }
+
+    /// <summary>"A creature dealt damage this turn by a source you controlled": the filter's controller (the source's controller) controlled such a source.</summary>
+    public bool DealtDamageThisTurnByYourSource { get; init; }
+
     /// <summary>"A transformed permanent" (true: back face up, rule 701.27g) or a double-faced permanent front face up (false).</summary>
     public bool? Transformed { get; init; }
 
@@ -1536,6 +1566,9 @@ public sealed record ObjectFilter(
 
     /// <summary>Mana value X or less, X being the resolving spell's ("with mana value X or less").</summary>
     public bool MaxManaValueX { get; init; }
+
+    /// <summary>"With mana value less than X": X as announced for the spell.</summary>
+    public bool ManaValueLessThanX { get; init; }
 
     /// <summary>Toughness X or less, X being the resolving spell's ("destroy all creatures with toughness X or less").</summary>
     public bool MaxToughnessX { get; init; }

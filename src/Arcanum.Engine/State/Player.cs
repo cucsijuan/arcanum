@@ -235,6 +235,9 @@ public sealed class Player
     /// <summary>Damage dealt to this player this turn.</summary>
     public int DamageTakenThisTurn { get; set; }
 
+    /// <summary>Damage dealt to this player this turn by each source object ("if it has dealt 10 or more damage to that player this turn").</summary>
+    public Dictionary<(CardId Card, int Version), int> DamageBySourceThisTurn { get; } = new();
+
     /// <summary>Combat damage dealt to this player this turn, and whether a legendary creature dealt some of it.</summary>
     public int CombatDamageTakenThisTurn { get; set; }
     public bool CombatDamagedByLegendaryThisTurn { get; set; }
@@ -262,6 +265,8 @@ public sealed class Player
     public int CardsPutIntoGraveyardThisTurn { get; set; }
 
     /// <summary>Creature cards (not tokens) put into this player's graveyard from anywhere this turn.</summary>
+    /// <summary>"If an enchantment was put into your graveyard from the battlefield this turn".</summary>
+    public bool EnchantmentPutIntoGraveyardFromBattlefieldThisTurn { get; set; }
     public int CreatureCardsPutIntoGraveyardThisTurn { get; set; }
 
     /// <summary>A creature spell this player cast was countered this turn by a spell or ability an opponent controlled.</summary>

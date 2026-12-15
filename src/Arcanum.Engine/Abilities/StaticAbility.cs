@@ -236,6 +236,10 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// </summary>
     public bool GrantsDyingTriggerBonus { get; init; }
 
+    /// <summary>The affected permanents have these replacement rules, as if printed ("equipped creature has 'You can't lose the game and
+    /// your opponents can't win the game'").</summary>
+    public Cards.Replacements GrantsReplaces { get; init; }
+
     /// <summary>With <see cref="ExtraTriggers"/>: Equipment attached to the source trigger an additional time too ("of Cloud or an Equipment attached to it").</summary>
     public bool ExtraTriggersAttached { get; init; }
 

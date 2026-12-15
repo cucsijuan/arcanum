@@ -643,10 +643,18 @@ public sealed partial class Game
                 if (search.To == Zone.Library) { onTop.Add(id); continue; }
                 var to = toGraveyard.Contains(id) ? Zone.Graveyard : toBattlefield is null ? search.To : id == toBattlefield ? Zone.Battlefield : Zone.Hand;
                 // "Put it into your hand or graveyard."
+                // "Onto the battlefield attached to [it]": an Aura that can't enchant it stays in the library (rule 303.4g).
+                CardId? searchHost = null;
+                if (search.AttachToCard is { } attachHost && to == Zone.Battlefield)
+                {
+                    var found = State.GetCard(id);
+                    if (found.Definition.EnchantTarget is not { } enchant || !AuraHosts(found, found.Definition, enchant, who).Contains(attachHost)) continue;
+                    searchHost = attachHost;
+                }
                 if (search.HandOrGraveyard)
                     to = await ControllerOf(who).ChooseOptionAsync(ViewFor(who), new OptionRequest($"{source.Name}: put {State.GetCard(id).Name} into your hand or graveyard?",
                         id, new[] { "Hand", "Graveyard" }, OptionKind.Other)) == 1 ? Zone.Graveyard : Zone.Hand;
-                await MoveCardAsync(id, to, controller: who, tapped: search.Tapped || (toBattlefield is not null && !untappedInstead),
+                await MoveCardAsync(id, to, controller: who, attachTo: searchHost, tapped: search.Tapped || (toBattlefield is not null && !untappedInstead),
                     withCounters: search.EntersWithCounter is { } enterKind && to == Zone.Battlefield ? new[] { (enterKind, search.EntersWithCounterCount) } : null,
                     faceDown: search.FaceDown && to == Zone.Exile);
                 if (search.FaceDown && to == Zone.Exile) Look(who, new[] { id });
@@ -901,7 +909,13 @@ public sealed partial class Game
             }
             bool enterTransformed = look.MayTransform && look.TakeTo == Zone.Battlefield && State.GetCard(id) is { PrintedDefinition: { BackFace: not null, IsModalDoubleFaced: false } } twoFaced
                 && await ControllerOf(who).ChooseYesNoAsync(ViewFor(who), new YesNoRequest($"Transform {twoFaced.Name} as it enters?", source.Id));
-            await MoveCardAsync(id, look.TakeTo, controller: who, tapped: look.Tapped || look.Attacking, transformed: enterTransformed);
+            await MoveCardAsync(id, look.TakeTo, controller: who, tapped: look.Tapped || look.Attacking, transformed: enterTransformed, faceDown: look.FaceDown && look.TakeTo == Zone.Exile);
+            if (look.TakeTo == Zone.Exile && State.GetCard(id) is { Zone: Zone.Exile } exiledNow)
+            {
+                if (look.FaceDown) Look(who, new[] { id });
+                // Not a permanent: the counter is simply put on the card (no counter replacements).
+                if (look.ExileCounter is { } exileKind) exiledNow.Counters[exileKind] = exiledNow.CounterCount(exileKind) + 1;
+            }
             // "Tapped and attacking": its controller chooses which player it attacks (rule 508.4).
             if (look.Attacking && look.TakeTo == Zone.Battlefield && State.GetCard(id) is { Zone: Zone.Battlefield, IsCreature: true } entered && State.Combat is { } lookCombat)
                 lookCombat.Attacks.Add(await AttackFor(entered, new EffectContext(who, source, Array.Empty<ChosenTarget>(), Array.Empty<bool>())));

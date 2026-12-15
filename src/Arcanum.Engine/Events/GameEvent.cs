@@ -48,6 +48,8 @@ public sealed record BecameAttached(CardId Attachment, CardId Host) : GameEvent;
 
 /// <summary>A Mount became saddled (rule 702.171b).</summary>
 public sealed record BecameSaddled(CardId Mount) : GameEvent;
+/// <summary>A Vehicle's crew ability resolved: the Vehicle became crewed (rule 702.122d).</summary>
+public sealed record BecameCrewed(CardId Vehicle) : GameEvent;
 
 /// <summary>A card became plotted (rule 702.170a: plotted by its owner, or by an effect).</summary>
 public sealed record BecamePlotted(CardId Card) : GameEvent;

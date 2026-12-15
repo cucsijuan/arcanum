@@ -84,6 +84,7 @@ public sealed partial class Game
                         AddPending(observer.Id, watching, observer.Controller, new TriggerInfo(departed.Card, State.GetCard(departed.Card).Version, departed.LastController));
         // "Whenever another permanent you control leaves the battlefield" (judged as it last existed there).
         if (e is CardMoved { From: Zone.Battlefield } leftField) QueueObservers(TriggerEvent.PermanentLeaves, State.GetCard(leftField.Card), leftField.LastController);
+        if (e is CardMoved { From: Zone.Battlefield, To: Zone.Hand } bounced) QueueObservers(TriggerEvent.PermanentReturnedToHand, State.GetCard(bounced.Card), bounced.LastController);
         // "Whenever this creature deals damage to a Goblin or Orc."
         if (e is DamageDealt { TargetCard: { } hurtId } damageToCreature && State.GetCard(damageToCreature.Source) is { } damager)
             foreach (var ability in TriggerAbilitiesOf(damager).Where(a => a.Trigger == TriggerEvent.DealsDamageToCreature))
@@ -135,6 +136,8 @@ public sealed partial class Game
         // "Whenever this creature becomes saddled".
         if (e is BecameSaddled saddled && State.GetCard(saddled.Mount) is { Zone: Zone.Battlefield } mount)
             Queue(mount.Id, TriggerEvent.BecomesSaddled, mount.Controller, new TriggerInfo(mount.Id, mount.Version));
+        if (e is BecameCrewed crewed && State.GetCard(crewed.Vehicle) is { Zone: Zone.Battlefield } vehicle)
+            Queue(vehicle.Id, TriggerEvent.BecomesCrewed, vehicle.Controller, new TriggerInfo(vehicle.Id, vehicle.Version));
         // "Whenever a creature is dealt damage".
         if (e is DamageDealt { TargetCard: { } dealtId } dealtToCreature && State.GetCard(dealtId) is { Zone: Zone.Battlefield } dealtCard && dealtCard.IsCreature)
             QueueObservers(TriggerEvent.CreatureDealtDamage, dealtCard, dealtCard.Controller,
@@ -1029,7 +1032,7 @@ public sealed partial class Game
     {
         info ??= new TriggerInfo(subject.Id, subject.Version, subjectController);
         // A creature that died is judged as it last existed on the battlefield (rule 603.10a).
-        bool lastKnown = trigger is TriggerEvent.CreatureDies or TriggerEvent.PermanentDies or TriggerEvent.PermanentLeaves or TriggerEvent.PermanentLeavesWithoutDying or TriggerEvent.CreatureDiesOrExiled or TriggerEvent.CreatureExiledFromBattlefield or TriggerEvent.CreatureExploits;
+        bool lastKnown = trigger is TriggerEvent.CreatureDies or TriggerEvent.PermanentDies or TriggerEvent.PermanentLeaves or TriggerEvent.PermanentReturnedToHand or TriggerEvent.PermanentLeavesWithoutDying or TriggerEvent.CreatureDiesOrExiled or TriggerEvent.CreatureExiledFromBattlefield or TriggerEvent.CreatureExploits;
         foreach (var (observer, abilities) in Observers())
         {
             // "While this card is in your graveyard": a card that got there in this same event (the dying creature itself, or one leaving the
@@ -1078,7 +1081,7 @@ public sealed partial class Game
     private static ObjectFilter DefaultFilter(TriggerEvent trigger) => trigger switch
     {
         TriggerEvent.LandEnters => new ObjectFilter(CardType.Land),
-        TriggerEvent.PermanentEnters or TriggerEvent.LeavesGraveyard or TriggerEvent.ExiledFromLibraryOrGraveyard or TriggerEvent.ExiledFromGraveyardOrBattlefield or TriggerEvent.PermanentDies or TriggerEvent.PermanentLeaves or TriggerEvent.YourPermanentTurnedFaceUp => new ObjectFilter(),
+        TriggerEvent.PermanentEnters or TriggerEvent.LeavesGraveyard or TriggerEvent.ExiledFromLibraryOrGraveyard or TriggerEvent.ExiledFromGraveyardOrBattlefield or TriggerEvent.PermanentDies or TriggerEvent.PermanentLeaves or TriggerEvent.PermanentReturnedToHand or TriggerEvent.YourPermanentTurnedFaceUp => new ObjectFilter(),
         _ => ObjectFilter.YourCreatures,
     };
 
@@ -1261,6 +1264,7 @@ public sealed partial class Game
         // "Whenever this is dealt damage for the first time each turn": the damage it has been dealt this turn, this time included.
         TriggerEvent.DealtDamage => State.DamageLog.Count(d => d.Turn == State.TurnNumber && d.TargetCard == source.Id && d.TargetVersion == source.Version),
         TriggerEvent.BecomesSaddled => State.Saddled.Count(s => s.Mount == source.Id && s.Version == source.Version && s.Turn == State.TurnNumber),
+        TriggerEvent.BecomesCrewed => State.Crewed.Count(c => c.Vehicle == source.Id && c.Version == source.Version && c.Turn == State.TurnNumber),
         // Valiant: "for the first time each turn" counts the times this object became the target of that controller's spells and abilities.
         TriggerEvent.BecomesTargetOfYours when info is { Subject: { } aimedAt, Player: { } by }
             => State.TargetedThisTurn.Count(t => t.Card == aimedAt && t.Version == info.SubjectVersion && t.By == by && t.Turn == State.TurnNumber),
@@ -1284,6 +1288,9 @@ public sealed partial class Game
     private List<CardId>? _enteringTogether;
     private int _enteringTogetherDepth;
 
+    /// <summary>"The next time … enter" bonuses used by permanents entering together: spent once they have all entered.</summary>
+    private List<(PlayerId Player, int Turn, int Counters)> _enterBonusesUsed = new();
+
     private void BeginEnteringTogether()
     {
         _enteringTogether ??= new List<CardId>();
@@ -1293,6 +1300,8 @@ public sealed partial class Game
     private void EndEnteringTogether()
     {
         if (--_enteringTogetherDepth > 0) return;
+        foreach (var used in _enterBonusesUsed) State.NextEnchantmentCreaturesEnterWithCounters.Remove(used);
+        _enterBonusesUsed.Clear();
         var entered = _enteringTogether;
         _enteringTogether = null;
         foreach (var id in entered ?? new List<CardId>())

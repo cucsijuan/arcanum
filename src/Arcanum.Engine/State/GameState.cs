@@ -547,6 +547,9 @@ public sealed partial class GameState
     /// </summary>
     public List<(CardId Mount, int Version, int Turn)> Saddled { get; } = new();
 
+    /// <summary>Each time a Vehicle's crew ability resolved (it "became crewed", rule 702.122d), with its object version and the turn.</summary>
+    public List<(CardId Vehicle, int Version, int Turn)> Crewed { get; } = new();
+
     /// <summary>Each time a permanent became the target of a spell or ability, and that spell's or ability's controller ("for the first time each turn").</summary>
     public List<(CardId Card, int Version, PlayerId By, int Turn)> TargetedThisTurn { get; } = new();
 
@@ -628,6 +631,9 @@ public sealed partial class GameState
     /// <summary>Players whose opponents' creatures are exiled instead if they would die this turn.</summary>
     public HashSet<PlayerId> OpponentsCreaturesExileIfDie { get; } = new();
 
+    /// <summary>The turn during which every creature that would die is exiled instead ("If a creature would die this turn, exile it instead").</summary>
+    public int AllCreaturesExileIfDieTurn { get; set; }
+
     /// <summary>Permanents (card, version) that are exiled instead if they would leave the battlefield, for as long as they stay.</summary>
     public HashSet<(CardId Card, int Version)> ExileIfLeaves { get; } = new();
 
@@ -696,6 +702,12 @@ public sealed partial class GameState
     /// opponent of <c>Owner</c> cost that much more, until <c>Owner</c>'s next turn begins.
     /// </summary>
     public List<(PlayerId Owner, Abilities.ObjectFilter Spells, int Amount)> OpponentSpellTaxesUntilYourNextTurn { get; } = new();
+
+    /// <summary>"The next time one or more enchantment creatures you control enter this turn, each enters with N additional +1/+1 counters": (player, turn, N).</summary>
+    public List<(PlayerId Player, int Turn, int Counters)> NextEnchantmentCreaturesEnterWithCounters { get; } = new();
+
+    /// <summary>"Your opponents can't cast spells with the same mana value as that spell until your next turn": (owner, forbidden player, mana value).</summary>
+    public List<(PlayerId Owner, PlayerId Player, int ManaValue)> ManaValuesForbiddenUntilYourNextTurn { get; } = new();
 
     /// <summary>"Until your next turn, target player can't cast noncreature spells": (whose next turn ends it, the player).</summary>
     public List<(PlayerId Owner, PlayerId Restricted)> NoncreatureForbiddenUntilYourNextTurn { get; } = new();

@@ -110,6 +110,8 @@ public sealed record CreaturesDealtDamageToYouThisTurn(int AtLeast) : Condition;
 
 /// <summary>"If a noncreature permanent under your control was destroyed this turn by a spell or ability an opponent controlled".</summary>
 public sealed record NoncreaturePermanentDestroyedByOpponentThisTurn : Condition;
+/// <summary>"If an enchantment was put into your graveyard from the battlefield this turn".</summary>
+public sealed record EnchantmentPutIntoYourGraveyardFromBattlefieldThisTurn : Condition;
 
 /// <summary>"If a creature spell you cast this turn was countered by a spell or ability an opponent controlled".</summary>
 public sealed record CreatureSpellCounteredByOpponentThisTurn : Condition;

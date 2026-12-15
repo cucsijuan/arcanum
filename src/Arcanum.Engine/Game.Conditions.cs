@@ -202,6 +202,7 @@ public sealed partial class Game
             CreaturesDealtDamageToYouThisTurn cd => State.DamageLog.Where(d => d.Turn == State.TurnNumber && d.Amount > 0 && d.TargetPlayer == controller && d.SourceWasCreature)
                 .Select(d => (d.Source, d.SourceVersion)).Distinct().Count() >= cd.AtLeast,
             NoncreaturePermanentDestroyedByOpponentThisTurn => player.NoncreaturePermanentDestroyedByOpponentThisTurn,
+            EnchantmentPutIntoYourGraveyardFromBattlefieldThisTurn => player.EnchantmentPutIntoGraveyardFromBattlefieldThisTurn,
             CreatureSpellCounteredByOpponentThisTurn => player.CreatureSpellCounteredByOpponentThisTurn,
             CreaturesAttackingAtLeast ca => (State.Combat?.Attacks.Count ?? 0) >= ca.AtLeast,
             OpponentCastSpellsThisTurnAtLeast oc => State.OpponentsOf(controller).Any(o => State.GetPlayer(o).SpellsCastThisTurn.Count >= oc.Count),

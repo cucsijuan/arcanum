@@ -180,6 +180,33 @@ public class StaticScriptTests
     }
 
     [Fact]
+    public void CrewIsReadFromRulesTextUnlessTheScriptHasIt()
+    {
+        var crewText = "Flying\nCrew 2 (Tap any number of creatures you control with total power 2 or more: This Vehicle becomes an artifact creature until end of turn.)";
+        var (glider, _) = CardFactory.Create(Record("Test Glider", "Artifact — Vehicle", crewText, "3", "3"), CardScriptParser.Parse("""{ "name": "Test Glider" }"""));
+        var crew = Assert.IsType<ActivatedAbility>(Assert.Single(glider.Abilities));
+        Assert.Equal(2, crew.Cost.Extra!.CrewPower);
+        Assert.False(crew.Cost.Extra.Teamwork);
+        Assert.IsType<Become>(Assert.Single(crew.Effects));
+
+        var scripted = CardScriptParser.Parse("""
+            { "name": "Test Glider", "abilities": [ { "cost": "crew:2", "effects": [ { "become": "self", "addTypes": ["creature"] } ], "text": "Crew 2" } ] }
+            """);
+        var (once, _) = CardFactory.Create(Record("Test Glider", "Artifact — Vehicle", crewText, "3", "3"), scripted);
+        Assert.Single(once.Abilities.OfType<ActivatedAbility>());
+    }
+
+    [Fact]
+    public void ReconfigureIsReadFromRulesText()
+    {
+        var text = "Equipped creature gets +1/+1.\nReconfigure {2} ({2}: Attach to target creature you control; or unattach from a creature. Reconfigure only as a sorcery. While attached, this isn't a creature.)";
+        var (gear, _) = CardFactory.Create(Record("Test Gear Beast", "Artifact Creature — Equipment Beast", text, "1", "1"), CardScriptParser.Parse("""{ "name": "Test Gear Beast" }"""));
+        var both = gear.Abilities.OfType<ActivatedAbility>().ToList();
+        Assert.Equal(2, both.Count);
+        Assert.All(both, a => { Assert.True(a.SorcerySpeed); Assert.Equal(ManaCost.Parse("{2}"), a.Cost.Mana); });
+    }
+
+    [Fact]
     public void EntersTappedLandsAreFullySupported()
     {
         var (land, support) = CardFactory.Create(Record("Test Vale", "Land", "This land enters tapped.\n{T}: Add {G} or {W}."));

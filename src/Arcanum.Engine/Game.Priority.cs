@@ -582,6 +582,7 @@ public sealed partial class Game
 
         GrantLibraryTopPlot(player);
         GrantGraveyardEncore(player);
+        GrantHandNinjutsu(player);
         foreach (var permanent in State.PermanentsControlledBy(playerId).Concat(player.Graveyard.Select(State.GetCard)).Concat(player.Hand.Select(State.GetCard))
                      .Concat(player.Library.Take(1).Select(State.GetCard).Where(c => c.GrantedAbilities.Count > 0))
                      .Concat(player.Command.Select(State.GetCard).Where(c => c.Definition.CommanderNinjutsu
@@ -694,11 +695,12 @@ public sealed partial class Game
     /// The power a creature crews or saddles with: "saddles Mounts and crews Vehicles as though its power were 2 greater" adds to it and
     /// "… using its toughness rather than its power" swaps it, unless it lost its abilities.
     /// </summary>
-    private static int CrewingPower(Card c) => c.LostAllAbilities ? c.Power
-        : (c.Definition.CrewsWithToughness ? c.Toughness : c.Definition.CrewsAndStationsTripled ? c.Power * 3 : c.Power) + c.Definition.CrewPowerBonus;
+    private static int CrewingPower(Card c, bool saddling = false) => c.LostAllAbilities ? c.Power
+        : (c.Definition.CrewsWithToughness ? c.Toughness : c.Definition.CrewsAndStationsTripled ? c.Power * 3 : c.Power)
+          + (saddling && c.Definition.CrewPowerBonusCrewOnly ? 0 : c.Definition.CrewPowerBonus);
 
     /// <summary>The power a creature counts with for a "tap creatures with total power N" cost: its crewing power when crewing or saddling.</summary>
-    private static int TappingPower(ExtraCost extra, Card c) => extra.Teamwork ? c.Power : CrewingPower(c);
+    private static int TappingPower(ExtraCost extra, Card c) => extra.Teamwork ? c.Power : CrewingPower(c, extra.Saddle);
 
     /// <summary>Whether a "spells you cast cost less" ability of <paramref name="permanent"/> applies to <paramref name="card"/>.</summary>
     /// <summary>Other players' permanents with "spells cost less" abilities that reduce every player's spells ("instant and sorcery spells cost {2} less").</summary>
@@ -1009,6 +1011,27 @@ public sealed partial class Game
     /// "Each outlaw creature card in your graveyard has encore {X}, where X is its mana value": the matching cards in the player's graveyard
     /// get an encore ability while the player controls a permanent with that ability (worked out whenever the player's actions are listed).
     /// </summary>
+    /// <summary>"Each creature card in your hand has ninjutsu {2}{U}{B}" (702.49): a ninjutsu ability for each such permanent of the player's.</summary>
+    private void GrantHandNinjutsu(Player player)
+    {
+        foreach (var card in player.Hand.Select(State.GetCard))
+            card.GrantedAbilities.RemoveAll(a => a.GrantedBy is not null && a is ActivatedAbility { Cost.Ninjutsu: true });
+        var granters = State.PermanentsControlledBy(player.Id).Where(c => c.HasTextAbilities && c.Definition.HandCreaturesHaveNinjutsu is not null).ToList();
+        if (granters.Count == 0) return;
+        foreach (var card in player.Hand.Select(State.GetCard).Where(c => c.Definition.Types.HasFlag(CardType.Creature)).ToList())
+            foreach (var granter in granters)
+            {
+                var cost = granter.Definition.HandCreaturesHaveNinjutsu!;
+                card.GrantedAbilities.Add(new ActivatedAbility
+                {
+                    Cost = new AbilityCost(cost) { Ninjutsu = true },
+                    Effects = new Effect[] { new NinjutsuEnter() },
+                    GrantedBy = granter.Id,
+                    Text = $"Ninjutsu {cost}",
+                });
+            }
+    }
+
     private void GrantGraveyardEncore(Player player)
     {
         foreach (var card in player.Graveyard.Select(State.GetCard))
@@ -1083,10 +1106,12 @@ public sealed partial class Game
         if (CombatLockdown() && !IsManaAbility(ability)) return false;
         // "Its activated abilities can't be activated" (mana abilities too).
         if (source.Zone == Zone.Battlefield && source.AbilitiesCantBeActivated) return false;
+        if (source.Zone == Zone.Battlefield && source.Has(Keyword.CantActivateNonManaAbilities) && !IsManaAbility(ability)) return false;
         if (State.ActivationLockedFor(source, player)) return false;
         if (ability.Cost.UnattachEquipment && !State.Battlefield.Select(State.GetCard).Any(c => c.AttachedTo == source.Id && c.HasSubtype("Equipment"))) return false;
         // Loyalty abilities: sorcery timing (or instant timing through an effect), one per planeswalker per turn (606.3).
-        bool loyaltyTiming = sorcerySpeed || State.GetPlayer(player).InstantLoyaltySubtypes.Any(source.HasSubtype);
+        bool loyaltyTiming = sorcerySpeed || State.GetPlayer(player).InstantLoyaltySubtypes.Any(source.HasSubtype)
+            || (source.Definition.LoyaltyAtInstantSpeedIfEnteredThisTurn && source.HasTextAbilities && source.ZoneChangedTurn == State.TurnNumber);
         // "Players can't activate planeswalkers' loyalty abilities."
         if ((ability.Cost.Loyalty is not null || ability.Cost.LoyaltyX) && source.Is(CardType.Planeswalker)
             && State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.NoPlaneswalkerLoyaltyAbilities)) return false;
@@ -1126,7 +1151,7 @@ public sealed partial class Game
         if (ability.Cost.UntapSelf && (!source.Tapped || (source.IsSummoningSick && !ActivatesAsThoughHaste(source, player)))) return false;
         if (ability.Cost.Ninjutsu && UnblockedAttackers(player).Count == 0) return false;
         if (ability.Cost.RemoveCounters > 0 && source.CounterCount(ability.Cost.RemoveCounterKind) < ability.Cost.RemoveCounters) return false;
-        if (!CanPayExtra(player, ability.Cost.Extra, source.Id)) return false;
+        if (!CanPayExtra(player, TapsOthers(ability.Cost, ability.Cost.Extra), source.Id)) return false;
         if (ability.Cost.SnowMana > 0 && SnowSourcesFor(player, ability.Cost.Tap ? source.Id : null) < ability.Cost.SnowMana) return false;
         bool targetingBefore = _abilityTargeting;
         _abilityTargeting = true;
@@ -1179,7 +1204,7 @@ public sealed partial class Game
     {
         var usable = UsableFor(source, isAbility: true, ability.IsEquip, ability.Cost.Mana?.XCount > 0, ability.PowerUp);
         var reserved = new HashSet<CardId>();
-        if (ability.Cost.Extra is { } extra)
+        if (TapsOthers(ability.Cost, ability.Cost.Extra) is { } extra)
         {
             if (extra.TapCreatures is { } tapFilter)
             {
@@ -1218,7 +1243,7 @@ public sealed partial class Game
         // "Activated abilities of Foods you control cost {1} less", "Equip abilities you activate cost {1} less".
         foreach (var reducer in State.PermanentsControlledBy(player).Concat(State.OpponentsOf(player).SelectMany(State.PermanentsControlledBy)).ToList())
             foreach (var r in reducer.Abilities.OfType<AbilityCostReduction>())
-                if ((reducer.Controller == player || r.AllPlayers) && (!r.EquipOnly || ability.IsEquip) && (!r.ExhaustOnly || ability.Exhaust) && (!r.PowerUpOnly || ability.PowerUp) && (!r.PlotOnly || ability.Cost is { Plot: true, FromHand: true }) && Matches(r.Sources with { Controller = ControllerFilter.Any }, source, source.Controller, reducer, player)
+                if ((reducer.Controller == player || r.AllPlayers) && (!r.EquipOnly || ability.IsEquip) && (!r.ExhaustOnly || ability.Exhaust) && (!r.PowerUpOnly || ability.PowerUp) && (!r.PlotOnly || ability.Cost is { Plot: true, FromHand: true }) && (!r.NinjutsuOnly || ability.Cost.Ninjutsu) && Matches(r.Sources with { Controller = ControllerFilter.Any }, source, source.Controller, reducer, player)
                     && (!r.FirstTargetingYourCreatureOnYourTurn || FirstTargetingOwnCreatureApplies(source, ability, player, targets))
                     && (!r.FirstOfArtifactEachTurn || (source.IsArtifact && State.GetPlayer(player).ArtifactAbilityActivationsThisTurn == 0))
                     && (!r.TargetingSelf || (targets is not null ? targets.Any(t => t.Target.Card == reducer.Id)
@@ -1677,6 +1702,24 @@ public sealed partial class Game
             Require(sacrificeCounts.Contains(n), "That many can't be sacrificed and still pay for the spell.");
             choices = choices with { SacrificeAnyCount = n };
         }
+        // "As an additional cost to cast this spell, you may tap any number of untapped creatures you control. This spell costs {1} less
+        // to cast for each creature tapped this way": announced with the other costs (601.2b).
+        if (card.Definition.CastTapAny is not null && TapAnyCounts(card, player.Id, choices) is { Count: > 0 } tapCounts && tapCounts.Max() > 0)
+        {
+            int n = await ControllerOf(player.Id).ChooseNumberAsync(ViewFor(player.Id), new NumberRequest(
+                $"{card.Name}: tap how many untapped creatures ({{1}} less each)?", cardId, tapCounts.Min(), tapCounts.Max()));
+            Require(tapCounts.Contains(n), "That many creatures can't be tapped and still pay for the spell.");
+            choices = choices with { TapAnyCount = n };
+        }
+        // "As an additional cost to cast this spell, you may exile any number of [color] cards from your hand. This spell costs {2}
+        // less to cast for each card exiled this way": how many is announced with the other costs (601.2b) and cut from the total (601.2f).
+        if (card.Definition.CastExileFromHandAny is not null && ExileFromHandAnyCounts(card, player.Id, choices) is { Count: > 0 } exileCounts && exileCounts.Max() > 0)
+        {
+            int n = await ControllerOf(player.Id).ChooseNumberAsync(ViewFor(player.Id), new NumberRequest(
+                $"{card.Name}: exile how many cards from your hand ({{{card.Definition.ExileFromHandAnyReductionEach}}} less each)?", cardId, exileCounts.Min(), exileCounts.Max()));
+            Require(exileCounts.Contains(n), "That many cards can't be exiled and still pay for the spell.");
+            choices = choices with { ExileFromHandAnyCount = n };
+        }
         // Harmonize (702.180b): tapping an untapped creature is an optional additional cost, announced now and paid with the rest.
         if (choices.Way.Kind == CastingWayKind.Harmonize)
             choices = choices with { HarmonizeTapped = await ChooseHarmonizeTapAsync(player.Id, card, choices) };
@@ -1839,6 +1882,13 @@ public sealed partial class Game
                 return false;
             }
             Require(chosenX >= minX && chosenX <= max, $"X must be between {minX} and {max}.");
+            // A spell whose mana value with this X can't be cast: the cast is reversed (601.2, 601.5).
+            if (card.Definition.ManaCost.XCount > 0 && ManaValueForbidden(player.Id, ManaValueOf(card) + chosenX * card.Definition.ManaCost.XCount))
+            {
+                Emit(new ChoiceMade(cardId, $"{card.Name} can't be cast with mana value {ManaValueOf(card) + chosenX * card.Definition.ManaCost.XCount}"));
+                _playerCancels++;
+                return false;
+            }
             choices = choices with { X = chosenX };
         }
         if (card.Definition.XIsSacrificeCount) choices = choices with { X = choices.SacrificeAnyCount };
@@ -2036,8 +2086,8 @@ public sealed partial class Game
         // Compleated (702.150a): two fewer loyalty counters for each of its own Phyrexian symbols paid with life. Symbols only made
         // Phyrexian by another effect take the life first: the payer says which symbol each payment is for (601.2h).
         int ownPhyrexian = choices.Way.Kind == CastingWayKind.ManaCost && card.Definition.Keywords.Contains("Compleated", StringComparer.OrdinalIgnoreCase)
-            ? card.Definition.ManaCost.Phyrexian.Count : 0;
-        int compleatedFewer = 2 * Math.Clamp(paidMana.PhyrexianPaidWithLife - (cost.Phyrexian.Count - ownPhyrexian), 0, ownPhyrexian);
+            ? card.Definition.ManaCost.LifeSymbolCount : 0;
+        int compleatedFewer = 2 * Math.Clamp(paidMana.PhyrexianPaidWithLife - (cost.LifeSymbolCount - ownPhyrexian), 0, ownPhyrexian);
         if (paidMana.Spent + snowPaid > 0)
         {
             int spentBefore = player.ManaSpentOnSpellsThisTurn;
@@ -2186,6 +2236,8 @@ public sealed partial class Game
         if (oneSpellRight is not null) State.GraveyardCastRights.Remove(oneSpellRight);
         card.CastFromExile = fromExile;
         card.AsCastConditionHeld = card.Definition.AsCastCondition is { } asCast && Holds(asCast, player.Id, card);
+        card.AsCastQuantityValue = card.Definition.AsCastQuantity is { } asCastQuantity
+            ? Eval(asCastQuantity, new EffectContext(player.Id, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>())) : 0;
         card.GreatestPowerAsCast = State.PermanentsControlledBy(player.Id).Where(c => c.IsCreature).Select(c => c.Power).DefaultIfEmpty(0).Max();
         if (viaArtifactsPermission || viaFinalityRight || (fromGraveyard && card.Definition.GraveyardCastFinality)) State.FinalityOnEnter.Add((card.Id, card.Version));
         if (rightSubtypes is { Count: > 0 } && card.Zone == Zone.Stack) State.SubtypesOnEnter[(card.Id, card.Version)] = rightSubtypes;
@@ -2492,7 +2544,9 @@ public sealed partial class Game
             int targetValue = xv + ability.TargetManaValueOffset;
             ability = ability with
             {
-                Targets = ability.Targets.Select(t => t with { Filter = (t.Filter ?? ObjectFilter.Anything) with { MinManaValue = targetValue, MaxManaValue = targetValue } }).ToList(),
+                Targets = ability.Targets.Select(t => t with { Filter = ability.TargetManaValueBelowX
+                    ? (t.Filter ?? ObjectFilter.Anything) with { MaxManaValue = Math.Min((t.Filter ?? ObjectFilter.Anything).MaxManaValue ?? int.MaxValue, xv - 1) } // "less than X"
+                    : (t.Filter ?? ObjectFilter.Anything) with { MinManaValue = targetValue, MaxManaValue = targetValue } }).ToList(),
                 Cost = ability.Cost with { Extra = ability.Cost.Extra with { Sacrifice = xSacrifice with { MinManaValue = xv, MaxManaValue = xv } } },
             };
         }
@@ -2612,7 +2666,7 @@ public sealed partial class Game
             announcedX = x;
         }
         cost = cost.WithX(x);
-        var extraCost = ability.Cost.DiscardX && x > 0 ? (ability.Cost.Extra ?? new ExtraCost()) with { Discard = x } : ability.Cost.Extra;
+        var extraCost = TapsOthers(ability.Cost, ability.Cost.DiscardX && x > 0 ? (ability.Cost.Extra ?? new ExtraCost()) with { Discard = x } : ability.Cost.Extra);
         if (ability.Cost.TapX) extraCost = x > 0 ? extraCost! with { TapCount = x } : extraCost! with { TapCreatures = null, TapCount = 0 };
         if (ability.Cost.SacrificeX) extraCost = x > 0 ? extraCost! with { SacrificeCount = x } : extraCost! with { Sacrifice = null, SacrificeCount = 1 };
         if (ability.Cost.RemoveCountersX) extraCost = x > 0 ? extraCost! with { RemoveCountersFromYourCreatures = x } : extraCost! with { RemoveCountersFrom = null, RemoveCountersFromYourCreatures = 0 };
@@ -2821,6 +2875,11 @@ public sealed partial class Game
         PushStack(item);
         QueueCopyForManaSpent(manaPaid, (AbilityOnStack)State.Stack[^1]);
         if (ability.Exhaust) NoteExhaustActivated(player.Id, source, State.Stack[^1].Id);
+        // "Whenever you activate a ninjutsu ability".
+        if (ability.Cost.Ninjutsu)
+            foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == player.Id).ToList())
+                foreach (var watching in abilities.Where(a => a.Trigger == TriggerEvent.YouActivateNinjutsu))
+                    AddPending(observer.Id, watching, player.Id, new TriggerInfo(source.Id, source.Version, player.Id));
         // "Whenever you activate a power-up ability".
         if (ability.PowerUp)
             foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == player.Id).ToList())
@@ -2905,6 +2964,8 @@ public sealed partial class Game
         }
         foreach (var used in groups)
         {
+            // "Up to two of those cards": the others stay playable until the last allowed one is played.
+            if (_playGroupUsesLeft.TryGetValue(used, out int usesLeft) && usesLeft > 1) { _playGroupUsesLeft[used] = usesLeft - 1; continue; }
             State.PlayableFromExile.RemoveAll(p => p.Group == used && p.Card != card.Id);
             _usedPlayGroups.Add(used);
         }
@@ -2948,6 +3009,11 @@ public sealed partial class Game
             ? extra with { SacrificeHalfRoundedUp = false, SacrificeCount = (State.PermanentsControlledBy(playerId).Count(c => Matches(halfOf, c, playerId, State.GetCard(source), playerId)) + 1) / 2 }
             : extra;
 
+    /// <summary>A cost with {T} that also taps permanents ("{T}, tap an untapped artifact you control"): the source is tapped by {T},
+    /// so it can't count among the others (rule 602.2b: each part of the cost is paid separately).</summary>
+    private static ExtraCost? TapsOthers(AbilityCost cost, ExtraCost? extra) =>
+        cost.Tap && extra?.TapCreatures is { Other: false } filter ? extra with { TapCreatures = filter with { Other = true } } : extra;
+
     private bool CanPayExtra(PlayerId playerId, ExtraCost? extra, CardId source)
     {
         extra = ResolvedExtra(playerId, extra, source);
@@ -2974,7 +3040,7 @@ public sealed partial class Game
         if (extra.Behold is { } beholdFilter && BeholdCandidates(playerId, beholdFilter, source, extra.BeholdWarpedExile).Count < extra.BeholdCount) return false;
         if (extra.BeholdChooseType && BeholdTypeOptions(playerId, extra, source).Count == 0) return false;
         if (extra.TapCreatures is { } tapFilter && TapCandidates(playerId, tapFilter, source).Count < extra.TapCount) return false;
-        if (extra.CrewPower > 0 && TapCandidates(playerId, new ObjectFilter(CardType.Creature, Other: true), source).Sum(c => TappingPower(extra, c)) < extra.CrewPower) return false;
+        if (extra.CrewPower > 0 && TapCandidates(playerId, new ObjectFilter(CardType.Creature, Other: true), source).Where(c => CanTapToCrew(extra, c)).Sum(c => TappingPower(extra, c)) < extra.CrewPower) return false;
         if (extra.RemoveCountersFromYourCreatures > 0 && extra.RemoveCountersFromOne
             && !CounterHolders(playerId, extra, source).Any(c => RemovableCounters(c, extra) >= extra.RemoveCountersFromYourCreatures)) return false;
         if (extra.RemoveCountersFromYourCreatures > 0
@@ -2986,7 +3052,7 @@ public sealed partial class Game
         if (extra.Blight > 0 && BlightCandidates(playerId).Count == 0) return false;
         if (extra.Energy > player.Energy) return false; // rule 107.14
         if (extra.ExileFromHand is not null && ExilableFromHand(playerId, extra, source).Count < extra.ExileFromHandCount) return false;
-        if (extra.ExileYouControl is { } exileFilter && ExilablePermanents(playerId, exileFilter, source).Count == 0) return false;
+        if (extra.ExileYouControl is { } exileFilter && ExilablePermanents(playerId, exileFilter, source).Count < extra.ExileYouControlCount) return false;
         if (extra.Craft is { } craft && !CraftPayable(playerId, craft, source)) return false;
         return true;
     }
@@ -3083,6 +3149,9 @@ public sealed partial class Game
     private List<Card> CounterHolders(PlayerId player, ExtraCost extra, CardId source) =>
         State.PermanentsControlledBy(player).Where(c => extra.RemoveCountersFrom is { } filter
             ? Matches(filter with { Controller = ControllerFilter.Any }, c, player, State.GetCard(source), player) : c.IsCreature).ToList();
+
+    /// <summary>"Can't crew Vehicles": such a creature isn't tapped for a crew cost (saddle and teamwork aren't crewing).</summary>
+    private static bool CanTapToCrew(ExtraCost extra, Card c) => extra.CrewPower <= 0 || extra.Saddle || extra.Teamwork || !c.Has(Keyword.CantCrew);
 
     private List<Card> TapCandidates(PlayerId player, ObjectFilter filter, CardId source)
     {
@@ -3191,7 +3260,7 @@ public sealed partial class Game
             }
             case ExtraChoice.Tap when extra.TapCreatures is not null || extra.CrewPower > 0:
             {
-                var candidates = TapCandidates(playerId, extra.TapCreatures ?? new ObjectFilter(CardType.Creature, Other: true), source);
+                var candidates = TapCandidates(playerId, extra.TapCreatures ?? new ObjectFilter(CardType.Creature, Other: true), source).Where(c => CanTapToCrew(extra, c)).ToList();
                 int min = extra.CrewPower > 0 ? 1 : extra.TapCount;
                 var prompt = extra.CrewPower > 0 ? $"{(extra.Teamwork ? "Teamwork" : extra.Saddle ? "Saddle" : "Crew")} {extra.CrewPower}: tap creatures with total power {extra.CrewPower} or more" : $"Tap {extra.TapCount} to pay the cost";
                 return (new CardChoiceRequest(prompt, source, Views(candidates.Select(c => c.Id)), min, extra.CrewPower > 0 ? candidates.Count : extra.TapCount, CardChoicePurpose.Sacrifice)
@@ -3237,8 +3306,10 @@ public sealed partial class Game
             case ExtraChoice.ExilePermanent when extra.ExileYouControl is { } exileFilter:
             {
                 var exilable = ExilablePermanents(playerId, exileFilter, source);
-                return (new CardChoiceRequest("Exile a permanent you control to pay the cost", source, Views(exilable.Select(c => c.Id)), 1, 1, CardChoicePurpose.Sacrifice),
-                    c => c.Count == 1 && exilable.Any(x => x.Id == c[0]), "Exile one of the listed permanents.");
+                int n = extra.ExileYouControlCount;
+                return (new CardChoiceRequest(n == 1 ? "Exile a permanent you control to pay the cost" : $"Exile {n} permanents you control to pay the cost", source,
+                        Views(exilable.Select(c => c.Id)), n, n, CardChoicePurpose.Sacrifice),
+                    c => c.Count == n && Distinct(c) && c.All(id => exilable.Any(x => x.Id == id)), "Exile the listed permanents.");
             }
             case ExtraChoice.Craft when extra.Craft is { } craft:
             {
@@ -3477,13 +3548,19 @@ public sealed partial class Game
         }
         if (extra.ExileYouControl is not null)
         {
-            var exiled = (await Choose(ExtraChoice.ExilePermanent))[0];
+            var picked = await Choose(ExtraChoice.ExilePermanent);
             var sourceCard = State.GetCard(source);
-            await MoveCardAsync(exiled, Zone.Exile);
-            // Linked to the permanent the spell becomes (it changes zones once more): "each card exiled with it" (rule 607.2).
-            if (State.GetCard(exiled).Zone == Zone.Exile)
-                State.GetCard(exiled).ExiledWith = (source, sourceCard.Version + (sourceCard.Zone == Zone.Stack ? 1 : 0));
-            _lastExiledForCost.Add(exiled);
+            int linkVersion = sourceCard.Version + (sourceCard.Zone == Zone.Stack ? 1 : 0);
+            if (picked.Count > 1) BeginSimultaneous();
+            foreach (var exiled in picked)
+            {
+                await MoveCardAsync(exiled, Zone.Exile);
+                // Linked to the permanent the spell becomes (it changes zones once more): "each card exiled with it" (rule 607.2).
+                if (State.GetCard(exiled).Zone == Zone.Exile)
+                    State.GetCard(exiled).ExiledWith = (source, linkVersion);
+                _lastExiledForCost.Add(exiled);
+            }
+            if (picked.Count > 1) EndSimultaneous();
         }
         if (extra.ReturnToHand is { } toReturn)
         {
@@ -3547,6 +3624,9 @@ public sealed partial class Game
     /// <summary>Groups already used (one cast each turn): cards added to them later that turn get no permission.</summary>
     private readonly HashSet<int> _usedPlayGroups = new();
 
+    /// <summary>Play groups with a limit above one ("play up to two of those cards"): the plays each has left.</summary>
+    private readonly Dictionary<int, int> _playGroupUsesLeft = new();
+
     /// <summary>The once-each-turn group of a source's exiled cards, by source object and turn.</summary>
     private readonly Dictionary<(CardId Source, int Version, int Turn), int> _onceEachTurnGroups = new();
 
@@ -3592,7 +3672,7 @@ public sealed partial class Game
         cost = AnyColorRule(player.Id, cost);
         // Phyrexian symbols: the player chooses which to pay with 2 life each (rule 107.4f), among the ways that can be paid.
         int phyrexianLife = 0;
-        if (cost.Phyrexian.Count > 0)
+        if (cost.HasLifeSymbols)
         {
             var ways = cost.LifeOptions().Where(o => (o.Life == 0 || (o.Life <= player.Life && player.CantLoseLifeTurn != State.TurnNumber))
                 && o.Mana.Variants().Any(v => ManaPayment.FindPlan(State, player.Id, v, exclude, usable, unitUsable) is not null))
@@ -3895,7 +3975,7 @@ public sealed partial class Game
             if (ReducedByTargets(card, caster, targets)) total += byTarget.Amount;
         }
         else if (card.Definition.SelfCostReduction is { IfAdditionalCostPaid: true }) { } // applied with the cast's choices (CastingCosts)
-        else if (card.Definition.SelfCostReduction is { } self)
+        else for (var self = card.Definition.SelfCostReduction; self is not null; self = self.Also)
         {
             if (self.PerPermanent is { } perPermanent)
                 total += self.Amount * State.Battlefield.Select(State.GetCard).Count(c => Matches(perPermanent, c, c.Controller, card, caster));
@@ -4188,6 +4268,13 @@ public sealed partial class Game
                     break;
                 }
                 Emit(new AbilityResolved(ability.Source, ability.Ability.Text));
+                // The crew ability resolved: the Vehicle became crewed (rule 702.122d).
+                if (ability.Ability is ActivatedAbility { Cost.Extra: { CrewPower: > 0, Teamwork: false, Saddle: false } }
+                    && State.GetCard(ability.Source) is { Zone: Zone.Battlefield } crewedVehicle)
+                {
+                    State.Crewed.Add((crewedVehicle.Id, crewedVehicle.Version, State.TurnNumber));
+                    Emit(new BecameCrewed(crewedVehicle.Id));
+                }
                 break;
         }
     }

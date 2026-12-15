@@ -379,6 +379,8 @@ public enum QuantityKind
     SacrificedManaValue,
     /// <summary>The damage dealt to the controller's opponents this turn (bloodthirst X).</summary>
     DamageToOpponentsThisTurn,
+    /// <summary>"If it has dealt 10 or more damage to that player this turn": the damage the source dealt to the triggering player this turn.</summary>
+    SourceDamageToTriggeredPlayerThisTurn,
     /// <summary>Permanents matching the filter that entered the battlefield under your control this turn (and are still those objects there).</summary>
     EnteredThisTurnCount,
     /// <summary>Permanents matching the filter that entered under the controller's control this turn, also those no longer there (as they last existed).</summary>
@@ -576,6 +578,12 @@ public enum QuantityKind
     ChosenTotalPower,
     /// <summary>The total toughness of the objects chosen by this effect.</summary>
     ChosenTotalToughness,
+    /// <summary>How many times the resolving ability has resolved this turn, this time included ("the number of times this ability has resolved this turn").</summary>
+    TimesThisResolvedThisTurn,
+    /// <summary>The other creatures the affected creature's controller controls with the same name as it.</summary>
+    OtherCreaturesYouControlNamedLikeAffected,
+    /// <summary>The source spell's <c>AsCastQuantity</c>, as it stood when it was cast.</summary>
+    AsCastQuantity,
 }
 
 /// <summary>
@@ -605,6 +613,9 @@ public sealed record Quantity(int Value, QuantityKind Kind = QuantityKind.Fixed,
 
     /// <summary>With <see cref="QuantityKind.GraveyardCount"/>: the graveyard of the source's controller ("your graveyard" inside "each opponent …").</summary>
     public bool OfSourceController { get; init; }
+
+    /// <summary>A graveyard count of the players a subject names ("defending player's graveyard").</summary>
+    public Subject? OfPlayers { get; init; }
 
     /// <summary>With <see cref="QuantityKind.CountersAmong"/>: counters of every kind ("the number of counters among creatures you control").</summary>
     public bool AnyCounterKind { get; init; }

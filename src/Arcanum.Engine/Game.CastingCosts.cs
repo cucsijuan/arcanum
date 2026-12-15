@@ -65,6 +65,10 @@ public sealed partial class Game
         public IReadOnlyList<(ManaCost Cost, int Times)> GrantedReplicatePaid { get; init; } = Array.Empty<(ManaCost, int)>();
         /// <summary>Permanents sacrificed for "you may sacrifice any number of …; it costs {1} less for each".</summary>
         public int SacrificeAnyCount { get; init; }
+        /// <summary>Cards exiled from hand for "you may exile any number of … cards from your hand; it costs {2} less for each".</summary>
+        public int ExileFromHandAnyCount { get; init; }
+        /// <summary>Creatures tapped for "you may tap any number of untapped creatures you control; it costs {1} less for each".</summary>
+        public int TapAnyCount { get; init; }
         /// <summary>Modes chosen beyond the first, each paying the escalate cost (rule 702.120).</summary>
         public int EscalatedModes { get; init; }
         /// <summary>All modes were chosen by paying the entwine cost (rule 702.42).</summary>
@@ -398,6 +402,9 @@ public sealed partial class Game
             && targets.Any(t => t.Target.Card is { } tc && State.GetCard(tc) is var tcard && Matches(dearer with { Controller = ControllerFilter.Any }, tcard, tcard.Controller, card, caster)))
             cost = cost.PlusGeneric(card.Definition.CostIncreaseIfTargets);
         cost = cost.PlusGeneric(TargetingTax(caster, targets, spells: true));
+        // "Spells your opponents cast cost {1} more to cast for each target" (each target counts, the same object twice too).
+        int perTargetMore = State.Battlefield.Select(State.GetCard).Count(p => p.HasTextAbilities && p.Definition.OpponentSpellsCostMorePerTarget && State.OpponentsOf(p.Controller).Contains(caster));
+        if (perTargetMore > 0 && targets is not null) cost = cost.PlusGeneric(perTargetMore * targets.Count(t => !t.Target.IsNone));
         if (c.Option?.Mana is { } optionMana) cost = cost.Plus(optionMana);
         // Waterbend {N} as an additional cost: {N} more (artifacts and creatures tapped while paying pay for some of it).
         if (NonManaCastingCosts(card, c).Sum(e => e.Waterbend) is var waterbend and > 0) cost = cost.PlusGeneric(waterbend);
@@ -439,7 +446,11 @@ public sealed partial class Game
         int harmonized = c.HarmonizeTapped is { } tapped ? Math.Max(0, State.GetCard(tapped).Power) : 0;
         harmonized += c.EmergeSacrificed is { } emerged ? ManaValueOf(State.GetCard(emerged)) : 0; // emerge: less by its mana value (702.119a)
         int ifPaid = card.Definition.SelfCostReduction is { IfAdditionalCostPaid: true } paidReduction && c.AdditionalCostPaid ? paidReduction.Amount : 0;
-        cost = MinusColoredReductions(cost.MinusGeneric(CostReductionFor(card, caster, targets) + ifPaid + (card.Definition.SacrificeAnyNoReduction ? 0 : c.SacrificeAnyCount * card.Definition.SacrificeAnyReductionEach) + harmonized), card, caster, targets);
+        // "Spells you cast cost {1} less to cast for each target": before targets are chosen, its required targets.
+        int perTargetLess = State.PermanentsControlledBy(caster).Count(p => p.HasTextAbilities && p.Definition.YourSpellsCostLessPerTarget);
+        if (perTargetLess > 0)
+            perTargetLess *= targets is not null ? targets.Count(t => !t.Target.IsNone) : CastingTargets(card.Definition)?.Targets.Count(spec => !IsUpTo(spec)) ?? 0;
+        cost = MinusColoredReductions(cost.MinusGeneric(CostReductionFor(card, caster, targets) + perTargetLess + ifPaid + (card.Definition.SacrificeAnyNoReduction ? 0 : c.SacrificeAnyCount * card.Definition.SacrificeAnyReductionEach) + c.ExileFromHandAnyCount * card.Definition.ExileFromHandAnyReductionEach + c.TapAnyCount + harmonized), card, caster, targets);
         // "Spend only black mana on X": the X part of the generic mana (what reductions left of it) is paid with that type only.
         if (card.Definition.XManaType is { } xType && c.X > 0 && c.Way.Mana.XCount > 0)
         {
@@ -533,6 +544,8 @@ public sealed partial class Game
         // Casualty N: "sacrifice a creature with power N or greater", once for each instance paid.
         foreach (int n in c.CasualtyPaid) costs.Add(new ExtraCost(Sacrifice: new ObjectFilter(CardType.Creature, MinPower: n)));
         if (c.SacrificeAnyCount > 0 && card.Definition.CastSacrificeAny is { } sacrificeAny) costs.Add(new ExtraCost(Sacrifice: sacrificeAny, SacrificeCount: c.SacrificeAnyCount));
+        if (c.TapAnyCount > 0 && card.Definition.CastTapAny is { } tapAny) costs.Add(new ExtraCost { TapCreatures = tapAny, TapCount = c.TapAnyCount });
+        if (c.ExileFromHandAnyCount > 0 && card.Definition.CastExileFromHandAny is { } exileAny) costs.Add(new ExtraCost { ExileFromHand = exileAny, ExileFromHandCount = c.ExileFromHandAnyCount });
         if (c.Way.Kind == CastingWayKind.Blitz) costs.Add(card.Definition.BlitzExtra);
         if (c.Way.Kind == CastingWayKind.Evoke && card.Definition.Evoke is { } ownEvoke && ownEvoke.Equals(c.Way.Mana)) costs.Add(card.Definition.EvokeExtra); // not a granted evoke
         // A granted escape costs "plus exile three other cards from your graveyard".
@@ -645,7 +658,9 @@ public sealed partial class Game
         if (RuleInstances(payer, ExtraRules.SpendManaAsAnyColor) == 0
             && !State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.PlayersSpendManaAsAnyColor)) return cost;
         var colorless = cost.Pips.Where(p => p == ManaType.Colorless).ToList();
-        return new ManaCost(cost.Generic + cost.Pips.Count - colorless.Count + cost.Hybrid.Count + cost.MonoHybrid.Count, colorless, null, cost.XCount)
+        // A Phyrexian hybrid symbol keeps its 2-life option: as a Phyrexian symbol paid with any type of mana here.
+        var lifeHybrid = cost.Hybrid.Where(h => h.Phyrexian).ToList();
+        return new ManaCost(cost.Generic + cost.Pips.Count - colorless.Count + cost.Hybrid.Count - lifeHybrid.Count + cost.MonoHybrid.Count, colorless, lifeHybrid, cost.XCount)
             { Phyrexian = cost.Phyrexian, PendingGenericReduction = cost.PendingGenericReduction };
     }
 
@@ -702,7 +717,7 @@ public sealed partial class Game
             .Where(c => c.Way.Kind == CastingWayKind.Emerge && c.EmergeSacrificed is null ? false
                 : c.Way.Kind == CastingWayKind.FaceDown ? AsFaceDown(card, () => CanPayToCast(card, caster, c))
                 : c.Way.Kind == CastingWayKind.Bestow ? CanBeBestowed(card, caster, c)
-                : CanPayToCast(card, caster, c) || SacrificeAnyCounts(card, caster, c).Count > 0).ToList();
+                : CanPayToCast(card, caster, c) || SacrificeAnyCounts(card, caster, c).Count > 0 || ExileFromHandAnyCounts(card, caster, c).Count > 0 || TapAnyCounts(card, caster, c).Count > 0).ToList();
     }
 
     /// <summary>
@@ -716,7 +731,7 @@ public sealed partial class Game
         try
         {
             return !NoncreatureForbidden(card, caster) && HasLegalTargets(CastingTargets(card.Definition), caster, card.Id)
-                && (CanPayToCast(card, caster, c) || SacrificeAnyCounts(card, caster, c).Count > 0);
+                && (CanPayToCast(card, caster, c) || SacrificeAnyCounts(card, caster, c).Count > 0 || ExileFromHandAnyCounts(card, caster, c).Count > 0 || TapAnyCounts(card, caster, c).Count > 0);
         }
         finally { card.Bestowed = before; }
     }
@@ -752,6 +767,20 @@ public sealed partial class Game
             .Where(p => CanPayToCast(card, caster, c with { HarmonizeTapped = p.Id })).Select(p => p.Id).ToList();
 
     /// <summary>The numbers of permanents the caster could sacrifice for "you may sacrifice any number of …" and still pay for the spell.</summary>
+    private List<int> TapAnyCounts(Card card, PlayerId caster, CastingChoices c)
+    {
+        if (card.Definition.CastTapAny is not { } filter) return new();
+        int most = TapCandidates(caster, filter, card.Id).Count;
+        return Enumerable.Range(0, most + 1).Where(n => CanPayToCast(card, caster, c with { TapAnyCount = n })).ToList();
+    }
+
+    private List<int> ExileFromHandAnyCounts(Card card, PlayerId caster, CastingChoices c)
+    {
+        if (card.Definition.CastExileFromHandAny is not { } filter) return new();
+        int most = ExilableFromHand(caster, new ExtraCost { ExileFromHand = filter }, card.Id).Count;
+        return Enumerable.Range(0, most + 1).Where(n => CanPayToCast(card, caster, c with { ExileFromHandAnyCount = n })).ToList();
+    }
+
     private List<int> SacrificeAnyCounts(Card card, PlayerId caster, CastingChoices c)
     {
         if (card.Definition.CastSacrificeAny is not { } filter) return new();

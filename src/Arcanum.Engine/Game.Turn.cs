@@ -201,6 +201,7 @@ public sealed partial class Game
         }
         State.GetPlayer(State.ActivePlayer).CantCastSpellsUntilNextTurn = false;
         State.OpponentSpellTaxesUntilYourNextTurn.RemoveAll(t => t.Owner == State.ActivePlayer);
+        State.ManaValuesForbiddenUntilYourNextTurn.RemoveAll(t => t.Owner == State.ActivePlayer);
         State.NextDrawShields.Clear(); // "this turn" only
         State.NoncreatureForbiddenUntilYourNextTurn.RemoveAll(t => t.Owner == State.ActivePlayer);
         State.GetPlayer(State.ActivePlayer).HexproofUntilNextTurn = false;
@@ -264,6 +265,7 @@ public sealed partial class Game
             player.CardsDiscardedThisTurn = 0;
             player.DilemmasThisTurn = 0;
             player.DamageTakenThisTurn = 0;
+            player.DamageBySourceThisTurn.Clear();
             player.CombatDamageTakenThisTurn = 0;
             player.CombatDamagedByLegendaryThisTurn = false;
             player.CombatDamageSourcesThisTurn.Clear();
@@ -275,6 +277,7 @@ public sealed partial class Game
             player.CardsLeftGraveyardThisTurn = 0;
             player.CardsPutIntoGraveyardThisTurn = 0;
             player.CreatureCardsPutIntoGraveyardThisTurn = 0;
+            player.EnchantmentPutIntoGraveyardFromBattlefieldThisTurn = false;
             player.CreatureSpellCounteredByOpponentThisTurn = false;
             player.NoncreaturePermanentDestroyedByOpponentThisTurn = false;
             player.DescendedThisTurn = false;

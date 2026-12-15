@@ -81,7 +81,8 @@ public sealed partial class Game
             var ids = new List<CardId>();
             if (s.Hand) ids.AddRange(player.Hand);
             if (s.Graveyard) ids.AddRange(player.Graveyard);
-            if (s.Permanents) ids.AddRange(State.Battlefield.Where(b => State.GetCard(b).Owner == p));
+            if (s.Permanents) ids.AddRange(State.Battlefield.Where(b => State.GetCard(b).Owner == p
+                && (s.PermanentFilter is not { } pf || Matches(pf with { Controller = ControllerFilter.Any }, State.GetCard(b), State.GetCard(b).Controller, ctx.Source, ctx.Controller))));
             return ids.Select(id => (Id: id, From: State.GetCard(id).Zone, State.GetCard(id).Version)).ToList();
         });
         var all = moving.Values.SelectMany(x => x).ToList();
@@ -96,6 +97,31 @@ public sealed partial class Game
         if (s.DrawThatMany)
             foreach (var p in players)
                 if (moving[p].Count > 0) await DrawAsync(p, moving[p].Count);
+        if (s.RevealCreatureIfNontokenShuffled)
+        {
+            var found = new List<(PlayerId Player, CardId Card)>();
+            foreach (var p in players.Where(p => moving[p].Any(x => !State.GetCard(x.Id).PrintedDefinition.IsToken && State.GetCard(x.Id).Zone == Zone.Library)))
+            {
+                var player = State.GetPlayer(p);
+                var revealed = new List<CardId>();
+                CardId? hit = null;
+                foreach (var id in player.Library.ToList())
+                {
+                    revealed.Add(id);
+                    if (State.GetCard(id).Definition.Types.HasFlag(CardType.Creature)) { hit = id; break; }
+                }
+                if (revealed.Count > 0) { RevealToAll(revealed); Emit(new CardsRevealed(p, revealed)); }
+                if (hit is { } creature) found.Add((p, creature));
+                var rest = revealed.Where(id => id != hit).ToList();
+                Rng.Shuffle(rest);
+                foreach (var id in rest) { player.Library.Remove(id); player.Library.Add(id); }
+            }
+            // Each player's creature enters at the same time.
+            BeginEnteringTogether();
+            foreach (var (p, id) in found)
+                if (State.GetCard(id).Zone == Zone.Library) await MoveCardAsync(id, Zone.Battlefield, controller: p);
+            EndEnteringTogether();
+        }
     }
 
     private async Task EachPutsFromHandAsync(EachPutsFromHand ep, EffectContext ctx)
@@ -218,6 +244,11 @@ public sealed partial class Game
             if (chosen is null) return;
             name = chosen.Name;
             searched = new[] { chosen.Owner };
+            if (ne.ExileTargetFirst)
+            {
+                await MoveCardAsync(chosen.Id, Zone.Exile);
+                if (chosen.Zone == Zone.Exile) ctx.Results.Exiled.Add(chosen.Id);
+            }
         }
         else if (ne.FromOpponentsGraveyardCard)
         {
@@ -277,6 +308,20 @@ public sealed partial class Game
             Shuffle(player);
             if ((ne.FromOpponentsGraveyardCard || ne.FromTargetPermanent) && fromHand > 0) await DrawAsync(p, fromHand);
         }
+        // "You may play one of the exiled cards": one group, so playing one ends the others' permission.
+        if (ne.PlayOneWhileYouControl)
+        {
+            int group = ++_playGroups;
+            var holder = (ctx.Source.Id, ExpectedSourceVersion(ctx) ?? ctx.Source.Version);
+            foreach (var id in ctx.Results.Exiled.Distinct().Where(id => State.GetCard(id).Zone == Zone.Exile).ToList())
+            {
+                State.GetCard(id).ExiledWith = holder;
+                State.PlayableFromExile.Add(new PlayableFromExile(id, State.GetCard(id).Version, who, int.MaxValue)
+                {
+                    AnyManaType = true, AnyColorOnly = true, WhileControlling = holder, Group = group, MadeOnTurn = State.TurnNumber,
+                });
+            }
+        }
     }
 
     /// <summary>
@@ -313,6 +358,13 @@ public sealed partial class Game
     /// </summary>
     private bool CastForbiddenByName(Card card, PlayerId caster)
     {
+        // "Can't cast spells with the same mana value as that spell": a spell with {X} is checked once X is chosen.
+        if (State.ManaValuesForbiddenUntilYourNextTurn.Count > 0 && card.Definition.ManaCost.XCount == 0)
+        {
+            bool Banned(int value) => ManaValueForbidden(caster, value);
+            if (card.CastHalf is null && !card.AsAdventure && card.PrintedDefinition.SplitHalves is { } valueHalves
+                ? valueHalves.All(h => Banned(h.ManaCost.ManaValue)) : Banned(ManaValueOf(card))) return true;
+        }
         var banned = State.Battlefield.Select(State.GetCard)
             .Where(p => p.Definition.OpponentsCantCastChosenName && p.ChosenName is not null && !p.LosesAbilities && !p.LosesTextAbilities
                         && State.OpponentsOf(p.Controller).Contains(caster))
@@ -331,6 +383,10 @@ public sealed partial class Game
             return halves.All(h => banned.Contains(h.Name));
         return banned.Contains(card.Name);
     }
+
+    /// <summary>Whether the player can't cast spells with this mana value now.</summary>
+    private bool ManaValueForbidden(PlayerId caster, int value) =>
+        State.ManaValuesForbiddenUntilYourNextTurn.Any(t => t.Player == caster && t.ManaValue == value);
 
     /// <summary>
     /// "As this enters, each opponent reveals their hand. You choose the name of a nonland card revealed this way." With no nonland

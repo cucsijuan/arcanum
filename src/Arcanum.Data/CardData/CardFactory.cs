@@ -222,6 +222,8 @@ public static partial class CardFactory
         if (definition.Evoke is not null) definition = definition with { Abilities = definition.Abilities.Append(EvokeTrigger).ToList() };
         if (record.Keywords.Contains("Ravenous", StringComparer.OrdinalIgnoreCase)) definition = definition with { Abilities = definition.Abilities.Append(RavenousTrigger).ToList() };
         if (station) definition = definition with { Abilities = WithStation(definition.Abilities, record.OracleText) };
+        if (WithCrew(definition.Abilities, record.OracleText) is { } crewed) definition = definition with { Abilities = crewed };
+        if (WithReconfigure(definition.Abilities, record.OracleText) is { } reconfigured) definition = definition with { Abilities = reconfigured };
         definition = definition with { Abilities = Engine.Abilities.AbilityDefinition.InClassLevelOrder(definition.Abilities) };
 
         // "*" power/toughness is fine when the script defines it (characteristic-defining ability).
@@ -1240,6 +1242,48 @@ public static partial class CardFactory
 
     [GeneratedRegex(@"^Saddle (?<n>[0-9]+)$")]
     private static partial Regex SaddleLine();
+
+    [GeneratedRegex(@"^Reconfigure (?<cost>(\{[^}]+\})+)$")]
+    private static partial Regex ReconfigureLine();
+
+    /// <summary>
+    /// Reconfigure [cost] (rule 702.151a): "[Cost]: Attach this permanent to another target creature you control. Activate only as a
+    /// sorcery" and "[Cost]: Unattach this permanent. Activate only if this permanent is attached to a creature and only as a sorcery."
+    /// Added from the rules text when the script doesn't spell them out (null when there's nothing to add).
+    /// </summary>
+    private static List<Engine.Abilities.AbilityDefinition>? WithReconfigure(IReadOnlyList<Engine.Abilities.AbilityDefinition> abilities, string oracleText)
+    {
+        if (abilities.Any(a => a.Text?.StartsWith("Reconfigure", StringComparison.Ordinal) == true)) return null;
+        var line = ReminderText().Replace(oracleText, "").Split('\n').Select(l => ReconfigureLine().Match(l.Trim().TrimEnd('.'))).FirstOrDefault(m => m.Success);
+        if (line is null) return null;
+        var cost = line.Groups["cost"].Value;
+        var added = Scripts.CardScriptParser.Parse($$"""
+            {"abilities":[
+              {"cost":"{{cost}}","sorcery":true,"targets":[{"kind":"creature","controller":"you","filter":{"other":true},"text":"another target creature you control"}],
+               "effects":[{"attach":"target","reconfigure":true}],"text":"Reconfigure {{cost}}: Attach to target creature you control. Activate only as a sorcery."},
+              {"cost":"{{cost}}","sorcery":true,"activateIf":"attachedToCreature","effects":[{"unattach":"self"}],
+               "text":"Reconfigure {{cost}}: Unattach this Equipment. Activate only as a sorcery and only if it's attached to a creature."}]}
+            """).Abilities;
+        return abilities.Concat(added).ToList();
+    }
+
+    [GeneratedRegex(@"^Crew (?<n>[0-9]+)$")]
+    private static partial Regex CrewLine();
+
+    /// <summary>
+    /// Crew N (rule 702.122a): "Tap any number of untapped creatures you control with total power N or more: This Vehicle becomes an
+    /// artifact creature until end of turn." Added from the rules text when the script doesn't spell the ability out itself
+    /// (null when there's nothing to add).
+    /// </summary>
+    private static List<Engine.Abilities.AbilityDefinition>? WithCrew(IReadOnlyList<Engine.Abilities.AbilityDefinition> abilities, string oracleText)
+    {
+        if (abilities.OfType<Engine.Abilities.ActivatedAbility>().Any(a => a.Cost.Extra is { CrewPower: > 0, Teamwork: false, Saddle: false })) return null;
+        var crews = ReminderText().Replace(oracleText, "").Split('\n').Select(l => CrewLine().Match(l.Trim().TrimEnd('.'))).Where(m => m.Success).ToList();
+        if (crews.Count == 0) return null;
+        var added = crews.SelectMany(m => Scripts.CardScriptParser.Parse(
+            $$"""{"abilities":[{"cost":"crew:{{m.Groups["n"].Value}}","effects":[{"become":"self","addTypes":["creature"]}],"text":"Crew {{m.Groups["n"].Value}}"}]}""").Abilities);
+        return abilities.Concat(added).ToList();
+    }
 
     [GeneratedRegex(@"^Teamwork (?<n>[0-9]+)$")]
     private static partial Regex TeamworkLine();

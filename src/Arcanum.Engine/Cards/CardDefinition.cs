@@ -514,11 +514,23 @@ public sealed partial record CardDefinition
     /// <summary>"If you controlled a Faerie as you cast this spell": checked as it is cast, read with the "asCastConditionHeld" condition.</summary>
     public Abilities.Condition? AsCastCondition { get; init; }
 
+    /// <summary>A quantity worked out as this spell is cast, read back on resolution with the quantity <c>"asCastQuantity"</c>.</summary>
+    public Abilities.Quantity? AsCastQuantity { get; init; }
+
     /// <summary>
     /// "As an additional cost to cast this spell, you may sacrifice any number of [filter]. This spell costs {1} less to cast for
     /// each permanent sacrificed this way."
     /// </summary>
     public Abilities.ObjectFilter? CastSacrificeAny { get; init; }
+
+    /// <summary>"As an additional cost to cast this spell, you may exile any number of [filter] cards from your hand."</summary>
+    public Abilities.ObjectFilter? CastExileFromHandAny { get; init; }
+
+    /// <summary>"As an additional cost to cast this spell, you may tap any number of untapped [filter] you control" ({1} less each).</summary>
+    public Abilities.ObjectFilter? CastTapAny { get; init; }
+
+    /// <summary>With <see cref="CastExileFromHandAny"/>: the generic mana each exiled card takes off the cost.</summary>
+    public int ExileFromHandAnyReductionEach { get; init; } = 2;
 
     /// <summary>With <see cref="CastSacrificeAny"/>: the sacrifices don't reduce the cost ("you may sacrifice one or more creatures").</summary>
     public bool SacrificeAnyNoReduction { get; init; }
@@ -718,6 +730,15 @@ public sealed partial record CardDefinition
     /// <summary>"Spells your opponents cast that target this creature cost an additional 3 life to cast" (an additional cost, rule 601.2f).</summary>
     public int OpponentSpellsTargetingThisCostLife { get; init; }
 
+    /// <summary>"If enchanted land would be destroyed, instead sacrifice this Aura and that land gains indestructible until end of turn."</summary>
+    public bool SacrificeToSaveEnchanted { get; init; }
+
+    /// <summary>"Spells you cast cost {1} less to cast for each target."</summary>
+    public bool YourSpellsCostLessPerTarget { get; init; }
+
+    /// <summary>"Spells your opponents cast cost {1} more to cast for each target."</summary>
+    public bool OpponentSpellsCostMorePerTarget { get; init; }
+
     /// <summary>Strive (rule 702.112): "this spell costs {2}{R} more to cast for each target beyond the first".</summary>
     public ManaCost? ExtraTargetCostMana { get; init; }
 
@@ -810,6 +831,9 @@ public sealed partial record CardDefinition
     /// <summary>"This token saddles Mounts and crews Vehicles as though its power were 2 greater": added to its power when it crews.</summary>
     public int CrewPowerBonus { get; init; }
 
+    /// <summary>"This token crews Vehicles as though its power were 2 greater": <see cref="CrewPowerBonus"/> doesn't apply to saddling.</summary>
+    public bool CrewPowerBonusCrewOnly { get; init; }
+
     /// <summary>"This creature saddles Mounts and crews Vehicles using its toughness rather than its power."</summary>
     public bool CrewsWithToughness { get; init; }
 
@@ -831,6 +855,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"Except it's an artifact in addition to its other types": card types the copy gets (rule 707.9b).</summary>
     public CardType EntersAsCopyAddTypes { get; init; }
+
+    /// <summary>"Except it's a Vehicle artifact … and it loses all other card types": the copy's card types (subtypes of other types go, rule 205.3d).</summary>
+    public CardType? EntersAsCopySetTypes { get; init; }
     public IReadOnlyList<string>? EntersAsCopyAddKeywords { get; init; }
 
     /// <summary>"Except … it has '[ability]'": abilities the copy also has (rule 707.9b).</summary>
@@ -865,6 +892,12 @@ public sealed partial record CardDefinition
 
     /// <summary>"Each outlaw creature card in your graveyard has encore {X}, where X is its mana value": which cards.</summary>
     public Abilities.ObjectFilter? GraveyardCardsHaveEncore { get; init; }
+
+    /// <summary>"As long as a card exiled with this has flying, equipped creature has flying. The same is true for …": the keywords passed on.</summary>
+    public IReadOnlyList<Keyword>? EquippedHasKeywordsOfExiled { get; init; }
+
+    /// <summary>"Each creature card in your hand has ninjutsu {2}{U}{B}": the ninjutsu cost given.</summary>
+    public Mana.ManaCost? HandCreaturesHaveNinjutsu { get; init; }
 
     /// <summary>"Each Sliver creature card in your graveyard has unearth {2}": which cards, and the unearth cost.</summary>
     public Abilities.ObjectFilter? GraveyardCardsHaveUnearth { get; init; }
@@ -1186,6 +1219,9 @@ public sealed partial record CardDefinition
 
     /// <summary>Spells you cast have delve.</summary>
     public bool YourSpellsHaveDelve { get; init; }
+
+    /// <summary>"As long as this planeswalker entered this turn, you may activate its loyalty abilities any time you could cast an instant."</summary>
+    public bool LoyaltyAtInstantSpeedIfEnteredThisTurn { get; init; }
 
     /// <summary>Untap all permanents you control during each other player's untap step.</summary>
     public bool UntapDuringOthersUntapSteps { get; init; }

@@ -52,6 +52,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>"Exile a creature you control": one permanent you control matching this, exiled and linked to the permanent the spell becomes (rule 607.2).</summary>
     public ObjectFilter? ExileYouControl { get; init; }
 
+    /// <summary>"Exile … four other artifact creatures and/or Vehicles you control": how many <see cref="ExileYouControl"/> takes.</summary>
+    public int ExileYouControlCount { get; init; } = 1;
+
     /// <summary>"Behold a [filter] and exile it": the beheld card is exiled, linked to the permanent the spell becomes (rule 607.2).</summary>
     public bool BeholdExile { get; init; }
 
@@ -221,6 +224,10 @@ public sealed record CostReduction(int Amount, Condition? Condition = null, Obje
 
     /// <summary>"This spell costs {N} less to cast if it's bargained": only when its optional additional cost is paid (rule 601.2f).</summary>
     public bool IfAdditionalCostPaid { get; init; }
+
+    /// <summary>"…{1} less to cast if you control an artifact and {1} less to cast if you control an enchantment": another reduction
+    /// of the same ability, checked on its own (written as an array of reductions).</summary>
+    public CostReduction? Also { get; init; }
 }
 
 /// <summary>One way to pay a cost when there are alternatives ("sacrifice a creature or pay {3}{B}").</summary>

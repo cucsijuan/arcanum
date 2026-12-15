@@ -12,6 +12,15 @@ public abstract record OriginsEffect : Effect;
 /// </summary>
 public sealed record ShuffleIntoLibraries(Subject Who, bool Hand, bool Graveyard, bool Permanents) : OriginsEffect
 {
+    /// <summary>With <see cref="Permanents"/>: only the permanents matching this ("all creatures they own").</summary>
+    public ObjectFilter? PermanentFilter { get; init; }
+
+    /// <summary>
+    /// "Each player who shuffled a nontoken creature into their library this way reveals cards from the top of their library until they
+    /// reveal a creature card, then puts that card onto the battlefield and the rest on the bottom of their library in a random order."
+    /// </summary>
+    public bool RevealCreatureIfNontokenShuffled { get; init; }
+
     public bool DrawThatMany { get; init; }
 }
 
@@ -96,4 +105,10 @@ public sealed record NameThenExileFromAllZones(Subject Whose, ObjectFilter NameF
 
     /// <summary>"Up to four cards with that name": the most that may be exiled (all of them when null).</summary>
     public int? MaxCount { get; init; }
+
+    /// <summary>With <see cref="FromTargetGraveyardCard"/>: "exile target card … Search that player's graveyard, hand, and library": the target is exiled first.</summary>
+    public bool ExileTargetFirst { get; init; }
+
+    /// <summary>"For as long as you control [this], you may play one of the exiled cards, and you may spend mana as though it were mana of any color to cast it."</summary>
+    public bool PlayOneWhileYouControl { get; init; }
 }
