@@ -61,7 +61,8 @@ public static class ViewBuilder
             }).ToList(),
             Battlefield = Views(state.Battlefield),
             Stack = state.Stack.Select(s => new StackItemView(
-                View(s.SourceCard), s.Controller, (s as AbilityOnStack)?.Ability.Text, s.Targets.Select(t => t.Target).ToList(), s.Id)).ToList(),
+                View(s.SourceCard), s.Controller, (s as AbilityOnStack)?.Ability.Text, s.Targets.Select(t => t.Target).ToList(), s.Id)
+                { Affects = StackEffects.AffectedPlayers(state, s) }).ToList(),
             Attacks = state.Combat?.Attacks
                 .Select(a => new AttackView(a.Attacker, a.Defender, a.Blockers.ToList(), a.IsBlocked, a.Planeswalker)).ToList()
                 ?? (IReadOnlyList<AttackView>)Array.Empty<AttackView>(),

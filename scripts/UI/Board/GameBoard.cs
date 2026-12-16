@@ -1099,7 +1099,7 @@ public partial class GameBoard : Control
         BuildActionPanel(view, decision);
         PlaceActionPanel();
         ShowPanelTab(view, decision);
-        // The large view covers the table: the arrows stay on its answers ("See the board" among them).
+        // The large view covers the table: the arrows stay on its answers ("See table" among them).
         Arcanum.UI.PadFocus.KeepInside(_actionPanel, _actionCard.Visible);
         if (_actionPanel.Visible) Arcanum.UI.PadFocus.Offer(_actionPanel, PanelAnswer());
         UpdateMulliganView(decision);
@@ -1440,6 +1440,9 @@ public partial class GameBoard : Control
         foreach (var child in _actionExtra.GetChildren()) child.QueueFree();
         _primaryAction = null;
         _actionExtra.Visible = false;
+        _prompt.Visible = true;
+        _stepLabel.Visible = true;
+        _panelRichTexts.Clear();
         _actionScroll.ScrollVertical = 0;
         bool asked = decision is not null && !view.IsGameOver && !LargeMulligan(decision);
         _panelAway = asked && IsPanelAway(decision);
@@ -1700,8 +1703,11 @@ public partial class GameBoard : Control
                     // Say exactly what passing lets resolve: name, rules text and targets of the top of the stack.
                     var top = view.Stack[^1];
                     var name = top.Card.Name ?? "spell";
-                    resolve = $"Resolve {Shorten(name)}";
-                    _prompt.Text = $"{who}: respond, or let it resolve";
+                    resolve = "Let it resolve";
+                    // One question, said by the spell or ability itself: no step title and no prompt over it (the step column says
+                    // the step). A dim line says whose it is and when it triggered, a big one what it does and to whom.
+                    _prompt.Visible = false;
+                    _stepLabel.Visible = false;
                     _actionExtra.Visible = true;
                     // The compact board shows it large (card and whole text).
                     bool large = _compact;
@@ -1709,33 +1715,38 @@ public partial class GameBoard : Control
                     // An ability says what it will do (its effect), not its whole line; a spell shows its rules text.
                     var parts = top.AbilityText is { } abilityText ? Arcanum.Engine.Views.AbilityTextParts.Of(abilityText) : null;
                     bool triggered = parts?.Triggered == true;
-                    var title = BoardStyle.MakeLabel($"{caster}: {name}{(parts is null ? "" : triggered ? " (triggered ability)" : " (ability)")}", large ? 22 : 15, BoardStyle.Text, bold: true);
-                    // Large: a long name wraps instead of widening the panel over the card beside it.
-                    if (large) title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-                    _actionExtra.AddChild(title);
-                    Label Wrapped(string line, int size, Color color)
+                    string about = $"{caster} \u00b7 {name}" + (parts is null ? "" : triggered && parts.Condition is { Length: > 0 } condition
+                        ? $" \u00b7 {char.ToLowerInvariant(condition[0])}{condition[1..]}" : " \u00b7 ability");
+                    var aboutLabel = BoardStyle.MakeLabel(about, large ? 16 : 13, BoardStyle.TextDim);
+                    aboutLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                    aboutLabel.CustomMinimumSize = new Vector2(large ? 0 : 360, 0);
+                    _actionExtra.AddChild(aboutLabel);
+
+                    // What it does, big, then on the same line "— Target: …" (what it targets) or "— Affects: …" (the players it does
+                    // something to, when the engine can tell them for sure), small; only the names in color.
+                    string Bb(string text) => text.Replace("[", "[lb]");
+                    string PlayerName(Arcanum.Engine.Core.PlayerId player) =>
+                        $"[color=#{BoardStyle.PlayerColor(player.Value).ToHtml(false)}]{Bb(player == Bottom ? "You" : view.Players[player.Value].Name)}[/color]";
+                    var targets = top.Targets.Where(t => !t.IsNone).ToList(); // an "up to" target may have been left unchosen
+                    string? tail = targets.Count > 0
+                        ? $"Target{(targets.Count > 1 ? "s" : "")}: " + string.Join(", ", targets.Select(t => t.Player is { } pl ? PlayerName(pl)
+                            : Bb(t.Card is { } c ? view.FindCard(c)?.Name ?? "?" : view.Stack.FirstOrDefault(x => x.Id == t.StackObject)?.Card.Name ?? "a spell or ability")))
+                        : top.Affects is { Count: > 0 } affected ? "Affects: " + string.Join(", ", affected.Select(PlayerName)) : null;
+                    string effect = parts?.Effect ?? top.Card.OracleText;
+                    // A spell's whole text is longer than an ability's effect: a size smaller.
+                    int big = parts is not null ? (large ? 26 : 18) : (large ? 20 : 14), small = large ? 18 : 13;
+                    string Said(int bigSize, int smallSize) => $"[font_size={bigSize}]{Bb(effect)}[/font_size]"
+                        + (tail is null ? "" : $"[font_size={smallSize}][color=#{BoardStyle.TextDim.ToHtml(false)}] \u2014\u00a0{tail}[/color][/font_size]"); // the dash stays with its words
+                    if (effect.Length > 0 || tail is not null) AddPanelRichText(Said, big, small, large);
+
+                    // Whether the player has anything to answer with (the cards and permanents that can glow): only for someone else's.
+                    if (top.Controller != decision.Player)
                     {
-                        var label = BoardStyle.MakeLabel(large || line.Length <= 170 ? line : line[..167] + "\u2026", size, color);
-                        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-                        label.CustomMinimumSize = new Vector2(large ? 0 : 360, 0);
-                        _actionExtra.AddChild(label);
-                        return label;
-                    }
-                    if (parts is not null)
-                    {
-                        // Why it triggered, small; then what it will do if nobody responds.
-                        if (triggered) Wrapped(parts.Condition!, large ? 15 : 12, BoardStyle.TextDim);
-                        Wrapped("If it resolves:", large ? 15 : 12, BoardStyle.TextDim);
-                        Wrapped(parts.Effect, large ? 20 : 14, BoardStyle.Text);
-                    }
-                    else if (top.Card.OracleText.Length > 0)
-                        Wrapped(top.Card.OracleText, large ? 18 : 13, large ? BoardStyle.Text : BoardStyle.TextDim);
-                    // An "up to" target may have been left unchosen.
-                    var targets = top.Targets.Where(t => !t.IsNone).ToList();
-                    if (targets.Count > 0)
-                    {
-                        var names = targets.Select(t => t.Player is { } pl ? (pl == Bottom ? "you" : view.Players[pl.Value].Name) : view.FindCard(t.Card!.Value)?.Name ?? "?");
-                        _actionExtra.AddChild(BoardStyle.MakeLabel($"\u2192 Target{(targets.Count > 1 ? "s" : "")}: " + string.Join(", ", names), large ? 20 : 14, BoardStyle.Playable));
+                        int answers = p.Legal.Select(a => a switch { CastSpell c => (Arcanum.Engine.Core.CardId?)c.Card, ActivateAbility x => x.Source, _ => null })
+                            .OfType<Arcanum.Engine.Core.CardId>().Distinct().Count();
+                        _actionExtra.AddChild(answers > 0
+                            ? BoardStyle.MakeLabel($"You can answer with {answers} card{(answers > 1 ? "s" : "")}: they glow.", large ? 16 : 13, BoardStyle.Playable)
+                            : BoardStyle.MakeLabel("Nothing you have can answer it.", large ? 16 : 13, BoardStyle.TextDim));
                     }
                     if (large)
                     {
@@ -1752,7 +1763,7 @@ public partial class GameBoard : Control
                             below.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                             _actionExtra.AddChild(below);
                         }
-                        AddButton("See the board", () => PutPanelAway(p));
+                        AddButton("See table", () => PutPanelAway(p));
                     }
                 }
                 // Cards in the graveyard aren't on the board: flashback and graveyard abilities get their own buttons.
@@ -1799,7 +1810,7 @@ public partial class GameBoard : Control
                         p.Answer(PassPriority.Instance);
                     });
                 if (view.Stack.Count > 0)
-                    AddButton("Resolve all this turn", () =>
+                    AddButton("Pass this turn", () =>
                     {
                         _session.Policy.ResolveAllThisTurn(view.TurnNumber); // no more "respond?" stops until the turn ends
                         p.Answer(PassPriority.Instance);
@@ -2033,6 +2044,22 @@ public partial class GameBoard : Control
     }
 
     /// <summary>A full-width option button in the panel's extra area (modes, long choices).</summary>
+    /// <summary>The panel's rich texts and how to write them at a size (big, small), for <see cref="ScalePanelText"/>.</summary>
+    private readonly Dictionary<RichTextLabel, (Func<int, int, string> Text, int Big, int Small)> _panelRichTexts = new();
+
+    /// <summary>A text in two sizes on one line (big words, then small ones), wrapping, that the panel scales with its other text.</summary>
+    private void AddPanelRichText(Func<int, int, string> text, int big, int small, bool large)
+    {
+        var rich = new RichTextLabel
+        {
+            BbcodeEnabled = true, FitContent = true, ScrollActive = false, AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(large ? 0 : 360, 0), Text = text(big, small),
+        };
+        rich.AddThemeColorOverride("default_color", BoardStyle.Text);
+        _panelRichTexts[rich] = (text, big, small);
+        _actionExtra.AddChild(rich);
+    }
+
     private Button AddChoiceButton(string text, Action onPressed)
     {
         var button = BoardStyle.MakeModalButton(text, size: _compact ? 17 : 15);
@@ -2860,7 +2887,7 @@ public partial class GameBoard : Control
     private IReadOnlyList<(string, Action, bool, bool)> ChoiceAnswers(ChooseCardsDecision choice)
     {
         var request = choice.Request;
-        var answers = new List<(string, Action, bool, bool)> { ("See the board", () => PutPanelAway(choice), false, true) };
+        var answers = new List<(string, Action, bool, bool)> { ("See table", () => PutPanelAway(choice), false, true) };
         if (request.CanCancel) answers.Add(("Cancel", Answer(() => choice.Answer(Array.Empty<CardId>())), false, true));
         answers.Add((ChoiceConfirmText(_selected.Count, request), Answer(() => choice.Answer(_selected.ToList())), true,
             _selected.Count >= request.Min && _selected.Count <= request.Max));

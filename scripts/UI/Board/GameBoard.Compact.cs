@@ -401,7 +401,7 @@ public partial class GameBoard
         _panelHide.CustomMinimumSize = new Vector2(30, 24);
         _panelHide.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
         _panelHide.SizeFlagsVertical = SizeFlags.ShrinkBegin;
-        _panelHide.TooltipText = "See the board";
+        _panelHide.TooltipText = "See table";
         _panelHide.AddThemeStyleboxOverride("normal", BoardStyle.Box(new Color(1, 1, 1, 0.06f), 8, Arcanum.UI.UiArt.Gold with { A = 0.6f }, 1));
         _panelHide.Pressed += () => { if (_session.CurrentDecision is { } decision) PutPanelAway(decision); };
         _actionPanel.AddChild(_panelHide);
@@ -447,7 +447,7 @@ public partial class GameBoard
     /// <summary>After the panel is built: the small button in its place, if it was put away.</summary>
     private void ShowPanelTab(GameView view, Decision? decision)
     {
-        // With the card large beside it, the panel has its own "See the board".
+        // With the card large beside it, the panel has its own "See table".
         _panelHide.Visible = _compact && !_actionCard.Visible;
         _panelTabBox.Visible = _panelAway;
         if (!_panelAway) return;
@@ -548,7 +548,9 @@ public partial class GameBoard
         // half the screen, or what its text needs; the card the rest. A card shorter than this is hard to read: the
         // panel's text gets smaller (down to the last step) before the card does.
         float room = Size.X + right - (PlayerListRight + margin);
-        float tallest = Size.Y - 2 * margin, readable = tallest * 0.6f;
+        // The card stands as tall as the approved handheld mockup draws it (256 of 720), not as tall as the room allows: the
+        // table stays in view.
+        float tallest = Mathf.Min(Size.Y - 2 * margin, Size.Y * 256f / 720f), readable = Mathf.Min((Size.Y - 2 * margin) * 0.6f, tallest);
         float CardHeight(float panelWidth) => Mathf.Min(tallest, (room - panelWidth - gap) * BoardStyle.PreviewSize.Y / BoardStyle.PreviewSize.X);
         float width = 0;
         foreach (var scale in new[] { 1f, 0.9f, 0.8f, 0.7f })
@@ -683,5 +685,7 @@ public partial class GameBoard
             int size = control.GetMeta(PanelFontSize).AsInt32();
             control.AddThemeFontSizeOverride("font_size", Mathf.Max(10, Mathf.RoundToInt(size * scale)));
         }
+        foreach (var (rich, (text, big, small)) in _panelRichTexts)
+            if (IsInstanceValid(rich)) rich.Text = text(Mathf.Max(10, Mathf.RoundToInt(big * scale)), Mathf.Max(10, Mathf.RoundToInt(small * scale)));
     }
 }

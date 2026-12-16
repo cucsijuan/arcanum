@@ -61,12 +61,13 @@ When there is more than one thing to do with a card, the action panel lists each
 right, in your half. It shows:
 
 - The buttons for every legal action (play a card, cast it from the graveyard or exile, activate an ability).
-- **Next**, or **Resolve** with the name of the spell on top of the stack. This is the main button. Space presses it.
+- **Next**, or **Let it resolve** when something is on the stack. This is the main button. Space presses it.
 - **End turn** on your turn. The rest of the turn is skipped unless an opponent acts.
-- **Resolve all this turn** when something is on the stack. Then the game stops no more to ask about responses until the
+- **Pass this turn** when something is on the stack. Then the game stops no more to ask about responses until the
   turn ends.
 
-The panel also shows the top spell of the stack, its rules text and its targets, so you can decide whether to respond.
+The panel also shows the top spell or ability of the stack: whose it is, what it does, its targets or the players it
+affects, and, for an opponent's, whether you have a card that can answer it. You can decide whether to respond from that.
 
 ## Paying costs
 

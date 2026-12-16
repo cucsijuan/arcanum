@@ -212,7 +212,11 @@ public sealed record EmblemView(string Name, string Text, bool UntilEndOfTurn);
 
 /// <param name="Card">The spell, or the source of the ability.</param>
 /// <param name="AbilityText">Rules text of the ability, or null for a spell.</param>
-public sealed record StackItemView(CardView Card, PlayerId Controller, string? AbilityText, IReadOnlyList<Abilities.Target> Targets, int Id = 0);
+public sealed record StackItemView(CardView Card, PlayerId Controller, string? AbilityText, IReadOnlyList<Abilities.Target> Targets, int Id = 0)
+{
+    /// <summary>The players it does something to, when every effect tells them for sure (<see cref="StackEffects"/>); null otherwise.</summary>
+    public IReadOnlyList<PlayerId>? Affects { get; init; }
+}
 
 /// <summary>"Creatures can't attack [Defender] unless their controller pays [CostPerCreature] for each": and how many the viewer can pay for now.</summary>
 public sealed record AttackTaxView(PlayerId Defender, string CostPerCreature, int Affordable);

@@ -27,7 +27,9 @@ public partial class StepTrack : Control
     };
 
     private const float Width = 64, NameHeight = 26, ChipHeight = 24, DotRoom = 18, ChipGap = 6;
-    private static readonly Color Line = new(1, 1, 1, 0.22f), Dim = new("2a2b30"), Panel = new(0.06f, 0.06f, 0.07f, 0.82f);
+    // DotRing: the dots' rim is light, so they stay visible where the see-through panel lies over a light table (the career's wood).
+    private static readonly Color Line = new(1, 1, 1, 0.22f), Dim = new("2a2b30"), Panel = new(0.06f, 0.06f, 0.07f, 0.82f),
+        DotRing = new(1, 1, 1, 0.5f);
 
     private Step? _current;
     private bool _ownTurn = true;
@@ -98,7 +100,7 @@ public partial class StepTrack : Control
             if (label is null)
             {
                 DrawCircle(new Vector2(x, at), current ? 7 : 4, current ? lit : Dim);
-                if (!current) DrawArc(new Vector2(x, at), 4, 0, Mathf.Tau, 16, BoardStyle.PanelBorder, 1);
+                if (!current) DrawArc(new Vector2(x, at), 4, 0, Mathf.Tau, 24, DotRing, 1.5f, antialiased: true);
                 continue;
             }
             var chip = new Rect2(4, at - ChipHeight / 2, Size.X - 8, ChipHeight);
