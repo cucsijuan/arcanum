@@ -30,7 +30,7 @@ the list.
 - Your picks are listed on the right, with a count.
 - The computer players at your table draft as well.
 
-In a career draft, each card also shows a grade and a win rate from the set's draft statistics, when the set has them.
+In a career draft, each card also shows a grade from the set's draft ratings: with a win rate when the set has draft statistics or games between the computer players, or with its place in a community pick order (an opinion, not results) when it has only that.
 See [Career](career.md).
 
 ## Sealed

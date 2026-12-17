@@ -76,6 +76,17 @@ public class ManaTests
     }
 
     [Fact]
+    public void AnUnpayableCostWithManyLikeSourcesFailsQuickly()
+    {
+        // Two red symbols and one red source: before giving up, the forests mustn't be tried in every order (14! of them).
+        var state = StateWithLands(Enumerable.Repeat(GenericCards.Forest, 14).Append(GenericCards.Mountain).ToArray());
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Null(ManaPayment.FindPlan(state, new PlayerId(0), ManaCost.Parse("{G}{G}{G}{G}{G}{G}{G}{G}{G}{G}{G}{G}{G}{G}{R}{R}")));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"took {watch.Elapsed}");
+        Assert.NotNull(ManaPayment.FindPlan(state, new PlayerId(0), ManaCost.Parse("{G}{G}{G}{G}{G}{G}{G}{G}{G}{G}{G}{G}{G}{G}{R}")));
+    }
+
+    [Fact]
     public void IgnoresTappedSources()
     {
         var state = StateWithLands(GenericCards.Forest, GenericCards.Forest);

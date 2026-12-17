@@ -27,17 +27,18 @@ public static class DraftGrades
         tile.AddChild(strip);
     }
 
-    /// <summary>Marks a card tile with its grade and win rate, and explains them in the card's tooltip.</summary>
+    /// <summary>Marks a card tile with its grade and win rate (or its place in the set's pick order), and explains them in the card's tooltip.</summary>
     public static void Mark(Control tile, Control card, DraftRatings ratings, string name)
     {
         if (ratings.Stats(name) is not { } stats) return;
         var grade = ratings.Grade(name);
-        var text = grade is null ? "–" : stats.InHandWinRate is { } rate ? $"{grade} · {rate:P1}" : grade;
+        var text = grade is null ? "–" : stats.InHandWinRate is { } rate ? $"{grade} · {rate:P1}" : stats.Rank is { } place ? $"{grade} · #{place}" : grade;
         Strip(tile, text, GradeColor(grade));
         var lines = new List<string>();
         if (stats.InHandWinRate is { } wr)
             lines.Add($"Grade {grade ?? "–"}: in hand it won {wr:P1} of {stats.Games:N0} games (the set's average is {ratings.Mean:P1})."
                       + (grade is null ? " Too few games for a grade." : ""));
+        else if (stats.Rank is { } rank) lines.Add($"Grade {grade}: number {rank} of {ratings.Ranked} in the set's pick order, best first (an opinion, not results).");
         if (stats.TakenAt is { } at) lines.Add($"Usually taken around pick {at:0.#} of a booster.");
         card.TooltipText = (card.TooltipText.Length > 0 ? card.TooltipText + "\n" : "") + string.Join("\n", lines);
     }

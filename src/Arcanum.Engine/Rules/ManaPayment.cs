@@ -161,7 +161,8 @@ public static class ManaPayment
         var types = sources.Select(s => SingleTypes(s, usable)).ToList();
         var used = new bool[sources.Count];
         var taps = new List<ManaTap>();
-        if (!AssignPips(rest.Pips, 0, sources, types, used, taps)) return null;
+        // Equal symbols next to each other, so each is given a later source than the one before (see AssignPips).
+        if (!AssignPips(rest.Pips.OrderBy(p => p).ToList(), 0, sources, types, used, taps)) return null;
 
         int generic = rest.Generic;
         for (int i = 0; i < sources.Count && generic > 0; i++)
@@ -212,16 +213,26 @@ public static class ManaPayment
 
     public static int AmountOf(Card source, int option) => option < source.ManaOptions.Count ? source.ManaOptions[option].Produces : 1;
 
-    private static bool AssignPips(IReadOnlyList<ManaType> pips, int index, List<Card> sources, List<List<(ManaType Type, int Option)>> types, bool[] used, List<ManaTap> taps)
+    /// <summary>
+    /// Gives each colored symbol (sorted, so equal ones are together) a source of its own. Sources that add the same mana are
+    /// interchangeable, and so are equal symbols: only one of each is tried, or a cost that can't be paid (two red symbols,
+    /// one red source and many forests) would try every order of the forests before giving up.
+    /// </summary>
+    private static bool AssignPips(IReadOnlyList<ManaType> pips, int index, List<Card> sources, List<List<(ManaType Type, int Option)>> types, bool[] used, List<ManaTap> taps,
+        int from = 0)
     {
         if (index == pips.Count) return true;
         var pip = pips[index];
-        for (int i = 0; i < sources.Count; i++)
+        var tried = new List<List<(ManaType Type, int Option)>>();
+        for (int i = from; i < sources.Count; i++)
         {
             if (used[i] || types[i].FindIndex(t => t.Type == pip) is var at && at < 0) continue;
+            if (tried.Any(t => t.SequenceEqual(types[i]))) continue;
+            tried.Add(types[i]);
             used[i] = true;
             taps.Add(new ManaTap(sources[i].Id, pip, types[i][at].Option));
-            if (AssignPips(pips, index + 1, sources, types, used, taps)) return true;
+            int next = index + 1 < pips.Count && pips[index + 1] == pip ? i + 1 : 0;
+            if (AssignPips(pips, index + 1, sources, types, used, taps, next)) return true;
             taps.RemoveAt(taps.Count - 1);
             used[i] = false;
         }

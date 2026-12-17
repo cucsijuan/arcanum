@@ -58,4 +58,33 @@ public class DraftRatingsTests
         Assert.True(ratings.Score("Rare Wonder")!.Value.Confidence < 0.2);
         Assert.Null(ratings.Score("Field Guide"));
     }
+
+    [Fact]
+    public void APickOrderGradesAndScoresByPlace()
+    {
+        var cards = string.Join(",", Enumerable.Range(1, 101).Select(i => $"\"Card {i}\": {{\"rank\": {i}}}"));
+        var ratings = DraftRatings.Parse($"{{\"credit\": \"Pick order: sample\", \"set\": \"tst\", \"cards\": {{{cards}}}}}");
+        Assert.Equal(101, ratings.Ranked);
+        Assert.Equal(new CardDraftStats(null, 0, null, 0, 1), ratings.Stats("Card 1"));
+        Assert.Equal("A+", ratings.Grade("Card 1"));
+        Assert.Equal("C+", ratings.Grade("Card 51")); // the middle card
+        Assert.Equal("F", ratings.Grade("Card 101"));
+        // The middle card is an average one; the order is kept, the same distance up and down.
+        Assert.Equal(5, ratings.Score("Card 51")!.Value.Score, 6);
+        var scores = Enumerable.Range(1, 101).Select(i => ratings.Score($"Card {i}")!.Value.Score).ToList();
+        Assert.True(scores.Zip(scores.Skip(1)).All(p => p.First > p.Second));
+        Assert.Equal(10, scores[20] + scores[80], 6);
+        // One card in six is a spread or more above the average, as with win rates.
+        Assert.Equal(16, scores.Count(x => x >= 6.5));
+        Assert.Equal(DraftRatings.RankConfidence, ratings.Score("Card 1")!.Value.Confidence);
+        Assert.Null(ratings.Score("Unknown Card"));
+    }
+
+    [Fact]
+    public void StatisticsHaveNoPickOrder()
+    {
+        var ratings = DraftRatings.Parse(File);
+        Assert.Equal(0, ratings.Ranked);
+        Assert.Null(ratings.Stats("Glade Cub")!.Rank);
+    }
 }

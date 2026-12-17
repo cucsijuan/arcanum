@@ -153,6 +153,12 @@ The computer player measures are tests, not game options. They need `ARCANUM_MOD
 | `ARCANUM_FORK_COST=<deck prefix>` | `ForkCostTests`: plays recorded bot games, replays each recording into a fresh game and checks that it ends the same way. Prints the times of playing, thinking and replaying |
 | `ARCANUM_COPY_CHECK=<deck prefix>\|all` | `GameCopyTests`: plays recorded bot games, copies the game at each copy point and plays the copy on with the same answers. It must end with the same events and state as the original. Needs `ARCANUM_MODULE_PATH`; prints the time of a copy next to a replay |
 | `ARCANUM_COPY_GAMES=<n>` | With `ARCANUM_COPY_CHECK`: games to check (default 20) |
+| `ARCANUM_BOT_RATINGS=<set>` | `BotDraftTests.WriteRatingsFromBotGamesWhenProvided`: the computer players draft the set and play each pair of their table twice. Writes the card grades to `ARCANUM_BOT_RATINGS_OUT` (default the module's `ratings/<set>.json`), format `BotDraft`. Each seat draws its own tastes, so every card gets played. About 30 minutes for 300 drafts. A game stuck for 120 s is abandoned and printed |
+| `ARCANUM_BOT_DRAFTS=<n>` | With `ARCANUM_BOT_RATINGS` or `ARCANUM_RATINGS_CHECK`: how many drafts to play (default 270, or 48 for the check) |
+| `ARCANUM_BOT_RATINGS_OUT=<file>` | With `ARCANUM_BOT_RATINGS`: the file the grades are written to |
+| `ARCANUM_RATINGS_CHECK=<set>` | `BotDraftTests.RatingsAgainstNoRatingsWhenProvided`: half the seats draft and build with the ratings file of `ARCANUM_RATINGS_A` and half without `ARCANUM_RATINGS_B`, then prints the first half's share of the wins with its 95% interval |
+| `ARCANUM_RATINGS_A=<file>` | With `ARCANUM_RATINGS_CHECK`: the first ratings file (default the module's `ratings/<set>.json`) |
+| `ARCANUM_RATINGS_B=<file>` | With `ARCANUM_RATINGS_CHECK`: the second ratings file (default none: the computer players' own judgment only) |
 | `ARCANUM_WRITE_COPIERS=1` | Writes `src/Arcanum.Engine/Game.Copiers.g.cs` again (the generated copiers) when `GeneratedCopiersTests` runs, e.g. `ARCANUM_WRITE_COPIERS=1 dotnet test tests/Arcanum.Engine.Tests --filter GeneratedCopiers`. Needed after a field of the game's types changes. Does not need `ARCANUM_MODULE_PATH` |
 
 ## Online play

@@ -261,6 +261,33 @@ public class QuestAndTrapVocabularyTests
     }
 
     [Fact]
+    public async Task AnyNumberCastFromGraveyardFreeDoesNotOfferAgainACastThatFailed()
+    {
+        var s = new Scenario();
+        var sorcery = s.InHand(P0, Make("Test Recall", "Sorcery", "{0}", null, "You may cast any number of instant cards from your graveyard without paying their mana costs.",
+            """{ "spell": { "effects": [{ "castFromGraveyardFree": { "types": ["instant"] }, "anyNumber": true }], "text": "You may cast any number of instant cards from your graveyard without paying their mana costs." } }"""));
+        // No creature to sacrifice: this one can't be cast, and its card stays in the graveyard.
+        var costly = PutInZone(s, P0, Make("Test Offering", "Instant", "{0}", null, "As an additional cost to cast this spell, sacrifice a creature. You gain 3 life.",
+            """{ "additionalCost": { "sacrifice": { "types": ["creature"] } }, "spell": { "effects": [{ "gainLife": 3 }], "text": "You gain 3 life." } }"""), Zone.Graveyard);
+        var pulse = PutInZone(s, P0, Make("Test Pulse", "Instant", "{0}", null, "You gain 1 life.",
+            """{ "spell": { "effects": [{ "gainLife": 1 }], "text": "You gain 1 life." } }"""), Zone.Graveyard);
+        var offered = new List<List<CardId>>();
+        s.Attacker.Choose = (_, request) =>
+        {
+            offered.Add(request.Options.Select(o => o.Id).ToList());
+            return request.Options.Count == 0 ? Array.Empty<CardId>() : new[] { request.Options[0].Id }; // always the first one offered
+        };
+        s.Attacker.Act = Steps(Cast(sorcery));
+        await s.RunUntilTurn();
+
+        Assert.Equal(new[] { costly, pulse }, offered[0]);
+        Assert.Equal(new[] { pulse }, offered[1]);
+        Assert.Equal(2, offered.Count);
+        Assert.Equal(Zone.Graveyard, s.Card(costly).Zone);
+        Assert.Equal(21, s.Game.State.GetPlayer(P0).Life);
+    }
+
+    [Fact]
     public async Task APreventionShieldForACreatureTakesOnlyTheDamageLeftAfterTheNextThree()
     {
         var s = new Scenario();
