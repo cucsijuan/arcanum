@@ -8,6 +8,10 @@
     <ProjectReference Include="..\..\src\Arcanum.Data\Arcanum.Data.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The privacy policy the site shows (SitePages): the repository's own, so there is one copy. -->
+    <EmbeddedResource Include="..\..\docs\privacy.md" LogicalName="privacy.md" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10" />
   </ItemGroup>
 </Project>

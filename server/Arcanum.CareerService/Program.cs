@@ -16,6 +16,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.Configure<GoogleOptions>(builder.Configuration.GetSection("Google"));
 builder.Services.AddHttpClient<GoogleAuth>(c => c.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddSingleton<SignInLinks>();
+builder.Services.Configure<SiteOptions>(builder.Configuration.GetSection("Site"));
 builder.Services.Configure<EosOptions>(builder.Configuration.GetSection("Eos"));
 builder.Services.AddHttpClient<EosIdentity>(c => c.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddSingleton<CareerStore>();
@@ -61,6 +62,11 @@ builder.Services.AddRateLimiter(options =>
 var app = builder.Build();
 app.UseRateLimiter();
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
+
+// The site's own pages: what this server is, and the privacy policy (Google's sign-in needs both on this domain).
+app.MapGet("/", (Microsoft.Extensions.Options.IOptions<SiteOptions> site) =>
+    Results.Content(SitePages.Home(site.Value.GoogleVerification), "text/html; charset=utf-8"));
+app.MapGet("/privacy", () => Results.Content(SitePages.Privacy(), "text/html; charset=utf-8"));
 
 // Alive, and the service's clock (dailies and event windows use it when the game is online).
 app.MapGet("/health", () => Results.Ok(new { status = "ok", time = DateTimeOffset.UtcNow }));

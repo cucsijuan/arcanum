@@ -144,30 +144,38 @@ public sealed class SignInLinks(DiscordAuth discord, GoogleAuth google, IOptions
     /// <summary>The link page: the code box, or a message (after Discord's answer, or for a code that isn't waiting).</summary>
     public static string Page(string? message = null, string? code = null, bool error = false)
     {
+        // Says plainly whose page this is and what it is for: a page that asks for a code and then sends the visitor to
+        // a sign-in elsewhere must never pass for anyone else's.
         string body = message is null
             ? $"""
-               <p>Type the code the game shows, then sign in.</p>
+               <p>Signing in to <a href="/">Arcanum</a>, the free tabletop card game, from your phone or another computer.</p>
+               <p>Type the code the game shows on your screen. If you didn't just start a sign-in in Arcanum yourself, close this page.</p>
                <form action="link/go" method="get">
-                 <input name="code" value="{WebUtility.HtmlEncode(code ?? "")}" placeholder="ABCD-2345" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus>
+                 <input name="code" value="{WebUtility.HtmlEncode(code ?? "")}" placeholder="ABCD-2345" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus aria-label="Code from the game">
                  <button>Continue</button>
                </form>
+               <p class="small">Then you sign in on Discord's or Google's own page, as you chose in the game. Arcanum never sees your password.</p>
                """
             : $"<p class=\"{(error ? "error" : "done")}\">{WebUtility.HtmlEncode(message)}</p>";
         return $$"""
             <!doctype html>
             <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-            <base href="/"><title>Arcanum sign-in</title>
+            <meta name="robots" content="noindex"><base href="/"><title>Arcanum sign-in</title>
             <style>
               :root { color-scheme: dark; }
               body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0d0b14; color: #ece8f4; font: 18px/1.5 system-ui, sans-serif; }
-              main { width: min(420px, calc(100vw - 32px)); text-align: center; }
-              h1 { font-size: 28px; letter-spacing: .08em; margin: 0 0 16px; }
+              main { width: min(440px, calc(100vw - 32px)); text-align: center; }
+              h1 { font-size: 28px; letter-spacing: .08em; margin: 0 0 16px; color: #e9c46a; }
+              a { color: #b9a6ff; }
               input { box-sizing: border-box; width: 100%; padding: 14px; font: 600 28px/1 ui-monospace, monospace; letter-spacing: .15em; text-align: center; text-transform: uppercase;
                       background: #1b1726; color: inherit; border: 1px solid #5b4a86; border-radius: 10px; }
-              button { margin-top: 14px; width: 100%; padding: 14px; font: 600 18px system-ui, sans-serif; color: #fff; background: #5865f2; border: 0; border-radius: 10px; }
+              button { margin-top: 14px; width: 100%; padding: 14px; font: 600 18px system-ui, sans-serif; color: #1b1300; background: #e9c46a; border: 0; border-radius: 10px; }
+              .small { font-size: 15px; color: #b5aec4; }
               .error { color: #ff9b8f; } .done { color: #9fe0a8; }
+              footer { margin-top: 32px; font-size: 14px; color: #8f88a0; }
             </style></head>
-            <body><main><h1>ARCANUM</h1>{{body}}</main></body></html>
+            <body><main><h1>ARCANUM</h1>{{body}}
+            <footer><a href="/">Arcanum</a> · <a href="/privacy">Privacy policy</a></footer></main></body></html>
             """;
     }
 }
