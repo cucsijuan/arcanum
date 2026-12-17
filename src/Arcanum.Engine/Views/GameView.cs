@@ -54,6 +54,8 @@ public sealed record CardView
     public IReadOnlyList<PlayerId> UnblockableBy { get; init; } = Array.Empty<PlayerId>();
     /// <summary>Loyalty counters (planeswalkers).</summary>
     public int Loyalty { get; init; }
+    /// <summary>The loyalty printed on a planeswalker card (shown on its text frame when it has no picture).</summary>
+    public int? PrintedLoyalty { get; init; }
     /// <summary>Lore counters (Sagas): the chapter reached so far.</summary>
     public int LoreCounters { get; init; }
     /// <summary>A Saga's last chapter, or 0 when the card isn't a Saga.</summary>

@@ -54,6 +54,8 @@ public partial class GameBoard : Control
     private CardView? _previewView;
     private bool _previewOtherFace;
     private readonly Label _previewHint = new();
+    /// <summary>Under the preview with a controller: the buttons that show its rules text and flip a double-faced card.</summary>
+    private readonly Control _previewPadHint = new();
     private readonly CardStatusPanel _status = new() { Visible = false };
     private readonly Label _turnNumber = BoardStyle.MakeLabel("1", 22, bold: true);
     private readonly Label _stepLabel = BoardStyle.MakeTitle("", 20);
@@ -684,6 +686,10 @@ public partial class GameBoard : Control
         _previewHint.Visible = false;
         _previewHint.ZIndex = BoardStyle.Z.Preview;
         AddChild(_previewHint);
+        _previewPadHint.MouseFilter = MouseFilterEnum.Ignore;
+        _previewPadHint.Visible = false;
+        _previewPadHint.ZIndex = BoardStyle.Z.Preview;
+        AddChild(_previewPadHint);
         _status.ZIndex = BoardStyle.Z.Preview;
         AddChild(_status);
         BuildCompactControls();
@@ -2210,8 +2216,10 @@ public partial class GameBoard : Control
             return;
         }
 
-        // T shows the previewed card's rules text beside it (and keeps doing so for later previews) or hides it.
-        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.T } && _preview.Visible && _previewView is not null)
+        // T (the controller's − button) shows the previewed card's rules text beside it (and keeps doing so for later
+        // previews) or hides it.
+        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.T } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Back }
+            && _preview.Visible && _previewView is not null)
         {
             _previewShowsText = !_previewShowsText;
             ShowPreviewFace();
@@ -2219,8 +2227,9 @@ public partial class GameBoard : Control
             return;
         }
 
-        // F flips the preview of a double-faced card to its other face and back.
-        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F } && _preview.Visible && _previewView?.OtherFace is not null)
+        // F (the controller's R button) flips the preview of a double-faced card to its other face and back.
+        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder }
+            && _preview.Visible && _previewView?.OtherFace is not null)
         {
             _previewOtherFace = !_previewOtherFace;
             ShowPreviewFace();
@@ -2743,6 +2752,7 @@ public partial class GameBoard : Control
         _preview.Visible = false;
         _status.Visible = false;
         _previewHint.Visible = false;
+        _previewPadHint.Visible = false;
         _previewView = null;
     }
 
@@ -2755,8 +2765,25 @@ public partial class GameBoard : Control
         if (_previewView is not { } view) return;
         _preview.Setup(_previewOtherFace && view.OtherFace is { } other ? other : view, showCostPips: false);
         ShowPreviewStatus();
-        // The keys need a keyboard: on the handheld layout only a double-faced card's other face is said (in the panel).
-        _previewHint.Visible = !_compact;
+        // With a controller: its buttons, drawn as the controller's keys. Else the keys, which need a keyboard: on the
+        // handheld layout only a double-faced card's other face is said (in the panel).
+        bool pad = Arcanum.UI.PadFocus.UsingButtons;
+        _previewPadHint.Visible = pad;
+        _previewHint.Visible = !_compact && !pad;
+        if (pad)
+        {
+            foreach (var child in _previewPadHint.GetChildren()) child.QueueFree();
+            var hints = new List<(string, string)> { ("−", _previewShowsText ? "Hide text" : "Rules text") };
+            if (view.OtherFace is not null) hints.Add(("R", _previewOtherFace ? "Flip back" : "Other face"));
+            var bar = Arcanum.UI.RoundStyle.HintBar(hints.ToArray());
+            _previewPadHint.AddChild(bar);
+            _previewPadHint.Size = new Vector2(_preview.Size.X, 28);
+            // Under the preview; on the handheld layout over it (under it are the player's name and life).
+            bool below = !_compact;
+            _previewPadHint.Position = _preview.Position + new Vector2(0, below ? _preview.Size.Y + 6 : -34);
+            bar.SetAnchorsPreset(LayoutPreset.FullRect);
+            return;
+        }
         if (_compact) return;
         var textKey = _previewShowsText ? "[T] hide text" : "[T] show text";
         _previewHint.Text = view.OtherFace is null ? textKey

@@ -10,7 +10,7 @@ namespace Arcanum.UI.Board;
 public enum CardHighlight { None, Playable, Selected, Attacking, Blocking }
 
 /// <summary>
-/// Visual for one card: its image when available, a text frame while it loads (or offline),
+/// Visual for one card: its image when available, a text frame laid out like a printed card while it loads (or offline),
 /// or Arcanum's card back when the card is hidden.
 /// </summary>
 public partial class CardNode : Control
@@ -19,10 +19,6 @@ public partial class CardNode : Control
     private static Shader? _backShader;
 
     private readonly TextureRect _face = new();
-    private readonly Panel _fallback = new();
-    private readonly Label _fallbackName = BoardStyle.MakeLabel("", 11);
-    private readonly Label _fallbackType = BoardStyle.MakeLabel("", 9, BoardStyle.TextDim);
-    private readonly Label _fallbackPt = BoardStyle.MakeLabel("", 13);
     private readonly ColorRect _back = new();
     private readonly TextureRect _backImage = new(); // a card back design from the module, over the built-in one once downloaded
     private string? _requestedBack;
@@ -88,22 +84,7 @@ public partial class CardNode : Control
         MouseFilter = MouseFilterEnum.Stop;
         MouseDefaultCursorShape = CursorShape.PointingHand;
 
-        _fallback.MouseFilter = MouseFilterEnum.Ignore;
-        _fallback.ClipContents = true; // small cards: text never spills outside the card
-        _fallback.SetAnchorsPreset(LayoutPreset.FullRect);
-        var fallbackBox = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        fallbackBox.SetAnchorsPreset(LayoutPreset.FullRect);
-        fallbackBox.OffsetLeft = 5; fallbackBox.OffsetTop = 4; fallbackBox.OffsetRight = -5; fallbackBox.OffsetBottom = -4;
-        _fallbackName.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _fallbackType.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        var spacer = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
-        _fallbackPt.HorizontalAlignment = HorizontalAlignment.Right;
-        fallbackBox.AddChild(_fallbackName);
-        fallbackBox.AddChild(_fallbackType);
-        fallbackBox.AddChild(spacer);
-        fallbackBox.AddChild(_fallbackPt);
-        _fallback.AddChild(fallbackBox);
-        AddChild(_fallback);
+        BuildFrame();
 
         _face.MouseFilter = MouseFilterEnum.Ignore;
         _face.SetAnchorsPreset(LayoutPreset.FullRect);
@@ -490,10 +471,7 @@ public partial class CardNode : Control
 
         if (!showBack)
         {
-            _fallbackName.Text = view.Name;
-            _fallbackType.Text = view.Keywords.Count > 0 ? $"{TypeLine(view)}\n{string.Join(", ", view.Keywords)}" : TypeLine(view);
-            _fallbackPt.Text = view.Power is { } p && view.Toughness is { } t ? $"{p}/{t}" : "";
-            _fallback.AddThemeStyleboxOverride("panel", BoardStyle.Box(FrameColor(view), 6, new Color("0b0b0d"), 2));
+            FillFrame(view, costShownAbove: showCostPips);
             BuildPips(view.ManaCost);
             var imageKey = CardImageCache.KeyFor(view);
             if (imageKey is null)
@@ -529,7 +507,6 @@ public partial class CardNode : Control
                 _face.Visible = true;
             }
             _fallback.Visible = !_face.Visible;
-            _fallbackPt.Visible = view.Zone != Arcanum.Engine.State.Zone.Battlefield; // on the battlefield the corner badge shows P/T
         }
 
         bool onBattlefield = !view.IsHidden && view.Zone == Arcanum.Engine.State.Zone.Battlefield;
@@ -714,12 +691,6 @@ public partial class CardNode : Control
         <= 0 or > 10 => n.ToString(),
         _ => new[] { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X" }[n - 1],
     };
-
-    private static string TypeLine(CardView view)
-    {
-        var types = Enum.GetValues<CardType>().Where(t => t != CardType.None && (view.Types & t) != 0);
-        return string.Join(" ", types);
-    }
 
     private static Color FrameColor(CardView view)
     {

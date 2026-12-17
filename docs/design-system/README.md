@@ -14,6 +14,7 @@ The look of the game's menus and screens: a violet nebula night, panels framed i
 | Booster tiles | `PackArt` in `scripts/UI/Menu/PlaySetup.cs` |
 | Line heights as the mockups draw them | `RoundStyle.TightLines(root)` / `Tighten(control)`; every other label: `scripts/UI/TextLines.cs` |
 | The board's action panel (prompts, respond, payment) | `scripts/UI/Board/GameBoard.cs` (`BuildActionPanel`), `GameBoard.Compact.cs` (`PlaceActionPanel`, `FitPanelHeight`) |
+| Mana symbols (pips, cost rows, pip colors) | `scripts/UI/Board/BoardStyle.cs` (`MakePip`, `MakeCostRow`, `PipColors`), `scripts/UI/Board/InkCenteredText.cs` (the symbol's centering) |
 | Career look: pixel font, websites, paper notes, HUD tags | `scripts/UI/Career/CareerStyle.cs`, `CareerScreen*.cs`, `ArtScene.cs`, `CareerGuide.cs` |
 | Mockup sources (HTML boards) | `mockups/play/`, `mockups/deck/` in this folder |
 
@@ -53,7 +54,7 @@ The CSS in `components/bundle.css` draws the same shapes for HTML mockups: start
 
 ## Iconography
 
-There is no icon set. Shapes carry the meaning: the corner diamond, the fade divider, the gold arrow "→" and "←", "▸" for a closed section, "✓" in pills. Controller buttons are drawn as light discs with their letter (`.k`), shoulder buttons as rounded tabs (`.kr`). Deck and booster art is the real art of the deck's card or the pack.
+There is no icon set. Shapes carry the meaning: the corner diamond, the fade divider, the gold arrow "→" and "←", "▸" for a closed section, "✓" in pills. Controller buttons are drawn as light discs with their letter (`.k`), shoulder buttons as rounded tabs (`.kr`). Deck and booster art is the real art of the deck's card or the pack. There are no original mana symbol images: every mana symbol is a pip from `components/ManaPip` (`.pip`), and new screens use it.
 
 ## Career mode
 

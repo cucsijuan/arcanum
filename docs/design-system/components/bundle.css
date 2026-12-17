@@ -35,6 +35,14 @@
 /* controller keys */
 .k{display:inline-flex;align-items:center;justify-content:center;min-width:var(--key-size);height:var(--key-size);padding:0 5px;box-sizing:border-box;border-radius:var(--radius-pill);background:var(--key-disc);color:var(--key-ink);font-weight:700;font-size:13px}
 .kr{border-radius:var(--radius-key-tab)}
+/* mana pip: a round symbol badge (ManaPip component). --pip is the diameter, --pip-font the symbol's size; the modifier sets the color */
+.pip{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:var(--pip,22px);height:var(--pip,22px);border-radius:50%;border:1px solid var(--pip-edge);background:var(--pip-other);color:var(--pip-other-ink);font-family:var(--font-body);font-weight:500;font-size:var(--pip-font,13px);line-height:1}
+.pip-w{background:var(--pip-w);color:var(--pip-w-ink)}
+.pip-u{background:var(--pip-u);color:var(--pip-u-ink)}
+.pip-b{background:var(--pip-b);color:var(--pip-b-ink)}
+.pip-r{background:var(--pip-r);color:var(--pip-r-ink)}
+.pip-g{background:var(--pip-g);color:var(--pip-g-ink)}
+.pip-other{background:var(--pip-other);color:var(--pip-other-ink)}
 /* toggle */
 .tg{display:inline-block;width:40px;height:22px;border-radius:var(--radius-pill);background:var(--well-fill);border:1px solid rgba(226,176,74,.5);position:relative;box-sizing:border-box}
 .tg::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--toggle-off)}

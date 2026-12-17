@@ -124,6 +124,22 @@ public class TransformTests
     }
 
     [Fact]
+    public void BothFacesOfADoubleFacedCardCarryTheirOwnRulesTextAndPrintedLoyalty()
+    {
+        var s = new Scenario();
+        var back = new CardDefinition
+        {
+            Name = "Moonlit Sage", Types = CardType.Planeswalker, Subtypes = new[] { "Sage" }, Loyalty = 3, OracleText = "+1: You gain 1 life.",
+        };
+        var pup = s.InHand(P0, Pup(back) with { OracleText = "{1}: Transform this creature." });
+        var view = Views.ViewBuilder.Card(s.Game.State, pup, P0);
+        Assert.Equal("{1}: Transform this creature.", view.OracleText);
+        Assert.Null(view.PrintedLoyalty);
+        Assert.Equal("+1: You gain 1 life.", view.OtherFace!.OracleText);
+        Assert.Equal(3, view.OtherFace.PrintedLoyalty);
+    }
+
+    [Fact]
     public async Task TransformingKeepsTheSameObjectWithItsCountersDamageAttachmentsAndTappedStatus()
     {
         var gainOnEnter = new TriggeredAbility { Trigger = TriggerEvent.EntersBattlefield, Effects = new Effect[] { new GainLife(5, Subject.You) }, Text = "When this enters, gain 5 life." };

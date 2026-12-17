@@ -35,6 +35,19 @@
   --mana-r: #c44a30; /* Red band of a deck tile's color border. */
   --mana-g: #3a8a4f; /* Green band of a deck tile's color border. */
   --mana-c: #8d8e96; /* Colorless deck tile border. */
+  --pip-w: #f8f3d8; /* Fill of the white mana pip (BoardStyle.PipColors 'W'). */
+  --pip-w-ink: #222222; /* Symbol on the white mana pip. */
+  --pip-u: #4ea4e6; /* Fill of the blue mana pip (PipColors 'U'). */
+  --pip-u-ink: #ffffff; /* Symbol on the blue mana pip. */
+  --pip-b: #8a8090; /* Fill of the black mana pip (PipColors 'B'). */
+  --pip-b-ink: #ffffff; /* Symbol on the black mana pip. */
+  --pip-r: #e8573e; /* Fill of the red mana pip (PipColors 'R'). */
+  --pip-r-ink: #ffffff; /* Symbol on the red mana pip. */
+  --pip-g: #2fa45a; /* Fill of the green mana pip (PipColors 'G'). */
+  --pip-g-ink: #ffffff; /* Symbol on the green mana pip. */
+  --pip-other: #c9c6c0; /* Fill of a generic, X, colorless or hybrid pip (PipColors, any other symbol). */
+  --pip-other-ink: #222222; /* Symbol on a generic, X, colorless or hybrid pip. */
+  --pip-edge: #111111; /* 1px outline of every mana pip. */
   --career-ink: #1d1b19; /* Career text on the web page and on paper (CareerStyle.Ink). */
   --career-ink-dim: #5c564d; /* Career secondary text, placeholders, field edges (InkDim). */
   --career-link: #1f4fbf; /* Website links and the unread mail dot (Link). */

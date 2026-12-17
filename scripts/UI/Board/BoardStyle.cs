@@ -305,9 +305,7 @@ public static class BoardStyle
         var box = Box(bg, (int)(diameter / 2), new Color("111"), 1);
         box.SetContentMarginAll(0);
         pip.AddThemeStyleboxOverride("panel", box);
-        var label = MakeLabel(symbol, fontSize, fg);
-        label.HorizontalAlignment = HorizontalAlignment.Center;
-        label.VerticalAlignment = VerticalAlignment.Center;
+        var label = new InkCenteredText { Text = symbol, FontSize = fontSize, Color = fg, MouseFilter = Control.MouseFilterEnum.Ignore };
         label.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         pip.AddChild(label);
         return pip;

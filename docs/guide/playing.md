@@ -27,7 +27,10 @@ In a room (see [Online](online.md)), **Start game** is always offered. While the
   of one card with the same targets, several times in a row, is one row with a "×N" tag. A tall stack scrolls, kept at
   its top, the next to resolve.
 - **Hover a card** to see a large preview. For a double-faced card, press F to see its other face. Press T to show the
-  card's rules text beside the preview, for art that is hard to read; the text stays on for the next previews.
+  card's rules text beside the preview, for art that is hard to read; the text stays on for the next previews. With a
+  controller, a hint next to the preview shows these buttons.
+- **A card without a picture** (offline, or while its picture loads) is drawn as a text frame laid out like a printed
+  card: its name and mana cost, the type line, the rules text, and power and toughness or loyalty.
 - **The status panel** next to the preview says what is different about a card from its printed text: changed types or
   colors, counters, damage and changed power or toughness.
 
@@ -152,7 +155,9 @@ At the end of a game, the screen offers **New game**, **Back to event** (in an e
 | Right stick | Scroll the focused list or page, else the one under the pointer |
 | Left stick | Move the gold pointer. While it shows, the confirm button left-clicks and the back button right-clicks |
 | F | Flip a double-faced card's preview to its other face |
+| R (controller) | Flip a double-faced card's preview to its other face, as F does |
 | T | Show or hide the rules text beside the preview |
+| − (controller) | Show or hide the rules text beside the preview, as T does |
 | Space | Press the main button of the action panel |
 | Ctrl+Z | Undo |
 | Esc | Open the menu; close a pile view; cancel the 'how many?' question in the action panel |
