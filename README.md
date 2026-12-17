@@ -51,3 +51,5 @@ Pixelify Sans (The Pixelify Sans Project Authors).
 Arcanum is unofficial, non-commercial fan software. It is not affiliated with, endorsed or sponsored by any game
 publisher. Card names, rules text and card images belong to their respective owners; this project does not
 distribute card images and is not sold. Card data and images are fetched from public sources at runtime.
+
+Privacy: see [docs/privacy.md](docs/privacy.md).
