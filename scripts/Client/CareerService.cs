@@ -337,7 +337,7 @@ public sealed partial class CareerService
 
     /// <summary>
     /// Brings the career here and the cloud's together: the one ahead replaces the other (the replaced files are kept
-    /// as a backup next to the career), and when both went on the player chooses. Without a Discord sign-in (or with
+    /// as a backup next to the career), and when both went on the player chooses. Without a sign-in (or with
     /// ARCANUM_CAREER_OFFLINE=1) the career stays on this device only.
     /// </summary>
     /// <remarks>While one runs, another call has it go once more and waits for it.</remarks>

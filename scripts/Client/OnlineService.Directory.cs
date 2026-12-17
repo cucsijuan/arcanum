@@ -52,7 +52,7 @@ public partial class OnlineService
 
     /// <summary>
     /// Who the player is for the relay: the same identity token the career service takes (from the internet lobby
-    /// service when signed in, else from its web interface for the Discord sign-in). ARCANUM_RELAY_PLAYER=name names the
+    /// service when signed in, else from its web interface for the player's sign-in). ARCANUM_RELAY_PLAYER=name names the
     /// player instead, for a local service started with Lobbies:TrustPlayerHeader (testing).
     /// </summary>
     private async Task<IReadOnlyDictionary<string, string>?> RelayIdentityAsync(CancellationToken cancel)
@@ -109,7 +109,7 @@ public partial class OnlineService
     private string RelayStatus => Relay.IsAvailable ? "Internet lobbies are on."
         : _relayError is { } error ? $"Internet lobbies are off: {error}"
         : _signIn is { IsCompleted: false } ? "Connecting to internet lobbies…"
-        : "Sign in with Discord (Settings, Account) to play on the internet.";
+        : "Sign in (Settings, Account) to play on the internet.";
 
     /// <summary>Signs in to the internet service, then the relay (once each; again after a failure).</summary>
     public async void SignIn(string name)
@@ -159,7 +159,7 @@ public partial class OnlineService
     /// <summary>
     /// The player's ID token for the career service, signing in to the online services first when the player has an
     /// account (null: the player hasn't signed in, or the services can't be reached). Where the services' library isn't
-    /// part of the build (a console), the token comes from their web interface for the Discord sign-in.
+    /// part of the build (a console), the token comes from their web interface for the player's sign-in.
     /// </summary>
     public async Task<string?> IdTokenAsync()
     {

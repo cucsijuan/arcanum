@@ -72,13 +72,13 @@ public sealed class DiscordSignIn(HttpClient service, string clientId, int port 
             }
             if (query["code"] is not { Length: > 0 } code)
             {
-                await Answer(context, HttpStatusCode.OK, "Signing in was cancelled. You can close this page.");
+                await Answer(context, HttpStatusCode.OK, "Signing in was cancelled. You can go back to the game.");
                 throw new SignInRefusedException(query["error"] == "access_denied" ? "Discord sign-in was cancelled." : $"Discord refused: {query["error"]}.");
             }
             try
             {
                 var tokens = await Post("auth/discord", new { code, codeVerifier = verifier, redirectUri = RedirectUri }, cancel);
-                await Answer(context, HttpStatusCode.OK, "Signed in. You can close this page and go back to the game.");
+                await Answer(context, HttpStatusCode.OK, "You can go back to the game.");
                 return tokens;
             }
             catch (Exception)

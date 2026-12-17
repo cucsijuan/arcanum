@@ -50,7 +50,7 @@ public static class MeshRelay
     }
 
     /// <summary>
-    /// Gets a relay key from the career service when this device has none (it needs the internet and a Discord sign-in).
+    /// Gets a relay key from the career service when this device has none (it needs the internet and a sign-in).
     /// Null when it has one now; otherwise why not.
     /// </summary>
     public static async Task<string?> EnsureKeyAsync()

@@ -66,7 +66,7 @@ public sealed partial class CareerService
         if (await UncheckedAsync() == 0) return false;
         if (await App.Instance.Online.IdTokenAsync() is not { } token)
         {
-            SetCheck("Not checked by the career service: sign in with Discord (online events need a checked career).", differs: false);
+            SetCheck("Not checked by the career service: sign in (Settings, Account; online events need a checked career).", differs: false);
             return false;
         }
         using var http = await Task.Run(() => Service(token));

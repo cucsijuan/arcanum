@@ -4,7 +4,7 @@ You can play with other people in two ways:
 
 - On your local network, with no account needed. Other players find your lobby in the list, or join with its invite
   code or address.
-- Over the internet. This needs a Discord sign-in. Your online name and identity then follow your Discord account to any
+- Over the internet. This needs a Discord or Google sign-in. Your online name and identity then follow your account to any
   computer you sign in on.
 
 Every player needs the same game version and the same content module.
@@ -16,10 +16,16 @@ The first time you go online over the internet, the game asks:
 - **Sign in with Discord** opens your browser to Discord. Allow the game there and it returns to Arcanum. On a system
   without a browser, the game shows a code instead: open the page it names on a phone or computer, type the code and
   sign in with Discord there. The game continues by itself.
+- **Sign in with Google** works the same way. On a computer, the browser opens a Google sign-in page with the code
+  already filled in. On a console, the game shows a code and a QR code instead, for a phone or computer.
 - **Local network only** skips the sign-in. You can still host and join on your own network.
 
-You can sign in or out later in **Settings**, under **Gameplay**, in the **Online** section, in the **Discord account**
-row. The game only learns your Discord user id and name.
+You can sign in or out later in **Settings**, under **Gameplay**, in the **Online** section, in the **Google account**
+and **Discord account** rows. The game only learns your account id and name, never your Google email.
+
+You can sign in with both. Use **Link** to attach the other account to your player, so either one reaches the same
+player. **Unlink** removes an account again. The last account on a player can't be unlinked. An account that already has
+its own player can't be merged into yours. You can play as that player instead, after a restart.
 
 If the Discord app is open on this computer, your Discord profile can also show what you are doing in Arcanum, such as
 the game's format or event, its turn and your life total, or the career screen you are on. This needs no sign-in. Turn it off with **Show activity on Discord**, in the same

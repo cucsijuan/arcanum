@@ -291,6 +291,6 @@ static async Task<IResult> LinkAnswer(SignInLinks links, SignInProvider provider
             statusCode: StatusCodes.Status404NotFound);
     bool refused = error is not null || string.IsNullOrEmpty(code);
     return Results.Content(SignInLinks.Page(refused
-        ? "Signing in was cancelled. Start again in the game if you want to sign in."
-        : "Signed in. Go back to the game: it continues by itself.", error: refused), "text/html; charset=utf-8");
+        ? "Signing in was cancelled. You can go back to the game."
+        : "You can go back to the game.", error: refused), "text/html; charset=utf-8");
 }

@@ -41,8 +41,10 @@ game stops to let you act. You can change them during a game on the phase bar to
 
 **Online**
 
-- **Discord account**: **Sign in** or **Sign out** with Discord. The game only learns your Discord user id and name. See
-  [Online](online.md).
+- **Google account** and **Discord account**: **Sign in** with that provider, or **Link** it to your player. **Unlink**
+  removes a linked account; the last one can't be removed. The game only learns your account id and name, never your
+  Google email. See [Online](online.md).
+- **This device**: **Sign out** signs out of every account on this device. Your player and its linked accounts stay.
 - **Show activity on Discord**: while the Discord app is open on this computer, your Discord profile shows what you are
   doing in Arcanum: the screen you are on, or your game, its turn and your life total. It works without
   signing in. See [Online](online.md).

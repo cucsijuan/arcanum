@@ -208,7 +208,7 @@ public sealed partial class CareerService
         if (!IsChecked) await SyncAsync();
         if (!IsChecked) return CheckStatus.Length > 0 ? CheckStatus : "The career service hasn't checked this career yet.";
         using var service = await ServiceAsync();
-        if (service is null) return "Sign in with Discord to play online.";
+        if (service is null) return "Sign in (Settings, Account) to play online.";
         using var reply = await service.Http.PostAsJsonAsync("events/checkin", new { content = _contentId, @event = spec.Id, day = entry.Day, name = Settings.PlayerName }, Web);
         if (!reply.IsSuccessStatusCode) return await ErrorOf(reply);
         var answer = JsonDocument.Parse(await reply.Content.ReadAsStringAsync()).RootElement;
@@ -297,7 +297,7 @@ public sealed partial class CareerService
         if (Online is not { } online) return "You aren't in an online event.";
         if (online.Result is not { } own) return "The event isn't over yet.";
         using var service = await ServiceAsync();
-        if (service is null) return "Sign in with Discord to report the result.";
+        if (service is null) return "Sign in (Settings, Account) to report the result.";
         string id = Uri.EscapeDataString(view.Table.Id);
         if (App.Instance.Online.HostedTableEvent is { Stage: EventStage.Finished } hosted && App.Instance.Online.HostedTable?.Id == view.Table.Id)
         {

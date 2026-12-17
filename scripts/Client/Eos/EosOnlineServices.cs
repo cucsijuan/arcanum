@@ -262,7 +262,7 @@ internal sealed class EosOnlineServices : IOnlineServices, IPacketLink, ICloudSt
     {
         var connect = _platform!.GetConnectInterface();
         if (_user is not { } user) { done.TrySetException(new InvalidOperationException("sign in before linking another account.")); return; }
-        var login = new LoginOptions { Credentials = new Epic.OnlineServices.Connect.Credentials { Type = CredentialType(provider), Token = token } };
+        var login = LoginFor(CredentialType(provider), token, Settings.PlayerName);
         connect.Login(ref login, null, (ref LoginCallbackInfo info) =>
         {
             if (info.ResultCode == Result.InvalidUser)
@@ -292,7 +292,7 @@ internal sealed class EosOnlineServices : IOnlineServices, IPacketLink, ICloudSt
         {
             var connect = _platform!.GetConnectInterface();
             if (_user is not { } user) { done.TrySetException(new InvalidOperationException("sign in before unlinking an account.")); return; }
-            var login = new LoginOptions { Credentials = new Epic.OnlineServices.Connect.Credentials { Type = CredentialType(provider), Token = token } };
+            var login = LoginFor(CredentialType(provider), token, Settings.PlayerName);
             connect.Login(ref login, null, (ref LoginCallbackInfo info) =>
             {
                 if (info.ResultCode != Result.Success) { Fail(done, "signing in to unlink the account", info.ResultCode); return; }
@@ -319,7 +319,7 @@ internal sealed class EosOnlineServices : IOnlineServices, IPacketLink, ICloudSt
     public Task<bool> HasPlayerAsync(SignInProvider provider, string token) => OnEos<bool>(done =>
     {
         var connect = _platform!.GetConnectInterface();
-        var login = new LoginOptions { Credentials = new Epic.OnlineServices.Connect.Credentials { Type = CredentialType(provider), Token = token } };
+        var login = LoginFor(CredentialType(provider), token, Settings.PlayerName);
         connect.Login(ref login, null, (ref LoginCallbackInfo info) =>
         {
             if (info.ResultCode == Result.InvalidUser) done.TrySetResult(false);
@@ -334,18 +334,28 @@ internal sealed class EosOnlineServices : IOnlineServices, IPacketLink, ICloudSt
         });
     });
 
+    /// <summary>
+    /// The sign-in's options. The services want the player's display name with Google ID tokens and device accounts (the
+    /// token carries none), and refuse it with every other provider (Discord: InvalidParameters).
+    /// </summary>
+    private static LoginOptions LoginFor(ExternalCredentialType type, string? token, string displayName)
+    {
+        string name = displayName.Length > 32 ? displayName[..32] : displayName.Length == 0 ? "Player" : displayName;
+        return new LoginOptions
+        {
+            Credentials = new Epic.OnlineServices.Connect.Credentials { Type = type, Token = token },
+            UserLoginInfo = type is ExternalCredentialType.DeviceidAccessToken or ExternalCredentialType.GoogleIdToken
+                ? new UserLoginInfo { DisplayName = name } : null,
+        };
+    }
+
     // ------------------------------------------------------------------ signing in
 
     private void Login(string displayName, ExternalCredentialType type, string? token, TaskCompletionSource<OnlineIdentity> done)
     {
         var connect = _platform!.GetConnectInterface();
         string name = displayName.Length > 32 ? displayName[..32] : displayName.Length == 0 ? "Player" : displayName;
-        var login = new LoginOptions
-        {
-            Credentials = new Epic.OnlineServices.Connect.Credentials { Type = type, Token = token },
-            // Only device accounts take a display name; other providers must leave it out.
-            UserLoginInfo = type == ExternalCredentialType.DeviceidAccessToken ? new UserLoginInfo { DisplayName = name } : null,
-        };
+        var login = LoginFor(type, token, name);
         connect.Login(ref login, null, (ref LoginCallbackInfo info) =>
         {
             if (info.ResultCode == Result.Success) SignedIn(info.LocalUserId, name, done);

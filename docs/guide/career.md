@@ -148,7 +148,7 @@ prize to your career.
 
 ## Your save
 
-Your career is saved on this computer. With a Discord sign-in, it is also kept in the cloud. Then it follows you to any
+Your career is saved on this computer. With a Discord or Google sign-in, it is also kept in the cloud. Then it follows you to any
 computer you sign in on. See [Settings](settings.md). If the cloud and this computer have gone apart, the game asks which
 one to keep. The other is saved as a backup file.
 

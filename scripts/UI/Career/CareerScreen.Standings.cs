@@ -23,7 +23,7 @@ public partial class CareerScreen
             var rows = await Career.LeaderboardAsync(board);
             if (!IsInstanceValid(column)) return;
             loading.QueueFree();
-            if (rows is null) { column.AddChild(CareerStyle.Text("The standings need a Discord sign-in and the career service.", 18, CareerStyle.InkDim, wrap: true)); continue; }
+            if (rows is null) { column.AddChild(CareerStyle.Text("The standings need a sign-in (Settings, Account) and the career service.", 18, CareerStyle.InkDim, wrap: true)); continue; }
             if (rows.Count == 0) column.AddChild(CareerStyle.Text("Nobody yet: play an online event!", 18, CareerStyle.InkDim));
             foreach (var row in rows)
                 column.AddChild(CareerStyle.Text($"{row.Rank}. {row.Name}  {row.Score}", 20, row.Mine ? CareerStyle.Good : CareerStyle.Ink));
