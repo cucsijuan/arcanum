@@ -120,29 +120,18 @@ public partial class Extras : Control
         catch (Exception e)
         {
             GD.PushWarning($"Module install failed: {e}");
-            var error = new AcceptDialog { Title = "Install failed", DialogText = $"The module couldn't be installed:\n{e.Message}" };
-            error.Confirmed += error.QueueFree;
-            AddChild(error);
-            error.PopupCentered();
+            MenuKit.Modal(this, "Install failed", $"The module couldn't be installed:\n{e.Message}", null, ("OK", () => { }));
             return;
         }
         // Card data is read when the app starts: restart to use the new module.
-        var done = new ConfirmationDialog
-        {
-            Title = "Module installed",
-            DialogText = $"{manifest.Name} {manifest.Version} is installed. Restart Arcanum to use it?" +
-                         (Arcanum.Data.Modules.ModuleInstaller.BringsCardData(zipPath) ? ""
-                             : "\n(The first start downloads its card data, which takes a few minutes.)"),
-            OkButtonText = "Restart now",
-            CancelButtonText = "Later",
-        };
-        done.Confirmed += () =>
-        {
-            OS.SetRestartOnExit(true);
-            GetTree().Quit();
-        };
-        done.Canceled += done.QueueFree;
-        AddChild(done);
-        done.PopupCentered();
+        MenuKit.Modal(this, "Module installed",
+            $"{manifest.Name} {manifest.Version} is installed. Restart Arcanum to use it?" +
+            (Arcanum.Data.Modules.ModuleInstaller.BringsCardData(zipPath) ? ""
+                : "\n\nThe first start downloads its card data, which takes a few minutes."),
+            null, ("Later", () => { }), ("Restart now", () =>
+            {
+                OS.SetRestartOnExit(true);
+                GetTree().Quit();
+            }));
     }
 }

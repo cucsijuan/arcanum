@@ -165,8 +165,11 @@ public partial class ContentLoader : Node
         return true;
     }
 
+    /// <summary>Whether a module is installed (or given by ARCANUM_MODULE_PATH, or next to the project in editor runs).</summary>
+    public static bool HasModule => FindModuleDirectory() is not null;
+
     /// <summary>
-    /// The module to use: ARCANUM_MODULE_PATH, then (editor runs) a module checkout next to the project, then an
+    /// The module to use: ARCANUM_MODULE_PATH ("none": no module, to see the game without one), then (editor runs) a module checkout next to the project, then an
     /// installed module (the one installed last when there are several). The game knows no module by name.
     /// </summary>
     private static string? FindModuleDirectory()
@@ -178,6 +181,7 @@ public partial class ContentLoader : Node
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Array.Empty<string>(); }
         }
         var env = OS.GetEnvironment("ARCANUM_MODULE_PATH");
+        if (env == "none") return null;
         if (!string.IsNullOrEmpty(env) && IsModule(env)) return env;
         if (OS.HasFeature("editor")
             && Folders(Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), ".."))).Where(IsModule).Order(StringComparer.Ordinal).FirstOrDefault() is { } checkout)

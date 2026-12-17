@@ -197,10 +197,13 @@ public partial class MainMenu : Control
     /// then an unfinished online game this device was playing (it dropped, or the game closed) is offered to be got back
     /// into; declined, it isn't offered again.
     /// </summary>
-    private void Welcome()
+    private async void Welcome()
     {
         if (_welcomed || !IsInsideTree()) return;
         _welcomed = true;
+        // Not under the questions about content modules asked at start.
+        await App.Instance.ModuleQuestionsAnswered;
+        if (!IsInsideTree()) return;
         var settings = Settings.Current;
         if (!settings.NameChosen && settings.PlayerNames[0] is { Length: > 0 } saved && saved != "Player 1")
         {

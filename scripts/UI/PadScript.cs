@@ -8,7 +8,8 @@ namespace Arcanum.UI;
 /// ARCANUM_PAD_KEYS="w12 r r d a b" (testing): presses the controller's buttons in that order (l, r, u, d the arrows,
 /// a confirm, b back, x the left face button, y the top one, L / R the shoulders, + / - the plus and minus buttons; w&lt;seconds&gt; waits; c&lt;x&gt;,&lt;y&gt; clicks the mouse there, h&lt;x&gt;,&lt;y&gt; moves it
 /// there, k&lt;Key&gt; presses that keyboard key, e.g. kT), with what has
-/// the focus printed after each, then quits. The waiting starts once the cards are loaded. With ARCANUM_SHOTS a picture is left after each press
+/// the focus printed after each, then quits. The waiting starts once the cards are loaded (or there are none, or a
+/// question about content modules is up at start). With ARCANUM_SHOTS a picture is left after each press
 /// (pad_01_r.png…).
 /// </summary>
 public partial class PadScript : Node
@@ -27,7 +28,8 @@ public partial class PadScript : Node
 
     public override async void _Ready()
     {
-        while (Arcanum.Client.App.Instance.Cards is null) await Wait(0.2);
+        var app = Arcanum.Client.App.Instance;
+        while (app.Cards is null && !app.ContentReady.IsCompleted && !app.AskingAtStart) await Wait(0.2);
         var folder = OS.GetEnvironment("ARCANUM_SHOTS").Split(',')[0];
         int taken = 0;
         foreach (var step in _steps)

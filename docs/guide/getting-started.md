@@ -22,6 +22,8 @@ opens the release page for you.
 
 The content module holds the card data, the card rules, the formats, the sample decks and the career's store.
 Without one, the game runs with a small set of generic demo cards, and Draft, Sealed and Career are not available.
+At start, with no module installed and no zip next to the game, a **No content module** dialog says so. **Play the demo**
+goes on with the demo cards; **Install from a zip…** installs the zip you choose at once, so no restart is needed.
 
 To install a module:
 
@@ -49,6 +51,7 @@ name, version and license.
 
 The first time you start the game, a **Welcome to Arcanum** dialog asks for your name. Other players see this name
 online, and the first seat on this device uses it. You can change it later in [Settings](settings.md).
+The dialog waits until the questions about a module (see above) are answered.
 
 ## The main menu
 

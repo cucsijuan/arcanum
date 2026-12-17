@@ -95,6 +95,17 @@ public partial class App : Node
     /// <summary>Completes with true when card data is loaded, false when no content module is available.</summary>
     public Task<bool> ContentReady => _contentReady.Task;
 
+    /// <summary>
+    /// Completes when the questions about content modules asked at start (a zip next to the game, no module) are
+    /// answered: the menu's own questions wait for it, not to sit under them.
+    /// </summary>
+    public Task ModuleQuestionsAnswered => _moduleQuestions.Task;
+
+    private readonly TaskCompletionSource _moduleQuestions = new();
+
+    /// <summary>Whether a question about content modules is on screen at start (test scripts may answer it).</summary>
+    public bool AskingAtStart { get; private set; }
+
     public ContentModule? Module => Content.Module;
     public CardDatabase? Cards => Content.Cards;
 
@@ -174,6 +185,8 @@ public partial class App : Node
         try
         {
             await OfferModuleZipsAsync();
+            await AskForModuleAsync();
+            _moduleQuestions.TrySetResult();
             bool loaded = await Content.LoadAsync();
             if (Module is not null)
             {
@@ -197,6 +210,7 @@ public partial class App : Node
             ContentStatus = "Card data could not be loaded";
             ContentProgress?.Invoke(ContentStatus);
             _contentReady.TrySetResult(false);
+            _moduleQuestions.TrySetResult();
         }
     }
 
@@ -209,13 +223,7 @@ public partial class App : Node
         Arcanum.Data.Modules.ModuleInstaller.CleanUp(ProjectSettings.GlobalizePath("user://modules"));
         var offered = ModuleZips.Offered();
         if (offered.Count == 0) return;
-        // The questions sit on a layer of their own over every screen: going to another screen meanwhile doesn't take
-        // them away (the cards wait for their answers).
-        var layer = new CanvasLayer { Layer = 100 };
-        var screen = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
-        screen.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        layer.AddChild(screen);
-        AddChild(layer);
+        var (layer, screen) = QuestionLayer();
         foreach (var found in offered)
         {
             var name = $"{found.Manifest.Name} {found.Manifest.Version}";
@@ -233,35 +241,121 @@ public partial class App : Node
                 ModuleZips.Decline(found);
                 continue;
             }
-            ContentStatus = $"Installing {name}…";
-            ContentProgress?.Invoke(ContentStatus);
-            try
-            {
-                var started = DateTime.UtcNow;
-                int shown = -1;
-                IProgress<string> report = new Progress<string>(message =>
-                {
-                    ContentStatus = message;
-                    ContentProgress?.Invoke(message);
-                });
-                await Task.Run(() => Arcanum.Data.Modules.ModuleInstaller.InstallFromZip(found.Path, ProjectSettings.GlobalizePath("user://modules"),
-                    (done, total) =>
-                    {
-                        int percent = total == 0 ? 100 : done * 100 / total;
-                        if (Interlocked.Exchange(ref shown, percent) != percent) report.Report($"Installing {name}… {percent}%");
-                    }));
-                GD.Print($"Installed {name} in {(DateTime.UtcNow - started).TotalSeconds:F0} s.");
-            }
-            catch (Exception e)
-            {
-                GD.PushWarning($"Module install failed: {e}");
-                var closed = new TaskCompletionSource();
-                Arcanum.UI.Menu.MenuKit.Modal(screen, "Install failed", $"{name} couldn't be installed:\n{e.Message}", null,
-                    ("OK", () => closed.TrySetResult()));
-                await closed.Task;
-            }
+            await InstallZipAsync(screen, found.Path, name);
         }
         layer.QueueFree();
+    }
+
+    /// <summary>
+    /// A layer of its own over every screen for questions asked while the cards load: going to another screen meanwhile
+    /// doesn't take them away (the cards wait for their answers).
+    /// </summary>
+    private (CanvasLayer Layer, Control Screen) QuestionLayer()
+    {
+        var layer = new CanvasLayer { Layer = 100 };
+        var screen = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        screen.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        layer.AddChild(screen);
+        AddChild(layer);
+        AskingAtStart = true;
+        layer.TreeExiting += () => AskingAtStart = false;
+        return (layer, screen);
+    }
+
+    /// <summary>Installs a module zip, its progress shown as the content status; false (after saying why) when it fails.</summary>
+    private async Task<bool> InstallZipAsync(Control screen, string path, string name)
+    {
+        ContentStatus = $"Installing {name}…";
+        ContentProgress?.Invoke(ContentStatus);
+        try
+        {
+            var started = DateTime.UtcNow;
+            int shown = -1;
+            IProgress<string> report = new Progress<string>(message =>
+            {
+                ContentStatus = message;
+                ContentProgress?.Invoke(message);
+            });
+            await Task.Run(() => Arcanum.Data.Modules.ModuleInstaller.InstallFromZip(path, ProjectSettings.GlobalizePath("user://modules"),
+                (done, total) =>
+                {
+                    int percent = total == 0 ? 100 : done * 100 / total;
+                    if (Interlocked.Exchange(ref shown, percent) != percent) report.Report($"Installing {name}… {percent}%");
+                }));
+            GD.Print($"Installed {name} in {(DateTime.UtcNow - started).TotalSeconds:F0} s.");
+            return true;
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"Module install failed: {e}");
+            var closed = new TaskCompletionSource();
+            Arcanum.UI.Menu.MenuKit.Modal(screen, "Install failed", $"{name} couldn't be installed:\n{e.Message}", null,
+                ("OK", () => closed.TrySetResult()));
+            await closed.Task;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// With no module installed (and none taken from next to the game), says where the cards come from and offers to
+    /// install a module from its zip before the cards load; the player may go on with the generic demo cards instead.
+    /// The console build brings its own module, and has no file chooser.
+    /// </summary>
+    private async Task AskForModuleAsync()
+    {
+        if (ContentLoader.HasModule || OS.GetName() == "Switch") return;
+        var (layer, screen) = QuestionLayer();
+        while (!ContentLoader.HasModule)
+        {
+            ContentStatus = "No content module installed";
+            ContentProgress?.Invoke(ContentStatus);
+            // The zip chosen; "" when the chooser was closed (asked again), null for the demo.
+            var answer = new TaskCompletionSource<string?>();
+            Arcanum.UI.Menu.MenuKit.Modal(screen, "No content module",
+                "Arcanum is a rules engine. All the content comes from a module, made and shared apart from the game." +
+                "\n\nInstall a module from its zip file, or put the zip next to the game and start it again. Without one you can " +
+                "try the game with a few generic demo cards.",
+                null, ("Play the demo", () => answer.TrySetResult(null)), ("Install from a zip…", () => ChooseModuleZip(screen, answer)));
+            var path = await answer.Task;
+            if (path is null) break;
+            if (path.Length == 0) continue;
+            if (Arcanum.Data.Modules.ModuleInstaller.PeekManifest(path) is not { } manifest)
+            {
+                var closed = new TaskCompletionSource();
+                Arcanum.UI.Menu.MenuKit.Modal(screen, "Not a content module",
+                    $"{System.IO.Path.GetFileName(path)} has no content module in it.", null, ("OK", () => closed.TrySetResult()));
+                await closed.Task;
+                continue;
+            }
+            await InstallZipAsync(screen, path, $"{manifest.Name} {manifest.Version}");
+        }
+        layer.QueueFree();
+    }
+
+    /// <summary>The system's file chooser for a module zip: the path chosen, or "" when it is closed.</summary>
+    private static void ChooseModuleZip(Control screen, TaskCompletionSource<string?> answer)
+    {
+        var dialog = new FileDialog
+        {
+            FileMode = FileDialog.FileModeEnum.OpenFile,
+            Access = FileDialog.AccessEnum.Filesystem,
+            Filters = new[] { "*.zip ; Content module" },
+            Title = "Install a content module",
+            UseNativeDialog = true,
+            CurrentDir = OS.GetSystemDir(OS.SystemDir.Downloads),
+        };
+        dialog.FileSelected += path =>
+        {
+            dialog.QueueFree();
+            answer.TrySetResult(path);
+        };
+        dialog.Canceled += () =>
+        {
+            dialog.QueueFree();
+            answer.TrySetResult("");
+        };
+        screen.AddChild(dialog);
+        dialog.PopupCentered(new Vector2I(900, 600));
     }
 
     /// <summary>
