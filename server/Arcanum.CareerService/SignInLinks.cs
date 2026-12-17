@@ -17,13 +17,17 @@ public sealed record LinkStart(
 
 public sealed record LinkPoll(string DeviceToken);
 
+/// <summary>The sign-in providers a link can use.</summary>
+public enum SignInProvider { Discord, Google }
+
 /// <summary>
-/// Signing in on a device that can't show Discord's pages (a console, a television): the device asks for a link and shows
-/// its short code; the player opens the link page on a phone or computer, types the code and signs in with Discord there;
-/// Discord sends the answer to this service, which exchanges it with the client secret and keeps the tokens until the
+/// Signing in through this service's pages. A device that can't show the provider's pages (a console, a television) asks
+/// for a link and shows its short code; the player opens the link page on a phone or computer, types the code and signs
+/// in there. A device with a browser (Google sign-in on a computer) opens the same page with the code filled in. The
+/// provider sends its answer to this service, which exchanges it with the client secret and keeps the tokens until the
 /// device, asking with its own secret, takes them (once). Links last ten minutes and live only in memory.
 /// </summary>
-public sealed class DiscordLinks(DiscordAuth discord, IOptions<DiscordOptions> options, TimeProvider clock)
+public sealed class SignInLinks(DiscordAuth discord, GoogleAuth google, IOptions<DiscordOptions> options, TimeProvider clock)
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
     public const int PollSeconds = 3;
@@ -33,20 +37,25 @@ public sealed class DiscordLinks(DiscordAuth discord, IOptions<DiscordOptions> o
 
     private sealed class Link
     {
-        public required string Code, DeviceToken, State;
+        public required string Code, DeviceToken, State, Verifier;
+        public required SignInProvider Provider;
         public required DateTimeOffset Expires;
-        public DiscordTokens? Tokens;
+        public SignInTokens? Tokens;
         public bool Refused;
     }
 
     private readonly ConcurrentDictionary<string, Link> _byCode = new();
 
-    public LinkStart Start()
+    public LinkStart Start(SignInProvider provider = SignInProvider.Discord)
     {
         Prune();
         string code;
         do code = NewCode(); while (_byCode.ContainsKey(code));
-        var link = new Link { Code = code, DeviceToken = Secret(32), State = Secret(16), Expires = clock.GetUtcNow() + Lifetime };
+        var link = new Link
+        {
+            Code = code, Provider = provider, DeviceToken = Secret(32), State = Secret(16), Verifier = Secret(48),
+            Expires = clock.GetUtcNow() + Lifetime,
+        };
         _byCode[code] = link;
         return new LinkStart(Shown(code), link.DeviceToken, options.Value.LinkPage, (int)Lifetime.TotalSeconds, PollSeconds);
     }
@@ -60,41 +69,45 @@ public sealed class DiscordLinks(DiscordAuth discord, IOptions<DiscordOptions> o
         if (link.Refused)
         {
             _byCode.TryRemove(link.Code, out _);
-            return Results.Json(new { error = "discord_refused" }, statusCode: StatusCodes.Status401Unauthorized);
+            return Results.Json(new { error = link.Provider == SignInProvider.Google ? "google_refused" : "discord_refused" },
+                statusCode: StatusCodes.Status401Unauthorized);
         }
         if (link.Tokens is not { } tokens) return Results.Json(new { status = "pending" }, statusCode: StatusCodes.Status202Accepted);
         _byCode.TryRemove(link.Code, out _);
         return Results.Ok(tokens);
     }
 
-    /// <summary>Discord's authorization page for the link with this code, or null when there is none.</summary>
+    /// <summary>The provider's authorization page for the link with this code, or null when there is none.</summary>
     public string? AuthorizeUrl(string? typed)
     {
         Prune();
         if (Normalize(typed) is not { } code || !_byCode.TryGetValue(code, out var link) || link.Tokens is not null) return null;
+        if (link.Provider == SignInProvider.Google) return google.AuthorizeUrl(link.State, Challenge(link.Verifier));
         var app = options.Value;
         return "https://discord.com/oauth2/authorize?response_type=code"
             + $"&client_id={Uri.EscapeDataString(app.ClientId)}&scope=identify"
             + $"&redirect_uri={Uri.EscapeDataString(app.LinkRedirectUri)}&state={Uri.EscapeDataString(link.State)}";
     }
 
-    /// <summary>Discord's answer: exchanges the code and keeps the tokens for the device. False when no link waits for it.</summary>
-    public async Task<bool> Complete(string? state, string? code, string? error, CancellationToken cancel)
+    /// <summary>The provider's answer: exchanges the code and keeps the tokens for the device. False when no link of that provider waits for it.</summary>
+    public async Task<bool> Complete(SignInProvider provider, string? state, string? code, string? error, CancellationToken cancel)
     {
         Prune();
-        var link = _byCode.Values.FirstOrDefault(l => state is not null && FixedEquals(l.State, state));
+        var link = _byCode.Values.FirstOrDefault(l => l.Provider == provider && state is not null && FixedEquals(l.State, state));
         if (link is null || link.Tokens is not null) return false;
         if (string.IsNullOrEmpty(code) || error is not null)
         {
             link.Refused = true;
             return true;
         }
-        var tokens = await discord.Tokens(new Dictionary<string, string>
-        {
-            ["grant_type"] = "authorization_code",
-            ["code"] = code,
-            ["redirect_uri"] = options.Value.LinkRedirectUri,
-        }, cancel);
+        var tokens = provider == SignInProvider.Google
+            ? await google.Exchange(code, link.Verifier, cancel)
+            : await discord.Tokens(new Dictionary<string, string>
+            {
+                ["grant_type"] = "authorization_code",
+                ["code"] = code,
+                ["redirect_uri"] = options.Value.LinkRedirectUri,
+            }, cancel);
         if (tokens is null) link.Refused = true;
         else link.Tokens = tokens;
         return true;
@@ -122,6 +135,9 @@ public sealed class DiscordLinks(DiscordAuth discord, IOptions<DiscordOptions> o
     private static string Secret(int bytes) =>
         Convert.ToBase64String(RandomNumberGenerator.GetBytes(bytes)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
+    private static string Challenge(string verifier) =>
+        Convert.ToBase64String(SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(verifier))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
     private static bool FixedEquals(string a, string b) =>
         CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(a), System.Text.Encoding.UTF8.GetBytes(b));
 
@@ -130,10 +146,10 @@ public sealed class DiscordLinks(DiscordAuth discord, IOptions<DiscordOptions> o
     {
         string body = message is null
             ? $"""
-               <p>Type the code the game shows, then sign in with Discord.</p>
+               <p>Type the code the game shows, then sign in.</p>
                <form action="link/go" method="get">
                  <input name="code" value="{WebUtility.HtmlEncode(code ?? "")}" placeholder="ABCD-2345" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus>
-                 <button>Continue with Discord</button>
+                 <button>Continue</button>
                </form>
                """
             : $"<p class=\"{(error ? "error" : "done")}\">{WebUtility.HtmlEncode(message)}</p>";

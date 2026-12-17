@@ -13,7 +13,9 @@ builder.WebHost.UseUrls(builder.Configuration["Urls"] ?? "http://127.0.0.1:5080"
 builder.Services.Configure<DiscordOptions>(builder.Configuration.GetSection("Discord"));
 builder.Services.AddHttpClient<DiscordAuth>(c => c.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<DiscordLinks>();
+builder.Services.Configure<GoogleOptions>(builder.Configuration.GetSection("Google"));
+builder.Services.AddHttpClient<GoogleAuth>(c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddSingleton<SignInLinks>();
 builder.Services.Configure<EosOptions>(builder.Configuration.GetSection("Eos"));
 builder.Services.AddHttpClient<EosIdentity>(c => c.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddSingleton<CareerStore>();
@@ -74,24 +76,35 @@ app.MapPost("/auth/discord/refresh", async (DiscordRefreshRequest request, Disco
         await discord.Refresh(request, cancel))
     .RequireRateLimiting("auth");
 
-// Signing in on a device without a browser (DiscordLinks): the device starts a link and shows its code, the player types
-// it on the link page from a phone or computer and signs in with Discord there, and the device collects the tokens.
-app.MapPost("/auth/link", (DiscordLinks links) => Results.Ok(links.Start())).RequireRateLimiting("auth");
-app.MapPost("/auth/link/poll", (LinkPoll request, DiscordLinks links) => links.Poll(request)).RequireRateLimiting("link-poll");
-app.MapGet("/link", (string? code) => Results.Content(DiscordLinks.Page(code: code), "text/html; charset=utf-8"));
-app.MapGet("/link/go", (string? code, DiscordLinks links) => links.AuthorizeUrl(code) is { } url
+// A new Google ID token from the refresh token (Google signs in through the link pages below, on every device).
+app.MapPost("/auth/google/refresh", async (GoogleRefreshRequest request, GoogleAuth google, CancellationToken cancel) =>
+        await google.Refresh(request, cancel))
+    .RequireRateLimiting("auth");
+
+// Signing in through the link pages (SignInLinks): the device starts a link (?provider=google, Discord without it) and
+// shows its code, or opens the page with the code filled in where it has a browser; the player signs in there, and the
+// device collects the tokens.
+app.MapPost("/auth/link", (string? provider, SignInLinks links, GoogleAuth google) =>
+        provider switch
+        {
+            null or "" or "discord" => Results.Ok(links.Start(SignInProvider.Discord)),
+            "google" when google.Configured => Results.Ok(links.Start(SignInProvider.Google)),
+            "google" => Results.StatusCode(StatusCodes.Status503ServiceUnavailable),
+            _ => Results.BadRequest(new { error = "unknown_provider" }),
+        })
+    .RequireRateLimiting("auth");
+app.MapPost("/auth/link/poll", (LinkPoll request, SignInLinks links) => links.Poll(request)).RequireRateLimiting("link-poll");
+app.MapGet("/link", (string? code) => Results.Content(SignInLinks.Page(code: code), "text/html; charset=utf-8"));
+app.MapGet("/link/go", (string? code, SignInLinks links) => links.AuthorizeUrl(code) is { } url
         ? Results.Redirect(url)
-        : Results.Content(DiscordLinks.Page("That code isn't waiting for a sign-in. Check it, or start again in the game.", error: true),
+        : Results.Content(SignInLinks.Page("That code isn't waiting for a sign-in. Check it, or start again in the game.", error: true),
             "text/html; charset=utf-8", statusCode: StatusCodes.Status404NotFound))
     .RequireRateLimiting("auth");
-app.MapGet("/link/callback", async (string? code, string? state, string? error, DiscordLinks links, CancellationToken cancel) =>
-        !await links.Complete(state, code, error, cancel)
-            ? Results.Content(DiscordLinks.Page("This sign-in has expired. Start again in the game.", error: true), "text/html; charset=utf-8",
-                statusCode: StatusCodes.Status404NotFound)
-            : Results.Content(DiscordLinks.Page(error is null && !string.IsNullOrEmpty(code)
-                ? "Signed in. Go back to the game: it continues by itself."
-                : "Signing in was cancelled. Start again in the game if you want to sign in.", error: error is not null || string.IsNullOrEmpty(code)),
-                "text/html; charset=utf-8"))
+app.MapGet("/link/callback", (string? code, string? state, string? error, SignInLinks links, CancellationToken cancel) =>
+        LinkAnswer(links, SignInProvider.Discord, state, code, error, cancel))
+    .RequireRateLimiting("auth");
+app.MapGet("/link/google/callback", (string? code, string? state, string? error, SignInLinks links, CancellationToken cancel) =>
+        LinkAnswer(links, SignInProvider.Google, state, code, error, cancel))
     .RequireRateLimiting("auth");
 
 // The career world takes a while to build on a small machine: built at start and kept current in the background.
@@ -269,3 +282,15 @@ app.MapLobbyRelay(http => trustPlayerHeader && http.Request.Headers["X-Player"].
     : http.RequestServices.GetRequiredService<EosIdentity>().PlayerAsync(http.Request, http.RequestAborted), "lobbies");
 
 app.Run();
+
+// The provider's answer to a link sign-in, and the page the player sees after it.
+static async Task<IResult> LinkAnswer(SignInLinks links, SignInProvider provider, string? state, string? code, string? error, CancellationToken cancel)
+{
+    if (!await links.Complete(provider, state, code, error, cancel))
+        return Results.Content(SignInLinks.Page("This sign-in has expired. Start again in the game.", error: true), "text/html; charset=utf-8",
+            statusCode: StatusCodes.Status404NotFound);
+    bool refused = error is not null || string.IsNullOrEmpty(code);
+    return Results.Content(SignInLinks.Page(refused
+        ? "Signing in was cancelled. Start again in the game if you want to sign in."
+        : "Signed in. Go back to the game: it continues by itself.", error: refused), "text/html; charset=utf-8");
+}

@@ -49,7 +49,7 @@ service, and players join through the service the lobby was found on; see Client
 
 | Our interface | EOS |
 |---|---|
-| `SignInAsync` | Connect interface, **Discord** login (`DiscordAccessToken`): the player signs in with Discord first (`Account`). A **Device ID** login (a device account) is used only behind the testing switch below. |
+| `SignInAsync` | Connect interface, **Discord** (`DiscordAccessToken`) or **Google** (`GoogleIdToken`) login: the player signs in with one of them first (`Account`; both are linked to one player, see [career-mode.md](career-mode.md)). A **Device ID** login (a device account) is used only behind the testing switch below. |
 | `ILobbyDirectory` | Lobby interface: the host owns a lobby in bucket `arcanum:<version>` with public attributes (our lobby id, host name, format, commander, seats, free seats, version, content, invite code, listed, event). The browser searches by bucket, content, listed and free seats; invite codes by the code attribute. |
 | `IRelayNetwork` | P2P interface, socket `ArcanumGame`, reliable ordered packets (NAT traversal, relays when needed). `PacketRelay` (in `Arcanum.Net`, tested without the SDK) carries our messages over them: several connections per peer, messages split into 1170-byte packets, open/accept/close. |
 
@@ -76,7 +76,7 @@ with local-network lobbies only.
 
 Testing on one computer: `ARCANUM_ONLINE_INTERNET_ONLY=1` leaves the local network and the relay out, `ARCANUM_ONLINE_RELAY_ONLY=1`
 uses only the career service's relay, `ARCANUM_EOS_NEW_DEVICE=1` makes a second instance sign in as a new device account
-instead of with Discord (`ARCANUM_EOS_DEVICE=1` signs in with this computer's device account without making a new one),
+instead of with Discord or Google (`ARCANUM_EOS_DEVICE=1` signs in with this computer's device account without making a new one),
 and `ARCANUM_EOS_LOG=1` shows the SDK's log. `ARCANUM_RELAY_PLAYER=<name>` names the player to the relay instead of
 sending a sign-in token; the service must run with `Lobbies:TrustPlayerHeader=true` (it logs a warning when that is on;
 never in production).
@@ -144,7 +144,7 @@ headers on the upgrade, answers pings and closes after 75 seconds of silence. It
 refused upgrade reports its HTTP status (401, 404 or 429).
 
 Client wiring (`scripts/Client/OnlineService.Directory.cs`): the relay is the internet service on a console, which has no
-internet lobby library. Its identity is the EOS ID token: on a console, from the web sign-in with Discord; on PC, from the
+internet lobby library. Its identity is the EOS ID token: on a console, from the web sign-in with Discord or Google; on PC, from the
 internet lobby service once it is signed in. Signing in signs in to the internet lobby service first, then to the relay.
 A console never accepts connections, so its local network service only finds and joins lobbies (no announce, no
 listener), and a console's hosted lobby is reached through the relay. The listing's `port` is set only when the router

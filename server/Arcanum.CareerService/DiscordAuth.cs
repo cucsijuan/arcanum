@@ -27,11 +27,15 @@ public sealed record DiscordCodeRequest(string Code, string CodeVerifier, string
 
 public sealed record DiscordRefreshRequest(string RefreshToken);
 
-/// <summary>What the game gets back: Discord's access token (for the EOS sign-in) and the refresh token to keep.</summary>
-public sealed record DiscordTokens(
+/// <summary>
+/// What the game gets back from a sign-in provider: the access token, the refresh token to keep, and the ID token where
+/// the provider has one (Google: it is what the online services take; Discord has none).
+/// </summary>
+public sealed record SignInTokens(
     [property: JsonPropertyName("accessToken")] string AccessToken,
     [property: JsonPropertyName("refreshToken")] string RefreshToken,
-    [property: JsonPropertyName("expiresIn")] int ExpiresIn);
+    [property: JsonPropertyName("expiresIn")] int ExpiresIn,
+    [property: JsonPropertyName("idToken"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? IdToken = null);
 
 /// <summary>Exchanges Discord authorization codes and refresh tokens with the application's client secret.</summary>
 public sealed partial class DiscordAuth(HttpClient http, IOptions<DiscordOptions> options, ILogger<DiscordAuth> log)
@@ -78,7 +82,7 @@ public sealed partial class DiscordAuth(HttpClient http, IOptions<DiscordOptions
     }
 
     /// <summary>Discord's tokens for this grant (with the application's id and secret added), or null when Discord refuses.</summary>
-    public async Task<DiscordTokens?> Tokens(Dictionary<string, string> form, CancellationToken cancel)
+    public async Task<SignInTokens?> Tokens(Dictionary<string, string> form, CancellationToken cancel)
     {
         var app = options.Value;
         if (app.ClientId.Length == 0 || app.ClientSecret.Length == 0)
@@ -97,7 +101,7 @@ public sealed partial class DiscordAuth(HttpClient http, IOptions<DiscordOptions
         }
         using var json = JsonDocument.Parse(body);
         var root = json.RootElement;
-        return new DiscordTokens(
+        return new SignInTokens(
             root.GetProperty("access_token").GetString() ?? "",
             root.TryGetProperty("refresh_token", out var refresh) ? refresh.GetString() ?? "" : "",
             root.TryGetProperty("expires_in", out var expires) ? expires.GetInt32() : 0);

@@ -65,7 +65,7 @@ public class DiscordSignInTests
             });
         }, new CancellationTokenSource(TimeSpan.FromSeconds(10)).Token);
 
-        Assert.Equal(new DiscordTokens("at", "rt", 604800), tokens);
+        Assert.Equal(new SignInTokens("at", "rt", 604800), tokens);
         var query = Query(opened!);
         Assert.Equal("123", query["client_id"]);
         Assert.Equal("identify", query["scope"]);
@@ -81,7 +81,7 @@ public class DiscordSignInTests
     {
         var signIn = new DiscordSignIn(new HttpClient(new FakeService()) { BaseAddress = new Uri("https://service.test/") }, "123", FreePort());
         using var browser = new HttpClient();
-        await Assert.ThrowsAsync<DiscordRefusedException>(() => signIn.SignInAsync(url =>
+        await Assert.ThrowsAsync<SignInRefusedException>(() => signIn.SignInAsync(url =>
         {
             var query = Query(url);
             _ = browser.GetAsync($"{query["redirect_uri"]}?error=access_denied&state={Uri.EscapeDataString(query["state"])}");
@@ -116,11 +116,11 @@ public class DiscordSignInTests
     {
         var fake = new FakeLinks(HttpStatusCode.Accepted, HttpStatusCode.Accepted, HttpStatusCode.OK);
         var signIn = new DiscordSignIn(new HttpClient(fake) { BaseAddress = new Uri("https://service.test/") }, "123");
-        DiscordLinkCode? shown = null;
+        SignInCode? shown = null;
         var tokens = await signIn.LinkAsync(code => shown = code, new CancellationTokenSource(TimeSpan.FromSeconds(30)).Token);
 
-        Assert.Equal(new DiscordTokens("at", "rt", 604800), tokens);
-        Assert.Equal(new DiscordLinkCode("ABCD-2345", "https://service.test/link", TimeSpan.FromMinutes(10)), shown);
+        Assert.Equal(new SignInTokens("at", "rt", 604800), tokens);
+        Assert.Equal(new SignInCode("ABCD-2345", "https://service.test/link", TimeSpan.FromMinutes(10)), shown);
         Assert.Equal(new[] { "/auth/link", "/auth/link/poll", "/auth/link/poll", "/auth/link/poll" }, fake.Requests.Select(r => r.Path));
         // The device asks with its own secret, never with the code shown on screen.
         Assert.All(fake.Requests.Skip(1), r => Assert.Equal("secret", JsonDocument.Parse(r.Body).RootElement.GetProperty("deviceToken").GetString()));
@@ -132,7 +132,7 @@ public class DiscordSignInTests
         foreach (var answer in new[] { HttpStatusCode.Unauthorized, HttpStatusCode.NotFound })
         {
             var signIn = new DiscordSignIn(new HttpClient(new FakeLinks(HttpStatusCode.Accepted, answer)) { BaseAddress = new Uri("https://service.test/") }, "123");
-            await Assert.ThrowsAsync<DiscordRefusedException>(() => signIn.LinkAsync(_ => { }, new CancellationTokenSource(TimeSpan.FromSeconds(30)).Token));
+            await Assert.ThrowsAsync<SignInRefusedException>(() => signIn.LinkAsync(_ => { }, new CancellationTokenSource(TimeSpan.FromSeconds(30)).Token));
         }
     }
 
@@ -148,7 +148,7 @@ public class DiscordSignInTests
     public async Task A_refused_refresh_asks_to_sign_in_again()
     {
         var signIn = new DiscordSignIn(new HttpClient(new FakeService(HttpStatusCode.Unauthorized)) { BaseAddress = new Uri("https://service.test/") }, "123");
-        await Assert.ThrowsAsync<DiscordRefusedException>(() => signIn.RefreshAsync("old", CancellationToken.None));
+        await Assert.ThrowsAsync<SignInRefusedException>(() => signIn.RefreshAsync("old", CancellationToken.None));
     }
 
     /// <summary>Stands in for Discord's API: answers users/@me with a user.</summary>

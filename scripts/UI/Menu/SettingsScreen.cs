@@ -76,6 +76,9 @@ public partial class SettingsScreen : Control
             PadFocus.Prefer(FirstButton(_pages[index]));
         };
         _tabs.Select(0);
+        // Screenshots of the account rows: ARCANUM_SETTINGS_AT=account scrolls the page to them.
+        if (OS.GetEnvironment("ARCANUM_SETTINGS_AT") == "account")
+            GetTree().CreateTimer(0.5).Timeout += () => (_pages[0] as ScrollContainer)?.EnsureControlVisible(_accountRows.GetParent<Control>().GetChild<Control>(_accountRows.GetIndex() + 1));
 
         _fileDialog.FileMode = FileDialog.FileModeEnum.OpenFile;
         _fileDialog.Access = FileDialog.AccessEnum.Filesystem;
@@ -259,9 +262,10 @@ public partial class SettingsScreen : Control
         ShowEvery();
 
         box.AddChild(SettingsKit.Section("Online"));
-        box.AddChild(Row("Discord account", DiscordAccount(),
-            "Sign in with Discord to play on the internet: your online identity (and later your career) follows your Discord account to any computer. " +
-            "The game only learns your Discord user id and name."));
+        _accountRows = new VBoxContainer();
+        _accountRows.AddThemeConstantOverride("separation", box.GetThemeConstant("separation"));
+        box.AddChild(_accountRows);
+        FillAccount();
         box.AddChild(Switch("Show activity on Discord", S.DiscordActivity, v => S.DiscordActivity = v,
             "While the Discord app is open on this computer, your Discord profile shows what you are doing: the screen you are on, " +
             "or the kind of game, its turn and how many players are at the table. Works without signing in."));
@@ -273,45 +277,143 @@ public partial class SettingsScreen : Control
         return box;
     }
 
-    private CancellationTokenSource? _discordSignIn;
+    private CancellationTokenSource? _signIn;
+    private SignInProvider? _waitingFor;
+    private VBoxContainer _accountRows = null!;
+    private IReadOnlyList<SignInProvider>? _linked;
+    private bool _readingLinked;
+    private readonly Dictionary<SignInProvider, string> _accountNotes = new();
     private LineEdit _playerName = null!;
+    private const float AccountButtonWidth = 104;
 
-    /// <summary>Signed in or not, and the button to sign in (it waits for the browser; pressed again, it stops waiting) or out.</summary>
-    private Control DiscordAccount()
+    /// <summary>
+    /// The account rows: one per sign-in provider (signed in or not, linked to the player or not, and its button: sign in,
+    /// link, unlink, or cancel while waiting for the browser or the code), then signing out of this device.
+    /// </summary>
+    private void FillAccount()
+    {
+        if (!IsInstanceValid(_accountRows)) return;
+        foreach (var child in _accountRows.GetChildren()) child.QueueFree();
+        var links = App.Instance.Online.Links;
+        if (!Account.SignedIn) _linked = null;
+        else if (links is not null && _linked is null && !_readingLinked) ReadLinked(links);
+        foreach (var provider in Account.Providers)
+            _accountRows.AddChild(Row($"{Account.NameOf(provider)} account", ProviderAccount(provider, links), provider switch
+            {
+                SignInProvider.Google =>
+                    "Sign in with Google to play on the internet, or link it to your player so either account reaches it. " +
+                    "The game only learns your Google account id and name, never your email.",
+                _ =>
+                    "Sign in with Discord to play on the internet: your player (and your online career) follows your account to any device. " +
+                    "The game only learns your Discord user id and name.",
+            }));
+        if (Account.SignedIn)
+        {
+            var signOut = BoardStyle.MakeButton("Sign out", 15, compact: true);
+            signOut.CustomMinimumSize = new Vector2(AccountButtonWidth, 0);
+            signOut.Disabled = _signIn is not null;
+            signOut.Pressed += () =>
+            {
+                Account.SignOut();
+                _accountNotes.Clear();
+                FillAccount();
+            };
+            var holder = new HBoxContainer { CustomMinimumSize = new Vector2(SettingsKit.ControlWidth, 0) };
+            holder.AddThemeConstantOverride("separation", 12);
+            var signedIn = BoardStyle.MakeLabel(Account.Current is { } current ? $"Signed in with {Account.NameOf(current)}" : "Signed in", 16);
+            signedIn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            signedIn.VerticalAlignment = VerticalAlignment.Center;
+            holder.AddChild(signedIn);
+            holder.AddChild(signOut);
+            _accountRows.AddChild(Row("This device", holder,
+                "Signs out of every account on this device. Your player and the accounts linked to it stay; sign in again any time."));
+        }
+    }
+
+    private async void ReadLinked(IAccountLinks links)
+    {
+        _readingLinked = true;
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); // never while the rows are being made
+        try { _linked = await links.LinkedAsync(Settings.PlayerName); }
+        catch (Exception e)
+        {
+            _linked = Account.Providers.Where(Account.Has).ToList();
+            _accountNotes[Account.Current ?? SignInProvider.Discord] = $"Couldn't read the linked accounts: {AccountFlow.Failure(e)}";
+        }
+        _readingLinked = false;
+        FillAccount();
+    }
+
+    private Control ProviderAccount(SignInProvider provider, IAccountLinks? links)
     {
         var row = new HBoxContainer { CustomMinimumSize = new Vector2(SettingsKit.ControlWidth, 0) };
         row.AddThemeConstantOverride("separation", 12);
         var state = BoardStyle.MakeLabel("", 16);
         state.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         state.VerticalAlignment = VerticalAlignment.Center;
+        state.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         var button = BoardStyle.MakeButton("", 15, compact: true);
-        void Show(string? note = null)
+        button.CustomMinimumSize = new Vector2(AccountButtonWidth, 0);
+        Func<CancellationTokenSource, Task<string>>? action = null;
+        string text;
+        if (_waitingFor == provider)
         {
-            bool waiting = _discordSignIn is not null;
-            state.Text = note ?? (waiting ? (Account.HasBrowser ? "Waiting for the browser…" : "Waiting for the code…") : Account.HasDiscord ? "Signed in" : "Not signed in");
-            button.Text = waiting ? "Cancel" : Account.HasDiscord ? "Sign out" : "Sign in";
+            text = Account.HasBrowser ? "Waiting for the browser…" : "Waiting for the code…";
+            button.Text = "Cancel";
         }
+        else if (!Account.SignedIn)
+        {
+            text = "Not signed in";
+            button.Text = "Sign in";
+            action = cancel => AccountFlow.SignInAsync(this, provider, cancel, () => { if (IsInstanceValid(_playerName)) _playerName.Text = Settings.PlayerName; });
+        }
+        else if (links is null)
+        {
+            // Where the online services' library doesn't run, the game signs in but can't link.
+            text = Account.Has(provider) ? "Signed in" : "Link it from a computer";
+            button.Visible = false;
+        }
+        else if (_linked is not { } linked)
+        {
+            text = "Checking…";
+            button.Visible = false;
+        }
+        else if (linked.Contains(provider))
+        {
+            bool only = linked.Count == 1;
+            text = only ? "Linked (your only sign-in)" : "Linked";
+            button.Text = "Unlink";
+            button.Disabled = only;
+            action = cancel => AccountFlow.UnlinkAsync(this, provider, linked, cancel);
+        }
+        else
+        {
+            text = "Not linked";
+            button.Text = "Link";
+            action = cancel => AccountFlow.LinkAsync(this, provider, cancel);
+        }
+        state.Text = _accountNotes.TryGetValue(provider, out var note) && _waitingFor != provider ? note : text;
+        if (_signIn is not null && _waitingFor != provider) button.Disabled = true;
         button.Pressed += async () =>
         {
-            if (_discordSignIn is { } waiting) { waiting.Cancel(); return; }
-            if (Account.HasDiscord) { Account.SignOut(); Show(); return; }
-            using var cancel = new CancellationTokenSource(TimeSpan.FromMinutes(Account.HasBrowser ? 5 : 10));
-            _discordSignIn = cancel;
-            Show();
-            string? note = null;
-            Control? codeDialog = null;
-            try
-            {
-                var name = await Account.SignInWithDiscordAsync(cancel.Token, code => codeDialog = AccountPrompt.ShowCode(this, code, cancel));
-                AccountPrompt.OfferName(this, name, () => { if (IsInstanceValid(_playerName)) _playerName.Text = Settings.PlayerName; });
-            }
-            catch (OperationCanceledException) { }
-            catch (Exception e) { note = e is System.Net.Http.HttpRequestException ? "The sign-in service can't be reached." : e.Message; }
-            if (IsInstanceValid(codeDialog)) codeDialog!.QueueFree();
-            _discordSignIn = null;
-            if (IsInstanceValid(button)) Show(note);
+            if (_signIn is { } waiting) { waiting.Cancel(); return; }
+            if (action is null) return;
+            using var cancel = new CancellationTokenSource(AccountFlow.Patience);
+            _signIn = cancel;
+            _waitingFor = provider;
+            _accountNotes.Clear();
+            FillAccount();
+            string said;
+            try { said = await action(cancel); }
+            catch (OperationCanceledException) { said = ""; }
+            catch (Exception e) { said = AccountFlow.Failure(e); }
+            _signIn = null;
+            _waitingFor = null;
+            if (said.Length > 0) _accountNotes[provider] = said;
+            _linked = null; // read again: linking or unlinking changed it
+            FillAccount();
+            if (Account.SignedIn) App.Instance.Online.SignIn(Settings.PlayerName);
         };
-        Show();
         row.AddChild(state);
         row.AddChild(button);
         return row;
@@ -321,7 +423,7 @@ public partial class SettingsScreen : Control
     {
         if (what == NotificationPredelete)
         {
-            _discordSignIn?.Cancel();
+            _signIn?.Cancel();
         }
     }
 

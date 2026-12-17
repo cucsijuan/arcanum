@@ -13,7 +13,7 @@ public static class InternetServices
         // and the career's identity comes from the services' web interface instead.
         if (Godot.OS.GetName() is not ("Windows" or "macOS" or "Linux")) return null;
         if (EosKeys.Current is not { } keys) return null;
-        var eos = new EosOnlineServices(keys, version, Account.DiscordAccessTokenAsync);
+        var eos = new EosOnlineServices(keys, version, Account.CredentialAsync);
         eos.Log += log;
         return eos;
 #else

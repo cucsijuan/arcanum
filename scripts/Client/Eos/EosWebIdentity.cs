@@ -8,7 +8,7 @@ namespace Arcanum.Client.Eos;
 
 /// <summary>
 /// The player's identity token from the online services' web interface, for systems the services' library doesn't run on
-/// (a console): the Discord access token is exchanged for the same identity the library signs in to (the same player on
+/// (a console): the sign-in provider's token (Discord's access token, Google's ID token) is exchanged for the same identity the library signs in to (the same player on
 /// every device), which the career service accepts. Kept until shortly before it expires.
 /// </summary>
 internal static class EosWebIdentity
@@ -22,7 +22,7 @@ internal static class EosWebIdentity
     /// <summary>Whether this build has the services' keys.</summary>
     public static bool Available => EosKeys.Current is not null;
 
-    /// <summary>A current identity token, or null when the player hasn't signed in with Discord (or the services refused).</summary>
+    /// <summary>A current identity token, or null when the player hasn't signed in (or the services refused).</summary>
     public static async Task<string?> IdTokenAsync(CancellationToken cancel = default)
     {
         if (EosKeys.Current is not { } keys) return null;
@@ -30,13 +30,13 @@ internal static class EosWebIdentity
         try
         {
             if (_kept is { } kept && kept.Until > DateTime.UtcNow.AddMinutes(5)) return kept.Token;
-            if (await Account.DiscordAccessTokenAsync(cancel) is not { } discord) return null;
+            if (await Account.CredentialAsync(cancel) is not { } credential) return null;
             // The request is made and its answer read on a worker thread: setting up a connection takes long on slow devices.
-            var (ok, status, answer) = await Task.Run(() => AskAsync(keys, discord, cancel), cancel);
+            var (ok, status, answer) = await Task.Run(() => AskAsync(keys, credential.Provider, credential.Token, cancel), cancel);
             if (!ok)
             {
                 Godot.GD.Print($"Online services: the web sign-in was refused ({status}).");
-                // A Discord token the services no longer take: the next try asks Discord for a fresh one.
+                // A token the services no longer take: the next try asks the provider for a fresh one.
                 if (status is 400 or 401 or 500) Account.ForgetAccessToken();
                 return null;
             }
@@ -46,15 +46,15 @@ internal static class EosWebIdentity
         finally { Asking.Release(); }
     }
 
-    private static async Task<(bool Ok, int Status, (string Token, DateTime Until)? Answer)> AskAsync(EosKeys keys, string discord, CancellationToken cancel)
+    private static async Task<(bool Ok, int Status, (string Token, DateTime Until)? Answer)> AskAsync(EosKeys keys, SignInProvider provider, string token, CancellationToken cancel)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, TokenUrl)
         {
             Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["grant_type"] = "external_auth",
-                ["external_auth_type"] = "discord_access_token",
-                ["external_auth_token"] = discord,
+                ["external_auth_type"] = provider == SignInProvider.Google ? "google_id_token" : "discord_access_token",
+                ["external_auth_token"] = token,
                 ["deployment_id"] = keys.DeploymentId,
                 ["nonce"] = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)),
             }),
@@ -66,12 +66,12 @@ internal static class EosWebIdentity
         if (!response.IsSuccessStatusCode) return (false, (int)response.StatusCode, null);
         using var json = JsonDocument.Parse(body);
         var root = json.RootElement;
-        var token = (root.TryGetProperty("id_token", out var id) ? id : root.GetProperty("access_token")).GetString();
-        if (token is not { Length: > 0 }) return (true, (int)response.StatusCode, null);
+        var identity = (root.TryGetProperty("id_token", out var id) ? id : root.GetProperty("access_token")).GetString();
+        if (identity is not { Length: > 0 }) return (true, (int)response.StatusCode, null);
         var until = root.TryGetProperty("expires_at", out var at) && at.GetString() is { } text && DateTime.TryParse(text, null,
             System.Globalization.DateTimeStyles.AdjustToUniversal, out var expires)
             ? expires
             : DateTime.UtcNow.AddSeconds(root.TryGetProperty("expires_in", out var seconds) ? seconds.GetInt32() : 3600);
-        return (true, (int)response.StatusCode, (token, until));
+        return (true, (int)response.StatusCode, (identity, until));
     }
 }

@@ -375,7 +375,7 @@ public sealed partial class CareerService
         SetActivity("Checking the cloud…");
         if (await App.Instance.Online.CloudAsync() is not { } cloud)
         {
-            SetCloud(Account.HasDiscord ? $"Not saved to the cloud. {App.Instance.Online.InternetStatus}" : "Kept on this computer only: sign in with Discord to keep it in the cloud.");
+            SetCloud(Account.SignedIn ? $"Not saved to the cloud. {App.Instance.Online.InternetStatus}" : "Kept on this computer only: sign in (Settings, Account) to keep it in the cloud.");
             GD.Print($"Career: {CloudStatus}");
             return;
         }

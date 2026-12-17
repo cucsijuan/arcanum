@@ -7,17 +7,21 @@ using System.Text.Json.Serialization;
 
 namespace Arcanum.Net.Services;
 
-/// <summary>Discord's tokens for the player: the access token signs in to the online services, the refresh token gets new ones.</summary>
-public sealed record DiscordTokens(
+/// <summary>
+/// A sign-in provider's tokens for the player: the access token (Discord) or the ID token (Google) signs in to the online
+/// services, the refresh token gets new ones (empty when the provider sent none: keep the old one).
+/// </summary>
+public sealed record SignInTokens(
     [property: JsonPropertyName("accessToken")] string AccessToken,
     [property: JsonPropertyName("refreshToken")] string RefreshToken,
-    [property: JsonPropertyName("expiresIn")] int ExpiresIn);
+    [property: JsonPropertyName("expiresIn")] int ExpiresIn,
+    [property: JsonPropertyName("idToken")] string? IdToken = null);
 
 /// <summary>A device sign-in's code, the page to type it on (from a phone or computer), and how long it lasts.</summary>
-public sealed record DiscordLinkCode(string Code, string Url, TimeSpan Lasts);
+public sealed record SignInCode(string Code, string Url, TimeSpan Lasts);
 
-/// <summary>Discord said no: the code or refresh token is no longer good (expired, revoked); the player signs in again.</summary>
-public sealed class DiscordRefusedException(string message) : Exception(message);
+/// <summary>The provider said no: the code or refresh token is no longer good (expired, revoked); the player signs in again.</summary>
+public sealed class SignInRefusedException(string message) : Exception(message);
 
 /// <summary>
 /// Signing in with Discord: the browser shows Discord's authorization page (PKCE, "identify" scope only), Discord sends the
@@ -47,7 +51,7 @@ public sealed class DiscordSignIn(HttpClient service, string clientId, int port 
     /// Signs in: opens Discord's page with <paramref name="openBrowser"/>, waits for the player to authorize (until
     /// <paramref name="cancel"/>), and returns the tokens.
     /// </summary>
-    public async Task<DiscordTokens> SignInAsync(Action<string> openBrowser, CancellationToken cancel)
+    public async Task<SignInTokens> SignInAsync(Action<string> openBrowser, CancellationToken cancel)
     {
         string verifier = NewVerifier(), state = Base64Url(RandomNumberGenerator.GetBytes(16));
         using var listener = new HttpListener();
@@ -69,7 +73,7 @@ public sealed class DiscordSignIn(HttpClient service, string clientId, int port 
             if (query["code"] is not { Length: > 0 } code)
             {
                 await Answer(context, HttpStatusCode.OK, "Signing in was cancelled. You can close this page.");
-                throw new DiscordRefusedException(query["error"] == "access_denied" ? "Discord sign-in was cancelled." : $"Discord refused: {query["error"]}.");
+                throw new SignInRefusedException(query["error"] == "access_denied" ? "Discord sign-in was cancelled." : $"Discord refused: {query["error"]}.");
             }
             try
             {
@@ -90,39 +94,8 @@ public sealed class DiscordSignIn(HttpClient service, string clientId, int port 
     /// <paramref name="show"/> puts it on screen with the page to type it on (from a phone or computer), and the device
     /// asks the service every few seconds until the player has signed in there, or the code expires.
     /// </summary>
-    public async Task<DiscordTokens> LinkAsync(Action<DiscordLinkCode> show, CancellationToken cancel)
-    {
-        using var started = await service.PostAsync("auth/link", null, cancel);
-        started.EnsureSuccessStatusCode();
-        var link = await started.Content.ReadFromJsonAsync<DiscordLinkStart>(cancel)
-            ?? throw new InvalidOperationException("The career service sent no code.");
-        show(new DiscordLinkCode(link.Code, link.Url, TimeSpan.FromSeconds(link.ExpiresIn)));
-        var interval = TimeSpan.FromSeconds(Math.Max(1, link.Interval));
-        while (true)
-        {
-            await Task.Delay(interval, cancel);
-            using var response = await service.PostAsJsonAsync("auth/link/poll", new { deviceToken = link.DeviceToken }, cancel);
-            switch (response.StatusCode)
-            {
-                case HttpStatusCode.Accepted:
-                    continue; // the player hasn't finished yet
-                case HttpStatusCode.Unauthorized:
-                    throw new DiscordRefusedException("Discord sign-in was cancelled.");
-                case HttpStatusCode.NotFound:
-                    throw new DiscordRefusedException("The sign-in code expired; try again.");
-            }
-            response.EnsureSuccessStatusCode();
-            return await response.Content.ReadFromJsonAsync<DiscordTokens>(cancel)
-                ?? throw new InvalidOperationException("The career service sent no tokens.");
-        }
-    }
-
-    private sealed record DiscordLinkStart(
-        [property: JsonPropertyName("code")] string Code,
-        [property: JsonPropertyName("deviceToken")] string DeviceToken,
-        [property: JsonPropertyName("url")] string Url,
-        [property: JsonPropertyName("expiresIn")] int ExpiresIn,
-        [property: JsonPropertyName("interval")] int Interval);
+    public Task<SignInTokens> LinkAsync(Action<SignInCode> show, CancellationToken cancel) =>
+        ServiceLink.SignInAsync(service, "", "Discord", show, cancel);
 
     /// <summary>The player's Discord name (display name, or user name without one), or null when Discord doesn't say.</summary>
     /// <param name="discord">A client for Discord's API (https://discord.com/api/v10/).</param>
@@ -139,15 +112,15 @@ public sealed class DiscordSignIn(HttpClient service, string clientId, int port 
     }
 
     /// <summary>New tokens from a refresh token, without the player.</summary>
-    public Task<DiscordTokens> RefreshAsync(string refreshToken, CancellationToken cancel) =>
+    public Task<SignInTokens> RefreshAsync(string refreshToken, CancellationToken cancel) =>
         Post("auth/discord/refresh", new { refreshToken }, cancel);
 
-    private async Task<DiscordTokens> Post(string path, object body, CancellationToken cancel)
+    private async Task<SignInTokens> Post(string path, object body, CancellationToken cancel)
     {
         using var response = await service.PostAsJsonAsync(path, body, cancel);
-        if (response.StatusCode == HttpStatusCode.Unauthorized) throw new DiscordRefusedException("Discord sign-in expired; sign in again.");
+        if (response.StatusCode == HttpStatusCode.Unauthorized) throw new SignInRefusedException("Discord sign-in expired; sign in again.");
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<DiscordTokens>(cancel)
+        return await response.Content.ReadFromJsonAsync<SignInTokens>(cancel)
             ?? throw new InvalidOperationException("The career service sent no tokens.");
     }
 

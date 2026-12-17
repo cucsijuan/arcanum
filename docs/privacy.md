@@ -28,7 +28,7 @@ Signing in is optional. You only need it for internet play and the online career
 
 - **Discord** (available now). Arcanum asks for the `identify` scope only. The game reads your Discord display name,
   which is offered as your player name. You can change it. The game does not read your email address.
-- **Google** (when it is available). Arcanum asks for the basic sign-in scopes `openid` and `profile`. The game reads
+- **Google** (available now). Arcanum asks for the basic sign-in scopes `openid` and `profile`. The game reads
   at most your name. It does not read your email address.
 
 The sign-in token is exchanged by the career service, so the app's secret stays on the server. The service keeps

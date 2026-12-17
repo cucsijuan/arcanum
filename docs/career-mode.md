@@ -547,7 +547,7 @@ across devices and reinstalls.
 - **Identity = the EOS product user id.** EOS Connect gives one product user id per player; every external account
   linked to it signs in to the same id. The career service and Player Data Storage key everything by that id, so
   linking or unlinking accounts never moves a profile.
-- **First provider: Discord** (`ExternalCredentialType.DiscordAccessToken`).
+- **Discord** (`ExternalCredentialType.DiscordAccessToken`).
   - Discord application (developer portal) with the `identify` scope only (no email, no guilds).
   - The game opens the browser for Discord's OAuth2 authorization (PKCE, redirect to a loopback address
     `http://127.0.0.1:<port>/callback` the game listens on for that moment). The career service exchanges the code for
@@ -559,41 +559,74 @@ across devices and reinstalls.
   - Confirmed (2026-10-11): EOS accepts the access token of the plain OAuth2 flow (the SDK documents the one the
     Discord SDK returns; both are OAuth2 access tokens of the same Discord application).
 - **Device sign-in (no browser):** where the game can't open a browser (`Account.HasBrowser` is false: systems other
-  than Windows, macOS, Linux and the BSDs, or any system with `ARCANUM_SIGNIN_CODE=1`), it shows a code instead of opening Discord.
+  than Windows, macOS, Linux and the BSDs, or any system with `ARCANUM_SIGNIN_CODE=1`), it shows a code instead of opening the provider's page.
+  Google always uses the link pages (see below), so there the browser opens `<link page>/go?code=…` and the code is shown only without a browser.
   - The code screen also shows a QR code above the code. It holds the link page's address with the code filled in
     (`<Url>?code=<CODE>`, the `/link?code=` page pre-fills it), so the player scans it and only presses Continue.
     `AccountPrompt.QrTexture` draws it with the QRCoder package (MIT): eight pixels per module, with mipmaps and smooth
     filtering, because the screen scale is rarely a whole number.
   - `POST /auth/link` on the career service makes the code (8 characters, shown as `XXXX-XXXX`, without 0, O, 1, I or L),
-    the device's own token and a lifetime of 10 minutes. The device asks `POST /auth/link/poll` with its token every 3
-    seconds: `202` while the player is still signing in, `200` with the tokens (once), `401` when Discord refused, `404`
-    when the code expired.
+    the device's own token and a lifetime of 10 minutes. `?provider=google` makes a Google link (503 when the Google
+    client isn't configured); without it the link is Discord's. The device asks `POST /auth/link/poll` with its token
+    every 3 seconds: `202` while the player is still signing in, `200` with the tokens (once), `401` when the provider
+    refused, `404` when the code expired.
   - The player types the code on the link page (`GET /link`, from a phone or computer). `GET /link/go` sends them to
-    Discord's authorization page, and Discord returns to `GET /link/callback`, which exchanges the code with the client
-    secret, as the browser sign-in does. Links live in the service's memory only.
+    the authorization page of the link's provider. Discord returns to `GET /link/callback`; Google returns to
+    `GET /link/google/callback`. Either exchanges the code with the client secret, as the browser sign-in does. Links
+    live in the service's memory only.
   - Discord application: the link callback (`Discord:LinkRedirectUri` in `appsettings.json`) must be added to its OAuth2
     redirects, next to the loopback address. `Discord:LinkPage` is the page the player types the code on.
-  - Client: `DiscordSignIn.LinkAsync` (`src/Arcanum.Net/Services/DiscordSignIn.cs`); `Account.SignInWithDiscordAsync`
-    takes it without a browser; `AccountPrompt.ShowCode` shows the code until the sign-in ends or Cancel.
+  - Client: `ServiceLink.SignInAsync` (`src/Arcanum.Net/Services/ServiceLink.cs`) makes the link and polls it, for both
+    providers; `DiscordSignIn.LinkAsync` (`src/Arcanum.Net/Services/DiscordSignIn.cs`) is Discord's part. `Account.AskAsync`
+    takes a provider without a browser (Discord: its link; Google: the code); `AccountPrompt.ShowCode` shows the code
+    until the sign-in ends or Cancel.
 - **Identity where the online services' library isn't in the build** (systems the library doesn't run on):
   `EosWebIdentity` (`scripts/Client/Eos/EosWebIdentity.cs`, used by `OnlineService.IdTokenAsync`) gets the ID token from
-  the services' web token endpoint. It exchanges the Discord access token (`external_auth`, `discord_access_token`) for
+  the services' web token endpoint. It exchanges the provider's token (`external_auth`, `discord_access_token` or `google_id_token`) for
   the identity the library would sign in to, with the product's client id and secret from the build's keys. The token is
-  kept until 5 minutes before it expires. A refusal with 400, 401 or 500 makes the game drop the Discord token, so the
-  next try asks Discord again.
-- **More providers later: Epic, Google** (`Epic` / `EpicIdToken` through Epic Account Services, which needs Epic's
-  approval of the product; `GoogleIdToken`). Apple (`AppleIdToken`) becomes mandatory when the game ships on iOS with
-  other sign-in options.
-- **Linking, any combination:** Settings → Account lists every provider with Link/Unlink. A player may link one or all.
-  - Linking: sign in with the new provider while signed in; if that external account has no EOS user yet,
-    `LinkAccount` attaches it to the current one.
-  - Already in use: if the external account already belongs to another EOS user (another profile), it can't be
-    linked; the player is told and may switch to that profile instead (EOS has no account merge).
-  - Unlinking is refused for the last linked account, so a player can't lock themselves out.
-  - Signing in on a new device with a provider that has no EOS user yet asks: *new profile* or *link to an existing
-    one* (sign in with a provider already linked there first).
-- **Display name:** after signing in with Discord, its display name (or user name) is offered as the player's name
-  when it's another one; the player name setting keeps working and can be changed.
+  kept until 5 minutes before it expires. It takes the provider's token (Discord's access token, or Google's ID token,
+  sent as `google_id_token`). A refusal with 400, 401 or 500 makes the game drop the kept token
+  (`Account.ForgetAccessToken`), so the next try takes a fresh one from the refresh token.
+- **Google** (`ExternalCredentialType.GoogleIdToken`), always through the career service's link pages, on every device.
+  - One Google OAuth web client (its id is `Google:ClientId` in `appsettings.json`; its secret is `Google__ClientSecret`
+    in `/etc/arcanum-career/secrets.env`, never in the repository). Its only redirect is
+    `https://arcanum-career.duckdns.org/link/google/callback` (`Google:LinkRedirectUri`).
+  - Scopes `openid profile`: no email. The service asks with `access_type=offline` and `prompt=select_account consent`
+    (a refresh token every time), and makes the PKCE challenge itself; the verifier stays in the link.
+  - The service returns `SignInTokens` (access token, refresh token, `expiresIn`, `idToken`). Google's ID token is the
+    EOS credential. The refresh token goes to `POST /auth/google/refresh`, which answers with new tokens (Google sends no
+    new refresh token, so the game keeps its own) or `401` `google_refused` when Google refuses.
+  - Client: `GoogleSignIn` (`src/Arcanum.Net/Services/GoogleSignIn.cs`) over `ServiceLink`; the player's name is read
+    from the ID token (`GoogleSignIn.NameOf`) and only offered.
+  - Owner setup: a Google Cloud OAuth web client with the redirect above, and its consent screen. In Testing mode only
+    the listed test users can sign in and refresh tokens last 7 days; the logo needs brand verification for production.
+    EOS Developer Portal: Google added as an identity provider for the product (the web client id), allowed in the
+    client policy.
+- **More providers later: Epic** (`Epic` / `EpicIdToken` through Epic Account Services, which needs Epic's approval of
+  the product). Apple (`AppleIdToken`) becomes mandatory when the game ships on iOS with other sign-in options.
+- **Several providers on one player:** the device keeps one refresh token per provider (`user://account.json`:
+  `discordRefreshToken`, `googleRefreshToken`, and `current`, the provider the online services sign in with). It signs in
+  with the current one and falls back to another when the current one is refused (`Account.CredentialAsync`).
+- **Linking, any combination:** Settings → Online lists a Discord and a Google row, each *Not signed in* (Sign in),
+  *Linked* (Unlink), or *Not linked* (Link); a linked provider that is the only sign-in shows *Linked (your only
+  sign-in)* with Unlink disabled. Below them, *This device* shows the sign-in on this computer, with Sign out. Where the
+  online services' library isn't in the build (consoles), the rows show only *Signed in* or *Link it from a computer*.
+  Linking and unlinking need the library, so they are offered only where it runs (`IAccountLinks`, `OnlineService.Links`).
+  - Link: the player signs in with the new provider (`AccountFlow.LinkAsync`), then `Connect.Login` with its credential.
+    If EOS answers that the account is unknown (`InvalidUser`), `LinkAccount` attaches it to the current player. If it
+    already is this player's, the game says so.
+  - Already in use: if the account belongs to another player, it can't be linked (EOS has no account merge). The game
+    logs that login out and offers *Play as that player*: it signs out, keeps that provider on this device, and asks the
+    player to restart. *Stay with this player* changes nothing.
+  - Unlink: refused for the last linked account, so a player can't lock themselves out. The provider must stay on this
+    device: if it is the only one, the game asks to sign in with another linked provider first. EOS only unlinks an
+    account that signed in this session, so the game signs in with that provider, calls `UnlinkAccount`, drops it from
+    this device, and signs in again with the provider still linked.
+  - First sign-in on a device: when the account has no player yet, the game asks *New player* or *Sign in with
+    <other provider>*. The second one signs in with the other provider first and links the new account to that player.
+- **Display name:** after signing in with Discord, its display name (or user name) is offered as the player's name, and
+  after Google, the name in its ID token; each is offered only when it's another one. The player name setting keeps
+  working and can be changed.
 - **Device ID:** no longer used for players. Kept only behind a developer switch (`ARCANUM_EOS_NEW_DEVICE` and similar)
   so two instances can be tested on one computer without two Discord accounts. Online play through the internet
   requires a signed-in account; local-network play and everything offline do not.
@@ -758,12 +791,12 @@ career rules library as the game, without a second copy in another language).
 |---|---|
 | Machine | Always Free compute VM `VM.Standard.E2.1.Micro` (x86, 1 GB RAM + 2 GB swap; Ampere had no capacity), Ubuntu 24.04; ASP.NET runtime (`aspnetcore-runtime-8.0`) from Ubuntu's packages, service built for `linux-x64`; about 420 MB in use with the career world warm |
 | Service | ASP.NET minimal API in its own project (e.g. `server/Arcanum.CareerService`), referencing `Arcanum.Data` for the career rules |
-| Endpoints | `POST /career/sync` (actions → checked and sealed, or refused), `POST /career/relay-key` (signed in: a relay key for checking over a mesh radio), `POST /career/relay` (a sync a mesh bridge carried, signed with the relay key, see *Checking the career over a mesh radio*), `GET /career/profile` (the checked career, for a new install); online events: `POST /events/checkin`, `GET /events/table` (the player's table for a start, seated on first ask after it), `GET /events/tables/{id}`, `POST /events/tables/{id}/code` (host's lobby code), `POST /events/tables/{id}/report` (host's report of the table), `POST /events/tables/{id}/result` (each person's own result), `GET /leaderboard/{rank\|month}`; `POST /auth/discord` (OAuth code → Discord tokens, keeps the client secret), `POST /auth/discord/refresh`, `POST /auth/link` and `POST /auth/link/poll`, `GET /link`, `GET /link/go`, `GET /link/callback` (device sign-in, see *Accounts*), `GET /cloud/{name}` and `PUT /cloud/{name}` (cloud files), `GET /lobbies`, `GET /lobbies/code/{code}`, WebSocket `/play/host` and `/play/join?lobby=` (internet lobbies and relay for the console, see [online-services.md](online-services.md)), `GET /health` (also the service's clock). The season files are static files, `GET /career/season/<module id>.json`, served by Caddy |
+| Endpoints | `POST /career/sync` (actions → checked and sealed, or refused), `POST /career/relay-key` (signed in: a relay key for checking over a mesh radio), `POST /career/relay` (a sync a mesh bridge carried, signed with the relay key, see *Checking the career over a mesh radio*), `GET /career/profile` (the checked career, for a new install); online events: `POST /events/checkin`, `GET /events/table` (the player's table for a start, seated on first ask after it), `GET /events/tables/{id}`, `POST /events/tables/{id}/code` (host's lobby code), `POST /events/tables/{id}/report` (host's report of the table), `POST /events/tables/{id}/result` (each person's own result), `GET /leaderboard/{rank\|month}`; `POST /auth/discord` (OAuth code → Discord tokens, keeps the client secret), `POST /auth/discord/refresh`, `POST /auth/google/refresh`, `POST /auth/link` (`?provider=google` for Google) and `POST /auth/link/poll`, `GET /link`, `GET /link/go`, `GET /link/callback` (Discord) and `GET /link/google/callback` (Google) (device sign-in, see *Accounts*), `GET /cloud/{name}` and `PUT /cloud/{name}` (cloud files), `GET /lobbies`, `GET /lobbies/code/{code}`, WebSocket `/play/host` and `/play/join?lobby=` (internet lobbies and relay for the console, see [online-services.md](online-services.md)), `GET /health` (also the service's clock). The season files are static files, `GET /career/season/<module id>.json`, served by Caddy |
 | Auth | EOS Connect ID token in each request (`Authorization: Bearer`), RS256, keys from EOS's JWKS (fetched again at most once a minute for an unknown key id); expiry, issuer, product and deployment ids (`Eos` in `appsettings.json`) are checked; the player id is the token's subject, never from the body |
 | Data | SQLite `career.db` in the service's state folder (`/var/lib/arcanum-career`): `careers` (per player: the checked career, journal, state and seal, compressed), `refused` (the reason of each refused sync; no journal), `cloud` (each player's cloud files), `relay_keys` (each player's relay keys, 4 at most, with the time each was last used), and for online events `checkins`, `seated`, `tables` (each table and its host's report) and `results` (each person's own result) |
 | Keys | ECDSA P-256 sealing key, `/etc/arcanum-career/seal-key.pem`, readable by root only, made once by `setup.sh` on the machine and never copied off it; systemd gives the service a copy (`LoadCredential`). Its public key (base64, SubjectPublicKeyInfo) is in `CareerSeals.PublicKeys` under the key id `k1`, which each seal names, so a key can be rotated (a retired key stays listed) |
 | HTTPS | Reverse proxy with automatic certificates (Caddy, `deploy/Caddyfile`) on a domain or free subdomain (`arcanum-career.duckdns.org`); the season files are served from `/srv/arcanum-career`, everything else goes to the service on `127.0.0.1:5080`; only ports 80/443 open in the VM's security list and firewall |
-| Running | systemd unit `arcanum-career.service` with restart (`server/Arcanum.CareerService/deploy`): `setup.sh` once on the machine (packages, user, sealing key, Caddy, `arcanum-set-game` in `/usr/local/sbin`); `deploy-user-setup.sh <public key file> [user@host]` once, from a computer with full access, creates the `deploy` user the release workflow uses (see Notes); `deploy.sh [user@host]` takes a backup first (when backups are set up), builds and copies the service over SSH, writes the game version it checks (`Career__Game`, from `project.godot`; when the version changes, also `Career__PreviousGame` and `Career__Since`) and restarts it; `publish-content.sh <module dir> [user@host] [card data file]` puts a content module version on the machine (the card data file is built with PrepareCardData and SupportDump, see [building.md](building.md)); `publish-season.sh` checks and puts a season file; `backup-setup.sh <puller public key file> [user@host]` sets up the backups (see *Backups*). Secrets in `/etc/arcanum-career/secrets.env` on the machine only (`Discord__ClientSecret=…`). The release workflow runs `deploy-service.yml` (`deploy.sh` as user `deploy`) after a tag's release is published; the deploy key and host key are secrets of the `career-service` environment, which only tags `v*` may use |
+| Running | systemd unit `arcanum-career.service` with restart (`server/Arcanum.CareerService/deploy`): `setup.sh` once on the machine (packages, user, sealing key, Caddy, `arcanum-set-game` in `/usr/local/sbin`); `deploy-user-setup.sh <public key file> [user@host]` once, from a computer with full access, creates the `deploy` user the release workflow uses (see Notes); `deploy.sh [user@host]` takes a backup first (when backups are set up), builds and copies the service over SSH, writes the game version it checks (`Career__Game`, from `project.godot`; when the version changes, also `Career__PreviousGame` and `Career__Since`) and restarts it; `publish-content.sh <module dir> [user@host] [card data file]` puts a content module version on the machine (the card data file is built with PrepareCardData and SupportDump, see [building.md](building.md)); `publish-season.sh` checks and puts a season file; `backup-setup.sh <puller public key file> [user@host]` sets up the backups (see *Backups*). Secrets in `/etc/arcanum-career/secrets.env` on the machine only (`Discord__ClientSecret=…`, `Google__ClientSecret=…`). The release workflow runs `deploy-service.yml` (`deploy.sh` as user `deploy`) after a tag's release is published; the deploy key and host key are secrets of the `career-service` environment, which only tags `v*` may use |
 | Content and world | `/var/lib/arcanum-career/content/<module id>/<version>/` holds the module and the game's compact card data (`cards.jsonl.gz`). `CareerWorlds` builds the career world of the newest content at start and every 5 minutes (so the first sync doesn't wait), keeps one world (rebuilt when the season file changes) |
 | Backups | `career-backup` (`deploy/career-backup.sh`, run daily at 04:00 UTC by `arcanum-backup.timer` as user `arcanum`) copies `career.db` with `sqlite3 .backup` (the database is in WAL mode, so a plain file copy is unsafe), checks it with `PRAGMA integrity_check` and writes a gzipped copy `career-YYYY-MM-DD-HHMM.db.gz` to `/var/lib/arcanum-career/backups`; the machine keeps the last 3 days. A backup machine that is always on fetches them at 04:30 UTC with `backup-pull.sh` (as user `arcanum-backup`, set up by `backup-pull-setup.sh`) into `/var/lib/arcanum-backup/arcanum-career-backups`: every copy of the last 7 days, the newest of each week for 5 weeks and of each month for a year. Its unit fails when the newest copy is more than a day old. The service's machine gives that user read-only access to the backups folder only (`backup-setup.sh`, `rrsync -ro`). The sealing key is not backed up (see *Restoring a backup*) |
 | Mesh bridge | `server/Arcanum.MeshBridge`, unit `deploy/arcanum-mesh-bridge.service`: see *Checking the career over a mesh radio*. Runs on a machine at home next to the home radio (it needs no .NET: published self-contained). Once: `dotnet publish server/Arcanum.MeshBridge -c Release -r linux-x64 --self-contained -o /opt/arcanum-mesh-bridge`; `install -m 644 deploy/arcanum-mesh-bridge.service /etc/systemd/system/` and `systemctl daemon-reload`; `/etc/arcanum-mesh-bridge.env` with `RADIO_ADDRESS=` the radio's network address (or its serial device; the service is in group `dialout`; or `listen:<port>` for a sleeping bridge node, see *Checking the career over a mesh radio*); then `systemctl enable --now arcanum-mesh-bridge` (it doesn't start while the env file is missing). Usage: `Arcanum.MeshBridge <radio address, serial device or listen:<port>> [career service url]` (the service URL defaults to the career service's address) |
@@ -1005,9 +1038,9 @@ Entry fees and prizes for the qualifier and the championship are set in the modu
 | Career hub screen | `scenes/career` | the dashboard: day, cash, dailies, today's event, store, collection, decks, news |
 | Store screen with hotspots, table playmat (one image split across both seats) | `scenes/career`, `scripts/UI/Board/Playmat.cs` | art in `ui-art/LGS-1*.jpg` |
 | Remote config + cloud save | `scripts/Client/CareerService.cs`, `scripts/Client/ServiceCloud.cs`, `scripts/Client/FileTimes.cs`, `scripts/Client/Eos` | season download and server time from the career service; cloud files on the career service (Player Data Storage copies moved once) |
-| Accounts: Discord sign-in, device code, linking/unlinking, Settings → Account | `scripts/Client/Eos` (`EosWebIdentity.cs`), `scripts/Client/Account.cs`, `scripts/UI/Menu/AccountPrompt.cs`, `src/Arcanum.Net/Services/DiscordSignIn.cs`; career service (`/auth/discord` code exchange, `/auth/link` device code) | replaces Device ID login |
+| Accounts: Discord and Google sign-in, device code, linking/unlinking, Settings → Online | `scripts/Client/Eos` (`EosWebIdentity.cs`, `EosOnlineServices.cs`), `scripts/Client/Account.cs`, `scripts/Client/AccountLinks.cs`, `scripts/UI/Menu/AccountFlow.cs`, `scripts/UI/Menu/AccountPrompt.cs`, `src/Arcanum.Net/Services/DiscordSignIn.cs`, `GoogleSignIn.cs`, `ServiceLink.cs`; career service (`/auth/discord` code exchange, `/auth/google/refresh`, `/auth/link` device code, `GoogleAuth.cs`) | replaces Device ID login |
 | Career rules library (journal replay, derived randomness, limits) | `Arcanum.Data/Career` | the same code runs in the client and in the career service |
-| Career service (checks and seals careers, online tables, leaderboards) | `server/Arcanum.CareerService` (`Program.cs`, `CareerStore.cs`, `EventDesk.cs`, `EosIdentity.cs`, `DiscordLinks.cs`, `CareerWorlds.cs`); `Arcanum.Data/Career/CareerChecker.cs`, `CareerSeal.cs` | ASP.NET on the Oracle Cloud VM; sealing key only there; EOS ID token check; per-player checked career |
+| Career service (checks and seals careers, online tables, leaderboards) | `server/Arcanum.CareerService` (`Program.cs`, `CareerStore.cs`, `EventDesk.cs`, `EosIdentity.cs`, `SignInLinks.cs`, `GoogleAuth.cs`, `CareerWorlds.cs`); `Arcanum.Data/Career/CareerChecker.cs`, `CareerSeal.cs` | ASP.NET on the Oracle Cloud VM; sealing key only there; EOS ID token check; per-player checked career |
 | Scheduled online events | rules in `Arcanum.Data/Career/OnlineEvents.cs`; tables in `server/Arcanum.CareerService/EventDesk.cs`; client in `scripts/Client/CareerService.Online.cs`, the table's lobby in `scripts/Client/OnlineService.CareerTable.cs`, screens in `scripts/UI/Career/EventScreen.Online.cs` and `CareerScreen.Standings.cs` | check-in, seating, host, confirmed results, ranks and monthly points |
 
 ## Milestones

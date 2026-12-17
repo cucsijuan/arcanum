@@ -61,7 +61,7 @@ public partial class OnlineService
         string? token = null;
         try
         {
-            if (Internet is null) token = Account.HasDiscord ? await Eos.EosWebIdentity.IdTokenAsync(cancel) : null;
+            if (Internet is null) token = Account.SignedIn ? await Eos.EosWebIdentity.IdTokenAsync(cancel) : null;
             else if (Internet is IIdentityTokens tokens && Internet.IsAvailable) token = await tokens.IdTokenAsync(cancel);
         }
         catch (Exception e) when (e is InvalidOperationException or TimeoutException or System.Net.Http.HttpRequestException) { }
@@ -84,8 +84,15 @@ public partial class OnlineService
         }
     }
 
-    /// <summary>Playing on the internet needs the player to sign in with Discord first (this build has internet lobbies).</summary>
-    public bool NeedsAccount => !(Internet ?? (IOnlineServices)Relay).IsAvailable && !Account.HasDiscord && !Account.UsesDeviceAccount
+    /// <summary>
+    /// Linking sign-in providers to the player, where this build can (the online services' library runs on computers only;
+    /// ARCANUM_FAKE_LINKS=discord,google shows the settings with those providers linked, for screenshots).
+    /// </summary>
+    public IAccountLinks? Links => OS.GetEnvironment("ARCANUM_FAKE_LINKS") is { Length: > 0 } fake ? FakeAccountLinks.For(fake)
+        : Account.UsesDeviceAccount ? null : Internet as IAccountLinks;
+
+    /// <summary>Playing on the internet needs the player to sign in first (this build has internet lobbies).</summary>
+    public bool NeedsAccount => !(Internet ?? (IOnlineServices)Relay).IsAvailable && !Account.SignedIn && !Account.UsesDeviceAccount
                                 && OS.GetEnvironment("ARCANUM_RELAY_PLAYER").Length == 0;
 
     private string? _internetError;
@@ -156,8 +163,8 @@ public partial class OnlineService
     /// </summary>
     public async Task<string?> IdTokenAsync()
     {
-        if (Internet is null) return Account.HasDiscord ? await Eos.EosWebIdentity.IdTokenAsync() : null;
-        if (Internet is not IIdentityTokens tokens || !(Account.HasDiscord || Account.UsesDeviceAccount)) return null;
+        if (Internet is null) return Account.SignedIn ? await Eos.EosWebIdentity.IdTokenAsync() : null;
+        if (Internet is not IIdentityTokens tokens || !(Account.SignedIn || Account.UsesDeviceAccount)) return null;
         if (!Internet.IsAvailable)
         {
             SignIn(Settings.PlayerName);

@@ -16,12 +16,12 @@ using Epic.OnlineServices.PlayerDataStorage;
 namespace Arcanum.Client.Eos;
 
 /// <summary>
-/// Internet lobbies and connections through Epic Online Services: players sign in with their Discord account (a device
-/// account only behind a developer switch),
+/// Internet lobbies and connections through Epic Online Services: players sign in with an external account (Discord or
+/// Google, any of them linked to one player; a device account only behind a developer switch),
 /// hosted lobbies are listed in the service's lobby directory, and players reach the host with peer-to-peer connections that
 /// fall back to the service's relays when a direct path isn't possible. Every SDK call runs on one thread of its own.
 /// </summary>
-internal sealed class EosOnlineServices : IOnlineServices, IPacketLink, ICloudStorage, IIdentityTokens
+internal sealed class EosOnlineServices : IOnlineServices, IPacketLink, ICloudStorage, IIdentityTokens, IAccountLinks
 {
     private const string SocketName = "ArcanumGame";
     private const string BucketPrefix = "arcanum:";
@@ -32,7 +32,7 @@ internal sealed class EosOnlineServices : IOnlineServices, IPacketLink, ICloudSt
         AttrListed = "LISTED", AttrEvent = "EVENT";
 
     private readonly EosKeys _keys;
-    private readonly Func<CancellationToken, Task<string?>> _discordToken;
+    private readonly Func<CancellationToken, Task<(SignInProvider Provider, string Token)?>> _credential;
     private readonly string _productVersion;
     private readonly ConcurrentQueue<Action> _work = new();
     private readonly ConcurrentQueue<(string Peer, byte[] Packet)> _outgoing = new();
@@ -57,11 +57,11 @@ internal sealed class EosOnlineServices : IOnlineServices, IPacketLink, ICloudSt
     /// <summary>Diagnostics from the SDK and this service.</summary>
     public event Action<string>? Log;
 
-    /// <param name="discordToken">A Discord access token for the player, or null when they haven't signed in with Discord.</param>
-    public EosOnlineServices(EosKeys keys, string productVersion, Func<CancellationToken, Task<string?>> discordToken)
+    /// <param name="credential">The player's sign-in (provider and token), or null when they haven't signed in.</param>
+    public EosOnlineServices(EosKeys keys, string productVersion, Func<CancellationToken, Task<(SignInProvider Provider, string Token)?>> credential)
     {
         _keys = keys;
-        _discordToken = discordToken;
+        _credential = credential;
         _productVersion = productVersion;
         _relay = new PacketRelay(this);
         Lobbies = new Directory(this);
@@ -92,9 +92,9 @@ internal sealed class EosOnlineServices : IOnlineServices, IPacketLink, ICloudSt
     private async Task<OnlineIdentity> SignIn(string displayName, CancellationToken cancel)
     {
         if (DeviceAccount) return await OnEos<OnlineIdentity>(done => CreateDeviceId(displayName, done));
-        var token = await _discordToken(cancel)
-            ?? throw new InvalidOperationException("sign in with Discord (Settings, Account) to play on the internet.");
-        return await OnEos<OnlineIdentity>(done => Login(displayName, ExternalCredentialType.DiscordAccessToken, token, done));
+        var credential = await _credential(cancel)
+            ?? throw new InvalidOperationException("sign in (Settings, Account) to play on the internet.");
+        return await OnEos<OnlineIdentity>(done => Login(displayName, CredentialType(credential.Provider), credential.Token, done));
     }
 
     public void Dispose()
@@ -218,6 +218,124 @@ internal sealed class EosOnlineServices : IOnlineServices, IPacketLink, ICloudSt
         });
     }
 
+    private static ExternalCredentialType CredentialType(SignInProvider provider) => provider switch
+    {
+        SignInProvider.Google => ExternalCredentialType.GoogleIdToken,
+        _ => ExternalCredentialType.DiscordAccessToken,
+    };
+
+    private static SignInProvider? ProviderOf(ExternalAccountType type) => type switch
+    {
+        ExternalAccountType.Discord => SignInProvider.Discord,
+        ExternalAccountType.Google => SignInProvider.Google,
+        _ => null,
+    };
+
+    // ------------------------------------------------------------------ linked accounts
+
+    public async Task<IReadOnlyList<SignInProvider>> LinkedAsync(string displayName, CancellationToken cancel = default)
+    {
+        await SignInAsync(displayName, cancel);
+        return await OnEos<IReadOnlyList<SignInProvider>>(done =>
+        {
+            var connect = _platform!.GetConnectInterface();
+            var user = _user!;
+            var query = new QueryProductUserIdMappingsOptions { LocalUserId = user, ProductUserIds = new[] { user } };
+            connect.QueryProductUserIdMappings(ref query, null, (ref QueryProductUserIdMappingsCallbackInfo info) =>
+            {
+                if (info.ResultCode != Result.Success) { Fail(done, "reading the linked accounts", info.ResultCode); return; }
+                var count = new GetProductUserExternalAccountCountOptions { TargetUserId = user };
+                var linked = new List<SignInProvider>();
+                for (uint i = 0, n = connect.GetProductUserExternalAccountCount(ref count); i < n; i++)
+                {
+                    var copy = new CopyProductUserExternalAccountByIndexOptions { TargetUserId = user, ExternalAccountInfoIndex = i };
+                    if (connect.CopyProductUserExternalAccountByIndex(ref copy, out var account) == Result.Success
+                        && account is { } found && ProviderOf(found.AccountIdType) is { } provider && !linked.Contains(provider))
+                        linked.Add(provider);
+                }
+                done.TrySetResult(linked.OrderBy(p => Array.IndexOf(Account.Providers, p)).ToList());
+            });
+        });
+    }
+
+    public Task<LinkOutcome> LinkAsync(SignInProvider provider, string token) => OnEos<LinkOutcome>(done =>
+    {
+        var connect = _platform!.GetConnectInterface();
+        if (_user is not { } user) { done.TrySetException(new InvalidOperationException("sign in before linking another account.")); return; }
+        var login = new LoginOptions { Credentials = new Epic.OnlineServices.Connect.Credentials { Type = CredentialType(provider), Token = token } };
+        connect.Login(ref login, null, (ref LoginCallbackInfo info) =>
+        {
+            if (info.ResultCode == Result.InvalidUser)
+            {
+                // No player has this account yet: it joins this one.
+                var link = new LinkAccountOptions { LocalUserId = user, ContinuanceToken = info.ContinuanceToken };
+                connect.LinkAccount(ref link, null, (ref LinkAccountCallbackInfo linked) =>
+                {
+                    if (linked.ResultCode == Result.Success) done.TrySetResult(LinkOutcome.Linked);
+                    else Fail(done, "linking the account", linked.ResultCode);
+                });
+            }
+            else if (info.ResultCode == Result.Success)
+            {
+                if (info.LocalUserId?.ToString() == user.ToString()) { done.TrySetResult(LinkOutcome.AlreadyLinked); return; }
+                // Another player owns that account: sign that one out again, this player stays.
+                var logout = new LogoutOptions { LocalUserId = info.LocalUserId };
+                connect.Logout(ref logout, null, (ref LogoutCallbackInfo _) => done.TrySetResult(LinkOutcome.OtherProfile));
+            }
+            else Fail(done, "signing in to link the account", info.ResultCode);
+        });
+    });
+
+    public async Task UnlinkAsync(SignInProvider provider, string token, Action forget)
+    {
+        await OnEos<bool>(done =>
+        {
+            var connect = _platform!.GetConnectInterface();
+            if (_user is not { } user) { done.TrySetException(new InvalidOperationException("sign in before unlinking an account.")); return; }
+            var login = new LoginOptions { Credentials = new Epic.OnlineServices.Connect.Credentials { Type = CredentialType(provider), Token = token } };
+            connect.Login(ref login, null, (ref LoginCallbackInfo info) =>
+            {
+                if (info.ResultCode != Result.Success) { Fail(done, "signing in to unlink the account", info.ResultCode); return; }
+                if (info.LocalUserId?.ToString() != user.ToString())
+                {
+                    var logout = new LogoutOptions { LocalUserId = info.LocalUserId };
+                    connect.Logout(ref logout, null, (ref LogoutCallbackInfo _) =>
+                        done.TrySetException(new InvalidOperationException("that account belongs to another player.")));
+                    return;
+                }
+                // The session now rests on that account: unlinking it signs the player out, until the next sign-in below.
+                var unlink = new UnlinkAccountOptions { LocalUserId = user };
+                connect.UnlinkAccount(ref unlink, null, (ref UnlinkAccountCallbackInfo unlinked) =>
+                {
+                    if (unlinked.ResultCode == Result.Success) done.TrySetResult(true);
+                    else Fail(done, "unlinking the account", unlinked.ResultCode);
+                });
+            });
+        });
+        forget();
+        if (!await SignInAgainAsync()) throw new InvalidOperationException("the account was unlinked, but signing in again with another one failed.");
+    }
+
+    public Task<bool> HasPlayerAsync(SignInProvider provider, string token) => OnEos<bool>(done =>
+    {
+        var connect = _platform!.GetConnectInterface();
+        var login = new LoginOptions { Credentials = new Epic.OnlineServices.Connect.Credentials { Type = CredentialType(provider), Token = token } };
+        connect.Login(ref login, null, (ref LoginCallbackInfo info) =>
+        {
+            if (info.ResultCode == Result.InvalidUser) done.TrySetResult(false);
+            else if (info.ResultCode != Result.Success) Fail(done, "signing in", info.ResultCode);
+            else if (_user is not null && info.LocalUserId?.ToString() == _user.ToString()) done.TrySetResult(true);
+            else
+            {
+                // Only a question: the player signs in for real later, with the account they choose.
+                var logout = new LogoutOptions { LocalUserId = info.LocalUserId };
+                connect.Logout(ref logout, null, (ref LogoutCallbackInfo _) => done.TrySetResult(true));
+            }
+        });
+    });
+
+    // ------------------------------------------------------------------ signing in
+
     private void Login(string displayName, ExternalCredentialType type, string? token, TaskCompletionSource<OnlineIdentity> done)
     {
         var connect = _platform!.GetConnectInterface();
@@ -269,7 +387,7 @@ internal sealed class EosOnlineServices : IOnlineServices, IPacketLink, ICloudSt
         done.TrySetResult(new OnlineIdentity(user.ToString(), name));
     }
 
-    /// <summary>Before the sign-in expires (the online services' sign-in lasts an hour), sign in again (with a new Discord token).</summary>
+    /// <summary>Before the sign-in expires (the online services' sign-in lasts an hour), sign in again (with a new provider token).</summary>
     private void WatchExpiry(string name)
     {
         if (_expiryNotice != 0) return;
@@ -286,7 +404,7 @@ internal sealed class EosOnlineServices : IOnlineServices, IPacketLink, ICloudSt
     /// <summary>
     /// Signs in again with the same account; false when that isn't possible without the player. One renewal runs at a
     /// time; a failed attempt (the services' hiccups) is tried again a few times over a few minutes, the later ones with a
-    /// fresh Discord token, since the sign-in lasts an hour and the notice comes some minutes before it ends.
+    /// fresh provider token, since the sign-in lasts an hour and the notice comes some minutes before it ends.
     /// </summary>
     private Task<bool> SignInAgainAsync()
     {
@@ -311,12 +429,12 @@ internal sealed class EosOnlineServices : IOnlineServices, IPacketLink, ICloudSt
                 else
                 {
                     if (attempt > 0) Account.ForgetAccessToken();
-                    if (await _discordToken(CancellationToken.None) is not { } token)
+                    if (await _credential(CancellationToken.None) is not { } credential)
                     {
-                        Log?.Invoke("Online services: the Discord sign-in is gone; signing in again needs the player.");
+                        Log?.Invoke("Online services: the sign-in is gone; signing in again needs the player.");
                         return false;
                     }
-                    _work.Enqueue(() => Login(_signedInName, ExternalCredentialType.DiscordAccessToken, token, again));
+                    _work.Enqueue(() => Login(_signedInName, CredentialType(credential.Provider), credential.Token, again));
                 }
                 await again.Task;
                 if (attempt > 0) Log?.Invoke($"Online services: sign-in renewed (attempt {attempt + 1}).");

@@ -56,7 +56,7 @@ public static class MeshRelay
     public static async Task<string?> EnsureKeyAsync()
     {
         if (HasKey) return null;
-        if (!Account.HasDiscord) return "Sign in with Discord first.";
+        if (!Account.SignedIn) return "Sign in first (Settings, Account).";
         if (await App.Instance.Online.IdTokenAsync() is not { } token) return "The career service can't be reached: a relay key needs the internet once.";
         using var http = new System.Net.Http.HttpClient { BaseAddress = Account.ServiceUrl, Timeout = TimeSpan.FromSeconds(30) };
         http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
