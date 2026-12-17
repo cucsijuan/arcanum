@@ -2193,6 +2193,7 @@ public partial class GameBoard : Control
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (PadFocus.IsStray(@event)) return;
         if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
         {
             _menu.Visible = !_menu.Visible;

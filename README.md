@@ -8,6 +8,9 @@ with a clean, modern board.
 Arcanum is a rules engine and client; it ships no card content. Card data sources, card ability scripts,
 formats and sample decks come from a content module installed at runtime (see `docs/card-scripts.md`). Without a module the game says so at start and can install one from a zip file.
 
+### Available modules
+- [arcanum-classic](https://github.com/cucsijuan/arcanum-classic): download `arcanum-classic-vX.Y.Z.zip` from its [latest release](https://github.com/cucsijuan/arcanum-classic/releases/latest), then install it from the game: it offers to at the first start, or use **Extras → Install module from zip…**.
+
 ## Game modes
 Game modes are Lua plugins that add rules to a game and are shared with the players of online games. See
 [docs/game-modes.md](docs/game-modes.md).

@@ -16,7 +16,7 @@ Download the game from the project's releases page on GitHub. Each release has t
 Unzip the file into a folder of your choice and start the game from that folder.
 
 The game checks for a newer version when it starts (see [Settings](settings.md)). If it can't update itself, it
-opens the release page for you.
+opens the release page for you. A copy installed with the itch app is updated by that app, not by the game.
 
 ## Install a content module
 
@@ -27,7 +27,7 @@ goes on with the demo cards; **Install from a zip…** installs the zip you choo
 
 To install a module:
 
-1. Download the module's zip from its releases page.
+1. Download a module's zip from its releases page (the modules you can get are listed in the README's [Available modules](https://github.com/cucsijuan/arcanum#available-modules)).
 2. In the game, open **Extras** from the main menu.
 3. Click **Install module from zip…** and choose the zip.
 4. Restart the game when it asks.

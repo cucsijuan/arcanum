@@ -546,8 +546,42 @@ public partial class CardImageCache : Node
         if (bytes.Length == 0) return null;
         var image = new Image();
         if (image.LoadJpgFromBuffer(bytes) != Error.Ok && image.LoadPngFromBuffer(bytes) != Error.Ok) return null;
+        if (BlurArt) BlurArtWindow(image);
         image.GenerateMipmaps();
         return image;
+    }
+
+    /// <summary>
+    /// ARCANUM_BLUR_ART=1 (store screenshots): the art window of every card picture is blurred, and its bottom line
+    /// (collector number, artist, legal line).
+    /// </summary>
+    private static readonly bool BlurArt = OS.GetEnvironment("ARCANUM_BLUR_ART") == "1";
+
+    /// <summary>
+    /// Blurs where a card's picture has its art (below the title bar, above the type line), by shrinking that part and
+    /// stretching it back. Pictures that aren't card shaped (pack and deck art) are blurred whole.
+    /// </summary>
+    private static void BlurArtWindow(Image image)
+    {
+        int w = image.GetWidth(), h = image.GetHeight();
+        bool card = Math.Abs((float)h / w - 1.395f) < 0.08f;
+        if (!card)
+        {
+            Blur(image, new Rect2I(0, 0, w, h), 20);
+            return;
+        }
+        Blur(image, new Rect2I((int)(w * 0.075f), (int)(h * 0.11f), (int)(w * 0.85f), (int)(h * 0.45f)), 20);
+        Blur(image, new Rect2I((int)(w * 0.035f), (int)(h * 0.94f), (int)(w * 0.93f), (int)(h * 0.055f)), 24);
+    }
+
+    /// <summary>Blurs a part of a picture by shrinking it to a <paramref name="factor"/>th and stretching it back.</summary>
+    private static void Blur(Image image, Rect2I area, int factor)
+    {
+        var part = image.GetRegion(area);
+        part.Resize(Math.Max(1, area.Size.X / factor), Math.Max(1, area.Size.Y / factor), Image.Interpolation.Lanczos);
+        part.Resize(Math.Max(1, area.Size.X / 4), Math.Max(1, area.Size.Y / 4), Image.Interpolation.Cubic);
+        part.Resize(area.Size.X, area.Size.Y, Image.Interpolation.Cubic);
+        image.BlitRect(part, new Rect2I(Vector2I.Zero, area.Size), area.Position);
     }
 
     private static string CachePath(string cardName) => $"{CacheDir}/{FileName(cardName)}";

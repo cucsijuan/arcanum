@@ -38,9 +38,15 @@ public static class Updater
 
     /// <summary>
     /// Whether this build can replace itself: an exported build (not the editor) on Windows, Linux or the console, the
-    /// systems releases are published for.
+    /// systems releases are published for, unless the store app that installed it keeps it up to date.
     /// </summary>
-    public static bool CanUpdateGame => !OS.HasFeature("editor") && (OS.GetName() is "Windows" or "Linux" or "Switch");
+    public static bool CanUpdateGame => !OS.HasFeature("editor") && (OS.GetName() is "Windows" or "Linux" or "Switch") && !StoreManaged;
+
+    /// <summary>
+    /// Installed by the itch app (it leaves its receipt in a .itch folder next to the game): the app patches the game's
+    /// files itself, and a copy replaced from outside would break its next update.
+    /// </summary>
+    public static bool StoreManaged => Directory.Exists(Path.Combine(InstallFolder, ".itch"));
 
     private static string? PlatformZipSuffix => OS.GetName() switch
     {

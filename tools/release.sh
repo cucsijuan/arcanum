@@ -3,8 +3,9 @@
 # Cuts a game release: asks for the version, sets it in project.godot, makes sure the release notes exist
 # (docs/releases/vX.Y.Z.md, opened in $EDITOR from the last notes when missing), commits, pushes, and pushes the tag
 # vX.Y.Z; GitHub Actions then exports Linux/Windows and publishes the release (.github/workflows/release.yml); then,
-# when ../godot-switch is there, it builds the console version here and adds it to the release; last it updates the
-# wiki from docs/ (tools/wiki_sync.py).
+# when ../godot-switch is there, it builds the console version here and adds it to the release; with ITCH_TARGET set
+# and butler installed it pushes the release to itch.io (tools/itch_push.sh); last it updates the wiki from docs/
+# (tools/wiki_sync.py).
 #
 # usage: tools/release.sh                              (asks for everything; run from anywhere inside the repository)
 #        tools/release.sh X.Y.Z --yes [--test-export]  (no questions: the notes must already exist; --test-export runs
@@ -100,5 +101,9 @@ else
     echo "note: no $console checkout, so the release has no console files" >&2
 fi
 gh release view "$tag" --json url,assets --jq '.url, (.assets[].name)'
+# The store page (tools/itch_push.sh), when butler is set up here and ITCH_TARGET names the page.
+if [[ -n "${ITCH_TARGET:-}" ]] && command -v butler >/dev/null; then
+    tools/itch_push.sh "$version" || echo "warning: itch.io wasn't updated (rerun tools/itch_push.sh $version)" >&2
+fi
 # The wiki mirrors docs/ (the guide, the developer docs and the release notes).
 tools/wiki_sync.py --push || echo "warning: the wiki wasn't updated (rerun tools/wiki_sync.py --push)" >&2
