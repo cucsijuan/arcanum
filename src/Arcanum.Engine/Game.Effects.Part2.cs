@@ -427,6 +427,11 @@ public sealed partial class Game
                     foreach (var id in revealed) await MoveCardAsync(id, Zone.Graveyard);
                     break;
                 }
+                if (ru.RestToHand)
+                {
+                    foreach (var id in revealed) await MoveCardAsync(id, Zone.Hand);
+                    break;
+                }
                 if (ru.RestShuffled)
                 {
                     Shuffle(player);

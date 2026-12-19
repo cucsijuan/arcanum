@@ -908,6 +908,12 @@ public sealed record PreventNextFromChosenSource(IReadOnlyList<Effect> WhenPreve
 {
     /// <summary>"If damage is prevented this way, …": part of the prevention effect (done right after the damage event), not a reflexive trigger.</summary>
     public bool Immediately { get; init; }
+
+    /// <summary>"Prevent the next N damage that a source of your choice would deal …": how much it prevents (null: the next time, all of it).</summary>
+    public Quantity? Amount { get; init; }
+
+    /// <summary>"… to you and/or permanents you control": damage to the controller's permanents is prevented too.</summary>
+    public bool AndYourPermanents { get; init; }
 }
 
 /// <summary>
@@ -1640,6 +1646,9 @@ public sealed record RevealUntil(ObjectFilter Filter, State.Zone To) : Effect
 
     /// <summary>The other revealed cards go to the graveyard (instead of the bottom in a random order).</summary>
     public bool RestToGraveyard { get; init; }
+
+    /// <summary>"Put all cards revealed this way into your hand": the other revealed cards go to the hand with the one found.</summary>
+    public bool RestToHand { get; init; }
 
     /// <summary>Whose library ("that player exiles cards from the top of their library"): the controller's by default.</summary>
     public Subject? From { get; init; }

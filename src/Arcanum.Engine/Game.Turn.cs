@@ -454,7 +454,8 @@ public sealed partial class Game
                 foreach (var other in State.ApnapOrder().Where(p => p != State.ActivePlayer).ToList())
                 {
                     bool all = State.PermanentsControlledBy(other).Any(c => c.HasTextAbilities && c.Definition.UntapDuringOthersUntapSteps);
-                    bool creatures = HasRule(other, Cards.ExtraRules.UntapYourCreaturesDuringOthersUntap);
+                    bool creatures = HasRule(other, Cards.ExtraRules.UntapYourCreaturesDuringOthersUntap)
+                        || State.PermanentsControlledBy(other).Any(c => c.HasTextAbilities && c.Definition.UntapCreaturesDuringOthersUntapStepsWhile is { } untapWhile && Holds(untapWhile, other, c));
                     bool artifacts = State.PermanentsControlledBy(other).Any(c => c.HasTextAbilities && c.Definition.UntapArtifactsDuringOthersUntapSteps);
                     if (all || creatures || artifacts)
                         foreach (var permanent in State.PermanentsControlledBy(other).Where(c => c.Tapped && !c.Has(Cards.Keyword.CantBecomeUntapped)

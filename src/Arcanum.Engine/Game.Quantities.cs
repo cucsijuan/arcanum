@@ -161,6 +161,9 @@ public sealed partial class Game
             QuantityKind.DefendingPlayerHandSize => PlayersFor(new Subject(SubjectKind.DefendingPlayer), ctx).Select(p => State.GetPlayer(p).Hand.Count).FirstOrDefault(),
             QuantityKind.VotesFor => VotesFor(ctx, q.Value),
             QuantityKind.TimesKicked => ctx.Source.TimesKicked,
+            QuantityKind.UnspentGreenMana => State.GetPlayer(ctx.Controller).ManaPool.AllOf(Mana.ManaType.Green),
+            QuantityKind.TriggeredTimesKicked => ctx.Trigger?.Subject is { } kickedSpell && State.GetCard(kickedSpell) is var kickedCard
+                ? kickedCard.Definition.Multikicker is not null ? kickedCard.TimesKicked : (kickedCard.KickedWith & 1) + (kickedCard.KickedWith >> 1 & 1) : 0,
             QuantityKind.AttackingPower => State.Combat?.Attacks.Select(a => State.GetCard(a.Attacker))
                 .Where(c => c.Controller == ctx.Controller && (q.Filter is null || Matches(q.Filter, c, c.Controller, ctx.Source, ctx.Controller))).Sum(c => c.Power) ?? 0,
             QuantityKind.OpponentCount => State.OpponentsOf(ctx.Controller).Count(),

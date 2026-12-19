@@ -510,6 +510,9 @@ public sealed class Card
     /// <summary>A static ability of another permanent says it can't be sacrificed (recomputed with continuous effects).</summary>
     internal bool StaticCantBeSacrificed { get; set; }
 
+    /// <summary>Players whose opponents can't target this permanent, from static abilities ("your opponents control"; recomputed with continuous effects).</summary>
+    internal List<Core.PlayerId> StaticUntargetableByOpponentsOf { get; } = new();
+
     /// <summary>Players this creature can't attack, nor planeswalkers they control.</summary>
     internal HashSet<Core.PlayerId> CantAttackPlayersAndPlaneswalkers { get; } = new();
 

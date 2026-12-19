@@ -224,6 +224,9 @@ public sealed record AbilityCost(ManaCost Mana, bool Tap = false, bool Sacrifice
     /// <summary>"Unattach an Equipment from [this]" as a cost: the Equipment is remembered ("that Equipment's mana value").</summary>
     public bool UnattachEquipment { get; init; }
 
+    /// <summary>"Unattach [this Equipment]" as the cost of an ability it grants ("Equipped creature has '{T}, Unattach ~: …'").</summary>
+    public bool UnattachGranter { get; init; }
+
     /// <summary>"Put this creature on the bottom of its owner's library" as a cost.</summary>
     public bool SelfToLibraryBottom { get; init; }
 
@@ -1349,6 +1352,9 @@ public sealed record ObjectFilter(
 
     /// <summary>A spell cast from its owner's hand.</summary>
     public bool CastFromHand { get; init; }
+
+    /// <summary>"A kicked spell": a spell for which a kicker or multikicker cost was paid.</summary>
+    public bool Kicked { get; init; }
 
     /// <summary>A spell cast from anywhere other than its owner's hand (still in the hand while the cast is being considered).</summary>
     public bool NotCastFromHand { get; init; }

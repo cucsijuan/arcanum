@@ -1085,10 +1085,12 @@ public sealed partial class Game
     }
 
     /// <summary>How many times to pay a cost that may be paid any number of times (as many as can be paid, at most).</summary>
-    private async Task<int> ChooseTimesAsync(PlayerId player, Card card, Func<int, CastingChoices> paying, ManaCost each, string what)
+    private async Task<int> ChooseTimesAsync(PlayerId player, Card card, Func<int, CastingChoices> paying, ManaCost each, string what, Func<int, bool>? targetable = null)
     {
         int max = 0;
         while (max < 30 && CanPayToCast(card, player, paying(max + 1))) max++;
+        // A count that needs more different targets than there are can't be cast (601.2c), so it isn't offered.
+        while (max > 0 && targetable is not null && !targetable(max)) max--;
         if (max == 0) return 0;
         int n = await ControllerOf(player).ChooseNumberAsync(ViewFor(player), new NumberRequest($"{card.Name}: pay its {what} cost {each} how many times?", card.Id, 0, max));
         Require(n >= 0 && n <= max, $"Choose between 0 and {max}.");

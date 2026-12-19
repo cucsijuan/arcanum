@@ -144,9 +144,12 @@ public sealed partial class Game
         Emit(new Events.ChoiceMade(ctx.Source.Id, source.Name));
         State.PreventionShields.Add(new PreventionShield(State.TurnNumber, false)
         {
-            DealtBy = (source.Id, source.Version), ToPlayer = who, NextTimeOnly = true, Controller = who, SourceCard = ctx.Source.Id, Id = NewTimestamp(),
+            DealtBy = (source.Id, source.Version), ToPlayer = who, ToPermanentsOf = p.AndYourPermanents ? who : null, NextTimeOnly = p.Amount is null,
+            Remaining = p.Amount is { } amount ? Eval(amount, ctx) : null, Controller = who, SourceCard = ctx.Source.Id, Id = NewTimestamp(),
             WhenPrevented = new TriggeredAbility { Trigger = TriggerEvent.Reflexive, Effects = p.WhenPrevented, Text = p.Text },
             WhenPreventedImmediately = p.Immediately,
+            // "… deals that much damage to any target": the target the spell was cast with.
+            Targets = ctx.Targets.Skip(ctx.TargetOffset).ToList(),
         });
     }
 

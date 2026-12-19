@@ -706,6 +706,7 @@ public sealed partial class Game
         var keptCounters = to is not (Zone.Hand or Zone.Library) && card.Counters.Count > 0
                            && (from == Zone.Battlefield ? card.HasTextAbilities && card.Definition.CountersRemainExceptHandOrLibrary : card.PrintedDefinition.CountersRemainExceptHandOrLibrary)
             ? card.Counters.Where(kv => kv.Value > 0).ToList() : null;
+        int spellTimesKicked = card.TimesKicked;
         card.ResetStatus();
         if (keptCounters is not null) foreach (var (kind, n) in keptCounters) card.Counters[kind] = n;
         if (castDoor is { } door) card.UnlockedDoors = 1 << door;
@@ -753,7 +754,8 @@ public sealed partial class Game
         card.EnteredFrom = from;
         card.EnteredPlayed = to == Zone.Battlefield && _playingLand == id;
         card.Kicked = kicked;
-        card.TimesKicked = to == Zone.Battlefield ? timesKicked : 0;
+        // A spell keeps the kick count set as it was cast, so its targets, triggers and resolution can count it.
+        card.TimesKicked = to == Zone.Battlefield ? timesKicked : to == Zone.Stack ? spellTimesKicked : 0;
         card.SquadPaid = to == Zone.Battlefield ? squadPaid : 0;
         card.Impended = to == Zone.Battlefield && _enteringImpended == id;
         card.ReconfiguredTo = null; // a new object (rule 400.7)

@@ -1146,6 +1146,8 @@ public sealed partial class Game
         if (ability.Cost.SelfToLibraryBottom && source.Zone != Zone.Battlefield) return false;
         if (ability.Cost.SacrificeSelf && source.Zone == Zone.Battlefield && !CanBeSacrificedBy(source, player)) return false;
         if (ability.Cost.TapGranter && (ability.GrantedBy is not { } granter || State.GetCard(granter) is not { Zone: Zone.Battlefield, Tapped: false })) return false;
+        if (ability.Cost.UnattachGranter && (ability.GrantedBy is not { } unattached || State.GetCard(unattached) is not { Zone: Zone.Battlefield } unattachedCard
+            || unattachedCard.AttachedTo != source.Id)) return false;
         if (ability.Cost.ExileGranter && (ability.GrantedBy is not { } exiled || State.GetCard(exiled) is not { Zone: Zone.Battlefield })) return false;
         if (ability.Cost.SacrificeGranter && (ability.GrantedBy is not { } sacrificed || State.GetCard(sacrificed) is not { Zone: Zone.Battlefield } sacrificedCard
             || !CanBeSacrificedBy(sacrificedCard, player))) return false;
@@ -1672,7 +1674,18 @@ public sealed partial class Game
             && await ControllerOf(player.Id).ChooseYesNoAsync(ViewFor(player.Id), new YesNoRequest($"{card.Name}: {DescribeCost(optional)} as an additional cost?", cardId)))
             choices = choices with { AdditionalCostPaid = true };
         if (card.Definition.Multikicker is { } multi)
-            choices = choices with { KickCount = await ChooseTimesAsync(player.Id, card, n => choices with { KickCount = n }, multi, "multikicker") };
+        {
+            // "Another target for each time this spell was kicked": no more kicks than there are different legal targets.
+            Func<int, bool>? kickTargetable = CastingTargets(card.Definition) is { } kickAbility && kickAbility.Targets.Any(t => t.RepeatFrom is not null && t.RepeatExactly)
+                ? n =>
+                {
+                    int before = card.TimesKicked;
+                    try { card.TimesKicked = n; return HasLegalTargets(WithRepeatedTargets(kickAbility, player.Id, card, null, 0), player.Id, cardId); }
+                    finally { card.TimesKicked = before; }
+                }
+                : null;
+            choices = choices with { KickCount = await ChooseTimesAsync(player.Id, card, n => choices with { KickCount = n }, multi, "multikicker", kickTargetable) };
+        }
         if (card.Definition.Replicate is { } replicate)
             choices = choices with { ReplicateCount = await ChooseTimesAsync(player.Id, card, n => choices with { ReplicateCount = n }, replicate, "replicate") };
         else if (card.Definition.ReplicateEnergy > 0)
@@ -1769,6 +1782,9 @@ public sealed partial class Game
                 && await ControllerOf(player.Id).ChooseYesNoAsync(ViewFor(player.Id), new YesNoRequest($"Casualty {n}: sacrifice a creature with power {n} or greater to copy {card.Name}?", cardId)))
                 choices = choices with { CasualtyPaid = choices.CasualtyPaid.Append(n).ToList() };
         bool kicked = choices.Kicked || choices.Kicked2 || choices.KickCount > 0;
+        // "Choose another target for each time this spell was kicked": the multikicker count is known now (601.2b), and the
+        // spell keeps it while it resolves ("draw a card for each time it was kicked").
+        card.TimesKicked = choices.KickCount;
         // Modes.
         var ability = choices.Way.Kind == CastingWayKind.Overload && card.Definition.Overloaded is { } overloaded ? overloaded
             : choices.Way.Kind == CastingWayKind.Cleave && card.Definition.Cleaved is { } cleaved ? cleaved // 702.148b: without the bracketed words
@@ -2805,6 +2821,12 @@ public sealed partial class Game
             State.GetCard(pickGear[0]).AttachedTo = null;
             _lastUnattachedForCost.Add((pickGear[0], State.GetCard(pickGear[0]).Version));
             Emit(new ChoiceMade(source.Id, $"unattached {State.GetCard(pickGear[0]).Name}"));
+        }
+        if (ability.Cost.UnattachGranter && ability.GrantedBy is { } unattachedGranter && State.GetCard(unattachedGranter) is { Zone: Zone.Battlefield } unattachedGear
+            && unattachedGear.AttachedTo == source.Id)
+        {
+            unattachedGear.AttachedTo = null;
+            Emit(new ChoiceMade(source.Id, $"unattached {unattachedGear.Name}"));
         }
         if (ability.Cost.SelfToLibraryBottom) await MoveCardAsync(source.Id, Zone.Library, toBottom: true);
         if (ability.Cost.ExertSelf && source.Zone == Zone.Battlefield)

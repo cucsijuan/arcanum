@@ -160,6 +160,10 @@ attached to the affected creature. `"timesYouCycledThisName"` counts the cards w
 `"greatestOpponentLifeLostThisTurn"` is the most life any opponent lost this turn, and `"playersWhoDiscardedThisTurn"` is how many
 players discarded a card this turn. `{ "creatureTypesAmongYours": 3 }` counts the creature types among creatures you control, at most
 that many (no limit when 0). A creature with every creature type makes the count the limit.
+`"timesKicked"` is how many times this spell was kicked; it is still set while the spell is on the stack, so its targets and
+effects can use it. `"triggeredTimesKicked"` (in a trigger about a spell) is the same count for the spell the trigger is about:
+its multikicker count, or the number of kicker costs paid for a spell with a plain or second kicker. `"unspentGreenMana"` is the
+green mana in your mana pool. `{ "graveyard": filter, "of": "targetController" }` counts the graveyard of the first target's controller.
 
 ## Effects
 
@@ -246,7 +250,7 @@ nothing on resolution unless it still holds.
 ```
 
 Also: `hasCounters` (`true` or `false`: has, or has none of, +1/+1 counters), `maxPower`, `maxPowerFrom` (a quantity: the power is at most that), `minToughness`, `minManaValue`, `maxManaValue`, `colors` (any of), `keyword` / `without`,
-`tapped`, `inCombat` (attacking or blocking), `attacking`, `blocking`, `multicolored`, `colorless`, `enchanted` (an Aura is attached), `equipped`, `commander`, `supertype` (`"basic"`), `notSubtype`, `unblocked` (an attacking creature that isn't blocked; it matches from the declare blockers step
+`kicked` (`true`: a spell for which a kicker or multikicker cost was paid), `tapped`, `inCombat` (attacking or blocking), `attacking`, `blocking`, `multicolored`, `colorless`, `enchanted` (an Aura is attached), `equipped`, `commander`, `supertype` (`"basic"`), `notSubtype`, `unblocked` (an attacking creature that isn't blocked; it matches from the declare blockers step
 through the end of combat).
 
 Every field is optional. `types` matches any of the listed card types, `not` excludes types, `controller` is
@@ -278,7 +282,7 @@ played as a land play, not put onto the battlefield. `"withLevelUp": true` match
 | `"sourceWasNonlandCreature"` | The source was a nonland creature as it last existed (its last known information) |
 | `"firstTappedThisTurn"` | The source became tapped this turn for the first time that turn (the tap count of this turn is one) |
 | `"triggeredExploitedBySource"` | The creature the trigger is about was sacrificed to this source's exploit (rule 702.110), e.g. an `"if"` on a `creatureExploits` trigger |
-| `{ "opponentHadEnter": ["creature"], "count": 2 }` | An opponent had at least `count` (default 1) permanents of the listed card types enter the battlefield under their control this turn |
+| `{ "opponentHadEnter": ["creature"], "count": 2 }` | An opponent had at least `count` (default 1) permanents of the listed card types enter the battlefield under their control this turn. `"matching": filter` (optional) counts only the permanents that match the filter (its controller doesn't matter) |
 | `"opponentGainedLifeThisTurn"` | An opponent gained life this turn |
 | `{ "opponentDrew": 3 }` | An opponent drew at least that many cards this turn |
 | `{ "opponentCardsToGraveyard": 3 }` | At least that many cards were put into an opponent's graveyard from anywhere this turn |
@@ -327,6 +331,8 @@ Besides `affects`/`pump`/`keywords`: `filter`, `while` (condition), quantities i
 `grantsManaOnlyFor`: filter (with `grantsMana`) limits that mana to spells matching the filter. `{ "spellsHaveStorm": filter }`
 gives storm to the spells you cast that match the filter. A granted restricted mana ability is written as static `grantsMana`
 with `grantsManaOnlyFor`, not as a granted ability with `addMana` and `onlyFor`: the payment planner reads only `grantsMana`.
+`"untargetableByOpponents": true` in a `static` object: the affected permanents can't be the targets of spells or abilities your
+opponents control. (The effect of the same name, in an effect list, lasts only this turn.)
 
 ### Targets and spells
 Target objects also take `anyNumber` (last requirement only), `attachedToTarget: "target"`, `singleTarget` (stack objects)
@@ -608,7 +614,7 @@ Triggers: `dealtNoncombatDamage`, `becomesBlocked`, `youScry`, `combatDamageToYo
 - **Choices on resolution**: `{ "chooseEffect": [{ "text": "Lifelink", "effects": [ … ] }, …] }`; `mayPay` takes
   `"options"` (pay one of several costs) and `"else"`; `may` takes `"oncePerTurn"` ("do this only once each turn").
 - **Library**: `{ "toLibrary": "target", "position": 2 }` (second from the top), `{ "revealTop": filter, "optional": true,
-  "effects": [ … ] }` (the revealed card is `"found"`), `revealUntil` with `"count"`, `"tapped"` and `"rest": "graveyard"`,
+  "effects": [ … ] }` (the revealed card is `"found"`), `revealUntil` with `"count"`, `"tapped"` and `"rest": "graveyard"` or `"rest": "hand"` (all the revealed cards go to the hand),
   `{ "piles": 4, "opponentSeparates": true }`, `{ "guessTop": 2, "right": [ … ], "wrong": [ … ] }`,
   `{ "revealTopPutAny": quantity, "filter": f }`, `lookAtTop` with a quantity.
 - **Name and reveal**: `{ "nameNonlandRevealTop": 4 }`: choose a nonland card name, reveal the top N cards of your library, put those
@@ -2029,6 +2035,10 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
   put into your hand, you may put it into your graveyard.
 - `preventNextFromChosenSource`: `{ "effects": [ … ], "text": "…" }`. The next damage from a source you choose to you this turn is
   prevented; the effects run as a reflexive trigger about that source (with `"immediately": true`, right after the damage event).
+  `"amount"` (a quantity) prevents up to that much damage instead of only the next damage. `"andYourPermanents": true` prevents the
+  damage to permanents you control too. With `"amount"`, `"triggerAmount"` in the effects is the amount prevented (as a reflexive trigger, or right after the damage event with `"immediately": true`);
+  with `"immediately"` the effects can name the targets the spell was cast with (for example
+  "that much damage to any target"). A target that has left the battlefield (or a player who has left the game) is not used.
 - `counterPerColorWinOnFive`: filter. For each color, put a +1/+1 counter on a permanent you control of that color that matches the
   filter. Putting counters on five of them this way wins the game.
 - `exiledCopyAttackingEachOpponent`: flag. For each opponent, a tapped token copy of the card exiled with the source attacks that
@@ -2067,6 +2077,8 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
 - `"opponentsCantCastDuringYourTurn": true`: your opponents can't cast spells during your turn.
 - `"untapDuringOthersUntapSteps": true`: untap all permanents you control during each other player's untap step. A stun counter
   still stops that untap.
+- `"untapCreaturesDuringOthersUntapStepsWhile": <condition>`: while the condition holds for the permanent, its controller untaps each
+  creature they control during each other player's untap step (a condition as in the Conditions table, e.g. `{ "control": filter, "count": 2 }`).
 - `"yourSpellsHaveDelve": true`: spells you cast have delve.
 - `"spellsCantBeCountered": true`: spells can't be countered.
 - `"playLandsFromGraveyard": true`: you may play lands from your graveyard. With `"playLandsFromGraveyardOption"`, only while the
@@ -2539,7 +2551,8 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
 - Activated ability `"costOptions": [{ "cost": "{3}", "label": "Pay {3}" }, { "cost": "removeCounterFrom:self", "label": "Remove a counter" }]`:
   the controller picks one of the costs as they activate it. Each option is paid like `"cost"`.
 - Activated ability `"costReductionFrom": quantity`: it costs that much generic mana less.
-- Cost tokens: `exileGranter` (exile the permanent that granted the ability, e.g. an Equipment's granted ability);
+- Cost tokens: `exileGranter` (exile the permanent that granted the ability, e.g. an Equipment's granted ability); `unattachGranter`
+  (unattach the Equipment that granted the ability; the ability works only while that Equipment is still attached to this permanent);
   `tapPermanents:X:filter` (announce X, tap X untapped matching permanents you control); `removePlusOneCounterFrom:filter` (remove a
   +1/+1 counter from a matching permanent you control); `removeXCountersFrom:filter` (announce X, remove X counters from one matching
   permanent you control); `removeCountersFromAmong:N:filter` (remove N counters of any kind from one or more matching permanents you

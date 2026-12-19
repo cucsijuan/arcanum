@@ -231,6 +231,11 @@ public enum QuantityKind
     OtherAttackersSharingTypeWithTriggered,
     /// <summary>Times the source's multikicker / squad cost was paid.</summary>
     TimesKicked,
+    /// <summary>Times the spell a trigger is about was kicked ("the number of times that spell was kicked"): its multikicker
+    /// payments, or one for each kicker cost paid.</summary>
+    TriggeredTimesKicked,
+    /// <summary>"For each unspent green mana you have": the green mana in the controller's mana pool.</summary>
+    UnspentGreenMana,
     SquadPaid,
     /// <summary>1 if the source's offspring cost was paid (as it last existed on the battlefield once it left), else 0.</summary>
     OffspringPaid,

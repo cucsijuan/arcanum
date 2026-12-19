@@ -94,7 +94,12 @@ public sealed record SourceInExile : Condition;
 public sealed record OpponentSearchedLibraryThisTurn : Condition;
 
 /// <summary>"If an opponent had N or more [type] enter the battlefield under their control this turn" (Traps).</summary>
-public sealed record OpponentHadPermanentsEnterThisTurn(Cards.CardType Types, int AtLeast) : Condition;
+public sealed record OpponentHadPermanentsEnterThisTurn(Cards.CardType Types, int AtLeast) : Condition
+{
+    /// <summary>"If an opponent had a green creature enter the battlefield under their control this turn": the permanents
+    /// that count must also match this (checked as they entered, or as they last existed).</summary>
+    public ObjectFilter? Filter { get; init; }
+}
 
 /// <summary>"If an opponent gained life this turn".</summary>
 public sealed record OpponentGainedLifeThisTurn : Condition;

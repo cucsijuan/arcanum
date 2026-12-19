@@ -328,6 +328,12 @@ public sealed record PreventionShield(int Turn, bool CombatOnly)
 
     /// <summary>"If damage is prevented this way, …": <see cref="WhenPrevented"/> happens right after the damage event, not as a trigger.</summary>
     public bool WhenPreventedImmediately { get; init; }
+
+    /// <summary>"… to you and/or permanents you control": also damage to any permanent this player controls.</summary>
+    public PlayerId? ToPermanentsOf { get; init; }
+
+    /// <summary>The targets of the spell that made the shield, for what happens when it prevents damage ("deals that much damage to any target").</summary>
+    public IReadOnlyList<ChosenTarget> Targets { get; init; } = Array.Empty<ChosenTarget>();
 }
 
 /// <summary>

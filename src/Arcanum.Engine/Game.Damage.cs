@@ -80,8 +80,11 @@ public sealed partial class Game
         _preventedDamageMills.Clear();
         var owed = _preventedDamageEffects.ToList();
         _preventedDamageEffects.Clear(); // their own damage is a new damage event
-        foreach (var (shield, controller, effects, about) in owed)
-            await ApplyAllAsync(effects, new EffectContext(controller, State.GetCard(shield), Array.Empty<ChosenTarget>(), Array.Empty<bool>()) { Trigger = about });
+        foreach (var (shield, controller, effects, about, targets) in owed)
+            // A target of the spell that is now a new object (it left the battlefield) or a player who left the game is no longer there.
+            await ApplyAllAsync(effects, new EffectContext(controller, State.GetCard(shield), targets.ToArray(), targets.Select(t =>
+                t.Target.Card is { } card ? State.GetCard(card) is var c && c.Version == t.Version && c.Zone == Zone.Battlefield
+                : t.Target.Player is { } p && State.Players.Any(pl => pl.Id == p && !pl.HasLost)).ToArray()) { Trigger = about });
         // "Whenever [this] deals damage": once per damage event, with the total it dealt in it.
         foreach (var bySource in final.GroupBy(p => p.Source.Id))
         {
@@ -227,7 +230,7 @@ public sealed partial class Game
     private readonly List<(Card Controller, int Count)> _preventedDamageMills = new();
 
     /// <summary>"If damage is prevented this way, [effects]" owed by prevention shields, done once the damage event is over.</summary>
-    private readonly List<(CardId Shield, PlayerId Controller, IReadOnlyList<Effect> Effects, TriggerInfo About)> _preventedDamageEffects = new();
+    private readonly List<(CardId Shield, PlayerId Controller, IReadOnlyList<Effect> Effects, TriggerInfo About, IReadOnlyList<ChosenTarget> Targets)> _preventedDamageEffects = new();
 
     /// <summary>The replacement and prevention effects that apply to this part of a damage event.</summary>
     private List<DamageModifier> DamageModifiers(DamagePart part, Dictionary<int, int>? redirectAllowance, List<DamagePart> redirected,
@@ -477,6 +480,10 @@ public sealed partial class Game
                 shield.Remaining = remaining - prevented;
                 if (shield.Remaining <= 0) State.PreventionShields.Remove(shield);
                 notePrevented(prevented);
+                if (prevented > 0 && shield is { WhenPreventedImmediately: true, WhenPrevented: { } owedEffect, SourceCard: { } owedCard })
+                    _preventedDamageEffects.Add((owedCard, shield.Controller, owedEffect.Effects, new TriggerInfo(source.Id, source.Version, SourceController(source), prevented), shield.Targets));
+                else if (prevented > 0 && shield.WhenPrevented is { } owedReflexive && shield.SourceCard is { } owedReflexiveCard)
+                    AddPending(owedReflexiveCard, owedReflexive, shield.Controller, new TriggerInfo(source.Id, source.Version, SourceController(source), prevented));
                 return n - prevented;
             }
             notePrevented(n);
@@ -484,7 +491,7 @@ public sealed partial class Game
             if (shield.WhenCreatureDamagePrevented is { } whenPrevented && shield.SourceCard is { } shieldCard && WasCreature(source))
                 AddPending(shieldCard, whenPrevented, shield.Controller, new TriggerInfo(source.Id, source.Version, shield.Controller));
             if (shield is { WhenPreventedImmediately: true, WhenPrevented: { } immediate, SourceCard: { } immediateCard })
-                _preventedDamageEffects.Add((immediateCard, shield.Controller, immediate.Effects, new TriggerInfo(source.Id, source.Version, SourceController(source), n)));
+                _preventedDamageEffects.Add((immediateCard, shield.Controller, immediate.Effects, new TriggerInfo(source.Id, source.Version, SourceController(source), n), shield.Targets));
             else if (shield.WhenPrevented is { } reflexive && shield.SourceCard is { } reflexiveCard)
                 AddPending(reflexiveCard, reflexive, shield.Controller, new TriggerInfo(source.Id, source.Version, SourceController(source), n));
             if (shield.NextTimeOnly) State.PreventionShields.Remove(shield);
@@ -541,8 +548,9 @@ public sealed partial class Game
         if (shield.ToObject is { } to && !(targetCard is not null && targetCard.Id == to.Card && targetCard.Version == to.Version)) return false;
         if (shield.SourceFilter is { } f && !Matches(f with { Controller = ControllerFilter.Any }, source, source.Controller, null, shield.FilterController)) return false;
         if (shield.SourceNotControlledBy is { } notBy && SourceController(source) == notBy) return false;
-        if (shield.ToPlayer is not null || shield.ToCreaturesOf is not null || shield.ToPlaneswalkersOf is not null)
+        if (shield.ToPlayer is not null || shield.ToCreaturesOf is not null || shield.ToPlaneswalkersOf is not null || shield.ToPermanentsOf is not null)
         {
+            if (shield.ToPermanentsOf is { } permanentsOf && targetCard is { Zone: Zone.Battlefield } && targetCard.Controller == permanentsOf) return true;
             bool toPlayer = shield.ToPlayer is { } shielded && targetPlayer == shielded;
             bool toCreature = shield.ToCreaturesOf is { } owner && targetCard is { IsCreature: true } && targetCard.Controller == owner;
             bool toPlaneswalker = shield.ToPlaneswalkersOf is { } pwOwner && targetCard is not null && targetCard.Is(CardType.Planeswalker) && targetCard.Controller == pwOwner;

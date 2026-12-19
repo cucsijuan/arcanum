@@ -257,6 +257,10 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
 
     /// <summary>"Can't be sacrificed": the affected permanents can't be sacrificed (by any player or effect).</summary>
     public bool CantBeSacrificed { get; init; }
+
+    /// <summary>"Enchanted creature can't be the target of spells or abilities your opponents control": the opponents of the
+    /// controller of this ability's source can't target the affected permanents.</summary>
+    public bool UntargetableByOpponents { get; init; }
 }
 
 /// <summary>Attach the source Aura/Equipment to a permanent ("Equip {2}").</summary>

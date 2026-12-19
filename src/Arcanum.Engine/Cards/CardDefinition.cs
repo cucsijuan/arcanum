@@ -1245,6 +1245,9 @@ public sealed partial record CardDefinition
     /// <summary>"Untap all artifacts you control during each other player's untap step."</summary>
     public bool UntapArtifactsDuringOthersUntapSteps { get; init; }
 
+    /// <summary>"As long as [condition], untap all creatures you control during each other player's untap step."</summary>
+    public Abilities.Condition? UntapCreaturesDuringOthersUntapStepsWhile { get; init; }
+
     /// <summary>"Players can't activate planeswalkers' loyalty abilities."</summary>
     public bool NoPlaneswalkerLoyaltyAbilities { get; init; }
 

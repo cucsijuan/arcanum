@@ -194,8 +194,10 @@ public sealed partial class Game
             OpponentsEndStep => State.Step == Step.End && State.OpponentsOf(controller).Contains(State.ActivePlayer),
             OpponentSearchedLibraryThisTurn => State.OpponentsOf(controller).Any(o => State.GetPlayer(o).SearchedLibraryTurn == State.TurnNumber),
             OpponentHadPermanentsEnterThisTurn oe => State.OpponentsOf(controller).Any(o => State.GetPlayer(o).EnteredThisTurn
-                .Count(e => State.GetCard(e.Card) is var entered && (entered.Version == e.Version ? (entered.Types & oe.Types) != 0
-                    : entered.LastKnownInfo is { } lk && lk.Version == e.Version && (lk.Types & oe.Types) != 0)) >= oe.AtLeast),
+                .Count(e => State.GetCard(e.Card) is var entered && (entered.Version == e.Version
+                    ? (entered.Types & oe.Types) != 0 && (oe.Filter is null || Matches(oe.Filter with { Controller = ControllerFilter.Any }, entered, entered.Controller, source, controller))
+                    : entered.LastKnownInfo is { } lk && lk.Version == e.Version && (lk.Types & oe.Types) != 0
+                        && (oe.Filter is null || Matches(oe.Filter with { Controller = ControllerFilter.Any }, entered, lk.Controller, source, controller, lastKnown: true)))) >= oe.AtLeast),
             OpponentGainedLifeThisTurn => State.OpponentsOf(controller).Any(o => State.GetPlayer(o).LifeGainsThisTurn > 0),
             OpponentDrewThisTurn od => State.OpponentsOf(controller).Any(o => State.GetPlayer(o).CardsDrawnThisTurn >= od.AtLeast),
             OpponentCardsPutIntoGraveyardThisTurn og => State.OpponentsOf(controller).Any(o => State.GetPlayer(o).CardsPutIntoGraveyardThisTurn >= og.AtLeast),
