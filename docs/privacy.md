@@ -1,6 +1,6 @@
 # Arcanum privacy policy
 
-Last updated: 2026-12-17
+Last updated: 2026-12-19
 
 This policy covers the Arcanum game and its career service.
 
@@ -13,7 +13,8 @@ To ask a question or make a request about your data, open an issue at https://gi
 
 ## The short version
 
-- Arcanum has no ads, no analytics, no telemetry and no crash reporting.
+- The game has no ads, no analytics, no telemetry and no crash reporting. The career service keeps only usage totals
+  (see "Usage counts" under "The career service").
 - Nothing is sold or shared for marketing.
 - You can play without signing in. Offline play keeps everything on your device.
 
@@ -60,6 +61,28 @@ addresses for a short time, for running and debugging it.
 
 The service makes daily backups. The last 3 days of backups are kept.
 
+### Usage counts
+
+The service counts how it is used, so the developer can run it. Per day, it counts:
+
+- requests of each kind, and how each was answered,
+- sign-ins, by provider,
+- career syncs, and their results,
+- cloud file uploads,
+- internet lobbies, and the game traffic relayed through the service,
+- the game and content versions that clients report.
+
+These are totals only.
+
+To count active and new players without keeping who they are, the service keeps, for each day, a one-way keyed hash of
+the online user id of each player who signed in that day, and the kind of account they signed in with (for example
+Discord or Google). The hashes are kept for 90 days. It also keeps the day each hash was first seen. The hash can't be turned back
+into the user id, but the service can work out the hash of a user id it is given; that is how a deletion request removes your
+entries.
+
+No IP addresses, names or ids are part of the counts. Only the developer sees them, on a page that is protected by a
+secret.
+
 ## What other players can see
 
 - Your player name and your results appear in event standings and leaderboards.
@@ -84,7 +107,8 @@ in. This is on by default. To turn it off, open Settings and switch off "Show ac
 - You can play offline and never sign in.
 - You can sign out in Settings.
 - To have your career data deleted from the server, open an issue at https://github.com/cucsijuan/arcanum/issues.
-  The developer deletes it. There is no self-service delete yet.
+  The developer deletes it, including your entries in the usage counts (see "Usage counts" above). There is no self-service
+  delete yet.
 
 ## Children
 

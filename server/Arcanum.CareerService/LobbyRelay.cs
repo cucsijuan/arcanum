@@ -59,7 +59,7 @@ public sealed class LobbyRelayOptions
 /// </list>
 /// Every request carries the player's identity token. Nothing is stored: lobbies are gone when the service restarts.
 /// </summary>
-public sealed class LobbyRelay(LobbyRelayOptions options, ILogger<LobbyRelay> log)
+public sealed class LobbyRelay(LobbyRelayOptions options, ILogger<LobbyRelay> log, ServiceMetrics? metrics = null)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -78,6 +78,23 @@ public sealed class LobbyRelay(LobbyRelayOptions options, ILogger<LobbyRelay> lo
             .OrderBy(i => i.HostName, StringComparer.OrdinalIgnoreCase)
             .Take(100)
             .ToList();
+
+    /// <summary>What is open now, for the operator's dashboard: counts only.</summary>
+    public (int Lobbies, int Listed, int Guests, IReadOnlyList<MetricsLabel> ByVersion) Live()
+    {
+        var infos = _lobbies.Values.Select(l => l.Info).ToList();
+        var byVersion = infos.GroupBy(i => i.Version).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Take(20)
+            .Select(g => new MetricsLabel("lobby.version", g.Key, g.Count())).ToList();
+        return (infos.Count, infos.Count(i => i.Listed), Volatile.Read(ref _guests), byVersion);
+    }
+
+    private void CountOpen()
+    {
+        if (metrics is null) return;
+        int lobbies = _lobbies.Count, guests = Volatile.Read(ref _guests);
+        metrics.Peak("peak.lobbies", lobbies);
+        metrics.Peak("peak.connections", lobbies + guests);
+    }
 
     public LobbyInfo? FindByCode(string code) =>
         _lobbies.Values.Select(l => l.Info).FirstOrDefault(i => string.Equals(i.InviteCode, code, StringComparison.OrdinalIgnoreCase));
@@ -125,6 +142,10 @@ public sealed class LobbyRelay(LobbyRelayOptions options, ILogger<LobbyRelay> lo
             return;
         }
         log.LogInformation("Lobby {Lobby} hosted by {Player}", lobby.Info.LobbyId, player);
+        metrics?.Count("lobby.hosted");
+        metrics?.CountLabel("lobby.version", lobby.Info.Version);
+        metrics?.CountLabel("lobby.content", lobby.Info.Content);
+        CountOpen();
         try
         {
             while (true)
@@ -148,6 +169,7 @@ public sealed class LobbyRelay(LobbyRelayOptions options, ILogger<LobbyRelay> lo
                 uint to = BinaryPrimitives.ReadUInt32BigEndian(buffer);
                 if (!lobby.Guests.TryGetValue(to, out var target)) continue;
                 await lobby.Budget.SpendAsync(got.Length, cancel);
+                metrics?.Count("relay.bytes", got.Length - 4);
                 await target.SendAsync(buffer.AsMemory(4, got.Length - 4), WebSocketMessageType.Binary, cancel);
             }
         }
@@ -187,6 +209,8 @@ public sealed class LobbyRelay(LobbyRelayOptions options, ILogger<LobbyRelay> lo
             }
             _guests++;
         }
+        metrics?.Count("lobby.joined");
+        CountOpen();
         try
         {
             using var socket = await http.WebSockets.AcceptWebSocketAsync();
@@ -207,6 +231,7 @@ public sealed class LobbyRelay(LobbyRelayOptions options, ILogger<LobbyRelay> lo
                     if (got.Text) continue;
                     BinaryPrimitives.WriteUInt32BigEndian(buffer, peer);
                     await lobby.Budget.SpendAsync(got.Length + 4, cancel);
+                    metrics?.Count("relay.bytes", got.Length);
                     await lobby.Host.SendAsync(buffer.AsMemory(0, got.Length + 4), WebSocketMessageType.Binary, cancel);
                 }
             }

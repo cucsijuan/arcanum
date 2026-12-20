@@ -20,6 +20,20 @@ builder.Services.Configure<SiteOptions>(builder.Configuration.GetSection("Site")
 builder.Services.Configure<EosOptions>(builder.Configuration.GetSection("Eos"));
 builder.Services.AddHttpClient<EosIdentity>(c => c.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddSingleton<CareerStore>();
+// The operator's dashboard (/admin/metrics): aggregate counts only, behind Admin__Token (see AdminPages).
+builder.Services.AddSingleton<ServiceMetrics>();
+builder.Services.Configure<AdminOptions>(builder.Configuration.GetSection("Admin"));
+// No Admin__Token given: where the careers are kept (Career__DataDir or systemd's StateDirectory, as CareerStore) the
+// service makes its own, in the file admin-token readable only by the service's user. Without either (a developer's
+// machine), the admin pages stay off.
+var adminTokenFolder = builder.Configuration["Career:DataDir"] is { Length: > 0 } dataFolder ? dataFolder
+    : Environment.GetEnvironmentVariable("STATE_DIRECTORY") is { Length: > 0 } stateFolder ? stateFolder : null;
+if (string.IsNullOrEmpty(builder.Configuration["Admin:Token"]) && adminTokenFolder is not null)
+{
+    var madeToken = AdminTokenFile.LoadOrCreate(adminTokenFolder);
+    builder.Services.PostConfigure<AdminOptions>(o => o.Token = madeToken);
+}
+builder.Services.AddSingleton<AdminAccess>();
 builder.Services.AddSingleton<CareerWorlds>();
 builder.Services.AddSingleton<EventDesk>();
 builder.Services.AddSingleton(builder.Configuration.GetSection("Lobbies").Get<LobbyRelayOptions>() ?? new LobbyRelayOptions());
@@ -60,8 +74,37 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+// Routing first, so each request is counted under its route's pattern (never the values in it), rate limited ones too.
+app.UseRouting();
+var metrics = app.Services.GetRequiredService<ServiceMetrics>();
+app.Use((http, next) => metrics.CountRequest(http, () => next(http)));
 app.UseRateLimiter();
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
+
+// The counts go to the database every minute, and when the service stops.
+var flush = new Timer(_ =>
+{
+    try { metrics.Flush(); }
+    catch (Exception e) { app.Logger.LogWarning("Metrics couldn't be written: {Message}", e.Message); }
+}, null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+app.Lifetime.ApplicationStopping.Register(() =>
+{
+    flush.Dispose();
+    try { metrics.Flush(); }
+    catch (Exception e) { app.Logger.LogWarning("Metrics couldn't be written: {Message}", e.Message); }
+});
+
+// The operator's dashboard: 404 unless there is an admin token (Admin__Token, 16 characters at least, or the made one).
+if (string.IsNullOrEmpty(app.Configuration["Admin:Token"]) && adminTokenFolder is not null)
+    app.Logger.LogInformation("Admin pages: the token is in {Path}.", Path.Combine(adminTokenFolder, AdminTokenFile.FileName));
+if (app.Configuration["Admin:Token"] is { Length: > 0 and < AdminAccess.MinimumLength })
+    app.Logger.LogWarning("Admin:Token is shorter than {Length} characters: the admin pages stay off.", AdminAccess.MinimumLength);
+app.MapAdmin(http =>
+{
+    var (lobbies, listed, guests, byVersion) = http.RequestServices.GetRequiredService<LobbyRelay>().Live();
+    return new MetricsLive(lobbies, listed, guests, http.RequestServices.GetRequiredService<SignInLinks>().Waiting,
+        (long)(DateTimeOffset.UtcNow - metrics.Started).TotalSeconds, byVersion);
+}, "auth");
 
 // The site's own pages: what this server is, and the privacy policy (Google's sign-in needs both on this domain).
 app.MapGet("/", (Microsoft.Extensions.Options.IOptions<SiteOptions> site) =>
@@ -74,17 +117,17 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok", time = DateTimeOffse
 // Discord sign-in: the game sends the authorization code it got on its loopback address; the service exchanges it
 // with the client secret and returns Discord's tokens to the game.
 app.MapPost("/auth/discord", async (DiscordCodeRequest request, DiscordAuth discord, CancellationToken cancel) =>
-        await discord.Exchange(request, cancel))
+        Counted(await discord.Exchange(request, cancel), "signin.discord"))
     .RequireRateLimiting("auth");
 
 // A new access token from the refresh token, so the game signs in again without asking the player.
 app.MapPost("/auth/discord/refresh", async (DiscordRefreshRequest request, DiscordAuth discord, CancellationToken cancel) =>
-        await discord.Refresh(request, cancel))
+        Counted(await discord.Refresh(request, cancel), "refresh.discord"))
     .RequireRateLimiting("auth");
 
 // A new Google ID token from the refresh token (Google signs in through the link pages below, on every device).
 app.MapPost("/auth/google/refresh", async (GoogleRefreshRequest request, GoogleAuth google, CancellationToken cancel) =>
-        await google.Refresh(request, cancel))
+        Counted(await google.Refresh(request, cancel), "refresh.google"))
     .RequireRateLimiting("auth");
 
 // Signing in through the link pages (SignInLinks): the device starts a link (?provider=google, Discord without it) and
@@ -132,6 +175,9 @@ async Task<CareerSyncResponse> Sync(string player, CareerSyncRequest request, Ca
     {
         using var db = store.Open();
         var (response, next) = checker.Check(player, store.Career(db, player), request);
+        metrics.Count($"career.sync.{response.Status.ToString().ToLowerInvariant()}");
+        metrics.CountLabel("client.game", request.Game);
+        metrics.CountLabel("client.content", request.Content);
         if (next is not null) store.Save(db, player, next);
         if (response.Status == CareerSyncStatus.Rejected)
         {
@@ -194,6 +240,7 @@ app.MapPost("/career/relay", async (HttpRequest http, CareerStore store, CareerC
             try { if (cloud is not null) bundle = CareerBundle.Unpack(cloud); }
             catch (InvalidDataException) { }
             var answer = CareerPull.Answer(bundle, pull, CareerSave.DefaultKey);
+            metrics.Count("career.relay.pull");
             log.LogInformation("Relayed pull for {Player}: {Status} from {From}, {Actions} actions{State}", relay.Player, answer.Status, answer.From,
                 answer.Actions?.Count ?? 0, answer.State is null ? "" : " and the state");
             return Results.Bytes(CareerRelay.Answer(relay.Key, bytes, answer), "application/octet-stream");
@@ -202,6 +249,7 @@ app.MapPost("/career/relay", async (HttpRequest http, CareerStore store, CareerC
         try { request = CareerRelay.Open(relay.Key, bytes); }
         catch (Exception e) when (e is InvalidDataException or System.Text.Json.JsonException) { return Results.BadRequest("The sync can't be read."); }
         if (request is null) return Results.Unauthorized();
+        metrics.Count("career.relay.sync");
         var response = await Sync(relay.Player, request, store, checker, log, cancel);
         using (var db = store.Open()) store.RelayKeyUsed(db, keyId);
         return Results.Bytes(CareerRelay.Answer(relay.Key, bytes, response), "application/octet-stream");
@@ -235,6 +283,7 @@ app.MapPut("/cloud/{name}", async (HttpRequest http, string name, EosIdentity eo
             if (body.Length > CareerStore.CloudFileLimit) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
         }
         using var db = store.Open();
+        metrics.Count("cloud.put.bytes", body.Length);
         return store.SaveCloudFile(db, player, name, body.ToArray())
             ? Results.NoContent()
             : Results.Json(new { error = "too_many_files" }, statusCode: StatusCodes.Status409Conflict);
@@ -288,6 +337,13 @@ app.MapLobbyRelay(http => trustPlayerHeader && http.Request.Headers["X-Player"].
     : http.RequestServices.GetRequiredService<EosIdentity>().PlayerAsync(http.Request, http.RequestAborted), "lobbies");
 
 app.Run();
+
+// A sign-in that went through, counted for the dashboard.
+IResult Counted(IResult result, string name)
+{
+    if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK }) metrics.Count(name);
+    return result;
+}
 
 // The provider's answer to a link sign-in, and the page the player sees after it.
 static async Task<IResult> LinkAnswer(SignInLinks links, SignInProvider provider, string? state, string? code, string? error, CancellationToken cancel)

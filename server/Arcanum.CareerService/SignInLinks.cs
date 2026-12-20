@@ -27,7 +27,8 @@ public enum SignInProvider { Discord, Google }
 /// provider sends its answer to this service, which exchanges it with the client secret and keeps the tokens until the
 /// device, asking with its own secret, takes them (once). Links last ten minutes and live only in memory.
 /// </summary>
-public sealed class SignInLinks(DiscordAuth discord, GoogleAuth google, IOptions<DiscordOptions> options, TimeProvider clock)
+public sealed class SignInLinks(DiscordAuth discord, GoogleAuth google, IOptions<DiscordOptions> options, TimeProvider clock,
+    ServiceMetrics? metrics = null)
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
     public const int PollSeconds = 3;
@@ -45,6 +46,16 @@ public sealed class SignInLinks(DiscordAuth discord, GoogleAuth google, IOptions
     }
 
     private readonly ConcurrentDictionary<string, Link> _byCode = new();
+
+    /// <summary>How many sign-ins are waiting for their code now (for the operator's dashboard).</summary>
+    public int Waiting
+    {
+        get
+        {
+            Prune();
+            return _byCode.Count;
+        }
+    }
 
     public LinkStart Start(SignInProvider provider = SignInProvider.Discord)
     {
@@ -109,7 +120,11 @@ public sealed class SignInLinks(DiscordAuth discord, GoogleAuth google, IOptions
                 ["redirect_uri"] = options.Value.LinkRedirectUri,
             }, cancel);
         if (tokens is null) link.Refused = true;
-        else link.Tokens = tokens;
+        else
+        {
+            link.Tokens = tokens;
+            metrics?.Count(provider == SignInProvider.Google ? "signin.google" : "signin.discord");
+        }
         return true;
     }
 

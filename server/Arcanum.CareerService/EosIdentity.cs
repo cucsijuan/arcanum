@@ -20,7 +20,8 @@ public sealed class EosOptions
 /// (RS256). Its signature, expiry, product and deployment are checked here; the player is its subject (the product user
 /// id), never something the request says.
 /// </summary>
-public sealed class EosIdentity(HttpClient http, Microsoft.Extensions.Options.IOptions<EosOptions> options, ILogger<EosIdentity> log)
+public sealed class EosIdentity(HttpClient http, Microsoft.Extensions.Options.IOptions<EosOptions> options, ILogger<EosIdentity> log,
+    ServiceMetrics? metrics = null)
 {
     private readonly EosOptions _options = options.Value;
     private static Dictionary<string, RSA> _keys = new();
@@ -54,7 +55,12 @@ public sealed class EosIdentity(HttpClient http, Microsoft.Extensions.Options.IO
             if (DateTimeOffset.FromUnixTimeSeconds(exp) < DateTimeOffset.UtcNow.AddSeconds(-60)) return null;
             if (Claim("iss") is not { } iss || !iss.StartsWith("https://api.epicgames.dev/", StringComparison.Ordinal)) return null;
             if (Claim("pfpid") != _options.ProductId || Claim("pfdid") != _options.DeploymentId) return null;
-            return Claim("sub") is { Length: > 0 } player ? player : null;
+            if (Claim("sub") is not { Length: > 0 } player) return null;
+            // For the dashboard's counts: the kind of account this sign-in came through (its external account type).
+            string? via = claims.TryGetProperty("act", out var act) && act.ValueKind == JsonValueKind.Object
+                && act.TryGetProperty("eat", out var eat) && eat.ValueKind == JsonValueKind.String ? eat.GetString() : null;
+            metrics?.Active(player, ServiceMetrics.ProviderOf(via));
+            return player;
         }
         catch (Exception ex) when (ex is FormatException or JsonException or KeyNotFoundException or CryptographicException or InvalidOperationException)
         {
