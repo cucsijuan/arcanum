@@ -960,6 +960,9 @@ public sealed partial class Game
         // "If a land is tapped for mana, it produces {B} instead of any other type and amount."
         bool landsMakeBlack = battlefield.Any(c => c.HasTextAbilities && c.Definition.LandsTappedProduceBlackInstead);
         foreach (var card in battlefield) card.ProducesBlackInstead = landsMakeBlack && card.Is(CardType.Land);
+        // "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount."
+        bool landsDampened = battlefield.Any(c => c.HasTextAbilities && c.Definition.LandsTappedForTwoProduceColorless);
+        foreach (var card in battlefield) card.ProducesColorlessIfTwoOrMore = landsDampened && card.Is(CardType.Land);
         int tappedWatchers = battlefield.Count(c => c.Tapped && c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.LandsTappedAddOneAndDamageWhileTapped) != 0);
         foreach (var card in battlefield)
             card.ExtraWhileWatchersTapped = (card.Is(CardType.Land) ? tappedWatchers : 0)

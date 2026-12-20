@@ -1705,6 +1705,9 @@ public sealed partial record CardDefinition
     /// <summary>"If a land is tapped for mana, it produces {B} instead of any other type and amount" (every land).</summary>
     public bool LandsTappedProduceBlackInstead { get; init; }
 
+    /// <summary>"If a land is tapped for two or more mana, it produces {C} instead of any other type and amount" (every land).</summary>
+    public bool LandsTappedForTwoProduceColorless { get; init; }
+
     /// <summary>"Players may spend mana as though it were mana of any color" (every player, every cost).</summary>
     public bool PlayersSpendManaAsAnyColor { get; init; }
 

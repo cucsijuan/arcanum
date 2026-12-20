@@ -17,11 +17,11 @@ public partial class CareerScreen
     /// <summary>The thread open in the forum; null shows the boards.</summary>
     private static string? _forumThread;
 
-    private enum ThreadKind { Pinned, Event, Ante, Practice, Listing, MyPosts, NewPost }
+    private enum ThreadKind { Pinned, Spotlight, Event, Ante, Practice, Listing, MyPosts, NewPost }
 
     /// <summary>One thread: its id (kept while the page refreshes), title, author and what it is about.</summary>
     private sealed record ForumThread(string Id, ThreadKind Kind, string Title, string Author, OpponentSpec? Opponent = null, EventSpec? Event = null, string Body = "",
-        CareerListing? Listing = null);
+        CareerListing? Listing = null, DateOnly? Start = null);
 
     private static readonly Color Felt = new("2f5d3a");
     private static readonly Color FeltDark = new("23472c");
@@ -54,7 +54,7 @@ public partial class CareerScreen
             boards.AddChild(playing);
         }
 
-        boards.AddChild(Board("Events", "Store announcements and today's events.", threads.Where(t => t.Kind is ThreadKind.Pinned or ThreadKind.Event)));
+        boards.AddChild(Board("Events", "Store announcements and today's events.", threads.Where(t => t.Kind is ThreadKind.Pinned or ThreadKind.Spotlight or ThreadKind.Event)));
         var practice = World.Content.Practice;
         int paid = CareerRules.PaidPracticeLeft(State, World, Career.Now);
         int antes = CareerRules.AntesLeft(State, World, Career.Now);
@@ -96,7 +96,7 @@ public partial class CareerScreen
         for (int i = 0; i < items.Count; i++)
         {
             if (i > 0) rows.AddChild(new ColorRect { Color = new Color(Cardboard, 0.35f), CustomMinimumSize = new Vector2(0, 1) });
-            rows.AddChild(ThreadRow(items[i]));
+            rows.AddChild(items[i].Kind == ThreadKind.Spotlight ? SpotlightRow(items[i]) : ThreadRow(items[i]));
         }
         box.AddChild(list);
         return box;
@@ -171,7 +171,7 @@ public partial class CareerScreen
         var forum = CareerStyle.LinkButton(World.Content.Forum.Name, size: 18);
         forum.Pressed += () => { _forumThread = null; ShowWebPage(); };
         crumbs.AddChild(forum);
-        var board = thread.Kind switch { ThreadKind.Pinned or ThreadKind.Event => "Events", ThreadKind.Ante or ThreadKind.Practice => "Match offers", _ => "Buy & Sell" };
+        var board = thread.Kind switch { ThreadKind.Pinned or ThreadKind.Spotlight or ThreadKind.Event => "Events", ThreadKind.Ante or ThreadKind.Practice => "Match offers", _ => "Buy & Sell" };
         crumbs.AddChild(CareerStyle.Text($"›  {board}  ›", 18, CareerStyle.InkDim));
         page.AddChild(crumbs);
         page.AddChild(CareerStyle.Text(thread.Title, 30, CareerStyle.TitleBar));
@@ -208,6 +208,8 @@ public partial class CareerScreen
         {
             case ThreadKind.Pinned: UpcomingPost(body); break;
             case ThreadKind.Event: EventPost(body, thread.Event!); break;
+            case ThreadKind.Spotlight when thread.Start <= CareerRules.DayOf(Career.Now): EventPost(body, thread.Event!); break;
+            case ThreadKind.Spotlight: SpotlightPost(body, thread.Event!, thread.Start!.Value); break;
             case ThreadKind.Listing: ListingPost(body, thread.Listing!); break;
             case ThreadKind.MyPosts: MyPostsPost(body); break;
             case ThreadKind.NewPost: NewSalePost(body); break;
@@ -222,6 +224,7 @@ public partial class CareerScreen
     private static void UpcomingPost(VBoxContainer body)
     {
         var today = CareerRules.DayOf(Career.Now);
+        if (CareerRules.Spotlight(World, today) is [var (spot, spotStart), ..]) body.AddChild(SpotlightCallout(spot, spotStart));
         foreach (var news in World.News(today)) body.AddChild(CareerStyle.Text(news, 19, CareerStyle.Ink, wrap: true));
         body.AddChild(CareerStyle.Text("Here's what's on at the store this week. See you there!", 19, CareerStyle.Ink, wrap: true));
         for (int i = 0; i < 7; i++)
@@ -232,7 +235,9 @@ public partial class CareerScreen
             body.AddChild(CareerStyle.Text(i == 0 ? $"Today, {day:dddd MMMM d}" : $"{day:dddd, MMMM d}", 22, CareerStyle.TitleBar));
             foreach (var e in events)
             {
-                body.AddChild(Bullet(e.Name, 0, 19, CareerStyle.Ink));
+                var start = CareerRules.Start(e, day) ?? day;
+                var name = e.Days > 1 ? $"{e.Name} (day {day.DayNumber - start.DayNumber + 1} of {e.Days})" : e.Name;
+                body.AddChild(e.Circuit ? CircuitBullet(name) : Bullet(name, 0, 19, CareerStyle.Ink));
                 foreach (var detail in EventDetails(e, day)) body.AddChild(Bullet(detail, 1, 16, CareerStyle.InkDim));
             }
         }
@@ -240,6 +245,19 @@ public partial class CareerScreen
         foreach (var (id, start) in State.Qualified)
             if (DateOnly.FromDayNumber(start) is var day && day >= today && World.Event(id, day) is { } invited)
                 body.AddChild(CareerStyle.Text($"You're qualified for {invited.Name}, {day:dddd, MMMM d}.", 16, CareerStyle.Good));
+    }
+
+    /// <summary>A circuit event in the week's list: a gold star for the bullet and its name in the title color.</summary>
+    private static Control CircuitBullet(string text)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 8);
+        row.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) });
+        row.AddChild(new CircuitStar { CustomMinimumSize = new Vector2(16, 16), SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        var label = CareerStyle.Text(text, 19, CareerStyle.TitleBar, wrap: true);
+        label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.AddChild(label);
+        return row;
     }
 
     private static Control Bullet(string text, int level, int size, Color color)
@@ -261,6 +279,7 @@ public partial class CareerScreen
         {
             CareerRules.Draft => $"Format: draft of {World.SetName(CareerRules.EventSet(World, e, day))}",
             CareerRules.Commander => "Format: Commander (bring your Commander deck)",
+            _ when !string.IsNullOrEmpty(e.Format) => $"Format: {World.FormatOf(e).Name} (bring your deck)",
             _ => "Format: constructed (bring your deck)",
         };
         var start = CareerRules.Start(e, day) ?? day;
@@ -407,7 +426,9 @@ public partial class CareerScreen
         var today = CareerRules.DayOf(now);
         var store = World.Content.StoreName;
         var threads = new List<ForumThread> { new("pinned", ThreadKind.Pinned, "Upcoming events", store) };
-        threads.AddRange(CareerRules.EventsOn(World, today).Select(e => new ForumThread($"event:{e.Id}", ThreadKind.Event, $"[TODAY!] {e.Name}", store, Event: e)));
+        var spotlight = SpotlightThreads(today, store).ToList();
+        threads.AddRange(spotlight);
+        threads.AddRange(CareerRules.EventsOn(World, today).Where(e => !spotlight.Any(t => t.Event!.Id == e.Id && t.Start <= today)).Select(e => new ForumThread($"event:{e.Id}", ThreadKind.Event, $"[TODAY!] {e.Name}", store, Event: e)));
 
         var forum = World.Content.Forum;
         var regulars = CareerRules.Opponents(State, World, today);

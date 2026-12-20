@@ -436,7 +436,8 @@ Quantities also: `sacrificedToughness`, `lifeLostThisWay`, `destroyedThisWay`, `
   when it reaches that level. A root `"cardRulesLevel": N` makes the card-wide rules (the `replaces` list and the other
   card-wide keys) apply only from level N. Each level change is announced ("X becomes level N") and shown in the card status panel.
 - **Cycling and typecycling** (`Cycling {2}`, `Mountaincycling {2}`, …) are read from the rules text: activated from
-  the hand by discarding the card.
+  the hand by discarding the card. A cycling cost of life is read too: `Cycling—Pay 2 life` costs no mana, the life is paid
+  to discard the card.
 
 ## Offspring, forage, classes, expend and pawprint modes
 
@@ -1073,7 +1074,8 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - `{ "nameAndExile": "target", "nameFilter": { "types": ["creature"] } }`: choose a creature card name (any creature card's name, from
   `GameConfig.CreatureCardNames`), then search that player's graveyard, hand and library for any number of cards with that name (the
   searcher sees the hand and library and may leave some, rule 701.19b), exile them, and that player shuffles. `"upTo": N` on it:
-  at most N cards are exiled.
+  at most N cards are exiled. `"drawForHand": true` on it: the player shuffles, then draws a card for each card exiled from
+  their hand this way.
 - `{ "exileFromOpponentsGraveyardThenNamesakes": true }`: exile a card from an opponent's graveyard (chosen, not targeted). Then
   search that card's owner's graveyard, hand and library for any number of cards with the same name, exile them, and that player
   shuffles and draws one card for each card exiled from their hand. No name is chosen.
@@ -1589,6 +1591,9 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - `landsTappedProduceBlackInstead: true`: each land tapped for mana produces one {B} instead of any other type and amount. The land's
   other effects still happen, and a spending restriction on its mana stays. Mana doublers apply to that {B}. Mana added by triggered
   mana abilities is not replaced.
+- `landsTappedForTwoProduceColorless: true`: each land tapped for two or more mana produces one {C} instead of any other type and
+  amount. A land tapped for one mana is not changed. The replacement comes before the mana doublers, so a doubler still
+  doubles the {C}.
 - `chooseColorOtherThan: "R"` with `manaAlsoChosenColor`, `chooseOnEnter: "color"` and `tapForMana`: the color chosen as it enters
   can't be red. With `manaAlsoChosenColor`, the mana ability also makes mana of the chosen color.
   `{ "chooseOnEnter": "color", "chooseColorOtherThan": "R", "tapForMana": true, "manaAlsoChosenColor": true }`.
@@ -2717,7 +2722,8 @@ Each of these flags is read from the card while it is on the battlefield, and ap
 - `{ "abilityCostIncrease": { "amount": N, "opponentsOnly": true, "while": condition } }` as an entry of `"abilities"`: activated
   abilities cost N generic mana more. `"opponentsOnly"` limits it to the abilities opponents activate; `"while"` is optional.
 - `{ "spellCostIncrease": { "spells": f, "amount": N, "while": condition } }` as an entry of `"abilities"`: the `"while"` condition
-  is optional; without it the increase always applies (while the source is on the battlefield).
+  is optional; without it the increase always applies (while the source is on the battlefield). `"perOtherSpellThisTurn": true`:
+  the increase is `amount` for each other spell that player has cast this turn (the spell being cast is not counted).
 - `{ "abilityCost": { "sources": filter, "amount": N, "leavesOneMana": true } }` as an entry of `"abilities"`: an activated ability
   costs less. `"amount"` may be a quantity. `"leavesOneMana": true`: the reduction can't take that cost below one mana.
 - `castFoundFreeElseToHand`: `{ "filter": f, "castIf": condition }`, after a search. For each card the search found, you may cast it
@@ -3764,7 +3770,8 @@ Keys that the earlier sections don't list. The engine side of each is in [engine
 - `"copy": subject` with `"forItsController": true`: the token is controlled by the controller of the copied object, not by the effect's controller.
 - `{ "become": subject, "loseCreatureTypes": true }`: the subject loses all its creature types.
 - `{ "namesakesOfTargetSpell": true }`: the first target is a spell. Its controller's graveyard, hand and library are searched for cards
-  with its name, and any number of them are exiled.
+  with its name, and any number of them are exiled. `"drawForHand": true` on it: the searched player shuffles, then draws a card
+  for each card exiled from their hand this way.
 - `{ "cantBecomeMonarchThisTurn": subject }`: the subject players can't become the monarch this turn.
 - `{ "graveyardPilesOpponentExiles": filter }`: you separate the cards in your graveyard that match the filter into two piles, choosing
   the first pile. An opponent picks the pile that is exiled, and the other pile returns to the battlefield under your control.

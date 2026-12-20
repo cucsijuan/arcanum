@@ -306,7 +306,7 @@ public sealed partial class Game
             }
             // "That player shuffles", "then draws a card for each card exiled from their hand this way".
             Shuffle(player);
-            if ((ne.FromOpponentsGraveyardCard || ne.FromTargetPermanent) && fromHand > 0) await DrawAsync(p, fromHand);
+            if ((ne.FromOpponentsGraveyardCard || ne.FromTargetPermanent || ne.DrawForHandExiled) && fromHand > 0) await DrawAsync(p, fromHand);
         }
         // "You may play one of the exiled cards": one group, so playing one ends the others' permission.
         if (ne.PlayOneWhileYouControl)

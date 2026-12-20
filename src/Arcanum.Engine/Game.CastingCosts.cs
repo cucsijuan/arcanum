@@ -428,7 +428,9 @@ public sealed partial class Game
                 // "Spells your opponents cast cost {1} more": only an opponent of the taxer's controller pays it.
                 if (Matches(increase.Spells with { Controller = ControllerFilter.Any }, card, caster, taxer, taxer.Controller)
                     && (increase.While is not { } taxWhile || Holds(taxWhile, taxer.Controller, taxer))
-                    && (increase.Spells.Controller != ControllerFilter.Opponent || State.OpponentsOf(taxer.Controller).Contains(caster))) cost = cost.PlusGeneric(increase.Amount);
+                    && (increase.Spells.Controller != ControllerFilter.Opponent || State.OpponentsOf(taxer.Controller).Contains(caster)))
+                    // The spell being cast is counted once its casting is done (Game.Priority), so these are the other ones.
+                    cost = cost.PlusGeneric(increase.PerOtherSpellThisTurn ? increase.Amount * State.GetPlayer(caster).SpellsCastThisTurn.Count : increase.Amount);
         foreach (var (taxOwner, taxed, taxAmount) in State.OpponentSpellTaxesUntilYourNextTurn)
             if (State.OpponentsOf(taxOwner).Contains(caster) && Matches(taxed with { Controller = ControllerFilter.Any }, card, caster, null, taxOwner))
                 cost = cost.PlusGeneric(taxAmount);

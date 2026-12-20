@@ -424,6 +424,9 @@ public sealed record AbilityCostReduction(ObjectFilter Sources, int Amount, bool
 /// <summary>"[Spells matching the filter] cost {N} more to cast" (every player's, while the source is on the battlefield).</summary>
 public sealed record SpellCostIncrease(ObjectFilter Spells, int Amount) : AbilityDefinition
 {
+    /// <summary>"Costs {1} more to cast for each other spell that player has cast this turn": <see cref="Amount"/> times that count.</summary>
+    public bool PerOtherSpellThisTurn { get; init; }
+
     /// <summary>"During your turn, …": the increase applies only while this holds for the source's controller.</summary>
     public Condition? While { get; init; }
 }

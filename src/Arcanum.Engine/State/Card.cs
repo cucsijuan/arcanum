@@ -723,6 +723,9 @@ public sealed class Card
     /// <summary>A land whose mana abilities produce {B} instead of any other type and amount (kept current by the engine).</summary>
     internal bool ProducesBlackInstead { get; set; }
 
+    /// <summary>A land whose mana abilities produce one {C} instead when they would produce two or more mana (kept current by the engine).</summary>
+    internal bool ProducesColorlessIfTwoOrMore { get; set; }
+
     /// <summary>A card off the battlefield (or a spell) made colorless by "all cards that aren't on the battlefield, spells, … are colorless".</summary>
     internal bool EverythingColorless { get; set; }
 
@@ -949,6 +952,18 @@ public sealed class Card
                         options[i] = options[i] with
                         {
                             Types = new[] { Mana.ManaType.Black }, Amount = 1, Times = 1, OneOfEach = false, Combination = false, ChosenColorMana = false,
+                            ColorsAmongYourPermanents = false, ColorsAmongMatching = null, ColorsAmongLegendaryCreatureCardsInGraveyard = false,
+                            ColorsAmongExiledWithThis = false, CommanderIdentity = false, ColorsOpponentsLandsCouldProduce = false,
+                            TypesYourLandsCouldProduce = false, ColorsYourBasicLandsCouldProduce = false,
+                        };
+            // "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount": before the mana doublers,
+            // the order its controller would pick (one mana doubled stays two).
+            if (ProducesColorlessIfTwoOrMore)
+                for (int i = 0; i < options.Count; i++)
+                    if (options[i].Produces >= 2)
+                        options[i] = options[i] with
+                        {
+                            Types = new[] { Mana.ManaType.Colorless }, Amount = 1, Times = 1, OneOfEach = false, Combination = false, ChosenColorMana = false,
                             ColorsAmongYourPermanents = false, ColorsAmongMatching = null, ColorsAmongLegendaryCreatureCardsInGraveyard = false,
                             ColorsAmongExiledWithThis = false, CommanderIdentity = false, ColorsOpponentsLandsCouldProduce = false,
                             TypesYourLandsCouldProduce = false, ColorsYourBasicLandsCouldProduce = false,

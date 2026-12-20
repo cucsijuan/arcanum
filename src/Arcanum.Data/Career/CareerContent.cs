@@ -254,6 +254,9 @@ public sealed record ForumSpec
     public IReadOnlyList<string> PracticeTitles { get; init; } = new[] { "Practice partner wanted" };
     public IReadOnlyList<string> PracticeBodies { get; init; } = new[] { "Testing a deck and need someone to play against. Just for fun, nothing on the line." };
     public IReadOnlyList<string> PracticeGreetings { get; init; } = new[] { "Hey, thanks for answering! Meet you at the store?" };
+
+    /// <summary>Steps of the circuit announced but not held yet: the spotlight's circuit line ends with them, "(coming soon)".</summary>
+    public IReadOnlyList<string> CircuitComingSoon { get; init; } = Array.Empty<string>();
 }
 
 /// <summary>
@@ -388,7 +391,7 @@ public sealed record ChallengeSpec(string Id, string Text, string Kind, int Coun
 /// <param name="Id">Stable id (kept in saves).</param>
 /// <param name="Name">Shown name.</param>
 /// <param name="When">"daily", a day of the week ("Wednesday"), a weekday of the month ("firstFriday", "thirdSaturday",
-/// "lastSunday"…) or a date ("2026-10-24"); UTC days. The day the event starts (see <see cref="EventSpec.Days"/>).</param>
+/// "lastSunday"…) or a date ("2026-10-24"), or several separated by commas ("firstFriday,thirdFriday"); UTC days. The day the event starts (see <see cref="EventSpec.Days"/>).</param>
 /// <param name="Kind">draft, constructed (a career deck, casual rules) or commander (a career Commander deck; pods of
 /// <see cref="Players"/> play <see cref="Rounds"/> games, prizes by games won).</param>
 /// <param name="Set">Draft: the set code, or "featured" for the week's featured set.</param>
@@ -441,6 +444,12 @@ public sealed record EventSpec(string Id, string Name, string When, string Kind,
 
     /// <summary>Only the players qualified for this run of it may enter (prizes with <see cref="PrizeSpec.Qualifies"/> its id qualify them).</summary>
     public bool Invitational { get; init; }
+
+    /// <summary>
+    /// A step of the circuit (a qualifier, a championship): the forum puts it in the spotlight from 7 days before its first
+    /// day to its last day, under the pinned post and at the top of the pinned post (see <see cref="CareerRules.Spotlight"/>).
+    /// </summary>
+    public bool Circuit { get; init; }
 
     /// <summary>Played at the big tournaments' table, on one mat for both players with the event's name on its crest (no playmats of their own).</summary>
     public bool TournamentMat { get; init; }

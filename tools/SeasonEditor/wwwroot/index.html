@@ -516,7 +516,7 @@ function describeChange(c) {
 
 function newEvent(when) {
   return { id: "special-" + Date.now().toString(36), name: "Special event", when, kind: "draft", set: "featured", players: 8, rounds: 3, bestOf: 1,
-    days: 1, months: [], playersMax: 0, topCut: 0, cutAfter: 0, cutPoints: 0, invitational: false, tournamentMat: false, roundMinutes: 0,
+    days: 1, months: [], playersMax: 0, topCut: 0, cutAfter: 0, cutPoints: 0, invitational: false, tournamentMat: false, circuit: false, roundMinutes: 0,
     entry: 1500, entryBoosters: 0, entryTokens: 0, minTier: 0, online: null, format: "", prizes: [{ place: 0, wins: 2, cash: 0, boosters: 3, tokens: 0, reputation: 2, qualifies: "", minPlayers: 0 }, { place: 0, wins: 0, cash: 0, boosters: 0, tokens: 0, reputation: 1, qualifies: "", minPlayers: 0 }], decks: [] };
 }
 
@@ -606,7 +606,9 @@ function drawEvent(c, e, k, started) {
     started ? null : el("button", { class: "small danger", onclick: () => { c.events.splice(k, 1); rerender(); } }, "Remove")));
   box.append(field("Name", text(e.name, v => { if (!replaces && e.id.startsWith("special-")) e.id = "special-" + slug(v); e.name = v; }, { ...lock, style: "flex:1" })));
   const ordinals = ["first", "second", "third", "fourth", "last"];
-  box.append(field("When", choice([["daily", "Every day"], ...WEEKDAYS.map(d => [d, "Every " + d]), ...ordinals.flatMap(o => WEEKDAYS.map(d => [o + d, `The ${o} ${d} of the month`])), ["date", "On a date"]],
+  box.append(field("When", choice([["daily", "Every day"], ...WEEKDAYS.map(d => [d, "Every " + d]), ...ordinals.flatMap(o => WEEKDAYS.map(d => [o + d, `The ${o} ${d} of the month`])), ["date", "On a date"],
+    // Several days ("firstFriday,thirdFriday"), written in the season file: kept as they are.
+    ...(e.when.includes(",") ? [[e.when, e.when.split(",").join(" and ")]] : [])],
     isDate ? "date" : e.when, v => e.when = v === "date" ? (c.until === c.from ? c.from : addDays(today(), 1)) : v, lock),
     isDate ? date(e.when, v => e.when = v || c.from, { ...lock, min: c.from, max: c.until || "" }) : null));
   box.append(field("Kind", choice(Object.entries(KINDS), e.kind, v => { e.kind = v; if (v !== "constructed") e.format = ""; }, lock)));
@@ -626,7 +628,7 @@ function drawEvent(c, e, k, started) {
   }
 
   // The rest, closed unless the event uses it.
-  const used = e.days > 1 || e.months?.length || e.playersMax || e.topCut || e.cutAfter || e.roundMinutes || e.tournamentMat || e.entryBoosters || e.entryTokens || e.minTier || e.invitational;
+  const used = e.days > 1 || e.months?.length || e.playersMax || e.topCut || e.cutAfter || e.roundMinutes || e.tournamentMat || e.circuit || e.entryBoosters || e.entryTokens || e.minTier || e.invitational;
   const more = el("details", { class: "more", open: !!used }, el("summary", {}, "More options: length, attendance, playoff, entry by boosters, reputation"));
   more.append(field("Id", text(e.id, v => e.id = v, { ...lock, disabled: started || replaces }), replaces ? "same id: replaces the store's event" : "kept in saves; don't reuse"));
   more.append(field("Days", number(e.days, v => e.days = v, { ...lock, min: 1 }), "how many days it runs from its start"));
@@ -638,6 +640,7 @@ function drawEvent(c, e, k, started) {
     more.append(field("Cut points", number(e.cutPoints, v => e.cutPoints = v, { ...lock, min: 0 }), "only players with these points play on"));
     more.append(field("Round minutes", number(e.roundMinutes ?? 0, v => e.roundMinutes = v, { ...lock, min: 0 }), "Swiss rounds' time limit; 0: untimed"));
     more.append(field("Tournament mat", check(e.tournamentMat, v => e.tournamentMat = v, "", lock), "the big tournaments' table with the event's name"));
+    more.append(field("Circuit", check(e.circuit, v => e.circuit = v, "", lock), "a step of the circuit: in the forum's spotlight from a week before it"));
   }
   if (e.kind === "draft") more.append(field("Or boosters", number(e.entryBoosters, v => e.entryBoosters = v, { ...lock, min: 0 }), "entry paid with boosters; 0: no"));
   more.append(field("Or tokens", number(e.entryTokens, v => e.entryTokens = v, { ...lock, min: 0 }), "qualification tokens; 0: no"));

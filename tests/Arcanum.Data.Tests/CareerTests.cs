@@ -545,6 +545,43 @@ public partial class CareerTests
     }
 
     [Fact]
+    public void ACommaSeparatedWhenHappensOnEachOfItsDays()
+    {
+        var firstOrThird = new EventSpec("ft", "First or third Friday", "firstFriday,thirdFriday", CareerRules.Constructed);
+        Assert.True(CareerRules.Happens(firstOrThird, new DateOnly(2027, 1, 1)));
+        Assert.True(CareerRules.Happens(firstOrThird, new DateOnly(2027, 1, 15)));
+        Assert.False(CareerRules.Happens(firstOrThird, new DateOnly(2027, 1, 8)));
+        Assert.False(CareerRules.Happens(firstOrThird, new DateOnly(2027, 1, 22)));
+        Assert.True(CareerRules.ValidWhen("firstFriday,thirdFriday"));
+        Assert.False(CareerRules.ValidWhen("firstFriday,notAday"));
+    }
+
+    private const string SpotlightSeason = """
+        { "schemaVersion": 1, "changes": [ { "from": "2026-12-01", "events": [
+            { "id": "qual", "name": "Qualifier", "when": "firstFriday", "kind": "constructed", "days": 3, "circuit": true },
+            { "id": "casual", "name": "Casual night", "when": "firstFriday", "kind": "constructed", "days": 3 } ] } ] }
+        """;
+
+    [Fact]
+    public void ACircuitEventIsInTheSpotlightSevenDaysBeforeItsFirstDayAndWhileItRuns()
+    {
+        var world = World(season: SpotlightSeason);
+        var start = new DateOnly(2027, 1, 1);
+        Assert.DoesNotContain(CareerRules.Spotlight(world, new DateOnly(2026, 12, 24)), r => r.Event.Id == "qual"); // 8 days before
+        foreach (var today in new[] { new DateOnly(2026, 12, 25), new DateOnly(2026, 12, 31), new DateOnly(2027, 1, 2) })
+            Assert.Equal(start, Assert.Single(CareerRules.Spotlight(world, today), r => r.Event.Id == "qual").Start);
+        Assert.DoesNotContain(CareerRules.Spotlight(world, new DateOnly(2027, 1, 4)), r => r.Event.Id == "qual"); // the run is over
+    }
+
+    [Fact]
+    public void AnEventThatIsNotACircuitStepIsNeverInTheSpotlight()
+    {
+        var world = World(season: SpotlightSeason);
+        for (var day = new DateOnly(2026, 12, 24); day <= new DateOnly(2027, 1, 4); day = day.AddDays(1))
+            Assert.DoesNotContain(CareerRules.Spotlight(world, day), r => r.Event.Id == "casual");
+    }
+
+    [Fact]
     public void AMonthlyEventRunsItsDaysFromItsStart()
     {
         var monthly = new EventSpec("monthly", "Monthly draft", "firstFriday", CareerRules.Draft) { Days = 3 };

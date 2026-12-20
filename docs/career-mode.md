@@ -161,7 +161,7 @@ Every event is defined by data (built-in default schedule in the content module,
 | Field | Example |
 |---|---|
 | `id`, `name` | `draft-night`, "Draft night" |
-| `when` | weekly on Wednesday 18:00–24:00 UTC; a weekday of the month (`firstFriday`, `secondX`, `thirdSaturday`, `fourthX`, `lastSunday`); or a date |
+| `when` | weekly on Wednesday 18:00–24:00 UTC; a weekday of the month (`firstFriday`, `secondX`, `thirdSaturday`, `fourthX`, `lastSunday`); or a date. Several of them, separated by commas (`firstFriday,thirdFriday`), are all days the event starts |
 | `months` | limits the event to those months (numbers) |
 | `days` | the run's length in days from its `when` day (default 1) |
 | `kind` | constructed (format id), commander pod, draft, sealed, prerelease |
@@ -180,6 +180,7 @@ Every event is defined by data (built-in default schedule in the content module,
 | `cutAfter`, `cutPoints` | a cut by record after that many rounds (day 1): only players with `cutPoints` or more play on |
 | `invitational` | only players invited by a prize's `qualifies` enter; entering uses up the invitation |
 | `tournamentMat` | the games are played at the big tournaments' table, on one mat for both players with the event's name on its crest (see *Look*) |
+| `circuit` | a step of the circuit (see *Circuit*): the forum's spotlight shows it from 7 days before its first day to its last day |
 
 An event's format decides which decks it takes. Entering checks the player's deck against it (`CareerRules.Enter`, and
 the same check when a journal is replayed). In a constructed event the visitors bring a deck from the event's `decks`
@@ -197,13 +198,19 @@ Default week (illustrative):
 | Day | Event | Entry | Notes |
 |---|---|---|---|
 | Every day | 2 daily matches | free | |
+| Monday | Commander Monday | $5 | from 2027-01-01 (season): 4-player pods, 2 rounds, Commander decks |
 | Wednesday | Draft night | $15 or 3 boosters | featured set |
+| Thursday | Standard night | $10 | from 2027-01-01 (season): constructed, Standard, 8 players, 3 rounds; the competitive Standard decks as visitors |
 | Friday | Commander night | $5 | 4-player pods, social reputation |
 | Saturday | Weekly tournament | $20 | constructed, Swiss, rank points |
+| Sunday | Sunday Modern | $15 | from 2027-01-01 (season): constructed, Modern, 8 players, 3 rounds best of three; the competitive Modern decks as visitors |
 | Last Sunday | Monthly championship | $25 | local, any cards, open to any reputation, no qualification; first place $150 and 5 boosters; earns the money for the regional qualifier |
-| First weekend, monthly (Friday to Sunday) | Regional qualifier | entry fee (`career/career.json`) | offline, three days; the winner (and the finalist with 33 or more players) is invited to the regional championship; see *Circuit* |
-| Third weekend of March, June, September, December (Saturday and Sunday) | Regional championship | entry fee (`career/career.json`) | by invitation; offline, two days; 14 Swiss rounds with a cut after round 8; the online version is built (C6, see *Circuit*) |
+| First and third weekends, every month (Friday to Sunday); before 2027, the first weekend of every month | Regional qualifier | entry fee (`career/career.json`) | offline, three days; the winner (and the finalist with 33 or more players) is invited to the regional championship; see *Circuit* |
+| Last weekend of January, March, May, July, September, November (Saturday and Sunday); before 2027, the third weekend of March, June, September and December | Regional championship | entry fee (`career/career.json`) | by invitation; offline, two days; 14 Swiss rounds with a cut after round 8; the online version is built (C6, see *Circuit*) |
 | Seasonal | International tournament | qualification token | PvP only (config); not built yet (C6) |
+
+The rows marked "from 2027-01-01" and the regional dates after it come from the season change in the module's
+`career/season.json`, which is published only after a game and module release that carry these changes.
 
 Offline, events are always PvE. An event with `online` (start times UTC, check-in minutes, `pvpOnly`, `offlineScale`)
 is also played online at those times (empty seats get computer players); unless it's PvP only, it can be played
@@ -990,7 +997,8 @@ Entry fees and prizes for the qualifier and the championship are set in the modu
 ### Regional qualifier
 
 - Offline only, against computer players.
-- Runs the first weekend of every month, Friday to Sunday (a run of three days). The player enters on any day of the
+- Runs the first weekend of every month, Friday to Sunday (a run of three days). From 2027-01-01 (season change) it runs
+  on the first and the third weekend of every month (`when`: `firstFriday,thirdFriday`). The player enters on any day of the
   run and plays its rounds over those days. Entering is once per run.
 - Attendance is 16 to 64 players, drawn from the run's seed. Swiss rounds by attendance (`rounds: 0`), best of three,
   then a top 8 single-elimination playoff. Each Swiss round is timed (50 minutes; see *Round time*).
@@ -1004,7 +1012,9 @@ Entry fees and prizes for the qualifier and the championship are set in the modu
   the prizes they earned.
 - Played at the big tournaments' table (`tournamentMat`): one tournament mat for both players, with the event's name on
   its crest (see *Look*).
-- Runs the third weekend of March, June, September and December, Saturday and Sunday (a run of two days).
+- Runs the third weekend of March, June, September and December, Saturday and Sunday (a run of two days). From
+  2027-01-01 (season change) it runs the last weekend of January, March, May, July, September and November, Saturday and
+  Sunday (`lastSaturday`, the same two days).
 - By invitation only (`invitational`): only players with an invitation from the qualifier enter, and entering uses it up.
 - Attendance is 128 to 256 players. 14 Swiss rounds, best of three. After round 8 on day 1, only players with 18 points
   (6-2) or better play on. Then a top 8 single-elimination playoff. Each Swiss round is timed (50 minutes; see
@@ -1055,6 +1065,25 @@ Entry fees and prizes for the qualifier and the championship are set in the modu
   modified client could enter a constructed deck with cards it doesn't own, or claim an offline qualification. The only
   gain is entry to the international tournament, which is played against people. The career service checks (journal
   replay, signed profile) narrow this later.
+
+### Spotlight (forum)
+
+- A circuit event (`circuit: true`) is in the spotlight from 7 days before its first day (`CareerRules.SpotlightDays`) to
+  its last day (`CareerRules.Spotlight`). In the forum's Events board it is a gold row under the pinned post, with the
+  run's title, a facts line and a navy badge: `IN N DAYS`, `TOMORROW`, `TODAY`, or `DAY k / n` while the run is on.
+  The title is the name with its dates before the run, and `[ON NOW] name, day k of n` while it is on.
+- Before the run, the facts line gives the format, the players, the entry (or "By invitation" and whether the player is
+  invited) and what the placings qualify for. While the run is on, it gives the player's record ("You're 3-1 after round
+  4", "You're registered, round 1 is next"), or "You played it", "You can still enter" or "By invitation", and the
+  last day.
+- The row replaces the run's "[TODAY!]" thread while the run is on, and opens the event post. Before the run it opens a
+  post with the callout and the event's details.
+- The pinned post opens with a callout for the first run in the spotlight: "This week:", "Today:" or "On now:", then the
+  name, the dates, how it is played (format, best of, Swiss rounds, top cut), the entry or the invitation, and
+  "The circuit: qualifier › championship › …" with this step underlined. The steps the module lists in
+  `forum.circuitComingSoon` (`career/career.json`) come last, marked "(coming soon)".
+- In the week's list, a circuit event has a gold star bullet. A run of more than one day shows "(day k of n)".
+- The event post's format line names the format of a constructed event: "Format: Standard (bring your deck)".
 
 ## Building blocks already there
 

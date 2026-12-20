@@ -165,6 +165,29 @@ public sealed class ManaPool
         return added;
     }
 
+    /// <summary>
+    /// When two or more mana were added since <paramref name="before"/>, that mana becomes one mana of <paramref name="type"/> instead
+    /// ("it produces {C} instead of any other type and amount"), keeping the first added mana's spending restriction and duration.
+    /// </summary>
+    /// <returns>Whether the mana was replaced.</returns>
+    public bool ReplaceAddedSinceWithOne(ManaPool before, ManaType type, Core.CardId source)
+    {
+        int added = Enumerable.Range(0, _amounts.Length).Sum(i => Math.Max(0, _amounts[i] - before._amounts[i])) + Math.Max(0, _special.Count - before._special.Count);
+        if (added < 2) return false;
+        var firstSpecial = _special.Skip(before._special.Count).FirstOrDefault();
+        bool untilEndOfTurn = Enumerable.Range(0, _amounts.Length).Any(i => _untilEndOfTurn[i] > before._untilEndOfTurn[i]);
+        bool untilEndOfCombat = Enumerable.Range(0, _amounts.Length).Any(i => _untilEndOfCombat[i] > before._untilEndOfCombat[i]);
+        before._amounts.CopyTo(_amounts, 0);
+        before._untilEndOfTurn.CopyTo(_untilEndOfTurn, 0);
+        before._untilEndOfCombat.CopyTo(_untilEndOfCombat, 0);
+        _special.RemoveRange(before._special.Count, _special.Count - before._special.Count);
+        if (firstSpecial is not null) _special.Add(firstSpecial with { Type = type });
+        else if (untilEndOfCombat) AddUntilEndOfCombat(type);
+        else if (untilEndOfTurn) AddUntilEndOfTurn(type);
+        else Add(type);
+        return true;
+    }
+
     public ManaPool Clone()
     {
         var copy = new ManaPool();

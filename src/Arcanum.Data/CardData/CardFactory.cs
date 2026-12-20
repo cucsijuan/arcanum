@@ -744,14 +744,17 @@ public static partial class CardFactory
     private static bool IsCycling(string keyword) => keyword.EndsWith("cycling", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// "Cycling {2}" ({2}, discard this card: draw a card) and "[Type]cycling {2}" ({2}, discard this card: search your
+    /// "Cycling {2}" ({2}, discard this card: draw a card), "Cycling—Pay 2 life", and "[Type]cycling {2}" ({2}, discard this card: search your
     /// library for a [type] card, reveal it, put it into your hand, then shuffle), activated from the hand (rule 702.29).
     /// </summary>
     private static Engine.Abilities.ActivatedAbility? CyclingAbility(string line)
     {
         var m = CyclingLine().Match(line);
         if (!m.Success) return null;
-        var cost = new Engine.Abilities.AbilityCost(ManaCost.Parse(m.Groups["cost"].Value)) { FromHand = true };
+        // "Cycling—Pay 2 life": no mana, the life is the cost (rule 702.29a allows any cost).
+        var cost = m.Groups["life"].Success
+            ? new Engine.Abilities.AbilityCost(ManaCost.Zero) { FromHand = true, Extra = new Engine.Abilities.ExtraCost(PayLife: int.Parse(m.Groups["life"].Value)) }
+            : new Engine.Abilities.AbilityCost(ManaCost.Parse(m.Groups["cost"].Value)) { FromHand = true };
         var type = m.Groups["type"].Value.Trim();
         Engine.Abilities.Effect effect;
         if (type.Length == 0) effect = new Engine.Abilities.DrawCards(1, Engine.Abilities.Subject.You);
@@ -1141,7 +1144,7 @@ public static partial class CardFactory
     [GeneratedRegex(@"^(Partner|Partner with .+|Partner\u2014.+|Friends forever|Choose a Background|Doctor's companion)$")]
     private static partial Regex CommanderPairingLine();
 
-    [GeneratedRegex(@"^(?<type>[A-Za-z ]*?)[Cc]ycling (?<cost>(\{[0-9WUBRGCX]+\})+)$")]
+    [GeneratedRegex(@"^(?<type>[A-Za-z ]*?)[Cc]ycling(?: (?<cost>(\{[0-9WUBRGCX]+\})+)|\u2014Pay (?<life>[0-9]+) life)$")]
     private static partial Regex CyclingLine();
 
     /// <summary>"Kicker {2}", "Flashback {1}{R}", "Ward {2}" / "Ward—Pay 2 life" / "Ward—{3}, Pay 3 life", "This spell can't be countered".</summary>

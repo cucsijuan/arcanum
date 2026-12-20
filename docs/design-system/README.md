@@ -72,6 +72,8 @@ The career has its own look, apart from the menus above: one pixel font everywhe
 
 Career screens are 1920×1080 game captures (`ARCANUM_SHOT` in a headless compositor); a mockup is drawn over a capture of the screen it changes, with the same font, colors and sizes as the code, then compared with the game. The booster market: the store keeps Standard boosters plus the week's set behind a notice; older boosters turn up on CardMart with their pack images, trimmed of white margins. Captures and career mockups show the module's real products, so they are not kept in this repository; take fresh captures from the game instead. Equal-width buttons in a list: Buy 170px, Open 80px.
 
+The forum's circuit spotlight is an approved mockup: `mockups/career/forum-spotlight.html` (the spotlight row under the pinned post with its countdown badge, the pinned post's callout and the star bullet in the week's list). It uses invented names, so it is kept here; the game follows it (see `components/CareerBrowser/README.md`).
+
 ## Board readability
 
 Any new action visible to players gets an announcement and a pause (`PresentationGate` / `Announcer`), checked with screenshots.

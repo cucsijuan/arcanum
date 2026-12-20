@@ -103,6 +103,9 @@ public sealed record NameThenExileFromAllZones(Subject Whose, ObjectFilter NameF
     /// </summary>
     public bool FromTargetSpell { get; init; }
 
+    /// <summary>"That player shuffles, then draws a card for each card exiled from their hand this way" (a named card or a target spell's name).</summary>
+    public bool DrawForHandExiled { get; init; }
+
     /// <summary>"Up to four cards with that name": the most that may be exiled (all of them when null).</summary>
     public int? MaxCount { get; init; }
 

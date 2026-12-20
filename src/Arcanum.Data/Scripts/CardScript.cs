@@ -170,6 +170,7 @@ public sealed record CardScript(
     public bool DoubleEnergy { get; init; }
     public ObjectFilter? SpellsHaveDemonstrate { get; init; }
     public bool LandsTappedProduceBlackInstead { get; init; }
+    public bool LandsTappedForTwoProduceColorless { get; init; }
     public bool AllCreaturesBlockIfAble { get; init; }
     public bool AttackingPlayerChoosesBlocks { get; init; }
     public ObjectFilter? CastExiledWithThis { get; init; }
@@ -685,6 +686,7 @@ public sealed record CardScript(
         DoubleEnergy = DoubleEnergy || d.DoubleEnergy,
         SpellsHaveDemonstrate = SpellsHaveDemonstrate ?? d.SpellsHaveDemonstrate,
         LandsTappedProduceBlackInstead = LandsTappedProduceBlackInstead,
+        LandsTappedForTwoProduceColorless = LandsTappedForTwoProduceColorless,
         AllCreaturesBlockIfAble = AllCreaturesBlockIfAble,
         AttackingPlayerChoosesBlocks = AttackingPlayerChoosesBlocks,
         CastExiledWithThis = CastExiledWithThis,
@@ -1108,7 +1110,7 @@ public static partial class CardScriptParser
                 else if (a.TryGetProperty("spellCostIncrease", out var sci))
                 {
                     abilities.Add(new SpellCostIncrease(ParseFilter(sci.GetProperty("spells"), ControllerFilter.Any), sci.GetProperty("amount").GetInt32())
-                        { Text = Text(a), While = sci.TryGetProperty("while", out var sciw) ? ParseCondition(sciw) : null });
+                        { Text = Text(a), While = sci.TryGetProperty("while", out var sciw) ? ParseCondition(sciw) : null, PerOtherSpellThisTurn = Bool(sci, "perOtherSpellThisTurn") });
                 }
                 else if (a.TryGetProperty("abilityCostIncrease", out var aci))
                 {
@@ -1472,6 +1474,7 @@ public static partial class CardScriptParser
             DoubleEnergy = Bool(root, "doubleEnergy"),
             SpellsHaveDemonstrate = root.TryGetProperty("spellsHaveDemonstrate", out var shd) ? ParseFilter(shd, ControllerFilter.Any) : null,
             LandsTappedProduceBlackInstead = Bool(root, "landsTappedProduceBlackInstead"),
+            LandsTappedForTwoProduceColorless = Bool(root, "landsTappedForTwoProduceColorless"),
             AllCreaturesBlockIfAble = Bool(root, "allCreaturesBlockIfAble"),
             AttackingPlayerChoosesBlocks = Bool(root, "attackingPlayerChoosesBlocks"),
             CastExiledWithThis = root.TryGetProperty("castExiledWithThis", out var cewt) ? ParseFilter(cewt.GetProperty("filter"), ControllerFilter.Any) : null,

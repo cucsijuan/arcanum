@@ -580,18 +580,26 @@ public static partial class CareerRules
 
     /// <summary>Whether an event's "when" is one <see cref="Happens"/> understands.</summary>
     public static bool ValidWhen(string when) =>
+        when.Split(',', StringSplitOptions.TrimEntries) is var parts && parts.All(ValidWhenOne);
+
+    private static bool ValidWhenOne(string when) =>
         when.Equals("daily", StringComparison.OrdinalIgnoreCase) || DateOnly.TryParseExact(when, "yyyy-MM-dd", out _)
         || Enum.TryParse<DayOfWeek>(when, true, out _)
         || Ordinals.Prepend("last").Any(o => when.StartsWith(o, StringComparison.OrdinalIgnoreCase) && Enum.TryParse<DayOfWeek>(when[o.Length..], true, out _));
 
     /// <summary>
     /// Whether an event starts on a day: its "when" is "daily", a day of the week, a weekday of the month ("firstFriday",
-    /// "thirdSaturday", "lastSunday") or a date (2026-10-24); and the month is one of its months.
+    /// "thirdSaturday", "lastSunday") or a date (2026-10-24), or several of them separated by commas ("firstFriday,
+    /// thirdFriday"); and the month is one of its months.
     /// </summary>
     public static bool Happens(EventSpec e, DateOnly day)
     {
         if (e.Months.Count > 0 && !e.Months.Contains(day.Month)) return false;
-        var when = e.When;
+        return e.When.Split(',', StringSplitOptions.TrimEntries).Any(when => HappensOn(when, day));
+    }
+
+    private static bool HappensOn(string when, DateOnly day)
+    {
         if (when.Equals("daily", StringComparison.OrdinalIgnoreCase)) return true;
         if (DateOnly.TryParseExact(when, "yyyy-MM-dd", out var date)) return day == date;
         if (Enum.TryParse<DayOfWeek>(when, true, out var weekday)) return day.DayOfWeek == weekday;
@@ -609,6 +617,27 @@ public static partial class CareerRules
         for (int i = 0; i < Math.Max(1, e.Days); i++)
             if (Happens(e, day.AddDays(-i))) return day.AddDays(-i);
         return null;
+    }
+
+    /// <summary>How many days before its first day a circuit event goes in the forum's spotlight.</summary>
+    public const int SpotlightDays = 7;
+
+    /// <summary>
+    /// The circuit events in the forum's spotlight on a day: each run that is on that day or starts within
+    /// <see cref="SpotlightDays"/> days, with its first day, soonest first.
+    /// </summary>
+    public static IReadOnlyList<(EventSpec Event, DateOnly Start)> Spotlight(CareerWorld world, DateOnly today)
+    {
+        var runs = new List<(EventSpec, DateOnly)>();
+        foreach (var e in world.Events(today))
+            if (e.Circuit && Start(e, today) is { } start && start < today) runs.Add((e, start));
+        for (int i = 0; i <= SpotlightDays; i++)
+        {
+            var day = today.AddDays(i);
+            foreach (var e in world.Events(day))
+                if (e.Circuit && Happens(e, day)) runs.Add((e, day));
+        }
+        return runs.OrderBy(r => r.Item2).ToList();
     }
 
     /// <summary>The last day of the run that started on <paramref name="start"/>.</summary>

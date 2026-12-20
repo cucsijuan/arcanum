@@ -2889,8 +2889,15 @@ public sealed partial class Game
             var blackBefore = (_blackInsteadOf, _blackInsteadAdded);
             if (ability.Cost.Tap && source.ProducesBlackInstead) (_blackInsteadOf, _blackInsteadAdded) = (source.Id, false);
             var poolsBefore = manaTimes > 1 ? State.Players.Select(p => (p, p.ManaPool.Clone())).ToList() : null;
+            // A land tapped for two or more mana while that is replaced by one {C}: what the ability adds is checked once it's done.
+            var dampenedBefore = ability.Cost.Tap && source.ProducesColorlessIfTwoOrMore ? player.ManaPool.Clone() : null;
             try { await ApplyResolutionAsync(item, ability, source); } // mana abilities don't use the stack (rule 605.3b)
             finally { (_blackInsteadOf, _blackInsteadAdded) = blackBefore; }
+            if (dampenedBefore is not null && player.ManaPool.ReplaceAddedSinceWithOne(dampenedBefore, ManaType.Colorless, source.Id))
+            {
+                Emit(new ManaAdded(player.Id, ManaType.Colorless, source.Id));
+                ManaPoolChanged();
+            }
             // "If you tap a permanent for mana, it produces twice as much of that mana instead": the same mana again, with its restrictions.
             foreach (var (producer, before) in poolsBefore ?? new())
                 foreach (var type in producer.ManaPool.MultiplyAddedSince(before, manaTimes)) Emit(new ManaAdded(producer.Id, type, source.Id));

@@ -93,7 +93,7 @@ public sealed record CareerSeason
                 string where = $"{at}, event '{e.Id}'";
                 bool date = DateOnly.TryParseExact(e.When, "yyyy-MM-dd", out var day);
                 if (!CareerRules.ValidWhen(e.When))
-                    problems.Add($"{where}: \"when\" must be \"daily\", a day of the week, a weekday of the month (\"thirdSaturday\", \"lastSunday\") or a date (2026-10-24).");
+                    problems.Add($"{where}: \"when\" must be \"daily\", a day of the week, a weekday of the month (\"thirdSaturday\", \"lastSunday\") or a date (2026-10-24), or several of them separated by commas.");
                 if (e.Months.Any(m => m is < 1 or > 12)) problems.Add($"{where}: its months must be 1 to 12.");
                 if (date && (day < change.From || change.Until is { } until && day > until)) problems.Add($"{where}: its date is outside the change's days.");
                 if (e.Kind is not (CareerRules.Draft or CareerRules.Constructed or CareerRules.Commander)) problems.Add($"{where}: unknown kind '{e.Kind}'.");
