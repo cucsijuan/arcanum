@@ -77,7 +77,8 @@ with local-network lobbies only.
 Testing on one computer: `ARCANUM_ONLINE_INTERNET_ONLY=1` leaves the local network and the relay out, `ARCANUM_ONLINE_RELAY_ONLY=1`
 uses only the career service's relay, `ARCANUM_EOS_NEW_DEVICE=1` makes a second instance sign in as a new device account
 instead of with Discord or Google (`ARCANUM_EOS_DEVICE=1` signs in with this computer's device account without making a new one),
-and `ARCANUM_EOS_LOG=1` shows the SDK's log. `ARCANUM_RELAY_PLAYER=<name>` names the player to the relay instead of
+and `ARCANUM_EOS_LOG=1` shows the SDK's log. `ARCANUM_WEB_IDENTITY=1` makes a computer sign in as a console does, through the
+services' web interface only (see [career-mode.md](career-mode.md), *Identity where the online services' library isn't in the build*). `ARCANUM_RELAY_PLAYER=<name>` names the player to the relay instead of
 sending a sign-in token; the service must run with `Lobbies:TrustPlayerHeader=true` (it logs a warning when that is on;
 never in production).
 
@@ -146,6 +147,8 @@ refused upgrade reports its HTTP status (401, 404 or 429).
 Client wiring (`scripts/Client/OnlineService.Directory.cs`): the relay is the internet service on a console, which has no
 internet lobby library. Its identity is the EOS ID token: on a console, from the web sign-in with Discord or Google; on PC, from the
 internet lobby service once it is signed in. Signing in signs in to the internet lobby service first, then to the relay.
+The web interface signs in only to a player that exists: an account with no player gets "user not found", and making a
+player or linking accounts needs the library, so that is done on a computer (see career-mode.md).
 A console never accepts connections, so its local network service only finds and joins lobbies (no announce, no
 listener), and a console's hosted lobby is reached through the relay. The listing's `port` is set only when the router
 mapped it, else 0. `ARCANUM_ONLINE_RELAY_ONLY=1` and `ARCANUM_ONLINE_INTERNET_ONLY=1` are in the testing list above. On a device that takes no incoming connections (`OnlineService.AcceptsConnections` false, the console), the lobby screen lists no addresses and the host is not asked to forward a port: `ListAddresses` and `OpenRouterPort` in `scripts/Client/OnlineService.cs` return early, and `scripts/UI/Menu/OnlineScreen.cs` shows the address list only when there are addresses. Players join such a host through the lobby browser or the invite code.

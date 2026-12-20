@@ -25,6 +25,15 @@ public static class AccountFlow
         if (Account.SignedIn) return await LinkAsync(screen, provider, cancel);
         var tokens = await AskAsync(screen, provider, cancel);
         var links = Online.Links;
+        if (links is null && WebOnly && await Arcanum.Client.Eos.EosWebIdentity.PlayerOfAsync(provider, Account.CredentialOf(provider, tokens), cancel.Token) is null)
+        {
+            // Here the services sign in only to players that exist: making one needs the game on a computer.
+            Explain(screen, "No player yet",
+                $"This {Account.NameOf(provider)} account has no Arcanum player yet, and players are made in the game on a computer. " +
+                $"There, sign in with this account to start a new player, or link it to the player you already have " +
+                $"(Settings → Gameplay → Online). Then sign in with it here.");
+            return $"Not signed in: that {Account.NameOf(provider)} account has no player yet (make it or link it on a computer).";
+        }
         if (links is not null && Account.Providers.FirstOrDefault(p => p != provider) is var other
             && !await links.HasPlayerAsync(provider, Account.CredentialOf(provider, tokens)))
         {
@@ -51,7 +60,12 @@ public static class AccountFlow
     /// <summary>Links <paramref name="provider"/> to the signed-in player (the player signs in with it to prove it's theirs).</summary>
     public static async Task<string> LinkAsync(Control screen, SignInProvider provider, CancellationTokenSource cancel)
     {
-        var links = Online.Links ?? throw new InvalidOperationException("Linking accounts needs the game on a computer.");
+        var links = Online.Links;
+        if (links is null)
+        {
+            if (!WebOnly) throw new InvalidOperationException("Linking accounts needs the game on a computer.");
+            return await LinkHereAsync(screen, provider, cancel);
+        }
         var tokens = await AskAsync(screen, provider, cancel);
         var linked = await links.LinkedAsync(Settings.PlayerName, cancel.Token);
         switch (await links.LinkAsync(provider, Account.CredentialOf(provider, tokens)))
@@ -63,7 +77,40 @@ public static class AccountFlow
                 Account.Keep(provider, tokens, current: false);
                 return $"That {Account.NameOf(provider)} account was already linked to this player.";
         }
-        string others = string.Join(" and ", linked.Select(Account.NameOf));
+        return await OtherPlayerAsync(screen, provider, tokens, string.Join(" and ", linked.Select(Account.NameOf)));
+    }
+
+    /// <summary>
+    /// Where the online services' library doesn't run (a console), the services sign in only to players that exist: an
+    /// account already linked to this player is kept on this device too, one with its own player can be played as instead,
+    /// and linking a new one is explained (it needs the game on a computer).
+    /// </summary>
+    private static async Task<string> LinkHereAsync(Control screen, SignInProvider provider, CancellationTokenSource cancel)
+    {
+        var tokens = await AskAsync(screen, provider, cancel);
+        var other = await Arcanum.Client.Eos.EosWebIdentity.PlayerOfAsync(provider, Account.CredentialOf(provider, tokens), cancel.Token);
+        var current = await Account.CredentialAsync(cancel.Token) is { } signedIn
+            ? await Arcanum.Client.Eos.EosWebIdentity.PlayerOfAsync(signedIn.Provider, signedIn.Token, cancel.Token) : null;
+        if (other is null)
+        {
+            Explain(screen, $"Link {Account.NameOf(provider)} on a computer",
+                $"This {Account.NameOf(provider)} account has no Arcanum player yet. Accounts are linked in the game on a computer: " +
+                $"there, sign in as this player and choose Sign in with {Account.NameOf(provider)} (Settings → Gameplay → Online). " +
+                $"Then you can sign in with either account here.");
+            return $"Not linked: link {Account.NameOf(provider)} to your player in the game on a computer.";
+        }
+        if (other == current)
+        {
+            Account.Keep(provider, tokens, current: false);
+            return $"That {Account.NameOf(provider)} account is linked to this player: you can sign in with either one here.";
+        }
+        string others = string.Join(" and ", Account.Providers.Where(p => p != provider && Account.Has(p)).Select(Account.NameOf));
+        return await OtherPlayerAsync(screen, provider, tokens, others.Length > 0 ? others : "your other account");
+    }
+
+    /// <summary>An account that has its own player: the player may play as that one on this device instead (players are never merged).</summary>
+    private static async Task<string> OtherPlayerAsync(Control screen, SignInProvider provider, SignInTokens tokens, string others)
+    {
         bool switchPlayer = await ChooseAsync(screen, "Another player",
             $"This {Account.NameOf(provider)} account already has its own Arcanum player, so it can't be linked to this one " +
             $"(players are never merged). You can play as that player on this device instead: this one stays yours, with {others}.",
@@ -103,6 +150,14 @@ public static class AccountFlow
         await links.UnlinkAsync(provider, token, () => Account.Forget(provider));
         return $"Unlinked: signing in with {Account.NameOf(provider)} no longer reaches this player.";
     }
+
+    /// <summary>
+    /// This build reaches the online services only through their web interface (a console): it signs in to players that
+    /// exist, but can't make one or link accounts.
+    /// </summary>
+    private static bool WebOnly => Online.WebIdentityOnly;
+
+    private static void Explain(Control screen, string title, string text) => MenuKit.Modal(screen, title, text, null, ("OK", () => { }));
 
     /// <summary>The provider's tokens: its page in the browser, or the code to type on another device.</summary>
     private static async Task<SignInTokens> AskAsync(Control screen, SignInProvider provider, CancellationTokenSource cancel)

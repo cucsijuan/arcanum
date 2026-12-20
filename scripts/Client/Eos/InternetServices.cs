@@ -11,7 +11,8 @@ public static class InternetServices
 #if ARCANUM_EOS
         // The SDK's library exists only for desktop systems; elsewhere (a console) the build has no internet lobbies,
         // and the career's identity comes from the services' web interface instead.
-        if (Godot.OS.GetName() is not ("Windows" or "macOS" or "Linux")) return null;
+        // ARCANUM_WEB_IDENTITY=1 (testing): a computer signs in as a console does, through the web interface only.
+        if (Godot.OS.GetName() is not ("Windows" or "macOS" or "Linux") || Godot.OS.GetEnvironment("ARCANUM_WEB_IDENTITY") == "1") return null;
         if (EosKeys.Current is not { } keys) return null;
         var eos = new EosOnlineServices(keys, version, Account.CredentialAsync);
         eos.Log += log;

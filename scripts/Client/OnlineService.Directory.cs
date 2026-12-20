@@ -91,6 +91,12 @@ public partial class OnlineService
     public IAccountLinks? Links => OS.GetEnvironment("ARCANUM_FAKE_LINKS") is { Length: > 0 } fake ? FakeAccountLinks.For(fake)
         : Account.UsesDeviceAccount ? null : Internet as IAccountLinks;
 
+    /// <summary>
+    /// The online services are reached only through their web interface here (no library: a console): it signs in to
+    /// players that exist, but can't make one or link accounts to one.
+    /// </summary>
+    public bool WebIdentityOnly => Internet is null && !Account.UsesDeviceAccount && Eos.EosWebIdentity.Available;
+
     /// <summary>Playing on the internet needs the player to sign in first (this build has internet lobbies).</summary>
     public bool NeedsAccount => !(Internet ?? (IOnlineServices)Relay).IsAvailable && !Account.SignedIn && !Account.UsesDeviceAccount
                                 && OS.GetEnvironment("ARCANUM_RELAY_PLAYER").Length == 0;

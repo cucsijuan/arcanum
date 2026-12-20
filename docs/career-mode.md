@@ -585,8 +585,17 @@ across devices and reinstalls.
   the services' web token endpoint. It exchanges the provider's token (`external_auth`, `discord_access_token` or `google_id_token`) for
   the identity the library would sign in to, with the product's client id and secret from the build's keys. The token is
   kept until 5 minutes before it expires. It takes the provider's token (Discord's access token, or Google's ID token,
-  sent as `google_id_token`). A refusal with 400, 401 or 500 makes the game drop the kept token
-  (`Account.ForgetAccessToken`), so the next try takes a fresh one from the refresh token.
+  sent as `google_id_token`). With a Google ID token the request also sends `display_name` (the player's name, at most
+  32 characters, `Player` when empty), which the web interface requires; the library's sign-in sends it too.
+  A refusal with 400, 401 or 500 makes the game drop the kept token (`Account.ForgetAccessToken`), so the next try takes
+  a fresh one from the refresh token. The kept token belongs to the credential it was made from, so after switching
+  accounts the next try asks for a new one.
+  - The web interface signs in only to a player that exists. For an account with no player it answers `user not found`
+    (`errors.com.epicgames.eos.auth.user_not_found`, `EosWebIdentity.NoPlayer`), and the game then shows *No player yet*:
+    the account is not kept, and the player is made, or the account linked, on a computer (sign in with it there).
+  - It has no call to make a player or to link or unlink accounts, so on a console these need a computer. `PlayerOfAsync`
+    tells which player an account reaches (or none), which the linking steps below use.
+  - `ARCANUM_WEB_IDENTITY=1` makes a computer take this path, to test it.
 - **Google** (`ExternalCredentialType.GoogleIdToken`), always through the career service's link pages, on every device.
   - One Google OAuth web client (its id is `Google:ClientId` in `appsettings.json`; its secret is `Google__ClientSecret`
     in `/etc/arcanum-career/secrets.env`, never in the repository). Its only redirect is
@@ -624,6 +633,10 @@ across devices and reinstalls.
   sign-in)* with Unlink disabled. Below them, *This device* shows the sign-in on this computer, with Sign out. Where the
   online services' library isn't in the build (consoles), the rows show only *Signed in* or *Link it from a computer*.
   Linking and unlinking need the library, so they are offered only where it runs (`IAccountLinks`, `OnlineService.Links`).
+  On a console (`OnlineService.WebIdentityOnly`), adding a second provider (`AccountFlow.LinkHereAsync`) checks the player
+  each account reaches first: the same player keeps the account on this device, so either one signs in here; another
+  player is offered as *Another player* (play as that player, as below); no player explains *Link … on a computer*
+  (the account is not kept). Unlinking is not offered there.
   - Link: the player signs in with the new provider (`AccountFlow.LinkAsync`), then `Connect.Login` with its credential.
     If EOS answers that the account is unknown (`InvalidUser`), `LinkAccount` attaches it to the current player. If it
     already is this player's, the game says so.
@@ -636,6 +649,8 @@ across devices and reinstalls.
     this device, and signs in again with the provider still linked.
   - First sign-in on a device: when the account has no player yet, the game asks *New player* or *Sign in with
     <other provider>*. The second one signs in with the other provider first and links the new account to that player.
+    On a console, an account with no player gets *No player yet* instead (see *Identity where the online services'
+    library isn't in the build*), since the player can't be made there.
 - **Display name:** after signing in with Discord, its display name (or user name) is offered as the player's name, and
   after Google, the name in its ID token; each is offered only when it's another one. The player name setting keeps
   working and can be changed.

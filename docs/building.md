@@ -44,7 +44,7 @@ because it can contain signing credentials):
 | Preset | Notes |
 |--------|-------|
 | Linux (x86_64) | Ships `Arcanum.x86_64` plus the `data_Arcanum_linuxbsd_x86_64` folder; keep them together. |
-| Windows Desktop (x86_64) | Ships `Arcanum.exe` plus `data_Arcanum_windows_x86_64`. Exporting from Linux works. |
+| Windows Desktop (x86_64) | Ships `Arcanum.exe` plus `data_Arcanum_windows_x86_64`. Exporting from Linux works. The Windows build draws through the ANGLE OpenGL driver (`rendering/gl_compatibility/driver.windows="opengl3_angle"` in `project.godot`): on one AMD integrated GPU the native OpenGL driver ran at 8 FPS and ANGLE at 60. |
 | macOS (universal) | Exports from Linux unsigned; on a Mac, open it once with right-click → Open. |
 
 Command-line export (after creating the presets): `godot --headless --path . --export-release "Linux" build/linux/Arcanum.x86_64`.
@@ -116,6 +116,7 @@ Environment variables useful while developing and testing:
 | `ARCANUM_PAD_PLAY_GAMES=<n>` | With `ARCANUM_PAD_PLAY=1`: plays n games (default 1). Each game after the first is dealt from the next `ARCANUM_SEED` (default 1, plus one per game) and the scene is reloaded; the game quits after the last one |
 | `ARCANUM_NO_PAD=1` | Real controllers (joypad buttons and axes) don't press a screen's back button. Presses from `ARCANUM_PAD_KEYS` still do. For test runs on a computer where a stray device (for example a flight throttle) sends the back action and would leave screens such as the online screen (`PadFocus._UnhandledInput`) |
 | `ARCANUM_SIGNIN_CODE=1` | Signs in by a code (Discord or Google), as a device without a browser does (`Account.HasBrowser` is false), so the code and its QR code screen can be tested on a computer |
+| `ARCANUM_WEB_IDENTITY=1` | A computer signs in to the online services as a console does: through their web interface only, without the services' library (no linking, no making a player; see [career-mode.md](career-mode.md)) |
 | `ARCANUM_FAKE_LINKS=discord,google` | Shows Settings → Online with those providers linked, without the online services (`FakeAccountLinks`, for screenshots of the account rows; the list is any of `discord`, `google`) |
 | `ARCANUM_SETTINGS_AT=account` | Settings opens scrolled to the account rows (Discord and Google) |
 

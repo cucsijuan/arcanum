@@ -60,4 +60,5 @@ ui_cancel={
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+gl_compatibility/driver.windows="opengl3_angle"
 environment/defaults/default_clear_color=Color(0.118, 0.122, 0.137, 1)
