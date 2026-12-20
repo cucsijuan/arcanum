@@ -667,12 +667,15 @@ public sealed partial class Game
             if (source.Has(Keyword.Infect) || (State.GetPlayer(player).Life <= 0
                     && State.PermanentsControlledBy(player).Any(c => c.HasTextAbilities && c.Definition.DamageToYouAsInfectAtZeroLife)))
             {
-                State.GetPlayer(player).Poison += amount;
-                Emit(new PlayerCountersPut(player, amount, source.Controller));
+                if (!PoisonBanned(player))
+                {
+                    State.GetPlayer(player).Poison += amount;
+                    Emit(new PlayerCountersPut(player, amount, source.Controller));
+                }
             }
             else ChangeLife(player, -LifeLostToDamage(player, amount));
             if (part.Combat) RecordCommanderDamage(source, player, amount);
-            if (part.Combat && source.Definition.Toxic > 0) // rule 702.164c
+            if (part.Combat && source.Definition.Toxic > 0 && !PoisonBanned(player)) // rule 702.164c
             {
                 State.GetPlayer(player).Poison += source.Definition.Toxic;
                 Emit(new PlayerCountersPut(player, source.Definition.Toxic, source.Controller));

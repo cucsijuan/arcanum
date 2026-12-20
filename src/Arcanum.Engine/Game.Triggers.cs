@@ -550,7 +550,8 @@ public sealed partial class Game
                 // "Whenever a player taps a land for mana" (not a mana ability: it uses the stack, rule 605.1b).
                 var tapped = State.GetCard(land.Source);
                 foreach (var (observer, abilities) in Observers())
-                    foreach (var watching in abilities.Where(a => a.Trigger == TriggerEvent.PlayerTapsLandForMana))
+                    foreach (var watching in abilities.Where(a => a.Trigger == TriggerEvent.PlayerTapsLandForMana
+                                 || (a.Trigger == TriggerEvent.OpponentTapsLandForMana && State.OpponentsOf(observer.Controller).Contains(land.Player))))
                         AddPending(observer.Id, watching, observer.Controller, new TriggerInfo(tapped.Id, tapped.Version, land.Player));
                 break;
             }
@@ -646,6 +647,10 @@ public sealed partial class Game
                 // "Until end of turn, whenever you cast a spell, copy it": one delayed trigger for each such effect.
                 foreach (var _ in State.CopyEachSpellThisTurn.Where(x => x.Player == c.Player && x.Turn == State.TurnNumber))
                     _pendingTriggers.Add(new PendingTrigger(c.Card, CopyThatSpell, c.Player, new TriggerInfo(spell.Id, spell.Version, c.Player)));
+                // "When each opponent casts their first spell of the game, …" (revealed from an opening hand).
+                if (spell.FirstSpellOfGame)
+                    foreach (var first in State.WhenOpponentCastsFirstSpellOfGame.Where(w => State.OpponentsOf(w.Controller).Contains(c.Player)).ToList())
+                        _pendingTriggers.Add(new PendingTrigger(first.Source, first.Ability, first.Controller, About(spell, c.Player, ManaValueOf(spell))));
                 // "When you next cast a spell with {X} in its mana cost this turn, …" (from a mana ability).
                 foreach (var whenever in State.WheneverCastThisTurn.Where(w => w.Trigger.Controller == c.Player && w.Turn == State.TurnNumber
                              && Matches(w.Spells with { Controller = ControllerFilter.Any }, spell, c.Player, State.GetCard(w.Trigger.Source), c.Player)).ToList())

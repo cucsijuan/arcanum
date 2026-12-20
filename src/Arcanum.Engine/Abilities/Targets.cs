@@ -327,6 +327,10 @@ public enum SubjectKind
     CastThisWay,
     /// <summary>"Creatures that were blocked by that creature this combat": the attackers the first target blocked in the current combat.</summary>
     AttackersBlockedByTarget,
+    /// <summary>"Each creature it blocked this combat": the attackers the source blocked in the current combat (even after it left the battlefield).</summary>
+    BlockedBySelfThisCombat,
+    /// <summary>"Its owner" of the permanent the source is attached to ("enchanted creature deals 1 damage to its owner").</summary>
+    AttachedOwner,
     /// <summary>"Each player other than its controller": every player except the first target's controller (as it last existed), in turn order.</summary>
     PlayersOtherThanTargetController,
     /// <summary>"That permanent's controller or that player": the target player, or the controller of the target permanent (as it last existed).</summary>

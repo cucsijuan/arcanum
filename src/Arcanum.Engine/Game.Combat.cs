@@ -241,6 +241,7 @@ public sealed partial class Game
         (attacker.Has(Keyword.Defender) && !attacker.Has(Keyword.CanAttackWithDefender) && AttacksDespiteDefenderSometimes(attacker)
          && !State.GetPlayer(defender).PlayersAttackedDuringLastTurn.Contains(attacker.Controller)) ||
         State.NextCombatRules.Any(r => r.Card == attacker.Id && r.Version == attacker.Version && r.Turn == State.TurnNumber && r.Protected == defender) ||
+        (attacker.Definition.CantAttackUnlessDefenderPoisoned && attacker.HasTextAbilities && State.GetPlayer(defender).Poison == 0) ||
         attacker.Definition.CantAttackUnlessDefenderControls is { } needed && attacker.HasTextAbilities
         && !State.PermanentsControlledBy(defender).Any(p => Matches(needed with { Controller = Abilities.ControllerFilter.Any }, p, defender, attacker, attacker.Controller));
 

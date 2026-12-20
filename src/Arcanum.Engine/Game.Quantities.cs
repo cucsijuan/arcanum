@@ -228,6 +228,8 @@ public sealed partial class Game
             QuantityKind.ColorsExiledWithSource => CardsExiledWith(ctx.Source).SelectMany(c => c.Definition.Colors).Distinct().Count(),
             QuantityKind.TriggeredPlayerHandSize =>ctx.Trigger?.Player is { } handOf ? State.GetPlayer(handOf).Hand.Count : 0,
             QuantityKind.OpponentsWithHandAtMost => State.OpponentsOf(ctx.Controller).Count(o => State.GetPlayer(o).Hand.Count <= q.Value),
+            QuantityKind.PoisonCountersOf => q.OfPlayers is { } poisoned ? PlayersFor(poisoned, ctx).Distinct().Sum(p => State.GetPlayer(p).Poison) : 0,
+            QuantityKind.CreaturesPutIntoYourGraveyardFromBattlefieldThisTurn => State.GetPlayer(ctx.Controller).OwnedCreaturesDiedThisTurn,
             QuantityKind.GreatestOpponentPoison => State.OpponentsOf(ctx.Controller).Select(o => State.GetPlayer(o).Poison).DefaultIfEmpty(0).Max(),
             QuantityKind.AffectedLifeLostThisTurn => State.GetPlayer(ctx.AffectedPlayer ?? ctx.Controller).LifeLostThisTurn,
             QuantityKind.TriggerAmount => ctx.Trigger?.Amount ?? 0,

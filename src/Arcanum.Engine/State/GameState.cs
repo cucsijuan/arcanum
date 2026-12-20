@@ -769,6 +769,9 @@ public sealed partial class GameState
     /// <summary>Delayed abilities "at the beginning of your next main phase" (precombat or postcombat), for their controller.</summary>
     public List<DelayedTrigger> AtYourNextMainPhase { get; } = new();
 
+    /// <summary>"When each opponent casts their first spell of the game": delayed abilities from opening-hand reveals, for the whole game.</summary>
+    public List<DelayedTrigger> WhenOpponentCastsFirstSpellOfGame { get; } = new();
+
     /// <summary>"Whenever that creature deals combat damage to a player this combat": the delayed ability (about the creature) and the combat (<see cref="CombatSerial"/>).</summary>
     public List<(DelayedTrigger Trigger, int Combat)> WhenDealsCombatDamageThisCombat { get; } = new();
 
@@ -885,6 +888,9 @@ public sealed partial class GameState
     public int DamageCantBePreventedTurn { get; set; } = -1;
     /// <summary>"Players can't gain life this turn": the turn it applies to.</summary>
     public int PlayersCantGainLifeTurn { get; set; } = -1;
+
+    /// <summary>The turn during which permanents enter tapped ("Permanents enter tapped this turn"), or -1.</summary>
+    public int PermanentsEnterTappedTurn { get; set; } = -1;
 
     /// <summary>"[Creature] attacks [player] this turn if able": the creature (card, version), the player and the turn.</summary>
     public List<(CardId Card, int Version, PlayerId Player, int Turn)> AttackPlayerRequirements { get; } = new();

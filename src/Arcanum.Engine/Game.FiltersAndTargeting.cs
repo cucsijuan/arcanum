@@ -114,7 +114,8 @@ public sealed partial class Game
         if (changeable.Count == 0) return;
 
         string Describe(Target t) => t.Card is { } c ? State.GetCard(c).Name : t.Player is { } p ? State.GetPlayer(p).Name : "a spell or ability";
-        var labels = changeable.Select(i => $"Change the target {Describe(item.Targets[i].Target)} to {source.Name}").Append("Don't change a target").ToList();
+        var labels = changeable.Select(i => $"Change the target {Describe(item.Targets[i].Target)} to {source.Name}").ToList();
+        if (!ct.Must) labels.Add("Don't change a target");
         int pick = await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller),
             new OptionRequest($"Change a target of {State.GetCard(item.SourceCard).Name} to {source.Name}?", source.Id, labels, OptionKind.Other));
         Require(pick >= 0 && pick < labels.Count, "Choose one of the options.");

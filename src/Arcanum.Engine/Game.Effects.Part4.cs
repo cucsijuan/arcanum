@@ -231,6 +231,44 @@ public sealed partial class Game
             case PlayersCantGainLifeThisTurn:
                 State.PlayersCantGainLifeTurn = State.TurnNumber;
                 break;
+            case RestartGame restart:
+            {
+                var exiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
+                var held = restart.KeepExiledWithSource is { } keep
+                    ? State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith == exiledWith && !c.Definition.IsToken
+                                                    && Matches(keep with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller))
+                        .Select(c => c.Id).OrderBy(id => id.Value).ToList()
+                    : new List<CardId>();
+                throw new GameRestartException(ctx.Controller, held);
+            }
+            case ExileTopLandOrCastFree omen:
+                foreach (var pid in PlayersFor(omen.Who, ctx).Distinct().ToList())
+                {
+                    var exiler = State.GetPlayer(pid);
+                    if (exiler.Library.Count == 0) continue;
+                    var top = exiler.Library[0];
+                    await MoveCardAsync(top, Zone.Exile);
+                    var exiled = State.GetCard(top);
+                    if (exiled.Zone != Zone.Exile) continue;
+                    ctx.Results.Exiled.Add(top);
+                    if (exiled.Is(CardType.Land))
+                    {
+                        await MoveCardAsync(top, Zone.Battlefield, controller: pid);
+                        continue;
+                    }
+                    // "Casts it … if able": the cast isn't optional; a cast backed out of is asked again while it can still be cast.
+                    for (int tries = 0; tries < 20; tries++)
+                    {
+                        exiled = State.GetCard(top);
+                        if (exiled.Zone != Zone.Exile || !HasLegalTargets(CastingTargets(exiled.Definition), pid, top)) break;
+                        int cancelsBefore = _playerCancels;
+                        if (await CastNowWithoutPayingAsync(exiler, top) || _playerCancels == cancelsBefore) break;
+                    }
+                }
+                break;
+            case PermanentsEnterTappedThisTurn:
+                State.PermanentsEnterTappedTurn = State.TurnNumber;
+                break;
             case Suspect suspect:
                 foreach (var card in CardsFor(suspect.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
                 {
@@ -1661,10 +1699,11 @@ public sealed partial class Game
                 break;
             case RemoveUpToCounters ru:
             {
-                int leftAmong = ru.Max;
+                int upTo = ru.MaxFrom is { } maxFrom ? Math.Max(0, Eval(maxFrom, ctx)) : ru.Max;
+                int leftAmong = upTo;
                 foreach (var card in CardsFor(ru.From, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
                 {
-                    int left = ru.Among ? leftAmong : ru.Max;
+                    int left = ru.Among ? leftAmong : upTo;
                     foreach (var kind in card.Counters.Where(kv => kv.Value > 0 && (ru.Kind is null || kv.Key == ru.Kind)).Select(kv => kv.Key).ToList())
                     {
                         if (left == 0) break;

@@ -80,11 +80,18 @@ public sealed partial class Game
         return State.CounterBans.Any(b => card is not null && b.Card == card.Id && b.CardVersion == card.Version || player is not null && b.Player == player);
     }
 
+    /// <summary>
+    /// The player can't get poison counters: "You can't get poison counters" on a permanent they control, or a ban on
+    /// counters being put on them.
+    /// </summary>
+    private bool PoisonBanned(PlayerId player) => CountersBannedOn(null, player)
+        || State.PermanentsControlledBy(player).Any(c => c.HasTextAbilities && c.Definition.YouCantGetPoisonCounters);
+
     /// <summary>The subject names players (a chosen player, "each opponent"), not objects.</summary>
     private static bool IsPlayerSubject(Subject subject) =>
         subject.Kind is SubjectKind.You or SubjectKind.TriggeredController or SubjectKind.EachOpponent or SubjectKind.EachPlayer or SubjectKind.PlayersWithoutMaxSpeed or SubjectKind.Target
             or SubjectKind.TriggeredPlayer or SubjectKind.OtherOpponents or SubjectKind.TriggeredControllerOpponents or SubjectKind.TriggeredOwner or SubjectKind.AttackedBySource or SubjectKind.AttackedByTriggered
-            or SubjectKind.SourceOwner or SubjectKind.PlayersOtherThanSourceOwner or SubjectKind.PlayersOtherThanTargetController;
+            or SubjectKind.SourceOwner or SubjectKind.AttachedOwner or SubjectKind.PlayersOtherThanSourceOwner or SubjectKind.PlayersOtherThanTargetController;
 
     private void PutCounters(Card card, CounterKind kind, int count, PlayerId? placedBy = null)
     {

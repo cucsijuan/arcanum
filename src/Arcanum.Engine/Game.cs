@@ -224,6 +224,7 @@ public sealed partial class Game
                 State.CreatureDeathsThisTurn.Add(m.Card);
                 if (!State.GetCard(m.Card).Definition.IsToken) State.NontokenCreaturesDiedThisTurn++;
                 State.GetPlayer(m.LastController).CreaturesDiedThisTurn++;
+                State.GetPlayer(State.GetCard(m.Card).Owner).OwnedCreaturesDiedThisTurn++; // into its owner's graveyard
                 if (!State.GetCard(m.Card).Definition.IsToken) State.GetPlayer(m.LastController).NontokenCreaturesDiedThisTurn++;
                 State.GetPlayer(m.LastController).CreaturesLeftThisTurn++;
                 State.GetPlayer(m.LastController).PermanentLeftThisTurn = true;
@@ -346,6 +347,23 @@ public sealed partial class Game
     public async Task RunAsync(CancellationToken ct = default)
     {
         _ct = ct;
+        while (true)
+        {
+            // "Restart the game" (rule 727): whatever was going on unwinds to here, then a new game starts.
+            try
+            {
+                await PlayAsync();
+                return;
+            }
+            catch (GameRestartException restart)
+            {
+                RestartGame(restart);
+            }
+        }
+    }
+
+    private async Task PlayAsync()
+    {
         if (_resume == ResumePoint.None) await StartAsync();
         // Makes the next turn's player active: the most recent extra turn, else the next player in turn order. True for an extra turn.
         bool NextTurn()
@@ -400,7 +418,9 @@ public sealed partial class Game
     /// <summary>The game's start: starting player, mulligans, cards that begin the game on the battlefield, the game mode's start.</summary>
     private async Task StartAsync()
     {
-        var startingPlayer = Config.StartingPlayer ?? new PlayerId(Rng.Next(State.Players.Count));
+        _gameCards ??= State.Cards.Keys.ToHashSet();
+        // A restarted game's starting player is the player who restarted it.
+        var startingPlayer = _restart?.RestartedBy ?? Config.StartingPlayer ?? new PlayerId(Rng.Next(State.Players.Count));
         Emit(new GameStarted(startingPlayer, Config.Seed));
         State.ActivePlayer = startingPlayer;
         BeginMode();
@@ -438,8 +458,24 @@ public sealed partial class Game
                 var card = State.GetCard(id);
                 if (!await ControllerOf(playerId).ChooseYesNoAsync(ViewFor(playerId), new YesNoRequest($"Reveal {card.Name} from your opening hand?", id))) continue;
                 Emit(new CardsRevealed(playerId, new[] { id }));
-                State.AtNextUpkeep.Add(new DelayedTrigger(id, card.Definition.OpeningHandRevealFirstUpkeep!, playerId, 0) { OnlyAtUpkeepOf = playerId });
+                var revealed = card.Definition.OpeningHandRevealFirstUpkeep!;
+                switch (revealed.Trigger)
+                {
+                    case Abilities.TriggerEvent.EachUpkeep: // "at the beginning of the first upkeep" (of the game, whoever's it is)
+                        State.AtNextUpkeep.Add(new DelayedTrigger(id, revealed, playerId, 0));
+                        break;
+                    case Abilities.TriggerEvent.YourPrecombatMain: // "at the beginning of your first main phase of the game"
+                        State.AtYourNextMainPhase.Add(new DelayedTrigger(id, revealed, playerId, 0) { FirstMainOnly = true });
+                        break;
+                    case Abilities.TriggerEvent.OpponentCastsFirstSpellOfGame:
+                        State.WhenOpponentCastsFirstSpellOfGame.Add(new DelayedTrigger(id, revealed, playerId, 0));
+                        break;
+                    default: // "at the beginning of your first upkeep"
+                        State.AtNextUpkeep.Add(new DelayedTrigger(id, revealed, playerId, 0) { OnlyAtUpkeepOf = playerId });
+                        break;
+                }
             }
+        await PutRestartCardsOntoBattlefieldAsync();
         await DeliverModeEventsAsync();
         await RunModeAsync((m, h) => m.StartAsync(h));
         await DeliverModeEventsAsync();

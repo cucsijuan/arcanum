@@ -305,6 +305,10 @@ public enum QuantityKind
     AffectedLifeLostThisTurn,
     /// <summary>The most poison counters an opponent has ("as long as an opponent has three or more poison counters").</summary>
     GreatestOpponentPoison,
+    /// <summary>The poison counters the players of <see cref="Quantity.OfPlayers"/> have, together ("for each poison counter your opponents have").</summary>
+    PoisonCountersOf,
+    /// <summary>Creatures put into your graveyard from the battlefield this turn.</summary>
+    CreaturesPutIntoYourGraveyardFromBattlefieldThisTurn,
     /// <summary>The power / toughness of the card a reveal found, as it was when revealed ("equal to its power").</summary>
     FoundPower,
     FoundToughness,

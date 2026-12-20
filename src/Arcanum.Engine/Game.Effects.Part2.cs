@@ -190,13 +190,35 @@ public sealed partial class Game
                         .Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList();
                     if (options.Count > 0)
                     {
-                        var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
-                            take.ExilePlayableThisTurn ? $"{ctx.Source.Name}: search {owner.Name}'s library for a card to exile (you may play it this turn)"
-                                : $"{ctx.Source.Name}: search {owner.Name}'s library for a card to put onto the battlefield under your control", ctx.Source.Id, options, 0, 1,
-                            take.ExilePlayableThisTurn ? CardChoicePurpose.ToHand : CardChoicePurpose.ToBattlefield));
-                        Require(pick.Count <= 1 && pick.All(id => options.Any(o => o.Id == id)), "Choose among the matching cards.");
+                        int most = Math.Min(take.Count, options.Count);
+                        string prompt = take.ExilePlayableThisTurn ? $"{ctx.Source.Name}: search {owner.Name}'s library for a card to exile (you may play it this turn)"
+                            : take.ExileFaceDownPlayable ? $"{ctx.Source.Name}: search {owner.Name}'s library for a card to exile face down (you may play it while it stays exiled)"
+                            : take.ToGraveyard ? $"{ctx.Source.Name}: search {owner.Name}'s library for up to {most} card(s) to put into their graveyard"
+                            : $"{ctx.Source.Name}: search {owner.Name}'s library for a card to put onto the battlefield under your control";
+                        var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(prompt, ctx.Source.Id, options, 0, most,
+                            take.ExilePlayableThisTurn || take.ExileFaceDownPlayable ? CardChoicePurpose.ToHand : take.ToGraveyard ? CardChoicePurpose.Discard : CardChoicePurpose.ToBattlefield));
+                        Require(pick.Count <= most && pick.Distinct().Count() == pick.Count && pick.All(id => options.Any(o => o.Id == id)), "Choose among the matching cards.");
+                        if (take.ToGraveyard)
+                        {
+                            BeginSimultaneous();
+                            foreach (var id in pick) await MoveCardAsync(id, Zone.Graveyard);
+                            EndSimultaneous();
+                            pick = Array.Empty<CardId>();
+                        }
                         foreach (var id in pick)
                         {
+                            if (take.ExileFaceDownPlayable)
+                            {
+                                // Exiled face down: only you may look at it (rule 406.3), and you may play it for as long as it remains exiled.
+                                Look(ctx.Controller, new[] { id });
+                                await MoveCardAsync(id, Zone.Exile, faceDown: true);
+                                if (State.GetCard(id) is { Zone: Zone.Exile } hidden)
+                                {
+                                    State.PlayableFromExile.Add(new PlayableFromExile(id, hidden.Version, ctx.Controller, int.MaxValue));
+                                    ctx.Results.Exiled.Add(id);
+                                }
+                                continue;
+                            }
                             if (take.ExilePlayableThisTurn)
                             {
                                 await MoveCardAsync(id, Zone.Exile);
@@ -578,7 +600,7 @@ public sealed partial class Game
                 break;
             }
             case AddPoison ap:
-                foreach (var player in PlayersFor(ap.Who, ctx).Where(p => !CountersBannedOn(null, p)))
+                foreach (var player in PlayersFor(ap.Who, ctx).Where(p => !PoisonBanned(p)))
                 {
                     int poison = ap.UpTo > 0 ? Math.Max(0, ap.UpTo - State.GetPlayer(player).Poison) : ap.Count << CountersYouPutDoublings(ctx.Controller);
                     if (poison == 0) continue;
@@ -746,7 +768,7 @@ public sealed partial class Game
                     for (int n = 0; n < count; n++)
                     {
                         if (anyColor.Rider != ManaRider.None || anyColor.OnlyFor is not null)
-                            State.GetPlayer(adder).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, anyColor.OnlyFor, anyColor.OnlyFor is null, anyColor.Rider) { FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
+                            State.GetPlayer(adder).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, anyColor.OnlyFor, anyColor.OnlyFor is null, anyColor.Rider) { FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature });
                         else if (anyColor.UntilEndOfTurn) State.GetPlayer(adder).ManaPool.AddUntilEndOfTurn(type);
                         else AddPoolMana(State.GetPlayer(adder), type, ctx.Source);
                         Emit(new ManaAdded(adder, type, ctx.Source.Id));
@@ -841,7 +863,9 @@ public sealed partial class Game
                     foreach (var id in picked)
                     {
                         await MoveCardAsync(id, Zone.Exile);
-                        if (State.GetCard(id).Zone == Zone.Exile) ctx.Results.Exiled.Add(id);
+                        if (State.GetCard(id).Zone != Zone.Exile) continue;
+                        ctx.Results.Exiled.Add(id);
+                        if (eh.Linked) State.GetCard(id).ExiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
                     }
                 }
                 break;
@@ -1091,10 +1115,10 @@ public sealed partial class Game
                     foreach (var type in am.Types)
                     {
                         if (am.NotForSpellsFromHand)
-                            State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, false, ManaRider.None) { NotForSpellsFromHand = true, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
+                            State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, false, ManaRider.None) { NotForSpellsFromHand = true, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature });
                         else if (am.Rider != ManaRider.None || am.XCostsOnly)
-                            State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, am.AbilitiesToo, am.Rider) { XCostsOnly = am.XCostsOnly, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
-                        else if (am.OnlyFor is { } only) State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { ForUnlock = am.ForUnlock, AnyAbility = am.AnyAbility, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
+                            State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, am.AbilitiesToo, am.Rider) { XCostsOnly = am.XCostsOnly, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature });
+                        else if (am.OnlyFor is { } only) State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { ForUnlock = am.ForUnlock, AnyAbility = am.AnyAbility, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature });
                         else AddPoolMana(State.GetPlayer(manaTo), type, ctx.Source);
                         Emit(new ManaAdded(manaTo, type, ctx.Source.Id));
                     }

@@ -21,6 +21,7 @@ public static class EventLogFormatter
         return ev.Event switch
         {
             GameStarted s => $"{P(s.StartingPlayer)} goes first.",
+            GameRestarted r => $"{P(r.By)} restarts the game.",
             MulliganTaken m => $"{P(m.Player)} mulligans ({m.Count}).",
             HandKept k => $"{P(k.Player)} keeps {k.HandSize} cards.",
             TurnBegan t => $"— Turn {t.TurnNumber}: {P(t.ActivePlayer)} —",

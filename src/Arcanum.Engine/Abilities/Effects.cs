@@ -193,6 +193,9 @@ public sealed record PumpUntilEndOfTurn(Quantity Power, Quantity Toughness, Subj
     public bool PerObject { get; init; }
 
     public bool ProtectionFromChosenColor { get; init; }
+
+    /// <summary>"Gains protection from artifacts until end of turn": protection from these card types.</summary>
+    public Cards.CardType ProtectionFromTypes { get; init; }
 }
 
 /// <summary>Put +1/+1 (or -1/-1) counters on a creature.</summary>
@@ -689,6 +692,9 @@ public enum RestOrder
 /// <summary>Look at the top cards of your library; take up to <paramref name="Take"/> matching ones, the rest go to the bottom (or graveyard).</summary>
 public sealed record LookAtTopTake(int Count, ObjectFilter? Filter, int Take, State.Zone TakeTo, bool RestToGraveyard = false) : Effect
 {
+    /// <summary>Whose library ("the top two cards of that library"); null: the controller's.</summary>
+    public Subject? Of { get; init; }
+
     /// <summary>"Exile one of them face down" (its owner may look at it).</summary>
     public bool FaceDown { get; init; }
 
@@ -1147,6 +1153,21 @@ public sealed record DamageCantBePreventedThisTurn : Effect;
 
 /// <summary>"Players can't gain life this turn."</summary>
 public sealed record PlayersCantGainLifeThisTurn : Effect;
+
+/// <summary>
+/// "That player exiles the top card of their library. If it's a land card, the player puts it onto the battlefield. Otherwise, the player casts
+/// it without paying its mana cost if able."
+/// </summary>
+public sealed record ExileTopLandOrCastFree(Subject Who) : Effect;
+
+/// <summary>
+/// "Restart the game, leaving in exile all non-Aura permanent cards exiled with [this]. Then put those cards onto the battlefield under your
+/// control" (rule 727): <see cref="KeepExiledWithSource"/> picks the cards exiled with the source that stay.
+/// </summary>
+public sealed record RestartGame(ObjectFilter? KeepExiledWithSource) : Effect;
+
+/// <summary>"Permanents enter tapped this turn" (a replacement effect for the rest of the turn, rule 614.12).</summary>
+public sealed record PermanentsEnterTappedThisTurn : Effect;
 
 /// <summary>"Until end of turn, you may look at face-down creatures you don't control any time" (the ability's controller).</summary>
 public sealed record LookAtFaceDownThisTurn : Effect;
@@ -2019,10 +2040,22 @@ public sealed record SearchLibraryTakeOnto(Subject Whose, ObjectFilter Filter) :
 {
     /// <summary>"…for an artifact card and exile it. Then that player shuffles. Until end of turn, you may play that card."</summary>
     public bool ExilePlayableThisTurn { get; init; }
+
+    /// <summary>"…for a card and exile it face down. Then that player shuffles. You may play that card for as long as it remains exiled."</summary>
+    public bool ExileFaceDownPlayable { get; init; }
+
+    /// <summary>"…for up to three creature cards": the most cards found (each found card is optional).</summary>
+    public int Count { get; init; } = 1;
+
+    /// <summary>"…and put them into their graveyard" (not milled, not discarded).</summary>
+    public bool ToGraveyard { get; init; }
 }
 
 public sealed record ChangeTarget(Subject What) : Effect
 {
+    /// <summary>With <see cref="ToSource"/>: "change a target of target spell or ability to this creature" (not "you may"): a legal change is made.</summary>
+    public bool Must { get; init; }
+
     /// <summary>"You may choose new targets for target spell or ability": every target, not only a single one.</summary>
     public bool AllTargets { get; init; }
 
@@ -2122,7 +2155,11 @@ public sealed record ChooseColorNow : Effect
 /// </summary>
 public sealed record ExchangeLifeWithToughness(Subject Player) : Effect;
 /// <summary>"Exchange life totals with [player]" (rule 701.12b): the life you lost this way is in the results.</summary>
-public sealed record ExchangeLifeTotals(Subject Player) : Effect;
+public sealed record ExchangeLifeTotals(Subject Player) : Effect
+{
+    /// <summary>The other player of the exchange ("two target players exchange life totals"); null: you.</summary>
+    public Subject? With { get; init; }
+}
 
 /// <summary>"Target opponent exiles two cards from their hand": each of those players chooses that many and exiles them.</summary>
 public sealed record ExileCardsFromHand(Quantity Count, Subject Who) : Effect
@@ -2749,6 +2786,9 @@ public sealed record LoyaltyAbilitiesAtInstantSpeed(string Subtype) : Effect;
 /// <summary>"Remove up to N counters from [it]": the controller chooses how many of each kind, N at most in all.</summary>
 public sealed record RemoveUpToCounters(int Max, Subject From) : Effect
 {
+    /// <summary>"Remove up to X counters": the most, worked out on resolution (instead of <see cref="Max"/>).</summary>
+    public Quantity? MaxFrom { get; init; }
+
     /// <summary>Only counters of this kind ("up to three stun counters").</summary>
     public CounterKind? Kind { get; init; }
 
@@ -3605,6 +3645,9 @@ public sealed record ExileFromOwnHand(Quantity Count, Subject Who) : Effect
 
     /// <summary>"You may exile …": the player may choose fewer (none).</summary>
     public bool UpTo { get; init; }
+
+    /// <summary>The cards are exiled with the source ("cards exiled with [this]").</summary>
+    public bool Linked { get; init; }
 }
 
 /// <summary>"Deals damage to each player equal to the number of nonbasic lands that player controls": each player's own count.</summary>

@@ -51,7 +51,7 @@ public sealed partial class Game
         {
             var p = State.GetPlayer(player);
             int kinds = PlayerCounterKinds(p).Count;
-            if (p.Poison > 0)
+            if (p.Poison > 0 && !PoisonBanned(player))
             {
                 p.Poison++;
                 Emit(new PoisonGiven(player, 1));

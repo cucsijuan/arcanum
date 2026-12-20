@@ -419,8 +419,11 @@ public sealed partial class Game
                 }
                 break;
             case CounterSpell c when c.UnlessPays is not null || c.UnlessPaysGeneric is not null:
-                if (c.What.Kind == SubjectKind.Target && ctx.TargetAt(c.What.Index)?.Card is { } taxed
-                    && State.Stack.OfType<SpellOnStack>().FirstOrDefault(sp => sp.Card == taxed) is { } taxedItem)
+                // "Counter target spell unless …", or "counter it unless that player pays …" (the spell a trigger is about).
+                var taxedCard = c.What.Kind == SubjectKind.Target ? ctx.TargetAt(c.What.Index)?.Card
+                    : c.What.Kind == SubjectKind.Triggered && ctx.Trigger is { Subject: { } castId } castInfo
+                      && State.GetCard(castId) is { Zone: Zone.Stack } castCard && castCard.Version == castInfo.SubjectVersion ? castId : null;
+                if (taxedCard is { } taxed && State.Stack.OfType<SpellOnStack>().FirstOrDefault(sp => sp.Card == taxed) is { } taxedItem)
                 {
                     var tax = c.UnlessPays ?? ManaCost.Zero.PlusGeneric(Math.Max(0, Eval(c.UnlessPaysGeneric!, ctx)));
                     await ApplyAsync(new CounterUnlessPays(taxedItem.Id, tax, 0) { ExileIfCountered = c.ExileIfCountered, IfPaid = c.IfPaid }, ctx);
@@ -497,6 +500,7 @@ public sealed partial class Game
                         granted)
                     {
                         LoseKeywords = p.LoseKeywords,
+                        ProtectionFromTypes = p.ProtectionFromTypes,
                         Timestamp = p.CantHaveLostKeywords ? long.MaxValue : NewTimestamp(), WhileSource = p.WhileSourceRemains ? (ctx.Source.Id, ctx.Source.Version) : null,
                         WhileSourceTapped = p.WhileSourceTapped,
                         WhileControlledBy = p.WhileYouControlSource ? ctx.Controller : null,

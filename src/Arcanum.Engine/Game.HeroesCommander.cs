@@ -783,7 +783,7 @@ public sealed partial class Game
                 {
                     int kinds = PlayerCounterKinds(player).Count;
                     if (kinds == 0) continue;
-                    if (player.Poison > 0)
+                    if (player.Poison > 0 && !PoisonBanned(player.Id))
                     {
                         player.Poison++;
                         Emit(new PoisonGiven(player.Id, 1));

@@ -306,6 +306,9 @@ public sealed partial class Game
         SubjectKind.AttackersBlockedByTarget => State.Combat is { } blockCombat && ctx.ChosenAt(0)?.Card is { } blockerId
             ? blockCombat.Attacks.Where(a => a.BlockedBy.Contains(blockerId)).Select(a => State.GetCard(a.Attacker)).Where(c => c.Zone == Zone.Battlefield).ToList()
             : new List<Card>(),
+        SubjectKind.BlockedBySelfThisCombat => State.Combat is { } selfCombat
+            ? selfCombat.Attacks.Where(a => a.BlockedBy.Contains(ctx.Source.Id)).Select(a => State.GetCard(a.Attacker)).Where(c => c.Zone == Zone.Battlefield).ToList()
+            : new List<Card>(),
         SubjectKind.CastThisWay => ctx.Results.CastCards.Select(State.GetCard).Where(c => c.Zone == Zone.Stack).ToList(),
         SubjectKind.ExiledThisWay => ctx.Results.Exiled.Select(State.GetCard).Where(c => c.Zone == Zone.Exile).ToList(),
         SubjectKind.AssimilatedWithSource => State.Assimilated
@@ -365,6 +368,7 @@ public sealed partial class Game
         SubjectKind.RandomOpponent => State.OpponentsOf(ctx.Controller).Where(p => !State.GetPlayer(p).HasLost).ToList() is { Count: > 0 } alive
             ? new[] { alive[Rng.Next(alive.Count)] } : Array.Empty<PlayerId>(),
         SubjectKind.SourceOwner => new[] { ctx.Source.Owner },
+        SubjectKind.AttachedOwner when SourceOnBattlefield(ctx) && ctx.Source.AttachedTo is { } attachedHost => new[] { State.GetCard(attachedHost).Owner },
         SubjectKind.ExiledWithSourceOwners => CardsFor(new Subject(SubjectKind.ExiledWithSource), ctx).Select(c => c.Owner).Distinct().ToList(),
         SubjectKind.PlayersOtherThanSourceOwner => State.ApnapOrder().Where(p => p != ctx.Source.Owner).ToList(),
         SubjectKind.PlayersOtherThanTargetController when ctx.ChosenAt(subject.Index)?.Card is { } aimedAt

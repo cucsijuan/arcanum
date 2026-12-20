@@ -235,6 +235,7 @@ public sealed partial class Game
         foreach (var player in State.Players)
         {
             player.CreaturesDiedThisTurn = 0;
+            player.OwnedCreaturesDiedThisTurn = 0;
             player.NontokenCreaturesDiedThisTurn = 0;
             player.TokensCreatedThisTurn = 0;
             player.CardsToGraveyardFromHandOrLibraryThisTurn = 0;
@@ -636,6 +637,17 @@ public sealed partial class Game
                         && (c.Definition.ExtraRules & Cards.ExtraRules.OpponentsHandSizeSevenMinusCardTypes) != 0 && CardTypesIn(c.Controller) >= 4)
                 .Select(c => 7 - CardTypesIn(c.Controller)))
             .DefaultIfEmpty(Config.MaxHandSize).Min();
+        // "Each opponent's maximum hand size is reduced by seven": applied with the "is N" effects in timestamp order (a later
+        // "your maximum hand size is N" sets it again); a maximum below zero is zero.
+        var reducers = State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities && c.Definition.OpponentsMaximumHandSizeReduction > 0
+            && State.OpponentsOf(c.Controller).Contains(active.Id)).ToList();
+        if (reducers.Count > 0)
+        {
+            var setters = State.PermanentsControlledBy(active.Id).Where(c => c.HasTextAbilities && c.Definition.YourMaximumHandSize is not null).ToList();
+            var latestSet = setters.OrderBy(c => c.Timestamp).LastOrDefault();
+            int reduction = reducers.Where(r => latestSet is null || r.Timestamp > latestSet.Timestamp).Sum(r => r.Definition.OpponentsMaximumHandSizeReduction);
+            maxHand = Math.Max(0, maxHand - reduction);
+        }
         int excess = Has(active.Id, Cards.Replacements.NoMaximumHandSize) || active.NoMaximumHandSize || active.NoMaximumHandSizeUntilNextTurn ? 0 : active.Hand.Count - maxHand;
         if (excess > 0)
         {

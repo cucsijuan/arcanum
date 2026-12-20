@@ -85,7 +85,7 @@ public sealed partial class Game
                 foreach (var pid in PlayersFor(dpc.Who, ctx).ToList())
                 {
                     var p = State.GetPlayer(pid);
-                    if (p.Poison > 0)
+                    if (p.Poison > 0 && !PoisonBanned(pid))
                     {
                         int more = p.Poison;
                         p.Poison += more;
@@ -266,8 +266,15 @@ public sealed partial class Game
             }
             case ExchangeLifeTotals elx:
             {
-                if (PlayersFor(elx.Player, ctx).Cast<PlayerId?>().FirstOrDefault() is not { } other || other == ctx.Controller) break;
-                var you = State.GetPlayer(ctx.Controller);
+                // "Two target players exchange life totals": With names the first player (otherwise you).
+                PlayerId first = ctx.Controller;
+                if (elx.With is { } with)
+                {
+                    if (PlayersFor(with, ctx).Cast<PlayerId?>().FirstOrDefault() is not { } withPlayer) break;
+                    first = withPlayer;
+                }
+                if (PlayersFor(elx.Player, ctx).Cast<PlayerId?>().FirstOrDefault() is not { } other || other == first) break;
+                var you = State.GetPlayer(first);
                 var them = State.GetPlayer(other);
                 int yours = you.Life, theirs = them.Life;
                 if (yours == theirs) break;
@@ -281,7 +288,7 @@ public sealed partial class Game
                 await GainLifeAsync(gainer.Id, diff);
                 int before = loser.Life;
                 ChangeLife(loser.Id, -diff);
-                if (loser == you) ctx.Results.LifeLost += Math.Max(0, before - you.Life);
+                if (loser == you && first == ctx.Controller) ctx.Results.LifeLost += Math.Max(0, before - you.Life);
                 break;
             }
             case ChooseColorNow chooseColor:
@@ -1258,7 +1265,7 @@ public sealed partial class Game
                     Filter = lt.MaxManaValueX ? (lt.Filter ?? ObjectFilter.Anything) with { MaxManaValue = ctx.X }
                         : lt.MaxManaValueFrom is { } lookMax ? (lt.Filter ?? ObjectFilter.Anything) with { MaxManaValue = Eval(lookMax, ctx) } : lt.Filter,
                     Take = lt.TakeFrom is { } takeCount ? Math.Max(0, Eval(takeCount, ctx)) : lt.Take < 0 ? 99 : lt.Take,
-                }, ctx.Source, ctx.Results);
+                }, ctx.Source, ctx.Results, libraryOf: lt.Of is { } lookOf ? PlayersFor(lookOf, ctx).Cast<PlayerId?>().FirstOrDefault() ?? ctx.Controller : null);
                 break;
             case MayPayX mx:
             {

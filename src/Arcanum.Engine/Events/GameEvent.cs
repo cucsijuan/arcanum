@@ -12,6 +12,9 @@ namespace Arcanum.Engine.Events;
 public abstract record GameEvent;
 
 public sealed record GameStarted(PlayerId StartingPlayer, ulong Seed) : GameEvent;
+
+/// <summary>The game ended with no winner and a new one begins (rule 727), restarted by an effect <see cref="By"/> controlled.</summary>
+public sealed record GameRestarted(PlayerId By) : GameEvent;
 public sealed record MulliganTaken(PlayerId Player, int Count) : GameEvent;
 public sealed record HandKept(PlayerId Player, int HandSize) : GameEvent;
 public sealed record TurnBegan(int TurnNumber, PlayerId ActivePlayer) : GameEvent;

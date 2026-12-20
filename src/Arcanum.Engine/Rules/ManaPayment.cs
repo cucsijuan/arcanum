@@ -49,6 +49,8 @@ public static class ManaPayment
         List<ManaType>? plainUsed = null, List<ManaUnit>? specialUsed = null)
     {
         var plain = pool.Clone();
+        // Ordinary mana is usable unless the payment takes only some kind of restricted mana ("only mana produced by creatures").
+        if (unitUsable is not null && !unitUsable(ManaUnit.Ordinary)) plain = new ManaPool();
         var specials = pool.Special.Where(u => unitUsable?.Invoke(u) ?? (u.OnlyFor is null && !u.XCostsOnly)).ToList();
         var fromPool = new List<ManaType>();
         var remainingPips = new List<ManaType>();

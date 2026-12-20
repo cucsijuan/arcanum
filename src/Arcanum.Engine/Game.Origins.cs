@@ -370,8 +370,10 @@ public sealed partial class Game
                         && State.OpponentsOf(p.Controller).Contains(caster))
             .Select(p => p.ChosenName!).ToHashSet(StringComparer.OrdinalIgnoreCase);
         // "Your opponents can't cast spells with the same name as the exiled card."
-        foreach (var p in State.Battlefield.Select(State.GetCard).Where(p => p.Definition.OpponentsCantCastExiledName && !p.LosesAbilities && !p.LosesTextAbilities
-                                                                              && State.OpponentsOf(p.Controller).Contains(caster)).ToList())
+        // "Players can't cast spells with the same name as the exiled card" (every player, its controller too).
+        foreach (var p in State.Battlefield.Select(State.GetCard).Where(p => !p.LosesAbilities && !p.LosesTextAbilities
+                                                                              && (p.Definition.PlayersCantCastExiledName
+                                                                                  || (p.Definition.OpponentsCantCastExiledName && State.OpponentsOf(p.Controller).Contains(caster)))).ToList())
             foreach (var exiled in State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith == (p.Id, p.Version)))
             {
                 banned.Add(exiled.Name);

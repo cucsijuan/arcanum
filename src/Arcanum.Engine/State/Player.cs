@@ -196,6 +196,9 @@ public sealed class Player
     /// <summary>Creatures that died under this player's control this turn.</summary>
     public int CreaturesDiedThisTurn { get; set; }
 
+    /// <summary>Creatures put into this player's graveyard from the battlefield this turn (they own them; tokens too).</summary>
+    public int OwnedCreaturesDiedThisTurn { get; set; }
+
     /// <summary>Nontoken creatures that died under this player's control this turn.</summary>
     public int NontokenCreaturesDiedThisTurn { get; set; }
 

@@ -150,6 +150,7 @@ public sealed partial class Game
         // A spell cast from exile, a card in exile being cast (its costs are worked out there), or a permanent that entered from exile.
         if (filter.FromExile && !(obj.Zone == Zone.Stack ? obj.CastFromExile : obj.Zone == Zone.Exile || obj.EnteredFrom == Zone.Exile)) return false;
         if (filter.HasXInCost && obj.Definition.ManaCost.XCount == 0) return false;
+        if (filter.PhyrexianManaInCost && obj.Definition.ManaCost.Phyrexian.Count == 0 && !obj.Definition.ManaCost.Hybrid.Any(h => h.Phyrexian)) return false;
         if (filter.ExiledWithSource && (source is null || obj.Zone != Zone.Exile || obj.ExiledWith is not { } with || with.Source != source.Id || with.Version != source.Version)) return false;
         if (filter.ManaValueIsX && obj.ManaValue != _announcedX) return false;
         if (filter.ManaValueIsTriggerAmount && ManaValueOf(obj) != _triggeredAmount) return false;
@@ -265,6 +266,8 @@ public sealed partial class Game
         if (filter.ChosenParity && (source?.ChosenParity is not { } parity || (ManaValueOf(obj) % 2 == 0 ? "even" : "odd") != parity)) return false;
         if (filter.SharesNameWithYourGraveyard
             && !State.GetPlayer(sourceController).Graveyard.Any(id => id != obj.Id && State.GetCard(id).Name == obj.Name)) return false;
+        if (filter.SameNameAsExiledWithSource && (source is null
+            || !State.Cards.Values.Any(c => c.Zone == Zone.Exile && c.ExiledWith == (source.Id, source.Version) && !c.FaceDown && c.Name == obj.Name))) return false;
         if (filter.SharesNameWithYourLegendary
             && !State.PermanentsControlledBy(sourceController).Any(c => (c.Supertypes & Supertype.Legendary) != 0 && c.Name == obj.Name)) return false;
         if (filter.Multicolored is { } multi && (colors.Count > 1) != multi) return false;
@@ -942,6 +945,15 @@ public sealed partial class Game
                 : battlefield.Count(a => a.AttachedTo == card.Id && a.HasTextAbilities && a.Definition.EnchantedLandExtraGreen)
                   + (card.HasSubtype("Forest") ? battlefield.Count(c => c.Controller == card.Controller && c.HasTextAbilities && c.Definition.YourForestsExtraGreen) : 0)
                   + battlefield.Count(c => c.Controller == card.Controller && c.HasTextAbilities && c.Definition.YourLandsExtraGreen);
+        var suns = battlefield.Where(c => c.HasTextAbilities && c.Definition.ExtraManaOfChosenColorFromLands && c.ChosenColor is { Length: > 0 }).ToList();
+        foreach (var card in battlefield)
+        {
+            var extra = new int[6];
+            if (card.Is(CardType.Land))
+                foreach (var sun in suns.Where(s => s.Controller == card.Controller))
+                    if (Mana.ManaTypeExtensions.TryParse(sun.ChosenColor![0], out var sunType)) extra[(int)sunType]++;
+            card.ExtraIfProduces = extra;
+        }
         foreach (var card in battlefield)
             card.ExtraBlack = card.Is(CardType.Land) && card.HasSubtype("Swamp")
                 ? battlefield.Count(c => c.Controller == card.Controller && c.HasTextAbilities && c.Definition.YourSwampsExtraBlack) : 0;

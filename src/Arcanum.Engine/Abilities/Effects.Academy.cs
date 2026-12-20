@@ -52,6 +52,12 @@ public sealed record CopyForEachOtherCreatureItCouldTarget : AcademyEffect
     /// creatures, copy that spell" (the source's controller copies it, for creatures of any controller).
     /// </summary>
     public int PayEach { get; init; }
+
+    /// <summary>
+    /// "That player copies that spell for each other Golem that spell could target": the permanents of any controller matching this, other
+    /// than the one the spell targets (instead of the caster's other creatures).
+    /// </summary>
+    public ObjectFilter? Among { get; init; }
 }
 
 /// <summary>

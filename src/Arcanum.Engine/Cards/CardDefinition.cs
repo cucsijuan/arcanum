@@ -1458,6 +1458,24 @@ public sealed partial record CardDefinition
     /// <summary>"Your opponents can't cast spells with the same name as the exiled card": the cards exiled with this permanent.</summary>
     public bool OpponentsCantCastExiledName { get; init; }
 
+    /// <summary>"Players can't cast spells with the same name as the exiled card."</summary>
+    public bool PlayersCantCastExiledName { get; init; }
+
+    /// <summary>"This creature can't attack unless defending player is poisoned."</summary>
+    public bool CantAttackUnlessDefenderPoisoned { get; init; }
+
+    /// <summary>"Spend only mana produced by creatures to cast this spell."</summary>
+    public bool SpendOnlyCreatureManaToCast { get; init; }
+
+    /// <summary>"You can't get poison counters."</summary>
+    public bool YouCantGetPoisonCounters { get; init; }
+
+    /// <summary>"Whenever a land's ability causes you to add one or more mana of the chosen color, add an additional one mana of that color."</summary>
+    public bool ExtraManaOfChosenColorFromLands { get; init; }
+
+    /// <summary>"Each opponent's maximum hand size is reduced by N" (rule 402.2).</summary>
+    public int OpponentsMaximumHandSizeReduction { get; init; }
+
     /// <summary>"Noncreature spells with mana value equal to the chosen number can't be cast" (every player, while it's on the battlefield).</summary>
     public bool NoncreatureSpellsWithChosenManaValueCantBeCast { get; init; }
 

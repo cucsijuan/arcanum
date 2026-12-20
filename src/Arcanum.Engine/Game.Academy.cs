@@ -295,14 +295,18 @@ public sealed partial class Game
                         await CopySpellAsync(paidSpell, ctx.Controller, fixedTargets: new[] { new ChosenTarget(Target.Of(aimed.Id), aimed.Version) });
                 break;
             }
-            case CopyForEachOtherCreatureItCouldTarget:
+            case CopyForEachOtherCreatureItCouldTarget copyEach:
             {
                 if (ctx.Trigger?.Subject is not { } spellId || State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == spellId) is not { } spell) break;
                 var spellCard = State.GetCard(spellId);
                 if (spellCard.Version != ctx.Trigger.SubjectVersion) break;
                 if ((spell.Ability ?? CastingTargets(spellCard.Definition)) is not { Targets: [var requirement] }) break;
                 var legal = LegalTargets(requirement, spell.Controller, spellId).ToList();
-                foreach (var other in State.PermanentsControlledBy(spell.Controller).Where(c => c.IsCreature && c.Id != ctx.Source.Id && legal.Contains(Target.Of(c.Id))).ToList())
+                var copyFor = copyEach.Among is { } among
+                    ? State.Battlefield.Select(State.GetCard).Where(c => !spell.Targets.Any(t => t.Target.Card == c.Id)
+                        && Matches(among with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller))
+                    : State.PermanentsControlledBy(spell.Controller).Where(c => c.IsCreature && c.Id != ctx.Source.Id);
+                foreach (var other in copyFor.Where(c => legal.Contains(Target.Of(c.Id))).ToList())
                     await CopySpellAsync(spell, spell.Controller, fixedTargets: new[] { new ChosenTarget(Target.Of(other.Id), other.Version) });
                 break;
             }

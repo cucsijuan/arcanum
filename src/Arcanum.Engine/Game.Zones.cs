@@ -812,6 +812,7 @@ public sealed partial class Game
                     });
                 if (card.Definition.EntersTappedUnless is { } unless && !Holds(unless, card.Controller, card)) card.Tapped = true;
                 if (card.IsCreature && OpponentsCreaturesEnterTapped(card.Controller)) card.Tapped = true;
+                if (State.PermanentsEnterTappedTurn == State.TurnNumber) card.Tapped = true; // permanents enter tapped this turn
                 // "Lands you control enter untapped" (it wins over "enters tapped": its controller applies it last, rule 616.1).
                 // "Artifacts and lands enter tapped" (any player's permanent saying so).
                 if (EntersTappedByOtherPermanents(id, card.Controller, card.Is(Cards.CardType.Artifact), card.IsCreature, card.Is(Cards.CardType.Land))) card.Tapped = true;

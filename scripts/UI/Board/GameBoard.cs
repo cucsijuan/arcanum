@@ -319,6 +319,22 @@ public partial class GameBoard : Control
             var gem = new Arcanum.Engine.Cards.CardDefinition { Name = "Gem", Types = Arcanum.Engine.Cards.CardType.Artifact, IsToken = true };
             Put(p1, sprite, 4);
             Put(p1, gem, 3);
+            // ARCANUM_SANDBOX_RESTART=1: an artifact that restarts the game at its controller's upkeep (the restart's announcement).
+            if (OS.GetEnvironment("ARCANUM_SANDBOX_RESTART") == "1")
+                game.SetupPermanent(p1, new Arcanum.Engine.Cards.CardDefinition
+                {
+                    Name = "Second Dawn", Types = Arcanum.Engine.Cards.CardType.Artifact, ManaCost = Arcanum.Engine.Mana.ManaCost.Parse("{4}"),
+                    OracleText = "At the beginning of your upkeep, restart the game.",
+                    Abilities = new Arcanum.Engine.Abilities.AbilityDefinition[]
+                    {
+                        new Arcanum.Engine.Abilities.TriggeredAbility
+                        {
+                            Trigger = Arcanum.Engine.Abilities.TriggerEvent.YourUpkeep,
+                            Effects = new Arcanum.Engine.Abilities.Effect[] { new Arcanum.Engine.Abilities.RestartGame(null) },
+                            Text = "At the beginning of your upkeep, restart the game.",
+                        },
+                    },
+                });
             game.SetupInHand(p1, Arcanum.Cards.GenericCards.EmberBolt);
             game.SetupInHand(p1, Arcanum.Cards.GenericCards.MightySurge);
             game.SetupInHand(p1, Arcanum.Cards.GenericCards.Rend);
@@ -2992,6 +3008,11 @@ public partial class GameBoard : Control
                 // The game mode speaks to everyone: not a player's action, so always shown and held.
                 _announcer.Enqueue(new($"{m.Mode}\n{m.Text}", null, 3));
                 Hold(3);
+                break;
+            case GameRestarted restarted:
+                // Everyone's board starts over: always shown and held.
+                _announcer.Enqueue(new($"{PlayerName(restarted.By)} restarts the game!\nA new game begins; {PlayerName(restarted.By)} goes first.", null, 3.5));
+                Hold(3.5);
                 break;
             case TimeCalled tc:
                 _announcer.Enqueue(new($"Time! The round is over.\nThis turn is turn 0, then {tc.AdditionalTurns} more turns; if nobody has won by then, the game is a draw.", null, 3.5));

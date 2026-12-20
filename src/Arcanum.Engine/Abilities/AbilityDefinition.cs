@@ -548,6 +548,8 @@ public enum TriggerEvent
     YouAttackWithMatching,
     /// <summary>"Whenever an opponent casts a [filter] spell" (the filter's controller is ignored).</summary>
     OpponentCastsSpell,
+    /// <summary>"When each opponent casts their first spell of the game" (an opening-hand reveal's delayed ability).</summary>
+    OpponentCastsFirstSpellOfGame,
     /// <summary>"Whenever a [filter] creature attacks" (another creature, usually one you control).</summary>
     CreatureAttacks,
     /// <summary>"Whenever an opponent loses life".</summary>
@@ -835,6 +837,8 @@ public enum TriggerEvent
     CounterRemoved,
     /// <summary>"Whenever a player taps a land for mana" (player: that player, subject: the land).</summary>
     PlayerTapsLandForMana,
+    /// <summary>"Whenever an opponent taps a land for mana" (uses the stack when it adds no mana, rule 605.1b); the land is the triggered card.</summary>
+    OpponentTapsLandForMana,
     /// <summary>"Whenever this creature blocks or becomes blocked by a creature": once per such creature (subject: that creature).</summary>
     BlocksOrBecomesBlockedByCreature,
     /// <summary>"Whenever a creature blocks this creature": once per blocking creature (subject: that creature).</summary>
@@ -1397,6 +1401,9 @@ public sealed record ObjectFilter(
     /// <summary>A spell with {X} in its mana cost.</summary>
     public bool HasXInCost { get; init; }
 
+    /// <summary>"A spell with {P} in its mana cost": a Phyrexian mana symbol (hybrid Phyrexian ones too, rule 107.4f).</summary>
+    public bool PhyrexianManaInCost { get; init; }
+
     /// <summary>Exiled with the source ("a creature card exiled with this permanent").</summary>
     public bool ExiledWithSource { get; init; }
 
@@ -1591,6 +1598,9 @@ public sealed record ObjectFilter(
 
     /// <summary>"That has the same name as a card in your graveyard" (the graveyard of the filter's controller; not the object itself).</summary>
     public bool SharesNameWithYourGraveyard { get; init; }
+
+    /// <summary>"With the same name as the exiled card": shares a name with a card exiled with the source.</summary>
+    public bool SameNameAsExiledWithSource { get; init; }
 
     /// <summary>"With no abilities": no rules text in other zones; on the battlefield, none left (lost) or none at all.</summary>
     public bool NoAbilities { get; init; }

@@ -828,9 +828,11 @@ public sealed partial class Game
         && !State.Battlefield.Select(State.GetCard).Any(p => p.HasTextAbilities && p.Definition.SpellsCantBeCountered) // "Spells can't be countered."
         && State.GetPlayer(spell.Controller).SpellsCantBeCounteredTurn != State.TurnNumber; // "Spells you control can't be countered this turn."
 
-    private async Task LookAtTopTakeAsync(PlayerId who, LookAtTopTake look, Card source, EffectResults? results = null, Func<Task<ObjectFilter?>>? beforeTake = null)
+    private async Task LookAtTopTakeAsync(PlayerId who, LookAtTopTake look, Card source, EffectResults? results = null, Func<Task<ObjectFilter?>>? beforeTake = null,
+        PlayerId? libraryOf = null)
     {
-        var player = State.GetPlayer(who);
+        // "Look at the top two cards of that library": another player's library (libraryOf); who looks and chooses.
+        var player = State.GetPlayer(libraryOf ?? who);
         var top = player.Library.Take(look.Count).ToList();
         if (top.Count == 0) return;
         Look(who, top);

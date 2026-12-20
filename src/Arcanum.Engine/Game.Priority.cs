@@ -2949,7 +2949,8 @@ public sealed partial class Game
 
     /// <summary>Which restricted mana in the pool can pay for a spell (or an ability of <paramref name="use"/>).</summary>
     private Func<ManaUnit, bool> UnitUsableFor(Card? use, bool isAbility, bool isEquip = false, bool costHasX = false, bool isPowerUp = false) => unit =>
-        unit.XCostsOnly ? costHasX
+        !isAbility && use is not null && use.Definition.SpendOnlyCreatureManaToCast && !unit.FromCreature ? false // "spend only mana produced by creatures to cast this spell"
+        : unit.XCostsOnly ? costHasX
         : unit.AbilitiesOnly && !isAbility ? false
         : unit.NotForSpellsFromHand && !isAbility && use is not null && (use.Zone == Zone.Hand || (use.Zone == Zone.Stack && use.CastFromHand)) ? false
         : unit.OnlyFor is not { } only
@@ -2960,7 +2961,8 @@ public sealed partial class Game
 
     /// <summary>Which mana abilities can pay for a spell (or an ability of <paramref name="use"/>): restricted mana only for what it allows.</summary>
     private ManaPayment.OptionUsable UsableFor(Card? use, bool isAbility, bool isEquip = false, bool costHasX = false, bool isPowerUp = false) => (source, option) =>
-        option.XCostsOnly ? costHasX
+        !isAbility && use is not null && use.Definition.SpendOnlyCreatureManaToCast && !source.IsCreature ? false
+        : option.XCostsOnly ? costHasX
         : option.AbilitiesOnly && !isAbility ? false
         : option.OnlyFor is not { } only
         || (isAbility && isEquip && option.EquipOnly)
@@ -3045,6 +3047,7 @@ public sealed partial class Game
         extra = ResolvedExtra(playerId, extra, source);
         if (extra is null) return true;
         var player = State.GetPlayer(playerId);
+        if (extra.GetPoison > 0 && PoisonBanned(playerId)) return false; // a player who can't get poison counters can't pay them (rule 118.3)
         if (player.Hand.Count(id => id != source && DiscardableFor(extra, id, playerId, source)) < extra.Discard) return false;
         if (extra.DiscardDifferentNames && player.Hand.Where(id => id != source && DiscardableFor(extra, id, playerId, source))
                 .Select(id => State.GetCard(id).Name).Distinct().Count() < extra.Discard) return false;
@@ -3767,8 +3770,8 @@ public sealed partial class Game
     /// </summary>
     private void AddPoolMana(Player player, ManaType type, Card source)
     {
-        if (source.IsArtifact || source.HasSubtype("Desert"))
-            player.ManaPool.AddSpecial(new ManaUnit(type, source.Id, null, true, ManaRider.None) { FromArtifact = source.IsArtifact, FromDesert = source.HasSubtype("Desert") });
+        if (source.IsArtifact || source.HasSubtype("Desert") || source.IsCreature)
+            player.ManaPool.AddSpecial(new ManaUnit(type, source.Id, null, true, ManaRider.None) { FromArtifact = source.IsArtifact, FromDesert = source.HasSubtype("Desert"), FromCreature = source.IsCreature });
         else player.ManaPool.Add(type);
     }
 
@@ -3811,7 +3814,7 @@ public sealed partial class Game
         {
             if (onlyFor is not null || rider != ManaRider.None || snow || option is { CantPayGeneric: true } || option is { XCostsOnly: true })
                 player.ManaPool.AddSpecial(new ManaUnit(type, source.Id, onlyFor, option?.AbilitiesToo ?? false, rider)
-                    { Snow = snow, EquipOnly = option?.EquipOnly ?? false, PowerUpOnly = option?.PowerUpOnly ?? false, AbilitiesOnly = option?.AbilitiesOnly ?? false, AnyAbility = option?.AnyAbility ?? false, ForUnlock = option?.ForUnlock ?? false, ForFaceUp = option?.ForFaceUp ?? false, CantPayGeneric = option?.CantPayGeneric ?? false, XCostsOnly = option?.XCostsOnly ?? false, FromArtifact = source.IsArtifact, FromDesert = source.HasSubtype("Desert") });
+                    { Snow = snow, EquipOnly = option?.EquipOnly ?? false, PowerUpOnly = option?.PowerUpOnly ?? false, AbilitiesOnly = option?.AbilitiesOnly ?? false, AnyAbility = option?.AnyAbility ?? false, ForUnlock = option?.ForUnlock ?? false, ForFaceUp = option?.ForFaceUp ?? false, CantPayGeneric = option?.CantPayGeneric ?? false, XCostsOnly = option?.XCostsOnly ?? false, FromArtifact = source.IsArtifact, FromDesert = source.HasSubtype("Desert"), FromCreature = source.IsCreature });
             else AddPoolMana(player, type, source);
             Emit(new ManaAdded(player.Id, type, tap.Source));
         }
@@ -3850,7 +3853,7 @@ public sealed partial class Game
                 int color = await ControllerOf(player.Id).ChooseOptionAsync(ViewFor(player.Id), new OptionRequest(
                     $"{crowned.Name}: add one mana of which color?", crowned.Id, colors.Select(k => k.ToString()).ToList(), OptionKind.Other));
                 Require(color >= 0 && color < colors.Length, "Choose one of the colors.");
-                player.ManaPool.Add(colors[color]);
+                AddPoolMana(player, colors[color], crowned);
                 Emit(new ManaAdded(player.Id, colors[color], crowned.Id));
             }
         // "Whenever you tap a nonland permanent for mana" / "a land for mana", "add one mana of any type that permanent produced" (triggered mana abilities, 605.1b).
@@ -3864,9 +3867,19 @@ public sealed partial class Game
                 int pick = kinds.Count == 1 ? 0 : await ControllerOf(player.Id).ChooseOptionAsync(ViewFor(player.Id), new OptionRequest(
                     $"{kinnan.Name}: add one mana of which type?", kinnan.Id, kinds.Select(k => k.ToString()).ToList(), OptionKind.Other));
                 Require(pick >= 0 && pick < kinds.Count, "Choose one of the types.");
-                player.ManaPool.Add(kinds[pick]);
+                AddPoolMana(player, kinds[pick], kinnan);
                 Emit(new ManaAdded(player.Id, kinds[pick], kinnan.Id));
             }
+        // "Whenever a land's ability causes you to add one or more mana of the chosen color, add an additional one mana of that color" (605.1b).
+        if (source.Is(CardType.Land) && produced.Count > 0)
+            foreach (var sun in State.PermanentsControlledBy(player.Id).Where(c => c.HasTextAbilities && c.Definition.ExtraManaOfChosenColorFromLands).ToList())
+                // An ability that adds only that color already includes it (Card.ManaOptions, ExtraIfProduces).
+                if (sun.ChosenColor is { Length: > 0 } sunColor && Mana.ManaTypeExtensions.TryParse(sunColor[0], out var sunType) && produced.Contains(sunType)
+                    && option is not { Types.Count: 1, Combination: false })
+                {
+                    AddPoolMana(player, sunType, sun);
+                    Emit(new ManaAdded(player.Id, sunType, sun.Id));
+                }
         // "Whenever you tap an artifact token for mana, add one mana of any type that artifact token produced" (a triggered mana ability, 605.1b).
         if (source.Definition.IsToken && source.Is(CardType.Artifact) && produced.Count > 0)
             foreach (var roxanne in State.PermanentsControlledBy(player.Id).Where(c => c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.ArtifactTokensTappedAddOne) != 0).ToList())
@@ -3877,14 +3890,14 @@ public sealed partial class Game
                 int pick = kinds.Count == 1 ? 0 : await ControllerOf(player.Id).ChooseOptionAsync(ViewFor(player.Id), new OptionRequest(
                     $"{roxanne.Name}: add one mana of which type?", roxanne.Id, kinds.Select(k => k.ToString()).ToList(), OptionKind.Other));
                 Require(pick >= 0 && pick < kinds.Count, "Choose one of the types.");
-                player.ManaPool.Add(kinds[pick]);
+                AddPoolMana(player, kinds[pick], roxanne);
                 Emit(new ManaAdded(player.Id, kinds[pick], roxanne.Id));
             }
         // "Whenever you tap a creature for mana, add an additional {G}" (a triggered mana ability, 605.1b).
         if (source.IsCreature && produced.Count > 0)
             foreach (var leyline in State.PermanentsControlledBy(player.Id).Where(c => c.HasTextAbilities && c.Definition.ExtraGreenWhenYouTapCreatureForMana).ToList())
             {
-                player.ManaPool.Add(ManaType.Green);
+                AddPoolMana(player, ManaType.Green, leyline);
                 Emit(new ManaAdded(player.Id, ManaType.Green, leyline.Id));
             }
         if (source.Is(CardType.Land) && produced.Count > 0) await AddLandManaBonusAsync(player, source, produced);

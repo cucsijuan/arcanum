@@ -76,6 +76,7 @@ Environment variables useful while developing and testing:
 | `ARCANUM_SANDBOX=1` | Demo game (and a career match) starts from the prepared sandbox board, which has a creature with ward {2} ("Warded Ogre") and a Ring at level 2 for player two, an enchantment for player two that drains one life from each opponent and gains one whenever a creature dies ("Grim Vigil"), and a sorcery in player one's hand that destroys all creatures ("Cleansing Wave") |
 | `ARCANUM_SHOT=<file.png>[,seconds]` | Saves a picture of the screen after a while (default 8 s) and quits. While the desktop is locked the game draws nothing, so run it inside `gamescope --backend headless -W 1920 -H 1080 -w 1920 -h 1080 -- <godot> --path . --display-driver x11` |
 | `ARCANUM_BLUR_ART=1` | Every card picture is blurred where its art is (below the title bar, above the type line) when it is decoded; pictures not shaped like a card (pack and deck art) are blurred whole. For store page screenshots |
+| `ARCANUM_SANDBOX_RESTART=1` | With `ARCANUM_SANDBOX=1`: player one also has an artifact that restarts the game at the beginning of their upkeep (how a restart is announced and the board is set up again) |
 | `ARCANUM_SANDBOX_LANDS=<n>` | With `ARCANUM_SANDBOX=1`: that many more Mountains on each side (how crowded rows look) |
 | `ARCANUM_DECKS=<a>,<b>` | Demo game uses these module decks |
 | `ARCANUM_COMMANDER=1` | Demo game is a commander game with the module's commander decks |

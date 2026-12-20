@@ -329,6 +329,13 @@ public sealed class Card
     internal int ExtraBlack { get; set; }
 
     /// <summary>
+    /// By mana type: one more mana of that type whenever this land's ability adds mana of it, for each permanent its controller controls
+    /// saying so for its chosen color ("whenever a land's ability causes you to add one or more mana of the chosen color, add an additional
+    /// one mana of that color").
+    /// </summary>
+    internal int[] ExtraIfProduces { get; set; } = new int[6];
+
+    /// <summary>
     /// One more mana of a type it produced whenever this land is tapped for mana, for each tapped permanent saying so ("whenever a player taps
     /// a land for mana, if this creature is tapped, that player adds one mana of any type that land produced"), and whenever this artifact
     /// token is tapped for mana, for each permanent its controller controls saying so ("whenever you tap an artifact token for mana, add one
@@ -968,6 +975,11 @@ public sealed class Card
                 for (int i = 0; i < options.Count; i++)
                     if (options[i].Produces > 0 && options[i].Types.Count == 1 && options[i].Types[0] == Mana.ManaType.Black && !options[i].Combination)
                         options[i] = options[i] with { Amount = options[i].Amount + ExtraBlack };
+            // "An additional one mana of the chosen color" for an ability adding only that color: part of the same activation.
+            if (ExtraIfProduces.Any(n => n > 0))
+                for (int i = 0; i < options.Count; i++)
+                    if (options[i].Produces > 0 && options[i].Types.Count == 1 && !options[i].Combination && ExtraIfProduces[(int)options[i].Types[0]] is var more and > 0)
+                        options[i] = options[i] with { Amount = options[i].Amount + more };
             // Of a single type, the additional mana can only be that type: part of the same activation here; others get it as they are tapped.
             if (ExtraWhileWatchersTapped > 0)
                 for (int i = 0; i < options.Count; i++)

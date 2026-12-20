@@ -443,7 +443,7 @@ public sealed partial class Game
                 for (int k = 0; k < n; k++)
                 {
                     if (am.UntilEndOfTurn) State.GetPlayer(receiver).ManaPool.AddUntilEndOfTurn(colors[i]);
-                    else if (am.OnlyFor is { } only) State.GetPlayer(receiver).ManaPool.AddSpecial(new ManaUnit(colors[i], ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { AnyAbility = am.AnyAbility, EquipOnly = am.EquipToo, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert") });
+                    else if (am.OnlyFor is { } only) State.GetPlayer(receiver).ManaPool.AddSpecial(new ManaUnit(colors[i], ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { AnyAbility = am.AnyAbility, EquipOnly = am.EquipToo, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature });
                     else AddPoolMana(State.GetPlayer(receiver), colors[i], ctx.Source);
                     Emit(new ManaAdded(receiver, colors[i], ctx.Source.Id));
                 }

@@ -278,6 +278,11 @@ public sealed partial class BotController : IPlayerController
             int ValueOf(CardView c) => exact.Filter!.ManaValueIsX ? ManaValue(c.ManaCost) - System.Text.RegularExpressions.Regex.Matches(c.ManaCost ?? "", @"\{X\}").Count : c.Power ?? -1;
             var fits = view.Battlefield.Where(c => !c.IsHidden && Matches(c, exact.Kind)).Select(c => (Value: ValueOf(c), Theirs: c.Controller != _me))
                 .Where(f => f.Value >= request.Min && f.Value <= request.Max).ToList();
+            // "Target creature card with mana value X from your graveyard": the largest that card it could return.
+            if (exact.Kind == TargetKind.GraveyardCard)
+                fits = view.Players.Where(p => exact.Controller != ControllerFilter.You || p.Id == _me).SelectMany(p => p.Graveyard)
+                    .Where(c => exact.Filter!.Types == 0 || (c.Types & exact.Filter.Types) != 0)
+                    .Select(c => (Value: ValueOf(c), Theirs: false)).Where(f => f.Value >= request.Min && f.Value <= request.Max).ToList();
             if (fits.Count > 0) chosen = fits.OrderByDescending(f => f.Theirs).ThenByDescending(f => f.Value).First().Value;
         }
         if (request.Source is { } source) _announcedX[source] = chosen; // X is announced before targets (rule 601.2b)

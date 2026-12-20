@@ -97,7 +97,11 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("graveyardPilesOpponentExiles", out var gpoe)) return new GraveyardPilesOpponentExiles(ParseFilter(gpoe, ControllerFilter.Any));
         if (e.TryGetProperty("exiledPilesOpponentChooses", out var epoc)) return new ExiledPilesOpponentChooses(epoc.GetInt32());
         if (e.TryGetProperty("copyForEachOtherCreatureItCouldTarget", out _))
-            return new CopyForEachOtherCreatureItCouldTarget { PayEach = e.TryGetProperty("payEach", out var cpe) ? cpe.GetInt32() : 0 };
+            return new CopyForEachOtherCreatureItCouldTarget
+            {
+                PayEach = e.TryGetProperty("payEach", out var cpe) ? cpe.GetInt32() : 0,
+                Among = e.GetProperty("copyForEachOtherCreatureItCouldTarget") is { ValueKind: JsonValueKind.Object } cfa ? ParseFilter(cfa, ControllerFilter.Any) : null,
+            };
         if (e.TryGetProperty("castExiledFreeThisTurnBottomInstead", out var cefb)) return new CastExiledFreeThisTurnBottomInstead(ParseSubject(cefb));
         if (e.TryGetProperty("returnCopiedCardToGraveyard", out _)) return new ReturnCopiedCardToGraveyard();
         if (e.TryGetProperty("wheneverYouCastThisTurn", out var wyc2))

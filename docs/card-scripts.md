@@ -4067,3 +4067,69 @@ Keys that the earlier sections don't list. The engine side of each is in [engine
 - `"keywords": ["CantActivateNonManaAbilities"]`: its activated abilities can't be activated unless they are mana abilities.
 - Read from the rules text, no key: a `Reconfigure {cost}` line gives both reconfigure abilities (attach and unattach, rule 702.151), unless a
   script ability's text starts with `Reconfigure`. A `Crew N` line gives the crew ability when the script has no crew cost ability.
+
+## Phyrexian set vocabulary
+
+### Root keys
+- `"playersCantCastExiledName": true`: no player can cast spells with the name of a card exiled with this permanent. Unlike
+  `"opponentsCantCastExiledName"`, the controller is bound too.
+- `"cantAttackUnlessDefenderPoisoned": true`: this creature can't attack unless the player it attacks has a poison counter.
+- `"spendOnlyCreatureManaToCast": true`: only mana produced by creatures can be spent to cast this spell. Mana from other sources
+  can't pay for it. Abilities are not affected.
+- `"youCantGetPoisonCounters": true`: you can't get poison counters. Poison is not put on you by infect or toxic damage, by an effect
+  that gives poison, by proliferate or by doubling counters. A cost that needs you to get poison counters can't be paid.
+- `"extraManaOfChosenColorFromLands": true` (with `"chooseOnEnter": "color"`): when a land you control adds mana of the chosen color,
+  it adds one more mana of that color (rule 605.1b).
+- `"opponentsMaximumHandSizeReduction": N`: each opponent's maximum hand size is reduced by N, at the cleanup step. A reduction counts
+  only when it is newer than the latest `"yourMaximumHandSize"` effect, and the maximum is never below 0. Several reductions add up.
+
+### Triggers
+- `"opponentTapsLandForMana"`: whenever an opponent taps a land for mana. It works like `"playerTapsLandForMana"` (not a mana ability).
+- `"opponentCastsFirstSpellOfGame"`: only in `"openingHandReveal"`: when an opponent casts their first spell of the game.
+- `"openingHandReveal"` triggers (the trigger key of the object): `"eachUpkeep"` happens at the beginning of the first upkeep of the
+  game, whoever's it is. `"precombatMain"` happens at the beginning of the owner's first main phase of the game (the first main phase
+  only). Without a key, the default is the owner's first upkeep.
+
+### Subjects
+- `"blockedBySelfThisCombat"`: each creature the source blocked in this combat that is still on the battlefield. The source may
+  have left the battlefield.
+- `"attachedOwner"`: the owner of the permanent the source is attached to.
+
+### Quantities
+- `{ "poisonCounters": subject }`: the poison counters that player has. The subject is a player.
+- `"creaturesPutIntoYourGraveyardFromBattlefieldThisTurn"`: the creatures you own that died this turn, tokens included.
+
+### Filters
+- `"phyrexianManaInCost": true`: the card's mana cost has a Phyrexian symbol, or a hybrid symbol with one.
+- `"sameNameAsExiledWithSource": true`: the card has the same name as a face-up card exiled with the source.
+
+### Effects and options
+- `{ "exileTopLandOrCastFree": subject }`: the subject player exiles the top card of their library. A land goes onto the battlefield
+  under their control. Any other card is cast without paying its mana cost, if it can be cast. A cast the player backs out of is
+  offered again while the card can still be cast.
+- `{ "permanentsEnterTappedThisTurn": true }`: until end of turn, each permanent that enters the battlefield enters tapped.
+- `{ "restartGame": true, "keepExiledWithSource": filter }`: the game in progress ends with no winner, and a new game begins (rule 727).
+  Every card of the game becomes a new object in its owner's library. Commanders go to the command zone, and cards outside the game
+  stay outside. A card exiled with the source that matches the filter (not a token) stays in exile and is put onto the battlefield
+  under the restarter's control, after the opening hands and before the first turn. The restarter starts. Players start over, and a
+  player who has left stays out. The filter names card types: "permanent" is not one, so list the permanent types, for example
+  `{ "types": ["artifact", "creature", "enchantment", "land", "planeswalker"] }`. Without `"keepExiledWithSource"`, no card is kept.
+- `{ "exileFromOwnHand": 1, "linked": true }`: the exiled card is linked to the source, as exiled with it.
+- `{ "lookAtTop": 4, "of": subject, "take": 1 }`: the cards looked at are the top of another player's library (`"of"` is that
+  player, a subject). The effect's chooser looks and takes as usual.
+- `"rest": "bottomAnyOrder"` (with `"lookAtTop"`): the cards not taken go to the bottom of the library in an order the player chooses.
+  The default for the rest is a random order on the bottom.
+- `{ "exchangeLifeTotals": subject, "with": subject }`: the two subjects exchange life totals (rule 701.12b).
+- `{ "changeTarget": "target", "must": true }`: the new targets must be chosen. There is no option to keep the current targets.
+- `{ "searchLibraryTakeOnto": filter, "exileFaceDownPlayable": true }`: the card found is exiled face down. The searcher may look at it
+  and play it as long as it stays exiled.
+- `{ "searchLibraryTakeOnto": filter, "count": N }`: up to N cards are found (the default is 1).
+- `{ "searchLibraryTakeOnto": filter, "to": "graveyard" }`: the cards found go to the graveyard.
+- `{ "removeUpToCounters": quantity, "from": subject }`: the number of counters removed is at most that quantity (for example a
+  quantity for X). A plain number works as before.
+- `{ "pump": [1, 0], "protectionFromTypes": ["artifact"] }`: until end of turn, the creature has protection from those card types.
+- `{ "copyForEachOtherCreatureItCouldTarget": filter }`: the spell's controller copies the spell for each permanent that matches the
+  filter, of any controller, other than the spell's targets. The copies are for permanents the spell could target. The `true` form
+  copies for each other creature the controller controls.
+- `{ "counter": "triggered", "unlessPays": "{1}" }`: on a cast trigger, the spell the trigger is about is countered unless its
+  controller pays. `"unlessPays"` works on `"triggered"` as well as on targets.
