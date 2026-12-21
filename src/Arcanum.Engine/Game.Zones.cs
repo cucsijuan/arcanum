@@ -298,6 +298,10 @@ public sealed partial class Game
         if (to == Zone.Battlefield && card.Zone is not (Zone.Battlefield or Zone.Stack) && card.PrintedDefinition.IsModalDoubleFaced
             && !Cards.CardTypeExtensions.IsPermanent((transformed && card.PrintedDefinition.BackFace is { } upFace ? upFace : card.PrintedDefinition).Types))
             return;
+        // "Creature cards in graveyards and libraries can't enter the battlefield": it stays where it is.
+        if (to == Zone.Battlefield && card.Zone is Zone.Graveyard or Zone.Library && card.PrintedDefinition.Is(Cards.CardType.Creature)
+            && State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.CreatureCardsInGraveyardsAndLibrariesCantEnter))
+            return;
         // If something exiles it instead of letting it enter, it makes none of the choices for entering (rule 614.1).
         if (to == Zone.Battlefield && card.Zone != Zone.Battlefield && State.ExileUncastEntering.Count > 0)
             _movePlans[(id, card.Version)] = (to, await PlanMoveAsync(card, to, transformed: transformed, enteringController: controller));
@@ -852,7 +856,7 @@ public sealed partial class Game
                 if (card.Definition.Vanishing > 0) enterCounters.Add((Abilities.CounterKind.Time, card.Definition.Vanishing)); // 702.63a
                 if (card.Definition.Fading > 0) enterCounters.Add((Abilities.CounterKind.Fade, card.Definition.Fading)); // 702.32a
                 if (card.Definition.Modular > 0) enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, card.Definition.Modular)); // 702.43a
-                int sunburst = card.Definition.Sunburst + (from == Zone.Stack && State.SunburstOnEnter.Remove((id, card.Version - 1)) ? 1 : 0);
+                int sunburst = card.Definition.Sunburst + (card.Definition.ModularSunburst ? 1 : 0) + (from == Zone.Stack && State.SunburstOnEnter.Remove((id, card.Version - 1)) ? 1 : 0);
                 if (sunburst > 0 && from == Zone.Stack
                     && card.SpentManaTypes.Where(t => t is Mana.ManaType.White or Mana.ManaType.Blue or Mana.ManaType.Black or Mana.ManaType.Red or Mana.ManaType.Green).Distinct().Count() is var colors and > 0)
                     for (int i = 0; i < sunburst; i++) // 702.44a, b, d: the printed types decide, not type-changing effects

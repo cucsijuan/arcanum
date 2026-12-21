@@ -286,13 +286,17 @@ public sealed partial class Game
             Look(who, player.Hand);
             bool canSearch = await BeginSearchAsync(who, player, ctx.Source.Id);
             var namesakes = player.Graveyard.Concat(player.Hand).Concat(canSearch ? player.Library : new List<CardId>()).Where(id => HasName(State.GetCard(id), name)).ToList();
+            // "All cards with the same name": the public graveyard's namesakes are all found.
+            var forced = ne.All ? namesakes.Where(id => State.GetCard(id).Zone == Zone.Graveyard).ToList() : new List<CardId>();
             if (namesakes.Count > 0)
             {
                 // "Any number": the searcher may leave some (rule 701.19b).
-                var found = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
-                    $"{ctx.Source.Name}: exile any number of the cards named {name} from {player.Name}'s graveyard, hand and library", ctx.Source.Id,
-                    namesakes.Select(id => ViewBuilder.Card(State, id, who, reveal: true)).ToList(), 0, Math.Min(namesakes.Count, ne.MaxCount ?? namesakes.Count), CardChoicePurpose.Keep));
-                Require(found.Distinct().Count() == found.Count && found.All(namesakes.Contains) && found.Count <= (ne.MaxCount ?? namesakes.Count), "Choose among the cards with that name.");
+                var choosable = namesakes.Except(forced).ToList();
+                var found = choosable.Count == 0 ? new List<CardId>() : (await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
+                    $"{ctx.Source.Name}: exile any number of the cards named {name} from {player.Name}'s {(ne.All ? "hand and library" : "graveyard, hand and library")}", ctx.Source.Id,
+                    choosable.Select(id => ViewBuilder.Card(State, id, who, reveal: true)).ToList(), 0, Math.Min(choosable.Count, ne.MaxCount ?? choosable.Count), CardChoicePurpose.Keep))).ToList();
+                Require(found.Distinct().Count() == found.Count && found.All(choosable.Contains) && found.Count <= (ne.MaxCount ?? choosable.Count), "Choose among the cards with that name.");
+                found = forced.Concat(found).ToList();
                 BeginSimultaneous();
                 foreach (var id in found)
                 {

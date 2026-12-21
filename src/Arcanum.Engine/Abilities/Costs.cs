@@ -82,6 +82,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>Only counters of this kind ("remove a +1/+1 counter from …").</summary>
     public CounterKind? RemoveCountersKind { get; init; }
 
+    /// <summary>"… from a permanent you control or suspended card you own": the player's suspended cards in exile may give the counters too.</summary>
+    public bool RemoveCountersAlsoFromSuspended { get; init; }
+
     /// <summary>"From each of two creatures": every counter comes from a different permanent.</summary>
     public bool RemoveCountersFromDifferent { get; init; }
 

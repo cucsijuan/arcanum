@@ -78,6 +78,7 @@ Environment variables useful while developing and testing:
 | `ARCANUM_BLUR_ART=1` | Every card picture is blurred where its art is (below the title bar, above the type line) when it is decoded; pictures not shaped like a card (pack and deck art) are blurred whole. For store page screenshots |
 | `ARCANUM_SANDBOX_RESTART=1` | With `ARCANUM_SANDBOX=1`: player one also has an artifact that restarts the game at the beginning of their upkeep (how a restart is announced and the board is set up again) |
 | `ARCANUM_SANDBOX_LANDS=<n>` | With `ARCANUM_SANDBOX=1`: that many more Mountains on each side (how crowded rows look) |
+| `ARCANUM_SANDBOX_CARDS=<name>;<name>` | With `ARCANUM_SANDBOX=1`: those cards of the card data go on player one's battlefield too (a card's choices on screen) |
 | `ARCANUM_DECKS=<a>,<b>` | Demo game uses these module decks |
 | `ARCANUM_COMMANDER=1` | Demo game is a commander game with the module's commander decks |
 | `ARCANUM_COMMANDER_DECKS=<prefix>` | With `ARCANUM_COMMANDER`: use the module decks whose names start with the prefix |

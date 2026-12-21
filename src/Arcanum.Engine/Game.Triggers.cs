@@ -178,9 +178,9 @@ public sealed partial class Game
                 foreach (var card in PermanentsAndEmblemsOf(unlocked.Player).ToList())
                     Queue(card.Id, TriggerEvent.YouFullyUnlockRoom, unlocked.Player, About(room, unlocked.Player));
         }
-        // "When this is put into a graveyard from anywhere."
+        // "When this is put into a graveyard from anywhere" ("fromZone": "When this card is put into your graveyard from your library").
         if (e is CardMoved { To: Zone.Graveyard } toYard && State.GetCard(toYard.Card) is { Zone: Zone.Graveyard } yardCard)
-            foreach (var ability in yardCard.Definition.Abilities.OfType<TriggeredAbility>().Where(a => a.Trigger == TriggerEvent.ThisPutIntoGraveyard))
+            foreach (var ability in yardCard.Definition.Abilities.OfType<TriggeredAbility>().Where(a => a.Trigger == TriggerEvent.ThisPutIntoGraveyard && (a.FromZone is not { } fromZone || fromZone == toYard.From)))
                 AddPending(yardCard.Id, ability, yardCard.Owner, new TriggerInfo(yardCard.Id, yardCard.Version, yardCard.Owner));
         // "Whenever enchanted player is dealt damage."
         if (e is DamageDealt { TargetPlayer: { } hurtPlayer } auraDamage)
@@ -513,6 +513,10 @@ public sealed partial class Game
                         if (Matches(ability.Filter ?? ObjectFilter.Anything, gone, sacrificer, leftCard, leftLki.Controller, lastKnown: true))
                             AddPending(leftId, ability, leftLki.Controller, new TriggerInfo(gone.Id, gone.Version, sacrificer));
                 }
+                foreach (var (observer, abilities) in Observers())
+                    foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.PlayerSacrifices))
+                        if (Matches((ability.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, gone, sacrificer, observer, observer.Controller, lastKnown: true))
+                            AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(gone.Id, gone.Version, sacrificer));
                 foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller != sacrificer))
                     foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.OpponentSacrifices))
                         if (Matches((ability.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, gone, sacrificer, observer, observer.Controller, lastKnown: true))
@@ -661,6 +665,13 @@ public sealed partial class Game
                     State.WhenNextCast.Remove(whenNext);
                     _pendingTriggers.Add(new PendingTrigger(whenNext.Trigger.Source, whenNext.Trigger.Ability, c.Player, new TriggerInfo(spell.Id, spell.Version, c.Player, ManaValueOf(spell))));
                 }
+                // "Whenever an opponent casts a spell, if this card is suspended, …": a suspended card's own abilities, in exile.
+                foreach (var held in State.Players.SelectMany(p => p.Exile).Select(State.GetCard).Where(x => x.Suspended).ToList())
+                    foreach (var ability in held.Definition.Abilities.OfType<TriggeredAbility>().Where(a => a.WhileSuspended))
+                        if ((ability.Trigger == TriggerEvent.OpponentCastsSpell && held.Owner != c.Player || ability.Trigger == TriggerEvent.YouCastSpell && held.Owner == c.Player
+                             || ability.Trigger == TriggerEvent.AnyPlayerCastsSpell)
+                            && Matches((ability.Filter ?? new ObjectFilter()) with { Controller = ControllerFilter.Any }, spell, c.Player, held, held.Owner))
+                            AddPending(held.Id, ability, held.Owner, About(spell, c.Player, ManaValueOf(spell)));
                 foreach (var observer in State.Battlefield.Concat(State.Emblems).Select(State.GetCard).ToList())
                 {
                     bool mine = observer.Controller == c.Player;
@@ -1699,13 +1710,18 @@ public sealed partial class Game
                 int savedX = _announcedX;
                 if (enteredX > 0) _announcedX = enteredX; // "target artifact with mana value X or less"
                 IReadOnlyList<ChosenTarget> targets;
+                var savedActing = State.Acting;
+                State.Acting = new ActingObject(trigger.Source, player, ability.Text, Array.Empty<ChosenTarget>()); // shown with the choices
                 try
                 {
                     targets = (await ChooseTargetsAsync(player, ability, trigger.Source, ability.Text, canCancel: false,
                         chooser: ability.TargetsChosenByTriggeredPlayer && trigger.Info?.Player is { } choosing && !State.GetPlayer(choosing).HasLost ? choosing : null))!;
                 }
-                finally { _announcedX = savedX; _choosingTrigger = null; }
-                var division = await ChooseDivisionAsync(player, ability, trigger.Source, targets, trigger.Info); // rule 603.3d
+                finally { _announcedX = savedX; _choosingTrigger = null; State.Acting = savedActing; }
+                State.Acting = new ActingObject(trigger.Source, player, ability.Text, targets);
+                IReadOnlyList<int>? division;
+                try { division = await ChooseDivisionAsync(player, ability, trigger.Source, targets, trigger.Info); } // rule 603.3d
+                finally { State.Acting = savedActing; }
                 Emit(new AbilityTriggered(player, trigger.Source, ability.Text));
                 any = true;
                 PushStack(new AbilityOnStack(trigger.Source, ability, player, targets)

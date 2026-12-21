@@ -194,10 +194,24 @@ public sealed partial class Game
                         string prompt = take.ExilePlayableThisTurn ? $"{ctx.Source.Name}: search {owner.Name}'s library for a card to exile (you may play it this turn)"
                             : take.ExileFaceDownPlayable ? $"{ctx.Source.Name}: search {owner.Name}'s library for a card to exile face down (you may play it while it stays exiled)"
                             : take.ToGraveyard ? $"{ctx.Source.Name}: search {owner.Name}'s library for up to {most} card(s) to put into their graveyard"
+                            : take.ToExile ? $"{ctx.Source.Name}: search {owner.Name}'s library for {(take.Exactly ? "" : "up to ")}{most} card(s) to exile"
                             : $"{ctx.Source.Name}: search {owner.Name}'s library for a card to put onto the battlefield under your control";
-                        var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(prompt, ctx.Source.Id, options, 0, most,
-                            take.ExilePlayableThisTurn || take.ExileFaceDownPlayable ? CardChoicePurpose.ToHand : take.ToGraveyard ? CardChoicePurpose.Discard : CardChoicePurpose.ToBattlefield));
-                        Require(pick.Count <= most && pick.Distinct().Count() == pick.Count && pick.All(id => options.Any(o => o.Id == id)), "Choose among the matching cards.");
+                        int fewest = take.Exactly ? most : 0;
+                        var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(prompt, ctx.Source.Id, options, fewest, most,
+                            take.ExilePlayableThisTurn || take.ExileFaceDownPlayable ? CardChoicePurpose.ToHand : take.ToGraveyard || take.ToExile ? CardChoicePurpose.Discard
+                            : CardChoicePurpose.ToBattlefield));
+                        Require(pick.Count >= fewest && pick.Count <= most && pick.Distinct().Count() == pick.Count && pick.All(id => options.Any(o => o.Id == id)), "Choose among the matching cards.");
+                        if (take.ToExile)
+                        {
+                            BeginSimultaneous();
+                            foreach (var id in pick)
+                            {
+                                await MoveCardAsync(id, Zone.Exile);
+                                if (State.GetCard(id).Zone == Zone.Exile) ctx.Results.Exiled.Add(id);
+                            }
+                            EndSimultaneous();
+                            pick = Array.Empty<CardId>();
+                        }
                         if (take.ToGraveyard)
                         {
                             BeginSimultaneous();
@@ -768,7 +782,7 @@ public sealed partial class Game
                     for (int n = 0; n < count; n++)
                     {
                         if (anyColor.Rider != ManaRider.None || anyColor.OnlyFor is not null)
-                            State.GetPlayer(adder).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, anyColor.OnlyFor, anyColor.OnlyFor is null, anyColor.Rider) { FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature });
+                            State.GetPlayer(adder).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, anyColor.OnlyFor, anyColor.OnlyFor is null, anyColor.Rider) { FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
                         else if (anyColor.UntilEndOfTurn) State.GetPlayer(adder).ManaPool.AddUntilEndOfTurn(type);
                         else AddPoolMana(State.GetPlayer(adder), type, ctx.Source);
                         Emit(new ManaAdded(adder, type, ctx.Source.Id));
@@ -1115,10 +1129,10 @@ public sealed partial class Game
                     foreach (var type in am.Types)
                     {
                         if (am.NotForSpellsFromHand)
-                            State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, false, ManaRider.None) { NotForSpellsFromHand = true, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature });
+                            State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, false, ManaRider.None) { NotForSpellsFromHand = true, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
                         else if (am.Rider != ManaRider.None || am.XCostsOnly)
-                            State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, am.AbilitiesToo, am.Rider) { XCostsOnly = am.XCostsOnly, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature });
-                        else if (am.OnlyFor is { } only) State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { ForUnlock = am.ForUnlock, AnyAbility = am.AnyAbility, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature });
+                            State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, am.AbilitiesToo, am.Rider) { XCostsOnly = am.XCostsOnly, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
+                        else if (am.OnlyFor is { } only) State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { ForUnlock = am.ForUnlock, AnyAbility = am.AnyAbility, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
                         else AddPoolMana(State.GetPlayer(manaTo), type, ctx.Source);
                         Emit(new ManaAdded(manaTo, type, ctx.Source.Id));
                     }
@@ -1385,6 +1399,7 @@ public sealed partial class Game
                 if (chosen is not { } newController) break;
                 if (g.WhileYouControlSource && (!SourceOnBattlefield(ctx) || ctx.Source.Controller != newController)) break; // already over
                 if (g.WhileSourceRemains && !SourceOnBattlefield(ctx)) break;
+                if (g.WhileSourceTapped && !ctx.Source.Tapped) break; // "for as long as this remains tapped" is already over (rule 611.2b)
                 PlayerId? whileMonarch = g.WhileTriggeredPlayerIsMonarch ? ctx.Trigger?.Player : null;
                 if (g.WhileTriggeredPlayerIsMonarch && (whileMonarch is null || State.Monarch != whileMonarch)) break; // already over
                 var whileAttached = g.WhileTriggeringAttachmentAttached ? ctx.Trigger?.Attachment : null;
@@ -1400,6 +1415,7 @@ public sealed partial class Game
                         MadeOnTurn = State.TurnNumber,
                         WhileSource = g.WhileYouControlSource || g.WhileSourceRemains ? (ctx.Source.Id, ctx.Source.Version) : null,
                         WhileSourceRemainsOnly = g.WhileSourceRemains,
+                        WhileSourceTapped = g.WhileSourceTapped,
                         WhileMonarch = whileMonarch,
                         WhileCounter = g.WhileCounter,
                         WhileAttached = whileAttached,

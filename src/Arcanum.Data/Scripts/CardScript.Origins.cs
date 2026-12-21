@@ -49,6 +49,7 @@ public static partial class CardScriptParser
                 FromTargetGraveyardCard = true,
                 ExileTargetFirst = e.TryGetProperty("exileTargetFirst", out var etf) && etf.GetBoolean(),
                 PlayOneWhileYouControl = e.TryGetProperty("playOneWhileYouControl", out var powc) && powc.GetBoolean(),
+                All = e.TryGetProperty("all", out var nall) && nall.GetBoolean(),
             };
         if (e.TryGetProperty("namesakesOfTargetSpell", out var nts) && nts.GetBoolean())
             return new NameThenExileFromAllZones(Subject.TargetAt(0), ObjectFilter.Anything) { FromTargetSpell = true, DrawForHandExiled = Flag("drawForHand") };

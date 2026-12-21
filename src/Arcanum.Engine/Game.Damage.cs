@@ -78,6 +78,10 @@ public sealed partial class Game
         foreach (var (miller, count) in _preventedDamageMills.ToList())
             await ApplyAsync(new Mill(new Quantity(count), Subject.EachOpponent), new EffectContext(miller.Controller, miller, Array.Empty<ChosenTarget>(), Array.Empty<bool>()));
         _preventedDamageMills.Clear();
+        // "The source's controller draws cards equal to the damage prevented this way."
+        foreach (var (drawer, count, swan) in _preventedDamageDraws.ToList())
+            await ApplyAsync(new DrawCards(new Quantity(count), Subject.You), new EffectContext(drawer, State.GetCard(swan), Array.Empty<ChosenTarget>(), Array.Empty<bool>()));
+        _preventedDamageDraws.Clear();
         var owed = _preventedDamageEffects.ToList();
         _preventedDamageEffects.Clear(); // their own damage is a new damage event
         foreach (var (shield, controller, effects, about, targets) in owed)
@@ -229,6 +233,9 @@ public sealed partial class Game
     /// <summary>Mills owed by "prevent that damage and each opponent mills that many cards", done once the damage event is over.</summary>
     private readonly List<(Card Controller, int Count)> _preventedDamageMills = new();
 
+    /// <summary>Draws owed by "prevent that damage; the source's controller draws cards equal to the damage prevented", done once the damage event is over.</summary>
+    private readonly List<(PlayerId Drawer, int Count, CardId Shield)> _preventedDamageDraws = new();
+
     /// <summary>"If damage is prevented this way, [effects]" owed by prevention shields, done once the damage event is over.</summary>
     private readonly List<(CardId Shield, PlayerId Controller, IReadOnlyList<Effect> Effects, TriggerInfo About, IReadOnlyList<ChosenTarget> Targets)> _preventedDamageEffects = new();
 
@@ -318,6 +325,14 @@ public sealed partial class Game
                         _preventedDamageMills.Add((skinner, n));
                         return 0;
                     }));
+            // "If a source would deal damage to this creature, prevent that damage. The source's controller draws cards equal to the damage prevented this way."
+            if (part.ToCard is { } swan && swan.Zone == Zone.Battlefield && swan.HasTextAbilities && swan.Definition.PreventsDamageToSelfSourceControllerDraws)
+                Add(new DamageModifier("preventDraw", $"preventDraw:{swan.Id}", $"Prevent it; {State.GetPlayer(SourceController(source)).Name} draws that many cards ({swan.Name})", n =>
+                {
+                    notePrevented(n);
+                    if (n > 0) _preventedDamageDraws.Add((SourceController(source), n, swan.Id));
+                    return 0;
+                }));
             // "If a source an opponent controls would deal damage to you, prevent 1 of that damage."
             if (part.ToPlayer is { } player && State.OpponentsOf(player).Contains(SourceController(source)))
                 foreach (var seraph in State.PermanentsControlledBy(player).Where(c => (c.Replaces & Replacements.PreventOneDamageFromOpponentsSources) != 0))
@@ -746,6 +761,9 @@ public sealed partial class Game
         // Vanishing (702.63a): "When the last time counter is removed from this permanent, sacrifice it."
         if (kind == CounterKind.Time && card.CounterCount(kind) == 0 && card.Zone == Zone.Battlefield && card.HasTextAbilities && card.Definition.HasVanishing)
             _pendingTriggers.Add(new PendingTrigger(card.Id, VanishingSacrifice, card.Controller) { SourceVersion = card.Version });
+        // Suspend (702.62b): "When the last time counter is removed from this card, if it's exiled, you may play it", however it's removed.
+        if (kind == CounterKind.Time && card.CounterCount(kind) == 0 && card.Zone == Zone.Exile && card.Suspended)
+            _pendingTriggers.Add(new PendingTrigger(card.Id, SuspendPlay, card.Owner));
     }
 
     /// <summary>

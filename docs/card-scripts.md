@@ -1675,8 +1675,9 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   nonland cards revealed.
 - `{ "chooseOpponent": true }` then `{ "each": f, "controlledBy": "chosenPlayer" }`: choose an opponent, then act on the cards that player controls.
 - `{ "repeatProcess": true }`: inside a `mayPay` or a clash's `ifWin`, repeats the effects of the spell or ability from the start. The
-  cards "milled this way" are cleared before each repetition, so a quantity or condition on them counts only that time through.
-  Works in spells as well as abilities.
+  cards "milled this way" and the cards found this way are cleared before each repetition, so a quantity or condition on them counts
+  only that time through. For example, reveal the top card; if it's a land, put it into your graveyard and repeat. Works in spells
+  as well as abilities.
 - `{ "lookAtTopMayBottom": "target" }`: look at the top card of a target library, and may put it on the bottom.
 - `{ "exileLibrary": "target" }`: exile the target player's library.
 - `{ "shuffleHandIntoLibrary": "target" }`: the target player shuffles their hand into their library.
@@ -4140,3 +4141,120 @@ Keys that the earlier sections don't list. The engine side of each is in [engine
   copies for each other creature the controller controls.
 - `{ "counter": "triggered", "unlessPays": "{1}" }`: on a cast trigger, the spell the trigger is about is countered unless its
   controller pays. `"unlessPays"` works on `"triggered"` as well as on targets.
+
+## Masters set vocabulary
+
+### Root keys
+- `"cantBeTargetedBySpells": filter`: can't be the target of spells the filter matches (for example blue or black spells). Only spells
+  are stopped: abilities can still target the permanent. As with `"cantBeTargetedBy"`, the controller part of the filter is not used.
+- `"counterBecomesExileAndPlay": true`: while this permanent is on the battlefield, a spell or ability its controller controls that
+  would counter a spell exiles that spell instead, so it isn't countered. Its controller may cast the card without paying its mana
+  cost, if it can be cast. A copy is exiled and not offered.
+- `"preventsDamageToSelfSourceControllerDraws": true`: all damage a source would deal to this creature is prevented, and that source's
+  controller draws that many cards. The draws happen once the damage event is over.
+- `"extraXCountersIfXAtLeast": N` (with `"entersWithCounters": "X"`): if X is N or more, the permanent enters with X more counters of
+  that kind, in addition to the X counters.
+- `"entersWithCountersIf": "alternativeCostPaid"` works for a card cast from the graveyard for its `"graveyardAlternativeCost"`, which
+  counts as an alternative cost.
+- `"untapAtMostOneCreature": true`: players can't untap more than one creature during their untap steps. The active player chooses
+  the creature that untaps; the others stay tapped.
+- `"creatureCardsInGraveyardsAndLibrariesCantEnter": true`: creature cards in graveyards and libraries can't enter the battlefield.
+  Such a card stays where it is.
+- `"playersCantCastFromGraveyardsOrLibraries": true`: no player can cast spells from graveyards or libraries.
+
+### Costs
+- Cost token `unattachSelf` ("Unattach this Equipment", on the Equipment's own ability): the ability can be activated only while the
+  Equipment is attached. Paying the cost unattaches it.
+
+### Effects
+- `{ "searchAndCastFree": filter }`: search your library for a card matching the filter. The matches are shown revealed, and you may
+  choose one to cast without paying its mana cost. A card that can't be cast stays in the library. Then shuffle.
+- `"discardChosen"` with `"bottomInstead": true`: the chosen card is revealed and put on the bottom of its owner's library instead
+  of being discarded. Like `"exileInstead"`. `"then"` takes effects that are done after the chosen cards are gone, for example
+  `"then": [ … ]` with "that player draws a card".
+- `{ "counter": "target", "toHandIfCountered": true }`: a countered spell goes to its owner's hand instead of its graveyard. A spell
+  cast with flashback is still exiled, and `"battlefieldInsteadIf"` takes precedence over this.
+- `{ "cantBlockSourceThisTurn": subject }`: the subject creature can't block this creature this turn. The restriction is for that
+  pair of creatures. A creature that leaves and returns is a new object, so the restriction doesn't apply to it.
+- `{ "mayPayX": …, "evenZero": true }` with a mana payment (no `"energy"`): the effects happen with X = 0 when you choose 0, or when
+  no X above 0 can be paid.
+- `{ "permanentPilesSacrifice": subject }`: the effect's controller separates all permanents the subject player controls into two
+  piles. That player chooses one pile and sacrifices every permanent in it. A player with no permanents does nothing.
+- `"searchLibraryOrGraveyard"` with `"to": "battlefield"` and `"attachTo": subject`: the found Aura enters the battlefield attached to
+  the creature the subject matches. An Aura that can't enchant that creature stays where it is (rule 303.4g).
+- `{ "searchDifferentNamesOpponentPicks": N, "picks": M, "chooser": subject }`: search your library for up to N cards with different
+  names and reveal them. The chooser picks M of them to go to your graveyard, and the rest go to your hand. Then shuffle. `"picks"`
+  defaults to 2. `"chooser"` defaults to the first target; with no target, an opponent of the controller chooses. When M or fewer cards
+  are found, no one chooses: all of them go to the graveyard.
+
+### Conditions
+- `{ "attachedIs": filter }`: the permanent this Aura or Equipment is attached to matches the filter, for example
+  `{ "attachedIs": { "types": ["creature"], "tapped": false } }` (an untapped creature). False when it isn't attached.
+
+### Triggers and filters
+- Trigger `"playerSacrifices"`: whenever any player sacrifices a permanent matching the filter. Unlike `"youSacrifice"`, which is
+  only for sacrifices by the permanent's controller.
+- Filter `"namedLikeSource": true`: the object has the same name as the source ("with the same name as this creature").
+
+### Keywords and rules text
+- "Protection from spells that are one or more colors" (rule 702.16): the permanent can't be the target of colored spells. Abilities
+  can still target it, and so can colorless spells.
+- A keyword line with commas is read one keyword at a time, so `Flying, annihilator 6` gives both. Keywords with a number (annihilator
+  N, soulshift N) work in such a list.
+
+### Counter kinds
+- `ki` is a counter kind (`"ki"` where the script takes a kind).
+
+## Splice, suspend and turn vocabulary
+
+### Root keys
+- `"splitSecondIfKicked": true`: the spell has split second only when it was kicked. The check is for the spell on the stack, so it
+  counts the kicker paid for that spell.
+- `"spendOnlyBasicLandManaToCast": true`: only mana produced by basic lands can pay for this spell's cost. Abilities are not affected.
+- `"spliceExtra": { … }`: the non-mana part of a splice cost, with the keys of an extra cost (`"discard"`, `"sacrifice"` with
+  `"sacrificeCount"`, `"life"`, `"tap"`). It is added when the spell is cast with the card spliced onto it, for example
+  `{ "discard": 1 }`. The card's `"splice"` mana cost is still paid too.
+- `"oneNonartifactSpellEachTurn": true`: while this permanent is on the battlefield, once a player has cast a nonartifact spell this
+  turn, they can't cast another nonartifact spell that turn. Artifact spells are not affected.
+- Splice: a card with `"splice"` whose text says "Splice onto Arcane" can be spliced only onto an Arcane spell. The game offers it
+  when an Arcane spell is cast, shows the price, and adds the spliced card's targets after the spell's own targets.
+
+### Costs
+- Cost token `exileCardFromHand:nonland`: exile a nonland card from your hand as part of the cost. The exiled card is the subject
+  `"exiledForCost"` in the effects of the same ability.
+- Cost token `removeTimeCounterFromPermanentOrSuspended`: remove a time counter from a permanent you control or a suspended card you
+  own. The target kind is `permanentOrSuspendedCard`.
+
+### Conditions
+- `"sourceSuspended"`: the source is a suspended card in exile (rule 702.62).
+
+### Triggers
+- Trigger flag `"whileSuspended": true` on a cast trigger (`"opponentCastsSpell"`, `"youCastSpell"`, `"anyPlayerCastsSpell"`): the
+  trigger works while the card is suspended in exile.
+- `"becomesTargetFirstTimeEachTurn"`: a permanent on the battlefield becomes the target of a spell or ability for the first time this
+  turn. A target that was countered still counts. The spell or ability that targeted it is the one the trigger is about.
+- `"fromZone": "library"` on `"thisPutIntoGraveyard"`: the trigger works only when this card is put into a graveyard from that zone.
+
+### Effects
+- `{ "skipNextUntapStep": subject }`: each subject player skips their next untap step. The whole untap step is skipped, so none of
+  their permanents untap that step.
+- `{ "counterTriggering": true }`: counters the spell or ability that caused the trigger. Used with `"becomesTargetFirstTimeEachTurn"`.
+- `{ "searchLibraryTakeOnto": filter, "to": "exile", "exactly": true }`: the card found is exiled. `"exactly"` means you take exactly
+  `"count"` cards when that many match, not up to that many.
+- `{ "bounce": "target", "alsoSameName": true }`: also returns every other permanent with the same name as the target, all at once.
+- `{ "namesakesOfTargetGraveyardCard": true, "all": true }`: every card with the target's name in its owner's graveyard is exiled,
+  without a choice. Cards with that name in the owner's hand and library are still chosen.
+- `{ "preventDamage": true, "to": "target", "next": N, "whenPrevented": [ effects ], "immediately": true }`: on a creature target,
+  the effects happen as the damage is prevented, one time for each damage prevented, with the spell's own targets.
+- `{ "lookAtTopMayBottom": "target", "count": N, "ifYouDo": [ … ], "otherwise": [ … ] }`: look at the top N cards of the target
+  library. You may put all of them on the bottom in any order, or none. With `"count"` above 1, `"ifYouDo"` happens when you put them
+  on the bottom, and `"otherwise"` when you don't, including when there are no cards.
+- `{ "gainControl": "target", "whileSourceTapped": true }`: control lasts while the source stays tapped. It ends when the source
+  untaps or leaves. If the source is already untapped when this resolves, nothing happens (rule 611.2b).
+
+### Keywords and rules text
+- "Modular—Sunburst" (rule 702.43b): read from the rules text, no script. The permanent enters with one +1/+1 counter for each color of
+  mana spent to cast it, and has modular. Filter `"hasModular": true` matches it.
+
+### Counter kinds
+- `spore` is a counter kind (`"spore"` where the script takes a kind).

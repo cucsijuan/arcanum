@@ -339,6 +339,32 @@ public sealed partial class Game
                 EndEnteringTogether();
                 break;
             }
+            case PermanentPilesSacrifice pps:
+                foreach (var who in PlayersFor(pps.Who, ctx).ToList())
+                {
+                    var victim = State.GetPlayer(who);
+                    var cards = State.PermanentsControlledBy(who).Select(c => c.Id).ToList();
+                    if (cards.Count == 0) continue;
+                    var first = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
+                        $"{ctx.Source.Name}: separate {victim.Name}'s permanents into two piles: choose the first pile (the rest are the second)", ctx.Source.Id,
+                        cards.Select(id => ViewBuilder.Card(State, id, ctx.Controller)).ToList(), 0, cards.Count, CardChoicePurpose.Keep));
+                    Require(first.All(cards.Contains) && first.Distinct().Count() == first.Count, "Choose among that player's permanents.");
+                    var second = cards.Where(id => !first.Contains(id)).ToList();
+                    var labels = new[]
+                    {
+                        $"Pile 1 ({first.Count}): {string.Join(", ", first.Select(id => State.GetCard(id).Name))}",
+                        $"Pile 2 ({second.Count}): {string.Join(", ", second.Select(id => State.GetCard(id).Name))}",
+                    };
+                    int pick = await ControllerOf(who).ChooseOptionAsync(ViewFor(who),
+                        new OptionRequest($"Choose the pile you sacrifice", ctx.Source.Id, labels, OptionKind.Other));
+                    Require(pick is 0 or 1, "Choose one of the piles.");
+                    Emit(new ChoiceMade(ctx.Source.Id, $"{victim.Name} sacrifices pile {pick + 1}"));
+                    var pilesDoomed = pick == 0 ? first.ToList() : second;
+                    BeginSimultaneous();
+                    foreach (var id in pilesDoomed.Where(id => State.GetCard(id) is { Zone: Zone.Battlefield } c && c.Controller == who)) await SacrificePermanentAsync(id);
+                    EndSimultaneous();
+                }
+                break;
             case ExiledPilesOpponentChooses piles:
             {
                 var player = State.GetPlayer(ctx.Controller);

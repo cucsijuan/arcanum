@@ -192,6 +192,7 @@ public static partial class CardFactory
             Sneak = KeywordLineCost(record.OracleText, SneakLine()), // a script's "sneak" still overrides it
             WebSlinging = KeywordLineCost(record.OracleText, WebSlingingLine()),
             Dredge = KeywordLineNumber(record.OracleText, DredgeLine()) ?? 0,
+            SpliceOntoArcane = record.OracleText.Contains("Splice onto Arcane", StringComparison.Ordinal),
             Casualty = KeywordLineNumber(record.OracleText, CasualtyLine()) ?? 0,
             Devoid = record.Keywords.Contains("Devoid", StringComparer.OrdinalIgnoreCase),
             Gravestorm = KeywordInstances(record.OracleText, "Gravestorm"),
@@ -210,6 +211,7 @@ public static partial class CardFactory
             Vanishing = KeywordLineNumber(record.OracleText, VanishingLine()) ?? 0,
             VanishingWithoutNumber = KeywordInstances(record.OracleText, "Vanishing") > 0,
             Modular = KeywordLineNumber(record.OracleText, ModularLine()) ?? 0,
+            ModularSunburst = ReminderText().Replace(record.OracleText, "").Split('\n').Any(l => l.Trim() == "Modular—Sunburst"),
             Cascade = KeywordInstances(record.OracleText, "Cascade"),
             Sunburst = KeywordInstances(record.OracleText, "Sunburst"),
             EntersWithXCounters = record.Keywords.Contains("Ravenous", StringComparer.OrdinalIgnoreCase), // 702.156a
@@ -440,7 +442,7 @@ public static partial class CardFactory
             if (EvokeLine().IsMatch(line) || EvokeExileLine().IsMatch(line) || EncoreLine().IsMatch(line) || MobilizeLine().IsMatch(line) || HarmonizeLine().IsMatch(line) || BeamMeUpLine().IsMatch(line)) continue;
             if (FabricateLine().IsMatch(line) || EternalizeLine().IsMatch(line) || EmbalmLine().IsMatch(line) || SuspendLine().IsMatch(line) || DredgeLine().IsMatch(line) || line == "Demonstrate") continue;
             if (CasualtyLine().IsMatch(line) || EchoLine().IsMatch(line) || line == "Echo—Discard a card" || CumulativeUpkeepLine().IsMatch(line) || BestowLine().IsMatch(line) || SaddleLine().IsMatch(line) || PrototypeLine().IsMatch(line)) continue;
-            if (EscapeLine().IsMatch(line) || EscapeTypesLine().IsMatch(line) || EscapesWithLine().IsMatch(line.Replace(record.Name, "~")) || ToxicLine().IsMatch(line) || VanishingLine().IsMatch(line) || line == "Vanishing" || ModularLine().IsMatch(line)) continue;
+            if (EscapeLine().IsMatch(line) || EscapeTypesLine().IsMatch(line) || EscapesWithLine().IsMatch(line.Replace(record.Name, "~")) || ToxicLine().IsMatch(line) || VanishingLine().IsMatch(line) || line == "Vanishing" || ModularLine().IsMatch(line) || line == "Modular—Sunburst") continue;
             if (CommanderPairingLine().IsMatch(line)) continue;
             if (FadingLine().IsMatch(line) || AnnihilatorLine().IsMatch(line) || SoulshiftLine().IsMatch(line) || RecoverLine().IsMatch(line) || BuybackLine().IsMatch(line)) continue;
             if (line.StartsWith("Buyback—", StringComparison.Ordinal)) continue; // the script's "buybackCost" (MissesItsBuyback)
@@ -574,7 +576,9 @@ public static partial class CardFactory
                 });
             if (CyclingAbility(line) is { } cycling) abilities.Add(cycling);
             if (UnearthAbility(line) is { } unearth) abilities.Add(unearth);
-            abilities.AddRange(CounterKeywordAbilities(line));
+            // A keyword list ("Flying, protection from …, annihilator 6"): each keyword on its own.
+            foreach (var keyword in line.Contains(',') ? line.Split(',').Select(k => k.Trim()).Where(k => k.Length > 0).Select(k => char.ToUpperInvariant(k[0]) + k[1..]) : new[] { line })
+                abilities.AddRange(CounterKeywordAbilities(keyword));
             if (EncoreAbility(line) is { } encore) abilities.Add(encore);
             if (MobilizeTrigger(line) is { } mobilize) abilities.Add(mobilize);
             if (CumulativeUpkeepLine().Match(line) is { Success: true } cumulative)
@@ -631,14 +635,15 @@ public static partial class CardFactory
             // Each instance of increment triggers separately (rule 702.191b).
             foreach (var _ in line.Split(',').Where(k => k.Trim().Equals("Increment", StringComparison.OrdinalIgnoreCase))) abilities.Add(IncrementTrigger());
             // Modular N (rule 702.43a): it enters with N +1/+1 counters (Game.Zones) and has this dies trigger.
-            if (ModularLine().Match(line) is { Success: true })
+            // Modular—Sunburst (702.43b): the same dies trigger; the counters on entering come from sunburst (Game.Zones).
+            if (ModularLine().Match(line) is { Success: true } || line == "Modular—Sunburst")
                 abilities.Add(Scripts.CardScriptParser.Parse("""
                     { "abilities": [ { "trigger": "dies",
                       "targets": [ { "kind": "creature", "filter": { "types": ["artifact"] }, "text": "target artifact creature" } ],
                       "effects": [ { "may": "Put a +1/+1 counter on target artifact creature for each +1/+1 counter on this?",
                                      "effects": [ { "counters": { "counters": "+1/+1" }, "what": "target", "modular": true } ] } ],
                       "text": "When this dies, you may put a +1/+1 counter on target artifact creature for each +1/+1 counter on this." } ] }
-                    """).Abilities[0] with { Text = $"{line} (This enters with {ModularLine().Match(line).Groups["n"].Value} +1/+1 counter{(ModularLine().Match(line).Groups["n"].Value == "1" ? "" : "s")} on it. When it dies, you may put its +1/+1 counters on target artifact creature.)" });
+                    """).Abilities[0] with { Text = line == "Modular—Sunburst" ? "Modular—Sunburst (This enters with a +1/+1 counter on it for each color of mana spent to cast it. When it dies, you may put its +1/+1 counters on target artifact creature.)" : $"{line} (This enters with {ModularLine().Match(line).Groups["n"].Value} +1/+1 counter{(ModularLine().Match(line).Groups["n"].Value == "1" ? "" : "s")} on it. When it dies, you may put its +1/+1 counters on target artifact creature.)" });
             if (FabricateLine().Match(line) is { Success: true } fabricate)
                 abilities.Add(new Engine.Abilities.TriggeredAbility
                 {

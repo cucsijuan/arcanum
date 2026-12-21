@@ -71,6 +71,11 @@ public sealed partial class Game
             case ReturnToHand r:
                 if (r.What.Kind == SubjectKind.Self && SourceIn(ctx, Zone.Graveyard)) await MoveCardAsync(ctx.Source.Id, Zone.Hand); // "return this card"
                 var returning = CardsFor(r.What, ctx).ToList();
+                // "Return target nonland permanent and all other permanents with the same name as that permanent to their owners' hands."
+                if (r.AlsoSameName)
+                    returning.AddRange(State.Battlefield.Select(State.GetCard)
+                        .Where(p => returning.All(e => e.Id != p.Id) && returning.Any(e => e.Zone == Zone.Battlefield && HasName(p, e.Name))).ToList());
+                if (r.AlsoSameName) BeginSimultaneous();
                 // "You may put one of those cards with mana value 4 or less onto the battlefield instead of putting it into your hand."
                 if (r.OneToBattlefieldFilter is { } oneFilter && (r.OneToBattlefieldIf is not { } oneIf || HoldsIn(oneIf, ctx)))
                 {
@@ -95,6 +100,7 @@ public sealed partial class Game
                     if (controlledBy is { } returnedFrom && State.GetCard(card.Id).Zone != Zone.Battlefield) ctx.Results.ReturnedFromControllers.Add(returnedFrom);
                     if (State.GetCard(card.Id).Zone == Zone.Hand) ctx.Results.Returned.Add(card.Id);
                 }
+                if (r.AlsoSameName) EndSimultaneous();
                 break;
             case MayPay mp:
             {
@@ -464,7 +470,7 @@ public sealed partial class Game
                     bool toYourBattlefield = c.BattlefieldInsteadIf is { } bif && countered.Zone == Zone.Stack && !countered.Definition.IsToken
                                              && Matches(bif with { Controller = ControllerFilter.Any }, countered, countered.Controller, ctx.Source, ctx.Controller);
                     if (toYourBattlefield) State.BattlefieldInsteadOfGraveyard[(spellCard, countered.Version)] = ctx.Controller;
-                    await CounterSpellOnStackAsync(spellCard, ctx.Controller);
+                    await CounterSpellOnStackAsync(spellCard, ctx.Controller, toHand: c.ToHandIfCountered && !exilePlayable && !toYourBattlefield);
                     State.BattlefieldInsteadOfGraveyard.Remove((spellCard, countered.Version));
                     if (exilePlayable && countered.Zone == Zone.Exile)
                         State.PlayableFromExile.Add(new PlayableFromExile(spellCard, countered.Version, ctx.Controller, int.MaxValue, WithoutPaying: true));
@@ -711,6 +717,12 @@ public sealed partial class Game
                 State.AttacksThisTurnIfAble.RemoveAll(r => r.Turn != State.TurnNumber);
                 foreach (var creature in CardsFor(ata.What, ctx).Where(c => c.Zone == Zone.Battlefield))
                     State.AttacksThisTurnIfAble.Add((creature.Id, creature.Version, State.TurnNumber));
+                break;
+            case CantBlockSourceThisTurn cbs:
+                // "Target creature can't block this creature this turn" (the source as it is now; a new object is unaffected).
+                if (SourceOnBattlefield(ctx))
+                    foreach (var blocker in CardsFor(cbs.What, ctx).Where(c => c.Zone == Zone.Battlefield))
+                        State.CantBlockSourceThisTurn.Add((blocker.Id, blocker.Version, ctx.Source.Id, ctx.Source.Version, State.TurnNumber));
                 break;
             case CantBlockThisTurn cb:
                 // "Creatures with mana value of the chosen quality can't block this turn": the quality chosen now, kept for the turn.

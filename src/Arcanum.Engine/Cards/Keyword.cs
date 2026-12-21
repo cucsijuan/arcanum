@@ -187,6 +187,8 @@ public enum Keyword
     CantCrew,
     /// <summary>"Its activated abilities can't be activated unless they're mana abilities."</summary>
     CantActivateNonManaAbilities,
+    /// <summary>"Protection from spells that are one or more colors" (rule 702.16): from colored spells, not from permanents or abilities.</summary>
+    ProtectionFromColoredSpells,
 }
 
 public static class Keywords
@@ -246,6 +248,7 @@ public static class Keywords
         Keyword.HexproofFromMulticolored => "Hexproof from multicolored",
         Keyword.HexproofFromAbilities => "Hexproof from activated and triggered abilities",
         Keyword.ProtectionFromSpellsAndCastThisTurn => "Protection from spells and from permanents that were cast this turn",
+        Keyword.ProtectionFromColoredSpells => "Protection from spells that are one or more colors",
         Keyword.Lure => "All creatures able to block it do so",
         Keyword.CanBlockAnyNumber => "Can block any number of creatures",
         Keyword.CantAttackAlone => "Can't attack alone",

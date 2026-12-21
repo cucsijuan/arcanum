@@ -95,6 +95,9 @@ public sealed record ReturnToHand(Subject What) : Effect
 
     /// <summary>When the one-onto-the-battlefield option applies ("if this spell was bargained").</summary>
     public Condition? OneToBattlefieldIf { get; init; }
+
+    /// <summary>"…and all other permanents with the same name as that permanent": those return at the same time.</summary>
+    public bool AlsoSameName { get; init; }
 }
 public sealed record TapIt(Subject What) : Effect;
 public sealed record UntapIt(Subject What) : Effect;
@@ -159,6 +162,9 @@ public sealed record CounterSpell(Subject What) : Effect
     public bool ExilePlayable { get; init; }
 
     public bool ExileIfCountered { get; init; }
+
+    /// <summary>"If that spell is countered this way, put it into its owner's hand instead of into that player's graveyard."</summary>
+    public bool ToHandIfCountered { get; init; }
 
     /// <summary>"If an artifact or creature spell is countered this way, put that card onto the battlefield under your control instead of into its owner's graveyard."</summary>
     public ObjectFilter? BattlefieldInsteadIf { get; init; }
@@ -254,7 +260,7 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
 }
 
 public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divinity, Revival, Page, Wish, Soul, Incubation, Fellowship, Bait, Stash, Lore, Hone, Quest, Trample, Indestructible, Lifelink, Shadow, Hope, Influence, Burden,
-    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching }
+    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore }
 
 /// <summary>Look at the top N cards of your library; put any number on the bottom, the rest back on top (rule 701.22).</summary>
 public sealed record Scry(int Count) : Effect
@@ -500,6 +506,9 @@ public sealed record GainControl(Subject What, bool UntilEndOfTurn = false, Subj
 {
     /// <summary>"For as long as this creature remains on the battlefield" (not only while you control it).</summary>
     public bool WhileSourceRemains { get; init; }
+
+    /// <summary>"For as long as this artifact remains tapped" (rule 611.2b: nothing happens if it is already untapped).</summary>
+    public bool WhileSourceTapped { get; init; }
 
     /// <summary>"For as long as you control this creature": ends once the source leaves or its controller changes (rule 611.2b).</summary>
     public bool WhileYouControlSource { get; init; }
@@ -804,6 +813,9 @@ public sealed record DiscardChosenByYou(Subject Who, ObjectFilter? Filter, int C
     /// <summary>"Exile that card" instead of discarding it, linked to the source ("the exiled card").</summary>
     public bool ExileInstead { get; init; }
 
+    /// <summary>"That player reveals the chosen card, puts it on the bottom of their library" instead of discarding it.</summary>
+    public bool BottomInstead { get; init; }
+
     /// <summary>"If you don't, …": done for that player when no card was chosen (none could be, or you chose none).</summary>
     public IReadOnlyList<Effect>? Else { get; init; }
 
@@ -878,6 +890,9 @@ public sealed record SelfAndBlockedOnTopThenShuffle : Effect;
 
 /// <summary>"Skip your next turn": each such player skips their next turn (one more turn to skip).</summary>
 public sealed record SkipNextTurn(Subject Who) : Effect;
+
+/// <summary>"Target player skips their next untap step."</summary>
+public sealed record SkipNextUntapStep(Subject Who) : Effect;
 
 /// <summary>"Target creature can't be the target of spells or abilities your opponents control this turn."</summary>
 public sealed record UntargetableByOpponentsThisTurn(Subject What) : Effect;
@@ -2049,6 +2064,12 @@ public sealed record SearchLibraryTakeOnto(Subject Whose, ObjectFilter Filter) :
 
     /// <summary>"…and put them into their graveyard" (not milled, not discarded).</summary>
     public bool ToGraveyard { get; init; }
+
+    /// <summary>"…for three cards and exile them": the found cards are exiled.</summary>
+    public bool ToExile { get; init; }
+
+    /// <summary>"…for three cards" (no stated quality, rule 701.19b): that many must be found if the library holds them.</summary>
+    public bool Exactly { get; init; }
 }
 
 public sealed record ChangeTarget(Subject What) : Effect
@@ -2834,7 +2855,17 @@ public sealed record SpellsCostLessThisTurn(ObjectFilter Filter, Quantity Amount
 public sealed record RepeatProcess : Effect;
 
 /// <summary>"Look at the top card of target player's library. You may put that card on the bottom of that player's library."</summary>
-public sealed record LookAtTopMayBottom(Subject Who) : Effect;
+public sealed record LookAtTopMayBottom(Subject Who) : Effect
+{
+    /// <summary>"Look at the top three cards of your library. You may put those cards on the bottom of your library in any order": all of them or none, ordered by the looker.</summary>
+    public int Count { get; init; } = 1;
+
+    /// <summary>"If you do, …" (e.g. return this spell to its owner's hand).</summary>
+    public IReadOnlyList<Effect>? IfYouDo { get; init; }
+
+    /// <summary>"Otherwise, …" (e.g. draw three cards).</summary>
+    public IReadOnlyList<Effect>? Otherwise { get; init; }
+}
 
 /// <summary>"Exile all cards from target player's library."</summary>
 public sealed record ExileLibrary(Subject Who) : Effect;
@@ -3281,6 +3312,9 @@ public sealed record CantAttackYouThisCombat(Subject Who) : Effect;
 /// <summary>"Counter that spell or ability unless its controller pays [mana]": the stack object the trigger is about (amount).</summary>
 public sealed record CounterTriggeringUnlessPays(Mana.ManaCost Mana) : Effect;
 
+/// <summary>"Counter that spell or ability": the spell or ability whose targeting triggered this.</summary>
+public sealed record CounterTriggering : Effect;
+
 /// <summary>"Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells and abilities you control as though they didn't have hexproof."</summary>
 public sealed record IgnoreHexproofThisTurn : Effect;
 
@@ -3618,6 +3652,19 @@ public sealed record PlayersGainHexproof(Subject Who) : Effect
 /// wasn't cast this way": for each card found (exiled) by the search before it; the cast is offered only when <see cref="If"/> holds.
 /// </summary>
 public sealed record CastFoundFreeElseToHand(ObjectFilter CastFilter, Condition? If) : Effect;
+
+/// <summary>"Search your library for [a card matching the filter] and cast that card without paying its mana cost. Then shuffle."
+/// The card is cast from the library while this resolves; a card that can't be cast stays there.</summary>
+public sealed record SearchAndCastFree(ObjectFilter Filter) : Effect;
+
+/// <summary>
+/// "Search your library for up to N cards with different names and reveal them. [Opponent] chooses M of those cards. Put the chosen
+/// cards into your graveyard and the rest into your hand. Then shuffle."
+/// </summary>
+public sealed record SearchDifferentNamesOpponentPicks(int Count, int Picks, Subject Chooser) : Effect;
+
+/// <summary>"Target creature can't block this creature this turn."</summary>
+public sealed record CantBlockSourceThisTurn(Subject What) : Effect;
 
 public sealed record CastExiledThisWay : Effect
 {

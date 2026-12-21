@@ -189,6 +189,7 @@ public sealed partial class Game
             YourTurn => State.ActivePlayer == controller,
             PlayersLostAtLeast pl => State.Players.Count(p => p.HasLost) >= pl.Count,
             SourceInExile => source?.Zone == Zone.Exile,
+            SourceSuspended => source is { Zone: Zone.Exile, Suspended: true },
             SameNameAtLeast sn => State.PermanentsControlledBy(controller).Where(p => Matches(sn.Filter with { Controller = ControllerFilter.Any }, p, controller, source, controller))
                 .GroupBy(p => p.Name).Any(g => g.Count() >= sn.Count),
             OpponentsEndStep => State.Step == Step.End && State.OpponentsOf(controller).Contains(State.ActivePlayer),
@@ -289,6 +290,8 @@ public sealed partial class Game
             AttackingPowerAtLeast ap => State.Combat?.Attacks.Select(a => State.GetCard(a.Attacker)).Where(c => c.Controller == controller).Sum(c => c.Power) >= ap.Amount,
             GiftPromised => source?.GiftPromised == true,
             SourceIs si => source is not null && Matches(si.Filter with { Controller = ControllerFilter.Any }, source, source.Controller, source, controller),
+            AttachedIs onHost => source is { Zone: Zone.Battlefield, AttachedTo: { } host } && State.GetCard(host) is { Zone: Zone.Battlefield } attached
+                             && Matches(onHost.Filter with { Controller = ControllerFilter.Any }, attached, attached.Controller, source, controller),
             SourceWasSubtype w => source?.LastKnownInfo?.Subtypes.Contains(w.Subtype, StringComparer.OrdinalIgnoreCase) == true || source?.HasSubtype(w.Subtype) == true && source.Zone == Zone.Battlefield,
             WasCastFromHand => source?.CastFromHand == true,
             FirstSpellOfGame => source?.FirstSpellOfGame == true,

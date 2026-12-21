@@ -145,6 +145,11 @@ public sealed partial class Game
                     foreach (var id in player.Graveyard)
                         if (!GraveyardCardsCantBeTargeted()) yield return Target.Of(id);
                 break; // and permanents below
+            case TargetKind.PermanentOrSuspendedCard:
+                foreach (var player in State.Players)
+                    foreach (var id in player.Exile)
+                        if (State.GetCard(id) is { Suspended: true } suspended && FilterOk(suspended)) yield return Target.Of(id);
+                break; // and permanents below
             case TargetKind.CreatureOrGraveyardCreatureCard:
                 foreach (var player in State.Players.Where(p => ControllerOk(p.Id)))
                     foreach (var id in player.Graveyard)
@@ -198,6 +203,7 @@ public sealed partial class Game
             if (ProtectedFrom(card, sourceCard)) continue; // 702.16b
             // A spell being cast, whose targets are checked before it reaches the stack, is a spell (rule 601.2a).
             if (!_abilityTargeting && sourceCard.Zone != Zone.Battlefield && card.Has(Keyword.ProtectionFromSpellsAndCastThisTurn)) continue;
+            if (!_abilityTargeting && sourceCard.Zone != Zone.Battlefield && card.Has(Keyword.ProtectionFromColoredSpells) && ColorsOf(sourceCard).Count > 0) continue;
             // "Can't be the target of spells or abilities your opponents control this turn."
             if (card.UntargetableByOpponentsOf.Any(u => u.Turn == State.TurnNumber && State.OpponentsOf(u.Player).Contains(controller))) continue;
             if (card.StaticUntargetableByOpponentsOf.Any(p => State.OpponentsOf(p).Contains(controller))) continue;
@@ -236,6 +242,7 @@ public sealed partial class Game
         if (card.Has(Keyword.ProtectionFromSpellsAndCastThisTurn)
             && (source.Zone == Zone.Stack || (source.Zone == Zone.Battlefield && source.WasCast && source.ZoneChangedTurn == State.TurnNumber))) return true;
         if (colors.Count == 0 && card.Has(Keyword.ProtectionFromColorless)) return true;
+        if (source.Zone == Zone.Stack && !_abilityTargeting && colors.Count > 0 && card.Has(Keyword.ProtectionFromColoredSpells)) return true;
         // A permanent (not a spell) with a corruption counter, as it last existed on the battlefield.
         if (card.Has(Keyword.ProtectionFromCorruptedPermanents)
             && (source.Zone == Zone.Battlefield ? source.CounterCount(CounterKind.Corruption) > 0
@@ -293,7 +300,7 @@ public sealed partial class Game
     private static bool MatchesKind(Card card, TargetKind kind) => kind switch
     {
         TargetKind.Any or TargetKind.Creature => card.IsCreature || (kind == TargetKind.Any && card.Is(CardType.Planeswalker)),
-        TargetKind.Permanent or TargetKind.SpellOrPermanent or TargetKind.SpellPermanentOrGraveyardCard or TargetKind.PermanentOrPlayer => true,
+        TargetKind.Permanent or TargetKind.SpellOrPermanent or TargetKind.SpellPermanentOrGraveyardCard or TargetKind.PermanentOrPlayer or TargetKind.PermanentOrSuspendedCard => true,
         TargetKind.SpellOrCreature or TargetKind.CreatureOrGraveyardCreatureCard => card.IsCreature,
         TargetKind.Artifact => card.Is(CardType.Artifact),
         TargetKind.Enchantment => card.Is(CardType.Enchantment),
@@ -548,6 +555,9 @@ public sealed partial class Game
         foreach (var aimed in targeted.Distinct().Select(State.GetCard).Where(c => c.Zone == Zone.Battlefield).ToList())
         {
             Queue(aimed.Id, TriggerEvent.BecomesTarget, aimed.Controller, new TriggerInfo(aimed.Id, aimed.Version, item.Controller));
+            // "For the first time each turn": this object wasn't targeted earlier this turn (whatever did it, whether or not it was countered).
+            if (!State.TargetedThisTurn.Any(t => t.Card == aimed.Id && t.Version == aimed.Version && t.Turn == State.TurnNumber))
+                Queue(aimed.Id, TriggerEvent.BecomesTargetFirstTimeEachTurn, aimed.Controller, new TriggerInfo(aimed.Id, aimed.Version, item.Controller, item.Id));
             State.TargetedThisTurn.RemoveAll(t => t.Turn != State.TurnNumber);
             State.TargetedThisTurn.Add((aimed.Id, aimed.Version, item.Controller, State.TurnNumber));
             QueueTargetedByController(item, aimed);

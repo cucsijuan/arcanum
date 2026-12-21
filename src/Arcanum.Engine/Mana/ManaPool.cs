@@ -44,6 +44,9 @@ public sealed record ManaUnit(ManaType Type, Core.CardId Source, Abilities.Objec
     /// <summary>Produced by a creature ("spend only mana produced by creatures to cast this spell").</summary>
     public bool FromCreature { get; init; }
 
+    /// <summary>Produced by a basic land ("spend only mana produced by basic lands to cast this spell").</summary>
+    public bool FromBasicLand { get; init; }
+
     /// <summary>Stands for ordinary pool mana when asking whether a payment may use it (<see cref="Rules.ManaPayment.ApplyPool"/>).</summary>
     public static readonly ManaUnit Ordinary = new(ManaType.Colorless, default, null, true, Abilities.ManaRider.None);
 }

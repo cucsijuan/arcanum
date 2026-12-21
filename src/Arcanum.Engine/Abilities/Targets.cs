@@ -41,6 +41,8 @@ public enum TargetKind
     CreatureOrGraveyardCreatureCard,
     /// <summary>"Target permanent or player".</summary>
     PermanentOrPlayer,
+    /// <summary>"Target permanent or suspended card" (a suspended card is in exile with suspend and time counters, rule 702.62).</summary>
+    PermanentOrSuspendedCard,
 }
 
 /// <summary>Restriction on who controls the target ("target creature you control", "target opponent"...).</summary>
@@ -261,6 +263,8 @@ public enum SubjectKind
     OpponentsDamagedBySameName,
     /// <summary>Cards this spell or ability exiled ("the exiled card").</summary>
     ExiledThisWay,
+    /// <summary>"The exiled card": the cards exiled to pay the ability's cost, while still in exile.</summary>
+    ExiledForCost,
     /// <summary>Cards in exile exiled with the source object ("an instant or sorcery card exiled with this Saga", rule 607.2a).</summary>
     ExiledWithSource,
     /// <summary>The permanents assimilated with the source object that are still the same objects ("the Borg assimilated with this Saga").</summary>

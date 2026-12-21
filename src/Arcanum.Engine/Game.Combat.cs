@@ -322,6 +322,7 @@ public sealed partial class Game
         && !blocker.CantBlockCreaturesOf.Contains(attacker.Controller) // "creatures with flying can't block creatures you control"
         && !(State.Combat?.Unblockable.Contains((attacker.Id, attacker.Version)) ?? false)
         && !State.CantBlockThisTurn.Any(r => r.Turn == State.TurnNumber && Matches(r.Filter with { Controller = Abilities.ControllerFilter.Any }, blocker, blocker.Controller, null, r.Controller))
+        && !State.CantBlockSourceThisTurn.Any(r => r.Turn == State.TurnNumber && r.Blocker == blocker.Id && r.BlockerVersion == blocker.Version && r.Attacker == attacker.Id && r.AttackerVersion == attacker.Version)
         && !Landwalks.Any(w => attacker.Has(w.Keyword) && State.PermanentsControlledBy(blocker.Controller).Any(c => c.Is(CardType.Land) && c.HasSubtype(w.Land)))
         && !attacker.GrantedLandwalks.Any(t => State.PermanentsControlledBy(blocker.Controller).Any(c => c.Is(CardType.Land) && c.HasSubtype(t)))
         && !(attacker.Has(Keyword.NonbasicLandwalk) && State.PermanentsControlledBy(blocker.Controller).Any(c => c.Is(CardType.Land) && (c.Supertypes & Supertype.Basic) == 0))

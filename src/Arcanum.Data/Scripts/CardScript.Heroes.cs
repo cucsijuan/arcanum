@@ -117,6 +117,7 @@ public static partial class CardScriptParser
             ToBattlefield = e.TryGetProperty("to", out var slgt) && slgt.GetString() == "battlefield",
             WithCounters = e.TryGetProperty("counters", out var slgc) ? ParseQuantity(slgc) : null,
             MaxManaValueFrom = e.TryGetProperty("maxManaValue", out var slgm) ? ParseQuantity(slgm) : null,
+            AttachTo = e.TryGetProperty("attachTo", out var slga) ? ParseSubject(slga.GetString()) : null,
         };
         if (e.TryGetProperty("putSourceCountersOn", out var psc)) return new PutSourceCountersOn(ParseSubject(psc));
         if (e.TryGetProperty("attachFormerlyAttached", out var afa))

@@ -74,6 +74,12 @@ public sealed record ExiledPilesOpponentChooses(int Count) : AcademyEffect;
 public sealed record GraveyardPilesOpponentExiles(ObjectFilter Filter) : AcademyEffect;
 
 /// <summary>
+/// "Separate all permanents target player controls into two piles. That player sacrifices all permanents in the pile of their choice":
+/// the effect's controller separates them, that player picks the pile and sacrifices it.
+/// </summary>
+public sealed record PermanentPilesSacrifice(Subject Who) : AcademyEffect;
+
+/// <summary>
 /// "As many times as you choose, you may exile the top card of your library. If the total mana value of the cards exiled this way is N or
 /// less, you may cast any number of spells from among those cards without paying their mana costs."
 /// </summary>

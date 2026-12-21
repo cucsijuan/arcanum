@@ -74,6 +74,7 @@ public sealed partial class Game
         if (filter.ManaValueParity is { } fixedParity && (obj.ManaValue % 2 == 0 ? "even" : "odd") != fixedParity) return false;
         if (filter.PowerParityChosen && (source?.ChosenParity is not { } powerParity || (obj.Power % 2 == 0 ? "even" : "odd") != powerParity)) return false;
         if (filter.NotNamedLikeSource && source is not null && HasName(obj, source.Name)) return false;
+        if (filter.NamedLikeSource && (source is null || !HasName(obj, source.Name))) return false;
         if (filter.NotNamedLikeYourRooms)
         {
             var names = obj.PrintedDefinition.SplitHalves?.Select(h => h.Name).ToList() ?? new List<string> { obj.Name };
@@ -260,7 +261,7 @@ public sealed partial class Game
                 || (b.Attacker == obj.Id && b.AttackerVersion == obj.Version && WasLegendary(b.Blocker, b.BlockerVersion)))) return false;
         if (filter.Historic && (types & CardType.Artifact) == 0 && (supertypes & Supertype.Legendary) == 0 && !HasSubtype("Saga")) return false;
         if (filter.HasToxic && obj.Definition.Toxic <= 0) return false;
-        if (filter.HasModular && (obj.Definition.Modular <= 0 || !obj.HasTextAbilities)) return false;
+        if (filter.HasModular && ((obj.Definition.Modular <= 0 && !obj.Definition.ModularSunburst) || !obj.HasTextAbilities)) return false;
         if (filter.FromBattlefieldThisTurn && obj.LeftBattlefieldTurn != State.TurnNumber) return false;
         if (filter.PaidWithTreasure && !obj.PaidWithTreasure) return false;
         if (filter.ChosenParity && (source?.ChosenParity is not { } parity || (ManaValueOf(obj) % 2 == 0 ? "even" : "odd") != parity)) return false;
@@ -353,7 +354,7 @@ public sealed partial class Game
         State.ControlEffects.RemoveAll(e => SourceGone(e.Card, e.Version) || (e.WhileMonarch is { } monarchHolder && State.Monarch != monarchHolder)
                                             || (e.WhileCounter is { } held && State.GetCard(e.Card).CounterCount(held) == 0)
                                             || (e.WhileAttached is { } aura && (SourceGone(aura.Card, aura.Version) || State.GetCard(aura.Card).AttachedTo != e.Card))
-                                            || (e.WhileSource is { } src && (SourceGone(src.Card, src.Version) || (!e.WhileSourceRemainsOnly && State.GetCard(src.Card).Controller != e.NewController))));
+                                            || (e.WhileSource is { } src && (SourceGone(src.Card, src.Version) || (e.WhileSourceTapped && !State.GetCard(src.Card).Tapped) || (!e.WhileSourceRemainsOnly && State.GetCard(src.Card).Controller != e.NewController))));
         var controllersBefore = battlefield.ToDictionary(c => c.Id, c => c.Controller);
         State.DamagePreventions.RemoveAll(d => SourceGone(d.Card, d.Version) || SourceGone(d.Source, d.SourceVersion));
         // Effects from resolved spells and abilities, oldest first.

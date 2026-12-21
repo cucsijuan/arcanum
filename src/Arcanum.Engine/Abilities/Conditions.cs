@@ -90,6 +90,9 @@ public sealed record PlayersLostAtLeast(int Count) : Condition;
 /// <summary>"While it's exiled": the source is in exile.</summary>
 public sealed record SourceInExile : Condition;
 
+/// <summary>"If this card is suspended" (rule 702.62): in exile with suspend and time counters.</summary>
+public sealed record SourceSuspended : Condition;
+
 /// <summary>"If an opponent searched their library this turn."</summary>
 public sealed record OpponentSearchedLibraryThisTurn : Condition;
 
@@ -282,6 +285,9 @@ public sealed record HasCitysBlessing : Condition;
 
 /// <summary>"As long as another player controls enchanted creature": the permanent this is attached to is controlled by someone else.</summary>
 public sealed record AttachedToAnotherPlayers : Condition;
+
+/// <summary>"If enchanted creature is untapped": the permanent the source is attached to matches the filter.</summary>
+public sealed record AttachedIs(ObjectFilter Filter) : Condition;
 
 /// <summary>"If the modified creature was sacrificed": this spell was cast paying the additional cost alternative at that index.</summary>
 public sealed record AdditionalCostOptionPaid(int Index) : Condition;

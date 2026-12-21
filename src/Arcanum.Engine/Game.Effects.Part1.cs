@@ -1293,9 +1293,11 @@ public sealed partial class Game
                 else if (mx.ManaType is null) max = MaxAffordableX(ctx.Controller, ManaCost.Parse("{X}"), null);
                 else for (max = 0; max < 99 && Payable(ctx.Controller, XCost(max + 1), null); max++) { }
                 if (mx.Max is { } cap) max = Math.Min(max, Eval(cap, ctx));
-                if (max <= 0) break;
+                // "You may pay {X}. If you do, …" after the choice to pay was made ("evenZero"): paying 0 is paying.
+                if (max <= 0) { if (mx.EvenZero) await ApplyAllAsync(mx.Effects, ctx with { X = 0 }); break; }
                 int x = await ControllerOf(ctx.Controller).ChooseNumberAsync(ViewFor(ctx.Controller), new NumberRequest(mx.Prompt, ctx.Source.Id, 0, max));
                 Require(x >= 0 && x <= max, $"X must be between 0 and {max}.");
+                if (x == 0 && mx.EvenZero) { await ApplyAllAsync(mx.Effects, ctx with { X = 0 }); break; }
                 if (x == 0 || !await PayManaAsync(State.GetPlayer(ctx.Controller), ctx.Source.Id, XCost(x), null)) break;
                 await ApplyAllAsync(mx.Effects, ctx with { X = x });
                 break;
@@ -1309,6 +1311,18 @@ public sealed partial class Game
                 break;
             case MayCastFromGraveyardThisTurn mc:
                 State.GraveyardCastRights.Add(new GraveyardCastRight(ctx.Controller, State.TurnNumber, mc.Filter) { Extra = mc.Extra, Finality = mc.Finality, AddSubtypes = mc.AddSubtypes, OneSpell = mc.OneSpell });
+                break;
+            case CounterTriggering:
+                // "Counter that spell or ability": the stack object that targeted, if it's still on the stack.
+                if (ctx.Trigger is { } targetedBy && State.Stack.FirstOrDefault(x => x.Id == targetedBy.Amount) is { } targeting)
+                {
+                    if (targeting is SpellOnStack targetingSpell) { if (CanBeCountered(State.GetCard(targetingSpell.Card))) await CounterSpellOnStackAsync(targetingSpell.Card, ctx.Controller); }
+                    else if (AbilityCanBeCountered())
+                    {
+                        State.Stack.Remove(targeting);
+                        Emit(new AbilityCountered(targeting.SourceCard));
+                    }
+                }
                 break;
             case CounterTriggeringUnlessPays ctu:
                 if (ctx.Trigger is { } aimedAt) await ApplyAsync(new CounterUnlessPays(aimedAt.Amount, ctu.Mana, 0), ctx); // amount: the stack object
@@ -1396,7 +1410,12 @@ public sealed partial class Game
                         continue;
                     }
                     Emit(new ChosenFromHand(ctx.Controller, player, chosen.ToList()));
-                    if (dc.ExileInstead)
+                    if (dc.BottomInstead)
+                    {
+                        Emit(new CardsRevealed(player, chosen.ToList()));
+                        foreach (var id in chosen) await MoveCardAsync(id, Zone.Library, toBottom: true);
+                    }
+                    else if (dc.ExileInstead)
                         foreach (var id in chosen)
                         {
                             await MoveCardAsync(id, Zone.Exile);

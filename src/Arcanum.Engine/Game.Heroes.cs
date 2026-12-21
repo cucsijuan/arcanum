@@ -443,7 +443,7 @@ public sealed partial class Game
                 for (int k = 0; k < n; k++)
                 {
                     if (am.UntilEndOfTurn) State.GetPlayer(receiver).ManaPool.AddUntilEndOfTurn(colors[i]);
-                    else if (am.OnlyFor is { } only) State.GetPlayer(receiver).ManaPool.AddSpecial(new ManaUnit(colors[i], ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { AnyAbility = am.AnyAbility, EquipOnly = am.EquipToo, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature });
+                    else if (am.OnlyFor is { } only) State.GetPlayer(receiver).ManaPool.AddSpecial(new ManaUnit(colors[i], ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { AnyAbility = am.AnyAbility, EquipOnly = am.EquipToo, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
                     else AddPoolMana(State.GetPlayer(receiver), colors[i], ctx.Source);
                     Emit(new ManaAdded(receiver, colors[i], ctx.Source.Id));
                 }
@@ -614,7 +614,16 @@ public sealed partial class Game
             foreach (var id in chosen)
             {
                 Emit(new CardsRevealed(ctx.Controller, new[] { id }));
-                if (s.ToBattlefield)
+                if (s.ToBattlefield && s.AttachTo is { } attachTo)
+                {
+                    var found = State.GetCard(id);
+                    var host = CardsFor(attachTo, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield);
+                    if (host is null || found.Definition.EnchantTarget is not { } enchant || !AuraHosts(found, found.Definition, enchant, ctx.Controller).Contains(host.Id))
+                        continue;
+                    await MoveCardAsync(id, Zone.Battlefield, controller: ctx.Controller, attachTo: host.Id);
+                    if (State.GetCard(id).Zone == Zone.Battlefield) ctx.Results.Entered.Add(id);
+                }
+                else if (s.ToBattlefield)
                 {
                     int extra = s.WithCounters is { } wc ? Math.Max(0, Eval(wc, ctx)) : 0;
                     await MoveCardAsync(id, Zone.Battlefield, controller: ctx.Controller,

@@ -589,7 +589,11 @@ public sealed partial class Game
                 foreach (var card in CardsFor(shielded, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
                     State.PreventionShields.Add(new PreventionShield(State.TurnNumber, pdt.CombatOnly)
                         { ToObject = (card.Id, card.Version), CountersInstead = pdt.CountersInstead, Remaining = next, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp(),
-                          UntilTurnOf = pdt.UntilYourNextTurn ? ctx.Controller : null });
+                          UntilTurnOf = pdt.UntilYourNextTurn ? ctx.Controller : null,
+                          // "For each 1 damage prevented this way, put a +1/+1 counter on that creature": part of the spell's effect (615.5), with its targets.
+                          WhenPrevented = pdt.WhenPrevented is { } toPrevented
+                              ? new TriggeredAbility { Trigger = TriggerEvent.Reflexive, Effects = toPrevented, Text = pdt.WhenPreventedText ?? "For each 1 damage prevented this way" } : null,
+                          WhenPreventedImmediately = pdt.Immediately, Targets = ctx.Targets.Skip(ctx.TargetOffset).ToList() });
                 break;
             }
             case AttacksSourceNextTurn asn:
@@ -879,8 +883,7 @@ public sealed partial class Game
             }
             case SuspendTick:
                 if (ctx.Source.Zone != Zone.Exile || !ctx.Source.Suspended || ctx.Source.CounterCount(CounterKind.Time) <= 0) break;
-                RemoveCountersFrom(ctx.Source, CounterKind.Time, 1);
-                if (ctx.Source.CounterCount(CounterKind.Time) == 0) _pendingTriggers.Add(new PendingTrigger(ctx.Source.Id, SuspendPlay, ctx.Source.Owner));
+                RemoveCountersFrom(ctx.Source, CounterKind.Time, 1); // the last one triggers the play (RemoveCountersFrom)
                 break;
             case PlaySuspendedFree:
             {
@@ -920,6 +923,56 @@ public sealed partial class Game
                 if (reference is null || ctx.TargetAt(dpa.What.Index) is null) break;
                 int threshold = reference.Power;
                 await ApplyAsync(new Destroy(Subject.Each(new ObjectFilter(CardType.Creature, Controller: ControllerFilter.Any, MinPower: threshold + 1))), ctx);
+                break;
+            }
+            case SearchAndCastFree scf:
+            {
+                var searcher = State.GetPlayer(ctx.Controller);
+                if (!await BeginSearchAsync(ctx.Controller, searcher, ctx.Source.Id)) break;
+                var filter = scf.Filter with { Controller = ControllerFilter.Any };
+                var options = searcher.Library.Select(State.GetCard).Where(c => Matches(filter, c, ctx.Controller, ctx.Source, ctx.Controller)).ToList();
+                if (options.Count > 0)
+                {
+                    var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
+                        "Search your library: choose a card to cast without paying its mana cost", ctx.Source.Id,
+                        options.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList(), 0, 1, CardChoicePurpose.ToHand));
+                    Require(pick.Count <= 1 && pick.All(id => options.Any(o => o.Id == id)), "Choose among the matching cards.");
+                    if (pick.Count == 1 && CastableFreeNow(State.GetCard(pick[0]), ctx.Controller)) await CastNowWithoutPayingAsync(searcher, pick[0]);
+                }
+                Shuffle(searcher);
+                break;
+            }
+            case SearchDifferentNamesOpponentPicks gifts:
+            {
+                var searcher = State.GetPlayer(ctx.Controller);
+                if (!await BeginSearchAsync(ctx.Controller, searcher, ctx.Source.Id)) break;
+                var library = searcher.Library.ToList();
+                var found = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
+                    $"Search your library: choose up to {gifts.Count} cards with different names", ctx.Source.Id,
+                    library.Select(id => ViewBuilder.Card(State, id, ctx.Controller, reveal: true)).ToList(), 0, Math.Min(gifts.Count, library.Count), CardChoicePurpose.ToHand));
+                Require(found.All(library.Contains) && found.Distinct().Count() == found.Count
+                    && found.Select(id => State.GetCard(id).Name).Distinct().Count() == found.Count, $"Choose up to {gifts.Count} cards with different names.");
+                if (found.Count > 0)
+                {
+                    Emit(new CardsRevealed(ctx.Controller, found.ToList()));
+                    RevealToAll(found.ToList());
+                    var chooser = PlayersFor(gifts.Chooser, ctx).Cast<PlayerId?>().FirstOrDefault() ?? State.OpponentsOf(ctx.Controller).First();
+                    int picks = Math.Min(gifts.Picks, found.Count);
+                    IReadOnlyList<CardId> chosen = found.ToList();
+                    if (picks < found.Count)
+                    {
+                        chosen = await ControllerOf(chooser).ChooseCardsAsync(ViewFor(chooser), new CardChoiceRequest(
+                            $"{ctx.Source.Name}: choose {picks} cards for {searcher.Name} to put into their graveyard (the rest go to their hand)", ctx.Source.Id,
+                            found.Select(id => ViewBuilder.Card(State, id, chooser, reveal: true)).ToList(), picks, picks, CardChoicePurpose.Discard));
+                        Require(chosen.Count == picks && chosen.Distinct().Count() == picks && chosen.All(found.Contains), $"Choose {picks} of the revealed cards.");
+                    }
+                    Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(chooser).Name} chooses {string.Join(", ", chosen.Select(id => State.GetCard(id).Name))} for the graveyard"));
+                    BeginSimultaneous();
+                    foreach (var id in chosen) await MoveCardAsync(id, Zone.Graveyard);
+                    foreach (var id in found.Where(id => !chosen.Contains(id))) await MoveCardAsync(id, Zone.Hand);
+                    EndSimultaneous();
+                }
+                Shuffle(searcher);
                 break;
             }
             case CastFoundFreeElseToHand cfh:
@@ -1490,6 +1543,28 @@ public sealed partial class Game
             case SpellsCostLessThisTurn scl:
                 State.GetPlayer(ctx.Controller).SpellCostReductionsThisTurn.Add(new SpellCostReductionThisTurn(scl.Filter, Math.Max(0, Eval(scl.Amount, ctx)), scl.Next) { UntilYourNextTurn = scl.UntilYourNextTurn });
                 break;
+            case LookAtTopMayBottom { Count: > 1 } lbn:
+            {
+                var library = State.GetPlayer(ctx.Controller).Library;
+                var looked = library.Take(lbn.Count).ToList();
+                bool bottomed = false;
+                if (looked.Count > 0)
+                {
+                    Look(ctx.Controller, looked);
+                    Emit(new LookedAtTop(ctx.Controller, looked.Count, 0, Scry: false));
+                    if (await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller),
+                            new YesNoRequest($"Put {(looked.Count == 1 ? "that card" : "those cards")} on the bottom of your library in any order?", ctx.Source.Id)))
+                    {
+                        foreach (var id in await OrderAsync(ctx.Controller, looked, "Choose the card to put on the bottom next", ctx.Source)) { library.Remove(id); library.Add(id); }
+                        Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(ctx.Controller).Name} puts {looked.Count} card{(looked.Count == 1 ? "" : "s")} on the bottom of their library"));
+                        bottomed = true;
+                    }
+                }
+                // "If you do": with no cards to look at, nothing was put on the bottom (rule 609.3), so it's "otherwise".
+                if (bottomed && lbn.IfYouDo is { } ifDone) await ApplyAllAsync(ifDone, ctx);
+                else if (!bottomed && lbn.Otherwise is { } otherwise) await ApplyAllAsync(otherwise, ctx);
+                break;
+            }
             case LookAtTopMayBottom lb:
                 foreach (var owner in PlayersFor(lb.Who, ctx).ToList())
                 {
@@ -1509,6 +1584,9 @@ public sealed partial class Game
                 break;
             case SkipNextTurn snt:
                 foreach (var player in PlayersFor(snt.Who, ctx).ToList()) State.GetPlayer(player).TurnsToSkip++;
+                break;
+            case SkipNextUntapStep snu:
+                foreach (var player in PlayersFor(snu.Who, ctx).ToList()) State.GetPlayer(player).UntapStepsToSkip++;
                 break;
             case SelfAndBlockedOnTopThenShuffle:
             {
@@ -1689,6 +1767,7 @@ public sealed partial class Game
             }
             case RepeatProcess when ctx.Resolving is { } repeated:
                 ctx.Results.Milled.Clear(); // "if an Insect card was milled this way": each time through the process counts only its own
+                ctx.Results.Found.Clear(); // "reveal the top card … If it's a land card, put it into your graveyard and repeat": the next card is the one revealed
                 await ApplyAllAsync(repeated.Effects, ctx);
                 break;
             case CreatureSpellsUncounterableThisTurn:

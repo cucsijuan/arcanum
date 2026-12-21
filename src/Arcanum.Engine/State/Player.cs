@@ -429,6 +429,9 @@ public sealed class Player
     /// <summary>How many of their next turns the player skips ("skips their next X turns", rule 614.10).</summary>
     public int TurnsToSkip { get; set; }
 
+    /// <summary>How many of their next untap steps the player skips ("skips their next untap step", rule 614.10): nothing happens in it, not even phasing.</summary>
+    public int UntapStepsToSkip { get; set; }
+
     public int CoinFlipTurn { get; set; } = -1;
     /// <summary>The turn this player may cast spells from their hand without paying their mana costs ("this turn"); -1 for none.</summary>
     public int CastFromHandFreeTurn { get; set; } = -1;

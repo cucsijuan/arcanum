@@ -23,6 +23,9 @@ public sealed record SearchLibraryOrGraveyard(ObjectFilter Filter) : HeroesEffec
 
     /// <summary>"With mana value less than or equal to the number of creatures sacrificed this way": worked out as it resolves.</summary>
     public Quantity? MaxManaValueFrom { get; init; }
+
+    /// <summary>"… onto the battlefield attached to target creature": an Aura that can't enchant it stays where it is (rule 303.4g).</summary>
+    public Subject? AttachTo { get; init; }
 }
 
 /// <summary>

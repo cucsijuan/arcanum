@@ -134,6 +134,9 @@ public sealed record ControlEffect(CardId Card, int Version, PlayerId NewControl
     /// <summary>With <see cref="WhileSource"/>: "for as long as [it] remains on the battlefield", whoever controls it.</summary>
     public bool WhileSourceRemainsOnly { get; init; }
 
+    /// <summary>With <see cref="WhileSource"/>: "for as long as [it] remains tapped" (it ends when the source untaps or leaves).</summary>
+    public bool WhileSourceTapped { get; init; }
+
     public bool UntilEndOfTurn { get; init; }
 
     /// <summary>"Until the end of your next turn": ends at the cleanup of that player's first turn after the effect began.</summary>
@@ -350,6 +353,9 @@ public sealed record RedirectShield(int Id, PlayerId Controller, CardId Card, Ca
 public sealed record ParadigmTrigger(CardId Source, PlayerId Controller, Cards.CardDefinition Spell);
 
 /// <summary>An epic spell's delayed ability (rule 702.50a): the spell as it resolved (its choices and targets) and its characteristics without epic.</summary>
+/// <summary>A spell (<paramref name="AbilityText"/> null) or an ability of <paramref name="Source"/>, while it is being cast, activated, put on the stack or resolved.</summary>
+public sealed record ActingObject(CardId Source, PlayerId Controller, string? AbilityText, IReadOnlyList<ChosenTarget> Targets);
+
 public sealed record EpicTrigger(CardId Source, PlayerId Controller, SpellOnStack Spell, Cards.CardDefinition Definition);
 
 /// <summary>
@@ -461,6 +467,12 @@ public sealed partial class GameState
 
     /// <summary>Next stack object id.</summary>
     public int NextStackId { get; set; } = 1;
+
+    /// <summary>
+    /// The spell or ability being cast, activated, put on the stack or resolving, for the choices it asks for (shown with them);
+    /// null between them.
+    /// </summary>
+    public ActingObject? Acting { get; set; }
 
     /// <summary>"Until end of turn" modifications, removed in the cleanup step (rule 514.2).</summary>
     public List<UntilEndOfTurnEffect> UntilEndOfTurn { get; } = new();
@@ -651,6 +663,9 @@ public sealed partial class GameState
 
     /// <summary>"Creatures without flying can't block this turn": filters (with the player whose effect it is) for this turn.</summary>
     public List<(Abilities.ObjectFilter Filter, PlayerId Controller, int Turn)> CantBlockThisTurn { get; } = new();
+
+    /// <summary>"Target creature can't block this creature this turn": the blocker and the attacker it can't block, for that turn.</summary>
+    public List<(CardId Blocker, int BlockerVersion, CardId Attacker, int AttackerVersion, int Turn)> CantBlockSourceThisTurn { get; } = new();
 
     /// <summary>
     /// "It can't have counters put on it for as long as this creature remains on the battlefield" / "that player can't get counters":

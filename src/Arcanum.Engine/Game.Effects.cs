@@ -311,6 +311,7 @@ public sealed partial class Game
             : new List<Card>(),
         SubjectKind.CastThisWay => ctx.Results.CastCards.Select(State.GetCard).Where(c => c.Zone == Zone.Stack).ToList(),
         SubjectKind.ExiledThisWay => ctx.Results.Exiled.Select(State.GetCard).Where(c => c.Zone == Zone.Exile).ToList(),
+        SubjectKind.ExiledForCost => ctx.Results.ExiledForCost.Select(State.GetCard).Where(c => c.Zone == Zone.Exile).ToList(),
         SubjectKind.AssimilatedWithSource => State.Assimilated
             .Where(a => a.Source == ctx.Source.Id && a.SourceVersion == (ctx.SourceVersion ?? ctx.Source.Version)
                         && State.GetCard(a.Card) is { Zone: Zone.Battlefield } c && c.Version == a.Version)

@@ -340,6 +340,9 @@ public sealed partial record CardDefinition
     /// <summary>"Enters with twice X +1/+1 counters": how many counters per point of X (with <see cref="EntersWithXCounters"/>).</summary>
     public int XCountersMultiplier { get; init; } = 1;
 
+    /// <summary>"If X is N or more, it enters with an additional X +1/+1 counters on it": that N (0: none).</summary>
+    public int ExtraXCountersIfXAtLeast { get; init; }
+
     /// <summary>Colors for objects without a mana cost to derive them from (tokens). Letters W, U, B, R, G.</summary>
     public IReadOnlyList<string> Colors
     {
@@ -721,6 +724,12 @@ public sealed partial record CardDefinition
 
     /// <summary>Splice onto instant or sorcery (702.47): revealed from the hand and paid as such a spell is cast, adding this card's effects.</summary>
     public ManaCost? Splice { get; init; }
+
+    /// <summary>"Splice onto Arcane": only onto Arcane spells (otherwise onto any instant or sorcery spell).</summary>
+    public bool SpliceOntoArcane { get; init; }
+
+    /// <summary>The non-mana part of the splice cost ("Splice onto Arcane—Sacrifice two Mountains").</summary>
+    public Abilities.ExtraCost? SpliceExtraCost { get; init; }
 
     /// <summary>Miracle (702.94): cast for this cost when drawn as the first card of the turn.</summary>
     public ManaCost? Miracle { get; init; }
@@ -1467,6 +1476,9 @@ public sealed partial record CardDefinition
     /// <summary>"Spend only mana produced by creatures to cast this spell."</summary>
     public bool SpendOnlyCreatureManaToCast { get; init; }
 
+    /// <summary>"Spend only mana produced by basic lands to cast this spell."</summary>
+    public bool SpendOnlyBasicLandManaToCast { get; init; }
+
     /// <summary>"You can't get poison counters."</summary>
     public bool YouCantGetPoisonCounters { get; init; }
 
@@ -1577,6 +1589,15 @@ public sealed partial record CardDefinition
     /// <summary>"Can't be the target of abilities from [artifact] sources your opponents control": <see cref="CantBeTargetedBy"/> stops only abilities whose source an opponent controls.</summary>
     public bool CantBeTargetedByOnlyOpponentsAbilities { get; init; }
 
+    /// <summary>"Can't be the target of [blue or black] spells": <see cref="CantBeTargetedBy"/> stops only spells, not abilities.</summary>
+    public bool CantBeTargetedByOnlySpells { get; init; }
+
+    /// <summary>"If a spell or ability you control would counter a spell, instead exile that spell and you may play that card without paying its mana cost."</summary>
+    public bool CounterBecomesExileAndPlay { get; init; }
+
+    /// <summary>"If a source would deal damage to this creature, prevent that damage. The source's controller draws cards equal to the damage prevented this way."</summary>
+    public bool PreventsDamageToSelfSourceControllerDraws { get; init; }
+
     /// <summary>"You may cast this card from exile" (its owner, while it's exiled face up).</summary>
     public bool CastFromExileItself { get; init; }
 
@@ -1653,6 +1674,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"Instant and sorcery spells you control have split second" (while on the battlefield).</summary>
     public bool YourInstantsAndSorceriesHaveSplitSecond { get; init; }
+
+    /// <summary>"If this spell was kicked, it has split second" (while it is a kicked spell on the stack).</summary>
+    public bool SplitSecondIfKicked { get; init; }
 
     /// <summary>"During combat, players can't cast spells or activate abilities that aren't mana abilities" (while on the battlefield).</summary>
     public bool NoSpellsOrAbilitiesDuringCombat { get; init; }
@@ -1840,6 +1864,18 @@ public sealed partial record CardDefinition
     /// <summary>"Players can't untap more than one nonbasic land during their untap steps."</summary>
     public bool UntapAtMostOneNonbasicLand { get; init; }
 
+    /// <summary>"Players can't untap more than one creature during their untap steps."</summary>
+    public bool UntapAtMostOneCreature { get; init; }
+
+    /// <summary>"Creature cards in graveyards and libraries can't enter the battlefield."</summary>
+    public bool CreatureCardsInGraveyardsAndLibrariesCantEnter { get; init; }
+
+    /// <summary>"Players can't cast spells from graveyards or libraries."</summary>
+    public bool PlayersCantCastFromGraveyardsOrLibraries { get; init; }
+
+    /// <summary>"Each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells" (while on the battlefield).</summary>
+    public bool OneNonartifactSpellEachTurn { get; init; }
+
     /// <summary>"Whenever you tap a creature for mana, add an additional {G}."</summary>
     public bool ExtraGreenWhenYouTapCreatureForMana { get; init; }
 
@@ -1875,6 +1911,9 @@ public sealed partial record CardDefinition
 
     /// <summary>Modular N (rule 702.43): enters with N +1/+1 counters; its dies trigger is one of its abilities.</summary>
     public int Modular { get; init; }
+
+    /// <summary>"Modular—Sunburst" (rule 702.43b): it has modular, and enters with a +1/+1 counter for each color of mana spent to cast it (sunburst).</summary>
+    public bool ModularSunburst { get; init; }
 
     /// <summary>
     /// Sunburst (rule 702.44a), one per instance (702.44d): entering from the stack as a resolving spell, it enters with a +1/+1

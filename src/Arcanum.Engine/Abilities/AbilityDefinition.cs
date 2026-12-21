@@ -227,6 +227,9 @@ public sealed record AbilityCost(ManaCost Mana, bool Tap = false, bool Sacrifice
     /// <summary>"Unattach [this Equipment]" as the cost of an ability it grants ("Equipped creature has '{T}, Unattach ~: …'").</summary>
     public bool UnattachGranter { get; init; }
 
+    /// <summary>"Unattach this Equipment" as the cost of the Equipment's own ability: it must be attached to a permanent.</summary>
+    public bool UnattachSelf { get; init; }
+
     /// <summary>"Put this creature on the bottom of its owner's library" as a cost.</summary>
     public bool SelfToLibraryBottom { get; init; }
 
@@ -779,6 +782,8 @@ public enum TriggerEvent
     PlayersFinishVoting,
     /// <summary>"Whenever an opponent sacrifices a [filter]" (subject: the sacrificed card; player: who sacrificed it).</summary>
     OpponentSacrifices,
+    /// <summary>"Whenever a player sacrifices a creature": any player, the filter matching the sacrificed permanent.</summary>
+    PlayerSacrifices,
     /// <summary>"When you exert this creature" / "whenever you exert a creature" (with a filter: any creature you exert).</summary>
     Exerted,
     /// <summary>
@@ -834,6 +839,8 @@ public enum TriggerEvent
     DealsDamageToOpponent,
     /// <summary>"When this becomes the target of a spell or ability" (anyone's; player: that spell or ability's controller).</summary>
     BecomesTarget,
+    /// <summary>"Whenever this creature becomes the target of a spell or ability for the first time each turn" (the stack object in the amount).</summary>
+    BecomesTargetFirstTimeEachTurn,
     /// <summary>"When enchanted/equipped creature becomes the target of a spell or ability" (subject: that creature).</summary>
     AttachedBecomesTarget,
     /// <summary>"Whenever a [kind] counter is removed from this": once for each counter removed.</summary>
@@ -1068,6 +1075,9 @@ public sealed record TriggeredAbility : AbilityDefinition
     /// <summary>The ability works while its card is in its owner's graveyard (and not on the battlefield).</summary>
     public bool FromGraveyard { get; init; }
 
+    /// <summary>"If this card is suspended": a spell-cast trigger that works only while its card is suspended in exile (rule 702.62).</summary>
+    public bool WhileSuspended { get; init; }
+
     /// <summary>For counter triggers: only counters put by you ("Whenever you put one or more counters on").</summary>
     public bool PlacedByYou { get; init; }
 
@@ -1194,6 +1204,9 @@ public sealed record ObjectFilter(
 
     /// <summary>"Not named [this card]": a different name from the source's.</summary>
     public bool NotNamedLikeSource { get; init; }
+
+    /// <summary>"With the same name as this creature": the object has the source's name.</summary>
+    public bool NamedLikeSource { get; init; }
 
     /// <summary>"That doesn't have the same name as a token you control" (the filter's controller's tokens).</summary>
     public bool NotNamedLikeYourTokens { get; init; }

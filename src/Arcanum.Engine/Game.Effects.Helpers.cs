@@ -1030,15 +1030,31 @@ public sealed partial class Game
     /// Removes a spell from the stack to its owner's graveyard (exile if it was cast with flashback). <paramref name="by"/> controls the
     /// spell or ability that counters it.
     /// </summary>
-    private async Task CounterSpellOnStackAsync(CardId spellCard, PlayerId by)
+    private async Task CounterSpellOnStackAsync(CardId spellCard, PlayerId by, bool toHand = false)
     {
         var item = State.Stack.OfType<SpellOnStack>().FirstOrDefault(sp => sp.Card == spellCard);
         var spell = State.GetCard(spellCard);
+        // "If a spell or ability you control would counter a spell, instead exile that spell and you may play that card without
+        // paying its mana cost" (a replacement effect, rule 614.1a): the spell isn't countered.
+        if (item is not null && State.PermanentsControlledBy(by).FirstOrDefault(c => c.HasTextAbilities && c.Definition.CounterBecomesExileAndPlay) is { } exiler)
+        {
+            State.Stack.RemoveAll(s => s is SpellOnStack sp && sp.Card == spellCard);
+            await MoveCardAsync(spellCard, Zone.Exile);
+            if (spell.Zone == Zone.Exile && !spell.IsCopy && !spell.Definition.IsToken && CastableFreeNow(spell, by))
+            {
+                var pick = await ControllerOf(by).ChooseCardsAsync(ViewFor(by), new CardChoiceRequest(
+                    $"{exiler.Name}: you may cast {spell.Name} without paying its mana cost", exiler.Id,
+                    new[] { ViewBuilder.Card(State, spellCard, by, reveal: true) }, 0, 1, CardChoicePurpose.ToBattlefield));
+                if (pick.Count == 1 && pick[0] == spellCard) await CastNowWithoutPayingAsync(State.GetPlayer(by), spellCard);
+            }
+            return;
+        }
         // "If a creature spell you cast this turn was countered by a spell or ability an opponent controlled": a copy wasn't cast (rule 707.10).
         if (item is not null && spell.IsCreature && !spell.IsCopy && !spell.Definition.IsToken && State.OpponentsOf(item.Controller).Contains(by))
             State.GetPlayer(item.Controller).CreatureSpellCounteredByOpponentThisTurn = true;
         State.Stack.RemoveAll(s => s is SpellOnStack sp && sp.Card == spellCard);
-        await MoveCardAsync(spellCard, item?.Flashback == true ? Zone.Exile : Zone.Graveyard);
+        // "Put it into its owner's hand instead of into that player's graveyard"; flashback's exile still applies to that move (rule 702.34a).
+        await MoveCardAsync(spellCard, item?.Flashback == true ? Zone.Exile : toHand ? Zone.Hand : Zone.Graveyard);
         Emit(new SpellCountered(spellCard, by));
         foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == by))
             foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.YourSpellOrAbilityCountersSpell))

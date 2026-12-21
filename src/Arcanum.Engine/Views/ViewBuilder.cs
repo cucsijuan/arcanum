@@ -63,6 +63,8 @@ public static class ViewBuilder
             Stack = state.Stack.Select(s => new StackItemView(
                 View(s.SourceCard), s.Controller, (s as AbilityOnStack)?.Ability.Text, s.Targets.Select(t => t.Target).ToList(), s.Id)
                 { Affects = StackEffects.AffectedPlayers(state, s) }).ToList(),
+            Acting = state.Acting is { } acting && state.Cards.ContainsKey(acting.Source)
+                ? new StackItemView(View(acting.Source), acting.Controller, acting.AbilityText, acting.Targets.Select(t => t.Target).ToList()) : null,
             Attacks = state.Combat?.Attacks
                 .Select(a => new AttackView(a.Attacker, a.Defender, a.Blockers.ToList(), a.IsBlocked, a.Planeswalker)).ToList()
                 ?? (IReadOnlyList<AttackView>)Array.Empty<AttackView>(),

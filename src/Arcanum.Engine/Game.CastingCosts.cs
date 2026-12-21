@@ -526,6 +526,7 @@ public sealed partial class Game
         var costs = new List<ExtraCost?> { card.Definition.AdditionalCost, c.Option?.Extra, c.Kicked ? card.Definition.KickerExtra : null, c.FlashExtra && !(c.AdditionalCostPaid && card.Definition.FlashExtraCostExtra is { Teamwork: true }) ? card.Definition.FlashExtraCostExtra : null,
             c.AdditionalCostPaid ? card.Definition.OptionalAdditionalCost : null, c.BuybackPaid ? card.Definition.BuybackExtra : null };
         if (card.Zone == Zone.Graveyard) costs.Add(GraveyardCost(card));
+        foreach (var spliced in c.Spliced) costs.Add(spliced.Definition.SpliceExtraCost); // "Splice onto Arcane—Sacrifice two Mountains"
         // Cast with "… by removing three counters from among creatures you control in addition to paying their other costs" (no other permission).
         if (card.Zone == Zone.Exile && StaticExiledWithPermission(card, card.Owner) is { } holder && ExiledWithPlayRightFor(card, card.Owner) is null
             && !State.PlayableFromExile.Any(p => p.Card == card.Id && p.Version == card.Version && p.Player == card.Owner))
@@ -919,6 +920,11 @@ public sealed partial class Game
         // "Can't cast spells from anywhere other than their hands."
         || card.Zone != Zone.Hand && State.CastOnlyFromHand.Any(r => r.Restricted == caster)
         || card.Zone != Zone.Hand && State.OpponentsOf(caster).Any(o => State.PermanentsControlledBy(o).Any(c => c.HasTextAbilities && c.Definition.OpponentsCastOnlyFromHand))
+        // "Each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells" (spells cast earlier this turn count).
+        || !card.Is(CardType.Artifact) && State.GetPlayer(caster).SpellTypesThisTurn.Any(t => (t & CardType.Artifact) == 0)
+           && State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.OneNonartifactSpellEachTurn)
+        // "Players can't cast spells from graveyards or libraries."
+        || card.Zone is Zone.Graveyard or Zone.Library && State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.PlayersCantCastFromGraveyardsOrLibraries)
         // "Your opponents can't cast spells of the chosen color."
         || State.OpponentsOf(caster).Any(o => State.PermanentsControlledBy(o).Any(c => c.HasTextAbilities && c.Definition.OpponentsCantCastChosenColor
                                                                                        && c.ChosenColor is { } banned && ColorsOf(card).Contains(banned)))

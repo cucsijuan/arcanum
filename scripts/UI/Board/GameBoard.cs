@@ -335,6 +335,10 @@ public partial class GameBoard : Control
                         },
                     },
                 });
+            // ARCANUM_SANDBOX_CARDS=<name>;<name>: those cards of the card data on player one's battlefield too (a card's choices on screen).
+            if (App.Instance.Cards is { } cardData)
+                foreach (var name in OS.GetEnvironment("ARCANUM_SANDBOX_CARDS").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    if (cardData.TryGet(name, out var extra)) game.SetupPermanent(p1, extra);
             game.SetupInHand(p1, Arcanum.Cards.GenericCards.EmberBolt);
             game.SetupInHand(p1, Arcanum.Cards.GenericCards.MightySurge);
             game.SetupInHand(p1, Arcanum.Cards.GenericCards.Rend);
@@ -1452,6 +1456,42 @@ public partial class GameBoard : Control
         p.Answer(action);
     }
 
+    /// <summary>
+    /// What a spell or ability is, in the panel: a dim line with whose it is, its card and when it triggered, then what it does,
+    /// big, with "— Target: …" or "— Affects: …" after it.
+    /// </summary>
+    private void AddStackItemText(GameView view, StackItemView top, bool large)
+    {
+        var name = top.Card.Name ?? "spell";
+        var caster = view.Players[top.Controller.Value].Name;
+        // An ability says what it will do (its effect), not its whole line; a spell shows its rules text.
+        var parts = top.AbilityText is { } abilityText ? Arcanum.Engine.Views.AbilityTextParts.Of(abilityText) : null;
+        bool triggered = parts?.Triggered == true;
+        string about = $"{caster} \u00b7 {name}" + (parts is null ? "" : triggered && parts.Condition is { Length: > 0 } condition
+            ? $" \u00b7 {char.ToLowerInvariant(condition[0])}{condition[1..]}" : " \u00b7 ability");
+        var aboutLabel = BoardStyle.MakeLabel(about, large ? 16 : 13, BoardStyle.TextDim);
+        aboutLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        aboutLabel.CustomMinimumSize = new Vector2(large ? 0 : 360, 0);
+        _actionExtra.AddChild(aboutLabel);
+
+        // What it does, big, then on the same line "— Target: …" (what it targets) or "— Affects: …" (the players it does
+        // something to, when the engine can tell them for sure), small; only the names in color.
+        string Bb(string text) => text.Replace("[", "[lb]");
+        string PlayerName(Arcanum.Engine.Core.PlayerId player) =>
+            $"[color=#{BoardStyle.PlayerColor(player.Value).ToHtml(false)}]{Bb(player == Bottom ? "You" : view.Players[player.Value].Name)}[/color]";
+        var targets = top.Targets.Where(t => !t.IsNone).ToList(); // an "up to" target may have been left unchosen
+        string? tail = targets.Count > 0
+            ? $"Target{(targets.Count > 1 ? "s" : "")}: " + string.Join(", ", targets.Select(t => t.Player is { } pl ? PlayerName(pl)
+                : Bb(t.Card is { } c ? view.FindCard(c)?.Name ?? "?" : view.Stack.FirstOrDefault(x => x.Id == t.StackObject)?.Card.Name ?? "a spell or ability")))
+            : top.Affects is { Count: > 0 } affected ? "Affects: " + string.Join(", ", affected.Select(PlayerName)) : null;
+        string effect = parts?.Effect ?? top.Card.OracleText;
+        // A spell's whole text is longer than an ability's effect: a size smaller.
+        int big = parts is not null ? (large ? 26 : 18) : (large ? 20 : 14), small = large ? 18 : 13;
+        string Said(int bigSize, int smallSize) => $"[font_size={bigSize}]{Bb(effect)}[/font_size]"
+            + (tail is null ? "" : $"[font_size={smallSize}][color=#{BoardStyle.TextDim.ToHtml(false)}] \u2014\u00a0{tail}[/color][/font_size]"); // the dash stays with its words
+        if (effect.Length > 0 || tail is not null) AddPanelRichText(Said, big, small, large);
+    }
+
     private Control? TargetControl(Arcanum.Engine.Abilities.Target target) =>
         target.Card is { } c ? FindCard(c) : target.Player is { } p ? AreaOf(p).LifeBox : null;
 
@@ -1476,6 +1516,14 @@ public partial class GameBoard : Control
         {
             BuildCountAsk(who, ask);
             return;
+        }
+        // A choice asked by a spell or ability (its targets, "you may pay", a card or number to choose): what that spell or ability
+        // is and does, said the same way as when it waits on the stack, above the question.
+        if (decision is not (PriorityDecision or AttackDecision or BlockDecision or MulliganDecision or ManaPaymentDecision or DamageAssignmentDecision)
+            && view.Acting is { } acting)
+        {
+            _actionExtra.Visible = true;
+            AddStackItemText(view, acting, _compact);
         }
         switch (decision)
         {
@@ -1733,33 +1781,7 @@ public partial class GameBoard : Control
                     _actionExtra.Visible = true;
                     // The compact board shows it large (card and whole text).
                     bool large = _compact;
-                    var caster = view.Players[top.Controller.Value].Name;
-                    // An ability says what it will do (its effect), not its whole line; a spell shows its rules text.
-                    var parts = top.AbilityText is { } abilityText ? Arcanum.Engine.Views.AbilityTextParts.Of(abilityText) : null;
-                    bool triggered = parts?.Triggered == true;
-                    string about = $"{caster} \u00b7 {name}" + (parts is null ? "" : triggered && parts.Condition is { Length: > 0 } condition
-                        ? $" \u00b7 {char.ToLowerInvariant(condition[0])}{condition[1..]}" : " \u00b7 ability");
-                    var aboutLabel = BoardStyle.MakeLabel(about, large ? 16 : 13, BoardStyle.TextDim);
-                    aboutLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-                    aboutLabel.CustomMinimumSize = new Vector2(large ? 0 : 360, 0);
-                    _actionExtra.AddChild(aboutLabel);
-
-                    // What it does, big, then on the same line "— Target: …" (what it targets) or "— Affects: …" (the players it does
-                    // something to, when the engine can tell them for sure), small; only the names in color.
-                    string Bb(string text) => text.Replace("[", "[lb]");
-                    string PlayerName(Arcanum.Engine.Core.PlayerId player) =>
-                        $"[color=#{BoardStyle.PlayerColor(player.Value).ToHtml(false)}]{Bb(player == Bottom ? "You" : view.Players[player.Value].Name)}[/color]";
-                    var targets = top.Targets.Where(t => !t.IsNone).ToList(); // an "up to" target may have been left unchosen
-                    string? tail = targets.Count > 0
-                        ? $"Target{(targets.Count > 1 ? "s" : "")}: " + string.Join(", ", targets.Select(t => t.Player is { } pl ? PlayerName(pl)
-                            : Bb(t.Card is { } c ? view.FindCard(c)?.Name ?? "?" : view.Stack.FirstOrDefault(x => x.Id == t.StackObject)?.Card.Name ?? "a spell or ability")))
-                        : top.Affects is { Count: > 0 } affected ? "Affects: " + string.Join(", ", affected.Select(PlayerName)) : null;
-                    string effect = parts?.Effect ?? top.Card.OracleText;
-                    // A spell's whole text is longer than an ability's effect: a size smaller.
-                    int big = parts is not null ? (large ? 26 : 18) : (large ? 20 : 14), small = large ? 18 : 13;
-                    string Said(int bigSize, int smallSize) => $"[font_size={bigSize}]{Bb(effect)}[/font_size]"
-                        + (tail is null ? "" : $"[font_size={smallSize}][color=#{BoardStyle.TextDim.ToHtml(false)}] \u2014\u00a0{tail}[/color][/font_size]"); // the dash stays with its words
-                    if (effect.Length > 0 || tail is not null) AddPanelRichText(Said, big, small, large);
+                    AddStackItemText(view, top, large);
 
                     // Whether the player has anything to answer with (the cards and permanents that can glow): only for someone else's.
                     if (top.Controller != decision.Player)
@@ -1767,7 +1789,7 @@ public partial class GameBoard : Control
                         int answers = p.Legal.Select(a => a switch { CastSpell c => (Arcanum.Engine.Core.CardId?)c.Card, ActivateAbility x => x.Source, _ => null })
                             .OfType<Arcanum.Engine.Core.CardId>().Distinct().Count();
                         _actionExtra.AddChild(answers > 0
-                            ? BoardStyle.MakeLabel($"You can answer with {answers} card{(answers > 1 ? "s" : "")}: they glow.", large ? 16 : 13, BoardStyle.Playable)
+                            ? BoardStyle.MakeLabel($"You can answer with {answers} card{(answers > 1 ? "s" : "")}.", large ? 16 : 13, BoardStyle.Playable)
                             : BoardStyle.MakeLabel("Nothing you have can answer it.", large ? 16 : 13, BoardStyle.TextDim));
                     }
                     if (large)
@@ -3125,6 +3147,9 @@ public partial class GameBoard : Control
                 break;
             case TurnSkipped ts:
                 _announcer.Enqueue(new($"{PlayerName(ts.Player)} skips a turn", null, 2.0));
+                break;
+            case UntapStepSkipped us:
+                _announcer.Enqueue(new($"{PlayerName(us.Player)} skips their untap step", null, 2.0));
                 break;
             case PlayerControlled pc:
                 _announcer.Enqueue(new(pc.Controller == Bottom ? $"You control {PlayerName(pc.Controlled)} this turn: you see what they see and make their decisions"

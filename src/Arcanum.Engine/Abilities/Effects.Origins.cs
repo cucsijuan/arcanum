@@ -109,6 +109,10 @@ public sealed record NameThenExileFromAllZones(Subject Whose, ObjectFilter NameF
     /// <summary>"Up to four cards with that name": the most that may be exiled (all of them when null).</summary>
     public int? MaxCount { get; init; }
 
+    /// <summary>"For all cards with the same name": every namesake in the graveyard is exiled; in the hidden hand and library the
+    /// searcher may still leave some (rule 701.19b).</summary>
+    public bool All { get; init; }
+
     /// <summary>With <see cref="FromTargetGraveyardCard"/>: "exile target card … Search that player's graveyard, hand, and library": the target is exiled first.</summary>
     public bool ExileTargetFirst { get; init; }
 

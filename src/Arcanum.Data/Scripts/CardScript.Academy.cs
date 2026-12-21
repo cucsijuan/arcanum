@@ -94,6 +94,7 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("doubleTriggeredSpellX", out _)) return new DoubleTriggeredSpellX();
         if (e.TryGetProperty("exileTopAsYouChooseCastIfTotalAtMost", out var etac)) return new ExileTopAsYouChooseCastIfTotalAtMost(etac.GetInt32());
         if (e.TryGetProperty("eachExilesUntilNonlandOpponentPicks", out var eeun)) return new EachExilesUntilNonlandOpponentPicks(eeun.GetInt32());
+        if (e.TryGetProperty("permanentPilesSacrifice", out var pps)) return new PermanentPilesSacrifice(ParseSubject(pps));
         if (e.TryGetProperty("graveyardPilesOpponentExiles", out var gpoe)) return new GraveyardPilesOpponentExiles(ParseFilter(gpoe, ControllerFilter.Any));
         if (e.TryGetProperty("exiledPilesOpponentChooses", out var epoc)) return new ExiledPilesOpponentChooses(epoc.GetInt32());
         if (e.TryGetProperty("copyForEachOtherCreatureItCouldTarget", out _))

@@ -102,6 +102,13 @@ public sealed partial class Game
                     && State.GetPlayer(State.ActivePlayer).SkipCombatsTurn == State.TurnNumber) continue;
                 if (step == Step.BeginCombat) { _combatAttackers = _nextCombatAttackers; _nextCombatAttackers = null; }
                 if (step == Step.Draw && _skipDraw) continue;
+                // "Skips their next untap step" (rule 614.10): the step doesn't happen at all.
+                if (step == Step.Untap && State.GetPlayer(State.ActivePlayer).UntapStepsToSkip > 0)
+                {
+                    State.GetPlayer(State.ActivePlayer).UntapStepsToSkip--;
+                    Emit(new UntapStepSkipped(State.ActivePlayer));
+                    continue;
+                }
                 // "Skip your draw step."
                 if (step == Step.Draw && State.PermanentsControlledBy(State.ActivePlayer).Any(c => c.HasTextAbilities && c.Definition.SkipYourDrawStep)) continue;
                 // 508.8: skipped when no creature was declared as an attacker or put onto the battlefield attacking.
@@ -491,6 +498,15 @@ public sealed partial class Game
                         "Choose the nonbasic land to untap", nonbasics[0].Id, nonbasics.Select(c => Views.ViewBuilder.Card(State, c.Id, State.ActivePlayer)).ToList(), 1, 1, CardChoicePurpose.Keep));
                     Require(keep.Count == 1 && nonbasics.Any(c => c.Id == keep[0]), "Choose one of the nonbasic lands.");
                     untapping.RemoveAll(c => nonbasics.Contains(c) && c.Id != keep[0]);
+                }
+                // "Players can't untap more than one creature during their untap steps."
+                if (State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.UntapAtMostOneCreature)
+                    && untapping.Where(c => c.IsCreature).ToList() is { Count: > 1 } oneCreature)
+                {
+                    var keep = await ControllerOf(State.ActivePlayer).ChooseCardsAsync(ViewFor(State.ActivePlayer), new CardChoiceRequest(
+                        "Choose the creature to untap", oneCreature[0].Id, oneCreature.Select(c => Views.ViewBuilder.Card(State, c.Id, State.ActivePlayer)).ToList(), 1, 1, CardChoicePurpose.Keep));
+                    Require(keep.Count == 1 && oneCreature.Any(c => c.Id == keep[0]), "Choose one of the oneCreature.");
+                    untapping.RemoveAll(c => oneCreature.Contains(c) && c.Id != keep[0]);
                 }
                 foreach (var permanent in untapping)
                 {

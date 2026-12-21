@@ -242,6 +242,9 @@ public sealed record GameView
     public required IReadOnlyList<PlayerView> Players { get; init; }
     public required IReadOnlyList<CardView> Battlefield { get; init; }
     public required IReadOnlyList<StackItemView> Stack { get; init; }
+
+    /// <summary>The spell or ability being cast, activated, put on the stack or resolving (what the choice asked now is for), or null.</summary>
+    public StackItemView? Acting { get; init; }
     public required IReadOnlyList<AttackView> Attacks { get; init; }
     public required bool IsGameOver { get; init; }
 
