@@ -72,7 +72,7 @@ public partial class OnlineService
         _eventSetup = new EventSetup(mode, source, bestOf);
         ListAddresses();
         OpenRouterPort();
-        JoinLobby(_loopback!.Connect(), new ClientIdentity(name, _lobby.HostToken, Version, ContentId, OwnPlaymat));
+        JoinLobby(_loopback!.Connect(), Identity(name, _lobby.HostToken));
         PublishHostedLobby();
     }
 
@@ -130,10 +130,12 @@ public partial class OnlineService
     private EventOptions EventOptions() => new()
     {
         // An event runs several games at once: the computer thinks ahead in them only on devices with processors to spare.
-        Games = new HostOptions { ComputerPace = EventPaceAsync, Version = Version, Content = ContentId, DecisionTime = DecisionTime,
+        Games = new HostOptions { Version = Version, Content = ContentId, DecisionTime = DecisionTime },
+        Table = HostTable() with
+        {
+            ComputerPace = EventPaceAsync,
             ComputerSearch = System.Environment.ProcessorCount >= 6 ? GameSession.SearchSettings(() => null) : null,
-            CardNames = App.Instance?.Cards?.Names, NonbasicLandNames = App.Instance?.Cards?.NonbasicLandNames,
-            CreatureCardNames = App.Instance?.Cards?.CreatureCardNames },
+        },
     };
 
     /// <summary>Several games run at once: the computer pauses briefly, without waiting for this screen's animations.</summary>
@@ -189,7 +191,7 @@ public partial class OnlineService
         _resumedEvent = host;
         ListAddresses();
         OpenRouterPort();
-        StartEventSession(new EventClient(_loopback!.Connect(), new ClientIdentity(name, token, Version, ContentId, OwnPlaymat), greet: true));
+        StartEventSession(new EventClient(_loopback!.Connect(), Identity(name, token), greet: true));
         return true;
     }
 
@@ -238,7 +240,7 @@ public partial class OnlineService
 
     private async void OpenEventGame(string token)
     {
-        var identity = new ClientIdentity(_eventIdentity!.Name, token, Version, ContentId, OwnPlaymat);
+        var identity = Identity(_eventIdentity!.Name, token);
         try
         {
             var connection = _loopback is not null && IsHosting
@@ -275,7 +277,7 @@ public partial class OnlineService
             Leave();
             return;
         }
-        if (Session?.Client.View is { IsGameOver: true })
+        if (Session?.View is { IsGameOver: true })
         {
             Session = null;
             _gameClient?.Close();
@@ -320,7 +322,7 @@ public partial class OnlineService
     private async Task RejoinEvent(string name, Action? otherwise = null)
     {
         if (await ReconnectAsync(name) is not { } connection) return;
-        var client = new EventClient(connection, new ClientIdentity(name, Settings.Current.LastSeatToken, Version, ContentId, OwnPlaymat), greet: true);
+        var client = new EventClient(connection, Identity(name, Settings.Current.LastSeatToken), greet: true);
         client.Rejected += _ =>
         {
             if (otherwise is not null) JoinAsNew(otherwise);

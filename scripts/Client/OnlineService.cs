@@ -5,6 +5,8 @@ using Arcanum.Data.Formats;
 using Arcanum.Engine;
 using Arcanum.Engine.Core;
 using Arcanum.Engine.Players;
+using Arcanum.Games.Online;
+using Arcanum.Net.Classic;
 using Arcanum.Net.Client;
 using Arcanum.Net.Host;
 using Arcanum.Net.Lobby;
@@ -123,7 +125,7 @@ public partial class OnlineService : Node
         _save = new HostedSave { Format = format.Id, Mode = format.Mode?.Source, Port = _port };
         ListAddresses();
         OpenRouterPort();
-        JoinLobby(_loopback.Connect(), new ClientIdentity(name, _lobby.HostToken, Version, ContentId, OwnPlaymat));
+        JoinLobby(_loopback.Connect(), Identity(name, _lobby.HostToken));
         if (deck is not null) SubmitDeck(deck);
         PublishHostedLobby();
     }
@@ -175,15 +177,20 @@ public partial class OnlineService : Node
         ulong seed = (ulong)Random.Shared.NextInt64();
         _save!.Seed = seed;
         _save.Seats = _lobby.Setup.ToList();
-        _lobby.Start(seed, HostOptions());
+        _lobby.Start(seed, HostOptions(), HostTable());
         UpdatePublishedLobby(); // started: the listing has no free seats any more
     }
 
     private HostOptions HostOptions() => new()
     {
+        DecisionTime = DecisionTime,
+    };
+
+    /// <summary>How the computer plays in the games this device hosts, and the cards' names.</summary>
+    private ClassicTable HostTable() => new()
+    {
         ComputerPace = ComputerPaceAsync,
         ComputerSearch = GameSession.SearchSettings(() => null), // the computer seats this device hosts think ahead as offline
-        DecisionTime = DecisionTime,
         CardNames = App.Instance?.Cards?.Names,
         NonbasicLandNames = App.Instance?.Cards?.NonbasicLandNames,
         CreatureCardNames = App.Instance?.Cards?.CreatureCardNames,
@@ -257,14 +264,13 @@ public partial class OnlineService : Node
         }
         var options = HostOptions() with { Version = Version, Content = ContentId, Replay = save.Answers };
         // The same config as when the game started (LobbyHost.Start), so the recorded answers replay the same game.
-        var config = new GameConfig
+        var table = HostTable();
+        var config = table.Config(save.Seed) with
         {
-            Seed = save.Seed, StartingLife = save.StartingLife ?? format.StartingLife, Commander = save.Commander ?? format.Commander ? new CommanderRules() : null,
-            CardNames = options.CardNames, NonbasicLandNames = options.NonbasicLandNames,
-            CreatureCardNames = options.CreatureCardNames,
+            StartingLife = save.StartingLife ?? format.StartingLife, Commander = save.Commander ?? format.Commander ? new CommanderRules() : null,
         };
         if (mode is not null) config = mode.ApplyTo(config);
-        var game = new GameHost(config, seats, options);
+        var game = table.Host(config, seats, options);
         try
         {
             _tcp = new TcpConnectionListener(save.Port);
@@ -284,7 +290,7 @@ public partial class OnlineService : Node
         ListAddresses();
         if (!replay) OpenRouterPort();
         game.Start();
-        StartGameClient(_loopback.Connect(), new ClientIdentity(save.Seats[0].Name, save.Seats[0].Token, Version, ContentId, OwnPlaymat));
+        StartGameClient(_loopback.Connect(), Identity(save.Seats[0].Name, save.Seats[0].Token));
         return true;
     }
 
@@ -296,7 +302,7 @@ public partial class OnlineService : Node
     private GameHost? HostedGame => _lobby?.Game ?? _resumed;
 
     /// <summary>Gives a disconnected player's seat to the computer now.</summary>
-    public void ReplaceWithComputer(PlayerId seat) => HostedGame?.ReplaceWithComputer(seat);
+    public void ReplaceWithComputer(PlayerId seat) => HostedGame?.ReplaceWithComputer(seat.Value);
 
     private DeckCheck CheckDeck(string list, FormatRules format)
     {
@@ -389,7 +395,7 @@ public partial class OnlineService : Node
         try
         {
             var connection = await TcpConnection.ConnectAsync(host, port, TimeSpan.FromSeconds(8));
-            JoinLobby(connection, new ClientIdentity(name, "", Version, ContentId, OwnPlaymat));
+            JoinLobby(connection, Identity(name, ""));
             if (deck is not null) SubmitDeck(deck);
         }
         catch (Exception e)
@@ -461,7 +467,7 @@ public partial class OnlineService : Node
             if (Settings.Current.LastSeatIsEvent) { await RejoinEvent(name, otherwise); return; }
             var connection = await ReconnectAsync(name);
             if (connection is null) return;
-            StartGameClient(connection, new ClientIdentity(name, Settings.Current.LastSeatToken, Version, ContentId, OwnPlaymat));
+            StartGameClient(connection, Identity(name, Settings.Current.LastSeatToken));
             if (otherwise is not null) _gameClient!.Rejected += _ => JoinAsNew(otherwise);
         }
         catch (Exception e)
@@ -533,6 +539,12 @@ public partial class OnlineService : Node
 
     private ClientIdentity? _identity;
 
+    /// <summary>The game's side of a new connection to a host.</summary>
+    private static IRemoteMatch JoinMatch() => App.Game.Online!.Join();
+
+    /// <summary>Who this player says they are to a host, with the token of their seat (none: a free one).</summary>
+    private static ClientIdentity Identity(string name, string token) => new(App.Game.Id, name, token, Version, ContentId, OwnPlaymat);
+
     /// <param name="eventGame">A game of an event: the event, not this game, is what a rejoin goes back to.</param>
     private void StartGameClient(IConnection? connection, ClientIdentity identity, bool eventGame = false)
     {
@@ -545,24 +557,25 @@ public partial class OnlineService : Node
             RememberRoute();
             Settings.Save();
         }
-        var client = connection is null ? _lobbyClient!.JoinGame() : new GameClient(connection, identity);
+        var client = connection is null ? _lobbyClient!.JoinGame(JoinMatch()) : new GameClient(connection, identity, JoinMatch());
         _gameClient = client;
         client.Rejected += reason =>
         {
             if (!eventGame) ForgetSeat(); // the seat is gone (game over or another game)
             Status?.Invoke(Loc.Said(reason));
         };
-        if (!eventGame) client.ViewChanged += view => { if (view.IsGameOver) ForgetSeat(); };
+        var match = NetSession.MatchOf(client);
+        if (!eventGame) match.ViewChanged += view => { if (view.IsGameOver) ForgetSeat(); };
         void Ready(Arcanum.Engine.Views.GameView _)
         {
-            client.ViewChanged -= Ready;
+            match.ViewChanged -= Ready;
             if (Session is not null) return;
             Session = new NetSession(client, PolicyFromSettings(), Settings.Current.ConfirmManaPayment);
             Session.ConnectionChanged += connected => { if (!connected) _nextRetry = DateTime.UtcNow + RetryEvery; };
             Changed?.Invoke();
             App.Instance.GoTo(App.GameBoardScene);
         }
-        client.ViewChanged += Ready;
+        match.ViewChanged += Ready;
     }
 
     private static AutoPassPolicy PolicyFromSettings()
@@ -578,13 +591,13 @@ public partial class OnlineService : Node
     /// <summary>A joined player lost the host: try the same address again with the seat's token.</summary>
     private async void Reconnect()
     {
-        if (_connecting || _identity is null || IsHosting || Session?.Client.View is { IsGameOver: true }) return;
+        if (_connecting || _identity is null || IsHosting || Session?.View is { IsGameOver: true }) return;
         _connecting = true;
         try
         {
             var connection = await ConnectToHostAsync(TimeSpan.FromSeconds(5));
             if (Session is null) { connection.Close(); return; }
-            var client = new GameClient(connection, _identity);
+            var client = new GameClient(connection, _identity, JoinMatch());
             _gameClient = client;
             Session.Attach(client);
         }
@@ -625,7 +638,7 @@ public partial class OnlineService : Node
         _savedAnswers = game.Answers.Count;
         _save.Answers = game.Answers.ToList();
         if (Settings.Current.RecordGames) WriteRecording(_recordingName ??= $"online-{DateTime.Now:yyyy-MM-dd-HHmmss}", _save);
-        if (game.Game.State.IsGameOver)
+        if (game.Match.Result is not null)
         {
             DeleteSave();
             return;

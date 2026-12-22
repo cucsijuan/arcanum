@@ -2,6 +2,7 @@
 using Arcanum.Data.GameModes;
 using Arcanum.Engine;
 using Arcanum.Engine.Cards;
+using Arcanum.Net.Classic;
 using Arcanum.Net.Host;
 using Arcanum.Net.Protocol;
 using Arcanum.Net.Transport;
@@ -18,7 +19,11 @@ public sealed record SeatSetup(string Name, string? DeckName, string DeckList, b
 /// <param name="Format">Name of the format, shown to the players.</param>
 /// <param name="Seats">Number of players, the host included.</param>
 /// <param name="Event">A limited event (draft, sealed) described for the players; they bring no deck.</param>
-public sealed record LobbySettings(string Format, bool Commander, int StartingLife, int Seats, string Version, string Content, string? Event = null);
+public sealed record LobbySettings(string Format, bool Commander, int StartingLife, int Seats, string Version, string Content, string? Event = null)
+{
+    /// <summary>The game being played (<see cref="Games.IGameDefinition.Id"/>).</summary>
+    public string Game { get; init; } = Games.Classic.ClassicGame.GameId;
+}
 
 /// <summary>
 /// Gathers the players of a hosted game: people take free seats (the host's own player takes seat 0 with
@@ -137,22 +142,20 @@ public sealed class LobbyHost
     }
 
     /// <summary>Starts the game with every seat as it is now (check <see cref="StartProblem"/> first).</summary>
-    public GameHost Start(ulong seed, HostOptions options)
+    /// <param name="table">What the games of this host share: how the computer plays, the content's card names.</param>
+    public GameHost Start(ulong seed, HostOptions options, ClassicTable? table = null)
     {
         if (StartProblem is { } problem) throw new InvalidOperationException(problem);
-        var config = new GameConfig
+        table ??= new ClassicTable();
+        var config = table.Config(seed) with
         {
-            Seed = seed,
             StartingLife = _settings.StartingLife,
             Commander = _settings.Commander ? new CommanderRules() : null,
-            CardNames = options.CardNames,
-            NonbasicLandNames = options.NonbasicLandNames,
-            CreatureCardNames = options.CreatureCardNames,
         };
         if (_mode is not null) config = _mode.ApplyTo(config);
         var seats = _slots.Select(s => new HostSeat(s.Name, s.Deck!.Deck, s.Deck.Commanders, s.Kind == LobbySeatKind.Computer, Sideboard: s.Deck.Sideboard, Token:
             s.Kind == LobbySeatKind.Person ? s.Token : null)).ToList();
-        Game = new GameHost(config, seats, options with { Version = _settings.Version, Content = _settings.Content });
+        Game = table.Host(config, seats, options with { Version = _settings.Version, Content = _settings.Content });
         foreach (var listener in _listeners) Game.AddListener(listener);
         foreach (var slot in _slots.Where(s => s.Peer is not null))
         {
@@ -213,7 +216,7 @@ public sealed class LobbyHost
             return;
         }
         foreach (var listener in _listeners)
-            while (listener.TryAccept(out var connection)) _greeting.Add(new Peer(connection, new WireFormat(), _clock));
+            while (listener.TryAccept(out var connection)) _greeting.Add(new Peer(connection, _clock));
 
         foreach (var peer in _greeting.ToList())
         {
@@ -252,11 +255,7 @@ public sealed class LobbyHost
 
     private void Join(Peer peer, Hello hello)
     {
-        string? refusal =
-            hello.Protocol != WireFormat.ProtocolVersion ? "This game uses a different version of the network protocol." :
-            hello.Version != _settings.Version ? $"Different game version (host: {_settings.Version}, yours: {hello.Version})." :
-            hello.Content != _settings.Content ? "Different card content than the host: update your cards." :
-            null;
+        string? refusal = Greeting.Refusal(hello, _settings.Game, _settings.Version, _settings.Content);
         // A token takes back a seat (rejoining, or the host's own player); without one, the first free seat.
         var slot = hello.Token.Length > 0
             ? _slots.FirstOrDefault(s => s.Kind == LobbySeatKind.Person && Tokens.Same(s.Token, hello.Token))

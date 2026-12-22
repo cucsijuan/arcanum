@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System.Security.Cryptography;
 
-namespace Arcanum.Net.Protocol;
+namespace Arcanum.Games.Online;
 
 /// <summary>
 /// The card ids one player sees. Real ids follow the order of each deck list, so sending them would tell an opponent

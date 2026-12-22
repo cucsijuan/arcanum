@@ -2,6 +2,7 @@
 using Arcanum.Engine.Core;
 using Arcanum.Engine.Players;
 using Arcanum.Engine.Views;
+using Arcanum.Games.Classic.Online;
 using Arcanum.Net.Client;
 using Arcanum.Net.Protocol;
 
@@ -15,8 +16,12 @@ namespace Arcanum.Client;
 public sealed class NetSession : IBoardSession
 {
     private GameClient _client;
+    private ClassicRemote _match;
     private readonly UiPlayerController _controller;
     private readonly Dictionary<PlayerId, SeatStatus> _seats = new();
+
+    /// <summary>The classic game's side of a connection.</summary>
+    public static ClassicRemote MatchOf(GameClient client) => (ClassicRemote)client.Match;
 
     public DecisionHub Hub { get; } = new();
     public AutoPassPolicy Policy { get; }
@@ -24,51 +29,56 @@ public sealed class NetSession : IBoardSession
     public NetSession(GameClient client, AutoPassPolicy policy, bool confirmManaPayment)
     {
         Policy = policy;
-        _controller = new UiPlayerController(client.Seat, Hub, new DecisionLog(), policy, () => Presentation?.Invoke() ?? Task.CompletedTask)
+        _controller = new UiPlayerController(new PlayerId(client.Seat), Hub, new DecisionLog(), policy, () => Presentation?.Invoke() ?? Task.CompletedTask)
         {
             ConfirmManaPayment = confirmManaPayment,
         };
         Hub.DecisionRequested += _ => Changed?.Invoke();
         _client = client;
+        _match = MatchOf(client);
         Wire(client);
     }
 
     public GameClient Client => _client;
+
+    /// <summary>What this seat sees now (null: nothing arrived yet on this connection).</summary>
+    public GameView? View => _match.View;
 
     /// <summary>Continues on a new connection to the same seat (the host sends the current view and question again).</summary>
     public void Attach(GameClient client)
     {
         Unwire(_client);
         _client = client;
+        _match = MatchOf(client);
         Wire(client);
         ConnectionChanged?.Invoke(true);
     }
 
     private void Wire(GameClient client)
     {
-        foreach (var status in client.Seats.Values) _seats[status.Seat] = status;
-        client.ViewChanged += OnView;
-        client.EventReceived += OnEvent;
+        foreach (var status in client.Seats.Values) _seats[new PlayerId(status.Seat)] = status;
+        MatchOf(client).ViewChanged += OnView;
+        MatchOf(client).EventReceived += OnEvent;
         client.SeatChanged += OnSeat;
         client.AnswerRefused += OnRefused;
         client.Disconnected += OnDisconnected;
         client.Failed += OnFailed;
         client.QuestionExpired += OnExpired;
-        client.Policy = Policy;
-        client.Controller = _controller;
+        MatchOf(client).Policy = Policy;
+        MatchOf(client).Controller = _controller;
     }
 
     private void Unwire(GameClient client)
     {
-        client.ViewChanged -= OnView;
-        client.EventReceived -= OnEvent;
+        MatchOf(client).ViewChanged -= OnView;
+        MatchOf(client).EventReceived -= OnEvent;
         client.SeatChanged -= OnSeat;
         client.AnswerRefused -= OnRefused;
         client.Disconnected -= OnDisconnected;
         client.Failed -= OnFailed;
         client.QuestionExpired -= OnExpired;
-        client.Policy = null;
-        client.Controller = null;
+        MatchOf(client).Policy = null;
+        MatchOf(client).Controller = null;
     }
 
     private void OnView(GameView _) => Changed?.Invoke();
@@ -90,7 +100,7 @@ public sealed class NetSession : IBoardSession
 
     private void OnSeat(SeatStatus status)
     {
-        _seats[status.Seat] = status;
+        _seats[new PlayerId(status.Seat)] = status;
         SeatChanged?.Invoke(status);
     }
 
@@ -108,9 +118,9 @@ public sealed class NetSession : IBoardSession
     public event Action<bool>? ConnectionChanged;
 
     public int PlayerCount => _client.Players.Count;
-    public PlayerId LocalSeat => _client.Seat;
+    public PlayerId LocalSeat => _match.Seat;
     /// <summary>This seat's view, or the view of the player it controls this turn (rule 722) for that player's decisions.</summary>
-    public GameView ViewFor(PlayerId viewer) => _client.View is { ControlledView: { } controlled } && controlled.Viewer == viewer ? controlled : _client.View!;
+    public GameView ViewFor(PlayerId viewer) => _match.View is { ControlledView: { } controlled } && controlled.Viewer == viewer ? controlled : _match.View!;
     public bool RevealAll => false;
     public string? PlaymatOf(PlayerId player) => _client.Playmats.ElementAtOrDefault(player.Value);
     public Decision? CurrentDecision => Hub.Current is { IsAnswered: false } d ? d : null;

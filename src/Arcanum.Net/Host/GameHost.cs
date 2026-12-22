@@ -1,27 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-using System.Text.Json;
-using Arcanum.Engine;
-using Arcanum.Engine.Cards;
-using Arcanum.Engine.Core;
-using Arcanum.Engine.Events;
-using Arcanum.Engine.State;
-using Arcanum.Engine.Views;
+using Arcanum.Games;
+using Arcanum.Games.Online;
 using Arcanum.Net.Protocol;
 using Arcanum.Net.Transport;
 
-using Arcanum.Bots.Simulation;
 namespace Arcanum.Net.Host;
-
-/// <param name="IsComputer">Played by the computer from the start (no person will connect to it).</param>
-/// <param name="Token">The secret the player uses to take the seat; null makes a new one.</param>
-public sealed record HostSeat(string Name, IReadOnlyList<CardDefinition> Deck, IReadOnlyList<CardDefinition>? Commanders = null, bool IsComputer = false,
-    string? Token = null, IReadOnlyList<CardDefinition>? Sideboard = null);
-
-/// <summary>One answer given during a game (real card ids), in order: replaying them rebuilds the game exactly.</summary>
-public sealed record RecordedAnswer(int Seat, JsonElement Value);
-
-/// <summary>How the computer thinks ahead in a hosted game: the most time per decision, games per option and turns played on, and the cards it may imagine in an opponent's hidden cards.</summary>
-public sealed record ComputerSearch(TimeSpan? Budget, int Rollouts, int Horizon, CardCandidates? Candidates);
 
 public sealed record HostOptions
 {
@@ -30,34 +13,13 @@ public sealed record HostOptions
 
     public Func<DateTime> Clock { get; init; } = () => DateTime.UtcNow;
 
-    /// <summary>Optional pause before each visible computer action, so players can follow it.</summary>
-    public Func<Task>? ComputerPace { get; init; }
-
-    /// <summary>
-    /// The computer thinks ahead on the seats it plays (<see cref="Bots.BotController.Search"/>) with these settings; null:
-    /// it plays by its rules of thumb alone. The game is then recorded from the start, every seat's answers.
-    /// </summary>
-    public ComputerSearch? ComputerSearch { get; init; }
-
     /// <summary>Must match the players' <see cref="Hello.Version"/> and <see cref="Hello.Content"/>.</summary>
     public string Version { get; init; } = "";
     public string Content { get; init; } = "";
 
     /// <summary>
-    /// Every card name of that content, for choices of "a card name" (rule 201.3, <see cref="GameConfig.CardNames"/>); the games a
-    /// lobby or an event starts use it. Null: only names the chooser knows of are offered.
-    /// </summary>
-    public IReadOnlyList<string>? CardNames { get; init; }
-
-    /// <summary>The nonbasic land card names among them (<see cref="GameConfig.NonbasicLandNames"/>).</summary>
-    public IReadOnlyList<string>? NonbasicLandNames { get; init; }
-
-    /// <summary>The creature card names among them (<see cref="GameConfig.CreatureCardNames"/>).</summary>
-    public IReadOnlyList<string>? CreatureCardNames { get; init; }
-
-    /// <summary>
     /// How long a connected player may take over one decision before the computer makes it for them (they keep their
-    /// seat); null for no limit. Priority passed by the player's own stops never waits.
+    /// seat); null for no limit.
     /// </summary>
     public TimeSpan? DecisionTime { get; init; }
 
@@ -70,29 +32,26 @@ public sealed record HostOptions
 
 /// <summary>
 /// Runs a game for players connected over the network (the host's own player too, through an in-memory connection).
-/// The host is the only one with the full game state: each player receives their own view and the events filtered for
-/// them, with card ids of their own (see <see cref="CardAliases"/>), and every answer is checked before the game uses it.
+/// The host is the only one with the full game state: each player receives what the game writes for their seat
+/// (<see cref="IHostedMatch"/>), and every answer is checked before the match uses it.
 /// A player who drops keeps their seat for <see cref="HostOptions.Grace"/>, then the computer plays it until they
 /// reconnect. Everything happens on the thread that calls <see cref="Poll"/>.
 /// </summary>
-public sealed class GameHost
+public sealed class GameHost : IMatchTable
 {
     private readonly List<Seat> _seats;
     private readonly List<IConnectionListener> _listeners = new();
     private readonly List<Peer> _greeting = new();
     private readonly Queue<RecordedAnswer> _replay;
     private readonly List<RecordedAnswer> _answers = new();
-    private readonly WireFormat _store = new(); // real ids, for the record of answers
+    private readonly IGameCodec _store; // real ids, for the record of answers
     private readonly IReadOnlyList<string> _names;
-    private readonly bool _commander;
+    private readonly string _game;
 
     internal HostOptions Options { get; }
-    internal WireFormat Store => _store;
 
-    public Game Game { get; }
-
-    /// <summary>The record of the game the computer's search plays on from (with <see cref="HostOptions.ComputerSearch"/>).</summary>
-    internal GameRecording? Recording { get; }
+    /// <summary>The match being played: all of it, only for the host.</summary>
+    public IHostedMatch Match { get; }
 
     /// <summary>Every answer so far: save them with the game's setup to resume it later.</summary>
     public IReadOnlyList<RecordedAnswer> Answers => _answers;
@@ -102,33 +61,27 @@ public sealed class GameHost
     public event Action<Exception>? Failed;
 
     /// <summary>A seat changed hands (connected, dropped, computer took over); for the host's screen.</summary>
-    public event Action<PlayerId, SeatState>? SeatChanged;
+    public event Action<int, SeatState>? SeatChanged;
 
-    public GameHost(GameConfig config, IReadOnlyList<HostSeat> seats, HostOptions? options = null)
+    /// <param name="setup">What the match starts from, of the game's own kind; its people have no input (they connect).</param>
+    /// <param name="tokens">Each seat's secret, in seat order, for a match being resumed; without one, a seat gets a new one.</param>
+    /// <exception cref="ArgumentException">The game isn't played online, or the setup isn't its kind.</exception>
+    public GameHost(IGameDefinition game, MatchSetup setup, HostOptions? options = null, IReadOnlyList<string?>? tokens = null)
     {
+        var online = game.Online ?? throw new ArgumentException($"The {game.Id} game isn't played online.", nameof(game));
         Options = options ?? new HostOptions();
+        _game = game.Id;
+        _store = online.Codec;
         _replay = new Queue<RecordedAnswer>(Options.Replay ?? Array.Empty<RecordedAnswer>());
-        _names = seats.Select(s => s.Name).ToList();
-        _commander = config.Commander is not null;
-        _seats = seats.Select((s, i) => new Seat(this, new PlayerId(i), s.IsComputer, s.Token)).ToList();
-        IReadOnlyList<PlayerSetup> setups = seats.Select((s, i) => new PlayerSetup(s.Name, _seats[i], s.Deck, s.Commanders, s.Sideboard)).ToList();
-        if (Options.ComputerSearch is { } search)
-        {
-            // The computer's search rebuilds or copies this game: every seat's answers are recorded from the start.
-            (Recording, var recorded) = GameRecording.Record(config, setups, null, search.Candidates);
-            setups = recorded;
-        }
-        Game = new Game(config, setups);
-        if (Recording is not null) Recording.Live = () => Game;
-        foreach (var seat in _seats) seat.UseCardRules(Game);
-        Game.EventRaised += OnEvent;
-        Game.KnowledgeLost += ForgetHiddenLibraryCards;
+        _names = setup.Seats.Select(s => s.Name).ToList();
+        _seats = setup.Seats.Select((s, i) => new Seat(this, i, s.Kind == SeatKind.Computer, tokens?.ElementAtOrDefault(i))).ToList();
+        Match = online.Host(setup, this);
     }
 
     /// <summary>The secret a player presents to take (or retake) this seat.</summary>
-    public string TokenOf(PlayerId seat) => _seats[seat.Value].Token;
+    public string TokenOf(int seat) => _seats[seat].Token;
 
-    public SeatState StateOf(PlayerId seat) => _seats[seat.Value].State;
+    public SeatState StateOf(int seat) => _seats[seat].State;
 
     public void AddListener(IConnectionListener listener) => _listeners.Add(listener);
 
@@ -136,7 +89,7 @@ public sealed class GameHost
     /// <param name="received">Messages already read from it (its greeting, when another host routed it here).</param>
     public void Accept(IConnection connection, IEnumerable<NetMessage>? received = null)
     {
-        var peer = new Peer(connection, new WireFormat(), Options.Clock);
+        var peer = new Peer(connection, Options.Clock);
         if (received is not null) peer.Hold(received);
         _greeting.Add(peer);
     }
@@ -164,7 +117,7 @@ public sealed class GameHost
     {
         try
         {
-            await Game.RunAsync();
+            await Match.RunAsync();
         }
         catch (Exception e)
         {
@@ -178,7 +131,7 @@ public sealed class GameHost
     }
 
     /// <summary>The computer plays a disconnected player's seat now instead of waiting for the grace period to end.</summary>
-    public bool ReplaceWithComputer(PlayerId seat) => _seats[seat.Value].TakeOver(onlyIfDisconnected: true);
+    public bool ReplaceWithComputer(int seat) => _seats[seat].TakeOver(onlyIfDisconnected: true);
 
     /// <summary>Handles connections and messages, timeouts, and sends players what changed. Call regularly (every frame).</summary>
     public void Poll()
@@ -207,11 +160,7 @@ public sealed class GameHost
     private void Greet(Peer peer, Hello hello)
     {
         _greeting.Remove(peer);
-        string? refusal =
-            hello.Protocol != WireFormat.ProtocolVersion ? "This game uses a different version of the network protocol." :
-            hello.Version != Options.Version ? $"Different game version (host: {Options.Version}, yours: {hello.Version})." :
-            hello.Content != Options.Content ? "Different card content than the host: update your cards." :
-            null;
+        string? refusal = Greeting.Refusal(hello, _game, Options.Version, Options.Content);
         var seat = _seats.FirstOrDefault(s => !s.IsComputerSeat && Tokens.Same(s.Token, hello.Token));
         refusal ??= seat is null ? "No seat in this game for you." : null;
         if (refusal is not null)
@@ -229,7 +178,7 @@ public sealed class GameHost
 
     internal void SendWelcome(Seat seat)
     {
-        seat.Peer!.Send(new Welcome(seat.Id, _names, _commander));
+        seat.Peer!.Send(new Welcome(seat.Id, _names));
         seat.Peer.Send(Looks());
         foreach (var other in _seats) seat.Peer.Send(other.Status());
     }
@@ -257,45 +206,26 @@ public sealed class GameHost
 
     // ------------------------------------------------------------------ answers record
 
-    internal bool TryReplay<T>(PlayerId seat, out T value)
+    internal bool TryReplay<T>(int seat, out T value)
     {
         value = default!;
         if (!_replay.TryPeek(out var next)) return false;
-        if (next.Seat != seat.Value) throw new InvalidOperationException($"Saved game is out of order: expected an answer from seat {next.Seat}, asked seat {seat.Value}.");
+        if (next.Seat != seat) throw new InvalidOperationException($"Saved game is out of order: expected an answer from seat {next.Seat}, asked seat {seat}.");
         _replay.Dequeue();
-        value = _store.FromElement<T>(next.Value)!;
+        value = _store.Read<T>(next.Value)!;
         return true;
     }
 
-    internal void Record<T>(PlayerId seat, T value) => _answers.Add(new RecordedAnswer(seat.Value, _store.ToElement(value)));
+    internal void Record<T>(int seat, T value) => _answers.Add(new RecordedAnswer(seat, _store.Write(value)));
 
-    // ------------------------------------------------------------------ events
+    // ------------------------------------------------------------------ what the match asks of its table
 
-    private void OnEvent(GameEvent e)
+    Task<T> IMatchTable.AskAsync<T>(int seat, SeatQuestion<T> question) => _seats[seat].Ask(question);
+
+    void IMatchTable.Happened(Func<int, IGameCodec, GameData> forSeat)
     {
         MarkViewsDirty();
-        if (!IsReplaying)
-        {
-            int tax = Game.Config.Commander?.TaxPerCast ?? 0;
-            foreach (var seat in _seats)
-                seat.Peer?.Send(new Happened(EventViews.Build(Game.State, e, seat.Id, revealAll: false, tax)));
-        }
-        ForgetHiddenLibraryCards();
-    }
-
-    /// <summary>
-    /// A card in a library keeps its id only for the players who know it there (see <see cref="Engine.State.Card.KnownTo"/>):
-    /// for everyone else it becomes a new, unknown object, so no one can follow a card into a library, through a shuffle,
-    /// or through an order they didn't see.
-    /// </summary>
-    private void ForgetHiddenLibraryCards()
-    {
-        foreach (var player in Game.State.Players)
-            foreach (var id in player.Library)
-            {
-                var card = Game.State.GetCard(id);
-                foreach (var seat in _seats)
-                    if (!card.IsVisibleTo(seat.Id)) seat.Aliases.Forget(id.Value);
-            }
+        if (IsReplaying) return;
+        foreach (var seat in _seats) seat.Tell(forSeat);
     }
 }

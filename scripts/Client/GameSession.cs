@@ -61,7 +61,7 @@ public sealed class GameSession : IBoardSession
     public void Poll() => SaveRecording();
 
     /// <summary>The answers of every seat, in the order the game asked (with the "Record games" setting).</summary>
-    private readonly List<Arcanum.Net.Host.RecordedAnswer> _recorded = new();
+    private readonly List<Arcanum.Games.Online.RecordedAnswer> _recorded = new();
     private int _savedRecording;
     private ulong _lastRecordingSave;
 
@@ -115,16 +115,15 @@ public sealed class GameSession : IBoardSession
             _controllers.Add(controller);
             return new MatchSeat(s.Name, SeatKind.Person, controller);
         }).ToList();
-        var search = SearchSettings(() => LimitedSet);
         var match = (ClassicMatch)App.Game.CreateMatch(
             new ClassicSetup(config, matchSeats, seats.Select(s => new ClassicDeck(s.Deck, s.Commanders, s.Sideboard)).ToList())
             {
                 ComputerPace = BotPaceAsync,
                 ComputerAlwaysKeeps = setup is not null,
-                Search = search is null ? null : new ClassicSearch(search.Budget, search.Rollouts, search.Horizon, search.Candidates),
+                Search = SearchSettings(() => LimitedSet),
                 // The "Record games" debug setting: every seat's answers.
                 WrapController = Settings.Current.RecordGames && setup is null
-                    ? (seat, controller) => new Arcanum.Net.Host.AnswerRecorder(controller, seat, _recorded)
+                    ? (seat, controller) => new Arcanum.Games.Classic.Online.AnswerRecorder(controller, seat, _recorded)
                     : null,
                 // Tokens made without a picture of their own (by a replacement) take the card data's first picture of their kind.
                 TokenPicture = App.Instance?.Cards is { } cardData ? token => cardData.TokenArts(token).FirstOrDefault()?.Id : null,
@@ -208,7 +207,7 @@ public sealed class GameSession : IBoardSession
     /// one decision may take; ARCANUM_BOT_SEARCH_SHAPE=&lt;rollouts&gt;x&lt;turns&gt;: how many games each option is played on, and for
     /// how many turns (for testing on a device).
     /// </summary>
-    public static Arcanum.Net.Host.ComputerSearch? SearchSettings(Func<string?> limitedSet)
+    public static ClassicSearch? SearchSettings(Func<string?> limitedSet)
     {
         var forced = OS.GetEnvironment("ARCANUM_BOT_SEARCH");
         bool thinks = forced switch { "off" => false, "" => Settings.Current.BotThinksAhead, _ => true };
@@ -218,7 +217,7 @@ public sealed class GameSession : IBoardSession
         // Devices with few processors (a handheld console) play 2 games for 2 turns: most of the strength (measured), in time.
         int fallback = System.Environment.ProcessorCount >= 6 ? 4 : 2;
         int rollouts = int.TryParse(shape[0], out var r) ? r : fallback, horizon = shape.Length > 1 && int.TryParse(shape[1], out var h) ? h : fallback;
-        return new Arcanum.Net.Host.ComputerSearch(budget, rollouts, horizon, Candidates(limitedSet));
+        return new ClassicSearch(budget, rollouts, horizon, Candidates(limitedSet));
     }
 
     private static GameConfig WithMode(Arcanum.Data.GameModes.GameModeScript? mode, GameConfig config) => mode?.ApplyTo(config) ?? config;

@@ -7,6 +7,8 @@ using Arcanum.Data.Formats;
 using Arcanum.Data.Limited;
 using Arcanum.Engine;
 using Arcanum.Engine.Cards;
+using Arcanum.Games.Online;
+using Arcanum.Net.Classic;
 using Arcanum.Net.Host;
 using Arcanum.Net.Protocol;
 using Arcanum.Net.Transport;
@@ -59,8 +61,11 @@ public sealed record EventOptions
     /// <summary>Time between the games of a match (sideboarding).</summary>
     public TimeSpan SideboardTime { get; init; } = TimeSpan.FromMinutes(3);
 
-    /// <summary>Options of each game (grace period, computer pace, versions).</summary>
+    /// <summary>Options of each game (grace period, time to decide, versions).</summary>
     public HostOptions Games { get; init; } = new();
+
+    /// <summary>What the games share: how the computer plays, the content's card names.</summary>
+    public ClassicTable Table { get; init; } = new();
 
     /// <summary>
     /// An event of two days: after this many rounds the day is over (the cut by record applied) and no round is paired
@@ -170,13 +175,13 @@ public sealed class EventHost
     public void Attach(int seat, IConnection connection, IEnumerable<NetMessage>? received = null)
     {
         _peers[seat]?.Close();
-        var peer = new Peer(connection, new WireFormat(), _options.Clock);
+        var peer = new Peer(connection, _options.Clock);
         if (received is not null) peer.Hold(received);
         _peers[seat] = peer;
         MarkChanged();
     }
 
-    public void Accept(IConnection connection) => _greeting.Add(new Peer(connection, new WireFormat(), _options.Clock));
+    public void Accept(IConnection connection) => _greeting.Add(new Peer(connection, _options.Clock));
 
     private void MarkChanged()
     {
@@ -405,14 +410,14 @@ public sealed class EventHost
         var seats = order.Select((s, i) => new HostSeat(_ev.Seats[s].Name, _rules.Cards(_ev.Seats[s].Deck!), null, !IsPerson(s), tokens[i],
             _rules.Cards(_ev.Seats[s].SideboardFromPool()))).ToList();
         seed ??= (ulong)_random.NextInt64();
-        var host = new GameHost(new GameConfig { Seed = seed.Value, CardNames = _options.Games.CardNames, NonbasicLandNames = _options.Games.NonbasicLandNames, CreatureCardNames = _options.Games.CreatureCardNames }, seats, _options.Games with { Clock = _options.Clock, Replay = replay });
+        var host = _options.Table.Host(_options.Table.Config(seed.Value), seats, _options.Games with { Clock = _options.Clock, Replay = replay });
         _games.Add(new ActiveGame { Match = match, Host = host, Seed = seed.Value, Tokens = tokens });
         _between.Remove(match);
         foreach (var s in order) _ready[s] = false;
         // The round's clock runs from the match's first game.
         match.Started ??= Now;
         // Before the game runs, so a resumed game ends where it would have.
-        if (timeCalled is { } turn) host.Game.CallTime(turn);
+        if (timeCalled is { } turn) host.ClassicGame().CallTime(turn);
         host.Start();
         MarkChanged();
     }
@@ -422,11 +427,11 @@ public sealed class EventHost
         foreach (var game in _games.ToList())
         {
             // The round's time is up: the end-of-match procedure begins (the turn in progress, then the additional turns).
-            if (game.Host.Game.TimeCalledAt is null && _ev.TimeUp(game.Match, Now)) game.Host.Game.CallTime();
+            if (game.Host.ClassicGame().TimeCalledAt is null && _ev.TimeUp(game.Match, Now)) game.Host.ClassicGame().CallTime();
             game.Host.Poll();
             if (game.Host.Running is not { IsCompleted: true } run) continue;
             var match = game.Match;
-            int? winner = run.IsCompletedSuccessfully && game.Host.Game.State.Winner is { } w ? (w.Value == 0 ? match.SeatA : match.SeatB) : null;
+            int? winner = run.IsCompletedSuccessfully && game.Host.Match.Result is { Winners: [var w, ..] } ? (w == 0 ? match.SeatA : match.SeatB) : null;
             game.Host.Poll(); // last views out
             game.Host.Close();
             _games.Remove(game);
@@ -552,7 +557,7 @@ public sealed class EventHost
                 ["seed"] = g.Seed,
                 ["tokens"] = new JsonArray(g.Tokens.Select(t => (JsonNode?)JsonValue.Create(t)).ToArray()),
                 ["answers"] = JsonSerializer.SerializeToNode(g.Host.Answers),
-                ["timeCalled"] = g.Host.Game.TimeCalledAt,
+                ["timeCalled"] = g.Host.ClassicGame().TimeCalledAt,
             }).ToArray()),
         };
         return root.ToJsonString();

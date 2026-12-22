@@ -143,8 +143,8 @@ public class PacketRelayTests
 
         var guests = new[]
         {
-            new LobbyClient(await nearby.Network.ConnectAsync(near), new ClientIdentity("Near", "", "1", "c")),
-            new LobbyClient(await faraway.Network.ConnectAsync(far!), new ClientIdentity("Far", "", "1", "c")),
+            new LobbyClient(await nearby.Network.ConnectAsync(near), NetTable.Identity("Near", "", "1", "c")),
+            new LobbyClient(await faraway.Network.ConnectAsync(far!), NetTable.Identity("Far", "", "1", "c")),
         };
         for (int i = 0; i < 20 && guests.Any(g => g.Seat < 0); i++)
         {

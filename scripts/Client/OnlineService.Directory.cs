@@ -318,7 +318,7 @@ public partial class OnlineService
         try
         {
             var connection = await Services.Network.ConnectAsync(listing);
-            JoinLobby(connection, new ClientIdentity(name, "", Version, ContentId, OwnPlaymat));
+            JoinLobby(connection, Identity(name, ""));
             if (deck is not null) SubmitDeck(deck);
         }
         catch (Exception e)

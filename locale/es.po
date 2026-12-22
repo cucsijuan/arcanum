@@ -253,6 +253,7 @@ msgid "A buyer offers {0}."
 msgstr "Un comprador ofrece {0}."
 
 #: src/Arcanum.Engine/Players/AttackRequest.cs
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
 msgctxt "phrase"
 msgid "A creature can attack only once."
 msgstr "Una criatura solo puede atacar una vez."
@@ -280,6 +281,11 @@ msgstr "Ya hay una partida en curso."
 #: scripts/UI/Menu/AccountFlow.cs
 msgid "A new player?"
 msgstr "¿Jugador nuevo?"
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "A planeswalker can only be attacked through its controller."
+msgstr "A un planeswalker solo se lo puede atacar a través de su controlador."
 
 #: src/Arcanum.Data/Career/CareerRules.Trade.cs
 msgctxt "phrase"
@@ -655,6 +661,22 @@ msgstr "Preguntando a la radio…"
 #, csharp-format
 msgid "Asking {0}{1}"
 msgstr "Pide {0}{1}"
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Assign exactly {0} damage."
+msgstr "Asigna exactamente {0} de daño."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Assign lethal damage to every blocker before the player."
+msgstr "Asigna daño letal a todas las bloqueadoras antes que al jugador."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Assign the damage."
+msgstr "Asigna el daño."
 
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
@@ -1799,6 +1821,12 @@ msgctxt "phrase"
 msgid "Choose a deck."
 msgstr "Elige un mazo."
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose a number from {0} to {1}."
+msgstr "Elige un número de {0} a {1}."
+
 #: src/Arcanum.Engine/Game.Heroes.cs
 #, csharp-format
 msgctxt "phrase"
@@ -1811,10 +1839,20 @@ msgctxt "phrase"
 msgid "Choose a {0} to keep"
 msgstr "Elige un {0} para conservar"
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Choose among the cards shown."
+msgstr "Elige entre las cartas que se muestran."
+
 #: src/Arcanum.Engine/Game.Priority.cs
 msgctxt "phrase"
 msgid "Choose among the listed cards."
 msgstr "Elige entre las cartas de la lista."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Choose among the possible modes."
+msgstr "Elige entre los modos posibles."
 
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
 msgctxt "phrase"
@@ -1859,6 +1897,11 @@ msgstr "Elige cualquier cantidad para ponerlas en el campo de batalla"
 msgid "Choose boosters"
 msgstr "Elige los sobres"
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Choose cards from the hand."
+msgstr "Elige cartas de la mano."
+
 #: src/Arcanum.Data/Career/CareerRules.cs
 msgctxt "phrase"
 msgid "Choose cash or a booster as the prize."
@@ -1867,6 +1910,24 @@ msgstr "Elige dinero o un sobre como premio."
 #: scripts/UI/Menu/Extras.cs
 msgid "Choose decks on the Play screen and enable \"Start from the sandbox board\"."
 msgstr "Elige mazos en la pantalla Jugar y activa \"Empezar con la mesa de pruebas\"."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose exactly {0} card."
+msgstr "Elige exactamente {0} carta."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose exactly {0} cards."
+msgstr "Elige exactamente {0} cartas."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose from {0} to {1}."
+msgstr "Elige de {0} a {1}."
 
 #: src/Arcanum.Engine/Game.Heroes.cs
 #, csharp-format
@@ -1892,6 +1953,11 @@ msgstr "¿Elegir nuevos objetivos para {0}?"
 #: scripts/UI/Board/GameBoard.cs
 msgid "Choose none"
 msgstr "No elegir ninguna"
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Choose one of the options."
+msgstr "Elige una de las opciones."
 
 #: scripts/UI/Menu/Extras.Mesh.cs
 msgid "Choose the bridge node"
@@ -2202,6 +2268,24 @@ msgstr "Elige {0} carta(s) exiliada(s) para ponerla(s) en la mano de su propieta
 msgctxt "phrase"
 msgid "Choose {0} from your graveyard"
 msgstr "Elige {0} de tu cementerio"
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose {0} target."
+msgstr "Elige {0} objetivo."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose {0} targets."
+msgstr "Elige {0} objetivos."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose {0}."
+msgstr "Elige {0}."
 
 #: scripts/UI/Menu/DeckBuilder.Stacks.cs
 msgid "Choose…"
@@ -2783,6 +2867,16 @@ msgstr "ROB"
 msgid "Daily match"
 msgstr "Partida diaria"
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Damage amounts can't be negative."
+msgstr "El daño no puede ser negativo."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Damage can only be assigned to blocking creatures."
+msgstr "Solo se puede asignar daño a las criaturas bloqueadoras."
+
 #: src/Arcanum.Engine/Game.Damage.cs
 #, csharp-format
 msgctxt "phrase"
@@ -2910,10 +3004,20 @@ msgstr "Declaración de bloqueadores"
 msgid "Declare attackers"
 msgstr "Declarar atacantes"
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Declare attackers."
+msgstr "Declara atacantes."
+
 #: scripts/UI/Board/PhaseBar.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Declare blockers"
 msgstr "Declarar bloqueadores"
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Declare blockers."
+msgstr "Declara bloqueadoras."
 
 #: scripts/UI/Career/CareerScreen.Forum.cs
 msgid "Decline"
@@ -2993,14 +3097,12 @@ msgctxt "phrase"
 msgid "Devour: sacrifice any number for {0}"
 msgstr "Devorar: sacrifica cualquier cantidad para {0}"
 
-#: src/Arcanum.Net/Host/GameHost.cs
-#: src/Arcanum.Net/Lobby/LobbyHost.cs
+#: src/Arcanum.Net/Protocol/Greeting.cs
 msgctxt "phrase"
 msgid "Different card content than the host: update your cards."
 msgstr "El contenido de cartas no es el del anfitrión: actualiza tus cartas."
 
-#: src/Arcanum.Net/Host/GameHost.cs
-#: src/Arcanum.Net/Lobby/LobbyHost.cs
+#: src/Arcanum.Net/Protocol/Greeting.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Different game version (host: {0}, yours: {1})."
@@ -3276,6 +3378,11 @@ msgstr "ENTRAR AL DROP"
 #: scripts/UI/Menu/DeckBuilder.Stacks.cs
 msgid "Each game shows a token with one of the pictures chosen for it, at random; with none chosen, any of its pictures."
 msgstr "En cada partida, una ficha usa al azar una de las imágenes elegidas; si no hay ninguna, cualquiera de las suyas."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Each source can be tapped only once."
+msgstr "Cada fuente se puede girar una sola vez."
 
 #: scripts/UI/Career/CareerScreen.Mail.cs
 msgid "Easy"
@@ -4421,6 +4528,11 @@ msgstr "Me la llevo por {0}."
 msgid "IN {0} DAYS"
 msgstr "EN {0} DÍAS"
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Illegal blocks."
+msgstr "Esos bloqueos no son legales."
+
 #: scripts/UI/Menu/DeckBuilder.Search.cs
 msgid "Images"
 msgstr "Imágenes"
@@ -5203,6 +5315,11 @@ msgstr "Menú"
 #: scripts/UI/Menu/Extras.Mesh.cs
 msgid "Mesh radio (experimental)"
 msgstr "Radio mesh (experimental)"
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Modes must be chosen."
+msgstr "Hay que elegir los modos."
 
 #: scripts/UI/Menu/Extras.cs
 msgid "Module installed"
@@ -6044,6 +6161,11 @@ msgstr "Solo un compañero puede esperar fuera de un mazo de Commander."
 msgid "Only the pictures seen"
 msgstr "Solo las imágenes vistas"
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Only trample can assign damage to the player."
+msgstr "Solo con la habilidad de arrollar se puede asignar daño al jugador."
+
 #: scripts/UI/Career/CareerScreen.cs
 #: scripts/UI/Decks/DeckPicker.cs
 msgid "Open"
@@ -6406,6 +6528,12 @@ msgstr "Pagar {{S}}: gira una fuente nevada para obtener maná"
 msgctxt "phrase"
 msgid "Pay {{W/B}} to extort (each opponent loses 1 life and you gain that much)?"
 msgstr "¿Pagar {{W/B}} para extorsionar (cada oponente pierde 1 vida y tú ganas esa cantidad)?"
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Payment is short by {0}."
+msgstr "Al pago le falta {0}."
 
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Pick the best two colors and build a 40-card deck automatically"
@@ -8594,6 +8722,11 @@ msgstr "Prueba: repite {0} en este dispositivo, con cada decisión grabada en or
 msgid "Text"
 msgstr "Texto"
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "That action isn't possible now."
+msgstr "Esa acción no es posible ahora."
+
 #: src/Arcanum.Engine/Players/BlockRequest.cs
 #, csharp-format
 msgctxt "phrase"
@@ -8622,6 +8755,11 @@ msgctxt "phrase"
 msgid "That card isn't in the case today."
 msgstr "Esa carta no está hoy en la vitrina."
 
+#: src/Arcanum.Net/Host/Seat.cs
+msgctxt "phrase"
+msgid "That choice is no longer possible."
+msgstr "Esa elección ya no es posible."
+
 #: src/Arcanum.Engine/Players/AttackRequest.cs
 msgctxt "phrase"
 msgid "That creature can only attack alone."
@@ -8633,6 +8771,7 @@ msgid "That creature can't attack alone."
 msgstr "Esa criatura no puede atacar sola."
 
 #: src/Arcanum.Engine/Players/AttackRequest.cs
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
 msgctxt "phrase"
 msgid "That creature can't attack that player."
 msgstr "Esa criatura no puede atacar a ese jugador."
@@ -8646,6 +8785,11 @@ msgstr "Esa criatura no puede bloquear sola."
 msgctxt "phrase"
 msgid "That creature can't block that attacker."
 msgstr "Esa criatura no puede bloquear a ese atacante."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "That damage can't go to a player."
+msgstr "Ese daño no puede ir a un jugador."
 
 #: src/Arcanum.Data/Career/CareerRules.cs
 msgctxt "phrase"
@@ -8744,10 +8888,20 @@ msgctxt "phrase"
 msgid "That seller isn't selling it today."
 msgstr "Ese vendedor no la vende hoy."
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "That source can't pay for this."
+msgstr "Esa fuente no puede pagar esto."
+
 #: src/Arcanum.Data/Career/CareerRules.cs
 msgctxt "phrase"
 msgid "That table can't be."
 msgstr "Esa mesa no es posible."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "That taps more mana than the cost."
+msgstr "Eso gira más maná que el coste."
 
 #: scripts/UI/Menu/AccountFlow.cs
 #, csharp-format
@@ -9127,6 +9281,11 @@ msgctxt "phrase"
 msgid "The host has no card data."
 msgstr "El anfitrión no tiene datos de cartas."
 
+#: src/Arcanum.Net/Protocol/Greeting.cs
+msgctxt "phrase"
+msgid "The host is playing a different game."
+msgstr "El anfitrión está jugando a otro juego."
+
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "The host starts the game; until then you can change your deck."
 msgstr "El anfitrión empieza la partida; hasta entonces puedes cambiar de mazo."
@@ -9291,6 +9450,11 @@ msgstr "Las ofertas de los habituales cambian cada día. Pasa el mouse por una c
 msgid "The router didn't open port {0} automatically. Players outside your network need you to forward TCP port {1} to this device."
 msgstr "El router no abrió solo el puerto {0}. Para jugadores fuera de tu red, tienes que redirigir el puerto TCP {1} a este dispositivo."
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "The same card was chosen twice."
+msgstr "Se eligió la misma carta dos veces."
+
 #: scripts/Client/CareerService.cs
 msgid "The saved career couldn't be read."
 msgstr "No se pudo leer la carrera guardada."
@@ -9436,6 +9600,11 @@ msgctxt "phrase"
 msgid "There is no such order."
 msgstr "No existe ese pedido."
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "These targets must be chosen."
+msgstr "Hay que elegir estos objetivos."
+
 #: scripts/UI/Career/CareerScreen.Regulars.cs
 msgid "They like:"
 msgstr "Le gustan:"
@@ -9528,8 +9697,7 @@ msgctxt "phrase"
 msgid "This event wasn't entered to play online."
 msgstr "En este evento no te inscribiste para jugar en línea."
 
-#: src/Arcanum.Net/Host/GameHost.cs
-#: src/Arcanum.Net/Lobby/LobbyHost.cs
+#: src/Arcanum.Net/Protocol/Greeting.cs
 msgctxt "phrase"
 msgid "This game uses a different version of the network protocol."
 msgstr "Esta partida usa otra versión del protocolo de red."
@@ -9597,6 +9765,16 @@ msgstr "Esta cuenta de {0} todavía no tiene un jugador de Arcanum. Crea uno con
 msgctxt "phrase"
 msgid "Those aren't the cards of this draft."
 msgstr "Esas no son las cartas de este draft."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Those attacks aren't allowed."
+msgstr "Esos ataques no están permitidos."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Those targets can't be chosen together."
+msgstr "Esos objetivos no se pueden elegir juntos."
 
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 msgctxt "phrase"

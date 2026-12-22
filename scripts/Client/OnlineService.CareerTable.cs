@@ -51,7 +51,7 @@ public partial class OnlineService
         ListAddresses();
         OpenRouterPort();
         var host = table.People.First(p => p.Player == table.Host);
-        JoinLobby(_loopback!.Connect(), new ClientIdentity(host.Name, _lobby.HostToken, Version, ContentId, OwnPlaymat));
+        JoinLobby(_loopback!.Connect(), Identity(host.Name, _lobby.HostToken));
         PublishHostedLobby();
     }
 
@@ -95,7 +95,7 @@ public partial class OnlineService
         ListAddresses();
         OpenRouterPort();
         PublishHostedLobby();
-        StartEventSession(new EventClient(_loopback!.Connect(), new ClientIdentity(name, token, Version, ContentId, OwnPlaymat), greet: true));
+        StartEventSession(new EventClient(_loopback!.Connect(), Identity(name, token), greet: true));
         return true;
     }
 
@@ -116,7 +116,7 @@ public partial class OnlineService
             _address = listing.Address ?? "";
             _port = listing.Port;
             var connection = await Services.Network.ConnectAsync(listing);
-            StartEventSession(new EventClient(connection, new ClientIdentity(name, token, Version, ContentId, OwnPlaymat), greet: true));
+            StartEventSession(new EventClient(connection, Identity(name, token), greet: true));
         }
         catch (Exception e)
         {

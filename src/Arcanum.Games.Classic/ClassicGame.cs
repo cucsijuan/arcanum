@@ -7,6 +7,7 @@ using Arcanum.Engine.Cards;
 using Arcanum.Engine.Core;
 using Arcanum.Engine.Players;
 using Arcanum.Games.Cards;
+using Arcanum.Games.Online;
 
 namespace Arcanum.Games.Classic;
 
@@ -22,6 +23,8 @@ public sealed class ClassicGame : IGameDefinition
     public string Id => GameId;
 
     public ICardGuide Cards => ClassicCardGuide.Instance;
+
+    public IOnlineGame Online => Classic.Online.ClassicOnline.Instance;
 
     public IMatch CreateMatch(MatchSetup setup) => setup is ClassicSetup classic
         ? new ClassicMatch(this, classic)

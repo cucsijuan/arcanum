@@ -18,10 +18,10 @@ public sealed class EventClient
     /// <param name="received">Messages already read from the connection (by the lobby).</param>
     public EventClient(IConnection connection, ClientIdentity identity, bool greet, Func<DateTime>? clock = null, IEnumerable<NetMessage>? received = null)
     {
-        _peer = new Peer(connection, new WireFormat(), clock ?? (() => DateTime.UtcNow));
+        _peer = new Peer(connection, clock ?? (() => DateTime.UtcNow));
         if (received is not null) _peer.Hold(received);
         Identity = identity;
-        if (greet) _peer.Send(new Hello(WireFormat.ProtocolVersion, identity.Version, identity.Content, identity.Name, identity.Token, identity.Playmat));
+        if (greet) _peer.Send(identity.Greeting);
     }
 
     public ClientIdentity Identity { get; }

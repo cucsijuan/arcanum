@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Arcanum.Games.Online;
 using Arcanum.Net.Client;
 using Arcanum.Net.Protocol;
 using Arcanum.Net.Transport;
@@ -20,9 +21,9 @@ public sealed class LobbyClient
     {
         _connection = connection;
         _clock = clock ?? (() => DateTime.UtcNow);
-        _peer = new Peer(connection, new WireFormat(), _clock);
+        _peer = new Peer(connection, _clock);
         Identity = identity;
-        _peer.Send(new Hello(WireFormat.ProtocolVersion, identity.Version, identity.Content, identity.Name, identity.Token, identity.Playmat));
+        _peer.Send(identity.Greeting);
     }
 
     /// <summary>Who this player is; the token is the seat's once joined.</summary>
@@ -86,7 +87,8 @@ public sealed class LobbyClient
     }
 
     /// <summary>After <see cref="GameStarting"/>: the game client for this seat, on the same connection.</summary>
-    public GameClient JoinGame() => new(_connection, Identity, _clock, _peer.TakeHeld());
+    /// <param name="match">The game's side of the connection (<see cref="IOnlineGame.Join"/>).</param>
+    public GameClient JoinGame(IRemoteMatch match) => new(_connection, Identity, match, _clock, _peer.TakeHeld());
 
     /// <summary>After <see cref="GameStarting"/> of an event: the event client, on the same connection.</summary>
     public Events.EventClient JoinEvent() => new(_connection, Identity, greet: false, _clock, _peer.TakeHeld());

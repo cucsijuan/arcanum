@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Arcanum.Games.Cards;
+using Arcanum.Games.Online;
 
 namespace Arcanum.Games;
 
@@ -14,6 +15,9 @@ public interface IGameDefinition
 
     /// <summary>What the deck screens need to know about the game's cards.</summary>
     ICardGuide Cards { get; }
+
+    /// <summary>How the game is played over the network; null when it can't be.</summary>
+    IOnlineGame? Online { get; }
 
     /// <summary>
     /// A new match with <paramref name="setup"/>, not started yet. The setup is this game's own kind
@@ -34,7 +38,7 @@ public enum SeatKind
 
 /// <param name="Name">The name shown for this seat.</param>
 /// <param name="Input">For a person: where their answers come from, of the kind the game asks for (the screen, a recording, a remote player).</param>
-/// <param name="ComputerLevel">For the computer: how well it plays, on the game's own scale.</param>
+/// <param name="ComputerLevel">For the computer: how well it plays, on the game's own scale (online, also for a person's seat: the computer that takes over).</param>
 public sealed record MatchSeat(string Name, SeatKind Kind, object? Input = null, int ComputerLevel = 0);
 
 /// <summary>

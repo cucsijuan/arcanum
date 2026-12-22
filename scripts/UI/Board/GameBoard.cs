@@ -446,7 +446,7 @@ public partial class GameBoard : Control
     private void OnSeatChanged(SeatStatus status)
     {
         DateTime? deadline = status is { State: SeatState.Disconnected, SecondsLeft: >= 0 } ? DateTime.UtcNow.AddSeconds(status.SecondsLeft) : null;
-        _seatStates[status.Seat] = (status.State, deadline);
+        _seatStates[new PlayerId(status.Seat)] = (status.State, deadline);
         UpdateSeatNotes();
     }
 
@@ -475,7 +475,7 @@ public partial class GameBoard : Control
                 _seatPanel.AddChild(button);
             }
         }
-        if (_online.Client.View is not null) Refresh();
+        if (_online.View is not null) Refresh();
     }
 
     private void StartSession(IBoardSession session)
@@ -508,7 +508,7 @@ public partial class GameBoard : Control
             _broadcast.Show(broadcast, () => local.Game.State.TurnNumber, () => local.Game.TimeCalledAt, () => local.Game.CallTime());
         else if (session is NetSession net && _match?.Broadcast is { } online)
             // Online the host calls time; the overlay follows the game's view.
-            _broadcast.Show(online, () => net.Client.View?.TurnNumber ?? 0, () => net.Client.View?.TimeCalledAt, () => { });
+            _broadcast.Show(online, () => net.View?.TurnNumber ?? 0, () => net.View?.TimeCalledAt, () => { });
         _session.Start();
     }
 
@@ -518,7 +518,7 @@ public partial class GameBoard : Control
     private int? TimeCalledAt => _session switch
     {
         GameSession local => local.Game.TimeCalledAt,
-        NetSession net => net.Client.View?.TimeCalledAt,
+        NetSession net => net.View?.TimeCalledAt,
         _ => null,
     };
 

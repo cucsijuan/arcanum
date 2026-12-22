@@ -76,7 +76,9 @@ public sealed class ClassicMatch : IMatch
 
     public Task RunAsync(CancellationToken ct = default) => Game.RunAsync(ct);
 
-    public MatchResult? Result => Game.State.IsGameOver
-        ? new MatchResult(Game.State.Winner is { } winner ? new[] { winner.Value } : Array.Empty<int>())
+    public MatchResult? Result => ResultOf(Game);
+
+    internal static MatchResult? ResultOf(Game game) => game.State.IsGameOver
+        ? new MatchResult(game.State.Winner is { } winner ? new[] { winner.Value } : Array.Empty<int>())
         : null;
 }

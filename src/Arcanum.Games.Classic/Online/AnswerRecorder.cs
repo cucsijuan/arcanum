@@ -3,18 +3,18 @@ using Arcanum.Engine.Abilities;
 using Arcanum.Engine.Core;
 using Arcanum.Engine.Players;
 using Arcanum.Engine.Views;
-using Arcanum.Net.Protocol;
+using Arcanum.Games.Online;
 
-namespace Arcanum.Net.Host;
+namespace Arcanum.Games.Classic.Online;
 
 /// <summary>
 /// Passes a seat's decisions to its real controller and adds each answer, in the order the game asked, to a list shared by
-/// every seat: the same record of answers a hosted game keeps (<see cref="GameHost.Answers"/>), so a game played on this
+/// every seat: the same record of answers a hosted game keeps (<see cref="RecordedAnswer"/>), so a game played on this
 /// device can be saved and replayed like a hosted one (the "Record games" debug setting).
 /// </summary>
 public sealed class AnswerRecorder : IPlayerController, IReplayingController
 {
-    private static readonly WireFormat Store = new(); // real ids, like the host's record
+    private static readonly ClassicCodec Store = new(); // real ids, like the host's record
     private readonly IPlayerController _inner;
     private readonly int _seat;
     private readonly List<RecordedAnswer> _answers;
@@ -33,7 +33,7 @@ public sealed class AnswerRecorder : IPlayerController, IReplayingController
     private async Task<T> Record<T>(Task<T> asked)
     {
         var answer = await asked;
-        var element = Store.ToElement(answer);
+        var element = Store.Write(answer);
         lock (_answers) _answers.Add(new RecordedAnswer(_seat, element));
         return answer;
     }

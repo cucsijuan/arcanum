@@ -15,6 +15,11 @@ using Arcanum.Net.Lobby;
 using Arcanum.Net.Protocol;
 using Arcanum.Net.Transport;
 
+using Arcanum.Games.Classic;
+using Arcanum.Games.Classic.Online;
+using Arcanum.Games.Online;
+using Arcanum.Net.Classic;
+
 namespace Arcanum.Net.Tests;
 
 public class EventTests
@@ -83,8 +88,8 @@ public class EventTests
         var lobby = new LobbyHost(new LobbySettings("Limited", false, 20, 4, "1", "c", Event: "Draft"), _ => throw new InvalidOperationException(), clock.Func);
         var listener = new InMemoryListener();
         lobby.AddListener(listener);
-        var host = new LobbyClient(listener.Connect(), new ClientIdentity("Host", lobby.HostToken, "1", "c"), clock.Func);
-        var guest = new LobbyClient(listener.Connect(), new ClientIdentity("Guest", "", "1", "c"), clock.Func);
+        var host = new LobbyClient(listener.Connect(), NetTable.Identity("Host", lobby.HostToken, "1", "c"), clock.Func);
+        var guest = new LobbyClient(listener.Connect(), NetTable.Identity("Guest", "", "1", "c"), clock.Func);
         for (int i = 0; i < 4; i++) { lobby.Poll(); host.Poll(); guest.Poll(); }
         Assert.Contains("free", lobby.StartProblem); // no decks needed, but seats must be taken
         lobby.SetComputer(2, "Computer 2", "", "");
@@ -148,12 +153,12 @@ public class EventTests
         {
             p.GameToken = token;
             p.Games++;
-            var game = new GameClient(listener.Connect(), new ClientIdentity("x", token, "1", "c"), clock.Func);
+            var game = new GameClient(listener.Connect(), NetTable.Identity("x", token, "1", "c"), ClassicGame.Instance.Online.Join(), clock.Func);
             game.Welcomed += () =>
             {
-                var seatBot = new BotController(game.Seat) { AlwaysKeep = true };
-                seatBot.UseCardRules(id => game.View?.FindCard(id) is { IsHidden: false, Name: { } n } ? Cards.GetValueOrDefault(n) : null);
-                game.Controller = seatBot;
+                var seatBot = new BotController(new Engine.Core.PlayerId(game.Seat)) { AlwaysKeep = true };
+                seatBot.UseCardRules(id => game.Classic().View?.FindCard(id) is { IsHidden: false, Name: { } n } ? Cards.GetValueOrDefault(n) : null);
+                game.Classic().Controller = seatBot;
             };
             p.Game = game;
         }
@@ -175,7 +180,7 @@ public class EventTests
         ev.Start();
         var people = new[] { "a", "b" }.Select((t, i) => new Attendee
         {
-            Client = new EventClient(listener.Connect(), new ClientIdentity(t, t, "1", "c"), greet: true, clock.Func), Seat = i,
+            Client = new EventClient(listener.Connect(), NetTable.Identity(t, t, "1", "c"), greet: true, clock.Func), Seat = i,
         }).ToList();
         for (int step = 0; step < 400_000 && ev.Event.Stage != EventStage.Finished; step++)
         {
@@ -269,7 +274,7 @@ public class EventTests
     private static List<Attendee> Attend(EventHost ev, InMemoryListener listener, FakeClock clock, int people) =>
         Enumerable.Range(0, people).Select(i => new Attendee
         {
-            Client = new EventClient(listener.Connect(), new ClientIdentity($"t{i}", $"t{i}", "1", "c"), greet: true, clock.Func), Seat = i,
+            Client = new EventClient(listener.Connect(), NetTable.Identity($"t{i}", $"t{i}", "1", "c"), greet: true, clock.Func), Seat = i,
         }).ToList();
 
     [Fact]
@@ -307,7 +312,7 @@ public class EventTests
         var people = Attend(ev, listener, clock, 2);
         var match = ev.Event.Rounds.Single().Single();
         bool called = false;
-        Run(ev, people, listener, clock, () => called |= people[0].Game?.View is { } view && view.TimeCalledAt is not null);
+        Run(ev, people, listener, clock, () => called |= people[0].Game?.Classic().View is { } view && view.TimeCalledAt is not null);
 
         Assert.True(match.Done);
         Assert.NotNull(match.Started);

@@ -8,6 +8,11 @@ using Arcanum.Net.Lobby;
 using Arcanum.Net.Protocol;
 using Arcanum.Net.Transport;
 
+using Arcanum.Games.Classic;
+using Arcanum.Games.Classic.Online;
+using Arcanum.Games.Online;
+using Arcanum.Net.Classic;
+
 namespace Arcanum.Net.Tests;
 
 public class LobbyTests
@@ -30,7 +35,7 @@ public class LobbyTests
     private static string List(IReadOnlyList<CardDefinition> deck) =>
         string.Join("\n", deck.GroupBy(c => c.Name).Select(g => $"{g.Count()} {g.Key}"));
 
-    private static ClientIdentity Identity(string name, string token = "") => new(name, token, "1", "c");
+    private static ClientIdentity Identity(string name, string token = "") => NetTable.Identity(name, token, "1", "c");
 
     [Fact]
     public void ADeckChangedJustAsTheGameStartsDoesntCostThePlayerTheirSeat()
@@ -56,7 +61,7 @@ public class LobbyTests
         var game = lobby.Start(5, new HostOptions { Clock = clock.Func });
         guest.SubmitDeck("Red-green", List(NetTable.RedGreen())); // sent before the guest learns the game started
         for (int i = 0; i < 3; i++) Step();
-        var client = guest.JoinGame();
+        var client = guest.JoinGame(ClassicGame.Instance.Online.Join());
         for (int i = 0; i < 10; i++)
         {
             clock.Advance(TimeSpan.FromMilliseconds(50));
@@ -93,8 +98,8 @@ public class LobbyTests
         Assert.Equal(mode.Hash, Arcanum.Data.GameModes.GameModeScript.Parse(guest.Mode!).Hash);
 
         var game = lobby.Start(5, new HostOptions { Clock = clock.Func });
-        Assert.Equal(33, game.Game.Config.StartingLife);
-        Assert.NotNull(game.Game.Config.Mode);
+        Assert.Equal(33, game.ClassicGame().Config.StartingLife);
+        Assert.NotNull(game.ClassicGame().Config.Mode);
     }
 
     [Fact]
@@ -140,22 +145,22 @@ public class LobbyTests
         for (int i = 0; i < 3; i++) Step();
         Assert.True(host.Started && guest.Started);
 
-        var clients = new[] { host.JoinGame(), guest.JoinGame() };
+        var clients = new[] { host.JoinGame(ClassicGame.Instance.Online.Join()), guest.JoinGame(ClassicGame.Instance.Online.Join()) };
         for (int seat = 0; seat < 2; seat++)
         {
             var client = clients[seat];
             var bot = new BotController(new PlayerId(seat)) { AlwaysKeep = true };
-            bot.UseCardRules(id => client.View?.FindCard(id) is { IsHidden: false, Name: { } n } ? Cards.GetValueOrDefault(n) : null);
-            client.Controller = bot;
+            bot.UseCardRules(id => client.Classic().View?.FindCard(id) is { IsHidden: false, Name: { } n } ? Cards.GetValueOrDefault(n) : null);
+            client.Classic().Controller = bot;
         }
-        for (int i = 0; i < 200_000 && !game.Game.State.IsGameOver; i++)
+        for (int i = 0; i < 200_000 && !game.ClassicGame().State.IsGameOver; i++)
         {
             clock.Advance(TimeSpan.FromMilliseconds(50));
             lobby.Poll();
             foreach (var c in clients) c.Poll();
         }
-        Assert.True(game.Game.State.IsGameOver);
-        Assert.Equal(SeatState.Computer, game.StateOf(new PlayerId(2)));
+        Assert.True(game.ClassicGame().State.IsGameOver);
+        Assert.Equal(SeatState.Computer, game.StateOf(2));
         Assert.Equal(new[] { "Host", "Guest", "Computer" }, clients[1].Players);
     }
 

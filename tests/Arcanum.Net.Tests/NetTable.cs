@@ -7,6 +7,11 @@ using Arcanum.Engine.Cards;
 using Arcanum.Engine.Core;
 using Arcanum.Engine.Mana;
 using Arcanum.Engine.Players;
+using Arcanum.Engine.Views;
+using Arcanum.Games.Classic;
+using Arcanum.Games.Classic.Online;
+using Arcanum.Games.Online;
+using Arcanum.Net.Classic;
 using Arcanum.Net.Client;
 using Arcanum.Net.Host;
 using Arcanum.Net.Protocol;
@@ -40,6 +45,34 @@ public sealed class RecordingConnection(IConnection inner) : IConnection
     public void Dispose() => inner.Dispose();
 }
 
+/// <summary>A message a player was sent, with what the game wrote in it read.</summary>
+public abstract record Seen
+{
+    public sealed record View(GameView Of) : Seen;
+    public sealed record Event(EventView Of) : Seen;
+    public sealed record Asked(Question Question) : Seen;
+    public sealed record Other(NetMessage Message) : Seen;
+
+    public static IEnumerable<Seen> By(RecordingConnection wire)
+    {
+        var codec = new ClassicCodec();
+        foreach (var message in wire.Received.Select(WireFormat.Read))
+            yield return message switch
+            {
+                ViewUpdate v => new View(codec.Read<GameView>(v.View)!),
+                Happened h => new Event(codec.Read<EventView>(h.Event)!),
+                Ask a => new Asked(codec.Read<Question>(a.Question)!),
+                _ => new Other(message),
+            };
+    }
+}
+
+public static class ClassicClients
+{
+    /// <summary>The classic game's side of a client.</summary>
+    public static ClassicRemote Classic(this GameClient client) => (ClassicRemote)client.Match;
+}
+
 /// <summary>A hosted game with players connected in memory, each played by a computer player on the client side.</summary>
 public sealed class NetTable
 {
@@ -63,6 +96,9 @@ public sealed class NetTable
     };
     public static readonly CardDefinition Brute = GenericCards.HillBrute with { Name = "Trampler", Keywords = new[] { Engine.Cards.Keywords.DisplayName(Keyword.Trample) } };
 
+    public static ClientIdentity Identity(string name, string token, string version, string content, string? playmat = null) =>
+        new(ClassicGame.GameId, name, token, version, content, playmat);
+
     public static IReadOnlyList<CardDefinition> Deck(params (CardDefinition Card, int Count)[] entries) =>
         entries.SelectMany(e => Enumerable.Repeat(e.Card, e.Count)).ToList();
 
@@ -77,11 +113,12 @@ public sealed class NetTable
     public List<GameClient?> Clients { get; } = new();
     public List<RecordingConnection?> Wires { get; } = new();
 
-    public NetTable(int players = 2, ulong seed = 7, HostOptions? options = null, IReadOnlyList<HostSeat>? seats = null, IReadOnlyList<string?>? playmats = null)
+    public NetTable(int players = 2, ulong seed = 7, HostOptions? options = null, IReadOnlyList<HostSeat>? seats = null, IReadOnlyList<string?>? playmats = null,
+        ClassicTable? table = null)
     {
         seats ??= Enumerable.Range(0, players).Select(i => new HostSeat($"Player {i + 1}", RedGreen())).ToList();
         _byName = seats.SelectMany(s => s.Deck).DistinctBy(d => d.Name).ToDictionary(d => d.Name);
-        Host = new GameHost(new GameConfig { Seed = seed }, seats, (options ?? new HostOptions()) with { Clock = Clock.Func });
+        Host = (table ?? new ClassicTable()).Host(new GameConfig { Seed = seed }, seats, (options ?? new HostOptions()) with { Clock = Clock.Func });
         Host.AddListener(Listener);
         for (int i = 0; i < seats.Count; i++)
         {
@@ -95,9 +132,9 @@ public sealed class NetTable
     public GameClient Connect(PlayerId seat, Func<GameClient, IPlayerController>? controller = null, string? playmat = null)
     {
         var wire = new RecordingConnection(Listener.Connect());
-        var client = new GameClient(wire, new ClientIdentity($"Player {seat.Value + 1}", Host.TokenOf(seat), "", "", playmat), Clock.Func);
-        client.Controller = controller?.Invoke(client) ?? ClientBot(client, seat);
-        client.Policy = new AutoPassPolicy();
+        var client = new GameClient(wire, Identity($"Player {seat.Value + 1}", Host.TokenOf(seat.Value), "", "", playmat), ClassicGame.Instance.Online.Join(), Clock.Func);
+        client.Classic().Controller = controller?.Invoke(client) ?? ClientBot(client, seat);
+        client.Classic().Policy = new AutoPassPolicy();
         Clients[seat.Value] = client;
         Wires[seat.Value] = wire;
         return client;
@@ -107,7 +144,7 @@ public sealed class NetTable
     public BotController ClientBot(GameClient client, PlayerId seat)
     {
         var bot = new BotController(seat) { AlwaysKeep = true };
-        bot.UseCardRules(id => client.View?.FindCard(id) is { IsHidden: false, Name: { } name } ? _byName.GetValueOrDefault(name) : null);
+        bot.UseCardRules(id => client.Classic().View?.FindCard(id) is { IsHidden: false, Name: { } name } ? _byName.GetValueOrDefault(name) : null);
         return bot;
     }
 
@@ -136,5 +173,5 @@ public sealed class NetTable
         return done();
     }
 
-    public bool GameOver => Host.Game.State.IsGameOver;
+    public bool GameOver => Host.ClassicGame().State.IsGameOver;
 }
