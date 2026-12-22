@@ -34,10 +34,10 @@ public static class AccountPrompt
         var shown = BoardStyle.MakeTitle(code.Code, 56);
         shown.HorizontalAlignment = HorizontalAlignment.Center;
         content.AddChild(shown);
-        return MenuKit.Modal(screen, $"Sign in with {Account.NameOf(provider)}",
-            $"Scan this with your phone's camera, or open {page} on your phone or computer and type the code. The game " +
-            $"continues by itself once you've signed in (the code lasts {code.Lasts.TotalMinutes:0} minutes).", content,
-            ("Cancel", cancel.Cancel));
+        return MenuKit.Modal(screen, Loc.T($"Sign in with {Account.NameOf(provider)}"),
+            Loc.T($"Scan this with your phone's camera, or open {page} on your phone or computer and type the code. The game " +
+            $"continues by itself once you've signed in (the code lasts {code.Lasts.TotalMinutes:0} minutes)."), content,
+            (Loc.T("Cancel"), cancel.Cancel));
     }
 
     /// <summary>A QR code of the text: dark modules on white, with its quiet zone, eight pixels per module, with mipmaps.</summary>
@@ -62,9 +62,9 @@ public static class AccountPrompt
         if (providerName is not { Length: > 0 } name || !GodotObject.IsInstanceValid(screen)) return;
         if (name.Length > 32) name = name[..32];
         if (name == Settings.PlayerName) return;
-        MenuKit.Modal(screen, "Your name", $"Use your {Account.NameOf(provider)} name, {name}, as your name in Arcanum? You're {Settings.PlayerName} now; you can change it any time in Settings.", null,
-            ($"Keep {Settings.PlayerName}", () => { }),
-            ($"Use {name}", () =>
+        MenuKit.Modal(screen, Loc.T("Your name"), Loc.T($"Use your {Account.NameOf(provider)} name, {name}, as your name in Arcanum? You're {Settings.PlayerName} now; you can change it any time in Settings."), null,
+            (Loc.T($"Keep {Settings.PlayerName}"), () => { }),
+            (Loc.T($"Use {name}"), () =>
             {
                 Settings.Current.PlayerNames[0] = name;
                 Settings.Current.NameChosen = true;

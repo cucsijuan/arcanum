@@ -64,7 +64,7 @@ public partial class Celebration : Control
         var banner = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         var heading = BoardStyle.MakeTitle(title, 44);
         heading.HorizontalAlignment = HorizontalAlignment.Center;
-        var hint = BoardStyle.MakeLabel("Click or press a key to continue", 15, BoardStyle.Text);
+        var hint = BoardStyle.MakeLabel(Loc.T("Click or press a key to continue"), 15, BoardStyle.Text);
         hint.HorizontalAlignment = HorizontalAlignment.Center;
         foreach (var (label, outline) in new[] { (heading, 10), (hint, 5) })
         {

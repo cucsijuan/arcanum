@@ -55,7 +55,7 @@ public partial class PlaySetup : Control
         MenuKit.AddBackdrop(this);
         if (OpenOnline) _opponents = PlayFrame.Opponents.Online;
         OpenOnline = false;
-        _frame = PlayFrame.Build(this, "Play", () => App.Instance.GoTo(App.MainMenuScene), ChooseOpponents);
+        _frame = PlayFrame.Build(this, Loc.T("Play"), () => App.Instance.GoTo(App.MainMenuScene), ChooseOpponents);
 
         var loading = RoundStyle.Label(App.Instance.ContentStatus, 16, RoundStyle.Dim);
         _frame.Center.AddChild(loading);
@@ -144,10 +144,10 @@ public partial class PlaySetup : Control
 
     private string Who(int seat) => _opponents switch
     {
-        PlayFrame.Opponents.Hotseat => $"Player {seat + 1}",
-        _ when seat == 0 => "You",
-        PlayFrame.Opponents.Computer => _players > 2 ? $"Computer {seat}" : "Computer",
-        _ => "Free seat",
+        PlayFrame.Opponents.Hotseat => Loc.T($"Player {seat + 1}"),
+        _ when seat == 0 => Loc.T("You"),
+        PlayFrame.Opponents.Computer => _players > 2 ? Loc.T($"Computer {seat}") : Loc.T("Computer"),
+        _ => Loc.T("Free seat"),
     };
 
     // ---------------------------------------------------------------- building
@@ -173,7 +173,7 @@ public partial class PlaySetup : Control
         var f = _frame;
         bool online = _opponents == PlayFrame.Opponents.Online;
         var counts = Enumerable.Range(2, 3).ToList();
-        var (players, options) = f.LabelledSwitch("Players", counts.Select(n => n.ToString()).ToList(), _players - 2, i =>
+        var (players, options) = f.LabelledSwitch(Loc.T("Players"), counts.Select(n => n.ToString()).ToList(), _players - 2, i =>
         {
             _players = i + 2;
             Rebuild();
@@ -185,7 +185,7 @@ public partial class PlaySetup : Control
         var legal = LegalDecks(_format);
         if (legal.Count == 0 && App.Instance.Cards is not null)
         {
-            var none = RoundStyle.Label($"No deck is legal in {_format.Name} yet: build one under Decks, or choose another kind of game.", f.Px(16), RoundStyle.Text);
+            var none = RoundStyle.Label(Loc.T($"No deck is legal in {_format.Name} yet: build one under Decks, or choose another kind of game."), f.Px(16), RoundStyle.Text);
             RoundStyle.Wrap(none);
             f.Center.AddChild(none);
         }
@@ -199,18 +199,18 @@ public partial class PlaySetup : Control
         // The rules and options (on a handheld screen the options open with X).
         if (!f.Compact)
         {
-            f.Aside.AddChild(f.Heading(online ? "Room" : "Game rules"));
+            f.Aside.AddChild(f.Heading(online ? Loc.T("Room") : Loc.T("Game rules")));
             if (online) BuildRoomPanel();
             else
             {
                 f.Aside.AddChild(f.Facts(PlayFrame.RulesOf(_format)));
                 f.Aside.AddChild(f.Divider());
-                f.Aside.AddChild(f.Heading("Options"));
+                f.Aside.AddChild(f.Heading(Loc.T("Options")));
                 f.Aside.AddChild(SandboxSwitch());
             }
             f.Aside.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
             f.Aside.AddChild(f.Divider());
-            var note = RoundStyle.Label($"Only decks legal in {_format.Name} are offered. The last kind of game chosen is remembered.", f.Px(13), RoundStyle.Dim);
+            var note = RoundStyle.Label(Loc.T($"Only decks legal in {_format.Name} are offered. The last kind of game chosen is remembered."), f.Px(13), RoundStyle.Dim);
             RoundStyle.Wrap(note);
             f.Aside.AddChild(note);
         }
@@ -218,18 +218,18 @@ public partial class PlaySetup : Control
         bool startable = legal.Count > 0 || App.Instance.Cards is null;
         if (f.Compact)
         {
-            if (online) f.SetPadHints(("A", "Change deck"), ("X", "Room"), ("+", "Open room"));
-            else f.SetPadHints(("A", "Change deck"), ("X", "Options"), ("Y", "Name"), ("+", "Start game"));
+            if (online) f.SetPadHints(("A", Loc.T("Change deck")), ("X", Loc.T("Room")), ("+", Loc.T("Open room")));
+            else f.SetPadHints(("A", Loc.T("Change deck")), ("X", Loc.T("Options")), ("Y", Loc.T("Name")), ("+", Loc.T("Start game")));
             f.FocusSeat(f.FocusedSeat);
             return;
         }
         f.FooterHint.Text = online
-            ? "Others join with the room's invite code, or from the open rooms on the local network and the internet"
+            ? Loc.T("Others join with the room's invite code, or from the open rooms on the local network and the internet")
             : _opponents == PlayFrame.Opponents.Computer
-                ? "Click a deck's art to change it · The computer plays the deck of its seat"
-                : "Click a deck's art to change it · Everyone plays on this device, taking turns";
-        f.FooterButton("Back", () => App.Instance.GoTo(App.MainMenuScene));
-        var start = f.FooterButton(online ? "Open room" : "Start game", Start, primary: true);
+                ? Loc.T("Click a deck's art to change it · The computer plays the deck of its seat")
+                : Loc.T("Click a deck's art to change it · Everyone plays on this device, taking turns");
+        f.FooterButton(Loc.T("Back"), () => App.Instance.GoTo(App.MainMenuScene));
+        var start = f.FooterButton(online ? Loc.T("Open room") : Loc.T("Start game"), Start, primary: true);
         start.Disabled = !startable;
     }
 
@@ -237,17 +237,17 @@ public partial class PlaySetup : Control
     {
         var f = _frame;
         if (online && seat > 0)
-            return new PlayFrame.SeatView { Who = "Free seat", Number = seat + 1, Free = true, FreeText = "Others join once the room is open" };
+            return new PlayFrame.SeatView { Who = Loc.T("Free seat"), Number = seat + 1, Free = true, FreeText = Loc.T("Others join once the room is open") };
         var deck = _seatDecks.ElementAtOrDefault(seat);
-        var (line, problem) = deck is null ? ("No deck", true) : PlayFrame.DeckLine(deck, _format);
+        var (line, problem) = deck is null ? (Loc.T("No deck"), true) : PlayFrame.DeckLine(deck, _format);
         bool bot = IsComputer(seat);
-        var name = new LineEdit { Text = bot ? Who(seat) : _names[seat], Editable = !bot, PlaceholderText = "Name", FocusMode = bot ? FocusModeEnum.None : FocusModeEnum.All };
+        var name = new LineEdit { Text = bot ? Who(seat) : _names[seat], Editable = !bot, PlaceholderText = Loc.T("Name"), FocusMode = bot ? FocusModeEnum.None : FocusModeEnum.All };
         int index = seat;
         name.TextChanged += text => _names[index] = text;
         return new PlayFrame.SeatView
         {
             Who = Who(seat), Number = seat + 1, Deck = deck, Line = line, LineIsProblem = problem, Name = f.Compact ? null : name,
-            Buttons = f.Compact ? new() : new() { f.SeatButton("Change deck", () => PickDeck(index)) },
+            Buttons = f.Compact ? new() : new() { f.SeatButton(Loc.T("Change deck"), () => PickDeck(index)) },
             DeckPressed = () => PickDeck(index),
         };
     }
@@ -258,10 +258,10 @@ public partial class PlaySetup : Control
         var legal = LegalDecks(_format).Select(d => d.Path).ToHashSet();
         DeckPicker.Open(this, new DeckPickerActions
         {
-            Title = "Choose a deck",
-            Subtitle = $"Seat {seat + 1} · {Who(seat)}",
+            Title = Loc.T("Choose a deck"),
+            Subtitle = Loc.T($"Seat {seat + 1} · {Who(seat)}"),
             Only = d => legal.Contains(d.Path),
-            OnlyLabel = $"Only legal in {_format.Name}",
+            OnlyLabel = Loc.T($"Only legal in {_format.Name}"),
             CurrentPath = _seatDecks.ElementAtOrDefault(seat)?.Path,
             Use = deck =>
             {
@@ -275,10 +275,10 @@ public partial class PlaySetup : Control
     {
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 2);
-        var toggle = new RoundSwitch("Sandbox board", _sandbox, _frame.Px(16)) { Disabled = App.Instance.Cards is null };
+        var toggle = new RoundSwitch(Loc.T("Sandbox board"), _sandbox, _frame.Px(16)) { Disabled = App.Instance.Cards is null };
         toggle.Toggled += on => _sandbox = on;
         box.AddChild(toggle);
-        var text = RoundStyle.Label("Start from the sandbox board (test mode).", _frame.Compact ? 14 : _frame.Px(13), RoundStyle.Dim);
+        var text = RoundStyle.Label(Loc.T("Start from the sandbox board (test mode)."), _frame.Compact ? 14 : _frame.Px(13), RoundStyle.Dim);
         RoundStyle.Wrap(text);
         box.AddChild(text);
         return box;
@@ -288,24 +288,24 @@ public partial class PlaySetup : Control
     private void BuildRoomPanel()
     {
         var f = _frame;
-        var text = RoundStyle.Label("Opening the room gives it an invite code; it is also listed among the open rooms of the local network and of the internet.", f.Compact ? 14 : f.Px(14), RoundStyle.Dim);
+        var text = RoundStyle.Label(Loc.T("Opening the room gives it an invite code; it is also listed among the open rooms of the local network and of the internet."), f.Compact ? 14 : f.Px(14), RoundStyle.Dim);
         RoundStyle.Wrap(text);
         f.Aside.AddChild(text);
         if (!Limited) f.Aside.AddChild(f.Facts(PlayFrame.RulesOf(_format)));
         f.Aside.AddChild(f.Divider());
-        f.Aside.AddChild(f.Heading("Advanced"));
-        var port = RoundStyle.Field("Port", f.Compact ? 15 : f.Px(15));
+        f.Aside.AddChild(f.Heading(Loc.T("Advanced")));
+        var port = RoundStyle.Field(Loc.T("Port"), f.Compact ? 15 : f.Px(15));
         port.Text = _port;
         port.TextChanged += t => _port = t;
-        f.Aside.AddChild(MenuKit.Row("Port", port, f.Px(60)));
+        f.Aside.AddChild(MenuKit.Row(Loc.T("Port"), port, f.Px(60)));
         if (OnlineService.HasSavedEvent)
-            f.Aside.AddChild(AsideButton("Resume interrupted event", "Host again the draft or sealed event that was running when this device stopped hosting.",
+            f.Aside.AddChild(AsideButton(Loc.T("Resume interrupted event"), Loc.T("Host again the draft or sealed event that was running when this device stopped hosting."),
                 () => { if (Online.ResumeSavedEvent(Settings.PlayerName)) App.Instance.GoTo(App.OnlineScene); }));
         if (OnlineService.HasSavedGame)
-            f.Aside.AddChild(AsideButton("Resume interrupted game", "Host again the game that was running when this device stopped hosting; players get back in with their seats.",
+            f.Aside.AddChild(AsideButton(Loc.T("Resume interrupted game"), Loc.T("Host again the game that was running when this device stopped hosting; players get back in with their seats."),
                 () => { if (Online.ResumeSavedGame()) App.Instance.GoTo(App.OnlineScene); }));
         if (Settings.Current.RecordGames && OnlineService.LatestRecording() is { } recording)
-            f.Aside.AddChild(AsideButton("Replay the last recording", $"Testing: play {System.IO.Path.GetFileName(recording)} again on this device, every recorded choice in order; then the first seat is yours and the computer takes the others.",
+            f.Aside.AddChild(AsideButton(Loc.T("Replay the last recording"), Loc.T($"Testing: play {System.IO.Path.GetFileName(recording)} again on this device, every recorded choice in order; then the first seat is yours and the computer takes the others."),
                 () => Online.ReplayRecording(recording)));
     }
 
@@ -330,26 +330,26 @@ public partial class PlaySetup : Control
         var source = sources.ElementAtOrDefault(_sourceIndex);
         int players = _tableIndex + 2;
         int boosters = source is null ? 0 : mode == LimitedMode.Draft ? source.BoostersPerPlayer : source.SealedBoosters;
-        string tableText = online ? $"{players} players: you and others, or the computer" : $"{players} players: you and {players - 1} computer{(players > 2 ? "s" : "")}";
+        string tableText = online ? Loc.T($"{players} players: you and others, or the computer") : Loc.N(players - 1, $"{players} players: you and {players - 1} computer", $"{players} players: you and {players - 1} computers");
         // On a handheld screen the event's facts go in the line under the title (there is no side panel).
-        f.Center.AddChild(f.TitleBlock(mode == LimitedMode.Draft ? "Draft" : "Sealed", f.Compact
-            ? $"{boosters} booster{(boosters == 1 ? "" : "s")} · {(mode == LimitedMode.Draft ? "table of" : "")} {tableText} · best of {(_bestOfIndex == 0 ? 1 : 3)}".Replace("  ", " ")
+        f.Center.AddChild(f.TitleBlock(mode == LimitedMode.Draft ? Loc.T("Draft") : Loc.T("Sealed"), f.Compact
+            ? Loc.N(boosters, $"{boosters} booster", $"{boosters} boosters") + $" · {tableText} · " + Loc.T($"best of {(_bestOfIndex == 0 ? 1 : 3)}")
             : mode == LimitedMode.Draft ? PlayFrame.DraftText : PlayFrame.SealedText));
         bool unfinished = !online && Service.Current is { Stage: not EventStage.Finished };
         if (unfinished) f.Center.AddChild(UnfinishedBanner(Service.Current!));
 
         var head = new HBoxContainer();
         head.AddThemeConstantOverride("separation", 10);
-        head.AddChild(f.Heading("Boosters"));
-        var what = RoundStyle.Label("the set the boosters come from", f.Compact ? 14 : f.Px(14), RoundStyle.Dim);
+        head.AddChild(f.Heading(Loc.T("Boosters")));
+        var what = RoundStyle.Label(Loc.T("the set the boosters come from"), f.Compact ? 14 : f.Px(14), RoundStyle.Dim);
         what.VerticalAlignment = VerticalAlignment.Center;
         head.AddChild(what);
         head.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        if (!f.Compact) head.AddChild(f.SeatButton("Use a cube…", () => LimitedScreen.AskCube(this, Rebuild), "Add a cube list to draft from"));
+        if (!f.Compact) head.AddChild(f.SeatButton(Loc.T("Use a cube…"), () => LimitedScreen.AskCube(this, Rebuild), Loc.T("Add a cube list to draft from")));
         f.Center.AddChild(head);
         if (sources.Count == 0)
         {
-            var none = RoundStyle.Label("No set with boosters or cube is available. Card data with printings is needed (it downloads on first start).", f.Px(15), RoundStyle.Dim);
+            var none = RoundStyle.Label(Loc.T("No set with boosters or cube is available. Card data with printings is needed (it downloads on first start)."), f.Px(15), RoundStyle.Dim);
             RoundStyle.Wrap(none);
             f.Center.AddChild(none);
         }
@@ -369,14 +369,14 @@ public partial class PlaySetup : Control
 
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", f.Compact ? 22 : f.Px(28));
-        var (table, tableOptions) = f.LabelledSwitch(mode == LimitedMode.Draft ? "Table" : "Players", Enumerable.Range(2, 7).Select(n => n.ToString()).ToList(), _tableIndex, i =>
+        var (table, tableOptions) = f.LabelledSwitch(mode == LimitedMode.Draft ? Loc.T("Table") : Loc.T("Players"), Enumerable.Range(2, 7).Select(n => n.ToString()).ToList(), _tableIndex, i =>
         {
             _tableIndex = i;
             _focusTable = f.Compact;
             Rebuild();
         }, f.Compact ? 396 : 420, nameLeft: true);
         row.AddChild(table);
-        var (matches, _) = f.LabelledSwitch("Matches", new[] { "Best of 1", "Best of 3" }, _bestOfIndex, i =>
+        var (matches, _) = f.LabelledSwitch(Loc.T("Matches"), new[] { Loc.T("Best of 1"), Loc.T("Best of 3") }, _bestOfIndex, i =>
         {
             _bestOfIndex = i;
             _focusTable = f.Compact;
@@ -394,30 +394,30 @@ public partial class PlaySetup : Control
 
         if (!f.Compact)
         {
-            f.Aside.AddChild(f.Heading(online ? "Room" : "The event"));
+            f.Aside.AddChild(f.Heading(online ? Loc.T("Room") : Loc.T("The event")));
             if (online) BuildRoomPanel();
             f.Aside.AddChild(f.Facts(new[]
             {
-                ("Boosters", source is null ? "—" : $"{boosters} of {source.Name}"),
-                (mode == LimitedMode.Draft ? "Table" : "Players", tableText),
-                ("Matches", _bestOfIndex == 0 ? "Best of 1" : "Best of 3"),
+                (Loc.T("Boosters"), source is null ? "—" : Loc.T($"{boosters} of {source.Name}")),
+                (mode == LimitedMode.Draft ? Loc.T("Table") : Loc.T("Players"), tableText),
+                (Loc.T("Matches"), _bestOfIndex == 0 ? Loc.T("Best of 1") : Loc.T("Best of 3")),
             }));
             f.Aside.AddChild(f.Divider());
             var note = RoundStyle.Label(online
-                ? "Free seats are taken by others, or given to the computer in the room. Everyone gets a time limit for each pick and for building their deck."
-                : "With Online chosen above, the event opens as a room: free seats are taken by other players or by the computer.", f.Px(13), RoundStyle.Dim);
+                ? Loc.T("Free seats are taken by others, or given to the computer in the room. Everyone gets a time limit for each pick and for building their deck.")
+                : Loc.T("With Online chosen above, the event opens as a room: free seats are taken by other players or by the computer."), f.Px(13), RoundStyle.Dim);
             RoundStyle.Wrap(note);
             f.Aside.AddChild(note);
         }
         if (f.Compact)
         {
-            f.SetPadHints(("A", "Choose boosters"), ("X", mode == LimitedMode.Draft ? "Table and matches" : "Players and matches"), ("R3", "Use a cube"),
-                ("+", online ? "Open room" : mode == LimitedMode.Draft ? "Start draft" : "Start sealed"));
+            f.SetPadHints(("A", Loc.T("Choose boosters")), ("X", mode == LimitedMode.Draft ? Loc.T("Table and matches") : Loc.T("Players and matches")), ("R3", Loc.T("Use a cube")),
+                ("+", online ? Loc.T("Open room") : mode == LimitedMode.Draft ? Loc.T("Start draft") : Loc.T("Start sealed")));
             return;
         }
-        f.FooterHint.Text = unfinished ? "Starting a new event abandons the unfinished one" : "";
-        f.FooterButton("Back", () => App.Instance.GoTo(App.MainMenuScene));
-        var start = f.FooterButton(online ? "Open room" : mode == LimitedMode.Draft ? "Start draft" : "Start sealed", Start, primary: true);
+        f.FooterHint.Text = unfinished ? Loc.T("Starting a new event abandons the unfinished one") : "";
+        f.FooterButton(Loc.T("Back"), () => App.Instance.GoTo(App.MainMenuScene));
+        var start = f.FooterButton(online ? Loc.T("Open room") : mode == LimitedMode.Draft ? Loc.T("Start draft") : Loc.T("Start sealed"), Start, primary: true);
         start.Disabled = sources.Count == 0;
     }
 
@@ -428,13 +428,13 @@ public partial class PlaySetup : Control
         row.AddThemeConstantOverride("separation", f.Px(14));
         var text = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         text.AddThemeConstantOverride("separation", 2);
-        text.AddChild(RoundStyle.Title($"You have an unfinished {(ev.Mode == LimitedMode.Draft ? "draft" : "sealed event")}".ToUpperInvariant(), f.Compact ? 18 : f.Px(20)));
-        text.AddChild(RoundStyle.Label($"{LimitedService.SourceName(ev.Source)} · {ev.Seats.Count} players · best of {ev.BestOf} · {Progress(ev)}", f.Compact ? 14 : f.Px(14), RoundStyle.Dim));
+        text.AddChild(RoundStyle.Title((ev.Mode == LimitedMode.Draft ? Loc.T("You have an unfinished draft") : Loc.T("You have an unfinished sealed event")).ToUpperInvariant(), f.Compact ? 18 : f.Px(20)));
+        text.AddChild(RoundStyle.Label(Loc.T($"{LimitedService.SourceName(ev.Source)} · {ev.Seats.Count} players · best of {ev.BestOf} · {Progress(ev)}"), f.Compact ? 14 : f.Px(14), RoundStyle.Dim));
         row.AddChild(text);
         if (f.Compact)
         {
             // − continues, Y abandons.
-            foreach (var (key, does, color) in new[] { ("−", "Continue", RoundStyle.Text), ("Y", "Abandon", new Color("ff9a8a")) })
+            foreach (var (key, does, color) in new[] { ("−", Loc.T("Continue"), RoundStyle.Text), ("Y", Loc.T("Abandon"), new Color("ff9a8a")) })
             {
                 var hint = new HBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
                 hint.AddThemeConstantOverride("separation", 6);
@@ -444,11 +444,11 @@ public partial class PlaySetup : Control
             }
             return RoundStyle.Framed(row, 10);
         }
-        var abandon = f.SeatButton("Abandon", AskAbandon);
+        var abandon = f.SeatButton(Loc.T("Abandon"), AskAbandon);
         abandon.AddThemeColorOverride("font_color", new Color("ff9a8a"));
         abandon.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(abandon);
-        var resume = RoundStyle.Button("Continue", RoundKind.Primary, f.Px(15));
+        var resume = RoundStyle.Button(Loc.T("Continue"), RoundKind.Primary, f.Px(15));
         resume.CustomMinimumSize = new Vector2(f.Px(110), f.Px(38));
         resume.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         resume.Pressed += ContinueEvent;
@@ -458,8 +458,8 @@ public partial class PlaySetup : Control
 
     private LimitedEvent? UnfinishedEvent => _opponents != PlayFrame.Opponents.Online && Service.Current is { Stage: not EventStage.Finished } ev ? ev : null;
 
-    private void AskAbandon() => MenuKit.Modal(this, "Abandon the event", "Abandon this event? Its picks, deck and results are lost.", null,
-        ("Cancel", () => { }), ("Abandon", () => { Service.Abandon(); Rebuild(); }));
+    private void AskAbandon() => MenuKit.Modal(this, Loc.T("Abandon the event"), Loc.T("Abandon this event? Its picks, deck and results are lost."), null,
+        (Loc.T("Cancel"), () => { }), (Loc.T("Abandon"), () => { Service.Abandon(); Rebuild(); }));
 
     private static void ContinueEvent()
     {
@@ -470,8 +470,8 @@ public partial class PlaySetup : Control
     private static string Progress(LimitedEvent ev) => ev.Stage switch
     {
         EventStage.Drafting => "drafting",
-        EventStage.Building => "building the deck",
-        _ => $"round {ev.Rounds.Count} of {ev.RoundsTotal}",
+        EventStage.Building => Loc.T("building the deck"),
+        _ => Loc.T($"round {ev.Rounds.Count} of {ev.RoundsTotal}"),
     };
 
     /// <summary>The booster sources as tiles: the set's pack picture (or a plain pack) over its name; the chosen one glows.</summary>
@@ -574,7 +574,7 @@ public partial class PlaySetup : Control
             string name = bot ? Who(i) : _names[i] is { Length: > 0 } n ? n : $"Player {i + 1}";
             seats.Add(new GameSession.Seat(name, definitions, bot, commanders, format.Commander ? deck.ResolveCompanions(cards) : deck.ResolveSideboard(cards)));
         }
-        App.Instance.PendingMatch = new MatchSetup(seats, format.StartingLife, format.Commander, _sandbox) { Label = $"{format.Name} match", Mode = format.Mode };
+        App.Instance.PendingMatch = new MatchSetup(seats, format.StartingLife, format.Commander, _sandbox) { Label = Loc.T($"{format.Name} match"), Mode = format.Mode };
         App.Instance.GoTo(App.GameBoardScene);
     }
 
@@ -598,7 +598,7 @@ public partial class PlaySetup : Control
     {
         if (!int.TryParse(_port, out int port) || port is < 1 or > 65535)
         {
-            MenuKit.Toast(this, "The port must be a number from 1 to 65535.");
+            MenuKit.Toast(this, Loc.T("The port must be a number from 1 to 65535."));
             return;
         }
         // A refusal (a port in use, players the mode doesn't allow) comes as a status line.
@@ -607,7 +607,7 @@ public partial class PlaySetup : Control
         if (Limited)
         {
             var sources = Service.Sources();
-            if (sources.Count == 0) MenuKit.Toast(this, "No set with boosters or cube is available.");
+            if (sources.Count == 0) MenuKit.Toast(this, Loc.T("No set with boosters or cube is available."));
             else Online.HostEvent(Settings.PlayerName, _modeId == "draft" ? LimitedMode.Draft : LimitedMode.Sealed, sources[Math.Min(_sourceIndex, sources.Count - 1)],
                 _bestOfIndex == 0 ? 1 : 3, _tableIndex + 2, port);
         }
@@ -677,10 +677,10 @@ public partial class PlaySetup : Control
         if (seat < 0 || seat >= _players) return;
         if (IsComputer(seat))
         {
-            MenuKit.Toast(this, "The computer's seats keep their names.");
+            MenuKit.Toast(this, Loc.T("The computer's seats keep their names."));
             return;
         }
-        var field = RoundStyle.Field("Name", 18);
+        var field = RoundStyle.Field(Loc.T("Name"), 18);
         field.Text = _names[seat];
         field.CustomMinimumSize = new Vector2(0, 44);
         void Save()
@@ -689,7 +689,7 @@ public partial class PlaySetup : Control
             Rebuild();
         }
         field.TextSubmitted += _ => Save();
-        MenuKit.Modal(this, $"Seat {seat + 1}", "The name the game shows for this player.", field, ("Cancel", () => { }), ("Save", Save));
+        MenuKit.Modal(this, Loc.T($"Seat {seat + 1}"), Loc.T("The name the game shows for this player."), field, (Loc.T("Cancel"), () => { }), (Loc.T("Save"), Save));
         Callable.From(() => { if (IsInstanceValid(field)) field.GrabFocus(); }).CallDeferred();
     }
 
@@ -700,7 +700,7 @@ public partial class PlaySetup : Control
         box.AddThemeConstantOverride("separation", 10);
         box.AddChild(_frame.Facts(PlayFrame.RulesOf(_format)));
         if (_opponents != PlayFrame.Opponents.Online) box.AddChild(SandboxSwitch());
-        MenuKit.Modal(this, _opponents == PlayFrame.Opponents.Online ? "Room" : "Rules and options", "", box, ("Close", () => { }));
+        MenuKit.Modal(this, _opponents == PlayFrame.Opponents.Online ? Loc.T("Room") : Loc.T("Rules and options"), "", box, (Loc.T("Close"), () => { }));
     }
 }
 

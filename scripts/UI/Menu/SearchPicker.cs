@@ -68,7 +68,7 @@ public partial class SearchPicker : Button
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 6);
         popup.AddChild(box);
-        var search = MenuKit.TextField("", "Search by name or code…");
+        var search = MenuKit.TextField("", Loc.T("Search by name or code…"));
         box.AddChild(search);
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill };
         var list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -90,7 +90,7 @@ public partial class SearchPicker : Button
                 entry.Pressed += () => Choose(index);
                 list.AddChild(entry);
             }
-            if (shown.Count == 0) list.AddChild(BoardStyle.MakeLabel("  Nothing matches", 14, BoardStyle.TextDim));
+            if (shown.Count == 0) list.AddChild(BoardStyle.MakeLabel(Loc.T("  Nothing matches"), 14, BoardStyle.TextDim));
         }
         search.TextChanged += Fill;
         search.TextSubmitted += _ => { if (shown.Count > 0) Choose(shown[0]); };

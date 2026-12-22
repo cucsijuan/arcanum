@@ -237,9 +237,9 @@ public partial class MainMenu : Control
     private void OfferRejoin()
     {
         if (!OnlineService.OffersRejoin || App.Instance.Online.IsActive) return;
-        MenuKit.Modal(this, "Game in progress", $"You were playing a game at {OnlineService.RejoinPlace} that hasn't finished. Get back into it?", null,
-            ("Not now", OnlineService.DeclineRejoin),
-            ("Get back in", () =>
+        MenuKit.Modal(this, Loc.T("Game in progress"), Loc.T($"You were playing a game at {OnlineService.RejoinPlace} that hasn't finished. Get back into it?"), null,
+            (Loc.T("Not now"), OnlineService.DeclineRejoin),
+            (Loc.T("Get back in"), () =>
             {
                 OnlineScreen.RejoinOnOpen = true;
                 App.Instance.GoTo(App.OnlineScene);
@@ -399,20 +399,20 @@ public partial class MainMenu : Control
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", Px(10));
         panel.AddChild(box);
-        string what = isGame ? $"Arcanum {release.Tag}" : $"Content module {release.Tag}";
-        var title = BoardStyle.MakeTitle($"{what} is available", Px(24));
+        string what = isGame ? $"Arcanum {release.Tag}" : Loc.T($"Content module {release.Tag}");
+        var title = BoardStyle.MakeTitle(Loc.T($"{what} is available"), Px(24));
         title.HorizontalAlignment = HorizontalAlignment.Center;
         box.AddChild(title);
-        box.AddChild(BoardStyle.MakeLabel(isGame ? $"You have {Updater.GameVersion}." : $"You have {App.Instance.Module?.Manifest.Version}.", Px(15), BoardStyle.TextDim));
+        box.AddChild(BoardStyle.MakeLabel(isGame ? Loc.T($"You have {Updater.GameVersion}.") : Loc.T($"You have {App.Instance.Module?.Manifest.Version}."), Px(15), BoardStyle.TextDim));
         if (isGame && Channel.IsDevelopmentBuild && !release.Version.IsDevelopment)
-            box.AddChild(BoardStyle.MakeLabel("This is the public version. It plays your own career, not this version's copy.", Px(15), UiArt.Gold));
+            box.AddChild(BoardStyle.MakeLabel(Loc.T("This is the public version. It plays your own career, not this version's copy."), Px(15), UiArt.Gold));
         else if (isGame && !Channel.IsDevelopmentBuild && release.Version.IsDevelopment)
-            box.AddChild(BoardStyle.MakeLabel("This is a development version. It plays a copy of your career.", Px(15), UiArt.Gold));
+            box.AddChild(BoardStyle.MakeLabel(Loc.T("This is a development version. It plays a copy of your career."), Px(15), UiArt.Gold));
         // The career's latest actions are best checked by the career service with the version they were played with.
         var career = App.Instance.Career;
         bool needsCheck = isGame && career.HasCareer && !career.IsChecked && career.CheckStatus.Length > 0;
         if (needsCheck)
-            box.AddChild(BoardStyle.MakeLabel("Your career will be synced before updating.", Px(15), UiArt.Gold));
+            box.AddChild(BoardStyle.MakeLabel(Loc.T("Your career will be synced before updating."), Px(15), UiArt.Gold));
         float width = Math.Min(Px(580), Size.X * 0.85f);
         var notes = new RichTextLabel { Text = PlainNotes(release.Notes), FitContent = true, ScrollActive = false, CustomMinimumSize = new Vector2(width - 20, 0) };
         notes.AddThemeFontSizeOverride("normal_font_size", Px(14));
@@ -454,60 +454,60 @@ public partial class MainMenu : Control
         {
             if (IsInstanceValid(buttons) && buttons.GetChildren().OfType<Button>().LastOrDefault() is { } last) PadFocus.OfferModal(buttons, last);
         }).CallDeferred();
-        Answer("Skip this version", false, () =>
+        Answer(Loc.T("Skip this version"), false, () =>
         {
             if (isGame) Settings.Current.SkippedGameVersion = release.Tag;
             else Settings.Current.SkippedModuleVersion = release.Tag;
             Settings.Save();
             Close();
         });
-        Answer("Later", false, Close);
+        Answer(Loc.T("Later"), false, Close);
         bool canInstall = release.ZipUrl is not null && (!isGame || Updater.CanUpdateGame && Updater.InstallFolderWritable());
         if (!canInstall && OS.GetName() == "Switch")
             // No browser to open the page with: where to find it, to download it on a computer.
-            status.Text = $"Download it from {release.PageUrl} and copy it to the SD card.";
+            status.Text = Loc.T($"Download it from {release.PageUrl} and copy it to the SD card.");
         else if (!canInstall)
         {
-            status.Text = isGame ? "This copy of the game can't update itself here: download it from the release page." : "";
-            Answer("Open download page", true, () => { OS.ShellOpen(release.PageUrl); Close(); });
+            status.Text = isGame ? Loc.T("This copy of the game can't update itself here: download it from the release page.") : "";
+            Answer(Loc.T("Open download page"), true, () => { OS.ShellOpen(release.PageUrl); Close(); });
         }
         else
         {
-            Answer("Update", true, async () =>
+            Answer(Loc.T("Update"), true, async () =>
             {
                 foreach (var b in buttons.GetChildren().OfType<Button>()) b.Disabled = true;
                 try
                 {
                     if (needsCheck)
                     {
-                        status.Text = "Checking your career with the career service first…";
+                        status.Text = Loc.T("Checking your career with the career service first…");
                         await career.SyncAsync();
                     }
                     bool downloaded = false; // progress shown late must not cover what follows
-                    var zip = await Updater.DownloadAsync(release, p => Callable.From(() => { if (!downloaded) status.Text = $"Downloading… {p:P0}"; }).CallDeferred());
+                    var zip = await Updater.DownloadAsync(release, p => Callable.From(() => { if (!downloaded) status.Text = Loc.T($"Downloading… {p:P0}"); }).CallDeferred());
                     downloaded = true;
                     if (isGame)
                     {
-                        status.Text = "Installing… the game restarts by itself.";
+                        status.Text = Loc.T("Installing… the game restarts by itself.");
                         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                         Updater.InstallGameAndRestart(zip);
                         GetTree().Quit();
                         return;
                     }
                     var manifest = Updater.InstallModule(zip);
-                    status.Text = $"{manifest.Name} {manifest.Version} is installed.";
+                    status.Text = Loc.T($"{manifest.Name} {manifest.Version} is installed.");
                     ClearAnswers();
-                    Answer("Later", false, Close);
-                    Answer("Restart now", true, () => { OS.SetRestartOnExit(true); GetTree().Quit(); });
+                    Answer(Loc.T("Later"), false, Close);
+                    Answer(Loc.T("Restart now"), true, () => { OS.SetRestartOnExit(true); GetTree().Quit(); });
                     FocusAnswers();
                 }
                 catch (Exception e)
                 {
                     GD.PushWarning($"Update failed: {e}");
-                    status.Text = $"The update failed: {e.Message}";
+                    status.Text = Loc.T($"The update failed: {e.Message}");
                     ClearAnswers();
-                    Answer("Close", false, Close);
-                    if (OS.GetName() != "Switch") Answer("Open download page", true, () => { OS.ShellOpen(release.PageUrl); Close(); });
+                    Answer(Loc.T("Close"), false, Close);
+                    if (OS.GetName() != "Switch") Answer(Loc.T("Open download page"), true, () => { OS.ShellOpen(release.PageUrl); Close(); });
                     FocusAnswers();
                 }
             });

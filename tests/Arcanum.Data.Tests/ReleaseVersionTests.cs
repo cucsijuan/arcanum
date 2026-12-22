@@ -9,7 +9,7 @@ public class ReleaseVersionTests
     public void ReleasesComeInTheOrderTheyArePublished()
     {
         var published = new[] { "0.9.0", "0.72.0", "0.73.0-dev.1", "0.73.0-dev.2", "0.73.0-dev.10", "0.73.0", "0.73.1-dev.1", "0.74.0-dev.1", "1.0.0" };
-        var sorted = published.Reverse().Select(v => ReleaseVersion.Parse(v)!).Order().Select(v => v.ToString());
+        var sorted = Enumerable.Reverse(published).Select(v => ReleaseVersion.Parse(v)!).Order().Select(v => v.ToString());
         Assert.Equal(published, sorted);
         Assert.True(ReleaseVersion.Parse("0.73.0")! > ReleaseVersion.Parse("0.73.0-dev.99")!);
     }

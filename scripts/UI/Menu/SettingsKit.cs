@@ -112,8 +112,10 @@ public static partial class SettingsKit
     }
 
     /// <summary>An On/Off switch (or two other words for its halves): the chosen half is highlighted.</summary>
-    public static Control OnOff(bool on, Action<bool> changed, string onText = "On", string offText = "Off")
+    public static Control OnOff(bool on, Action<bool> changed, string? onText = null, string? offText = null)
     {
+        onText ??= Loc.T("On");
+        offText ??= Loc.T("Off");
         var row = new HBoxContainer { CustomMinimumSize = new Vector2(ControlWidth, 0) };
         row.AddThemeConstantOverride("separation", 0);
         var halves = new Button[2];

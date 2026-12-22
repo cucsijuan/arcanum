@@ -31,6 +31,10 @@ Loc.T($"Finished {new Ordinal(n)}");                // "8th" in English
 - Names of players, decks and cards, and log lines, are not translated.
 - Rewording an English text changes its key. Its translation must be done again. `ExtractTexts` prints the translations
   it lost.
+- A text the code's logic uses is not translated. This covers a text that is compared, a dictionary key, a file or
+  texture name, and a text sent to another player. Keep an id for it instead.
+- A text kept in a static field or a `const` stays in the language the game started with. Use a property (`=>`) so it
+  is looked up each time.
 
 ## The tool
 
@@ -64,6 +68,7 @@ from the code go out. Translations stay.
 
 ## State
 
-- Marked so far: the main menu, both draft tables and the booster opening.
-- To do: the other screens, the texts in `src/` (deck checks, prompts), and the content module's career texts.
+- Marked and translated to Spanish so far: the main menu, settings, play setup, online rooms, account sign-in, limited
+  (draft and sealed) screens, the deck picker, extras, the draft tables and the booster opening.
+- To do: the deck builder, the career screens, the game board, the texts in `src/`, and the content module's texts.
 - Cards stay in English.

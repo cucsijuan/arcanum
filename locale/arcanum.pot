@@ -2,16 +2,298 @@ msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 
+#: scripts/UI/Menu/SearchPicker.cs
+msgid "  Nothing matches"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+msgid " and "
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "(in progress)"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "+ New deck"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "1 deck"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "21 commander damage"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+msgid "A new player?"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "A prepared board with attachments, static abilities, targeted spells and activated abilities, for trying rules quickly."
+msgstr ""
+
 #: scripts/UI/Menu/MainMenu.cs
 msgid "A tabletop card game engine"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Abandon"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Abandon and start a new one"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Abandon event"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Abandon the event"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Abandon this event? It can't be resumed."
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Abandon this event? Its picks, deck and results are lost."
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "About"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Add a cube"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Add a cube list to draft from"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Add a cube…"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Address copied."
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Advanced"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "All"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "All done."
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "All my decks"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "All premade decks"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Animation speed"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+msgid "Another player"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Appearance"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Arcanum is free software under the GNU Affero General Public License v3.0 or later. You can get, study, modify and share its source code; if you run a modified version as a network service, you must offer its source to its users too."
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Arcanum is unofficial, non-commercial fan software, not affiliated with or endorsed by any game publisher. Card names, rules text and images belong to their respective owners and are downloaded at runtime."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Audio"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Automatic"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+#, csharp-format
+msgid "Average mana value {0:0.00}"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+#: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PlayFrame.cs
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Back"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Back to the menu"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Basic lands"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Before a spell is cast, choose which lands to tap instead of letting the game pay for you."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Beginning of combat"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Best of 1"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Best of 3"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Best of one"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Best of three"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Black"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Blue"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Board view"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Boosters"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Build for me"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Build your deck"
 msgstr ""
 
 #: scripts/UI/Menu/MainMenu.cs
 msgid "Build, import and export decks"
 msgstr ""
 
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Building your deck"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "By format"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "By set"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+#: scripts/UI/Menu/AccountPrompt.cs
+#: scripts/UI/Menu/PlaySetup.cs
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Cancel"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Card back"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Card data"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Card data isn't available: install a content module to play limited."
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Card data will be downloaded again on the next start."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Card pictures"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Cards"
+msgstr ""
+
 #: scripts/UI/Menu/MainMenu.cs
 msgid "Career"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Change deck"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Change the deck"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Check for updates at start"
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Checking your career with the career service first…"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Checking…"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Choose a content module's zip file (from the module's releases) to install or update it."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Choose a deck"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Choose boosters"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Choose decks on the Play screen and enable \"Start from the sandbox board\"."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Clear"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Click a card of your pool to put it in your deck; click a card in the deck list to take it out. Basic lands are free."
 msgstr ""
 
 #: scripts/UI/Career/EventScreen.cs
@@ -22,8 +304,90 @@ msgstr ""
 msgid "Click a card to select it, then take it (or double-click). The other players pick at the same time."
 msgstr ""
 
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Click a deck's art to change it · Everyone plays on this device, taking turns"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Click a deck's art to change it · The computer plays the deck of its seat"
+msgstr ""
+
+#: scripts/UI/Menu/Celebration.cs
+msgid "Click or press a key to continue"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+#: scripts/UI/Menu/MainMenu.cs
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Close"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Close event"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Close room"
+msgstr ""
+
 #: scripts/UI/Menu/MainMenu.cs
 msgid "Close the game"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Close the room"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Close the room?"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Close this event?"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Colorless"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Combat damage"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Commander"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Commander damage"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PlayFrame.cs
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Computer"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Computer opponents think ahead. They play better but take longer. Applies from the next game."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Computer thinks ahead"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PlaySetup.cs
+#, csharp-format
+msgid "Computer {0}"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Confirm mana payment"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Constructed"
 msgstr ""
 
 #: scripts/UI/Menu/MainMenu.cs
@@ -31,11 +395,169 @@ msgid "Constructed, Commander, draft or sealed, against the computer or other pe
 msgstr ""
 
 #: scripts/UI/Menu/MainMenu.cs
+#, csharp-format
+msgid "Content module {0}"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+#, csharp-format
+msgid "Content module: {0} {1} ({2}). {3}."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#: scripts/UI/Menu/MainMenu.cs
+#: scripts/UI/Menu/PlaySetup.cs
 msgid "Continue"
 msgstr ""
 
+#: scripts/UI/Decks/DeckPicker.cs
+#, csharp-format
+msgid "Copied to your decks as “{0}”"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Copy"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Copy the address"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Copy to my decks"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#, csharp-format
+msgid "Couldn't look for rooms: {0}"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+#, csharp-format
+msgid "Couldn't read the linked accounts: {0}"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Cube name"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Cube saved"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Custom"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Custom image…"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Deck"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Deck ({0})"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Deck done"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Deck from the event"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Deck saved to your decks"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
 #: scripts/UI/Menu/MainMenu.cs
 msgid "Decks"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Declare attackers"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Declare blockers"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Default stops"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Delete"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Delete deck"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+#, csharp-format
+msgid "Delete “{0}”? This can't be undone."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Design"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Development"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Development versions come out more often and may have errors. They play a copy of your career. Go back to the main menu to get the version you choose."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Display"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Done"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Download card data again"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Download every card picture"
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+#, csharp-format
+msgid "Download it from {0} and copy it to the SD card."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Downloaded"
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+#, csharp-format
+msgid "Downloading… {0:P0}"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Downloads every card picture in the background (about 5 GB). If off, pictures download when you first see a card."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#: scripts/UI/Menu/PlayFrame.cs
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Draft"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Draft table"
 msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
@@ -48,16 +570,272 @@ msgstr ""
 msgid "Draft · pack {0} of {1} · pick {2} · passing right"
 msgstr ""
 
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Drafting"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Drafting: pack {0} of {1}, pick {2}"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Drafts and builds its own deck"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Draw"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Duplicate"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Edit deck"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Effects"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "End of combat"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "End step"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Enter an invite code or an address, or choose one of the open rooms"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Enter the host's address."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Enter the invite code the host gave you."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Event"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Event in progress"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Event results"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Every seat is taken: the game can start"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Every table"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Every table: all players' tables at once. One table at a time: the table of the player whose turn it is fills the screen, with your own cards along the bottom, and the list of players beside it opens anyone's table. Automatic picks one table at a time on small screens (handheld consoles, phones)."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Everyone opens a booster, takes a card and passes the rest: left, then right, then left. Then build a deck of 40 or more cards and play three Swiss rounds against the computer players at your table."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Everyone will be disconnected."
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
 #: scripts/UI/Menu/MainMenu.cs
 msgid "Extras"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Fill the whole screen, or play in a window."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Fill with the computer"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Finished: your record {0}"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Foil"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Foil shine"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "For the local network, or an address you were given."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Format"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Free seat"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Free seats are taken by others, or given to the computer in the room. Everyone gets a time limit for each pick and for building their deck."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Free the seat"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Full control"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Fullscreen"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Game"
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Game in progress"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Game rules"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Gameplay"
 msgstr ""
 
 #: scripts/UI/Menu/MainMenu.cs
 msgid "Gameplay, appearance, audio and video"
 msgstr ""
 
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Games: {0} – {1}"
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Get back in"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Give them the code. The room is also listed among the open rooms of the local network and of the internet."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Green"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Group"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Groups"
+msgstr ""
+
 #: scripts/UI/Career/EventScreen.cs
 msgid "Home"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Host again the draft or sealed event that was running when this device stopped hosting."
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Host again the game that was running when this device stopped hosting; players get back in with their seats."
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Hotseat"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "How fast cards move, turn and fly across the table. Above 1× is faster."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "How long each player has to decide in games you host. When time runs out, the computer decides for them."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "How many card pictures are on this device, while every picture is downloading."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "How strongly foil cards shine under the pointer. Lower it if the shine makes rules text hard to read; 0 turns it off."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "How your booster opens at the start of each draft round: swipe across its tear line yourself (it opens by itself if you wait), let it tear open, or skip straight to the cards."
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Import list"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "In hotseat games (several players on this device), every hand stays face up."
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Install a content module"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Install failed"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Install module from zip…"
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Installing… the game restarts by itself."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Interface scale"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Internet"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Invite code"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Invite code copied."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Join"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Join a game"
 msgstr ""
 
 #: scripts/UI/Menu/MainMenu.cs
@@ -68,8 +846,299 @@ msgstr ""
 msgid "Join someone's room with an invite code or an address, or from the open rooms (rooms are opened from Play)"
 msgstr ""
 
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Join the room"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Joining…"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Keep a recording of every game played on this device, or hosted from it, so a problem can be replayed and seen again (Online → Replay the last recording). Players who join another device's game record nothing: the host records it. Applies from the next game."
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+msgid "Keep it"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Keep it open"
+msgstr ""
+
+#: scripts/UI/Menu/AccountPrompt.cs
+#, csharp-format
+msgid "Keep {0}"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Lands"
+msgstr ""
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Language"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#: scripts/UI/Menu/Extras.cs
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Later"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Leave"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Leave event"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Leave this event? The computer plays for you from now on."
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Legal in"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Life"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Limited"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Link"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Link it from a computer"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#, csharp-format
+msgid "Link {0} on a computer"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Linked"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Linked (your only sign-in)"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#, csharp-format
+msgid "Linked: signing in with {0} now reaches this player too."
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+msgid "Linking accounts needs the game on a computer."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Listed among the open rooms of the local network and of the internet."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Local network"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Local network and internet"
+msgstr ""
+
+#: scripts/UI/Menu/OnlinePrompts.cs
+msgid "Local network only"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#, csharp-format
+msgid "Local network: {0}"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Looking at the pictures on this device…"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Looking for rooms…"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Main 1"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Main 2"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Master volume"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Match the screen's refresh rate: no tearing, a little more input delay."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Matches"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Module installed"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Multicolor"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Music"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "My cube"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "My decks"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+#, csharp-format
+msgid "My decks  {0}"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Name"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "New event"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+msgid "New player"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "No"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "No animation"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "No content module installed. Arcanum ships no card content; install a content module to play with real cards."
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "No deck"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "No deck chosen yet"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#, csharp-format
+msgid "No deck is legal in {0} for the computer."
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+#, csharp-format
+msgid "No deck is legal in {0} yet: build one under Decks, or choose another kind of game."
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "No deck of yours can be used here: look among the premade ones, or build one under Decks."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#, csharp-format
+msgid "No deck of yours is legal in {0}: build one under Decks."
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "No deck yet"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "No decks of yours here yet: start one with “+ New deck”, or copy a premade one."
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "No format: see the deck's problems in the editor."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "No limit"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "No open room was found."
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+msgid "No player yet"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "No premade decks here."
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "No set with boosters or cube is available."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "No set with boosters or cube is available. Card data with printings is needed (it downloads on first start)."
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Nobody yet"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Not linked"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#, csharp-format
+msgid "Not linked: link {0} to your player in the game on a computer."
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#, csharp-format
+msgid "Not linked: that {0} account has its own player."
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Not now"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Not signed in"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#, csharp-format
+msgid "Not signed in: that {0} account has no player yet (make it or link it on a computer)."
+msgstr ""
+
+#: scripts/UI/Menu/OnlinePrompts.cs
+msgid "Not signed in; you can sign in from the settings."
 msgstr ""
 
 #: scripts/UI/Career/DraftGrades.cs
@@ -77,21 +1146,399 @@ msgstr ""
 msgid "Number {0} of {1}"
 msgstr ""
 
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "OPEN ROOMS"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsKit.cs
+msgid "Off"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsKit.cs
+msgid "On"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "On the local network"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "One table at a time"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Online"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Online event"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+#, csharp-format
+msgid "Only decks legal in {0} are offered. The last kind of game chosen is remembered."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PlaySetup.cs
+#, csharp-format
+msgid "Only legal in {0}"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Only the pictures seen"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Open"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Open a room"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Open automatically"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Open boosters at a table, take one card and pass the rest. With what you took you build a deck and play the event's rounds."
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Open download page"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Open room"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Open sandbox"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Open six boosters, build a deck from what you get and play the event's rounds."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Open your boosters, build a deck of 40 or more cards from them plus any basic lands, and play three Swiss rounds."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Opening boosters"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Opening the room gives it an invite code; it is also listed among the open rooms of the local network and of the internet."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Opponents' playmat"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Opponents' turns"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Options"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Other"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Others join once the room is open"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Others join with the room's invite code, or from the open rooms on the local network and the internet"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Paste the cube's card list: one \"1 Card Name\" per line (a set code and collector number choose the printing). Boosters of 15 cards are dealt from it."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Pick the best two colors and build a 40-card deck automatically"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+#: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PlaySetup.cs
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Play"
+msgstr ""
+
 #: scripts/UI/Menu/MainMenu.cs
 msgctxt "main menu"
 msgid "Play"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+msgid "Play as that player"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Play game {0}"
+msgstr ""
+
+#: scripts/UI/Menu/OnlinePrompts.cs
+msgid "Play on the internet"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+#, csharp-format
+msgid "Player {0}"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PlayFrame.cs
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Players"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Players and matches"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Playing: round {0} of {1}, your record {2}"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Playmats"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Plays the deck built from the event's boosters"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Port"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Premade"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+#, csharp-format
+msgid "Premade  {0}"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Premade decks aren't changed: a copy goes to your decks."
 msgstr ""
 
 #: scripts/UI/Menu/BoosterOpening.cs
 msgid "Press the confirm button to open your booster"
 msgstr ""
 
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Public"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Put the computer"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Put the computer here"
+msgstr ""
+
 #: scripts/UI/Menu/MainMenu.cs
 msgid "Quit"
 msgstr ""
 
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Random"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Reading the deck…"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Ready for game {0}"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Ready. Waiting for your opponent…"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Record games (testing)"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Red"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Refresh"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Remove whoever sits here"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Replay the last recording"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#: scripts/UI/Menu/Extras.cs
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Restart now"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+msgid "Restart the game"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Resume interrupted event"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Resume interrupted game"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Return to game {0}"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Room"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Room open"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#, csharp-format
+msgid "Room open · {0}"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#, csharp-format
+msgid "Room · {0}"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#, csharp-format
+msgid "Rooms on the internet show with the account signed in; without it, only those of the local network. {0}"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Round time left: {0:00}:{1:00}"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Round {0} of {1}"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Round {0} of {1}, then the top {2}"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Rounds are {0} minutes: the clock starts with your first game."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Rules"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Rules and options"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Sandbox"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Sandbox board"
+msgstr ""
+
 #: scripts/UI/Menu/MainMenu.cs
 msgid "Sandbox, card data, mesh radio and about"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Save"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Save cube"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Save my deck"
+msgstr ""
+
+#: scripts/UI/Menu/AccountPrompt.cs
+#, csharp-format
+msgid "Scan this with your phone's camera, or open {0} on your phone or computer and type the code. The game continues by itself once you've signed in (the code lasts {1:0} minutes)."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#: scripts/UI/Menu/PlayFrame.cs
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Sealed"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Search by name"
+msgstr ""
+
+#: scripts/UI/Menu/SearchPicker.cs
+msgid "Search by name or code…"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Search decks by name…"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Search decks…"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Searching…"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+#: scripts/UI/Menu/PlaySetup.cs
+#, csharp-format
+msgid "Seat {0}"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#, csharp-format
+msgid "Seat {0} · You"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PlaySetup.cs
+#, csharp-format
+msgid "Seat {0} · {1}"
 msgstr ""
 
 #: scripts/UI/Career/DraftGrades.cs
@@ -100,7 +1547,91 @@ msgid "Set average: {0:P1}"
 msgstr ""
 
 #: scripts/UI/Menu/MainMenu.cs
+#: scripts/UI/Menu/SettingsScreen.cs
 msgid "Settings"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Show activity on Discord"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Show both hands in hotseat"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Sideboard"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Sideboarding"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Sign in"
+msgstr ""
+
+#: scripts/UI/Menu/OnlinePrompts.cs
+msgid "Sign in to host and join games on the internet. Your player follows your account to any device; the game only learns your account's id and name there, never your email. Games on the local network don't need it."
+msgstr ""
+
+#: scripts/UI/Menu/OnlinePrompts.cs
+msgid "Sign in with Discord"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Sign in with Discord to play on the internet: your player (and your online career) follows your account to any device. The game only learns your Discord user id and name."
+msgstr ""
+
+#: scripts/UI/Menu/OnlinePrompts.cs
+msgid "Sign in with Google"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Sign in with Google to play on the internet, or link it to your player so either account reaches it. The game only learns your Google account id and name, never your email."
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#: scripts/UI/Menu/AccountPrompt.cs
+#, csharp-format
+msgid "Sign in with {0}"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Sign out"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Signed in"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#, csharp-format
+msgid "Signed in as the player of that {0} account; restart the game to play as them."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+#, csharp-format
+msgid "Signed in with {0}"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#, csharp-format
+msgid "Signed in with {0}."
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#, csharp-format
+msgid "Signed in with {0}; your {1} account is linked to the same player."
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#, csharp-format
+msgid "Signing in with this {0} account will no longer reach this player. You can link it again later."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Signs out of every account on this device. Your player and the accounts linked to it stay; sign in again any time."
 msgstr ""
 
 #: scripts/UI/Menu/BoosterOpening.cs
@@ -108,11 +1639,90 @@ msgid "Skip"
 msgstr ""
 
 #: scripts/UI/Menu/MainMenu.cs
+msgid "Skip this version"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Sorting the decks by format and set…"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Sound effects and music arrive in a later version; these levels are kept for then."
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Source code"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Standings"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Start"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Start draft"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Start event"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Start from the sandbox board (test mode)."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Start game"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Start playing"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Start sealed"
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
 msgid "Start with one deck, win matches and build a collection"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Starting a new event abandons the unfinished one"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+msgid "Stay with this player"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Step"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Stop at every priority, even with nothing to do."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+#, csharp-format
+msgid "Stopped: {0}"
 msgstr ""
 
 #: scripts/UI/Menu/BoosterOpening.cs
 msgid "Swipe across the line to open your booster"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Table"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Table and matches"
 msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
@@ -120,11 +1730,239 @@ msgid "Take card"
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
+msgid "Tear them open"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+#, csharp-format
+msgid "Testing: play {0} again on this device, every recorded choice in order; then the first seat is yours and the computer takes the others."
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#, csharp-format
+msgid "That {0} account is linked to this player: you can sign in with either one here."
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#, csharp-format
+msgid "That {0} account was already linked to this player."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "The back of every hidden card: libraries, opponents' hands and face-down cards. Designs from the card module are downloaded the first time they are shown."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "The code comes once the room is listed"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "The code the person who opened the room gave you."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "The computer plays the empty seats"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "The computer plays this seat"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "The computer's seats keep their names."
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "The deck can't be read"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "The event"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "The first start downloads its card data, which takes a few minutes."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "The game can start when they are taken or filled with the computer"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "The host starts the game; until then you can change your deck."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "The kind of game and the players are chosen before the room opens; the port is in Play's options."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
 msgid "The language of the menus and messages. Cards stay in English."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "The level of everything the game plays."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "The level of sound effects such as the chime that starts your turn."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "The level of the music."
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+#, csharp-format
+msgid "The module couldn't be installed:\n{0}"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "The name the game shows for this player."
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "The port must be a number from 1 to 65535."
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+msgid "The sign-in service can't be reached; try again later."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "The size of everything on screen: text, buttons and cards."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "The table under the computer's cards, and under an online opponent's when they use a custom image (which stays on their device)."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "The table under your cards. Online, your opponents see it too, unless it is a custom image: those are used only on this device."
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+#, csharp-format
+msgid "The update failed: {0}"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "The window's size when not fullscreen (only sizes that fit this screen). Fullscreen always uses the screen's own resolution; the game scales to any size."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "They lose a game at {0:HH:mm:ss} and the match at {1:HH:mm:ss}."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "They lose the match at {0:HH:mm:ss}."
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "This copy of the game can't update itself here: download it from the release page."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "This device"
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "This is a development version. It plays a copy of your career."
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "This is the public version. It plays your own career, not this version's copy."
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#, csharp-format
+msgid "This {0} account already has its own Arcanum player, so it can't be linked to this one (players are never merged). You can play as that player on this device instead: this one stays yours, with {1}."
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#, csharp-format
+msgid "This {0} account has no Arcanum player yet, and players are made in the game on a computer. There, sign in with this account to start a new player, or link it to the player you already have (Settings → Gameplay → Online). Then sign in with it here."
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#, csharp-format
+msgid "This {0} account has no Arcanum player yet. Accounts are linked in the game on a computer: there, sign in as this player and choose Sign in with {1} (Settings → Gameplay → Online). Then you can sign in with either account here."
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#, csharp-format
+msgid "This {0} account has no Arcanum player yet. Start a new player with it, or add it to the player you already have with {1} (you sign in with {2} first; both then reach the same player)."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Time per decision"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Time! No new game begins in this match."
 msgstr ""
 
 #: scripts/UI/Career/DraftGrades.cs
 msgid "Too few games for a grade"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Type the address"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Type the code"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Unlink"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#, csharp-format
+msgid "Unlink {0}?"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#, csharp-format
+msgid "Unlinked: signing in with {0} no longer reaches this player."
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Update"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Updates"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Upkeep"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Use a cube"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "Use a cube…"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "Use this deck"
+msgstr ""
+
+#: scripts/UI/Menu/AccountPrompt.cs
+#, csharp-format
+msgid "Use your {0} name, {1}, as your name in Arcanum? You're {2} now; you can change it any time in Settings."
+msgstr ""
+
+#: scripts/UI/Menu/AccountPrompt.cs
+#, csharp-format
+msgid "Use {0}"
 msgstr ""
 
 #: scripts/UI/Career/DraftGrades.cs
@@ -132,20 +1970,126 @@ msgstr ""
 msgid "Usually picked {0}"
 msgstr ""
 
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "V-Sync"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Variants"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Version"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Video"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "View"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+msgid "View list"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Volume"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Vs computer"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "WITH A CODE"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "WITH AN ADDRESS"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Waiting for someone to join…"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Waiting for the browser…"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Waiting for the code…"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Waiting for the host to start…"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Waiting for the host's room to answer."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Waiting for the host…"
+msgstr ""
+
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Waiting for the other players…"
+msgstr ""
+
+#: scripts/UI/Menu/OnlinePrompts.cs
+msgid "Waiting for the sign-in on your phone or computer…"
+msgstr ""
+
+#: scripts/UI/Menu/OnlinePrompts.cs
+#, csharp-format
+msgid "Waiting for {0} in your browser…"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Waiting…"
 msgstr ""
 
 #: scripts/UI/Menu/MainMenu.cs
 msgid "Welcome to Arcanum"
 msgstr ""
 
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "What other players see in online games, and the name of the first seat on this device."
+msgstr ""
+
 #: scripts/UI/Menu/MainMenu.cs
 msgid "What should other players call you? You can change it later in Settings."
 msgstr ""
 
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "When the game starts, look for a newer version of the game or of the card content and offer to install it."
+msgstr ""
+
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "When time runs out, a card is taken for you."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Where"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Where the game stops to let you act when you could play something. A stop gives you priority after that step's action (at Declare blockers, once blocks are known). Combat damage happens as soon as its step begins, so tricks before damage go at Declare blockers; when your creatures are in combat the game stops there automatically if you can play something. You can also change stops during a game on the phase bar."
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "While the Discord app is open on this computer, your Discord profile shows what you are doing: the screen you are on, or the kind of game, its turn and how many players are at the table. Works without signing in."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "White"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Window size"
 msgstr ""
 
 #: scripts/UI/Career/DraftGrades.cs
@@ -153,7 +2097,96 @@ msgstr ""
 msgid "Wins {0:P1} when in hand"
 msgstr ""
 
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "With Online chosen above, the event opens as a room: free seats are taken by other players or by the computer."
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "With a code"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "With an address"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Yes, with commander tax"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "You"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "You came late: a game loss."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "You didn't make the cut ({0} points after round {1}). The others play on."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "You finished {0} of {1} with {2}."
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "You have an unfinished draft"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "You have an unfinished sealed event"
+msgstr ""
+
 #: scripts/UI/Menu/MainMenu.cs
+#, csharp-format
+msgid "You have {0}."
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+#: scripts/UI/Menu/OnlineScreen.cs
+#, csharp-format
+msgid "You were playing a game at {0} that hasn't finished. Get back into it?"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "You won the draft!"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "You won the event!"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "You · host"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "You're out of the event. The others play on."
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+msgid "You're signed in as the other player. Restart the game to play as that player online."
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Your career will be synced before updating."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Your match is over. Waiting for the other matches of this round…"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Your match: {0} vs {1}"
+msgstr ""
+
+#: scripts/UI/Menu/AccountPrompt.cs
+#: scripts/UI/Menu/MainMenu.cs
+#: scripts/UI/Menu/SettingsScreen.cs
 msgid "Your name"
 msgstr ""
 
@@ -163,11 +2196,261 @@ msgstr ""
 msgid "Your picks ({0})"
 msgstr ""
 
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Your playmat"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Your turn"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#: scripts/UI/Menu/PlaySetup.cs
+#, csharp-format
+msgid "best of {0}"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "building the deck"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "free seats wait for someone or for the computer"
+msgstr ""
+
 #: scripts/UI/Career/DraftGrades.cs
 msgid "in the set's pick order"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+#, csharp-format
+msgid "led by {0}"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "legal"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "one of each"
 msgstr ""
 
 #: scripts/UI/Career/EventScreen.cs
 #, csharp-format
 msgid "pack {0} of {1}, pick {2}"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+#, csharp-format
+msgid "round {0} of {1}"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+msgid "the set the boosters come from"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+#, csharp-format
+msgid "up to {0} of each"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "waiting for the host to start"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+msgid "your other account"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+#, csharp-format
+msgid "{0:N0} of {1:N0}"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+#, csharp-format
+msgid "{0:N0} of {1:N0}, {2:N0} not available"
+msgstr ""
+
+#: scripts/UI/Menu/SettingsScreen.cs
+#, csharp-format
+msgid "{0} account"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+#, csharp-format
+msgid "{0} booster"
+msgid_plural "{0} boosters"
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "{0} came late: a game loss."
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+#, csharp-format
+msgid "{0} card not fully supported"
+msgid_plural "{0} cards not fully supported"
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+#, csharp-format
+msgid "{0} card of mana value {1}"
+msgid_plural "{0} cards of mana value {1}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+#, csharp-format
+msgid "{0} card of mana value {1} or more"
+msgid_plural "{0} cards of mana value {1} or more"
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+#: scripts/UI/Menu/PlayFrame.cs
+#, csharp-format
+msgid "{0} cards"
+msgstr ""
+
+#: scripts/UI/Decks/DeckPicker.cs
+#, csharp-format
+msgid "{0} decks"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "{0} drawn"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#, csharp-format
+msgid "{0} free seat"
+msgid_plural "{0} free seats"
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "{0} has a bye"
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+#, csharp-format
+msgid "{0} is available"
+msgstr ""
+
+#: scripts/UI/Menu/AccountFlow.cs
+#, csharp-format
+msgid "{0} is your only sign-in: link another account before unlinking this one."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "{0} isn't at the table."
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+#, csharp-format
+msgid "{0} life"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+#, csharp-format
+msgid "{0} match"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PlaySetup.cs
+#, csharp-format
+msgid "{0} of {1}"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#, csharp-format
+msgid "{0} of {1} players"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#: scripts/UI/Menu/PlayFrame.cs
+#, csharp-format
+msgid "{0} players"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "{0} players · best of {1}"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+#, csharp-format
+msgid "{0} players: you and others, or the computer"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+#, csharp-format
+msgid "{0} players: you and {1} computer"
+msgid_plural "{0} players: you and {1} computers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+#, csharp-format
+msgid "{0} to {1}"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+#, csharp-format
+msgid "{0} to {1} players"
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+#, csharp-format
+msgid "{0} {1} is installed."
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+#, csharp-format
+msgid "{0} {1} is installed. Restart Arcanum to use it?"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+#, csharp-format
+msgid "{0} · host"
+msgstr ""
+
+#: scripts/UI/Menu/PlaySetup.cs
+#, csharp-format
+msgid "{0} · {1} players · best of {2} · {3}"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "{0} · {1} pts"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "{0}'s draft deck"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "{0}'s sealed deck"
+msgstr ""
+
+#: scripts/UI/Menu/PlayFrame.cs
+#, csharp-format
+msgid "{0}+ cards"
+msgstr ""
+
+#: scripts/UI/Menu/MenuKit.cs
+msgid "←  Back"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "✓ Ready to play"
 msgstr ""
