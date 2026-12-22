@@ -69,6 +69,6 @@ from the code go out. Translations stay.
 ## State
 
 - Marked and translated to Spanish so far: the main menu, settings, play setup, online rooms, account sign-in, limited
-  (draft and sealed) screens, the deck picker, extras, the draft tables and the booster opening.
-- To do: the deck builder, the career screens, the game board, the texts in `src/`, and the content module's texts.
+  (draft and sealed) screens, the deck picker, the deck builder, extras, the draft tables and the booster opening.
+- To do: the career screens, the game board, the texts in `src/`, and the content module's texts.
 - Cards stay in English.

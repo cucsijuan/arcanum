@@ -22,11 +22,6 @@ public partial class DeckBuilder
         ["M"] = new("d9ad45"), ["C"] = new("9a9ba3"),
     };
 
-    private static readonly Dictionary<string, string> ColorNames = new()
-    {
-        ["W"] = "White", ["U"] = "Blue", ["B"] = "Black", ["R"] = "Red", ["G"] = "Green", ["M"] = "Multicolor", ["C"] = "Colorless",
-    };
-
     private readonly VBoxContainer _statsGrid = new();
     private bool _onThePlay = true;
 
@@ -193,7 +188,7 @@ public partial class DeckBuilder
 
     private Control CurvePanel(List<StatCard> cards)
     {
-        var panel = StatsPanel("Mana curve", Dim($"Average {DeckStatistics.AverageManaValue(cards):0.00} · without lands"), out var content);
+        var panel = StatsPanel(Loc.T("Mana curve"), Dim(Loc.T($"Average {DeckStatistics.AverageManaValue(cards):0.00} · without lands")), out var content);
         var curve = DeckStatistics.Curve(cards);
         int max = Math.Max(1, curve.Max(b => b.Values.Sum()));
         var order = DeckStatistics.ColorOrder.Append("M").Append("C").ToArray();
@@ -203,8 +198,8 @@ public partial class DeckBuilder
             // Stacked by color, the first color on top.
             var parts = order.Where(k => curve[i].GetValueOrDefault(k) > 0).Select(k => (CurveColors[k], ChartHeight * curve[i][k] / max)).ToArray();
             string key = i == DeckStatistics.CurveTop ? "7+" : i.ToString();
-            string tip = $"Mana value {(i == DeckStatistics.CurveTop ? "7 or more" : i)}: " +
-                         (n == 0 ? "none" : string.Join(", ", order.Where(k => curve[i].ContainsKey(k)).Select(k => $"{curve[i][k]} {ColorNames[k].ToLowerInvariant()}")));
+            string tip = (i == DeckStatistics.CurveTop ? Loc.T($"Mana value {i} or more") : Loc.T($"Mana value {i}")) + ": " +
+                         (n == 0 ? Loc.T("none") : string.Join(", ", order.Where(k => curve[i].ContainsKey(k)).Select(k => $"{curve[i][k]} {CardWords.Color(k).ToLowerInvariant()}")));
             return (n.ToString(), parts, key, tip);
         }));
         var legend = new HBoxContainer();
@@ -214,7 +209,7 @@ public partial class DeckBuilder
             var item = new HBoxContainer();
             item.AddThemeConstantOverride("separation", 4);
             item.AddChild(new ColorRect { Color = CurveColors[key], CustomMinimumSize = new Vector2(SmallSize - 3, SmallSize - 3), SizeFlagsVertical = SizeFlags.ShrinkCenter });
-            item.AddChild(Dim(ColorNames[key], _compact ? 11 : Px(11)));
+            item.AddChild(Dim(CardWords.Color(key), _compact ? 11 : Px(11)));
             legend.AddChild(item);
         }
         content.AddChild(legend);
@@ -223,7 +218,7 @@ public partial class DeckBuilder
 
     private Control ColorsPanel(List<StatCard> cards)
     {
-        var panel = StatsPanel("Colors: what they ask for vs. what your lands make", null, out var content, 8);
+        var panel = StatsPanel(Loc.T("Colors: what they ask for vs. what your lands make"), null, out var content, 8);
         var demand = DeckStatistics.ColorDemand(cards);
         var sources = DeckStatistics.ColorSources(cards);
         var colors = DeckStatistics.ColorOrder.Where(c => demand.ContainsKey(c) || sources.ContainsKey(c)).ToList();
@@ -234,19 +229,19 @@ public partial class DeckBuilder
             var item = new VBoxContainer();
             item.AddThemeConstantOverride("separation", _compact ? 4 : Px(5));
             var head = new HBoxContainer();
-            var name = Strong(ColorNames[color]);
+            var name = Strong(CardWords.Color(color));
             name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             head.AddChild(name);
-            head.AddChild(Dim($"{asks} symbol{(asks == 1 ? "" : "s")} · {makes} source{(makes == 1 ? "" : "s")}"));
+            head.AddChild(Dim(Loc.N(asks, $"{asks} symbol", $"{asks} symbols") + " · " + Loc.N(makes, $"{makes} source", $"{makes} sources")));
             item.AddChild(head);
             item.AddChild(Bar((double)asks / max, CurveColors[color], _compact ? 9 : Px(10)));
             item.AddChild(Bar((double)makes / max, CurveColors[color].Darkened(0.35f), _compact ? 9 : Px(10)));
             content.AddChild(item);
         }
-        if (colors.Count == 0) content.AddChild(Dim("No colored mana symbols or colored lands yet."));
+        if (colors.Count == 0) content.AddChild(Dim(Loc.T("No colored mana symbols or colored lands yet.")));
         else
         {
-            var note = Dim("Top bar: the cards' costs. Below: the lands that make that color.", SmallSize);
+            var note = Dim(Loc.T("Top bar: the cards' costs. Below: the lands that make that color."), SmallSize);
             RoundStyle.Wrap(note);
             content.AddChild(note);
         }
@@ -257,14 +252,14 @@ public partial class DeckBuilder
     {
         var average = _insights?.AverageTypes;
         bool community = average is { Count: > 0 };
-        var panel = StatsPanel("Types", community ? Dim("vs. the community's average") : null, out var content, 9);
+        var panel = StatsPanel(Loc.T("Types"), community ? Dim(Loc.T("vs. the community's average")) : null, out var content, 9);
         var types = DeckStatistics.Types(cards);
         int max = Math.Max(1, Math.Max(types.Values.DefaultIfEmpty(1).Max(), community ? average!.Values.DefaultIfEmpty(1).Max() : 1));
         foreach (var group in DeckSummaries.GroupOrder.Where(types.ContainsKey))
         {
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", _compact ? 10 : Px(10));
-            var name = RoundStyle.Label(group, TextSize, RoundStyle.Text);
+            var name = RoundStyle.Label(CardWords.Group(group), TextSize, RoundStyle.Text);
             name.CustomMinimumSize = new Vector2(_compact ? 110 : Px(110), 0);
             row.AddChild(name);
             var bar = Bar((double)types[group] / max, new Color("f5d98f"), _compact ? 12 : Px(12));
@@ -284,7 +279,7 @@ public partial class DeckBuilder
             }
             content.AddChild(row);
         }
-        if (types.Count == 0) content.AddChild(Dim("The deck is empty."));
+        if (types.Count == 0) content.AddChild(Dim(Loc.T("The deck is empty.")));
         return panel;
     }
 
@@ -295,10 +290,10 @@ public partial class DeckBuilder
         int size = cards.Sum(c => c.Count), lands = cards.Where(c => c.IsLand).Sum(c => c.Count);
         const int hand = 7;
         double keepable = Enumerable.Range(2, 4).Sum(k => DeckStatistics.Exactly(size, lands, hand, k));
-        var panel = StatsPanel("Lands in the opening hand", size < hand ? null : Strong($"{Percent(keepable)} with 2–5", new Color("7fe0a0")), out var content);
+        var panel = StatsPanel(Loc.T("Lands in the opening hand"), size < hand ? null : Strong(Loc.T($"{Percent(keepable)} with 2–5"), new Color("7fe0a0")), out var content);
         if (size < hand)
         {
-            content.AddChild(Dim($"The main deck needs at least {hand} cards."));
+            content.AddChild(Dim(Loc.T($"The main deck needs at least {hand} cards.")));
             return panel;
         }
         var odds = Enumerable.Range(0, hand + 1).Select(k => DeckStatistics.Exactly(size, lands, hand, k)).ToList();
@@ -308,16 +303,16 @@ public partial class DeckBuilder
             var color = k is >= 2 and <= 5 ? new Color("f5d98f") : k == 1 ? new Color("5b5468") : new Color("4a4357");
             string value = (odds[k] * 100).ToString(odds[k] < 0.1 ? "0.0" : "0.0", System.Globalization.CultureInfo.InvariantCulture) + "%";
             return (value, new[] { (color, Math.Max(3f, (float)(ChartHeight * odds[k] / max))) }, k.ToString(),
-                $"Exactly {k} land{(k == 1 ? "" : "s")} in the opening hand: {Percent(odds[k])}");
+                Loc.N(k, $"Exactly {k} land in the opening hand: {Percent(odds[k])}", $"Exactly {k} lands in the opening hand: {Percent(odds[k])}"));
         }));
-        content.AddChild(Dim($"{hand} cards of {size}, with {lands} land{(lands == 1 ? "" : "s")}", SmallSize));
+        content.AddChild(Dim(Loc.N(lands, $"{hand} cards of {size}, with {lands} land", $"{hand} cards of {size}, with {lands} lands"), SmallSize));
         return panel;
     }
 
     private Control LandDropsPanel(List<StatCard> cards)
     {
         int size = cards.Sum(c => c.Count), lands = cards.Where(c => c.IsLand).Sum(c => c.Count);
-        var order = MenuKit.Options(new[] { "playing first", "playing second" });
+        var order = MenuKit.Options(new[] { Loc.T("playing first"), Loc.T("playing second") });
         RoundStyle.StyleOption(order, TextSize);
         order.Flat = true;
         foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed" }) order.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
@@ -333,15 +328,15 @@ public partial class DeckBuilder
         order.Selected = _onThePlay ? 0 : 1;
         order.Text += " ▾";
         order.ItemSelected += i => SetOnThePlay(i == 0);
-        order.TooltipText = "Playing first skips the first draw";
-        var panel = StatsPanel("Land chances by turn", order, out var content, 9);
+        order.TooltipText = Loc.T("Playing first skips the first draw");
+        var panel = StatsPanel(Loc.T("Land chances by turn"), order, out var content, 9);
         if (size == 0) return panel;
         for (int turn = 1; turn <= 5; turn++)
         {
             double p = DeckStatistics.LandDrops(size, lands, turn, _onThePlay);
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", _compact ? 10 : Px(10));
-            var label = RoundStyle.Label($"{turn} land{(turn == 1 ? "" : "s")} by turn {turn}", TextSize, RoundStyle.Text);
+            var label = RoundStyle.Label(Loc.N(turn, $"{turn} land by turn {turn}", $"{turn} lands by turn {turn}"), TextSize, RoundStyle.Text);
             label.CustomMinimumSize = new Vector2(_compact ? 150 : Px(150), 0);
             row.AddChild(label);
             var bar = Bar(p, new Color("5c2e87"), _compact ? 12 : Px(12), new Color("9a6ad0"));
@@ -382,13 +377,13 @@ public partial class DeckBuilder
         double commander = SectionPrice(_deck.Commander, out int u1), main = SectionPrice(_deck.Main, out int u2), side = SectionPrice(_deck.Sideboard, out int u3);
         int unpriced = u1 + u2 + u3;
         var total = Strong(Euros(commander + main + side), RoundStyle.Gold, _compact ? 22 : Px(22));
-        var panel = StatsPanel("Price", total, out var content, 4);
+        var panel = StatsPanel(Loc.T("Price"), total, out var content, 4);
         var parts = new List<string>();
-        if (_deck.Commander.Count > 0) parts.Add($"Commander {Euros(commander)}");
-        parts.Add($"Main {Euros(main)}");
-        if (_deck.Sideboard.Count > 0) parts.Add($"Side {Euros(side)}");
-        var line = Dim(string.Join(" · ", parts) + (unpriced > 0 ? $" · {unpriced} without a price" : " · all priced"), SmallSize);
-        line.TooltipText = "Cardmarket prices: the chosen printings, else the cheapest";
+        if (_deck.Commander.Count > 0) parts.Add(Loc.T($"Commander {Euros(commander)}"));
+        parts.Add(Loc.T($"Main {Euros(main)}"));
+        if (_deck.Sideboard.Count > 0) parts.Add(Loc.T($"Side {Euros(side)}"));
+        var line = Dim(string.Join(" · ", parts) + " · " + (unpriced > 0 ? Loc.T($"{unpriced} without a price") : Loc.T("all priced")), SmallSize);
+        line.TooltipText = Loc.T("Cardmarket prices: the chosen printings, else the cheapest");
         content.AddChild(line);
         var top = _deck.Commander.Concat(_deck.Main).Concat(_deck.Sideboard)
             .Select(e => (Entry: e, Price: Cards.Find(e.Name) is { } c ? PriceOf(c, e.Set, e.Number, e.Foil) : null))
@@ -419,17 +414,17 @@ public partial class DeckBuilder
 
     private Control ValidationPanel()
     {
-        var panel = StatsPanel("Validation", null, out var content, 8);
+        var panel = StatsPanel(Loc.T("Validation"), null, out var content, 8);
         var issues = DeckValidator.Validate(_deck, Format, Cards);
         var errors = issues.Where(i => i.Severity == IssueSeverity.Error).ToList();
         var warnings = issues.Where(i => i.Severity == IssueSeverity.Warning).ToList();
-        content.AddChild(errors.Count == 0 ? Strong($"✓ Legal in {Format.Name}", new Color("7fe0a0"))
-            : Strong($"✗ {errors.Count} problem{(errors.Count == 1 ? "" : "s")} for {Format.Name}", new Color("ff8a6c")));
+        content.AddChild(errors.Count == 0 ? Strong(Loc.T($"✓ Legal in {Format.Name}"), new Color("7fe0a0"))
+            : Strong(Loc.N(errors.Count, $"✗ {errors.Count} problem for {Format.Name}", $"✗ {errors.Count} problems for {Format.Name}"), new Color("ff8a6c")));
         int main = _deck.Main.Sum(e => e.Count), side = _deck.Sideboard.Sum(e => e.Count), commanders = _deck.Commander.Sum(e => e.Count);
-        content.AddChild(RoundStyle.Label((commanders > 0 ? $"{commanders} commander{(commanders == 1 ? "" : "s")}, " : "") + $"{main} cards in the main deck, {side} in the side", TextSize));
-        content.AddChild(RoundStyle.Label(warnings.Count == 0 ? "Every card playable" : $"{warnings.Count} card{(warnings.Count == 1 ? "" : "s")} not fully supported yet", TextSize,
+        content.AddChild(RoundStyle.Label((commanders > 0 ? Loc.N(commanders, $"{commanders} commander", $"{commanders} commanders") + ", " : "") + Loc.T($"{main} cards in the main deck, {side} in the side"), TextSize));
+        content.AddChild(RoundStyle.Label(warnings.Count == 0 ? Loc.T("Every card playable") : Loc.N(warnings.Count, $"{warnings.Count} card not fully supported", $"{warnings.Count} cards not fully supported"), TextSize,
             warnings.Count == 0 ? RoundStyle.Text : new Color("e0b050")));
-        var note = Dim(errors.Count == 0 ? "Problems would show here." : string.Join("\n", errors.Take(6).Select(e => "• " + e.Message)) + (errors.Count > 6 ? $"\n• …and {errors.Count - 6} more" : ""), SmallSize);
+        var note = Dim(errors.Count == 0 ? Loc.T("Problems would show here.") : string.Join("\n", errors.Take(6).Select(e => "• " + e.Message)) + (errors.Count > 6 ? "\n• " + Loc.T($"…and {errors.Count - 6} more") : ""), SmallSize);
         RoundStyle.Wrap(note);
         content.AddChild(note);
         return panel;
@@ -442,7 +437,7 @@ public partial class DeckBuilder
         var buttons = new HBoxContainer();
         buttons.AddThemeConstantOverride("separation", Px(10));
         _handButtons = buttons;
-        var panel = StatsPanel("Sample hand", buttons, out var content, 12);
+        var panel = StatsPanel(Loc.T("Sample hand"), buttons, out var content, 12);
         _handBox = content;
         if (_hand.Count == 0 && _library.Count == 0) DealHand(show: false);
         ShowHand();
@@ -502,18 +497,18 @@ public partial class DeckBuilder
         var buttons = !overlay && _handButtons is not null && IsInstanceValid(_handButtons) ? _handButtons : new HBoxContainer();
         RoundStyle.Clear(buttons);
         buttons.AddThemeConstantOverride("separation", _compact ? 8 : Px(10));
-        var status = _deck.Main.Sum(e => e.Count) < 7 ? "The main deck needs at least seven cards."
-            : _toBottom > 0 ? $"Mulligan {_mulligans}: click {_toBottom} card{(_toBottom == 1 ? "" : "s")} to put on the bottom."
-            : $"{_hand.Count} cards · {_library.Count} in the library" + (_mulligans > 0 ? $" · {_mulligans} mulligan{(_mulligans == 1 ? "" : "s")}" : "");
+        var status = _deck.Main.Sum(e => e.Count) < 7 ? Loc.T("The main deck needs at least seven cards.")
+            : _toBottom > 0 ? Loc.N(_toBottom, $"Mulligan {_mulligans}: click {_toBottom} card to put on the bottom.", $"Mulligan {_mulligans}: click {_toBottom} cards to put on the bottom.")
+            : Loc.T($"{_hand.Count} cards · {_library.Count} in the library") + (_mulligans > 0 ? " · " + Loc.N(_mulligans, $"{_mulligans} mulligan", $"{_mulligans} mulligans") : "");
         var label = Dim(status, SmallSize);
         if (_toBottom > 0) label.AddThemeColorOverride("font_color", RoundStyle.Gold);
         buttons.AddChild(label);
-        foreach (var (text, action) in new (string, Action)[] { ("Draw one", () => { Draw(1); ShowHand(); }), ("Mulligan", Mulligan), ("New hand", () => DealHand()) })
+        foreach (var (text, action) in new (string, Action)[] { (Loc.T("Draw one"), () => { Draw(1); ShowHand(); }), (Loc.T("Mulligan"), Mulligan), (Loc.T("New hand"), () => DealHand()) })
         {
-            var button = RoundStyle.Button(text, text == "New hand" ? RoundKind.Primary : RoundKind.Button, _compact ? 15 : Px(15));
-            if (text == "New hand" && RoundStyle.BoldFont is { } bold) button.AddThemeFontOverride("font", bold);
+            var button = RoundStyle.Button(text, text == Loc.T("New hand") ? RoundKind.Primary : RoundKind.Button, _compact ? 15 : Px(15));
+            if (text == Loc.T("New hand") && RoundStyle.BoldFont is { } bold) button.AddThemeFontOverride("font", bold);
             button.CustomMinimumSize = new Vector2(0, _compact ? 38 : Px(40));
-            button.Disabled = text == "Draw one" && (_library.Count == 0 || _toBottom > 0);
+            button.Disabled = text == Loc.T("Draw one") && (_library.Count == 0 || _toBottom > 0);
             button.Pressed += action;
             buttons.AddChild(button);
         }
@@ -570,11 +565,11 @@ public partial class DeckBuilder
         overlay.AddChild(dim);
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 8);
-        box.AddChild(Heading("Sample hand", 22));
+        box.AddChild(Heading(Loc.T("Sample hand"), 22));
         var content = _handBox = new VBoxContainer();
         content.AddThemeConstantOverride("separation", 8);
         box.AddChild(content);
-        var close = RoundStyle.Button("Close", RoundKind.Primary, 16);
+        var close = RoundStyle.Button(Loc.T("Close"), RoundKind.Primary, 16);
         close.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
         close.CustomMinimumSize = new Vector2(120, 40);
         close.Pressed += () => { overlay.QueueFree(); _handOverlay = null; _handBox = null; };

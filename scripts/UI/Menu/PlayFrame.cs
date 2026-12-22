@@ -68,7 +68,7 @@ public sealed class PlayFrame
         left.AddThemeConstantOverride("separation", 0);
         if (!Compact)
         {
-            var link = TitleLink("←  Menu", Px(15), Loc.T("Back to the menu"));
+            var link = TitleLink("←  " + Loc.T("Menu"), Px(15), Loc.T("Back to the menu"));
             link.Pressed += back;
             PadFocus.BackButton(link);
             left.AddChild(link);

@@ -429,7 +429,7 @@ public partial class OnlineScreen : Control
             head.AddChild(refresh);
         }
         box.AddChild(head);
-        box.AddChild(RoomRow(new[] { "Host", Loc.T("Game"), Loc.T("Format"), Loc.T("Players"), Loc.T("Where") }, null, -1));
+        box.AddChild(RoomRow(new[] { Loc.T("Host"), Loc.T("Game"), Loc.T("Format"), Loc.T("Players"), Loc.T("Where") }, null, -1));
         if (_found is null || _found.Count == 0)
         {
             var none = RoundStyle.Label(_found is null || _searching ? Loc.T("Looking for rooms…") : Loc.T("No open room was found."), f.Compact ? 15 : f.Px(15), RoundStyle.Dim);

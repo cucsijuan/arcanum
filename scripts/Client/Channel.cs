@@ -36,7 +36,8 @@ public static class Channel
         const string own = "user://career", copy = "user://career-dev";
         if (!IsDevelopmentBuild) return own;
         var (from, to) = (ProjectSettings.GlobalizePath(own), ProjectSettings.GlobalizePath(copy));
-        if (Directory.Exists(to) || !File.Exists(Path.Combine(from, "career.sav"))) return copy;
+        // (a folder without a career, nor the mark of one ended here, holds only what was downloaded for the store)
+        if (File.Exists(Path.Combine(to, "career.sav")) || File.Exists(Path.Combine(to, "ended")) || !File.Exists(Path.Combine(from, "career.sav"))) return copy;
         var partial = to + ".partial";
         try
         {
@@ -44,6 +45,7 @@ public static class Channel
             Directory.CreateDirectory(partial);
             foreach (var folder in Directory.GetDirectories(from, "*", SearchOption.AllDirectories)) Directory.CreateDirectory(Path.Combine(partial, Path.GetRelativePath(from, folder)));
             foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories)) File.Copy(file, Path.Combine(partial, Path.GetRelativePath(from, file)));
+            if (Directory.Exists(to)) Directory.Delete(to, recursive: true);
             Directory.Move(partial, to);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

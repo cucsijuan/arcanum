@@ -423,7 +423,7 @@ public partial class LimitedScreen : Control
         Label? rarity = null;
         if (_rarities.TryGetValue(card, out var word) && word.Length > 0)
         {
-            rarity = BoardStyle.MakeLabel(char.ToUpperInvariant(word[0]) + word[1..], 18, BoardStyle.Text);
+            rarity = BoardStyle.MakeLabel(CardWords.Rarity(word), 18, BoardStyle.Text);
             rarity.HorizontalAlignment = HorizontalAlignment.Center;
         }
         float height = _preview.Size.Y + _foot.Fill(_preview, rarity);

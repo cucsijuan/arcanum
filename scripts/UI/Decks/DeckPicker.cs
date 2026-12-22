@@ -750,7 +750,7 @@ public partial class DeckPicker : Control
         {
             var stats = DeckSummaries.StatCards(deck.Commander.Concat(deck.Main), cards);
             var types = DeckStatistics.Types(stats);
-            var line = string.Join(" · ", DeckSummaries.GroupOrder.Where(types.ContainsKey).Select(g => $"{g} {types[g]}"));
+            var line = string.Join(" · ", DeckSummaries.GroupOrder.Where(types.ContainsKey).Select(g => $"{CardWords.Group(g)} {types[g]}"));
             var typesLabel = RoundStyle.Label(line, 15, RoundStyle.Text);
             typesLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             if (_compact || Seat)

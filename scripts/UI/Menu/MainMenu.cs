@@ -484,7 +484,7 @@ public partial class MainMenu : Control
                         await career.SyncAsync();
                     }
                     bool downloaded = false; // progress shown late must not cover what follows
-                    var zip = await Updater.DownloadAsync(release, p => Callable.From(() => { if (!downloaded) status.Text = Loc.T($"Downloading… {p:P0}"); }).CallDeferred());
+                    var zip = await Updater.DownloadAsync(release, p => Callable.From(() => { if (!downloaded && IsInstanceValid(status)) status.Text = Loc.T($"Downloading… {p:P0}"); }).CallDeferred());
                     downloaded = true;
                     if (isGame)
                     {

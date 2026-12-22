@@ -571,7 +571,7 @@ public partial class PlaySetup : Control
             var commanders = format.Commander ? deck.ResolveCommanders(cards) : null;
             if (!format.Commander) definitions.AddRange(deck.ResolveCommanders(cards));
             bool bot = IsComputer(i);
-            string name = bot ? Who(i) : _names[i] is { Length: > 0 } n ? n : $"Player {i + 1}";
+            string name = bot ? Who(i) : _names[i] is { Length: > 0 } n ? n : Loc.T($"Player {i + 1}");
             seats.Add(new GameSession.Seat(name, definitions, bot, commanders, format.Commander ? deck.ResolveCompanions(cards) : deck.ResolveSideboard(cards)));
         }
         App.Instance.PendingMatch = new MatchSetup(seats, format.StartingLife, format.Commander, _sandbox) { Label = Loc.T($"{format.Name} match"), Mode = format.Mode };

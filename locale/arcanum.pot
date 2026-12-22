@@ -26,6 +26,18 @@ msgstr ""
 msgid "21 commander damage"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid ": choose the printing or the finish"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid ": choose the printing or the foil finish"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "A adds the focused card, Y takes one out."
+msgstr ""
+
 #: scripts/UI/Menu/AccountFlow.cs
 msgid "A new player?"
 msgstr ""
@@ -66,6 +78,14 @@ msgstr ""
 msgid "About"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Add"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Add a card by name…"
+msgstr ""
+
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Add a cube"
 msgstr ""
@@ -76,6 +96,15 @@ msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Add a cube…"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Add one"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "Add: {0} ({1}) #{2}{3}"
 msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
@@ -90,6 +119,16 @@ msgstr ""
 msgid "All"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "All decks ({0:N0})"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "All decks like yours ({0})"
+msgstr ""
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "All done."
 msgstr ""
@@ -102,12 +141,40 @@ msgstr ""
 msgid "All premade decks"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "All sets"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "All suggestions"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "All the commander's decks, only budget or expensive ones, or one theme"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "All the decks like yours, or one of them (with how many of your cards it plays)"
+msgstr ""
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Animation speed"
 msgstr ""
 
 #: scripts/UI/Menu/AccountFlow.cs
 msgid "Another player"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Any"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Any picture"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Any type"
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
@@ -122,6 +189,22 @@ msgstr ""
 msgid "Arcanum is unofficial, non-commercial fan software, not affiliated with or endorsed by any game publisher. Card names, rules text and images belong to their respective owners and are downloaded at runtime."
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Artifact"
+msgstr ""
+
+#: scripts/UI/CardWords.cs
+msgid "Artifacts"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Asking the career service…"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Asking the radio…"
+msgstr ""
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Audio"
 msgstr ""
@@ -130,24 +213,61 @@ msgstr ""
 msgid "Automatic"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Average deck"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "Average deck loaded: {0} cards"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "Average deck loaded: {0} cards. Left out:"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Average deck: "
+msgstr ""
+
 #: scripts/UI/Decks/DeckPicker.cs
 #, csharp-format
 msgid "Average mana value {0:0.00}"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "Average {0:0.00} · without lands"
+msgstr ""
+
 #: scripts/UI/Decks/DeckPicker.cs
+#: scripts/UI/Menu/DeckBuilder.cs
 #: scripts/UI/Menu/OnlineScreen.cs
 #: scripts/UI/Menu/PlayFrame.cs
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "Back"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.cs
 #: scripts/UI/Menu/PlayFrame.cs
 msgid "Back to the menu"
 msgstr ""
 
+#: scripts/UI/CardWords.cs
+msgid "Basic land"
+msgstr ""
+
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Basic lands"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Battle"
+msgstr ""
+
+#: scripts/UI/CardWords.cs
+msgid "Battles"
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
@@ -174,12 +294,20 @@ msgstr ""
 msgid "Best of three"
 msgstr ""
 
+#: scripts/UI/CardWords.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Black"
 msgstr ""
 
+#: scripts/UI/CardWords.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Blue"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Bluetooth (testing)"
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
@@ -189,6 +317,18 @@ msgstr ""
 #: scripts/UI/Menu/LimitedScreen.cs
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "Boosters"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Bridge node"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Bring the latest career"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Budget"
 msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
@@ -217,6 +357,8 @@ msgstr ""
 
 #: scripts/UI/Decks/DeckPicker.cs
 #: scripts/UI/Menu/AccountPrompt.cs
+#: scripts/UI/Menu/DeckBuilder.cs
+#: scripts/UI/Menu/Extras.Mesh.cs
 #: scripts/UI/Menu/PlaySetup.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Cancel"
@@ -228,6 +370,10 @@ msgstr ""
 
 #: scripts/UI/Menu/Extras.cs
 msgid "Card data"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Card data isn't available: install a content module to build decks."
 msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
@@ -242,8 +388,27 @@ msgstr ""
 msgid "Card pictures"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "Cardmarket prices: the chosen printings, else the cheapest"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "Cardmarket: from {0} (its cheapest printing)"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "Cardmarket: {0}"
+msgstr ""
+
 #: scripts/UI/Decks/DeckPicker.cs
+#: scripts/UI/Menu/DeckBuilder.cs
 msgid "Cards"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Cards in the deck (commander and main deck) and the least the format asks for"
 msgstr ""
 
 #: scripts/UI/Menu/MainMenu.cs
@@ -288,6 +453,14 @@ msgstr ""
 msgid "Choose decks on the Play screen and enable \"Start from the sandbox board\"."
 msgstr ""
 
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Choose the bridge node"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Choose…"
+msgstr ""
+
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Clear"
 msgstr ""
@@ -312,11 +485,37 @@ msgstr ""
 msgid "Click a deck's art to change it · The computer plays the deck of its seat"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Click a legendary creature on the left to make it your commander."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Click cards on the left to add them."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Click for the deck's statistics"
+msgstr ""
+
 #: scripts/UI/Menu/Celebration.cs
 msgid "Click or press a key to continue"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Click the pictures this deck shows its tokens with. None chosen: each game picks any of them."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Click: add · Right-click: take out · Page Up / Down (L / R) turn the pages"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Click: one more copy · Right-click: one fewer"
+msgstr ""
+
 #: scripts/UI/Decks/DeckPicker.cs
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
 #: scripts/UI/Menu/MainMenu.cs
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "Close"
@@ -346,8 +545,29 @@ msgstr ""
 msgid "Close this event?"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Color"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "Color {0}"
+msgstr ""
+
+#: scripts/UI/CardWords.cs
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Colorless"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Colors"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "Colors: what they ask for vs. what your lands make"
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
@@ -360,6 +580,16 @@ msgstr ""
 
 #: scripts/UI/Menu/PlayFrame.cs
 msgid "Commander damage"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "Commander {0}"
+msgstr ""
+
+#: scripts/UI/CardWords.cs
+msgid "Common"
 msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
@@ -415,6 +645,11 @@ msgstr ""
 msgid "Copied to your decks as “{0}”"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#, csharp-format
+msgid "Copies: [b][color=#f5d98f]{0}[/color][/b]"
+msgstr ""
+
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "Copy"
 msgstr ""
@@ -423,8 +658,16 @@ msgstr ""
 msgid "Copy the address"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Copy the deck list to the clipboard"
+msgstr ""
+
 #: scripts/UI/Decks/DeckPicker.cs
 msgid "Copy to my decks"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Copy to the clipboard"
 msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
@@ -435,6 +678,14 @@ msgstr ""
 #: scripts/UI/Menu/SettingsScreen.cs
 #, csharp-format
 msgid "Couldn't read the linked accounts: {0}"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Creature"
+msgstr ""
+
+#: scripts/UI/CardWords.cs
+msgid "Creatures"
 msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
@@ -453,6 +704,7 @@ msgstr ""
 msgid "Custom image…"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.cs
 #: scripts/UI/Menu/PlayFrame.cs
 msgid "Deck"
 msgstr ""
@@ -470,13 +722,30 @@ msgstr ""
 msgid "Deck from the event"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Deck imported"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Deck list copied to the clipboard"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Deck name"
+msgstr ""
+
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Deck saved to your decks"
 msgstr ""
 
 #: scripts/UI/Decks/DeckPicker.cs
+#: scripts/UI/Menu/DeckBuilder.Search.cs
 #: scripts/UI/Menu/MainMenu.cs
 msgid "Decks"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Decks ▾"
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
@@ -485,6 +754,10 @@ msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Declare blockers"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Default art"
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
@@ -516,10 +789,16 @@ msgstr ""
 msgid "Development versions come out more often and may have errors. They play a copy of your career. Go back to the main menu to get the version you choose."
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Discard unsaved changes to this deck?"
+msgstr ""
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Display"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Done"
 msgstr ""
@@ -587,8 +866,20 @@ msgstr ""
 msgid "Draw"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "Draw one"
+msgstr ""
+
 #: scripts/UI/Decks/DeckPicker.cs
 msgid "Duplicate"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Each game shows a token with one of the pictures chosen for it, at random; with none chosen, any of its pictures."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Edit"
 msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
@@ -597,6 +888,14 @@ msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Effects"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Enchantment"
+msgstr ""
+
+#: scripts/UI/CardWords.cs
+msgid "Enchantments"
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
@@ -631,6 +930,10 @@ msgstr ""
 msgid "Event results"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "Every card playable"
+msgstr ""
+
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "Every seat is taken: the game can start"
 msgstr ""
@@ -651,6 +954,25 @@ msgstr ""
 msgid "Everyone will be disconnected."
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "Exactly {0} land in the opening hand: {1}"
+msgid_plural "Exactly {0} lands in the opening hand: {1}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Expensive"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Experimental. Where there is no internet, your career can still reach the career service: it goes over a mesh radio plugged into this device to a bridge node at home that has the internet, and the answer comes back the same way. It takes a few packets; on European frequencies the radio may wait a while between them."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Export"
+msgstr ""
+
 #: scripts/UI/Menu/Extras.cs
 #: scripts/UI/Menu/MainMenu.cs
 msgid "Extras"
@@ -664,6 +986,11 @@ msgstr ""
 msgid "Fill with the computer"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Filters"
+msgstr ""
+
 #: scripts/UI/Menu/LimitedScreen.cs
 #, csharp-format
 msgid "Finished: your record {0}"
@@ -671,6 +998,11 @@ msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Foil"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Foil  ✦"
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
@@ -697,6 +1029,18 @@ msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "Free the seat"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "From {0:N0} community deck like yours · % = decks that play it · synergy = played more by the decks most like yours"
+msgid_plural "From {0:N0} community decks like yours · % = decks that play it · synergy = played more by the decks most like yours"
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "From {0:N0} community decks · % = decks that play it · synergy = above other decks of its colors"
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
@@ -738,24 +1082,55 @@ msgstr ""
 msgid "Get back in"
 msgstr ""
 
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Get it"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Give the deck a name first."
+msgstr ""
+
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "Give them the code. The room is also listed among the open rooms of the local network and of the internet."
 msgstr ""
 
+#: scripts/UI/CardWords.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Green"
 msgstr ""
 
 #: scripts/UI/Decks/DeckPicker.cs
+#: scripts/UI/Menu/DeckBuilder.Search.cs
 msgid "Group"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Group: "
 msgstr ""
 
 #: scripts/UI/Decks/DeckPicker.cs
 msgid "Groups"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Hide cards whose rules the engine can't run yet"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Highest price"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Highest synergy"
+msgstr ""
+
 #: scripts/UI/Career/EventScreen.cs
 msgid "Home"
+msgstr ""
+
+#: scripts/UI/Menu/OnlineScreen.cs
+msgid "Host"
 msgstr ""
 
 #: scripts/UI/Menu/PlaySetup.cs
@@ -790,12 +1165,43 @@ msgstr ""
 msgid "How your booster opens at the start of each draft round: swipe across its tear line yourself (it opens by itself if you wait), let it tear open, or skip straight to the cards."
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Images"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Import"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Import deck"
+msgstr ""
+
 #: scripts/UI/Decks/DeckPicker.cs
 msgid "Import list"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Imported deck"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+#, csharp-format
+msgid "Imported; {0} unknown card(s) shown in red"
+msgstr ""
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "In hotseat games (several players on this device), every hand stays face up."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "In the deck: {0}"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "In {0:P0} of the decks that could play it ({1:N0} of {2:N0})."
 msgstr ""
 
 #: scripts/UI/Menu/Extras.cs
@@ -814,6 +1220,14 @@ msgstr ""
 msgid "Installing… the game restarts by itself."
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Instant"
+msgstr ""
+
+#: scripts/UI/CardWords.cs
+msgid "Instants"
+msgstr ""
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Interface scale"
 msgstr ""
@@ -828,6 +1242,10 @@ msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "Invite code copied."
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Its serial device when it is plugged into this computer (/dev/ttyACM0 or /dev/ttyUSB0, COM3 on Windows), or its network address when it is on Wi-Fi (port 4403 unless another is given)."
 msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
@@ -866,13 +1284,31 @@ msgstr ""
 msgid "Keep it open"
 msgstr ""
 
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Keep this one"
+msgstr ""
+
 #: scripts/UI/Menu/AccountPrompt.cs
 #, csharp-format
 msgid "Keep {0}"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Land"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "Land chances by turn"
+msgstr ""
+
+#: scripts/UI/CardWords.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Lands"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "Lands in the opening hand"
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
@@ -899,6 +1335,15 @@ msgstr ""
 
 #: scripts/UI/Decks/DeckPicker.cs
 msgid "Legal in"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Legal in the format"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+#, csharp-format
+msgid "Legal in {0}"
 msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
@@ -941,8 +1386,17 @@ msgstr ""
 msgid "Linking accounts needs the game on a computer."
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "List"
+msgstr ""
+
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "Listed among the open rooms of the local network and of the internet."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Loading suggestions…"
 msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
@@ -962,12 +1416,32 @@ msgstr ""
 msgid "Local network: {0}"
 msgstr ""
 
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Look for nodes"
+msgstr ""
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Looking at the pictures on this device…"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Looking for decks like yours…"
+msgstr ""
+
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "Looking for rooms…"
+msgstr ""
+
+#: scripts/UI/Menu/CardSearchBox.cs
+msgid "Loose words search card names. Keywords search the rest:\n  t:goblin  type · o:\"draw a card\"  rules text (~ is the card's name) · kw:flying  keyword\n  c:rg  colors (c>=uw, c=2, c:m multicolor, c:c colorless) · id:esper  color identity\n  m:2WW  mana cost · mv<=3  mana value · pow>=4 tou<pow loy=3 · produces:g · devotion:ggg\n  r>=rare  rarity · s:fdn  set · cn<50 · st:core · in:rare · date>=2020 · year<2010\n  f:commander  legal · banned: restricted: · is:commander is:permanent is:vanilla is:foil is:supported...\n  is:fetchland is:shockland is:triome is:dual... · is:fullart is:showcase is:etched is:old is:atypical is:reserved\n  promo kinds: is:prerelease is:serialized is:universesbeyond and the kind naming the story a crossover card comes from...\n  eur<1 usd>=5  price · border:borderless · frame:showcase frame:2015 · order:eur order:usd\n  !\"exact name\" · -t:creature  not · t:elf or t:goblin · (a or b) · o:/regex/ · order:mv direction:desc"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Lowest / Highest price: on Cardmarket, its cheapest printing"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Lowest price"
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
@@ -976,6 +1450,36 @@ msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Main 2"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "Main {0}"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "Mana curve"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Mana value"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Mana value 7 or more"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "Mana value {0}"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "Mana value {0} or more"
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
@@ -991,10 +1495,51 @@ msgstr ""
 msgid "Matches"
 msgstr ""
 
+#: scripts/UI/Menu/PlayFrame.cs
+msgid "Menu"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Mesh radio (experimental)"
+msgstr ""
+
 #: scripts/UI/Menu/Extras.cs
 msgid "Module installed"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Most played"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Most played: in the most decks like yours · Highest synergy: played more by the decks most like yours"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Most played: in the most decks · Highest synergy: played more here than in other decks of these colors"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Move to the main deck"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Move to the side"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "Mulligan"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "Mulligan {0}: click {1} card to put on the bottom."
+msgid_plural "Mulligan {0}: click {1} cards to put on the bottom."
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/UI/CardWords.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Multicolor"
 msgstr ""
@@ -1007,6 +1552,10 @@ msgstr ""
 msgid "My cube"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "My deck"
+msgstr ""
+
 #: scripts/UI/Decks/DeckPicker.cs
 msgid "My decks"
 msgstr ""
@@ -1016,13 +1565,35 @@ msgstr ""
 msgid "My decks  {0}"
 msgstr ""
 
+#: scripts/UI/CardWords.cs
+msgid "Mythic"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "NO CARDS MATCH"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/PlayFrame.cs
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "Name"
 msgstr ""
 
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Needs the internet once"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "New deck"
+msgstr ""
+
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "New event"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "New hand"
 msgstr ""
 
 #: scripts/UI/Menu/AccountFlow.cs
@@ -1035,6 +1606,27 @@ msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "No animation"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#, csharp-format
+msgid "No card is named “{0}”."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "No cards match"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "No colored mana symbols or colored lands yet."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "No commander yet: choose a legendary creature in Search cards."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "No community decks like this one were found (or they couldn't be downloaded)."
 msgstr ""
 
 #: scripts/UI/Menu/Extras.cs
@@ -1072,6 +1664,10 @@ msgstr ""
 msgid "No deck yet"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "No decks like yours"
+msgstr ""
+
 #: scripts/UI/Decks/DeckPicker.cs
 msgid "No decks of yours here yet: start one with “+ New deck”, or copy a premade one."
 msgstr ""
@@ -1105,8 +1701,25 @@ msgstr ""
 msgid "No set with boosters or cube is available. Card data with printings is needed (it downloads on first start)."
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "No suggestions for this commander"
+msgstr ""
+
 #: scripts/UI/Menu/PlayFrame.cs
 msgid "Nobody yet"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "None chosen"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Not fully supported yet: some of its rules won't work in games."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "Not in the card pool ({0}): "
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
@@ -1128,6 +1741,11 @@ msgstr ""
 msgid "Not now"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "Not playable yet ({0}): "
+msgstr ""
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Not signed in"
 msgstr ""
@@ -1139,6 +1757,10 @@ msgstr ""
 
 #: scripts/UI/Menu/OnlinePrompts.cs
 msgid "Not signed in; you can sign in from the settings."
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Nothing to send: the career service checked every action."
 msgstr ""
 
 #: scripts/UI/Career/DraftGrades.cs
@@ -1173,6 +1795,10 @@ msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Online event"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Only cards printed in this set, with that set's art"
 msgstr ""
 
 #: scripts/UI/Menu/PlaySetup.cs
@@ -1226,6 +1852,10 @@ msgstr ""
 msgid "Open your boosters, build a deck of 40 or more cards from them plus any basic lands, and play three Swiss rounds."
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Open, copy, play or delete a deck, or start a new one"
+msgstr ""
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Opening boosters"
 msgstr ""
@@ -1246,6 +1876,7 @@ msgstr ""
 msgid "Options"
 msgstr ""
 
+#: scripts/UI/CardWords.cs
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Other"
 msgstr ""
@@ -1258,12 +1889,37 @@ msgstr ""
 msgid "Others join with the room's invite code, or from the open rooms on the local network and the internet"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Page 8888 of 8888"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "Page {0} of {1}"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Paste a deck list"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Paste a deck list: one \"4 Card Name\" per line, optionally with the set code and collector number (\"4 Card Name (ABC) 123\") to choose the printing. \"Sideboard\", \"Commander\" and \"Companion\" sections are understood."
+msgstr ""
+
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Paste the cube's card list: one \"1 Card Name\" per line (a set code and collector number choose the printing). Boosters of 15 cards are dealt from it."
 msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Pick the best two colors and build a 40-card deck automatically"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Planeswalker"
+msgstr ""
+
+#: scripts/UI/CardWords.cs
+msgid "Planeswalkers"
 msgstr ""
 
 #: scripts/UI/Decks/DeckPicker.cs
@@ -1291,6 +1947,10 @@ msgstr ""
 msgid "Play on the internet"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Playable only"
+msgstr ""
+
 #: scripts/UI/Menu/PlaySetup.cs
 #, csharp-format
 msgid "Player {0}"
@@ -1307,6 +1967,18 @@ msgstr ""
 msgid "Players and matches"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Playing first / second"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "Playing first skips the first draw"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Playing second / first"
+msgstr ""
+
 #: scripts/UI/Menu/LimitedScreen.cs
 #, csharp-format
 msgid "Playing: round {0} of {1}, your record {2}"
@@ -1318,6 +1990,10 @@ msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "Plays the deck built from the event's boosters"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Point at a card (or move the controller's focus to it) to see it here. Click adds a copy, right-click takes one out."
 msgstr ""
 
 #: scripts/UI/Menu/PlaySetup.cs
@@ -1337,8 +2013,47 @@ msgstr ""
 msgid "Premade decks aren't changed: a copy goes to your decks."
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Press Edit to change this deck."
+msgstr ""
+
 #: scripts/UI/Menu/BoosterOpening.cs
 msgid "Press the confirm button to open your booster"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "Price"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Price on Cardmarket, for the printings you chose or the cheapest ones"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Price: highest"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Price: lowest"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "Printed at {0}"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Printing"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Printing & foil"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "Problems would show here."
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
@@ -1357,12 +2072,28 @@ msgstr ""
 msgid "Quit"
 msgstr ""
 
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Radio"
+msgstr ""
+
 #: scripts/UI/Decks/DeckPicker.cs
 msgid "Random"
 msgstr ""
 
+#: scripts/UI/CardWords.cs
+msgid "Rare"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Rarity"
+msgstr ""
+
 #: scripts/UI/Decks/DeckPicker.cs
 msgid "Reading the deck…"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Ready"
 msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
@@ -1378,6 +2109,8 @@ msgstr ""
 msgid "Record games (testing)"
 msgstr ""
 
+#: scripts/UI/CardWords.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Red"
 msgstr ""
@@ -1386,8 +2119,42 @@ msgstr ""
 msgid "Refresh"
 msgstr ""
 
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Relay key"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Remove"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Remove one"
+msgstr ""
+
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "Remove whoever sits here"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Replace the main deck with the average deck of the suggestions (or with the deck chosen above)"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "Replace the main deck with the average deck of this commander ({0})?"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Replace the main deck with the average deck of this commander?"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Replace the main deck with the average of the decks like yours?"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "Replace the main deck with {0}?"
 msgstr ""
 
 #: scripts/UI/Menu/PlaySetup.cs
@@ -1469,6 +2236,11 @@ msgstr ""
 msgid "Rules and options"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Sample hand"
+msgstr ""
+
 #: scripts/UI/Menu/Extras.cs
 msgid "Sandbox"
 msgstr ""
@@ -1481,6 +2253,7 @@ msgstr ""
 msgid "Sandbox, card data, mesh radio and about"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.cs
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "Save"
 msgstr ""
@@ -1491,6 +2264,11 @@ msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Save my deck"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+#, csharp-format
+msgid "Saved “{0}”"
 msgstr ""
 
 #: scripts/UI/Menu/AccountPrompt.cs
@@ -1504,12 +2282,24 @@ msgstr ""
 msgid "Sealed"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Search"
+msgstr ""
+
 #: scripts/UI/Decks/DeckPicker.cs
 msgid "Search by name"
 msgstr ""
 
 #: scripts/UI/Menu/SearchPicker.cs
 msgid "Search by name or code…"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Search cards"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Search cards…"
 msgstr ""
 
 #: scripts/UI/Decks/DeckPicker.cs
@@ -1522,6 +2312,10 @@ msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "Searching…"
+msgstr ""
+
+#: scripts/UI/Menu/CardSearchBox.cs
+msgid "Search…"
 msgstr ""
 
 #: scripts/UI/Menu/PlayFrame.cs
@@ -1541,6 +2335,18 @@ msgstr ""
 msgid "Seat {0} · {1}"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "See the whole deck  →"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Send unchecked actions"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Send: the career service checks the actions it hasn't seen. Bring: what this device lacks of the career as another device left it in the cloud (this device's files are kept in a backup first). Each can take minutes."
+msgstr ""
+
 #: scripts/UI/Career/DraftGrades.cs
 #, csharp-format
 msgid "Set average: {0:P1}"
@@ -1557,6 +2363,12 @@ msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Show both hands in hotseat"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "Side {0}"
 msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
@@ -1642,6 +2454,23 @@ msgstr ""
 msgid "Skip this version"
 msgstr ""
 
+#: scripts/UI/CardWords.cs
+msgid "Sorceries"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Sorcery"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Sort"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Sort: "
+msgstr ""
+
 #: scripts/UI/Decks/DeckPicker.cs
 msgid "Sorting the decks by format and set…"
 msgstr ""
@@ -1652,6 +2481,14 @@ msgstr ""
 
 #: scripts/UI/Menu/Extras.cs
 msgid "Source code"
+msgstr ""
+
+#: scripts/UI/CardWords.cs
+msgid "Special"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Stacks"
 msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
@@ -1695,6 +2532,10 @@ msgstr ""
 msgid "Starting a new event abandons the unfinished one"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Stats"
+msgstr ""
+
 #: scripts/UI/Menu/AccountFlow.cs
 msgid "Stay with this player"
 msgstr ""
@@ -1712,8 +2553,17 @@ msgstr ""
 msgid "Stopped: {0}"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Suggestions"
+msgstr ""
+
 #: scripts/UI/Menu/BoosterOpening.cs
 msgid "Swipe across the line to open your booster"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "Synergy {0}: how much more it is played with this commander than in other decks of its colors."
 msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
@@ -1729,6 +2579,10 @@ msgstr ""
 msgid "Take card"
 msgstr ""
 
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Take the cloud's"
+msgstr ""
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Tear them open"
 msgstr ""
@@ -1736,6 +2590,10 @@ msgstr ""
 #: scripts/UI/Menu/PlaySetup.cs
 #, csharp-format
 msgid "Testing: play {0} again on this device, every recorded choice in order; then the first seat is yours and the computer takes the others."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Text"
 msgstr ""
 
 #: scripts/UI/Menu/AccountFlow.cs
@@ -1750,6 +2608,22 @@ msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "The back of every hidden card: libraries, opponents' hands and face-down cards. Designs from the card module are downloaded the first time they are shown."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "The card whose art the deck picker shows for this deck"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "The cards most played with your commander, by the community's decks"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "The cards played by the community's decks most like yours"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "The careers went apart"
 msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
@@ -1772,8 +2646,24 @@ msgstr ""
 msgid "The computer's seats keep their names."
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "The d-pad moves between the stacks and within each; by touch, tap the card."
+msgstr ""
+
 #: scripts/UI/Menu/PlayFrame.cs
 msgid "The deck can't be read"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "The deck is checked against this format, and the search shows only its legal cards"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "The deck is empty."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "The deck is empty: add cards in Search cards."
 msgstr ""
 
 #: scripts/UI/Menu/PlaySetup.cs
@@ -1782,6 +2672,10 @@ msgstr ""
 
 #: scripts/UI/Menu/Extras.cs
 msgid "The first start downloads its card data, which takes a few minutes."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "The foil finish"
 msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
@@ -1812,6 +2706,15 @@ msgstr ""
 msgid "The level of the music."
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "The main deck needs at least seven cards."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "The main deck needs at least {0} cards."
+msgstr ""
+
 #: scripts/UI/Menu/Extras.cs
 #, csharp-format
 msgid "The module couldn't be installed:\n{0}"
@@ -1821,8 +2724,29 @@ msgstr ""
 msgid "The name the game shows for this player."
 msgstr ""
 
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "The nodes your radio has heard, the ones heard last first."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "The panel shows the focused card. By touch: one tap shows it, another adds it."
+msgstr ""
+
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "The port must be a number from 1 to 65535."
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "The radio didn't answer"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "The radio has heard no node yet"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "The sideboard is empty."
 msgstr ""
 
 #: scripts/UI/Menu/AccountFlow.cs
@@ -1841,6 +2765,10 @@ msgstr ""
 msgid "The table under your cards. Online, your opponents see it too, unless it is a custom image: those are used only on this device."
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "The tokens this deck's cards make: choose the pictures they are shown with"
+msgstr ""
+
 #: scripts/UI/Menu/MainMenu.cs
 #, csharp-format
 msgid "The update failed: {0}"
@@ -1848,6 +2776,22 @@ msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "The window's size when not fullscreen (only sizes that fit this screen). Fullscreen always uses the screen's own resolution; the game scales to any size."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "There are no community statistics for this commander (or they couldn't be downloaded)."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "There are no decks like yours yet."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "There is no average deck for this commander."
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "There is no career on this device."
 msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
@@ -1864,8 +2808,21 @@ msgstr ""
 msgid "This copy of the game can't update itself here: download it from the release page."
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "This deck was opened to look at: edit it"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "This deck: "
+msgstr ""
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "This device"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+#, csharp-format
+msgid "This device's career and the cloud's went apart. New actions here: {0}. In the cloud: {1}. Take the cloud's? This device's is kept in a backup zip."
 msgstr ""
 
 #: scripts/UI/Menu/MainMenu.cs
@@ -1874,6 +2831,10 @@ msgstr ""
 
 #: scripts/UI/Menu/MainMenu.cs
 msgid "This is the public version. It plays your own career, not this version's copy."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "This printing wasn't made in foil"
 msgstr ""
 
 #: scripts/UI/Menu/AccountFlow.cs
@@ -1904,8 +2865,33 @@ msgstr ""
 msgid "Time! No new game begins in this match."
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "To main"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "To side"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "Tokens {0}"
+msgstr ""
+
 #: scripts/UI/Career/DraftGrades.cs
 msgid "Too few games for a grade"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "Top bar: the cards' costs. Below: the lands that make that color."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Type"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Type a card's name and press Enter to add a copy to the section shown"
 msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
@@ -1914,6 +2900,22 @@ msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "Type the code"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "Types"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "USB cable"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "USB cable: plug the radio into a USB port of the dock, or into the console's USB-C port with an OTG adapter; radios with a native USB port or a CP210x or CH340 USB serial chip work. Bluetooth (still being tested): set the radio's Bluetooth to pair without a PIN, since the console can't pair with one."
+msgstr ""
+
+#: scripts/UI/CardWords.cs
+msgid "Uncommon"
 msgstr ""
 
 #: scripts/UI/Menu/AccountFlow.cs
@@ -1929,6 +2931,10 @@ msgstr ""
 #: scripts/UI/Menu/AccountFlow.cs
 #, csharp-format
 msgid "Unlinked: signing in with {0} no longer reaches this player."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Unsaved changes"
 msgstr ""
 
 #: scripts/UI/Menu/MainMenu.cs
@@ -1949,6 +2955,18 @@ msgstr ""
 
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "Use a cube…"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "Use as the deck's cover"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+msgid "Use the average deck"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "Use the radio"
 msgstr ""
 
 #: scripts/UI/Decks/DeckPicker.cs
@@ -1972,6 +2990,10 @@ msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "V-Sync"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "Validation"
 msgstr ""
 
 #: scripts/UI/Menu/PlayFrame.cs
@@ -2084,6 +3106,8 @@ msgstr ""
 msgid "While the Discord app is open on this computer, your Discord profile shows what you are doing: the screen you are on, or the kind of game, its turn and how many players are at the table. Works without signing in."
 msgstr ""
 
+#: scripts/UI/CardWords.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "White"
 msgstr ""
@@ -2107,6 +3131,10 @@ msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "With an address"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "Yes"
 msgstr ""
 
 #: scripts/UI/Menu/PlayFrame.cs
@@ -2204,6 +3232,15 @@ msgstr ""
 msgid "Your turn"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "all priced"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#, csharp-format
+msgid "any of {0}"
+msgstr ""
+
 #: scripts/UI/Menu/LimitedScreen.cs
 #: scripts/UI/Menu/PlaySetup.cs
 #, csharp-format
@@ -2216,6 +3253,25 @@ msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "free seats wait for someone or for the computer"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "heard just now"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+#, csharp-format
+msgid "heard {0} d ago"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+#, csharp-format
+msgid "heard {0} h ago"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+#, csharp-format
+msgid "heard {0} min ago"
 msgstr ""
 
 #: scripts/UI/Career/DraftGrades.cs
@@ -2231,6 +3287,23 @@ msgstr ""
 msgid "legal"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "no pictures"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "no price"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "none"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.Mesh.cs
+msgid "not heard yet"
+msgstr ""
+
 #: scripts/UI/Menu/PlayFrame.cs
 msgid "one of each"
 msgstr ""
@@ -2240,9 +3313,21 @@ msgstr ""
 msgid "pack {0} of {1}, pick {2}"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "playing first"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "playing second"
+msgstr ""
+
 #: scripts/UI/Menu/PlaySetup.cs
 #, csharp-format
 msgid "round {0} of {1}"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "the chosen printings, else the cheapest"
 msgstr ""
 
 #: scripts/UI/Menu/PlaySetup.cs
@@ -2254,12 +3339,28 @@ msgstr ""
 msgid "up to {0} of each"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+msgid "vs. the community's average"
+msgstr ""
+
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "waiting for the host to start"
 msgstr ""
 
 #: scripts/UI/Menu/AccountFlow.cs
 msgid "your other account"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "{0:N0} CARD"
+msgid_plural "{0:N0} CARDS"
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "{0:N0} cards"
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
@@ -2270,6 +3371,11 @@ msgstr ""
 #: scripts/UI/Menu/SettingsScreen.cs
 #, csharp-format
 msgid "{0:N0} of {1:N0}, {2:N0} not available"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "{0} ({1} of your cards)"
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
@@ -2289,6 +3395,7 @@ msgstr[1] ""
 msgid "{0} came late: a game loss."
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
 #: scripts/UI/Menu/PlayFrame.cs
 #, csharp-format
 msgid "{0} card not fully supported"
@@ -2316,6 +3423,35 @@ msgstr[1] ""
 msgid "{0} cards"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "{0} cards in the main deck, {1} in the side"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "{0} cards of {1}, with {2} land"
+msgid_plural "{0} cards of {1}, with {2} lands"
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "{0} cards · {1} in the library"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#, csharp-format
+msgid "{0} chosen: each game picks one of them at random."
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "{0} commander"
+msgid_plural "{0} commanders"
+msgstr[0] ""
+msgstr[1] ""
+
 #: scripts/UI/Decks/DeckPicker.cs
 #, csharp-format
 msgid "{0} decks"
@@ -2324,6 +3460,12 @@ msgstr ""
 #: scripts/UI/Menu/LimitedScreen.cs
 #, csharp-format
 msgid "{0} drawn"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#, csharp-format
+msgid "{0} each"
 msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
@@ -2336,6 +3478,11 @@ msgstr[1] ""
 #: scripts/UI/Menu/LimitedScreen.cs
 #, csharp-format
 msgid "{0} has a bye"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "{0} hidden by the filters"
 msgstr ""
 
 #: scripts/UI/Menu/MainMenu.cs
@@ -2353,6 +3500,13 @@ msgstr ""
 msgid "{0} isn't at the table."
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "{0} land by turn {1}"
+msgid_plural "{0} lands by turn {1}"
+msgstr[0] ""
+msgstr[1] ""
+
 #: scripts/UI/Menu/PlayFrame.cs
 #, csharp-format
 msgid "{0} life"
@@ -2363,6 +3517,19 @@ msgstr ""
 msgid "{0} match"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "{0} mulligan"
+msgid_plural "{0} mulligans"
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "{0} not in the card pool"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/OnlineScreen.cs
 #: scripts/UI/Menu/PlaySetup.cs
 #, csharp-format
@@ -2397,6 +3564,20 @@ msgid_plural "{0} players: you and {1} computers"
 msgstr[0] ""
 msgstr[1] ""
 
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "{0} source"
+msgid_plural "{0} sources"
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "{0} symbol"
+msgid_plural "{0} symbols"
+msgstr[0] ""
+msgstr[1] ""
+
 #: scripts/UI/Menu/PlayFrame.cs
 #, csharp-format
 msgid "{0} to {1}"
@@ -2405,6 +3586,22 @@ msgstr ""
 #: scripts/UI/Menu/PlayFrame.cs
 #, csharp-format
 msgid "{0} to {1} players"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "{0} with 2–5"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "{0} without a price"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Search.cs
+#, csharp-format
+msgid "{0} {1} (yours {2})"
 msgstr ""
 
 #: scripts/UI/Menu/MainMenu.cs
@@ -2447,10 +3644,51 @@ msgstr ""
 msgid "{0}+ cards"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#, csharp-format
+msgid "{0}{1} token"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "…and {0} more"
+msgstr ""
+
 #: scripts/UI/Menu/MenuKit.cs
 msgid "←  Back"
 msgstr ""
 
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "★ The deck's cover"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+msgid "✓ Legal"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "✓ Legal in {0}"
+msgstr ""
+
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "✓ Ready to play"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.cs
+#, csharp-format
+msgid "✗ {0} problem"
+msgid_plural "✗ {0} problems"
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "✗ {0} problem for {1}"
+msgid_plural "✗ {0} problems for {1}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+msgid "✦ Foil"
 msgstr ""
