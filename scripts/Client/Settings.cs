@@ -16,6 +16,9 @@ public sealed class SettingsData
     /// <summary>The player chose their name (asked once, at the first start; changed in the settings).</summary>
     public bool NameChosen { get; set; }
 
+    /// <summary>The language of the interface's texts (a code of <see cref="Languages.Offered"/>).</summary>
+    public string Language { get; set; } = "en";
+
     /// <summary>The seat (token) of an unfinished online game the player chose not to get back into: not offered again.</summary>
     public string RejoinDeclined { get; set; } = "";
 
@@ -80,6 +83,8 @@ public sealed class SettingsData
     // Updates
     /// <summary>Look for a newer game or content module release when the game starts.</summary>
     public bool CheckForUpdates { get; set; } = true;
+    /// <summary>The releases to update to: "public", "dev", or "" for the kind the running build is (<see cref="Channel"/>).</summary>
+    public string UpdateChannel { get; set; } = "";
     /// <summary>Download every card's picture in the background (not only those seen).</summary>
     public bool DownloadEveryPicture { get; set; }
     /// <summary>A game version the player chose to skip (not offered again; a later one is).</summary>

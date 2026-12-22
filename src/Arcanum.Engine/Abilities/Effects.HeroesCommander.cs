@@ -349,6 +349,15 @@ public sealed record ExileOneFromEachGraveyard(ObjectFilter Filter) : HeroesComm
 /// </summary>
 public sealed record WarpStrike(Subject What) : HeroesCommanderEffect;
 
+/// <summary>
+/// "Exile it. Return it to the battlefield under your control tapped and attacking at the beginning of the declare attackers step on your
+/// next turn."
+/// </summary>
+public sealed record ExileReturnAttackingNextTurn(Subject What) : HeroesCommanderEffect;
+
+/// <summary>The delayed part of <see cref="ExileReturnAttackingNextTurn"/>: the exiled card returns under the ability's controller's control, tapped and attacking.</summary>
+public sealed record ReturnTappedAttacking : HeroesCommanderEffect;
+
 /// <summary>The delayed part of <see cref="WarpStrike"/>: the card the ability is about returns tapped and attacking, unblockable that combat.</summary>
 public sealed record ReturnTappedAttackingUnblockable : HeroesCommanderEffect;
 

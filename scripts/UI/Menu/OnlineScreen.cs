@@ -139,8 +139,8 @@ public partial class OnlineScreen : Control
                 if (lobby.State.Seats[i].Kind == LobbySeatKind.Open)
                 {
                     var (list, _) = App.Instance.Decks.Load(_decks[(deckIndex + i) % _decks.Count]);
-                    if (lobby.Settings.Event is not null) lobby.SetComputer(i, $"Computer {i}", "", "");
-                    else lobby.SetComputer(i, $"Computer {i}", _decks[(deckIndex + i) % _decks.Count].Name, list.Export());
+                    if (lobby.Settings.Event is not null) lobby.SetComputer(i, Loc.T($"Computer {i}"), "", "");
+                    else lobby.SetComputer(i, Loc.T($"Computer {i}"), _decks[(deckIndex + i) % _decks.Count].Name, list.Export());
                 }
         };
         Online.Changed += () =>
@@ -182,9 +182,9 @@ public partial class OnlineScreen : Control
             return;
         }
         if (!OnlineService.OffersRejoin || Online.IsActive || OS.GetEnvironment("ARCANUM_ONLINE_REJOIN") == "1") return;
-        MenuKit.Modal(this, "Game in progress", $"You were playing a game at {OnlineService.RejoinPlace} that hasn't finished. Get back into it?", null,
-            ("Not now", OnlineService.DeclineRejoin),
-            ("Get back in", () => Online.Rejoin(PlayerName)));
+        MenuKit.Modal(this, Loc.T("Game in progress"), Loc.T($"You were playing a game at {OnlineService.RejoinPlace} that hasn't finished. Get back into it?"), null,
+            (Loc.T("Not now"), OnlineService.DeclineRejoin),
+            (Loc.T("Get back in"), () => Online.Rejoin(PlayerName)));
     }
 
     // ------------------------------------------------------------------ the page
@@ -206,9 +206,9 @@ public partial class OnlineScreen : Control
             AddChild(_page);
             _frame = kind switch
             {
-                PageKind.Join => PlayFrame.Build(_page, "Play", _backToPlay ? OpenInPlay : ToMenu, LeaveOnline, aside: false),
-                PageKind.Host => PlayFrame.Build(_page, "Play", () => AskClose(ToMenu), LeaveOnline, compactAside: true),
-                _ => PlayFrame.Build(_page, "Room", LeaveRoom, null, nav: false, compactAside: true),
+                PageKind.Join => PlayFrame.Build(_page, Loc.T("Play"), _backToPlay ? OpenInPlay : ToMenu, LeaveOnline, aside: false),
+                PageKind.Host => PlayFrame.Build(_page, Loc.T("Play"), () => AskClose(ToMenu), LeaveOnline, compactAside: true),
+                _ => PlayFrame.Build(_page, Loc.T("Room"), LeaveRoom, null, nav: false, compactAside: true),
             };
             if (kind == PageKind.Join)
             {
@@ -276,7 +276,7 @@ public partial class OnlineScreen : Control
             Close();
             return;
         }
-        MenuKit.Modal(this, "Close the room?", "Everyone in it is sent away.", null, ("Keep it open", () => { }), ("Close the room", Close));
+        MenuKit.Modal(this, Loc.T("Close the room?"), Loc.T("Everyone will be disconnected."), null, (Loc.T("Keep it open"), () => { }), (Loc.T("Close the room"), Close));
     }
 
     private void CloseToPlay() => AskClose(() =>
@@ -326,54 +326,51 @@ public partial class OnlineScreen : Control
             // One panel: the code and the address, each typed with a button of the controller.
             var box = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
             box.AddThemeConstantOverride("separation", 10);
-            box.AddChild(RoundStyle.Title("WITH A CODE", 22));
+            box.AddChild(RoundStyle.Title(Loc.T("WITH A CODE"), 22));
             box.AddChild(_codeField);
-            box.AddChild(KeyLine("Y", "Type the code"));
+            box.AddChild(KeyLine("Y", Loc.T("Type the code")));
             box.AddChild(f.Divider());
-            box.AddChild(RoundStyle.Title("WITH AN ADDRESS", 22));
+            box.AddChild(RoundStyle.Title(Loc.T("WITH AN ADDRESS"), 22));
             box.AddChild(_addressField);
-            box.AddChild(KeyLine("X", "Type the address"));
+            box.AddChild(KeyLine("X", Loc.T("Type the address")));
             var panel = RoundStyle.Framed(box, 14);
             panel.SizeFlagsVertical = SizeFlags.ExpandFill;
             left.AddChild(panel);
         }
         else
         {
-            var code = Section("With a code", "The code the person who opened the room gave you.");
+            var code = Section(Loc.T("With a code"), Loc.T("The code the person who opened the room gave you."));
             code.Box.AddChild(_codeField);
-            var join = RoundStyle.Button("Join", RoundKind.Primary, f.Px(16));
+            var join = RoundStyle.Button(Loc.T("Join"), RoundKind.Primary, f.Px(16));
             join.CustomMinimumSize = new Vector2(0, f.Px(41));
             join.Pressed += JoinByCode;
             code.Box.AddChild(join);
             left.AddChild(code.Panel);
 
-            var address = Section("With an address", "For the local network, or an address you were given.");
+            var address = Section(Loc.T("With an address"), Loc.T("For the local network, or an address you were given."));
             var line = new HBoxContainer();
             line.AddThemeConstantOverride("separation", 8);
             line.AddChild(_addressField);
-            var go = f.SeatButton("Join", JoinByAddress);
+            var go = f.SeatButton(Loc.T("Join"), JoinByAddress);
             go.CustomMinimumSize = new Vector2(f.Px(90), f.Px(42));
             line.AddChild(go);
             address.Box.AddChild(line);
             left.AddChild(address.Panel);
 
             left.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
-            var note = RoundStyle.Label("Once in, you see the room: your seat, the deck you bring (chosen with the same deck picker) and the other players until the host starts.", f.Px(13), RoundStyle.Dim);
-            RoundStyle.Wrap(note);
-            left.AddChild(note);
         }
 
         row.AddChild(Rooms());
 
         if (f.Compact)
         {
-            f.SetPadHints(("A", "Join the room"), ("+", "Refresh"));
+            f.SetPadHints(("A", Loc.T("Join the room")), ("+", Loc.T("Refresh")));
             if (_firstRoom is { } first)
                 Callable.From(() => { if (IsInstanceValid(first) && first.IsInsideTree() && GetViewport().GuiGetFocusOwner() is null) first.GrabFocus(); }).CallDeferred();
             return;
         }
-        f.FooterHint.Text = "Enter an invite code or an address, or choose one of the open rooms";
-        f.FooterButton("Back", ToMenu);
+        f.FooterHint.Text = Loc.T("Enter an invite code or an address, or choose one of the open rooms");
+        f.FooterButton(Loc.T("Back"), ToMenu);
     }
 
     private (PanelContainer Panel, VBoxContainer Box) Section(string title, string text)
@@ -398,14 +395,14 @@ public partial class OnlineScreen : Control
 
     private void JoinByCode()
     {
-        if (_code.Trim().Length == 0) ShowStatus("Enter the invite code the host gave you.");
+        if (_code.Trim().Length == 0) ShowStatus(Loc.T("Enter the invite code the host gave you."));
         else Online.JoinByCode(PlayerName, _code.Trim());
     }
 
     private void JoinByAddress()
     {
         var address = _addressField?.Text.Trim() ?? "";
-        if (address.Length == 0) ShowStatus("Enter the host's address.");
+        if (address.Length == 0) ShowStatus(Loc.T("Enter the host's address."));
         else Online.Join(PlayerName, address);
     }
 
@@ -420,22 +417,22 @@ public partial class OnlineScreen : Control
         box.AddThemeConstantOverride("separation", f.Compact ? 8 : f.Px(10));
         var head = new HBoxContainer();
         head.AddThemeConstantOverride("separation", 12);
-        head.AddChild(RoundStyle.Title("OPEN ROOMS", f.Compact ? 22 : f.Px(24)));
-        var where = RoundStyle.Label("Local network and internet", f.Compact ? 14 : f.Px(14), RoundStyle.Dim);
+        head.AddChild(RoundStyle.Title(Loc.T("OPEN ROOMS"), f.Compact ? 22 : f.Px(24)));
+        var where = RoundStyle.Label(Loc.T("Local network and internet"), f.Compact ? 14 : f.Px(14), RoundStyle.Dim);
         where.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         head.AddChild(where);
         head.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         if (!f.Compact)
         {
-            var refresh = f.SeatButton(_searching ? "Searching…" : "Refresh", SearchLobbies);
+            var refresh = f.SeatButton(_searching ? Loc.T("Searching…") : Loc.T("Refresh"), SearchLobbies);
             refresh.Disabled = _searching;
             head.AddChild(refresh);
         }
         box.AddChild(head);
-        box.AddChild(RoomRow(new[] { "Host", "Game", "Format", "Players", "Where" }, null, -1));
+        box.AddChild(RoomRow(new[] { Loc.T("Host"), Loc.T("Game"), Loc.T("Format"), Loc.T("Players"), Loc.T("Where") }, null, -1));
         if (_found is null || _found.Count == 0)
         {
-            var none = RoundStyle.Label(_found is null || _searching ? "Looking for rooms…" : "No open room was found.", f.Compact ? 15 : f.Px(15), RoundStyle.Dim);
+            var none = RoundStyle.Label(_found is null || _searching ? Loc.T("Looking for rooms…") : Loc.T("No open room was found."), f.Compact ? 15 : f.Px(15), RoundStyle.Dim);
             none.HorizontalAlignment = HorizontalAlignment.Center;
             box.AddChild(none);
         }
@@ -444,19 +441,19 @@ public partial class OnlineScreen : Control
             {
                 var listing = _found[i];
                 bool commander = listing.Commander && !listing.Format.Contains("Commander", StringComparison.OrdinalIgnoreCase);
-                string game = listing.Event is { } ev ? ev.Split(" · ")[0] : "Game";
-                string format = listing.Event is { } e2 ? string.Join(" · ", e2.Split(" · ").Skip(1)) : listing.Format + (commander ? " (Commander)" : "");
+                string game = listing.Event is { } ev ? Loc.Said(ev).Split(" · ")[0] : Loc.T("Game");
+                string format = listing.Event is { } e2 ? string.Join(" · ", Loc.Said(e2).Split(" · ").Skip(1)) : Loc.Content(listing.Format) + (commander ? " (Commander)" : "");
                 var cells = new[]
                 {
                     listing.HostName, game, format.Length == 0 ? "—" : format, $"{listing.Seats - listing.OpenSeats} / {listing.Seats}",
-                    listing.Address is null ? "Internet" : "Local network",
+                    listing.Address is null ? Loc.T("Internet") : Loc.T("Local network"),
                 };
                 box.AddChild(RoomRow(cells, () => Online.JoinListing(PlayerName, listing), i));
             }
         box.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
         if (!f.Compact)
         {
-            var note = RoundStyle.Label($"Rooms on the internet show with the account signed in; without it, only those of the local network. {Online.InternetStatus}", f.Px(13), RoundStyle.Dim);
+            var note = RoundStyle.Label(Loc.T($"Rooms on the internet show with the account signed in; without it, only those of the local network. {Online.InternetStatus}"), f.Px(13), RoundStyle.Dim);
             RoundStyle.Wrap(note);
             box.AddChild(note);
         }
@@ -491,7 +488,7 @@ public partial class OnlineScreen : Control
             if (heading) line.AddChild(new Control { CustomMinimumSize = new Vector2(f.Px(84), 0) });
             else
             {
-                var go = f.SeatButton("Join", join!);
+                var go = f.SeatButton(Loc.T("Join"), join!);
                 go.CustomMinimumSize = new Vector2(f.Px(84), f.Px(34));
                 line.AddChild(go);
             }
@@ -527,7 +524,7 @@ public partial class OnlineScreen : Control
         catch (Exception e)
         {
             _found = Array.Empty<LobbyListing>();
-            ShowStatus($"Couldn't look for rooms: {e.Message}");
+            ShowStatus(Loc.T($"Couldn't look for rooms: {Loc.Said(e.Message)}"));
         }
         _searching = false;
         if (IsInsideTree() && _kind == PageKind.Join) Rebuild();
@@ -570,10 +567,10 @@ public partial class OnlineScreen : Control
         if (host) RoundStyle.SetSwitch(f.OpponentTabs, (int)PlayFrame.Opponents.Online, RoundStyle.Text);
         if (state is null)
         {
-            f.Center.AddChild(f.TitleBlock("Joining…", "Waiting for the host's room to answer."));
+            f.Center.AddChild(f.TitleBlock(Loc.T("Joining…"), Loc.T("Waiting for the host's room to answer.")));
             f.FooterHint.Text = "";
             if (f.Compact) f.SetPadHints();
-            else f.FooterButton("Leave", LeaveRoom);
+            else f.FooterButton(Loc.T("Leave"), LeaveRoom);
             return;
         }
         bool isEvent = state.Event is not null;
@@ -588,18 +585,18 @@ public partial class OnlineScreen : Control
         int open = state.Seats.Count - taken;
 
         // The title: what is played, and (fixed once the room is open) how many play.
-        string name = state.Event ?? format?.Name ?? state.Format;
+        string name = state.Event is { } eventName ? Loc.Said(eventName) : Loc.Content(format?.Name ?? state.Format);
         if (f.Compact)
-            f.Center.AddChild(f.TitleBlock(host ? $"Room open · {name}" : $"Room · {name}",
-                $"{taken} of {state.Seats.Count} players · " + (host ? "free seats wait for someone or for the computer" : "waiting for the host to start")));
+            f.Center.AddChild(f.TitleBlock(host ? Loc.T($"Room open · {name}") : Loc.T($"Room · {name}"),
+                Loc.T($"{taken} of {state.Seats.Count} players") + " · " + (host ? Loc.T("free seats wait for someone or for the computer") : Loc.T("waiting for the host to start"))));
         else
         {
-            string description = isEvent ? (state.Event!.StartsWith("Draft") ? PlayFrame.DraftText : PlayFrame.SealedText) : format?.Description ?? "";
+            string description = isEvent ? (state.Event!.StartsWith("Draft") ? PlayFrame.DraftText : PlayFrame.SealedText) : Loc.Content(format?.Description ?? "");
             Control? count = null;
             if (host)
             {
                 var counts = isEvent ? Enumerable.Range(2, 7).ToList() : Enumerable.Range(2, 3).ToList();
-                var (box, options) = f.LabelledSwitch(isEvent ? "Table" : "Players", counts.Select(n => n.ToString()).ToList(),
+                var (box, options) = f.LabelledSwitch(isEvent ? Loc.T("Table") : Loc.T("Players"), counts.Select(n => n.ToString()).ToList(),
                     Math.Max(0, counts.IndexOf(state.Seats.Count)), _ => { }, isEvent ? 360 : 180);
                 // Fixed once the room is open, but drawn as the setup screen drew it.
                 foreach (var option in options)
@@ -624,24 +621,24 @@ public partial class OnlineScreen : Control
         string? problem = hosted?.StartProblem;
         if (f.Compact)
         {
-            if (host) f.SetPadHints(("A", "Change deck"), ("X", "Put the computer"), ("Y", "Free the seat"), ("+", "Start game"), ("−", "Close room"));
-            else f.SetPadHints(("A", "Change deck"));
+            if (host) f.SetPadHints(("A", Loc.T("Change deck")), ("X", Loc.T("Put the computer")), ("Y", Loc.T("Free the seat")), ("+", Loc.T("Start game")), ("−", Loc.T("Close room")));
+            else f.SetPadHints(("A", Loc.T("Change deck")));
             f.FocusSeat(f.FocusedSeat);
             return;
         }
         if (host && hosted is not null)
         {
             f.FooterHint.Text = problem is not null && open == 0 ? problem
-                : open > 0 ? $"{open} free seat{(open == 1 ? "" : "s")} · The game can start when they are taken or filled with the computer"
-                : "Every seat is taken: the game can start";
-            f.FooterButton("Close room", CloseToPlay);
+                : open > 0 ? Loc.N(open, $"{open} free seat", $"{open} free seats") + " · " + Loc.T("The game can start when they are taken or filled with the computer")
+                : Loc.T("Every seat is taken: the game can start");
+            f.FooterButton(Loc.T("Close room"), CloseToPlay);
             if (open > 0)
             {
-                var fill = f.FooterButton("Fill with the computer", Online.FillWithComputer);
-                fill.TooltipText = "The computer plays every seat nobody took (with its own decks, or its own boosters in an event)";
+                var fill = f.FooterButton(Loc.T("Fill with the computer"), Online.FillWithComputer);
+                fill.TooltipText = Loc.T("The computer plays the empty seats");
             }
             // Always offered: while the room can't start, it says why instead.
-            var start = f.FooterButton(isEvent ? "Start event" : "Start game", () =>
+            var start = f.FooterButton(isEvent ? Loc.T("Start event") : Loc.T("Start game"), () =>
             {
                 if (Online.HostedLobby?.StartProblem is { } why) ShowStatus(why);
                 else Online.StartGame();
@@ -650,8 +647,8 @@ public partial class OnlineScreen : Control
         }
         else
         {
-            f.FooterHint.Text = "Waiting for the host to start…";
-            f.FooterButton("Leave", LeaveRoom);
+            f.FooterHint.Text = Loc.T("Waiting for the host to start…");
+            f.FooterButton(Loc.T("Leave"), LeaveRoom);
         }
     }
 
@@ -678,26 +675,26 @@ public partial class OnlineScreen : Control
         if (seat.Kind == LobbySeatKind.Open)
             return new PlayFrame.SeatView
             {
-                Who = "Free seat", Number = index + 1, Free = true, FreeText = "Waiting for someone to join…",
-                Buttons = canHost && !f.Compact ? new() { f.SeatButton("Put the computer here", () => PutComputer(index), "The computer plays this seat") } : new(),
+                Who = Loc.T("Free seat"), Number = index + 1, Free = true, FreeText = Loc.T("Waiting for someone to join…"),
+                Buttons = canHost && !f.Compact ? new() { f.SeatButton(Loc.T("Put the computer here"), () => PutComputer(index), Loc.T("The computer plays this seat")) } : new(),
                 Pressed = canHost ? () => PutComputer(index) : null,
             };
 
-        string who = isMe ? (index == 0 && Online.IsHosting ? "You · host" : "You") : index == 0 ? $"{seat.Name} · host" : seat.Name;
+        string who = isMe ? (index == 0 && Online.IsHosting ? Loc.T("You · host") : Loc.T("You")) : index == 0 ? Loc.T($"{seat.Name} · host") : seat.Name;
         bool computer = seat.Kind == LobbySeatKind.Computer;
         bool ready = isEvent || seat.Deck is not null && seat.Problem is null;
         string state2 = computer ? "computer" : !seat.Connected ? "disconnected" : ready ? "ready" : "connected";
         var deck = isEvent ? null : LocalDeck(seat.Deck);
         string line;
         bool problem = false;
-        if (isEvent) line = computer ? "Drafts and builds its own deck" : "Plays the deck built from the event's boosters";
+        if (isEvent) line = computer ? Loc.T("Drafts and builds its own deck") : Loc.T("Plays the deck built from the event's boosters");
         else if (seat.Problem is { } p)
         {
-            line = $"{seat.Deck ?? "No deck"}: {p}";
+            line = $"{seat.Deck ?? Loc.T("No deck")}: {Loc.Said(p)}";
             problem = true;
         }
         else if (deck is not null && format is not null) (line, problem) = PlayFrame.DeckLine(deck, format);
-        else line = seat.Deck is null ? "No deck chosen yet" : "legal";
+        else line = seat.Deck is null ? Loc.T("No deck chosen yet") : "legal";
 
         Action? change = null;
         if (isMe && !isEvent) change = PickMyDeck;
@@ -705,20 +702,20 @@ public partial class OnlineScreen : Control
         var buttons = new List<Button>();
         if (!f.Compact)
         {
-            if (change is not null) buttons.Add(f.SeatButton("Change deck", change));
+            if (change is not null) buttons.Add(f.SeatButton(Loc.T("Change deck"), change));
             if (canHost && seat.Kind == LobbySeatKind.Person && !seat.Connected)
-                buttons.Add(f.SeatButton("Computer", () => PutComputer(index), "The computer plays this seat"));
-            if (canHost) buttons.Add(f.SeatButton("Free seat", () => hosted!.Open(index), "Remove whoever sits here"));
+                buttons.Add(f.SeatButton(Loc.T("Computer"), () => PutComputer(index), Loc.T("The computer plays this seat")));
+            if (canHost) buttons.Add(f.SeatButton(Loc.T("Free seat"), () => hosted!.Open(index), Loc.T("Remove whoever sits here")));
         }
         return new PlayFrame.SeatView
         {
             Who = who, Number = index + 1, State = state2, StateGood = seat.Connected || computer,
-            Deck = deck, DeckName = isEvent ? "Deck from the event" : seat.Deck, Line = line, LineIsProblem = problem,
+            Deck = deck, DeckName = isEvent ? Loc.T("Deck from the event") : seat.Deck, Line = line, LineIsProblem = problem,
             Buttons = buttons, DeckPressed = change, Pressed = change,
         };
     }
 
-    private string ComputerName(int index, LobbyHost hosted) => index == 1 && hosted.Settings.Seats == 2 ? "Computer" : $"Computer {index}";
+    private string ComputerName(int index, LobbyHost hosted) => index == 1 && hosted.Settings.Seats == 2 ? Loc.T("Computer") : Loc.T($"Computer {index}");
 
     /// <summary>The computer takes a seat: in an event it opens its own cards; in a game it plays one of the legal decks.</summary>
     private void PutComputer(int index)
@@ -732,7 +729,7 @@ public partial class OnlineScreen : Control
         var decks = LobbyDecks(hosted.State.Format);
         if (decks.Count == 0)
         {
-            ShowStatus($"No deck is legal in {hosted.State.Format} for the computer.");
+            ShowStatus(Loc.T($"No deck is legal in {hosted.State.Format} for the computer."));
             return;
         }
         var info = decks[index % decks.Count];
@@ -742,7 +739,7 @@ public partial class OnlineScreen : Control
     private void PickMyDeck()
     {
         if (Online.Lobby?.State is not { } state || Online.Lobby.Seat is var seat && seat < 0) return;
-        OpenPicker(state, $"Seat {seat + 1} · You", LocalDeck(state.Seats.ElementAtOrDefault(seat)?.Deck), deck =>
+        OpenPicker(state, Loc.T($"Seat {seat + 1} · You"), LocalDeck(state.Seats.ElementAtOrDefault(seat)?.Deck), deck =>
         {
             _lastDeckName = deck.Name;
             Online.SubmitDeck(deck);
@@ -753,7 +750,7 @@ public partial class OnlineScreen : Control
     {
         if (Online.HostedLobby is not { } hosted || index >= hosted.State.Seats.Count) return;
         var seat = hosted.State.Seats[index];
-        OpenPicker(hosted.State, $"Seat {index + 1} · {seat.Name}", LocalDeck(seat.Deck),
+        OpenPicker(hosted.State, Loc.T($"Seat {index + 1} · {seat.Name}"), LocalDeck(seat.Deck),
             deck => hosted.SetComputer(index, seat.Kind == LobbySeatKind.Computer ? seat.Name : ComputerName(index, hosted), deck.Name,
                 App.Instance.Decks.Load(deck).Deck.Export()));
     }
@@ -764,15 +761,15 @@ public partial class OnlineScreen : Control
         var legal = LobbyDecks(state.Format).Select(d => d.Path).ToHashSet();
         if (legal.Count == 0)
         {
-            ShowStatus($"No deck of yours is legal in {state.Format}: build one under Decks.");
+            ShowStatus(Loc.T($"No deck of yours is legal in {state.Format}: build one under Decks."));
             return;
         }
         DeckPicker.Open(this, new DeckPickerActions
         {
-            Title = "Choose a deck",
+            Title = Loc.T("Choose a deck"),
             Subtitle = subtitle,
             Only = d => legal.Contains(d.Path),
-            OnlyLabel = $"Only legal in {state.Format}",
+            OnlyLabel = Loc.T($"Only legal in {state.Format}"),
             CurrentPath = current?.Path,
             Use = use,
         });
@@ -788,71 +785,71 @@ public partial class OnlineScreen : Control
         {
             if (host)
             {
-                f.Aside.AddChild(f.Heading("Invite code"));
+                f.Aside.AddChild(f.Heading(Loc.T("Invite code")));
                 f.Aside.AddChild(CodeWell(code));
-                f.Aside.AddChild(Wrapped("Listed among the open rooms of the local network and of the internet.", text));
-                foreach (var address in Online.ShareAddresses) f.Aside.AddChild(Wrapped($"Local network: {address.Split(' ')[0]}", small));
+                f.Aside.AddChild(Wrapped(Loc.T("Listed among the open rooms of the local network and of the internet."), text));
+                foreach (var address in Online.ShareAddresses) f.Aside.AddChild(Wrapped(Loc.T($"Local network: {address.Split(' ')[0]}"), small));
             }
             else
             {
-                f.Aside.AddChild(f.Heading("Rules"));
+                f.Aside.AddChild(f.Heading(Loc.T("Rules")));
                 f.Aside.AddChild(f.Facts(RoomFacts(state, taken, format)));
             }
             return;
         }
         if (host)
         {
-            f.Aside.AddChild(f.Heading("Room open"));
-            f.Aside.AddChild(Wrapped("Give them the code. The room is also listed among the open rooms of the local network and of the internet.", text));
-            f.Aside.AddChild(Wrapped("Invite code", small));
+            f.Aside.AddChild(f.Heading(Loc.T("Room open")));
+            f.Aside.AddChild(Wrapped(Loc.T("Give them the code. The room is also listed among the open rooms of the local network and of the internet."), text));
+            f.Aside.AddChild(Wrapped(Loc.T("Invite code"), small));
             var line = new HBoxContainer();
             line.AddThemeConstantOverride("separation", 8);
             var well = CodeWell(code);
             well.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             line.AddChild(well);
-            var copy = f.SeatButton("Copy", () =>
+            var copy = f.SeatButton(Loc.T("Copy"), () =>
             {
                 DisplayServer.ClipboardSet(code ?? "");
-                ShowStatus("Invite code copied.");
+                ShowStatus(Loc.T("Invite code copied."));
             });
             copy.Disabled = code is null;
             line.AddChild(copy);
             f.Aside.AddChild(line);
             if (Online.ShareAddresses.Count > 0)
             {
-                f.Aside.AddChild(Wrapped("On the local network", small));
+                f.Aside.AddChild(Wrapped(Loc.T("On the local network"), small));
                 foreach (var address in Online.ShareAddresses)
                 {
                     string plain = address.Split(' ')[0];
                     var link = RoundStyle.Button(plain, RoundKind.Flat, f.Px(15));
                     PlayFrame.Pad(link, 0, 0);
                     link.Alignment = HorizontalAlignment.Left;
-                    link.TooltipText = "Copy the address";
+                    link.TooltipText = Loc.T("Copy the address");
                     link.AddThemeColorOverride("font_color", RoundStyle.Text);
                     link.Pressed += () =>
                     {
                         DisplayServer.ClipboardSet(plain);
-                        ShowStatus("Address copied.");
+                        ShowStatus(Loc.T("Address copied."));
                     };
                     f.Aside.AddChild(link);
                 }
             }
             f.Aside.AddChild(f.Divider());
         }
-        f.Aside.AddChild(f.Heading("Rules"));
+        f.Aside.AddChild(f.Heading(Loc.T("Rules")));
         f.Aside.AddChild(f.Facts(RoomFacts(state, taken, format)));
         f.Aside.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
         f.Aside.AddChild(f.Divider());
         f.Aside.AddChild(Wrapped(host
-            ? "The kind of game and the players are chosen before the room opens; the port is in Play's options."
-            : "The host starts the game; until then you can change your deck.", small));
+            ? Loc.T("The kind of game and the players are chosen before the room opens; the port is in Play's options.")
+            : Loc.T("The host starts the game; until then you can change your deck."), small));
     }
 
     private List<(string, string)> RoomFacts(LobbyState state, int taken, FormatRules? format)
     {
-        if (state.Event is { } ev) return new() { ("Event", ev), ("Players", $"{taken} of {state.Seats.Count}") };
-        var facts = new List<(string, string)> { ("Format", format?.Name ?? state.Format), ("Players", $"{taken} of {state.Seats.Count}") };
-        if (format is not null) facts.Add(("Life", format.StartingLife.ToString()));
+        if (state.Event is { } ev) return new() { (Loc.T("Event"), Loc.Said(ev)), (Loc.T("Players"), Loc.T($"{taken} of {state.Seats.Count}")) };
+        var facts = new List<(string, string)> { (Loc.T("Format"), Loc.Content(format?.Name ?? state.Format)), (Loc.T("Players"), Loc.T($"{taken} of {state.Seats.Count}")) };
+        if (format is not null) facts.Add((Loc.T("Life"), format.StartingLife.ToString()));
         return facts;
     }
 
@@ -870,7 +867,7 @@ public partial class OnlineScreen : Control
         var label = RoundStyle.Title(code ?? "…", f.Compact ? 30 : f.Px(30), code is null ? RoundStyle.Dim : RoundStyle.TextOnHighlight);
         if (RoundStyle.TitleFont is { } font) label.AddThemeFontOverride("font", new FontVariation { BaseFont = font, SpacingGlyph = f.Px(6) });
         label.HorizontalAlignment = HorizontalAlignment.Center;
-        label.TooltipText = code is null ? "The code comes once the room is listed" : "";
+        label.TooltipText = code is null ? Loc.T("The code comes once the room is listed") : "";
         label.MouseFilter = MouseFilterEnum.Pass;
         var well = new PanelContainer();
         well.AddThemeStyleboxOverride("panel", RoundStyle.Well());

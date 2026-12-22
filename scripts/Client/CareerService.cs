@@ -15,8 +15,19 @@ namespace Arcanum.Client;
 /// </summary>
 public sealed partial class CareerService
 {
-    /// <summary>Where the career lives: user://career, or ARCANUM_CAREER_DIR (test runs that must not touch the player's career).</summary>
-    private static string Folder => OS.GetEnvironment("ARCANUM_CAREER_DIR") is { Length: > 0 } dir ? dir : "user://career";
+    /// <summary>
+    /// Where the career lives: user://career (a development build's own copy: <see cref="Channel.CareerFolder"/>), or
+    /// ARCANUM_CAREER_DIR (test runs that must not touch the player's career).
+    /// </summary>
+    private static readonly string Folder = OS.GetEnvironment("ARCANUM_CAREER_DIR") is { Length: > 0 } dir ? dir : Channel.CareerFolder();
+
+    /// <summary>
+    /// A development build plays a copy of the career: it takes the cloud's when it has none, and never sends anything to
+    /// the cloud or the career service.
+    /// </summary>
+    private static bool IsCopy => Channel.IsDevelopmentBuild;
+
+    public static string CopyStatus => Loc.T("Development version: this is a copy of your career. It isn't saved to the cloud.");
 
     private static string SavePath => ProjectSettings.GlobalizePath(Folder + "/career.sav");
 
@@ -68,7 +79,7 @@ public sealed partial class CareerService
 
     public bool HasCareer => _save is not null;
 
-    public CareerState State => _save?.State ?? throw new InvalidOperationException("No career.");
+    public CareerState State => _save?.State ?? throw new InvalidOperationException(Loc.T("No career."));
 
     /// <summary>
     /// Reads the content's career and builds its world on a worker thread (seconds on slow devices), then loads the
@@ -90,7 +101,7 @@ public sealed partial class CareerService
         {
             _module = null;
             _cards = null;
-            Problem = errors.Count > 0 ? "The content's career settings couldn't be read." : "The installed content has no career.";
+            Problem = errors.Count > 0 ? Loc.T("The content's career settings couldn't be read.") : Loc.T("The installed content has no career.");
             return;
         }
         World = world;
@@ -130,7 +141,7 @@ public sealed partial class CareerService
                 }
             }
             catch (Exception e) { GD.PushWarning($"Career: {e}"); } // worked out when it's needed then (and its problem shown)
-        }) { IsBackground = true, Name = "Career" };
+        }) { IsBackground = true, Name = Loc.T("Career") };
         try { thread.Priority = ThreadPriority.Lowest; }
         catch (Exception e) when (e is PlatformNotSupportedException or ThreadStateException) { }
         thread.Start();
@@ -203,7 +214,7 @@ public sealed partial class CareerService
         }
         catch (Exception e) when (e is InvalidDataException or System.Text.Json.JsonException or IOException)
         {
-            Problem = e is InvalidDataException ? e.Message : "The saved career couldn't be read.";
+            Problem = e is InvalidDataException ? Loc.Said(e.Message) : Loc.T("The saved career couldn't be read.");
             GD.PushWarning($"Career: {e.Message}");
         }
     }
@@ -224,8 +235,8 @@ public sealed partial class CareerService
     /// <summary>Checks and applies an action, adds it to the journal and saves; throws <see cref="CareerRuleException"/> when it isn't allowed.</summary>
     public CareerResult Do(CareerAction action)
     {
-        var world = World ?? throw new CareerRuleException("The installed content has no career.");
-        var save = _save ?? (action is StartCareer ? new CareerSave() : throw new CareerRuleException("No career."));
+        var world = World ?? throw new CareerRuleException(Loc.T("The installed content has no career."));
+        var save = _save ?? (action is StartCareer ? new CareerSave() : throw new CareerRuleException(Loc.T("No career.")));
         // A new game version or content from here on: the state as the earlier one left it is kept, for the career service.
         if (action is StartCareer) save.Versions.Clear();
         if (save.Versions.LastOrDefault() is not { } last || last.Game != OnlineService.Version || last.Content != _contentId)
@@ -349,6 +360,11 @@ public sealed partial class CareerService
             return _running;
         }
         if (OS.GetEnvironment("ARCANUM_CAREER_OFFLINE") == "1" || World is null) return Task.CompletedTask;
+        if (IsCopy && HasCareer)
+        {
+            SetCloud(CopyStatus);
+            return Task.CompletedTask;
+        }
         return _running = RunSyncAsync();
     }
 
@@ -364,7 +380,7 @@ public sealed partial class CareerService
         }
         catch (Exception e)
         {
-            SetCloud($"Not saved to the cloud: {e.GetBaseException().Message}");
+            SetCloud(Loc.T($"Not saved to the cloud: {Loc.Said(e.GetBaseException().Message)}"));
             GD.Print($"Career: cloud sync failed: {e}");
         }
         finally { SetActivity(""); }
@@ -372,10 +388,11 @@ public sealed partial class CareerService
 
     private async Task SyncOnce()
     {
-        SetActivity("Checking the cloud…");
+        if (IsCopy && HasCareer) return; // (started here while the cloud was asked)
+        SetActivity(Loc.T("Checking the cloud…"));
         if (await App.Instance.Online.CloudAsync() is not { } cloud)
         {
-            SetCloud(Account.SignedIn ? $"Not saved to the cloud. {App.Instance.Online.InternetStatus}" : "Kept on this computer only: sign in (Settings, Account) to keep it in the cloud.");
+            SetCloud(Account.SignedIn ? Loc.T($"Not saved to the cloud. {App.Instance.Online.InternetStatus}") : Loc.T("Kept on this computer only: sign in (Settings, Account) to keep it in the cloud."));
             GD.Print($"Career: {CloudStatus}");
             return;
         }
@@ -391,15 +408,22 @@ public sealed partial class CareerService
             bool read = sync is CloudSync.Conflict or CloudSync.Download;
             return (remote, sync, read && local is not null ? CareerCloud.Read(local, key) : null, read ? CareerCloud.Read(remote!, key) : null);
         });
+        if (IsCopy)
+        {
+            // (one started here meanwhile stays)
+            if (sync == CloudSync.Download && !HasCareer && SameFiles(local, LocalBundle())) TakeBundle(remote!, local);
+            SetCloud(CopyStatus);
+            return;
+        }
         // What happened, for the player: the cloud had nothing newer, got this device's, or gave its own.
-        var done = "Saved to the cloud";
+        var done = Loc.T("Saved to the cloud");
         switch (sync)
         {
             case CloudSync.Same:
-                done = "Up to date with the cloud";
+                done = Loc.T("Up to date with the cloud");
                 break;
             case CloudSync.Upload:
-                SetActivity("Saving your career to the cloud…");
+                SetActivity(Loc.T("Saving your career to the cloud…"));
                 await cloud.WriteAsync(CloudFile, await Task.Run(local!.Pack));
                 break;
             case CloudSync.Download:
@@ -408,7 +432,7 @@ public sealed partial class CareerService
                     _syncAgain = true;
                     return;
                 }
-                SetActivity("Getting your career from the cloud…");
+                SetActivity(Loc.T("Getting your career from the cloud…"));
                 TakeBundle(remote!, local);
                 done = Brought(mine, theirs);
                 break;
@@ -417,12 +441,12 @@ public sealed partial class CareerService
                 bool? keepMine = AskConflict is { } ask ? await ask(mine!, theirs!) : null;
                 if (keepMine is null)
                 {
-                    SetCloud("Not saved to the cloud: this computer's career and the cloud's went on separately.");
+                    SetCloud(Loc.T("Not saved to the cloud: this computer's career and the cloud's went on separately."));
                     return;
                 }
                 if (keepMine == true)
                 {
-                    SetActivity("Saving your career to the cloud…");
+                    SetActivity(Loc.T("Saving your career to the cloud…"));
                     Backup(remote!, "cloud");
                     await cloud.WriteAsync(CloudFile, await Task.Run(local!.Pack));
                 }
@@ -438,7 +462,7 @@ public sealed partial class CareerService
                 }
                 break;
         }
-        SetCloud($"{done} ({DateTime.Now:HH:mm}).");
+        SetCloud($"{done} ({DateTime.Now:HH:mm}).", inStep: true);
         SetActivity("");
         // With the internet here, a device set to check its career over a mesh radio gets its relay key for later.
         if (Settings.Current.MeshRadio && !MeshRelay.HasKey && await MeshRelay.EnsureKeyAsync() is { } noKey) GD.Print($"Mesh radio: {noKey}");
@@ -446,7 +470,7 @@ public sealed partial class CareerService
         try { if (await CheckOnce()) _syncAgain = true; }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidDataException)
         {
-            SetCheck($"Not checked by the career service: {e.GetBaseException().Message}", differs: false);
+            SetCheck(Loc.T($"Not checked by the career service: {Loc.Said(e.GetBaseException().Message)}"), differs: false);
         }
     }
 
@@ -454,15 +478,13 @@ public sealed partial class CareerService
     private static string Brought(CareerSave? mine, CareerSave? theirs)
     {
         int actions = (theirs?.Journal.Count ?? 0) - (mine?.Journal.Count ?? 0);
-        if (mine is null || theirs is null || actions < 0) return "Brought from the cloud";
-        return actions == 0 ? "Brought from the cloud: decks or event changed elsewhere"
-            : $"Brought from the cloud: {actions} action{(actions == 1 ? "" : "s")} played elsewhere";
+        if (mine is null || theirs is null || actions < 0) return Loc.T("Brought from the cloud");
+        return actions == 0 ? Loc.T("Brought from the cloud: decks or event changed elsewhere")
+            : Loc.N(actions, $"Brought from the cloud: {actions} action played elsewhere", $"Brought from the cloud: {actions} actions played elsewhere");
     }
 
-    /// <summary>Statuses that say the career and the cloud's are the same now (<see cref="CloudStatus"/>).</summary>
-    public static bool InStep(string status) =>
-        status.StartsWith("Saved to", StringComparison.Ordinal) || status.StartsWith("Up to date", StringComparison.Ordinal)
-        || status.StartsWith("Brought from", StringComparison.Ordinal);
+    /// <summary>The career and the cloud's are the same now (<see cref="CloudStatus"/> says so in words).</summary>
+    public bool InStep { get; private set; }
 
     private void SetActivity(string activity)
     {
@@ -471,8 +493,9 @@ public sealed partial class CareerService
         CloudActivityChanged?.Invoke();
     }
 
-    private void SetCloud(string status)
+    private void SetCloud(string status, bool inStep = false)
     {
+        InStep = inStep;
         CloudStatus = status;
         CloudChanged?.Invoke();
     }
@@ -572,13 +595,13 @@ public sealed partial class CareerService
                 RemoveOne(mine, staked);
             RemoveOne(theirs, CardKey.Parse(pending.OpponentAnte).Name);
         }
-        var title = pending.Kind switch { CareerRules.Practice => "Practice match", CareerRules.Ante => "Ante match", _ => "Daily match" };
+        var title = pending.Kind switch { CareerRules.Practice => Loc.T("Practice match"), CareerRules.Ante => Loc.T("Ante match"), _ => Loc.T("Daily match") };
         // Testing: ARCANUM_SANDBOX=1 starts the match from the sandbox board.
         return new MatchSetup(new[] { new GameSession.Seat(playerName, mine, Sideboard: deck.ResolveSideboard(cards)),
                 new GameSession.Seat(opponent.Name, theirs, IsBot: true, Sideboard: theirList.ResolveSideboard(cards), Level: opponent.Level) }, 20,
             Sandbox: OS.GetEnvironment("ARCANUM_SANDBOX") == "1")
         {
-            Event = new EventHook(winner => Finish(winner == 0), App.CareerScene, title) { ReturnText = "Back home" },
+            Event = new EventHook(winner => Finish(winner == 0), App.CareerScene, title) { ReturnText = Loc.T("Back home") },
             Table = AnyTable(Random.Shared),
             // Testing: ARCANUM_CAREER_MATS=<mine>,<theirs> shows those playmats instead ("none" for none).
             TableMats = OS.GetEnvironment("ARCANUM_CAREER_MATS").Split(',') is [var testMine, var testTheirs]
@@ -734,7 +757,7 @@ public sealed partial class CareerService
             else
             {
                 int v = c - regulars.Count;
-                name = v < visitors.Count ? visitors[v] : $"Visitor {v + 1}";
+                name = v < visitors.Count ? visitors[v] : Loc.T($"Visitor {v + 1}");
                 if (spec.Kind == CareerRules.Constructed && preconDecks.Count > 0)
                     deck = world.Deck(preconDecks[random.Next(preconDecks.Count)]);
             }
@@ -793,7 +816,7 @@ public sealed partial class CareerService
     /// </summary>
     public CareerResult FinishEvent(bool drop = false)
     {
-        var (spec, _, running) = CurrentEvent() ?? throw new CareerRuleException("You aren't in an event.");
+        var (spec, _, running) = CurrentEvent() ?? throw new CareerRuleException(Loc.T("You aren't in an event."));
         if (running is not { } ev)
         {
             var pod = Pod()!;
@@ -853,7 +876,7 @@ public sealed partial class CareerService
         _pod.Levels.Add(0);
         for (int i = 1; i < players; i++)
         {
-            _pod.Names.Add(field is not null ? field[i - 1].Name : i - 1 < regulars.Count ? regulars[i - 1].Name : $"Visitor {i}");
+            _pod.Names.Add(field is not null ? field[i - 1].Name : i - 1 < regulars.Count ? regulars[i - 1].Name : Loc.T($"Visitor {i}"));
             _pod.Decks.Add(decks.Count == 0 ? "" : decks[(i - 1) % decks.Count]);
             _pod.Levels.Add(field is not null ? field[i - 1].Level : Arcanum.Bots.BotLevel.Expert);
         }
@@ -883,12 +906,12 @@ public sealed partial class CareerService
         }
         return new MatchSetup(seats, World!.CommanderFormat.StartingLife, Commander: true)
         {
-            Label = $"{spec.Name} · game {pod.Winners.Count + 1} of {spec.Rounds}",
+            Label = Loc.T($"{Loc.Content(spec.Name)} · game {pod.Winners.Count + 1} of {spec.Rounds}"),
             Event = new EventHook(winner =>
             {
                 pod.Winners.Add(winner ?? -1);
                 SavePod();
-            }, App.EventScene, $"{spec.Name} · game {pod.Winners.Count + 1}") { ReturnText = "Back to the event" },
+            }, App.EventScene, Loc.T($"{Loc.Content(spec.Name)} · game {pod.Winners.Count + 1}")) { ReturnText = Loc.T("Back to the event") },
         };
     }
 

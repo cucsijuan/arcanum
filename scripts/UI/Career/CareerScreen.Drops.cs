@@ -72,7 +72,7 @@ public partial class CareerScreen
             top.AddChild(new TextureRect { Texture = logo, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(220, 124) });
         else top.AddChild(CareerStyle.Text(shop.Name.ToUpperInvariant(), 40, DropGold));
         var right = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.End };
-        var cash = CareerStyle.Text($"You have {CareerRules.Money(State.Cash)}", 18, DropText);
+        var cash = CareerStyle.Text(Loc.T($"You have {CareerRules.Money(State.Cash)}"), 18, DropText);
         cash.VerticalAlignment = VerticalAlignment.Center;
         right.AddChild(cash);
         top.AddChild(right);
@@ -100,7 +100,7 @@ public partial class CareerScreen
 
         if (shop.Tagline.Length > 0)
         {
-            var tagline = CareerStyle.Text(shop.Tagline, 18, DropDim, wrap: true);
+            var tagline = CareerStyle.Text(Loc.Content(shop.Tagline), 18, DropDim, wrap: true);
             tagline.HorizontalAlignment = HorizontalAlignment.Center;
             body.AddChild(tagline);
         }
@@ -108,7 +108,7 @@ public partial class CareerScreen
         var current = CareerDrops.Current(World, now);
         if (current is not { } drop)
         {
-            body.AddChild(DropPanelBox(CareerStyle.Text("No drop is scheduled yet. Come back soon.", 22, DropText, wrap: true)));
+            body.AddChild(DropPanelBox(CareerStyle.Text(Loc.T("No drop is scheduled yet. Come back soon."), 22, DropText, wrap: true)));
             DropOrders(body, now);
             DropIntro(body);
             return;
@@ -135,7 +135,7 @@ public partial class CareerScreen
             {
                 double done = 1 - Math.Clamp((until - at).TotalSeconds / Math.Max(1, shop.QueueSeconds), 0, 1);
                 _dropQueueBar.Value = done * 100;
-                if (_dropQueueText is not null) _dropQueueText.Text = $"Players ahead of you: {(int)Math.Round(_dropQueueFrom * (1 - done)):N0}";
+                if (_dropQueueText is not null) _dropQueueText.Text = Loc.T($"Players ahead of you: {(int)Math.Round(_dropQueueFrom * (1 - done)):N0}");
             }
         };
         page.AddChild(timer);
@@ -168,11 +168,11 @@ public partial class CareerScreen
     private (DateTime At, string What) DropClockTarget(DateOnly day, DateTime utc)
     {
         var openings = CareerDrops.Openings(World, day);
-        if (utc < openings[0]) return (openings[0], "The drop opens in");
+        if (utc < openings[0]) return (openings[0], Loc.T("The drop opens in"));
         var hot = TimeSpan.FromMinutes(World.Content.Drops.HotMinutes);
-        if (openings.FirstOrDefault(o => utc >= o && utc < o + hot) is var live && live != default) return (live + hot, "The most wanted sell out in");
-        if (openings.FirstOrDefault(o => o > utc) is var next && next != default) return (next, "The most wanted come back in");
-        return (CareerDrops.Closes(World, day), "The drop closes in");
+        if (openings.FirstOrDefault(o => utc >= o && utc < o + hot) is var live && live != default) return (live + hot, Loc.T("The most wanted sell out in"));
+        if (openings.FirstOrDefault(o => o > utc) is var next && next != default) return (next, Loc.T("The most wanted come back in"));
+        return (CareerDrops.Closes(World, day), Loc.T("The drop closes in"));
     }
 
     /// <summary>A UTC time as the player's local time ("Tue Dec 16, 18:00 UTC (15:00 your time)").</summary>
@@ -180,7 +180,7 @@ public partial class CareerScreen
     {
         var bias = Time.GetTimeZoneFromSystem().TryGetValue("bias", out var b) ? b.AsInt32() : 0;
         var local = utc.AddMinutes(bias);
-        return bias == 0 ? $"{utc:ddd MMM d}, {utc:HH:mm} UTC" : $"{utc:ddd MMM d}, {utc:HH:mm} UTC ({local:HH:mm} your time)";
+        return bias == 0 ? Loc.T($"{utc:ddd MMM d}, {utc:HH:mm} UTC") : Loc.T($"{utc:ddd MMM d}, {utc:HH:mm} UTC ({local:HH:mm} your time)");
     }
 
     private static PanelContainer DropPanelBox(Control content, Color? border = null)
@@ -218,7 +218,7 @@ public partial class CareerScreen
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 10);
         bool upcoming = now < openings[0];
-        var heading = CareerStyle.Text(upcoming ? "NEXT DROP" : "LIVE NOW", 20, upcoming ? DropDim : DropRed);
+        var heading = CareerStyle.Text(upcoming ? Loc.T("NEXT DROP") : Loc.T("LIVE NOW"), 20, upcoming ? DropDim : DropRed);
         heading.HorizontalAlignment = HorizontalAlignment.Center;
         column.AddChild(heading);
         var title = CareerStyle.Text($"{shop.Name}: {DropTitle(drop)}", 32, DropGold, wrap: true);
@@ -232,10 +232,10 @@ public partial class CareerScreen
         _dropClock.HorizontalAlignment = HorizontalAlignment.Center;
         column.AddChild(_dropClock);
         var times = string.Join("   ·   ", openings.Select(DropTime));
-        var when = CareerStyle.Text($"Opens {times}", 16, DropDim, wrap: true);
+        var when = CareerStyle.Text(Loc.T($"Opens {times}"), 16, DropDim, wrap: true);
         when.HorizontalAlignment = HorizontalAlignment.Center;
         column.AddChild(when);
-        var rule = CareerStyle.Text($"The most wanted ({drop.Products.Count(p => p.Hot)} of {drop.Products.Count}) are on sale only in the first {shop.HotMinutes} minutes of each opening; the rest for {shop.RegularHours} hours. Up to {shop.Limit} of each per player.", 16, DropDim, wrap: true);
+        var rule = CareerStyle.Text(Loc.T($"The most wanted ({drop.Products.Count(p => p.Hot)} of {drop.Products.Count}) are on sale only in the first {shop.HotMinutes} minutes of each opening; the rest for {shop.RegularHours} hours. Up to {shop.Limit} of each per player."), 16, DropDim, wrap: true);
         rule.HorizontalAlignment = HorizontalAlignment.Center;
         column.AddChild(rule);
 
@@ -246,12 +246,12 @@ public partial class CareerScreen
             {
                 var queue = new VBoxContainer();
                 queue.AddThemeConstantOverride("separation", 6);
-                queue.AddChild(CareerStyle.Text("You're in line. Don't close this page.", 22, DropText, wrap: true));
+                queue.AddChild(CareerStyle.Text(Loc.T("You're in line. Don't close this page."), 22, DropText, wrap: true));
                 _dropQueueBar = new ProgressBar { MinValue = 0, MaxValue = 100, ShowPercentage = false, CustomMinimumSize = new Vector2(520, 22) };
                 _dropQueueBar.AddThemeStyleboxOverride("background", CareerStyle.Box(DropBlack, DropLine, 2, 4));
                 _dropQueueBar.AddThemeStyleboxOverride("fill", CareerStyle.Box(DropGold, null, 0, 4));
                 queue.AddChild(_dropQueueBar);
-                _dropQueueText = CareerStyle.Text($"Players ahead of you: {_dropQueueFrom:N0}", 18, DropDim, wrap: true);
+                _dropQueueText = CareerStyle.Text(Loc.T($"Players ahead of you: {_dropQueueFrom:N0}"), 18, DropDim, wrap: true);
                 queue.AddChild(_dropQueueText);
                 var holder = new CenterContainer();
                 holder.AddChild(queue);
@@ -260,7 +260,7 @@ public partial class CareerScreen
             }
             else if (_dropInside != (day, opening))
             {
-                var enter = DropButton("ENTER THE DROP", () =>
+                var enter = DropButton(Loc.T("ENTER THE DROP"), () =>
                 {
                     _dropQueueUntil = Career.Now.AddSeconds(Math.Max(0, shop.QueueSeconds));
                     _dropQueueFrom = 900 + (int)(CareerRandom.For(State.Seed, "dropQueue", day.DayNumber, opening).NextDouble() * 8000);
@@ -273,7 +273,7 @@ public partial class CareerScreen
             }
             else
             {
-                var inLabel = CareerStyle.Text("You're in. Order before it's gone!", 20, DropGold, wrap: true);
+                var inLabel = CareerStyle.Text(Loc.T("You're in."), 20, DropGold, wrap: true);
                 inLabel.HorizontalAlignment = HorizontalAlignment.Center;
                 column.AddChild(inLabel);
             }
@@ -285,7 +285,7 @@ public partial class CareerScreen
     private static string DropTitle(Drop drop)
     {
         var names = drop.Products.Where(p => !p.Special).Select(p => p.Name.EndsWith(" Foil", StringComparison.Ordinal) ? p.Name[..^5] : p.Name).Distinct().ToList();
-        return names.Count == 1 ? names[0] : $"{names[0]} and {names.Count - 1} more";
+        return names.Count == 1 ? names[0] : Loc.T($"{names[0]} and {names.Count - 1} more");
     }
 
     private void DropGrid(VBoxContainer body, DateOnly day, Drop drop, DateTime now)
@@ -318,14 +318,14 @@ public partial class CareerScreen
         column.AddChild(name);
         var tags = new HBoxContainer();
         tags.AddThemeConstantOverride("separation", 8);
-        if (product.Special) tags.AddChild(DropTag("DROP SPECIAL", DropSpecial));
-        if (product.Hot) tags.AddChild(DropTag("MOST WANTED", DropRed));
-        if (product.Foil) tags.AddChild(DropTag("FOIL", DropGold));
+        if (product.Special) tags.AddChild(DropTag(Loc.T("DROP SPECIAL"), DropSpecial));
+        if (product.Hot) tags.AddChild(DropTag(Loc.T("MOST WANTED"), DropRed));
+        if (product.Foil) tags.AddChild(DropTag(Loc.T("FOIL"), DropGold));
         tags.AddChild(CareerStyle.Text(CareerRules.Money(product.Price), 20, DropGold));
         column.AddChild(tags);
-        column.AddChild(CareerStyle.Text($"{product.Cards.Count} cards{(product.Bonus.Count > 0 ? " + a bonus card" : "")}", 16, DropDim));
+        column.AddChild(CareerStyle.Text(product.Bonus.Count > 0 ? Loc.T($"{product.Cards.Count} cards + a bonus card") : Loc.T($"{product.Cards.Count} cards"), 16, DropDim));
         column.AddChild(DropSaleLine(day, product, now));
-        var details = DropButton("See the cards", () => { _dropProduct = product.Id; ShowWebPage(); }, 16, gold: false);
+        var details = DropButton(Loc.T("See the cards"), () => { _dropProduct = product.Id; ShowWebPage(); }, 16, gold: false);
         details.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         column.AddChild(details);
         var panel = DropPanelBox(column);
@@ -353,14 +353,14 @@ public partial class CareerScreen
         switch (status)
         {
             case DropStatus.Upcoming:
-                column.AddChild(CareerStyle.Text("Coming soon", 18, DropDim));
+                column.AddChild(CareerStyle.Text(Loc.T("Coming soon"), 18, DropDim));
                 break;
             case DropStatus.Restocking:
                 var next = CareerDrops.Openings(World, day).First(o => o > now);
-                column.AddChild(CareerStyle.Text($"Sold out. More at {next:HH:mm} UTC", 18, DropRed, wrap: true));
+                column.AddChild(CareerStyle.Text(Loc.T($"Sold out. More at {next:HH:mm} UTC"), 18, DropRed, wrap: true));
                 break;
             case DropStatus.SoldOut:
-                column.AddChild(CareerStyle.Text("SOLD OUT", 20, DropRed));
+                column.AddChild(CareerStyle.Text(Loc.T("SOLD OUT"), 20, DropRed));
                 break;
             default:
                 double stock = CareerDrops.StockLeft(World, day, product, now);
@@ -368,17 +368,17 @@ public partial class CareerScreen
                 bar.AddThemeStyleboxOverride("background", CareerStyle.Box(DropBlack, DropLine, 1, 3));
                 bar.AddThemeStyleboxOverride("fill", CareerStyle.Box(stock < 0.25 ? DropRed : DropGold, null, 0, 3));
                 column.AddChild(bar);
-                column.AddChild(CareerStyle.Text(stock < 0.25 ? "Almost gone!" : $"{stock:P0} left", 16, stock < 0.25 ? DropRed : DropDim));
+                column.AddChild(CareerStyle.Text(stock < 0.25 ? Loc.T("Almost gone!") : Loc.T($"{stock:P0} left"), 16, stock < 0.25 ? DropRed : DropDim));
                 int ordered = CareerDrops.Ordered(State, day, product.Id);
                 if (_dropInside != (day, OpeningAt(day, now))) break;
                 if (ordered >= shop.Limit)
                 {
-                    column.AddChild(CareerStyle.Text("Ordered: it arrives tomorrow", 18, DropGold));
+                    column.AddChild(CareerStyle.Text(Loc.T("Ordered: it arrives tomorrow"), 18, DropGold));
                     break;
                 }
-                var order = DropButton($"ORDER  {CareerRules.Money(product.Price)}", () => OrderDrop(day, product), 20);
+                var order = DropButton(Loc.T($"ORDER  {CareerRules.Money(product.Price)}"), () => OrderDrop(day, product), 20);
                 order.Disabled = State.Cash < product.Price;
-                if (order.Disabled) order.TooltipText = "Not enough cash.";
+                if (order.Disabled) order.TooltipText = Loc.T("Not enough cash.");
                 order.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
                 column.AddChild(order);
                 break;
@@ -391,12 +391,12 @@ public partial class CareerScreen
         try { Career.Do(new BuyDrop(Career.Now, day, product.Id)); }
         catch (CareerRuleException e)
         {
-            MenuKit.Toast(this, e.Message);
+            MenuKit.Toast(this, Loc.Said(e.Message));
             ShowWebPage();
             return;
         }
         Refresh();
-        MenuKit.Toast(this, $"Ordered {product.Name}! It arrives in your mailbox tomorrow.");
+        MenuKit.Toast(this, Loc.T($"Ordered {product.Name}! It arrives in your mailbox tomorrow."));
         ShowWebPage();
     }
 
@@ -405,16 +405,16 @@ public partial class CareerScreen
     {
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 12);
-        var back = DropButton("<  Back to the drop", () => { _dropProduct = null; ShowWebPage(); }, 16, gold: false);
+        var back = DropButton(Loc.T("<  Back to the drop"), () => { _dropProduct = null; ShowWebPage(); }, 16, gold: false);
         back.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         PadFocus.BackButton(back);
         column.AddChild(back);
         column.AddChild(CareerStyle.Text(product.Name, 30, DropGold, wrap: true));
         var tags = new HBoxContainer();
         tags.AddThemeConstantOverride("separation", 8);
-        if (product.Special) tags.AddChild(DropTag("DROP SPECIAL", DropSpecial));
-        if (product.Hot) tags.AddChild(DropTag("MOST WANTED", DropRed));
-        if (product.Foil) tags.AddChild(DropTag("FOIL", DropGold));
+        if (product.Special) tags.AddChild(DropTag(Loc.T("DROP SPECIAL"), DropSpecial));
+        if (product.Hot) tags.AddChild(DropTag(Loc.T("MOST WANTED"), DropRed));
+        if (product.Foil) tags.AddChild(DropTag(Loc.T("FOIL"), DropGold));
         tags.AddChild(CareerStyle.Text(CareerRules.Money(product.Price), 22, DropGold));
         column.AddChild(tags);
         var flow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
@@ -440,7 +440,7 @@ public partial class CareerScreen
         if (product.Bonus.Count > 0)
         {
             int total = product.Bonus.Sum(b => b.Weight);
-            column.AddChild(CareerStyle.Text($"Plus one bonus card, drawn from {product.Bonus.Count}:", 18, DropText, wrap: true));
+            column.AddChild(CareerStyle.Text(Loc.T($"Plus one bonus card, drawn from {product.Bonus.Count}:"), 18, DropText, wrap: true));
             column.AddChild(CareerStyle.Text(string.Join(", ", product.Bonus.Select(b => b.Weight * product.Bonus.Count == total ? b.Card.Name : $"{b.Card.Name} ({(double)b.Weight / total:P0})")), 16, DropDim, wrap: true));
         }
         column.AddChild(DropSaleLine(day, product, now));
@@ -468,11 +468,11 @@ public partial class CareerScreen
         if (waiting.Count == 0) return;
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 6);
-        column.AddChild(CareerStyle.Text("YOUR ORDERS", 18, DropDim));
+        column.AddChild(CareerStyle.Text(Loc.T("YOUR ORDERS"), 18, DropDim));
         foreach (var order in waiting)
         {
             var name = World.Drops.Find(order.Drop)?.Product(order.Product)?.Name ?? order.Product;
-            column.AddChild(CareerStyle.Text(order.Bought >= today ? $"{name}: on its way, arrives tomorrow" : $"{name}: in your mailbox", 18, order.Bought >= today ? DropText : DropGold, wrap: true));
+            column.AddChild(CareerStyle.Text(order.Bought >= today ? Loc.T($"{name}: on its way, arrives tomorrow") : Loc.T($"{name}: in your mailbox"), 18, order.Bought >= today ? DropText : DropGold, wrap: true));
         }
         body.AddChild(DropPanelBox(column));
     }
@@ -483,7 +483,7 @@ public partial class CareerScreen
         if (shop.Intro.Count == 0) return;
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 8);
-        column.AddChild(CareerStyle.Text("HOW DROPS WORK", 18, DropDim));
+        column.AddChild(CareerStyle.Text(Loc.T("HOW DROPS WORK"), 18, DropDim));
         foreach (var paragraph in shop.Intro) column.AddChild(CareerStyle.Text(Fill(paragraph, ("shop", shop.Name)), 17, DropText, wrap: true));
         body.AddChild(DropPanelBox(column));
     }
@@ -505,10 +505,10 @@ public partial class CareerScreen
                 Paragraphs(page, shop.Mail, extra);
                 if (State.DropOrders.FirstOrDefault(o => o.Id == id) is { Opened: true })
                 {
-                    page.AddChild(CareerStyle.Text("You opened this pack.", 20, CareerStyle.Good));
+                    page.AddChild(CareerStyle.Text(Loc.T("You opened this pack."), 20, CareerStyle.Good));
                     return;
                 }
-                var open = CareerStyle.Button("Open your pack  >>", () => OpenDropOrder(id), 22, primary: true);
+                var open = CareerStyle.Button(Loc.T("Open your pack  >>"), () => OpenDropOrder(id), 22, primary: true);
                 open.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
                 page.AddChild(open);
                 PadFocus.Prefer(open);
@@ -527,7 +527,7 @@ public partial class CareerScreen
         try { cards = Career.Do(new OpenDrop(Career.Now, id)).Cards.ToList(); }
         catch (CareerRuleException e)
         {
-            MenuKit.Toast(this, e.Message);
+            MenuKit.Toast(this, Loc.Said(e.Message));
             return;
         }
         Refresh();
@@ -543,7 +543,7 @@ public partial class CareerScreen
         }
         var next = CareerDrops.Arrived(State, Today).FirstOrDefault();
         int left = CareerDrops.Arrived(State, Today).Count();
-        ShowOpened(product.Name, cards, opening, $"Open another ({left} left)", next is null ? null : () => OpenDropOrder(next.Id));
+        ShowOpened(product.Name, cards, opening, Loc.T($"Open another ({left} left)"), next is null ? null : () => OpenDropOrder(next.Id));
     }
 
     /// <summary>The drop shop's icon: a dungeon door under an arch, gold on black.</summary>

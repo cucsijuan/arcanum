@@ -18,17 +18,17 @@ public static class OnlinePrompts
     {
         if (!Online.NeedsAccount || _accountDeclined || Online.IsActive || OS.GetEnvironment("ARCANUM_ONLINE_HOST").Length > 0
             || OS.GetEnvironment("ARCANUM_ONLINE_JOIN").Length > 0 || OS.GetEnvironment("ARCANUM_ONLINE_CODE").Length > 0) return;
-        MenuKit.Modal(screen, "Play on the internet",
-            "Sign in to host and join games on the internet. Your player follows your account to any device; the game only " +
-            "learns your account's id and name there, never your email. Games on the local network don't need it.", null,
-            ("Local network only", () => _accountDeclined = true),
-            ("Sign in with Google", () => SignIn(screen, SignInProvider.Google, rebuild, status)),
-            ("Sign in with Discord", () => SignIn(screen, SignInProvider.Discord, rebuild, status)));
+        MenuKit.Modal(screen, Loc.T("Play on the internet"),
+            Loc.T("Sign in to host and join games on the internet. Your player follows your account to any device; the game only " +
+            "learns your account's id and name there, never your email. Games on the local network don't need it."), null,
+            (Loc.T("Local network only"), () => _accountDeclined = true),
+            (Loc.T("Sign in with Google"), () => SignIn(screen, SignInProvider.Google, rebuild, status)),
+            (Loc.T("Sign in with Discord"), () => SignIn(screen, SignInProvider.Discord, rebuild, status)));
     }
 
     public static async void SignIn(Control screen, SignInProvider provider, Action rebuild, Action<string> status)
     {
-        status(Account.HasBrowser ? $"Waiting for {Account.NameOf(provider)} in your browser…" : "Waiting for the sign-in on your phone or computer…");
+        status(Account.HasBrowser ? Loc.T($"Waiting for {Account.NameOf(provider)} in your browser…") : Loc.T("Waiting for the sign-in on your phone or computer…"));
         try
         {
             using var cancel = new CancellationTokenSource(AccountFlow.Patience);
@@ -39,7 +39,7 @@ public static class OnlinePrompts
         }
         catch (OperationCanceledException)
         {
-            if (GodotObject.IsInstanceValid(screen)) status("Not signed in; you can sign in from the settings.");
+            if (GodotObject.IsInstanceValid(screen)) status(Loc.T("Not signed in; you can sign in from the settings."));
         }
         catch (Exception e)
         {

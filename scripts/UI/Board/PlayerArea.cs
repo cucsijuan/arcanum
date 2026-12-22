@@ -23,7 +23,7 @@ public partial class PlayerArea : Control
     private readonly Control _cardLayer = new();
     private readonly Panel _activeBorder = new();
     private readonly Label _life = BoardStyle.MakeLabel("20", 26, bold: true);
-    private readonly Label _name = BoardStyle.MakeLabel("Player", 14, bold: true);
+    private readonly Label _name = BoardStyle.MakeLabel(Loc.T("Player"), 14, bold: true);
 
     /// <summary>Who plays the seat now, in online games ("computer", "disconnected 1:42"); shown beside the name.</summary>
     public string? SeatNote { get; set; }
@@ -31,23 +31,23 @@ public partial class PlayerArea : Control
 
     /// <summary>What applies to the player for the rest of the game or for now (Ring, city's blessing, poison…), beside the name.</summary>
     private readonly HBoxContainer _tags = new();
-    private readonly Label _handLabel = BoardStyle.MakeLabel("Hand (0)", 12, BoardStyle.TextDim);
+    private readonly Label _handLabel = BoardStyle.MakeLabel(Loc.T("Hand (0)"), 12, BoardStyle.TextDim);
 
     /// <summary>Who is looking at this hand right now (an opponent's spell or ability lets them), beside the hand label.</summary>
     private readonly Label _handNote = BoardStyle.MakeLabel("", 12, new Color("f2c14e"), bold: true);
-    private readonly ZonePile _library = new("Library");
-    private readonly ZonePile _graveyard = new("Graveyard");
-    private readonly ZonePile _exile = new("Exile");
-    private readonly ZonePile _command = new("Commander");
+    private readonly ZonePile _library = new(Loc.T("Library"));
+    private readonly ZonePile _graveyard = new(Loc.T("Graveyard"));
+    private readonly ZonePile _exile = new(Loc.T("Exile"));
+    private readonly ZonePile _command = new(Loc.T("Commander"));
 
     /// <summary>The second commander in the command zone (partners, a Background).</summary>
-    private readonly ZonePile _command2 = new("Commander");
+    private readonly ZonePile _command2 = new(Loc.T("Commander"));
 
     /// <summary>
     /// Another player's hand while its cards are out of sight (the compact board's strip): a pile beside the library
     /// with how many cards it holds; touching it shows the hand (face down, but for cards revealed to this screen).
     /// </summary>
-    private readonly ZonePile _handPile = new("Hand") { Visible = false };
+    private readonly ZonePile _handPile = new(Loc.T("Hand")) { Visible = false };
     private readonly HBoxContainer _pool = new();
     private readonly Dictionary<CardId, CardNode> _cards = new();
     private IReadOnlySet<CardId> _staged = new HashSet<CardId>();
@@ -260,12 +260,12 @@ public partial class PlayerArea : Control
             pile.SetCardSize(PileSize);
         }
         if (!Compact) return;
-        _library.UseCompactLabel("Library");
-        _graveyard.UseCompactLabel("Grave");
-        _exile.UseCompactLabel("Exile");
-        _command.UseCompactLabel("Cmdr");
-        _command2.UseCompactLabel("Cmdr");
-        _handPile.UseCompactLabel("Hand");
+        _library.UseCompactLabel(Loc.T("Library"));
+        _graveyard.UseCompactLabel(Loc.T("Grave"));
+        _exile.UseCompactLabel(Loc.T("Exile"));
+        _command.UseCompactLabel(Loc.T("Cmdr"));
+        _command2.UseCompactLabel(Loc.T("Cmdr"));
+        _handPile.UseCompactLabel(Loc.T("Hand"));
         _handLabel.AddThemeFontSizeOverride("font_size", 11);
     }
 
@@ -408,12 +408,12 @@ public partial class PlayerArea : Control
         _shownLife = me.Life;
         ShowLife();
         _life.AddThemeColorOverride("font_color", me.HasLost ? BoardStyle.TextDim : BoardStyle.Text);
-        _name.Text = (me.HasLost ? $"{me.Name} (defeated)" : me.Name) + (SeatNote is { } note ? $" · {note}" : "");
+        _name.Text = (me.HasLost ? Loc.T($"{me.Name} (defeated)") : me.Name) + (SeatNote is { } note ? $" · {note}" : "");
         _nameBadge.ResetSize();
         RefreshTags(me, view);
         _activeBorder.Visible = isActive;
         ApplyTurnGlow(isActive);
-        _handLabel.Text = $"{(FacesDown ? "⌃" : "⌄")} Hand ({me.Hand.Count})";
+        _handLabel.Text = Loc.T($"{(FacesDown ? "⌃" : "⌄")} Hand ({me.Hand.Count})");
         _handLabel.Visible = !HideHand;
 
         // The library always shows the card back; we build a hidden view rather than reveal its top.
@@ -434,13 +434,13 @@ public partial class PlayerArea : Control
         var commanderCard = me.Command.FirstOrDefault();
         var secondCommander = me.Command.Count > 1 ? me.Command[1] : null;
         // Two piles side by side need short titles so they don't overlap.
-        _command.SetTitle(secondCommander is not null || Compact ? "Cmdr" : "Commander");
-        _command2.SetTitle("Cmdr");
+        _command.SetTitle(secondCommander is not null || Compact ? Loc.T("Cmdr") : Loc.T("Commander"));
+        _command2.SetTitle(Loc.T("Cmdr"));
         _command.Refresh(me.Command.Count > 1 ? 1 : me.Command.Count, commanderCard, Tax(commanderCard));
         _command2.Visible = secondCommander is not null;
         _command2.Refresh(1, secondCommander, Tax(secondCommander));
         _commanderDamage.Text = string.Join("\n", me.CommanderDamage.Where(kv => kv.Value > 0)
-            .Select(kv => $"\u2694 {view.FindCard(kv.Key)?.Name ?? "Commander"}: {kv.Value}/21"));
+            .Select(kv => $"\u2694 {view.FindCard(kv.Key)?.Name ?? Loc.T("Commander")}: {kv.Value}/21"));
         _poolShown = me.ManaPool.Count > 0;
         LayoutStatic();
 
@@ -486,12 +486,12 @@ public partial class PlayerArea : Control
         SortByDrawOrder();
     }
 
-    private static readonly string[] RingAbilities =
+    private static string[] RingAbilities => new[]
     {
-        "Your Ring-bearer is legendary and can't be blocked by creatures with greater power.",
-        "Whenever your Ring-bearer attacks, draw a card, then discard a card.",
-        "Whenever your Ring-bearer becomes blocked by a creature, that creature's controller sacrifices it at end of combat.",
-        "Whenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life.",
+        Loc.T("Your Ring-bearer is legendary and can't be blocked by creatures with greater power."),
+        Loc.T("Whenever your Ring-bearer attacks, draw a card, then discard a card."),
+        Loc.T("Whenever your Ring-bearer becomes blocked by a creature, that creature's controller sacrifices it at end of combat."),
+        Loc.T("Whenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life."),
     };
 
     /// <summary>Player-wide states as chips beside the name, each with what it means as its tooltip.</summary>
@@ -501,26 +501,26 @@ public partial class PlayerArea : Control
         if (me.RingLevel > 0)
         {
             var bearer = me.RingBearer is { } id ? view.FindCard(id)?.Name : null;
-            AddTag($"Ring {Math.Min(me.RingLevel, 4)}" + (bearer is not null ? $" · {bearer}" : ""), new Color("f2c14e"),
-                $"The Ring has tempted {me.Name} {me.RingLevel} time{(me.RingLevel == 1 ? "" : "s")}.\n"
-                + (bearer is not null ? $"Ring-bearer: {bearer}." : "No Ring-bearer right now.") + "\n\n"
+            AddTag(Loc.T($"Ring {Math.Min(me.RingLevel, 4)}") + (bearer is not null ? $" · {bearer}" : ""), new Color("f2c14e"),
+                Loc.N(me.RingLevel, $"The Ring has tempted {me.Name} {me.RingLevel} time.", $"The Ring has tempted {me.Name} {me.RingLevel} times.") + "\n"
+                + (bearer is not null ? Loc.T($"Ring-bearer: {bearer}.") : Loc.T("No Ring-bearer right now.")) + "\n\n"
                 + string.Join("\n", RingAbilities.Take(Math.Min(me.RingLevel, 4))));
         }
         if (view.ActivePlayerControlledBy is { } controller && view.ActivePlayer == me.Id)
-            AddTag($"Controlled by {view.Players[controller.Value].Name}", new Color("ff8c69"),
-                $"{view.Players[controller.Value].Name} controls {me.Name} during this turn: they see everything {me.Name} can see and make all of {me.Name}'s choices and decisions.");
-        if (view.Monarch == me.Id) AddTag("Monarch", new Color("ffd166"), $"{me.Name} is the monarch: they draw a card at the beginning of their end step. A creature that deals combat damage to them makes its controller the monarch.");
-        if (me.EnduringStory) AddTag("Enduring story", new Color("b48cff"), $"{me.Name} has an enduring story for the rest of the game.");
-        if (me.CitysBlessing) AddTag("City's blessing", new Color("6fd08c"), $"{me.Name} has the city's blessing for the rest of the game.");
-        if (me.Protected) AddTag("Protection", new Color("7fb2ff"), $"{me.Name} has protection from everything until their next turn.");
-        if (me.NoMaximumHandSize) AddTag("No max hand size", BoardStyle.TextDim, $"{me.Name} has no maximum hand size for the rest of the game.");
+            AddTag(Loc.T($"Controlled by {view.Players[controller.Value].Name}"), new Color("ff8c69"),
+                Loc.T($"{view.Players[controller.Value].Name} controls {me.Name} during this turn: they see everything {me.Name} can see and make all of {me.Name}'s choices and decisions."));
+        if (view.Monarch == me.Id) AddTag(Loc.T("Monarch"), new Color("ffd166"), Loc.T($"{me.Name} is the monarch: they draw a card at the beginning of their end step. A creature that deals combat damage to them makes its controller the monarch."));
+        if (me.EnduringStory) AddTag(Loc.T("Enduring story"), new Color("b48cff"), Loc.T($"{me.Name} has an enduring story for the rest of the game."));
+        if (me.CitysBlessing) AddTag(Loc.T("City's blessing"), new Color("6fd08c"), Loc.T($"{me.Name} has the city's blessing for the rest of the game."));
+        if (me.Protected) AddTag(Loc.T("Protection"), new Color("7fb2ff"), Loc.T($"{me.Name} has protection from everything until their next turn."));
+        if (me.NoMaximumHandSize) AddTag(Loc.T("No max hand size"), BoardStyle.TextDim, Loc.T($"{me.Name} has no maximum hand size for the rest of the game."));
         foreach (var emblem in me.Emblems)
-            AddTag($"Emblem: {emblem.Name}", new Color("e89ad8"), $"{me.Name}'s emblem{(emblem.UntilEndOfTurn ? " (until end of turn)" : "")}:\n{emblem.Text}");
-        if (me.Experience > 0) AddTag($"Experience {me.Experience}", new Color("d9b45a"), $"{me.Name} has {me.Experience} experience counter{(me.Experience == 1 ? "" : "s")}.");
-        if (me.Energy > 0) AddTag($"Energy {me.Energy}", new Color("e8c341"), $"{me.Name} has {me.Energy} energy counter{(me.Energy == 1 ? "" : "s")} ({{E}}).");
-        if (me.Speed > 0) AddTag(me.Speed >= 4 ? "Max speed" : $"Speed {me.Speed}", me.Speed >= 4 ? new Color("ff7a3d") : new Color("e0905a"),
-            me.Speed >= 4 ? $"{me.Name} has max speed (4)." : $"{me.Name}'s speed is {me.Speed}. It goes up by 1 (once each turn, up to 4) when an opponent loses life during {me.Name}'s turn.");
-        if (me.Poison > 0) AddTag($"Poison {me.Poison}/10", new Color("8fd14f"), $"{me.Name} has {me.Poison} poison counter{(me.Poison == 1 ? "" : "s")}; ten or more loses the game.");
+            AddTag(Loc.T($"Emblem: {emblem.Name}"), new Color("e89ad8"), (emblem.UntilEndOfTurn ? Loc.T($"{me.Name}'s emblem (until end of turn):") : Loc.T($"{me.Name}'s emblem:")) + $"\n{emblem.Text}");
+        if (me.Experience > 0) AddTag(Loc.T($"Experience {me.Experience}"), new Color("d9b45a"), Loc.N(me.Experience, $"{me.Name} has {me.Experience} experience counter.", $"{me.Name} has {me.Experience} experience counters."));
+        if (me.Energy > 0) AddTag(Loc.T($"Energy {me.Energy}"), new Color("e8c341"), Loc.N(me.Energy, $"{me.Name} has {me.Energy} energy counter ({{E}}).", $"{me.Name} has {me.Energy} energy counters ({{E}})."));
+        if (me.Speed > 0) AddTag(me.Speed >= 4 ? Loc.T("Max speed") : Loc.T($"Speed {me.Speed}"), me.Speed >= 4 ? new Color("ff7a3d") : new Color("e0905a"),
+            me.Speed >= 4 ? Loc.T($"{me.Name} has max speed (4).") : Loc.T($"{me.Name}'s speed is {me.Speed}. It goes up by 1 (once each turn, up to 4) when an opponent loses life during {me.Name}'s turn."));
+        if (me.Poison > 0) AddTag(Loc.T($"Poison {me.Poison}/10"), new Color("8fd14f"), Loc.N(me.Poison, $"{me.Name} has {me.Poison} poison counter; ten or more loses the game.", $"{me.Name} has {me.Poison} poison counters; ten or more loses the game."));
         // Rebuilt only when they change: the board refreshes all the time, and removing controls with tooltips each time
         // floods the log with the engine's complaints.
         if (_newTags.SequenceEqual(_shownTags)) return;
@@ -637,7 +637,7 @@ public partial class PlayerArea : Control
             entry.AddChild(BoardStyle.MakeLabel($"\u00d7{amount}", 13));
             _pool.AddChild(entry);
         }
-        _pool.TooltipText = "Floating mana";
+        _pool.TooltipText = Loc.T("Floating mana");
     }
 
     private CardNode CreateCardNode(CardView view)

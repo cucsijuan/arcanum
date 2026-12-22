@@ -41,14 +41,16 @@ public class SetGamesTests
         var errors = new List<string>();
         // ARCANUM_SMOKE_FROM: the first game to play (to replay one game of a longer run).
         int from = int.TryParse(Environment.GetEnvironmentVariable("ARCANUM_SMOKE_FROM"), out var f0) ? f0 : 0;
+        // ARCANUM_SMOKE_COLORS: colors of each deck (default 2). With 3 or more, the cards of that many colors go in first.
+        int deckColors = int.TryParse(Environment.GetEnvironmentVariable("ARCANUM_SMOKE_COLORS"), out var dc) ? dc : 2;
         for (int g = from; g < games; g++)
         {
             var rng = new Random(1000 + g);
             IReadOnlyList<CardDefinition> Deck()
             {
-                var colors = basics.Keys.OrderBy(_ => rng.Next()).Take(2).ToList();
-                var spells = pool.Where(d => d.ColorList.All(colors.Contains) && (d.Adventure?.ColorList.All(colors.Contains) ?? true)).OrderBy(_ => rng.Next()).Take(23).ToList();
-                var lands = Enumerable.Range(0, 17).Select(i => basics[colors[i % 2]]);
+                var colors = basics.Keys.OrderBy(_ => rng.Next()).Take(deckColors).ToList();
+                var spells = pool.Where(d => d.ColorList.All(colors.Contains) && (d.Adventure?.ColorList.All(colors.Contains) ?? true)).OrderBy(d => deckColors > 2 && d.ColorList.Count >= 3 ? 0 : 1).ThenBy(_ => rng.Next()).Take(23).ToList();
+                var lands = Enumerable.Range(0, 17).Select(i => basics[colors[i % colors.Count]]);
                 return spells.Concat(lands).ToList();
             }
             var a = new BotController(new PlayerId(0));

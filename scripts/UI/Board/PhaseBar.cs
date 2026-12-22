@@ -11,25 +11,25 @@ namespace Arcanum.UI.Board;
 /// </summary>
 public partial class PhaseBar : PanelContainer
 {
-    internal static readonly (Step Step, string Short, string Name)[] Steps =
+    internal static (Step Step, string Short, string Name)[] Steps => new[]
     {
-        (Step.Upkeep, "UPK", "Upkeep"),
-        (Step.Draw, "DRW", "Draw"),
-        (Step.PrecombatMain, "M1", "Main 1"),
-        (Step.BeginCombat, "BC", "Beginning of combat"),
-        (Step.DeclareAttackers, "ATK", "Declare attackers"),
-        (Step.DeclareBlockers, "BLK", "Declare blockers"),
-        (Step.CombatDamage, "DMG", "Combat damage"),
-        (Step.EndCombat, "EC", "End of combat"),
-        (Step.PostcombatMain, "M2", "Main 2"),
-        (Step.End, "END", "End step"),
+        (Step.Upkeep, Loc.C("step, short", "UPK"), Loc.T("Upkeep")),
+        (Step.Draw, Loc.C("step, short", "DRW"), Loc.T("Draw")),
+        (Step.PrecombatMain, Loc.C("step, short", "M1"), Loc.T("Main 1")),
+        (Step.BeginCombat, Loc.C("step, short", "BC"), Loc.T("Beginning of combat")),
+        (Step.DeclareAttackers, Loc.C("step, short", "ATK"), Loc.T("Declare attackers")),
+        (Step.DeclareBlockers, Loc.C("step, short", "BLK"), Loc.T("Declare blockers")),
+        (Step.CombatDamage, Loc.C("step, short", "DMG"), Loc.T("Combat damage")),
+        (Step.EndCombat, Loc.C("step, short", "EC"), Loc.T("End of combat")),
+        (Step.PostcombatMain, Loc.C("step, short", "M2"), Loc.T("Main 2")),
+        (Step.End, Loc.C("step, short", "END"), Loc.T("End step")),
     };
 
     /// <summary>When a stop happens, and how to act before combat damage.</summary>
-    internal const string StopHint =
-        "\nA stop gives you priority after that step's action happens (e.g. at BLK, once blockers are declared)." +
+    internal static string StopHint => "\n" + Loc.T(
+        "A stop gives you priority after that step's action happens (e.g. at BLK, once blockers are declared)." +
         "\nCombat damage is dealt as soon as DMG begins, so tricks before damage go at BLK." +
-        "\nWhen your creatures are in combat, the game also stops at BLK if you can play something.";
+        "\nWhen your creatures are in combat, the game also stops at BLK if you can play something.");
 
     internal static readonly Color OwnStop = BoardStyle.Playable;
     internal static readonly Color OpponentStop = BoardStyle.Blocking;
@@ -47,7 +47,7 @@ public partial class PhaseBar : PanelContainer
             foreach (var (opponent, _, _, own) in _chips.Values)
                 opponent.MouseFilter = own.MouseFilter = value ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop;
             _fullControl.MouseFilter = value ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop;
-            TooltipText = value ? "Stops: touch to choose where the game stops for you" : "";
+            TooltipText = value ? Loc.T("Stops: touch to choose where the game stops for you") : "";
         }
     }
 
@@ -64,7 +64,7 @@ public partial class PhaseBar : PanelContainer
     }
 
     private readonly Dictionary<Step, (Button Opponent, Panel Chip, Label Label, Button Own)> _chips = new();
-    private readonly Button _fullControl = BoardStyle.MakeButton("FULL", 11, plain: true);
+    private readonly Button _fullControl = BoardStyle.MakeButton(Loc.C("full control, short", "FULL"), 11, plain: true);
     private AutoPassPolicy? _policy;
     private Step? _current;
     private bool _ownTurn = true;
@@ -85,17 +85,17 @@ public partial class PhaseBar : PanelContainer
 
         var legend = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         legend.AddThemeConstantOverride("separation", 4);
-        legend.AddChild(BoardStyle.MakeLabel("Their turn", 9, OpponentStop));
+        legend.AddChild(BoardStyle.MakeLabel(Loc.T("Their turn"), 9, OpponentStop));
         legend.AddChild(BoardStyle.MakeLabel("", 9));
-        legend.AddChild(BoardStyle.MakeLabel("Your turn", 9, OwnStop));
+        legend.AddChild(BoardStyle.MakeLabel(Loc.T("Your turn"), 9, OwnStop));
         row.AddChild(legend);
 
         foreach (var (step, shortName, name) in Steps)
         {
             var column = new VBoxContainer();
             column.AddThemeConstantOverride("separation", 2);
-            var opponent = Marker($"Stop at {name} during opponents' turns", () => _policy?.ToggleStop(ownTurn: false, step));
-            var own = Marker($"Stop at {name} during your turn", () => _policy?.ToggleStop(ownTurn: true, step));
+            var opponent = Marker(Loc.T($"Stop at {name} during opponents' turns"), () => _policy?.ToggleStop(ownTurn: false, step));
+            var own = Marker(Loc.T($"Stop at {name} during your turn"), () => _policy?.ToggleStop(ownTurn: true, step));
             opponent.TooltipText += StopHint;
             own.TooltipText += StopHint;
             var chip = new Panel { CustomMinimumSize = new Vector2(38, 22), MouseFilter = MouseFilterEnum.Ignore };
@@ -113,7 +113,7 @@ public partial class PhaseBar : PanelContainer
 
         _fullControl.ToggleMode = true;
         _fullControl.CustomMinimumSize = new Vector2(44, 0);
-        _fullControl.TooltipText = "Full control: stop at every priority, even with nothing to do";
+        _fullControl.TooltipText = Loc.T("Full control: stop at every priority, even with nothing to do");
         _fullControl.Toggled += on => _policy?.SetFullControl(on);
         row.AddChild(_fullControl);
         AddChild(row);
@@ -137,7 +137,7 @@ public partial class PhaseBar : PanelContainer
     public void SetActivePlayer(string? name, bool ownTurn, Color color)
     {
         _turnOwner.Text = name ?? "";
-        _turnOwner.TooltipText = name is null ? "" : ownTurn ? $"{name}: your turn" : $"{name}'s turn";
+        _turnOwner.TooltipText = name is null ? "" : ownTurn ? Loc.T($"{name}: your turn") : Loc.T($"{name}'s turn");
         _turnOwner.AddThemeColorOverride("font_color", color.Lerp(Colors.White, 0.25f));
         _ownTurn = ownTurn;
         UpdateVisuals();

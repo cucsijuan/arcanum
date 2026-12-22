@@ -2,13 +2,14 @@
 using System.IO.Compression;
 using System.Net.Http;
 using System.Text.Json;
+using Arcanum.Data;
 using Godot;
 using HttpClient = System.Net.Http.HttpClient;
 
 namespace Arcanum.Client;
 
 /// <summary>A published release: its version, notes and the zip to download for this system (if there is one).</summary>
-public sealed record ReleaseInfo(string Tag, Version Version, string Notes, string PageUrl, string? ZipUrl, string? ZipName, long ZipSize);
+public sealed record ReleaseInfo(string Tag, ReleaseVersion Version, string Notes, string PageUrl, string? ZipUrl, string? ZipName, long ZipSize);
 
 /// <summary>
 /// Updates from published releases: checks whether a newer game (from the game's GitHub releases) or content module
@@ -53,24 +54,36 @@ public static class Updater
         "Windows" => "-windows.zip", "Linux" => "-linux.zip", "Switch" => "-console.zip", _ => null,
     };
 
-    /// <summary>The newest game release, when it is newer than this build (null otherwise or when it can't be reached).</summary>
-    public static async Task<ReleaseInfo?> NewerGameAsync() =>
-        await LatestAsync($"https://api.github.com/repos/{GameRepo}/releases/latest", PlatformZipSuffix) is { } release && ParseVersion(GameVersion) is { } current && release.Version > current ? release : null;
+    /// <summary>
+    /// The newest game release of the player's channel, when it is newer than this build (null otherwise or when it can't
+    /// be reached). A development build whose player went back to the public releases gets the last one, also when older.
+    /// </summary>
+    public static async Task<ReleaseInfo?> NewerGameAsync()
+    {
+        if (ReleaseVersion.Parse(GameVersion) is not { } current) return null;
+        bool development = Channel.Current == Channel.Development;
+        return await LatestAsync($"https://api.github.com/repos/{GameRepo}/releases/latest", PlatformZipSuffix, development) is { } release
+               && (release.Version > current || current.IsDevelopment && !development) ? release : null;
+    }
 
     /// <summary>
     /// The newest release of the installed module <paramref name="installed"/>, when it is newer (none when its manifest
-    /// doesn't say where its releases are).
+    /// doesn't say where its releases are). Development releases go with development builds only: the public game may not
+    /// know what they need.
     /// </summary>
     public static async Task<ReleaseInfo?> NewerModuleAsync(Arcanum.Data.Modules.ModuleManifest installed) =>
-        installed.Updates is { Length: > 0 } url && await LatestAsync(url, ".zip") is { } release
-        && ParseVersion(installed.Version) is { } current && release.Version > current ? release : null;
+        installed.Updates is { Length: > 0 } url && await LatestAsync(url, ".zip", Channel.IsDevelopmentBuild && Channel.Current == Channel.Development) is { } release
+        && ReleaseVersion.Parse(installed.Version) is { } current && release.Version > current ? release : null;
 
     /// <summary>
     /// A "latest release" document at <paramref name="url"/> (GitHub's releases API format). A connection that can't be
     /// made is tried again a few times (a device's network may still be coming up when the game starts).
+    /// "Latest" leaves out the development releases (published as pre-releases): with <paramref name="development"/>, the
+    /// list of all of them is asked for instead, and the newest one with a zip for this system is taken.
     /// </summary>
-    private static async Task<ReleaseInfo?> LatestAsync(string url, string? zipSuffix)
+    private static async Task<ReleaseInfo?> LatestAsync(string url, string? zipSuffix, bool development)
     {
+        if (development && url.EndsWith("/releases/latest", StringComparison.Ordinal)) url = url[..^"/latest".Length] + "?per_page=50";
         for (int attempt = 1; ; attempt++)
         {
             try
@@ -99,9 +112,15 @@ public static class Updater
             return null;
         }
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var root = json.RootElement;
+        return json.RootElement.ValueKind == JsonValueKind.Array
+            ? json.RootElement.EnumerateArray().Select(r => Read(r, zipSuffix)).Where(r => r is not null && (zipSuffix is null || r.ZipUrl is not null)).MaxBy(r => r!.Version)
+            : Read(json.RootElement, zipSuffix);
+    }
+
+    private static ReleaseInfo? Read(JsonElement root, string? zipSuffix)
+    {
         var tag = root.GetProperty("tag_name").GetString() ?? "";
-        if (ParseVersion(tag) is not { } version) return null;
+        if (ReleaseVersion.Parse(tag) is not { } version) return null;
         string? zipUrl = null, zipName = null;
         long size = 0;
         if (zipSuffix is not null && root.TryGetProperty("assets", out var assets))
@@ -117,9 +136,6 @@ public static class Updater
         return new ReleaseInfo(tag, version, root.TryGetProperty("body", out var body) ? body.GetString() ?? "" : "",
             root.TryGetProperty("html_url", out var page) ? page.GetString() ?? "" : "", zipUrl, zipName, size);
     }
-
-    /// <summary>"v0.12.0" / "0.12.0" → 0.12.0.</summary>
-    public static Version? ParseVersion(string text) => Version.TryParse(text.Trim().TrimStart('v', 'V'), out var v) ? v : null;
 
     /// <summary>Downloads the release's zip into the updates folder, reporting progress (0–1).</summary>
     public static async Task<string> DownloadAsync(ReleaseInfo release, Action<double> progress)
@@ -229,7 +245,7 @@ public static class Updater
         using (var zip = ZipFile.OpenRead(zipPath))
         {
             var program = zip.Entries.FirstOrDefault(e => e.Name == "arcanum.nro")
-                          ?? throw new InvalidDataException("The download doesn't contain arcanum.nro.");
+                          ?? throw new InvalidDataException(Loc.T("The download doesn't contain arcanum.nro."));
             program.ExtractToFile(slot, overwrite: true);
         }
         File.Delete(zipPath);
@@ -243,7 +259,7 @@ public static class Updater
     {
         try
         {
-            return Arcanum.Data.Modules.ModuleInstaller.InstallFromZip(zipPath, ProjectSettings.GlobalizePath("user://modules"));
+            return Arcanum.Data.Modules.ModuleInstaller.InstallFromZip(zipPath, Channel.ModulesFolder);
         }
         finally
         {

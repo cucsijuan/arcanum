@@ -73,14 +73,14 @@ public sealed class NetSession : IBoardSession
 
     private void OnView(GameView _) => Changed?.Invoke();
     private void OnEvent(EventView ev) => EventRaised?.Invoke(ev);
-    private void OnRefused(string reason) => Notice?.Invoke(reason);
+    private void OnRefused(string reason) => Notice?.Invoke(Loc.Said(reason));
     private void OnFailed(Exception e) => Failed?.Invoke(e);
     private void OnDisconnected() => ConnectionChanged?.Invoke(false);
 
     private void OnExpired()
     {
         Hub.Clear();
-        Notice?.Invoke("Time ran out: the computer made that choice for you.");
+        Notice?.Invoke(Loc.T("Time ran out: the computer made that choice for you."));
     }
 
     /// <summary>Seconds left to answer the pending question (the host's time limit), or -1 without a limit.</summary>

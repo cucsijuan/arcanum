@@ -34,9 +34,10 @@ public static class ManaPayment
             && !(source.ManaOptions[i].OncePerTurn && source.ManaOptionsUsedThisTurn.Contains(source.ManaOptions[i]))).ToList();
 
     /// <param name="exclude">A permanent that can't be tapped for mana here (it is tapping for an ability's cost).</param>
-    public static IEnumerable<Card> AvailableSources(GameState state, PlayerId player, CardId? exclude = null, OptionUsable? usable = null) =>
+    /// <param name="includeTaxed">Also those whose mana abilities cost extra mana (<see cref="Card.ManaAbilityTax"/>): only as an action of their own.</param>
+    public static IEnumerable<Card> AvailableSources(GameState state, PlayerId player, CardId? exclude = null, OptionUsable? usable = null, bool includeTaxed = false) =>
         state.PermanentsControlledBy(player)
-            .Where(c => !c.Tapped && c.Id != exclude && !c.AbilitiesCantBeActivated && !state.ActivationLockedFor(c, player) && UsableOptions(c, Affordable(state, usable)).Count > 0)
+            .Where(c => !c.Tapped && (includeTaxed || c.ManaAbilityTax == 0) && c.Id != exclude && !c.AbilitiesCantBeActivated && !state.ActivationLockedFor(c, player) && UsableOptions(c, Affordable(state, usable)).Count > 0)
             // Creatures can't use {T} abilities while summoning sick (rule 302.6), unless they may as though they had haste.
             .Where(c => !c.IsSummoningSick || state.PermanentsControlledBy(player).Any(p => p.HasTextAbilities && p.Definition.YourCreaturesActivateAsThoughHaste));
 

@@ -48,13 +48,15 @@ public sealed partial class Game
 
     /// <summary>
     /// Whether the player about to begin a turn skips it instead: "skip your next turn" (consumed), or, for an extra turn, an opponent's
-    /// "if an opponent would begin an extra turn, that player skips that turn instead". When both apply, the player chooses which (616.1).
+    /// "if an opponent would begin an extra turn, that player skips that turn instead" or anyone's "if a player would begin an extra turn,
+    /// that player skips that turn instead". When both apply, the player chooses which (616.1).
     /// </summary>
     private async Task<bool> SkipsTurnAsync(PlayerId player, bool extra)
     {
         var p = State.GetPlayer(player);
         var denier = extra ? State.OpponentsOf(player).SelectMany(State.PermanentsControlledBy)
-            .FirstOrDefault(c => c.HasTextAbilities && c.Definition.OpponentsSkipExtraTurns) : null;
+            .FirstOrDefault(c => c.HasTextAbilities && c.Definition.OpponentsSkipExtraTurns)
+            ?? State.Battlefield.Select(State.GetCard).FirstOrDefault(c => c.HasTextAbilities && c.Definition.PlayersSkipExtraTurns) : null;
         if (p.TurnsToSkip <= 0 && denier is null) return false;
         bool useOwnSkip = p.TurnsToSkip > 0;
         if (useOwnSkip && denier is not null)
@@ -187,6 +189,9 @@ public sealed partial class Game
     /// <summary>The start of a turn: the turn number, what ends as it begins ("this turn", "until your next turn"), its steps.</summary>
     private void BeginTurn()
     {
+        // "On your next turn": that turn is over without the step happening (its combat phase was skipped).
+        if (_previousTurnPlayer is { } finished)
+            State.AtNextDeclareAttackers.RemoveAll(d => d.Trigger.NextTurnAfter is { } made && d.Whose == finished && State.TurnNumber > made);
         State.TurnNumber++;
         var active = State.GetPlayer(State.ActivePlayer);
         if (_previousTurnPlayer is { } previous)
@@ -465,9 +470,13 @@ public sealed partial class Game
                     bool creatures = HasRule(other, Cards.ExtraRules.UntapYourCreaturesDuringOthersUntap)
                         || State.PermanentsControlledBy(other).Any(c => c.HasTextAbilities && c.Definition.UntapCreaturesDuringOthersUntapStepsWhile is { } untapWhile && Holds(untapWhile, other, c));
                     bool artifacts = State.PermanentsControlledBy(other).Any(c => c.HasTextAbilities && c.Definition.UntapArtifactsDuringOthersUntapSteps);
-                    if (all || creatures || artifacts)
+                    // "Untap each creature you control with a +1/+1 counter on it during each other player's untap step."
+                    var matching = State.PermanentsControlledBy(other).Where(c => c.HasTextAbilities && c.Definition.UntapMatchingDuringOthersUntapSteps is not null)
+                        .Select(c => (Source: c, Filter: c.Definition.UntapMatchingDuringOthersUntapSteps!)).ToList();
+                    if (all || creatures || artifacts || matching.Count > 0)
                         foreach (var permanent in State.PermanentsControlledBy(other).Where(c => c.Tapped && !c.Has(Cards.Keyword.CantBecomeUntapped)
-                                     && (all || (creatures && c.IsCreature) || (artifacts && c.IsArtifact))).ToList())
+                                     && (all || (creatures && c.IsCreature) || (artifacts && c.IsArtifact)
+                                         || matching.Any(m => Matches(m.Filter, c, c.Controller, m.Source, other)))).ToList())
                         {
                             if (permanent.CounterCount(Abilities.CounterKind.Stun) > 0) RemoveCountersFrom(permanent, Abilities.CounterKind.Stun, 1);
                             else Untap(permanent);

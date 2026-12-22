@@ -34,10 +34,10 @@ public partial class DeckDesk : Control
         public DraftRatings? Ratings { get; init; }
 
         /// <summary>The line above the mat saying what to build.</summary>
-        public string Hint { get; init; } = "Build your deck from the cards you drafted: 40 cards or more, basic lands are free.";
+        public string Hint { get; init; } = Loc.T("Build your deck from the cards you drafted: 40 cards or more, basic lands are free.");
 
         /// <summary>The button that puts <see cref="AutoBuild"/>'s deck on the desk.</summary>
-        public string AutoLabel { get; init; } = "Build for me";
+        public string AutoLabel { get; init; } = Loc.T("Build for me");
 
         /// <summary>The copies of each basic land the deck may have (sideboarding a constructed deck); null: basic lands are free.</summary>
         public IReadOnlyDictionary<string, int>? Basics { get; init; }
@@ -52,13 +52,13 @@ public partial class DeckDesk : Control
         var all = registered.Main.Concat(registered.Sideboard).ToList();
         var pool = all.SelectMany(e => Enumerable.Repeat(new PoolCard(e.Name, e.Set ?? "", e.Number ?? "", "", e.Foil, e.Surge) { Etched = e.Etched }, e.Count)).ToList();
         var basics = LimitedService.Basics.Values.ToDictionary(n => n, n => all.Where(e => e.Name.Equals(n, StringComparison.OrdinalIgnoreCase)).Sum(e => e.Count));
-        List<string> Problems(DeckList d) => DeckValidator.ValidateSideboarding(d, registered, format).Where(i => i.Severity == IssueSeverity.Error).Select(i => i.Message).ToList();
+        List<string> Problems(DeckList d) => DeckValidator.ValidateSideboarding(d, registered, format).Where(i => i.Severity == IssueSeverity.Error).Select(i => Loc.Said(i.Message)).ToList();
         // Leaving with a deck that can't be played keeps the one there was.
         void Kept(DeckList d) => keep(Problems(d).Count == 0 ? DeckValidator.WithSideboardFrom(d, registered) : deck);
         return new PoolBuild(pool, deck, Problems, () => DeckList.Parse(registered.Export()), Kept, Kept)
         {
-            Hint = $"Sideboarding: swap cards between your deck and sideboard ({format.MinDeckSize}+ cards in the deck, at most {format.SideboardMax} beside it).",
-            AutoLabel = "As registered",
+            Hint = Loc.T($"Sideboarding: swap cards between your deck and sideboard ({format.MinDeckSize}+ cards in the deck, at most {format.SideboardMax} beside it)."),
+            AutoLabel = Loc.T("As registered"),
             Basics = basics,
         };
     }
@@ -91,7 +91,7 @@ public partial class DeckDesk : Control
     private bool _hideInDecks;
 
     // The collection's scenes: shown on the mat instead of the cards, one at a time.
-    private readonly Button _scenesButton = new() { Text = "Scenes", ToggleMode = true, FocusMode = FocusModeEnum.None, Visible = false };
+    private readonly Button _scenesButton = new() { Text = Loc.T("Scenes"), ToggleMode = true, FocusMode = FocusModeEnum.None, Visible = false };
     private readonly Control _scene = new() { Visible = false, MouseFilter = MouseFilterEnum.Ignore };
     private readonly Label _sceneTitle = CareerStyle.Text("", 20, new Color(1f, 0.95f, 0.85f));
     private bool _showingScenes;
@@ -116,11 +116,11 @@ public partial class DeckDesk : Control
 
     /// <summary>Rows of cards: two larger ones when browsing or picking on a narrow screen, so they can be read.</summary>
     private int Rows => _pick is not null && _compact ? 2 : 3;
-    private static readonly string[] ColumnNames = { "1", "2", "3", "4", "5", "6+", "Lands" };
-    private static readonly (string Label, CardType Type)[] TypeFilters =
+    private static string[] ColumnNames => new[] { "1", "2", "3", "4", "5", "6+", Loc.T("Lands") };
+    private static (string Label, CardType Type)[] TypeFilters => new[]
     {
-        ("Any type", CardType.None), ("Creatures", CardType.Creature), ("Instants", CardType.Instant), ("Sorceries", CardType.Sorcery),
-        ("Artifacts", CardType.Artifact), ("Enchantments", CardType.Enchantment), ("Planeswalkers", CardType.Planeswalker), ("Lands", CardType.Land),
+        (Loc.T("Any type"), CardType.None), (Loc.T("Creatures"), CardType.Creature), (Loc.T("Instants"), CardType.Instant), (Loc.T("Sorceries"), CardType.Sorcery),
+        (Loc.T("Artifacts"), CardType.Artifact), (Loc.T("Enchantments"), CardType.Enchantment), (Loc.T("Planeswalkers"), CardType.Planeswalker), (Loc.T("Lands"), CardType.Land),
     };
 
     private DeckList _deck = new();
@@ -143,7 +143,7 @@ public partial class DeckDesk : Control
     private readonly OptionButton _sets = new() { FocusMode = FocusModeEnum.None };
     private readonly HashSet<char> _colors = new();
 
-    private readonly LineEdit _name = new() { PlaceholderText = "Deck name", CustomMinimumSize = new Vector2(200, 0) };
+    private readonly LineEdit _name = new() { PlaceholderText = Loc.T("Deck name"), CustomMinimumSize = new Vector2(200, 0) };
     private readonly OptionButton _decks = new() { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(280, 0), ClipText = true };
     private readonly GridContainer _grid = new();
     private readonly Label _pageInfo = CareerStyle.Text("", 18, new Color(1f, 0.95f, 0.85f));
@@ -156,14 +156,14 @@ public partial class DeckDesk : Control
 
     // Suggestions for a Commander deck's commander (community statistics from the module's source), shown on the mat instead
     // of the collection: every suggested card, marked owned or not.
-    private static readonly string[] SuggestionSorts = { "Most played", "Highest synergy" };
+    private static string[] SuggestionSorts => new[] { Loc.T("Most played"), Loc.T("Highest synergy") };
     private readonly HBoxContainer _filterControls = new();
     private readonly HBoxContainer _suggestBar = new() { Visible = false };
-    private readonly Button _suggestButton = new() { Text = "Suggestions", ToggleMode = true, FocusMode = FocusModeEnum.None, Visible = false };
+    private readonly Button _suggestButton = new() { Text = Loc.T("Suggestions"), ToggleMode = true, FocusMode = FocusModeEnum.None, Visible = false };
     private readonly OptionButton _suggestSection = new() { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(260, 0), ClipText = true };
     private readonly OptionButton _suggestSort = new() { FocusMode = FocusModeEnum.None };
     private readonly OptionButton _suggestVariant = new() { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(240, 0), ClipText = true };
-    private readonly CheckButton _ownedOnly = new() { Text = "Only mine", FocusMode = FocusModeEnum.None };
+    private readonly CheckButton _ownedOnly = new() { Text = Loc.T("Only mine"), FocusMode = FocusModeEnum.None };
     private readonly Label _noteInfo = CareerStyle.Text("", 15, CareerStyle.Ink, wrap: true);
     private bool _suggesting;
 
@@ -192,7 +192,7 @@ public partial class DeckDesk : Control
         Building = null;
         _pick = Picking;
         Picking = null;
-        Presence.ShowCareer(_pick is null ? "Building a deck" : "Browsing cards");
+        Presence.ShowCareer(_pick is null ? Loc.T("Building a deck") : Loc.T("Browsing cards"));
         _grid.Columns = GridColumns;
         if (!Career.HasCareer || App.Instance.Cards is null)
         {
@@ -331,8 +331,8 @@ public partial class DeckDesk : Control
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 10);
         bool picking = _pick is { Browse: false };
-        var back = CareerStyle.Button(picking ? "< Back" : _pool is null ? "< Room" : "< Event", Leave, ControlFont);
-        back.TooltipText = picking ? "Back without choosing (Esc)" : _pool is null ? "Back to your room (Esc)" : "Back to the event, keeping this deck (Esc)";
+        var back = CareerStyle.Button(picking ? Loc.T("< Back") : _pool is null ? Loc.T("< Room") : Loc.T("< Event"), Leave, ControlFont);
+        back.TooltipText = picking ? Loc.T("Back without choosing (Esc)") : _pool is null ? Loc.T("Back to your room (Esc)") : Loc.T("Back to the event, keeping this deck (Esc)");
         row.AddChild(back);
         if (_pick is { } pick)
         {
@@ -340,7 +340,7 @@ public partial class DeckDesk : Control
             if (pick.Free is not null)
             {
                 row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-                var deckOnly = new CheckButton { Text = _compact ? "Hide those in decks" : "Hide cards in my decks", FocusMode = FocusModeEnum.None };
+                var deckOnly = new CheckButton { Text = _compact ? Loc.T("Hide those in decks") : Loc.T("Hide cards in my decks"), FocusMode = FocusModeEnum.None };
                 deckOnly.AddThemeColorOverride("font_color", new Color(1f, 0.95f, 0.85f));
                 deckOnly.AddThemeColorOverride("font_pressed_color", new Color(1f, 0.95f, 0.85f));
                 deckOnly.AddThemeColorOverride("font_hover_color", new Color(1f, 0.95f, 0.85f));
@@ -363,7 +363,7 @@ public partial class DeckDesk : Control
             hint.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             row.AddChild(hint);
             row.AddChild(CareerStyle.Button(pool.AutoLabel, () => { _deck = pool.AutoBuild(); Refresh(); }, ControlFont));
-            var done = CareerStyle.Button("Done", () =>
+            var done = CareerStyle.Button(Loc.T("Done"), () =>
             {
                 if (pool.Problems(_deck) is [var first, ..]) MenuKit.Toast(this, first);
                 else pool.Done(_deck);
@@ -392,7 +392,7 @@ public partial class DeckDesk : Control
         row.AddChild(_name);
         _formats = App.Instance.Formats.Where(f => !f.Limited).ToList();
         if (_formats.Count == 0) _formats = new List<FormatRules> { FormatRules.Casual, Career.World!.CommanderFormat };
-        foreach (var format in _formats) _format.AddItem(format.Name + " deck");
+        foreach (var format in _formats) _format.AddItem(Loc.T($"{Loc.Content(format.Name)} deck"));
         _format.ItemSelected += i =>
         {
             _formatId = _formats[(int)i].Id;
@@ -406,7 +406,7 @@ public partial class DeckDesk : Control
             Dirty();
             Refresh();
         };
-        _format.TooltipText = "The deck's format: what it must follow to be played (Commander: 100 cards, one of each, led by a legendary creature)";
+        _format.TooltipText = Loc.T("The deck's format: what it must follow to be played (Commander: 100 cards, one of each, led by a legendary creature)");
         row.AddChild(_format);
         _suggestButton.AddThemeFontSizeOverride("font_size", ControlFont);
         _suggestButton.Toggled += SetSuggesting;
@@ -415,11 +415,11 @@ public partial class DeckDesk : Control
         {
             // New and Delete in a menu: Save stays a button of its own.
             Button more = null!;
-            more = CareerStyle.Button("More…", () =>
+            more = CareerStyle.Button(Loc.T("More…"), () =>
             {
                 var menu = new PopupMenu();
-                menu.AddItem("New deck", 0);
-                menu.AddItem("Delete this deck", 1);
+                menu.AddItem(Loc.T("New deck"), 0);
+                menu.AddItem(Loc.T("Delete this deck"), 1);
                 menu.AddThemeFontSizeOverride("font_size", 18);
                 menu.IdPressed += id => { menu.QueueFree(); if (id == 0) Confirm(NewDeck); else AskDelete(); };
                 menu.PopupHide += () => menu.QueueFree();
@@ -431,10 +431,10 @@ public partial class DeckDesk : Control
         }
         else
         {
-            row.AddChild(CareerStyle.Button("New", () => Confirm(NewDeck), ControlFont));
-            row.AddChild(CareerStyle.Button("Delete", AskDelete, ControlFont));
+            row.AddChild(CareerStyle.Button(Loc.T("New"), () => Confirm(NewDeck), ControlFont));
+            row.AddChild(CareerStyle.Button(Loc.T("Delete"), AskDelete, ControlFont));
         }
-        row.AddChild(CareerStyle.Button("Save", Save, ControlFont, primary: true));
+        row.AddChild(CareerStyle.Button(Loc.T("Save"), Save, ControlFont, primary: true));
         _top.AddChild(row);
         BuildFilters();
     }
@@ -483,7 +483,7 @@ public partial class DeckDesk : Control
         if (_pick?.Browse == true)
         {
             _scenesButton.AddThemeFontSizeOverride("font_size", ControlFont);
-            _scenesButton.TooltipText = "The set's scenes: cards whose art joins into one picture, the ones you don't have in grey";
+            _scenesButton.TooltipText = Loc.T("The set's scenes: cards whose art joins into one picture, the ones you don't have in grey");
             _scenesButton.Toggled += on => { _showingScenes = on; ShowPage(0); };
             _filterControls.AddChild(_scenesButton);
         }
@@ -561,7 +561,7 @@ public partial class DeckDesk : Control
         {
             ["usd"] = Price, ["price"] = Price, ["p"] = Price, ["qty"] = Copies, ["copies"] = Copies, ["owned"] = Copies,
         };
-        return new SearchTerms(numbers, "  usd>=2 (or price:, p:)  what the card goes for · qty>=2 (or copies:, owned:)  copies you have (not in decks, with that toggle)");
+        return new SearchTerms(numbers, Loc.T("  usd>=2 (or price:, p:)  what the card goes for · qty>=2 (or copies:, owned:)  copies you have (not in decks, with that toggle)"));
     }
 
     /// <summary>Whether the search finds a copy of the card, with the copies counted for it.</summary>
@@ -607,7 +607,7 @@ public partial class DeckDesk : Control
             : _pool is not null ? _pool.Pool.Select(CardKey.Of).ToList()
             : Career.State.Cards.Select(c => c.Card).ToList();
         _sets.Clear();
-        _sets.AddItem("All sets");
+        _sets.AddItem(Loc.T("All sets"));
         var codes = keys.Select(k => k.Set);
         if (_pick?.Browse == true) codes = codes.Concat(Career.World!.Sets.Keys);
         foreach (var code in codes.Select(c => c.ToUpperInvariant()).Where(c => c.Length > 0).Distinct().OrderBy(c => Career.World!.SetName(c.ToLowerInvariant())))
@@ -679,7 +679,7 @@ public partial class DeckDesk : Control
         {
             var scenes = SetScenes();
             _scenesButton.Visible = scenes.Count > 0;
-            _scenesButton.Text = $"Scenes ({scenes.Count})";
+            _scenesButton.Text = Loc.T($"Scenes ({scenes.Count})");
             if (scenes.Count == 0) _showingScenes = false;
             _scenesButton.SetPressedNoSignal(_showingScenes);
             _grid.Visible = !_showingScenes;
@@ -703,11 +703,11 @@ public partial class DeckDesk : Control
                 Badge(pickTile, $"×{owned.Count}", false);
                 DraftGrades.Strip(pickTile, pick.Tag(key), Colors.White);
                 var pickCard = pickTile.GetChild<CardNode>(0);
-                string copies = $"You have {owned.Count}{(_hideInDecks ? " not in your decks" : "")}; it goes for {pick.Tag(key)}.";
+                string copies = _hideInDecks ? Loc.T($"You have {owned.Count} not in your decks; it goes for {pick.Tag(key)}.") : Loc.T($"You have {owned.Count}; it goes for {pick.Tag(key)}.");
                 if (pick.Browse) CollectionCard(pickCard, key, copies);
                 else
                 {
-                    pickCard.TooltipText = $"Choose this card\n{copies}";
+                    pickCard.TooltipText = copies;
                     pickCard.Clicked += _ => pick.Picked(key);
                 }
                 _grid.AddChild(pickTile);
@@ -723,11 +723,11 @@ public partial class DeckDesk : Control
                 if (_commander && CanLead(owned.Card.Definition)) MakeCommander(owned);
                 else Remove(owned.Card.Name);
             };
-            if (_commander && CanLead(owned.Card.Definition)) card.TooltipText = "Right-click to make it your commander";
+            if (_commander && CanLead(owned.Card.Definition)) card.TooltipText = Loc.T("Right-click to make it your commander");
             if (_pool?.Ratings is { } ratings) DraftGrades.Mark(tile, card, ratings, owned.Card.Name);
             _grid.AddChild(tile);
         }
-        _pageInfo.Text = cards.Count == 0 ? "No cards match" : $"{cards.Count} cards · page {_page + 1} of {pages}";
+        _pageInfo.Text = cards.Count == 0 ? Loc.T("No cards match") : Loc.T($"{cards.Count} cards · page {_page + 1} of {pages}");
     }
 
     /// <summary>A card of the collection being looked through: its copies, and its menu (right-click) to sell it.</summary>
@@ -738,12 +738,12 @@ public partial class DeckDesk : Control
             card.TooltipText = copies;
             return;
         }
-        card.TooltipText = copies + "\nRight-click to sell it on the forum.";
+        card.TooltipText = copies + "\n" + Loc.T("Right-click to sell it on the forum.");
         card.RightClicked += _ =>
         {
             var menu = new PopupMenu();
             menu.AddThemeFontSizeOverride("font_size", 20);
-            menu.AddItem("Sell it on the forum…", 0);
+            menu.AddItem(Loc.T("Sell it on the forum…"), 0);
             menu.IdPressed += _ => Callable.From(() => sell(key)).CallDeferred();
             menu.PopupHide += () => menu.QueueFree();
             AddChild(menu);
@@ -785,8 +785,8 @@ public partial class DeckDesk : Control
                 have++;
                 namesHave.Add(entry.Name);
             }
-        string of = _set is null ? "" : $" of {Career.World!.SetName(_set.ToLowerInvariant())}";
-        return printings == 0 ? "" : $"Collected{of}: {have}/{printings} printings ({(double)have / printings:P0}) · {namesHave.Count}/{names.Count} cards";
+        string of = _set is null ? "" : Loc.T($" of {Career.World!.SetName(_set.ToLowerInvariant())}");
+        return printings == 0 ? "" : Loc.T($"Collected{of}: {have}/{printings} printings ({(double)have / printings:P0}) · {namesHave.Count}/{names.Count} cards");
     }
 
     /// <summary>The scenes of the set chosen (none without one).</summary>
@@ -827,12 +827,12 @@ public partial class DeckDesk : Control
             card.Greyed = count == 0;
             card.HoverStarted += c => ShowPreview(c, c);
             card.HoverEnded += _ => HidePreview();
-            if (count == 0) card.TooltipText = $"{name}: you don't have it yet.";
-            else CollectionCard(card, key, $"{name}: you have {count}.");
+            if (count == 0) card.TooltipText = Loc.T($"{name}: you don't have it yet.");
+            else CollectionCard(card, key, Loc.T($"{name}: you have {count}."));
             _scene.AddChild(card);
         }
-        _sceneTitle.Text = $"{scene.Name}: {collected} of {scene.Cells.Count} cards";
-        _pageInfo.Text = $"Scene {_page + 1} of {scenes.Count}";
+        _sceneTitle.Text = Loc.T($"{scene.Name}: {collected} of {scene.Cells.Count} cards");
+        _pageInfo.Text = Loc.T($"Scene {_page + 1} of {scenes.Count}");
     }
 
     private Control Tile(CardDefinition definition, bool used)
@@ -869,22 +869,21 @@ public partial class DeckDesk : Control
     private void BuildSuggestionBar()
     {
         _suggestBar.AddThemeConstantOverride("separation", 8);
-        _suggestSection.TooltipText = "Group of suggested cards";
         _suggestSection.ItemSelected += _ => ShowSuggestions();
         foreach (var sort in SuggestionSorts) _suggestSort.AddItem(sort);
-        _suggestSort.TooltipText = "Most played: share of the decks that could play the card that do · Highest synergy: played the most above other decks of its colors";
+        _suggestSort.TooltipText = Loc.T("Most played: in the most decks · Highest synergy: played more here than in other decks of these colors");
         _suggestSort.ItemSelected += _ => ShowSuggestions();
-        _suggestVariant.TooltipText = "All the commander's decks, only budget or expensive ones, or one theme";
+        _suggestVariant.TooltipText = Loc.T("All the commander's decks, only budget or expensive ones, or one theme");
         _suggestVariant.ItemSelected += _ => LoadInsights();
         var light = new Color(1f, 0.95f, 0.85f);
         _ownedOnly.AddThemeColorOverride("font_color", light);
         _ownedOnly.AddThemeColorOverride("font_pressed_color", light);
         _ownedOnly.AddThemeColorOverride("font_hover_color", light);
         _ownedOnly.AddThemeFontSizeOverride("font_size", 18);
-        _ownedOnly.TooltipText = "Show only the suggested cards you have";
+        _ownedOnly.TooltipText = Loc.T("Show only the suggested cards you have");
         _ownedOnly.Toggled += _ => ShowSuggestions();
-        var average = CareerStyle.Button("Use average deck", AskAverageDeck, 18);
-        average.TooltipText = "Replace the main deck with the average deck of the suggestions (or the deck chosen beside), with the cards you have";
+        var average = CareerStyle.Button(Loc.T("Use average deck"), AskAverageDeck, 18);
+        average.TooltipText = Loc.T("Replace the main deck with the average deck of the suggestions (or the deck chosen beside), with the cards you have");
         _suggestBar.AddChild(_suggestSection);
         _suggestBar.AddChild(_suggestSort);
         _suggestBar.AddChild(_suggestVariant);
@@ -909,8 +908,8 @@ public partial class DeckDesk : Control
     private void RefreshSuggestMode()
     {
         _suggestButton.Visible = CanSuggest;
-        _suggestButton.TooltipText = _commander ? "The cards most played with your commander by the community's decks, marked as yours or not"
-            : "The cards played by the community's decks most like yours, marked as yours or not";
+        _suggestButton.TooltipText = _commander ? Loc.T("The cards most played with your commander by the community's decks, marked as yours or not")
+            : Loc.T("The cards played by the community's decks most like yours, marked as yours or not");
         if (!CanSuggest && _suggesting) SetSuggesting(false);
         else if (_suggesting && SuggestKey() != _insightsSlug) LoadInsights();
         else if (_suggesting) RefreshSuggestInfo();
@@ -926,10 +925,10 @@ public partial class DeckDesk : Control
         if (_suggesting)
         {
             _suggestSort.TooltipText = _commander
-                ? "Most played: share of the decks that could play the card that do · Highest synergy: played the most above other decks of its colors"
-                : "Most played: share of the decks like yours that play the card · Highest synergy: played more by the decks most like yours";
-            _suggestVariant.TooltipText = _commander ? "All the commander's decks, only budget or expensive ones, or one theme"
-                : "All the decks like yours, or one of them (the ones with the most of your cards first)";
+                ? Loc.T("Most played: in the most decks · Highest synergy: played more here than in other decks of these colors")
+                : Loc.T("Most played: in the most decks like yours · Highest synergy: played more by the decks most like yours");
+            _suggestVariant.TooltipText = _commander ? Loc.T("All the commander's decks, only budget or expensive ones, or one theme")
+                : Loc.T("All the decks like yours, or one of them (the ones with the most of your cards first)");
             if (!_commander)
             {
                 // The deck may have changed since the decks like it were found.
@@ -971,7 +970,7 @@ public partial class DeckDesk : Control
         _insightsKey = key;
         _insights = null;
         _suggested = new();
-        _suggestNote = commander ? "Loading suggestions…" : "Looking for decks like yours…";
+        _suggestNote = commander ? Loc.T("Loading suggestions…") : Loc.T("Looking for decks like yours…");
         _noteInfo.Text = "";
         ShowPage(0);
         bool refind = _refind;
@@ -983,9 +982,9 @@ public partial class DeckDesk : Control
         _insights = insights;
         if (insights is null)
         {
-            _suggestNote = commander ? "No suggestions for this commander" : "No decks like yours";
-            _noteInfo.Text = commander ? "There are no community statistics for this commander (or they couldn't be downloaded)."
-                : "No community decks like this one were found (or they couldn't be downloaded).";
+            _suggestNote = commander ? Loc.T("No suggestions for this commander") : Loc.T("No decks like yours");
+            _noteInfo.Text = commander ? Loc.T("There are no community statistics for this commander (or they couldn't be downloaded).")
+                : Loc.T("No community decks like this one were found (or they couldn't be downloaded).");
             if (_suggesting) ShowPage(0);
             return;
         }
@@ -996,22 +995,22 @@ public partial class DeckDesk : Control
             void Variant(string label, string? value) { _variants.Add(value); _suggestVariant.AddItem(label); }
             if (commander)
             {
-                Variant($"All decks ({insights.Decks:N0})", null);
-                Variant("Budget", "budget");
-                Variant("Expensive", "expensive");
+                Variant(Loc.T($"All decks ({insights.Decks:N0})"), null);
+                Variant(Loc.T("Budget"), "budget");
+                Variant(Loc.T("Expensive"), "expensive");
                 foreach (var theme in insights.Themes.Take(30)) Variant($"{theme.Name} ({theme.Decks:N0})", theme.Slug);
             }
             else
             {
-                Variant($"All decks like yours ({insights.Decks})", null);
+                Variant(Loc.T($"All decks like yours ({insights.Decks})"), null);
                 var collection = Collection();
                 foreach (var (deck, owned) in SimilarDecksSource.LastFound(SuggestFormat).Select(d => (d, OwnedShare(d.List, collection))).OrderByDescending(x => x.Item2))
-                    Variant($"{deck.Found.Name} · {owned:P0} yours", deck.Found.Id.ToString());
+                    Variant(Loc.T($"{deck.Found.Name} · {owned:P0} yours"), deck.Found.Id.ToString());
             }
             _suggestVariant.Selected = 0;
         }
         _suggestSection.Clear();
-        _suggestSection.AddItem("All suggestions");
+        _suggestSection.AddItem(Loc.T("All suggestions"));
         foreach (var section in insights.Sections) _suggestSection.AddItem($"{section.Title} ({section.Cards.Count})");
         _suggestSection.Selected = 0;
         ShowSuggestions();
@@ -1037,7 +1036,7 @@ public partial class DeckDesk : Control
             if (owned is null && _ownedOnly.ButtonPressed) continue;
             _suggested.Add((entry, suggestion, owned));
         }
-        _suggestNote = _ownedOnly.ButtonPressed ? "You have none of these cards" : "No suggestions";
+        _suggestNote = _ownedOnly.ButtonPressed ? Loc.T("You have none of these cards") : Loc.T("No suggestions");
         ShowPage(0);
         RefreshSuggestInfo();
     }
@@ -1050,25 +1049,25 @@ public partial class DeckDesk : Control
         {
             int inDeck = InDeck(entry.Name);
             var tile = Tile(owned is null ? entry.Definition : Definition(owned.Printing), owned is null || owned.Count - inDeck <= 0);
-            Badge(tile, owned is null ? "Not yours" : $"{inDeck}/{owned.Count}", inDeck > 0);
+            Badge(tile, owned is null ? Loc.T("Not yours") : $"{inDeck}/{owned.Count}", inDeck > 0);
             // How much it is played, at the card's foot.
             DraftGrades.Strip(tile, $"{stats.Inclusion:P0} · {Signed(stats.Synergy)}", Colors.White);
             var card = tile.GetChild<CardNode>(0);
-            card.TooltipText = (owned is null ? "You don't have this card." : "Click to put a copy in the deck, right-click to take one out.")
-                + $"\nIn {stats.Inclusion:P0} of the decks that could play it ({stats.Decks:N0} of {stats.PotentialDecks:N0})."
+            card.TooltipText = (owned is null ? Loc.T("You don't have this card.") : Loc.T("Click to put a copy in the deck, right-click to take one out."))
+                + "\n" + Loc.T($"In {stats.Inclusion:P0} of the decks that could play it ({stats.Decks:N0} of {stats.PotentialDecks:N0}).")
                 + (_commander
-                    ? $"\nSynergy {Signed(stats.Synergy)}: how much more it is played with this commander than in other decks of its colors."
-                    : $"\nSynergy {Signed(stats.Synergy)}: how much more the decks most like yours play it.");
+                    ? "\n" + Loc.T($"Synergy {Signed(stats.Synergy)}: how much more it is played with this commander than in other decks of its colors.")
+                    : "\n" + Loc.T($"Synergy {Signed(stats.Synergy)}: how much more the decks most like yours play it."));
             card.Clicked += _ =>
             {
-                if (owned is null) MenuKit.Toast(this, $"You don't have {entry.Name}.");
+                if (owned is null) MenuKit.Toast(this, Loc.T($"You don't have {entry.Name}."));
                 else Add(owned);
             };
             card.RightClicked += _ => Remove(entry.Name);
             _grid.AddChild(tile);
         }
         int mine = _suggested.Count(s => s.Owned is not null);
-        _pageInfo.Text = _suggested.Count == 0 ? _suggestNote : $"{_suggested.Count} cards, {mine} yours · page {_page + 1} of {pages}";
+        _pageInfo.Text = _suggested.Count == 0 ? _suggestNote : Loc.T($"{_suggested.Count} cards, {mine} yours · page {_page + 1} of {pages}");
     }
 
     /// <summary>The number of decks behind the suggestions and the average deck's card types beside this deck's.</summary>
@@ -1078,15 +1077,16 @@ public partial class DeckDesk : Control
         var mine = _deck.Main.GroupBy(e => TypeKey(Definition(e))).ToDictionary(g => g.Key, g => g.Sum(e => e.Count));
         var types = new (string Key, string Label)[]
         {
-            ("creature", "creatures"), ("planeswalker", "planeswalkers"), ("instant", "instants"), ("sorcery", "sorceries"),
-            ("artifact", "artifacts"), ("enchantment", "enchantments"), ("land", "lands"),
+            ("creature", CardWords.Group("Creatures").ToLowerInvariant()), ("planeswalker", CardWords.Group("Planeswalkers").ToLowerInvariant()), ("instant", CardWords.Group("Instants").ToLowerInvariant()), ("sorcery", CardWords.Group("Sorceries").ToLowerInvariant()),
+            ("artifact", CardWords.Group("Artifacts").ToLowerInvariant()), ("enchantment", CardWords.Group("Enchantments").ToLowerInvariant()), ("land", CardWords.Group("Lands").ToLowerInvariant()),
         };
         var parts = types.Where(t => insights.AverageTypes.GetValueOrDefault(t.Key) > 0)
-            .Select(t => $"{insights.AverageTypes[t.Key]} {t.Label} (yours {mine.GetValueOrDefault(t.Key)})");
+            .Select(t => Loc.T($"{insights.AverageTypes[t.Key]} {t.Label} (yours {mine.GetValueOrDefault(t.Key)})"));
         _noteInfo.Text = (_commander
-                             ? $"From {insights.Decks:N0} community decks · % = decks that play it · synergy = above other decks of its colors\n"
-                             : $"From {insights.Decks:N0} community deck{(insights.Decks == 1 ? "" : "s")} like yours · % = decks that play it · synergy = played more by the decks most like yours\n")
-                         + (insights.Decks == 1 ? "This deck: " : "Average deck: ") + string.Join(" · ", parts);
+                             ? Loc.T($"From {insights.Decks:N0} community decks · % = decks that play it · synergy = above other decks of its colors") + "\n"
+                             : Loc.N(insights.Decks, $"From {insights.Decks:N0} community deck like yours · % = decks that play it · synergy = played more by the decks most like yours",
+                                 $"From {insights.Decks:N0} community decks like yours · % = decks that play it · synergy = played more by the decks most like yours") + "\n")
+                         + (insights.Decks == 1 ? Loc.T("This deck: ") : Loc.T("Average deck: ")) + string.Join(" · ", parts);
     }
 
     /// <summary>Share of a deck's main cards (basic lands aside, which are free) the player has copies for.</summary>
@@ -1121,18 +1121,18 @@ public partial class DeckDesk : Control
         string? variant = SelectedVariant;
         bool commander = _commander;
         string theme = variant is null ? "" : $" ({_suggestVariant.GetItemText(_suggestVariant.Selected)})";
-        MenuKit.Modal(this, commander || variant is null ? "Use the average deck?" : "Use this deck?",
-            commander ? $"The main deck becomes the average deck of this commander{theme}, with the cards you have; the ones you don't have are left out."
-            : variant is null ? "The main deck becomes the average of the decks like yours, with the cards you have; the ones you don't have are left out."
-            : $"The main deck becomes {_suggestVariant.GetItemText(_suggestVariant.Selected)}, with the cards you have; the ones you don't have are left out.", null,
-            ("Keep my deck", () => { }),
-            ("Use it", async () =>
+        MenuKit.Modal(this, commander || variant is null ? Loc.T("Use the average deck?") : Loc.T("Use this deck?"),
+            commander ? Loc.T($"The main deck becomes the average deck of this commander{theme}, with the cards you have; the ones you don't have are left out.")
+            : variant is null ? Loc.T("The main deck becomes the average of the decks like yours, with the cards you have; the ones you don't have are left out.")
+            : Loc.T($"The main deck becomes {_suggestVariant.GetItemText(_suggestVariant.Selected)}, with the cards you have; the ones you don't have are left out."), null,
+            (Loc.T("Keep my deck"), () => { }),
+            (Loc.T("Use it"), async () =>
             {
                 var average = commander
                     ? await CommanderInsightsSource.AverageDeckAsync(module, slug, variant)
                     : SimilarDecksSource.Average(SuggestFormat, variant, SuggestSize);
                 if (!IsInsideTree() || SuggestKey() != slug) return;
-                if (average is null) MenuKit.Toast(this, commander ? "There is no average deck for this commander." : "There are no decks like yours yet.");
+                if (average is null) MenuKit.Toast(this, commander ? Loc.T("There is no average deck for this commander.") : Loc.T("There are no decks like yours yet."));
                 else UseAverageDeck(average);
             }));
     }
@@ -1165,11 +1165,11 @@ public partial class DeckDesk : Control
         int total = _deck.Main.Sum(e => e.Count) + _deck.Commander.Sum(e => e.Count);
         if (missing.Count == 0)
         {
-            MenuKit.Toast(this, $"Average deck loaded: {total} cards");
+            MenuKit.Toast(this, Loc.T($"Average deck loaded: {total} cards"));
             return;
         }
-        MenuKit.Modal(this, "Average deck",
-            $"Average deck loaded with the cards you have: {total} cards.\n\nYou don't have ({missing.Count}): " + string.Join(", ", missing), null,
+        MenuKit.Modal(this, Loc.T("Average deck"),
+            Loc.T($"Average deck loaded with the cards you have: {total} cards.") + "\n\n" + Loc.T($"You don't have ({missing.Count}): ") + string.Join(", ", missing), null,
             ("OK", () => { }));
     }
 
@@ -1199,13 +1199,13 @@ public partial class DeckDesk : Control
                 : current is not null && string.Equals(current.Set, option.Set, StringComparison.OrdinalIgnoreCase) && current.Number == option.Number
                   && current.Foil == option.Foil && current.Etched == option.Etched;
             var tile = Tile(Definition(entry), false);
-            Badge(tile, inUse ? "In your deck" : option is null ? "The usual one" : $"{option.Set} {option.Number}{(option.Foil ? " foil" : "")}", inUse);
+            Badge(tile, inUse ? Loc.T("In your deck") : option is null ? Loc.T("The usual one") : $"{option.Set} {option.Number}{(option.Foil ? " foil" : "")}", inUse);
             var card = tile.GetChild<CardNode>(0);
-            card.TooltipText = inUse ? $"Your deck plays this {name}" : $"Play this {name} in your deck (every copy)";
+            card.TooltipText = inUse ? Loc.T($"Your deck plays this {name}") : Loc.T($"Play this {name} in your deck (every copy)");
             card.Clicked += _ => UseBasicPrinting(name, option);
             _grid.AddChild(tile);
         }
-        _pageInfo.Text = $"Choose the {name} your deck plays · {owned.Count} unlocked · page {_page + 1} of {pages} · click the land again to go back";
+        _pageInfo.Text = Loc.T($"Choose the {name} your deck plays · {owned.Count} unlocked · page {_page + 1} of {pages} · click the land again to go back");
     }
 
     /// <summary>Every copy of a basic land in the deck becomes this printing (null: the usual one).</summary>
@@ -1235,7 +1235,7 @@ public partial class DeckDesk : Control
         if (inMain is not null) DeckList.Adjust(_deck.Main, inMain.Name, -1, inMain.Set, inMain.Number, inMain.Foil);
         else if (InDeck(owned.Card.Name) >= owned.Count)
         {
-            MenuKit.Toast(this, $"You have {owned.Count} {owned.Card.Name}.");
+            MenuKit.Toast(this, Loc.T($"You have {owned.Count} {owned.Card.Name}."));
             return;
         }
         _deck.Commander.Add(owned.Printing with { Count = 1 });
@@ -1247,7 +1247,7 @@ public partial class DeckDesk : Control
     {
         if (InDeck(owned.Card.Name) >= owned.Count)
         {
-            MenuKit.Toast(this, $"You have {owned.Count} {owned.Card.Name}.");
+            MenuKit.Toast(this, Loc.T($"You have {owned.Count} {owned.Card.Name}."));
             return;
         }
         DeckList.Adjust(_deck.Main, owned.Card.Name, 1, owned.Printing.Set, owned.Printing.Number, owned.Printing.Foil, owned.Printing.Surge, owned.Printing.Etched);
@@ -1285,7 +1285,7 @@ public partial class DeckDesk : Control
         {
             var box = new VBoxContainer { CustomMinimumSize = new Vector2(columnWidth, 0) };
             box.AddThemeConstantOverride("separation", 2);
-            box.AddChild(ColumnTitle("Commander", CareerStyle.Gold, columnWidth));
+            box.AddChild(ColumnTitle(Loc.T("Commander"), CareerStyle.Gold, columnWidth));
             var size = _tile * DeckScale();
             foreach (var entry in _deck.Commander)
             {
@@ -1295,12 +1295,11 @@ public partial class DeckDesk : Control
                 card.HoverEnded += _ => HidePreview();
                 card.Clicked += _ => { _deck.Commander.Remove(entry); Dirty(); Refresh(); };
                 PadFocus.Pressable(card);
-                card.TooltipText = "Click to take it out";
                 box.AddChild(card);
             }
             if (_deck.Commander.Count == 0)
             {
-                var hint = CareerStyle.Text("Right-click or hold a legendary creature of yours", 14, new Color(1f, 0.95f, 0.85f, 0.7f), wrap: true);
+                var hint = CareerStyle.Text(Loc.T("Right-click or hold a legendary creature of yours"), 14, new Color(1f, 0.95f, 0.85f, 0.7f), wrap: true);
                 hint.CustomMinimumSize = new Vector2(columnWidth, 0);
                 box.AddChild(hint);
             }
@@ -1326,7 +1325,6 @@ public partial class DeckDesk : Control
                 card.HoverStarted += c => ShowPreview(c, c);
                 card.HoverEnded += _ => HidePreview();
                 card.Clicked += _ => Remove(entry.Name);
-                card.TooltipText = "Click to take it out";
                 // Covered by the next one but for its title bar: the arrows go up and down the stack one by one.
                 PadFocus.Pressable(card, i < inColumn.Count - 1 ? step : null);
                 stack.AddChild(card);
@@ -1344,7 +1342,7 @@ public partial class DeckDesk : Control
         // Basic lands are free (sideboarding a constructed deck: only the copies brought).
         foreach (var child in _basics.GetChildren()) child.QueueFree();
         var limit = _pool?.Basics;
-        _basics.AddChild(CareerStyle.Text(limit is null ? (_compact ? "Basics (free):" : "Basic lands (free):") : "Basic lands:", _compact ? 16 : 18, new Color(1f, 0.95f, 0.85f)));
+        _basics.AddChild(CareerStyle.Text(limit is null ? (_compact ? Loc.T("Basics (free):") : Loc.T("Basic lands (free):")) : Loc.T("Basic lands:"), _compact ? 16 : 18, new Color(1f, 0.95f, 0.85f)));
         foreach (var (color, name) in LimitedService.Basics)
         {
             int count = InDeck(name);
@@ -1363,7 +1361,7 @@ public partial class DeckDesk : Control
             // Career decks: the printing played can be any one of that land the collection has (unlocked once, any number of copies).
             bool canChoose = _pool is null && _pick is null;
             chip.TooltipText = canChoose
-                ? $"{name}{(printing is { Set: { Length: > 0 } set } ? $" ({set} {printing.Number}{(printing.Foil ? ", foil" : "")})" : "")}\nClick to choose which {name} your deck plays"
+                ? $"{name}{(printing is { Set: { Length: > 0 } set } ? $" ({set} {printing.Number}{(printing.Foil ? ", foil" : "")})" : "")}\n" + Loc.T($"Click to choose which {name} your deck plays")
                 : name;
             if (canChoose)
                 chip.GuiInput += input =>
@@ -1387,11 +1385,11 @@ public partial class DeckDesk : Control
         }
 
         int total = _deck.Main.Sum(e => e.Count) + _deck.Commander.Sum(e => e.Count);
-        _count.Text = $"{total} cards";
+        _count.Text = Loc.T($"{total} cards");
         var problems = _pool is not null ? _pool.Problems(_deck) : CareerRules.DeckProblems(_deck, Career.State, Career.World!, FormatRulesOf(_formatId))
-            .Select(p => p.Replace(" this deck uses", "")).ToList();
+            .Select(p => Loc.Said(p.Replace(" this deck uses", ""))).ToList();
         if (_compact) _problems.AddThemeFontSizeOverride("font_size", 14);
-        _problems.Text = problems.Count == 0 ? "Ready to play." : string.Join("\n", problems.Take(_suggesting ? 1 : _noteInfo.Visible ? 2 : 3)); // room for the note below
+        _problems.Text = problems.Count == 0 ? Loc.T("Ready to play.") : string.Join("\n", problems.Take(_suggesting ? 1 : _noteInfo.Visible ? 2 : 3)); // room for the note below
         _problems.AddThemeColorOverride("font_color", problems.Count == 0 ? CareerStyle.Good : CareerStyle.Bad);
     }
 
@@ -1435,7 +1433,7 @@ public partial class DeckDesk : Control
         _saved = Career.Decks.List(null);
         _decks.Clear();
         foreach (var deck in _saved) _decks.AddItem(deck.Name);
-        _decks.AddItem("(new deck)");
+        _decks.AddItem(Loc.T("(new deck)"));
         SelectCurrent();
     }
 
@@ -1464,7 +1462,7 @@ public partial class DeckDesk : Control
         _commander = false;
         _formatId = CareerFormatCasual;
         _info = null;
-        _name.Text = "New deck";
+        _name.Text = Loc.T("New deck");
         _dirty = false;
         SelectCurrent();
         Refresh();
@@ -1477,32 +1475,32 @@ public partial class DeckDesk : Control
         var name = _name.Text.Trim();
         if (name.Length == 0)
         {
-            MenuKit.Toast(this, "Give the deck a name first.");
+            MenuKit.Toast(this, Loc.T("Give the deck a name first."));
             return;
         }
         _info = Career.Decks.Save(name, _formatId, _deck, _info);
         _dirty = false;
         RefreshSaved();
-        MenuKit.Toast(this, $"Saved “{name}”");
+        MenuKit.Toast(this, Loc.T($"Saved “{name}”"));
     }
 
     private void AskDelete()
     {
         if (_info is null)
         {
-            MenuKit.Toast(this, "This deck isn't saved yet.");
+            MenuKit.Toast(this, Loc.T("This deck isn't saved yet."));
             return;
         }
         var info = _info;
-        MenuKit.Modal(this, "Delete this deck?", $"“{info.Name}” goes away; its cards stay in your collection.", null,
-            ("Keep it", () => { }), ("Delete", () => { Career.Decks.Delete(info); RefreshSaved(); NewDeck(); }));
+        MenuKit.Modal(this, Loc.T($"Delete “{info.Name}”?"), Loc.T("You keep the cards."), null,
+            (Loc.T("Keep it"), () => { }), (Loc.T("Delete"), () => { Career.Decks.Delete(info); RefreshSaved(); NewDeck(); }));
     }
 
     private void Confirm(Action proceed, Action? cancelled = null)
     {
         if (!_dirty) { proceed(); return; }
-        MenuKit.Modal(this, "Unsaved changes", "Discard the changes to this deck?", null,
-            ("Keep editing", () => cancelled?.Invoke()), ("Discard", proceed));
+        MenuKit.Modal(this, Loc.T("Unsaved changes"), Loc.T("Discard the changes to this deck?"), null,
+            (Loc.T("Keep editing"), () => cancelled?.Invoke()), (Loc.T("Discard"), proceed));
     }
 
     private void Leave()

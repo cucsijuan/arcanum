@@ -194,6 +194,9 @@ public sealed record ExileFromHandUntilLeaves(Subject Whose, ObjectFilter Filter
     /// more to cast."
     /// </summary>
     public bool OwnerMayPlay { get; init; }
+
+    /// <summary>"[That player] reveals their hand and you choose a [filter] card from it": everyone sees the hand, and choosing isn't optional.</summary>
+    public bool Revealed { get; init; }
     public int PlayCostMore { get; init; }
 }
 

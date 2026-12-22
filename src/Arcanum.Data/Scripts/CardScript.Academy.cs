@@ -122,6 +122,7 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("exileFromHandUntilLeaves", out var efh))
             return new ExileFromHandUntilLeaves(e.TryGetProperty("of", out var efo) ? ParseSubject(efo) : Subject.TargetAt(0), ParseFilter(efh, ControllerFilter.Any))
             {
+                Revealed = e.TryGetProperty("revealed", out var efr) && efr.GetBoolean(),
                 OwnerMayPlay = e.TryGetProperty("ownerMayPlay", out var efp) && efp.GetBoolean(),
                 PlayCostMore = e.TryGetProperty("playCostMore", out var efm) ? efm.GetInt32() : 0,
             };

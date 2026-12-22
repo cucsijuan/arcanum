@@ -40,7 +40,7 @@ public partial class EventScreen : Control
 
     public EventScreen()
     {
-        _home = CareerStyle.Button("< Home", Leave, 20);
+        _home = CareerStyle.Button("< " + Loc.T("Home"), Leave, 20);
         _home.ZIndex = 500; // stays usable over a booster being opened
         _booster = new DraftBooster(this, card => ShowPreview(card, card.GetParent<Control>()), _home) { OpenedRound = _openedRound };
     }
@@ -151,7 +151,7 @@ public partial class EventScreen : Control
             return;
         }
         // The round's time ran out between games: the match is over with the games played.
-        if (Service.EndIfTimeUp()) MenuKit.Toast(this, "Time! The round is over: no new game begins, and the match ends with the games played.");
+        if (Service.EndIfTimeUp()) MenuKit.Toast(this, Loc.T("Time! The round is over: no new game begins, and the match ends with the games played."));
         switch (ev.Stage)
         {
             case EventStage.Drafting: ShowDraft(spec, entry, ev); break;
@@ -165,7 +165,7 @@ public partial class EventScreen : Control
     private void ShowDraft(EventSpec spec, EventEntry entry, LimitedEvent running)
     {
         var draft = Service.DraftState!;
-        _title.Text = $"{spec.Name} · {Career.World!.SetName(entry.Set)} · pack {draft.Round + 1} of {draft.Rounds}, pick {draft.PickInRound + 1}";
+        _title.Text = $"{Loc.Content(spec.Name)} · {Career.World!.SetName(entry.Set)} · " + Loc.T($"pack {draft.Round + 1} of {draft.Rounds}, pick {draft.PickInRound + 1}");
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         body.AddThemeConstantOverride("separation", 24);
         _content.AddChild(body);
@@ -195,8 +195,8 @@ public partial class EventScreen : Control
         // The picks so far, on a note.
         var note = Note(new Vector2(360, 0));
         var list = (VBoxContainer)note.GetChild(0);
-        list.AddChild(CareerStyle.Text($"Your picks ({draft.Picks.Count})", 24, CareerStyle.PaperEdge));
-        list.AddChild(CareerStyle.Text("Click a card on the table to take it; the rest of the booster goes to the next player.", 17, CareerStyle.InkDim, wrap: true));
+        list.AddChild(CareerStyle.Text(Loc.T($"Your picks ({draft.Picks.Count})"), 24, CareerStyle.PaperEdge));
+        list.AddChild(CareerStyle.Text(Loc.T("Click a card on the table to take it; the rest of the booster goes to the next player."), 17, CareerStyle.InkDim, wrap: true));
         if (ratings is not null) list.AddChild(DraftGrades.Credit(ratings, CareerStyle.InkDim));
         var picks = new VBoxContainer();
         foreach (var card in draft.Picks.AsEnumerable().Reverse())
@@ -216,7 +216,7 @@ public partial class EventScreen : Control
 
     private void ShowBuilding(EventSpec spec, LimitedEvent ev)
     {
-        _title.Text = $"{spec.Name} · build your deck";
+        _title.Text = Loc.T($"{Loc.Content(spec.Name)} · build your deck");
         var seat = ev.Seats[ev.HumanSeat];
         seat.Deck ??= Service.AutoBuild(seat.Pool);
         // Straight to the desk: the drafted cards on the mat.
@@ -231,13 +231,13 @@ public partial class EventScreen : Control
         var note = Note(new Vector2(560, 0));
         note.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         var box = (VBoxContainer)note.GetChild(0);
-        box.AddChild(CareerStyle.Text("The draft is over", 30, CareerStyle.PaperEdge));
-        box.AddChild(CareerStyle.Text($"You drafted {seat.Pool.Count} cards. Build a deck of 40 or more on your desk; basic lands are free.", 20, CareerStyle.Ink, wrap: true));
-        box.AddChild(CareerStyle.Button("Build the deck", () => App.Instance.GoTo(App.DeckDeskScene), 24, primary: true));
+        box.AddChild(CareerStyle.Text(Loc.T("The draft is over"), 30, CareerStyle.PaperEdge));
+        box.AddChild(CareerStyle.Text(Loc.T($"You drafted {seat.Pool.Count} cards. Build a deck of 40 or more on your desk; basic lands are free."), 20, CareerStyle.Ink, wrap: true));
+        box.AddChild(CareerStyle.Button(Loc.T("Build the deck"), () => App.Instance.GoTo(App.DeckDeskScene), 24, primary: true));
         _content.AddChild(note);
 
         List<string> Problems(DeckList deck) =>
-            DeckValidator.ValidateLimited(deck, LimitedService.Format, seat.Pool, Cards).Where(i => i.Severity == IssueSeverity.Error).Select(i => i.Message).ToList();
+            DeckValidator.ValidateLimited(deck, LimitedService.Format, seat.Pool, Cards).Where(i => i.Severity == IssueSeverity.Error).Select(i => Loc.Said(i.Message)).ToList();
     }
 
     // ---------------------------------------------------------------- rounds
@@ -246,7 +246,7 @@ public partial class EventScreen : Control
     {
         int me = ev.HumanSeat;
         bool finished = ev.Stage == EventStage.Finished;
-        _title.Text = finished ? $"{spec.Name} · final standings" : $"{spec.Name} · {RoundName(ev, ev.Rounds.Count - 1)}";
+        _title.Text = finished ? Loc.T($"{Loc.Content(spec.Name)} · final standings") : $"{Loc.Content(spec.Name)} · {RoundName(ev, ev.Rounds.Count - 1)}";
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         body.AddThemeConstantOverride("separation", 24);
         _content.AddChild(body);
@@ -259,29 +259,29 @@ public partial class EventScreen : Control
         if (finished)
         {
             int place = ev.Standings().IndexOf(me) + 1;
-            box.AddChild(CareerStyle.Text($"You finished {CareerRules.Ordinal(place)} of {ev.Seats.Count}, {wins}-{losses}{(draws > 0 ? $"-{draws}" : "")}.", 30, CareerStyle.PaperEdge));
+            box.AddChild(CareerStyle.Text(Loc.T($"You finished {new Ordinal(place)} of {ev.Seats.Count}, {Score(wins, losses, draws)}."), 30, CareerStyle.PaperEdge));
             if (MissedCut(ev, me))
-                box.AddChild(CareerStyle.Text($"You missed the cut after round {ev.CutAfter} ({ev.CutPoints} points were needed to play on).", 20, CareerStyle.InkDim, wrap: true));
+                box.AddChild(CareerStyle.Text(Loc.T($"You missed the cut after round {ev.CutAfter} ({ev.CutPoints} points were needed to play on)."), 20, CareerStyle.InkDim, wrap: true));
             else if (ev.Dropped.Contains(me))
-                box.AddChild(CareerStyle.Text("You dropped from the event; the others played it out.", 20, CareerStyle.InkDim, wrap: true));
+                box.AddChild(CareerStyle.Text(Loc.T("You dropped from the event; the others played it out."), 20, CareerStyle.InkDim, wrap: true));
             var prize = CareerRules.PrizeFor(spec, wins, place, players: ev.Seats.Count);
-            box.AddChild(CareerStyle.Text(PrizeText(prize, spec) + (spec.Kind == CareerRules.Draft ? " You keep the cards you drafted." : ""), 22, CareerStyle.Ink, wrap: true));
-            var collect = CareerStyle.Button("Collect and go home", Collect, 24, primary: true);
+            box.AddChild(CareerStyle.Text(PrizeText(prize, spec) + (spec.Kind == CareerRules.Draft ? " " + Loc.T("You keep the cards you drafted.") : ""), 22, CareerStyle.Ink, wrap: true));
+            var collect = CareerStyle.Button(Loc.T("Collect and go home"), Collect, 24, primary: true);
             collect.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
             box.AddChild(collect);
         }
         else if (ev.CurrentMatch is { } match)
         {
             int opponent = match.Opponent(me)!.Value;
-            box.AddChild(CareerStyle.Text($"Your match: {ev.Seats[opponent].Name}", 30, CareerStyle.PaperEdge));
+            box.AddChild(CareerStyle.Text(Loc.T($"Your match: {ev.Seats[opponent].Name}"), 30, CareerStyle.PaperEdge));
             if (!ev.Seats[opponent].IsHuman)
                 box.AddChild(CareerStyle.Text($"{CareerScreen.LevelStars(ev.Seats[opponent].Level)}  {CareerScreen.LevelName(ev.Seats[opponent].Level)}", 20, CareerStyle.TitleBar));
-            box.AddChild(CareerStyle.Text($"Games {match.WinsOf(me)}-{match.WinsOf(opponent)}{(ev.BestOf > 1 ? $" · best of {ev.BestOf}" : "")} · your record {wins}-{losses}{(draws > 0 ? $"-{draws}" : "")}", 20, CareerStyle.InkDim));
+            box.AddChild(CareerStyle.Text(Loc.T($"Games {match.WinsOf(me)}-{match.WinsOf(opponent)}") + (ev.BestOf > 1 ? " · " + Loc.T($"best of {ev.BestOf}") : "") + " · " + Loc.T($"your record {Score(wins, losses, draws)}"), 20, CareerStyle.InkDim));
             if (spec.Days > 1)
             {
                 var last = CareerRules.LastDay(spec, Career.State.Event!.Start);
-                box.AddChild(CareerStyle.Text($"{ev.Seats.Count} players. You can go home and come back: the rounds run until the end of {last:dddd, MMMM d} (UTC). "
-                    + "A round not played by then is lost and you are dropped.", 17, CareerStyle.InkDim, wrap: true));
+                box.AddChild(CareerStyle.Text(Loc.T($"{ev.Seats.Count} players. You can go home and come back: the rounds run until the end of {last:dddd, MMMM d} (UTC). "
+                    + $"A round not played by then is lost and you are dropped."), 17, CareerStyle.InkDim, wrap: true));
             }
             if (ev.Deadline(match) is { } deadline)
             {
@@ -289,7 +289,7 @@ public partial class EventScreen : Control
                 void Tick()
                 {
                     var left = deadline - DateTime.UtcNow;
-                    clock.Text = left > TimeSpan.Zero ? $"Round time left: {(int)left.TotalMinutes:00}:{left.Seconds:00}" : "Time!";
+                    clock.Text = left > TimeSpan.Zero ? Loc.T($"Round time left: {(int)left.TotalMinutes:00}:{left.Seconds:00}") : Loc.T("Time!");
                     if (left <= TimeSpan.Zero && IsInstanceValid(this)) Callable.From(Show).CallDeferred();
                 }
                 Tick();
@@ -299,31 +299,31 @@ public partial class EventScreen : Control
                 box.AddChild(clock);
             }
             else if (ev.RoundMinutes > 0 && !ev.IsPlayoff(ev.Rounds.Count - 1))
-                box.AddChild(CareerStyle.Text($"Rounds are {ev.RoundMinutes} minutes: the clock starts with your first game.", 17, CareerStyle.InkDim, wrap: true));
+                box.AddChild(CareerStyle.Text(Loc.T($"Rounds are {ev.RoundMinutes} minutes: the clock starts with your first game."), 17, CareerStyle.InkDim, wrap: true));
             var actions = new HBoxContainer();
             actions.AddThemeConstantOverride("separation", 12);
-            actions.AddChild(CareerStyle.Button($"Play game {match.WinsA + match.WinsB + match.Draws + 1}", Service.PlayNext, 24, primary: true));
+            actions.AddChild(CareerStyle.Button(Loc.T($"Play game {match.WinsA + match.WinsB + match.Draws + 1}"), Service.PlayNext, 24, primary: true));
             if (spec.Kind == CareerRules.Draft)
-                actions.AddChild(CareerStyle.Button("Edit deck", () =>
+                actions.AddChild(CareerStyle.Button(Loc.T("Edit deck"), () =>
                 {
                     var seat = ev.Seats[me];
                     DeckDesk.Building = new DeckDesk.PoolBuild(seat.Pool, seat.Deck!, deck => DeckValidator.ValidateLimited(deck, LimitedService.Format, seat.Pool, Cards)
-                            .Where(i => i.Severity == IssueSeverity.Error).Select(i => i.Message).ToList(), () => Service.AutoBuild(seat.Pool),
+                            .Where(i => i.Severity == IssueSeverity.Error).Select(i => Loc.Said(i.Message)).ToList(), () => Service.AutoBuild(seat.Pool),
                         deck => { seat.Deck = deck; Service.DeckEdited(); App.Instance.GoTo(App.EventScene); },
                         deck => { seat.Deck = deck; Service.DeckEdited(); App.Instance.GoTo(App.EventScene); }) { Ratings = DraftGrades.ForPlayer(Service) };
                     App.Instance.GoTo(App.DeckDeskScene);
                 }, 20));
             else if (ev.Seats[me].Registered is { } registered && match.WinsA + match.WinsB + match.Draws > 0)
-                actions.AddChild(CareerStyle.Button("Sideboard", () => Sideboard(ev.Seats[me], registered, Career.World!.FormatOf(spec)), 20));
-            actions.AddChild(CareerStyle.Button("Drop out", () => MenuKit.Modal(this, "Drop out?", "You concede this match and leave the event. The others play it out, and you keep your place in the final standings.", null,
-                ("Keep playing", () => { }), ("Drop", () =>
+                actions.AddChild(CareerStyle.Button(Loc.T("Sideboard"), () => Sideboard(ev.Seats[me], registered, Career.World!.FormatOf(spec)), 20));
+            actions.AddChild(CareerStyle.Button(Loc.T("Drop out"), () => MenuKit.Modal(this, Loc.T("Drop out?"), Loc.T("You concede this match and leave the event. The others play it out, and you keep your place in the final standings."), null,
+                (Loc.T("Keep playing"), () => { }), (Loc.T("Drop"), () =>
                 {
                     Career.FinishEvent(drop: true);
                     Leave();
                 })), 20));
             box.AddChild(actions);
         }
-        else box.AddChild(CareerStyle.Text("Waiting for the round's other matches…", 22, CareerStyle.Ink));
+        else box.AddChild(CareerStyle.Text(Loc.T("Waiting for the round's other matches…"), 22, CareerStyle.Ink));
 
         // The rounds so far (in a big event, the player's own matches and the playoff's).
         var rounds = new VBoxContainer();
@@ -335,7 +335,7 @@ public partial class EventScreen : Control
             rounds.AddChild(CareerStyle.Text(RoundName(ev, r), 19, CareerStyle.PaperEdge));
             foreach (var m in shown)
             {
-                var text = m.SeatB is not { } b ? $"{ev.Seats[m.SeatA].Name} has a bye" : $"{ev.Seats[m.SeatA].Name} {m.WinsA}-{m.WinsB} {ev.Seats[b].Name}{(m.Done ? "" : " (playing)")}";
+                var text = m.SeatB is not { } b ? Loc.T($"{ev.Seats[m.SeatA].Name} has a bye") : $"{ev.Seats[m.SeatA].Name} {m.WinsA}-{m.WinsB} {ev.Seats[b].Name}{(m.Done ? "" : " (playing)")}";
                 rounds.AddChild(CareerStyle.Text(text, 17, m.Involves(me) ? CareerStyle.Ink : CareerStyle.InkDim));
             }
         }
@@ -347,7 +347,7 @@ public partial class EventScreen : Control
         var standings = Note(new Vector2(420, 0));
         standings.SizeFlagsVertical = SizeFlags.ShrinkBegin;
         var table = (VBoxContainer)standings.GetChild(0);
-        table.AddChild(CareerStyle.Text("Standings", 26, CareerStyle.PaperEdge));
+        table.AddChild(CareerStyle.Text(Loc.T("Standings"), 26, CareerStyle.PaperEdge));
         // The top of the standings, and the player's own place below it when it is further down.
         var order = ev.Standings();
         int myRank = order.IndexOf(me);
@@ -360,23 +360,23 @@ public partial class EventScreen : Control
             var name = CareerStyle.Text($"{rank + 1}. {ev.Seats[s].Name}", 19, s == me ? CareerStyle.Good : ev.Dropped.Contains(s) ? CareerStyle.InkDim : CareerStyle.Ink);
             name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             row.AddChild(name);
-            row.AddChild(CareerStyle.Text($"{ev.Points(s)} pts", 19, CareerStyle.InkDim));
+            row.AddChild(CareerStyle.Text(Loc.T($"{ev.Points(s)} pts"), 19, CareerStyle.InkDim));
             table.AddChild(row);
         }
         if (ev.CutAfter > 0 && ev.Rounds.Count <= ev.CutAfter)
-            table.AddChild(CareerStyle.Text($"After round {ev.CutAfter}, only players with {ev.CutPoints} points or more play on.", 16, CareerStyle.InkDim, wrap: true));
+            table.AddChild(CareerStyle.Text(Loc.T($"After round {ev.CutAfter}, only players with {ev.CutPoints} points or more play on."), 16, CareerStyle.InkDim, wrap: true));
         if (ev.TopCut > 0 && ev.Rounds.Count <= ev.RoundsTotal)
-            table.AddChild(CareerStyle.Text($"After round {ev.RoundsTotal}, the top {ev.TopCut} play a single-elimination playoff.", 16, CareerStyle.InkDim, wrap: true));
+            table.AddChild(CareerStyle.Text(Loc.T($"After round {ev.RoundsTotal}, the top {ev.TopCut} play a single-elimination playoff."), 16, CareerStyle.InkDim, wrap: true));
         body.AddChild(standings);
     }
 
     /// <summary>A round's name: "Round 3 of 6", or the playoff's quarterfinals, semifinals and final.</summary>
     private static string RoundName(LimitedEvent ev, int round)
     {
-        if (!ev.IsPlayoff(round)) return $"Round {round + 1} of {ev.RoundsTotal}";
+        if (!ev.IsPlayoff(round)) return Loc.T($"Round {round + 1} of {ev.RoundsTotal}");
         return (ev.PlayoffRounds - (round - ev.RoundsTotal)) switch
         {
-            1 => "Final", 2 => "Semifinals", 3 => "Quarterfinals", var n => $"Top {1 << n}",
+            1 => Loc.T("Final"), 2 => Loc.T("Semifinals"), 3 => Loc.T("Quarterfinals"), var n => Loc.T($"Top {1 << n}"),
         };
     }
 
@@ -387,7 +387,7 @@ public partial class EventScreen : Control
     private void Collect()
     {
         try { Career.FinishEvent(); }
-        catch (CareerRuleException e) { MenuKit.Toast(this, e.Message); return; }
+        catch (CareerRuleException e) { MenuKit.Toast(this, Loc.Said(e.Message)); return; }
         CareerScreen.OpenOn = nameof(CareerScreen.WebPage.Cards);
         App.Instance.GoTo(App.CareerScene);
     }
@@ -399,7 +399,7 @@ public partial class EventScreen : Control
         var pod = Career.Pod()!;
         int played = pod.Winners.Count;
         bool finished = played >= spec.Rounds;
-        _title.Text = finished ? $"{spec.Name} · the night is over" : $"{spec.Name} · game {played + 1} of {spec.Rounds}";
+        _title.Text = finished ? Loc.T($"{Loc.Content(spec.Name)} · the night is over") : Loc.T($"{Loc.Content(spec.Name)} · game {played + 1} of {spec.Rounds}");
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         body.AddThemeConstantOverride("separation", 24);
         _content.AddChild(body);
@@ -412,25 +412,25 @@ public partial class EventScreen : Control
         if (finished)
         {
             int place = 1 + Enumerable.Range(1, pod.Names.Count - 1).Count(s => pod.Winners.Count(w => w == s) > mine);
-            box.AddChild(CareerStyle.Text($"You won {mine} of {spec.Rounds} games.", 30, CareerStyle.PaperEdge));
+            box.AddChild(CareerStyle.Text(Loc.T($"You won {mine} of {spec.Rounds} games."), 30, CareerStyle.PaperEdge));
             box.AddChild(CareerStyle.Text(PrizeText(CareerRules.PrizeFor(spec, mine, place), spec), 22, CareerStyle.Ink, wrap: true));
-            var collect = CareerStyle.Button("Collect and go home", Collect, 24, primary: true);
+            var collect = CareerStyle.Button(Loc.T("Collect and go home"), Collect, 24, primary: true);
             collect.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
             box.AddChild(collect);
         }
         else
         {
-            box.AddChild(CareerStyle.Text("Your pod", 30, CareerStyle.PaperEdge));
-            box.AddChild(CareerStyle.Text($"Four players, {Career.World!.CommanderFormat.StartingLife} life, the last one standing wins the game. {spec.Rounds} games tonight.", 20, CareerStyle.InkDim, wrap: true));
+            box.AddChild(CareerStyle.Text(Loc.T("Your pod"), 30, CareerStyle.PaperEdge));
+            box.AddChild(CareerStyle.Text(Loc.T($"Four players, {Career.World!.CommanderFormat.StartingLife} life, the last one standing wins the game. {spec.Rounds} games tonight."), 20, CareerStyle.InkDim, wrap: true));
             var actions = new HBoxContainer();
             actions.AddThemeConstantOverride("separation", 12);
-            actions.AddChild(CareerStyle.Button($"Play game {played + 1}", () =>
+            actions.AddChild(CareerStyle.Button(Loc.T($"Play game {played + 1}"), () =>
             {
                 App.Instance.PendingMatch = Career.PodGame();
                 App.Instance.GoTo(App.GameBoardScene);
             }, 24, primary: true));
-            actions.AddChild(CareerStyle.Button("Go home early", () => MenuKit.Modal(this, "Go home early?", "The night ends for you with the games played so far.", null,
-                ("Stay", () => { }), ("Go home", () =>
+            actions.AddChild(CareerStyle.Button(Loc.T("Go home early"), () => MenuKit.Modal(this, Loc.T("Go home early?"), Loc.T("The night ends for you with the games played so far."), null,
+                (Loc.T("Stay"), () => { }), (Loc.T("Go home"), () =>
                 {
                     Career.FinishEvent(drop: true);
                     Leave();
@@ -438,34 +438,36 @@ public partial class EventScreen : Control
             box.AddChild(actions);
         }
         for (int g = 0; g < played; g++)
-            box.AddChild(CareerStyle.Text($"Game {g + 1}: {(pod.Winners[g] < 0 ? "a draw" : pod.Names[pod.Winners[g]] + " won")}", 19, pod.Winners[g] == 0 ? CareerStyle.Good : CareerStyle.Ink));
+            box.AddChild(CareerStyle.Text(pod.Winners[g] < 0 ? Loc.T($"Game {g + 1}: a draw") : Loc.T($"Game {g + 1}: {pod.Names[pod.Winners[g]]} won"), 19, pod.Winners[g] == 0 ? CareerStyle.Good : CareerStyle.Ink));
         body.AddChild(main);
 
         // The players and their commanders.
         var players = Note(new Vector2(460, 0));
         players.SizeFlagsVertical = SizeFlags.ShrinkBegin;
         var list = (VBoxContainer)players.GetChild(0);
-        list.AddChild(CareerStyle.Text("At the table", 26, CareerStyle.PaperEdge));
+        list.AddChild(CareerStyle.Text(Loc.T("At the table"), 26, CareerStyle.PaperEdge));
         for (int i = 0; i < pod.Names.Count; i++)
         {
             var deck = i == 0 ? DeckList.Parse(entry.Deck) : Career.World!.Deck(pod.Decks[i]);
             var commander = string.Join(" & ", deck.Commander.Select(c => c.Name));
             var level = i > 0 && i < pod.Levels.Count ? $" · {CareerScreen.LevelStars(pod.Levels[i])}" : "";
-            list.AddChild(CareerStyle.Text($"{pod.Names[i]}{level}: {(commander.Length > 0 ? commander : "no commander")} · {pod.Winners.Count(w => w == i)} won", 19, i == 0 ? CareerStyle.Good : CareerStyle.Ink, wrap: true));
+            list.AddChild(CareerStyle.Text($"{pod.Names[i]}{level}: {(commander.Length > 0 ? commander : Loc.T("no commander"))} · " + Loc.T($"{pod.Winners.Count(w => w == i)} won"), 19, i == 0 ? CareerStyle.Good : CareerStyle.Ink, wrap: true));
         }
         body.AddChild(players);
     }
 
+    private static string Score(int wins, int losses, int draws) => draws > 0 ? $"{wins}-{losses}-{draws}" : $"{wins}-{losses}";
+
     private static string PrizeText(PrizeSpec? prize, EventSpec spec)
     {
-        if (prize is null) return "No prize this time.";
+        if (prize is null) return Loc.T("No prize this time.");
         var parts = new List<string>();
         if (prize.Cash > 0) parts.Add(CareerRules.Money(prize.Cash));
-        if (prize.Boosters > 0) parts.Add($"{prize.Boosters} booster{(prize.Boosters == 1 ? "" : "s")}");
-        if (prize.Tokens > 0) parts.Add($"{prize.Tokens} qualification token{(prize.Tokens == 1 ? "" : "s")}");
-        if (prize.Qualifies.Length > 0) parts.Add($"an invitation to {Career.World!.Event(prize.Qualifies, CareerRules.DayOf(Career.Now))?.Name ?? prize.Qualifies}");
-        if (prize.Reputation > 0) parts.Add($"{prize.Reputation} reputation");
-        return parts.Count == 0 ? "No prize this time." : $"Your prize: {string.Join(", ", parts)}.";
+        if (prize.Boosters > 0) parts.Add(Loc.N(prize.Boosters, $"{prize.Boosters} booster", $"{prize.Boosters} boosters"));
+        if (prize.Tokens > 0) parts.Add(Loc.N(prize.Tokens, $"{prize.Tokens} qualification token", $"{prize.Tokens} qualification tokens"));
+        if (prize.Qualifies.Length > 0) parts.Add(Loc.T($"an invitation to {(Career.World!.Event(prize.Qualifies, CareerRules.DayOf(Career.Now)) is { } invited ? Loc.Content(invited.Name) : prize.Qualifies)}"));
+        if (prize.Reputation > 0) parts.Add(Loc.T($"{prize.Reputation} reputation"));
+        return parts.Count == 0 ? Loc.T("No prize this time.") : Loc.T($"Your prize: {string.Join(", ", parts)}.");
     }
 
     // ---------------------------------------------------------------- helpers

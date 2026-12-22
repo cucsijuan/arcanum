@@ -319,6 +319,9 @@ public sealed record ActivatedAbility : AbilityDefinition
     /// </summary>
     public bool PowerUp { get; init; }
 
+    /// <summary>An outlast ability (rule 702.107a), for "whenever you activate this creature's outlast ability".</summary>
+    public bool Outlast { get; init; }
+
     /// <summary>"Only your opponents may activate this ability": its controller's opponents may, its controller may not (rule 602.1b).</summary>
     public bool OnlyOpponents { get; init; }
 
@@ -618,6 +621,8 @@ public enum TriggerEvent
     LeavesGraveyard,
     /// <summary>"Whenever one or more cards are put into exile from your library and/or your graveyard" (with <c>batched</c>; filter controller: the owner).</summary>
     ExiledFromLibraryOrGraveyard,
+    /// <summary>"Whenever one or more cards are put into exile from your graveyard" (with batched).</summary>
+    ExiledFromGraveyard,
     /// <summary>"At the beginning of your first main phase" (precombat main).</summary>
     YourPrecombatMain,
     /// <summary>"At the beginning of each player's first main phase" (the triggering player is the active player).</summary>
@@ -833,6 +838,8 @@ public enum TriggerEvent
     YouActivateNinjutsu,
     /// <summary>"Whenever you activate a power-up ability".</summary>
     YouActivatePowerUp,
+    /// <summary>"Whenever you activate this creature's outlast ability".</summary>
+    YouActivateThisOutlast,
     /// <summary>"Whenever this creature becomes tapped to pay a teamwork cost".</summary>
     TappedForTeamwork,
     /// <summary>"Whenever a player or permanent becomes the target of an ability you control".</summary>
@@ -1508,6 +1515,9 @@ public sealed record ObjectFilter(
     /// <summary>Owned by a player other than the ability's controller ("a permanent owned by another player").</summary>
     public bool NotOwnedByYou { get; init; }
 
+    /// <summary>Owned by an opponent of the ability's controller ("a nontoken creature an opponent owns").</summary>
+    public bool OwnedByOpponent { get; init; }
+
     /// <summary>"A spell they don't own": its owner isn't its controller.</summary>
     public bool NotOwnedByItsController { get; init; }
 
@@ -1638,6 +1648,9 @@ public sealed record ObjectFilter(
 
     /// <summary>"That's enchanted by an Aura you control" (you: the source's controller).</summary>
     public bool EnchantedByYours { get; init; }
+
+    /// <summary>The permanent the source is attached to ("enchanted creature").</summary>
+    public bool HostOfSource { get; init; }
 
     /// <summary>"[An Aura] that's attached to a creature".</summary>
     public bool AttachedToCreature { get; init; }

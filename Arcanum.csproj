@@ -31,6 +31,10 @@
     <ProjectReference Include="src/Arcanum.EosSdk/Arcanum.EosSdk.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The translations (scripts/Client/Languages.cs reads them). -->
+    <EmbeddedResource Include="locale/*.po" LogicalName="locale/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="QRCoder" Version="1.6.0" />
   </ItemGroup>
 </Project>

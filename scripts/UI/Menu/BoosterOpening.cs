@@ -62,7 +62,7 @@ public partial class BoosterOpening : Control
     private StandardMaterial3D _stripMaterial = null!;
     private readonly OmniLight3D _burst = new() { LightEnergy = 0, OmniRange = 2.5f, LightColor = new Color(0.75f, 0.9f, 1f) };
     private readonly Label3D _name = new() { FontSize = 64, OutlineSize = 12, PixelSize = 0.0022f, Width = 360, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-    private readonly Label _hint = BoardStyle.MakeLabel("Swipe across the line to open your booster", 20, BoardStyle.Text);
+    private readonly Label _hint = BoardStyle.MakeLabel(Loc.T("Swipe across the line to open your booster"), 20, BoardStyle.Text);
 
     private double _elapsed;
 
@@ -104,10 +104,10 @@ public partial class BoosterOpening : Control
         _hint.OffsetTop = -96;
         _hint.OffsetBottom = -64;
         _hint.Visible = !_automatic;
-        if (PadFocus.UsingButtons) _hint.Text = "Press the confirm button to open your booster";
+        if (PadFocus.UsingButtons) _hint.Text = Loc.T("Press the confirm button to open your booster");
         AddChild(_hint);
 
-        var skip = BoardStyle.MakeButton("Skip", 16);
+        var skip = BoardStyle.MakeButton(Loc.T("Skip"), 16);
         skip.SetAnchorsPreset(LayoutPreset.BottomRight);
         skip.GrowHorizontal = GrowDirection.Begin;
         skip.GrowVertical = GrowDirection.Begin;
@@ -362,10 +362,14 @@ public partial class BoosterOpening : Control
         return ImageTexture.CreateFromImage(image);
     }
 
-    /// <summary>The photographed pack inside its white background (an RGBA8 picture's bytes).</summary>
+    /// <summary>The photographed pack inside its white or light gray background (an RGBA8 picture's bytes).</summary>
     private static Rect2I PackBounds(byte[] data, int w, int h)
     {
-        bool Ink(int x, int y) { int i = (y * w + x) * 4; return Math.Min(data[i], Math.Min(data[i + 1], data[i + 2])) < 230; }
+        int Lightness(int x, int y) { int i = (y * w + x) * 4; return Math.Min(data[i], Math.Min(data[i + 1], data[i + 2])); }
+        // A light gray background shows in the four corners: the pack is what's clearly darker than it.
+        int corner = Math.Min(Math.Min(Lightness(0, 0), Lightness(w - 1, 0)), Math.Min(Lightness(0, h - 1), Lightness(w - 1, h - 1)));
+        int ink = corner is > 212 and < 242 ? corner - 12 : 230;
+        bool Ink(int x, int y) => Lightness(x, y) < ink;
         bool Row(int y) { int n = 0; for (int x = 0; x < w; x += 2) if (Ink(x, y)) n++; return n > w / 20; }
         bool Column(int x) { int n = 0; for (int y = 0; y < h; y += 2) if (Ink(x, y)) n++; return n > h / 20; }
         int top = 0, bottom = h - 1, left = 0, right = w - 1;

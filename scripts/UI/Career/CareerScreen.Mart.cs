@@ -107,12 +107,12 @@ public partial class CareerScreen
         var name = CareerStyle.Text(World.Content.Mart.Name, 36, Colors.White);
         name.VerticalAlignment = VerticalAlignment.Center;
         top.AddChild(name);
-        var motto = CareerStyle.Text("Singles from every set, from players everywhere", 16, new Color("a9c6f2"));
+        var motto = CareerStyle.Text(Loc.T("Singles from every set, from players everywhere"), 16, new Color("a9c6f2"));
         motto.VerticalAlignment = VerticalAlignment.Center;
         motto.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         motto.ClipText = true;
         top.AddChild(motto);
-        top.AddChild(CareerStyle.Text($"You have {CareerRules.Money(State.Cash)}", 18, Colors.White));
+        top.AddChild(CareerStyle.Text(Loc.T($"You have {CareerRules.Money(State.Cash)}"), 18, Colors.White));
         header.AddChild(top);
         body.AddChild(header);
 
@@ -137,7 +137,7 @@ public partial class CareerScreen
         // The search: the deck builder's (names, t:, o:, s:, r>=rare, is:foil...).
         var search = new HBoxContainer();
         search.AddThemeConstantOverride("separation", 8);
-        var box = new LineEdit { Text = _martQuery, PlaceholderText = "Search cards…  (t:dragon  r>=rare  s:woe  is:foil  is:booster)", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var box = new LineEdit { Text = _martQuery, PlaceholderText = Loc.T("Search cards…  (t:dragon  r>=rare  s:woe  is:foil  is:booster)"), SizeFlagsHorizontal = SizeFlags.ExpandFill };
         box.AddThemeFontSizeOverride("font_size", 18);
         void Go(string text)
         {
@@ -147,18 +147,18 @@ public partial class CareerScreen
         }
         box.TextSubmitted += Go;
         search.AddChild(box);
-        var go = CareerStyle.Button("Search", () => Go(box.Text), 18, primary: true);
+        var go = CareerStyle.Button(Loc.T("Search"), () => Go(box.Text), 18, primary: true);
         search.AddChild(go);
         body.AddChild(search);
 
         // Searches a click away (a controller has no keyboard to type one).
         var quick = new HFlowContainer();
         quick.AddThemeConstantOverride("h_separation", 16);
-        quick.AddChild(CareerStyle.Text("Browse:", 16, CareerStyle.InkDim));
+        quick.AddChild(CareerStyle.Text(Loc.T("Browse:"), 16, CareerStyle.InkDim));
         var featured = World.FeaturedSet(day);
         bool boosters = CareerMart.SellableBoosters(World, day).Any();
-        foreach (var (text, query) in new[] { ("Everything", ""), ("Rares and mythics", "r>=rare"), ("Mythics", "r:mythic"), ("Foils", "is:foil"),
-                     ("Boosters", BoosterQuery), ($"This week's set ({featured.ToUpperInvariant()})", $"s:{featured}") })
+        foreach (var (text, query) in new[] { (Loc.T("Everything"), ""), (Loc.T("Rares and mythics"), "r>=rare"), (Loc.T("Mythics"), "r:mythic"), (Loc.T("Foils"), "is:foil"),
+                     (Loc.T("Boosters"), BoosterQuery), (Loc.T($"This week's set ({featured.ToUpperInvariant()})"), $"s:{featured}") })
         {
             if (query == BoosterQuery && !boosters) continue;
             var link = CareerStyle.LinkButton(text, query == _martQuery, 16);
@@ -184,17 +184,17 @@ public partial class CareerScreen
         _martPageIndex = Math.Clamp(_martPageIndex, 0, pages - 1);
 
         var summary = new HBoxContainer();
-        var count = CareerStyle.Text(total == 0 ? (_martQuery.Length == 0 ? "Nothing is listed today." : _martQuery == BoosterQuery ? "No boosters are listed today." : "No listing matches.")
-            : _martQuery == BoosterQuery ? $"{total} booster{(total == 1 ? "" : "s")} listed today"
-            : $"{total:N0} listings{(_martQuery.Length > 0 ? $" for \"{_martQuery}\"" : " today")}", 18, CareerStyle.InkDim);
+        var count = CareerStyle.Text(total == 0 ? (_martQuery.Length == 0 ? Loc.T("Nothing is listed today.") : _martQuery == BoosterQuery ? Loc.T("No boosters are listed today.") : Loc.T("No listing matches."))
+            : _martQuery == BoosterQuery ? Loc.N(total, $"{total} booster listed today", $"{total} boosters listed today")
+            : _martQuery.Length > 0 ? Loc.T($"{total:N0} listings for \"{_martQuery}\"") : Loc.T($"{total:N0} listings today"), 18, CareerStyle.InkDim);
         count.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         summary.AddChild(count);
-        var prev = CareerStyle.LinkButton("< Previous", false, 18);
+        var prev = CareerStyle.LinkButton(Loc.T("< Previous"), false, 18);
         prev.Disabled = _martPageIndex == 0;
         prev.Pressed += () => { _martPageIndex--; ShowWebPage(); };
         summary.AddChild(prev);
-        summary.AddChild(CareerStyle.Text($"Page {_martPageIndex + 1} of {pages}", 18, CareerStyle.Ink));
-        var next = CareerStyle.LinkButton("Next >", false, 18);
+        summary.AddChild(CareerStyle.Text(Loc.T($"Page {_martPageIndex + 1} of {pages}"), 18, CareerStyle.Ink));
+        var next = CareerStyle.LinkButton(Loc.T("Next >"), false, 18);
         next.Disabled = _martPageIndex >= pages - 1;
         next.Pressed += () => { _martPageIndex++; ShowWebPage(); };
         summary.AddChild(next);
@@ -224,15 +224,15 @@ public partial class CareerScreen
             label.ClipText = true;
             label.CustomMinimumSize = new Vector2(cellW, 0);
             cell.AddChild(label);
-            var open = CareerStyle.Button($"from {CareerRules.Money(listing.Sellers[0].Price)}", Open, 16);
+            var open = CareerStyle.Button(Loc.T($"from {CareerRules.Money(listing.Sellers[0].Price)}"), Open, 16);
             if (grid.GetChildCount() == 0) PadFocus.Prefer(open);
-            open.TooltipText = $"{printing.Name}: {listing.Sellers.Count} seller{(listing.Sellers.Count == 1 ? "" : "s")}";
+            open.TooltipText = $"{printing.Name}: " + Loc.N(listing.Sellers.Count, $"{listing.Sellers.Count} seller", $"{listing.Sellers.Count} sellers");
             cell.AddChild(open);
             grid.AddChild(cell);
         }
         body.AddChild(grid);
         if (_martQuery == BoosterQuery)
-            body.AddChild(CareerStyle.Text("Sealed boosters from sets out of Standard, a few on any day. Searching a set (s:mh2) shows its boosters first.", 16, CareerStyle.InkDim, wrap: true));
+            body.AddChild(CareerStyle.Text(Loc.T("Sealed boosters from sets out of Standard, a few on any day. Searching a set (s:mh2) shows its boosters first."), 16, CareerStyle.InkDim, wrap: true));
     }
 
     private const string BoosterQuery = "is:booster";
@@ -302,7 +302,7 @@ public partial class CareerScreen
         string name = World.BoosterName(CareerRules.SealedKey(set, kind));
         string setName = World.SetName(set);
         string rest = name.StartsWith(setName, StringComparison.OrdinalIgnoreCase) ? name[setName.Length..].Trim() : name;
-        return rest.EndsWith(" Booster") ? rest[..^8] : rest.Length == 0 ? "Booster" : rest;
+        return rest.EndsWith(" Booster") ? rest[..^8] : rest.Length == 0 ? Loc.T("Booster") : rest;
     }
 
     private Control MartBoosterCell(MartBoosterListing pack, float cellW, bool first)
@@ -322,9 +322,9 @@ public partial class CareerScreen
         label.ClipText = true;
         label.CustomMinimumSize = new Vector2(cellW, 0);
         cell.AddChild(label);
-        var open = CareerStyle.Button($"from {CareerRules.Money(pack.Sellers[0].Price)}", Open, 16);
+        var open = CareerStyle.Button(Loc.T($"from {CareerRules.Money(pack.Sellers[0].Price)}"), Open, 16);
         if (first) PadFocus.Prefer(open);
-        open.TooltipText = $"{World.BoosterName(pack.Key)}: {pack.Sellers.Count} seller{(pack.Sellers.Count == 1 ? "" : "s")}";
+        open.TooltipText = $"{World.BoosterName(pack.Key)}: " + Loc.N(pack.Sellers.Count, $"{pack.Sellers.Count} seller", $"{pack.Sellers.Count} sellers");
         cell.AddChild(open);
         return cell;
     }
@@ -332,7 +332,7 @@ public partial class CareerScreen
     /// <summary>A sealed booster's page: the pack large, what it is, and its sellers with where theirs came from.</summary>
     private void MartBoosterPage(VBoxContainer body, string set, string? kind, DateOnly day)
     {
-        var back = CareerStyle.LinkButton("< Back to the results", false, 18);
+        var back = CareerStyle.LinkButton(Loc.T("< Back to the results"), false, 18);
         PadFocus.Prefer(back);
         back.Pressed += () => { _martBooster = null; ShowWebPage(); };
         back.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
@@ -353,20 +353,20 @@ public partial class CareerScreen
         info.AddThemeConstantOverride("separation", 8);
         row.AddChild(info);
         info.AddChild(CareerStyle.Text(World.BoosterName(key), 30, CareerStyle.Ink, wrap: true));
-        var tags = new List<string> { "Sealed booster", $"{World.SetName(set)} ({set.ToUpperInvariant()})" };
+        var tags = new List<string> { Loc.T("Sealed booster"), $"{World.SetName(set)} ({set.ToUpperInvariant()})" };
         if (World.Sets.TryGetValue(set, out var definition) && DateOnly.TryParse(definition.Released, System.Globalization.CultureInfo.InvariantCulture, out var released))
-            tags.Add($"released {released.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}");
+            tags.Add(Loc.T($"released {released.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}"));
         info.AddChild(CareerStyle.Text(string.Join(" · ", tags), 18, CareerStyle.InkDim, wrap: true));
         int owned = State.Sealed.GetValueOrDefault(key);
-        if (owned > 0) info.AddChild(CareerStyle.Text($"You have {owned} unopened.", 16, CareerStyle.Good));
+        if (owned > 0) info.AddChild(CareerStyle.Text(Loc.T($"You have {owned} unopened."), 16, CareerStyle.Good));
 
         if (listing is null)
         {
-            info.AddChild(CareerStyle.Text("Nobody sells it today. Listings change every day.", 20, CareerStyle.Bad, wrap: true));
+            info.AddChild(CareerStyle.Text(Loc.T("Nobody sells it today. Listings change every day."), 20, CareerStyle.Bad, wrap: true));
             return;
         }
         info.AddChild(new HSeparator());
-        info.AddChild(CareerStyle.Text("Sellers", 22, MartNavy));
+        info.AddChild(CareerStyle.Text(Loc.T("Sellers"), 22, MartNavy));
         foreach (var seller in listing.Sellers)
         {
             int left = CareerMart.CopiesLeft(State, listing, seller, day);
@@ -379,7 +379,7 @@ public partial class CareerScreen
             who.AddChild(name);
             if (seller.Story is { } story) who.AddChild(CareerStyle.Text($"\"{story}\"", 15, CareerStyle.InkDim, wrap: true));
             line.AddChild(who);
-            var available = CareerStyle.Text(left == 0 ? "sold out" : $"{left} available", 18, left == 0 ? CareerStyle.InkDim : CareerStyle.Good);
+            var available = CareerStyle.Text(left == 0 ? Loc.T("sold out") : Loc.T($"{left} available"), 18, left == 0 ? CareerStyle.InkDim : CareerStyle.Good);
             available.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             line.AddChild(available);
             var price = CareerStyle.Text(CareerRules.Money(seller.Price), 22, MartBlue);
@@ -387,12 +387,12 @@ public partial class CareerScreen
             price.HorizontalAlignment = HorizontalAlignment.Right;
             price.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             line.AddChild(price);
-            var buy = CareerStyle.Button("Buy", () =>
+            var buy = CareerStyle.Button(Loc.T("Buy"), () =>
             {
                 Try(() =>
                 {
                     Career.Do(new BuyMartBooster(Career.Now, listing.Set, listing.Kind, seller.Index));
-                    MenuKit.Toast(this, $"A {World.BoosterName(key)} is yours, from {seller.Name}.");
+                    MenuKit.Toast(this, Loc.T($"A {World.BoosterName(key)} is yours, from {seller.Name}."));
                 });
                 ShowWebPage();
             }, 18, primary: true);
@@ -402,7 +402,7 @@ public partial class CareerScreen
             line.AddChild(buy);
             info.AddChild(line);
         }
-        info.AddChild(CareerStyle.Text("Boosters bought here go to your sealed products, ready to open in the store's boosters note.", 16, CareerStyle.InkDim, wrap: true));
+        info.AddChild(CareerStyle.Text(Loc.T("Boosters bought here go to your sealed products, ready to open in the store's boosters note."), 16, CareerStyle.InkDim, wrap: true));
     }
 
     /// <summary>The day's listings the search finds, by name (worked out once per search and day).</summary>
@@ -428,7 +428,7 @@ public partial class CareerScreen
     /// <summary>A card's page: the card large, what it is, and its sellers with a Buy button each.</summary>
     private void MartCardPage(VBoxContainer body, MartPrinting printing, bool foil, DateOnly day)
     {
-        var back = CareerStyle.LinkButton("< Back to the results", false, 18);
+        var back = CareerStyle.LinkButton(Loc.T("< Back to the results"), false, 18);
         PadFocus.Prefer(back);
         back.Pressed += () => { _martCard = null; ShowWebPage(); };
         back.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
@@ -452,19 +452,19 @@ public partial class CareerScreen
         info.AddChild(CareerStyle.Text(printing.Name, 30, CareerStyle.Ink, wrap: true));
         string setName = Cards.FindSet(printing.Set)?.Name ?? World.SetName(printing.Set);
         var tags = new List<string> { $"{setName} ({printing.Set}) #{printing.Number}", Capitalized(printing.Rarity) };
-        if (printing.Special) tags.Add("Special art");
-        if (foil) tags.Add("Foil");
+        if (printing.Special) tags.Add(Loc.T("Special art"));
+        if (foil) tags.Add(Loc.T("Foil"));
         info.AddChild(CareerStyle.Text(string.Join(" · ", tags), 18, CareerStyle.InkDim, wrap: true));
         int owned = State.Owned(printing.Card(foil));
-        if (owned > 0) info.AddChild(CareerStyle.Text($"You have {owned} of this printing.", 16, CareerStyle.Good));
+        if (owned > 0) info.AddChild(CareerStyle.Text(Loc.T($"You have {owned} of this printing."), 16, CareerStyle.Good));
 
         if (listing is null)
         {
-            info.AddChild(CareerStyle.Text("Nobody sells it today. Listings change every day.", 20, CareerStyle.Bad, wrap: true));
+            info.AddChild(CareerStyle.Text(Loc.T("Nobody sells it today. Listings change every day."), 20, CareerStyle.Bad, wrap: true));
             return;
         }
         info.AddChild(new HSeparator());
-        info.AddChild(CareerStyle.Text("Sellers", 22, MartNavy));
+        info.AddChild(CareerStyle.Text(Loc.T("Sellers"), 22, MartNavy));
         foreach (var seller in listing.Sellers)
         {
             int left = CareerMart.CopiesLeft(State, listing, seller, day);
@@ -474,17 +474,17 @@ public partial class CareerScreen
             who.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             who.ClipText = true;
             line.AddChild(who);
-            line.AddChild(CareerStyle.Text(left == 0 ? "sold out" : $"{left} available", 18, left == 0 ? CareerStyle.InkDim : CareerStyle.Good));
+            line.AddChild(CareerStyle.Text(left == 0 ? Loc.T("sold out") : Loc.T($"{left} available"), 18, left == 0 ? CareerStyle.InkDim : CareerStyle.Good));
             var price = CareerStyle.Text(CareerRules.Money(seller.Price), 22, MartBlue);
             price.CustomMinimumSize = new Vector2(110, 0);
             price.HorizontalAlignment = HorizontalAlignment.Right;
             line.AddChild(price);
-            var buy = CareerStyle.Button("Buy", () =>
+            var buy = CareerStyle.Button(Loc.T("Buy"), () =>
             {
                 Try(() =>
                 {
                     Career.Do(new BuyFromMart(Career.Now, listing.Card.ToString(), seller.Index));
-                    MenuKit.Toast(this, $"{printing.Name} is yours, from {seller.Name}.");
+                    MenuKit.Toast(this, Loc.T($"{printing.Name} is yours, from {seller.Name}."));
                 });
                 ShowWebPage();
             }, 18, primary: true);
@@ -493,7 +493,7 @@ public partial class CareerScreen
             line.AddChild(buy);
             info.AddChild(line);
         }
-        info.AddChild(CareerStyle.Text("Cards bought here go straight into your collection.", 16, CareerStyle.InkDim, wrap: true));
+        info.AddChild(CareerStyle.Text(Loc.T("Cards bought here go straight into your collection."), 16, CareerStyle.InkDim, wrap: true));
     }
 
     private static string Capitalized(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];

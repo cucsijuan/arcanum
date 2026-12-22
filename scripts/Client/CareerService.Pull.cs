@@ -18,7 +18,8 @@ public sealed partial class CareerService
     /// </summary>
     public async Task<string> PullByRadioAsync(Func<int, int, int, Task<bool>> takeTheirs, IProgress<string>? progress = null, CancellationToken cancel = default)
     {
-        if (World is not { } world) return "Card data isn't available: the career can't be brought.";
+        if (IsCopy) return CopyStatus;
+        if (World is not { } world) return Loc.T("Card data isn't available: the career can't be brought.");
         var local = LocalBundle();
         var mine = _save;
         var journal = (IReadOnlyList<CareerAction>?)mine?.Journal.ToArray() ?? Array.Empty<CareerAction>();
@@ -26,28 +27,28 @@ public sealed partial class CareerService
         // Without a career here every action would have to be played from the start, through every version since: the
         // state comes too.
         var request = await Task.Run(() => new CareerPullRequest(journal.Count, CareerPull.Marks(journal), files, WithState: mine is null), cancel);
-        progress?.Report("Asking for the latest career over the radio…");
+        progress?.Report(Loc.T("Asking for the latest career over the radio…"));
         var (response, failure) = await MeshRelay.PullAsync(request, progress, cancel);
-        if (response is null) return failure ?? "Not brought over the radio.";
-        if (!ReferenceEquals(_save, mine)) return "The career changed meanwhile: ask again.";
+        if (response is null) return failure ?? Loc.T("Not brought over the radio.");
+        if (!ReferenceEquals(_save, mine)) return Loc.T("The career changed meanwhile: ask again.");
 
         switch (CareerPull.StatusFor(journal, response))
         {
             case CareerPullStatus.NoCareer:
-                return response.Reason ?? "The cloud has no career.";
+                return response.Reason is { } none ? Loc.Said(none) : Loc.T("The cloud has no career.");
             case CareerPullStatus.Same:
-                return "This device already has the latest career.";
+                return Loc.T("This device already has the latest career.");
             case CareerPullStatus.Ahead:
-                return "This device's career went further than the cloud's: nothing to bring (Check now sends its actions).";
+                return Loc.T("This device's career went further than the cloud's: nothing to bring (Check now sends its actions).");
             case CareerPullStatus.Ended:
                 if (local is not null && local.SavedUtc >= response.SavedUtc)
-                    return "The career was ended on another device before this one's latest change: this one stays.";
+                    return Loc.T("The career was ended on another device before this one's latest change: this one stays.");
                 TakeBundle(new CareerBundle { SavedUtc = response.SavedUtc }, local);
-                return "The career was ended on another device: it is ended here too.";
+                return Loc.T("The career was ended on another device: it is ended here too.");
             case CareerPullStatus.Apart when response.Actions is null:
-                return response.Reason ?? "This device's career and the cloud's aren't the same career.";
+                return response.Reason is { } other ? Loc.Said(other) : Loc.T("This device's career and the cloud's aren't the same career.");
             case CareerPullStatus.Apart:
-                if (!await takeTheirs(response.From, journal.Count, response.Count)) return "This device's career stays as it is.";
+                if (!await takeTheirs(response.From, journal.Count, response.Count)) return Loc.T("This device's career stays as it is.");
                 break;
         }
 
@@ -59,19 +60,19 @@ public sealed partial class CareerService
         // The same actions on both sides with other decks or event files: the newer side's stay, as the cloud sync does.
         if (response.Status == CareerPullStatus.Behind && response.Actions is { Count: 0 } && response.From == journal.Count
             && local is not null && local.SavedUtc >= response.SavedUtc)
-            return "This device's decks and event are newer than the cloud's: nothing to bring.";
+            return Loc.T("This device's decks and event are newer than the cloud's: nothing to bring.");
         var save = mine is null ? null : await Task.Run(() => Merge(mine, response), cancel);
         if (save is null && response.State is null)
         {
             // Playing the actions here doesn't come to the cloud's state (or can't, from where both meet): the state comes too.
-            progress?.Report("Asking for the career's state too over the radio…");
+            progress?.Report(Loc.T("Asking for the career's state too over the radio…"));
             (response, failure) = await MeshRelay.PullAsync(request with { WithState = true }, progress, cancel);
-            if (response is null) return failure ?? "Not brought over the radio.";
-            if (response.Status is not (CareerPullStatus.Behind or CareerPullStatus.Apart)) return "The cloud's career changed meanwhile: ask again.";
+            if (response is null) return failure ?? Loc.T("Not brought over the radio.");
+            if (response.Status is not (CareerPullStatus.Behind or CareerPullStatus.Apart)) return Loc.T("The cloud's career changed meanwhile: ask again.");
         }
-        if (!ReferenceEquals(_save, mine)) return "The career changed meanwhile: ask again.";
+        if (!ReferenceEquals(_save, mine)) return Loc.T("The career changed meanwhile: ask again.");
         save ??= await Task.Run(() => Merge(mine ?? new CareerSave(), response), cancel);
-        if (save is null) return "The cloud's career doesn't come out the same here: bring it with the internet.";
+        if (save is null) return Loc.T("The cloud's career doesn't come out the same here: bring it with the internet.");
 
         var remote = new CareerBundle { SavedUtc = response.SavedUtc };
         if (local is not null)
@@ -85,8 +86,8 @@ public sealed partial class CareerService
         TakeBundle(remote, local);
         GD.Print($"Career: brought over the radio, {brought} action{(brought == 1 ? "" : "s")} from action {response.From}, " +
             $"{changed} file{(changed == 1 ? "" : "s")} changed ({string.Join(", ", response.Files?.Keys ?? Enumerable.Empty<string>())}).");
-        var actions = $"{brought} action{(brought == 1 ? "" : "s")} played elsewhere";
-        var decks = $"{changed} deck or event file{(changed == 1 ? "" : "s")} changed elsewhere";
-        return $"The latest career is here: {(brought > 0 && changed > 0 ? $"{actions}, {decks}" : brought > 0 ? actions : decks)}.";
+        var actions = Loc.N(brought, $"{brought} action played elsewhere", $"{brought} actions played elsewhere");
+        var decks = Loc.N(changed, $"{changed} deck or event file changed elsewhere", $"{changed} deck or event files changed elsewhere");
+        return Loc.T($"The latest career is here: {string.Join(", ", new[] { brought > 0 ? actions : null, changed > 0 ? decks : null }.OfType<string>())}.");
     }
 }

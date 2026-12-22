@@ -69,7 +69,7 @@ public static class MenuKit
     {
         var bar = new HBoxContainer { AnchorRight = 1, OffsetLeft = 24, OffsetTop = 20, OffsetRight = -24, OffsetBottom = 76 };
         bar.AddThemeConstantOverride("separation", 16);
-        var back = BoardStyle.MakeButton("←  Back", 16);
+        var back = BoardStyle.MakeButton(Loc.T("←  Back"), 16);
         back.CustomMinimumSize = new Vector2(120, 44);
         back.Pressed += onBack ?? (() => App.Instance.GoTo(App.MainMenuScene));
         PadFocus.BackButton(back);

@@ -68,7 +68,7 @@ public sealed class PlayFrame
         left.AddThemeConstantOverride("separation", 0);
         if (!Compact)
         {
-            var link = TitleLink("←  Menu", Px(15), "Back to the menu");
+            var link = TitleLink("←  " + Loc.T("Menu"), Px(15), Loc.T("Back to the menu"));
             link.Pressed += back;
             PadFocus.BackButton(link);
             left.AddChild(link);
@@ -88,7 +88,7 @@ public sealed class PlayFrame
         if (chooseOpponents is not null)
         {
             if (Compact) bar.AddChild(RoundStyle.Key("ZL"));
-            var labels = Compact ? new[] { "Computer", "Hotseat", "Online" } : new[] { "Vs computer", "Hotseat", "Online" };
+            var labels = Compact ? new[] { Loc.T("Computer"), Loc.T("Hotseat"), Loc.T("Online") } : new[] { Loc.T("Vs computer"), Loc.T("Hotseat"), Loc.T("Online") };
             var (strip, tabs) = RoundStyle.Switch(labels, Compact ? 17 : Px(19), i => chooseOpponents((Opponents)i), titles: true, height: Compact ? 36 : Px(40));
             strip.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             foreach (var tab in tabs) tab.CustomMinimumSize = new Vector2(Mathf.Max(Compact ? 130 : Px(190), tab.CustomMinimumSize.X), tab.CustomMinimumSize.Y);
@@ -172,7 +172,7 @@ public sealed class PlayFrame
         FooterButtons.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         if (hints.Length > 0) FooterButtons.AddChild(RoundStyle.HintBar(hints));
         FooterButtons.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
-        FooterButtons.AddChild(RoundStyle.HintBar(("B", "Back")));
+        FooterButtons.AddChild(RoundStyle.HintBar(("B", Loc.T("Back"))));
     }
 
     /// <summary>A footer button: every button has the same text, size and height; the main one only has the highlight fill.</summary>
@@ -269,9 +269,9 @@ public sealed class PlayFrame
         if (online is not null)
         {
             // Playing online: open a room of one's own or join someone else's, above the kinds of game.
-            if (!Compact) Nav.AddChild(Indent(Heading("Online")));
-            Nav.AddChild(NavItem("Open a room", !online.Joining, online.OpenRoom));
-            Nav.AddChild(NavItem("Join a game", online.Joining, online.Join));
+            if (!Compact) Nav.AddChild(Indent(Heading(Loc.T("Online"))));
+            Nav.AddChild(NavItem(Loc.T("Open a room"), !online.Joining, online.OpenRoom));
+            Nav.AddChild(NavItem(Loc.T("Join a game"), online.Joining, online.Join));
             if (!showFormats) return;
             Nav.AddChild(Divider(Compact ? 6 : 8));
         }
@@ -281,7 +281,7 @@ public sealed class PlayFrame
             var head = new HBoxContainer();
             head.AddThemeConstantOverride("separation", 6);
             head.AddChild(RoundStyle.Key("L"));
-            var title = Heading("Format", 15);
+            var title = Heading(Loc.T("Format"), 15);
             title.HorizontalAlignment = HorizontalAlignment.Center;
             title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             head.AddChild(title);
@@ -289,13 +289,13 @@ public sealed class PlayFrame
             Nav.AddChild(head);
         }
         int start = Nav.GetChildCount();
-        void Section(string name, IEnumerable<(string Id, string Name, string Tip)> items, bool first)
+        void Section(string name, IEnumerable<(string Id, string Name, string Tip)> items, bool first, bool joined = false)
         {
             var list = items.ToList();
             if (list.Count == 0) return;
             if (Compact && list.All(i => i.Id != chosen))
             {
-                var closed = NavItem((name == "Limited" ? string.Join(" · ", list.Select(i => i.Name)) : name) + " ▸", false, () => choose(list[0].Id), enabled);
+                var closed = NavItem((joined ? string.Join(" · ", list.Select(i => i.Name)) : name) + " ▸", false, () => choose(list[0].Id), enabled);
                 RoundStyle.ListRow(closed, false, null, RoundStyle.Dim);
                 closed.TooltipText = string.Join(", ", list.Select(i => i.Name));
                 Nav.AddChild(closed);
@@ -319,17 +319,17 @@ public sealed class PlayFrame
                 Nav.AddChild(item);
             }
         }
-        Section("Constructed", formats.Where(f => f.Mode is null).Select(f => (f.Id, f.Name, f.Description)), true);
-        Section("Variants", formats.Where(f => f.Mode is not null).Select(f => (f.Id, f.Name, f.Description)), false);
+        Section(Loc.T("Constructed"), formats.Where(f => f.Mode is null).Select(f => (f.Id, Loc.Content(f.Name), Loc.Content(f.Description))), true);
+        Section(Loc.T("Variants"), formats.Where(f => f.Mode is not null).Select(f => (f.Id, Loc.Content(f.Name), Loc.Content(f.Description))), false);
         if (App.Instance.Cards is not null)
-            Section("Limited", new[] { ("draft", "Draft", DraftText), ("sealed", "Sealed", SealedText) }, false);
+            Section(Loc.T("Limited"), new[] { ("draft", Loc.T("Draft"), DraftText), ("sealed", Loc.T("Sealed"), SealedText) }, false, joined: true);
     }
 
     /// <summary>The online rows of the nav: whether joining is the page shown, and what each row does.</summary>
     public sealed record OnlineChoices(bool Joining, Action OpenRoom, Action Join);
 
-    public const string DraftText = "Open boosters at a table, take one card and pass the rest. With what you took you build a deck and play the event's rounds.";
-    public const string SealedText = "Open six boosters, build a deck from what you get and play the event's rounds.";
+    public static string DraftText => Loc.T("Open boosters at a table, take one card and pass the rest. With what you took you build a deck and play the event's rounds.");
+    public static string SealedText => Loc.T("Open six boosters, build a deck from what you get and play the event's rounds.");
 
     private MarginContainer Indent(Control content)
     {
@@ -360,23 +360,23 @@ public sealed class PlayFrame
     /// <summary>The rules a format sets for the game, as the side panel lists them.</summary>
     public static List<(string, string)> RulesOf(FormatRules format)
     {
-        string size = format.MaxDeckSize is { } max && max == format.MinDeckSize ? $"{max} cards" : $"{format.MinDeckSize}+ cards";
-        string copies = format.MaxCopies == 1 ? "one of each" : $"up to {format.MaxCopies} of each";
-        var facts = new List<(string, string)> { ("Life", format.StartingLife.ToString()), ("Deck", $"{size}, {copies}") };
-        facts.Add(("Commander", format.Commander ? "Yes, with commander tax" : "No"));
-        if (format.Commander) facts.Add(("Commander damage", "21"));
-        if (format.Mode is { } mode) facts.Add(("Players", mode.MinPlayers == mode.MaxPlayers ? $"{mode.MinPlayers}" : $"{mode.MinPlayers} to {mode.MaxPlayers}"));
+        string size = format.MaxDeckSize is { } max && max == format.MinDeckSize ? Loc.T($"{max} cards") : Loc.T($"{format.MinDeckSize}+ cards");
+        string copies = format.MaxCopies == 1 ? Loc.T("one of each") : Loc.T($"up to {format.MaxCopies} of each");
+        var facts = new List<(string, string)> { (Loc.T("Life"), format.StartingLife.ToString()), (Loc.T("Deck"), $"{size}, {copies}") };
+        facts.Add((Loc.T("Commander"), format.Commander ? Loc.T("Yes, with commander tax") : Loc.T("No")));
+        if (format.Commander) facts.Add((Loc.T("Commander damage"), "21"));
+        if (format.Mode is { } mode) facts.Add((Loc.T("Players"), mode.MinPlayers == mode.MaxPlayers ? $"{mode.MinPlayers}" : Loc.T($"{mode.MinPlayers} to {mode.MaxPlayers}")));
         return facts;
     }
 
     /// <summary>The format's rules in one line, as a handheld screen shows them under its name ("40 life · 60+ cards, up to 4 of each").</summary>
     public static string RulesLine(FormatRules format)
     {
-        string size = format.MaxDeckSize is { } max && max == format.MinDeckSize ? $"{max} cards" : $"{format.MinDeckSize}+ cards";
-        string copies = format.MaxCopies == 1 ? "one of each" : $"up to {format.MaxCopies} of each";
-        var parts = new List<string> { $"{format.StartingLife} life", $"{size}, {copies}" };
-        if (format.Commander) parts.Add("21 commander damage");
-        if (format.Mode is { } mode) parts.Add(mode.MinPlayers == mode.MaxPlayers ? $"{mode.MinPlayers} players" : $"{mode.MinPlayers} to {mode.MaxPlayers} players");
+        string size = format.MaxDeckSize is { } max && max == format.MinDeckSize ? Loc.T($"{max} cards") : Loc.T($"{format.MinDeckSize}+ cards");
+        string copies = format.MaxCopies == 1 ? Loc.T("one of each") : Loc.T($"up to {format.MaxCopies} of each");
+        var parts = new List<string> { Loc.T($"{format.StartingLife} life"), $"{size}, {copies}" };
+        if (format.Commander) parts.Add(Loc.T("21 commander damage"));
+        if (format.Mode is { } mode) parts.Add(mode.MinPlayers == mode.MaxPlayers ? Loc.T($"{mode.MinPlayers} players") : Loc.T($"{mode.MinPlayers} to {mode.MaxPlayers} players"));
         return string.Join(" · ", parts);
     }
 
@@ -433,7 +433,7 @@ public sealed class PlayFrame
         public LineEdit? Name { get; init; }
         /// <summary>A free seat: a dashed place with <see cref="FreeText"/> and the buttons.</summary>
         public bool Free { get; init; }
-        public string FreeText { get; init; } = "Waiting for someone to join…";
+        public string FreeText { get; init; } = Loc.T("Waiting for someone to join…");
         public List<Button> Buttons { get; init; } = new();
         /// <summary>A click on the deck's art.</summary>
         public Action? DeckPressed { get; init; }
@@ -561,7 +561,7 @@ public sealed class PlayFrame
         if (!Compact && seat.State is { } state) head.AddChild(StatePill(state, seat.StateGood));
         head.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
         if (Compact && seat.State is { } compactState) head.AddChild(StatePill(compactState, seat.StateGood));
-        if (!Compact && seat.Number > 0) head.AddChild(RoundStyle.Label($"Seat {seat.Number}", Px(13), RoundStyle.Dim));
+        if (!Compact && seat.Number > 0) head.AddChild(RoundStyle.Label(Loc.T($"Seat {seat.Number}"), Px(13), RoundStyle.Dim));
         box.AddChild(head);
 
         if (seat.Free && !Compact)
@@ -586,7 +586,7 @@ public sealed class PlayFrame
         {
             // A free seat on a handheld screen: a dashed place where the deck goes, "Waiting…" where its name would be.
             var place = new DashedPanel { CustomMinimumSize = new Vector2(0, artHeight), Radius = 11, Fill = new Color("120d1f") };
-            var name = RoundStyle.Label("Waiting…", 16, RoundStyle.TextOnHighlight);
+            var name = RoundStyle.Label(Loc.T("Waiting…"), 16, RoundStyle.TextOnHighlight);
             if (RoundStyle.BoldFont is { } bold) name.AddThemeFontOverride("font", bold);
             name.VerticalAlignment = VerticalAlignment.Bottom;
             var margin = new MarginContainer();
@@ -602,7 +602,7 @@ public sealed class PlayFrame
             {
                 tile.Chosen += _ => pressed();
                 tile.Opened += _ => pressed();
-                tile.TooltipText = "Change the deck";
+                tile.TooltipText = Loc.T("Change the deck");
             }
             else tile.FocusMode = Control.FocusModeEnum.None;
             if (Compact) tile.FocusMode = Control.FocusModeEnum.None; // the card takes the controller
@@ -614,7 +614,7 @@ public sealed class PlayFrame
             // A deck known only by name (another player's): a plain tile.
             var plain = new PanelContainer { CustomMinimumSize = new Vector2(0, artHeight) };
             plain.AddThemeStyleboxOverride("panel", new RoundFrame { Fill = new Color("120d1f"), Line = RoundStyle.Line with { A = 0.7f }, Radius = 11, Padding = new Vector2(12, 8) });
-            var name = RoundStyle.Label(seat.DeckName ?? "No deck yet", Compact ? 16 : Px(17), seat.DeckName is null ? RoundStyle.Dim : RoundStyle.TextOnHighlight);
+            var name = RoundStyle.Label(seat.DeckName ?? Loc.T("No deck yet"), Compact ? 16 : Px(17), seat.DeckName is null ? RoundStyle.Dim : RoundStyle.TextOnHighlight);
             name.VerticalAlignment = VerticalAlignment.Bottom;
             name.ClipText = true;
             name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
@@ -623,7 +623,7 @@ public sealed class PlayFrame
         }
         box.AddChild(art);
 
-        var line = RoundStyle.Label(seat.Free ? "Nobody yet" : seat.Line, Compact ? 14 : Px(14), seat.LineIsProblem ? new Color("ff9a8a") : RoundStyle.Dim);
+        var line = RoundStyle.Label(seat.Free ? Loc.T("Nobody yet") : seat.Line, Compact ? 14 : Px(14), seat.LineIsProblem ? new Color("ff9a8a") : RoundStyle.Dim);
         line.ClipText = true;
         line.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         line.TooltipText = seat.Line;
@@ -636,7 +636,7 @@ public sealed class PlayFrame
             row.AddThemeConstantOverride("separation", 8);
             if (seat.Name is { } field)
             {
-                row.AddChild(RoundStyle.Label("Name", Px(14), RoundStyle.Dim));
+                row.AddChild(RoundStyle.Label(Loc.T("Name"), Px(14), RoundStyle.Dim));
                 RoundStyle.StyleField(field);
                 field.AddThemeFontSizeOverride("font_size", Px(15));
                 field.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -667,13 +667,13 @@ public sealed class PlayFrame
         if (App.Instance.Cards is not { } cards) return ("", false);
         DeckList deck;
         try { deck = App.Instance.Decks.Peek(info); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException) { return ("The deck can't be read", true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException) { return (Loc.T("The deck can't be read"), true); }
         var issues = DeckValidator.Validate(deck, format, cards);
         var error = issues.FirstOrDefault(i => i.Severity == IssueSeverity.Error);
         int warnings = issues.Count(i => i.Severity != IssueSeverity.Error);
-        string led = deck.Commander.Count > 0 ? $" · led by {string.Join(" & ", deck.Commander.Select(c => c.Name))}" : "";
-        string text = $"{deck.Main.Sum(e => e.Count) + deck.Commander.Sum(e => e.Count)} cards{led} · " + (error is null ? "legal" : error.Message)
-                      + (warnings > 0 ? $" · {warnings} card(s) not fully supported" : "");
+        string led = deck.Commander.Count > 0 ? " · " + Loc.T($"led by {string.Join(" & ", deck.Commander.Select(c => c.Name))}") : "";
+        string text = Loc.T($"{deck.Main.Sum(e => e.Count) + deck.Commander.Sum(e => e.Count)} cards") + $"{led} · " + (error is null ? Loc.T("legal") : Loc.Said(error.Message))
+                      + (warnings > 0 ? " · " + Loc.N(warnings, $"{warnings} card not fully supported", $"{warnings} cards not fully supported") : "");
         return (text, error is not null);
     }
 }

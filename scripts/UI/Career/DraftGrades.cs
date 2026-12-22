@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Arcanum.Client;
-using Arcanum.Data.Career;
 using Arcanum.Data.Limited;
 using Arcanum.UI.Board;
 using Godot;
@@ -33,15 +32,15 @@ public static class DraftGrades
     {
         if (ratings.Stats(name) is not { } stats) return;
         var grade = ratings.Grade(name);
-        var text = grade is null ? "–" : stats.InHandWinRate is { } rate ? $"{grade} · {rate:P1}" : stats.Rank is { } place ? $"{grade} · #{place}" : grade;
+        var text = grade is null ? "–" : stats.InHandWinRate is { } rate ? $"{grade} · {rate.ToString("P1", Loc.Culture)}" : stats.Rank is { } place ? $"{grade} · #{place}" : grade;
         Strip(tile, text, GradeColor(grade));
         if (!tooltip) return;
         var lines = new List<string>();
         if (stats.InHandWinRate is { } wr)
-            lines.Add($"Grade {grade ?? "–"}: in hand it won {wr:P1} of {stats.Games:N0} games (the set's average is {ratings.Mean:P1})."
-                      + (grade is null ? " Too few games for a grade." : ""));
-        else if (stats.Rank is { } rank) lines.Add($"Grade {grade}: number {rank} of {ratings.Ranked} in the set's pick order, best first (an opinion, not results).");
-        if (stats.TakenAt is { } at) lines.Add($"Usually taken around pick {at:0.#} of a booster.");
+            lines.Add(Loc.T($"Grade {grade ?? "–"}: in hand it won {wr:P1} of {stats.Games:N0} games (the set's average is {ratings.Mean:P1}).")
+                      + (grade is null ? " " + Loc.T("Too few games for a grade.") : ""));
+        else if (stats.Rank is { } rank) lines.Add(Loc.T($"Grade {grade}: number {rank} of {ratings.Ranked} in the set's pick order, best first (an opinion, not results)."));
+        if (stats.TakenAt is { } at) lines.Add(Loc.T($"Usually taken around pick {at:0.#} of a booster."));
         card.TooltipText = (card.TooltipText.Length > 0 ? card.TooltipText + "\n" : "") + string.Join("\n", lines);
     }
 
@@ -56,15 +55,15 @@ public static class DraftGrades
         var lines = new List<string>();
         if (stats.InHandWinRate is { } rate)
         {
-            lines.Add($"Wins {rate:P1} when in hand");
-            lines.Add(grade is null ? "Too few games for a grade" : $"Set average: {ratings.Mean:P1}");
+            lines.Add(Loc.T($"Wins {rate:P1} when in hand"));
+            lines.Add(grade is null ? Loc.T("Too few games for a grade") : Loc.T($"Set average: {ratings.Mean:P1}"));
         }
         else if (stats.Rank is { } rank)
         {
-            lines.Add($"Number {rank} of {ratings.Ranked}");
-            lines.Add("in the set's pick order");
+            lines.Add(Loc.T($"Number {rank} of {ratings.Ranked}"));
+            lines.Add(Loc.T("in the set's pick order"));
         }
-        if (stats.TakenAt is { } at) lines.Add($"Usually picked {CareerRules.Ordinal((int)Math.Round(at))}");
+        if (stats.TakenAt is { } at) lines.Add(Loc.T($"Usually picked {new Ordinal((int)Math.Round(at))}"));
         if (lines.Count == 0) return null;
 
         var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -95,5 +94,5 @@ public static class DraftGrades
     };
 
     /// <summary>The module's credit line for the statistics, to show wherever the grades are.</summary>
-    public static Label Credit(DraftRatings ratings, Color color) => CareerStyle.Text(ratings.Credit, 14, color, wrap: true);
+    public static Label Credit(DraftRatings ratings, Color color) => CareerStyle.Text(Loc.Content(ratings.Credit), 14, color, wrap: true);
 }

@@ -43,29 +43,30 @@ public partial class CareerScreen
         _forumThread = null;
         var boards = new VBoxContainer();
         boards.AddThemeConstantOverride("separation", 14);
-        boards.AddChild(CareerStyle.Text($"Welcome to the {World.Content.Forum.Name}: the store's events and players looking for a game.", 19, CareerStyle.InkDim, wrap: true));
+        boards.AddChild(CareerStyle.Text(Loc.T($"Welcome to the {World.Content.Forum.Name}: the store's events and players looking for a game."), 19, CareerStyle.InkDim, wrap: true));
 
         if (Career.CurrentEvent() is var (current, _, _))
         {
             var playing = new HBoxContainer();
             playing.AddThemeConstantOverride("separation", 12);
-            playing.AddChild(CareerStyle.Text($"You are registered in {current.Name}.", 20, CareerStyle.Good));
-            playing.AddChild(CareerStyle.Button("Go to the event", () => App.Instance.GoTo(App.EventScene), 18, primary: true));
+            playing.AddChild(CareerStyle.Text(Loc.T($"You are registered in {Loc.Content(current.Name)}."), 20, CareerStyle.Good));
+            playing.AddChild(CareerStyle.Button(Loc.T("Go to the event"), () => App.Instance.GoTo(App.EventScene), 18, primary: true));
             boards.AddChild(playing);
         }
 
-        boards.AddChild(Board("Events", "Store announcements and today's events.", threads.Where(t => t.Kind is ThreadKind.Pinned or ThreadKind.Spotlight or ThreadKind.Event)));
+        boards.AddChild(Board(Loc.T("Events"), Loc.T("Store announcements and today's events."), threads.Where(t => t.Kind is ThreadKind.Pinned or ThreadKind.Spotlight or ThreadKind.Event)));
         var practice = World.Content.Practice;
         int paid = CareerRules.PaidPracticeLeft(State, World, Career.Now);
         int antes = CareerRules.AntesLeft(State, World, Career.Now);
-        boards.AddChild(Board("Match offers",
-            $"Regulars looking for a game. Ante: {antes} left today. Practice: {(paid > 0 ? $"{paid} more pay today ({CareerRules.Money(practice.Win)} a win, {CareerRules.Money(practice.Loss)} a loss)" : "no more pay today")}.",
+        boards.AddChild(Board(Loc.T("Match offers"),
+            Loc.T($"Regulars looking for a game. Ante: {antes} left today.") + " " + (paid > 0
+                ? Loc.T($"Practice: {paid} more pay today ({CareerRules.Money(practice.Win)} a win, {CareerRules.Money(practice.Loss)} a loss).") : Loc.T("Practice: no more pay today.")),
             threads.Where(t => t.Kind is ThreadKind.Ante or ThreadKind.Practice)));
         if (CareerMarket.Trading(World, CareerRules.DayOf(Career.Now)))
-            boards.AddChild(Board("Buy & Sell", "Players selling cards (make them an offer!) and your own sale posts. Prices swing: a bargain one day, steep the next.",
+            boards.AddChild(Board(Loc.T("Buy & Sell"), Loc.T("Players selling cards (make them an offer!) and your own sale posts. Prices swing: a bargain one day, steep the next."),
                 threads.Where(t => t.Kind is ThreadKind.Listing or ThreadKind.MyPosts or ThreadKind.NewPost)));
         page.AddChild(Scrolled(boards));
-        page.AddChild(CareerStyle.Text($"Your record: {State.Wins} wins, {State.Losses} losses  ·  {TierText()}", 18, CareerStyle.InkDim));
+        page.AddChild(CareerStyle.Text(Loc.T($"Your record: {State.Wins} wins, {State.Losses} losses  ·  {TierText()}"), 18, CareerStyle.InkDim));
     }
 
     /// <summary>A category: a felt header bar and its threads on card stock.</summary>
@@ -92,7 +93,7 @@ public partial class CareerScreen
         rows.AddThemeConstantOverride("separation", 0);
         list.AddChild(rows);
         var items = threads.ToList();
-        if (items.Count == 0) rows.AddChild(Padded(CareerStyle.Text("Nothing here right now. Check back later!", 18, CareerStyle.InkDim)));
+        if (items.Count == 0) rows.AddChild(Padded(CareerStyle.Text(Loc.T("No posts today."), 18, CareerStyle.InkDim)));
         for (int i = 0; i < items.Count; i++)
         {
             if (i > 0) rows.AddChild(new ColorRect { Color = new Color(Cardboard, 0.35f), CustomMinimumSize = new Vector2(0, 1) });
@@ -126,18 +127,18 @@ public partial class CareerScreen
         title.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         title.Pressed += () => { _forumThread = thread.Id; ShowWebPage(); };
         text.AddChild(title);
-        text.AddChild(CareerStyle.Text($"by {thread.Author}", 15, CareerStyle.InkDim));
+        text.AddChild(CareerStyle.Text(Loc.T($"by {thread.Author}"), 15, CareerStyle.InkDim));
         row.AddChild(text);
         var (tag, color) = thread.Kind switch
         {
-            ThreadKind.Pinned => ("PINNED", new Color("b3261e")),
-            ThreadKind.Event => ("TODAY", new Color("b7791f")),
-            ThreadKind.Ante => ("ANTE", new Color("7d3c98")),
+            ThreadKind.Pinned => (Loc.T("PINNED"), new Color("b3261e")),
+            ThreadKind.Event => (Loc.T("TODAY"), new Color("b7791f")),
+            ThreadKind.Ante => (Loc.T("ANTE"), new Color("7d3c98")),
             ThreadKind.Listing when CareerRules.ListingBought(State, CareerRules.DayOf(Career.Now), thread.Listing!.Index) => ("SOLD", new Color("7f7f7f")),
             ThreadKind.Listing => (CareerRules.Money(thread.Listing!.Price), new Color("1e7a3c")),
-            ThreadKind.MyPosts => ("YOURS", new Color("24345e")),
-            ThreadKind.NewPost => ("NEW", new Color("b7791f")),
-            _ => ("PRACTICE", new Color("2e6f9e")),
+            ThreadKind.MyPosts => (Loc.T("YOURS"), new Color("24345e")),
+            ThreadKind.NewPost => (Loc.T("NEW"), new Color("b7791f")),
+            _ => (Loc.T("PRACTICE"), new Color("2e6f9e")),
         };
         var badge = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
         badge.AddThemeStyleboxOverride("panel", CareerStyle.Box(color, color.Darkened(0.3f), 1, 6, 4));
@@ -171,7 +172,7 @@ public partial class CareerScreen
         var forum = CareerStyle.LinkButton(World.Content.Forum.Name, size: 18);
         forum.Pressed += () => { _forumThread = null; ShowWebPage(); };
         crumbs.AddChild(forum);
-        var board = thread.Kind switch { ThreadKind.Pinned or ThreadKind.Spotlight or ThreadKind.Event => "Events", ThreadKind.Ante or ThreadKind.Practice => "Match offers", _ => "Buy & Sell" };
+        var board = thread.Kind switch { ThreadKind.Pinned or ThreadKind.Spotlight or ThreadKind.Event => Loc.T("Events"), ThreadKind.Ante or ThreadKind.Practice => Loc.T("Match offers"), _ => Loc.T("Buy & Sell") };
         crumbs.AddChild(CareerStyle.Text($"›  {board}  ›", 18, CareerStyle.InkDim));
         page.AddChild(crumbs);
         page.AddChild(CareerStyle.Text(thread.Title, 30, CareerStyle.TitleBar));
@@ -194,8 +195,8 @@ public partial class CareerScreen
         var name = CareerStyle.Text(thread.Author, 18, CareerStyle.Ink, wrap: true);
         name.HorizontalAlignment = HorizontalAlignment.Center;
         author.AddChild(name);
-        var role = thread.Opponent is { } o ? World.Content.Tiers[Math.Min(o.Tier, World.Content.Tiers.Count - 1)].Name
-            : thread.Kind is ThreadKind.MyPosts or ThreadKind.NewPost ? "You" : thread.Kind == ThreadKind.Listing ? "Member" : "Store staff";
+        var role = thread.Opponent is { } o ? Loc.Content(World.Content.Tiers[Math.Min(o.Tier, World.Content.Tiers.Count - 1)].Name)
+            : thread.Kind is ThreadKind.MyPosts or ThreadKind.NewPost ? Loc.T("You") : thread.Kind == ThreadKind.Listing ? Loc.T("Member") : Loc.T("Store staff");
         var roleText = CareerStyle.Text(role, 15, CareerStyle.InkDim, wrap: true);
         roleText.HorizontalAlignment = HorizontalAlignment.Center;
         author.AddChild(roleText);
@@ -225,26 +226,26 @@ public partial class CareerScreen
     {
         var today = CareerRules.DayOf(Career.Now);
         if (CareerRules.Spotlight(World, today) is [var (spot, spotStart), ..]) body.AddChild(SpotlightCallout(spot, spotStart));
-        foreach (var news in World.News(today)) body.AddChild(CareerStyle.Text(news, 19, CareerStyle.Ink, wrap: true));
-        body.AddChild(CareerStyle.Text("Here's what's on at the store this week. See you there!", 19, CareerStyle.Ink, wrap: true));
+        foreach (var news in World.News(today)) body.AddChild(CareerStyle.Text(Loc.Content(news), 19, CareerStyle.Ink, wrap: true));
+        body.AddChild(CareerStyle.Text(Loc.T("This week at the store:"), 19, CareerStyle.Ink, wrap: true));
         for (int i = 0; i < 7; i++)
         {
             var day = today.AddDays(i);
             var events = CareerRules.EventsOn(World, day).Where(e => i == 0 || CareerRules.Happens(e, day)).ToList();
             if (events.Count == 0) continue;
-            body.AddChild(CareerStyle.Text(i == 0 ? $"Today, {day:dddd MMMM d}" : $"{day:dddd, MMMM d}", 22, CareerStyle.TitleBar));
+            body.AddChild(CareerStyle.Text(i == 0 ? Loc.T($"Today, {day:dddd MMMM d}") : Loc.T($"{day:dddd, MMMM d}"), 22, CareerStyle.TitleBar));
             foreach (var e in events)
             {
                 var start = CareerRules.Start(e, day) ?? day;
-                var name = e.Days > 1 ? $"{e.Name} (day {day.DayNumber - start.DayNumber + 1} of {e.Days})" : e.Name;
+                var name = e.Days > 1 ? Loc.T($"{Loc.Content(e.Name)} (day {day.DayNumber - start.DayNumber + 1} of {e.Days})") : Loc.Content(e.Name);
                 body.AddChild(e.Circuit ? CircuitBullet(name) : Bullet(name, 0, 19, CareerStyle.Ink));
                 foreach (var detail in EventDetails(e, day)) body.AddChild(Bullet(detail, 1, 16, CareerStyle.InkDim));
             }
         }
-        body.AddChild(CareerStyle.Text($"Your qualification tokens: {State.Tokens}", 16, CareerStyle.InkDim));
+        body.AddChild(CareerStyle.Text(Loc.T($"Your qualification tokens: {State.Tokens}"), 16, CareerStyle.InkDim));
         foreach (var (id, start) in State.Qualified)
             if (DateOnly.FromDayNumber(start) is var day && day >= today && World.Event(id, day) is { } invited)
-                body.AddChild(CareerStyle.Text($"You're qualified for {invited.Name}, {day:dddd, MMMM d}.", 16, CareerStyle.Good));
+                body.AddChild(CareerStyle.Text(Loc.T($"You're qualified for {Loc.Content(invited.Name)}, {day:dddd, MMMM d}."), 16, CareerStyle.Good));
     }
 
     /// <summary>A circuit event in the week's list: a gold star for the bullet and its name in the title color.</summary>
@@ -277,23 +278,23 @@ public partial class CareerScreen
     {
         yield return e.Kind switch
         {
-            CareerRules.Draft => $"Format: draft of {World.SetName(CareerRules.EventSet(World, e, day))}",
-            CareerRules.Commander => "Format: Commander (bring your Commander deck)",
-            _ when !string.IsNullOrEmpty(e.Format) => $"Format: {World.FormatOf(e).Name} (bring your deck)",
-            _ => "Format: constructed (bring your deck)",
+            CareerRules.Draft => Loc.T($"Format: draft of {World.SetName(CareerRules.EventSet(World, e, day))}"),
+            CareerRules.Commander => Loc.T("Format: Commander (bring your Commander deck)"),
+            _ when !string.IsNullOrEmpty(e.Format) => Loc.T($"Format: {World.FormatOf(e).Name} (bring your deck)"),
+            _ => Loc.T("Format: constructed (bring your deck)"),
         };
         var start = CareerRules.Start(e, day) ?? day;
-        if (e.Days > 1) yield return $"From {start:dddd, MMMM d} to {CareerRules.LastDay(e, start):dddd, MMMM d}: play the rounds on any of these days";
-        var players = e.PlayersMax > e.Players ? $"{e.Players}–{e.PlayersMax} players" : $"{e.Players} players";
-        var rounds = e.Rounds > 0 ? $"{e.Rounds} Swiss rounds" : "Swiss rounds by attendance";
-        yield return e.Kind == CareerRules.Commander ? $"Pods of {e.Players}, {e.Rounds} games"
-            : $"{players}, {rounds}{(e.BestOf > 1 ? $", best of {e.BestOf}" : "")}"
-              + (e.CutAfter > 0 ? $", a cut to {e.CutPoints} points after round {e.CutAfter}" : "") + (e.TopCut > 0 ? $", then a top {e.TopCut}" : "");
-        if (e.Invitational) yield return "By invitation: only qualified players may enter";
+        if (e.Days > 1) yield return Loc.T($"From {start:dddd, MMMM d} to {CareerRules.LastDay(e, start):dddd, MMMM d}: play the rounds on any of these days");
+        var players = e.PlayersMax > e.Players ? Loc.T($"{e.Players}–{e.PlayersMax} players") : Loc.T($"{e.Players} players");
+        var rounds = e.Rounds > 0 ? Loc.T($"{e.Rounds} Swiss rounds") : Loc.T("Swiss rounds by attendance");
+        yield return e.Kind == CareerRules.Commander ? Loc.T($"Pods of {e.Players}, {e.Rounds} games")
+            : $"{players}, {rounds}" + (e.BestOf > 1 ? ", " + Loc.T($"best of {e.BestOf}") : "")
+              + (e.CutAfter > 0 ? ", " + Loc.T($"a cut to {e.CutPoints} points after round {e.CutAfter}") : "") + (e.TopCut > 0 ? ", " + Loc.T($"then a top {e.TopCut}") : "");
+        if (e.Invitational) yield return Loc.T("By invitation: only qualified players may enter");
         var entry = new List<string> { CareerRules.Money(e.Entry) };
-        if (e.EntryBoosters > 0) entry.Add($"{e.EntryBoosters} boosters of the set");
-        if (e.EntryTokens > 0) entry.Add($"{e.EntryTokens} qualification token{(e.EntryTokens == 1 ? "" : "s")}");
-        yield return "Entry: " + string.Join(" or ", entry);
+        if (e.EntryBoosters > 0) entry.Add(Loc.T($"{e.EntryBoosters} boosters of the set"));
+        if (e.EntryTokens > 0) entry.Add(Loc.N(e.EntryTokens, $"{e.EntryTokens} qualification token", $"{e.EntryTokens} qualification tokens"));
+        yield return Loc.T("Entry: ") + string.Join(Loc.T(" or "), entry);
         // A gift deck: of the event's set when it has some (the featured set's; a draft's set), else of any set; named by its
         // product ("Welcome Deck", from the deck file's header) when its decks have one.
         static string GiftDeckPrize(EventSpec e, DateOnly day)
@@ -303,28 +304,28 @@ public partial class CareerScreen
             var kinds = (ofSet.Count > 0 ? ofSet : World.Content.GiftDecks)
                 .Select(d => World.OfficialDeckTitle(d) is { } t && t.EndsWith(')') && t.LastIndexOf('(') is var open and >= 0 ? t[(open + 1)..^1] : "deck")
                 .Distinct().ToList();
-            var kind = kinds.Count == 1 ? kinds[0] : "deck";
-            return ofSet.Count > 0 ? $"a free {World.SetName(set)} {kind} (one of {ofSet.Count}, at random)" : $"a free {kind} of another set (at random)";
+            var kind = kinds.Count == 1 ? kinds[0] : Loc.T("deck");
+            return ofSet.Count > 0 ? Loc.T($"a free {World.SetName(set)} {kind} (one of {ofSet.Count}, at random)") : Loc.T($"a free {kind} of another set (at random)");
         }
-        List<string> Prizes(IReadOnlyList<PrizeSpec> list) => list.Select(p => (p.Wins >= 0 ? $"{p.Wins} wins" : p.Place switch { 0 => "everyone else", 1 => "1st", _ => $"top {p.Place}" })
-            + (p.MinPlayers > 0 ? $" (with {p.MinPlayers}+ players)" : "") + ": "
+        List<string> Prizes(IReadOnlyList<PrizeSpec> list) => list.Select(p => (p.Wins >= 0 ? Loc.T($"{p.Wins} wins") : p.Place switch { 0 => Loc.T("everyone else"), 1 => Loc.T("1st"), _ => Loc.T($"top {p.Place}") })
+            + (p.MinPlayers > 0 ? " (" + Loc.T($"with {p.MinPlayers}+ players") + ")" : "") + ": "
             + string.Join(", ", new[]
             {
-                p.Cash > 0 ? CareerRules.Money(p.Cash) : null, p.Boosters > 0 ? $"{p.Boosters} booster{(p.Boosters == 1 ? "" : "s")}" : null,
+                p.Cash > 0 ? CareerRules.Money(p.Cash) : null, p.Boosters > 0 ? Loc.N(p.Boosters, $"{p.Boosters} booster", $"{p.Boosters} boosters") : null,
                 p.Sealed.Count > 0 ? string.Join(", ", p.Sealed.Select(b => $"{b.Count} {World.BoosterName(CareerRules.SealedKey(
                     b.Set.Equals("event", StringComparison.OrdinalIgnoreCase) && e.Kind == CareerRules.Draft ? CareerRules.EventSet(World, e, day)
                     : b.Set.Equals("featured", StringComparison.OrdinalIgnoreCase) || b.Set.Equals("event", StringComparison.OrdinalIgnoreCase) ? World.FeaturedSet(day) : b.Set, b.Kind))}{(b.Count == 1 ? "" : "s")}")) : null,
-                p.Tokens > 0 ? $"{p.Tokens} token{(p.Tokens == 1 ? "" : "s")}" : null,
+                p.Tokens > 0 ? Loc.N(p.Tokens, $"{p.Tokens} token", $"{p.Tokens} tokens") : null,
                 p.GiftDeck ? GiftDeckPrize(e, day) : null,
-                p.Qualifies.Length > 0 ? $"an invitation to {World.Event(p.Qualifies, day)?.Name ?? p.Qualifies}" : null,
-                p.Reputation > 0 ? $"{p.Reputation} reputation" : null,
+                p.Qualifies.Length > 0 ? Loc.T($"an invitation to {Loc.Content(World.Event(p.Qualifies, day)?.Name ?? p.Qualifies)}") : null,
+                p.Reputation > 0 ? Loc.T($"{p.Reputation} reputation") : null,
             }.OfType<string>())).ToList();
         // An event with online prizes of its own lists both.
         bool both = e.Online is { Prizes.Count: > 0 };
         var prizes = Prizes(CareerRules.PrizesOf(e));
-        if (prizes.Count > 0) yield return (both ? "Prizes against the computer: " : "Prizes: ") + string.Join(" · ", prizes);
-        if (both) yield return "Prizes online against people: " + string.Join(" · ", Prizes(CareerRules.PrizesOf(e, online: true)));
-        if (e.MinTier > 0) yield return $"For {World.Content.Tiers[Math.Min(e.MinTier, World.Content.Tiers.Count - 1)].Name}s and up";
+        if (prizes.Count > 0) yield return (both ? Loc.T("Prizes against the computer: ") : Loc.T("Prizes: ")) + string.Join(" · ", prizes);
+        if (both) yield return Loc.T("Prizes online against people: ") + string.Join(" · ", Prizes(CareerRules.PrizesOf(e, online: true)));
+        if (e.MinTier > 0) yield return Loc.T($"Reputation needed: {Loc.Content(World.Content.Tiers[Math.Min(e.MinTier, World.Content.Tiers.Count - 1)].Name)} or higher");
         if (OnlineText(e, day) is { Length: > 0 } online) yield return online.Trim();
     }
 
@@ -332,30 +333,30 @@ public partial class CareerScreen
     private void EventPost(VBoxContainer body, EventSpec e)
     {
         var today = CareerRules.DayOf(Career.Now);
-        body.AddChild(CareerStyle.Text(e.Days > 1 && CareerRules.Start(e, today) != today ? $"{e.Name} is on! Here are the details:" : $"{e.Name} is on today! Here are the details:", 20, CareerStyle.Ink, wrap: true));
+        body.AddChild(CareerStyle.Text(e.Days > 1 && CareerRules.Start(e, today) != today ? Loc.T($"{Loc.Content(e.Name)} is on! Here are the details:") : Loc.T($"{Loc.Content(e.Name)} is on today! Here are the details:"), 20, CareerStyle.Ink, wrap: true));
         foreach (var detail in EventDetails(e, today)) body.AddChild(Bullet(detail, 0, 18, CareerStyle.Ink));
         if (Career.CurrentEvent() is var (current, _, _))
         {
-            body.AddChild(CareerStyle.Text(current.Id == e.Id ? "You're registered." : $"You're registered in {current.Name}; finish it first.", 19, CareerStyle.Good));
-            body.AddChild(CareerStyle.Button("Go to the event", () => App.Instance.GoTo(App.EventScene), 20, primary: true));
+            body.AddChild(CareerStyle.Text(current.Id == e.Id ? Loc.T("You're registered.") : Loc.T($"You're registered in {Loc.Content(current.Name)}; finish it first."), 19, CareerStyle.Good));
+            body.AddChild(CareerStyle.Button(Loc.T("Go to the event"), () => App.Instance.GoTo(App.EventScene), 20, primary: true));
             return;
         }
-        if (CareerRules.Played(State, e, today)) { body.AddChild(CareerStyle.Text(e.Days > 1 ? "You played it." : "You played it today.", 19, CareerStyle.Good)); return; }
+        if (CareerRules.Played(State, e, today)) { body.AddChild(CareerStyle.Text(e.Days > 1 ? Loc.T("You played it.") : Loc.T("You played it today."), 19, CareerStyle.Good)); return; }
         if (e.Invitational && !CareerRules.IsQualified(State, e, today))
         {
-            body.AddChild(CareerStyle.Text("It's by invitation, and you aren't qualified for it.", 19, CareerStyle.Bad, wrap: true));
+            body.AddChild(CareerStyle.Text(Loc.T("It's by invitation, and you aren't qualified for it."), 19, CareerStyle.Bad, wrap: true));
             return;
         }
         bool online = e.Online is not null && e.Kind is CareerRules.Draft or CareerRules.Constructed;
-        if (e.Online is { PvpOnly: true } && !online) { body.AddChild(CareerStyle.Text("It's played online only.", 19, CareerStyle.InkDim)); return; }
-        if (CareerRules.Tier(State, World) < e.MinTier) { body.AddChild(CareerStyle.Text("Your reputation isn't high enough yet.", 19, CareerStyle.Bad)); return; }
+        if (e.Online is { PvpOnly: true } && !online) { body.AddChild(CareerStyle.Text(Loc.T("It's played online only."), 19, CareerStyle.InkDim)); return; }
+        if (CareerRules.Tier(State, World) < e.MinTier) { body.AddChild(CareerStyle.Text(Loc.T("Your reputation isn't high enough yet."), 19, CareerStyle.Bad)); return; }
 
         (DeckList Deck, List<string> Problems)? deck = null;
         if (e.Kind is CareerRules.Constructed or CareerRules.Commander)
         {
             var format = World.FormatOf(e);
             if (e.Kind == CareerRules.Constructed && !string.IsNullOrEmpty(e.Format))
-                body.AddChild(CareerStyle.Text($"{format.Name}: your deck must be legal in {format.Name}.", 19, CareerStyle.InkDim, wrap: true));
+                body.AddChild(CareerStyle.Text(Loc.T($"{Loc.Content(format.Name)}: your deck must be legal in {Loc.Content(format.Name)}."), 19, CareerStyle.InkDim, wrap: true));
             deck = DeckPicker(body, commander: e.Kind == CareerRules.Commander, format: format);
             if (deck is null) return;
         }
@@ -365,8 +366,8 @@ public partial class CareerScreen
         {
             // An online event: at a table online with people (the career service seats them), and, unless it's online
             // only, at the store against the computer.
-            if (online) links.AddChild(Link($"Register online ({price})", async () => await Career.EnterOnlineAsync(e, pay, deck?.Deck)));
-            if (e.Online is not { PvpOnly: true }) links.AddChild(Link($"Register ({price}) and Go to LGS", () => { Career.Enter(e, pay, deck?.Deck); return Task.CompletedTask; }));
+            if (online) links.AddChild(Link(Loc.T($"Register online ({price})"), async () => await Career.EnterOnlineAsync(e, pay, deck?.Deck)));
+            if (e.Online is not { PvpOnly: true }) links.AddChild(Link(Loc.T($"Register ({price}) and go to the store"), () => { Career.Enter(e, pay, deck?.Deck); return Task.CompletedTask; }));
 
             Button Link(string text, Func<Task> enter)
             {
@@ -381,7 +382,7 @@ public partial class CareerScreen
                     }
                     catch (CareerRuleException x)
                     {
-                        MenuKit.Toast(this, x.Message);
+                        MenuKit.Toast(this, Loc.Said(x.Message));
                         Refresh();
                     }
                 };
@@ -390,8 +391,8 @@ public partial class CareerScreen
         }
         Way(CareerRules.PayCash, CareerRules.Money(e.Entry), State.Cash >= e.Entry);
         if (e.Kind == CareerRules.Draft && e.EntryBoosters > 0)
-            Way(CareerRules.PayBoosters, $"{e.EntryBoosters} boosters", State.Sealed.GetValueOrDefault(CareerRules.EventSet(World, e, today)) >= e.EntryBoosters);
-        if (e.EntryTokens > 0) Way(CareerRules.PayTokens, $"{e.EntryTokens} token{(e.EntryTokens == 1 ? "" : "s")}", State.Tokens >= e.EntryTokens);
+            Way(CareerRules.PayBoosters, Loc.T($"{e.EntryBoosters} boosters"), State.Sealed.GetValueOrDefault(CareerRules.EventSet(World, e, today)) >= e.EntryBoosters);
+        if (e.EntryTokens > 0) Way(CareerRules.PayTokens, Loc.N(e.EntryTokens, $"{e.EntryTokens} token", $"{e.EntryTokens} tokens"), State.Tokens >= e.EntryTokens);
         body.AddChild(links);
     }
 
@@ -400,11 +401,11 @@ public partial class CareerScreen
     {
         var opponent = thread.Opponent!;
         body.AddChild(CareerStyle.Text(thread.Body, 20, CareerStyle.Ink, wrap: true));
-        body.AddChild(CareerStyle.Text($"— {opponent.Name}. {opponent.Style}", 17, CareerStyle.InkDim, wrap: true));
+        body.AddChild(CareerStyle.Text($"— {opponent.Name}. {Loc.Content(opponent.Style)}", 17, CareerStyle.InkDim, wrap: true));
         if (thread.Kind == ThreadKind.Ante)
-            body.AddChild(CareerStyle.Text("An ante match: you pick one of the cards they put up and offer one of yours; the winner keeps both.", 16, CareerStyle.InkDim, wrap: true));
+            body.AddChild(CareerStyle.Text(Loc.T("An ante match: you pick one of the cards they put up and offer one of yours; the winner keeps both."), 16, CareerStyle.InkDim, wrap: true));
         if (DeckPicker(body) is not var (deck, problems)) return;
-        var contact = CareerStyle.LinkButton($"Contact {opponent.Name}", size: 22);
+        var contact = CareerStyle.LinkButton(Loc.T($"Contact {opponent.Name}"), size: 22);
         contact.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         contact.Disabled = problems.Count > 0;
         contact.Pressed += () =>
@@ -413,7 +414,7 @@ public partial class CareerScreen
             else OpenPracticeChat(opponent.Id, deck);
         };
         body.AddChild(contact);
-        if (problems.Count > 0) body.AddChild(CareerStyle.Text("This deck can't be played yet: fix it in the deck builder or choose another deck.", 17, CareerStyle.Bad, wrap: true));
+        if (problems.Count > 0) body.AddChild(CareerStyle.Text(Loc.T("This deck can't be played yet: fix it in the deck builder or choose another deck."), 17, CareerStyle.Bad, wrap: true));
     }
 
     /// <summary>
@@ -425,10 +426,10 @@ public partial class CareerScreen
         var now = Career.Now;
         var today = CareerRules.DayOf(now);
         var store = World.Content.StoreName;
-        var threads = new List<ForumThread> { new("pinned", ThreadKind.Pinned, "Upcoming events", store) };
+        var threads = new List<ForumThread> { new("pinned", ThreadKind.Pinned, Loc.T("Upcoming events"), store) };
         var spotlight = SpotlightThreads(today, store).ToList();
         threads.AddRange(spotlight);
-        threads.AddRange(CareerRules.EventsOn(World, today).Where(e => !spotlight.Any(t => t.Event!.Id == e.Id && t.Start <= today)).Select(e => new ForumThread($"event:{e.Id}", ThreadKind.Event, $"[TODAY!] {e.Name}", store, Event: e)));
+        threads.AddRange(CareerRules.EventsOn(World, today).Where(e => !spotlight.Any(t => t.Event!.Id == e.Id && t.Start <= today)).Select(e => new ForumThread($"event:{e.Id}", ThreadKind.Event, Loc.T($"[TODAY!] {Loc.Content(e.Name)}"), store, Event: e)));
 
         var forum = World.Content.Forum;
         var regulars = CareerRules.Opponents(State, World, today);
@@ -439,7 +440,7 @@ public partial class CareerScreen
             var order = regulars.OrderBy(_ => random.Next()).ToList();
             for (int i = 0; i < count && order.Count > 0; i++) yield return order[i % order.Count];
         }
-        string Pick(IReadOnlyList<string> lines) => lines.Count == 0 ? "" : lines[random.Next(lines.Count)];
+        string Pick(IReadOnlyList<string> lines) => lines.Count == 0 ? "" : Loc.Content(lines[random.Next(lines.Count)]);
 
         int antes = Math.Min(8, CareerRules.AntesLeft(State, World, now));
         int n = 0;
@@ -451,12 +452,12 @@ public partial class CareerScreen
 
         if (CareerMarket.Trading(World, today))
         {
-            threads.Add(new ForumThread("newpost", ThreadKind.NewPost, "Sell a card: write a post", Settings.PlayerName));
+            threads.Add(new ForumThread("newpost", ThreadKind.NewPost, Loc.T("Sell a card: write a post"), Settings.PlayerName));
             if (State.Posts.Count > 0)
-                threads.Add(new ForumThread("myposts", ThreadKind.MyPosts, $"Your sale posts ({State.Posts.Count(p => p.Status is SaleStatus.Open or SaleStatus.Offered)} up)", Settings.PlayerName));
+                threads.Add(new ForumThread("myposts", ThreadKind.MyPosts, Loc.T($"Your sale posts ({State.Posts.Count(p => p.Status is SaleStatus.Open or SaleStatus.Offered)} up)"), Settings.PlayerName));
             foreach (var listing in CareerRules.Listings(State, World, today))
-                threads.Add(new ForumThread($"listing:{today.DayNumber}:{listing.Index}", ThreadKind.Listing, listing.Title, listing.Seller,
-                    regulars.FirstOrDefault(o => o.Name == listing.Seller), Body: listing.Body, Listing: listing));
+                threads.Add(new ForumThread($"listing:{today.DayNumber}:{listing.Index}", ThreadKind.Listing, Loc.Said(listing.Title), listing.Seller,
+                    regulars.FirstOrDefault(o => o.Name == listing.Seller), Body: Loc.Said(listing.Body), Listing: listing));
         }
         return threads;
     }
@@ -478,7 +479,7 @@ public partial class CareerScreen
         _chatWant = null;
         _chatPractice = true;
         _chatStep = ChatStep.Agreed;
-        _chat.Add(new ChatLine(true, "Saw your post. Still looking for a game?"));
+        _chat.Add(new ChatLine(true, Loc.T("Saw your post. Still looking for a game?")));
         _chat.Add(new ChatLine(false, Say(World.Content.Forum.PracticeGreetings)));
         _webPage = WebPage.Chat;
         ShowWebPage();
@@ -493,7 +494,7 @@ public partial class CareerScreen
     private static CardKey? _saleCard;
 
     private static string FillMarket(IReadOnlyList<string> lines, string card, int price) =>
-        (lines.Count == 0 ? "" : lines[Random.Shared.Next(lines.Count)]).Replace("{card}", card).Replace("{price}", CareerRules.Money(price));
+        (lines.Count == 0 ? "" : Loc.Content(lines[Random.Shared.Next(lines.Count)])).Replace("{card}", card).Replace("{price}", CareerRules.Money(price));
 
     /// <summary>An amount of money to type in, in dollars with cents.</summary>
     private static SpinBox MoneyBox(int cents, int max)
@@ -515,9 +516,9 @@ public partial class CareerScreen
         top.AddChild(SmallCard(listing.Card));
         var text = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         text.AddThemeConstantOverride("separation", 6);
-        text.AddChild(CareerStyle.Text(listing.Body, 20, CareerStyle.Ink, wrap: true));
-        text.AddChild(CareerStyle.Text($"Asking {CareerRules.Money(listing.Price)}{(ArtTag(listing.Card, listing.Art) is { } tag ? $"  ·  {tag}" : "")}", 19, CareerStyle.TitleBar));
-        text.AddChild(CareerStyle.Text($"It usually goes for about {CareerRules.Money(CareerMarket.Price(State, World, listing.Card, day))}.", 16, CareerStyle.InkDim, wrap: true));
+        text.AddChild(CareerStyle.Text(Loc.Said(listing.Body), 20, CareerStyle.Ink, wrap: true));
+        text.AddChild(CareerStyle.Text(Loc.T($"Asking {CareerRules.Money(listing.Price)}{(ArtTag(listing.Card, listing.Art) is { } tag ? $"  ·  {tag}" : "")}"), 19, CareerStyle.TitleBar));
+        text.AddChild(CareerStyle.Text(Loc.T($"It usually goes for about {CareerRules.Money(CareerMarket.Price(State, World, listing.Card, day))}."), 16, CareerStyle.InkDim, wrap: true));
         top.AddChild(text);
         body.AddChild(top);
 
@@ -527,12 +528,12 @@ public partial class CareerScreen
 
         if (CareerRules.ListingBought(State, day, listing.Index))
         {
-            body.AddChild(CareerStyle.Text("Sold.", 20, CareerStyle.Good));
+            body.AddChild(CareerStyle.Text(Loc.T("Sold."), 20, CareerStyle.Good));
             return;
         }
         int price = CareerRules.ListingPrice(State, listing, day);
         int left = CareerRules.OffersLeft(State, World, day, listing.Index);
-        var buy = CareerStyle.LinkButton($"Buy it for {CareerRules.Money(price)}", size: 22);
+        var buy = CareerStyle.LinkButton(Loc.T($"Buy it for {CareerRules.Money(price)}"), size: 22);
         buy.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         buy.Disabled = State.Cash < price;
         buy.Pressed += () =>
@@ -540,28 +541,28 @@ public partial class CareerScreen
             Try(() =>
             {
                 Career.Do(new BuyListing(Career.Now, listing.Index));
-                Haggle(key, true, $"I'll take it for {CareerRules.Money(price)}.");
+                Haggle(key, true, Loc.T($"I'll take it for {CareerRules.Money(price)}."));
                 Haggle(key, false, FillMarket(World.Content.Market.Accepts, listing.Card.Name, price));
-                MenuKit.Toast(this, $"{listing.Card.Name} is yours.");
+                MenuKit.Toast(this, Loc.T($"{listing.Card.Name} is yours."));
             });
             ShowWebPage();
         };
         body.AddChild(buy);
         if (left == 0)
         {
-            body.AddChild(CareerStyle.Text($"{listing.Seller} isn't taking more offers today.", 17, CareerStyle.InkDim));
+            body.AddChild(CareerStyle.Text(Loc.T($"{listing.Seller} isn't taking more offers today."), 17, CareerStyle.InkDim));
             return;
         }
         var offerRow = new HBoxContainer();
         offerRow.AddThemeConstantOverride("separation", 10);
-        offerRow.AddChild(CareerStyle.Text("Your offer:", 20));
+        offerRow.AddChild(CareerStyle.Text(Loc.T("Your offer:"), 20));
         var amount = MoneyBox((int)Math.Round(price * 0.85), price);
         offerRow.AddChild(amount);
-        var send = CareerStyle.LinkButton("Make an offer", size: 20);
+        var send = CareerStyle.LinkButton(Loc.T("Make an offer"), size: 20);
         send.Pressed += () =>
         {
             int offered = Cents(amount);
-            if (offered > State.Cash) { MenuKit.Toast(this, "You don't have that much."); return; }
+            if (offered > State.Cash) { MenuKit.Toast(this, Loc.T("You don't have that much.")); return; }
             Try(() =>
             {
                 int before = CareerRules.ListingPrice(State, listing, day);
@@ -576,7 +577,7 @@ public partial class CareerScreen
             ShowWebPage();
         };
         offerRow.AddChild(send);
-        offerRow.AddChild(CareerStyle.Text($"({left} offer{(left == 1 ? "" : "s")} left today)", 16, CareerStyle.InkDim));
+        offerRow.AddChild(CareerStyle.Text(Loc.N(left, $"({left} offer left today)", $"({left} offers left today)"), 16, CareerStyle.InkDim));
         body.AddChild(offerRow);
     }
 
@@ -610,7 +611,7 @@ public partial class CareerScreen
     {
         var market = World.Content.Market;
         var day = CareerRules.DayOf(Career.Now);
-        body.AddChild(CareerStyle.Text($"Posts stay up {market.PostDays} days. Twice a day (midnight and midday, UTC) a post may sell, get a lower offer, or nothing; the closer the price to what the card goes for, the sooner it sells.", 17, CareerStyle.InkDim, wrap: true));
+        body.AddChild(CareerStyle.Text(Loc.T($"Posts stay up {market.PostDays} days. Twice a day (midnight and midday, UTC) a post may sell, get a lower offer, or nothing; the closer the price to what the card goes for, the sooner it sells."), 17, CareerStyle.InkDim, wrap: true));
         foreach (var post in State.Posts.AsEnumerable().Reverse())
         {
             var card = CardKey.Parse(post.Card);
@@ -619,15 +620,15 @@ public partial class CareerScreen
             row.AddChild(SmallCard(card));
             var info = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             info.AddThemeConstantOverride("separation", 6);
-            info.AddChild(CareerStyle.Text($"{card.Name} for {CareerRules.Money(post.Ask)}", 20));
+            info.AddChild(CareerStyle.Text(Loc.T($"{card.Name} for {CareerRules.Money(post.Ask)}"), 20));
             int daysLeft = Math.Max(0, market.PostDays - (day.DayNumber - post.Day.DayNumber));
             var (status, color) = post.Status switch
             {
-                SaleStatus.Open => ($"Up for {daysLeft} more day{(daysLeft == 1 ? "" : "s")}. Chance to sell each day: {CareerRules.SaleChance(State, World, card, post.Ask, day):0%}.", CareerStyle.InkDim),
-                SaleStatus.Offered => ($"A buyer offers {CareerRules.Money(post.Offer)}.", CareerStyle.TitleBar),
-                SaleStatus.Sold => ($"Sold for {CareerRules.Money(post.SoldFor)}.", CareerStyle.Good),
-                SaleStatus.Expired => ("Nobody bought it; the card is back in your collection.", CareerStyle.InkDim),
-                _ => ("Taken down.", CareerStyle.InkDim),
+                SaleStatus.Open => (Loc.N(daysLeft, $"Up for {daysLeft} more day.", $"Up for {daysLeft} more days.") + " " + Loc.T($"Chance to sell each day: {CareerRules.SaleChance(State, World, card, post.Ask, day):0%}."), CareerStyle.InkDim),
+                SaleStatus.Offered => (Loc.T($"A buyer offers {CareerRules.Money(post.Offer)}."), CareerStyle.TitleBar),
+                SaleStatus.Sold => (Loc.T($"Sold for {CareerRules.Money(post.SoldFor)}."), CareerStyle.Good),
+                SaleStatus.Expired => (Loc.T("Nobody bought it; the card is back in your collection."), CareerStyle.InkDim),
+                _ => (Loc.T("Taken down."), CareerStyle.InkDim),
             };
             info.AddChild(CareerStyle.Text(status, 17, color, wrap: true));
             var actions = new HBoxContainer();
@@ -640,10 +641,10 @@ public partial class CareerScreen
             }
             if (post.Status == SaleStatus.Offered)
             {
-                Act($"Accept {CareerRules.Money(post.Offer)}", new AnswerSaleOffer(Career.Now, post.Id, true));
-                Act("Decline", new AnswerSaleOffer(Career.Now, post.Id, false));
+                Act(Loc.T($"Accept {CareerRules.Money(post.Offer)}"), new AnswerSaleOffer(Career.Now, post.Id, true));
+                Act(Loc.T("Decline"), new AnswerSaleOffer(Career.Now, post.Id, false));
             }
-            if (post.Status is SaleStatus.Open or SaleStatus.Offered) Act("Take it down", new TakeDownSale(Career.Now, post.Id));
+            if (post.Status is SaleStatus.Open or SaleStatus.Offered) Act(Loc.T("Take it down"), new TakeDownSale(Career.Now, post.Id));
             info.AddChild(actions);
             row.AddChild(info);
             body.AddChild(row);
@@ -656,8 +657,8 @@ public partial class CareerScreen
         var day = CareerRules.DayOf(Career.Now);
         var market = World.Content.Market;
         int up = State.Posts.Count(p => p.Status is SaleStatus.Open or SaleStatus.Offered);
-        body.AddChild(CareerStyle.Text($"Post a card for sale: buyers answer over the next days. Selling here is slower than at the counter and not sure to happen, but it can pay more. You have {up} of {market.PostsMax} posts up.", 18, CareerStyle.Ink, wrap: true));
-        var pick = CareerStyle.LinkButton(_saleCard is null ? "Choose the card…" : "Choose another card…", size: 20);
+        body.AddChild(CareerStyle.Text(Loc.T($"Post a card for sale: buyers answer over the next days. Selling here is slower than at the counter and not sure to happen, but it can pay more. You have {up} of {market.PostsMax} posts up."), 18, CareerStyle.Ink, wrap: true));
+        var pick = CareerStyle.LinkButton(_saleCard is null ? Loc.T("Choose the card…") : Loc.T("Choose another card…"), size: 20);
         pick.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         pick.Pressed += PickSaleCard;
         if (_saleCard is not { } card || State.Owned(card) < 1)
@@ -674,21 +675,21 @@ public partial class CareerScreen
         var form = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         form.AddThemeConstantOverride("separation", 8);
         form.AddChild(CareerStyle.Text(card.Name + (ArtTag(card, World.ArtOf(card)) is { } tag ? $"  ·  {tag}" : ""), 20));
-        form.AddChild(CareerStyle.Text($"It goes for about {CareerRules.Money(price)}; nobody pays more than {CareerRules.Money(cap)}. The counter would pay {CareerRules.Money(CareerMarket.SellPrice(State, World, card, day))}.", 17, CareerStyle.InkDim, wrap: true));
+        form.AddChild(CareerStyle.Text(Loc.T($"It goes for about {CareerRules.Money(price)}; nobody pays more than {CareerRules.Money(cap)}. The counter would pay {CareerRules.Money(CareerMarket.SellPrice(State, World, card, day))}."), 17, CareerStyle.InkDim, wrap: true));
         var priceRow = new HBoxContainer();
         priceRow.AddThemeConstantOverride("separation", 10);
-        priceRow.AddChild(CareerStyle.Text("Your price:", 20));
+        priceRow.AddChild(CareerStyle.Text(Loc.T("Your price:"), 20));
         var ask = MoneyBox(price, cap);
         priceRow.AddChild(ask);
         var chance = CareerStyle.Text("", 16, CareerStyle.InkDim);
-        void ShowChance(double _) => chance.Text = $"about {CareerRules.SaleChance(State, World, card, Cents(ask), day):0%} a day to sell";
+        void ShowChance(double _) => chance.Text = Loc.T($"about {CareerRules.SaleChance(State, World, card, Cents(ask), day):0%} a day to sell");
         ask.ValueChanged += ShowChance;
         ShowChance(0);
         priceRow.AddChild(chance);
         form.AddChild(priceRow);
         var actions = new HBoxContainer();
         actions.AddThemeConstantOverride("separation", 18);
-        var post = CareerStyle.LinkButton("Post it", size: 22);
+        var post = CareerStyle.LinkButton(Loc.T("Post it"), size: 22);
         post.Disabled = up >= market.PostsMax;
         post.Pressed += () =>
         {
@@ -697,7 +698,7 @@ public partial class CareerScreen
                 Career.Do(new PostSale(Career.Now, card.ToString(), Cents(ask)));
                 _saleCard = null;
                 _forumThread = "myposts";
-                MenuKit.Toast(this, "Posted! Check back over the next days.");
+                MenuKit.Toast(this, Loc.T("Posted! Check back over the next days."));
             });
             ShowWebPage();
         };
@@ -718,7 +719,7 @@ public partial class CareerScreen
             OpenOn = nameof(WebPage.Forum);
             App.Instance.GoTo(App.CareerScene);
         }
-        DeckDesk.Picking = new DeckDesk.CardPick("Choose the card to sell", Stakes(),
+        DeckDesk.Picking = new DeckDesk.CardPick(Loc.T("Choose the card to sell"), Stakes(),
             card => CareerRules.Money(CareerMarket.Price(State, World, card, day)),
             card => { _saleCard = card; Back(); },
             Back,

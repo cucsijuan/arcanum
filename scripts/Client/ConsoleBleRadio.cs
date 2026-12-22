@@ -38,11 +38,11 @@ public sealed class ConsoleBleRadio : Stream
             int result = NativeOpen(20000);
             if (result < 0) throw new IOException(result switch
             {
-                -1 => "The console's Bluetooth services couldn't be opened.",
-                -2 => "No mesh radio was found over Bluetooth: is it on, near, with Bluetooth on and set to pair without a PIN?",
-                -3 => "The radio didn't accept the Bluetooth connection.",
-                -4 => "The radio's service wasn't found over Bluetooth.",
-                _ => $"The radio couldn't be reached over Bluetooth ({result}).",
+                -1 => Loc.T("The console's Bluetooth services couldn't be opened."),
+                -2 => Loc.T("No mesh radio was found over Bluetooth: is it on, near, with Bluetooth on and set to pair without a PIN?"),
+                -3 => Loc.T("The radio didn't accept the Bluetooth connection."),
+                -4 => Loc.T("The radio's service wasn't found over Bluetooth."),
+                _ => Loc.T($"The radio couldn't be reached over Bluetooth ({result})."),
             });
             var text = new byte[64];
             int length = NativeDescribe(text, text.Length);
@@ -60,7 +60,7 @@ public sealed class ConsoleBleRadio : Stream
             {
                 if (_closed) return 0;
                 int read = NativeRead(_message, _message.Length, 1000);
-                if (read < 0) throw new IOException("The radio stopped answering over Bluetooth.");
+                if (read < 0) throw new IOException(Loc.T("The radio stopped answering over Bluetooth."));
                 if (read == 0)
                 {
                     Thread.Sleep(300); // nothing waiting on the radio: ask again shortly
@@ -108,7 +108,7 @@ public sealed class ConsoleBleRadio : Stream
                 if (_written.Count < 4 + length) return;
                 var message = _written.GetRange(4, length).ToArray();
                 _written.RemoveRange(0, 4 + length);
-                if (NativeWrite(message, message.Length) < 0) throw new IOException("The radio didn't take the message over Bluetooth.");
+                if (NativeWrite(message, message.Length) < 0) throw new IOException(Loc.T("The radio didn't take the message over Bluetooth."));
             }
         }
     }

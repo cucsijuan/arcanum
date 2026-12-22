@@ -237,7 +237,7 @@ public partial class MulliganView : Control
         float keep = _windowScroll.ScrollVertical;
         foreach (var child in _windowGrid.GetChildren()) child.QueueFree();
         _windowTitle.Text = title;
-        _windowHint.Text = $"{cards.Count} cards. Scroll to see them all; hover a card to see it large.";
+        _windowHint.Text = Loc.T($"{cards.Count} cards. Scroll to see them all; hover a card to see it large.");
         foreach (var view in cards) AddCard(view, WindowCardSize, Vector2.Zero, selected, selectable, _windowGrid);
 
         var frame = _window.GetThemeStylebox("panel").GetMinimumSize();

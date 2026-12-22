@@ -87,13 +87,14 @@ public sealed partial class Game
                 foreach (var whose in PlayersFor(fromHand.Whose, ctx).ToList())
                 {
                     var hand = State.GetPlayer(whose).Hand.ToList();
-                    Look(ctx.Controller, hand);
+                    if (fromHand.Revealed) Emit(new HandRevealed(whose, hand.ToList(), Chooser: ctx.Controller));
+                    else Look(ctx.Controller, hand);
                     var options = hand.Where(id => Matches(fromHand.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), whose, ctx.Source, ctx.Controller)).ToList();
                     if (options.Count == 0 || (!fromHand.OwnerMayPlay && !SourceOnBattlefield(ctx))) continue; // it would return at once
                     var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
-                        $"{ctx.Source.Name}: you may exile a card from this hand", ctx.Source.Id,
-                        hand.Select(id => ViewBuilder.Card(State, id, ctx.Controller, reveal: true)).Where(v => options.Contains(v.Id)).ToList(), 0, 1, CardChoicePurpose.Discard));
-                    Require(pick.Count <= 1 && pick.All(options.Contains), "Choose one of the cards.");
+                        fromHand.Revealed ? $"{ctx.Source.Name}: choose a card to exile from this hand" : $"{ctx.Source.Name}: you may exile a card from this hand", ctx.Source.Id,
+                        hand.Select(id => ViewBuilder.Card(State, id, ctx.Controller, reveal: true)).Where(v => options.Contains(v.Id)).ToList(), fromHand.Revealed ? 1 : 0, 1, CardChoicePurpose.Discard));
+                    Require(pick.Count <= 1 && (!fromHand.Revealed || pick.Count == 1) && pick.All(options.Contains), "Choose one of the cards.");
                     foreach (var id in pick)
                     {
                         await MoveCardAsync(id, Zone.Exile);

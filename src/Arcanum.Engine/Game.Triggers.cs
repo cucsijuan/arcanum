@@ -43,6 +43,7 @@ public sealed partial class Game
         // "Whenever a creature card leaves your graveyard" (wherever it goes).
         if (e is CardMoved { From: Zone.Graveyard } left) AsInGraveyard(State.GetCard(left.Card), card => QueueObservers(TriggerEvent.LeavesGraveyard, card, left.Owner));
         if (e is CardMoved { From: Zone.Library or Zone.Graveyard, To: Zone.Exile } exiledFromZone) QueueObservers(TriggerEvent.ExiledFromLibraryOrGraveyard, State.GetCard(exiledFromZone.Card), exiledFromZone.Owner);
+        if (e is CardMoved { From: Zone.Graveyard, To: Zone.Exile } fromYard) QueueObservers(TriggerEvent.ExiledFromGraveyard, State.GetCard(fromYard.Card), fromYard.Owner);
         if (e is CardMoved { From: Zone.Graveyard or Zone.Battlefield, To: Zone.Exile } exiledCard && !State.GetCard(exiledCard.Card).PrintedDefinition.IsToken)
             QueueObservers(TriggerEvent.ExiledFromGraveyardOrBattlefield, State.GetCard(exiledCard.Card), exiledCard.From == Zone.Battlefield ? exiledCard.LastController : exiledCard.Owner);
         // "When that token leaves the battlefield": the watched object, wherever it went.
@@ -741,7 +742,8 @@ public sealed partial class Game
                     AddPending(delayed.Source, delayed.Ability, delayed.Controller, new TriggerInfo(Player: s.ActivePlayer));
                 break;
             case StepBegan { Step: Step.DeclareAttackers } declare:
-                foreach (var (delayed, _) in State.AtNextDeclareAttackers.Where(d => d.Whose == declare.ActivePlayer).ToList())
+                foreach (var (delayed, _) in State.AtNextDeclareAttackers.Where(d => d.Whose == declare.ActivePlayer
+                             && (d.Trigger.NextTurnAfter is not { } made || State.TurnNumber > made)).ToList())
                 {
                     State.AtNextDeclareAttackers.RemoveAll(d => d.Trigger == delayed);
                     _pendingTriggers.Add(new PendingTrigger(delayed.Source, delayed.Ability, delayed.Controller,
@@ -1108,7 +1110,7 @@ public sealed partial class Game
     private static ObjectFilter DefaultFilter(TriggerEvent trigger) => trigger switch
     {
         TriggerEvent.LandEnters => new ObjectFilter(CardType.Land),
-        TriggerEvent.PermanentEnters or TriggerEvent.LeavesGraveyard or TriggerEvent.ExiledFromLibraryOrGraveyard or TriggerEvent.ExiledFromGraveyardOrBattlefield or TriggerEvent.PermanentDies or TriggerEvent.PermanentLeaves or TriggerEvent.PermanentReturnedToHand or TriggerEvent.YourPermanentTurnedFaceUp => new ObjectFilter(),
+        TriggerEvent.PermanentEnters or TriggerEvent.LeavesGraveyard or TriggerEvent.ExiledFromLibraryOrGraveyard or TriggerEvent.ExiledFromGraveyard or TriggerEvent.ExiledFromGraveyardOrBattlefield or TriggerEvent.PermanentDies or TriggerEvent.PermanentLeaves or TriggerEvent.PermanentReturnedToHand or TriggerEvent.YourPermanentTurnedFaceUp => new ObjectFilter(),
         _ => ObjectFilter.YourCreatures,
     };
 

@@ -1073,6 +1073,7 @@ public sealed partial class Game
                 }
                 break;
             case ExileGraveyard eg:
+                BeginSimultaneous();
                 foreach (var player in PlayersFor(eg.Who, ctx).ToList())
                     foreach (var id in State.GetPlayer(player).Graveyard.ToList())
                     {
@@ -1084,6 +1085,7 @@ public sealed partial class Game
                         if (eg.Playable && card.Zone == Zone.Exile)
                             State.PlayableFromExile.Add(new PlayableFromExile(id, card.Version, ctx.Controller, int.MaxValue) { AnyManaType = true });
                     }
+                EndSimultaneous();
                 break;
             case DoubleCounters dbl:
                 foreach (var card in CardsFor(dbl.What, ctx).ToList())

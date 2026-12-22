@@ -67,6 +67,7 @@ public static partial class CardScriptParser
                 KeptCantAttackYouWhileCounter = e.TryGetProperty("keptCantAttackYou", out var sabk) && sabk.GetBoolean(),
             };
         if (e.TryGetProperty("adventureFromGraveyardUntilYourNextTurn", out var afg)) return new AdventureFromGraveyardUntilYourNextTurn(ParseSubject(afg.GetString()));
+        if (e.TryGetProperty("exileReturnAttackingNextTurn", out var erant)) return new ExileReturnAttackingNextTurn(ParseSubject(erant.GetString()));
         if (e.TryGetProperty("warpStrike", out var ws)) return new WarpStrike(ParseSubject(ws.GetString()));
         if (e.TryGetProperty("exileOneFromEachGraveyard", out var eoeg))
             return new ExileOneFromEachGraveyard(ParseFilter(eoeg, ControllerFilter.Any))

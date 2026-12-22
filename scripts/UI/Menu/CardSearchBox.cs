@@ -10,9 +10,9 @@ namespace Arcanum.UI.Menu;
 /// </summary>
 public static class CardSearchBox
 {
-    public const string Placeholder = "Search…";
+    public static string Placeholder => Loc.T("Search…");
 
-    public const string Help =
+    public static string Help => Loc.T(
         "Loose words search card names. Keywords search the rest:\n" +
         "  t:goblin  type · o:\"draw a card\"  rules text (~ is the card's name) · kw:flying  keyword\n" +
         "  c:rg  colors (c>=uw, c=2, c:m multicolor, c:c colorless) · id:esper  color identity\n" +
@@ -22,7 +22,7 @@ public static class CardSearchBox
         "  is:fetchland is:shockland is:triome is:dual... · is:fullart is:showcase is:etched is:old is:atypical is:reserved\n" +
         "  promo kinds: is:prerelease is:serialized is:universesbeyond and the kind naming the story a crossover card comes from...\n" +
         "  eur<1 usd>=5  price · border:borderless · frame:showcase frame:2015 · order:eur order:usd\n" +
-        "  !\"exact name\" · -t:creature  not · t:elf or t:goblin · (a or b) · o:/regex/ · order:mv direction:desc";
+        "  !\"exact name\" · -t:creature  not · t:elf or t:goblin · (a or b) · o:/regex/ · order:mv direction:desc");
 
     /// <summary>Reads the search in the box and shows its warnings on it.</summary>
     /// <param name="extra">The screen's own terms (a career's prices and copies), explained in the tooltip too.</param>

@@ -31,8 +31,8 @@ public partial class CareerScreen
     {
         if (!Career.HasCareer || TourSeen(WelcomeTour)) return;
         var owner = World.Content.Mail.Owner;
-        MenuKit.Modal(this, owner, $"Hi! Want me to show you around? It takes a minute: the computer, your room and the store.", null,
-            ("Not now", () => MarkTour(WelcomeTour)), ("Show me around", StartTour));
+        MenuKit.Modal(this, owner, Loc.T($"Hi! Want me to show you around? It takes a minute: the computer, your room and the store."), null,
+            (Loc.T("Not now"), () => MarkTour(WelcomeTour)), (Loc.T("Show me around"), StartTour));
     }
 
     private void StartTour()

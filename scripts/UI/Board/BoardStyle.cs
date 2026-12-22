@@ -222,9 +222,9 @@ public static class BoardStyle
         return button;
     }
 
-    private static readonly (string Id, string Label)[] BuiltInCardBacks =
+    private static (string Id, string Label)[] BuiltInCardBacks => new[]
     {
-        ("arcane", "Arcane (violet)"), ("tide", "Tide (blue)"), ("ember", "Ember (red)"), ("grove", "Grove (green)"), ("obsidian", "Obsidian (black)"),
+        ("arcane", Loc.T("Arcane (violet)")), ("tide", Loc.T("Tide (blue)")), ("ember", Loc.T("Ember (red)")), ("grove", Loc.T("Grove (green)")), ("obsidian", Loc.T("Obsidian (black)")),
     };
 
     /// <summary>Marks a card back design offered by the content module ("module:id"), drawn from its downloaded picture.</summary>
@@ -259,12 +259,12 @@ public static class BoardStyle
         _ => (new Color(0.13f, 0.09f, 0.22f), new Color(0.30f, 0.18f, 0.45f), new Color(0.85f, 0.70f, 0.35f)),
     };
 
-    public static readonly (string Id, string Label)[] Playmats =
+    public static (string Id, string Label)[] Playmats => new[]
     {
-        ("grid", "Grid (default)"), ("slate", "Slate"), ("felt", "Green felt"), ("ocean", "Deep ocean"), ("crimson", "Crimson"), ("nebula", "Nebula"),
-        ("white-dragon", "White dragon"), ("blue-dragon", "Blue dragon"), ("black-dragon", "Black dragon"), ("red-dragon", "Red dragon"),
-        ("green-dragon", "Green dragon"), ("dark-lord", "Dark lord"), ("dwarves", "Dwarves"), ("elves", "Elves"), ("humans", "Humans"),
-        ("riders", "Riders"),
+        ("grid", Loc.T("Grid (default)")), ("slate", Loc.T("Slate")), ("felt", Loc.T("Green felt")), ("ocean", Loc.T("Deep ocean")), ("crimson", Loc.T("Crimson")), ("nebula", Loc.T("Nebula")),
+        ("white-dragon", Loc.T("White dragon")), ("blue-dragon", Loc.T("Blue dragon")), ("black-dragon", Loc.T("Black dragon")), ("red-dragon", Loc.T("Red dragon")),
+        ("green-dragon", Loc.T("Green dragon")), ("dark-lord", Loc.T("Dark lord")), ("dwarves", Loc.T("Dwarves")), ("elves", Loc.T("Elves")), ("humans", Loc.T("Humans")),
+        ("riders", Loc.T("Riders")),
     };
 
     /// <summary>

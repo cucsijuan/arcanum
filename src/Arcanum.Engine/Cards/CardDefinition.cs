@@ -622,6 +622,9 @@ public sealed partial record CardDefinition
     /// <summary>Morph [cost] (702.37): may be cast face down as a 2/2 creature for {3}, and turned face up for this cost.</summary>
     public ManaCost? Morph { get; init; }
 
+    /// <summary>"Morph—Reveal a [color] card in your hand": the color (W, U, B, R, G) of the card revealed to pay it; <see cref="Morph"/> is {0} then.</summary>
+    public string? MorphRevealsColor { get; init; }
+
     /// <summary>Megamorph (702.37b): <see cref="Morph"/> is its megamorph cost; turned face up for it, it gets a +1/+1 counter.</summary>
     public bool Megamorph { get; init; }
 
@@ -1166,6 +1169,12 @@ public sealed partial record CardDefinition
     /// <summary>"If an opponent would begin an extra turn, that player skips that turn instead."</summary>
     public bool OpponentsSkipExtraTurns { get; init; }
 
+    /// <summary>"If a player would begin an extra turn, that player skips that turn instead."</summary>
+    public bool PlayersSkipExtraTurns { get; init; }
+
+    /// <summary>"If [this] would be put into a graveyard from the battlefield, instead exile it and take an extra turn after this one."</summary>
+    public bool ExiledForExtraTurnInsteadOfGraveyard { get; init; }
+
     /// <summary>"Nontoken creatures you control have riot" (they choose a +1/+1 counter or haste as they enter, rule 614.12).</summary>
     public bool NontokenCreaturesHaveRiot { get; init; }
 
@@ -1282,6 +1291,12 @@ public sealed partial record CardDefinition
 
     /// <summary>"As long as [condition], untap all creatures you control during each other player's untap step."</summary>
     public Abilities.Condition? UntapCreaturesDuringOthersUntapStepsWhile { get; init; }
+
+    /// <summary>"Untap each creature you control with a +1/+1 counter on it during each other player's untap step": the permanents that untap.</summary>
+    public Abilities.ObjectFilter? UntapMatchingDuringOthersUntapSteps { get; init; }
+
+    /// <summary>"This Equipment's equip ability costs {N} less to activate if it targets [a matching creature]."</summary>
+    public (Abilities.ObjectFilter Target, int Less)? EquipCostsLessIfTargets { get; init; }
 
     /// <summary>"Players can't activate planeswalkers' loyalty abilities."</summary>
     public bool NoPlaneswalkerLoyaltyAbilities { get; init; }
@@ -1604,6 +1619,9 @@ public sealed partial record CardDefinition
     /// <summary>"Creatures can't attack you unless their controller pays [cost] for each of those creatures" (while <see cref="AttackTaxIf"/> holds).</summary>
     /// <summary>"This creature can't attack or block unless you pay {2}": generic mana its controller pays for it to attack or to block (rules 508.1d, 509.1d).</summary>
     public int AttackOrBlockCost { get; init; }
+
+    /// <summary>"Enchanted creature can't attack or block unless its controller pays {3}": the same cost, for the creature this is attached to.</summary>
+    public int EnchantedAttackOrBlockCost { get; init; }
 
     public ManaCost? AttackTax { get; init; }
     public Condition? AttackTaxIf { get; init; }

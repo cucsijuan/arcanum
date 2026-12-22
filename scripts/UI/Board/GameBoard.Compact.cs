@@ -54,7 +54,7 @@ public partial class GameBoard
 
     private readonly VBoxContainer _playerList = new() { Visible = false };
     private readonly StopsPanel _stopsPanel = new() { ZIndex = BoardStyle.Z.Picker };
-    private readonly Button _handButton = BoardStyle.MakeButton("Hand", 14, compact: true);
+    private readonly Button _handButton = BoardStyle.MakeButton(Loc.T("Hand"), 14, compact: true);
 
     /// <summary>The steps of the turn as a column at the right (the compact board's phase bar).</summary>
     private readonly StepTrack _stepTrack = new() { Visible = false };
@@ -211,7 +211,7 @@ public partial class GameBoard
 
         _handButton.Visible = !mine && !handWanted;
         var hand = view.Players[Bottom.Value].Hand;
-        _handButton.Text = _handOpen ? "Hide hand" : $"Hand ({hand.Count})";
+        _handButton.Text = _handOpen ? Loc.T("Hide hand") : Loc.T($"Hand ({hand.Count})");
         bool playable = decision is PriorityDecision p && p.Player == Bottom && hand.Any(c => UsableNow(p, c.Id));
         _handButton.Modulate = playable && !_handOpen ? BoardStyle.Playable : Colors.White;
 
@@ -284,7 +284,7 @@ public partial class GameBoard
 
             var life = BoardStyle.MakeButton(player.Life.ToString(), 16, compact: true, plain: true);
             life.CustomMinimumSize = new Vector2(48, 40);
-            life.TooltipText = "Life";
+            life.TooltipText = Loc.T("Life");
             bool pickable = decision is AttackDecision a && a.Defenders.Contains(seat) || decision is TargetDecision t && TargetsPlayer(t, seat);
             if (pickable) life.Modulate = BoardStyle.Playable;
             life.Pressed += () => OnPlayerClicked(seat);
@@ -294,7 +294,7 @@ public partial class GameBoard
             var name = BoardStyle.MakeButton(marks + Shorten(player.Name), 14, compact: true, plain: true);
             name.CustomMinimumSize = new Vector2(120, 40);
             name.Alignment = HorizontalAlignment.Left;
-            name.TooltipText = $"{player.Name}: hand {player.Hand.Count}, library {player.LibraryCount}";
+            name.TooltipText = Loc.T($"{player.Name}: hand {player.Hand.Count}, library {player.LibraryCount}");
             name.AddThemeColorOverride("font_color", BoardStyle.PlayerColor(i));
             // Flat rows in the player's color (the framed buttons' art doesn't suit a list); the table shown stands out.
             var color = BoardStyle.PlayerColor(i);
@@ -401,14 +401,14 @@ public partial class GameBoard
         _panelHide.CustomMinimumSize = new Vector2(30, 24);
         _panelHide.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
         _panelHide.SizeFlagsVertical = SizeFlags.ShrinkBegin;
-        _panelHide.TooltipText = "See table";
+        _panelHide.TooltipText = Loc.T("See table");
         _panelHide.AddThemeStyleboxOverride("normal", BoardStyle.Box(new Color(1, 1, 1, 0.06f), 8, Arcanum.UI.UiArt.Gold with { A = 0.6f }, 1));
         _panelHide.Pressed += () => { if (_session.CurrentDecision is { } decision) PutPanelAway(decision); };
         _actionPanel.AddChild(_panelHide);
 
         _panelTabBox.Visible = false;
         _panelTabBox.ZIndex = BoardStyle.Z.ActionPanel;
-        _panelTab.TooltipText = "Show the question";
+        _panelTab.TooltipText = Loc.T("Show the question");
         var box = BoardStyle.Box(new Color(0.06f, 0.06f, 0.07f, 0.95f), 8, Arcanum.UI.UiArt.Gold, 2);
         var lit = BoardStyle.Box(new Color("26272c"), 8, Arcanum.UI.UiArt.Gold, 2);
         _panelTab.AddThemeStyleboxOverride("normal", box);
@@ -454,14 +454,14 @@ public partial class GameBoard
         _actionCard.Visible = false;
         _panelTabText = decision switch
         {
-            PriorityDecision when view.Stack.Count > 0 => "Respond",
-            PriorityDecision => "Your\nmove",
-            ManaPaymentDecision => "Pay",
-            TargetDecision => "Target",
-            AttackDecision => "Attack",
-            BlockDecision => "Block",
-            ChooseCardsDecision => "Cards",
-            _ => "Answer",
+            PriorityDecision when view.Stack.Count > 0 => Loc.T("Respond"),
+            PriorityDecision => Loc.T("Your\nmove"),
+            ManaPaymentDecision => Loc.T("Pay"),
+            TargetDecision => Loc.T("Target"),
+            AttackDecision => Loc.T("Attack"),
+            BlockDecision => Loc.T("Block"),
+            ChooseCardsDecision => Loc.T("Cards"),
+            _ => Loc.T("Answer"),
         };
         _panelTab.Text = _panelTabText;
         // Under the step column, where it covers no card.

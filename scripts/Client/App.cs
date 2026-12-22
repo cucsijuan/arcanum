@@ -53,7 +53,7 @@ public sealed record RoundBroadcast(string Event, string Round, DateTime? Deadli
 public sealed record EventHook(Action<int?> RecordWinner, string ReturnScene, string Title)
 {
     /// <summary>The game over screen's button back to <see cref="ReturnScene"/>.</summary>
-    public string ReturnText { get; init; } = "Back to event";
+    public string ReturnText { get; init; } = Loc.T("Back to event");
 }
 
 /// <summary>
@@ -88,7 +88,7 @@ public partial class App : Node
     public List<FormatRules> Formats { get; } = new();
 
     /// <summary>Latest content loading message, for screens that open while loading is still going on.</summary>
-    public string ContentStatus { get; private set; } = "Starting…";
+    public string ContentStatus { get; private set; } = "";
 
     public event Action<string>? ContentProgress;
 
@@ -120,6 +120,8 @@ public partial class App : Node
         Arcanum.Net.Transport.TcpConnection.UseNoDelay = OS.GetName() != "Switch";
         AddSymbolFallbacks();
         Settings.Load();
+        Languages.Apply();
+        ContentStatus = Loc.T("Starting…");
         Settings.Apply();
         // Kit scroll bars everywhere (screens set the rest of their look themselves).
         if (Arcanum.UI.UiArt.Theme() is { } theme) GetTree().Root.Theme = theme;
@@ -197,9 +199,9 @@ public partial class App : Node
             if (Formats.Count == 0) Formats.Add(FormatRules.Casual);
             LoadGameModes();
             if (loaded) await Career.InitAsync(Module!, Cards!);
-            ContentStatus = loaded ? $"{Cards!.Count:N0} cards ready"
-                : Module is not null ? "The card data couldn't be downloaded (is the device online?): generic demo only"
-                : "No content module: generic demo only";
+            ContentStatus = loaded ? Loc.T($"{Cards!.Count:N0} cards ready")
+                : Module is not null ? Loc.T("The card data couldn't be downloaded (is the device online?): generic demo only")
+                : Loc.T("No content module: generic demo only");
             ContentProgress?.Invoke(ContentStatus);
             _contentReady.TrySetResult(loaded);
             if (loaded) PrepareAhead(Module!, Cards!);
@@ -207,7 +209,7 @@ public partial class App : Node
         catch (Exception e)
         {
             GD.PushError($"Could not load content: {e}");
-            ContentStatus = "Card data could not be loaded";
+            ContentStatus = Loc.T("Card data could not be loaded");
             ContentProgress?.Invoke(ContentStatus);
             _contentReady.TrySetResult(false);
             _moduleQuestions.TrySetResult();
@@ -220,22 +222,21 @@ public partial class App : Node
     /// </summary>
     private async Task OfferModuleZipsAsync()
     {
-        Arcanum.Data.Modules.ModuleInstaller.CleanUp(ProjectSettings.GlobalizePath("user://modules"));
+        Arcanum.Data.Modules.ModuleInstaller.CleanUp(Channel.ModulesFolder);
         var offered = ModuleZips.Offered();
         if (offered.Count == 0) return;
         var (layer, screen) = QuestionLayer();
         foreach (var found in offered)
         {
             var name = $"{found.Manifest.Name} {found.Manifest.Version}";
-            ContentStatus = $"Found {name} next to the game";
+            ContentStatus = Loc.T($"Found {name} next to the game");
             ContentProgress?.Invoke(ContentStatus);
             var answer = new TaskCompletionSource<bool>();
-            Arcanum.UI.Menu.MenuKit.Modal(screen, "Content module found",
-                $"{name} is next to the game ({System.IO.Path.GetFileName(found.Path)})." +
-                (found.Installed is { } installed ? $" It replaces the installed {installed}." : "") +
-                "\nInstall it?" +
-                (ModuleInstaller.BringsCardData(found.Path) ? "" : "\n\nThe first start with it downloads its card data, which takes a few minutes."),
-                null, ("Don't install", () => answer.TrySetResult(false)), ("Install", () => answer.TrySetResult(true)));
+            Arcanum.UI.Menu.MenuKit.Modal(screen, Loc.T("Content module found"),
+                Loc.T($"{name} is next to the game ({System.IO.Path.GetFileName(found.Path)}).") +
+                (found.Installed is { } installed ? " " + Loc.T($"It replaces the installed {installed}.") : "") + "\n" + Loc.T("Install it?") +
+                (ModuleInstaller.BringsCardData(found.Path) ? "" : "\n\n" + Loc.T("The first start with it downloads its card data, which takes a few minutes.")),
+                null, (Loc.T("Don't install"), () => answer.TrySetResult(false)), (Loc.T("Install"), () => answer.TrySetResult(true)));
             if (!await answer.Task)
             {
                 ModuleZips.Decline(found);
@@ -265,7 +266,7 @@ public partial class App : Node
     /// <summary>Installs a module zip, its progress shown as the content status; false (after saying why) when it fails.</summary>
     private async Task<bool> InstallZipAsync(Control screen, string path, string name)
     {
-        ContentStatus = $"Installing {name}…";
+        ContentStatus = Loc.T($"Installing {name}…");
         ContentProgress?.Invoke(ContentStatus);
         try
         {
@@ -276,11 +277,11 @@ public partial class App : Node
                 ContentStatus = message;
                 ContentProgress?.Invoke(message);
             });
-            await Task.Run(() => Arcanum.Data.Modules.ModuleInstaller.InstallFromZip(path, ProjectSettings.GlobalizePath("user://modules"),
+            await Task.Run(() => Arcanum.Data.Modules.ModuleInstaller.InstallFromZip(path, Channel.ModulesFolder,
                 (done, total) =>
                 {
                     int percent = total == 0 ? 100 : done * 100 / total;
-                    if (Interlocked.Exchange(ref shown, percent) != percent) report.Report($"Installing {name}… {percent}%");
+                    if (Interlocked.Exchange(ref shown, percent) != percent) report.Report(Loc.T($"Installing {name}… {percent}%"));
                 }));
             GD.Print($"Installed {name} in {(DateTime.UtcNow - started).TotalSeconds:F0} s.");
             return true;
@@ -289,7 +290,7 @@ public partial class App : Node
         {
             GD.PushWarning($"Module install failed: {e}");
             var closed = new TaskCompletionSource();
-            Arcanum.UI.Menu.MenuKit.Modal(screen, "Install failed", $"{name} couldn't be installed:\n{e.Message}", null,
+            Arcanum.UI.Menu.MenuKit.Modal(screen, Loc.T("Install failed"), Loc.T($"{name} couldn't be installed:\n{Loc.Said(e.Message)}"), null,
                 ("OK", () => closed.TrySetResult()));
             await closed.Task;
             return false;
@@ -307,23 +308,23 @@ public partial class App : Node
         var (layer, screen) = QuestionLayer();
         while (!ContentLoader.HasModule)
         {
-            ContentStatus = "No content module installed";
+            ContentStatus = Loc.T("No content module installed");
             ContentProgress?.Invoke(ContentStatus);
             // The zip chosen; "" when the chooser was closed (asked again), null for the demo.
             var answer = new TaskCompletionSource<string?>();
-            Arcanum.UI.Menu.MenuKit.Modal(screen, "No content module",
-                "Arcanum is a rules engine. All the content comes from a module, made and shared apart from the game." +
+            Arcanum.UI.Menu.MenuKit.Modal(screen, Loc.T("No content module"),
+                Loc.T("Arcanum is a rules engine. All the content comes from a module, made and shared apart from the game." +
                 "\n\nInstall a module from its zip file, or put the zip next to the game and start it again. Without one you can " +
-                "try the game with a few generic demo cards.",
-                null, ("Play the demo", () => answer.TrySetResult(null)), ("Install from a zip…", () => ChooseModuleZip(screen, answer)));
+                "try the game with a few generic demo cards."),
+                null, (Loc.T("Play the demo"), () => answer.TrySetResult(null)), (Loc.T("Install from a zip…"), () => ChooseModuleZip(screen, answer)));
             var path = await answer.Task;
             if (path is null) break;
             if (path.Length == 0) continue;
             if (Arcanum.Data.Modules.ModuleInstaller.PeekManifest(path) is not { } manifest)
             {
                 var closed = new TaskCompletionSource();
-                Arcanum.UI.Menu.MenuKit.Modal(screen, "Not a content module",
-                    $"{System.IO.Path.GetFileName(path)} has no content module in it.", null, ("OK", () => closed.TrySetResult()));
+                Arcanum.UI.Menu.MenuKit.Modal(screen, Loc.T("Not a content module"),
+                    Loc.T($"{System.IO.Path.GetFileName(path)} has no content module in it."), null, ("OK", () => closed.TrySetResult()));
                 await closed.Task;
                 continue;
             }
@@ -340,7 +341,7 @@ public partial class App : Node
             FileMode = FileDialog.FileModeEnum.OpenFile,
             Access = FileDialog.AccessEnum.Filesystem,
             Filters = new[] { "*.zip ; Content module" },
-            Title = "Install a content module",
+            Title = Loc.T("Install a content module"),
             UseNativeDialog = true,
             CurrentDir = OS.GetSystemDir(OS.SystemDir.Downloads),
         };
@@ -456,7 +457,7 @@ public partial class App : Node
             try
             {
                 var mode = Arcanum.Data.GameModes.GameModeScript.Parse(source, Formats);
-                if (Formats.Any(f => f.Id == mode.Id)) errors.Add($"{file}: the id \"{mode.Id}\" is taken already");
+                if (Formats.Any(f => f.Id == mode.Id)) errors.Add(Loc.T($"{file}: the id \"{mode.Id}\" is taken already"));
                 else Formats.Add(mode.Format);
             }
             catch (FormatException e) { errors.Add($"{file}: {e.Message}"); }
@@ -489,7 +490,7 @@ public partial class App : Node
             layer.AddChild(new ColorRect { Color = new Color(0, 0, 0, 0.75f), AnchorRight = 1, AnchorBottom = 1, MouseFilter = Control.MouseFilterEnum.Stop });
             var label = new Label
             {
-                Text = "Saving your career to the cloud…", AnchorRight = 1, AnchorBottom = 1,
+                Text = Loc.T("Saving your career to the cloud…"), AnchorRight = 1, AnchorBottom = 1,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             };
             label.AddThemeFontSizeOverride("font_size", 28);

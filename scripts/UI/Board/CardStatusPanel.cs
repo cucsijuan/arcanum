@@ -40,65 +40,65 @@ public partial class CardStatusPanel : VBoxContainer
 
     private static IEnumerable<(string Text, Color Color)> Chips(CardView c, GameView view)
     {
-        string NameOf(Arcanum.Engine.Core.CardId id) => view.FindCard(id)?.Name ?? "a permanent";
+        string NameOf(Arcanum.Engine.Core.CardId id) => view.FindCard(id)?.Name ?? Loc.T("a permanent");
         string Player(Arcanum.Engine.Core.PlayerId p) => view.Players[p.Value].Name;
         bool onBattlefield = c.Zone == Arcanum.Engine.State.Zone.Battlefield;
 
         // Characteristics changed by effects.
         if (c.Types != c.PrintedTypes || !SameSet(c.Subtypes, c.PrintedSubtypes))
         {
-            yield return ($"Is now: {TypeLine(c.Supertypes, c.Types, c.Subtypes, c.Colors)}", Changed);
+            yield return (Loc.T($"Is now: {TypeLine(c.Supertypes, c.Types, c.Subtypes, c.Colors)}"), Changed);
             var lostTypes = Enum.GetValues<CardType>().Where(t => t != CardType.None && (c.PrintedTypes & t) != 0 && (c.Types & t) == 0).Select(t => t.ToString()).ToList();
             var lostSubtypes = c.PrintedSubtypes.Where(s => !c.Subtypes.Contains(s, StringComparer.OrdinalIgnoreCase)).ToList();
-            if (lostTypes.Count + lostSubtypes.Count > 0) yield return ($"No longer: {string.Join(", ", lostTypes.Concat(lostSubtypes))}", Lost);
+            if (lostTypes.Count + lostSubtypes.Count > 0) yield return (Loc.T($"No longer: {string.Join(", ", lostTypes.Concat(lostSubtypes))}"), Lost);
             var gainedSubtypes = c.Subtypes.Where(s => !c.PrintedSubtypes.Contains(s, StringComparer.OrdinalIgnoreCase)).ToList();
             var gainedTypes = Enum.GetValues<CardType>().Where(t => t != CardType.None && (c.Types & t) != 0 && (c.PrintedTypes & t) == 0).Select(t => t.ToString()).ToList();
-            if (gainedTypes.Count + gainedSubtypes.Count > 0) yield return ($"Also: {string.Join(", ", gainedTypes.Concat(gainedSubtypes))}", Gained);
+            if (gainedTypes.Count + gainedSubtypes.Count > 0) yield return (Loc.T($"Also: {string.Join(", ", gainedTypes.Concat(gainedSubtypes))}"), Gained);
         }
         if (!SameSet(c.Colors, c.PrintedColors))
-            yield return (c.Colors.Count == 0 ? $"Colorless (printed {ColorWords(c.PrintedColors)})" : $"{ColorWords(c.Colors)} (printed {ColorWords(c.PrintedColors)})", Changed);
-        if (c.LostAllAbilities) yield return ("Lost its abilities", Lost);
+            yield return (c.Colors.Count == 0 ? Loc.T($"Colorless (printed {ColorWords(c.PrintedColors)})") : Loc.T($"{ColorWords(c.Colors)} (printed {ColorWords(c.PrintedColors)})"), Changed);
+        if (c.LostAllAbilities) yield return (Loc.T("Lost its abilities"), Lost);
         foreach (var keyword in c.Keywords.Where(k => !c.PrintedKeywords.Contains(k))) yield return ($"+ {keyword}", Gained);
         if (!c.LostAllAbilities)
-            foreach (var keyword in c.PrintedKeywords.Where(k => !c.Keywords.Contains(k))) yield return ($"Lost {keyword}", Lost);
+            foreach (var keyword in c.PrintedKeywords.Where(k => !c.Keywords.Contains(k))) yield return (Loc.T($"Lost {keyword}"), Lost);
         foreach (var text in c.GainedAbilityTexts) yield return ($"+ \"{Shorten(text, 90)}\"", Gained);
 
         // Power and toughness, counters, damage.
         if (c.Power is { } p && c.Toughness is { } t && (p != c.BasePower || t != c.BaseToughness))
-            yield return ($"{p}/{t} (printed {c.BasePower}/{c.BaseToughness})", p + t >= (c.BasePower ?? 0) + (c.BaseToughness ?? 0) ? Gained : Lost);
-        if (c.PlusOneCounters > 0) yield return ($"+1/+1 counters: {c.PlusOneCounters}", Counter);
-        if (c.MinusOneCounters > 0) yield return ($"−1/−1 counters: {c.MinusOneCounters}", Counter);
-        if (c.Loyalty > 0) yield return ($"Loyalty: {c.Loyalty}", Counter);
-        foreach (var (kind, count) in c.OtherCounters) yield return ($"{kind} counters: {count}", Counter);
-        if (c.Damage > 0) yield return ($"{c.Damage} damage marked", Lost);
+            yield return (Loc.T($"{p}/{t} (printed {c.BasePower}/{c.BaseToughness})"), p + t >= (c.BasePower ?? 0) + (c.BaseToughness ?? 0) ? Gained : Lost);
+        if (c.PlusOneCounters > 0) yield return (Loc.T($"+1/+1 counters: {c.PlusOneCounters}"), Counter);
+        if (c.MinusOneCounters > 0) yield return (Loc.T($"−1/−1 counters: {c.MinusOneCounters}"), Counter);
+        if (c.Loyalty > 0) yield return (Loc.T($"Loyalty: {c.Loyalty}"), Counter);
+        foreach (var (kind, count) in c.OtherCounters) yield return (Loc.T($"{kind} counters: {count}"), Counter);
+        if (c.Damage > 0) yield return (Loc.T($"{c.Damage} damage marked"), Lost);
 
         // Battlefield state.
         if (onBattlefield)
         {
-            if (c.Controller != c.Owner) yield return ($"Controlled by {Player(c.Controller)} (owner: {Player(c.Owner)})", Changed);
-            if (c.Tapped) yield return ("Tapped", State);
-            if (c.SummoningSick && (c.Types & CardType.Creature) != 0) yield return ("Summoning sick: can't attack or use {T} this turn", Neutral);
+            if (c.Controller != c.Owner) yield return (Loc.T($"Controlled by {Player(c.Controller)} (owner: {Player(c.Owner)})"), Changed);
+            if (c.Tapped) yield return (Loc.T("Tapped"), State);
+            if (c.SummoningSick && (c.Types & CardType.Creature) != 0) yield return (Loc.T("Summoning sick: can't attack or use {T} this turn"), Neutral);
             if (view.Attacks.FirstOrDefault(a => a.Attacker == c.Id) is { } attack)
-                yield return ($"Attacking {(attack.Planeswalker is { } pw ? NameOf(pw) : Player(attack.Defender))}" + (attack.IsBlocked ? " (blocked)" : ""), State);
-            foreach (var blocked in view.Attacks.Where(a => a.Blockers.Contains(c.Id))) yield return ($"Blocking {NameOf(blocked.Attacker)}", State);
-            if (c.AttachedTo is { } host) yield return ($"Attached to {NameOf(host)}", State);
-            if (c.AttachedToPlayer is { } enchanted) yield return ($"Enchanting {Player(enchanted)}", State);
+                yield return (Loc.T($"Attacking {(attack.Planeswalker is { } pw ? NameOf(pw) : Player(attack.Defender))}") + (attack.IsBlocked ? " " + Loc.T("(blocked)") : ""), State);
+            foreach (var blocked in view.Attacks.Where(a => a.Blockers.Contains(c.Id))) yield return (Loc.T($"Blocking {NameOf(blocked.Attacker)}"), State);
+            if (c.AttachedTo is { } host) yield return (Loc.T($"Attached to {NameOf(host)}"), State);
+            if (c.AttachedToPlayer is { } enchanted) yield return (Loc.T($"Enchanting {Player(enchanted)}"), State);
             var attachments = view.Battlefield.Where(a => a.AttachedTo == c.Id).Select(a => a.Name ?? "?").ToList();
-            if (attachments.Count > 0) yield return ($"Attached: {string.Join(", ", attachments)}", State);
-            if (c.AttacksEachCombat) yield return ("Attacks each combat if able", Neutral);
-            if (c.ClassLevel > 0) yield return ($"Level {c.ClassLevel}", Gained);
+            if (attachments.Count > 0) yield return (Loc.T($"Attached: {string.Join(", ", attachments)}"), State);
+            if (c.AttacksEachCombat) yield return (Loc.T("Attacks each combat if able"), Neutral);
+            if (c.ClassLevel > 0) yield return (Loc.T($"Level {c.ClassLevel}"), Gained);
             if (c.DoorsUnlocked is { } doors && c.SplitHalves is { Count: 2 } halves)
-                for (int d = 0; d < 2; d++) yield return ($"{(doors[d] ? "Unlocked" : "Locked")}: {halves[d]}", doors[d] ? Gained : Neutral);
-            if (c.Prepared) yield return ($"Prepared: {Player(c.Controller)} may cast a copy of {c.PrepareName} {c.PrepareCost}", Gained);
-            if (c.UnblockableBy.Count > 0) yield return ($"Can't be blocked by {string.Join(", ", c.UnblockableBy.Select(Player))}", Gained);
+                for (int d = 0; d < 2; d++) yield return ((doors[d] ? Loc.T($"Unlocked: {halves[d]}") : Loc.T($"Locked: {halves[d]}")), doors[d] ? Gained : Neutral);
+            if (c.Prepared) yield return (Loc.T($"Prepared: {Player(c.Controller)} may cast a copy of {c.PrepareName} {c.PrepareCost}"), Gained);
+            if (c.UnblockableBy.Count > 0) yield return (Loc.T($"Can't be blocked by {string.Join(", ", c.UnblockableBy.Select(Player))}"), Gained);
         }
-        if (c.HeldUnder is { } holder) yield return ($"Exiled by {NameOf(holder)} until it leaves the battlefield", State);
-        var heldCards = view.Players.SelectMany(p => p.Exile).Where(e => e.HeldUnder == c.Id).Select(e => e.IsHidden ? "a face-down card" : e.Name ?? "?").ToList();
-        if (heldCards.Count > 0) yield return ($"Exiled under it: {string.Join(", ", heldCards)}", State);
-        if (c.ChosenColor is { } color) yield return ($"Chosen color: {ColorWords(new[] { color })}", Neutral);
-        if (c.ChosenType is { } type) yield return ($"Chosen type: {type}", Neutral);
-        if (c.IsCommander) yield return ("Commander", Neutral);
-        if (c.IsToken) yield return ("Token", Neutral);
+        if (c.HeldUnder is { } holder) yield return (Loc.T($"Exiled by {NameOf(holder)} until it leaves the battlefield"), State);
+        var heldCards = view.Players.SelectMany(p => p.Exile).Where(e => e.HeldUnder == c.Id).Select(e => e.IsHidden ? Loc.T("a face-down card") : e.Name ?? "?").ToList();
+        if (heldCards.Count > 0) yield return (Loc.T($"Exiled under it: {string.Join(", ", heldCards)}"), State);
+        if (c.ChosenColor is { } color) yield return (Loc.T($"Chosen color: {ColorWords(new[] { color })}"), Neutral);
+        if (c.ChosenType is { } type) yield return (Loc.T($"Chosen type: {type}"), Neutral);
+        if (c.IsCommander) yield return (Loc.T("Commander"), Neutral);
+        if (c.IsToken) yield return (Loc.T("Token"), Neutral);
     }
 
     private static bool SameSet(IReadOnlyList<string> a, IReadOnlyList<string> b) =>
@@ -117,8 +117,8 @@ public partial class CardStatusPanel : VBoxContainer
 
     private static string ColorWords(IEnumerable<string> colors) => string.Join("/", colors.Select(c => c switch
     {
-        "W" => "white", "U" => "blue", "B" => "black", "R" => "red", "G" => "green", _ => c,
-    })) is { Length: > 0 } s ? s : "colorless";
+        "W" => Loc.T("white"), "U" => Loc.T("blue"), "B" => Loc.T("black"), "R" => Loc.T("red"), "G" => Loc.T("green"), _ => c,
+    })) is { Length: > 0 } s ? s : Loc.T("colorless");
 
     private static string Shorten(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
 
@@ -134,7 +134,7 @@ public partial class CardStatusPanel : VBoxContainer
         var lines = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         lines.AddThemeConstantOverride("separation", 4);
         lines.AddChild(BoardStyle.MakeLabel(title, 15, Colors.White, bold: true));
-        var body = BoardStyle.MakeLabel(text.Length > 0 ? text : "(no rules text)", 14, new Color("d8d9de"));
+        var body = BoardStyle.MakeLabel(text.Length > 0 ? text : Loc.T("(no rules text)"), 14, new Color("d8d9de"));
         body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         body.CustomMinimumSize = new Vector2(380, 0);
         lines.AddChild(body);

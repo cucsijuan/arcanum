@@ -65,7 +65,7 @@ public partial class LimitedScreen : Control
         SetAnchorsPreset(LayoutPreset.FullRect);
         MenuKit.AddBackdrop(this);
         // Back goes to the Play screen a local event is chosen on (from an online event, to the main menu as before).
-        var header = MenuKit.AddHeader(this, "Limited", () => App.Instance.GoTo(Session.IsOnline ? App.MainMenuScene : App.PlaySetupScene));
+        var header = MenuKit.AddHeader(this, Loc.T("Limited"), () => App.Instance.GoTo(Session.IsOnline ? App.MainMenuScene : App.PlaySetupScene));
         _title = header.GetChild<Label>(1);
         header.AddChild(_timer);
         _timer.VerticalAlignment = VerticalAlignment.Center;
@@ -87,7 +87,7 @@ public partial class LimitedScreen : Control
         _content.AddChild(loading);
         if (!await App.Instance.ContentReady)
         {
-            loading.Text = "Card data isn't available: install a content module to play limited.";
+            loading.Text = Loc.T("Card data isn't available: install a content module to play limited.");
             return;
         }
         // ARCANUM_CELEBRATE=<module deck name>: the winner's celebration with that deck (screenshots).
@@ -96,7 +96,7 @@ public partial class LimitedScreen : Control
             var celebrated = DeckList.Parse(module.ReadDeck(celebrateDeck));
             var basics = LimitedService.Basics.Values.ToHashSet();
             AddChild(new Celebration(celebrated.Main.Where(e => !basics.Contains(e.Name) && Cards.Find(e.Name) is not null)
-                .SelectMany(e => Enumerable.Repeat(ViewOf(DefinitionOf(e)), e.Count)).ToList(), "You won the draft!"));
+                .SelectMany(e => Enumerable.Repeat(ViewOf(DefinitionOf(e)), e.Count)).ToList(), Loc.T("You won the draft!")));
         }
         if (!Session.IsOnline) Service.Load();
         _watched = Session;
@@ -171,7 +171,7 @@ public partial class LimitedScreen : Control
     /// </summary>
     public static bool OfferToResume { get; set; }
 
-    private readonly Button _abandon = BoardStyle.MakeButton("Abandon event", 14);
+    private readonly Button _abandon = BoardStyle.MakeButton(Loc.T("Abandon event"), 14);
     private readonly DraftBooster _booster;
 
     public LimitedScreen() => _booster = new DraftBooster(this, card => ShowPreview(card, card.GetParent<Control>()), _abandon);
@@ -179,7 +179,7 @@ public partial class LimitedScreen : Control
     /// <summary>Abandons the event (online: leaves it) at whatever stage it is, after asking.</summary>
     private void AskAbandon()
     {
-        Ask(Session.IsOnline ? "Leave this event? The computer plays for you from now on." : "Abandon this event? It can't be resumed.", () =>
+        Ask(Session.IsOnline ? Loc.T("Leave this event? The computer plays for you from now on.") : Loc.T("Abandon this event? It can't be resumed."), () =>
         {
             _booster.Close();
             Session.Abandon();
@@ -191,20 +191,20 @@ public partial class LimitedScreen : Control
     /// <summary>An event left unfinished: what it is and how far it got, to continue it or abandon it for a new one.</summary>
     private void ShowResume(LimitedEvent ev)
     {
-        _title.Text = "Event in progress";
+        _title.Text = Loc.T("Event in progress");
         var box = new VBoxContainer { CustomMinimumSize = new Vector2(620, 0) };
         box.AddThemeConstantOverride("separation", 14);
         var source = LimitedService.SourceName(ev.Source);
-        box.AddChild(MenuKit.SectionTitle($"{(ev.Mode == LimitedMode.Draft ? "Draft" : "Sealed")} · {source}"));
-        box.AddChild(BoardStyle.MakeLabel($"{ev.Seats.Count} players · best of {ev.BestOf}", 16, BoardStyle.TextDim));
+        box.AddChild(MenuKit.SectionTitle((ev.Mode == LimitedMode.Draft ? Loc.T("Draft") : Loc.T("Sealed")) + $" · {source}"));
+        box.AddChild(BoardStyle.MakeLabel(Loc.T($"{ev.Seats.Count} players · best of {ev.BestOf}"), 16, BoardStyle.TextDim));
         box.AddChild(BoardStyle.MakeLabel(Progress(ev), 18));
         var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         buttons.AddThemeConstantOverride("separation", 12);
-        var abandon = BoardStyle.MakeButton("Abandon and start a new one", 16);
+        var abandon = BoardStyle.MakeButton(Loc.T("Abandon and start a new one"), 16);
         abandon.CustomMinimumSize = new Vector2(280, 52);
         abandon.Pressed += AskAbandon;
         buttons.AddChild(abandon);
-        var resume = BoardStyle.MakePrimaryButton("Continue", 20);
+        var resume = BoardStyle.MakePrimaryButton(Loc.T("Continue"), 20);
         resume.CustomMinimumSize = new Vector2(220, 52);
         resume.Pressed += () => { OfferToResume = false; Show(); };
         buttons.AddChild(resume);
@@ -217,11 +217,11 @@ public partial class LimitedScreen : Control
 
     private string Progress(LimitedEvent ev) => ev.Stage switch
     {
-        EventStage.Drafting when Session.DraftState is { } d => $"Drafting: pack {d.Round + 1} of {d.Rounds}, pick {d.PickInRound + 1}",
-        EventStage.Drafting => "Drafting",
-        EventStage.Building => "Building your deck",
-        EventStage.Playing => $"Playing: round {ev.Rounds.Count} of {ev.RoundsTotal}, your record {Record(ev, Session.Seat)}",
-        _ => $"Finished: your record {Record(ev, Session.Seat)}",
+        EventStage.Drafting when Session.DraftState is { } d => Loc.T($"Drafting: pack {d.Round + 1} of {d.Rounds}, pick {d.PickInRound + 1}"),
+        EventStage.Drafting => Loc.T("Drafting"),
+        EventStage.Building => Loc.T("Building your deck"),
+        EventStage.Playing => Loc.T($"Playing: round {ev.Rounds.Count} of {ev.RoundsTotal}, your record {Record(ev, Session.Seat)}"),
+        _ => Loc.T($"Finished: your record {Record(ev, Session.Seat)}"),
     };
 
     /// <summary>Automatic play of an online event (smoke tests): first card, automatic deck, always ready.</summary>
@@ -346,7 +346,7 @@ public partial class LimitedScreen : Control
         bool resuming = OfferToResume && ev is not null && !Session.IsOnline && ev.Stage != EventStage.Finished;
         if (ev?.Stage != EventStage.Drafting) _booster.Close();
         _abandon.Visible = ev is not null && ev.Stage != EventStage.Finished && !resuming;
-        _abandon.Text = Session.IsOnline ? "Leave event" : "Abandon event";
+        _abandon.Text = Session.IsOnline ? Loc.T("Leave event") : Loc.T("Abandon event");
         if (resuming)
         {
             ShowResume(ev!);
@@ -356,8 +356,8 @@ public partial class LimitedScreen : Control
         switch (ev?.Stage)
         {
             case null when Session.IsOnline:
-                _title.Text = "Online event";
-                _content.AddChild(MenuKit.Hint(Session.Status ?? "Waiting for the host…"));
+                _title.Text = Loc.T("Online event");
+                _content.AddChild(MenuKit.Hint(Session.Status ?? Loc.T("Waiting for the host…")));
                 break;
             case null:
                 ShowSetup();
@@ -366,10 +366,10 @@ public partial class LimitedScreen : Control
                 ShowDraft();
                 break;
             case EventStage.Building:
-                ShowBuilder(finishLabel: Session.IsOnline ? "Deck done" : "Start playing", onFinish: () => { Session.FinishBuilding(); Show(); });
+                ShowBuilder(finishLabel: Session.IsOnline ? Loc.T("Deck done") : Loc.T("Start playing"), onFinish: () => { Session.FinishBuilding(); Show(); });
                 break;
             case EventStage.Playing when _editingDuringEvent:
-                ShowBuilder(finishLabel: "Done", onFinish: () => { _editingDuringEvent = false; Session.DeckEdited(); Show(); });
+                ShowBuilder(finishLabel: Loc.T("Done"), onFinish: () => { _editingDuringEvent = false; Session.DeckEdited(); Show(); });
                 break;
             case EventStage.Playing:
             case EventStage.Finished:
@@ -391,7 +391,7 @@ public partial class LimitedScreen : Control
             .SelectMany(e => Enumerable.Repeat(ViewOf(DefinitionOf(e)), e.Count))
             .OrderBy(_ => Random.Shared.Next())
             .ToList();
-        AddChild(new Celebration(cards, ev.Mode == LimitedMode.Draft ? "You won the draft!" : "You won the event!"));
+        AddChild(new Celebration(cards, ev.Mode == LimitedMode.Draft ? Loc.T("You won the draft!") : Loc.T("You won the event!")));
     }
 
     // ---------------------------------------------------------------- helpers
@@ -423,7 +423,7 @@ public partial class LimitedScreen : Control
         Label? rarity = null;
         if (_rarities.TryGetValue(card, out var word) && word.Length > 0)
         {
-            rarity = BoardStyle.MakeLabel(char.ToUpperInvariant(word[0]) + word[1..], 18, BoardStyle.Text);
+            rarity = BoardStyle.MakeLabel(CardWords.Rarity(word), 18, BoardStyle.Text);
             rarity.HorizontalAlignment = HorizontalAlignment.Center;
         }
         float height = _preview.Size.Y + _foot.Fill(_preview, rarity);
@@ -454,15 +454,15 @@ public partial class LimitedScreen : Control
 
     private static string ColorGroup(CardDefinition d)
     {
-        if (d.Is(CardType.Land)) return "Lands";
+        if (d.Is(CardType.Land)) return Loc.T("Lands");
         var colors = d.ColorList;
-        return colors.Count == 0 ? "Colorless" : colors.Count > 1 ? "Multicolor" : colors[0] switch
+        return colors.Count == 0 ? Loc.T("Colorless") : colors.Count > 1 ? Loc.T("Multicolor") : colors[0] switch
         {
-            "W" => "White", "U" => "Blue", "B" => "Black", "R" => "Red", "G" => "Green", _ => "Other",
+            "W" => Loc.T("White"), "U" => Loc.T("Blue"), "B" => Loc.T("Black"), "R" => Loc.T("Red"), "G" => Loc.T("Green"), _ => Loc.T("Other"),
         };
     }
 
-    private static readonly string[] GroupOrder = { "White", "Blue", "Black", "Red", "Green", "Multicolor", "Colorless", "Lands", "Other" };
+    private static string[] GroupOrder => new[] { Loc.T("White"), Loc.T("Blue"), Loc.T("Black"), Loc.T("Red"), Loc.T("Green"), Loc.T("Multicolor"), Loc.T("Colorless"), Loc.T("Lands"), Loc.T("Other") };
 
     private static string DeckColors(DeckList? deck)
     {
@@ -477,7 +477,7 @@ public partial class LimitedScreen : Control
     /// <summary>A new event of the kind chosen on the Play screen: where its boosters come from, the table and the matches.</summary>
     private void ShowSetup()
     {
-        _title.Text = _mode == LimitedMode.Draft ? "Draft" : "Sealed";
+        _title.Text = _mode == LimitedMode.Draft ? Loc.T("Draft") : Loc.T("Sealed");
         var sources = Service.Sources();
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 18);
@@ -485,31 +485,31 @@ public partial class LimitedScreen : Control
 
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 14);
-        box.AddChild(MenuKit.SectionTitle("New event"));
+        box.AddChild(MenuKit.SectionTitle(Loc.T("New event")));
 
 
         if (sources.Count == 0)
         {
-            box.AddChild(MenuKit.Hint("No set with boosters or cube is available. Card data with printings is needed (it downloads on first start)."));
+            box.AddChild(MenuKit.Hint(Loc.T("No set with boosters or cube is available. Card data with printings is needed (it downloads on first start).")));
         }
         else
         {
             var sourcePick = MenuKit.Options(sources.Select(s => s.Name), Math.Min(_sourceIndex, sources.Count - 1));
             sourcePick.ItemSelected += i => _sourceIndex = (int)i;
-            box.AddChild(MenuKit.Row("Boosters", sourcePick, 180));
-            var seats = MenuKit.Options(Enumerable.Range(2, 7).Select(n => $"{n} players"), _seatsIndex);
+            box.AddChild(MenuKit.Row(Loc.T("Boosters"), sourcePick, 180));
+            var seats = MenuKit.Options(Enumerable.Range(2, 7).Select(n => Loc.T($"{n} players")), _seatsIndex);
             seats.ItemSelected += i => _seatsIndex = (int)i;
-            box.AddChild(MenuKit.Row(_mode == LimitedMode.Draft ? "Draft table" : "Players", seats, 180));
-            var bestOf = MenuKit.Options(new[] { "Best of one", "Best of three" }, _bestOfIndex);
+            box.AddChild(MenuKit.Row(_mode == LimitedMode.Draft ? Loc.T("Draft table") : Loc.T("Players"), seats, 180));
+            var bestOf = MenuKit.Options(new[] { Loc.T("Best of one"), Loc.T("Best of three") }, _bestOfIndex);
             bestOf.ItemSelected += i => _bestOfIndex = (int)i;
-            box.AddChild(MenuKit.Row("Matches", bestOf, 180));
+            box.AddChild(MenuKit.Row(Loc.T("Matches"), bestOf, 180));
             box.AddChild(MenuKit.Hint(_mode == LimitedMode.Draft
-                ? "Everyone opens a booster, takes a card and passes the rest: left, then right, then left. Then build a deck of 40 or more cards and play three Swiss rounds against the computer players at your table."
-                : "Open your boosters, build a deck of 40 or more cards from them plus any basic lands, and play three Swiss rounds."));
+                ? Loc.T("Everyone opens a booster, takes a card and passes the rest: left, then right, then left. Then build a deck of 40 or more cards and play three Swiss rounds against the computer players at your table.")
+                : Loc.T("Open your boosters, build a deck of 40 or more cards from them plus any basic lands, and play three Swiss rounds.")));
 
             var actions = new HBoxContainer();
             actions.AddThemeConstantOverride("separation", 12);
-            var start = BoardStyle.MakePrimaryButton("Start", 20);
+            var start = BoardStyle.MakePrimaryButton(Loc.T("Start"), 20);
             start.CustomMinimumSize = new Vector2(200, 52);
             start.Pressed += () =>
             {
@@ -519,7 +519,7 @@ public partial class LimitedScreen : Control
                 Show();
             };
             actions.AddChild(start);
-            var cube = BoardStyle.MakeButton("Add a cube…", 16);
+            var cube = BoardStyle.MakeButton(Loc.T("Add a cube…"), 16);
             cube.CustomMinimumSize = new Vector2(160, 52);
             cube.Pressed += () => AskCube(this, Show);
             actions.AddChild(cube);
@@ -531,11 +531,11 @@ public partial class LimitedScreen : Control
     /// <summary>Asks for a cube's card list and saves it as a booster source; <paramref name="saved"/> runs once it is.</summary>
     internal static void AskCube(Control parent, Action saved)
     {
-        var dialog = new AcceptDialog { Title = "Add a cube", OkButtonText = "Save cube", Size = new Vector2I(720, 600) };
+        var dialog = new AcceptDialog { Title = Loc.T("Add a cube"), OkButtonText = Loc.T("Save cube"), Size = new Vector2I(720, 600) };
         var box = new VBoxContainer();
-        var name = MenuKit.TextField("", "Cube name");
+        var name = MenuKit.TextField("", Loc.T("Cube name"));
         box.AddChild(name);
-        box.AddChild(MenuKit.Hint("Paste the cube's card list: one \"1 Card Name\" per line (a set code and collector number choose the printing). Boosters of 15 cards are dealt from it."));
+        box.AddChild(MenuKit.Hint(Loc.T("Paste the cube's card list: one \"1 Card Name\" per line (a set code and collector number choose the printing). Boosters of 15 cards are dealt from it.")));
         var text = new TextEdit { CustomMinimumSize = new Vector2(680, 420) };
         box.AddChild(text);
         dialog.AddChild(box);
@@ -544,8 +544,8 @@ public partial class LimitedScreen : Control
             try
             {
                 DeckList.Parse(text.Text);
-                Service.SaveUserCube(name.Text.Trim().Length > 0 ? name.Text.Trim() : "My cube", text.Text);
-                MenuKit.Toast(parent, "Cube saved");
+                Service.SaveUserCube(name.Text.Trim().Length > 0 ? name.Text.Trim() : Loc.T("My cube"), text.Text);
+                MenuKit.Toast(parent, Loc.T("Cube saved"));
                 saved();
             }
             catch (FormatException e) { MenuKit.Toast(parent, e.Message); }
@@ -561,7 +561,9 @@ public partial class LimitedScreen : Control
     private void ShowDraft()
     {
         var draft = Session.DraftState!;
-        _title.Text = $"Draft · pack {draft.Round + 1} of {draft.Rounds} · pick {draft.PickInRound + 1} · passing {(draft.PassesLeft ? "left" : "right")}";
+        _title.Text = draft.PassesLeft
+            ? Loc.T($"Draft · pack {draft.Round + 1} of {draft.Rounds} · pick {draft.PickInRound + 1} · passing left")
+            : Loc.T($"Draft · pack {draft.Round + 1} of {draft.Rounds} · pick {draft.PickInRound + 1} · passing right");
         // An online update redraws the pick screen while this player is choosing: the card they selected stays selected.
         var pickKey = $"{Session.Current!.Seed}:{draft.Round}:{draft.PickInRound}";
         if (draft.Picked || _selectedFor != pickKey) _selected = -1;
@@ -574,12 +576,12 @@ public partial class LimitedScreen : Control
         var left = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         left.AddThemeConstantOverride("separation", 12);
         body.AddChild(left);
-        left.AddChild(MenuKit.Hint(draft.Picked ? Session.Status ?? "Waiting for the other players…"
-            : "Click a card to select it, then take it (or double-click). The other players pick at the same time."
-              + (Session.IsOnline ? " When time runs out, a card is taken for you." : "")));
+        left.AddChild(MenuKit.Hint(draft.Picked ? Session.Status ?? Loc.T("Waiting for the other players…")
+            : Loc.T("Click a card to select it, then take it (or double-click). The other players pick at the same time.")
+              + (Session.IsOnline ? " " + Loc.T("When time runs out, a card is taken for you.") : "")));
         var grid = new Control { MouseFilter = MouseFilterEnum.Pass };
         left.AddChild(MenuKit.FittedCards(grid, draft.Pack.Count + draft.PickInRound, TileSize, 10));
-        var take = BoardStyle.MakePrimaryButton("Take card", 20);
+        var take = BoardStyle.MakePrimaryButton(Loc.T("Take card"), 20);
         take.CustomMinimumSize = new Vector2(220, 52);
         take.Disabled = true;
         take.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
@@ -618,7 +620,7 @@ public partial class LimitedScreen : Control
         var right = new VBoxContainer { CustomMinimumSize = new Vector2(360, 0) };
         right.AddThemeConstantOverride("separation", 6);
         var picks = draft.Picks;
-        right.AddChild(MenuKit.SectionTitle($"Your picks ({picks.Count})"));
+        right.AddChild(MenuKit.SectionTitle(Loc.T($"Your picks ({picks.Count})")));
         right.AddChild(PickList(picks));
         body.AddChild(MenuKit.Card(right, 14));
     }
@@ -661,7 +663,7 @@ public partial class LimitedScreen : Control
         var seat = ev.Seats[Session.Seat];
         seat.Deck ??= new DeckList();
         var deck = seat.Deck;
-        _title.Text = _editingDuringEvent ? "Sideboarding" : "Build your deck";
+        _title.Text = _editingDuringEvent ? Loc.T("Sideboarding") : Loc.T("Build your deck");
 
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         body.AddThemeConstantOverride("separation", 20);
@@ -671,7 +673,7 @@ public partial class LimitedScreen : Control
         var left = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         left.AddThemeConstantOverride("separation", 10);
         body.AddChild(left);
-        left.AddChild(MenuKit.Hint("Click a card of your pool to put it in your deck; click a card in the deck list to take it out. Basic lands are free."));
+        left.AddChild(MenuKit.Hint(Loc.T("Click a card of your pool to put it in your deck; click a card in the deck list to take it out. Basic lands are free.")));
         var poolBox = new VBoxContainer();
         poolBox.AddThemeConstantOverride("separation", 10);
         left.AddChild(Scroll(poolBox));
@@ -711,14 +713,14 @@ public partial class LimitedScreen : Control
         var right = new VBoxContainer { CustomMinimumSize = new Vector2(420, 0) };
         right.AddThemeConstantOverride("separation", 8);
         body.AddChild(MenuKit.Card(right, 14));
-        right.AddChild(MenuKit.SectionTitle($"Deck ({deck.Main.Sum(e => e.Count)})"));
+        right.AddChild(MenuKit.SectionTitle(Loc.T($"Deck ({deck.Main.Sum(e => e.Count)})")));
         var list = new VBoxContainer();
         list.AddThemeConstantOverride("separation", 2);
         var basics = LimitedService.Basics.Values.ToHashSet();
         foreach (var entry in deck.Main.Where(e => !basics.Contains(e.Name)).OrderBy(e => DefinitionOf(e).Is(CardType.Land)).ThenBy(e => DefinitionOf(e).ManaCost.ManaValue).ThenBy(e => e.Name))
         {
             var def = DefinitionOf(entry);
-            var row = new Button { Flat = true, FocusMode = FocusModeEnum.None, Alignment = HorizontalAlignment.Left, TooltipText = "Take it out of the deck" };
+            var row = new Button { Flat = true, FocusMode = FocusModeEnum.None, Alignment = HorizontalAlignment.Left };
             row.Text = $"{entry.Count}  {entry.Name}";
             row.AddThemeFontSizeOverride("font_size", 14);
             PadFocus.Shows(row, () => ShowPreviewLeftOf(def, row), () => _preview.Visible = false);
@@ -733,7 +735,7 @@ public partial class LimitedScreen : Control
         }
         right.AddChild(Scroll(list));
 
-        right.AddChild(MenuKit.SectionTitle("Basic lands"));
+        right.AddChild(MenuKit.SectionTitle(Loc.T("Basic lands")));
         var lands = new HBoxContainer();
         lands.AddThemeConstantOverride("separation", 8);
         foreach (var (color, name) in LimitedService.Basics)
@@ -771,18 +773,18 @@ public partial class LimitedScreen : Control
         var issues = Session.Validate(seat);
         var errors = issues.Where(i => i.Severity == IssueSeverity.Error).ToList();
         var status = MenuKit.Hint(Session.Status is { } note ? note
-            : errors.Count == 0 ? "✓ Ready to play" : string.Join("\n", errors.Take(4).Select(i => "• " + i.Message)));
+            : errors.Count == 0 ? Loc.T("✓ Ready to play") : string.Join("\n", errors.Take(4).Select(i => "• " + Loc.Said(i.Message))));
         status.AddThemeColorOverride("font_color", errors.Count == 0 ? new Color("6fd08c") : new Color("ff8a70"));
         right.AddChild(status);
 
         var actions = new HBoxContainer();
         actions.AddThemeConstantOverride("separation", 10);
-        var auto = BoardStyle.MakeButton("Build for me", 16);
+        var auto = BoardStyle.MakeButton(Loc.T("Build for me"), 16);
         auto.CustomMinimumSize = new Vector2(150, 46);
-        auto.TooltipText = "Pick the best two colors and build a 40-card deck automatically";
+        auto.TooltipText = Loc.T("Pick the best two colors and build a 40-card deck automatically");
         auto.Pressed += () => { seat.Deck = Session.AutoBuild(seat.Pool); Session.DeckEdited(); Show(); };
         actions.AddChild(auto);
-        var clear = BoardStyle.MakeButton("Clear", 16);
+        var clear = BoardStyle.MakeButton(Loc.T("Clear"), 16);
         clear.CustomMinimumSize = new Vector2(100, 46);
         clear.Pressed += () => { seat.Deck = new DeckList(); Session.DeckEdited(); Show(); };
         actions.AddChild(clear);
@@ -806,9 +808,9 @@ public partial class LimitedScreen : Control
         var ev = Session.Current!;
         int human = Session.Seat;
         bool finished = ev.Stage == EventStage.Finished;
-        _title.Text = finished ? "Event results"
+        _title.Text = finished ? Loc.T("Event results")
             : ev.IsPlayoff(ev.Rounds.Count - 1) ? LimitedService.RoundName(ev, ev.Rounds.Count - 1)
-            : $"Round {ev.Rounds.Count} of {ev.RoundsTotal}" + (ev.TopCut > 1 ? $", then the top {ev.TopCut}" : "");
+            : ev.TopCut > 1 ? Loc.T($"Round {ev.Rounds.Count} of {ev.RoundsTotal}, then the top {ev.TopCut}") : Loc.T($"Round {ev.Rounds.Count} of {ev.RoundsTotal}");
         // A big event (a regional championship's hall): only the player's matches and the playoff's are listed.
         bool big = ev.Seats.Count > BigEvent;
 
@@ -826,40 +828,40 @@ public partial class LimitedScreen : Control
         {
             int opponent = match.Opponent(human)!.Value;
             var colors = DeckColors(ev.Seats[opponent].Deck);
-            matchBox.AddChild(MenuKit.SectionTitle($"Your match: {ev.Seats[human].Name} vs {ev.Seats[opponent].Name}" + (colors.Length > 0 ? $" ({colors})" : "")));
-            matchBox.AddChild(BoardStyle.MakeLabel($"Games: {match.WinsOf(human)} – {match.WinsOf(opponent)}" + (match.Draws > 0 ? $" ({match.Draws} drawn)" : "")
-                                                 + (ev.BestOf > 1 ? $" · best of {ev.BestOf}" : ""), 16));
+            matchBox.AddChild(MenuKit.SectionTitle(Loc.T($"Your match: {ev.Seats[human].Name} vs {ev.Seats[opponent].Name}") + (colors.Length > 0 ? $" ({colors})" : "")));
+            matchBox.AddChild(BoardStyle.MakeLabel(Loc.T($"Games: {match.WinsOf(human)} – {match.WinsOf(opponent)}") + (match.Draws > 0 ? " (" + Loc.T($"{match.Draws} drawn") + ")" : "")
+                                                 + (ev.BestOf > 1 ? " · " + Loc.T($"best of {ev.BestOf}") : ""), 16));
             // Tardiness: a game loss after the seat call, a match loss when the player doesn't show up.
             foreach (var seat in match.Late)
-                matchBox.AddChild(BoardStyle.MakeLabel(seat == human ? "You came late: a game loss." : $"{ev.Seats[seat].Name} came late: a game loss.", 16, BoardStyle.TextDim));
+                matchBox.AddChild(BoardStyle.MakeLabel(seat == human ? Loc.T("You came late: a game loss.") : Loc.T($"{ev.Seats[seat].Name} came late: a game loss."), 16, BoardStyle.TextDim));
             if (match is { Waiting: true, Due: { } due })
             {
-                var away = BoardStyle.MakeLabel($"{ev.Seats[opponent].Name} isn't at the table."
-                    + (match.Late.Count == 0 ? $" Not here by {(due + LimitedEvent.SeatCall).ToLocalTime():HH:mm:ss}, a game loss;" : "")
-                    + $" not here by {(due + LimitedEvent.NoShowAfter).ToLocalTime():HH:mm:ss}, a match loss.", 16, BoardStyle.ActiveBorder);
+                var away = BoardStyle.MakeLabel(Loc.T($"{ev.Seats[opponent].Name} isn't at the table.") + " "
+                    + (match.Late.Count == 0 ? Loc.T($"They lose a game at {(due + LimitedEvent.SeatCall).ToLocalTime():HH:mm:ss} and the match at {(due + LimitedEvent.NoShowAfter).ToLocalTime():HH:mm:ss}.")
+                        : Loc.T($"They lose the match at {(due + LimitedEvent.NoShowAfter).ToLocalTime():HH:mm:ss}.")), 16, BoardStyle.ActiveBorder);
                 away.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                 matchBox.AddChild(away);
             }
             if (ev.Deadline(match) is { } deadline) matchBox.AddChild(RoundClock(deadline));
             else if (ev.RoundMinutes > 0 && !ev.IsPlayoff(ev.Rounds.Count - 1))
-                matchBox.AddChild(BoardStyle.MakeLabel($"Rounds are {ev.RoundMinutes} minutes: the clock starts with your first game.", 15, BoardStyle.TextDim));
+                matchBox.AddChild(BoardStyle.MakeLabel(Loc.T($"Rounds are {ev.RoundMinutes} minutes: the clock starts with your first game."), 15, BoardStyle.TextDim));
             var actions = new HBoxContainer();
             actions.AddThemeConstantOverride("separation", 12);
             int next = match.WinsA + match.WinsB + match.Draws + 1;
             if (Session.GameInProgress)
             {
-                var back = BoardStyle.MakePrimaryButton($"Return to game {next}", 20);
+                var back = BoardStyle.MakePrimaryButton(Loc.T($"Return to game {next}"), 20);
                 back.CustomMinimumSize = new Vector2(240, 52);
                 back.Pressed += Session.ReturnToGame;
                 actions.AddChild(back);
             }
             else if (Session.WaitingForOpponent)
             {
-                actions.AddChild(BoardStyle.MakeLabel("Ready. Waiting for your opponent…", 16, BoardStyle.TextDim));
+                actions.AddChild(BoardStyle.MakeLabel(Loc.T("Ready. Waiting for your opponent…"), 16, BoardStyle.TextDim));
             }
             else
             {
-                var play = BoardStyle.MakePrimaryButton(Session.IsOnline ? $"Ready for game {next}" : $"Play game {next}", 20);
+                var play = BoardStyle.MakePrimaryButton(Session.IsOnline ? Loc.T($"Ready for game {next}") : Loc.T($"Play game {next}"), 20);
                 play.CustomMinimumSize = new Vector2(220, 52);
                 play.Pressed += () =>
                 {
@@ -874,7 +876,7 @@ public partial class LimitedScreen : Control
                 // A constructed deck changes between games only with its sideboard.
                 if (played && Session.ConstructedFormat is { } format)
                 {
-                    var side = BoardStyle.MakeButton("Sideboard", 16);
+                    var side = BoardStyle.MakeButton(Loc.T("Sideboard"), 16);
                     side.CustomMinimumSize = new Vector2(150, 52);
                     side.Disabled = Session.GameInProgress;
                     side.Pressed += () =>
@@ -893,7 +895,7 @@ public partial class LimitedScreen : Control
             }
             else
             {
-                var edit = BoardStyle.MakeButton(ev.BestOf > 1 && played ? "Sideboard" : "Edit deck", 16);
+                var edit = BoardStyle.MakeButton(ev.BestOf > 1 && played ? Loc.T("Sideboard") : Loc.T("Edit deck"), 16);
                 edit.CustomMinimumSize = new Vector2(150, 52);
                 edit.Pressed += () => { _editingDuringEvent = true; Show(); };
                 edit.Disabled = Session.GameInProgress;
@@ -904,31 +906,31 @@ public partial class LimitedScreen : Control
         else if (!finished && ev.Dropped.Contains(human))
         {
             matchBox.AddChild(MenuKit.SectionTitle(ev.CutAfter > 0 && ev.Rounds.Count > ev.CutAfter && ev.Points(human) < ev.CutPoints
-                ? $"You didn't make the cut ({ev.CutPoints} points after round {ev.CutAfter}). The others play on."
-                : "You're out of the event. The others play on."));
+                ? Loc.T($"You didn't make the cut ({ev.CutPoints} points after round {ev.CutAfter}). The others play on.")
+                : Loc.T("You're out of the event. The others play on.")));
         }
         else if (!finished)
         {
-            matchBox.AddChild(MenuKit.SectionTitle("Your match is over. Waiting for the other matches of this round…"));
+            matchBox.AddChild(MenuKit.SectionTitle(Loc.T("Your match is over. Waiting for the other matches of this round…")));
         }
         else
         {
             int place = ev.Standings().IndexOf(human) + 1;
-            matchBox.AddChild(MenuKit.SectionTitle($"You finished {Ordinal(place)} of {ev.Seats.Count} with {Record(ev, human)}."));
+            matchBox.AddChild(MenuKit.SectionTitle(Loc.T($"You finished {new Ordinal(place)} of {ev.Seats.Count} with {Record(ev, human)}.")));
             if (place == 1 && Celebrated.Add(ev.Seed)) Celebrate(ev, human);
             var actions = new HBoxContainer();
             actions.AddThemeConstantOverride("separation", 12);
-            var save = BoardStyle.MakeButton("Save my deck", 16);
+            var save = BoardStyle.MakeButton(Loc.T("Save my deck"), 16);
             save.CustomMinimumSize = new Vector2(160, 48);
             save.Pressed += () =>
             {
-                App.Instance.Decks.Save($"{ev.Seats[human].Name}'s {(ev.Mode == LimitedMode.Draft ? "draft" : "sealed")} deck", LimitedService.Format.Id, ev.Seats[human].Deck!);
-                MenuKit.Toast(this, "Deck saved to your decks");
+                App.Instance.Decks.Save(ev.Mode == LimitedMode.Draft ? Loc.T($"{ev.Seats[human].Name}'s draft deck") : Loc.T($"{ev.Seats[human].Name}'s sealed deck"), LimitedService.Format.Id, ev.Seats[human].Deck!);
+                MenuKit.Toast(this, Loc.T("Deck saved to your decks"));
             };
             actions.AddChild(save);
-            var again = BoardStyle.MakePrimaryButton("New event", 18);
+            var again = BoardStyle.MakePrimaryButton(Loc.T("New event"), 18);
             again.CustomMinimumSize = new Vector2(180, 48);
-            again.Text = Session.IsOnline ? "Leave event" : "New event";
+            again.Text = Session.IsOnline ? Loc.T("Leave event") : Loc.T("New event");
             again.Pressed += () => { Session.Abandon(); Show(); };
             actions.AddChild(again);
             matchBox.AddChild(actions);
@@ -945,8 +947,8 @@ public partial class LimitedScreen : Control
             foreach (var m in shown)
             {
                 string text = m.SeatB is not { } b
-                    ? $"{ev.Seats[m.SeatA].Name} has a bye"
-                    : $"{ev.Seats[m.SeatA].Name} {m.WinsA} – {m.WinsB} {ev.Seats[b].Name}" + (m.Done ? "" : " (in progress)");
+                    ? Loc.T($"{ev.Seats[m.SeatA].Name} has a bye")
+                    : $"{ev.Seats[m.SeatA].Name} {m.WinsA} – {m.WinsB} {ev.Seats[b].Name}" + (m.Done ? "" : " " + Loc.T("(in progress)"));
                 roundsBox.AddChild(BoardStyle.MakeLabel(text, 14, m.Involves(human) ? BoardStyle.Playable : BoardStyle.Text));
             }
         }
@@ -954,7 +956,7 @@ public partial class LimitedScreen : Control
 
         var right = new VBoxContainer { CustomMinimumSize = new Vector2(420, 0) };
         right.AddThemeConstantOverride("separation", 6);
-        right.AddChild(MenuKit.SectionTitle("Standings"));
+        right.AddChild(MenuKit.SectionTitle(Loc.T("Standings")));
         int rank = 0;
         foreach (var s in ev.Standings())
         {
@@ -965,14 +967,14 @@ public partial class LimitedScreen : Control
             var name = BoardStyle.MakeLabel($"{rank}. {ev.Seats[s].Name}  {DeckColors(ev.Seats[s].Deck)}", 15, s == human ? BoardStyle.Playable : BoardStyle.Text);
             name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             row.AddChild(name);
-            row.AddChild(BoardStyle.MakeLabel($"{Record(ev, s)} · {ev.Points(s)} pts", 15, BoardStyle.TextDim));
+            row.AddChild(BoardStyle.MakeLabel(Loc.T($"{Record(ev, s)} · {ev.Points(s)} pts"), 15, BoardStyle.TextDim));
             right.AddChild(row);
         }
         right.AddChild(new Control { CustomMinimumSize = new Vector2(0, 16) });
         if (finished) // an unfinished event is abandoned from the header, at any stage
         {
-            var close = BoardStyle.MakeButton("Close event", 14);
-            close.Pressed += () => Ask("Close this event?", () => { Session.Abandon(); Show(); });
+            var close = BoardStyle.MakeButton(Loc.T("Close event"), 14);
+            close.Pressed += () => Ask(Loc.T("Close this event?"), () => { Session.Abandon(); Show(); });
             right.AddChild(close);
         }
         body.AddChild(MenuKit.Card(right, 14));
@@ -991,7 +993,7 @@ public partial class LimitedScreen : Control
         void Tick()
         {
             var left = deadline - DateTime.UtcNow;
-            clock.Text = left > TimeSpan.Zero ? $"Round time left: {(int)left.TotalMinutes:00}:{left.Seconds:00}" : "Time! No new game begins in this match.";
+            clock.Text = left > TimeSpan.Zero ? Loc.T($"Round time left: {(int)left.TotalMinutes:00}:{left.Seconds:00}") : Loc.T("Time! No new game begins in this match.");
         }
         Tick();
         var timer = new Godot.Timer { WaitTime = 1, Autostart = true };

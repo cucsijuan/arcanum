@@ -25,8 +25,8 @@ public partial class DeckBuilder : Control
 {
     private enum View { Search, Stacks, Stats }
 
-    private static readonly string[] ViewNames = { "Search cards", "My deck", "Stats" };
-    private static readonly string[] CompactViewNames = { "Cards", "Deck", "Stats" };
+    private static string[] ViewNames => new[] { Loc.T("Search cards"), Loc.T("My deck"), Loc.T("Stats") };
+    private static string[] CompactViewNames => new[] { Loc.T("Cards"), Loc.T("Deck"), Loc.T("Stats") };
 
     /// <summary>A screen too narrow for the full layout (a handheld console).</summary>
     private bool _compact;
@@ -45,13 +45,13 @@ public partial class DeckBuilder : Control
     private bool _stacksStale = true, _statsStale = true;
 
     // Header
-    private readonly LineEdit _name = new() { PlaceholderText = "Deck name" };
+    private readonly LineEdit _name = new() { PlaceholderText = Loc.T("Deck name") };
     private readonly Label _dirtyMark = RoundStyle.Title("*", 30);
     private readonly OptionButton _format = MenuKit.Options(Array.Empty<string>());
     private List<Button> _viewTabs = new();
     private readonly Label _countChip = RoundStyle.Label("", 18), _priceChip = RoundStyle.Label("", 18, RoundStyle.Dim), _legalChip = RoundStyle.Label("", 17);
     private PanelContainer _legalBox = null!;
-    private readonly Button _editButton = RoundStyle.Button("Edit", RoundKind.Primary);
+    private readonly Button _editButton = RoundStyle.Button(Loc.T("Edit"), RoundKind.Primary);
 
     /// <summary>The mockups' sizes are for a 1440 × 900 screen; the full layout draws them this much larger.</summary>
     private float S => _compact ? 1 : 1.2f;
@@ -97,7 +97,7 @@ public partial class DeckBuilder : Control
         AddChild(loading);
         if (!await App.Instance.ContentReady)
         {
-            loading.Text = "Card data isn't available: install a content module to build decks.";
+            loading.Text = Loc.T("Card data isn't available: install a content module to build decks.");
             return;
         }
         loading.QueueFree();
@@ -137,11 +137,11 @@ public partial class DeckBuilder : Control
         left.AddThemeConstantOverride("separation", 0);
         var top = new HBoxContainer();
         top.AddThemeConstantOverride("separation", 10);
-        var menu = TitleLink("←", _compact ? 15 : 18, "Back to the menu");
+        var menu = TitleLink("←", _compact ? 15 : 18, Loc.T("Back to the menu"));
         menu.Pressed += () => ConfirmDiscard(() => App.Instance.GoTo(App.MainMenuScene));
         PadFocus.BackButton(menu);
         top.AddChild(menu);
-        var decks = TitleLink("Decks ▾", _compact ? 15 : 18, "Open, copy, play or delete a deck, or start a new one");
+        var decks = TitleLink(Loc.T("Decks ▾"), _compact ? 15 : 18, Loc.T("Open, copy, play or delete a deck, or start a new one"));
         decks.Pressed += OpenPicker;
         top.AddChild(decks);
         if (_compact)
@@ -158,7 +158,7 @@ public partial class DeckBuilder : Control
         _name.TextChanged += _ => MarkDirty();
         title.AddChild(_name);
         _dirtyMark.AddThemeFontSizeOverride("font_size", _compact ? 25 : 34);
-        _dirtyMark.TooltipText = "Unsaved changes";
+        _dirtyMark.TooltipText = Loc.T("Unsaved changes");
         _dirtyMark.MouseFilter = MouseFilterEnum.Pass;
         _dirtyMark.Visible = false;
         title.AddChild(_dirtyMark);
@@ -187,18 +187,18 @@ public partial class DeckBuilder : Control
             if (RoundStyle.SpacedTitleFont(15) is { } font) _format.AddThemeFontOverride("font", font);
         }
         _format.ClipText = !_compact;
-        _format.TooltipText = "The format the deck is built for: its rules check the deck, and the search shows the cards legal in it";
+        _format.TooltipText = Loc.T("The deck is checked against this format, and the search shows only its legal cards");
         _format.ItemSelected += _ => { MarkDirty(); RunSearch(); RefreshDeck(); };
         if (!_compact) bar.AddChild(_format);
 
         if (RoundStyle.BoldFont is { } bold) _countChip.AddThemeFontOverride("font", bold);
         _countChip.AddThemeFontSizeOverride("font_size", _compact ? 16 : 18);
-        _countChip.TooltipText = "Cards in the deck (commander and main deck) and the least the format asks for";
+        _countChip.TooltipText = Loc.T("Cards in the deck (commander and main deck) and the least the format asks for");
         _countChip.MouseFilter = MouseFilterEnum.Pass;
         bar.AddChild(_countChip);
         if (!_compact)
         {
-            _priceChip.TooltipText = "What the deck goes for on Cardmarket: the chosen printings, else the cheapest";
+            _priceChip.TooltipText = Loc.T("Price on Cardmarket, for the printings you chose or the cheapest ones");
             _priceChip.MouseFilter = MouseFilterEnum.Pass;
             bar.AddChild(_priceChip);
         }
@@ -211,14 +211,14 @@ public partial class DeckBuilder : Control
         _editButton.CustomMinimumSize = new Vector2(_compact ? 70 : 96, _compact ? 38 : 46);
         _editButton.AddThemeFontSizeOverride("font_size", _compact ? 15 : 18);
         _editButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        _editButton.TooltipText = "This deck was opened to look at: edit it";
+        _editButton.TooltipText = Loc.T("This deck was opened to look at: edit it");
         _editButton.Visible = false;
         _editButton.Pressed += () => SetReadOnly(false);
         bar.AddChild(_editButton);
         if (_compact) return; // the controller's + saves (see the footer)
-        bar.AddChild(HeaderButton("Import", OpenImport, "Paste a deck list"));
-        bar.AddChild(HeaderButton("Export", Export, "Copy the deck list to the clipboard"));
-        var save = RoundStyle.Button("Save", RoundKind.Primary, 18);
+        bar.AddChild(HeaderButton(Loc.T("Import"), OpenImport, Loc.T("Paste a deck list")));
+        bar.AddChild(HeaderButton(Loc.T("Export"), Export, Loc.T("Copy the deck list to the clipboard")));
+        var save = RoundStyle.Button(Loc.T("Save"), RoundKind.Primary, 18);
         if (RoundStyle.BoldFont is { } b) save.AddThemeFontOverride("font", b);
         save.CustomMinimumSize = new Vector2(112, 52);
         save.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -303,12 +303,11 @@ public partial class DeckBuilder : Control
         _priceChip.Text = Euros(prices.Sum(p => p.Count * (p.Price ?? 0)));
         var issues = DeckValidator.Validate(_deck, Format, Cards);
         var errors = issues.Where(i => i.Severity == IssueSeverity.Error).ToList();
-        _legalChip.Text = errors.Count == 0 ? "✓ Legal" : $"✗ {errors.Count} problem{(errors.Count == 1 ? "" : "s")}";
+        _legalChip.Text = errors.Count == 0 ? Loc.T("✓ Legal") : Loc.N(errors.Count, $"✗ {errors.Count} problem", $"✗ {errors.Count} problems");
         RoundStyle.SetPill(_legalBox, _legalChip, errors.Count == 0);
-        _legalBox.TooltipText = (errors.Count == 0 ? $"Legal in {Format.Name}" : string.Join("\n", errors.Take(8).Select(e => "• " + e.Message)))
-                                + "\nClick for the deck's statistics";
+        _legalBox.TooltipText = (errors.Count == 0 ? Loc.T($"Legal in {Loc.Content(Format.Name)}") : string.Join("\n", errors.Take(8).Select(e => "• " + Loc.Said(e.Message))))
+                                + "\n" + Loc.T("Click for the deck's statistics");
         _dirtyMark.Visible = _dirty;
-        _name.TooltipText = "The deck's name: click to change it";
     }
 
     // ---------------------------------------------------------------- the deck changes
@@ -321,7 +320,7 @@ public partial class DeckBuilder : Control
     {
         if (_readOnly)
         {
-            MenuKit.Toast(this, "This deck is open to look at: press Edit to change it.");
+            MenuKit.Toast(this, Loc.T("Press Edit to change this deck."));
             return;
         }
         // Removing from the results takes a copy of any printing when that exact printing isn't in the deck.
@@ -430,7 +429,7 @@ public partial class DeckBuilder : Control
         footer.AddThemeStyleboxOverride("panel", box);
         var row = new HBoxContainer();
         row.AddChild(_hintBar);
-        row.AddChild(Hint("+", "Save"));
+        row.AddChild(Hint("+", Loc.T("Save")));
         footer.AddChild(row);
         return footer;
     }
@@ -454,9 +453,9 @@ public partial class DeckBuilder : Control
         _hintBar.AddThemeConstantOverride("separation", 22);
         (string, string)[] hints = _view switch
         {
-            View.Search => new[] { ("A", "Add"), ("Y", "Remove"), ("X", "Printing & foil"), ("−", "Filters"), ("B", "Back") },
-            View.Stacks => new[] { ("A", "Add one"), ("Y", "Remove one"), ("X", "Printing & foil"), ("−", _editingSideboard ? "To main" : "To side"), ("B", "Back") },
-            _ => new[] { ("X", "Sample hand"), ("Y", _onThePlay ? "Playing first / second" : "Playing second / first"), ("B", "Back") },
+            View.Search => new[] { ("A", Loc.T("Add")), ("Y", Loc.T("Remove")), ("X", Loc.T("Printing & foil")), ("−", Loc.T("Filters")), ("B", Loc.T("Back")) },
+            View.Stacks => new[] { ("A", Loc.T("Add one")), ("Y", Loc.T("Remove one")), ("X", Loc.T("Printing & foil")), ("−", _editingSideboard ? Loc.T("To main") : Loc.T("To side")), ("B", Loc.T("Back")) },
+            _ => new[] { ("X", Loc.T("Sample hand")), ("Y", _onThePlay ? Loc.T("Playing first / second") : Loc.T("Playing second / first")), ("B", Loc.T("Back")) },
         };
         foreach (var (button, does) in hints) _hintBar.AddChild(Hint(button, does));
     }
@@ -552,7 +551,7 @@ public partial class DeckBuilder : Control
     {
         _deck = new DeckList();
         _info = null;
-        _name.Text = "New deck";
+        _name.Text = Loc.T("New deck");
         _editingSideboard = false;
         _editingCommander = false;
         _editingTokens = false;
@@ -584,7 +583,7 @@ public partial class DeckBuilder : Control
         var name = _name.Text.Trim();
         if (name.Length == 0)
         {
-            MenuKit.Toast(this, "Give the deck a name first.");
+            MenuKit.Toast(this, Loc.T("Give the deck a name first."));
             return;
         }
         // Premade decks aren't changed: saving one makes a copy of the player's.
@@ -595,13 +594,13 @@ public partial class DeckBuilder : Control
         _dirty = false;
         SetReadOnly(false);
         UpdateTitle();
-        MenuKit.Toast(this, $"Saved “{name}”");
+        MenuKit.Toast(this, Loc.T($"Saved “{name}”"));
     }
 
     private void Export()
     {
         DisplayServer.ClipboardSet(_deck.Export());
-        MenuKit.Toast(this, "Deck list copied to the clipboard");
+        MenuKit.Toast(this, Loc.T("Deck list copied to the clipboard"));
     }
 
     private void OpenImport()
@@ -612,11 +611,11 @@ public partial class DeckBuilder : Control
 
     private void BuildDialogs()
     {
-        _importDialog.Title = "Import deck";
-        _importDialog.OkButtonText = "Import";
+        _importDialog.Title = Loc.T("Import deck");
+        _importDialog.OkButtonText = Loc.T("Import");
         _importDialog.Size = new Vector2I(720, 560);
         var box = new VBoxContainer();
-        box.AddChild(MenuKit.Hint("Paste a deck list: one \"4 Card Name\" per line, optionally with the set code and collector number (\"4 Card Name (ABC) 123\") to choose the printing. \"Sideboard\", \"Commander\" and \"Companion\" sections are understood."));
+        box.AddChild(MenuKit.Hint(Loc.T("Paste a deck list: one \"4 Card Name\" per line, optionally with the set code and collector number (\"4 Card Name (ABC) 123\") to choose the printing. \"Sideboard\", \"Commander\" and \"Companion\" sections are understood.")));
         _importText.CustomMinimumSize = new Vector2(680, 420);
         _importText.AddThemeFontSizeOverride("font_size", 14);
         box.AddChild(_importText);
@@ -633,7 +632,7 @@ public partial class DeckBuilder : Control
             var unknown = deck.Main.Concat(deck.Sideboard).Concat(deck.Commander).Where(e => Cards.Find(e.Name) is null).Select(e => e.Name).Distinct().ToList();
             _deck = deck;
             _info = null;
-            if (_name.Text is "" or "New deck") _name.Text = "Imported deck";
+            if (_name.Text.Length == 0 || _name.Text == Loc.T("New deck")) _name.Text = Loc.T("Imported deck");
             _editingSideboard = false;
             _editingCommander = false;
             _editingTokens = false;
@@ -641,21 +640,21 @@ public partial class DeckBuilder : Control
             MarkDirty();
             RefreshDeck();
             ShowPage(_page);
-            MenuKit.Toast(this, unknown.Count == 0 ? "Deck imported" : $"Imported; {unknown.Count} unknown card(s) shown in red");
+            MenuKit.Toast(this, unknown.Count == 0 ? Loc.T("Deck imported") : Loc.T($"Imported; {unknown.Count} unknown card(s) shown in red"));
         }
         catch (FormatException e)
         {
-            MenuKit.Toast(this, e.Message);
+            MenuKit.Toast(this, Loc.Said(e.Message));
         }
     }
 
     private void ConfirmDiscard(Action proceed, Action? cancelled = null)
     {
         if (!_dirty) { proceed(); return; }
-        Ask("Discard unsaved changes to this deck?", proceed, cancelled);
+        Ask(Loc.T("Discard unsaved changes to this deck?"), proceed, cancelled);
     }
 
     /// <summary>A yes/no question over the screen.</summary>
     private void Ask(string question, Action yes, Action? no = null) =>
-        MenuKit.Modal(this, "Arcanum", question, null, ("Cancel", () => no?.Invoke()), ("Yes", yes));
+        MenuKit.Modal(this, "Arcanum", question, null, (Loc.T("Cancel"), () => no?.Invoke()), (Loc.T("Yes"), yes));
 }

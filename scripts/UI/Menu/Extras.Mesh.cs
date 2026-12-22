@@ -9,9 +9,9 @@ namespace Arcanum.UI.Menu;
 /// <summary>Extras: the career checked and brought over a mesh radio (experimental, see <see cref="MeshRelay"/>).</summary>
 public partial class Extras
 {
-    private const string MeshHelp = "Experimental. Where there is no internet, your career can still reach the career service: it " +
+    private static string MeshHelp => Loc.T("Experimental. Where there is no internet, your career can still reach the career service: it " +
         "goes over a mesh radio plugged into this device to a bridge node at home that has the internet, and the answer comes back " +
-        "the same way. It takes a few packets; on European frequencies the radio may wait a while between them.";
+        "the same way. It takes a few packets; on European frequencies the radio may wait a while between them.");
 
     private static SettingsData S => Settings.Current;
 
@@ -23,10 +23,10 @@ public partial class Extras
     {
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 12);
-        box.AddChild(MenuKit.SectionTitle("Mesh radio (experimental)"));
+        box.AddChild(MenuKit.SectionTitle(Loc.T("Mesh radio (experimental)")));
         box.AddChild(MenuKit.Hint(MeshHelp));
 
-        box.AddChild(Line("Use the radio", SettingsKit.OnOff(S.MeshRadio, on =>
+        box.AddChild(Line(Loc.T("Use the radio"), SettingsKit.OnOff(S.MeshRadio, on =>
         {
             S.MeshRadio = on;
             Settings.Save();
@@ -36,14 +36,14 @@ public partial class Extras
         if (MeshRelay.UsesConsoleUsb)
         {
             // Two halves the controller reaches, as the switch above.
-            box.AddChild(Line("Radio", SettingsKit.OnOff(S.MeshRadioLink != "bluetooth", usb =>
+            box.AddChild(Line(Loc.T("Radio"), SettingsKit.OnOff(S.MeshRadioLink != "bluetooth", usb =>
             {
                 S.MeshRadioLink = usb ? "usb" : "bluetooth";
                 Settings.Save();
-            }, "USB cable", "Bluetooth (testing)")));
-            box.AddChild(MenuKit.Hint("USB cable: plug the radio into a USB port of the dock, or into the console's USB-C port with an OTG " +
+            }, Loc.T("USB cable"), Loc.T("Bluetooth (testing)"))));
+            box.AddChild(MenuKit.Hint(Loc.T("USB cable: plug the radio into a USB port of the dock, or into the console's USB-C port with an OTG " +
                 "adapter; radios with a native USB port or a CP210x or CH340 USB serial chip work. Bluetooth (still being tested): set the " +
-                "radio's Bluetooth to pair without a PIN, since the console can't pair with one."));
+                "radio's Bluetooth to pair without a PIN, since the console can't pair with one.")));
         }
         else
         {
@@ -54,17 +54,17 @@ public partial class Extras
                 S.MeshRadioAddress = text.Trim();
                 Settings.Save();
             };
-            box.AddChild(Line("Radio", address));
-            box.AddChild(MenuKit.Hint("Its serial device when it is plugged into this computer (/dev/ttyACM0 or /dev/ttyUSB0, COM3 on " +
-                "Windows), or its network address when it is on Wi-Fi (port 4403 unless another is given)."));
+            box.AddChild(Line(Loc.T("Radio"), address));
+            box.AddChild(MenuKit.Hint(Loc.T("Its serial device when it is plugged into this computer (/dev/ttyACM0 or /dev/ttyUSB0, COM3 on " +
+                "Windows), or its network address when it is on Wi-Fi (port 4403 unless another is given).")));
         }
 
-        box.AddChild(Line("Bridge node", BridgeNode()));
+        box.AddChild(Line(Loc.T("Bridge node"), BridgeNode()));
 
         var keyState = BoardStyle.MakeLabel("", 16);
         keyState.VerticalAlignment = VerticalAlignment.Center;
         keyState.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var keyButton = MeshButton("Get it");
+        var keyButton = MeshButton(Loc.T("Get it"));
         _keyState = keyState;
         _keyButton = keyButton;
         keyButton.Pressed += () => _ = GetRelayKey();
@@ -72,22 +72,23 @@ public partial class Extras
         key.AddThemeConstantOverride("separation", 12);
         key.AddChild(keyState);
         key.AddChild(keyButton);
-        box.AddChild(Line("Relay key", key));
+        box.AddChild(Line(Loc.T("Relay key"), key));
         ShowKey(null);
 
         // What to do over the radio; how it goes shows under the buttons, as long as it needs to be.
-        var send = MeshButton("Send unchecked actions");
-        var pull = MeshButton("Bring the latest career");
-        var state = BoardStyle.MakeLabel("Send: the career service checks the actions it hasn't seen. Bring: what this device lacks of the " +
-            "career as another device left it in the cloud (this device's files are kept in a backup first). Each can take minutes.", 18);
+        var send = MeshButton(Loc.T("Send unchecked actions"));
+        var pull = MeshButton(Loc.T("Bring the latest career"));
+        var state = BoardStyle.MakeLabel(Loc.T("Send: the career service checks the actions it hasn't seen. Bring: what this device lacks of the " +
+            "career as another device left it in the cloud (this device's files are kept in a backup first). Each can take minutes."), 18);
         state.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         state.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _meshState = state;
         send.Pressed += () => RunMesh(send, async (progress, cancel) =>
         {
             var career = App.Instance.Career;
-            if (!career.HasCareer) return "There is no career on this device.";
-            if (await career.UncheckedAsync() == 0) return "Nothing to send: the career service checked every action.";
+            if (!career.HasCareer) return Loc.T("There is no career on this device.");
+            if (Channel.IsDevelopmentBuild) return CareerService.CopyStatus;
+            if (await career.UncheckedAsync() == 0) return Loc.T("Nothing to send: the career service checked every action.");
             await career.CheckByRadioAsync(progress, cancel);
             return career.CheckStatus;
         });
@@ -148,10 +149,9 @@ public partial class Extras
     private Task<bool> AskTakeTheirs(int from, int mine, int theirs)
     {
         var answer = new TaskCompletionSource<bool>();
-        MenuKit.Modal(this, "The careers went apart",
-            $"This device's career and the cloud's are the same up to action {from}, then each went on: this one has {mine - from} more " +
-            $"action{(mine - from == 1 ? "" : "s")}, the cloud's {theirs - from}. Take the cloud's? This device's is kept in a backup zip.", null,
-            ("Keep this one", () => answer.TrySetResult(false)), ("Take the cloud's", () => answer.TrySetResult(true)));
+        MenuKit.Modal(this, Loc.T("The careers went apart"),
+            Loc.T($"This device's career and the cloud's went apart. New actions here: {mine - from}. In the cloud: {theirs - from}. Take the cloud's? This device's is kept in a backup zip."), null,
+            (Loc.T("Keep this one"), () => answer.TrySetResult(false)), (Loc.T("Take the cloud's"), () => answer.TrySetResult(true)));
         return answer.Task;
     }
 
@@ -161,13 +161,13 @@ public partial class Extras
     private void ShowKey(string? problem)
     {
         if (!IsInstanceValid(_keyState)) return;
-        _keyState!.Text = problem ?? (MeshRelay.HasKey ? "Ready" : "Needs the internet once");
+        _keyState!.Text = problem ?? (MeshRelay.HasKey ? Loc.T("Ready") : Loc.T("Needs the internet once"));
         _keyButton!.Visible = !MeshRelay.HasKey;
     }
 
     private async Task GetRelayKey()
     {
-        if (IsInstanceValid(_keyState)) _keyState!.Text = "Asking the career service…";
+        if (IsInstanceValid(_keyState)) _keyState!.Text = Loc.T("Asking the career service…");
         ShowKey(await MeshRelay.EnsureKeyAsync());
     }
 
@@ -192,24 +192,24 @@ public partial class Extras
                 holder.MoveChild(holder.GetChild(holder.GetChildCount() - 1), 0);
                 note.Text = S.MeshRadioNodeName.Length > 0 ? S.MeshRadioNodeName : S.MeshRadioNode;
             }
-            else note.Text = message ?? "None chosen";
+            else note.Text = message ?? Loc.T("None chosen");
         }
         holder.AddChild(note);
         ShowChosen();
-        var look = MeshButton("Look for nodes");
+        var look = MeshButton(Loc.T("Look for nodes"));
         look.Pressed += async () =>
         {
             if (_meshWork is not null) return;
             using var work = _meshWork = new CancellationTokenSource(TimeSpan.FromSeconds(40));
             look.Disabled = true;
-            ShowChosen("Asking the radio…");
+            ShowChosen(Loc.T("Asking the radio…"));
             try
             {
                 var nodes = await MeshRelay.NodesAsync(work.Token);
                 if (!IsInstanceValid(holder)) return;
                 if (nodes.Count == 0)
                 {
-                    ShowChosen("The radio has heard no node yet");
+                    ShowChosen(Loc.T("The radio has heard no node yet"));
                     return;
                 }
                 ShowChosen();
@@ -225,7 +225,7 @@ public partial class Extras
             catch (Exception e) when (e is IOException or TimeoutException or OperationCanceledException or System.Net.Sockets.SocketException
                 or ArgumentException or InvalidDataException or EntryPointNotFoundException or DllNotFoundException)
             {
-                ShowChosen(e is OperationCanceledException ? "The radio didn't answer" : e.Message);
+                ShowChosen(e is OperationCanceledException ? Loc.T("The radio didn't answer") : Loc.Said(e.Message));
             }
             finally
             {
@@ -288,19 +288,19 @@ public partial class Extras
             first ??= button;
             if (isChosen) chosen = button;
         }
-        overlay = MenuKit.Modal(this, "Choose the bridge node", "The nodes your radio has heard, the ones heard last first.", scroll, ("Cancel", () => { }));
+        overlay = MenuKit.Modal(this, Loc.T("Choose the bridge node"), Loc.T("The nodes your radio has heard, the ones heard last first."), scroll, (Loc.T("Cancel"), () => { }));
         PadFocus.OfferModal(list, chosen ?? first);
     }
 
     /// <summary>When a node was last heard, for the player.</summary>
     private static string Heard(DateTime? at)
     {
-        if (at is not { } when) return "not heard yet";
+        if (at is not { } when) return Loc.T("not heard yet");
         var ago = DateTime.UtcNow - when;
-        return ago.TotalMinutes < 1 ? "heard just now"
-            : ago.TotalHours < 1 ? $"heard {(int)ago.TotalMinutes} min ago"
-            : ago.TotalDays < 1 ? $"heard {(int)ago.TotalHours} h ago"
-            : $"heard {(int)ago.TotalDays} d ago";
+        return ago.TotalMinutes < 1 ? Loc.T("heard just now")
+            : ago.TotalHours < 1 ? Loc.T($"heard {(int)ago.TotalMinutes} min ago")
+            : ago.TotalDays < 1 ? Loc.T($"heard {(int)ago.TotalHours} h ago")
+            : Loc.T($"heard {(int)ago.TotalDays} d ago");
     }
 
     /// <summary>

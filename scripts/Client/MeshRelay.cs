@@ -56,15 +56,15 @@ public static class MeshRelay
     public static async Task<string?> EnsureKeyAsync()
     {
         if (HasKey) return null;
-        if (!Account.SignedIn) return "Sign in first (Settings, Account).";
-        if (await App.Instance.Online.IdTokenAsync() is not { } token) return "The career service can't be reached: a relay key needs the internet once.";
+        if (!Account.SignedIn) return Loc.T("Sign in first (Settings, Account).");
+        if (await App.Instance.Online.IdTokenAsync() is not { } token) return Loc.T("The career service can't be reached: a relay key needs the internet once.");
         using var http = new System.Net.Http.HttpClient { BaseAddress = Account.ServiceUrl, Timeout = TimeSpan.FromSeconds(30) };
         http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         try
         {
             using var reply = await Task.Run(() => http.PostAsync("career/relay-key", null));
-            if (!reply.IsSuccessStatusCode) return $"The career service didn't give a relay key ({(int)reply.StatusCode}).";
-            var key = await reply.Content.ReadFromJsonAsync<RelayKey>(Web) ?? throw new InvalidDataException("The career service's answer is empty.");
+            if (!reply.IsSuccessStatusCode) return Loc.T($"The career service didn't give a relay key ({(int)reply.StatusCode}).");
+            var key = await reply.Content.ReadFromJsonAsync<RelayKey>(Web) ?? throw new InvalidDataException(Loc.T("The career service's answer is empty."));
             key.IdBytes();
             key.KeyBytes();
             WriteKey(key);
@@ -73,7 +73,7 @@ public static class MeshRelay
         }
         catch (Exception e) when (e is System.Net.Http.HttpRequestException or TaskCanceledException or JsonException or InvalidDataException or FormatException)
         {
-            return $"No relay key: {e.GetBaseException().Message}";
+            return Loc.T($"No relay key: {Loc.Said(e.GetBaseException().Message)}");
         }
     }
 
@@ -132,7 +132,7 @@ public static class MeshRelay
     /// <paramref name="progress"/> hears how far it got.
     /// </summary>
     public static Task<(CareerSyncResponse? Response, string? Failure)> SyncAsync(CareerSyncRequest request, IProgress<string>? progress, CancellationToken cancel) =>
-        AskAsync(key => CareerRelay.Request(key, request), CareerRelay.ReadAnswer, "Not checked over the radio", "too many actions for one message. Check the career online.",
+        AskAsync(key => CareerRelay.Request(key, request), CareerRelay.ReadAnswer, Loc.T("Not checked over the radio"), Loc.T("too many actions for one message. Check the career online."),
             progress, cancel);
 
     /// <summary>
@@ -140,35 +140,35 @@ public static class MeshRelay
     /// career service's answer (null, and why, when there is none).
     /// </summary>
     public static Task<(CareerPullResponse? Response, string? Failure)> PullAsync(CareerPullRequest request, IProgress<string>? progress, CancellationToken cancel) =>
-        AskAsync(key => CareerRelay.Request(key, request), CareerRelay.ReadPullAnswer, "Not brought over the radio", "the request is too large for one message.",
+        AskAsync(key => CareerRelay.Request(key, request), CareerRelay.ReadPullAnswer, Loc.T("Not brought over the radio"), Loc.T("the request is too large for one message."),
             progress, cancel);
 
     private static async Task<(T? Response, string? Failure)> AskAsync<T>(Func<RelayKey, byte[]> make, Func<RelayKey, byte[], byte[], T?> read, string failed,
         string tooLarge, IProgress<string>? progress, CancellationToken cancel) where T : class
     {
-        if (Key is not { } key) return (null, $"{failed}: this device has no relay key yet (it gets one while online).");
-        if (!MeshNode.TryParse(S.MeshRadioNode, out uint bridge)) return (null, $"{failed}: choose the bridge node first.");
-        if (!await Using.WaitAsync(0, cancel)) return (null, "The radio is busy.");
+        if (Key is not { } key) return (null, Loc.T($"{failed}: this device has no relay key yet (it gets one while online)."));
+        if (!MeshNode.TryParse(S.MeshRadioNode, out uint bridge)) return (null, Loc.T($"{failed}: choose the bridge node first."));
+        if (!await Using.WaitAsync(0, cancel)) return (null, Loc.T("The radio is busy."));
         try
         {
             var body = await Task.Run(() => make(key), cancel);
             if (body.Length > MeshMessenger.MaxMessage) return (null, $"{failed}: {tooLarge}");
-            progress?.Report("Connecting to the radio…");
+            progress?.Report(Loc.T("Connecting to the radio…"));
             await using var radio = await ConnectAsync(cancel);
             using var messenger = new MeshMessenger(radio);
             var parts = new Progress<(int Sent, int Parts)>(p => progress?.Report(p.Sent < p.Parts
-                ? $"Sending over the radio: part {p.Sent + 1} of {p.Parts}…"
-                : "Sent. Waiting for the career service's answer over the radio…"));
-            var replyParts = new Progress<(int Got, int Parts)>(p => progress?.Report($"Receiving the answer over the radio: part {p.Got} of {p.Parts}…"));
+                ? Loc.T($"Sending over the radio: part {p.Sent + 1} of {p.Parts}…")
+                : Loc.T("Sent. Waiting for the career service's answer over the radio…")));
+            var replyParts = new Progress<(int Got, int Parts)>(p => progress?.Report(Loc.T($"Receiving the answer over the radio: part {p.Got} of {p.Parts}…")));
             var (kind, answer) = await messenger.RequestAsync(bridge, body, ReplyTimeout, parts, cancel, replyParts);
             if (kind == MeshMessageKind.Error) return (null, $"{failed}: {Encoding.UTF8.GetString(answer)}");
             var response = await Task.Run(() => read(key, body, answer), cancel);
-            return response is null ? (null, $"{failed}: the answer wasn't signed by the career service.") : (response, null);
+            return response is null ? (null, Loc.T($"{failed}: the answer wasn't signed by the career service.")) : (response, null);
         }
         catch (Exception e) when (e is IOException or TimeoutException or MeshSendException or System.Net.Sockets.SocketException or InvalidDataException or JsonException
             or ArgumentException or InvalidOperationException or EntryPointNotFoundException or DllNotFoundException)
         {
-            return (null, $"{failed}: {e.Message}");
+            return (null, $"{failed}: {Loc.Said(e.Message)}");
         }
         finally { Using.Release(); }
     }

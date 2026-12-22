@@ -37,7 +37,7 @@ public sealed class ServiceCloud(Func<Task<string?>> idToken, ICloudStorage? ear
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string name, byte[]? data, CancellationToken cancel)
     {
-        var token = await idToken() ?? throw new InvalidOperationException("Not signed in to the online services.");
+        var token = await idToken() ?? throw new InvalidOperationException(Loc.T("Not signed in to the online services."));
         using var request = new HttpRequestMessage(method, $"cloud/{Uri.EscapeDataString(name)}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (data is not null) request.Content = new ByteArrayContent(data);

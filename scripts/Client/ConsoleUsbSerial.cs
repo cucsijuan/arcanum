@@ -36,12 +36,12 @@ public sealed class ConsoleUsbSerial : Stream
             int result = NativeOpen();
             if (result < 0) throw new IOException(result switch
             {
-                -1 => "The console's USB host service couldn't be opened.",
-                -2 => "No USB serial device is plugged in (a radio on the dock's USB port, or on the USB-C port with an OTG adapter).",
-                -3 => "The USB device couldn't be taken.",
-                -4 => "The USB device has no serial data connection.",
-                -5 => "The USB device refused the serial settings.",
-                _ => $"The USB device couldn't be opened ({result}).",
+                -1 => Loc.T("The console's USB host service couldn't be opened."),
+                -2 => Loc.T("No USB serial device is plugged in (a radio on the dock's USB port, or on the USB-C port with an OTG adapter)."),
+                -3 => Loc.T("The USB device couldn't be taken."),
+                -4 => Loc.T("The USB device has no serial data connection."),
+                -5 => Loc.T("The USB device refused the serial settings."),
+                _ => Loc.T($"The USB device couldn't be opened ({result})."),
             });
             _open = new ConsoleUsbSerial(Describe());
             return _open;
@@ -72,7 +72,7 @@ public sealed class ConsoleUsbSerial : Stream
                     Array.Copy(_in, 0, buffer, offset, read);
                     return read;
                 }
-                if (read < 0) throw new IOException("The USB device stopped answering (unplugged?).");
+                if (read < 0) throw new IOException(Loc.T("The USB device stopped answering (unplugged?)."));
             }
             return 0;
         }
@@ -84,7 +84,7 @@ public sealed class ConsoleUsbSerial : Stream
         if (_closed) throw new ObjectDisposedException(nameof(ConsoleUsbSerial));
         var bytes = offset == 0 && count == buffer.Length ? buffer : buffer.AsSpan(offset, count).ToArray();
         int written = NativeWrite(bytes, count);
-        if (written != count) throw new IOException("The USB device didn't take the data (unplugged?).");
+        if (written != count) throw new IOException(Loc.T("The USB device didn't take the data (unplugged?)."));
     }
 
     public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancel) =>

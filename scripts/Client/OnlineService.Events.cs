@@ -84,7 +84,7 @@ public partial class OnlineService
         }
         catch (Exception e)
         {
-            Status?.Invoke($"Can't listen on port {port}: {e.Message}");
+            Status?.Invoke(Loc.T($"Can't listen on port {port}: {Loc.Said(e.Message)}"));
             return false;
         }
         _port = _tcp.Port;
@@ -101,7 +101,7 @@ public partial class OnlineService
             seats.Select(s => new EventSeat { Name = s.Name, IsHuman = !s.IsComputer }).ToList(), setup.BestOf, seed, out var error);
         if (ev is null)
         {
-            Status?.Invoke(error ?? "The event can't start.");
+            Status?.Invoke(error ?? Loc.T("The event can't start."));
             return;
         }
         var title = _lobby.State.Event ?? "Event";
@@ -180,7 +180,7 @@ public partial class OnlineService
         }
         catch (Exception e)
         {
-            Status?.Invoke($"The saved event can't be resumed: {e.Message}");
+            Status?.Invoke(Loc.T($"The saved event can't be resumed: {Loc.Said(e.Message)}"));
             return false;
         }
         if (!Listen(port) && !Listen(0)) return false;
@@ -215,7 +215,7 @@ public partial class OnlineService
     private void Wire(EventClient client)
     {
         client.Changed += OnEventInfo;
-        client.Rejected += reason => Status?.Invoke(reason);
+        client.Rejected += reason => Status?.Invoke(Loc.Said(reason));
         client.Disconnected += () => _nextRetry = DateTime.UtcNow + RetryEvery;
     }
 
@@ -249,7 +249,7 @@ public partial class OnlineService
         catch (Exception e)
         {
             _gameToken = null; // tried again with the next update
-            Status?.Invoke($"Couldn't join your game: {e.Message}");
+            Status?.Invoke(Loc.T($"Couldn't join your game: {Loc.Said(e.Message)}"));
         }
     }
 

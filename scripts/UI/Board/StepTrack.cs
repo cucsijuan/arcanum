@@ -12,18 +12,18 @@ namespace Arcanum.UI.Board;
 public partial class StepTrack : Control
 {
     /// <summary>Each step in order, and its name on the column (null: a dot).</summary>
-    private static readonly (Step Step, string? Label)[] Marks =
+    private static (Step Step, string? Label)[] Marks => new (Step, string?)[]
     {
         (Step.Upkeep, null),
         (Step.Draw, null),
-        (Step.PrecombatMain, "Main"),
+        (Step.PrecombatMain, Loc.C("step", "Main")),
         (Step.BeginCombat, null),
-        (Step.DeclareAttackers, "Combat"),
+        (Step.DeclareAttackers, Loc.C("step", "Combat")),
         (Step.DeclareBlockers, null),
         (Step.CombatDamage, null),
         (Step.EndCombat, null),
-        (Step.PostcombatMain, "Main"),
-        (Step.End, "End"),
+        (Step.PostcombatMain, Loc.C("step", "Main")),
+        (Step.End, Loc.C("step", "End")),
     };
 
     private const float Width = 64, NameHeight = 26, ChipHeight = 24, DotRoom = 18, ChipGap = 6;
@@ -42,7 +42,7 @@ public partial class StepTrack : Control
     public StepTrack()
     {
         MouseFilter = MouseFilterEnum.Stop;
-        TooltipText = "Steps of the turn. Touch to choose where the game stops for you.";
+        TooltipText = Loc.T("Steps of the turn. Touch to choose where the game stops for you.");
         CustomMinimumSize = new Vector2(Width, Height());
         Size = CustomMinimumSize;
     }

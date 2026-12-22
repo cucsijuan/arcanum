@@ -465,6 +465,12 @@ public sealed class Card
     /// <summary>"Its activated abilities can't be activated" applies to it (mana abilities too).</summary>
     public bool AbilitiesCantBeActivated { get; internal set; }
 
+    /// <summary>
+    /// "Activated abilities of [this] cost {N} more to activate", for its "{T}: Add …" abilities: that mana is paid as the ability is
+    /// activated, so they can't be tapped as part of another payment.
+    /// </summary>
+    public int ManaAbilityTax { get; internal set; }
+
     /// <summary>Times each of its activated abilities (by index) was activated this turn.</summary>
     public Dictionary<int, int> ActivationsThisTurn { get; } = new();
 
@@ -1313,6 +1319,7 @@ public sealed class Card
         ActivationsThisTurn.Clear();
         StaticDamagePrevention = StaticDamagePrevention.None;
         AbilitiesCantBeActivated = false;
+        ManaAbilityTax = 0;
         TriggeredThisTurn.Clear();
         TriggerCountsThisTurn.Clear();
         TriggeredGroupsThisTurn.Clear();

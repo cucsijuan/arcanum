@@ -105,13 +105,13 @@ public partial class DeckTile : Control
         if (!info.IsStarter) return info.Name;
         var words = System.IO.Path.GetFileNameWithoutExtension(info.Path).Split('-', '_', ' ').Where(w => w.Length > 0).ToList();
         if (words.Count == 2 && words[1].Length is 2 or 3 && words[1].All(c => "wubrg".Contains(c)))
-            return string.Join("-", words[1].Select(c => ColorWords[c]));
+            return string.Join("-", words[1].Select(c => CardWords.Color(char.ToUpperInvariant(c).ToString())));
         var rest = words.Skip(1).Where(w => !KindWords.Contains(w)).ToList();
         if (rest.Count == 0) return info.Name.Replace(" (starter)", "");
         return string.Join(' ', rest.Select(w => char.ToUpperInvariant(w[0]) + w[1..]));
     }
 
-    private static readonly Dictionary<char, string> ColorWords = new() { ['w'] = "White", ['u'] = "Blue", ['b'] = "Black", ['r'] = "Red", ['g'] = "Green" };
+    
     private static readonly HashSet<string> KindWords = new(StringComparer.OrdinalIgnoreCase) { "starter", "welcome", "theme", "jumpstart" };
 
     public bool Selected

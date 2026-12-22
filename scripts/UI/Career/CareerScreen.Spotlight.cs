@@ -24,8 +24,8 @@ public partial class CareerScreen
     private static string SpotlightTitle(EventSpec e, DateOnly start, DateOnly today)
     {
         if (start <= today)
-            return e.Days > 1 ? $"[ON NOW] {e.Name}, day {today.DayNumber - start.DayNumber + 1} of {e.Days}" : $"[TODAY!] {e.Name}";
-        return $"{e.Name}: {RunDates(e, start)}";
+            return e.Days > 1 ? Loc.T($"[ON NOW] {Loc.Content(e.Name)}, day {today.DayNumber - start.DayNumber + 1} of {e.Days}") : Loc.T($"[TODAY!] {Loc.Content(e.Name)}");
+        return $"{Loc.Content(e.Name)}: {RunDates(e, start)}";
     }
 
     /// <summary>"Friday January 1 to Sunday January 3", "Saturday January 30 and Sunday January 31", or the one day.</summary>
@@ -34,9 +34,9 @@ public partial class CareerScreen
         var last = CareerRules.LastDay(e, start);
         return e.Days switch
         {
-            <= 1 => $"{start:dddd MMMM d}",
-            2 => $"{start:dddd MMMM d} and {last:dddd MMMM d}",
-            _ => $"{start:dddd MMMM d} to {last:dddd MMMM d}",
+            <= 1 => Loc.T($"{start:dddd MMMM d}"),
+            2 => Loc.T($"{start:dddd MMMM d} and {last:dddd MMMM d}"),
+            _ => Loc.T($"{start:dddd MMMM d} to {last:dddd MMMM d}"),
         };
     }
 
@@ -44,8 +44,8 @@ public partial class CareerScreen
     private static string SpotlightBadge(EventSpec e, DateOnly start, DateOnly today)
     {
         int until = start.DayNumber - today.DayNumber;
-        if (until <= 0) return e.Days > 1 ? $"DAY {1 - until} / {e.Days}" : "TODAY";
-        return until == 1 ? "TOMORROW" : $"IN {until} DAYS";
+        if (until <= 0) return e.Days > 1 ? Loc.T($"DAY {1 - until} / {e.Days}") : Loc.T("TODAY");
+        return until == 1 ? Loc.T("TOMORROW") : Loc.T($"IN {until} DAYS");
     }
 
     /// <summary>The line under a spotlight row's title: the event's facts before it, the player's run while it is on.</summary>
@@ -56,24 +56,24 @@ public partial class CareerScreen
         {
             var facts = new List<string>();
             if (Career.CurrentEvent() is var (current, _, running) && current.Id == e.Id)
-                facts.Add(running is null ? "You're registered" : RunRecord(running));
-            else if (CareerRules.Played(State, e, today)) facts.Add("You played it");
-            else if (e.Invitational && !CareerRules.IsQualified(State, e, today)) facts.Add("By invitation");
-            else facts.Add("You can still enter");
-            if (last > today) facts.Add($"ends {last:dddd MMMM d}");
+                facts.Add(running is null ? Loc.T("You're registered") : RunRecord(running));
+            else if (CareerRules.Played(State, e, today)) facts.Add(Loc.T("You played it"));
+            else if (e.Invitational && !CareerRules.IsQualified(State, e, today)) facts.Add(Loc.T("By invitation"));
+            else facts.Add(Loc.T("You can still enter"));
+            if (last > today) facts.Add(Loc.T($"ends {last:dddd MMMM d}"));
             return string.Join(" · ", facts);
         }
         var parts = new List<string>();
-        if (e.Invitational) parts.Add("By invitation");
+        if (e.Invitational) parts.Add(Loc.T("By invitation"));
         parts.Add(FormatName(e));
-        parts.Add(e.PlayersMax > e.Players ? $"{e.Players}–{e.PlayersMax} players" : $"{e.Players} players");
+        parts.Add(e.PlayersMax > e.Players ? Loc.T($"{e.Players}–{e.PlayersMax} players") : Loc.T($"{e.Players} players"));
         if (e.Invitational)
-            parts.Add(CareerRules.IsQualified(State, e, start) ? "you're invited" : "you aren't invited");
+            parts.Add(CareerRules.IsQualified(State, e, start) ? Loc.T("you're invited") : Loc.T("you aren't invited"));
         else
         {
-            parts.Add($"entry {CareerRules.Money(e.Entry)}");
+            parts.Add(Loc.T($"entry {CareerRules.Money(e.Entry)}"));
             if (QualifyingPrize(e) is { } prize && World.Event(prize.Qualifies, start) is { } next)
-                parts.Add($"{PlaceText(prize)}: invitation to the {LowerFirst(next.Name)}");
+                parts.Add(Loc.T($"{PlaceText(prize)}: invitation to the {LowerFirst(Loc.Content(next.Name))}"));
         }
         return string.Join(" · ", parts);
     }
@@ -92,20 +92,22 @@ public partial class CareerScreen
             else if (match.WinsOf(seat) < match.WinsOf(other.Value)) losses++;
             else draws++;
         }
-        if (rounds == 0) return "You're registered, round 1 is next";
-        return $"You're {wins}-{losses}{(draws > 0 ? $"-{draws}" : "")} after round {rounds}";
+        if (rounds == 0) return Loc.T("You're registered, round 1 is next");
+        return Loc.T($"You're {Score(wins, losses, draws)} after round {rounds}");
     }
+
+    private static string Score(int wins, int losses, int draws) => draws > 0 ? $"{wins}-{losses}-{draws}" : $"{wins}-{losses}";
 
     private static string FormatName(EventSpec e) => e.Kind switch
     {
-        CareerRules.Draft => "Draft",
-        CareerRules.Commander => "Commander",
-        _ => string.IsNullOrEmpty(e.Format) ? "Constructed" : World.FormatOf(e).Name,
+        CareerRules.Draft => Loc.T("Draft"),
+        CareerRules.Commander => Loc.T("Commander"),
+        _ => string.IsNullOrEmpty(e.Format) ? Loc.T("Constructed") : World.FormatOf(e).Name,
     };
 
     private static PrizeSpec? QualifyingPrize(EventSpec e) => e.Prizes.FirstOrDefault(p => p.Qualifies.Length > 0);
 
-    private static string PlaceText(PrizeSpec p) => p.Place switch { 1 => "1st place", 2 => "2nd place", 3 => "3rd place", _ => $"top {p.Place}" };
+    private static string PlaceText(PrizeSpec p) => p.Place switch { 1 => Loc.T("1st place"), 2 => Loc.T("2nd place"), 3 => Loc.T("3rd place"), _ => Loc.T($"top {p.Place}") };
 
     private static string LowerFirst(string s) => s.Length > 0 ? char.ToLowerInvariant(s[0]) + s[1..] : s;
 
@@ -155,7 +157,7 @@ public partial class CareerScreen
     {
         body.AddChild(SpotlightCallout(e, start));
         foreach (var detail in EventDetails(e, start)) body.AddChild(Bullet(detail, 0, 18, CareerStyle.Ink));
-        body.AddChild(CareerStyle.Text($"Registration opens on {start:dddd MMMM d}.", 18, CareerStyle.InkDim));
+        body.AddChild(CareerStyle.Text(Loc.T($"Registration opens on {start:dddd MMMM d}."), 18, CareerStyle.InkDim));
     }
 
     /// <summary>
@@ -180,28 +182,28 @@ public partial class CareerScreen
         row.AddChild(new CircuitShield { CustomMinimumSize = new Vector2(52, 58), SizeFlagsVertical = SizeFlags.ShrinkBegin });
         var text = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         text.AddThemeConstantOverride("separation", 4);
-        var when = start < today ? "On now" : start == today ? "Today" : "This week";
-        text.AddChild(CareerStyle.Text($"{when}: {e.Name}", 24, CareerStyle.TitleBar));
+        var when = start < today ? Loc.T("On now") : start == today ? Loc.T("Today") : Loc.T("This week");
+        text.AddChild(CareerStyle.Text($"{when}: {Loc.Content(e.Name)}", 24, CareerStyle.TitleBar));
 
         var how = new List<string>();
-        how.Add(e.Days > 1 ? $"{RunDates(e, start)}: play the rounds on any of these days." : $"{RunDates(e, start)}.");
+        how.Add(e.Days > 1 ? Loc.T($"{RunDates(e, start)}: play the rounds on any of these days.") : $"{RunDates(e, start)}.");
         var play = new List<string> { FormatName(e) };
-        if (e.BestOf > 1) play.Add($"best of {(e.BestOf == 3 ? "three" : e.BestOf.ToString())}");
-        play.Add(e.Rounds > 0 ? $"{e.Rounds} Swiss rounds" : "Swiss rounds by attendance");
-        how.Add(string.Join(", ", play) + (e.TopCut > 0 ? $", then a top {e.TopCut}." : "."));
-        if (!e.Invitational) how.Add($"Entry {CareerRules.Money(e.Entry)}.");
+        if (e.BestOf > 1) play.Add(Loc.T($"best of {e.BestOf}"));
+        play.Add(e.Rounds > 0 ? Loc.T($"{e.Rounds} Swiss rounds") : Loc.T("Swiss rounds by attendance"));
+        how.Add(string.Join(", ", play) + (e.TopCut > 0 ? ", " + Loc.T($"then a top {e.TopCut}") + "." : "."));
+        if (!e.Invitational) how.Add(Loc.T($"Entry {CareerRules.Money(e.Entry)}."));
         text.AddChild(CareerStyle.Text(string.Join(" ", how), 16, CareerStyle.Ink, wrap: true));
 
         if (e.Invitational)
-            text.AddChild(CareerStyle.Text(CareerRules.IsQualified(State, e, start) ? "You're invited." : "By invitation: only players invited by a qualifier may enter.",
+            text.AddChild(CareerStyle.Text(CareerRules.IsQualified(State, e, start) ? Loc.T("You're invited.") : Loc.T("By invitation: only players invited by a qualifier may enter."),
                 16, CareerRules.IsQualified(State, e, start) ? CareerStyle.Good : CareerStyle.InkDim, wrap: true));
         else if (QualifyingPrize(e) is { } first && World.Event(first.Qualifies, start) is { } next)
         {
             var places = e.Prizes.Where(p => p.Qualifies == first.Qualifies).ToList();
             var who = PlaceText(places[0]) + string.Concat(places.Skip(1).Select(p =>
-                $" (and {PlaceText(p).Replace(" place", "")}{(p.MinPlayers > 0 ? $" with {p.MinPlayers}+ players" : "")})"));
+                p.MinPlayers > 0 ? " " + Loc.T($"(and {PlaceText(p)} with {p.MinPlayers}+ players)") : " " + Loc.T($"(and {PlaceText(p)})")));
             var nextDay = CareerRules.NextStart(World, next.Id, CareerRules.LastDay(e, start));
-            text.AddChild(CareerStyle.Text($"{who}: an invitation to the {LowerFirst(next.Name)}{(nextDay is { } d ? $", {d:dddd MMMM d}" : "")}.", 16, CareerStyle.Good, wrap: true));
+            text.AddChild(CareerStyle.Text(nextDay is { } d ? Loc.T($"{who}: an invitation to the {LowerFirst(Loc.Content(next.Name))}, {d:dddd MMMM d}.") : Loc.T($"{who}: an invitation to the {LowerFirst(Loc.Content(next.Name))}."), 16, CareerStyle.Good, wrap: true));
         }
         text.AddChild(CircuitChain(e, start));
         row.AddChild(text);
@@ -221,8 +223,8 @@ public partial class CareerScreen
             chain.Add(step);
         var flow = new HFlowContainer();
         flow.AddThemeConstantOverride("h_separation", 6);
-        flow.AddChild(CareerStyle.Text("The circuit:", 14, CareerStyle.InkDim));
-        var names = chain.Select(x => (x.Name, Current: x.Id == e.Id)).Concat(World.Content.Forum.CircuitComingSoon.Select(n => ($"{n} (coming soon)", false))).ToList();
+        flow.AddChild(CareerStyle.Text(Loc.T("The circuit:"), 14, CareerStyle.InkDim));
+        var names = chain.Select(x => (Name: Loc.Content(x.Name), Current: x.Id == e.Id)).Concat(World.Content.Forum.CircuitComingSoon.Select(n => (Loc.T($"{Loc.Content(n)} (coming soon)"), false))).ToList();
         for (int i = 0; i < names.Count; i++)
         {
             if (i > 0) flow.AddChild(CareerStyle.Text("›", 14, CareerStyle.InkDim));
