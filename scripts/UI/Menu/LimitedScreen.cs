@@ -24,6 +24,16 @@ public partial class LimitedScreen : Control
 
     private readonly VBoxContainer _content = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
     private readonly CardNode _preview = new() { SharpImage = true, ShowsOtherFace = true, MouseFilter = MouseFilterEnum.Ignore, Visible = false, ZIndex = 300 };
+    private readonly PreviewFoot _foot = new(new StyleBoxFlat
+    {
+        BgColor = UiArt.ModalFill, BorderColor = UiArt.Gold with { A = 0.85f },
+        BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2,
+        CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8,
+        ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 5, ContentMarginBottom = 5,
+    });
+
+    /// <summary>The rarities of the booster's cards on screen.</summary>
+    private readonly Dictionary<CardNode, string> _rarities = new();
     private Label _title = null!;
     private int _selected = -1;
     private string? _selectedFor; // the pick _selected belongs to
@@ -71,6 +81,7 @@ public partial class LimitedScreen : Control
         AddChild(frame);
         _preview.Size = new Vector2(300, 418);
         AddChild(_preview);
+        _preview.AddChild(_foot);
 
         var loading = MenuKit.Hint(App.Instance.ContentStatus);
         _content.AddChild(loading);
@@ -118,7 +129,7 @@ public partial class LimitedScreen : Control
     public override void _Process(double delta)
     {
         int left = Session.SecondsLeft;
-        bool shown = left >= 0 && !PackClosed; // the clock shows once the booster is open
+        bool shown = left >= 0 && !_booster.IsClosed; // the clock shows once the booster is open
         _timer.Text = shown ? $"⏱ {left / 60}:{left % 60:00}" : "";
         _clockTrack.Visible = shown;
         if (!shown) return;
@@ -161,14 +172,16 @@ public partial class LimitedScreen : Control
     public static bool OfferToResume { get; set; }
 
     private readonly Button _abandon = BoardStyle.MakeButton("Abandon event", 14);
-    private BoosterOpening? _opening;
+    private readonly DraftBooster _booster;
+
+    public LimitedScreen() => _booster = new DraftBooster(this, card => ShowPreview(card, card.GetParent<Control>()), _abandon);
 
     /// <summary>Abandons the event (online: leaves it) at whatever stage it is, after asking.</summary>
     private void AskAbandon()
     {
         Ask(Session.IsOnline ? "Leave this event? The computer plays for you from now on." : "Abandon this event? It can't be resumed.", () =>
         {
-            CloseOpening();
+            _booster.Close();
             Session.Abandon();
             OfferToResume = false;
             Show();
@@ -331,7 +344,7 @@ public partial class LimitedScreen : Control
         _preview.Visible = false;
         var ev = Session.Current;
         bool resuming = OfferToResume && ev is not null && !Session.IsOnline && ev.Stage != EventStage.Finished;
-        if (ev?.Stage != EventStage.Drafting) CloseOpening();
+        if (ev?.Stage != EventStage.Drafting) _booster.Close();
         _abandon.Visible = ev is not null && ev.Stage != EventStage.Finished && !resuming;
         _abandon.Text = Session.IsOnline ? "Leave event" : "Abandon event";
         if (resuming)
@@ -407,10 +420,17 @@ public partial class LimitedScreen : Control
     {
         if (card.View is not { IsHidden: false } view) return; // (still face down, out of the pack)
         _preview.Setup(view, showCostPips: false);
+        Label? rarity = null;
+        if (_rarities.TryGetValue(card, out var word) && word.Length > 0)
+        {
+            rarity = BoardStyle.MakeLabel(char.ToUpperInvariant(word[0]) + word[1..], 18, BoardStyle.Text);
+            rarity.HorizontalAlignment = HorizontalAlignment.Center;
+        }
+        float height = _preview.Size.Y + _foot.Fill(_preview, rarity);
         var rect = anchor.GetGlobalRect();
         var screen = GetViewportRect().Size;
         float x = rect.End.X + 12 + _preview.Size.X < screen.X ? rect.End.X + 12 : rect.Position.X - _preview.Size.X - 12;
-        _preview.Position = new Vector2(x, Math.Clamp(rect.Position.Y - 60, 90, screen.Y - _preview.Size.Y - 20));
+        _preview.Position = new Vector2(x, Math.Clamp(rect.Position.Y - 60, 90, Math.Max(90, screen.Y - height - 20)));
         _preview.Visible = true;
     }
 
@@ -418,6 +438,7 @@ public partial class LimitedScreen : Control
     private void ShowPreviewLeftOf(CardDefinition definition, Control row)
     {
         _preview.Setup(ViewOf(definition), false);
+        _foot.Fill(_preview, null);
         var rect = row.GetGlobalRect();
         _preview.Position = new Vector2(rect.Position.X - _preview.Size.X - 16, Math.Clamp(rect.Position.Y - 120, 90, GetViewportRect().Size.Y - _preview.Size.Y - 20));
         _preview.Visible = true;
@@ -565,12 +586,13 @@ public partial class LimitedScreen : Control
         left.AddChild(take);
 
         var nodes = new List<CardNode>();
+        _rarities.Clear();
         var pack = draft.Picked ? Array.Empty<PoolCard>() : draft.Pack;
         for (int i = 0; i < pack.Count; i++)
         {
             int index = i;
             var node = Tile(DefinitionOf(pack[i]), grid);
-            node.TooltipText = pack[i].Rarity;
+            _rarities[node] = pack[i].Rarity;
             PadFocus.Reachable(node);
             nodes.Add(node);
             node.Clicked += _ =>
@@ -590,22 +612,8 @@ public partial class LimitedScreen : Control
         else _selected = -1;
         PadFocus.Prefer(nodes.FirstOrDefault());
 
-        // The first pick of a round is from the booster this player opens: it opens on screen first. Redrawn while the
-        // pack is still closed (an online update), the new cards wait in it too; once the pick has moved on (time ran
-        // out), the pack goes away.
-        var packKey = $"{Session.Current!.Seed}:{draft.Round}";
-        bool firstPick = !draft.Picked && draft.PickInRound == 0;
-        if (PackClosed)
-        {
-            if (firstPick && _openedPack == packKey) WaitInPack(nodes);
-            else CloseOpening();
-        }
-        else if (firstPick && _openedPack != packKey && Settings.Current.BoosterOpening != "skip"
-                 && BoosterOpening.Available && !_autoOnline && OS.GetEnvironment("ARCANUM_LIMITED").Length == 0)
-        {
-            _openedPack = packKey;
-            OpenBooster(Session.Current!, nodes);
-        }
+        if (!_autoOnline && OS.GetEnvironment("ARCANUM_LIMITED").Length == 0)
+            _booster.Update($"{Session.Current!.Seed}:{draft.Round}", Session.Current!.Source, firstPick: !draft.Picked && draft.PickInRound == 0, nodes);
 
         var right = new VBoxContainer { CustomMinimumSize = new Vector2(360, 0) };
         right.AddThemeConstantOverride("separation", 6);
@@ -613,76 +621,6 @@ public partial class LimitedScreen : Control
         right.AddChild(MenuKit.SectionTitle($"Your picks ({picks.Count})"));
         right.AddChild(PickList(picks));
         body.AddChild(MenuKit.Card(right, 14));
-    }
-
-    /// <summary>The event and round of the last booster opened on screen, so each opens once.</summary>
-    private string? _openedPack;
-
-    /// <summary>The cards that come out of the booster being opened (the pick screen's latest ones).</summary>
-    private List<CardNode> _inPack = new();
-    private bool _packOpened;
-
-    /// <summary>A booster is on screen and hasn't torn open yet.</summary>
-    private bool PackClosed => IsInstanceValid(_opening) && !_packOpened;
-
-    /// <summary>The booster opens in 3D over the pick screen, then its cards fly out of it to their places, face down, and turn over.</summary>
-    private void OpenBooster(LimitedEvent ev, List<CardNode> cards)
-    {
-        var set = ev.Source.StartsWith("set:") ? App.Instance.Module?.LoadSets().FirstOrDefault(s => "set:" + s.Code == ev.Source) : null;
-        var opening = new BoosterOpening(set?.PackImage, set?.PackImageSeals ?? (0.07, 0.06), set?.Name ?? "Booster",
-            automatic: Settings.Current.BoosterOpening == "auto");
-        _packOpened = false;
-        WaitInPack(cards);
-        opening.Opened += from =>
-        {
-            _packOpened = true;
-            DealFrom(_inPack, from);
-        };
-        opening.ClickThrough.Add(_abandon);
-        // The buttons go to the first card once the pack is gone.
-        opening.TreeExited += () => Callable.From(() => { if (_inPack.FirstOrDefault() is { } card && IsInstanceValid(card) && card.IsInsideTree()) PadFocus.Prefer(card); }).CallDeferred();
-        AddChild(opening);
-        _opening = opening;
-    }
-
-    private void WaitInPack(List<CardNode> cards)
-    {
-        _inPack = cards;
-        foreach (var card in cards) card.Modulate = Colors.Transparent;
-    }
-
-    /// <summary>Takes a booster off the screen, opened or not.</summary>
-    private void CloseOpening()
-    {
-        if (IsInstanceValid(_opening)) _opening!.QueueFree();
-        _opening = null;
-    }
-
-    private void DealFrom(List<CardNode> cards, Vector2 from)
-    {
-        for (int i = 0; i < cards.Count; i++)
-        {
-            var card = cards[i];
-            if (!IsInstanceValid(card) || card.View is not { } face) continue;
-            card.MouseFilter = MouseFilterEnum.Ignore; // not to be picked before it is seen
-            var place = card.Position;
-            card.Position = card.GetParent<Control>().GetGlobalTransform().AffineInverse() * from - card.Size / 2;
-            card.Scale = new Vector2(0.4f, 0.4f);
-            card.Setup(face with { IsHidden = true }, showCostPips: false);
-            var deal = card.CreateTween();
-            deal.TweenInterval(i * 0.05);
-            deal.TweenCallback(Callable.From(() => card.Modulate = Colors.White));
-            deal.TweenProperty(card, "position", place, 0.45).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-            deal.Parallel().TweenProperty(card, "scale", Vector2.One, 0.45).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-            deal.TweenProperty(card, "scale:x", 0f, 0.09);
-            deal.TweenCallback(Callable.From(() => card.Setup(face, showCostPips: false)));
-            deal.TweenProperty(card, "scale:x", 1f, 0.09);
-            deal.TweenCallback(Callable.From(() =>
-            {
-                card.MouseFilter = MouseFilterEnum.Stop;
-                if (card.IsPadFocused || card.IsHovered) ShowPreview(card, card.GetParent<Control>()); // focused face down
-            }));
-        }
     }
 
     private void Pick(int index)

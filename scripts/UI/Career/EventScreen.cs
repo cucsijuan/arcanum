@@ -27,7 +27,25 @@ public partial class EventScreen : Control
     private readonly VBoxContainer _content = new();
     private readonly Label _title = CareerStyle.Text("", 26, Light);
     private readonly CardNode _preview = new() { SharpImage = true, ShowsOtherFace = true, MouseFilter = MouseFilterEnum.Ignore, Visible = false, ZIndex = 300 };
+    private readonly PreviewFoot _foot = new(CareerStyle.Box(new Color(0.07f, 0.08f, 0.1f, 0.96f), CareerStyle.Gold, 2, 8, 10));
+
+    /// <summary>The names of the booster's cards on the table, for their draft statistics.</summary>
+    private readonly Dictionary<CardNode, string> _draftNames = new();
     private ArtScene _table = null!;
+    private readonly Button _home;
+    private readonly DraftBooster _booster;
+
+    /// <summary>The round whose booster was opened: going home and back doesn't seal it again.</summary>
+    private static string? _openedRound;
+
+    public EventScreen()
+    {
+        _home = CareerStyle.Button("< Home", Leave, 20);
+        _home.ZIndex = 500; // stays usable over a booster being opened
+        _booster = new DraftBooster(this, card => ShowPreview(card, card.GetParent<Control>()), _home) { OpenedRound = _openedRound };
+    }
+
+    public override void _ExitTree() => _openedRound = _booster.OpenedRound;
 
     private static CareerService Career => App.Instance.Career;
     private static LimitedService Service => Career.Events;
@@ -47,7 +65,7 @@ public partial class EventScreen : Control
         AddChild(_table);
         var top = new HBoxContainer { AnchorRight = 1, OffsetLeft = 20, OffsetTop = 18, OffsetRight = -20 };
         top.AddThemeConstantOverride("separation", 14);
-        top.AddChild(CareerStyle.Button("< Home", Leave, 20));
+        top.AddChild(_home);
         top.AddChild(CareerStyle.Tag(_title));
         AddChild(top);
         var frame = new MarginContainer { AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 40, OffsetTop = 84, OffsetRight = -40, OffsetBottom = -30 };
@@ -56,6 +74,7 @@ public partial class EventScreen : Control
         AddChild(frame);
         _preview.Size = new Vector2(300, 418);
         AddChild(_preview);
+        _preview.AddChild(_foot);
         // Testing: ARCANUM_CAREER_AUTO=draft drafts automatically; =play also builds the deck and starts the rounds; =desk opens the
         // desk once drafted; =collect collects a finished event's prizes.
         if (OS.GetEnvironment("ARCANUM_CAREER_AUTO") == "play" && OS.GetEnvironment("ARCANUM_AUTOPLAY").Length > 0
@@ -135,7 +154,7 @@ public partial class EventScreen : Control
         if (Service.EndIfTimeUp()) MenuKit.Toast(this, "Time! The round is over: no new game begins, and the match ends with the games played.");
         switch (ev.Stage)
         {
-            case EventStage.Drafting: ShowDraft(spec, entry); break;
+            case EventStage.Drafting: ShowDraft(spec, entry, ev); break;
             case EventStage.Building: ShowBuilding(spec, ev); break;
             default: ShowRounds(spec, ev); break;
         }
@@ -143,7 +162,7 @@ public partial class EventScreen : Control
 
     // ---------------------------------------------------------------- drafting
 
-    private void ShowDraft(EventSpec spec, EventEntry entry)
+    private void ShowDraft(EventSpec spec, EventEntry entry, LimitedEvent running)
     {
         var draft = Service.DraftState!;
         _title.Text = $"{spec.Name} · {Career.World!.SetName(entry.Set)} · pack {draft.Round + 1} of {draft.Rounds}, pick {draft.PickInRound + 1}";
@@ -155,14 +174,15 @@ public partial class EventScreen : Control
         var pack = new Control { MouseFilter = MouseFilterEnum.Pass };
         var ratings = DraftGrades.ForPlayer(Service);
         var cards = new List<CardNode>();
+        _draftNames.Clear();
         for (int i = 0; i < draft.Pack.Count; i++)
         {
             int index = i;
             var card = Tile(draft.Pack[i], pack);
-            card.TooltipText = "Take this card";
+            _draftNames[card] = draft.Pack[i].Name;
             PadFocus.Pressable(card);
             cards.Add(card);
-            if (ratings is not null) DraftGrades.Mark(card.GetParent<Control>(), card, ratings, draft.Pack[i].Name);
+            if (ratings is not null) DraftGrades.Mark(card.GetParent<Control>(), card, ratings, draft.Pack[i].Name, tooltip: false);
             card.Clicked += _ =>
             {
                 Service.Pick(index);
@@ -189,6 +209,7 @@ public partial class EventScreen : Control
         }
         list.AddChild(Scrolled(picks));
         body.AddChild(note);
+        _booster.Update($"{running.Seed}:{draft.Round}", running.Source, firstPick: draft.PickInRound == 0, cards);
     }
 
     // ---------------------------------------------------------------- building
@@ -466,7 +487,7 @@ public partial class EventScreen : Control
         holder.AddChild(node);
         var def = Definition(card);
         node.Setup(ViewOf(def), showCostPips: false);
-        node.HoverStarted += _ => ShowPreview(def, holder);
+        node.HoverStarted += c => ShowPreview(c, holder);
         node.HoverEnded += _ => _preview.Visible = false;
         parent.AddChild(holder);
         return node;
@@ -477,12 +498,22 @@ public partial class EventScreen : Control
 
     private static CardView ViewOf(Arcanum.Engine.Cards.CardDefinition d) => MenuKit.CardViewOf(d);
 
-    private void ShowPreview(Arcanum.Engine.Cards.CardDefinition definition, Control anchor)
+    private void ShowPreview(CardNode card, Control anchor)
     {
-        _preview.Setup(ViewOf(definition), false);
+        if (card.View is not { IsHidden: false } view) return; // (still face down, out of the booster)
+        ShowPreview(view, anchor, _draftNames.TryGetValue(card, out var name) && DraftGrades.ForPlayer(Service) is { } ratings ? DraftGrades.Facts(ratings, name) : null);
+    }
+
+    private void ShowPreview(Arcanum.Engine.Cards.CardDefinition definition, Control anchor) => ShowPreview(ViewOf(definition), anchor);
+
+    /// <param name="facts">What the strip under the card says.</param>
+    private void ShowPreview(CardView view, Control anchor, Control? facts = null)
+    {
+        _preview.Setup(view, false);
+        float height = _preview.Size.Y + _foot.Fill(_preview, facts);
         var rect = anchor.GetGlobalRect();
         float x = rect.End.X + 16 + _preview.Size.X < GetViewportRect().Size.X ? rect.End.X + 16 : rect.Position.X - _preview.Size.X - 16;
-        _preview.Position = new Vector2(x, Math.Clamp(rect.Position.Y - 100, 20, GetViewportRect().Size.Y - _preview.Size.Y - 20));
+        _preview.Position = new Vector2(x, Math.Clamp(rect.Position.Y - 100, 20, GetViewportRect().Size.Y - height - 20));
         _preview.Visible = true;
     }
 
