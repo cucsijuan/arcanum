@@ -21,6 +21,10 @@
 | M13 | Plugin SDK: sandboxed Lua game-mode plugins, shipped to the players of online games and run by the host | done: Lua game modes (see [game-modes.md](game-modes.md)) |
 | M14+ | Dedicated headless server, more card coverage, stronger computer opponent, puzzles, statistics, visual themes | planned |
 
+Multi-game platform: card games are written against the games contract (see [engine-map.md](engine-map.md#games-and-the-game-contract)).
+The classic game is the first. Lantern Duel (id `example`) is an original example game, playable from Extras, and the authors' guide is
+[making-a-game.md](making-a-game.md).
+
 ## Backlog
 
 - Career, online (with the remote season config): **superdrops**, the way the real limited-run drops work. A drop
@@ -33,6 +37,9 @@
   a quarter of the boosters). Its 250 cards need scripts first, and some need new mechanics: banding, infect,
   cumulative upkeep, buyback, rebound, convoke, domain, assist and others. Then add the slot back to the module's set
   booster (the booster definition it was converted from has it).
+
+- Games: the app's play screen, deck builder, lobby and online rooms, career, draft and boosters use only the classic game
+  (`App.Game` is fixed to it).
 
 - Code review after M11: rules fixes, duplicated paths and hygiene, prioritized in [review-backlog.md](review-backlog.md).
 

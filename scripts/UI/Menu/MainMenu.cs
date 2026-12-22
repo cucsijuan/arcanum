@@ -64,6 +64,11 @@ public partial class MainMenu : Control
             _opened = true;
             Callable.From(() => App.Instance.GoTo(App.GameBoardScene)).CallDeferred();
         }
+        else if (OS.GetEnvironment("ARCANUM_OPEN") == "example" && !_opened)
+        {
+            _opened = true;
+            Callable.From(() => App.Instance.GoTo(App.ExampleScene)).CallDeferred();
+        }
         // ARCANUM_OPEN=booster: the first set's booster opens over the menu (checking how a pack looks and tears).
         else if (OS.GetEnvironment("ARCANUM_OPEN") == "booster" && !_opened && BoosterOpening.Available)
         {

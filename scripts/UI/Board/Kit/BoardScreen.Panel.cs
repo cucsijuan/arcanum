@@ -98,10 +98,11 @@ public abstract partial class BoardScreen
         _actionCard.Visible = false;
         _panelTabText = text;
         _panelTab.Text = _panelTabText;
-        // Under the column at the right, where it covers no card.
-        var size = new Vector2(SideColumn.X, 48);
+        // Under the column at the right, where it covers no card; without a column, in the corner the panel left.
+        bool column = SideColumn != Vector2.Zero;
+        var size = new Vector2(column ? SideColumn.X : _panelTab.GetCombinedMinimumSize().X + 16, 48);
         _panelTab.Size = size;
-        _panelTabBox.Position = new Vector2(Size.X - 8 - size.X, Mathf.Min(SideColumn.Y + 8, Size.Y - 8 - size.Y));
+        _panelTabBox.Position = new Vector2(Size.X - 8 - size.X, column ? Mathf.Min(SideColumn.Y + 8, Size.Y - 8 - size.Y) : Size.Y - 8 - size.Y);
         Arcanum.UI.PadFocus.Offer(_panelTabBox, _panelTab);
     }
 

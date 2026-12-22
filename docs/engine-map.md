@@ -11,6 +11,7 @@ Where things live in the rules engine and how a new mechanic goes in. The script
 | `src/Arcanum.Data` | Card data import (`CardData/`), script parsing (`Scripts/`), formats and deck checks (`Formats/`), boosters and limited (`Limited/`), career, modules, the mesh radio client (`Mesh/`, see [Mesh radio](#mesh-radio-experimental)). |
 | `src/Arcanum.Bots` | The computer players (`BotController`, its deck plan, and search by simulation in `Simulation/`). See [Computer players](#computer-players). |
 | `src/Arcanum.Games`, `src/Arcanum.Games.Classic` | The contract a card game fulfils: matches, the card side in `Cards/` (card records, search language, card guide), and how a game is played online in `Online/`. The engine behind it is the classic game. See [Games and the game contract](#games-and-the-game-contract). |
+| `src/Arcanum.Games.Example` | The example game, Lantern Duel (id `example`): a second game on the contract, with its own rules. See [Games and the game contract](#games-and-the-game-contract) and [making-a-game.md](making-a-game.md). |
 | `src/Arcanum.Net` | The network: transport, lobbies, events, the platform's game host and client, the wire format and the online services. It doesn't know a game's rules. `Classic/` holds the classic game's hosting for lobbies and events. See [Online play connections](#online-play-connections). |
 | `scripts/` | The Godot client (UI, board, menus). |
 | `tools/SupportDump` | Lists which cards are fully supported and why not (`support.tsv`, `why.tsv`). |
@@ -906,6 +907,11 @@ is called for such a panel (the menu uses it too): once it closes, the keys go b
 the decisions and the highlights are the game's own. Cards are drawn from a `CardFace` (`CardNode.Setup(CardFace, showCostPips)`), and the
 phase bar and the stops panel take the game's steps as a list of `TurnStep`, and the player's stops through `ITurnStops`. The classic board is the model
 (`scripts/UI/Board/GameBoard.cs`).
+
+**An example game.** `src/Arcanum.Games.Example` is an original game, Lantern Duel (id `example`), that uses this contract
+with its own rules, cards, questions, view, computer player, card guide and online side. Its board is in `scripts/UI/Example/`
+and `scenes/example/`, and its tests are in `tests/Arcanum.Net.Tests/ExampleGameTests.cs`. The authors' guide, which goes
+through each piece in order, is [making-a-game.md](making-a-game.md).
 
 ## Board view
 

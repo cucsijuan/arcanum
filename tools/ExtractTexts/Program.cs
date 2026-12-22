@@ -79,7 +79,7 @@ foreach (var file in new[] { "Arcanum.Engine" }.SelectMany(f => Directory.Enumer
                  "Arcanum.Data/Career/CareerRules.cs", "Arcanum.Data/Career/CareerRules.Drops.cs", "Arcanum.Data/Career/CareerRules.Mart.cs",
                  "Arcanum.Data/Career/CareerRules.Trade.cs", "Arcanum.Data/Career/CareerChecker.cs", "Arcanum.Data/Formats/FormatRules.cs", "Arcanum.Data/CardData/ClassicCardSearch.cs",
                  "Arcanum.Games/Cards/CardSearch.cs", "Arcanum.Games/Cards/CardTerm.cs",
-                 "Arcanum.Games.Classic/Online/ClassicSeat.cs", "Arcanum.Net/Host/GameHost.cs", "Arcanum.Net/Host/Seat.cs", "Arcanum.Net/Protocol/Greeting.cs", "Arcanum.Net/Lobby/LobbyHost.cs", "Arcanum.Net/Events/EventHost.cs", "scripts/Client/OnlineService.cs", "scripts/Client/OnlineService.Events.cs",
+                 "Arcanum.Games.Classic/Online/ClassicSeat.cs", "Arcanum.Games.Example/LanternQuestions.cs", "Arcanum.Net/Host/GameHost.cs", "Arcanum.Net/Host/Seat.cs", "Arcanum.Net/Protocol/Greeting.cs", "Arcanum.Net/Lobby/LobbyHost.cs", "Arcanum.Net/Events/EventHost.cs", "scripts/Client/OnlineService.cs", "scripts/Client/OnlineService.Events.cs",
              }.Select(f => Path.Combine(root, f.StartsWith("scripts") ? "" : "src", f)))
              .Order(StringComparer.Ordinal))
 {

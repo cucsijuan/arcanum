@@ -767,6 +767,11 @@ msgstr ""
 msgid "Automatic"
 msgstr ""
 
+#: src/Arcanum.Games.Example/LanternGuide.cs
+#, csharp-format
+msgid "Average cost {0}"
+msgstr ""
+
 #: scripts/UI/Career/DeckDesk.cs
 #: scripts/UI/Menu/DeckBuilder.Search.cs
 msgid "Average deck"
@@ -796,6 +801,10 @@ msgstr ""
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "Average mana value {0:0.00}"
+msgstr ""
+
+#: src/Arcanum.Games.Example/LanternGuide.cs
+msgid "Average per card"
 msgstr ""
 
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
@@ -1274,6 +1283,7 @@ msgstr ""
 #: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Career/CareerScreen.cs
 #: scripts/UI/Decks/DeckPicker.cs
+#: scripts/UI/Example/LanternBoard.cs
 #: scripts/UI/Menu/AccountPrompt.cs
 #: scripts/UI/Menu/DeckBuilder.cs
 #: scripts/UI/Menu/Extras.Mesh.cs
@@ -1706,6 +1716,10 @@ msgctxt "phrase"
 msgid "Change the target {0} to {1}"
 msgstr ""
 
+#: src/Arcanum.Games.Example/LanternGuide.cs
+msgid "Charms"
+msgstr ""
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Check for updates at start"
 msgstr ""
@@ -1948,6 +1962,11 @@ msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
 msgid "Choose none"
+msgstr ""
+
+#: src/Arcanum.Games.Example/LanternQuestions.cs
+msgctxt "phrase"
+msgid "Choose one card at a time."
 msgstr ""
 
 #: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
@@ -2558,6 +2577,7 @@ msgstr ""
 #: scripts/Client/OnlineService.cs
 #: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Career/CareerScreen.cs
+#: scripts/UI/Example/LanternBoard.cs
 #: scripts/UI/Menu/OnlineScreen.cs
 #: scripts/UI/Menu/PlayFrame.cs
 #: scripts/UI/Menu/PlaySetup.cs
@@ -2744,7 +2764,17 @@ msgid "Copy: {0}"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
+#: src/Arcanum.Games.Example/LanternGuide.cs
 msgid "Cost"
+msgstr ""
+
+#: src/Arcanum.Games.Example/LanternGuide.cs
+#, csharp-format
+msgid "Cost {0}"
+msgstr ""
+
+#: src/Arcanum.Games.Example/LanternGuide.cs
+msgid "Costs"
 msgstr ""
 
 #: scripts/Client/OnlineService.cs
@@ -2916,6 +2946,7 @@ msgstr ""
 msgid "Decide later"
 msgstr ""
 
+#: scripts/UI/Example/LanternBoard.cs
 #: scripts/UI/Menu/DeckBuilder.cs
 #: scripts/UI/Menu/PlayFrame.cs
 msgid "Deck"
@@ -3108,9 +3139,19 @@ msgstr ""
 msgid "Discard"
 msgstr ""
 
+#: scripts/UI/Example/LanternBoard.cs
+msgctxt "pile"
+msgid "Discard"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
 msgid "Discard a card"
+msgstr ""
+
+#: scripts/UI/Example/LanternBoard.cs
+#, csharp-format
+msgid "Discard cards to pay: fuel {0} of {1}"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Priority.cs
@@ -3176,6 +3217,10 @@ msgstr ""
 #: src/Arcanum.Engine/Game.FiltersAndTargeting.cs
 msgctxt "phrase"
 msgid "Don't change a target"
+msgstr ""
+
+#: scripts/UI/Example/LanternBoard.cs
+msgid "Don't guard"
 msgstr ""
 
 #: scripts/Client/App.cs
@@ -3491,6 +3536,7 @@ msgid "End this career?"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Example/LanternBoard.cs
 msgid "End turn"
 msgstr ""
 
@@ -3612,6 +3658,10 @@ msgid "Exactly {0} land in the opening hand: {1}"
 msgid_plural "Exactly {0} lands in the opening hand: {1}"
 msgstr[0] ""
 msgstr[1] ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Example game"
+msgstr ""
 
 #: src/Arcanum.Engine/Game.Combat.cs
 #, csharp-format
@@ -3968,6 +4018,11 @@ msgctxt "phrase"
 msgid "Face-up pile ({0}): {1}"
 msgstr ""
 
+#: src/Arcanum.Games.Example/LanternQuestions.cs
+msgctxt "phrase"
+msgid "Fewer of those cards are enough."
+msgstr ""
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Fill the whole screen, or play in a window."
 msgstr ""
@@ -4141,6 +4196,15 @@ msgstr ""
 #: scripts/UI/Career/CareerScreen.Mail.cs
 #, csharp-format
 msgid "From: {0}    ·    {1:dddd, MMMM d}"
+msgstr ""
+
+#: src/Arcanum.Games.Example/LanternGuide.cs
+msgid "Fuel"
+msgstr ""
+
+#: scripts/UI/Example/LanternBoard.cs
+#, csharp-format
+msgid "Fuel {0}"
 msgstr ""
 
 #: scripts/UI/Board/Kit/StopsPanel.cs
@@ -4359,6 +4423,20 @@ msgstr ""
 
 #: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Grove (green)"
+msgstr ""
+
+#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternGuide.cs
+msgid "Guard"
+msgstr ""
+
+#: scripts/UI/Example/LanternBoard.cs
+msgid "Guard with these"
+msgstr ""
+
+#: scripts/UI/Example/LanternBoard.cs
+#, csharp-format
+msgid "Guard {0}"
 msgstr ""
 
 #: scripts/UI/Career/CareerScreen.Drops.cs
@@ -4596,6 +4674,10 @@ msgstr ""
 
 #: scripts/UI/Career/DeckDesk.cs
 msgid "In your deck"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "In your turn, play cards and discard others to pay for them (their fuel). Keepers stay in play and strike once each turn. When you are struck, discard cards to stop as much as their guard."
 msgstr ""
 
 #: scripts/UI/Career/DeckDesk.cs
@@ -4836,6 +4918,10 @@ msgstr ""
 msgid "Keep {0}"
 msgstr ""
 
+#: src/Arcanum.Games.Example/LanternGuide.cs
+msgid "Keepers"
+msgstr ""
+
 #: scripts/Client/CareerService.cs
 msgid "Kept on this computer only: sign in (Settings, Account) to keep it in the cloud."
 msgstr ""
@@ -4875,6 +4961,10 @@ msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Language"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Lantern Duel is a small card game made to show how a game is written for Arcanum. Each player starts with 25 light; the one whose light goes out loses."
 msgstr ""
 
 #: scripts/UI/Menu/AccountFlow.cs
@@ -4962,6 +5052,10 @@ msgstr ""
 #: scripts/UI/Menu/OnlineScreen.cs
 #: scripts/UI/Menu/PlayFrame.cs
 msgid "Life"
+msgstr ""
+
+#: scripts/UI/Example/LanternBoard.cs
+msgid "Light left"
 msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
@@ -5471,6 +5565,7 @@ msgstr ""
 #: scripts/UI/Menu/PlayFrame.cs
 #: scripts/UI/Menu/PlaySetup.cs
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
+#: src/Arcanum.Games.Example/LanternGuide.cs
 msgid "Name"
 msgstr ""
 
@@ -6004,6 +6099,10 @@ msgstr ""
 msgid "Nothing is listed today."
 msgstr ""
 
+#: scripts/UI/Example/LanternBoard.cs
+msgid "Nothing left to play"
+msgstr ""
+
 #: scripts/UI/Menu/Extras.Mesh.cs
 msgid "Nothing to send: the career service checked every action."
 msgstr ""
@@ -6274,6 +6373,7 @@ msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
+#: src/Arcanum.Games.Example/LanternGuide.cs
 msgid "Other"
 msgstr ""
 
@@ -6352,6 +6452,7 @@ msgid "Paste the cube's card list: one \"1 Card Name\" per line (a set code and 
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.Compact.cs
+#: scripts/UI/Example/LanternBoard.cs
 msgid "Pay"
 msgstr ""
 
@@ -6570,6 +6671,10 @@ msgctxt "main menu"
 msgid "Play"
 msgstr ""
 
+#: scripts/UI/Example/LanternBoard.cs
+msgid "Play a card or strike with a keeper"
+msgstr ""
+
 #: scripts/UI/Career/EventScreen.Online.cs
 msgid "Play against the computer now (its prizes against the computer)"
 msgstr ""
@@ -6596,6 +6701,14 @@ msgstr ""
 
 #: scripts/UI/Menu/OnlinePrompts.cs
 msgid "Play on the internet"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Play the Blaze deck"
+msgstr ""
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Play the Vigil deck"
 msgstr ""
 
 #: scripts/Client/App.cs
@@ -6784,6 +6897,10 @@ msgstr ""
 #: scripts/UI/Career/CareerScreen.Forum.cs
 #, csharp-format
 msgid "Posts stay up {0} days. Twice a day (midnight and midday, UTC) a post may sell, get a lower offer, or nothing; the closer the price to what the card goes for, the sooner it sells."
+msgstr ""
+
+#: src/Arcanum.Games.Example/LanternGuide.cs
+msgid "Power"
 msgstr ""
 
 #: scripts/Client/CareerService.cs
@@ -8526,6 +8643,10 @@ msgstr ""
 msgid "Stop at {0} during your turn"
 msgstr ""
 
+#: scripts/UI/Example/LanternBoard.cs
+msgid "Stopped"
+msgstr ""
+
 #: scripts/UI/Menu/SettingsScreen.cs
 #, csharp-format
 msgid "Stopped: {0}"
@@ -8545,6 +8666,10 @@ msgstr ""
 
 #: scripts/UI/Career/CareerScreen.Forum.cs
 msgid "Store staff"
+msgstr ""
+
+#: src/Arcanum.Games.Example/LanternGuide.cs
+msgid "Strikes"
 msgstr ""
 
 #: scripts/UI/Career/DeckDesk.cs
@@ -8737,6 +8862,11 @@ msgctxt "phrase"
 msgid "That attacker can't be blocked except by {0} or more creatures."
 msgstr ""
 
+#: src/Arcanum.Games.Example/LanternQuestions.cs
+msgctxt "phrase"
+msgid "That card can't be chosen now."
+msgstr ""
+
 #: src/Arcanum.Data/Career/CareerRules.Trade.cs
 msgctxt "phrase"
 msgid "That card is sold."
@@ -8790,6 +8920,16 @@ msgstr ""
 
 #: scripts/Client/OnlineService.cs
 msgid "That game is over: joining as a new player…"
+msgstr ""
+
+#: src/Arcanum.Games.Example/LanternQuestions.cs
+msgctxt "phrase"
+msgid "That isn't an answer to the question."
+msgstr ""
+
+#: src/Arcanum.Games.Example/LanternQuestions.cs
+msgctxt "phrase"
+msgid "That isn't enough fuel."
 msgstr ""
 
 #: src/Arcanum.Data/Career/CareerRules.Drops.cs
@@ -9247,6 +9387,10 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Restart.cs
 msgctxt "phrase"
 msgid "The game restarts."
+msgstr ""
+
+#: scripts/UI/Example/LanternBoard.cs
+msgid "The game stopped because of an error."
 msgstr ""
 
 #: scripts/UI/Board/Kit/StopsPanel.cs
@@ -9847,6 +9991,10 @@ msgstr ""
 msgid "Time! The round is over: this turn and {0} more turns, then the game is a draw."
 msgstr ""
 
+#: scripts/UI/Example/LanternFaces.cs
+msgid "Tired"
+msgstr ""
+
 #: scripts/UI/Menu/DeckBuilder.cs
 msgid "To main"
 msgstr ""
@@ -9966,6 +10114,7 @@ msgid "Turn face up for {0} ({1})"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Example/LanternBoard.cs
 #, csharp-format
 msgid "Turn {0}"
 msgstr ""
@@ -10003,6 +10152,7 @@ msgid "Two careers"
 msgstr ""
 
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
+#: src/Arcanum.Games.Example/LanternGuide.cs
 msgid "Type"
 msgstr ""
 
@@ -10532,6 +10682,7 @@ msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Career/CareerScreen.Forum.cs
+#: scripts/UI/Example/LanternBoard.cs
 #: scripts/UI/Menu/OnlineScreen.cs
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "You"
@@ -10802,6 +10953,11 @@ msgstr ""
 msgid "You leave it in last place, without prizes."
 msgstr ""
 
+#: scripts/UI/Example/LanternBoard.cs
+#, csharp-format
+msgid "You lose {0} light"
+msgstr ""
+
 #: scripts/UI/Career/CareerScreen.cs
 msgid "You lost this card"
 msgstr ""
@@ -10916,6 +11072,10 @@ msgstr ""
 #: scripts/UI/Menu/OnlineScreen.cs
 #, csharp-format
 msgid "You were playing a game at {0} that hasn't finished. Get back into it?"
+msgstr ""
+
+#: scripts/UI/Example/LanternBoard.cs
+msgid "You win"
 msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
@@ -11167,6 +11327,7 @@ msgstr ""
 #: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Board/Kit/PhaseBar.cs
 #: scripts/UI/Board/Kit/StopsPanel.cs
+#: scripts/UI/Example/LanternBoard.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Your turn"
 msgstr ""
@@ -12659,6 +12820,13 @@ msgid_plural "{0} cards not fully supported"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/Arcanum.Games.Example/LanternGuide.cs
+#, csharp-format
+msgid "{0} card of cost {1}"
+msgid_plural "{0} cards of cost {1}"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "{0} card of mana value {1}"
@@ -12930,6 +13098,11 @@ msgstr ""
 msgid "{0} dies."
 msgstr ""
 
+#: scripts/UI/Example/LanternBoard.cs
+#, csharp-format
+msgid "{0} discards {1}"
+msgstr ""
+
 #: scripts/UI/Board/EventLogFormatter.cs
 #, csharp-format
 msgid "{0} discards {1}."
@@ -13123,6 +13296,11 @@ msgstr ""
 #: scripts/UI/Career/CareerScreen.cs
 #, csharp-format
 msgid "{0} goes home with {1}."
+msgstr ""
+
+#: scripts/UI/Example/LanternBoard.cs
+#, csharp-format
+msgid "{0} guards with {1}"
 msgstr ""
 
 #: scripts/UI/Career/EventScreen.cs
@@ -13777,6 +13955,11 @@ msgid_plural "{0} players: you and {1} computers"
 msgstr[0] ""
 msgstr[1] ""
 
+#: scripts/UI/Example/LanternBoard.cs
+#, csharp-format
+msgid "{0} plays {1}"
+msgstr ""
+
 #: scripts/UI/Board/EventLogFormatter.cs
 #, csharp-format
 msgid "{0} plays {1}."
@@ -13926,6 +14109,11 @@ msgid_plural "{0} sellers"
 msgstr[0] ""
 msgstr[1] ""
 
+#: scripts/UI/Example/LanternBoard.cs
+#, csharp-format
+msgid "{0} shuffles the discard pile into a new deck and loses {1} light"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Zones.cs
 #, csharp-format
 msgctxt "phrase"
@@ -13962,6 +14150,16 @@ msgstr[1] ""
 #: scripts/UI/Board/EventLogFormatter.cs
 #, csharp-format
 msgid "{0} starts their engines: speed 1."
+msgstr ""
+
+#: scripts/UI/Example/LanternBoard.cs
+#, csharp-format
+msgid "{0} strikes for {1}"
+msgstr ""
+
+#: scripts/UI/Example/LanternBoard.cs
+#, csharp-format
+msgid "{0} strikes with {1}"
 msgstr ""
 
 #: scripts/UI/Board/EventLogFormatter.cs
@@ -14126,6 +14324,7 @@ msgid "{0} waterbends"
 msgstr ""
 
 #: scripts/UI/Career/CareerScreen.Forum.cs
+#: scripts/UI/Example/LanternBoard.cs
 #, csharp-format
 msgid "{0} wins"
 msgstr ""
@@ -14350,6 +14549,11 @@ msgctxt "phrase"
 msgid "{0}'s coin came up tails"
 msgstr ""
 
+#: scripts/UI/Example/LanternBoard.cs
+#, csharp-format
+msgid "{0}'s discard pile"
+msgstr ""
+
 #: scripts/UI/Menu/LimitedScreen.cs
 #, csharp-format
 msgid "{0}'s draft deck"
@@ -14378,6 +14582,11 @@ msgstr ""
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
 msgid "{0}'s hand"
+msgstr ""
+
+#: scripts/UI/Example/LanternBoard.cs
+#, csharp-format
+msgid "{0}'s light went out"
 msgstr ""
 
 #: scripts/Client/OnlineService.cs
@@ -14414,6 +14623,7 @@ msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Board/Kit/PhaseBar.cs
+#: scripts/UI/Example/LanternBoard.cs
 #, csharp-format
 msgid "{0}'s turn"
 msgstr ""

@@ -64,6 +64,27 @@ public partial class Extras : Control
         sandbox.AddChild(start);
         root.AddChild(MenuKit.Card(sandbox));
 
+        var example = new VBoxContainer();
+        example.AddThemeConstantOverride("separation", 10);
+        example.AddChild(MenuKit.SectionTitle(Loc.T("Example game")));
+        example.AddChild(MenuKit.Hint(Loc.T("Lantern Duel is a small card game made to show how a game is written for Arcanum. Each player starts with 25 light; the one whose light goes out loses.")));
+        example.AddChild(MenuKit.Hint(Loc.T("In your turn, play cards and discard others to pay for them (their fuel). Keepers stay in play and strike once each turn. When you are struck, discard cards to stop as much as their guard.")));
+        var decks = new HBoxContainer();
+        decks.AddThemeConstantOverride("separation", 12);
+        foreach (var (text, vigil) in new[] { (Loc.T("Play the Blaze deck"), false), (Loc.T("Play the Vigil deck"), true) })
+        {
+            var play = BoardStyle.MakeButton(text, 16);
+            play.CustomMinimumSize = new Vector2(300, 44);
+            play.Pressed += () =>
+            {
+                Arcanum.UI.Example.LanternBoard.PlaysVigil = vigil;
+                App.Instance.GoTo(App.ExampleScene);
+            };
+            decks.AddChild(play);
+        }
+        example.AddChild(decks);
+        root.AddChild(MenuKit.Card(example));
+
         root.AddChild(MeshRadioCard());
 
         var about = new VBoxContainer();

@@ -113,6 +113,9 @@ public partial class App : Node
     /// <summary>The board of the game being played.</summary>
     public static string GameBoardScene => GameScreens.BoardOf(Game);
 
+    /// <summary>The board of the example game (Extras).</summary>
+    public static string ExampleScene => GameScreens.BoardOf(Arcanum.Games.Example.LanternGame.Instance);
+
     public CardDatabase? Cards => Content.Cards;
 
     /// <summary>The match the game board should start; null starts the default demo.</summary>
@@ -122,6 +125,7 @@ public partial class App : Node
     {
         Instance = this;
         Arcanum.Games.GameRegistry.Register(Game);
+        Arcanum.Games.GameRegistry.Register(Arcanum.Games.Example.LanternGame.Instance);
         GetTree().AutoAcceptQuit = false; // closing the window goes through QuitGame (the career's last change reaches the cloud)
         // The console's sockets refuse no-delay on accepted connections (and are then unusable).
         Arcanum.Net.Transport.TcpConnection.UseNoDelay = OS.GetName() != "Switch";

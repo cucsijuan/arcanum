@@ -20,6 +20,7 @@
     <ProjectReference Include="src/Arcanum.Bots/Arcanum.Bots.csproj" />
     <ProjectReference Include="src/Arcanum.Games/Arcanum.Games.csproj" />
     <ProjectReference Include="src/Arcanum.Games.Classic/Arcanum.Games.Classic.csproj" />
+    <ProjectReference Include="src/Arcanum.Games.Example/Arcanum.Games.Example.csproj" />
     <ProjectReference Include="src/Arcanum.Net/Arcanum.Net.csproj" />
   </ItemGroup>
   <!-- Internet lobbies and relayed connections: only when the Epic Online Services SDK is next to the repository (see docs/online-services.md). -->

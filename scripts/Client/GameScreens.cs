@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Arcanum.Games;
 using Arcanum.Games.Classic;
+using Arcanum.Games.Example;
 
 namespace Arcanum.Client;
 
@@ -10,6 +11,7 @@ public static class GameScreens
     private static readonly Dictionary<string, string> Boards = new()
     {
         [ClassicGame.Instance.Id] = "res://scenes/game_board/GameBoard.tscn",
+        [LanternGame.Instance.Id] = "res://scenes/example/LanternBoard.tscn",
     };
 
     /// <summary>Sets the scene a game is played on; its root is a <see cref="Arcanum.UI.Board.BoardScreen"/>.</summary>

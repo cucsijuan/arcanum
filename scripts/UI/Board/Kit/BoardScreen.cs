@@ -305,11 +305,11 @@ public abstract partial class BoardScreen : Control
 
     public override void _Input(InputEvent @event)
     {
-        // A button clicked with the mouse doesn't keep the focus: Space goes on answering the question.
+        // A button or a card clicked with the mouse doesn't keep the focus: Space goes on answering the question.
         if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false })
             Callable.From(() =>
             {
-                if (IsInsideTree() && GetViewport().GuiGetFocusOwner() is BaseButton button && IsAncestorOf(button)) button.ReleaseFocus();
+                if (IsInsideTree() && GetViewport().GuiGetFocusOwner() is { } clicked and (BaseButton or CardNode) && IsAncestorOf(clicked)) clicked.ReleaseFocus();
             }).CallDeferred();
     }
 

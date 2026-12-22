@@ -26,6 +26,7 @@ Early development. See [docs/roadmap.md](docs/roadmap.md) for milestones and wha
 | `src/Arcanum.Data` | Content modules, card data import, card scripts, deck lists. |
 | `src/Arcanum.Games` | The contract a card game fulfils so the platform can play it and show its cards (`IGameDefinition`, `MatchSetup`, `IMatch`, `GameRegistry`; `Cards/`: `CardInfo`, `CardListing`, `ICardGuide`, `ICardSearchLanguage`; `Online/`: `IOnlineGame`, `GameData`). No rules. |
 | `src/Arcanum.Games.Classic` | The current engine behind that contract (`ClassicGame`, id `classic`): its matches, computer seats, search recording and its online side (`Online/`). |
+| `src/Arcanum.Games.Example` | An example game on the same contract (Lantern Duel, id `example`), with its own rules. The guide to writing a game is [docs/making-a-game.md](docs/making-a-game.md). |
 | `docs/` | Card script format and other documentation. |
 | `tests/` | xUnit tests (`dotnet test`). |
 | project root | Godot project (`project.godot`, `Arcanum.csproj`). |
