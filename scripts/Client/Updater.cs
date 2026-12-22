@@ -245,7 +245,7 @@ public static class Updater
         using (var zip = ZipFile.OpenRead(zipPath))
         {
             var program = zip.Entries.FirstOrDefault(e => e.Name == "arcanum.nro")
-                          ?? throw new InvalidDataException("The download doesn't contain arcanum.nro.");
+                          ?? throw new InvalidDataException(Loc.T("The download doesn't contain arcanum.nro."));
             program.ExtractToFile(slot, overwrite: true);
         }
         File.Delete(zipPath);

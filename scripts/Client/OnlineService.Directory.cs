@@ -107,15 +107,15 @@ public partial class OnlineService
 
     /// <summary>Whether this build has internet lobbies, and whether they're ready.</summary>
     public string InternetStatus => Internet is null ? RelayStatus
-        : Internet.IsAvailable ? "Internet lobbies are on."
-        : _internetError is { } error ? $"Internet lobbies are off: {error}"
-        : "Connecting to internet lobbies…";
+        : Internet.IsAvailable ? Loc.T("Internet lobbies are on.")
+        : _internetError is { } error ? Loc.T($"Internet lobbies are off: {error}")
+        : Loc.T("Connecting to internet lobbies…");
 
     /// <summary>The relay's state, where it's the only way onto the internet (a console).</summary>
-    private string RelayStatus => Relay.IsAvailable ? "Internet lobbies are on."
-        : _relayError is { } error ? $"Internet lobbies are off: {error}"
-        : _signIn is { IsCompleted: false } ? "Connecting to internet lobbies…"
-        : "Sign in (Settings, Account) to play on the internet.";
+    private string RelayStatus => Relay.IsAvailable ? Loc.T("Internet lobbies are on.")
+        : _relayError is { } error ? Loc.T($"Internet lobbies are off: {error}")
+        : _signIn is { IsCompleted: false } ? Loc.T("Connecting to internet lobbies…")
+        : Loc.T("Sign in (Settings, Account) to play on the internet.");
 
     /// <summary>Signs in to the internet service, then the relay (once each; again after a failure).</summary>
     public async void SignIn(string name)
@@ -201,7 +201,7 @@ public partial class OnlineService
         }
         catch (Exception e)
         {
-            Status?.Invoke($"The lobby couldn't be listed ({Services.Name}): {e.Message}");
+            Status?.Invoke(Loc.T($"The lobby couldn't be listed ({Services.Name}): {Loc.Said(e.Message)}"));
         }
     }
 
@@ -277,7 +277,7 @@ public partial class OnlineService
     {
         if (!InviteCode.TryParse(code, out var parsed))
         {
-            Status?.Invoke($"An invite code has {InviteCode.Length} letters and digits, like {InviteCode.Display("ABCDEF")}.");
+            Status?.Invoke(Loc.T($"An invite code has {InviteCode.Length} letters and digits, like {InviteCode.Display("ABCDEF")}."));
             return;
         }
         // The lobby of the game this device was in (no longer listed once it started): back into the seat.
@@ -286,12 +286,12 @@ public partial class OnlineService
             Rejoin(name, () => JoinByCode(name, code, deck, seatFirst: false));
             return;
         }
-        Status?.Invoke($"Looking for {InviteCode.Display(parsed)}…");
+        Status?.Invoke(Loc.T($"Looking for {InviteCode.Display(parsed)}…"));
         await SignedInAsync();
         var listing = await Services.Lobbies.FindByCodeAsync(parsed);
         if (listing is null)
         {
-            Status?.Invoke($"No open lobby has the code {InviteCode.Display(parsed)} ({Services.Name}).");
+            Status?.Invoke(Loc.T($"No open lobby has the code {InviteCode.Display(parsed)} ({Services.Name})."));
             return;
         }
         JoinListing(name, listing, deck);
@@ -308,13 +308,13 @@ public partial class OnlineService
         }
         if (listing.Version != Version || listing.Content != ContentId)
         {
-            Status?.Invoke("That lobby uses another version of the game or other card content.");
+            Status?.Invoke(Loc.T("That lobby uses another version of the game or other card content."));
             return;
         }
         _route = listing;
         _address = listing.Address ?? "";
         _port = listing.Port;
-        Status?.Invoke($"Joining {listing.HostName}'s lobby…");
+        Status?.Invoke(Loc.T($"Joining {listing.HostName}'s lobby…"));
         try
         {
             var connection = await Services.Network.ConnectAsync(listing);
@@ -324,7 +324,7 @@ public partial class OnlineService
         catch (Exception e)
         {
             _route = null;
-            Status?.Invoke($"Couldn't join: {e.Message}");
+            Status?.Invoke(Loc.T($"Couldn't join: {Loc.Said(e.Message)}"));
         }
     }
 

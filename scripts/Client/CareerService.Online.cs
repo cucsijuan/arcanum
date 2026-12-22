@@ -100,7 +100,7 @@ public sealed partial class CareerService
         }
         return new MatchSetup(Array.Empty<GameSession.Seat>(), 20)
         {
-            Label = $"{spec.Name} · {LimitedService.RoundName(ev, round)}",
+            Label = $"{Loc.Content(spec.Name)} · {LimitedService.RoundName(ev, round)}",
             Table = EventTable(spec),
             TournamentMat = spec.TournamentMat ? spec.Name : null,
             Broadcast = spec.RoundMinutes > 0 || spec.TournamentMat
@@ -198,18 +198,18 @@ public sealed partial class CareerService
     private static async Task<string> ErrorOf(System.Net.Http.HttpResponseMessage reply)
     {
         try { return JsonDocument.Parse(await reply.Content.ReadAsStringAsync()).RootElement.GetProperty("error").GetString() ?? $"({(int)reply.StatusCode})"; }
-        catch (Exception) { return $"The career service answered {(int)reply.StatusCode}."; }
+        catch (Exception) { return Loc.T($"The career service answered {(int)reply.StatusCode}."); }
     }
 
     /// <summary>Checks in for the start whose check-in is open; null when done, otherwise why not.</summary>
     public async Task<string?> CheckInAsync()
     {
-        if (CurrentEvent() is not var (spec, entry, _) || Online is not { } online) return "You aren't in an online event.";
-        if (IsCopy) return "Online career events aren't available in the development version.";
+        if (CurrentEvent() is not var (spec, entry, _) || Online is not { } online) return Loc.T("You aren't in an online event.");
+        if (IsCopy) return Loc.T("Online career events aren't available in the development version.");
         if (!IsChecked) await SyncAsync();
-        if (!IsChecked) return CheckStatus.Length > 0 ? CheckStatus : "The career service hasn't checked this career yet.";
+        if (!IsChecked) return CheckStatus.Length > 0 ? CheckStatus : Loc.T("The career service hasn't checked this career yet.");
         using var service = await ServiceAsync();
-        if (service is null) return "Sign in (Settings, Account) to play online.";
+        if (service is null) return Loc.T("Sign in (Settings, Account) to play online.");
         using var reply = await service.Http.PostAsJsonAsync("events/checkin", new { content = _contentId, @event = spec.Id, day = entry.Day, name = Settings.PlayerName }, Web);
         if (!reply.IsSuccessStatusCode) return await ErrorOf(reply);
         var answer = JsonDocument.Parse(await reply.Content.ReadAsStringAsync()).RootElement;
@@ -248,7 +248,7 @@ public sealed partial class CareerService
         if (CurrentEvent() is not var (spec, entry, _)) return;
         // A two-day event: its first day ends with the cut (or halfway through the Swiss rounds) and goes on the next day.
         int dayEnds = spec.Days > 1 ? spec.CutAfter > 0 ? spec.CutAfter : (CareerRules.SwissRounds(spec, view.Table.Seats) + 1) / 2 : 0;
-        App.Instance.Online.HostCareerTable(view.Table, $"{spec.Name} · online table", people =>
+        App.Instance.Online.HostCareerTable(view.Table, Loc.T($"{Loc.Content(spec.Name)} · online table"), people =>
         {
             // A constructed event: each person plays the deck the career service has for them (from their checked career).
             if (spec.Kind == CareerRules.Constructed)
@@ -262,7 +262,7 @@ public sealed partial class CareerService
     public bool ResumeTable(TableView view)
     {
         if (CurrentEvent() is not var (spec, _, _) || Online is not { SeatToken: { } token } || view.Resume is not { } save) return false;
-        return App.Instance.Online.ResumeCareerTable(view.Table, $"{spec.Name} · online table", save, view.Table.People[view.Seat].Name, token);
+        return App.Instance.Online.ResumeCareerTable(view.Table, Loc.T($"{Loc.Content(spec.Name)} · online table"), save, view.Table.People[view.Seat].Name, token);
     }
 
     /// <summary>The second day, hosted by another player: back into this player's seat through the table's invite code.</summary>
@@ -295,10 +295,10 @@ public sealed partial class CareerService
     /// </summary>
     public async Task<string?> ReportTableAsync(TableView view)
     {
-        if (Online is not { } online) return "You aren't in an online event.";
-        if (online.Result is not { } own) return "The event isn't over yet.";
+        if (Online is not { } online) return Loc.T("You aren't in an online event.");
+        if (online.Result is not { } own) return Loc.T("The event isn't over yet.");
         using var service = await ServiceAsync();
-        if (service is null) return "Sign in (Settings, Account) to report the result.";
+        if (service is null) return Loc.T("Sign in (Settings, Account) to report the result.");
         string id = Uri.EscapeDataString(view.Table.Id);
         if (App.Instance.Online.HostedTableEvent is { Stage: EventStage.Finished } hosted && App.Instance.Online.HostedTable?.Id == view.Table.Id)
         {
@@ -323,7 +323,7 @@ public sealed partial class CareerService
     /// <summary>Writes the table's confirmed result into the career (with the drafted cards) and lets the service check it.</summary>
     public CareerResult FinishOnlineEvent(TableView view)
     {
-        var confirmed = view.Confirmed ?? throw new CareerRuleException("The table's result isn't confirmed yet.");
+        var confirmed = view.Confirmed ?? throw new CareerRuleException(Loc.T("The table's result isn't confirmed yet."));
         var pool = Online?.Pool ?? new List<string>();
         var result = Do(new FinishEvent(Now, confirmed.Wins, confirmed.Losses, confirmed.Draws, confirmed.Place, pool,
             Table: view.Table.Id, Players: view.Table.Seats, Pvp: view.Table.Pvp));
@@ -351,7 +351,7 @@ public sealed partial class CareerService
     /// <summary>Leaves an online event without a result at a table (missed its start, or the result can't be confirmed): last place, no record.</summary>
     public CareerResult AbandonOnlineEvent()
     {
-        var (spec, entry, _) = CurrentEvent() ?? throw new CareerRuleException("You aren't in an event.");
+        var (spec, entry, _) = CurrentEvent() ?? throw new CareerRuleException(Loc.T("You aren't in an event."));
         var result = Do(new FinishEvent(Now, 0, 0, 0, CareerRules.Attendance(spec, entry.Seed)));
         SaveOnline(null);
         App.Instance.Online.Leave();

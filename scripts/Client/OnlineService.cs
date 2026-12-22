@@ -97,8 +97,8 @@ public partial class OnlineService : Node
     {
         if (format.Mode is { } mode && (players < mode.MinPlayers || players > mode.MaxPlayers))
         {
-            Status?.Invoke(mode.MinPlayers == mode.MaxPlayers ? $"{mode.Name} is for {mode.MinPlayers} players."
-                : $"{mode.Name} is for {mode.MinPlayers} to {mode.MaxPlayers} players.");
+            Status?.Invoke(mode.MinPlayers == mode.MaxPlayers ? Loc.T($"{mode.Name} is for {mode.MinPlayers} players.")
+                : Loc.T($"{mode.Name} is for {mode.MinPlayers} to {mode.MaxPlayers} players."));
             return;
         }
         Leave();
@@ -113,7 +113,7 @@ public partial class OnlineService : Node
         catch (Exception e)
         {
             _lobby = null;
-            Status?.Invoke($"Can't listen on port {port}: {e.Message}");
+            Status?.Invoke(Loc.T($"Can't listen on port {port}: {Loc.Said(e.Message)}"));
             return;
         }
         _port = _tcp.Port;
@@ -139,7 +139,7 @@ public partial class OnlineService : Node
         if (_lobby is not { Game: null, Event: null } lobby) return;
         var free = Enumerable.Range(1, lobby.Settings.Seats - 1).Where(i => lobby.State.Seats[i].Kind == LobbySeatKind.Open).ToList();
         if (free.Count == 0) return;
-        string Name(int seat) => lobby.Settings.Seats == 2 ? "Computer" : $"Computer {seat}";
+        string Name(int seat) => lobby.Settings.Seats == 2 ? Loc.T("Computer") : Loc.T($"Computer {seat}");
         if (lobby.Settings.Event is not null)
         {
             foreach (var seat in free) lobby.SetComputer(seat, Name(seat), "", "");
@@ -153,7 +153,7 @@ public partial class OnlineService : Node
             .ToList();
         if (decks.Count == 0)
         {
-            Status?.Invoke($"No deck is playable in {format.Name} for the computer.");
+            Status?.Invoke(Loc.T($"No deck is playable in {Loc.Content(format.Name)} for the computer."));
             return;
         }
         for (int i = 0; i < free.Count; i++)
@@ -222,7 +222,7 @@ public partial class OnlineService : Node
         }
         catch (Exception e)
         {
-            Status?.Invoke($"The saved game can't be read: {e.Message}");
+            Status?.Invoke(Loc.T($"The saved game can't be read: {Loc.Said(e.Message)}"));
             return false;
         }
         if (save is null || save.Seats.Count < 2) return false;
@@ -239,7 +239,7 @@ public partial class OnlineService : Node
             }
             catch (FormatException e)
             {
-                Status?.Invoke($"The saved game can't be resumed: its game mode can't be read ({e.Message}).");
+                Status?.Invoke(Loc.T($"The saved game can't be resumed: its game mode can't be read ({Loc.Said(e.Message)})."));
                 return false;
             }
             format = mode.Format;
@@ -250,7 +250,7 @@ public partial class OnlineService : Node
             var check = CheckDeck(seat.DeckList, format);
             if (check.Problem is not null && check.Deck.Count == 0)
             {
-                Status?.Invoke($"The saved game can't be resumed: {seat.Name}'s deck can't be read.");
+                Status?.Invoke(Loc.T($"The saved game can't be resumed: {seat.Name}'s deck can't be read."));
                 return false;
             }
             seats.Add(new HostSeat(seat.Name, check.Deck, check.Commanders, seat.IsComputer, seat.IsComputer ? null : seat.Token, check.Sideboard));
@@ -272,7 +272,7 @@ public partial class OnlineService : Node
         catch
         {
             _tcp = new TcpConnectionListener(0);
-            Status?.Invoke($"Port {save.Port} is busy: players must join on port {_tcp.Port}.");
+            Status?.Invoke(Loc.T($"Port {save.Port} is busy: players must join on port {_tcp.Port}."));
         }
         _port = _tcp.Port;
         _loopback = new InMemoryListener();
@@ -308,7 +308,7 @@ public partial class OnlineService : Node
         }
         catch (Exception e)
         {
-            return new DeckCheck(Array.Empty<Arcanum.Engine.Cards.CardDefinition>(), null, $"Unreadable deck list: {e.Message}");
+            return new DeckCheck(Array.Empty<Arcanum.Engine.Cards.CardDefinition>(), null, $"Unreadable deck list: {Loc.Said(e.Message)}");
         }
         var (definitions, unknown) = deck.Resolve(cards);
         var commanders = format.Commander ? deck.ResolveCommanders(cards) : null;
@@ -323,7 +323,7 @@ public partial class OnlineService : Node
         ShareAddresses.Clear();
         if (!AcceptsConnections) return; // players reach this device through the service only
         foreach (var ip in IP.GetLocalAddresses().Where(a => !a.Contains(':') && !a.StartsWith("127.") && !a.StartsWith("169.254.")))
-            ShareAddresses.Add($"{ip}:{_port} (local network)");
+            ShareAddresses.Add(Loc.T($"{ip}:{_port} (local network)"));
     }
 
     /// <summary>Asks the router to forward the port (UPnP), so players outside the local network can join.</summary>
@@ -334,7 +334,7 @@ public partial class OnlineService : Node
         // Some builds (a console's) have no UPnP: players outside the network then need the port forwarded by hand.
         if (!ClassDB.ClassExists("UPNP"))
         {
-            Status?.Invoke($"Players outside your network need you to forward TCP port {port} to this device.");
+            Status?.Invoke(Loc.T($"Players outside your network need you to forward TCP port {port} to this device."));
             return;
         }
         Task.Run(() =>
@@ -346,7 +346,7 @@ public partial class OnlineService : Node
             {
                 _upnp = upnp;
                 var external = upnp.QueryExternalAddress();
-                message = $"{external}:{port} (internet)";
+                message = Loc.T($"{external}:{port} (internet)");
                 Callable.From(() =>
                 {
                     ShareAddresses.Add(message);
@@ -357,7 +357,7 @@ public partial class OnlineService : Node
             else
             {
                 Callable.From(() => Status?.Invoke(
-                    $"The router didn't open port {port} automatically. Players outside your network need you to forward TCP port {port} to this device.")).CallDeferred();
+                    Loc.T($"The router didn't open port {port} automatically. Players outside your network need you to forward TCP port {port} to this device."))).CallDeferred();
             }
         });
     }
@@ -373,7 +373,7 @@ public partial class OnlineService : Node
         Leave();
         if (!TryParseAddress(address, out var host, out int port))
         {
-            Status?.Invoke("Enter the host's address, like 192.168.1.20:47013.");
+            Status?.Invoke(Loc.T("Enter the host's address, like 192.168.1.20:47013."));
             return;
         }
         if (seatFirst && CanRejoin && TryParseAddress(Settings.Current.LastHostAddress, out var savedHost, out int savedPort)
@@ -385,7 +385,7 @@ public partial class OnlineService : Node
         _address = host;
         _port = port;
         _route = null;
-        Status?.Invoke($"Connecting to {host}:{port}…");
+        Status?.Invoke(Loc.T($"Connecting to {host}:{port}…"));
         try
         {
             var connection = await TcpConnection.ConnectAsync(host, port, TimeSpan.FromSeconds(8));
@@ -394,7 +394,7 @@ public partial class OnlineService : Node
         }
         catch (Exception e)
         {
-            Status?.Invoke($"Couldn't connect: {e.Message}");
+            Status?.Invoke(Loc.T($"Couldn't connect: {Loc.Said(e.Message)}"));
         }
     }
 
@@ -455,7 +455,7 @@ public partial class OnlineService : Node
     {
         Leave();
         if (!CanRejoin) return;
-        Status?.Invoke($"Reconnecting to {RejoinPlace}…");
+        Status?.Invoke(Loc.T($"Reconnecting to {RejoinPlace}…"));
         try
         {
             if (Settings.Current.LastSeatIsEvent) { await RejoinEvent(name, otherwise); return; }
@@ -467,7 +467,7 @@ public partial class OnlineService : Node
         catch (Exception e)
         {
             _route = null;
-            Status?.Invoke($"Couldn't connect: {e.Message}");
+            Status?.Invoke(Loc.T($"Couldn't connect: {Loc.Said(e.Message)}"));
         }
     }
 
@@ -475,7 +475,7 @@ public partial class OnlineService : Node
     private void JoinAsNew(Action join)
     {
         ForgetSeat();
-        Status?.Invoke("That game is over: joining as a new player…");
+        Status?.Invoke(Loc.T("That game is over: joining as a new player…"));
         Callable.From(join).CallDeferred();
     }
 
@@ -511,10 +511,10 @@ public partial class OnlineService : Node
     {
         _lobbyClient = new LobbyClient(connection, identity);
         _lobbyClient.Changed += () => Changed?.Invoke();
-        _lobbyClient.Rejected += reason => Status?.Invoke(reason);
+        _lobbyClient.Rejected += reason => Status?.Invoke(Loc.Said(reason));
         _lobbyClient.Disconnected += () =>
         {
-            if (!_lobbyClient!.Started) Status?.Invoke("Disconnected from the host.");
+            if (!_lobbyClient!.Started) Status?.Invoke(Loc.T("Disconnected from the host."));
         };
         _lobbyClient.GameStarting += () =>
         {
@@ -550,7 +550,7 @@ public partial class OnlineService : Node
         client.Rejected += reason =>
         {
             if (!eventGame) ForgetSeat(); // the seat is gone (game over or another game)
-            Status?.Invoke(reason);
+            Status?.Invoke(Loc.Said(reason));
         };
         if (!eventGame) client.ViewChanged += view => { if (view.IsGameOver) ForgetSeat(); };
         void Ready(Arcanum.Engine.Views.GameView _)

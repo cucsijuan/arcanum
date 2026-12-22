@@ -37,8 +37,8 @@ internal static class EosWebIdentity
             if (answer.Identity is not { } identity)
             {
                 Godot.GD.Print(answer.NoPlayer
-                    ? $"Online services: this {Account.NameOf(credential.Provider)} account has no player yet (made on a computer)."
-                    : $"Online services: the web sign-in was refused ({answer.Status}).");
+                    ? Loc.T($"Online services: this {Account.NameOf(credential.Provider)} account has no player yet (made on a computer).")
+                    : Loc.T($"Online services: the web sign-in was refused ({answer.Status})."));
                 // A token the services no longer take: the next try asks the provider for a fresh one.
                 if (answer.Status is 400 or 401 or 500) Account.ForgetAccessToken();
                 return null;
@@ -55,10 +55,10 @@ internal static class EosWebIdentity
     /// </summary>
     public static async Task<string?> PlayerOfAsync(SignInProvider provider, string token, CancellationToken cancel = default)
     {
-        var keys = EosKeys.Current ?? throw new InvalidOperationException("This build can't reach the online services.");
+        var keys = EosKeys.Current ?? throw new InvalidOperationException(Loc.T("This build can't reach the online services."));
         var answer = await Task.Run(() => AskAsync(keys, provider, token, cancel), cancel);
         if (answer.NoPlayer) return null;
-        return answer.Player ?? throw new InvalidOperationException($"The online services refused the sign-in ({answer.Status}).");
+        return answer.Player ?? throw new InvalidOperationException(Loc.T($"The online services refused the sign-in ({answer.Status})."));
     }
 
     private sealed record Answer(int Status, (string Token, DateTime Until)? Identity, string? Player, bool NoPlayer);
@@ -106,5 +106,5 @@ internal static class EosWebIdentity
     }
 
     /// <summary>The name the services take: at most 32 characters, never empty (as the library's sign-in).</summary>
-    internal static string DisplayName(string name) => name.Length > 32 ? name[..32] : name.Length == 0 ? "Player" : name;
+    internal static string DisplayName(string name) => name.Length > 32 ? name[..32] : name.Length == 0 ? Loc.T("Player") : name;
 }

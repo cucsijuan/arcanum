@@ -530,7 +530,7 @@ public partial class DeckPicker : Control
             groups.Add(new Group("", Loc.T("All my decks"), (_, _) => true, decks.Count));
             foreach (var format in formats)
                 if (decks.Count(d => d.Info.FormatId == format.Id) is var n and > 0)
-                    groups.Add(new Group(Loc.T("By format"), format.Name, (d, _) => d.FormatId == format.Id, n));
+                    groups.Add(new Group(Loc.T("By format"), Loc.Content(format.Name), (d, _) => d.FormatId == format.Id, n));
             return groups;
         }
         if (Describing || _actions.Only is not null)
@@ -541,7 +541,7 @@ public partial class DeckPicker : Control
         // Offering only some decks (those legal in a game's format), the formats aren't a way to find them.
         foreach (var format in _actions.Only is null ? formats : new List<Arcanum.Data.Formats.FormatRules>())
             if (decks.Count(d => d.Summary?.LegalFormats.Contains(format.Id) == true) is var n and > 0)
-                groups.Add(new Group(Loc.T("By format"), format.Name, (_, s) => s?.LegalFormats.Contains(format.Id) == true, n));
+                groups.Add(new Group(Loc.T("By format"), Loc.Content(format.Name), (_, s) => s?.LegalFormats.Contains(format.Id) == true, n));
         var sets = App.Instance.Cards?.Sets ?? Array.Empty<Arcanum.Data.CardData.SetInfo>();
         foreach (var set in decks.Where(d => d.Summary?.Set is not null).GroupBy(d => d.Summary!.Set!)
                      .OrderByDescending(g => sets.FirstOrDefault(s => s.Code == g.Key)?.Released ?? "").ThenBy(g => g.Key))
@@ -742,7 +742,7 @@ public partial class DeckPicker : Control
         chips.AddThemeConstantOverride("h_separation", 6);
         chips.AddThemeConstantOverride("v_separation", 6);
         foreach (var format in App.Instance.Formats.Where(f => summary.LegalFormats.Contains(f.Id)))
-            chips.AddChild(_compact || Seat ? RoundStyle.Pill(RoundStyle.Label(format.Name, _compact ? 13 : Px(13)), true) : RoundStyle.Chip(format.Name, on: format.Id == info.FormatId));
+            chips.AddChild(_compact || Seat ? RoundStyle.Pill(RoundStyle.Label(Loc.Content(format.Name), _compact ? 13 : Px(13)), true) : RoundStyle.Chip(Loc.Content(format.Name), on: format.Id == info.FormatId));
         if (summary.LegalFormats.Count == 0) chips.AddChild(RoundStyle.Label(Loc.T("No format: see the deck's problems in the editor."), 14, RoundStyle.Dim));
         _detail.AddChild(chips);
 

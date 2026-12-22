@@ -305,7 +305,7 @@ public partial class DeckBuilder : Control
         var errors = issues.Where(i => i.Severity == IssueSeverity.Error).ToList();
         _legalChip.Text = errors.Count == 0 ? Loc.T("✓ Legal") : Loc.N(errors.Count, $"✗ {errors.Count} problem", $"✗ {errors.Count} problems");
         RoundStyle.SetPill(_legalBox, _legalChip, errors.Count == 0);
-        _legalBox.TooltipText = (errors.Count == 0 ? Loc.T($"Legal in {Format.Name}") : string.Join("\n", errors.Take(8).Select(e => "• " + e.Message)))
+        _legalBox.TooltipText = (errors.Count == 0 ? Loc.T($"Legal in {Loc.Content(Format.Name)}") : string.Join("\n", errors.Take(8).Select(e => "• " + Loc.Said(e.Message))))
                                 + "\n" + Loc.T("Click for the deck's statistics");
         _dirtyMark.Visible = _dirty;
     }
@@ -644,7 +644,7 @@ public partial class DeckBuilder : Control
         }
         catch (FormatException e)
         {
-            MenuKit.Toast(this, e.Message);
+            MenuKit.Toast(this, Loc.Said(e.Message));
         }
     }
 

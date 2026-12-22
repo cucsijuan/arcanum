@@ -56,14 +56,14 @@ public partial class CareerGuide : Control
         column.AddChild(_text);
         var buttons = new HBoxContainer();
         buttons.AddThemeConstantOverride("separation", 12);
-        var skip = CareerStyle.Button("Skip the tour", End, 18);
+        var skip = CareerStyle.Button(Loc.T("Skip the tour"), End, 18);
         buttons.AddChild(skip);
         _count = CareerStyle.Text("", 16, CareerStyle.InkDim);
         _count.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _count.HorizontalAlignment = HorizontalAlignment.Right;
         _count.VerticalAlignment = VerticalAlignment.Center;
         buttons.AddChild(_count);
-        _next = CareerStyle.Button("Next  >", Next, 20, primary: true);
+        _next = CareerStyle.Button(Loc.T("Next  >"), Next, 20, primary: true);
         buttons.AddChild(_next);
         column.AddChild(buttons);
         foreach (var b in new[] { skip, _next }) b.FocusMode = FocusModeEnum.All;
@@ -112,7 +112,7 @@ public partial class CareerGuide : Control
         _typing = CreateTween();
         _typing.TweenProperty(_text, "visible_ratio", 1f, Math.Clamp(step.Text.Length / 90.0, 0.3, 1.6));
         _count.Text = $"{_index + 1} / {_steps.Count}";
-        _next.Text = _index == _steps.Count - 1 ? "Let's go!" : "Next  >";
+        _next.Text = _index == _steps.Count - 1 ? Loc.T("Let's go!") : Loc.T("Next  >");
     }
 
     private void End()

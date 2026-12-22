@@ -361,6 +361,6 @@ public partial class ArtScene : Control
     private string DebugText(Vector2 at)
     {
         var p = ToPicture(at);
-        return $"F3 hotspot view · pointer at [{p.X:0.###}, {p.Y:0.###}] · Ctrl+click copies it";
+        return Loc.T($"F3 hotspot view · pointer at [{p.X:0.###}, {p.Y:0.###}] · Ctrl+click copies it");
     }
 }

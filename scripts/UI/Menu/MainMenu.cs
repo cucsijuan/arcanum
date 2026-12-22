@@ -504,7 +504,7 @@ public partial class MainMenu : Control
                 catch (Exception e)
                 {
                     GD.PushWarning($"Update failed: {e}");
-                    status.Text = Loc.T($"The update failed: {e.Message}");
+                    status.Text = Loc.T($"The update failed: {Loc.Said(e.Message)}");
                     ClearAnswers();
                     Answer(Loc.T("Close"), false, Close);
                     if (OS.GetName() != "Switch") Answer(Loc.T("Open download page"), true, () => { OS.ShellOpen(release.PageUrl); Close(); });

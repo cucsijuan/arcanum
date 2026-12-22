@@ -20,7 +20,7 @@ public partial class ZoneViewer : PanelContainer
     private readonly Label _hint = BoardStyle.MakeLabel("", 13, BoardStyle.TextDim);
     private readonly HFlowContainer _grid = new();
     private readonly HBoxContainer _header = new();
-    private readonly Button _close = BoardStyle.MakeButton("Close", 14);
+    private readonly Button _close = BoardStyle.MakeButton(Loc.T("Close"), 14);
 
     public event Action<CardNode>? CardClicked;
     public event Action<CardNode>? CardHoverStarted;
@@ -100,37 +100,37 @@ public partial class ZoneViewer : PanelContainer
     public CardNode? FindCard(CardId id) =>
         Visible ? _grid.GetChildren().OfType<CardNode>().FirstOrDefault(n => !n.IsQueuedForDeletion() && n.Id == id) : null;
 
-    public void Refresh(GameView view, Func<CardId, bool> usable, Func<CardId, bool> selected, string closeText = "Close")
+    public void Refresh(GameView view, Func<CardId, bool> usable, Func<CardId, bool> selected, string? closeText = null)
     {
         if (!Visible) return;
-        _close.Text = closeText;
+        _close.Text = closeText ?? Loc.T("Close");
         var owner = view.Players[Player.Value];
         List<CardView> cards;
         if (Pile is { } pile)
         {
             cards = pile.Select(view.FindCard).OfType<CardView>().Where(c => c.Zone == Zone.Battlefield).ToList();
             if (cards.Count == 0) { Close(); return; } // the tokens are gone
-            _title.Text = $"{cards[0].Name} tokens of {owner.Name} ({cards.Count})";
-            _hint.Text = "Click the token to target.";
+            _title.Text = Loc.T($"{cards[0].Name} tokens of {owner.Name} ({cards.Count})");
+            _hint.Text = Loc.T("Click the token to target.");
         }
         else if (Zone == Zone.Hand)
         {
             // Another player's hand: face down, but for the cards revealed to this screen.
             cards = owner.Hand.ToList();
-            _title.Text = $"Hand of {owner.Name} ({cards.Count})";
+            _title.Text = Loc.T($"Hand of {owner.Name} ({cards.Count})");
             int usableNow = cards.Count(c => usable(c.Id));
-            _hint.Text = cards.Count == 0 ? "Empty."
-                : usableNow > 0 ? $"Highlighted cards can be chosen now ({usableNow}): click one."
-                : cards.All(c => c.IsHidden) ? "Its cards are hidden." : "Hover a revealed card to see it large.";
+            _hint.Text = cards.Count == 0 ? Loc.T("Empty.")
+                : usableNow > 0 ? Loc.T($"Highlighted cards can be chosen now ({usableNow}): click one.")
+                : cards.All(c => c.IsHidden) ? Loc.T("Its cards are hidden.") : Loc.T("Hover a revealed card to see it large.");
         }
         else
         {
             cards = (Zone == Zone.Graveyard ? owner.Graveyard : owner.Exile).Reverse().ToList(); // most recent first
-            _title.Text = $"{(Zone == Zone.Graveyard ? "Graveyard" : "Exile")} of {owner.Name} ({cards.Count})";
+            _title.Text = Zone == Zone.Graveyard ? Loc.T($"Graveyard of {owner.Name} ({cards.Count})") : Loc.T($"Exile of {owner.Name} ({cards.Count})");
             int playable = cards.Count(c => usable(c.Id));
-            _hint.Text = cards.Count == 0 ? "Empty."
-                : playable > 0 ? $"Highlighted cards can be used now ({playable}): click one."
-                : "Most recent first. Hover a card to see it large.";
+            _hint.Text = cards.Count == 0 ? Loc.T("Empty.")
+                : playable > 0 ? Loc.T($"Highlighted cards can be used now ({playable}): click one.")
+                : Loc.T("Most recent first. Hover a card to see it large.");
         }
 
         foreach (var child in _grid.GetChildren()) child.QueueFree();

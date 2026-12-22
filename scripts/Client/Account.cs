@@ -69,8 +69,8 @@ public static class Account
 
     public static string NameOf(SignInProvider provider) => provider switch
     {
-        SignInProvider.Google => "Google",
-        _ => "Discord",
+        SignInProvider.Google => Loc.T("Google"),
+        _ => Loc.T("Discord"),
     };
 
     /// <summary>Whether the game can open pages in a browser here (desktop systems); elsewhere it signs in with a code.</summary>

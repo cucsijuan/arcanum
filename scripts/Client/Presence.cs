@@ -19,13 +19,13 @@ public static class Presence
     private static bool _listening;
 
         /// <summary>What the career screens say the player does: the room, the computer, the store, the deck desk.</summary>
-    private static string _careerState = "In their room";
+    private static string _careerState = Loc.T("In their room");
 
     /// <summary>The career screen (or the deck desk) says what the player is doing there.</summary>
     public static void ShowCareer(string state)
     {
         _careerState = state;
-        Show(new("Career", state));
+        Show(new(Loc.T("Career"), state));
     }
 
     /// <summary>Shows <paramref name="activity"/> (null shows nothing).</summary>
@@ -46,22 +46,22 @@ public static class Presence
         var app = App.Instance;
         DiscordActivity? activity = scene switch
         {
-            App.PlaySetupScene => new("Choosing a game"),
-            App.DeckBuilderScene => new("Building a deck"),
-            App.LimitedScene => new(app.Limited.Current?.Mode == LimitedMode.Sealed ? "Sealed event" : "Draft"),
+            App.PlaySetupScene => new(Loc.T("Choosing a game")),
+            App.DeckBuilderScene => new(Loc.T("Building a deck")),
+            App.LimitedScene => new(app.Limited.Current?.Mode == LimitedMode.Sealed ? Loc.T("Sealed event") : Loc.T("Draft")),
             App.OnlineScene => Lobby(app.Online.Lobby?.State),
-            App.CareerScene or App.DeckDeskScene => new("Career", _careerState),
-            App.EventScene => new("Career", app.Career.CurrentEvent()?.Spec.Name ?? "At an event"),
+            App.CareerScene or App.DeckDeskScene => new(Loc.T("Career"), _careerState),
+            App.EventScene => new(Loc.T("Career"), app.Career.CurrentEvent() is ({ } spec, _, _) ? Loc.Content(spec.Name) : Loc.T("At an event")),
             App.GameBoardScene => _shown, // the board says which game once it starts
-            _ => new("In the menus"),
+            _ => new(Loc.T("In the menus")),
         };
         Show(activity);
     }
 
     private static DiscordActivity Lobby(LobbyState? lobby) =>
         lobby is null
-            ? new("Online", "Looking for a game")
-            : new("Online", lobby.Commander ? "Commander lobby" : "In a lobby");
+            ? new(Loc.T("Online"), Loc.T("Looking for a game"))
+            : new(Loc.T("Online"), lobby.Commander ? Loc.T("Commander lobby") : Loc.T("In a lobby"));
 
     public static void Stop() => Discord.Dispose();
 

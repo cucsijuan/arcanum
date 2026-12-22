@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Arcanum.Data.Localization;
+using Arcanum.Data.Modules;
 using Godot;
 
 namespace Arcanum.Client;
@@ -26,6 +27,22 @@ public static class Languages
         return catalogs;
     });
 
+    private static ContentModule? _module;
+
+    /// <summary>The module whose texts are shown: it brings their translations (its locale/&lt;language&gt;.po).</summary>
+    public static void UseModule(ContentModule module)
+    {
+        _module = module;
+        ApplyModule();
+    }
+
+    private static void ApplyModule()
+    {
+        var errors = new List<string>();
+        Loc.UseContent(Loc.Language is "en" or Loc.Test ? null : _module?.LoadCatalog(Loc.Language, errors));
+        foreach (var error in errors) GD.PushWarning($"Module: {error}");
+    }
+
     /// <summary>The languages the player may choose, English first: its code and its own name.</summary>
     public static IReadOnlyList<(string Code, string Name)> Offered =>
         _all.Value.Where(c => c.Offered).Select(c => (c.Language, c.Name)).Prepend(("en", "English")).ToList();
@@ -39,5 +56,6 @@ public static class Languages
         var asked = OS.GetEnvironment("ARCANUM_LANGUAGE");
         var code = asked.Length > 0 ? asked : Settings.Current.Language;
         Loc.Use(_all.Value.FirstOrDefault(c => c.Language == code && (c.Offered || asked.Length > 0)), test: code == Loc.Test);
+        ApplyModule();
     }
 }

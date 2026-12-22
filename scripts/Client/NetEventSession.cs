@@ -98,10 +98,10 @@ public sealed class NetEventSession : ILimitedSession
 
     public string? Status => _info switch
     {
-        null => "Waiting for the host…",
-        { DeckProblem: { } problem } => $"The host can't accept your deck: {problem}",
-        { Stage: EventStage.Drafting, Draft.Picked: true } => "Waiting for the other players to pick…",
-        { Stage: EventStage.Building, Ready: true } => "Deck sent. Waiting for the other players to finish theirs…",
+        null => Loc.T("Waiting for the host…"),
+        { DeckProblem: { } problem } => Loc.T($"The host can't accept your deck: {Loc.Said(problem)}"),
+        { Stage: EventStage.Drafting, Draft.Picked: true } => Loc.T("Waiting for the other players to pick…"),
+        { Stage: EventStage.Building, Ready: true } => Loc.T("Deck sent. Waiting for the other players to finish theirs…"),
         _ => null,
     };
 

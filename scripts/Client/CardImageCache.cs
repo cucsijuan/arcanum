@@ -336,7 +336,7 @@ public partial class CardImageCache : Node
                 _everyTotal = found.Item2;
                 _everyHave = found.Item2 - (found.Item3?.Count ?? 0);
                 _every = new Queue<string>(found.Item3 ?? new List<string>());
-                if (found.Item3 is null) _everyStopped = "The pictures on this device couldn't be listed.";
+                if (found.Item3 is null) _everyStopped = Loc.T("The pictures on this device couldn't be listed.");
                 GD.Print($"Card pictures: {_everyHave} of {_everyTotal} on this device.");
             }
         }
@@ -361,7 +361,7 @@ public partial class CardImageCache : Node
             if (put.Run == 0 || put.Run != _everyRun) continue;
             if (put.Saved) _everyHave++;
             // Most likely the memory card is full: the rest would fail the same way.
-            else _everyStopped = "No room left to save the pictures.";
+            else _everyStopped = Loc.T("No room left to save the pictures.");
         }
         while (_toPrefetch.TryDequeue(out var ahead))
         {

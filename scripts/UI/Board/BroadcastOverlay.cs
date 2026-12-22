@@ -133,19 +133,21 @@ public partial class BroadcastOverlay : Control
         float split = 150 * k;
         on.DrawLine(new Vector2(split, mid - hh + 12 * k), new Vector2(split, mid + hh - 12 * k), new Color(0.35f, 0.35f, 0.35f), 2 * k);
         Text(on, new Vector2(tip, mid), b.Round.ToUpperInvariant(), (int)(30 * k), White, HorizontalAlignment.Center, split - tip);
+        bool turns = false; // the time is up and the last turns are counted
         string clock;
         if (_timeCalledAt?.Invoke() is { } called)
         {
             // Turn 0 is the one in progress when time was called, then the additional turns.
             int extra = Math.Clamp((_turn?.Invoke() ?? called) - called, 0, Arcanum.Engine.Game.AdditionalTurns);
             clock = $"T{extra}/{Arcanum.Engine.Game.AdditionalTurns}";
+            turns = true;
         }
         else if (b.Deadline is { } deadline)
         {
             var left = deadline - DateTime.UtcNow;
-            clock = left > TimeSpan.Zero ? $"{(int)left.TotalMinutes:00}:{left.Seconds:00}" : "TIME";
+            clock = left > TimeSpan.Zero ? $"{(int)left.TotalMinutes:00}:{left.Seconds:00}" : Loc.C("clock", "TIME");
         }
-        else clock = "UNTIMED";
-        Text(on, new Vector2(split, mid), clock, (int)(64 * k), clock.StartsWith('T') && clock != "TIME" ? Red : White, HorizontalAlignment.Center, w - split);
+        else clock = Loc.C("clock", "UNTIMED");
+        Text(on, new Vector2(split, mid), clock, (int)(64 * k), turns ? Red : White, HorizontalAlignment.Center, w - split);
     }
 }

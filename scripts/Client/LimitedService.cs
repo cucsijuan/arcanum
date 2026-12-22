@@ -128,10 +128,10 @@ public sealed class LimitedService : ILimitedSession
             if (generator.EmptySheets.Any()) continue; // the card data doesn't know this set's printings
             list.Add(new LimitedSource("set:" + set.Code, generator.Name, false, set.BoostersPerPlayer, set.SealedBoosters));
         }
-        foreach (var name in module.CubeNames()) list.Add(new LimitedSource("cube:module:" + name, $"Cube: {Pretty(name)}", true, 3, 6));
+        foreach (var name in module.CubeNames()) list.Add(new LimitedSource("cube:module:" + name, Loc.T($"Cube: {Pretty(name)}"), true, 3, 6));
         if (Directory.Exists(UserCubes))
             foreach (var file in Directory.EnumerateFiles(UserCubes, "*.txt").Order())
-                list.Add(new LimitedSource("cube:user:" + System.IO.Path.GetFileNameWithoutExtension(file), $"Cube: {Pretty(System.IO.Path.GetFileNameWithoutExtension(file))}", true, 3, 6));
+                list.Add(new LimitedSource("cube:user:" + System.IO.Path.GetFileNameWithoutExtension(file), Loc.T($"Cube: {Pretty(System.IO.Path.GetFileNameWithoutExtension(file))}"), true, 3, 6));
         return list;
     }
 
@@ -165,7 +165,7 @@ public sealed class LimitedService : ILimitedSession
     {
         if (sourceId.StartsWith("set:") && App.Instance.Module?.LoadSets().FirstOrDefault(s => "set:" + s.Code == sourceId) is { } set) return set.Name;
         var parts = sourceId.Split(':', 3);
-        return parts.Length == 3 && parts[0] == "cube" ? $"Cube: {Pretty(parts[2])}" : sourceId;
+        return parts.Length == 3 && parts[0] == "cube" ? Loc.T($"Cube: {Pretty(parts[2])}") : sourceId;
     }
 
     private static string Pretty(string name) => string.Join(' ', name.Split('-', '_').Select(w => w.Length > 0 ? char.ToUpper(w[0]) + w[1..] : w));
@@ -268,7 +268,7 @@ public sealed class LimitedService : ILimitedSession
             int needed = (mode == LimitedMode.Draft ? seats.Count * source.BoostersPerPlayer : seats.Count * source.SealedBoosters) * 15;
             if (cube.Count < needed)
             {
-                error = $"This cube has {cube.Count} cards; {(mode == LimitedMode.Draft ? "a draft" : "sealed")} for {seats.Count} needs {needed}.";
+                error = mode == LimitedMode.Draft ? Loc.T($"This cube has {cube.Count} cards; a draft for {seats.Count} needs {needed}.") : Loc.T($"This cube has {cube.Count} cards; sealed for {seats.Count} needs {needed}.");
                 return null;
             }
             if (unknown.Count > 0) GD.PushWarning($"Cube: unknown cards {string.Join(", ", unknown.Take(10))}");
@@ -288,7 +288,7 @@ public sealed class LimitedService : ILimitedSession
         int seed = System.Environment.TickCount;
         _random = new Random(seed);
         var ev = NewEvent(mode, source,
-            Enumerable.Range(0, seats).Select(i => new EventSeat { Name = i == 0 ? playerName : $"Computer {i}", IsHuman = i == 0 }).ToList(),
+            Enumerable.Range(0, seats).Select(i => new EventSeat { Name = i == 0 ? playerName : Loc.T($"Computer {i}"), IsHuman = i == 0 }).ToList(),
             bestOf, seed, out var error);
         if (ev is null) return error;
         Current = ev;
@@ -434,7 +434,7 @@ public sealed class LimitedService : ILimitedSession
     public List<DeckIssue> Validate(EventSeat seat) => ValidateSeat(seat);
 
     public static List<DeckIssue> ValidateSeat(EventSeat seat) =>
-        seat.Deck is null ? new List<DeckIssue> { new(IssueSeverity.Error, "No deck yet.") }
+        seat.Deck is null ? new List<DeckIssue> { new(IssueSeverity.Error, Loc.T("No deck yet.")) }
             : DeckValidator.ValidateLimited(seat.Deck, Format, seat.Pool, Cards);
 
     // ---------------------------------------------------------------- rounds
@@ -522,9 +522,9 @@ public sealed class LimitedService : ILimitedSession
         return new MatchSetup(seats, 20)
         {
             LimitedSet = ev.Source is { } source && source.StartsWith("set:") ? source[4..] : null,
-            Label = $"{_eventName() ?? $"{ev.Mode} match"} · {RoundName(ev, round)}",
+            Label = $"{_eventName() ?? (ev.Mode == LimitedMode.Draft ? Loc.T("Draft match") : Loc.T("Sealed match"))} · {RoundName(ev, round)}",
             Event = new EventHook(winner => RecordGame(match, winner is null ? null : winner == 0 ? human : opponent),
-                _returnScene, $"Round {ev.Rounds.Count} · game {game}"),
+                _returnScene, Loc.T($"Round {ev.Rounds.Count} · game {game}")),
             Table = _table(),
             TableMats = _tableMat is null ? null : new[] { human, opponent }.Select(s => _tableMat(ev.Seats[s].Name, ev.Seats[s].IsHuman)).ToList(),
             TournamentMat = _tournamentMat(),
@@ -537,10 +537,10 @@ public sealed class LimitedService : ILimitedSession
     /// <summary>A round's name: "Round 3", or the playoff's quarterfinals, semifinals and final.</summary>
     public static string RoundName(LimitedEvent ev, int round)
     {
-        if (!ev.IsPlayoff(round)) return $"Round {round + 1}";
+        if (!ev.IsPlayoff(round)) return Loc.T($"Round {round + 1}");
         return (ev.PlayoffRounds - (round - ev.RoundsTotal)) switch
         {
-            1 => "Final", 2 => "Semifinals", 3 => "Quarterfinals", var n => $"Top {1 << n}",
+            1 => Loc.T("Final"), 2 => Loc.T("Semifinals"), 3 => Loc.T("Quarterfinals"), var n => Loc.T($"Top {1 << n}"),
         };
     }
 

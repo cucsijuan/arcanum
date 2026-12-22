@@ -69,6 +69,10 @@ echo "Module: ${content:-no changes, not released}"
 
 sed -i "s/^config\/version=\".*\"/config\/version=\"$game\"/" project.godot
 echo "Building and testing…"
+dotnet run --project tools/ExtractTexts -- --check >/dev/null || die "texts left to translate (docs/localization.md)"
+if [[ "$module" != none ]]; then
+    dotnet run --project tools/ExtractTexts -- --module "$module" --check >/dev/null || die "the module has texts left to translate (docs/localization.md)"
+fi
 dotnet build Arcanum.csproj -v q -nologo | tail -3
 for t in tests/*/; do dotnet test "$t" -v q --nologo | grep -E "Passed!|Failed!" || die "tests failed in $t"; done
 git commit -q -m "Version $game" project.godot

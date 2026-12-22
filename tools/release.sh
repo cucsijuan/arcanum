@@ -74,6 +74,7 @@ echo "----- $notes -----"; cat "$notes"; echo "-----"
 sed -i "s/^config\/version=\".*\"/config\/version=\"$version\"/" project.godot
 
 echo "Building and testing…"
+dotnet run --project tools/ExtractTexts -- --check >/dev/null || die "texts left to translate (docs/localization.md)"
 dotnet build Arcanum.csproj -v q -nologo | tail -3
 for t in tests/*/; do dotnet test "$t" -v q --nologo | grep -E "Passed!|Failed!" || die "tests failed in $t"; done
 

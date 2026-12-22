@@ -1083,7 +1083,7 @@ public partial class DeckBuilder
             else Add(entry.Name, -1, set, number);
         };
         card.FocusEntered += () => { if (_compact) ShowFocused(entry, printing); };
-        if (printing is not null) card.TooltipText = $"{printing.SetName} #{printing.CollectorNumber} · {printing.Rarity}";
+        if (printing is not null) card.TooltipText = $"{printing.SetName} #{printing.CollectorNumber} · {CardWords.Rarity(printing.Rarity)}";
         if (!_compact)
         {
             card.HoverStarted += c => ShowPreview(c, tile);

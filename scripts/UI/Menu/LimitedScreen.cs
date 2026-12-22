@@ -773,7 +773,7 @@ public partial class LimitedScreen : Control
         var issues = Session.Validate(seat);
         var errors = issues.Where(i => i.Severity == IssueSeverity.Error).ToList();
         var status = MenuKit.Hint(Session.Status is { } note ? note
-            : errors.Count == 0 ? Loc.T("✓ Ready to play") : string.Join("\n", errors.Take(4).Select(i => "• " + i.Message)));
+            : errors.Count == 0 ? Loc.T("✓ Ready to play") : string.Join("\n", errors.Take(4).Select(i => "• " + Loc.Said(i.Message))));
         status.AddThemeColorOverride("font_color", errors.Count == 0 ? new Color("6fd08c") : new Color("ff8a70"));
         right.AddChild(status);
 

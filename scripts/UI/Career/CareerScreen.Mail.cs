@@ -54,7 +54,7 @@ public partial class CareerScreen
             ["perDay"] = c.Dailies.PerDay.ToString(), ["win"] = CareerRules.Money(c.Dailies.Win), ["winBoosters"] = c.Dailies.WinBoosters.ToString(),
         };
         foreach (var (key, value) in extra) values[key] = value;
-        return Regex.Replace(text, @"\{(\w+)\}", m => values.TryGetValue(m.Groups[1].Value, out var v) ? v : m.Value);
+        return Regex.Replace(Loc.Content(text), @"\{(\w+)\}", m => values.TryGetValue(m.Groups[1].Value, out var v) ? v : m.Value);
     }
 
     /// <summary>The mails, newest first: today's challenges, the welcome gift and the welcome.</summary>
@@ -85,7 +85,7 @@ public partial class CareerScreen
             list.Add(new Mail("gift", owner, Fill(mail.GiftSubject, featured), started, page =>
             {
                 Paragraphs(page, mail.Gift, featured);
-                var log = CareerStyle.LinkButton("Open \"My log\" >>", false, 20);
+                var log = CareerStyle.LinkButton(Loc.T("Open \"My log\" >>"), false, 20);
                 log.Pressed += () => { _site = Site.Store; _webPage = WebPage.Cards; ShowWebPage(); };
                 page.AddChild(log);
             }));
@@ -96,7 +96,7 @@ public partial class CareerScreen
             if (Career.HasCareer)
             {
                 // The owner's tour can be taken again at any time from the mail that started it.
-                var tour = CareerStyle.Button("Show me around again  >>", StartTour, 20);
+                var tour = CareerStyle.Button(Loc.T("Show me around again  >>"), StartTour, 20);
                 tour.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
                 page.AddChild(tour);
                 return;
@@ -126,7 +126,7 @@ public partial class CareerScreen
         {
             if (text.Length > 0) Paragraphs(page, new[] { text }, extra);
             if (current) ChallengeReply(page, opponent, deck);
-            else page.AddChild(CareerStyle.Text("You played this match.", 20, CareerStyle.Good));
+            else page.AddChild(CareerStyle.Text(Loc.T("You played this match."), 20, CareerStyle.Good));
         });
     }
 
@@ -183,7 +183,7 @@ public partial class CareerScreen
     private void Inbox(VBoxContainer body, List<Mail> mails)
     {
         int unread = mails.Count(m => !IsRead(m.Id));
-        body.AddChild(CareerStyle.Text(unread > 0 ? $"Inbox  ·  {unread} new" : "Inbox", 24, CareerStyle.Ink));
+        body.AddChild(CareerStyle.Text(unread > 0 ? Loc.T($"Inbox  ·  {unread} new") : Loc.T("Inbox"), 24, CareerStyle.Ink));
         var rows = new VBoxContainer();
         rows.AddThemeConstantOverride("separation", 4);
         Control? first = null;
@@ -201,8 +201,8 @@ public partial class CareerScreen
         if (CareerRules.DailiesLeft(State, World, now) == 0)
         {
             var tomorrow = DateTime.SpecifyKind(CareerRules.DayOf(now).AddDays(1).ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc) - now;
-            body.AddChild(CareerStyle.Text($"No more challenges today: you played your {World.Content.Dailies.PerDay} daily matches. "
-                + $"New challenges come in {(int)tomorrow.TotalHours} h {tomorrow.Minutes} min (midnight UTC).", 20, CareerStyle.InkDim, wrap: true));
+            body.AddChild(CareerStyle.Text(Loc.T($"No more challenges today: you played your {World.Content.Dailies.PerDay} daily matches. "
+                + $"New challenges come in {(int)tomorrow.TotalHours} h {tomorrow.Minutes} min (midnight UTC)."), 20, CareerStyle.InkDim, wrap: true));
         }
         Record(body);
     }
@@ -229,7 +229,7 @@ public partial class CareerScreen
         subject.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         subject.ClipText = true;
         subject.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        var day = CareerStyle.Text(mail.Day == Today ? "Today" : $"{mail.Day:MMM d}", 16, CareerStyle.InkDim);
+        var day = CareerStyle.Text(mail.Day == Today ? Loc.T("Today") : Loc.T($"{mail.Day:MMM d}"), 16, CareerStyle.InkDim);
         foreach (var label in new[] { dot, from, subject, day })
         {
             label.VerticalAlignment = VerticalAlignment.Center;
@@ -249,7 +249,7 @@ public partial class CareerScreen
     private void MailMessage(VBoxContainer body, Mail mail)
     {
         MarkRead(mail.Id);
-        var back = CareerStyle.LinkButton("< Inbox", false, 20);
+        var back = CareerStyle.LinkButton(Loc.T("< Inbox"), false, 20);
         CareerStyle.Slim(back, 0);
         back.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         back.Pressed += () => { _mailOpen = null; ShowWebPage(); };
@@ -257,7 +257,7 @@ public partial class CareerScreen
         var top = new HBoxContainer();
         top.AddThemeConstantOverride("separation", 16);
         top.AddChild(back);
-        var from = CareerStyle.Text($"From: {mail.From}    ·    {mail.Day:dddd, MMMM d}", 18, CareerStyle.InkDim);
+        var from = CareerStyle.Text(Loc.T($"From: {mail.From}    ·    {mail.Day:dddd, MMMM d}"), 18, CareerStyle.InkDim);
         from.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         from.HorizontalAlignment = HorizontalAlignment.Right;
         from.VerticalAlignment = VerticalAlignment.Center;
@@ -297,7 +297,7 @@ public partial class CareerScreen
         card.Setup(ViewOf(DefinitionOf(KeyCard(list, pitch))), showCostPips: false);
         column.AddChild(card);
         var name = CareerStyle.Text(OfficialName(deck), 17, CareerStyle.Ink, wrap: true);
-        var about = CareerStyle.Text(pitch is null ? DeckColors(list) : $"{pitch.Style}  ·  {Math.Clamp(pitch.Difficulty, 1, 3) switch { 1 => "Easy", 2 => "Medium", _ => "Advanced" }}", 13, CareerStyle.InkDim, wrap: true);
+        var about = CareerStyle.Text(pitch is null ? DeckColors(list) : Loc.Content(pitch.Style) + "  ·  " + Math.Clamp(pitch.Difficulty, 1, 3) switch { 1 => Loc.T("Easy"), 2 => Loc.T("Medium"), _ => Loc.T("Advanced") }, 13, CareerStyle.InkDim, wrap: true);
         foreach (var label in new[] { name, about })
         {
             label.HorizontalAlignment = HorizontalAlignment.Center;
@@ -318,9 +318,9 @@ public partial class CareerScreen
 
     private static string Difficulty(int level) => Math.Clamp(level, 1, 3) switch
     {
-        1 => "Easy to play",
-        2 => "Some experience helps",
-        _ => "For experienced players",
+        1 => Loc.T("Easy to play"),
+        2 => Loc.T("Some experience helps"),
+        _ => Loc.T("For experienced players"),
     };
 
     /// <summary>The deck's printing of its key card; without a pitch, its most valuable card.</summary>
@@ -361,7 +361,7 @@ public partial class CareerScreen
         column.AddThemeConstantOverride("separation", 12);
         row.AddChild(column);
         column.AddChild(CareerStyle.Text(OfficialName(deck), 34, CareerStyle.Ink, wrap: true));
-        column.AddChild(CareerStyle.Text(pitch is null ? DeckColors(list) : $"{pitch.Style}  ·  {DeckColors(list)}  ·  {Difficulty(pitch.Difficulty)}", 18, CareerStyle.PaperEdge, wrap: true));
+        column.AddChild(CareerStyle.Text(pitch is null ? DeckColors(list) : $"{Loc.Content(pitch.Style)}  ·  {DeckColors(list)}  ·  {Difficulty(pitch.Difficulty)}", 18, CareerStyle.PaperEdge, wrap: true));
         if (pitch is { Text.Length: > 0 })
         {
             var about = CareerStyle.Text(Fill(pitch.Text), 20, CareerStyle.Ink, wrap: true);
@@ -370,7 +370,7 @@ public partial class CareerScreen
         column.AddChild(CareerStyle.Text(DeckSummary(list) + ".", 16, CareerStyle.InkDim, wrap: true));
         if (pitch is { Also.Count: > 0 })
         {
-            column.AddChild(CareerStyle.Text("Also in the deck:", 18, CareerStyle.Ink));
+            column.AddChild(CareerStyle.Text(Loc.T("Also in the deck:"), 18, CareerStyle.Ink));
             var also = new HBoxContainer();
             also.AddThemeConstantOverride("separation", 8);
             foreach (var other in pitch.Also)
@@ -394,7 +394,7 @@ public partial class CareerScreen
         }
         var buttons = new HBoxContainer();
         buttons.AddThemeConstantOverride("separation", 14);
-        var take = CareerStyle.Button("Take this deck", () =>
+        var take = CareerStyle.Button(Loc.T("Take this deck"), () =>
         {
             Close();
             Try(() =>
@@ -407,7 +407,7 @@ public partial class CareerScreen
                 StartTour();
             });
         }, 22, primary: true);
-        var others = CareerStyle.Button("Look at the others", Close, 22);
+        var others = CareerStyle.Button(Loc.T("Look at the others"), Close, 22);
         PadFocus.BackButton(others);
         buttons.AddChild(take);
         buttons.AddChild(others);

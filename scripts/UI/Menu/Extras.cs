@@ -120,7 +120,7 @@ public partial class Extras : Control
         catch (Exception e)
         {
             GD.PushWarning($"Module install failed: {e}");
-            MenuKit.Modal(this, Loc.T("Install failed"), Loc.T($"The module couldn't be installed:\n{e.Message}"), null, ("OK", () => { }));
+            MenuKit.Modal(this, Loc.T("Install failed"), Loc.T($"The module couldn't be installed:\n{Loc.Said(e.Message)}"), null, ("OK", () => { }));
             return;
         }
         // Card data is read when the app starts: restart to use the new module.

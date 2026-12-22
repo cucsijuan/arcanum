@@ -17,7 +17,7 @@ public partial class EventScreen
 
     private void ShowOnline(EventSpec spec, EventEntry entry, CareerService.OnlineEntry online)
     {
-        _title.Text = $"{spec.Name} · online";
+        _title.Text = Loc.T($"{Loc.Content(spec.Name)} · online");
         var now = Career.Now;
         void Line(string text, Color? color = null) => _content.AddChild(CareerStyle.Text(text, 20, color ?? Light, wrap: true));
         var buttons = new HFlowContainer();
@@ -28,8 +28,8 @@ public partial class EventScreen
         {
             var starts = OnlineEvents.Starts(spec, entry.Day).Where(s => s > now).ToList();
             Line(starts.Count > 0
-                ? $"Tables start at {string.Join(", ", starts.Select(s => s.ToLocalTime().ToString("HH:mm")))}. Check in up to {spec.Online!.CheckIn} minutes before the start. The computer fills any empty seats."
-                : "There are no more starts today.");
+                ? Loc.T($"Tables start at {string.Join(", ", starts.Select(s => s.ToLocalTime().ToString("HH:mm")))}. Check in up to {spec.Online!.CheckIn} minutes before the start. The computer fills any empty seats.")
+                : Loc.T("There are no more starts today."));
             // Testing: ARCANUM_CAREER_AUTO=online checks in as soon as check-in opens.
             if (OnlineEvents.CheckInOpen(spec, entry.Day, now) is { } openNow && OS.GetEnvironment("ARCANUM_CAREER_AUTO") == "online" && !_autoCheckedIn)
             {
@@ -37,17 +37,17 @@ public partial class EventScreen
                 Callable.From(() => AutoCheckIn(openNow)).CallDeferred();
             }
             else if (OnlineEvents.CheckInOpen(spec, entry.Day, now) is { } open)
-                Act($"Check in for {open.ToLocalTime():HH:mm}", async () =>
+                Act(Loc.T($"Check in for {open.ToLocalTime():HH:mm}"), async () =>
                 {
                     if (await Career.CheckInAsync() is { } problem) MenuKit.Toast(this, problem);
                     Show();
                 }, primary: true);
             else if (OnlineEvents.NextStart(spec, entry.Day, now) is { } next)
-                Line($"Check-in for {next.ToLocalTime():HH:mm} opens at {next.AddMinutes(-spec.Online!.CheckIn).ToLocalTime():HH:mm}.", CareerStyle.InkDim);
+                Line(Loc.T($"Check-in for {next.ToLocalTime():HH:mm} opens at {next.AddMinutes(-spec.Online!.CheckIn).ToLocalTime():HH:mm}."), CareerStyle.InkDim);
             if (spec.Online is not { PvpOnly: true })
-                Act(spec.Online!.Prizes.Count > 0 ? "Play against the computer now (its prizes against the computer)" : $"Play against the computer now ({spec.Online.OfflineScale:P0} of the prizes)",
+                Act(spec.Online!.Prizes.Count > 0 ? Loc.T("Play against the computer now (its prizes against the computer)") : Loc.T($"Play against the computer now ({spec.Online.OfflineScale:P0} of the prizes)"),
                     () => { Career.PlayOnlineEventOffline(); Show(); });
-            Act("Leave the event", ConfirmLeaveOnline);
+            Act(Loc.T("Leave the event"), ConfirmLeaveOnline);
             _content.AddChild(buttons);
             PollOnline();
             return;
@@ -55,9 +55,9 @@ public partial class EventScreen
 
         if (online.Result is { } mine)
         {
-            Line($"Your result: {mine.Wins}-{mine.Losses}{(mine.Draws > 0 ? $"-{mine.Draws}" : "")}, {Ordinal(mine.Place)} place.");
-            Line("Waiting for the result to be confirmed…", CareerStyle.InkDim);
-            Act("Leave without a result", ConfirmLeaveOnline);
+            Line(Loc.T($"Your result: {Score(mine.Wins, mine.Losses, mine.Draws)}, {new Ordinal(mine.Place)} place."));
+            Line(Loc.T("Waiting for the result to be confirmed…"), CareerStyle.InkDim);
+            Act(Loc.T("Leave without a result"), ConfirmLeaveOnline);
             _content.AddChild(buttons);
             PollOnline(confirm: true);
             return;
@@ -66,15 +66,15 @@ public partial class EventScreen
         // A two-day event between its days, or out at the cut.
         if (online.Out)
         {
-            Line("You didn't make the cut. You'll get your final place when the event ends.");
-            Act("Leave without a result", ConfirmLeaveOnline);
+            Line(Loc.T("You didn't make the cut. You'll get your final place when the event ends."));
+            Act(Loc.T("Leave without a result"), ConfirmLeaveOnline);
             _content.AddChild(buttons);
             PollOnline();
             return;
         }
         if (online.NextDay is { } nextDay && now < nextDay)
         {
-            Line($"Day 1 is over. Day 2 starts at {nextDay.ToLocalTime():dddd HH:mm}: come back then to play on, in the same seat.");
+            Line(Loc.T($"Day 1 is over. Day 2 starts at {nextDay.ToLocalTime():dddd HH:mm}: come back then to play on, in the same seat."));
             _content.AddChild(buttons);
             PollOnline();
             return;
@@ -82,12 +82,12 @@ public partial class EventScreen
 
         if (now < online.Start)
         {
-            Line($"Checked in for {online.Start.Value.ToLocalTime():HH:mm}. The table is seated when it starts.");
+            Line(Loc.T($"Checked in for {online.Start.Value.ToLocalTime():HH:mm}. The table is seated when it starts."));
             _content.AddChild(buttons);
             PollOnline();
             return;
         }
-        Line("Finding your table…", CareerStyle.InkDim);
+        Line(Loc.T("Finding your table…"), CareerStyle.InkDim);
         _content.AddChild(buttons);
         PollOnline();
     }
@@ -114,7 +114,7 @@ public partial class EventScreen
                 {
                     if (status == "missed")
                     {
-                        Shown("Your table started without you (you weren't checked in for it).", leave: true);
+                        Shown(Loc.T("Your table started without you (you weren't checked in for it)."), leave: true);
                         return;
                     }
                     if (view is not null && !IsInsideTree()) return;
@@ -140,7 +140,7 @@ public partial class EventScreen
                     if (view is { Confirmed: { } confirmed } && online.Result is not null)
                     {
                         var result = Career.FinishOnlineEvent(view);
-                        MenuKit.Toast(this, $"Confirmed: {confirmed.Wins}-{confirmed.Losses}, {Ordinal(confirmed.Place)}." + (result.Cash > 0 ? $" You won {CareerRules.Money(result.Cash)}." : ""));
+                        MenuKit.Toast(this, Loc.T($"Confirmed: {confirmed.Wins}-{confirmed.Losses}, {new Ordinal(confirmed.Place)}.") + (result.Cash > 0 ? " " + Loc.T($"You won {CareerRules.Money(result.Cash)}.") : ""));
                         Leave();
                         return;
                     }
@@ -178,10 +178,10 @@ public partial class EventScreen
             // The second day: its host goes on from the first day's save; the others come back to their seats.
             if (hosting && view.Resume is not null)
             {
-                _content.AddChild(CareerStyle.Text("You host the second day: the event goes on from the first day on this computer.", 20, Light, wrap: true));
+                _content.AddChild(CareerStyle.Text(Loc.T("You host the second day: the event goes on from the first day on this computer."), 20, Light, wrap: true));
                 if (App.Instance.Online.HostedTable?.Id != view.Table.Id && !Career.ResumeTable(view))
                 {
-                    MenuKit.Toast(this, "The first day couldn't be resumed here.");
+                    MenuKit.Toast(this, Loc.T("The first day couldn't be resumed here."));
                     return;
                 }
                 for (int i = 0; i < 60 && IsInsideTree(); i++)
@@ -198,15 +198,15 @@ public partial class EventScreen
                 App.Instance.GoTo(App.LimitedScene);
                 return;
             }
-            _content.AddChild(CareerStyle.Text($"Waiting for {view.Table.People.First(p => p.Player == view.Table.Host).Name} to open the second day…", 20, CareerStyle.InkDim, wrap: true));
+            _content.AddChild(CareerStyle.Text(Loc.T($"Waiting for {view.Table.People.First(p => p.Player == view.Table.Host).Name} to open the second day…"), 20, CareerStyle.InkDim, wrap: true));
             await ToSignal(GetTree().CreateTimer(5), SceneTreeTimer.SignalName.Timeout);
             if (IsInsideTree()) Show();
             return;
         }
-        _content.AddChild(CareerStyle.Text($"Your table: {people}" + (view.Table.People.Count < view.Table.Seats ? $", and {view.Table.Seats - view.Table.People.Count} computer players." : "."), 20, Light, wrap: true));
+        _content.AddChild(CareerStyle.Text(view.Table.People.Count < view.Table.Seats ? Loc.T($"Your table: {people}, and {view.Table.Seats - view.Table.People.Count} computer players.") : Loc.T($"Your table: {people}."), 20, Light, wrap: true));
         if (hosting)
         {
-            _content.AddChild(CareerStyle.Text("You host this table: the lobby opens on this computer, and the event starts when everyone is in.", 20, Light, wrap: true));
+            _content.AddChild(CareerStyle.Text(Loc.T("You host this table: the lobby opens on this computer, and the event starts when everyone is in."), 20, Light, wrap: true));
             if (App.Instance.Online.HostedTable?.Id != view.Table.Id) Career.HostTable(view);
             // The invite code goes to the others through the career service once the lobby is published.
             for (int i = 0; i < 60 && IsInsideTree(); i++)
@@ -219,7 +219,7 @@ public partial class EventScreen
         }
         if (view.Table.Code is null)
         {
-            _content.AddChild(CareerStyle.Text($"Waiting for {view.Table.People.First(p => p.Player == view.Table.Host).Name} to open the table…", 20, CareerStyle.InkDim, wrap: true));
+            _content.AddChild(CareerStyle.Text(Loc.T($"Waiting for {view.Table.People.First(p => p.Player == view.Table.Host).Name} to open the table…"), 20, CareerStyle.InkDim, wrap: true));
             await ToSignal(GetTree().CreateTimer(5), SceneTreeTimer.SignalName.Timeout);
             if (IsInsideTree()) Show();
             return;
@@ -238,12 +238,11 @@ public partial class EventScreen
     {
         foreach (var child in _content.GetChildren()) child.QueueFree();
         _content.AddChild(CareerStyle.Text(text, 20, Light, wrap: true));
-        if (leave) _content.AddChild(CareerStyle.Button("Leave the event", ConfirmLeaveOnline, 20, primary: true));
+        if (leave) _content.AddChild(CareerStyle.Button(Loc.T("Leave the event"), ConfirmLeaveOnline, 20, primary: true));
     }
 
     private void ConfirmLeaveOnline() =>
-        MenuKit.Modal(this, "Leave the event?", "You leave it in last place, without prizes.", null,
-            ("Stay", () => { }), ("Leave", () => { Career.AbandonOnlineEvent(); Leave(); }));
+        MenuKit.Modal(this, Loc.T("Leave the event?"), Loc.T("You leave it in last place, without prizes."), null,
+            (Loc.T("Stay"), () => { }), (Loc.T("Leave"), () => { Career.AbandonOnlineEvent(); Leave(); }));
 
-    private static string Ordinal(int n) => CareerRules.Ordinal(n);
 }

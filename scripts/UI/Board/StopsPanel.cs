@@ -11,7 +11,7 @@ namespace Arcanum.UI.Board;
 public partial class StopsPanel : PanelContainer
 {
     private readonly List<(Button Button, Func<bool> IsOn, Color Color)> _toggles = new();
-    private readonly Button _close = BoardStyle.MakeButton("Done", 18);
+    private readonly Button _close = BoardStyle.MakeButton(Loc.T("Done"), 18);
     private AutoPassPolicy? _policy;
 
     public StopsPanel()
@@ -25,8 +25,8 @@ public partial class StopsPanel : PanelContainer
 
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 8);
-        box.AddChild(BoardStyle.MakeTitle("Stops", 26));
-        var hint = BoardStyle.MakeLabel("The game stops at these steps for you to act; at the others it passes on.", 14, BoardStyle.TextDim);
+        box.AddChild(BoardStyle.MakeTitle(Loc.T("Stops"), 26));
+        var hint = BoardStyle.MakeLabel(Loc.T("The game stops at these steps for you to act; at the others it passes on."), 14, BoardStyle.TextDim);
         hint.TooltipText = PhaseBar.StopHint.Trim();
         hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         hint.CustomMinimumSize = new Vector2(560, 0);
@@ -36,8 +36,8 @@ public partial class StopsPanel : PanelContainer
         grid.AddThemeConstantOverride("h_separation", 10);
         grid.AddThemeConstantOverride("v_separation", 4);
         grid.AddChild(new Control());
-        grid.AddChild(BoardStyle.MakeLabel("Their turns", 16, PhaseBar.OpponentStop, bold: true));
-        grid.AddChild(BoardStyle.MakeLabel("Your turn", 16, PhaseBar.OwnStop, bold: true));
+        grid.AddChild(BoardStyle.MakeLabel(Loc.T("Their turns"), 16, PhaseBar.OpponentStop, bold: true));
+        grid.AddChild(BoardStyle.MakeLabel(Loc.T("Your turn"), 16, PhaseBar.OwnStop, bold: true));
         foreach (var (step, _, name) in PhaseBar.Steps)
         {
             grid.AddChild(BoardStyle.MakeLabel(name, 18));
@@ -48,8 +48,8 @@ public partial class StopsPanel : PanelContainer
 
         var bottom = new HBoxContainer();
         bottom.AddThemeConstantOverride("separation", 10);
-        var full = Toggle(() => _policy?.FullControl ?? false, () => _policy?.SetFullControl(!_policy.FullControl), BoardStyle.Attacking, "Full control");
-        full.TooltipText = "Stop at every priority, even with nothing to do";
+        var full = Toggle(() => _policy?.FullControl ?? false, () => _policy?.SetFullControl(!_policy.FullControl), BoardStyle.Attacking, Loc.T("Full control"));
+        full.TooltipText = Loc.T("Stop at every priority, even with nothing to do");
         full.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         bottom.AddChild(full);
         _close.CustomMinimumSize = new Vector2(140, 40);
@@ -108,7 +108,7 @@ public partial class StopsPanel : PanelContainer
         foreach (var (button, isOn, color) in _toggles)
         {
             bool on = isOn();
-            if (button.Text is "" or "On" or "Off") button.Text = on ? "On" : "Off";
+            if (button.Text.Length == 0 || button.Text == Loc.T("On") || button.Text == Loc.T("Off")) button.Text = on ? Loc.T("On") : Loc.T("Off");
             var normal = BoardStyle.Box(on ? color.Darkened(0.25f) : new Color("2a2b30"), 6, on ? color : BoardStyle.PanelBorder, 2);
             var focus = BoardStyle.Box(on ? color.Darkened(0.1f) : new Color("3a3b42"), 6, Colors.White, 3);
             button.AddThemeStyleboxOverride("normal", normal);

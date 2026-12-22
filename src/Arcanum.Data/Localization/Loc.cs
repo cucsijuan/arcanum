@@ -14,7 +14,14 @@ public static class Loc
     /// <summary>A made-up language for testing: every text that goes through here shows [[like this]], so what is left out stands out.</summary>
     public const string Test = "test";
 
-    private static Catalog? _catalog;
+    /// <summary>The context the texts for <see cref="Said"/> have in the catalogs.</summary>
+    internal const string PhraseContext = "phrase";
+
+    /// <summary>The translation of an English word or text of the phrases or of the module; null without one.</summary>
+    internal static string? Word(string text) => _catalog?.Find(PhraseContext, text) ?? _content?.Find(null, text);
+
+    private static Catalog? _catalog, _content;
+    private static Lazy<Phrases>? _phrases;
     private static bool _test;
     private static CultureInfo? _culture;
 
@@ -28,10 +35,34 @@ public static class Loc
     public static void Use(Catalog? catalog, bool test = false)
     {
         (_catalog, _test, _culture) = (catalog, test, null);
+        FindPhrases();
         if (catalog is null) return;
         try { _culture = CultureInfo.GetCultureInfo(catalog.Language.Replace('_', '-')); }
         catch (CultureNotFoundException) { } // (a device without the languages' data)
     }
+
+    /// <summary>The texts of the content module in the same language (its locale/&lt;language&gt;.po; null: none).</summary>
+    public static void UseContent(Catalog? catalog)
+    {
+        _content = catalog;
+        FindPhrases();
+    }
+
+    private static void FindPhrases()
+    {
+        var (catalog, content) = (_catalog, _content);
+        _phrases = catalog is null ? null : new Lazy<Phrases>(() => new Phrases(catalog, content));
+    }
+
+    /// <summary>A text of the content module (an event's name, a regular's message): the module brings its translations.</summary>
+    public static string Content(string text) => text.Length == 0 ? text : Shown(_content?.Find(null, text) ?? text);
+
+    /// <summary>
+    /// A text kept or received in English ("Won 2 boosters": the career's news, which the career service compares; another
+    /// player's device): it is matched with the English texts of the catalog, values and all, and shown in the player's
+    /// language. The English text shows when none matches. tools/ExtractTexts finds those texts in src/.
+    /// </summary>
+    public static string Said(string text) => text.Length == 0 ? text : Shown(Word(text) ?? _phrases?.Value.Translate(text) ?? text);
 
     public static string T(string text) => Shown(_catalog?.Find(null, text) ?? text);
     public static string T(TextTemplate text) => Format(_catalog?.Find(null, text.Template), text);

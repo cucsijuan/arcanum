@@ -179,13 +179,13 @@ public partial class PlaySetup : Control
             Rebuild();
         }, 180);
         for (int i = 0; i < options.Count; i++) options[i].Disabled = i + 2 < MinPlayers || i + 2 > MaxPlayers;
-        string description = f.Compact ? PlayFrame.RulesLine(_format) : _format.Description;
-        f.Center.AddChild(f.TitleBlock(_format.Name, description, players));
+        string description = f.Compact ? PlayFrame.RulesLine(_format) : Loc.Content(_format.Description);
+        f.Center.AddChild(f.TitleBlock(Loc.Content(_format.Name), description, players));
 
         var legal = LegalDecks(_format);
         if (legal.Count == 0 && App.Instance.Cards is not null)
         {
-            var none = RoundStyle.Label(Loc.T($"No deck is legal in {_format.Name} yet: build one under Decks, or choose another kind of game."), f.Px(16), RoundStyle.Text);
+            var none = RoundStyle.Label(Loc.T($"No deck is legal in {Loc.Content(_format.Name)} yet: build one under Decks, or choose another kind of game."), f.Px(16), RoundStyle.Text);
             RoundStyle.Wrap(none);
             f.Center.AddChild(none);
         }
@@ -210,7 +210,7 @@ public partial class PlaySetup : Control
             }
             f.Aside.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
             f.Aside.AddChild(f.Divider());
-            var note = RoundStyle.Label(Loc.T($"Only decks legal in {_format.Name} are offered. The last kind of game chosen is remembered."), f.Px(13), RoundStyle.Dim);
+            var note = RoundStyle.Label(Loc.T($"Only decks legal in {Loc.Content(_format.Name)} are offered. The last kind of game chosen is remembered."), f.Px(13), RoundStyle.Dim);
             RoundStyle.Wrap(note);
             f.Aside.AddChild(note);
         }
@@ -261,7 +261,7 @@ public partial class PlaySetup : Control
             Title = Loc.T("Choose a deck"),
             Subtitle = Loc.T($"Seat {seat + 1} · {Who(seat)}"),
             Only = d => legal.Contains(d.Path),
-            OnlyLabel = Loc.T($"Only legal in {_format.Name}"),
+            OnlyLabel = Loc.T($"Only legal in {Loc.Content(_format.Name)}"),
             CurrentPath = _seatDecks.ElementAtOrDefault(seat)?.Path,
             Use = deck =>
             {
@@ -529,7 +529,7 @@ public partial class PlaySetup : Control
         code.AddChild(RoundStyle.Label(source.IsCube ? "CUBE" : source.Id.Split(':').Last().ToUpperInvariant(), 11, RoundStyle.Gold));
         art.AddChild(code);
         box.AddChild(art);
-        var name = RoundStyle.Label(source.IsCube ? source.Name.Replace("Cube: ", "") : set?.Name ?? source.Name, f.Compact ? 13 : f.Px(14), chosen ? RoundStyle.TextOnHighlight : RoundStyle.Text);
+        var name = RoundStyle.Label(source.IsCube ? source.Name[(source.Name.IndexOf(": ", StringComparison.Ordinal) + 2)..] : set?.Name ?? source.Name, f.Compact ? 13 : f.Px(14), chosen ? RoundStyle.TextOnHighlight : RoundStyle.Text);
         name.ClipText = true;
         name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         box.AddChild(name);
@@ -574,7 +574,7 @@ public partial class PlaySetup : Control
             string name = bot ? Who(i) : _names[i] is { Length: > 0 } n ? n : Loc.T($"Player {i + 1}");
             seats.Add(new GameSession.Seat(name, definitions, bot, commanders, format.Commander ? deck.ResolveCompanions(cards) : deck.ResolveSideboard(cards)));
         }
-        App.Instance.PendingMatch = new MatchSetup(seats, format.StartingLife, format.Commander, _sandbox) { Label = Loc.T($"{format.Name} match"), Mode = format.Mode };
+        App.Instance.PendingMatch = new MatchSetup(seats, format.StartingLife, format.Commander, _sandbox) { Label = Loc.T($"{Loc.Content(format.Name)} match"), Mode = format.Mode };
         App.Instance.GoTo(App.GameBoardScene);
     }
 

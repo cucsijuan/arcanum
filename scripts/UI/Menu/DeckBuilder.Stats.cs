@@ -418,13 +418,13 @@ public partial class DeckBuilder
         var issues = DeckValidator.Validate(_deck, Format, Cards);
         var errors = issues.Where(i => i.Severity == IssueSeverity.Error).ToList();
         var warnings = issues.Where(i => i.Severity == IssueSeverity.Warning).ToList();
-        content.AddChild(errors.Count == 0 ? Strong(Loc.T($"✓ Legal in {Format.Name}"), new Color("7fe0a0"))
-            : Strong(Loc.N(errors.Count, $"✗ {errors.Count} problem for {Format.Name}", $"✗ {errors.Count} problems for {Format.Name}"), new Color("ff8a6c")));
+        content.AddChild(errors.Count == 0 ? Strong(Loc.T($"✓ Legal in {Loc.Content(Format.Name)}"), new Color("7fe0a0"))
+            : Strong(Loc.N(errors.Count, $"✗ {errors.Count} problem for {Loc.Content(Format.Name)}", $"✗ {errors.Count} problems for {Loc.Content(Format.Name)}"), new Color("ff8a6c")));
         int main = _deck.Main.Sum(e => e.Count), side = _deck.Sideboard.Sum(e => e.Count), commanders = _deck.Commander.Sum(e => e.Count);
         content.AddChild(RoundStyle.Label((commanders > 0 ? Loc.N(commanders, $"{commanders} commander", $"{commanders} commanders") + ", " : "") + Loc.T($"{main} cards in the main deck, {side} in the side"), TextSize));
         content.AddChild(RoundStyle.Label(warnings.Count == 0 ? Loc.T("Every card playable") : Loc.N(warnings.Count, $"{warnings.Count} card not fully supported", $"{warnings.Count} cards not fully supported"), TextSize,
             warnings.Count == 0 ? RoundStyle.Text : new Color("e0b050")));
-        var note = Dim(errors.Count == 0 ? Loc.T("Problems would show here.") : string.Join("\n", errors.Take(6).Select(e => "• " + e.Message)) + (errors.Count > 6 ? "\n• " + Loc.T($"…and {errors.Count - 6} more") : ""), SmallSize);
+        var note = Dim(errors.Count == 0 ? Loc.T("Problems would show here.") : string.Join("\n", errors.Take(6).Select(e => "• " + Loc.Said(e.Message))) + (errors.Count > 6 ? "\n• " + Loc.T($"…and {errors.Count - 6} more") : ""), SmallSize);
         RoundStyle.Wrap(note);
         content.AddChild(note);
         return panel;

@@ -178,5 +178,5 @@ public static class AccountFlow
     }
 
     /// <summary>What a failed step says to the player.</summary>
-    public static string Failure(Exception e) => e is System.Net.Http.HttpRequestException ? Loc.T("The sign-in service can't be reached; try again later.") : e.Message;
+    public static string Failure(Exception e) => e is System.Net.Http.HttpRequestException ? Loc.T("The sign-in service can't be reached; try again later.") : Loc.Said(e.Message);
 }

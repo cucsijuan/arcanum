@@ -189,7 +189,7 @@ public partial class GameBoard : Control
 
         // The table is seen while the game is set up: that takes a second on slow devices, with the screen left otherwise on
         // the one before.
-        _loading.Text = "Shuffling…";
+        _loading.Text = Loc.T("Shuffling…");
         _loading.Visible = true;
         for (int frame = 0; frame < 2; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!IsInsideTree()) return; // left meanwhile
@@ -248,7 +248,7 @@ public partial class GameBoard : Control
             if (deck.Count == 0) return;
             // ARCANUM_VS_BOT=1: the second seat is the computer (quick testing without the menus).
             bool bot = index == 1 && OS.GetEnvironment("ARCANUM_VS_BOT") == "1";
-            seats.Add(new GameSession.Seat(bot ? "Computer" : Settings.Current.PlayerNames.ElementAtOrDefault(index) ?? $"Player {index + 1}", deck, bot));
+            seats.Add(new GameSession.Seat(bot ? Loc.T("Computer") : Settings.Current.PlayerNames.ElementAtOrDefault(index) ?? $"Player {index + 1}", deck, bot));
         }
         var setup = OS.GetEnvironment("ARCANUM_SANDBOX") == "1" ? SandboxSetup() : null;
         // ARCANUM_MODE=<id>: played with that game mode (quick testing of plugins without the menus).
@@ -278,7 +278,7 @@ public partial class GameBoard : Control
             var (deck, _) = list.Resolve(cards);
             var commanders = list.ResolveCommanders(cards);
             bool bot = vsBot && i > 0;
-            seats.Add(new GameSession.Seat(bot ? $"Computer {i}" : $"Player {i + 1}", deck, bot, commanders, list.ResolveCompanions(cards)));
+            seats.Add(new GameSession.Seat(bot ? Loc.T($"Computer {i}") : Loc.T($"Player {i + 1}"), deck, bot, commanders, list.ResolveCompanions(cards)));
         }
         _newSession = MatchFactory(seats, 40, commander: true, setup: null);
         return true;
@@ -414,7 +414,7 @@ public partial class GameBoard : Control
     private bool _leavingToEvent;
     private readonly Dictionary<PlayerId, (SeatState State, DateTime? Deadline)> _seatStates = new();
     private readonly VBoxContainer _seatPanel = new();
-    private readonly Label _connectionLost = BoardStyle.MakeLabel("Connection to the host lost — reconnecting…", 18, BoardStyle.Attacking);
+    private readonly Label _connectionLost = BoardStyle.MakeLabel(Loc.T("Connection to the host lost — reconnecting…"), 18, BoardStyle.Attacking);
     private ulong _nextSeatTick;
 
     /// <summary>A seat in a game run by a host: no new game or undo; who plays each seat is shown.</summary>
@@ -461,7 +461,7 @@ public partial class GameBoard : Control
             string? note = state switch
             {
                 SeatState.Computer => "\U0001F916 computer",
-                SeatState.Disconnected when deadline is { } d => $"disconnected · computer in {Math.Max(0, (int)(d - DateTime.UtcNow).TotalSeconds) / 60}:{Math.Max(0, (int)(d - DateTime.UtcNow).TotalSeconds) % 60:00}",
+                SeatState.Disconnected when deadline is { } d => Loc.T($"disconnected · computer in {Math.Max(0, (int)(d - DateTime.UtcNow).TotalSeconds) / 60}:{Math.Max(0, (int)(d - DateTime.UtcNow).TotalSeconds) % 60:00}"),
                 SeatState.Disconnected => "disconnected",
                 _ => null,
             };
@@ -469,7 +469,7 @@ public partial class GameBoard : Control
             if (state == SeatState.Disconnected && App.Instance.Online.IsHostingGame)
             {
                 var name = _session.ViewFor(Bottom).Players[seat.Value].Name;
-                var button = BoardStyle.MakeButton($"\U0001F916 Let the computer play for {name} now", 14);
+                var button = BoardStyle.MakeButton(Loc.T($"\U0001F916 Let the computer play for {name} now"), 14);
                 var target = seat;
                 button.Pressed += () => App.Instance.Online.ReplaceWithComputer(target);
                 _seatPanel.AddChild(button);
@@ -493,7 +493,7 @@ public partial class GameBoard : Control
         session.Presentation = PresentationAsync;
         ConfigureAreas(session.PlayerCount);
         _session.Changed += Refresh;
-        _session.Failed += e => ShowGameOver($"Engine error:\n{e.Message}");
+        _session.Failed += e => ShowGameOver(Loc.T($"Engine error:\n{Loc.Said(e.Message)}"));
         _session.EventRaised += OnGameEvent;
         _phaseBar.Bind(session.Policy);
         _stopsPanel.Bind(session.Policy);
@@ -527,10 +527,10 @@ public partial class GameBoard : Control
     {
         var lobby = _online is not null ? App.Instance.Online.Lobby?.State : null;
         string details = _match?.Label
-            ?? (lobby is not null ? lobby.Event ?? $"{lobby.Format} match" : null)
+            ?? (lobby is not null ? lobby.Event ?? Loc.T($"{lobby.Format} match") : null)
             ?? _match?.Event?.Title
-            ?? (view.Players.Any(p => p.Command.Count > 0) ? "Commander match" : "Match");
-        string state = view.TurnNumber == 0 ? "Mulligan phase" : $"Turn {view.TurnNumber} · Life {view.Players[Bottom.Value].Life}";
+            ?? (view.Players.Any(p => p.Command.Count > 0) ? Loc.T("Commander match") : Loc.T("Match"));
+        string state = view.TurnNumber == 0 ? Loc.T("Mulligan phase") : Loc.T($"Turn {view.TurnNumber} · Life {view.Players[Bottom.Value].Life}");
         Presence.Show(new Arcanum.Net.Services.DiscordActivity(details, state, _sessionStart));
     }
 
@@ -569,14 +569,14 @@ public partial class GameBoard : Control
         BoardStyle.RaiseLabel(menu, 3);
         menu.CustomMinimumSize = new Vector2(48, 40);
         menu.Pressed += () => _menu.Visible = true;
-        menu.TooltipText = "Menu";
+        menu.TooltipText = Loc.T("Menu");
         corner.AddChild(menu);
 
         var turnBox = new PanelContainer { CustomMinimumSize = new Vector2(48, 48) };
         turnBox.AddThemeStyleboxOverride("panel", BoardStyle.Box(BoardStyle.Panel, 6, BoardStyle.PanelBorder, 1));
         var turnStack = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         turnStack.AddThemeConstantOverride("separation", -4);
-        var turnTitle = BoardStyle.MakeLabel("TURN", 9, BoardStyle.TextDim);
+        var turnTitle = BoardStyle.MakeLabel(Loc.T("TURN"), 9, BoardStyle.TextDim);
         turnTitle.HorizontalAlignment = HorizontalAlignment.Center;
         _turnNumber.HorizontalAlignment = HorizontalAlignment.Center;
         turnStack.AddChild(turnTitle);
@@ -587,14 +587,14 @@ public partial class GameBoard : Control
         _undoButton = BoardStyle.MakeButton("↶", 22, compact: true);
         BoardStyle.RaiseLabel(_undoButton, 4);
         _undoButton.CustomMinimumSize = new Vector2(48, 40);
-        _undoButton.TooltipText = "Undo (Ctrl+Z)";
+        _undoButton.TooltipText = Loc.T("Undo (Ctrl+Z)");
         _undoButton.Pressed += Undo;
         corner.AddChild(_undoButton);
 
         // The log, with a badge for its unread entries.
-        var logButton = BoardStyle.MakeButton("Log", 13, compact: true);
+        var logButton = BoardStyle.MakeButton(Loc.T("Log"), 13, compact: true);
         logButton.CustomMinimumSize = new Vector2(48, 40);
-        logButton.TooltipText = "Game log";
+        logButton.TooltipText = Loc.T("Game log");
         logButton.Pressed += ToggleLog;
         var badge = new Panel { Position = new Vector2(34, -8), Size = new Vector2(20, 18), MouseFilter = MouseFilterEnum.Ignore, Name = "Badge" };
         badge.AddThemeStyleboxOverride("panel", BoardStyle.Box(new Color("b3261e"), 9));
@@ -725,13 +725,13 @@ public partial class GameBoard : Control
         overBox.AddChild(_gameOverText);
         _gameOverReasons.HorizontalAlignment = HorizontalAlignment.Center;
         overBox.AddChild(_gameOverReasons);
-        var again = BoardStyle.MakePrimaryButton("New game", 20);
+        var again = BoardStyle.MakePrimaryButton(Loc.T("New game"), 20);
         again.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         again.CustomMinimumSize = new Vector2(220, 52);
         again.Pressed += () => StartNewGame((ulong)Time.GetTicksUsec());
         overBox.AddChild(again);
         _newGameButton = again;
-        var back = BoardStyle.MakePrimaryButton("Back to event", 20);
+        var back = BoardStyle.MakePrimaryButton(Loc.T("Back to event"), 20);
         back.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         back.CustomMinimumSize = new Vector2(220, 52);
         back.Visible = false;
@@ -742,7 +742,7 @@ public partial class GameBoard : Control
         };
         overBox.AddChild(back);
         _backToEventButton = back;
-        var toMenu = BoardStyle.MakeButton("Main menu", 18);
+        var toMenu = BoardStyle.MakeButton(Loc.T("Main menu"), 18);
         toMenu.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         toMenu.CustomMinimumSize = new Vector2(220, 46);
         toMenu.Pressed += () => App.Instance.GoTo(App.MainMenuScene);
@@ -771,7 +771,7 @@ public partial class GameBoard : Control
         panel.AddThemeStyleboxOverride("panel", BoardStyle.DialogBox(PanelKind.Modal, BoardStyle.Panel, 12, BoardStyle.PanelBorder, 1, artPadding: 24));
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 6);
-        var title = BoardStyle.MakeTitle("Menu", 24);
+        var title = BoardStyle.MakeTitle(Loc.T("Menu"), 24);
         title.HorizontalAlignment = HorizontalAlignment.Center;
         box.AddChild(title);
         box.AddChild(UiArt.Divider());
@@ -783,9 +783,9 @@ public partial class GameBoard : Control
             box.AddChild(button);
             return button;
         }
-        Item("Resume", () => { }, primary: true);
-        _newGameItem = Item("New game (same decks)", () => StartNewGame((ulong)Time.GetTicksUsec()));
-        Item("Main menu", () => App.Instance.GoTo(App.MainMenuScene));
+        Item(Loc.T("Resume"), () => { }, primary: true);
+        _newGameItem = Item(Loc.T("New game (same decks)"), () => StartNewGame((ulong)Time.GetTicksUsec()));
+        Item(Loc.T("Main menu"), () => App.Instance.GoTo(App.MainMenuScene));
         panel.AddChild(box);
         _menu.AddChild(panel);
         AddChild(_menu);
@@ -1077,7 +1077,7 @@ public partial class GameBoard : Control
             area.Refresh(view, false, staged, attacking, own);
         }
         _turnNumber.Text = Math.Max(1, view.TurnNumber).ToString();
-        _stepLabel.Text = view.TurnNumber == 0 ? "Mulligan" : EventLogFormatter.StepName(view.Step);
+        _stepLabel.Text = view.TurnNumber == 0 ? Loc.T("Mulligan") : EventLogFormatter.StepName(view.Step);
         ShowPresence(view);
         _phaseBar.SetCurrentStep(view.TurnNumber == 0 ? null : view.Step);
         _phaseBar.SetActivePlayer(view.TurnNumber == 0 ? null : view.Players[view.ActivePlayer.Value].Name, view.ActivePlayer == Bottom,
@@ -1093,8 +1093,8 @@ public partial class GameBoard : Control
         {
             PadPlayReport(view);
             // Say why everyone else lost, so a sudden defeat is never a mystery.
-            var winner = view.Winner is { } w ? view.Players[w.Value].Name + " wins!" : "Draw";
-            var reasons = _lost.Select(l => $"{view.Players[l.Player.Value].Name} lost: {l.Reason}");
+            var winner = view.Winner is { } w ? Loc.T($"{view.Players[w.Value].Name} wins!") : Loc.T("Draw");
+            var reasons = _lost.Select(l => Loc.T($"{view.Players[l.Player.Value].Name} lost: {Loc.Said(l.Reason)}"));
             if (_match?.Event is { } hook && !_resultReported)
             {
                 _resultReported = true;
@@ -1120,7 +1120,7 @@ public partial class GameBoard : Control
         }
         _zoneViewer.Refresh(view, id => UsableNow(decision, id),
             id => decision is ChooseCardsDecision ? _selected.Contains(id) : _chosenTargets.Any(t => t.Card == id),
-            ChoicePiles(decision).Count > 1 ? "Back" : "Close");
+            ChoicePiles(decision).Count > 1 ? Loc.T("Back") : Loc.T("Close"));
         UpdateArrows(view, decision);
         BuildActionPanel(view, decision);
         PlaceActionPanel();
@@ -1478,12 +1478,12 @@ public partial class GameBoard : Control
         // something to, when the engine can tell them for sure), small; only the names in color.
         string Bb(string text) => text.Replace("[", "[lb]");
         string PlayerName(Arcanum.Engine.Core.PlayerId player) =>
-            $"[color=#{BoardStyle.PlayerColor(player.Value).ToHtml(false)}]{Bb(player == Bottom ? "You" : view.Players[player.Value].Name)}[/color]";
+            $"[color=#{BoardStyle.PlayerColor(player.Value).ToHtml(false)}]{Bb(player == Bottom ? Loc.T("You") : view.Players[player.Value].Name)}[/color]";
         var targets = top.Targets.Where(t => !t.IsNone).ToList(); // an "up to" target may have been left unchosen
         string? tail = targets.Count > 0
-            ? $"Target{(targets.Count > 1 ? "s" : "")}: " + string.Join(", ", targets.Select(t => t.Player is { } pl ? PlayerName(pl)
-                : Bb(t.Card is { } c ? view.FindCard(c)?.Name ?? "?" : view.Stack.FirstOrDefault(x => x.Id == t.StackObject)?.Card.Name ?? "a spell or ability")))
-            : top.Affects is { Count: > 0 } affected ? "Affects: " + string.Join(", ", affected.Select(PlayerName)) : null;
+            ? (targets.Count > 1 ? Loc.T("Targets: ") : Loc.T("Target: ")) + string.Join(", ", targets.Select(t => t.Player is { } pl ? PlayerName(pl)
+                : Bb(t.Card is { } c ? view.FindCard(c)?.Name ?? "?" : view.Stack.FirstOrDefault(x => x.Id == t.StackObject)?.Card.Name ?? Loc.T("a spell or ability"))))
+            : top.Affects is { Count: > 0 } affected ? Loc.T("Affects: ") + string.Join(", ", affected.Select(PlayerName)) : null;
         string effect = parts?.Effect ?? top.Card.OracleText;
         // A spell's whole text is longer than an ability's effect: a size smaller.
         int big = parts is not null ? (large ? 26 : 18) : (large ? 20 : 14), small = large ? 18 : 13;
@@ -1528,39 +1528,39 @@ public partial class GameBoard : Control
         switch (decision)
         {
             case MulliganDecision m:
-                _prompt.Text = m.MulligansTaken == 0 ? $"{who}: keep this hand?" : $"{who}: keep? ({m.MulligansTaken} mulligan{(m.MulligansTaken > 1 ? "s" : "")})";
-                AddButton("Mulligan", () => m.Answer(false));
-                AddButton("Keep", () => m.Answer(true), primary: true);
+                _prompt.Text = m.MulligansTaken == 0 ? Loc.T($"{who}: keep this hand?") : Loc.N(m.MulligansTaken, $"{who}: keep? ({m.MulligansTaken} mulligan)", $"{who}: keep? ({m.MulligansTaken} mulligans)");
+                AddButton(Loc.T("Mulligan"), () => m.Answer(false));
+                AddButton(Loc.T("Keep"), () => m.Answer(true), primary: true);
                 break;
 
             case PriorityDecision p when _legendConfirm is { } legend && legend.Decision == p:
-                _prompt.Text = $"{who}: you already control {legend.Name}. With two, you keep one and the other goes to the graveyard. Cast it anyway?";
-                AddButton("Cancel", () => { _legendConfirm = null; Refresh(); });
-                AddButton("Cast anyway", () => { _legendConfirm = null; p.Answer(legend.Action); }, primary: true);
+                _prompt.Text = Loc.T($"{who}: you already control {legend.Name}. With two, you keep one and the other goes to the graveyard. Cast it anyway?");
+                AddButton(Loc.T("Cancel"), () => { _legendConfirm = null; Refresh(); });
+                AddButton(Loc.T("Cast anyway"), () => { _legendConfirm = null; p.Answer(legend.Action); }, primary: true);
                 break;
 
             case PriorityDecision p when _abilityChoiceSource is { } source:
             {
                 var card = view.FindCard(source);
-                _prompt.Text = $"{who}: use {card?.Name ?? "permanent"}";
-                AddButton("Cancel", () => { _abilityChoiceSource = null; Refresh(); });
+                _prompt.Text = Loc.T($"{who}: use {card?.Name}");
+                AddButton(Loc.T("Cancel"), () => { _abilityChoiceSource = null; Refresh(); });
                 foreach (var option in SourceActions(p, source))
                 {
                     var label = option switch
                     {
-                        PlayLand { Back: true } => $"Play {card?.OtherFace?.Name}",
-                        PlayLand => $"Play {card?.Name}",
-                        CastSpell { Back: true } => $"Cast {card?.OtherFace?.Name} {card?.OtherFace?.ManaCost}",
-                        CastSpell { Adventure: true } => $"{card?.AdventureKind ?? "Adventure"}: {card?.AdventureName} {card?.AdventureCost}",
-                        CastSpell { Half: { } half } when card?.SplitHalves is { } halves && half < halves.Count => $"Cast {halves[half]}",
-                        CastSpell { Half: Arcanum.Engine.Cards.CardDefinition.FusedHalves } when card?.SplitHalves is { Count: 2 } both => $"Fuse: cast {both[0]} and {both[1]}",
-                        CastSpell => $"Cast {card?.Name}",
-                        ActivateManaAbility m => $"Add {{{m.Type.ToSymbol()}}}",
-                        TurnFaceUp { ForManaCost: true } => $"Turn face up for {card?.FaceDownCard?.ManaCost} ({card?.FaceDownCard?.Name})",
-                        TurnFaceUp => $"Turn face up ({card?.FaceDownCard?.Name})",
-                        UnlockDoor u when card?.SplitHalves is { } doors && u.Door < doors.Count => $"Unlock {doors[u.Door]}",
+                        PlayLand { Back: true } => Loc.T($"Play {card?.OtherFace?.Name}"),
+                        PlayLand => Loc.T($"Play {card?.Name}"),
+                        CastSpell { Back: true } => Loc.T($"Cast {card?.OtherFace?.Name} {card?.OtherFace?.ManaCost}"),
+                        CastSpell { Adventure: true } => $"{card?.AdventureKind ?? Loc.T("Adventure")}: {card?.AdventureName} {card?.AdventureCost}",
+                        CastSpell { Half: { } half } when card?.SplitHalves is { } halves && half < halves.Count => Loc.T($"Cast {halves[half]}"),
+                        CastSpell { Half: Arcanum.Engine.Cards.CardDefinition.FusedHalves } when card?.SplitHalves is { Count: 2 } both => Loc.T($"Fuse: cast {both[0]} and {both[1]}"),
+                        CastSpell => Loc.T($"Cast {card?.Name}"),
+                        ActivateManaAbility m => Loc.T($"Add {{{m.Type.ToSymbol()}}}"),
+                        TurnFaceUp { ForManaCost: true } => Loc.T($"Turn face up for {card?.FaceDownCard?.ManaCost} ({card?.FaceDownCard?.Name})"),
+                        TurnFaceUp => Loc.T($"Turn face up ({card?.FaceDownCard?.Name})"),
+                        UnlockDoor u when card?.SplitHalves is { } doors && u.Door < doors.Count => Loc.T($"Unlock {doors[u.Door]}"),
                         ActivateAbility a when card is not null && a.Index < card.AbilityTexts.Count => Shorten(card.AbilityTexts[a.Index]),
-                        _ => "Activate",
+                        _ => Loc.T("Activate"),
                     };
                     AddButton(label, () => Choose(p, option));
                 }
@@ -1568,19 +1568,19 @@ public partial class GameBoard : Control
             }
 
             case YesNoDecision yn:
-                _prompt.Text = $"{who}: {yn.Request.Prompt}";
-                AddButton("No", () => yn.Answer(false));
-                AddButton("Yes", () => yn.Answer(true), primary: true);
+                _prompt.Text = $"{who}: {Loc.Said(yn.Request.Prompt)}";
+                AddButton(Loc.T("No"), () => yn.Answer(false));
+                AddButton(Loc.T("Yes"), () => yn.Answer(true), primary: true);
                 break;
 
             // The target picked has ward: said in this same panel (the step being played), with the ways on from here.
             case TargetDecision t when _wardConfirm is { } ward && ward.Decision == t:
             {
                 var source = view.FindCard(t.Request.Source)?.Name ?? "spell";
-                _prompt.Text = $"{who}: {ward.Name} has ward.\nTargeting it triggers ward: {source} is countered\nunless you pay {ward.Cost}.";
-                if (t.Request.CanCancel) AddButton("Cancel", () => { _wardConfirm = null; t.Answer(null); });
-                AddButton("Choose another target", () => { _wardConfirm = null; Refresh(); });
-                AddButton("Target it anyway", () => { _wardConfirm = null; if (_session.CurrentDecision == t) AddTarget(t, ward.Target); }, primary: true);
+                _prompt.Text = Loc.T($"{who}: {ward.Name} has ward.\nTargeting it triggers ward: {source} is countered\nunless you pay {ward.Cost}.");
+                if (t.Request.CanCancel) AddButton(Loc.T("Cancel"), () => { _wardConfirm = null; t.Answer(null); });
+                AddButton(Loc.T("Choose another target"), () => { _wardConfirm = null; Refresh(); });
+                AddButton(Loc.T("Target it anyway"), () => { _wardConfirm = null; if (_session.CurrentDecision == t) AddTarget(t, ward.Target); }, primary: true);
                 break;
             }
 
@@ -1590,18 +1590,18 @@ public partial class GameBoard : Control
                 var spec = t.Request.SpecAt(_chosenTargets.Count);
                 bool more = spec.AnyNumber && _chosenTargets.Count >= t.Request.Specs.Count - 1;
                 _prompt.Text = more
-                    ? $"{who}: choose any number of {spec.Describe()} for {source} ({_chosenTargets.Count - (t.Request.Specs.Count - 1)} chosen)"
-                    : $"{who}: choose {(spec.Optional ? "up to one " : "")}{spec.Describe()} for {source}";
-                if (ChoicePiles(t).Count > 1 && !_zoneViewer.Visible) _prompt.Text += "\nChoose where to look:";
+                    ? Loc.T($"{who}: choose any number of {Loc.Said(spec.Describe())} for {source} ({_chosenTargets.Count - (t.Request.Specs.Count - 1)} chosen)")
+                    : spec.Optional ? Loc.T($"{who}: choose up to one {Loc.Said(spec.Describe())} for {source}") : Loc.T($"{who}: choose {Loc.Said(spec.Describe())} for {source}");
+                if (ChoicePiles(t).Count > 1 && !_zoneViewer.Visible) _prompt.Text += "\n" + Loc.T("Choose where to look:");
                 AddPileButtons(t);
-                if (t.Request.CanCancel) AddButton("Cancel", () => t.Answer(null));
-                if (_chosenTargets.Count > 0) AddButton("Back", () => { _chosenTargets.RemoveAt(_chosenTargets.Count - 1); Refresh(); });
+                if (t.Request.CanCancel) AddButton(Loc.T("Cancel"), () => t.Answer(null));
+                if (_chosenTargets.Count > 0) AddButton(Loc.T("Back"), () => { _chosenTargets.RemoveAt(_chosenTargets.Count - 1); Refresh(); });
                 if (more)
                 {
-                    var done = AddButton("Done", () => t.Answer(_chosenTargets.ToList()), primary: true);
+                    var done = AddButton(Loc.T("Done"), () => t.Answer(_chosenTargets.ToList()), primary: true);
                     done.Disabled = !t.Request.IsComplete(_chosenTargets.Count);
                 }
-                else if (spec.Optional) AddButton("None", () => PickTarget(Arcanum.Engine.Abilities.Target.None), primary: true);
+                else if (spec.Optional) AddButton(Loc.T("None"), () => PickTarget(Arcanum.Engine.Abilities.Target.None), primary: true);
                 break;
             }
 
@@ -1609,7 +1609,7 @@ public partial class GameBoard : Control
             {
                 var source = view.FindCard(md.Request.Source)?.Name ?? "spell";
                 var count = md.Request.Min == md.Request.Max ? $"{md.Request.Max}" : $"{md.Request.Min}–{md.Request.Max}";
-                _prompt.Text = $"{who}: {source} — choose {count}";
+                _prompt.Text = Loc.T($"{who}: {source} — choose {count}");
                 _actionExtra.Visible = true;
                 foreach (var i in md.Request.Possible)
                 {
@@ -1622,10 +1622,10 @@ public partial class GameBoard : Control
                         Refresh();
                     });
                 }
-                if (md.Request.CanCancel) AddButton("Cancel", () => md.Answer(null));
+                if (md.Request.CanCancel) AddButton(Loc.T("Cancel"), () => md.Answer(null));
                 if (md.Request.Max > 1)
                 {
-                    var done = AddButton($"Confirm ({_chosenModes.Count})", () => md.Answer(_chosenModes.OrderBy(m => m).ToList()), primary: true);
+                    var done = AddButton(Loc.T($"Confirm ({_chosenModes.Count})"), () => md.Answer(_chosenModes.OrderBy(m => m).ToList()), primary: true);
                     done.Disabled = _chosenModes.Count < md.Request.Min || _chosenModes.Count > md.Request.Max;
                 }
                 break;
@@ -1634,7 +1634,7 @@ public partial class GameBoard : Control
             case ChooseOptionDecision { Request.Kind: OptionKind.CardName } nameDecision:
             {
                 // "Choose a card name": any card's name, so the player searches the names instead of scrolling through them all.
-                _prompt.Text = $"{who}: {nameDecision.Request.Prompt}";
+                _prompt.Text = $"{who}: {Loc.Said(nameDecision.Request.Prompt)}";
                 var box = new VBoxContainer();
                 box.AddThemeConstantOverride("separation", 6);
                 var search = new LineEdit { PlaceholderText = Arcanum.UI.Menu.CardSearchBox.Placeholder, Text = _nameFilter, CustomMinimumSize = new Vector2(340, 34) };
@@ -1680,7 +1680,7 @@ public partial class GameBoard : Control
 
             case ChooseOptionDecision od:
             {
-                _prompt.Text = $"{who}: {od.Request.Prompt}";
+                _prompt.Text = $"{who}: {Loc.Said(od.Request.Prompt)}";
                 // One column (long texts such as triggered abilities wrap); past six options it scrolls.
                 var list = new VBoxContainer();
                 list.AddThemeConstantOverride("separation", 6);
@@ -1697,7 +1697,7 @@ public partial class GameBoard : Control
                 for (int i = 0; i < od.Request.Options.Count; i++)
                 {
                     int option = i;
-                    var button = BoardStyle.MakeButton(od.Request.Options[i], 14);
+                    var button = BoardStyle.MakeButton(Loc.Said(od.Request.Options[i]), 14);
                     button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                     button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
                     button.CustomMinimumSize = new Vector2(0, 40);
@@ -1714,7 +1714,7 @@ public partial class GameBoard : Control
 
             case ChooseNumberDecision nd:
             {
-                _prompt.Text = $"{who}: {nd.Request.Prompt} ({nd.Request.Min}–{nd.Request.Max})";
+                _prompt.Text = $"{who}: {Loc.Said(nd.Request.Prompt)} ({nd.Request.Min}–{nd.Request.Max})";
                 var less = AddButton("\u2212", () => { _number = Math.Max(nd.Request.Min, _number - 1); Refresh(); });
                 less.CustomMinimumSize = new Vector2(52, 44);
                 less.Disabled = _number <= nd.Request.Min;
@@ -1722,7 +1722,7 @@ public partial class GameBoard : Control
                 more.CustomMinimumSize = new Vector2(52, 44);
                 more.Disabled = _number >= nd.Request.Max;
                 AddButton($"X = {_number}", () => nd.Answer(_number), primary: true);
-                if (nd.Request.CanCancel) AddButton("Cancel", () => nd.Answer(NumberRequest.Cancelled));
+                if (nd.Request.CanCancel) AddButton(Loc.T("Cancel"), () => nd.Answer(NumberRequest.Cancelled));
                 break;
             }
 
@@ -1730,50 +1730,50 @@ public partial class GameBoard : Control
             {
                 var spell = view.FindCard(pay.Request.Source)?.Name ?? "spell";
                 var remaining = RemainingCost(pay);
-                _prompt.Text = $"{who}: cast {spell}";
+                _prompt.Text = Loc.T($"{who}: cast {spell}");
                 _actionExtra.Visible = true;
-                _actionExtra.AddChild(CostLine("Cost", pay.Request.Cost.ToString()));
+                _actionExtra.AddChild(CostLine(Loc.T("Cost"), pay.Request.Cost.ToString()));
                 if (pay.Request.FromPool.Count > 0)
-                    _actionExtra.AddChild(CostLine("Floating mana used", string.Concat(pay.Request.FromPool.Select(t => $"{{{t.ToSymbol()}}}"))));
+                    _actionExtra.AddChild(CostLine(Loc.T("Floating mana used"), string.Concat(pay.Request.FromPool.Select(t => $"{{{t.ToSymbol()}}}"))));
                 if (remaining.ManaValue > 0)
-                    _actionExtra.AddChild(CostLine("Still needed", remaining.ToString(), BoardStyle.Attacking));
+                    _actionExtra.AddChild(CostLine(Loc.T("Still needed"), remaining.ToString(), BoardStyle.Attacking));
                 else
-                    _actionExtra.AddChild(BoardStyle.MakeLabel("Fully paid \u2713", 14, new Color("6fd08c")));
+                    _actionExtra.AddChild(BoardStyle.MakeLabel(Loc.T("Fully paid \u2713"), 14, new Color("6fd08c")));
                 if (_comboSource is { } combo)
                 {
                     // "Add two mana in any combination of …": choose the mana this source adds.
                     var name = view.FindCard(combo.Source)?.Name ?? "source";
-                    _actionExtra.AddChild(BoardStyle.MakeLabel($"{name}: choose the mana to add", 14, BoardStyle.Text, bold: true));
+                    _actionExtra.AddChild(BoardStyle.MakeLabel(Loc.T($"{name}: choose the mana to add"), 14, BoardStyle.Text, bold: true));
                     foreach (var mana in Combinations(combo, remaining))
                     {
                         var (_, excess) = ManaPayment.Apply(remaining, mana);
-                        var button = AddChoiceButton(string.Concat(mana.Select(t => $"{{{t.ToSymbol()}}}")) + (excess > 0 ? "  (some of it floats)" : ""), () =>
+                        var button = AddChoiceButton(string.Concat(mana.Select(t => $"{{{t.ToSymbol()}}}")) + (excess > 0 ? Loc.T("  (some of it floats)") : ""), () =>
                         {
                             _staged.Add(new ManaTap(combo.Source, mana[0], combo.Option, mana) { Amount = combo.AnyAmount ? mana.Count : null });
                             _comboSource = null;
                             Refresh();
                         });
                     }
-                    AddButton("Back", () => { _comboSource = null; Refresh(); });
+                    AddButton(Loc.T("Back"), () => { _comboSource = null; Refresh(); });
                     break;
                 }
-                AddButton("Cancel", () => pay.Answer(null));
-                AddButton("Auto", () => { _staged.Clear(); _staged.AddRange(pay.Request.SuggestedTaps); Refresh(); });
-                var confirmPay = AddButton("Confirm", () => pay.Answer(_staged.ToList()), primary: true);
+                AddButton(Loc.T("Cancel"), () => pay.Answer(null));
+                AddButton(Loc.T("Auto"), () => { _staged.Clear(); _staged.AddRange(pay.Request.SuggestedTaps); Refresh(); });
+                var confirmPay = AddButton(Loc.T("Confirm"), () => pay.Answer(_staged.ToList()), primary: true);
                 confirmPay.Disabled = remaining.ManaValue > 0;
                 break;
             }
 
             case PriorityDecision p:
             {
-                _prompt.Text = $"{who}: your move";
-                string resolve = "Next";
+                _prompt.Text = Loc.T($"{who}: your move");
+                string resolve = Loc.T("Next");
                 if (view.Stack.Count > 0)
                 {
                     // Say exactly what passing lets resolve: name, rules text and targets of the top of the stack.
                     var top = view.Stack[^1];
                     var name = top.Card.Name ?? "spell";
-                    resolve = "Let it resolve";
+                    resolve = Loc.T("Let it resolve");
                     // One question, said by the spell or ability itself: no step title and no prompt over it (the step column says
                     // the step). A dim line says whose it is and when it triggered, a big one what it does and to whom.
                     _prompt.Visible = false;
@@ -1789,8 +1789,8 @@ public partial class GameBoard : Control
                         int answers = p.Legal.Select(a => a switch { CastSpell c => (Arcanum.Engine.Core.CardId?)c.Card, ActivateAbility x => x.Source, _ => null })
                             .OfType<Arcanum.Engine.Core.CardId>().Distinct().Count();
                         _actionExtra.AddChild(answers > 0
-                            ? BoardStyle.MakeLabel($"You can answer with {answers} card{(answers > 1 ? "s" : "")}.", large ? 16 : 13, BoardStyle.Playable)
-                            : BoardStyle.MakeLabel("Nothing you have can answer it.", large ? 16 : 13, BoardStyle.TextDim));
+                            ? BoardStyle.MakeLabel(Loc.N(answers, $"You can answer with {answers} card.", $"You can answer with {answers} cards."), large ? 16 : 13, BoardStyle.Playable)
+                            : BoardStyle.MakeLabel(Loc.T("Nothing you have can answer it."), large ? 16 : 13, BoardStyle.TextDim));
                     }
                     if (large)
                     {
@@ -1803,11 +1803,11 @@ public partial class GameBoard : Control
                             foreach (var item in view.Stack.Take(view.Stack.Count - 1).Reverse())
                                 if (runs.Count > 0 && runs[^1].Name == (item.Card.Name ?? "?")) runs[^1] = (runs[^1].Name, runs[^1].Count + 1);
                                 else runs.Add((item.Card.Name ?? "?", 1));
-                            var below = BoardStyle.MakeLabel("Below it on the stack: " + string.Join(", ", runs.Select(r => r.Count > 1 ? $"{r.Name} \u00d7{r.Count}" : r.Name)), 15, BoardStyle.TextDim);
+                            var below = BoardStyle.MakeLabel(Loc.T("Below it on the stack: ") + string.Join(", ", runs.Select(r => r.Count > 1 ? $"{r.Name} \u00d7{r.Count}" : r.Name)), 15, BoardStyle.TextDim);
                             below.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                             _actionExtra.AddChild(below);
                         }
-                        AddButton("See table", () => PutPanelAway(p));
+                        AddButton(Loc.T("See table"), () => PutPanelAway(p));
                     }
                 }
                 // Cards in the graveyard aren't on the board: flashback and graveyard abilities get their own buttons.
@@ -1816,45 +1816,45 @@ public partial class GameBoard : Control
                     var (id, label) = action switch
                     {
                         CastSpell { Half: { } half } c when view.FindCard(c.Card) is { Zone: Arcanum.Engine.State.Zone.Graveyard, SplitHalves: { } halves } g && half < halves.Count
-                            => (c.Card, $"Cast {halves[half]} (graveyard)"),
+                            => (c.Card, Loc.T($"Cast {halves[half]} (graveyard)")),
                         CastSpell { Back: true } c when view.FindCard(c.Card) is { Zone: Arcanum.Engine.State.Zone.Graveyard or Arcanum.Engine.State.Zone.Exile } g
-                            => (c.Card, $"Cast {g.OtherFace?.Name} ({(g.Zone == Arcanum.Engine.State.Zone.Exile ? "exile" : "graveyard")})"),
-                        CastSpell c when view.FindCard(c.Card) is { Zone: Arcanum.Engine.State.Zone.Graveyard } g => (c.Card, $"Flashback {g.Name}"),
-                        CastSpell { Adventure: true } c when view.FindCard(c.Card) is { Zone: Arcanum.Engine.State.Zone.Exile } x => (c.Card, $"{x.AdventureKind ?? "Adventure"}: {x.AdventureName} (exile)"),
+                            => (c.Card, g.Zone == Arcanum.Engine.State.Zone.Exile ? Loc.T($"Cast {g.OtherFace?.Name} (exile)") : Loc.T($"Cast {g.OtherFace?.Name} (graveyard)")),
+                        CastSpell c when view.FindCard(c.Card) is { Zone: Arcanum.Engine.State.Zone.Graveyard } g => (c.Card, Loc.T($"Flashback {g.Name}")),
+                        CastSpell { Adventure: true } c when view.FindCard(c.Card) is { Zone: Arcanum.Engine.State.Zone.Exile } x => (c.Card, $"{x.AdventureKind ?? Loc.T("Adventure")}: {x.AdventureName} (" + Loc.T("exile") + ")"),
                         CastSpell c when view.FindCard(c.Card) is { Zone: Arcanum.Engine.State.Zone.Exile, PreparedSpellOf: { } on } x
-                            => (c.Card, $"Prepared: {x.Name} {x.ManaCost} ({view.FindCard(on)?.Name})"),
-                        CastSpell c when view.FindCard(c.Card) is { Zone: Arcanum.Engine.State.Zone.Exile } x => (c.Card, $"Cast {x.Name} (exile)"),
-                        PlayLand l when view.FindCard(l.Card) is { Zone: Arcanum.Engine.State.Zone.Exile } x => (l.Card, $"Play {(l.Back ? x.OtherFace?.Name : x.Name)} (exile)"),
+                            => (c.Card, Loc.T($"Prepared: {x.Name} {x.ManaCost} ({view.FindCard(on)?.Name})")),
+                        CastSpell c when view.FindCard(c.Card) is { Zone: Arcanum.Engine.State.Zone.Exile } x => (c.Card, Loc.T($"Cast {x.Name} (exile)")),
+                        PlayLand l when view.FindCard(l.Card) is { Zone: Arcanum.Engine.State.Zone.Exile } x => (l.Card, Loc.T($"Play {(l.Back ? x.OtherFace?.Name : x.Name)} (exile)")),
                         // Cards outside the game (the sideboard) a permission lets the player play.
-                        CastSpell c when view.FindCard(c.Card) is { Zone: Arcanum.Engine.State.Zone.Outside } o => (c.Card, $"Cast {o.Name} (outside the game)"),
-                        PlayLand l when view.FindCard(l.Card) is { Zone: Arcanum.Engine.State.Zone.Outside } o => (l.Card, $"Play {o.Name} (outside the game)"),
+                        CastSpell c when view.FindCard(c.Card) is { Zone: Arcanum.Engine.State.Zone.Outside } o => (c.Card, Loc.T($"Cast {o.Name} (outside the game)")),
+                        PlayLand l when view.FindCard(l.Card) is { Zone: Arcanum.Engine.State.Zone.Outside } o => (l.Card, Loc.T($"Play {o.Name} (outside the game)")),
                         // Cards in another player's hand a permission lets this player play.
                         CastSpell c when view.FindCard(c.Card) is { Zone: Arcanum.Engine.State.Zone.Hand } h && h.Owner != decision.Player
-                            => (c.Card, $"Cast {h.Name} ({view.Players.FirstOrDefault(pl => pl.Id == h.Owner)?.Name ?? "opponent"}'s hand)"),
+                            => (c.Card, Loc.T($"Cast {h.Name} ({view.Players.FirstOrDefault(pl => pl.Id == h.Owner)?.Name}'s hand)")),
                         PlayLand l when view.FindCard(l.Card) is { Zone: Arcanum.Engine.State.Zone.Hand } h && h.Owner != decision.Player
-                            => (l.Card, $"Play {h.Name} ({view.Players.FirstOrDefault(pl => pl.Id == h.Owner)?.Name ?? "opponent"}'s hand)"),
+                            => (l.Card, Loc.T($"Play {h.Name} ({view.Players.FirstOrDefault(pl => pl.Id == h.Owner)?.Name}'s hand)")),
                         ActivateAbility a when view.FindCard(a.Source) is { Zone: Arcanum.Engine.State.Zone.Graveyard } g
-                            => (a.Source, $"{g.Name}: {Shorten(a.Index < g.AbilityTexts.Count ? g.AbilityTexts[a.Index] : "activate")}"),
+                            => (a.Source, $"{g.Name}: {Shorten(a.Index < g.AbilityTexts.Count ? g.AbilityTexts[a.Index] : Loc.T("activate"))}"),
                         ActivateAbility a when view.FindCard(a.Source) is { Zone: Arcanum.Engine.State.Zone.Exile } x
-                            => (a.Source, $"{x.Name} (exile): {Shorten(a.Index < x.AbilityTexts.Count ? x.AbilityTexts[a.Index] : "activate")}"),
+                            => (a.Source, Loc.T($"{x.Name} (exile): {Shorten(a.Index < x.AbilityTexts.Count ? x.AbilityTexts[a.Index] : Loc.T("activate"))}")),
                         // The companion waits outside the game, not on the board.
-                        PutCompanionIntoHand pc => (pc.Card, $"Companion: {view.FindCard(pc.Card)?.Name ?? "your companion"} into your hand ({{3}})"),
-                        EndLicidEffect ele => (ele.Card, $"Pay to end the effect: {view.FindCard(ele.Card)?.Name ?? "it"} becomes a creature again"),
-                        PayToAvoidDelayedTrigger pad => (pad.Source, $"Pay to avoid {view.FindCard(pad.Source)?.Name ?? "it"}'s ability at your next upkeep"),
-                        IgnoreSearchBan isb => (isb.Card, $"Pay to ignore {view.FindCard(isb.Card)?.Name ?? "it"} until end of turn (you may search libraries)"),
+                        PutCompanionIntoHand pc => (pc.Card, Loc.T($"Companion: {view.FindCard(pc.Card)?.Name} into your hand ({{3}})")),
+                        EndLicidEffect ele => (ele.Card, Loc.T($"Pay to end the effect: {view.FindCard(ele.Card)?.Name} becomes a creature again")),
+                        PayToAvoidDelayedTrigger pad => (pad.Source, Loc.T($"Pay to avoid {view.FindCard(pad.Source)?.Name}'s ability at your next upkeep")),
+                        IgnoreSearchBan isb => (isb.Card, Loc.T($"Pay to ignore {view.FindCard(isb.Card)?.Name} until end of turn (you may search libraries)")),
                         _ => (default(CardId?), ""),
                     };
                     if (id is not null) AddChoiceButton(label, () => Choose(p, action));
                 }
                 // Only the active player ends the turn; during someone else's turn the player can only pass priority.
                 if (view.ActivePlayer == decision.Player)
-                    AddButton("End turn", () =>
+                    AddButton(Loc.T("End turn"), () =>
                     {
                         _session.Policy.PassTurn(view.TurnNumber); // skip the rest of the turn unless an opponent acts
                         p.Answer(PassPriority.Instance);
                     });
                 if (view.Stack.Count > 0)
-                    AddButton("Pass this turn", () =>
+                    AddButton(Loc.T("Pass this turn"), () =>
                     {
                         _session.Policy.ResolveAllThisTurn(view.TurnNumber); // no more "respond?" stops until the turn ends
                         p.Answer(PassPriority.Instance);
@@ -1865,36 +1865,36 @@ public partial class GameBoard : Control
 
             case DamageAssignmentDecision dmg:
             {
-                var attackerName = view.FindCard(dmg.Request.Attacker)?.Name ?? (dmg.Request.ByBlocker ? "Blocker" : "Attacker");
+                var attackerName = view.FindCard(dmg.Request.Attacker)?.Name ?? (dmg.Request.ByBlocker ? Loc.T("Blocker") : Loc.T("Attacker"));
                 int remaining = dmg.Request.Power - _damageSplit.Values.Sum() - _damageToPlayer;
-                _prompt.Text = dmg.Request.Prompt is { } prompt ? $"{who}: {prompt}"
-                    : dmg.Request.ByBlocker ? $"{who}: divide {dmg.Request.Power} damage from {attackerName} among the attackers it blocks"
-                    : $"{who}: assign {dmg.Request.Power} damage from {attackerName}";
+                _prompt.Text = dmg.Request.Prompt is { } prompt ? $"{who}: {Loc.Said(prompt)}"
+                    : dmg.Request.ByBlocker ? Loc.T($"{who}: divide {dmg.Request.Power} damage from {attackerName} among the attackers it blocks")
+                    : Loc.T($"{who}: assign {dmg.Request.Power} damage from {attackerName}");
                 _actionExtra.Visible = true;
                 foreach (var blocker in dmg.Request.Blockers) _actionExtra.AddChild(DamageRow(view, dmg, blocker, remaining));
                 bool lethalToAll = dmg.Request.Lethal.All(kv => _damageSplit.GetValueOrDefault(kv.Key) >= kv.Value);
                 if (dmg.Request.Trample) _actionExtra.AddChild(PlayerDamageRow(view, dmg, remaining, lethalToAll));
-                _actionExtra.AddChild(BoardStyle.MakeLabel(remaining == 0 ? "All damage assigned \u2713" : $"Left to assign: {remaining}", 14,
+                _actionExtra.AddChild(BoardStyle.MakeLabel(remaining == 0 ? Loc.T("All damage assigned \u2713") : Loc.T($"Left to assign: {remaining}"), 14,
                     remaining == 0 ? new Color("6fd08c") : BoardStyle.Attacking));
-                AddButton("Auto", () => { ResetDamage(dmg); Refresh(); });
-                var confirmDamage = AddButton("Confirm", () =>
+                AddButton(Loc.T("Auto"), () => { ResetDamage(dmg); Refresh(); });
+                var confirmDamage = AddButton(Loc.T("Confirm"), () =>
                     dmg.Answer(new DamageAssignment(new Dictionary<CardId, int>(_damageSplit), _damageToPlayer)), primary: true);
                 confirmDamage.Disabled = remaining != 0 || (_damageToPlayer > 0 && !lethalToAll);
                 break;
             }
 
             case AttackDecision a:
-                _prompt.Text = $"{who}: choose attackers";
+                _prompt.Text = Loc.T($"{who}: choose attackers");
                 foreach (var tax in view.AttackTaxes)
                 {
                     _actionExtra.Visible = true;
-                    _actionExtra.AddChild(BoardStyle.MakeLabel($"Attacking {view.Players[tax.Defender.Value].Name} costs {tax.CostPerCreature} per creature (you can pay for {tax.Affordable})", 14, BoardStyle.Attacking));
+                    _actionExtra.AddChild(BoardStyle.MakeLabel(Loc.T($"Attacking {view.Players[tax.Defender.Value].Name} costs {tax.CostPerCreature} per creature (you can pay for {tax.Affordable})"), 14, BoardStyle.Attacking));
                 }
                 foreach (var group in view.AttackerTaxes.GroupBy(t => t.Defender))
                 {
                     _actionExtra.Visible = true;
                     var each = string.Join(", ", group.Select(t => $"{view.FindCard(t.Attacker)?.Name} {{{t.Generic}}}"));
-                    _actionExtra.AddChild(BoardStyle.MakeLabel($"Attacking {view.Players[group.Key.Value].Name} costs: {each} (you can pay {{{view.AttackTaxBudget}}})", 14, BoardStyle.Attacking));
+                    _actionExtra.AddChild(BoardStyle.MakeLabel(Loc.T($"Attacking {view.Players[group.Key.Value].Name} costs: {each} (you can pay {{{view.AttackTaxBudget}}})"), 14, BoardStyle.Attacking));
                 }
                 if (a.Defenders.Count > 1)
                 {
@@ -1902,7 +1902,7 @@ public partial class GameBoard : Control
                     _actionExtra.Visible = true;
                     var targets = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
                     targets.AddThemeConstantOverride("separation", 6);
-                    targets.AddChild(BoardStyle.MakeLabel("Attack:", 13, BoardStyle.TextDim));
+                    targets.AddChild(BoardStyle.MakeLabel(Loc.T("Attack:"), 13, BoardStyle.TextDim));
                     foreach (var defender in a.Defenders)
                     {
                         bool current = defender == _attackDefender;
@@ -1914,7 +1914,7 @@ public partial class GameBoard : Control
                     _actionExtra.AddChild(targets);
                 }
                 if (_attackTargets.Count < a.PossibleAttackers.Count)
-                    AddButton("All", () =>
+                    AddButton(Loc.T("All"), () =>
                     {
                         foreach (var id in a.PossibleAttackers) _attackTargets.TryAdd(id, _attackDefender ?? a.Defenders[0]);
                         Refresh();
@@ -1924,8 +1924,8 @@ public partial class GameBoard : Control
                 // turn if able"): only a legal declaration can be confirmed (rule 508.1c-d).
                 string? attackProblem = null;
                 bool attackLegal = a.Request is not { } attackRules || attackRules.IsLegal(attacks, out attackProblem);
-                if (!attackLegal) _prompt.Text = $"{who}: {attackProblem}";
-                var confirmAttack = AddButton(_attackTargets.Count == 0 ? "No attacks" : $"Attack ({_attackTargets.Count})", () => a.Answer(attacks), primary: true);
+                if (!attackLegal) _prompt.Text = $"{who}: {Loc.Said(attackProblem ?? "")}";
+                var confirmAttack = AddButton(_attackTargets.Count == 0 ? Loc.T("No attacks") : Loc.T($"Attack ({_attackTargets.Count})"), () => a.Answer(attacks), primary: true);
                 confirmAttack.Disabled = !attackLegal;
                 break;
 
@@ -1934,39 +1934,41 @@ public partial class GameBoard : Control
                 var blocks = BlockPairs();
                 bool legal = b.Request.IsLegal(blocks, out var reason);
                 _prompt.Text = _pendingBlocker is { } choosing && b.Request.CanBlockSeveral(choosing)
-                        ? $"{who}: choose what it blocks ({(b.Request.CanBlockAny.Contains(choosing) ? "any number" : "up to two")}; click it again when done)"
-                    : !legal ? $"{who}: {reason}"
-                    : _pendingBlocker is null ? $"{who}: choose a blocker" : $"{who}: choose what it blocks";
+                        ? b.Request.CanBlockAny.Contains(choosing) ? Loc.T($"{who}: choose what it blocks (any number; click it again when done)")
+                            : Loc.T($"{who}: choose what it blocks (up to two; click it again when done)")
+                    : !legal ? $"{who}: {Loc.Said(reason ?? "")}"
+                    : _pendingBlocker is null ? Loc.T($"{who}: choose a blocker") : Loc.T($"{who}: choose what it blocks");
                 if (b.Request.TaxPerBlocker is { } blockTax)
                 {
                     _actionExtra.Visible = true;
-                    _actionExtra.AddChild(BoardStyle.MakeLabel($"Blocking costs {blockTax} per creature (you can pay for {b.Request.AffordableBlockers})", 14, BoardStyle.Attacking));
+                    _actionExtra.AddChild(BoardStyle.MakeLabel(Loc.T($"Blocking costs {blockTax} per creature (you can pay for {b.Request.AffordableBlockers})"), 14, BoardStyle.Attacking));
                 }
                 if (b.Request.BlockerCosts.Count > 0)
                 {
                     _actionExtra.Visible = true;
-                    var costs = string.Join(", ", b.Request.BlockerCosts.Select(kv => $"{FindCard(kv.Key)?.View?.Name ?? "a creature"} {{{kv.Value}}}"));
-                    _actionExtra.AddChild(BoardStyle.MakeLabel($"Blocking with these costs mana: {costs}", 14, BoardStyle.Attacking));
+                    var costs = string.Join(", ", b.Request.BlockerCosts.Select(kv => $"{FindCard(kv.Key)?.View?.Name ?? Loc.T("a creature")} {{{kv.Value}}}"));
+                    _actionExtra.AddChild(BoardStyle.MakeLabel(Loc.T($"Blocking with these costs mana: {costs}"), 14, BoardStyle.Attacking));
                 }
-                var confirmBlocks = AddButton(_blocks.Count == 0 ? "No blocks" : $"Confirm blocks ({_blocks.Count})", () => b.Answer(blocks), primary: true);
+                var confirmBlocks = AddButton(_blocks.Count == 0 ? Loc.T("No blocks") : Loc.T($"Confirm blocks ({_blocks.Count})"), () => b.Answer(blocks), primary: true);
                 confirmBlocks.Disabled = !legal;
                 break;
             }
 
             case SelectCardsDecision s:
-                string what = s.Reason == SelectCardsReason.MulliganBottom ? "put on the bottom" : "discard";
-                _prompt.Text = $"{who}: choose {s.Count} card{(s.Count > 1 ? "s" : "")} to {what}";
-                var confirm = AddButton($"Confirm ({_selected.Count}/{s.Count})", () => s.Answer(_selected.ToList()), primary: true);
+                _prompt.Text = s.Reason == SelectCardsReason.MulliganBottom
+                    ? Loc.N(s.Count, $"{who}: choose {s.Count} card to put on the bottom", $"{who}: choose {s.Count} cards to put on the bottom")
+                    : Loc.N(s.Count, $"{who}: choose {s.Count} card to discard", $"{who}: choose {s.Count} cards to discard");
+                var confirm = AddButton(Loc.T($"Confirm ({_selected.Count}/{s.Count})"), () => s.Answer(_selected.ToList()), primary: true);
                 confirm.Disabled = _selected.Count != s.Count;
                 break;
 
             case ChooseCardsDecision c:
             {
-                _prompt.Text = $"{who}: {c.Request.Prompt}";
-                if (ChoicePiles(c).Count > 1 && !_zoneViewer.Visible) _prompt.Text += "\nChoose where to look:";
+                _prompt.Text = $"{who}: {Loc.Said(c.Request.Prompt)}";
+                if (ChoicePiles(c).Count > 1 && !_zoneViewer.Visible) _prompt.Text += "\n" + Loc.T("Choose where to look:");
                 AddPileButtons(c);
                 // A cost chosen before anything is paid: backing out cancels the spell or ability.
-                if (c.Request.CanCancel) AddButton("Cancel", () => c.Answer(Array.Empty<CardId>()));
+                if (c.Request.CanCancel) AddButton(Loc.T("Cancel"), () => c.Answer(Array.Empty<CardId>()));
                 var done = AddButton(ChoiceConfirmText(_selected.Count, c.Request), () => c.Answer(_selected.ToList()), primary: true);
                 done.Disabled = _selected.Count < c.Request.Min || _selected.Count > c.Request.Max;
                 break;
@@ -1982,21 +1984,21 @@ public partial class GameBoard : Control
     private static string ChoiceConfirmText(int selected, CardChoiceRequest request)
     {
         int total = request.Options.Count, kept = total - selected;
-        string Cards(int n) => n == 1 ? "1 card" : $"{n} cards";
+        string Cards(int n) => Loc.N(n, $"{n} card", $"{n} cards");
         switch (request.Purpose)
         {
             case CardChoicePurpose.ScryToBottom:
-                return selected == 0 ? (total == 1 ? "Keep it on top" : "Keep all on top")
-                    : kept == 0 ? $"Put {(total == 1 ? "it" : "all")} on the bottom" : $"{Cards(selected)} to the bottom, {kept} on top";
+                return selected == 0 ? (total == 1 ? Loc.T("Keep it on top") : Loc.T("Keep all on top"))
+                    : kept == 0 ? (total == 1 ? Loc.T("Put it on the bottom") : Loc.T("Put all on the bottom")) : Loc.T($"{Cards(selected)} to the bottom, {kept} on top");
             case CardChoicePurpose.SurveilToGraveyard:
-                return selected == 0 ? (total == 1 ? "Keep it on top" : "Keep all on top")
-                    : kept == 0 ? $"Put {(total == 1 ? "it" : "all")} into the graveyard" : $"{Cards(selected)} to the graveyard, {kept} on top";
+                return selected == 0 ? (total == 1 ? Loc.T("Keep it on top") : Loc.T("Keep all on top"))
+                    : kept == 0 ? (total == 1 ? Loc.T("Put it into the graveyard") : Loc.T("Put all into the graveyard")) : Loc.T($"{Cards(selected)} to the graveyard, {kept} on top");
         }
         int min = request.Min, max = request.Max;
-        if (min == max) return $"Confirm ({selected}/{max})";
-        if (selected == 0 && min == 0) return "Choose none";
-        if (selected < min) return $"Confirm {selected} (at least {min})";
-        return $"Confirm {selected} (up to {max})";
+        if (min == max) return Loc.T($"Confirm ({selected}/{max})");
+        if (selected == 0 && min == 0) return Loc.T("Choose none");
+        if (selected < min) return Loc.T($"Confirm {selected} (at least {min})");
+        return Loc.T($"Confirm {selected} (up to {max})");
     }
 
     /// <summary>One blocker in the damage assignment panel: name, lethal hint and −/+ controls.</summary>
@@ -2012,7 +2014,7 @@ public partial class GameBoard : Control
         row.MouseEntered += () => FindCard(blocker)?.SetHighlight(CardHighlight.Selected);
         row.MouseExited += () => FindCard(blocker)?.SetHighlight(CardHighlight.Blocking);
         row.AddChild(BoardStyle.MakeLabel(card?.Name ?? "?", 14));
-        row.AddChild(BoardStyle.MakeLabel($"lethal {lethal}", 12, amount >= lethal ? new Color("6fd08c") : BoardStyle.TextDim));
+        row.AddChild(BoardStyle.MakeLabel(Loc.T($"lethal {lethal}"), 12, amount >= lethal ? new Color("6fd08c") : BoardStyle.TextDim));
 
         var minus = BoardStyle.MakeButton("\u2212", 16, compact: true);
         minus.CustomMinimumSize = new Vector2(34, 32);
@@ -2045,7 +2047,7 @@ public partial class GameBoard : Control
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         row.AddThemeConstantOverride("separation", 6);
         row.AddChild(BoardStyle.MakeLabel(view.Players[dmg.Request.Defender.Value].Name, 14));
-        row.AddChild(BoardStyle.MakeLabel("trample", 12, lethalToAll ? new Color("6fd08c") : BoardStyle.TextDim));
+        row.AddChild(BoardStyle.MakeLabel(Loc.T("trample"), 12, lethalToAll ? new Color("6fd08c") : BoardStyle.TextDim));
         var minus = BoardStyle.MakeButton("\u2212", 16, compact: true);
         minus.CustomMinimumSize = new Vector2(34, 32);
         minus.Disabled = _damageToPlayer == 0;
@@ -2430,9 +2432,9 @@ public partial class GameBoard : Control
     {
         var view = _session.ViewFor(t.Player);
         string Name(Arcanum.Engine.Abilities.Target target) =>
-            target.Player is { } p ? (p == Bottom ? "you" : PlayerName(p)) : target.Card is { } c ? view.FindCard(c)?.Name ?? "a card" : "a spell or ability";
+            target.Player is { } p ? (p == Bottom ? Loc.T("you") : PlayerName(p)) : target.Card is { } c ? view.FindCard(c)?.Name ?? Loc.T("a card") : Loc.T("a spell or ability");
         var source = view.FindCard(t.Request.Source) is { IsHidden: false } card ? card : null;
-        _announcer.Enqueue(new($"{source?.Name ?? "It"} targets {string.Join(", ", targets.Select(Name))}\n(the only legal {(targets.Count == 1 ? "target" : "targets")})",
+        _announcer.Enqueue(new(Loc.T($"{source?.Name ?? "?"} targets {string.Join(", ", targets.Select(Name))}") + "\n" + (targets.Count == 1 ? Loc.T("(the only legal target)") : Loc.T("(the only legal targets)")),
             source, 2, banner => targets.Select(TargetControl).OfType<Control>().Select(to => new ArrowLayer.Arrow(banner, to, BoardStyle.Targeting))));
         t.Answer(targets.ToList()); // the engine goes on asynchronously (continuations don't run here)
     }
@@ -2525,21 +2527,21 @@ public partial class GameBoard : Control
         _prompt.Text = $"{who}: {ask.Title}";
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 6);
-        var value = BoardStyle.MakeLabel($"{ask.Value} of {ask.Max}", 20, BoardStyle.Playable, bold: true);
+        var value = BoardStyle.MakeLabel(Loc.T($"{ask.Value} of {ask.Max}"), 20, BoardStyle.Playable, bold: true);
         value.HorizontalAlignment = HorizontalAlignment.Center;
         var slider = _countSlider = new HSlider { MinValue = ask.Min, MaxValue = ask.Max, Step = 1, Value = ask.Value, CustomMinimumSize = new Vector2(300, 28) };
         slider.ValueChanged += v =>
         {
             ask.Value = (int)v;
-            value.Text = $"{ask.Value} of {ask.Max}";
+            value.Text = Loc.T($"{ask.Value} of {ask.Max}");
         };
         box.AddChild(value);
         box.AddChild(slider);
         _actionExtra.Visible = true;
         _actionExtra.AddChild(box);
-        AddButton("None", () => slider.Value = ask.Min);
-        AddButton("All", () => slider.Value = ask.Max);
-        AddButton("Cancel", () => { ClosePicker(); Refresh(); });
+        AddButton(Loc.T("None"), () => slider.Value = ask.Min);
+        AddButton(Loc.T("All"), () => slider.Value = ask.Max);
+        AddButton(Loc.T("Cancel"), () => { ClosePicker(); Refresh(); });
         AddButton("OK", () =>
         {
             int count = ask.Value;
@@ -2558,9 +2560,9 @@ public partial class GameBoard : Control
         var pile = same.Where(id => !_attackTargets.ContainsKey(id) || AttacksChosenTarget(id)).ToList();
         if (pile.Count == 0) return; // all of them attack someone else
         int attacking = pile.Count(AttacksChosenTarget);
-        string target = _attackWalker is { } w ? _session.ViewFor(decision.Player).FindCard(w)?.Name ?? "that planeswalker"
+        string target = _attackWalker is { } w ? _session.ViewFor(decision.Player).FindCard(w)?.Name ?? Loc.T("that planeswalker")
             : _session.ViewFor(decision.Player).Players[(_attackDefender ?? decision.Defenders[0]).Value].Name;
-        OpenPicker($"Attack {target} with how many {name}?", 0, pile.Count, attacking > 0 ? attacking : pile.Count,
+        OpenPicker(Loc.T($"Attack {target} with how many {name}?"), 0, pile.Count, attacking > 0 ? attacking : pile.Count,
             count => ApplyAttackCount(decision, pile, count), decision);
     }
 
@@ -2588,10 +2590,10 @@ public partial class GameBoard : Control
     private void OpenBlockPicker(BlockDecision decision, string? name, IReadOnlyList<CardId> members, bool blocking)
     {
         if (blocking)
-            OpenPicker($"Block with how many {name}?", 0, members.Count, members.Count,
+            OpenPicker(Loc.T($"Block with how many {name}?"), 0, members.Count, members.Count,
                 count => ApplyBlockCount(members, count), decision);
         else
-            OpenPicker($"Block with how many {name}?", 0, members.Count, members.Count,
+            OpenPicker(Loc.T($"Block with how many {name}?"), 0, members.Count, members.Count,
                 count => ChoosePendingBlockers(members, count), decision);
     }
 
@@ -2791,8 +2793,8 @@ public partial class GameBoard : Control
         var other = _previewOtherFace ? shown : shown.OtherFace;
         var texts = new List<(string, string)>();
         bool emblem = view.IsToken && view.Zone == Arcanum.Engine.State.Zone.Command;
-        if (emblem || _previewShowsText) texts.Add((emblem ? $"Emblem — {face.Name}" : face.Name, face.OracleText));
-        if (other is not null && !emblem) texts.Add(($"Other face — {other.Name}", other.OracleText));
+        if (emblem || _previewShowsText) texts.Add((emblem ? Loc.T($"Emblem — {face.Name}") : face.Name, face.OracleText));
+        if (other is not null && !emblem) texts.Add((Loc.T($"Other face — {other.Name}"), other.OracleText));
         if (_status.ShowFor(game.FindCard(view.Id) ?? view, game, texts))
             _status.Position = _preview.Position + new Vector2(_preview.Size.X + 12, 0);
     }
@@ -2825,8 +2827,8 @@ public partial class GameBoard : Control
         if (pad)
         {
             foreach (var child in _previewPadHint.GetChildren()) child.QueueFree();
-            var hints = new List<(string, string)> { ("−", _previewShowsText ? "Hide text" : "Rules text") };
-            if (view.OtherFace is not null) hints.Add(("R", _previewOtherFace ? "Flip back" : "Other face"));
+            var hints = new List<(string, string)> { ("−", _previewShowsText ? Loc.T("Hide text") : Loc.T("Rules text")) };
+            if (view.OtherFace is not null) hints.Add(("R", _previewOtherFace ? Loc.T("Flip back") : Loc.T("Other face")));
             var bar = Arcanum.UI.RoundStyle.HintBar(hints.ToArray());
             _previewPadHint.AddChild(bar);
             _previewPadHint.Size = new Vector2(_preview.Size.X, 28);
@@ -2837,9 +2839,9 @@ public partial class GameBoard : Control
             return;
         }
         if (_compact) return;
-        var textKey = _previewShowsText ? "[T] hide text" : "[T] show text";
+        var textKey = _previewShowsText ? Loc.T("[T] hide text") : Loc.T("[T] show text");
         _previewHint.Text = view.OtherFace is null ? textKey
-            : _previewOtherFace ? $"Other face of {view.Name} — [F] flip back · {textKey}" : $"Double-faced — [F] see the other face · {textKey}";
+            : _previewOtherFace ? Loc.T($"Other face of {view.Name} — [F] flip back · {textKey}") : Loc.T($"Double-faced — [F] see the other face · {textKey}");
         _previewHint.Size = new Vector2(_preview.Size.X, 20);
         _previewHint.Position = _preview.Position + new Vector2(0, _preview.Size.Y + 4);
     }
@@ -2906,7 +2908,7 @@ public partial class GameBoard : Control
             _mulligan.Large = _compact;
             if (_compact) _mulligan.SetAnswers(ChoiceAnswers(choice), small: true);
             bool ordering = choice.Request.Purpose is CardChoicePurpose.ScryToBottom or CardChoicePurpose.SurveilToGraveyard;
-            _mulligan.ShowHand(choice.Request.Options, $"{who}: {choice.Request.Prompt}", _selected, selectable: true,
+            _mulligan.ShowHand(choice.Request.Options, $"{who}: {Loc.Said(choice.Request.Prompt)}", _selected, selectable: true,
                 choice, complete: _selected.Count >= choice.Request.Max, startOnCards: !ordering);
             return;
         }
@@ -2921,9 +2923,9 @@ public partial class GameBoard : Control
         var name = view.Players[decision.Player.Value].Name;
         var title = decision switch
         {
-            MulliganDecision { MulligansTaken: 0 } => $"{name}: opening hand",
-            MulliganDecision m => $"{name}: new hand ({m.MulligansTaken} mulligan{(m.MulligansTaken > 1 ? "s" : "")})",
-            SelectCardsDecision s => $"{name}: choose {s.Count} card{(s.Count > 1 ? "s" : "")} to put on the bottom",
+            MulliganDecision { MulligansTaken: 0 } => Loc.T($"{name}: opening hand"),
+            MulliganDecision m => Loc.N(m.MulligansTaken, $"{name}: new hand ({m.MulligansTaken} mulligan)", $"{name}: new hand ({m.MulligansTaken} mulligans)"),
+            SelectCardsDecision s => Loc.N(s.Count, $"{name}: choose {s.Count} card to put on the bottom", $"{name}: choose {s.Count} cards to put on the bottom"),
             _ => name,
         };
         // The compact board: the whole screen, with the answers under the hand (the action panel is put away).
@@ -2933,12 +2935,12 @@ public partial class GameBoard : Control
             {
                 MulliganDecision m => new (string, Action, bool, bool)[]
                 {
-                    ("Mulligan", Answer(() => m.Answer(false)), false, true),
-                    ("Keep", Answer(() => m.Answer(true)), true, true),
+                    (Loc.T("Mulligan"), Answer(() => m.Answer(false)), false, true),
+                    (Loc.T("Keep"), Answer(() => m.Answer(true)), true, true),
                 },
                 SelectCardsDecision s => new (string, Action, bool, bool)[]
                 {
-                    ($"Confirm ({_selected.Count}/{s.Count})", Answer(() => s.Answer(_selected.ToList())), true, _selected.Count == s.Count),
+                    (Loc.T($"Confirm ({_selected.Count}/{s.Count})"), Answer(() => s.Answer(_selected.ToList())), true, _selected.Count == s.Count),
                 },
                 _ => Array.Empty<(string, Action, bool, bool)>(),
             }, small: bottom);
@@ -2966,8 +2968,8 @@ public partial class GameBoard : Control
     private IReadOnlyList<(string, Action, bool, bool)> ChoiceAnswers(ChooseCardsDecision choice)
     {
         var request = choice.Request;
-        var answers = new List<(string, Action, bool, bool)> { ("See table", () => PutPanelAway(choice), false, true) };
-        if (request.CanCancel) answers.Add(("Cancel", Answer(() => choice.Answer(Array.Empty<CardId>())), false, true));
+        var answers = new List<(string, Action, bool, bool)> { (Loc.T("See table"), () => PutPanelAway(choice), false, true) };
+        if (request.CanCancel) answers.Add((Loc.T("Cancel"), Answer(() => choice.Answer(Array.Empty<CardId>())), false, true));
         answers.Add((ChoiceConfirmText(_selected.Count, request), Answer(() => choice.Answer(_selected.ToList())), true,
             _selected.Count >= request.Min && _selected.Count <= request.Max));
         return answers;
@@ -3004,8 +3006,9 @@ public partial class GameBoard : Control
         foreach (var (owner, zone, count) in ChoicePiles(decision))
         {
             bool open = _zoneViewer.Visible && _zoneViewer.Player == owner && _zoneViewer.Zone == zone;
-            var whose = owner == decision.Player ? "Your" : $"{PlayerName(owner)}'s";
-            var text = $"{(open ? "\u25b8 " : "")}{whose} {(zone == Arcanum.Engine.State.Zone.Graveyard ? "graveyard" : "exile")} ({count} to choose from)";
+            bool own = owner == decision.Player, graveyard = zone == Arcanum.Engine.State.Zone.Graveyard;
+            var pile = own ? graveyard ? Loc.T("Your graveyard") : Loc.T("Your exile") : graveyard ? Loc.T($"{PlayerName(owner)}'s graveyard") : Loc.T($"{PlayerName(owner)}'s exile");
+            var text = (open ? "\u25b8 " : "") + pile + " " + Loc.T($"({count} to choose from)");
             AddChoiceButton(text, () => { if (!open) OpenZone(owner, zone); });
         }
     }
@@ -3037,20 +3040,20 @@ public partial class GameBoard : Control
             case TurnBegan t:
                 AnnounceTurn(t);
                 if (TimeCalledAt is { } called && t.TurnNumber > called)
-                    _announcer.Enqueue(new($"Additional turn {t.TurnNumber - called} of {Arcanum.Engine.Game.AdditionalTurns}", null, 1.5));
+                    _announcer.Enqueue(new(Loc.T($"Additional turn {t.TurnNumber - called} of {Arcanum.Engine.Game.AdditionalTurns}"), null, 1.5));
                 break;
             case ModeAnnounced m:
                 // The game mode speaks to everyone: not a player's action, so always shown and held.
-                _announcer.Enqueue(new($"{m.Mode}\n{m.Text}", null, 3));
+                _announcer.Enqueue(new($"{Loc.Said(m.Mode)}\n{Loc.Said(m.Text)}", null, 3));
                 Hold(3);
                 break;
             case GameRestarted restarted:
                 // Everyone's board starts over: always shown and held.
-                _announcer.Enqueue(new($"{PlayerName(restarted.By)} restarts the game!\nA new game begins; {PlayerName(restarted.By)} goes first.", null, 3.5));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(restarted.By)} restarts the game!\nA new game begins; {PlayerName(restarted.By)} goes first."), null, 3.5));
                 Hold(3.5);
                 break;
             case TimeCalled tc:
-                _announcer.Enqueue(new($"Time! The round is over.\nThis turn is turn 0, then {tc.AdditionalTurns} more turns; if nobody has won by then, the game is a draw.", null, 3.5));
+                _announcer.Enqueue(new(Loc.T($"Time! The round is over.\nThis turn is turn 0, then {tc.AdditionalTurns} more turns; if nobody has won by then, the game is a draw."), null, 3.5));
                 Hold(3.5);
                 break;
             case HandLookedAt l when _session.Announces(l.Looker):
@@ -3061,23 +3064,23 @@ public partial class GameBoard : Control
                 break;
             case ChosenFromHand c when _session.Announces(c.Chooser):
                 foreach (var card in c.Cards)
-                    _announcer.Enqueue(new($"{PlayerName(c.Chooser)} chooses {ev.Name(card)} from {Whose(c.Player)} hand", ViewOf(ev, card), 2.5));
+                    _announcer.Enqueue(new(Loc.T($"{PlayerName(c.Chooser)} chooses {ev.Name(card)} from {HandOf(c.Player)}"), ViewOf(ev, card), 2.5));
                 break;
             case SpellCast c when _session.Announces(c.Player):
-                AnnounceStackObject(ev, c.Player, c.Card, "casts", null);
+                AnnounceStackObject(ev, c.Player, c.Card, Loc.T($"{PlayerName(c.Player)} casts {ev.Name(c.Card)}"), null);
                 break;
             case AbilityActivated a when _session.Announces(a.Player):
-                AnnounceStackObject(ev, a.Player, a.Source, "activates", a.Text);
+                AnnounceStackObject(ev, a.Player, a.Source, Loc.T($"{PlayerName(a.Player)} activates {ev.Name(a.Source)}"), a.Text);
                 break;
             case AbilityTriggered t when _session.Announces(t.Controller):
-                AnnounceStackObject(ev, t.Controller, t.Source, "\u2014 triggered:", t.Text);
+                AnnounceStackObject(ev, t.Controller, t.Source, Loc.T($"{PlayerName(t.Controller)} \u2014 triggered: {ev.Name(t.Source)}"), t.Text);
                 break;
             case TriggerRemovedNoTargets r:
-                _announcer.Enqueue(new($"{(r.Controller == Bottom ? "Your" : $"{PlayerName(r.Controller)}'s")} {ev.Name(r.Source)} triggers, but there are no legal targets\n{r.Text}",
+                _announcer.Enqueue(new((r.Controller == Bottom ? Loc.T($"Your {ev.Name(r.Source)} triggers, but there are no legal targets") : Loc.T($"{PlayerName(r.Controller)}'s {ev.Name(r.Source)} triggers, but there are no legal targets")) + $"\n{r.Text}",
                     ViewOf(ev, r.Source), 2.5));
                 break;
             case FizzledOnResolution f:
-                _announcer.Enqueue(new($"{ev.Name(f.Source)} does nothing: its targets are no longer legal", ViewOf(ev, f.Source), 2));
+                _announcer.Enqueue(new(Loc.T($"{ev.Name(f.Source)} does nothing: its targets are no longer legal"), ViewOf(ev, f.Source), 2));
                 break;
             case AttackerDeclared a when ev.Card(a.Attacker) is { } attacker && _session.Announces(attacker.Controller):
                 _pendingAttacks.Add(ev);
@@ -3088,104 +3091,104 @@ public partial class GameBoard : Control
                 QueueCombatFlush();
                 break;
             case PreparedChanged pc:
-                _announcer.Enqueue(new($"{ev.Name(pc.Card)} {(pc.Prepared ? "becomes prepared" : "is no longer prepared")}", ViewOf(ev, pc.Card), 1.5));
+                _announcer.Enqueue(new(pc.Prepared ? Loc.T($"{ev.Name(pc.Card)} becomes prepared") : Loc.T($"{ev.Name(pc.Card)} is no longer prepared"), ViewOf(ev, pc.Card), 1.5));
                 break;
             case TurnedFaceUp up:
-                _announcer.Enqueue(new($"{PlayerName(up.Player)} turns {ev.Name(up.Card)} face up", ViewOf(ev, up.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(up.Player)} turns {ev.Name(up.Card)} face up"), ViewOf(ev, up.Card), 1.5));
                 break;
             case ClassLevelChanged lv:
-                _announcer.Enqueue(new($"{ev.Name(lv.Card)} becomes level {lv.Level}", ViewOf(ev, lv.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{ev.Name(lv.Card)} becomes level {lv.Level}"), ViewOf(ev, lv.Card), 1.5));
                 break;
             case Foraged fg:
-                _announcer.Enqueue(new($"{PlayerName(fg.Player)} forages", null, 1.2));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(fg.Player)} forages"), null, 1.2));
                 break;
             // Earthbending and airbending have their own lines (the land that becomes a creature, the card exiled).
             case Bent { Kind: Arcanum.Engine.State.Bending.Water } wb:
-                _announcer.Enqueue(new($"{PlayerName(wb.Player)} waterbends", null, 1.2));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(wb.Player)} waterbends"), null, 1.2));
                 break;
             case Bent { Kind: Arcanum.Engine.State.Bending.Fire } fb:
-                _announcer.Enqueue(new($"{PlayerName(fb.Player)} firebends: red mana until end of combat", null, 1.2));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(fb.Player)} firebends: red mana until end of combat"), null, 1.2));
                 break;
             case CompanionRevealed cr:
-                _announcer.Enqueue(new($"{PlayerName(cr.Player)} reveals their companion: {ev.Name(cr.Card)}", ViewOf(ev, cr.Card), 2.0));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(cr.Player)} reveals their companion: {ev.Name(cr.Card)}"), ViewOf(ev, cr.Card), 2.0));
                 break;
             case CompanionPutIntoHand ch:
-                _announcer.Enqueue(new($"{PlayerName(ch.Player)} puts their companion {ev.Name(ch.Card)} into their hand", ViewOf(ev, ch.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(ch.Player)} puts their companion {ev.Name(ch.Card)} into their hand"), ViewOf(ev, ch.Card), 1.5));
                 break;
             case Manifested mf:
-                _announcer.Enqueue(new($"{PlayerName(mf.Player)} manifests a card face down", ViewOf(ev, mf.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(mf.Player)} manifests a card face down"), ViewOf(ev, mf.Card), 1.5));
                 break;
             case Cloaked ck:
-                _announcer.Enqueue(new($"{PlayerName(ck.Player)} cloaks a card (face down, ward {{2}})", ViewOf(ev, ck.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(ck.Player)} cloaks a card (face down, ward {{2}})"), ViewOf(ev, ck.Card), 1.5));
                 break;
             case Suspected su:
-                _announcer.Enqueue(new(su.No ? $"{ev.Name(su.Card)} is no longer suspected" : $"{PlayerName(su.By)} suspects {ev.Name(su.Card)} (menace, can't block)", ViewOf(ev, su.Card), 1.5));
+                _announcer.Enqueue(new(su.No ? Loc.T($"{ev.Name(su.Card)} is no longer suspected") : Loc.T($"{PlayerName(su.By)} suspects {ev.Name(su.Card)} (menace, can't block)"), ViewOf(ev, su.Card), 1.5));
                 break;
             case ManifestedDread md when md.ToGraveyard.Count > 0:
-                _announcer.Enqueue(new($"{PlayerName(md.Player)} manifests dread and puts {string.Join(", ", md.ToGraveyard.Select(ev.Name))} into their graveyard", ViewOf(ev, md.ToGraveyard[0]), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(md.Player)} manifests dread and puts {string.Join(", ", md.ToGraveyard.Select(ev.Name))} into their graveyard"), ViewOf(ev, md.ToGraveyard[0]), 1.5));
                 break;
             case DoorUnlocked du:
-                _announcer.Enqueue(new($"{PlayerName(du.Player)} unlocks {du.DoorName}{(du.Fully ? ": the Room is fully unlocked" : "")}", ViewOf(ev, du.Card), 1.5));
+                _announcer.Enqueue(new(du.Fully ? Loc.T($"{PlayerName(du.Player)} unlocks {du.DoorName}: the Room is fully unlocked") : Loc.T($"{PlayerName(du.Player)} unlocks {du.DoorName}"), ViewOf(ev, du.Card), 1.5));
                 break;
             case DoorLocked dl:
-                _announcer.Enqueue(new($"{PlayerName(dl.Player)} locks {dl.DoorName}", ViewOf(ev, dl.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(dl.Player)} locks {dl.DoorName}"), ViewOf(ev, dl.Card), 1.5));
                 break;
             case Clashed cl:
-                _announcer.Enqueue(new($"{PlayerName(cl.Player)} clashes with {PlayerName(cl.Opponent)}: {(cl.PlayerCard is { } mine ? ev.Name(mine) : "no card")} vs {(cl.OpponentCard is { } theirs ? ev.Name(theirs) : "no card")} — {(cl.Winner is { } w ? $"{PlayerName(w)} wins" : "nobody wins")}",
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(cl.Player)} clashes with {PlayerName(cl.Opponent)}: {(cl.PlayerCard is { } mine ? ev.Name(mine) : Loc.T("no card"))} against {(cl.OpponentCard is { } theirs ? ev.Name(theirs) : Loc.T("no card"))}.") + " " + (cl.Winner is { } w ? Loc.T($"{PlayerName(w)} wins the clash.") : Loc.T("Nobody wins the clash.")),
                     cl.PlayerCard is { } shown ? ViewOf(ev, shown) : null, 2.0));
                 break;
             case Blighted bl:
-                _announcer.Enqueue(new($"{PlayerName(bl.Player)} blights {bl.Count}: {ev.Name(bl.Card)}", ViewOf(ev, bl.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(bl.Player)} blights {bl.Count}: {ev.Name(bl.Card)}"), ViewOf(ev, bl.Card), 1.5));
                 break;
             case PermanentDestroyed d:
-                _announcer.Enqueue(Gathered(ev.Name(d.Card), "is destroyed", "are destroyed", ViewOf(ev, d.Card)));
+                _announcer.Enqueue(Gathered(ev.Name(d.Card), Loc.T("is destroyed"), Loc.T("are destroyed"), ViewOf(ev, d.Card)));
                 break;
             case PermanentSacrificed sc:
-                _announcer.Enqueue(Gathered(ev.Name(sc.Card), "is sacrificed", "are sacrificed", ViewOf(ev, sc.Card)));
+                _announcer.Enqueue(Gathered(ev.Name(sc.Card), Loc.T("is sacrificed"), Loc.T("are sacrificed"), ViewOf(ev, sc.Card)));
                 break;
             case SpellCountered sp:
-                _announcer.Enqueue(new($"{ev.Name(sp.Card)} is countered", ViewOf(ev, sp.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{ev.Name(sp.Card)} is countered"), ViewOf(ev, sp.Card), 1.5));
                 break;
             case AbilityCountered ac:
-                _announcer.Enqueue(new($"An ability of {ev.Name(ac.Source)} is countered", ViewOf(ev, ac.Source), 1.5));
+                _announcer.Enqueue(new(Loc.T($"An ability of {ev.Name(ac.Source)} is countered"), ViewOf(ev, ac.Source), 1.5));
                 break;
             case CardsRevealed { Cards.Count: > 0 } rv:
-                _announcer.Enqueue(new($"{PlayerName(rv.Player)} reveals {RevealedNames(ev, rv.Cards)}", ViewOf(ev, rv.Cards[^1]), 2.0));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(rv.Player)} reveals {RevealedNames(ev, rv.Cards)}"), ViewOf(ev, rv.Cards[^1]), 2.0));
                 break;
             case ChoiceMade cm:
-                _announcer.Enqueue(new(cm.Sentence ? cm.Choice : $"{ev.Name(cm.Card)}: {cm.Choice} chosen", ViewOf(ev, cm.Card), 1.5));
+                _announcer.Enqueue(new(cm.Sentence ? Loc.Said(cm.Choice) : Loc.T($"{ev.Name(cm.Card)}: {Loc.Said(cm.Choice)} chosen"), ViewOf(ev, cm.Card), 1.5));
                 break;
             case CoinsFlipped cf:
-                _announcer.Enqueue(new($"{PlayerName(cf.Player)} flips {cf.Count} coins: {cf.Heads} heads", ViewOf(ev, cf.Source), 2.0));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(cf.Player)} flips {cf.Count} coins: {cf.Heads} heads"), ViewOf(ev, cf.Source), 2.0));
                 break;
             case TurnSkipped ts:
-                _announcer.Enqueue(new($"{PlayerName(ts.Player)} skips a turn", null, 2.0));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(ts.Player)} skips a turn"), null, 2.0));
                 break;
             case UntapStepSkipped us:
-                _announcer.Enqueue(new($"{PlayerName(us.Player)} skips their untap step", null, 2.0));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(us.Player)} skips their untap step"), null, 2.0));
                 break;
             case PlayerControlled pc:
-                _announcer.Enqueue(new(pc.Controller == Bottom ? $"You control {PlayerName(pc.Controlled)} this turn: you see what they see and make their decisions"
-                    : pc.Controlled == Bottom ? $"{PlayerName(pc.Controller)} controls you this turn and makes your decisions"
-                    : $"{PlayerName(pc.Controller)} controls {PlayerName(pc.Controlled)} this turn", null, 2.5));
+                _announcer.Enqueue(new(pc.Controller == Bottom ? Loc.T($"You control {PlayerName(pc.Controlled)} this turn: you see what they see and make their decisions")
+                    : pc.Controlled == Bottom ? Loc.T($"{PlayerName(pc.Controller)} controls you this turn and makes your decisions")
+                    : Loc.T($"{PlayerName(pc.Controller)} controls {PlayerName(pc.Controlled)} this turn"), null, 2.5));
                 break;
             case ControlChanged cc:
-                _announcer.Enqueue(new($"{PlayerName(cc.NewController)} gains control of {ev.Name(cc.Card)}", ViewOf(ev, cc.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(cc.NewController)} gains control of {ev.Name(cc.Card)}"), ViewOf(ev, cc.Card), 1.5));
                 break;
             case PermanentFlipped fl when ViewOf(ev, fl.Card) is { } flipped:
-                _announcer.Enqueue(new($"{fl.FromName} flips into {flipped.Name}", flipped, 1.5));
+                _announcer.Enqueue(new(Loc.T($"{fl.FromName} flips into {flipped.Name}"), flipped, 1.5));
                 break;
             case PermanentTransformed tf when ViewOf(ev, tf.Card) is { } turned:
-                _announcer.Enqueue(new($"{turned.OtherFace?.Name ?? ev.Name(tf.Card)} transforms into {turned.Name}", turned, 1.5));
+                _announcer.Enqueue(new(Loc.T($"{turned.OtherFace?.Name ?? ev.Name(tf.Card)} transforms into {turned.Name}"), turned, 1.5));
                 break;
             case CardMoved { From: Arcanum.Engine.State.Zone.Battlefield, To: Arcanum.Engine.State.Zone.Exile } m when !_playerLeaving && !_session.ViewFor(Bottom).Players[m.Owner.Value].HasLost:
-                _announcer.Enqueue(new($"{ev.Name(m.Card)} is exiled", ViewOf(ev, m.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{ev.Name(m.Card)} is exiled"), ViewOf(ev, m.Card), 1.5));
                 break;
             case CardMoved { From: Arcanum.Engine.State.Zone.Battlefield, To: Arcanum.Engine.State.Zone.Hand } m:
-                _announcer.Enqueue(new($"{ev.Name(m.Card)} returns to {PlayerName(m.Owner)}'s hand", ViewOf(ev, m.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{ev.Name(m.Card)} returns to {PlayerName(m.Owner)}'s hand"), ViewOf(ev, m.Card), 1.5));
                 break;
             case PlayerLost l:
-                _announcer.Enqueue(new($"{PlayerName(l.Player)} loses: {l.Reason}", null, 2.5));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(l.Player)} loses: {Loc.Said(l.Reason)}"), null, 2.5));
                 break;
         }
     }
@@ -3199,13 +3202,13 @@ public partial class GameBoard : Control
         {
             var items = shown.Items!.Concat(next.Items!).ToList();
             var names = items.GroupBy(n => n).Select(g => g.Count() == 1 ? g.Key : $"{g.Count()} \u00d7 {g.Key}").ToList();
-            var list = names.Count == 1 ? names[0] : string.Join(", ", names.SkipLast(1)) + " and " + names[^1];
+            var list = names.Count == 1 ? names[0] : string.Join(", ", names.SkipLast(1)) + Loc.T(" and ") + names[^1];
             return shown with { Items = items, Card = null, Times = items.Count, Text = $"{list} {(items.Count == 1 ? one : many)}", Seconds = 2.5 };
         });
 
     /// <summary>The names of revealed cards for an announcement: all of a few, or the count and the last ones of many.</summary>
     private static string RevealedNames(EventView ev, IReadOnlyList<CardId> cards) =>
-        cards.Count <= 4 ? string.Join(", ", cards.Select(ev.Name)) : $"{cards.Count} cards, the last {string.Join(", ", cards.TakeLast(3).Select(ev.Name))}";
+        cards.Count <= 4 ? string.Join(", ", cards.Select(ev.Name)) : Loc.T($"{cards.Count} cards, the last {string.Join(", ", cards.TakeLast(3).Select(ev.Name))}");
 
     /// <summary>
     /// A sound when the local player has to answer an opponent: priority with an opponent's spell or ability on top of the
@@ -3235,17 +3238,17 @@ public partial class GameBoard : Control
     private void AnnounceTurn(TurnBegan turn)
     {
         bool own = turn.ActivePlayer == Bottom;
-        _announcer.Enqueue(new(own ? "Your turn" : $"{PlayerName(turn.ActivePlayer)}'s turn", null, 1.1,
-            Turn: new($"Turn {turn.TurnNumber}", BoardStyle.PlayerColor(turn.ActivePlayer.Value)),
+        _announcer.Enqueue(new(own ? Loc.T("Your turn") : Loc.T($"{PlayerName(turn.ActivePlayer)}'s turn"), null, 1.1,
+            Turn: new(Loc.T($"Turn {turn.TurnNumber}"), BoardStyle.PlayerColor(turn.ActivePlayer.Value)),
             OnShown: own ? _turnChime.Chime : null));
     }
 
-    private string Whose(PlayerId player) => player == Bottom ? "your" : $"{PlayerName(player)}'s";
+    private string HandOf(PlayerId player) => player == Bottom ? Loc.T("your hand") : Loc.T($"{PlayerName(player)}'s hand");
 
     /// <summary>Another player looks at a hand (to choose from it, or just to see it): said, and noted beside that hand while it lasts.</summary>
     private void AnnounceHandLook(PlayerId looker, PlayerId owner)
     {
-        var text = $"{PlayerName(looker)} is looking at {Whose(owner)} hand";
+        var text = Loc.T($"{PlayerName(looker)} is looking at {HandOf(owner)}");
         _announcer.Enqueue(new(text, null, 2));
         if (_handLookedAt is { } earlier) AreaOf(earlier).SetHandNote(null);
         AreaOf(owner).SetHandNote(text);
@@ -3257,18 +3260,17 @@ public partial class GameBoard : Control
         ev.Card(id) is { IsHidden: false } v ? v : _session.ViewFor(Bottom).FindCard(id) is { IsHidden: false } now ? now : null;
 
     /// <summary>A spell or ability just put on the stack: its card, what it does, and arrows to its targets.</summary>
-    private void AnnounceStackObject(EventView ev, PlayerId player, CardId source, string verb, string? abilityText)
+    private void AnnounceStackObject(EventView ev, PlayerId player, CardId source, string head, string? abilityText)
     {
         var targets = ev.Stack?.Targets ?? (IReadOnlyList<Arcanum.Engine.Abilities.Target>)Array.Empty<Arcanum.Engine.Abilities.Target>();
         string TargetName(Arcanum.Engine.Abilities.Target t) =>
-            t.Player is { } p ? (p == Bottom ? "you" : PlayerName(p)) : t.Card is { } c ? ev.Name(c) : "an ability";
-        var head = $"{PlayerName(player)} {verb} {ev.Name(source)}";
+            t.Player is { } p ? (p == Bottom ? Loc.T("you") : PlayerName(p)) : t.Card is { } c ? ev.Name(c) : Loc.T("an ability");
         // An ability is said by its effect (what it will do): the trigger condition or cost is what just happened.
         var rest = (abilityText is { Length: > 0 } ? $"\n{Arcanum.Engine.Views.AbilityTextParts.Of(abilityText).Effect}" : "")
                    + (targets.Count > 0 ? $"\n\u2192 {string.Join(", ", targets.Select(TargetName))}" : "");
         // The same ability of the same card with the same targets, again and again (a trigger for each creature that died):
         // said once, with how many times. Another card with the same ability is said on its own.
-        var group = abilityText is null ? null : $"{player.Value}|{source.Value}|{verb}|{abilityText}|{string.Join(",", targets.Select(TargetName))}";
+        var group = abilityText is null ? null : $"{player.Value}|{source.Value}|{head}|{abilityText}|{string.Join(",", targets.Select(TargetName))}";
         _announcer.Enqueue(new(head + rest, ViewOf(ev, source), targets.Count > 0 ? 3 : 1.5,
             card => targets.Select(TargetControl).OfType<Control>().Select(to => new ArrowLayer.Arrow(card, to, BoardStyle.Targeting)),
             Group: group, Merge: (shown, _) => shown with { Times = shown.Times + 1, Text = $"{head} \u00d7{shown.Times + 1}{rest}" }));
@@ -3288,8 +3290,8 @@ public partial class GameBoard : Control
         foreach (var group in _pendingAttacks.GroupBy(ev => ev.Card(((AttackerDeclared)ev.Event).Attacker)!.Controller))
         {
             var attacks = group.Select(ev => (Ev: ev, Attack: (AttackerDeclared)ev.Event)).ToList();
-            var defenders = attacks.Select(a => a.Attack.Defender).Distinct().Select(d => d == Bottom ? "you" : PlayerName(d));
-            var text = $"{PlayerName(group.Key)} attacks {string.Join(" and ", defenders)} with " +
+            var defenders = attacks.Select(a => a.Attack.Defender).Distinct().Select(d => d == Bottom ? Loc.T("you") : PlayerName(d));
+            var text = Loc.T($"{PlayerName(group.Key)} attacks {string.Join(Loc.T(" and "), defenders)} with ") +
                        string.Join(", ", attacks.Select(a => a.Ev.Name(a.Attack.Attacker)));
             _announcer.Enqueue(new(text, null, 2, _ => attacks
                 .Select(a => (From: FindCard(a.Attack.Attacker), To: (Control)AreaOf(a.Attack.Defender).LifeBox))
@@ -3299,7 +3301,7 @@ public partial class GameBoard : Control
         foreach (var group in _pendingBlocks.GroupBy(ev => ev.Card(((BlockerDeclared)ev.Event).Blocker)!.Controller))
         {
             var blocks = group.Select(ev => (Ev: ev, Block: (BlockerDeclared)ev.Event)).ToList();
-            var text = $"{PlayerName(group.Key)} blocks: " +
+            var text = Loc.T($"{PlayerName(group.Key)} blocks: ") +
                        string.Join(", ", blocks.Select(b => $"{b.Ev.Name(b.Block.Blocker)} \u2192 {b.Ev.Name(b.Block.Attacker)}"));
             _announcer.Enqueue(new(text, null, 1.5, _ => blocks
                 .Select(b => (From: FindCard(b.Block.Blocker), To: FindCard(b.Block.Attacker)))

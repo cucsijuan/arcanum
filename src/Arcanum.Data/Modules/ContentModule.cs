@@ -370,6 +370,15 @@ public sealed class ContentModule
         catch (Exception e) when (e is FormatException or JsonException) { errors?.Add($"career.json: {e.Message}"); return null; }
     }
 
+    /// <summary>The translations of the module's texts (locale/&lt;language&gt;.po), or null when it has none for that language.</summary>
+    public Localization.Catalog? LoadCatalog(string language, ICollection<string>? errors = null)
+    {
+        var file = Path.Combine(Directory, "locale", language + ".po");
+        if (!File.Exists(file)) return null;
+        try { return Localization.Catalog.Parse(File.ReadAllText(file)); }
+        catch (FormatException e) { errors?.Add($"locale/{language}.po: {e.Message}"); return null; }
+    }
+
     /// <summary>The season the module shipped with (career/season.json), or null when it has none.</summary>
     public Career.CareerSeason? LoadSeason(List<string>? errors = null)
     {

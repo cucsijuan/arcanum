@@ -44,6 +44,7 @@ public partial class ContentLoader : Node
             return false;
         }
         Module = ContentModule.Load(moduleDir);
+        Languages.UseModule(Module);
         CardImageCache.Configure(Module);
         UI.Board.BoardStyle.SetModuleCardBacks(Module.Sources.CardBacks ?? Array.Empty<CardBackSource>());
 
@@ -60,7 +61,7 @@ public partial class ContentLoader : Node
         if (!usePrepared && !File.Exists(compact) && !await PrepareFromSourceAsync(dataDir, compact)) return false;
         var cardFile = usePrepared ? prepared : compact;
 
-        Report("Loading cards…");
+        Report(Loc.T("Loading cards…"));
         IProgress<string> progress = new Progress<string>(Report); // reports from other threads reach the screen on this one
         var module = Module;
         var cache = Path.Combine(dataDir, $"cards.v{format}-{module.Manifest.Version}.cache");
@@ -99,7 +100,7 @@ public partial class ContentLoader : Node
             {
                 int percent = (int)(done * 100L / Math.Max(1, total));
                 if (Interlocked.Exchange(ref shown, percent) != percent)
-                    progress.Report($"Preparing cards (once after an install or update)… {percent}%");
+                    progress.Report(Loc.T($"Preparing cards (once after an install or update)… {percent}%"));
             }, _closing.Token);
             await _making;
             if (_closing.IsCancellationRequested) return false; // not all made: nothing to keep
@@ -134,23 +135,23 @@ public partial class ContentLoader : Node
     private async Task<bool> PrepareFromSourceAsync(string dataDir, string compact)
     {
         var source = Path.Combine(dataDir, "source.download");
-        Report("Looking up card data…");
+        Report(Loc.T("Looking up card data…"));
         var downloadUrl = await ResolveDownloadUrlAsync(Module!.Sources.Cards.Index, Module.Sources.Cards.DownloadField);
         if (downloadUrl is null) return false;
-        if (!await DownloadAsync(downloadUrl, source, Module.Sources.UserAgent, "card data")) return false;
+        if (!await DownloadAsync(downloadUrl, source, Module.Sources.UserAgent, Loc.T("card data"))) return false;
 
         // Every printing of every card: sets, collector numbers, rarities and exact pictures.
         string? printingsFile = null;
         if (Module.Sources.Printings is { } printingSource)
         {
-            Report("Looking up printings…");
+            Report(Loc.T("Looking up printings…"));
             var printingsUrl = await ResolveDownloadUrlAsync(printingSource.Index, printingSource.DownloadField);
             if (printingsUrl is null) return false;
             printingsFile = Path.Combine(dataDir, "printings.download");
             if (!await DownloadAsync(printingsUrl, printingsFile, Module.Sources.UserAgent, "printings")) return false;
         }
 
-        Report("Preparing card data…");
+        Report(Loc.T("Preparing card data…"));
         var filter = Module.Sources.Cards.ToFilter();
         await Task.Run(() =>
         {
@@ -210,7 +211,7 @@ public partial class ContentLoader : Node
         {
             var (ok, body, connected) = await RequestOnceAsync(url, userAgent);
             if (ok || connected || attempt == ConnectAttempts) return (ok, body);
-            Report("Waiting for the connection…");
+            Report(Loc.T("Waiting for the connection…"));
             await ToSignal(GetTree().CreateTimer(attempt * 2), SceneTreeTimer.SignalName.Timeout);
         }
     }
@@ -255,7 +256,7 @@ public partial class ContentLoader : Node
         {
             int total = http.GetBodySize();
             int done = http.GetDownloadedBytes();
-            Report(total > 0 ? $"Downloading {what}… {done * 100L / total}%" : $"Downloading {what}… {done / 1_048_576} MB");
+            Report(total > 0 ? Loc.T($"Downloading {what}… {done * 100L / total}%") : Loc.T($"Downloading {what}… {done / 1_048_576} MB"));
             await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
         }
         http.QueueFree();

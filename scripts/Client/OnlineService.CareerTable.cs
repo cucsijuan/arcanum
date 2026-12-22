@@ -71,12 +71,12 @@ public partial class OnlineService
         }
         catch (Exception e)
         {
-            Status?.Invoke($"The first day can't be resumed: {e.Message}");
+            Status?.Invoke(Loc.T($"The first day can't be resumed: {Loc.Said(e.Message)}"));
             return false;
         }
         if (host.SeatOf(token) < 0)
         {
-            Status?.Invoke("Your seat isn't in the first day's save.");
+            Status?.Invoke(Loc.T("Your seat isn't in the first day's save."));
             return false;
         }
         var settings = new LobbySettings("Limited", false, 20, table.Seats, Version, ContentId, Event: title);
@@ -109,7 +109,7 @@ public partial class OnlineService
             await SignedInAsync();
             if (await Services.Lobbies.FindByCodeAsync(parsed) is not { } listing)
             {
-                Status?.Invoke("The table's lobby isn't open (yet).");
+                Status?.Invoke(Loc.T("The table's lobby isn't open (yet)."));
                 return;
             }
             _route = listing;
@@ -121,7 +121,7 @@ public partial class OnlineService
         catch (Exception e)
         {
             _route = null;
-            Status?.Invoke($"Couldn't get back to the table: {e.Message}");
+            Status?.Invoke(Loc.T($"Couldn't get back to the table: {Loc.Said(e.Message)}"));
         }
     }
 
@@ -137,7 +137,7 @@ public partial class OnlineService
         bool everyone = setup.Table.People.All(p => present.Contains(p.Name));
         if (!everyone && DateTime.UtcNow - setup.Since < TableWait) return;
         foreach (var seat in Enumerable.Range(1, lobby.Settings.Seats - 1).Where(i => state.Seats[i].Kind == LobbySeatKind.Open))
-            lobby.SetComputer(seat, $"Computer {seat}", "", "");
+            lobby.SetComputer(seat, Loc.T($"Computer {seat}"), "", "");
         // The event's seats in the table's order: its people (a missing one is played by the computer), then the computer's.
         var lobbySeats = lobby.Setup;
         var seats = new List<EventSeat>();

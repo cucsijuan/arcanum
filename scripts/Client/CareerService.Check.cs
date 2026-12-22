@@ -66,18 +66,18 @@ public sealed partial class CareerService
         if (await UncheckedAsync() == 0) return false;
         if (await App.Instance.Online.IdTokenAsync() is not { } token)
         {
-            SetCheck("Not checked by the career service: sign in (Settings, Account; online events need a checked career).", differs: false);
+            SetCheck(Loc.T("Not checked by the career service: sign in (Settings, Account; online events need a checked career)."), differs: false);
             return false;
         }
         using var http = await Task.Run(() => Service(token));
-        return await CheckWith("by the career service", async request =>
+        return await CheckWith(Loc.T("by the career service"), async request =>
         {
             using var body = new ByteArrayContent(await Task.Run(() => JsonSerializer.SerializeToUtf8Bytes(request, Web)));
             body.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
             using var reply = await Task.Run(() => http.PostAsync("career/sync", body));
-            if (!reply.IsSuccessStatusCode) return (null, $"Not checked by the career service ({(int)reply.StatusCode}).");
+            if (!reply.IsSuccessStatusCode) return (null, Loc.T($"Not checked by the career service ({(int)reply.StatusCode})."));
             var answer = await reply.Content.ReadAsByteArrayAsync();
-            return (await Task.Run(() => JsonSerializer.Deserialize<CareerSyncResponse>(answer, Web)) ?? throw new InvalidDataException("The career service's answer is empty."), null);
+            return (await Task.Run(() => JsonSerializer.Deserialize<CareerSyncResponse>(answer, Web)) ?? throw new InvalidDataException(Loc.T("The career service's answer is empty.")), null);
         });
     }
 
@@ -87,7 +87,7 @@ public sealed partial class CareerService
         if (_save is not { } save || save.Journal.Count == 0 || CareerSeals.PublicKeys.Count == 0) return 0;
         int checkedCount = save.Seal is { } seal && await CoveredAsync(seal, save.Journal) ? seal.Count : 0;
         int count = save.Journal.Count - checkedCount;
-        if (count == 0) SetCheck("Checked by the career service.", differs: false);
+        if (count == 0) SetCheck(Loc.T("Checked by the career service."), differs: false);
         return count;
     }
 
@@ -101,7 +101,7 @@ public sealed partial class CareerService
         int checkedCount = save.Seal is { } seal && await CoveredAsync(seal, save.Journal) ? seal.Count : 0;
         if (checkedCount == save.Journal.Count)
         {
-            SetCheck("Checked by the career service.", differs: false);
+            SetCheck(Loc.T("Checked by the career service."), differs: false);
             return false;
         }
         for (int attempt = 0; attempt < 2; attempt++)
@@ -119,7 +119,7 @@ public sealed partial class CareerService
             var (response, failure) = await send(request);
             if (response is null)
             {
-                SetCheck(failure ?? $"Not checked {how}.", differs: false);
+                SetCheck(failure ?? Loc.T($"Not checked {how}."), differs: false);
                 return false;
             }
             var genuine = await Task.Run(() => response.Seal is { } s && s.Count <= journal.Length && CareerSeals.Covers(s, journal) ? s : null);
@@ -131,20 +131,20 @@ public sealed partial class CareerService
                     _covered = (genuine, save.Journal);
                     DropCheckedVersionStates(save);
                     Write();
-                    SetCheck("Checked by the career service.", differs: false);
+                    SetCheck(Loc.T("Checked by the career service."), differs: false);
                     return true;
                 case CareerSyncStatus.Conflict when genuine is not null && genuine.Count > checkedCount:
                     checkedCount = genuine.Count; // another device's sync checked more of this same career: build on it
                     continue;
                 case CareerSyncStatus.Rejected:
                     if (genuine is not null) { save.Seal = genuine; _covered = (genuine, save.Journal); DropCheckedVersionStates(save); Write(); }
-                    SetCheck($"The career service doesn't accept this career's latest actions: {response.Reason} You can go back to the checked career.", differs: true);
+                    SetCheck(Loc.T($"The career service doesn't accept this career's latest actions: {Loc.Said(response.Reason ?? "")} You can go back to the checked career."), differs: true);
                     return genuine is not null;
                 case CareerSyncStatus.Unsupported:
-                    SetCheck($"Not checked yet: {response.Reason}", differs: false);
+                    SetCheck(Loc.T($"Not checked yet: {Loc.Said(response.Reason ?? "")}"), differs: false);
                     return false;
                 default:
-                    SetCheck("The career service has a checked career that this one went apart from. You can go back to the checked career.", differs: true);
+                    SetCheck(Loc.T("The career service has a checked career that this one went apart from. You can go back to the checked career."), differs: true);
                     return false;
             }
         }
@@ -160,8 +160,8 @@ public sealed partial class CareerService
         if (IsCopy) return false;
         int count = await UncheckedAsync();
         if (count == 0) return false;
-        progress?.Report($"Sending {count} action{(count == 1 ? "" : "s")} over the radio…");
-        bool changed = await CheckWith("over the radio", request => MeshRelay.SyncAsync(request, progress, cancel));
+        progress?.Report(Loc.N(count, $"Sending {count} action over the radio…", $"Sending {count} actions over the radio…"));
+        bool changed = await CheckWith(Loc.T("over the radio"), request => MeshRelay.SyncAsync(request, progress, cancel));
         if (changed) SyncSoon(); // the cloud gets the seal once the internet is back
         return changed;
     }
@@ -184,7 +184,7 @@ public sealed partial class CareerService
         _events = null;
         Problem = null;
         Load();
-        SetCheck("Checked by the career service.", differs: false);
+        SetCheck(Loc.T("Checked by the career service."), differs: false);
         SyncSoon();
         return true;
     }

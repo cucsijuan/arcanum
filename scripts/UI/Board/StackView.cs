@@ -18,7 +18,7 @@ public partial class StackView : Control
 
     private static readonly float RowWidth = BoardStyle.BattlefieldCardSize.X + 176;
 
-    private readonly Label _title = BoardStyle.MakeLabel("Stack", 13);
+    private readonly Label _title = BoardStyle.MakeLabel(Loc.T("Stack"), 13);
     private readonly ScrollContainer _scroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass };
     private readonly Control _content = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly List<CardNode> _cards = new();
@@ -58,7 +58,7 @@ public partial class StackView : Control
     public void Refresh(IReadOnlyList<StackItemView> stack)
     {
         Visible = stack.Count > 0;
-        _title.Text = $"Stack ({stack.Count})";
+        _title.Text = Loc.T($"Stack ({stack.Count})");
         _rows.Clear();
         for (int i = 0; i < stack.Count; i++)
         {

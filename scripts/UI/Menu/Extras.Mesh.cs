@@ -225,7 +225,7 @@ public partial class Extras
             catch (Exception e) when (e is IOException or TimeoutException or OperationCanceledException or System.Net.Sockets.SocketException
                 or ArgumentException or InvalidDataException or EntryPointNotFoundException or DllNotFoundException)
             {
-                ShowChosen(e is OperationCanceledException ? Loc.T("The radio didn't answer") : e.Message);
+                ShowChosen(e is OperationCanceledException ? Loc.T("The radio didn't answer") : Loc.Said(e.Message));
             }
             finally
             {

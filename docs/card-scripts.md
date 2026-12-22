@@ -194,6 +194,10 @@ green mana in your mana pool. `{ "graveyard": filter, "of": "targetController" }
 | Top or bottom of library | `{ "toLibrary": "target" }` (its owner chooses) / `"bottom": true` |
 | Gain control | `{ "gainControl": "target", "untilEndOfTurn": true }` |
 
+The question of a prompt (`may`, `mayPay`, `mayPayX`, `opponentChooses`, `temptingOffer`, `label`) and the `text` of a target or
+option (`targets`, `aura`, `chooseEffect`, `options`, `drawInstead`) are shown to players. A new prompt or target text needs its
+translation in the module's `locale/<language>.po` (see [localization.md](localization.md)).
+
 ## Triggers
 
 | Value | When |

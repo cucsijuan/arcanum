@@ -10,7 +10,11 @@ public class LocalizationTests : IDisposable
 {
     private const string Header = "msgid \"\"\nmsgstr \"\"\n\"Language: es\\n\"\n\"X-Language-Name: Español\\n\"\n";
 
-    public void Dispose() => Loc.Use(null);
+    public void Dispose()
+    {
+        Loc.UseContent(null);
+        Loc.Use(null);
+    }
 
     private static void Use(string entries) => Loc.Use(Catalog.Parse(Header + entries));
 
@@ -96,6 +100,44 @@ public class LocalizationTests : IDisposable
         Assert.Equal("Usually picked 8th", Loc.T($"Usually picked {eighth}"));
         Use("\nmsgid \"Usually picked {0}\"\nmsgstr \"Turno {0:n}\"\n");
         Assert.Equal("Turno 8", Loc.T($"Usually picked {eighth}"));
+    }
+
+    [Fact]
+    public void ATextKeptInEnglishIsRecognizedAndTranslatedWithItsValues()
+    {
+        Use("\nmsgctxt \"phrase\"\nmsgid \"Bought {0} for {1}.\"\nmsgstr \"Por {1} compraste {0}.\"\n"
+            + "\nmsgctxt \"phrase\"\nmsgid \"{0} boosters\"\nmsgstr \"{0} sobres\"\n"
+            + "\nmsgctxt \"phrase\"\nmsgid \"Pay {{T}} for {0}?\"\nmsgstr \"¿Pagar {{T}} por {0}?\"\n");
+        Assert.Equal("Por 3.00 compraste 2 sobres.", Loc.Said("Bought 2 boosters for 3.00."));
+        Assert.Equal("¿Pagar {T} por Night Vigil?", Loc.Said("Pay {T} for Night Vigil?"));
+        Assert.Equal("Something else", Loc.Said("Something else"));
+    }
+
+    [Fact]
+    public void AModulesTextsComeFromItsOwnCatalog()
+    {
+        Use("");
+        Loc.UseContent(Catalog.Parse(Header
+            + "\nmsgid \"Selling my {card} for {price}\"\nmsgstr \"Por {price} vendo {card}\"\n"
+            + "\nmsgid \"Pay {1}{R}?\"\nmsgstr \"¿Pagar {1}{R}?\"\n"
+            + "\nmsgid \"Draw a card?\"\nmsgstr \"¿Robar una carta?\"\n"));
+        Assert.Equal("¿Robar una carta?", Loc.Content("Draw a card?"));
+        Assert.Equal("Por 2.00 vendo Night Vigil", Loc.Said("Selling my Night Vigil for 2.00"));
+        Assert.Equal("Night Vigil: ¿Robar una carta?", Loc.Said("Night Vigil: Draw a card?"));
+        Assert.Equal("¿Pagar {1}{R}?", Loc.Said("Pay {1}{R}?"));
+        Assert.Equal("Pay {5}{G}?", Loc.Said("Pay {5}{G}?")); // (mana symbols aren't values: another cost is another text)
+        Loc.UseContent(null);
+        Assert.Equal("Draw a card?", Loc.Content("Draw a card?"));
+    }
+
+    [Fact]
+    public void ALanguageOfferedToPlayersHasEveryText()
+    {
+        var folder = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(folder, "Arcanum.sln"))) folder = Path.GetDirectoryName(folder)!;
+        foreach (var file in Directory.GetFiles(Path.Combine(folder, "locale"), "*.po"))
+            if (Catalog.Parse(File.ReadAllText(file)) is { Offered: true } catalog)
+                Assert.Empty(catalog.Entries.Where(e => !e.Translated).Select(e => $"{catalog.Language}: {e.Source}"));
     }
 
     [Fact]

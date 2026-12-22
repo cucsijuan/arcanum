@@ -43,6 +43,7 @@ jobs:
 
       - name: Tests
         run: |
+          dotnet run --project tools/ExtractTexts -- --check
           dotnet test tests/Arcanum.Engine.Tests --configuration Release
           dotnet test tests/Arcanum.Data.Tests --configuration Release
           dotnet test tests/Arcanum.Net.Tests --configuration Release

@@ -17,7 +17,7 @@ public partial class CareerScreen
     /// <summary>A level in words.</summary>
     public static string LevelName(int level) => Math.Clamp(level, 1, 5) switch
     {
-        1 => "newcomer", 2 => "casual player", 3 => "solid player", 4 => "strong player", _ => "top player",
+        1 => Loc.T("newcomer"), 2 => Loc.T("casual player"), 3 => Loc.T("solid player"), 4 => Loc.T("strong player"), _ => Loc.T("top player"),
     };
 
     private void RegularsPage(VBoxContainer page)
@@ -25,9 +25,9 @@ public partial class CareerScreen
         var day = Today;
         var there = CareerRules.AtTheStore(State, World, day).Select(o => o.Id).ToHashSet();
         int tier = CareerRules.Tier(State, World);
-        var intro = "The people who play at the store. You learn how someone plays by playing them: in daily matches, practice, ante games and events.";
+        var intro = Loc.T("The people who play at the store. You learn how someone plays by playing them: in daily matches, practice, ante games and events.");
         if (CareerRules.NextLineupChange(World, day) is { } change)
-            intro += $" Some regulars come and go; the next change is on {change:dddd, MMMM d}.";
+            intro += " " + Loc.T($"Some regulars come and go; the next change is on {change:dddd, MMMM d}.");
         page.AddChild(CareerStyle.Text(intro, 19, CareerStyle.InkDim, wrap: true));
         var ordered = World.Content.Opponents
             .OrderBy(o => there.Contains(o.Id) ? 0 : 1)
@@ -53,21 +53,21 @@ public partial class CareerScreen
         head.AddChild(CareerStyle.Text(regular.Name, 24, atTheStore ? CareerStyle.Ink : CareerStyle.InkDim));
         if (known) head.AddChild(CareerStyle.Text($"{LevelStars(regular.Level)}  {LevelName(regular.Level)}", 20, CareerStyle.TitleBar));
         var tags = new List<string>();
-        if (regular.Rival) tags.Add("rival");
-        if (!atTheStore) tags.Add("away for now");
-        else if (!reachable) tags.Add($"plays you once you're a {World.Content.Tiers[Math.Min(regular.Tier, World.Content.Tiers.Count - 1)].Name}");
+        if (regular.Rival) tags.Add(Loc.T("rival"));
+        if (!atTheStore) tags.Add(Loc.T("away for now"));
+        else if (!reachable) tags.Add(Loc.T($"plays you once you're a {Loc.Content(World.Content.Tiers[Math.Min(regular.Tier, World.Content.Tiers.Count - 1)].Name)}"));
         if (tags.Count > 0) head.AddChild(CareerStyle.Text("(" + string.Join(", ", tags) + ")", 18, CareerStyle.InkDim));
         if (met is null)
         {
-            block.AddChild(CareerStyle.Text("You haven't played them yet.", 18, CareerStyle.InkDim));
+            block.AddChild(CareerStyle.Text(Loc.T("You haven't played them yet."), 18, CareerStyle.InkDim));
             block.AddChild(new HSeparator());
             return;
         }
-        block.AddChild(CareerStyle.Text($"{regular.Style}  You're {met.Wins}-{met.Losses} against them.", 19, CareerStyle.Ink, wrap: true));
+        block.AddChild(CareerStyle.Text(Loc.Content(regular.Style) + "  " + Loc.T($"You're {met.Wins}-{met.Losses} against them."), 19, CareerStyle.Ink, wrap: true));
         var decks = met.Decks.Where(d => d != "draft").Select(d => (Name: d, List: World.Deck(d))).ToList();
         if (decks.Count > 0)
         {
-            block.AddChild(CareerStyle.Text("Decks you've seen: " + string.Join(", ", decks.Select(d => DeckColors(d.List)).Distinct()) + ".", 18, CareerStyle.InkDim, wrap: true));
+            block.AddChild(CareerStyle.Text(Loc.T("Decks you've seen: ") + string.Join(", ", decks.Select(d => DeckColors(d.List)).Distinct()) + ".", 18, CareerStyle.InkDim, wrap: true));
             // The cards they play most across those decks (lands aside), the most copies first.
             var cards = decks.SelectMany(d => d.List.Main)
                 .Where(e => !World.IsBasicLand(e.Name) && World.Cards.Find(e.Name) is { } c && (c.Types & Arcanum.Engine.Cards.CardType.Land) == 0)
@@ -75,7 +75,7 @@ public partial class CareerScreen
                 .OrderByDescending(c => c.Copies).ThenBy(c => c.Name, StringComparer.Ordinal).Take(8).ToList();
             var row = new HFlowContainer();
             row.AddThemeConstantOverride("h_separation", 12);
-            row.AddChild(CareerStyle.Text("They like:", 18, CareerStyle.InkDim));
+            row.AddChild(CareerStyle.Text(Loc.T("They like:"), 18, CareerStyle.InkDim));
             foreach (var (name, _) in cards)
             {
                 var link = CareerStyle.LinkButton(name, size: 18);
@@ -91,7 +91,7 @@ public partial class CareerScreen
             }
             block.AddChild(row);
         }
-        else if (met.Decks.Contains("draft")) block.AddChild(CareerStyle.Text("You've only met them at drafts.", 18, CareerStyle.InkDim));
+        else if (met.Decks.Contains("draft")) block.AddChild(CareerStyle.Text(Loc.T("You've only met them at drafts."), 18, CareerStyle.InkDim));
         block.AddChild(new HSeparator());
     }
 }

@@ -441,8 +441,8 @@ public partial class OnlineScreen : Control
             {
                 var listing = _found[i];
                 bool commander = listing.Commander && !listing.Format.Contains("Commander", StringComparison.OrdinalIgnoreCase);
-                string game = listing.Event is { } ev ? ev.Split(" · ")[0] : Loc.T("Game");
-                string format = listing.Event is { } e2 ? string.Join(" · ", e2.Split(" · ").Skip(1)) : listing.Format + (commander ? " (Commander)" : "");
+                string game = listing.Event is { } ev ? Loc.Said(ev).Split(" · ")[0] : Loc.T("Game");
+                string format = listing.Event is { } e2 ? string.Join(" · ", Loc.Said(e2).Split(" · ").Skip(1)) : Loc.Content(listing.Format) + (commander ? " (Commander)" : "");
                 var cells = new[]
                 {
                     listing.HostName, game, format.Length == 0 ? "—" : format, $"{listing.Seats - listing.OpenSeats} / {listing.Seats}",
@@ -524,7 +524,7 @@ public partial class OnlineScreen : Control
         catch (Exception e)
         {
             _found = Array.Empty<LobbyListing>();
-            ShowStatus(Loc.T($"Couldn't look for rooms: {e.Message}"));
+            ShowStatus(Loc.T($"Couldn't look for rooms: {Loc.Said(e.Message)}"));
         }
         _searching = false;
         if (IsInsideTree() && _kind == PageKind.Join) Rebuild();
@@ -585,13 +585,13 @@ public partial class OnlineScreen : Control
         int open = state.Seats.Count - taken;
 
         // The title: what is played, and (fixed once the room is open) how many play.
-        string name = state.Event ?? format?.Name ?? state.Format;
+        string name = state.Event is { } eventName ? Loc.Said(eventName) : Loc.Content(format?.Name ?? state.Format);
         if (f.Compact)
             f.Center.AddChild(f.TitleBlock(host ? Loc.T($"Room open · {name}") : Loc.T($"Room · {name}"),
                 Loc.T($"{taken} of {state.Seats.Count} players") + " · " + (host ? Loc.T("free seats wait for someone or for the computer") : Loc.T("waiting for the host to start"))));
         else
         {
-            string description = isEvent ? (state.Event!.StartsWith("Draft") ? PlayFrame.DraftText : PlayFrame.SealedText) : format?.Description ?? "";
+            string description = isEvent ? (state.Event!.StartsWith("Draft") ? PlayFrame.DraftText : PlayFrame.SealedText) : Loc.Content(format?.Description ?? "");
             Control? count = null;
             if (host)
             {
@@ -690,7 +690,7 @@ public partial class OnlineScreen : Control
         if (isEvent) line = computer ? Loc.T("Drafts and builds its own deck") : Loc.T("Plays the deck built from the event's boosters");
         else if (seat.Problem is { } p)
         {
-            line = $"{seat.Deck ?? "No deck"}: {p}";
+            line = $"{seat.Deck ?? Loc.T("No deck")}: {Loc.Said(p)}";
             problem = true;
         }
         else if (deck is not null && format is not null) (line, problem) = PlayFrame.DeckLine(deck, format);
@@ -847,8 +847,8 @@ public partial class OnlineScreen : Control
 
     private List<(string, string)> RoomFacts(LobbyState state, int taken, FormatRules? format)
     {
-        if (state.Event is { } ev) return new() { (Loc.T("Event"), ev), (Loc.T("Players"), Loc.T($"{taken} of {state.Seats.Count}")) };
-        var facts = new List<(string, string)> { (Loc.T("Format"), format?.Name ?? state.Format), (Loc.T("Players"), Loc.T($"{taken} of {state.Seats.Count}")) };
+        if (state.Event is { } ev) return new() { (Loc.T("Event"), Loc.Said(ev)), (Loc.T("Players"), Loc.T($"{taken} of {state.Seats.Count}")) };
+        var facts = new List<(string, string)> { (Loc.T("Format"), Loc.Content(format?.Name ?? state.Format)), (Loc.T("Players"), Loc.T($"{taken} of {state.Seats.Count}")) };
         if (format is not null) facts.Add((Loc.T("Life"), format.StartingLife.ToString()));
         return facts;
     }

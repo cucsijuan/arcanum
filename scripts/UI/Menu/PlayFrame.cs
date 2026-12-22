@@ -319,8 +319,8 @@ public sealed class PlayFrame
                 Nav.AddChild(item);
             }
         }
-        Section(Loc.T("Constructed"), formats.Where(f => f.Mode is null).Select(f => (f.Id, f.Name, f.Description)), true);
-        Section(Loc.T("Variants"), formats.Where(f => f.Mode is not null).Select(f => (f.Id, f.Name, f.Description)), false);
+        Section(Loc.T("Constructed"), formats.Where(f => f.Mode is null).Select(f => (f.Id, Loc.Content(f.Name), Loc.Content(f.Description))), true);
+        Section(Loc.T("Variants"), formats.Where(f => f.Mode is not null).Select(f => (f.Id, Loc.Content(f.Name), Loc.Content(f.Description))), false);
         if (App.Instance.Cards is not null)
             Section(Loc.T("Limited"), new[] { ("draft", Loc.T("Draft"), DraftText), ("sealed", Loc.T("Sealed"), SealedText) }, false, joined: true);
     }
@@ -672,7 +672,7 @@ public sealed class PlayFrame
         var error = issues.FirstOrDefault(i => i.Severity == IssueSeverity.Error);
         int warnings = issues.Count(i => i.Severity != IssueSeverity.Error);
         string led = deck.Commander.Count > 0 ? " · " + Loc.T($"led by {string.Join(" & ", deck.Commander.Select(c => c.Name))}") : "";
-        string text = Loc.T($"{deck.Main.Sum(e => e.Count) + deck.Commander.Sum(e => e.Count)} cards") + $"{led} · " + (error is null ? Loc.T("legal") : error.Message)
+        string text = Loc.T($"{deck.Main.Sum(e => e.Count) + deck.Commander.Sum(e => e.Count)} cards") + $"{led} · " + (error is null ? Loc.T("legal") : Loc.Said(error.Message))
                       + (warnings > 0 ? " · " + Loc.N(warnings, $"{warnings} card not fully supported", $"{warnings} cards not fully supported") : "");
         return (text, error is not null);
     }
