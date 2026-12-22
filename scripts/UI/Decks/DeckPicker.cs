@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Arcanum.Client;
+using Arcanum.Data.CardData;
 using Arcanum.Data.Decks;
 using Arcanum.UI.Menu;
 using Godot;
@@ -542,7 +543,7 @@ public partial class DeckPicker : Control
         foreach (var format in _actions.Only is null ? formats : new List<Arcanum.Data.Formats.FormatRules>())
             if (decks.Count(d => d.Summary?.LegalFormats.Contains(format.Id) == true) is var n and > 0)
                 groups.Add(new Group(Loc.T("By format"), Loc.Content(format.Name), (_, s) => s?.LegalFormats.Contains(format.Id) == true, n));
-        var sets = App.Instance.Cards?.Sets ?? Array.Empty<Arcanum.Data.CardData.SetInfo>();
+        var sets = App.Instance.Cards?.Sets ?? Array.Empty<SetInfo>();
         foreach (var set in decks.Where(d => d.Summary?.Set is not null).GroupBy(d => d.Summary!.Set!)
                      .OrderByDescending(g => sets.FirstOrDefault(s => s.Code == g.Key)?.Released ?? "").ThenBy(g => g.Key))
         {
@@ -748,9 +749,10 @@ public partial class DeckPicker : Control
 
         if (App.Instance.Cards is { } cards && Peek(info) is { } deck)
         {
-            var stats = DeckSummaries.StatCards(deck.Commander.Concat(deck.Main), cards);
-            var types = DeckStatistics.Types(stats);
-            var line = string.Join(" · ", DeckSummaries.GroupOrder.Where(types.ContainsKey).Select(g => $"{CardWords.Group(g)} {types[g]}"));
+            var lines = LinesOf(deck.Commander.Concat(deck.Main), cards);
+            var piles = App.Game.Cards.Groupings[0];
+            var line = string.Join(" · ", lines.GroupBy(l => piles.GroupOf(l.Card)).OrderBy(g => g.Key.Order).Select(g => $"{g.Key.Title} {g.Sum(l => l.Count)}"));
+            var glance = App.Game.Cards.Glance(lines);
             var typesLabel = RoundStyle.Label(line, 15, RoundStyle.Text);
             typesLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             if (_compact || Seat)
@@ -761,8 +763,8 @@ public partial class DeckPicker : Control
             }
             else _detail.AddChild(RoundStyle.Title(Loc.T("Cards"), 18));
             _detail.AddChild(typesLabel);
-            _detail.AddChild(MiniCurve(stats, _compact ? 44 : 60));
-            _detail.AddChild(RoundStyle.Label(Loc.T($"Average mana value {DeckStatistics.AverageManaValue(stats):0.00}"), 14, RoundStyle.Dim));
+            _detail.AddChild(MiniCurve(glance, _compact ? 44 : 60));
+            _detail.AddChild(RoundStyle.Label(glance.Note, 14, RoundStyle.Dim));
         }
         if (info.IsStarter && _actions.Use is null)
         {
@@ -779,27 +781,30 @@ public partial class DeckPicker : Control
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException) { return null; }
     }
 
-    /// <summary>The curve of a deck's spells, bars by mana value 0 to 7+.</summary>
-    public static Control MiniCurve(IReadOnlyCollection<StatCard> stats, float height)
+    /// <summary>The cards of a deck the game knows, for what it says of the deck.</summary>
+    public static List<DeckLine> LinesOf(IEnumerable<DeckEntry> entries, CardDatabase cards) =>
+        entries.Select(e => (Card: cards.Find(e.Name), e.Count)).Where(x => x.Card is not null).Select(x => new DeckLine(x.Card!, x.Count)).ToList();
+
+    /// <summary>The game's small chart of a deck.</summary>
+    public static Control MiniCurve(DeckGlance glance, float height)
     {
-        var curve = DeckStatistics.Curve(stats);
-        int max = Math.Max(1, curve.Max(b => b.Values.Sum()));
+        double max = Math.Max(1, glance.Columns.Select(c => c.Parts.Sum(p => p.Amount)).DefaultIfEmpty(1).Max());
         var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, height + 18) };
         row.AddThemeConstantOverride("separation", 4);
-        for (int i = 0; i < curve.Count; i++)
+        foreach (var part in glance.Columns)
         {
-            int n = curve[i].Values.Sum();
+            double n = part.Parts.Sum(p => p.Amount);
             var column = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.End, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             column.AddThemeConstantOverride("separation", 2);
             var bar = n > 0
                 ? new RoundBar { From = new Color("e9c065"), To = new Color("a8762a"), Vertical = true, RadiusTop = 3 }
                 : RoundBar.Solid(RoundStyle.Line with { A = 0.25f }, 0);
-            bar.CustomMinimumSize = new Vector2(0, 2 + height * n / max);
+            bar.CustomMinimumSize = new Vector2(0, 2 + (float)(height * n / max));
             column.AddChild(bar);
-            var label = RoundStyle.Label(i == DeckStatistics.CurveTop ? "7+" : i.ToString(), 12, RoundStyle.Dim);
+            var label = RoundStyle.Label(part.Key, 12, RoundStyle.Dim);
             label.HorizontalAlignment = HorizontalAlignment.Center;
             column.AddChild(label);
-            column.TooltipText = i == DeckStatistics.CurveTop ? Loc.N(n, $"{n} card of mana value {i} or more", $"{n} cards of mana value {i} or more") : Loc.N(n, $"{n} card of mana value {i}", $"{n} cards of mana value {i}");
+            column.TooltipText = part.Tip;
             row.AddChild(column);
         }
         return row;

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Arcanum.Games.Cards;
+
 namespace Arcanum.Games;
 
 /// <summary>
@@ -9,6 +11,9 @@ public interface IGameDefinition
 {
     /// <summary>Stable id ("classic" for the game Arcanum started with); a content module names the game it is for by it.</summary>
     string Id { get; }
+
+    /// <summary>What the deck screens need to know about the game's cards.</summary>
+    ICardGuide Cards { get; }
 
     /// <summary>
     /// A new match with <paramref name="setup"/>, not started yet. The setup is this game's own kind

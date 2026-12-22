@@ -554,10 +554,10 @@ public partial class DeckDesk : Control
     {
         var now = CareerRules.DayOf(Career.Now);
         var day = now > Career.State.Day ? now : Career.State.Day;
-        double? Price(CardEntry _, Printing? __, object? item) =>
+        double? Price(CardListing _, Printing? __, object? item) =>
             item is SearchItem s ? CareerMarket.Price(Career.State, Career.World!, s.Key, day) / 100.0 : null;
-        double? Copies(CardEntry _, Printing? __, object? item) => item is SearchItem { Copies: { } n } ? n : null;
-        var numbers = new Dictionary<string, Func<CardEntry, Printing?, object?, double?>>
+        double? Copies(CardListing _, Printing? __, object? item) => item is SearchItem { Copies: { } n } ? n : null;
+        var numbers = new Dictionary<string, Func<CardListing, Printing?, object?, double?>>
         {
             ["usd"] = Price, ["price"] = Price, ["p"] = Price, ["qty"] = Copies, ["copies"] = Copies, ["owned"] = Copies,
         };

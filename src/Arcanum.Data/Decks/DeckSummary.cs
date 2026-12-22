@@ -104,21 +104,24 @@ public static partial class DeckSummaries
     {
         var result = new List<StatCard>();
         foreach (var line in lines)
-        {
-            if (cards.Find(line.Name) is not { } card) continue;
-            var d = card.Definition;
-            var pips = new Dictionary<string, int>();
-            var cost = card.Record.ManaCost is { Length: > 0 } own ? own : card.Record.Faces.FirstOrDefault()?.ManaCost ?? "";
-            int split = cost.IndexOf(" // ", StringComparison.Ordinal);
-            if (split >= 0) cost = cost[..split];
-            foreach (Match symbol in Symbol().Matches(cost))
-            foreach (var color in DeckStatistics.ColorOrder.Where(c => symbol.Groups[1].Value.Contains(c, StringComparison.OrdinalIgnoreCase)).Distinct())
-                pips[color] = pips.GetValueOrDefault(color) + 1;
-            bool land = d.Is(CardType.Land);
-            var produces = land ? card.Record.ProducedMana.Select(m => m.ToUpperInvariant()).ToList() : new List<string>();
-            result.Add(new StatCard(line.Count, card.ManaValue, land, d.ColorList.Select(c => c.ToUpperInvariant()).ToList(), pips, produces, Group(d)));
-        }
+            if (cards.Find(line.Name) is { } card) result.Add(Stat(card, line.Count));
         return result;
+    }
+
+    /// <summary>Copies of a card as the statistics see them (<see cref="StatCards"/>).</summary>
+    public static StatCard Stat(CardEntry card, int count)
+    {
+        var d = card.Definition;
+        var pips = new Dictionary<string, int>();
+        var cost = card.Record.ManaCost is { Length: > 0 } own ? own : card.Record.Faces.FirstOrDefault()?.ManaCost ?? "";
+        int split = cost.IndexOf(" // ", StringComparison.Ordinal);
+        if (split >= 0) cost = cost[..split];
+        foreach (Match symbol in Symbol().Matches(cost))
+        foreach (var color in DeckStatistics.ColorOrder.Where(c => symbol.Groups[1].Value.Contains(c, StringComparison.OrdinalIgnoreCase)).Distinct())
+            pips[color] = pips.GetValueOrDefault(color) + 1;
+        bool land = d.Is(CardType.Land);
+        var produces = land ? card.Record.ProducedMana.Select(m => m.ToUpperInvariant()).ToList() : new List<string>();
+        return new StatCard(count, card.ManaValue, land, d.ColorList.Select(c => c.ToUpperInvariant()).ToList(), pips, produces, Group(d));
     }
 
     [GeneratedRegex(@"\{([^}]*)\}")]

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Arcanum.Bots;
 using Arcanum.Bots.Simulation;
+using Arcanum.Data.CardData;
 using Arcanum.Engine;
 using Arcanum.Engine.Cards;
 using Arcanum.Engine.Core;
 using Arcanum.Engine.Players;
+using Arcanum.Games.Cards;
 
 namespace Arcanum.Games.Classic;
 
@@ -18,6 +20,8 @@ public sealed class ClassicGame : IGameDefinition
     private ClassicGame() { }
 
     public string Id => GameId;
+
+    public ICardGuide Cards => ClassicCardGuide.Instance;
 
     public IMatch CreateMatch(MatchSetup setup) => setup is ClassicSetup classic
         ? new ClassicMatch(this, classic)

@@ -2,14 +2,14 @@
 using System.IO.Compression;
 using System.Text.Json;
 
-namespace Arcanum.Data.CardData;
+namespace Arcanum.Games.Cards;
 
 /// <summary>
 /// The cards and printings behind the search's curated <c>is:</c> values (land cycle nicknames, <c>is:bear</c>,
 /// <c>is:atypical</c>...), as the card data's source tags them: a module's search/tags.json.gz.
 /// </summary>
 /// <param name="Aliases">Other names of the same values ("karoo" for "bounceland").</param>
-/// <param name="Cards">Card-level values: their cards' oracle ids.</param>
+/// <param name="Cards">Card-level values: their cards' ids (<see cref="CardInfo.RulesId"/>).</param>
 /// <param name="Printings">Printing-level values: their printings' ids.</param>
 public sealed record SearchTags(
     IReadOnlyDictionary<string, string> Aliases,

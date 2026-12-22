@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Arcanum.Games\Arcanum.Games.csproj" />
     <ProjectReference Include="..\Arcanum.Engine\Arcanum.Engine.csproj" />
+    <ProjectReference Include="..\Arcanum.Data\Arcanum.Data.csproj" />
     <ProjectReference Include="..\Arcanum.Bots\Arcanum.Bots.csproj" />
   </ItemGroup>
 

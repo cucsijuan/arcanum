@@ -116,7 +116,7 @@ public sealed class GameSession : IBoardSession
             return new MatchSeat(s.Name, SeatKind.Person, controller);
         }).ToList();
         var search = SearchSettings(() => LimitedSet);
-        var match = (ClassicMatch)(GameRegistry.Find(ClassicGame.GameId) ?? ClassicGame.Instance).CreateMatch(
+        var match = (ClassicMatch)App.Game.CreateMatch(
             new ClassicSetup(config, matchSeats, seats.Select(s => new ClassicDeck(s.Deck, s.Commanders, s.Sideboard)).ToList())
             {
                 ComputerPace = BotPaceAsync,

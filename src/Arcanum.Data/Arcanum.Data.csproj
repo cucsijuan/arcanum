@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Arcanum.Engine\Arcanum.Engine.csproj" />
+    <ProjectReference Include="..\Arcanum.Games\Arcanum.Games.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -18,5 +19,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Arcanum.Games.Cards" />
+  </ItemGroup>
 
 </Project>

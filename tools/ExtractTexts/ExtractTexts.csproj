@@ -9,4 +9,9 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.13.0" />
     <ProjectReference Include="../../src/Arcanum.Data/Arcanum.Data.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Arcanum.Games.Cards" />
+  </ItemGroup>
+
 </Project>

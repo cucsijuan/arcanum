@@ -9,7 +9,7 @@ namespace Arcanum.Data.CardData;
 /// An entry read from the card cache makes its definition the first time it is asked for (on any thread, once), so
 /// startup doesn't have to make every card's.
 /// </remarks>
-public sealed class CardEntry
+public sealed class CardEntry : CardListing
 {
     private readonly Lazy<CardDefinition> _definition;
     private readonly Lazy<CardSupport> _support;
@@ -47,7 +47,20 @@ public sealed class CardEntry
     public CardDefinition Definition => _definition.Value;
     public CardSupport Support => _support.Value;
     public CardRecord Record { get; }
-    public string Name { get; }
+    public override string Name { get; }
+    public override CardInfo Info => Record;
+    public override bool IsSupported => Support == CardSupport.Full;
+
+    public override IEnumerable<string> SearchNames
+    {
+        get
+        {
+            yield return Record.Name;
+            if (Name != Record.Name) yield return Name;
+            foreach (var face in Record.Faces) yield return face.Name;
+        }
+    }
+
     public int ManaValue => ManaCost.ManaValue;
 
     /// <summary>Whether it's the combined face two cards meld into (rule 712.4), known without making the definition.</summary>
@@ -100,6 +113,9 @@ public sealed record CardQuery
 
     /// <summary>Card types; a card matches if it has any of them.</summary>
     public CardType Types { get; init; }
+
+    /// <summary>What a card must pass besides (the filters a game describes, <see cref="CardFacet.Test"/>).</summary>
+    public IReadOnlyList<Func<CardListing, bool>> Tests { get; init; } = Array.Empty<Func<CardListing, bool>>();
 
     public int? ManaValueMin { get; init; }
     public int? ManaValueMax { get; init; }
@@ -462,7 +478,7 @@ public sealed class CardDatabase : ICardDatabase
     }
 
     /// <summary>Reads a search in the card search language, with this database's sets for release dates.</summary>
-    public CardFilter Filter(string text, SearchTerms? extra = null) => CardSearch.Parse(text, FindSet, extra, Vocabulary);
+    public CardFilter Filter(string text, SearchTerms? extra = null) => CardSearch.Parse(text, ClassicCardSearch.Instance, FindSet, extra, Vocabulary);
 
     public IEnumerable<CardEntry> Search(CardQuery query)
     {
@@ -486,6 +502,7 @@ public sealed class CardDatabase : ICardDatabase
             }
             if (query.LegalIn is { } format && !(r.Legalities.TryGetValue(format, out var status) && status is "legal" or "restricted")) continue;
             if (query.Set is { } set && r.FindPrinting(set) is null) continue;
+            if (query.Tests.Any(test => !test(entry))) continue;
             if (!filter.Matches(entry)) continue;
             yield return entry;
         }

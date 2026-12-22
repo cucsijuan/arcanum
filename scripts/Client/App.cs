@@ -107,6 +107,9 @@ public partial class App : Node
     public bool AskingAtStart { get; private set; }
 
     public ContentModule? Module => Content.Module;
+
+    /// <summary>The game being played and built for: the cards, their search and statistics, and its matches come from it.</summary>
+    public static Arcanum.Games.IGameDefinition Game => Arcanum.Games.Classic.ClassicGame.Instance;
     public CardDatabase? Cards => Content.Cards;
 
     /// <summary>The match the game board should start; null starts the default demo.</summary>
@@ -115,7 +118,7 @@ public partial class App : Node
     public override async void _Ready()
     {
         Instance = this;
-        Arcanum.Games.GameRegistry.Register(Arcanum.Games.Classic.ClassicGame.Instance);
+        Arcanum.Games.GameRegistry.Register(Game);
         GetTree().AutoAcceptQuit = false; // closing the window goes through QuitGame (the career's last change reaches the cloud)
         // The console's sockets refuse no-delay on accepted connections (and are then unusable).
         Arcanum.Net.Transport.TcpConnection.UseNoDelay = OS.GetName() != "Switch";

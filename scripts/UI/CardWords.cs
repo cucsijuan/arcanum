@@ -5,12 +5,7 @@ namespace Arcanum.UI;
 public static class CardWords
 {
     /// <summary>A group of a deck's cards (<see cref="Arcanum.Data.Decks.DeckSummaries.GroupOrder"/>).</summary>
-    public static string Group(string group) => group switch
-    {
-        "Creatures" => Loc.T("Creatures"), "Planeswalkers" => Loc.T("Planeswalkers"), "Instants" => Loc.T("Instants"), "Sorceries" => Loc.T("Sorceries"),
-        "Artifacts" => Loc.T("Artifacts"), "Enchantments" => Loc.T("Enchantments"), "Battles" => Loc.T("Battles"), "Lands" => Loc.T("Lands"), "Other" => Loc.T("Other"),
-        _ => group,
-    };
+    public static string Group(string group) => Arcanum.Data.CardData.ClassicCardGuide.GroupName(group);
 
     /// <summary>A color by its letter (W, U, B, R, G; C colorless, M multicolor).</summary>
     public static string Color(string letter) => letter switch

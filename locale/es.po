@@ -59,7 +59,7 @@ msgctxt "phrase"
 msgid " · best of three"
 msgstr " · al mejor de tres"
 
-#: src/Arcanum.Data/CardData/CardSearch.cs
+#: src/Arcanum.Games/Cards/CardSearch.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "\"{0}\" isn't a search keyword the game knows: {1} was ignored."
@@ -228,7 +228,7 @@ msgstr "< Cuarto"
 msgid "<< Back"
 msgstr "<< Volver"
 
-#: src/Arcanum.Data/CardData/CardSearch.cs
+#: src/Arcanum.Games/Cards/CardSearch.cs
 msgctxt "phrase"
 msgid "A \"(\" was never closed."
 msgstr "Quedó un \"(\" sin cerrar."
@@ -548,7 +548,7 @@ msgstr "Una partida con apuesta: eliges una de sus cartas y ofreces una tuya; qu
 msgid "An invite code has {0} letters and digits, like {1}."
 msgstr "Un código de invitación tiene {0} letras y números, como {1}."
 
-#: src/Arcanum.Data/CardData/CardSearch.cs
+#: src/Arcanum.Games/Cards/CardSearch.cs
 msgctxt "phrase"
 msgid "An unmatched \")\" was ignored."
 msgstr "Se ignoró un \")\" de más."
@@ -589,7 +589,7 @@ msgid "Any picture"
 msgstr "Cualquier imagen"
 
 #: scripts/UI/Career/DeckDesk.cs
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Any type"
 msgstr "Cualquier tipo"
 
@@ -613,12 +613,12 @@ msgstr "Arcanum es software libre bajo la GNU Affero General Public License v3.0
 msgid "Arcanum is unofficial, non-commercial fan software, not affiliated with or endorsed by any game publisher. Card names, rules text and images belong to their respective owners and are downloaded at runtime."
 msgstr "Arcanum es un programa de fans, no oficial y sin fines comerciales, sin relación con ninguna editorial de juegos ni su respaldo. Los nombres, textos e imágenes de las cartas son de sus dueños y se descargan al usar el juego."
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Artifact"
 msgstr "Artefacto"
 
-#: scripts/UI/CardWords.cs
 #: scripts/UI/Career/DeckDesk.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Artifacts"
 msgstr "Artefactos"
 
@@ -775,12 +775,12 @@ msgstr "Mazo promedio cargado: {0} cartas. Quedaron afuera:"
 msgid "Average deck: "
 msgstr "Mazo promedio: "
 
-#: scripts/UI/Decks/DeckPicker.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "Average mana value {0:0.00}"
 msgstr "Valor de maná promedio: {0:0.00}"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "Average {0:0.00} · without lands"
 msgstr "Promedio {0:0.00} · sin tierras"
@@ -861,11 +861,11 @@ msgstr "Tierras básicas:"
 msgid "Basics (free):"
 msgstr "Básicas (gratis):"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Battle"
 msgstr "Batalla"
 
-#: scripts/UI/CardWords.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Battles"
 msgstr "Batallas"
 
@@ -973,8 +973,8 @@ msgid "Bestow {0}"
 msgstr "Conferir {0}"
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Black"
 msgstr "Negro"
 
@@ -1035,8 +1035,8 @@ msgid "Blocking {0}"
 msgstr "Bloquea a {0}"
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Blue"
 msgstr "Azul"
 
@@ -2394,20 +2394,18 @@ msgstr "Colección{0}: {1}/{2} impresiones ({3:P0}) · {4}/{5} cartas"
 msgid "Collector art"
 msgstr "Arte de coleccionista"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Color"
 msgstr "Color"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "Color {0}"
 msgstr "Color {0}"
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/DeckBuilder.Search.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Colorless"
 msgstr "Incoloro"
 
@@ -2416,11 +2414,11 @@ msgstr "Incoloro"
 msgid "Colorless (printed {0})"
 msgstr "Incolora (impresa {0})"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Colors"
 msgstr "Colores"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Colors: what they ask for vs. what your lands make"
 msgstr "Colores: lo que piden y lo que dan tus tierras"
 
@@ -2717,12 +2715,12 @@ msgctxt "phrase"
 msgid "Creating {0}: which replacement applies next?"
 msgstr "Al crear {0}: ¿qué reemplazo se aplica primero?"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Creature"
 msgstr "Criatura"
 
-#: scripts/UI/CardWords.cs
 #: scripts/UI/Career/DeckDesk.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Creatures"
 msgstr "Criaturas"
 
@@ -3345,12 +3343,12 @@ msgstr "Vacío."
 msgid "Enchanting {0}"
 msgstr "Encanta a {0}"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Enchantment"
 msgstr "Encantamiento"
 
-#: scripts/UI/CardWords.cs
 #: scripts/UI/Career/DeckDesk.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Enchantments"
 msgstr "Encantamientos"
 
@@ -3505,7 +3503,7 @@ msgctxt "phrase"
 msgid "Evoke {0}"
 msgstr "Evocar {0}"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "Exactly {0} land in the opening hand: {1}"
 msgid_plural "Exactly {0} lands in the opening hand: {1}"
@@ -4221,8 +4219,8 @@ msgid "Graveyard of {0} ({1})"
 msgstr "Cementerio de {0} ({1})"
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Green"
 msgstr "Verde"
 
@@ -4547,12 +4545,12 @@ msgstr "Instalando {0}… {1}%"
 msgid "Installing… the game restarts by itself."
 msgstr "Instalando… el juego se reinicia solo."
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Instant"
 msgstr "Instantáneo"
 
-#: scripts/UI/CardWords.cs
 #: scripts/UI/Career/DeckDesk.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Instants"
 msgstr "Instantáneos"
 
@@ -4744,7 +4742,7 @@ msgstr "¿Estimular {0} ({1})?"
 msgid "LIVE NOW"
 msgstr "EN CURSO"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Land"
 msgstr "Tierra"
 
@@ -4753,18 +4751,17 @@ msgctxt "phrase"
 msgid "Land"
 msgstr "Tierra"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Land chances by turn"
 msgstr "Probabilidad de tierras por turno"
 
-#: scripts/UI/CardWords.cs
 #: scripts/UI/Career/DeckDesk.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Lands"
 msgstr "Tierras"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Lands in the opening hand"
 msgstr "Tierras en la mano inicial"
 
@@ -5133,26 +5130,24 @@ msgstr "Principal {0}"
 msgid "Make an offer"
 msgstr "Hacer una oferta"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Mana curve"
 msgstr "Curva de maná"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Mana value"
 msgstr "Valor de maná"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Mana value 7 or more"
 msgstr "Valor de maná 7 o más"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "Mana value {0}"
 msgstr "Valor de maná {0}"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "Mana value {0} or more"
 msgstr "Valor de maná {0} o más"
@@ -5294,8 +5289,8 @@ msgstr[0] "Mulligan {0}: haz clic en {1} carta para ponerla en el fondo."
 msgstr[1] "Mulligan {0}: haz clic en {1} cartas para ponerlas en el fondo."
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Multicolor"
 msgstr "Multicolor"
 
@@ -5359,10 +5354,10 @@ msgstr "PRÓXIMO DROP"
 msgid "NO CARDS MATCH"
 msgstr "NINGUNA CARTA COINCIDE"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
 #: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/PlayFrame.cs
 #: scripts/UI/Menu/PlaySetup.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Name"
 msgstr "Nombre"
 
@@ -5480,7 +5475,7 @@ msgstr "Ninguna carta coincide"
 msgid "No career."
 msgstr "No hay carrera."
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "No colored mana symbols or colored lands yet."
 msgstr "Todavía no hay símbolos de maná de color ni tierras que den color."
 
@@ -6159,8 +6154,8 @@ msgstr "¡Pediste {0}! Mañana llega a tu correo."
 msgid "Ordered: it arrives tomorrow"
 msgstr "Pedido: llega mañana"
 
-#: scripts/UI/CardWords.cs
 #: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Other"
 msgstr "Otros"
 
@@ -6430,12 +6425,12 @@ msgctxt "phrase"
 msgid "Pile 2 ({0}): {1}"
 msgstr "Pila 2 ({0}): {1}"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Planeswalker"
 msgstr "Planeswalker"
 
-#: scripts/UI/CardWords.cs
 #: scripts/UI/Career/DeckDesk.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Planeswalkers"
 msgstr "Planeswalkers"
 
@@ -6814,11 +6809,11 @@ msgstr "Precio"
 msgid "Price on Cardmarket, for the printings you chose or the cheapest ones"
 msgstr "Precio en Cardmarket, de las impresiones que elegiste o las más baratas"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Price: highest"
 msgstr "Precio: más alto"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Price: lowest"
 msgstr "Precio: más bajo"
 
@@ -7170,6 +7165,7 @@ msgid "Rares and mythics"
 msgstr "Raras y míticas"
 
 #: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Rarity"
 msgstr "Rareza"
 
@@ -7215,8 +7211,8 @@ msgid "Record games (testing)"
 msgstr "Grabar partidas (pruebas)"
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Red"
 msgstr "Rojo"
 
@@ -8245,12 +8241,12 @@ msgctxt "phrase"
 msgid "Someone offered {0} for your {1}."
 msgstr "Alguien ofreció {0} por tu {1}."
 
-#: scripts/UI/CardWords.cs
 #: scripts/UI/Career/DeckDesk.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Sorceries"
 msgstr "Conjuros"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Sorcery"
 msgstr "Conjuro"
 
@@ -9000,7 +8996,7 @@ msgstr "No se puede leer el mazo"
 msgid "The deck is checked against this format, and the search shows only its legal cards"
 msgstr "El mazo se verifica con este formato, y la búsqueda muestra solo sus cartas legales"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "The deck is empty."
 msgstr "El mazo está vacío."
 
@@ -9188,7 +9184,7 @@ msgstr "El mazo principal pasa a ser {0}, con las cartas que tienes; las que no 
 msgid "The main deck needs at least seven cards."
 msgstr "El mazo principal necesita al menos siete cartas."
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "The main deck needs at least {0} cards."
 msgstr "El mazo principal necesita al menos {0} cartas."
@@ -9736,7 +9732,7 @@ msgctxt "phrase"
 msgid "Took down your post for {0}."
 msgstr "Quitaste tu publicación de {0}."
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Top bar: the cards' costs. Below: the lands that make that color."
 msgstr "Barra de arriba: los costes de las cartas. Abajo: las tierras que dan ese color."
 
@@ -9836,7 +9832,7 @@ msgstr "El doble de esa cantidad de fichas"
 msgid "Two careers"
 msgstr "Dos carreras"
 
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Type"
 msgstr "Tipo"
 
@@ -9852,7 +9848,7 @@ msgstr "Escribir la dirección"
 msgid "Type the code"
 msgstr "Escribir el código"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Types"
 msgstr "Tipos"
 
@@ -10296,8 +10292,8 @@ msgid "While the Discord app is open on this computer, your Discord profile show
 msgstr "Con la aplicación de Discord abierta en esta computadora, tu perfil muestra qué estás haciendo: la pantalla en la que estás, o el tipo de partida, el turno y cuántos juegan. No hace falta iniciar sesión."
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "White"
 msgstr "Blanco"
 
@@ -11640,7 +11636,7 @@ msgstr "sin imágenes"
 msgid "no price"
 msgstr "sin precio"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "none"
 msgstr "ninguna"
 
@@ -12493,14 +12489,14 @@ msgid_plural "{0} cards not fully supported"
 msgstr[0] "{0} carta con soporte parcial"
 msgstr[1] "{0} cartas con soporte parcial"
 
-#: scripts/UI/Decks/DeckPicker.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "{0} card of mana value {1}"
 msgid_plural "{0} cards of mana value {1}"
 msgstr[0] "{0} carta de valor de maná {1}"
 msgstr[1] "{0} cartas de valor de maná {1}"
 
-#: scripts/UI/Decks/DeckPicker.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "{0} card of mana value {1} or more"
 msgid_plural "{0} cards of mana value {1} or more"
@@ -12530,7 +12526,7 @@ msgstr "{0} cartas en el mazo principal, {1} en el banquillo"
 msgid "{0} cards in your collection"
 msgstr "{0} cartas en tu colección"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "{0} cards of {1}, with {2} land"
 msgid_plural "{0} cards of {1}, with {2} lands"
@@ -13354,7 +13350,7 @@ msgstr "{0} conserva {1}"
 msgid "{0} keeps {1} cards."
 msgstr "{0} se queda con {1} cartas."
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "{0} land by turn {1}"
 msgid_plural "{0} lands by turn {1}"
@@ -13786,7 +13782,7 @@ msgstr "{0} se salta su paso de enderezar"
 msgid "{0} skips their untap step."
 msgstr "{0} se salta su paso de enderezar."
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "{0} source"
 msgid_plural "{0} sources"
@@ -13825,7 +13821,7 @@ msgctxt "phrase"
 msgid "{0} suspended {1} with {2} time counters"
 msgstr "{0} suspendió {1} con {2} contadores de tiempo"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "{0} symbol"
 msgid_plural "{0} symbols"
@@ -13948,7 +13944,7 @@ msgctxt "phrase"
 msgid "{0} was exiled with {1} time counters"
 msgstr "{0} se exilió con {1} contadores de tiempo"
 
-#: src/Arcanum.Data/CardData/CardSearch.cs
+#: src/Arcanum.Games/Cards/CardSearch.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} was ignored: {1}"
@@ -13980,7 +13976,7 @@ msgstr "¡{0} gana la partida!"
 msgid "{0} wins!"
 msgstr "¡{0} gana!"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "{0} with 2–5"
 msgstr "{0} con 2–5"

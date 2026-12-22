@@ -24,4 +24,8 @@
     <ProjectReference Include="..\..\src\Arcanum.Net\Arcanum.Net.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="Arcanum.Games.Cards" />
+  </ItemGroup>
+
 </Project>

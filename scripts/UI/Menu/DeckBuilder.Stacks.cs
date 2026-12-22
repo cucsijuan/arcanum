@@ -17,14 +17,13 @@ public partial class DeckBuilder
 {
     private enum StackMode { Stacks, List, Text }
 
-    private static string[] StackGroupings => new[] { Loc.T("Type"), Loc.T("Mana value"), Loc.T("Color") };
-    private static string[] StackSorts => new[] { Loc.T("Mana value"), Loc.T("Name"), Loc.T("Price") };
+    private static string[] StackSorts => new[] { Guide.Cost.Name, Loc.T("Name"), Loc.T("Price") };
 
     private StackMode _stackMode = StackMode.Stacks;
     private readonly HBoxContainer _stackTabs = new();
     private List<Button> _stackModeButtons = new();
     private readonly OptionButton _stackModeOption = MenuKit.Options(new[] { Loc.T("Stacks"), Loc.T("List"), Loc.T("Text") });
-    private readonly OptionButton _stackGroup = MenuKit.Options(StackGroupings.Select(g => Loc.T("Group: ") + g));
+    private readonly OptionButton _stackGroup = MenuKit.Options(Guide.Groupings.Select(g => Loc.T("Group: ") + g.Name));
     private readonly OptionButton _stackSort = MenuKit.Options(StackSorts.Select(g => Loc.T("Sort: ") + g));
     private readonly LineEdit _addByName = RoundStyle.Field(Loc.T("Add a card by name…"), 18);
     private readonly ScrollContainer _stackScroll = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, FollowFocus = true };
@@ -179,36 +178,19 @@ public partial class DeckBuilder
     }
 
     /// <summary>The section's lines grouped and sorted as chosen.</summary>
-    private List<(string Group, List<(DeckEntry Entry, CardEntry? Card)> Lines)> StackGroups()
+    private List<(CardGroup Group, List<(DeckEntry Entry, CardEntry? Card)> Lines)> StackGroups()
     {
         var lines = Section.Select(e => (Entry: e, Card: Cards.Find(e.Name))).ToList();
-        string GroupOf((DeckEntry Entry, CardEntry? Card) line)
-        {
-            var d = line.Card?.Definition;
-            if (_stackGroup.Selected == 0 || d is null) return GroupName(d);
-            if (d.Is(CardType.Land)) return Loc.T("Lands");
-            if (_stackGroup.Selected == 1) return line.Card!.ManaValue >= DeckStatistics.CurveTop ? "7+" : line.Card.ManaValue.ToString();
-            return d.ColorList.Count switch { 0 => Loc.T("Colorless"), 1 => ColorName(d.ColorList[0]), _ => Loc.T("Multicolor") };
-        }
-        int Order(string group) => _stackGroup.Selected switch
-        {
-            0 => Array.IndexOf(DeckSummaries.GroupOrder, group),
-            1 => group == "Lands" ? 99 : group == "7+" ? 7 : int.Parse(group),
-            _ => Array.IndexOf(new[] { Loc.T("White"), Loc.T("Blue"), Loc.T("Black"), Loc.T("Red"), Loc.T("Green"), Loc.T("Multicolor"), Loc.T("Colorless"), "Lands" }, group),
-        };
+        var piles = Guide.Groupings[Math.Max(0, _stackGroup.Selected)];
+        var cost = Guide.Cost;
         IEnumerable<(DeckEntry Entry, CardEntry? Card)> Sorted(IEnumerable<(DeckEntry Entry, CardEntry? Card)> group) => _stackSort.Selected switch
         {
             1 => group.OrderBy(x => x.Entry.Name, StringComparer.OrdinalIgnoreCase),
             2 => group.OrderByDescending(x => x.Card is { } c ? PriceOf(c, x.Entry.Set, x.Entry.Number, x.Entry.Foil) ?? -1 : -1).ThenBy(x => x.Entry.Name),
-            _ => group.OrderBy(x => x.Card?.ManaValue ?? 99).ThenBy(x => x.Entry.Name, StringComparer.OrdinalIgnoreCase),
+            _ => group.OrderBy(x => x.Card is { } c ? cost.Of(c) : 99).ThenBy(x => x.Entry.Name, StringComparer.OrdinalIgnoreCase),
         };
-        return lines.GroupBy(GroupOf).OrderBy(g => Order(g.Key)).Select(g => (g.Key, Sorted(g).ToList())).ToList();
+        return lines.GroupBy(x => piles.GroupOf(x.Card)).OrderBy(g => g.Key.Order).Select(g => (g.Key, Sorted(g).ToList())).ToList();
     }
-
-    private static string ColorName(string color) => color.ToUpperInvariant() switch
-    {
-        "W" => Loc.T("White"), "U" => Loc.T("Blue"), "B" => Loc.T("Black"), "R" => Loc.T("Red"), "G" => Loc.T("Green"), _ => Loc.T("Colorless"),
-    };
 
     /// <summary>
     /// A column per group under its rule heading ("CREATURES —— 22"), its cards overlapping so each one's name shows,
@@ -225,8 +207,7 @@ public partial class DeckBuilder
         {
             var column = new VBoxContainer { CustomMinimumSize = new Vector2(size.X, 0) };
             column.AddThemeConstantOverride("separation", _compact ? 6 : Px(8));
-            string title = (_stackGroup.Selected == 1 && group != "Lands" ? Loc.T("Mana value") + " " : "") + CardWords.Group(group);
-            column.AddChild(RoundStyle.RuleHeading(title, lines.Sum(l => l.Entry.Count).ToString(), _compact ? 16 : Px(19), countAtEnd: true));
+            column.AddChild(RoundStyle.RuleHeading(group.Title, lines.Sum(l => l.Entry.Count).ToString(), _compact ? 16 : Px(19), countAtEnd: true));
             var stack = new Control { CustomMinimumSize = new Vector2(size.X, (lines.Count - 1) * overlap + size.Y) };
             for (int i = 0; i < lines.Count; i++)
             {
@@ -234,7 +215,7 @@ public partial class DeckBuilder
                 var frame = new Panel { MouseFilter = MouseFilterEnum.Ignore, Position = new Vector2(0, i * overlap), Size = size };
                 frame.AddThemeStyleboxOverride("panel", new RoundFrame
                 {
-                    Fill = new Color("0d0a14"), Line = card is null ? BoardStyle.Attacking : FrameColor(card.Definition), LineWidth = 2, Radius = 10,
+                    Fill = new Color("0d0a14"), Line = card is null ? BoardStyle.Attacking : new Color(Guide.ColorOf(card).Frame), LineWidth = 2, Radius = 10,
                 });
                 stack.AddChild(frame);
                 var node = new CardNode { Size = size - new Vector2(4, 4), Position = new Vector2(2, i * overlap + 2) };
@@ -299,7 +280,7 @@ public partial class DeckBuilder
         {
             var box = new VBoxContainer { CustomMinimumSize = new Vector2(_compact ? 430 : 520, 0) };
             box.AddThemeConstantOverride("separation", 2);
-            box.AddChild(Heading($"{CardWords.Group(group)}  {lines.Sum(l => l.Entry.Count)}", 16));
+            box.AddChild(Heading($"{group.Title}  {lines.Sum(l => l.Entry.Count)}", 16));
             foreach (var (entry, card) in lines) box.AddChild(DeckRow(entry, card));
             flow.AddChild(box);
         }

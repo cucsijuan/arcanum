@@ -6,4 +6,9 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Arcanum.Data/Arcanum.Data.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Arcanum.Games.Cards" />
+  </ItemGroup>
+
 </Project>
