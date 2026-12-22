@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-using Arcanum.Engine.Views;
 using Godot;
 
 namespace Arcanum.UI.Board;
@@ -82,7 +81,7 @@ public partial class ZonePile : Control
 
     /// <param name="topCard">Card to show face up/down on top, or null for an empty slot.</param>
     /// <param name="note">Extra text after the count, e.g. commander tax.</param>
-    public void Refresh(int count, CardView? topCard, string note = "")
+    public void Refresh(int count, CardFace? topCard, string note = "")
     {
         _label.Text = $"{_title} ({count}){note}";
         _top.Visible = topCard is not null;

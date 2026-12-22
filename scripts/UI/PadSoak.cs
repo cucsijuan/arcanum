@@ -12,7 +12,7 @@ namespace Arcanum.UI;
 /// </summary>
 public partial class PadSoak : Node
 {
-    private const string BoardScene = "res://scenes/game_board/GameBoard.tscn";
+    private static string BoardScene => Arcanum.Client.App.GameBoardScene;
 
     private static readonly (string Action, int Weight)[] Presses =
     {

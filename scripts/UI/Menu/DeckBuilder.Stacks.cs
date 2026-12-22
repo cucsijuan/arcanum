@@ -492,7 +492,7 @@ public partial class DeckBuilder
         row.MouseEntered += () => { _stackLine = entry; ShowStackLine(); };
         row.FocusEntered += () => { _stackLine = entry; ShowStackLine(); };
         row.AddChild(name);
-        if (card is not null) row.AddChild(BoardStyle.MakeCostRow(card.Definition.ManaCost.ToString(), 18, 11));
+        if (card is not null) row.AddChild(ManaPips.Row(card.Definition.ManaCost.ToString(), 18, 11));
         if (card is { Record.Printings.Count: > 0 })
         {
             var button = RoundStyle.Button((entry.Set ?? Loc.T("Any")) + (entry.Foil ? " ✦" : ""), entry.Foil ? RoundKind.SmallOn : RoundKind.Small, 13);

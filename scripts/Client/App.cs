@@ -67,7 +67,6 @@ public partial class App : Node
     public const string DeckBuilderScene = "res://scenes/deck_builder/DeckBuilder.tscn";
     public const string SettingsScene = "res://scenes/settings/SettingsScreen.tscn";
     public const string ExtrasScene = "res://scenes/extras/Extras.tscn";
-    public const string GameBoardScene = "res://scenes/game_board/GameBoard.tscn";
     public const string LimitedScene = "res://scenes/limited/Limited.tscn";
     public const string OnlineScene = "res://scenes/online/Online.tscn";
     public const string CareerScene = "res://scenes/career/Career.tscn";
@@ -110,6 +109,10 @@ public partial class App : Node
 
     /// <summary>The game being played and built for: the cards, their search and statistics, and its matches come from it.</summary>
     public static Arcanum.Games.IGameDefinition Game => Arcanum.Games.Classic.ClassicGame.Instance;
+
+    /// <summary>The board of the game being played.</summary>
+    public static string GameBoardScene => GameScreens.BoardOf(Game);
+
     public CardDatabase? Cards => Content.Cards;
 
     /// <summary>The match the game board should start; null starts the default demo.</summary>

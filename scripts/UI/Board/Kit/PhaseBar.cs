@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-using Arcanum.Engine.Players;
-using Arcanum.Engine.State;
 using Godot;
 
 namespace Arcanum.UI.Board;
@@ -11,26 +9,6 @@ namespace Arcanum.UI.Board;
 /// </summary>
 public partial class PhaseBar : PanelContainer
 {
-    internal static (Step Step, string Short, string Name)[] Steps => new[]
-    {
-        (Step.Upkeep, Loc.C("step, short", "UPK"), Loc.T("Upkeep")),
-        (Step.Draw, Loc.C("step, short", "DRW"), Loc.T("Draw")),
-        (Step.PrecombatMain, Loc.C("step, short", "M1"), Loc.T("Main 1")),
-        (Step.BeginCombat, Loc.C("step, short", "BC"), Loc.T("Beginning of combat")),
-        (Step.DeclareAttackers, Loc.C("step, short", "ATK"), Loc.T("Declare attackers")),
-        (Step.DeclareBlockers, Loc.C("step, short", "BLK"), Loc.T("Declare blockers")),
-        (Step.CombatDamage, Loc.C("step, short", "DMG"), Loc.T("Combat damage")),
-        (Step.EndCombat, Loc.C("step, short", "EC"), Loc.T("End of combat")),
-        (Step.PostcombatMain, Loc.C("step, short", "M2"), Loc.T("Main 2")),
-        (Step.End, Loc.C("step, short", "END"), Loc.T("End step")),
-    };
-
-    /// <summary>When a stop happens, and how to act before combat damage.</summary>
-    internal static string StopHint => "\n" + Loc.T(
-        "A stop gives you priority after that step's action happens (e.g. at BLK, once blockers are declared)." +
-        "\nCombat damage is dealt as soon as DMG begins, so tricks before damage go at BLK." +
-        "\nWhen your creatures are in combat, the game also stops at BLK if you can play something.");
-
     internal static readonly Color OwnStop = BoardStyle.Playable;
     internal static readonly Color OpponentStop = BoardStyle.Blocking;
 
@@ -63,14 +41,15 @@ public partial class PhaseBar : PanelContainer
         AcceptEvent();
     }
 
-    private readonly Dictionary<Step, (Button Opponent, Panel Chip, Label Label, Button Own)> _chips = new();
+    private readonly Dictionary<int, (Button Opponent, Panel Chip, Label Label, Button Own)> _chips = new();
     private readonly Button _fullControl = BoardStyle.MakeButton(Loc.C("full control, short", "FULL"), 11, plain: true);
-    private AutoPassPolicy? _policy;
-    private Step? _current;
+    private ITurnStops? _stops;
+    private int? _current;
     private bool _ownTurn = true;
     private readonly Label _turnOwner = BoardStyle.MakeLabel("", 11, bold: true);
 
-    public PhaseBar()
+    /// <param name="hint">When a stop happens, for the markers' tooltips.</param>
+    public PhaseBar(IReadOnlyList<TurnStep> steps, string hint)
     {
         AddThemeStyleboxOverride("panel", BoardStyle.Box(new Color(0.06f, 0.06f, 0.07f, 0.9f), 8, BoardStyle.PanelBorder, 1));
         var row = new HBoxContainer();
@@ -90,14 +69,14 @@ public partial class PhaseBar : PanelContainer
         legend.AddChild(BoardStyle.MakeLabel(Loc.T("Your turn"), 9, OwnStop));
         row.AddChild(legend);
 
-        foreach (var (step, shortName, name) in Steps)
+        foreach (var (step, shortName, name, _) in steps)
         {
             var column = new VBoxContainer();
             column.AddThemeConstantOverride("separation", 2);
-            var opponent = Marker(Loc.T($"Stop at {name} during opponents' turns"), () => _policy?.ToggleStop(ownTurn: false, step));
-            var own = Marker(Loc.T($"Stop at {name} during your turn"), () => _policy?.ToggleStop(ownTurn: true, step));
-            opponent.TooltipText += StopHint;
-            own.TooltipText += StopHint;
+            var opponent = Marker(Loc.T($"Stop at {name} during opponents' turns"), () => _stops?.ToggleStop(ownTurn: false, step));
+            var own = Marker(Loc.T($"Stop at {name} during your turn"), () => _stops?.ToggleStop(ownTurn: true, step));
+            opponent.TooltipText += "\n" + hint;
+            own.TooltipText += "\n" + hint;
             var chip = new Panel { CustomMinimumSize = new Vector2(38, 22), MouseFilter = MouseFilterEnum.Ignore };
             var label = BoardStyle.MakeLabel(shortName, 11);
             label.HorizontalAlignment = HorizontalAlignment.Center;
@@ -114,20 +93,20 @@ public partial class PhaseBar : PanelContainer
         _fullControl.ToggleMode = true;
         _fullControl.CustomMinimumSize = new Vector2(44, 0);
         _fullControl.TooltipText = Loc.T("Full control: stop at every priority, even with nothing to do");
-        _fullControl.Toggled += on => _policy?.SetFullControl(on);
+        _fullControl.Toggled += on => _stops?.SetFullControl(on);
         row.AddChild(_fullControl);
         AddChild(row);
     }
 
-    public void Bind(AutoPassPolicy policy)
+    public void Bind(ITurnStops stops)
     {
-        if (_policy is not null) _policy.Changed -= UpdateVisuals;
-        _policy = policy;
-        _policy.Changed += UpdateVisuals;
+        if (_stops is not null) _stops.Changed -= UpdateVisuals;
+        _stops = stops;
+        _stops.Changed += UpdateVisuals;
         UpdateVisuals();
     }
 
-    public void SetCurrentStep(Step? step)
+    public void SetCurrentStep(int? step)
     {
         _current = step;
         UpdateVisuals();
@@ -150,14 +129,14 @@ public partial class PhaseBar : PanelContainer
         return marker;
     }
 
-    private readonly Dictionary<Step, (bool OpponentStop, bool OwnStop, bool Current, bool OwnTurn)> _looks = new();
+    private readonly Dictionary<int, (bool OpponentStop, bool OwnStop, bool Current, bool OwnTurn)> _looks = new();
     private bool? _fullShown;
 
     private void UpdateVisuals()
     {
         foreach (var (step, (opponent, chip, label, own)) in _chips)
         {
-            bool opponentStop = _policy?.HasStop(ownTurn: false, step) ?? false, ownStop = _policy?.HasStop(ownTurn: true, step) ?? false;
+            bool opponentStop = _stops?.HasStop(ownTurn: false, step) ?? false, ownStop = _stops?.HasStop(ownTurn: true, step) ?? false;
             bool current = step == _current;
             // Only what changed is styled again: the bar follows every refresh of the board.
             var look = (opponentStop, ownStop, current, current && _ownTurn);
@@ -169,7 +148,7 @@ public partial class PhaseBar : PanelContainer
                 current ? null : BoardStyle.PanelBorder, current ? 0 : 1));
             label.AddThemeColorOverride("font_color", current ? new Color("16171a") : BoardStyle.TextDim);
         }
-        _fullControl.SetPressedNoSignal(_policy?.FullControl ?? false);
+        _fullControl.SetPressedNoSignal(_stops?.FullControl ?? false);
         if (_fullShown == _fullControl.ButtonPressed) return;
         _fullShown = _fullControl.ButtonPressed;
         var fullStyle = BoardStyle.Box(_fullControl.ButtonPressed ? BoardStyle.Attacking : BoardStyle.Panel, 4, BoardStyle.PanelBorder, 1);

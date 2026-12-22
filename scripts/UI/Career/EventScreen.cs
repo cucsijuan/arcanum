@@ -502,7 +502,7 @@ public partial class EventScreen : Control
 
     private void ShowPreview(CardNode card, Control anchor)
     {
-        if (card.View is not { IsHidden: false } view) return; // (still face down, out of the booster)
+        if (card.View() is not { IsHidden: false } view) return; // (still face down, out of the booster)
         ShowPreview(view, anchor, _draftNames.TryGetValue(card, out var name) && DraftGrades.ForPlayer(Service) is { } ratings ? DraftGrades.Facts(ratings, name) : null);
     }
 

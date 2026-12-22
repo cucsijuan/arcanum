@@ -296,7 +296,7 @@ msgstr ""
 msgid "A rival: their decks get better every week."
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgid "A stop gives you priority after that step's action happens (e.g. at BLK, once blockers are declared).\nCombat damage is dealt as soon as DMG begins, so tricks before damage go at BLK.\nWhen your creatures are in combat, the game also stops at BLK if you can play something."
 msgstr ""
 
@@ -329,7 +329,7 @@ msgstr ""
 msgid "ARCANUM 486"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "ATK"
 msgstr ""
@@ -599,7 +599,7 @@ msgstr ""
 msgid "Appearance"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Arcane (violet)"
 msgstr ""
 
@@ -803,12 +803,12 @@ msgstr ""
 msgid "Average {0:0.00} · without lands"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "BC"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "BLK"
 msgstr ""
@@ -828,7 +828,7 @@ msgid "Back home"
 msgstr ""
 
 #: scripts/Client/App.cs
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Back to event"
 msgstr ""
 
@@ -943,7 +943,7 @@ msgstr ""
 msgid "Beginning of Combat"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Beginning of combat"
 msgstr ""
@@ -1001,7 +1001,7 @@ msgctxt "phrase"
 msgid "Black"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Black dragon"
 msgstr ""
 
@@ -1063,7 +1063,7 @@ msgctxt "phrase"
 msgid "Blue"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Blue dragon"
 msgstr ""
 
@@ -2397,7 +2397,7 @@ msgid "Click: one more copy · Right-click: one fewer"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Board/ZoneViewer.cs
+#: scripts/UI/Board/Kit/CardsViewer.cs
 #: scripts/UI/Career/CareerScreen.cs
 #: scripts/UI/Decks/DeckPicker.cs
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
@@ -2502,7 +2502,7 @@ msgstr ""
 msgid "Colors: what they ask for vs. what your lands make"
 msgstr ""
 
-#: scripts/UI/Board/StepTrack.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step"
 msgid "Combat"
 msgstr ""
@@ -2511,7 +2511,7 @@ msgstr ""
 msgid "Combat Damage"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Combat damage"
 msgstr ""
@@ -2815,7 +2815,7 @@ msgctxt "phrase"
 msgid "Crew {0}: tap creatures with total power {1} or more"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Crimson"
 msgstr ""
 
@@ -2845,7 +2845,7 @@ msgstr ""
 msgid "DAY {0} / {1}"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "DMG"
 msgstr ""
@@ -2854,7 +2854,7 @@ msgstr ""
 msgid "DROP SPECIAL"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "DRW"
 msgstr ""
@@ -2879,7 +2879,7 @@ msgctxt "phrase"
 msgid "Damage equal to {0}'s power"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Dark lord"
 msgstr ""
 
@@ -2995,7 +2995,7 @@ msgstr ""
 msgid "Declare Blockers Step"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Declare attackers"
 msgstr ""
@@ -3005,7 +3005,7 @@ msgctxt "phrase"
 msgid "Declare attackers."
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Declare blockers"
 msgstr ""
@@ -3019,7 +3019,7 @@ msgstr ""
 msgid "Decline"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Deep ocean"
 msgstr ""
 
@@ -3189,7 +3189,7 @@ msgid "Don't pay"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 #: scripts/UI/Career/CareerScreen.cs
 #: scripts/UI/Career/DeckDesk.cs
 #: scripts/UI/Menu/DeckBuilder.Search.cs
@@ -3213,7 +3213,7 @@ msgctxt "phrase"
 msgid "Double it ({0})"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 #, csharp-format
 msgid "Double-faced — [F] see the other face · {0}"
 msgstr ""
@@ -3305,9 +3305,9 @@ msgstr ""
 msgid "Drafts and builds its own deck"
 msgstr ""
 
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Board/EventLogFormatter.cs
 #: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Board/PhaseBar.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Draw"
 msgstr ""
@@ -3353,16 +3353,16 @@ msgstr ""
 msgid "Duplicate"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Dwarves"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "EC"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "END"
 msgstr ""
@@ -3401,11 +3401,11 @@ msgstr ""
 msgid "Effects"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Elves"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Ember (red)"
 msgstr ""
 
@@ -3455,7 +3455,7 @@ msgstr ""
 msgid "Enchantments"
 msgstr ""
 
-#: scripts/UI/Board/StepTrack.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step"
 msgid "End"
 msgstr ""
@@ -3472,12 +3472,12 @@ msgstr ""
 msgid "End of Combat"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "End of combat"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "End step"
 msgstr ""
@@ -3919,7 +3919,7 @@ msgstr ""
 msgid "FOIL"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 msgctxt "full control, short"
 msgid "FULL"
 msgstr ""
@@ -4009,7 +4009,7 @@ msgstr ""
 msgid "Flashback {0}"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 msgid "Flip back"
 msgstr ""
 
@@ -4143,12 +4143,12 @@ msgstr ""
 msgid "From: {0}    ·    {1:dddd, MMMM d}"
 msgstr ""
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Full control"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 msgid "Full control: stop at every priority, even with nothing to do"
 msgstr ""
 
@@ -4186,7 +4186,7 @@ msgstr ""
 msgid "Game in progress"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Game log"
 msgstr ""
 
@@ -4332,15 +4332,15 @@ msgctxt "phrase"
 msgid "Green"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Green dragon"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Green felt"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Grid (default)"
 msgstr ""
 
@@ -4357,7 +4357,7 @@ msgstr ""
 msgid "Groups"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Grove (green)"
 msgstr ""
 
@@ -4424,7 +4424,7 @@ msgstr ""
 msgid "Hide hand"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 msgid "Hide text"
 msgstr ""
 
@@ -4505,7 +4505,7 @@ msgstr ""
 msgid "How your booster opens at the start of each draft round: swipe across its tear line yourself (it opens by itself if you wait), let it tear open, or skip straight to the cards."
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Humans"
 msgstr ""
 
@@ -5049,7 +5049,7 @@ msgstr ""
 msgid "Locked: {0}"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Log"
 msgstr ""
 
@@ -5193,12 +5193,12 @@ msgstr ""
 msgid "Loyalty: {0}"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "M1"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "M2"
 msgstr ""
@@ -5207,24 +5207,24 @@ msgstr ""
 msgid "MOST WANTED"
 msgstr ""
 
-#: scripts/UI/Board/StepTrack.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step"
 msgid "Main"
 msgstr ""
 
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Board/EventLogFormatter.cs
-#: scripts/UI/Board/PhaseBar.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Main 1"
 msgstr ""
 
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Board/EventLogFormatter.cs
-#: scripts/UI/Board/PhaseBar.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Main 2"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Main menu"
 msgstr ""
 
@@ -5303,7 +5303,7 @@ msgstr ""
 msgid "Members play {0} free daily matches every day against the store's regulars, for cash or boosters. New members get {1} and {2} boosters of this week's featured set ({3}). Click a deck to see what it is about:"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 #: scripts/UI/Menu/PlayFrame.cs
 msgid "Menu"
 msgstr ""
@@ -5474,7 +5474,7 @@ msgstr ""
 msgid "Name"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Nebula"
 msgstr ""
 
@@ -5499,11 +5499,11 @@ msgstr ""
 msgid "New event"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "New game"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "New game (same decks)"
 msgstr ""
 
@@ -6030,7 +6030,7 @@ msgstr ""
 msgid "ORDER  {0}"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Obsidian (black)"
 msgstr ""
 
@@ -6040,7 +6040,7 @@ msgctxt "phrase"
 msgid "Odd"
 msgstr ""
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 #: scripts/UI/Menu/SettingsKit.cs
 msgid "Off"
 msgstr ""
@@ -6065,7 +6065,7 @@ msgstr ""
 msgid "Older boosters turn up on {0} now and then."
 msgstr ""
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 #: scripts/UI/Menu/SettingsKit.cs
 msgid "On"
 msgstr ""
@@ -6277,11 +6277,11 @@ msgstr ""
 msgid "Other"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 msgid "Other face"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 #, csharp-format
 msgid "Other face of {0} — [F] flip back · {1}"
 msgstr ""
@@ -7345,7 +7345,7 @@ msgctxt "phrase"
 msgid "Red"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Red dragon"
 msgstr ""
 
@@ -7459,7 +7459,7 @@ msgstr ""
 msgid "Restart the game"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Resume"
 msgstr ""
 
@@ -7547,7 +7547,7 @@ msgctxt "phrase"
 msgid "Reveal {0}?"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Riders"
 msgstr ""
 
@@ -7644,7 +7644,7 @@ msgstr ""
 msgid "Rules and options"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 msgid "Rules text"
 msgstr ""
 
@@ -7981,8 +7981,8 @@ msgstr ""
 msgid "Seat {0} · {1}"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.Compact.cs
 #: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Panel.cs
 msgid "See table"
 msgstr ""
 
@@ -8116,7 +8116,7 @@ msgstr ""
 msgid "Show only the suggested cards you have"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.Compact.cs
+#: scripts/UI/Board/Kit/BoardScreen.Panel.cs
 msgid "Show the question"
 msgstr ""
 
@@ -8259,7 +8259,7 @@ msgstr ""
 msgid "Skip this version"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Slate"
 msgstr ""
 
@@ -8421,11 +8421,7 @@ msgctxt "phrase"
 msgid "Splice {0} onto {1} (pay {2})?"
 msgstr ""
 
-#: scripts/UI/Board/StackView.cs
-msgid "Stack"
-msgstr ""
-
-#: scripts/UI/Board/StackView.cs
+#: scripts/UI/Board/GameBoard.cs
 #, csharp-format
 msgid "Stack ({0})"
 msgstr ""
@@ -8504,7 +8500,7 @@ msgstr ""
 msgid "Step"
 msgstr ""
 
-#: scripts/UI/Board/StepTrack.cs
+#: scripts/UI/Board/Kit/StepTrack.cs
 msgid "Steps of the turn. Touch to choose where the game stops for you."
 msgstr ""
 
@@ -8512,7 +8508,7 @@ msgstr ""
 msgid "Still needed"
 msgstr ""
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 msgid "Stop at every priority, even with nothing to do"
 msgstr ""
 
@@ -8520,12 +8516,12 @@ msgstr ""
 msgid "Stop at every priority, even with nothing to do."
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 #, csharp-format
 msgid "Stop at {0} during opponents' turns"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 #, csharp-format
 msgid "Stop at {0} during your turn"
 msgstr ""
@@ -8535,11 +8531,11 @@ msgstr ""
 msgid "Stopped: {0}"
 msgstr ""
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 msgid "Stops"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 msgid "Stops: touch to choose where the game stops for you"
 msgstr ""
 
@@ -8614,7 +8610,7 @@ msgstr ""
 msgid "TOMORROW"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "TURN"
 msgstr ""
 
@@ -9253,7 +9249,7 @@ msgctxt "phrase"
 msgid "The game restarts."
 msgstr ""
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 msgid "The game stops at these steps for you to act; at the others it passes on."
 msgstr ""
 
@@ -9555,11 +9551,11 @@ msgstr ""
 msgid "Their cards are in demand; {0}, this week's featured set, sells a little lower."
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 msgid "Their turn"
 msgstr ""
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 msgid "Their turns"
 msgstr ""
 
@@ -9817,7 +9813,7 @@ msgctxt "phrase"
 msgid "Three times that many creature tokens"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Tide (blue)"
 msgstr ""
 
@@ -10031,7 +10027,7 @@ msgctxt "clock"
 msgid "UNTIMED"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "UPK"
 msgstr ""
@@ -10054,7 +10050,7 @@ msgstr ""
 msgid "Uncommon"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Undo (Ctrl+Z)"
 msgstr ""
 
@@ -10161,8 +10157,8 @@ msgstr ""
 msgid "Updates"
 msgstr ""
 
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Board/EventLogFormatter.cs
-#: scripts/UI/Board/PhaseBar.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Upkeep"
 msgstr ""
@@ -10476,7 +10472,7 @@ msgctxt "phrase"
 msgid "White"
 msgstr ""
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "White dragon"
 msgstr ""
 
@@ -11169,8 +11165,8 @@ msgid "Your table: {0}."
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Board/PhaseBar.cs
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Your turn"
 msgstr ""
@@ -11191,11 +11187,11 @@ msgstr ""
 msgid "[TODAY!] {0}"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 msgid "[T] hide text"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 msgid "[T] show text"
 msgstr ""
 
@@ -12732,7 +12728,7 @@ msgstr ""
 msgid "{0} cards, {1}, worth {2}"
 msgstr ""
 
-#: scripts/UI/Board/MulliganView.cs
+#: scripts/UI/Board/Kit/HandView.cs
 #, csharp-format
 msgid "{0} cards. Scroll to see them all; hover a card to see it large."
 msgstr ""
@@ -14417,7 +14413,7 @@ msgid "{0}'s speed is {1}. It goes up by 1 (once each turn, up to 4) when an opp
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 #, csharp-format
 msgid "{0}'s turn"
 msgstr ""
@@ -16216,7 +16212,7 @@ msgstr ""
 msgid "{0}: your move"
 msgstr ""
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 #, csharp-format
 msgid "{0}: your turn"
 msgstr ""

@@ -1,37 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-using Arcanum.Engine.State;
 using Godot;
 
 namespace Arcanum.UI.Board;
 
 /// <summary>
-/// The turn's steps as a narrow column, top to bottom, for the compact board: the main phases, combat and the end step
-/// by name, the other steps as dots between them, the current one lit (gold in this screen's turn, the stop color in
+/// The turn's steps as a narrow column, top to bottom, for the compact board: the main ones by name, the other steps as dots between them, the current one lit (gold in this screen's turn, the stop color in
 /// another player's). Whose turn it is shows above. Touching it opens the stops panel.
 /// </summary>
 public partial class StepTrack : Control
 {
-    /// <summary>Each step in order, and its name on the column (null: a dot).</summary>
-    private static (Step Step, string? Label)[] Marks => new (Step, string?)[]
-    {
-        (Step.Upkeep, null),
-        (Step.Draw, null),
-        (Step.PrecombatMain, Loc.C("step", "Main")),
-        (Step.BeginCombat, null),
-        (Step.DeclareAttackers, Loc.C("step", "Combat")),
-        (Step.DeclareBlockers, null),
-        (Step.CombatDamage, null),
-        (Step.EndCombat, null),
-        (Step.PostcombatMain, Loc.C("step", "Main")),
-        (Step.End, Loc.C("step", "End")),
-    };
+    private readonly IReadOnlyList<TurnStep> _steps;
 
     private const float Width = 64, NameHeight = 26, ChipHeight = 24, DotRoom = 18, ChipGap = 6;
     // DotRing: the dots' rim is light, so they stay visible where the see-through panel lies over a light table (the career's wood).
     private static readonly Color Line = new(1, 1, 1, 0.22f), Dim = new("2a2b30"), Panel = new(0.06f, 0.06f, 0.07f, 0.82f),
         DotRing = new(1, 1, 1, 0.5f);
 
-    private Step? _current;
+    private int? _current;
     private bool _ownTurn = true;
     private string _owner = "";
     private Color _ownerColor = Colors.White;
@@ -39,18 +24,19 @@ public partial class StepTrack : Control
     /// <summary>The column was touched or clicked.</summary>
     public event Action? PanelRequested;
 
-    public StepTrack()
+    public StepTrack(IReadOnlyList<TurnStep> steps)
     {
+        _steps = steps;
         MouseFilter = MouseFilterEnum.Stop;
         TooltipText = Loc.T("Steps of the turn. Touch to choose where the game stops for you.");
         CustomMinimumSize = new Vector2(Width, Height());
         Size = CustomMinimumSize;
     }
 
-    private static float Height() =>
-        NameHeight + Marks.Sum(m => m.Label is null ? DotRoom : ChipHeight + 2 * ChipGap) + 8;
+    private float Height() =>
+        NameHeight + _steps.Sum(s => s.Mark is null ? DotRoom : ChipHeight + 2 * ChipGap) + 8;
 
-    public void SetCurrentStep(Step? step)
+    public void SetCurrentStep(int? step)
     {
         _current = step;
         QueueRedraw();
@@ -85,17 +71,17 @@ public partial class StepTrack : Control
         // The places of the marks, then the line through them, then the marks over it.
         var places = new List<float>();
         float y = NameHeight + 4;
-        foreach (var (_, label) in Marks)
+        foreach (var label in _steps.Select(s => s.Mark))
         {
             float room = label is null ? DotRoom : ChipHeight + 2 * ChipGap;
             places.Add(y + room / 2);
             y += room;
         }
         DrawLine(new Vector2(x, places[0]), new Vector2(x, places[^1]), Line, 2);
-        for (int i = 0; i < Marks.Length; i++)
+        for (int i = 0; i < _steps.Count; i++)
         {
-            var (step, label) = Marks[i];
-            bool current = step == _current;
+            var label = _steps[i].Mark;
+            bool current = _steps[i].Id == _current;
             float at = places[i];
             if (label is null)
             {

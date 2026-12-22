@@ -1141,7 +1141,7 @@ public partial class DeckBuilder
         name.CustomMinimumSize = new Vector2(280, 0);
         name.ClipText = true;
         line.AddChild(name);
-        line.AddChild(BoardStyle.MakeCostRow(entry.Definition.ManaCost.ToString(), 18, 11));
+        line.AddChild(ManaPips.Row(entry.Definition.ManaCost.ToString(), 18, 11));
         var type = RoundStyle.Label(entry.Record.TypeLine, 15, RoundStyle.Dim);
         type.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         type.ClipText = true;

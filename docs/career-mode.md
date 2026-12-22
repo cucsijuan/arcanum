@@ -414,7 +414,7 @@ shows them and the pointer's position; Ctrl+click copies a point).
   never covers the crest. At this table the turn border and glow of each player's area leave out their side along the
   line between the players, so they don't cross the crest. The event screen shows this table too. The table an event
   is played at comes from `CareerService.EventTable`; the board draws the mat from `MatchSetup.TournamentMat`
-  (`TournamentMat.cs`).
+  (`scripts/UI/Board/Kit/TournamentMat.cs`).
 - **The broadcast overlay:** on the games of an event with `roundMinutes` or `tournamentMat` (`BroadcastOverlay.cs`). A
   clock tab sits on the line between the two players, at the right edge of the mat, with the event's name above it. The
   tab shows the round's name ("Round 3", or "Quarterfinals" in the playoff) and the time left (mm:ss). After time is
@@ -1105,7 +1105,7 @@ Entry fees and prizes for the qualifier and the championship are set in the modu
 | Calendar / season config | same | parses the module default and the remote file; given a time, lists the open events |
 | Opponent roster and rivals | content module (data) + `Arcanum.Bots` (deck building per tier) | names/portraits generic |
 | Career hub screen | `scenes/career` | the dashboard: day, cash, dailies, today's event, store, collection, decks, news |
-| Store screen with hotspots, table playmat (one image split across both seats) | `scenes/career`, `scripts/UI/Board/Playmat.cs` | art in `ui-art/LGS-1*.jpg` |
+| Store screen with hotspots, table playmat (one image split across both seats) | `scenes/career`, `scripts/UI/Board/Kit/Playmat.cs` | art in `ui-art/LGS-1*.jpg` |
 | Remote config + cloud save | `scripts/Client/CareerService.cs`, `scripts/Client/ServiceCloud.cs`, `scripts/Client/FileTimes.cs`, `scripts/Client/Eos` | season download and server time from the career service; cloud files on the career service (Player Data Storage copies moved once) |
 | Accounts: Discord and Google sign-in, device code, linking/unlinking, Settings → Online | `scripts/Client/Eos` (`EosWebIdentity.cs`, `EosOnlineServices.cs`), `scripts/Client/Account.cs`, `scripts/Client/AccountLinks.cs`, `scripts/UI/Menu/AccountFlow.cs`, `scripts/UI/Menu/AccountPrompt.cs`, `src/Arcanum.Net/Services/DiscordSignIn.cs`, `GoogleSignIn.cs`, `ServiceLink.cs`; career service (`/auth/discord` code exchange, `/auth/google/refresh`, `/auth/link` device code, `GoogleAuth.cs`) | replaces Device ID login |
 | Career rules library (journal replay, derived randomness, limits) | `Arcanum.Data/Career` | the same code runs in the client and in the career service |

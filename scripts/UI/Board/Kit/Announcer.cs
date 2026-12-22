@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-using Arcanum.Engine.Views;
 using Godot;
 
 namespace Arcanum.UI.Board;
@@ -16,7 +15,7 @@ public partial class Announcer : Control
     /// <param name="Group">Announcements of one group in a row (the same ability of the same card triggering again and again, the
     /// permanents a spell destroys) are said once: <paramref name="Merge"/> makes one announcement of the earlier one and the next.</param>
     /// <param name="Times">How many announcements this one stands for.</param>
-    public sealed record Announcement(string Text, CardView? Card, double Seconds, Func<Control, IEnumerable<ArrowLayer.Arrow>>? Arrows = null,
+    public sealed record Announcement(string Text, CardFace? Card, double Seconds, Func<Control, IEnumerable<ArrowLayer.Arrow>>? Arrows = null,
         TurnInfo? Turn = null, Action? OnShown = null, string? Group = null, Func<Announcement, Announcement, Announcement>? Merge = null,
         int Times = 1, IReadOnlyList<string>? Items = null);
 

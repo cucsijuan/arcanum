@@ -7,6 +7,23 @@ namespace Arcanum.Data.Tests;
 public class GenericRepositoryTests
 {
     /// <summary>
+    /// The board kit (<c>scripts/UI/Board/Kit</c>) is for every game's board: it names nothing of one game's rules.
+    /// </summary>
+    [Fact]
+    public void TheBoardKitKnowsNoGame()
+    {
+        var root = AppContext.BaseDirectory;
+        while (root is not null && !File.Exists(Path.Combine(root, "Arcanum.csproj"))) root = Path.GetDirectoryName(root);
+        Assert.NotNull(root);
+        var pattern = new Regex(@"\bArcanum\.(Engine|Bots|Games\.Classic)\b|\b(IBoardSession|GameSession|NetSession|GameBoard|Classic[A-Z]\w+)\b");
+        var files = Directory.GetFiles(Path.Combine(root!, "scripts", "UI", "Board", "Kit"), "*.cs");
+        Assert.NotEmpty(files);
+        var found = files.SelectMany(file => File.ReadLines(file).Select((line, i) => (file, line, i)))
+            .Where(l => pattern.IsMatch(l.line)).Select(l => $"{Path.GetFileName(l.file)}:{l.i + 1} {l.line.Trim()}").ToList();
+        Assert.True(found.Count == 0, "The board kit uses one game's code:\n" + string.Join("\n", found));
+    }
+
+    /// <summary>
     /// Optional guard with ARCANUM_MODULE_PATH: the repository is generic, so no full card name of the content module
     /// (two words or more) appears in the C# sources, scripts, tests or docs.
     /// </summary>

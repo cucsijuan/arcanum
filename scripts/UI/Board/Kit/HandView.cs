@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-using Arcanum.Engine.Core;
-using Arcanum.Engine.Views;
 using Godot;
 
 namespace Arcanum.UI.Board;
@@ -10,7 +8,7 @@ namespace Arcanum.UI.Board;
 /// on the bottom), so the cards can be read without hovering. Hovering still opens the usual side preview.
 /// Cards chosen from the library or anywhere else are shown in it too.
 /// </summary>
-public partial class MulliganView : Control
+public partial class HandView : Control
 {
     private const float LeftRoom = 410;   // keeps the hover preview (left edge) clear
     private const float RightRoom = 360;  // keeps the action panel (right edge) clear
@@ -101,7 +99,7 @@ public partial class MulliganView : Control
     private const float AnswerHeight = 56;
 
     /// <summary>The card about to get the controller's focus (the view may be laid out again before it has it).</summary>
-    private CardId? _placing;
+    private int? _placing;
 
     /// <summary>The choice being shown, to tell one shown again from a new one.</summary>
     private object? _about;
@@ -111,7 +109,7 @@ public partial class MulliganView : Control
     public event Action<CardNode>? CardHoverStarted;
     public event Action<CardNode>? CardHoverEnded;
 
-    public MulliganView()
+    public HandView()
     {
         AnchorTop = 0.5f; AnchorRight = 1; AnchorBottom = 1;
         MouseFilter = MouseFilterEnum.Ignore;
@@ -144,13 +142,13 @@ public partial class MulliganView : Control
     /// <param name="about">The choice (the same one while its cards are being picked).</param>
     /// <param name="complete">Every card wanted is picked: a controller's focus goes on to the answer.</param>
     /// <param name="startOnCards">A controller's focus starts on the cards, not on the default answer.</param>
-    public void ShowHand(IReadOnlyList<CardView> hand, string title, ISet<CardId> selected, bool selectable,
+    public void ShowHand(IReadOnlyList<CardFace> hand, string title, Func<int, bool> selected, bool selectable,
         object? about = null, bool complete = false, bool startOnCards = false)
     {
         bool choosing = _large && selectable, opening = !ReferenceEquals(about, _about);
         // The same hand shown again (the board refreshes after every event): its cards stay.
         var shown = choosing ? null : $"{_large}|{selectable}|{Size}|{title}|"
-            + string.Join(",", hand.Select(c => $"{c.Id.Value}{(c.IsHidden ? "h" : "")}{(selected.Contains(c.Id) ? "s" : "")}"));
+            + string.Join(",", hand.Select(c => $"{c.Id}{(!c.FaceUp ? "h" : "")}{(selected(c.Id) ? "s" : "")}"));
         if (Visible && !opening && about is not null && shown is not null && shown == _shown)
         {
             if (_answers.Visible) PadFocus.Offer(_answers, _main);
@@ -232,13 +230,13 @@ public partial class MulliganView : Control
     /// A choice among more cards than fit across the board: a window centered between the preview's room and the action
     /// panel's, with the cards at the graveyard viewer's size, in rows that scroll.
     /// </summary>
-    private void ShowWindow(IReadOnlyList<CardView> cards, string title, ISet<CardId> selected, bool selectable)
+    private void ShowWindow(IReadOnlyList<CardFace> cards, string title, Func<int, bool> selected, bool selectable)
     {
         float keep = _windowScroll.ScrollVertical;
         foreach (var child in _windowGrid.GetChildren()) child.QueueFree();
         _windowTitle.Text = title;
         _windowHint.Text = Loc.T($"{cards.Count} cards. Scroll to see them all; hover a card to see it large.");
-        foreach (var view in cards) AddCard(view, WindowCardSize, Vector2.Zero, selected, selectable, _windowGrid);
+        foreach (var face in cards) AddCard(face, WindowCardSize, Vector2.Zero, selected, selectable, _windowGrid);
 
         var frame = _window.GetThemeStylebox("panel").GetMinimumSize();
         const float ScrollBar = 20;
@@ -255,13 +253,13 @@ public partial class MulliganView : Control
         Callable.From(() => _windowScroll.ScrollVertical = (int)keep).CallDeferred();
     }
 
-    private void AddCard(CardView view, Vector2 size, Vector2 position, ISet<CardId> selected, bool selectable, Container? grid = null)
+    private void AddCard(CardFace face, Vector2 size, Vector2 position, Func<int, bool> selected, bool selectable, Container? grid = null)
     {
         var card = new CardNode { Size = size, Position = position };
         if (grid is not null) card.CustomMinimumSize = size;
         ((Control?)grid ?? _row).AddChild(card);
-        card.Setup(view, showCostPips: false);
-        card.SetHighlight(selected.Contains(view.Id) ? CardHighlight.Selected : selectable ? CardHighlight.Playable : CardHighlight.None);
+        card.Setup(face, showCostPips: false);
+        card.SetHighlight(selected(face.Id) ? CardHighlight.Selected : selectable ? CardHighlight.Playable : CardHighlight.None);
         if (selectable) PadFocus.Reachable(card); // a controller's arrows reach the cards to pick
         card.Clicked += c => CardClicked?.Invoke(c);
         card.HoverStarted += c => CardHoverStarted?.Invoke(c);
@@ -272,7 +270,7 @@ public partial class MulliganView : Control
     /// The cards of a choice on the whole screen: beside the room of the preview, in as many rows as show them largest
     /// (scrolling when they would get too small), between the question above and the answers below.
     /// </summary>
-    private void ShowChoice(IReadOnlyList<CardView> cards, ISet<CardId> selected)
+    private void ShowChoice(IReadOnlyList<CardFace> cards, Func<int, bool> selected)
     {
         int n = Math.Max(1, cards.Count);
         float left = BoardStyle.PreviewSize.X + 32, right = 20;
@@ -315,7 +313,7 @@ public partial class MulliganView : Control
     }
 
     /// <summary>The card a controller's focus goes to now that the cards were laid out (again); null leaves it to the answers.</summary>
-    private CardNode? PlaceFocus(IReadOnlyList<CardView> cards, CardId? focused, bool opening, bool complete, bool startOnCards)
+    private CardNode? PlaceFocus(IReadOnlyList<CardFace> cards, int? focused, bool opening, bool complete, bool startOnCards)
     {
         // (With a finger or a mouse in use, the first press of a direction goes to the preferred one.)
         if (opening || !PadFocus.UsingButtons && !complete) return startOnCards && cards.Count > 0 ? FindCard(cards[0].Id) : null;
@@ -323,7 +321,7 @@ public partial class MulliganView : Control
     }
 
     /// <summary>The shown card with this id, if it's shown.</summary>
-    public CardNode? FindCard(CardId id) =>
+    public CardNode? FindCard(int id) =>
         Visible ? (_window.Visible ? _windowGrid : _row).GetChildren().OfType<CardNode>().FirstOrDefault(c => !c.IsQueuedForDeletion() && c.Id == id) : null;
 
     public void HideHand()

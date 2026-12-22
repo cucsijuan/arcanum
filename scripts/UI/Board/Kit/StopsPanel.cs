@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-using Arcanum.Engine.Players;
 using Godot;
 
 namespace Arcanum.UI.Board;
@@ -12,9 +11,9 @@ public partial class StopsPanel : PanelContainer
 {
     private readonly List<(Button Button, Func<bool> IsOn, Color Color)> _toggles = new();
     private readonly Button _close = BoardStyle.MakeButton(Loc.T("Done"), 18);
-    private AutoPassPolicy? _policy;
+    private ITurnStops? _stops;
 
-    public StopsPanel()
+    public StopsPanel(IReadOnlyList<TurnStep> steps, string stopHint)
     {
         Visible = false;
         MouseFilter = MouseFilterEnum.Stop;
@@ -27,7 +26,7 @@ public partial class StopsPanel : PanelContainer
         box.AddThemeConstantOverride("separation", 8);
         box.AddChild(BoardStyle.MakeTitle(Loc.T("Stops"), 26));
         var hint = BoardStyle.MakeLabel(Loc.T("The game stops at these steps for you to act; at the others it passes on."), 14, BoardStyle.TextDim);
-        hint.TooltipText = PhaseBar.StopHint.Trim();
+        hint.TooltipText = stopHint;
         hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         hint.CustomMinimumSize = new Vector2(560, 0);
         box.AddChild(hint);
@@ -38,17 +37,17 @@ public partial class StopsPanel : PanelContainer
         grid.AddChild(new Control());
         grid.AddChild(BoardStyle.MakeLabel(Loc.T("Their turns"), 16, PhaseBar.OpponentStop, bold: true));
         grid.AddChild(BoardStyle.MakeLabel(Loc.T("Your turn"), 16, PhaseBar.OwnStop, bold: true));
-        foreach (var (step, _, name) in PhaseBar.Steps)
+        foreach (var (step, _, name, _) in steps)
         {
             grid.AddChild(BoardStyle.MakeLabel(name, 18));
-            grid.AddChild(Toggle(() => _policy?.HasStop(ownTurn: false, step) ?? false, () => _policy?.ToggleStop(ownTurn: false, step), PhaseBar.OpponentStop));
-            grid.AddChild(Toggle(() => _policy?.HasStop(ownTurn: true, step) ?? false, () => _policy?.ToggleStop(ownTurn: true, step), PhaseBar.OwnStop));
+            grid.AddChild(Toggle(() => _stops?.HasStop(ownTurn: false, step) ?? false, () => _stops?.ToggleStop(ownTurn: false, step), PhaseBar.OpponentStop));
+            grid.AddChild(Toggle(() => _stops?.HasStop(ownTurn: true, step) ?? false, () => _stops?.ToggleStop(ownTurn: true, step), PhaseBar.OwnStop));
         }
         box.AddChild(grid);
 
         var bottom = new HBoxContainer();
         bottom.AddThemeConstantOverride("separation", 10);
-        var full = Toggle(() => _policy?.FullControl ?? false, () => _policy?.SetFullControl(!_policy.FullControl), BoardStyle.Attacking, Loc.T("Full control"));
+        var full = Toggle(() => _stops?.FullControl ?? false, () => _stops?.SetFullControl(!_stops.FullControl), BoardStyle.Attacking, Loc.T("Full control"));
         full.TooltipText = Loc.T("Stop at every priority, even with nothing to do");
         full.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         bottom.AddChild(full);
@@ -59,11 +58,11 @@ public partial class StopsPanel : PanelContainer
         AddChild(box);
     }
 
-    public void Bind(AutoPassPolicy policy)
+    public void Bind(ITurnStops stops)
     {
-        if (_policy is not null) _policy.Changed -= UpdateToggles;
-        _policy = policy;
-        _policy.Changed += UpdateToggles;
+        if (_stops is not null) _stops.Changed -= UpdateToggles;
+        _stops = stops;
+        _stops.Changed += UpdateToggles;
         UpdateToggles();
     }
 
@@ -82,15 +81,6 @@ public partial class StopsPanel : PanelContainer
     }
 
     public void Close() => Visible = false;
-
-    public override void _GuiInput(InputEvent @event)
-    {
-        if (@event.IsActionPressed("ui_cancel"))
-        {
-            Close();
-            AcceptEvent();
-        }
-    }
 
     private Button Toggle(Func<bool> isOn, Action toggle, Color color, string? text = null)
     {

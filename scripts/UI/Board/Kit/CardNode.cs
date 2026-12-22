@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Arcanum.Client;
-using Arcanum.Engine.Cards;
-using Arcanum.Engine.Core;
-using Arcanum.Engine.Views;
 using Godot;
 
 namespace Arcanum.UI.Board;
@@ -28,19 +25,19 @@ public partial class CardNode : Control
     private readonly Panel _selectedOverlay = new();
     private readonly HBoxContainer _pips = new();
 
-    // Number tags, one per corner so they never overlap: bottom-right power/toughness (damage shown in it) or loyalty,
-    // with the Saga chapter beside it; top-left the size of a stack of identical tokens; top-right counters;
+    // Number tags, one per corner so they never overlap: bottom-right the card's numbers in play,
+    // with how far along it is beside them; top-left the size of a stack of identical tokens; top-right counters;
     // bottom-left status marks such as summoning sickness. All of them hide on the cards behind the top of a stack.
     private readonly Control _badgeLayer = new();
-    private readonly PanelContainer _ptBadge = new();
-    private readonly Label _ptLabel = BoardStyle.MakeLabel("", 13, Colors.White, bold: true);
-    private readonly Label _toughnessLabel = BoardStyle.MakeLabel("", 13, Colors.White, bold: true);
+    private readonly PanelContainer _statBadge = new();
+    private readonly Label _statLabelInPlay = BoardStyle.MakeLabel("", 13, Colors.White, bold: true);
+    private readonly Label _statSecond = BoardStyle.MakeLabel("", 13, Colors.White, bold: true);
     private readonly PanelContainer _stackBadge = new();
     private readonly Label _stackLabel = BoardStyle.MakeLabel("", 14, Colors.White, bold: true);
     private readonly PanelContainer _marksBadge = new();
     private readonly Label _marksLabel = BoardStyle.MakeLabel("", 12, Colors.White, bold: true);
-    private readonly PanelContainer _loreBadge = new();
-    private readonly Label _loreLabel = BoardStyle.MakeLabel("", 13, Colors.White, bold: true);
+    private readonly PanelContainer _progressBadge = new();
+    private readonly Label _progressLabel = BoardStyle.MakeLabel("", 13, Colors.White, bold: true);
     private readonly PanelContainer _counterBadge = new();
     private readonly Label _counterLabel = BoardStyle.MakeLabel("", 11, Colors.White);
     private readonly PanelContainer _caption = new();
@@ -49,8 +46,10 @@ public partial class CardNode : Control
     private readonly Label _assignedLabel = BoardStyle.MakeLabel("", 22, new Color("16171a"), bold: true);
     private string? _requestedImage;
 
-    public CardId Id { get; private set; }
-    public CardView? View { get; private set; }
+    /// <summary>The card shown.</summary>
+    public CardFace? Face { get; private set; }
+
+    public int Id => Face?.Id ?? 0;
 
     public event Action<CardNode>? Clicked;
     public event Action<CardNode>? RightClicked;
@@ -129,21 +128,21 @@ public partial class CardNode : Control
         _badgeLayer.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_badgeLayer);
 
-        // Current power/toughness (with the damage marked on it) in the bottom-right corner.
-        _ptBadge.MouseFilter = MouseFilterEnum.Ignore;
-        var ptRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        ptRow.AddThemeConstantOverride("separation", 0);
-        ptRow.AddChild(_ptLabel);
-        ptRow.AddChild(_toughnessLabel);
-        _ptBadge.AddChild(ptRow);
-        _ptBadge.Visible = false;
-        _badgeLayer.AddChild(_ptBadge);
-        // A Saga's chapter reached / final chapter, in the same corner (left of the power/toughness if it has both).
-        _loreBadge.MouseFilter = MouseFilterEnum.Ignore;
-        _loreBadge.AddThemeStyleboxOverride("panel", BoardStyle.Box(new Color("4a3a6b"), 6, new Color("0b0b0d"), 1));
-        _loreBadge.AddChild(_loreLabel);
-        _loreBadge.Visible = false;
-        _badgeLayer.AddChild(_loreBadge);
+        // The card's numbers in play, in the bottom-right corner.
+        _statBadge.MouseFilter = MouseFilterEnum.Ignore;
+        var statRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        statRow.AddThemeConstantOverride("separation", 0);
+        statRow.AddChild(_statLabelInPlay);
+        statRow.AddChild(_statSecond);
+        _statBadge.AddChild(statRow);
+        _statBadge.Visible = false;
+        _badgeLayer.AddChild(_statBadge);
+        // How far along it is, in the same corner (left of the numbers if it has both).
+        _progressBadge.MouseFilter = MouseFilterEnum.Ignore;
+        _progressBadge.AddThemeStyleboxOverride("panel", BoardStyle.Box(new Color("4a3a6b"), 6, new Color("0b0b0d"), 1));
+        _progressBadge.AddChild(_progressLabel);
+        _progressBadge.Visible = false;
+        _badgeLayer.AddChild(_progressBadge);
         // Counters in the top-right corner, under the title.
         _counterBadge.MouseFilter = MouseFilterEnum.Ignore;
         _counterBadge.AddThemeStyleboxOverride("panel", BoardStyle.Box(new Color(0.1f, 0.1f, 0.12f, 0.9f), 8, BoardStyle.Playable, 1));
@@ -157,7 +156,7 @@ public partial class CardNode : Control
         _stackBadge.AddChild(_stackLabel);
         _stackBadge.Visible = false;
         _badgeLayer.AddChild(_stackBadge);
-        // Status marks (summoning sickness...), bottom-left.
+        // Status marks, bottom-left.
         _marksBadge.MouseFilter = MouseFilterEnum.Ignore;
         _marksBadge.AddThemeStyleboxOverride("panel", BoardStyle.Box(new Color(0.1f, 0.1f, 0.12f, 0.9f), 6, new Color("8c8f99"), 1));
         _marksBadge.AddChild(_marksLabel);
@@ -221,7 +220,7 @@ public partial class CardNode : Control
     {
         _touchOnCard = true;
         bool sameInNewPlace = _touchShown is not null && (!IsInstanceValid(_touchShown) || !_touchShown.IsInsideTree())
-            && _touchAt == GetGlobalRect() && _touchName == View?.Name;
+            && _touchAt == GetGlobalRect() && _touchName == Face?.Name;
         if (sameInNewPlace)
         {
             _touchShown = this;
@@ -244,7 +243,7 @@ public partial class CardNode : Control
         PutTouchedAway();
         _touchShown = this;
         _touchAt = GetGlobalRect();
-        _touchName = View?.Name;
+        _touchName = Face?.Name;
         HoverStarted?.Invoke(this);
     }
 
@@ -280,7 +279,7 @@ public partial class CardNode : Control
                 PutTouchedAway();
                 _touchShown = this;
                 _touchAt = GetGlobalRect();
-                _touchName = View?.Name;
+                _touchName = Face?.Name;
                 HoverStarted?.Invoke(this);
             }
             RightClicked?.Invoke(this);
@@ -342,7 +341,7 @@ public partial class CardNode : Control
     private CardNode? _foilSource;
 
     /// <summary>A foil copy shown face up: its picture shines under the pointer.</summary>
-    public bool IsFoil => View is { Foil: true, IsHidden: false };
+    public bool IsFoil => Face is { Foil: true };
 
     /// <summary>Where the pointer is on the card (0..1 across and down): the center of the foil shine.</summary>
     public Vector2 FoilAt
@@ -413,10 +412,10 @@ public partial class CardNode : Control
 
     private CardNode? _otherFace;
 
-    private void ShowOtherFace(CardView view)
+    private void ShowOtherFace(CardFace face)
     {
         if (!ShowsOtherFace) return;
-        if (view.OtherFace is not { } other || view.IsHidden || view.FaceDown)
+        if (face.OtherFace is not { } other)
         {
             if (_otherFace is not null) _otherFace.Visible = false;
             return;
@@ -440,21 +439,20 @@ public partial class CardNode : Control
         }).CallDeferred();
     }
 
-    public void Setup(CardView view, bool showCostPips)
-    {
-        Id = view.Id;
-        View = view;
-        ShowOtherFace(view);
-        _face.FlipH = _face.FlipV = view.Flipped; // a flipped flip card is read from its other end
+    /// <summary>Special printings the picture's shader knows how to draw.</summary>
+    private static readonly string[] Finishes = { "surge", "etched", "fracture", "ripple" };
 
-        // A face-down spell or permanent shows the card back, with its face-down P/T on the battlefield (rule 708.2).
-        bool showBack = view.IsHidden || view.FaceDown;
+    public void Setup(CardFace face, bool showCostPips)
+    {
+        Face = face;
+        ShowOtherFace(face);
+        _face.FlipH = _face.FlipV = face.UpsideDown;
+
+        bool showBack = !face.FaceUp;
         _back.Visible = showBack;
         FoilShine = _foilSource is not null ? FoilShine : IsHovered ? 1 : 0;
-        ((ShaderMaterial)_face.Material).SetShaderParameter("surge", view is { Surge: true, IsHidden: false } ? 1f : 0f);
-        ((ShaderMaterial)_face.Material).SetShaderParameter("etched", view is { Etched: true, IsHidden: false } ? 1f : 0f);
-        ((ShaderMaterial)_face.Material).SetShaderParameter("fracture", view is { Fracture: true, IsHidden: false } ? 1f : 0f);
-        ((ShaderMaterial)_face.Material).SetShaderParameter("ripple", view is { Ripple: true, IsHidden: false } ? 1f : 0f);
+        foreach (var finish in Finishes)
+            ((ShaderMaterial)_face.Material).SetShaderParameter(finish, face.Finishes.Contains(finish) ? 1f : 0f);
         if (showBack)
         {
             // Applied on every setup so the current card back setting is used even by nodes created earlier.
@@ -471,9 +469,9 @@ public partial class CardNode : Control
 
         if (!showBack)
         {
-            FillFrame(view, costShownAbove: showCostPips);
-            BuildPips(view.ManaCost);
-            var imageKey = CardImageCache.KeyFor(view);
+            FillFrame(face, costShownAbove: showCostPips);
+            BuildPips(face.Cost);
+            var imageKey = face.ImageKey;
             if (imageKey is null)
             {
                 _requestedImage = null;
@@ -484,12 +482,12 @@ public partial class CardNode : Control
             {
                 _requestedImage = imageKey;
                 _face.Texture = null; // never show the last card's picture for this one, while it loads or if it has none
-                var name = view.Name!;
+                var name = face.Name;
                 void Apply(Texture2D texture)
                 {
-                    if (!IsInstanceValid(this) || View?.Name != name) return;
+                    if (!IsInstanceValid(this) || Face is null || Face.Name != name) return;
                     _face.Texture = texture;
-                    _face.Visible = !View.IsHidden && !View.FaceDown;
+                    _face.Visible = Face.FaceUp;
                     _fallback.Visible = !_face.Visible; // the picture replaces the text frame entirely
                 }
                 if (SharpImage)
@@ -509,56 +507,27 @@ public partial class CardNode : Control
             _fallback.Visible = !_face.Visible;
         }
 
-        bool onBattlefield = !view.IsHidden && view.Zone == Arcanum.Engine.State.Zone.Battlefield;
-
-        // Creatures on the battlefield always show P/T in their bottom-right corner (it rotates with the card):
-        // gray as printed, green when raised, red when lowered. Damage marked on it is shown in the same tag:
-        // the toughness left, in red.
-        bool showPt = onBattlefield && view.Power is not null && view.Toughness is not null;
-        bool showLoyalty = !showPt && onBattlefield && (view.Types & Arcanum.Engine.Cards.CardType.Planeswalker) != 0;
-        _ptBadge.Visible = showPt || showLoyalty;
-        _toughnessLabel.Text = "";
-        if (showLoyalty)
+        // The card's numbers in play, in the bottom-right corner (it rotates with the card).
+        _statBadge.Visible = face.Stat is not null;
+        _statLabelInPlay.Text = face.Stat?.Text ?? "";
+        _statSecond.Text = face.Stat?.Second ?? "";
+        if (face.Stat is { } stat)
         {
-            // Planeswalkers show their loyalty in the same corner.
-            _ptBadge.AddThemeStyleboxOverride("panel", BoardStyle.Box(new Color("5a4a1e"), 6, new Color("0b0b0d"), 1));
-            _ptLabel.Text = $"\u25c6 {view.Loyalty}";
+            _statBadge.AddThemeStyleboxOverride("panel", BoardStyle.Box(stat.Background, 6, stat.Border, stat.BorderWidth));
+            var second = stat.SecondColor ?? Colors.White;
+            _statSecond.AddThemeColorOverride("font_color", second);
+            _statSecond.AddThemeColorOverride("font_outline_color", second);
         }
-        if (showPt)
-        {
-            int now = view.Power!.Value + view.Toughness!.Value, printed = (view.BasePower ?? 0) + (view.BaseToughness ?? 0);
-            bool changed = view.Power != view.BasePower || view.Toughness != view.BaseToughness;
-            bool damaged = view.Damage > 0;
-            var color = damaged ? new Color("1a1214") : !changed ? new Color("3a3b42") : now >= printed ? new Color("1f7a43") : new Color("a3302a");
-            _ptBadge.AddThemeStyleboxOverride("panel", damaged
-                ? BoardStyle.Box(color, 6, new Color("e0453a"), 2)
-                : BoardStyle.Box(color, 6, new Color("0b0b0d"), 1));
-            _ptLabel.Text = $"{view.Power}/";
-            _toughnessLabel.Text = (view.Toughness!.Value - view.Damage).ToString();
-            var toughnessColor = damaged ? new Color("ff6b5e") : Colors.White;
-            _toughnessLabel.AddThemeColorOverride("font_color", toughnessColor);
-            _toughnessLabel.AddThemeColorOverride("font_outline_color", toughnessColor);
-        }
-        else _ptLabel.AddThemeColorOverride("font_color", Colors.White);
-        bool showLore = onBattlefield && view.FinalChapter > 0;
-        _loreBadge.Visible = showLore;
-        if (showLore) _loreLabel.Text = $"{Roman(view.LoreCounters)}/{Roman(view.FinalChapter)}";
+        _progressBadge.Visible = face.Progress is not null;
+        _progressLabel.Text = face.Progress ?? "";
 
-        // Counters, top-right: one line each, only for kinds nothing else shows (+1/+1 and -1/-1 are in the power/toughness,
-        // lore in the chapter tag, and the large preview lists them all beside the card).
-        var counters = new List<string>();
-        foreach (var (kind, count) in view.OtherCounters.OrderBy(kv => kv.Key, StringComparer.Ordinal))
-            if (count > 0 && !(kind == nameof(Arcanum.Engine.Abilities.CounterKind.Lore) && view.FinalChapter > 0)) counters.Add($"{kind} \u00d7{count}");
-        _counterBadge.Visible = counters.Count > 0 && onBattlefield && ShowCounterBadge;
-        _counterLabel.Text = string.Join("\n", counters);
+        // Counters, top-right: one line each (the large preview lists them beside the card instead).
+        _counterBadge.Visible = face.Counters.Count > 0 && ShowCounterBadge;
+        _counterLabel.Text = string.Join("\n", face.Counters);
 
         // Status marks, bottom-left.
-        var marks = new List<string>();
-        if (onBattlefield && view.SummoningSick && (view.Types & Arcanum.Engine.Cards.CardType.Creature) != 0) marks.Add("zz");
-        if (onBattlefield && view.AttacksEachCombat) marks.Add("\u2694");
-        if (onBattlefield && (view.Unblockable || view.UnblockableBy.Count > 0)) marks.Add("\u2298"); // can't be blocked
-        _marksBadge.Visible = marks.Count > 0;
-        _marksLabel.Text = string.Join(" ", marks);
+        _marksBadge.Visible = face.Marks.Count > 0;
+        _marksLabel.Text = string.Join(" ", face.Marks);
         ApplySize();
     }
 
@@ -613,11 +582,11 @@ public partial class CardNode : Control
     private void ApplySize()
     {
         const float Inset = 2;
-        _ptBadge.ResetSize();
-        _ptBadge.Position = new Vector2(Size.X - _ptBadge.Size.X - Inset, Size.Y - _ptBadge.Size.Y - Inset);
-        _loreBadge.ResetSize();
-        float loreRight = _ptBadge.Visible ? _ptBadge.Position.X - 2 : Size.X - Inset;
-        _loreBadge.Position = new Vector2(loreRight - _loreBadge.Size.X, Size.Y - _loreBadge.Size.Y - Inset);
+        _statBadge.ResetSize();
+        _statBadge.Position = new Vector2(Size.X - _statBadge.Size.X - Inset, Size.Y - _statBadge.Size.Y - Inset);
+        _progressBadge.ResetSize();
+        float progressRight = _statBadge.Visible ? _statBadge.Position.X - 2 : Size.X - Inset;
+        _progressBadge.Position = new Vector2(progressRight - _progressBadge.Size.X, Size.Y - _progressBadge.Size.Y - Inset);
         // Top tags start below the title and type lines, so the card's name stays readable.
         float top = Mathf.Round(Size.Y * 0.28f);
         _stackBadge.ResetSize();
@@ -679,26 +648,9 @@ public partial class CardNode : Control
         });
     }
 
-    private void BuildPips(string? cost)
+    private void BuildPips(IReadOnlyList<CostPip> cost)
     {
         foreach (var child in _pips.GetChildren()) child.QueueFree();
-        foreach (var symbol in BoardStyle.ParseCostSymbols(cost)) _pips.AddChild(BoardStyle.MakePip(symbol));
-    }
-
-    /// <summary>Chapter numbers are written in Roman numerals ("0" before the first lore counter, Arabic past 10).</summary>
-    private static string Roman(int n) => n switch
-    {
-        <= 0 or > 10 => n.ToString(),
-        _ => new[] { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X" }[n - 1],
-    };
-
-    private static Color FrameColor(CardView view)
-    {
-        if ((view.Types & CardType.Land) != 0) return new Color("5b4a3a");
-        var symbols = BoardStyle.ParseCostSymbols(view.ManaCost).Where(s => s.Length == 1 && "WUBRG".Contains(s[0])).Distinct().ToList();
-        if (symbols.Count == 0) symbols = view.Colors.ToList(); // tokens have colors but no mana cost
-        if (symbols.Count == 0) return new Color("6d6f75");
-        if (symbols.Count > 1) return new Color("b8973a");
-        return BoardStyle.PipColors(symbols[0][0]).Bg.Darkened(0.35f);
+        foreach (var pip in cost) _pips.AddChild(BoardStyle.MakePip(pip));
     }
 }

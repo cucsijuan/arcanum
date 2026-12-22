@@ -107,7 +107,7 @@ public sealed class DraftBooster(Control screen, Action<CardNode> showPreview, p
         for (int i = 0; i < _cards.Count; i++)
         {
             var card = _cards[i];
-            if (!GodotObject.IsInstanceValid(card) || card.View is not { } face) continue;
+            if (!GodotObject.IsInstanceValid(card) || card.View() is not { } face) continue;
             card.MouseFilter = Control.MouseFilterEnum.Ignore; // not to be picked before it is seen
             var place = card.Position;
             card.Position = card.GetParent<Control>().GetGlobalTransform().AffineInverse() * from - card.Size / 2;

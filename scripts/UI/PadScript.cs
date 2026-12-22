@@ -56,7 +56,7 @@ public partial class PadScript : Node
             }
             else await Press(step);
             var owner = GetViewport().GuiGetFocusOwner();
-            GD.Print($"PAD KEYS: {step} -> {owner?.GetType().Name} {(owner as Button)?.Text ?? (owner as Board.CardNode)?.View?.Name} {owner?.GetGlobalRect()}");
+            GD.Print($"PAD KEYS: {step} -> {owner?.GetType().Name} {(owner as Button)?.Text ?? (owner as Board.CardNode)?.Face?.Name} {owner?.GetGlobalRect()}");
             if (folder.Length == 0) continue;
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(folder, $"pad_{++taken:D2}_{step}.png"));

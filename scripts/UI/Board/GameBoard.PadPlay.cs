@@ -302,7 +302,7 @@ public partial class GameBoard
     {
         null => "nothing",
         Button b => $"\"{b.Text}\"",
-        CardNode c => c.View?.Name ?? "a card",
+        CardNode c => c.View()?.Name ?? "a card",
         _ => control.Name,
     };
 }

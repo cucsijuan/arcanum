@@ -384,7 +384,7 @@ public partial class DeckBuilder : Control
     /// <summary>Shows the large card beside <paramref name="anchor"/>, on whichever side has room.</summary>
     private void ShowPreview(CardNode card, Control anchor)
     {
-        if (card.View is not { } view) return;
+        if (card.View() is not { } view) return;
         _preview.MirrorFoil(card); // a foil card shines on the preview as it does under the pointer
         _preview.Setup(view, showCostPips: false);
         PlacePreview(anchor.GetGlobalRect());

@@ -459,7 +459,7 @@ public partial class DeckDesk : Control
         foreach (char color in "WUBRGC")
         {
             var toggle = new Button { Text = color.ToString(), ToggleMode = true, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(_compact ? 34 : 40, _compact ? 34 : 40) };
-            var (bg, fg) = BoardStyle.PipColors(color);
+            var (bg, fg) = ManaPips.Colors(color);
             toggle.AddThemeStyleboxOverride("normal", CareerStyle.Box(bg with { A = 0.45f }, fg with { A = 0.4f }, 2, 20));
             toggle.AddThemeStyleboxOverride("hover", CareerStyle.Box(bg with { A = 0.7f }, fg, 2, 20));
             toggle.AddThemeStyleboxOverride("pressed", CareerStyle.Box(bg, CareerStyle.Gold, 3, 20));
@@ -1347,7 +1347,7 @@ public partial class DeckDesk : Control
         {
             int count = InDeck(name);
             if (limit is not null && limit.GetValueOrDefault(name) == 0 && count == 0) continue;
-            var (bg, fg) = BoardStyle.PipColors(ColorLetter(color));
+            var (bg, fg) = ManaPips.Colors(ColorLetter(color));
             var cell = new HBoxContainer();
             cell.AddThemeConstantOverride("separation", 2);
             cell.AddChild(CareerStyle.Button("-", () => { Remove(name); }, _compact ? 16 : 18));
@@ -1519,7 +1519,7 @@ public partial class DeckDesk : Control
 
     private void ShowPreview(CardNode card, Control anchor)
     {
-        if (card.View is not { } view) return;
+        if (card.View() is not { } view) return;
         _preview.Setup(view, false);
         var rect = anchor.GetGlobalRect();
         float x = rect.End.X + 14 + _preview.Size.X < GetViewportRect().Size.X ? rect.End.X + 14 : rect.Position.X - _preview.Size.X - 14;

@@ -15,7 +15,7 @@ namespace Arcanum.UI.Board;
 /// The game screen: two player areas split horizontally, turn/menu controls top-right,
 /// card preview on hover, an action panel for the pending decision and a toggleable game log.
 /// </summary>
-public partial class GameBoard : Control
+public partial class GameBoard : BoardScreen
 {
     /// <summary>The seat shown at the bottom: the person in front of the screen.</summary>
     private PlayerId Bottom => _session.LocalSeat;
@@ -48,35 +48,13 @@ public partial class GameBoard : Control
     private const float MatMargin = 8;
 
     private bool AtTable => _match?.Table is not null && _areas.Count == 2;
-    private readonly CardNode _preview = new();
 
-    /// <summary>The card shown in the preview, whether it shows that card's other face (double-faced cards), and the hint saying so.</summary>
-    private CardView? _previewView;
-    private bool _previewOtherFace;
-    private readonly Label _previewHint = new();
-    /// <summary>Under the preview with a controller: the buttons that show its rules text and flip a double-faced card.</summary>
-    private readonly Control _previewPadHint = new();
     private readonly CardStatusPanel _status = new() { Visible = false };
-    private readonly Label _turnNumber = BoardStyle.MakeLabel("1", 22, bold: true);
-    private readonly Label _stepLabel = BoardStyle.MakeTitle("", 20);
-    /// <summary>Online: time left for the pending decision before the computer makes it.</summary>
-    private readonly Label _decisionTimer = BoardStyle.MakeLabel("", 14, BoardStyle.Attacking, bold: true);
-    private readonly PanelContainer _actionPanel = new();
-    private readonly Label _prompt = BoardStyle.MakeLabel("", 15);
     // A flow: on a narrow panel (a handheld screen) the answers go on two lines instead of widening it off the screen.
-    private readonly HFlowContainer _actionButtons = new();
-    private readonly PanelContainer _logPanel = new();
-    private readonly RichTextLabel _log = new();
-    private readonly Label _logBadge = BoardStyle.MakeLabel("", 10, Colors.White);
-    private readonly Control _gameOver = new();
-    private readonly Label _gameOverText = BoardStyle.MakeTitle("", 42);
-    private readonly Label _gameOverReasons = BoardStyle.MakeLabel("", 18, BoardStyle.TextDim);
 
     // A game that belongs to an event (limited): the result is reported once and the game ends with a way back.
     private MatchSetup? _match;
     private bool _resultReported;
-    private Button? _newGameButton, _backToEventButton;
-    private int _unreadLog;
 
     // In-progress choices for the pending decision.
     private readonly HashSet<CardId> _selected = new();
@@ -112,31 +90,20 @@ public partial class GameBoard : Control
     /// <summary>A warded permanent picked as a target, waiting for "target it anyway" in the action panel (rule 702.21).</summary>
     private (TargetDecision Decision, Arcanum.Engine.Abilities.Target Target, string Name, string Cost)? _wardConfirm;
     private readonly List<Arcanum.Engine.Abilities.Target> _chosenTargets = new(); // targets picked so far
-    private readonly VBoxContainer _actionExtra = new();
-    private readonly VBoxContainer _actionBox = new();
-    /// <summary>
-    /// The panel's prompt and texts, between its title and its answers: past the height the panel has room for they scroll,
-    /// so a long text never pushes the answers off the screen (see <c>FitPanelHeight</c>).
-    /// </summary>
-    private readonly ScrollContainer _actionScroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
     private readonly Dictionary<CardId, int> _damageSplit = new(); // blocker -> damage, for an unconfirmed assignment
     private int _damageToPlayer;                                   // trample damage to the defending player
-    private readonly ArrowLayer _arrows = new();
-    private readonly Announcer _announcer = new();
     private readonly TurnChime _turnChime = new();
     private readonly TurnChime _respondChime = new(respond: true);
     /// <summary>The stack object the respond chime last sounded for (once per spell or ability), and when it last sounded.</summary>
     private string? _respondChimedFor;
     private ulong _respondChimedAt;
-    private readonly MulliganView _mulligan = new();
-    private ulong _holdUntilMs;
+    private readonly HandView _mulligan = new();
     private readonly List<EventView> _pendingAttacks = new();
     private readonly List<EventView> _pendingBlocks = new();
     private bool _combatFlushQueued;
     private PlayerId? _handLookedAt;                    // whose hand another player is looking at right now
-    private readonly PhaseBar _phaseBar = new();
+    private readonly PhaseBar _phaseBar = new(ClassicTurn.Steps, ClassicTurn.StopHint);
     private readonly StackView _stackView = new();
-    private Button _undoButton = null!;
     private DragState? _drag;
 
     /// <summary>A hand card held with the mouse: played on release unless dropped back onto the hand.</summary>
@@ -154,8 +121,6 @@ public partial class GameBoard : Control
     }
 
     private readonly Label _loading = BoardStyle.MakeLabel("", 22);
-    private Button? _newGameItem;
-    private readonly Control _menu = new();
     private Func<ulong, IBoardSession> _newSession = GameSession.CreateHotseatDemo;
 
     public override async void _Ready()
@@ -408,6 +373,22 @@ public partial class GameBoard : Control
 
     private void StartNewGame(ulong seed) => StartSession(_newSession(seed));
 
+    protected override void NewGame() => StartNewGame((ulong)Time.GetTicksUsec());
+
+    protected override IMatchSession? Match => _session;
+
+    protected override Control? OpenPanel => _stopsPanel.Visible ? _stopsPanel : null;
+
+    protected override bool InEvent => _match?.Event is not null || (_online is not null && App.Instance.Online.EventSession is not null);
+    protected override bool CanStartNewGame => _online is null;
+    protected override string? BackToEventText => _match?.Event?.ReturnText;
+
+    protected override void BackToEvent()
+    {
+        if (_match?.Event is { } hook) App.Instance.GoTo(hook.ReturnScene);
+        else if (App.Instance.Online.EventSession is not null) App.Instance.Online.BackToEvent();
+    }
+
     // ---------------------------------------------------------------- online
 
     private NetSession? _online;
@@ -495,8 +476,9 @@ public partial class GameBoard : Control
         _session.Changed += Refresh;
         _session.Failed += e => ShowGameOver(Loc.T($"Engine error:\n{Loc.Said(e.Message)}"));
         _session.EventRaised += OnGameEvent;
-        _phaseBar.Bind(session.Policy);
-        _stopsPanel.Bind(session.Policy);
+        var stops = new ClassicStops(session.Policy);
+        _phaseBar.Bind(stops);
+        _stopsPanel.Bind(stops);
         ClearLog();
         _unreadLog = 0;
         UpdateLogBadge();
@@ -535,7 +517,7 @@ public partial class GameBoard : Control
     }
 
     /// <summary>Test-mode undo: rebuild the game up to the last decision a person made and ask it again.</summary>
-    private void Undo()
+    protected override void Undo()
     {
         if (_match?.Event is not null) return; // no take-backs in event games
         if (_session is GameSession local && local.CreateUndo() is { } previous) StartSession(previous);
@@ -547,7 +529,6 @@ public partial class GameBoard : Control
     {
         AddChild(new ColorRect { Color = BoardStyle.Background, MouseFilter = MouseFilterEnum.Ignore, AnchorRight = 1, AnchorBottom = 1 });
 
-
         _arrows.ZIndex = BoardStyle.Z.Arrows;
         AddChild(_arrows);
         _mulligan.ZIndex = BoardStyle.Z.Mulligan;
@@ -555,55 +536,11 @@ public partial class GameBoard : Control
         _mulligan.CardHoverStarted += ShowPreview;
         _mulligan.CardHoverEnded += HoverEnded;
         AddChild(_mulligan);
-        _announcer.ZIndex = BoardStyle.Z.Announcer;
-        _announcer.ArrowsChanged += arrows => _arrows.SetOverlayArrows(arrows);
-        _announcer.Shown += PreviewGivesWay;
-        AddChild(_announcer);
+        BuildAnnouncer();
         AddChild(_turnChime);
         AddChild(_respondChime);
 
-        // Top-right: menu, turn counter, undo, log.
-        var corner = new VBoxContainer { AnchorLeft = 1, AnchorRight = 1, OffsetLeft = -62, OffsetTop = 14, OffsetRight = -14 };
-        corner.AddThemeConstantOverride("separation", 8);
-        var menu = BoardStyle.MakeButton("≡", 22, compact: true);
-        BoardStyle.RaiseLabel(menu, 3);
-        menu.CustomMinimumSize = new Vector2(48, 40);
-        menu.Pressed += () => _menu.Visible = true;
-        menu.TooltipText = Loc.T("Menu");
-        corner.AddChild(menu);
-
-        var turnBox = new PanelContainer { CustomMinimumSize = new Vector2(48, 48) };
-        turnBox.AddThemeStyleboxOverride("panel", BoardStyle.Box(BoardStyle.Panel, 6, BoardStyle.PanelBorder, 1));
-        var turnStack = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        turnStack.AddThemeConstantOverride("separation", -4);
-        var turnTitle = BoardStyle.MakeLabel(Loc.T("TURN"), 9, BoardStyle.TextDim);
-        turnTitle.HorizontalAlignment = HorizontalAlignment.Center;
-        _turnNumber.HorizontalAlignment = HorizontalAlignment.Center;
-        turnStack.AddChild(turnTitle);
-        turnStack.AddChild(_turnNumber);
-        turnBox.AddChild(turnStack);
-        corner.AddChild(turnBox);
-
-        _undoButton = BoardStyle.MakeButton("↶", 22, compact: true);
-        BoardStyle.RaiseLabel(_undoButton, 4);
-        _undoButton.CustomMinimumSize = new Vector2(48, 40);
-        _undoButton.TooltipText = Loc.T("Undo (Ctrl+Z)");
-        _undoButton.Pressed += Undo;
-        corner.AddChild(_undoButton);
-
-        // The log, with a badge for its unread entries.
-        var logButton = BoardStyle.MakeButton(Loc.T("Log"), 13, compact: true);
-        logButton.CustomMinimumSize = new Vector2(48, 40);
-        logButton.TooltipText = Loc.T("Game log");
-        logButton.Pressed += ToggleLog;
-        var badge = new Panel { Position = new Vector2(34, -8), Size = new Vector2(20, 18), MouseFilter = MouseFilterEnum.Ignore, Name = "Badge" };
-        badge.AddThemeStyleboxOverride("panel", BoardStyle.Box(new Color("b3261e"), 9));
-        _logBadge.HorizontalAlignment = HorizontalAlignment.Center;
-        _logBadge.Size = badge.Size;
-        badge.AddChild(_logBadge);
-        logButton.AddChild(badge);
-        corner.AddChild(logButton);
-        AddChild(corner);
+        BuildCorner();
 
         // Phase bar on the divider, left of the top player's hand.
         // Just below the divider, so it never covers an opponent's hand (they sit along the divider's top side).
@@ -631,165 +568,16 @@ public partial class GameBoard : Control
         _stackView.ItemClicked += OnStackItemClicked;
         AddChild(_stackView);
 
-        // Action panel: right side of the bottom half, clear of both players' zone piles.
-        _actionPanel.AnchorLeft = 1; _actionPanel.AnchorRight = 1; _actionPanel.AnchorTop = 0.75f; _actionPanel.AnchorBottom = 0.75f;
-        _actionPanel.GrowHorizontal = GrowDirection.Begin;
-        _actionPanel.ZIndex = BoardStyle.Z.ActionPanel;
-        _actionPanel.GrowVertical = GrowDirection.Both;
-        _actionPanel.OffsetRight = -16;
-        _actionPanelBox = BoardStyle.DialogBox(PanelKind.Modal, new Color(0.06f, 0.06f, 0.07f, 0.92f), 10, BoardStyle.PanelBorder, 1, artPadding: 14);
-        _actionPanel.AddThemeStyleboxOverride("panel", _actionPanelBox);
-        var actionBox = _actionBox;
-        actionBox.AddThemeConstantOverride("separation", 6);
-        _stepLabel.HorizontalAlignment = HorizontalAlignment.Center;
-        _prompt.HorizontalAlignment = HorizontalAlignment.Center;
-        _actionButtons.Alignment = FlowContainer.AlignmentMode.Center;
-        _actionButtons.AddThemeConstantOverride("h_separation", 8);
-        _actionButtons.AddThemeConstantOverride("v_separation", 4);
-        _decisionTimer.HorizontalAlignment = HorizontalAlignment.Center;
-        _decisionTimer.Visible = false;
-        actionBox.AddChild(_decisionTimer);
-        actionBox.AddChild(_stepLabel);
-        _actionExtra.AddThemeConstantOverride("separation", 6);
-        var actionText = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        actionText.AddThemeConstantOverride("separation", 6);
-        actionText.AddChild(_prompt);
-        actionText.AddChild(_actionExtra);
-        _actionScroll.AddChild(actionText);
-        // Texts that change while the panel is up (a payment, a count) refit its height.
-        actionText.MinimumSizeChanged += () =>
-        {
-            if (_panelFitQueued) return;
-            _panelFitQueued = true;
-            Callable.From(() => { _panelFitQueued = false; if (_actionPanel.Visible) FitPanelHeightNow(); }).CallDeferred();
-        };
-        // The right stick scrolls the texts while the focus is on an answer.
-        _actionBox.SetMeta(Arcanum.UI.ScrollGestures.ScrollsMeta, _actionScroll);
-        actionBox.AddChild(_actionScroll);
-        actionBox.AddChild(_actionButtons);
-        _actionPanel.AddChild(actionBox);
-        BuildPanelTab();
-        AddChild(_actionPanel);
-        // The compact board shows the top of the stack's card big, beside the panel.
-        _actionCard.ZIndex = BoardStyle.Z.ActionPanel;
-        AddChild(_actionCard);
-        // Shown again as it was (after an announcement, say): its answer takes the focus again.
-        Arcanum.UI.PadFocus.OfferWhenShown(_actionPanel, PanelAnswer);
-
-        _logPanel.AnchorTop = 1; _logPanel.AnchorBottom = 1;
-        _logPanel.OffsetLeft = 14; _logPanel.OffsetTop = -420; _logPanel.OffsetRight = 384; _logPanel.OffsetBottom = -64;
-        _logPanel.AddThemeStyleboxOverride("panel", BoardStyle.DialogBox(PanelKind.Board, new Color(0.06f, 0.06f, 0.07f, 0.95f), 8, BoardStyle.PanelBorder, 1, artPadding: 8));
-        _log.ScrollFollowing = true;
-        _log.BbcodeEnabled = true;
-        _log.AddThemeFontSizeOverride("normal_font_size", 13);
-        _log.AddThemeColorOverride("default_color", BoardStyle.Text);
-        _logPanel.AddChild(_log);
-        SetUpLogLinks();
-        _logPanel.Visible = false;
-        _logPanel.ZIndex = BoardStyle.Z.Log;
-        AddChild(_logPanel);
-
-        // Hover preview on the left edge.
-        _preview.MouseFilter = MouseFilterEnum.Ignore;
-        _preview.SharpImage = true;
-        _preview.ShowCounterBadge = false;
-        _preview.Size = BoardStyle.PreviewSize;
-        _preview.Visible = false;
-        _preview.ZIndex = BoardStyle.Z.Preview;
-        AddChild(_preview);
-        _previewHint.MouseFilter = MouseFilterEnum.Ignore;
-        _previewHint.HorizontalAlignment = HorizontalAlignment.Center;
-        _previewHint.AddThemeFontSizeOverride("font_size", 13);
-        _previewHint.AddThemeColorOverride("font_color", BoardStyle.Text);
-        _previewHint.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0));
-        _previewHint.AddThemeConstantOverride("outline_size", 4);
-        _previewHint.Visible = false;
-        _previewHint.ZIndex = BoardStyle.Z.Preview;
-        AddChild(_previewHint);
-        _previewPadHint.MouseFilter = MouseFilterEnum.Ignore;
-        _previewPadHint.Visible = false;
-        _previewPadHint.ZIndex = BoardStyle.Z.Preview;
-        AddChild(_previewPadHint);
+        BuildActionPanelFrame();
+        BuildLog();
+        BuildPreview();
         _status.ZIndex = BoardStyle.Z.Preview;
         AddChild(_status);
         BuildCompactControls();
 
-        // Game over overlay.
-        _gameOver.SetAnchorsPreset(LayoutPreset.FullRect);
-        _gameOver.Visible = false;
-        _gameOver.ZIndex = BoardStyle.Z.GameOver;
-        _gameOver.AddChild(new ColorRect { Color = new Color(0, 0, 0, 0.7f), AnchorRight = 1, AnchorBottom = 1 });
-        var overBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, AnchorRight = 1, AnchorBottom = 1 };
-        overBox.AddThemeConstantOverride("separation", 24);
-        _gameOverText.HorizontalAlignment = HorizontalAlignment.Center;
-        overBox.AddChild(_gameOverText);
-        _gameOverReasons.HorizontalAlignment = HorizontalAlignment.Center;
-        overBox.AddChild(_gameOverReasons);
-        var again = BoardStyle.MakePrimaryButton(Loc.T("New game"), 20);
-        again.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
-        again.CustomMinimumSize = new Vector2(220, 52);
-        again.Pressed += () => StartNewGame((ulong)Time.GetTicksUsec());
-        overBox.AddChild(again);
-        _newGameButton = again;
-        var back = BoardStyle.MakePrimaryButton(Loc.T("Back to event"), 20);
-        back.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
-        back.CustomMinimumSize = new Vector2(220, 52);
-        back.Visible = false;
-        back.Pressed += () =>
-        {
-            if (_match?.Event is { } hook) App.Instance.GoTo(hook.ReturnScene);
-            else if (App.Instance.Online.EventSession is not null) App.Instance.Online.BackToEvent();
-        };
-        overBox.AddChild(back);
-        _backToEventButton = back;
-        var toMenu = BoardStyle.MakeButton(Loc.T("Main menu"), 18);
-        toMenu.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
-        toMenu.CustomMinimumSize = new Vector2(220, 46);
-        toMenu.Pressed += () => App.Instance.GoTo(App.MainMenuScene);
-        overBox.AddChild(toMenu);
-        _gameOver.AddChild(overBox);
-        AddChild(_gameOver);
-        Arcanum.UI.PadFocus.OfferWhenShown(_gameOver);
+        BuildGameOver();
 
         UpdateLogBadge();
-    }
-
-    /// <summary>In-game menu opened from the ≡ button (or Escape).</summary>
-    private void BuildMenu()
-    {
-        _menu.SetAnchorsPreset(LayoutPreset.FullRect);
-        _menu.ZIndex = BoardStyle.Z.Menu;
-        _menu.Visible = false;
-        var shade = new ColorRect { Color = new Color(0, 0, 0, 0.6f), AnchorRight = 1, AnchorBottom = 1 };
-        shade.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) _menu.Visible = false; };
-        _menu.AddChild(shade);
-
-        var panel = new PanelContainer();
-        panel.SetAnchorsPreset(LayoutPreset.Center);
-        panel.GrowHorizontal = GrowDirection.Both;
-        panel.GrowVertical = GrowDirection.Both;
-        panel.AddThemeStyleboxOverride("panel", BoardStyle.DialogBox(PanelKind.Modal, BoardStyle.Panel, 12, BoardStyle.PanelBorder, 1, artPadding: 24));
-        var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 6);
-        var title = BoardStyle.MakeTitle(Loc.T("Menu"), 24);
-        title.HorizontalAlignment = HorizontalAlignment.Center;
-        box.AddChild(title);
-        box.AddChild(UiArt.Divider());
-        Button Item(string text, Action action, bool primary = false)
-        {
-            var button = BoardStyle.MakeModalButton(text, primary, 20);
-            button.CustomMinimumSize = new Vector2(280, 40);
-            button.Pressed += () => { _menu.Visible = false; action(); };
-            box.AddChild(button);
-            return button;
-        }
-        Item(Loc.T("Resume"), () => { }, primary: true);
-        _newGameItem = Item(Loc.T("New game (same decks)"), () => StartNewGame((ulong)Time.GetTicksUsec()));
-        Item(Loc.T("Main menu"), () => App.Instance.GoTo(App.MainMenuScene));
-        panel.AddChild(box);
-        _menu.AddChild(panel);
-        AddChild(_menu);
-        Arcanum.UI.PadFocus.OfferWhenShown(_menu);
     }
 
     // ---------------------------------------------------------------- refresh
@@ -1005,7 +793,12 @@ public partial class GameBoard : Control
         _broadcast.Place(divider, span.End.X);
     }
 
-    private void Refresh()
+    /// <summary>The same ability of the same card, with the same targets: shown as one row of the stack.</summary>
+    private static bool SameAbility(StackItemView a, StackItemView b) =>
+        a.AbilityText is not null && a.AbilityText == b.AbilityText && a.Card.Id == b.Card.Id && a.Controller == b.Controller
+        && a.Targets.SequenceEqual(b.Targets);
+
+    protected override void Refresh()
     {
         var decision = _session.CurrentDecision;
         PlaceAreas(_session.ViewFor(Bottom), decision);
@@ -1079,13 +872,14 @@ public partial class GameBoard : Control
         _turnNumber.Text = Math.Max(1, view.TurnNumber).ToString();
         _stepLabel.Text = view.TurnNumber == 0 ? Loc.T("Mulligan") : EventLogFormatter.StepName(view.Step);
         ShowPresence(view);
-        _phaseBar.SetCurrentStep(view.TurnNumber == 0 ? null : view.Step);
+        _phaseBar.SetCurrentStep(view.TurnNumber == 0 ? null : (int)view.Step);
         _phaseBar.SetActivePlayer(view.TurnNumber == 0 ? null : view.Players[view.ActivePlayer.Value].Name, view.ActivePlayer == Bottom,
             BoardStyle.PlayerColor(view.ActivePlayer.Value));
-        _stepTrack.SetCurrentStep(view.TurnNumber == 0 ? null : view.Step);
+        _stepTrack.SetCurrentStep(view.TurnNumber == 0 ? null : (int)view.Step);
         _stepTrack.SetActivePlayer(view.TurnNumber == 0 ? null : view.Players[view.ActivePlayer.Value].Name, view.ActivePlayer == Bottom,
             BoardStyle.PlayerColor(view.ActivePlayer.Value));
-        _stackView.Refresh(view.Stack);
+        _stackView.Refresh(Loc.T($"Stack ({view.Stack.Count})"), view.Stack.Select(i => new StackView.Item(ClassicFaces.Of(i.Card), i.AbilityText)).ToList(),
+            (a, b) => SameAbility(view.Stack[a], view.Stack[b]));
         CheckPreview(view);
         _undoButton.Disabled = !_session.CanUndo || _match?.Event is not null; // no take-backs in event games
 
@@ -1124,11 +918,11 @@ public partial class GameBoard : Control
         UpdateArrows(view, decision);
         BuildActionPanel(view, decision);
         PlaceActionPanel();
-        ShowPanelTab(view, decision);
+        ShowPanelTab(TabText(view, decision));
         // The large view covers the table: the arrows stay on its answers ("See table" among them).
         Arcanum.UI.PadFocus.KeepInside(_actionPanel, _actionCard.Visible);
         if (_actionPanel.Visible) Arcanum.UI.PadFocus.Offer(_actionPanel, PanelAnswer());
-        UpdateMulliganView(decision);
+        UpdateHandView(decision);
         if (_autoplay && decision is not null)
         {
             // ARCANUM_AUTOPLAY=showcase[:DecisionType] freezes on the first decision of that type (default:
@@ -1187,14 +981,14 @@ public partial class GameBoard : Control
                     var same = SameKindAmong(node, a.PossibleAttackers);
                     if (same.Count > 1 && TestStacksEnv == "picker")
                     {
-                        OpenAttackPicker(a, same, node.View?.Name);
+                        OpenAttackPicker(a, same, node.View()?.Name);
                         return true;
                     }
                     if (same.Count > 1)
                     {
                         done.UnionWith(same);
                         ApplyAttackCount(a, same, (same.Count + 1) / 2);
-                        GD.Print($"STACKTEST attack with {same.Count - same.Count / 2} of {same.Count} {node.View?.Name}");
+                        GD.Print($"STACKTEST attack with {same.Count - same.Count / 2} of {same.Count} {node.View()?.Name}");
                     }
                     else _attackTargets[id] = AllowedDefender(a, id, a.Defenders[0]);
                 }
@@ -1215,7 +1009,7 @@ public partial class GameBoard : Control
                     if (same.Count > 1)
                     {
                         ChoosePendingBlockers(same, (same.Count + 1) / 2);
-                        GD.Print($"STACKTEST block with {(same.Count + 1) / 2} of {same.Count} {node.View?.Name}");
+                        GD.Print($"STACKTEST block with {(same.Count + 1) / 2} of {same.Count} {node.View()?.Name}");
                     }
                     else _pendingBlocker = id;
                     foreach (var picked in PendingBlockers().Where(p => b.Request.CanBlock[p].Contains(target))) _blocks[picked] = new List<CardId> { target };
@@ -1507,7 +1301,7 @@ public partial class GameBoard : Control
         _panelRichTexts.Clear();
         _actionScroll.ScrollVertical = 0;
         bool asked = decision is not null && !view.IsGameOver && !LargeMulligan(decision);
-        _panelAway = asked && IsPanelAway(decision);
+        _panelAway = asked && IsQuestionAway(decision);
         _actionPanel.Visible = asked && !_panelAway;
         if (decision is null) return;
 
@@ -1794,7 +1588,7 @@ public partial class GameBoard : Control
                     }
                     if (large)
                     {
-                        ShowActionCard(top.Card);
+                        ShowActionCard(ClassicFaces.Of(top.Card));
                         // The small stack is under this view: what waits below the top is named here.
                         if (view.Stack.Count > 1)
                         {
@@ -1946,7 +1740,7 @@ public partial class GameBoard : Control
                 if (b.Request.BlockerCosts.Count > 0)
                 {
                     _actionExtra.Visible = true;
-                    var costs = string.Join(", ", b.Request.BlockerCosts.Select(kv => $"{FindCard(kv.Key)?.View?.Name ?? Loc.T("a creature")} {{{kv.Value}}}"));
+                    var costs = string.Join(", ", b.Request.BlockerCosts.Select(kv => $"{FindCard(kv.Key)?.View()?.Name ?? Loc.T("a creature")} {{{kv.Value}}}"));
                     _actionExtra.AddChild(BoardStyle.MakeLabel(Loc.T($"Blocking with these costs mana: {costs}"), 14, BoardStyle.Attacking));
                 }
                 var confirmBlocks = AddButton(_blocks.Count == 0 ? Loc.T("No blocks") : Loc.T($"Confirm blocks ({_blocks.Count})"), () => b.Answer(blocks), primary: true);
@@ -2070,7 +1864,7 @@ public partial class GameBoard : Control
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         row.AddThemeConstantOverride("separation", 8);
         row.AddChild(BoardStyle.MakeLabel(title, 13, titleColor ?? BoardStyle.TextDim));
-        row.AddChild(BoardStyle.MakeCostRow(cost));
+        row.AddChild(ManaPips.Row(cost));
         return row;
     }
 
@@ -2102,75 +1896,11 @@ public partial class GameBoard : Control
         return remaining.Generic > 0 ? source.Types[0] : null;
     }
 
-    /// <summary>A full-width option button in the panel's extra area (modes, long choices).</summary>
-    /// <summary>The panel's rich texts and how to write them at a size (big, small), for <see cref="ScalePanelText"/>.</summary>
-    private readonly Dictionary<RichTextLabel, (Func<int, int, string> Text, int Big, int Small)> _panelRichTexts = new();
-
-    /// <summary>A text in two sizes on one line (big words, then small ones), wrapping, that the panel scales with its other text.</summary>
-    private void AddPanelRichText(Func<int, int, string> text, int big, int small, bool large)
-    {
-        var rich = new RichTextLabel
-        {
-            BbcodeEnabled = true, FitContent = true, ScrollActive = false, AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(large ? 0 : 360, 0), Text = text(big, small),
-        };
-        rich.AddThemeColorOverride("default_color", BoardStyle.Text);
-        _panelRichTexts[rich] = (text, big, small);
-        _actionExtra.AddChild(rich);
-    }
-
-    private Button AddChoiceButton(string text, Action onPressed)
-    {
-        var button = BoardStyle.MakeModalButton(text, size: _compact ? 17 : 15);
-        // Long texts (a mode, an ability) get a wider button and wrap onto more lines instead of being cut.
-        button.CustomMinimumSize = new Vector2(text.Length > 40 ? 520 : 320, _compact ? 40 : 34);
-        button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        button.Alignment = HorizontalAlignment.Left;
-        button.Pressed += () =>
-        {
-            if (_session.CurrentDecision is null) return;
-            onPressed();
-            if (_session.CurrentDecision is null) _actionPanel.Visible = false;
-        };
-        _actionExtra.Visible = true;
-        _actionExtra.AddChild(button);
-        return button;
-    }
-
-    private Button AddButton(string text, Action onPressed, bool primary = false)
-    {
-        // Answers are plain text with a gold line between them; the default one is gold.
-        if (_actionButtons.GetChildren().Any(c => !c.IsQueuedForDeletion())) _actionButtons.AddChild(BoardStyle.MakeModalSeparator());
-        var button = BoardStyle.MakeModalButton(text, primary, _compact ? 20 : 18);
-        button.CustomMinimumSize = new Vector2(80, 36);
-        button.Pressed += () =>
-        {
-            if (_session.CurrentDecision is null) return;
-            onPressed();
-            if (_session.CurrentDecision is null) _actionPanel.Visible = false; // wait for the engine's next question
-        };
-        _actionButtons.AddChild(button);
-        if (primary) _primaryAction = button;
-        return button;
-    }
-
-    /// <summary>The prompt's default answer (where a controller's focus starts).</summary>
-    private Button? _primaryAction;
-
-    /// <summary>
-    /// Where a controller's focus starts in the panel: the default answer, else the first one that can be given, else the
-    /// default one all the same (never the button that puts the panel away).
-    /// </summary>
-    private Control? PanelAnswer() =>
-        _primaryAction is { Disabled: false } ? _primaryAction
-        : _actionBox.FindChildren("*", nameof(Button), true, false).OfType<Button>()
-            .FirstOrDefault(b => !b.Disabled && b.IsVisibleInTree() && !b.IsQueuedForDeletion()) ?? _primaryAction;
-
     // ---------------------------------------------------------------- input
 
     public override void _Process(double delta)
     {
-        _session?.Poll();
+        base._Process(delta);
         if (_session is not null) CheckScreen(delta);
         if (_online is not null)
         {
@@ -2187,10 +1917,31 @@ public partial class GameBoard : Control
         }
     }
 
-    public override void _ExitTree() => _session?.Leave();
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (PadFocus.IsStray(@event)) return;
+        // The controller's top face button opens the stops (and closes them).
+        if (@event is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Y } && !_menu.Visible && !_gameOver.Visible)
+        {
+            if (_stopsPanel.Visible) _stopsPanel.Close();
+            else _stopsPanel.Open();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        base._UnhandledInput(@event);
+        if (GetViewport().IsInputHandled()) return;
+        // Space gives the large view's default answer too.
+        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Space } && _mulligan is { Visible: true, Main: { Disabled: false } main } && SpaceAnswers)
+        {
+            main.EmitSignal(BaseButton.SignalName.Pressed);
+            GetViewport().SetInputAsHandled();
+        }
+    }
 
     public override void _Input(InputEvent @event)
     {
+        base._Input(@event);
         // "How many?" in the action panel: Esc cancels it, Left and Right move its slider, Enter answers OK (Space too, as any
         // default answer). Read before the buttons get the keys (they would move the focus); a controller's pad still moves between them.
         if (_countAsk is { } counting && _countSlider is { } countSlider && IsInstanceValid(countSlider)
@@ -2244,67 +1995,6 @@ public partial class GameBoard : Control
         }
     }
 
-    public override void _UnhandledInput(InputEvent @event)
-    {
-        if (PadFocus.IsStray(@event)) return;
-        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
-        {
-            _menu.Visible = !_menu.Visible;
-            GetViewport().SetInputAsHandled();
-            return;
-        }
-
-        // The controller's top face button opens the stops (and closes them).
-        if (@event is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Y })
-        {
-            if (_stopsPanel.Visible) _stopsPanel.Close();
-            else _stopsPanel.Open();
-            GetViewport().SetInputAsHandled();
-            return;
-        }
-
-        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Z, CtrlPressed: true })
-        {
-            Undo();
-            GetViewport().SetInputAsHandled();
-            return;
-        }
-
-        // T (the controller's − button) shows the previewed card's rules text beside it (and keeps doing so for later
-        // previews) or hides it.
-        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.T } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Back }
-            && _preview.Visible && _previewView is not null)
-        {
-            _previewShowsText = !_previewShowsText;
-            ShowPreviewFace();
-            GetViewport().SetInputAsHandled();
-            return;
-        }
-
-        // F (the controller's R button) flips the preview of a double-faced card to its other face and back.
-        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder }
-            && _preview.Visible && _previewView?.OtherFace is not null)
-        {
-            _previewOtherFace = !_previewOtherFace;
-            ShowPreviewFace();
-            GetViewport().SetInputAsHandled();
-            return;
-        }
-
-        // Space confirms the primary action.
-        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Space } && _actionPanel.Visible)
-        {
-            var primary = _actionButtons.GetChildren().OfType<Button>().LastOrDefault();
-            if (primary is { Disabled: false }) primary.EmitSignal(BaseButton.SignalName.Pressed);
-            GetViewport().SetInputAsHandled();
-        }
-        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Space } && _mulligan is { Visible: true, Main: { Disabled: false } main })
-        {
-            main.EmitSignal(BaseButton.SignalName.Pressed);
-            GetViewport().SetInputAsHandled();
-        }
-    }
-
     /// <summary>Playing or casting <paramref name="source"/> and its activated and mana abilities: what a click on it could mean.</summary>
     /// <summary>Graveyard or exile shown in full (clicking a pile).</summary>
     private readonly ZoneViewer _zoneViewer = new();
@@ -2344,7 +2034,7 @@ public partial class GameBoard : Control
     private void OnZoneCardClicked(CardNode node)
     {
         var before = _session.CurrentDecision;
-        bool acts = UsableNow(before, node.Id);
+        bool acts = UsableNow(before, node.CardId());
         OnCardClicked(node);
         if (acts && (before is PriorityDecision || before is TargetDecision)) _zoneViewer.Close();
         HidePreview(node);
@@ -2435,7 +2125,7 @@ public partial class GameBoard : Control
             target.Player is { } p ? (p == Bottom ? Loc.T("you") : PlayerName(p)) : target.Card is { } c ? view.FindCard(c)?.Name ?? Loc.T("a card") : Loc.T("a spell or ability");
         var source = view.FindCard(t.Request.Source) is { IsHidden: false } card ? card : null;
         _announcer.Enqueue(new(Loc.T($"{source?.Name ?? "?"} targets {string.Join(", ", targets.Select(Name))}") + "\n" + (targets.Count == 1 ? Loc.T("(the only legal target)") : Loc.T("(the only legal targets)")),
-            source, 2, banner => targets.Select(TargetControl).OfType<Control>().Select(to => new ArrowLayer.Arrow(banner, to, BoardStyle.Targeting))));
+            source is null ? null : ClassicFaces.Of(source), 2, banner => targets.Select(TargetControl).OfType<Control>().Select(to => new ArrowLayer.Arrow(banner, to, BoardStyle.Targeting))));
         t.Answer(targets.ToList()); // the engine goes on asynchronously (continuations don't run here)
     }
 
@@ -2448,13 +2138,13 @@ public partial class GameBoard : Control
 
     // ---------------------------------------------------------------- stacks of identical tokens
 
-    private PlayerArea? AreaHolding(CardNode node) => _areas.FirstOrDefault(a => a.FindCard(node.Id) == node);
+    private PlayerArea? AreaHolding(CardNode node) => _areas.FirstOrDefault(a => a.FindCard(node.CardId()) == node);
 
     /// <summary>Every card that looks like this one (a stack's tokens, attacking or not) and is among <paramref name="eligible"/>.</summary>
     private List<CardId> SameKindAmong(CardNode node, IEnumerable<CardId> eligible)
     {
         var set = eligible.ToHashSet();
-        return (AreaHolding(node)?.SameKind(node.Id) ?? new[] { node.Id }).Where(set.Contains).ToList();
+        return (AreaHolding(node)?.SameKind(node.CardId()) ?? new[] { node.CardId() }).Where(set.Contains).ToList();
     }
 
     /// <summary>The blocks picked so far, one per blocker and attacker it blocks.</summary>
@@ -2467,7 +2157,7 @@ public partial class GameBoard : Control
     /// </summary>
     private CardId? AttackerToBlock(CardNode node, BlockDecision b, CardId blocker)
     {
-        var pile = (AreaHolding(node)?.StackMembers(node.Id) ?? new[] { node.Id })
+        var pile = (AreaHolding(node)?.StackMembers(node.CardId()) ?? new[] { node.CardId() })
             .Where(a => b.Attackers.Contains(a) && b.Request.CanBlock[blocker].Contains(a)).Cast<CardId?>().ToList();
         return pile.FirstOrDefault(a => !_blocks.Values.Any(blocked => blocked.Contains(a!.Value))) ?? pile.FirstOrDefault();
     }
@@ -2620,14 +2310,14 @@ public partial class GameBoard : Control
         // Focused with a controller's arrows the card already shows in the preview: the confirm button acts at once.
         bool withButtons = FocusedWithButtons(node);
         if (!withButtons && _touch && !TouchActs(node)) return;
-        var id = node.Id;
+        var id = node.CardId();
         switch (_session.CurrentDecision)
         {
             case TargetDecision t:
                 // A stack of identical tokens: show each of them, to pick which one to target.
                 if (AreaHolding(node)?.StackMembers(id) is { Count: > 1 } pile && pile.Count(m => UsableNow(t, m)) > 1)
                 {
-                    OpenTokenPile(node.View?.Controller ?? t.Player, pile);
+                    OpenTokenPile(node.View()?.Controller ?? t.Player, pile);
                     return;
                 }
                 PickTarget(Arcanum.Engine.Abilities.Target.Of(id));
@@ -2637,10 +2327,10 @@ public partial class GameBoard : Control
             {
                 // Everything a click on this card could mean: play or cast it (or its Adventure), or use one of its abilities.
                 var options = SourceActions(p, id);
-                if (options.Count == 1 && options[0] is PlayLand or CastSpell && node.View?.Zone == Arcanum.Engine.State.Zone.Hand && !withButtons)
+                if (options.Count == 1 && options[0] is PlayLand or CastSpell && node.View()?.Zone == Arcanum.Engine.State.Zone.Hand && !withButtons)
                 {
                     // Click plays it on release; dragging it out of the hand plays it too.
-                    var area = AreaOf(node.View.Owner);
+                    var area = AreaOf(node.View().Owner);
                     _drag = new DragState { Node = node, Area = area, Start = GetGlobalMousePosition(), Decision = p, Action = options[0] };
                     return;
                 }
@@ -2672,7 +2362,7 @@ public partial class GameBoard : Control
                 // Identical creatures (a stack of tokens): choose how many of them attack.
                 if (SameKindAmong(node, a.PossibleAttackers) is { Count: > 1 } sameAttackers)
                 {
-                    OpenAttackPicker(a, sameAttackers, node.View?.Name);
+                    OpenAttackPicker(a, sameAttackers, node.View()?.Name);
                     return;
                 }
                 if (_attackTargets.Remove(id))
@@ -2686,7 +2376,7 @@ public partial class GameBoard : Control
                 }
                 break;
 
-            case AttackDecision a when node.View is { } pw && (pw.Types & Arcanum.Engine.Cards.CardType.Planeswalker) != 0 && a.Defenders.Contains(pw.Controller):
+            case AttackDecision a when node.View() is { } pw && (pw.Types & Arcanum.Engine.Cards.CardType.Planeswalker) != 0 && a.Defenders.Contains(pw.Controller):
                 ChooseAttackTarget(pw.Controller, pw.Id);
                 return;
 
@@ -2704,13 +2394,13 @@ public partial class GameBoard : Control
                     }
                     else if (_blocks.ContainsKey(id) && stack.Count > 1 && stack.All(_blocks.ContainsKey))
                     {
-                        OpenBlockPicker(b, node.View?.Name, stack, blocking: true);
+                        OpenBlockPicker(b, node.View()?.Name, stack, blocking: true);
                         return;
                     }
                     else if (_blocks.Remove(id)) ClearPendingBlockers();
                     else if (same is { Count: > 1 } && same.Where(m => !_blocks.ContainsKey(m)).ToList() is { Count: > 1 } idle)
                     {
-                        OpenBlockPicker(b, node.View?.Name, idle, blocking: false);
+                        OpenBlockPicker(b, node.View()?.Name, idle, blocking: false);
                         return;
                     }
                     else
@@ -2739,7 +2429,7 @@ public partial class GameBoard : Control
                 }
                 break;
 
-            case SelectCardsDecision s when node.View?.Zone == Arcanum.Engine.State.Zone.Hand && node.View.Owner == s.Player:
+            case SelectCardsDecision s when node.View()?.Zone == Arcanum.Engine.State.Zone.Hand && node.View().Owner == s.Player:
                 if (!_selected.Remove(id) && _selected.Count < s.Count) _selected.Add(id);
                 break;
 
@@ -2755,96 +2445,38 @@ public partial class GameBoard : Control
 
     // ---------------------------------------------------------------- preview, log, game over
 
-    private void ShowPreview(CardNode node)
-    {
-        if (node.View is not { IsHidden: false } view) return;
-        ShowPreview(view, node, new Vector2(16, (Size.Y - BoardStyle.PreviewSize.Y) / 2));
-    }
+    protected override bool CanPreview(CardFace card) => card.Card is CardView { IsHidden: false };
 
-    /// <param name="foil">The card on the table whose foil shine the preview mirrors, if any.</param>
-    private void ShowPreview(Arcanum.Engine.Views.CardView view, CardNode? foil, Vector2 position)
-    {
-        _previewFromLog = false;
-        _previewCard = view;
-        _preview.MirrorFoil(foil); // a foil card shines on the preview as it does under the pointer
-        _previewView = view.FaceDownCard ?? view; // a face-down permanent of yours: what it really is
-        _previewOtherFace = false;
-        _preview.Position = position; // first: the hint and the panel beside it follow it
-        ShowPreviewFace();
-        _preview.Visible = true;
-        _previewZone = _session.ViewFor(Bottom).FindCard(_previewView.Id)?.Zone;
-    }
+    /// <summary>A face-down permanent of yours: what it really is.</summary>
+    protected override CardFace RealFace(CardFace card) => card.Card is CardView { FaceDownCard: { } real } ? ClassicFaces.Of(real) : card;
 
-    /// <summary>The card the preview was opened for (as on the table), for the panel beside it.</summary>
-    private Arcanum.Engine.Views.CardView? _previewCard;
+    protected override void PreviewOpened() =>
+        _previewZone = _previewShown is { } shown ? _session.ViewFor(Bottom).FindCard(new CardId(shown.Id))?.Zone : null;
 
-    /// <summary>The card's own rules text beside the preview ([T], kept for later previews): for art that can't be read.</summary>
-    private bool _previewShowsText;
+    protected override bool LooksAtCards => _mulligan.Visible || _zoneViewer.Visible;
 
     /// <summary>
     /// Beside the preview: what effects changed about the card and its state now, then rules texts: an emblem's, the other
     /// face of a double-faced card, and with [T] the shown face's own.
     /// </summary>
-    private void ShowPreviewStatus()
+    protected override void ShowBesidePreview(CardFace card, CardFace large, bool otherFace, bool withText)
     {
-        if (_previewCard is not { } view || _previewView is not { } shown) return;
+        if (card.Card is not CardView view || large.Card is not CardView shown) return;
         var game = _session.ViewFor(Bottom);
-        var face = _previewOtherFace && shown.OtherFace is { } flipped ? flipped : shown;
-        var other = _previewOtherFace ? shown : shown.OtherFace;
+        var face = otherFace && shown.OtherFace is { } flipped ? flipped : shown;
+        var other = otherFace ? shown : shown.OtherFace;
         var texts = new List<(string, string)>();
         bool emblem = view.IsToken && view.Zone == Arcanum.Engine.State.Zone.Command;
-        if (emblem || _previewShowsText) texts.Add((emblem ? Loc.T($"Emblem — {face.Name}") : face.Name, face.OracleText));
+        if (emblem || withText) texts.Add((emblem ? Loc.T($"Emblem — {face.Name}") : face.Name, face.OracleText));
         if (other is not null && !emblem) texts.Add((Loc.T($"Other face — {other.Name}"), other.OracleText));
         if (_status.ShowFor(game.FindCard(view.Id) ?? view, game, texts))
             _status.Position = _preview.Position + new Vector2(_preview.Size.X + 12, 0);
     }
 
-    private void HidePreview(CardNode node)
-    {
-        _preview.MirrorFoil(null);
-        _previewFromLog = false;
-        _preview.Visible = false;
-        _status.Visible = false;
-        _previewHint.Visible = false;
-        _previewPadHint.Visible = false;
-        _previewView = null;
-    }
+    protected override void HideBesidePreview() => _status.Visible = false;
 
-    /// <summary>
-    /// The previewed card with the face that's up, or its other face once flipped (a double-faced card: players who may see
-    /// it may look at both sides). A hint under the preview says the card has another face and how to see it.
-    /// </summary>
-    private void ShowPreviewFace()
-    {
-        if (_previewView is not { } view) return;
-        _preview.Setup(_previewOtherFace && view.OtherFace is { } other ? other : view, showCostPips: false);
-        ShowPreviewStatus();
-        // With a controller: its buttons, drawn as the controller's keys. Else the keys, which need a keyboard: on the
-        // handheld layout only a double-faced card's other face is said (in the panel).
-        bool pad = Arcanum.UI.PadFocus.UsingButtons;
-        _previewPadHint.Visible = pad;
-        _previewHint.Visible = !_compact && !pad;
-        if (pad)
-        {
-            foreach (var child in _previewPadHint.GetChildren()) child.QueueFree();
-            var hints = new List<(string, string)> { ("−", _previewShowsText ? Loc.T("Hide text") : Loc.T("Rules text")) };
-            if (view.OtherFace is not null) hints.Add(("R", _previewOtherFace ? Loc.T("Flip back") : Loc.T("Other face")));
-            var bar = Arcanum.UI.RoundStyle.HintBar(hints.ToArray());
-            _previewPadHint.AddChild(bar);
-            _previewPadHint.Size = new Vector2(_preview.Size.X, 28);
-            // Under the preview; on the handheld layout over it (under it are the player's name and life).
-            bool below = !_compact;
-            _previewPadHint.Position = _preview.Position + new Vector2(0, below ? _preview.Size.Y + 6 : -34);
-            bar.SetAnchorsPreset(LayoutPreset.FullRect);
-            return;
-        }
-        if (_compact) return;
-        var textKey = _previewShowsText ? Loc.T("[T] hide text") : Loc.T("[T] show text");
-        _previewHint.Text = view.OtherFace is null ? textKey
-            : _previewOtherFace ? Loc.T($"Other face of {view.Name} — [F] flip back · {textKey}") : Loc.T($"Double-faced — [F] see the other face · {textKey}");
-        _previewHint.Size = new Vector2(_preview.Size.X, 20);
-        _previewHint.Position = _preview.Position + new Vector2(0, _preview.Size.Y + 4);
-    }
+    /// <summary>A card's name in a log line, as a link (see <see cref="EventLogFormatter.Format"/>).</summary>
+    private string LogLink(CardView card, string name) => LogLink(ClassicFaces.Of(card), name);
 
     private bool _refreshQueued;
 
@@ -2865,9 +2497,7 @@ public partial class GameBoard : Control
         var line = EventLogFormatter.Format(ev, PlayerName, _session.RevealAll, LogLink);
         if (line is null) return;
         if (_autoplay && e is TurnBegan or PlayerLost or GameEnded) GD.Print(line); // smoke tests follow the game in the console
-        AppendLogLine(e is TurnBegan ? "\n[b]" + line + "[/b]" : line);
-        if (!_logPanel.Visible) _unreadLog++;
-        UpdateLogBadge();
+        Log(e is TurnBegan ? "\n[b]" + line + "[/b]" : line);
     }
 
     /// <summary>
@@ -2878,7 +2508,7 @@ public partial class GameBoard : Control
     /// The opening hand, large and centered on the local half, while a mulligan is being decided; the same view shows
     /// the cards of any other card choice (scry, surveil...).
     /// </summary>
-    private void UpdateMulliganView(Decision? decision)
+    private void UpdateHandView(Decision? decision)
     {
         if (ChoicePiles(decision) is { Count: > 0 } piles)
         {
@@ -2908,7 +2538,7 @@ public partial class GameBoard : Control
             _mulligan.Large = _compact;
             if (_compact) _mulligan.SetAnswers(ChoiceAnswers(choice), small: true);
             bool ordering = choice.Request.Purpose is CardChoicePurpose.ScryToBottom or CardChoicePurpose.SurveilToGraveyard;
-            _mulligan.ShowHand(choice.Request.Options, $"{who}: {Loc.Said(choice.Request.Prompt)}", _selected, selectable: true,
+            _mulligan.ShowHand(choice.Request.Options.Select(ClassicFaces.Of).ToList(), $"{who}: {Loc.Said(choice.Request.Prompt)}", id => _selected.Contains(new CardId(id)), selectable: true,
                 choice, complete: _selected.Count >= choice.Request.Max, startOnCards: !ordering);
             return;
         }
@@ -2944,7 +2574,7 @@ public partial class GameBoard : Control
                 },
                 _ => Array.Empty<(string, Action, bool, bool)>(),
             }, small: bottom);
-        _mulligan.ShowHand(view.Players[decision.Player.Value].Hand, title, _selected, selectable: bottom,
+        _mulligan.ShowHand(view.Players[decision.Player.Value].Hand.Select(ClassicFaces.Of).ToList(), title, id => _selected.Contains(new CardId(id)), selectable: bottom,
             decision, complete: decision is SelectCardsDecision select && _selected.Count >= select.Count, startOnCards: true);
     }
 
@@ -3015,16 +2645,10 @@ public partial class GameBoard : Control
 
     private string PlayerName(PlayerId player) => _session.ViewFor(Bottom).Players[player.Value].Name;
 
-    /// <summary>Completes once queued announcements and short holds (e.g. after combat damage) are over.</summary>
-    private async Task PresentationAsync()
-    {
-        // The same ability resolving again and again: nothing to wait for until the last one (its effects are shown added up).
-        while (IsInstanceValid(this) && _repeating is null && (_announcer.Busy || Time.GetTicksMsec() < _holdUntilMs || _combatFlushQueued || _strikesQueued || _striking))
-            await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
-    }
-
-    private void Hold(double seconds) =>
-        _holdUntilMs = Math.Max(_holdUntilMs, Time.GetTicksMsec() + (ulong)(seconds * BoardStyle.AnimationScale * 1000));
+    /// <summary>
+    /// The same ability resolving again and again: nothing to wait for until the last one (its effects are shown added up).
+    /// </summary>
+    protected override bool IsPresenting => _repeating is null && (base.IsPresenting || _combatFlushQueued || _strikesQueued || _striking);
 
     /// <summary>Turns what other players (the computer, people elsewhere) do into announcements, and holds the game on key moments.</summary>
     private void Announce(EventView ev)
@@ -3064,7 +2688,7 @@ public partial class GameBoard : Control
                 break;
             case ChosenFromHand c when _session.Announces(c.Chooser):
                 foreach (var card in c.Cards)
-                    _announcer.Enqueue(new(Loc.T($"{PlayerName(c.Chooser)} chooses {ev.Name(card)} from {HandOf(c.Player)}"), ViewOf(ev, card), 2.5));
+                    _announcer.Enqueue(new(Loc.T($"{PlayerName(c.Chooser)} chooses {ev.Name(card)} from {HandOf(c.Player)}"), FaceOf(ev, card), 2.5));
                 break;
             case SpellCast c when _session.Announces(c.Player):
                 AnnounceStackObject(ev, c.Player, c.Card, Loc.T($"{PlayerName(c.Player)} casts {ev.Name(c.Card)}"), null);
@@ -3077,10 +2701,10 @@ public partial class GameBoard : Control
                 break;
             case TriggerRemovedNoTargets r:
                 _announcer.Enqueue(new((r.Controller == Bottom ? Loc.T($"Your {ev.Name(r.Source)} triggers, but there are no legal targets") : Loc.T($"{PlayerName(r.Controller)}'s {ev.Name(r.Source)} triggers, but there are no legal targets")) + $"\n{r.Text}",
-                    ViewOf(ev, r.Source), 2.5));
+                    FaceOf(ev, r.Source), 2.5));
                 break;
             case FizzledOnResolution f:
-                _announcer.Enqueue(new(Loc.T($"{ev.Name(f.Source)} does nothing: its targets are no longer legal"), ViewOf(ev, f.Source), 2));
+                _announcer.Enqueue(new(Loc.T($"{ev.Name(f.Source)} does nothing: its targets are no longer legal"), FaceOf(ev, f.Source), 2));
                 break;
             case AttackerDeclared a when ev.Card(a.Attacker) is { } attacker && _session.Announces(attacker.Controller):
                 _pendingAttacks.Add(ev);
@@ -3091,13 +2715,13 @@ public partial class GameBoard : Control
                 QueueCombatFlush();
                 break;
             case PreparedChanged pc:
-                _announcer.Enqueue(new(pc.Prepared ? Loc.T($"{ev.Name(pc.Card)} becomes prepared") : Loc.T($"{ev.Name(pc.Card)} is no longer prepared"), ViewOf(ev, pc.Card), 1.5));
+                _announcer.Enqueue(new(pc.Prepared ? Loc.T($"{ev.Name(pc.Card)} becomes prepared") : Loc.T($"{ev.Name(pc.Card)} is no longer prepared"), FaceOf(ev, pc.Card), 1.5));
                 break;
             case TurnedFaceUp up:
-                _announcer.Enqueue(new(Loc.T($"{PlayerName(up.Player)} turns {ev.Name(up.Card)} face up"), ViewOf(ev, up.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(up.Player)} turns {ev.Name(up.Card)} face up"), FaceOf(ev, up.Card), 1.5));
                 break;
             case ClassLevelChanged lv:
-                _announcer.Enqueue(new(Loc.T($"{ev.Name(lv.Card)} becomes level {lv.Level}"), ViewOf(ev, lv.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{ev.Name(lv.Card)} becomes level {lv.Level}"), FaceOf(ev, lv.Card), 1.5));
                 break;
             case Foraged fg:
                 _announcer.Enqueue(new(Loc.T($"{PlayerName(fg.Player)} forages"), null, 1.2));
@@ -3110,56 +2734,56 @@ public partial class GameBoard : Control
                 _announcer.Enqueue(new(Loc.T($"{PlayerName(fb.Player)} firebends: red mana until end of combat"), null, 1.2));
                 break;
             case CompanionRevealed cr:
-                _announcer.Enqueue(new(Loc.T($"{PlayerName(cr.Player)} reveals their companion: {ev.Name(cr.Card)}"), ViewOf(ev, cr.Card), 2.0));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(cr.Player)} reveals their companion: {ev.Name(cr.Card)}"), FaceOf(ev, cr.Card), 2.0));
                 break;
             case CompanionPutIntoHand ch:
-                _announcer.Enqueue(new(Loc.T($"{PlayerName(ch.Player)} puts their companion {ev.Name(ch.Card)} into their hand"), ViewOf(ev, ch.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(ch.Player)} puts their companion {ev.Name(ch.Card)} into their hand"), FaceOf(ev, ch.Card), 1.5));
                 break;
             case Manifested mf:
-                _announcer.Enqueue(new(Loc.T($"{PlayerName(mf.Player)} manifests a card face down"), ViewOf(ev, mf.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(mf.Player)} manifests a card face down"), FaceOf(ev, mf.Card), 1.5));
                 break;
             case Cloaked ck:
-                _announcer.Enqueue(new(Loc.T($"{PlayerName(ck.Player)} cloaks a card (face down, ward {{2}})"), ViewOf(ev, ck.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(ck.Player)} cloaks a card (face down, ward {{2}})"), FaceOf(ev, ck.Card), 1.5));
                 break;
             case Suspected su:
-                _announcer.Enqueue(new(su.No ? Loc.T($"{ev.Name(su.Card)} is no longer suspected") : Loc.T($"{PlayerName(su.By)} suspects {ev.Name(su.Card)} (menace, can't block)"), ViewOf(ev, su.Card), 1.5));
+                _announcer.Enqueue(new(su.No ? Loc.T($"{ev.Name(su.Card)} is no longer suspected") : Loc.T($"{PlayerName(su.By)} suspects {ev.Name(su.Card)} (menace, can't block)"), FaceOf(ev, su.Card), 1.5));
                 break;
             case ManifestedDread md when md.ToGraveyard.Count > 0:
-                _announcer.Enqueue(new(Loc.T($"{PlayerName(md.Player)} manifests dread and puts {string.Join(", ", md.ToGraveyard.Select(ev.Name))} into their graveyard"), ViewOf(ev, md.ToGraveyard[0]), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(md.Player)} manifests dread and puts {string.Join(", ", md.ToGraveyard.Select(ev.Name))} into their graveyard"), FaceOf(ev, md.ToGraveyard[0]), 1.5));
                 break;
             case DoorUnlocked du:
-                _announcer.Enqueue(new(du.Fully ? Loc.T($"{PlayerName(du.Player)} unlocks {du.DoorName}: the Room is fully unlocked") : Loc.T($"{PlayerName(du.Player)} unlocks {du.DoorName}"), ViewOf(ev, du.Card), 1.5));
+                _announcer.Enqueue(new(du.Fully ? Loc.T($"{PlayerName(du.Player)} unlocks {du.DoorName}: the Room is fully unlocked") : Loc.T($"{PlayerName(du.Player)} unlocks {du.DoorName}"), FaceOf(ev, du.Card), 1.5));
                 break;
             case DoorLocked dl:
-                _announcer.Enqueue(new(Loc.T($"{PlayerName(dl.Player)} locks {dl.DoorName}"), ViewOf(ev, dl.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(dl.Player)} locks {dl.DoorName}"), FaceOf(ev, dl.Card), 1.5));
                 break;
             case Clashed cl:
                 _announcer.Enqueue(new(Loc.T($"{PlayerName(cl.Player)} clashes with {PlayerName(cl.Opponent)}: {(cl.PlayerCard is { } mine ? ev.Name(mine) : Loc.T("no card"))} against {(cl.OpponentCard is { } theirs ? ev.Name(theirs) : Loc.T("no card"))}.") + " " + (cl.Winner is { } w ? Loc.T($"{PlayerName(w)} wins the clash.") : Loc.T("Nobody wins the clash.")),
-                    cl.PlayerCard is { } shown ? ViewOf(ev, shown) : null, 2.0));
+                    cl.PlayerCard is { } shown ? FaceOf(ev, shown) : null, 2.0));
                 break;
             case Blighted bl:
-                _announcer.Enqueue(new(Loc.T($"{PlayerName(bl.Player)} blights {bl.Count}: {ev.Name(bl.Card)}"), ViewOf(ev, bl.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(bl.Player)} blights {bl.Count}: {ev.Name(bl.Card)}"), FaceOf(ev, bl.Card), 1.5));
                 break;
             case PermanentDestroyed d:
-                _announcer.Enqueue(Gathered(ev.Name(d.Card), Loc.T("is destroyed"), Loc.T("are destroyed"), ViewOf(ev, d.Card)));
+                _announcer.Enqueue(Gathered(ev.Name(d.Card), Loc.T("is destroyed"), Loc.T("are destroyed"), FaceOf(ev, d.Card)));
                 break;
             case PermanentSacrificed sc:
-                _announcer.Enqueue(Gathered(ev.Name(sc.Card), Loc.T("is sacrificed"), Loc.T("are sacrificed"), ViewOf(ev, sc.Card)));
+                _announcer.Enqueue(Gathered(ev.Name(sc.Card), Loc.T("is sacrificed"), Loc.T("are sacrificed"), FaceOf(ev, sc.Card)));
                 break;
             case SpellCountered sp:
-                _announcer.Enqueue(new(Loc.T($"{ev.Name(sp.Card)} is countered"), ViewOf(ev, sp.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{ev.Name(sp.Card)} is countered"), FaceOf(ev, sp.Card), 1.5));
                 break;
             case AbilityCountered ac:
-                _announcer.Enqueue(new(Loc.T($"An ability of {ev.Name(ac.Source)} is countered"), ViewOf(ev, ac.Source), 1.5));
+                _announcer.Enqueue(new(Loc.T($"An ability of {ev.Name(ac.Source)} is countered"), FaceOf(ev, ac.Source), 1.5));
                 break;
             case CardsRevealed { Cards.Count: > 0 } rv:
-                _announcer.Enqueue(new(Loc.T($"{PlayerName(rv.Player)} reveals {RevealedNames(ev, rv.Cards)}"), ViewOf(ev, rv.Cards[^1]), 2.0));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(rv.Player)} reveals {RevealedNames(ev, rv.Cards)}"), FaceOf(ev, rv.Cards[^1]), 2.0));
                 break;
             case ChoiceMade cm:
-                _announcer.Enqueue(new(cm.Sentence ? Loc.Said(cm.Choice) : Loc.T($"{ev.Name(cm.Card)}: {Loc.Said(cm.Choice)} chosen"), ViewOf(ev, cm.Card), 1.5));
+                _announcer.Enqueue(new(cm.Sentence ? Loc.Said(cm.Choice) : Loc.T($"{ev.Name(cm.Card)}: {Loc.Said(cm.Choice)} chosen"), FaceOf(ev, cm.Card), 1.5));
                 break;
             case CoinsFlipped cf:
-                _announcer.Enqueue(new(Loc.T($"{PlayerName(cf.Player)} flips {cf.Count} coins: {cf.Heads} heads"), ViewOf(ev, cf.Source), 2.0));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(cf.Player)} flips {cf.Count} coins: {cf.Heads} heads"), FaceOf(ev, cf.Source), 2.0));
                 break;
             case TurnSkipped ts:
                 _announcer.Enqueue(new(Loc.T($"{PlayerName(ts.Player)} skips a turn"), null, 2.0));
@@ -3173,19 +2797,19 @@ public partial class GameBoard : Control
                     : Loc.T($"{PlayerName(pc.Controller)} controls {PlayerName(pc.Controlled)} this turn"), null, 2.5));
                 break;
             case ControlChanged cc:
-                _announcer.Enqueue(new(Loc.T($"{PlayerName(cc.NewController)} gains control of {ev.Name(cc.Card)}"), ViewOf(ev, cc.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(cc.NewController)} gains control of {ev.Name(cc.Card)}"), FaceOf(ev, cc.Card), 1.5));
                 break;
-            case PermanentFlipped fl when ViewOf(ev, fl.Card) is { } flipped:
+            case PermanentFlipped fl when FaceOf(ev, fl.Card) is { } flipped:
                 _announcer.Enqueue(new(Loc.T($"{fl.FromName} flips into {flipped.Name}"), flipped, 1.5));
                 break;
-            case PermanentTransformed tf when ViewOf(ev, tf.Card) is { } turned:
+            case PermanentTransformed tf when FaceOf(ev, tf.Card) is { } turned:
                 _announcer.Enqueue(new(Loc.T($"{turned.OtherFace?.Name ?? ev.Name(tf.Card)} transforms into {turned.Name}"), turned, 1.5));
                 break;
             case CardMoved { From: Arcanum.Engine.State.Zone.Battlefield, To: Arcanum.Engine.State.Zone.Exile } m when !_playerLeaving && !_session.ViewFor(Bottom).Players[m.Owner.Value].HasLost:
-                _announcer.Enqueue(new(Loc.T($"{ev.Name(m.Card)} is exiled"), ViewOf(ev, m.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{ev.Name(m.Card)} is exiled"), FaceOf(ev, m.Card), 1.5));
                 break;
             case CardMoved { From: Arcanum.Engine.State.Zone.Battlefield, To: Arcanum.Engine.State.Zone.Hand } m:
-                _announcer.Enqueue(new(Loc.T($"{ev.Name(m.Card)} returns to {PlayerName(m.Owner)}'s hand"), ViewOf(ev, m.Card), 1.5));
+                _announcer.Enqueue(new(Loc.T($"{ev.Name(m.Card)} returns to {PlayerName(m.Owner)}'s hand"), FaceOf(ev, m.Card), 1.5));
                 break;
             case PlayerLost l:
                 _announcer.Enqueue(new(Loc.T($"{PlayerName(l.Player)} loses: {Loc.Said(l.Reason)}"), null, 2.5));
@@ -3197,7 +2821,7 @@ public partial class GameBoard : Control
     /// "X is destroyed" for one permanent; several in a row (a spell destroying them all) are said together: "X, Y and 3
     /// Sprites are destroyed", without a card picture.
     /// </summary>
-    private static Announcer.Announcement Gathered(string name, string one, string many, Arcanum.Engine.Views.CardView? card) =>
+    private static Announcer.Announcement Gathered(string name, string one, string many, CardFace? card) =>
         new($"{name} {one}", card, 1.5, Group: many, Items: new[] { name }, Merge: (shown, next) =>
         {
             var items = shown.Items!.Concat(next.Items!).ToList();
@@ -3256,6 +2880,8 @@ public partial class GameBoard : Control
     }
 
     /// <summary>The card as it was when the event happened (falls back to the current view).</summary>
+    private CardFace? FaceOf(EventView ev, CardId id) => ViewOf(ev, id) is { } card ? ClassicFaces.Of(card) : null;
+
     private CardView? ViewOf(EventView ev, CardId id) =>
         ev.Card(id) is { IsHidden: false } v ? v : _session.ViewFor(Bottom).FindCard(id) is { IsHidden: false } now ? now : null;
 
@@ -3271,7 +2897,7 @@ public partial class GameBoard : Control
         // The same ability of the same card with the same targets, again and again (a trigger for each creature that died):
         // said once, with how many times. Another card with the same ability is said on its own.
         var group = abilityText is null ? null : $"{player.Value}|{source.Value}|{head}|{abilityText}|{string.Join(",", targets.Select(TargetName))}";
-        _announcer.Enqueue(new(head + rest, ViewOf(ev, source), targets.Count > 0 ? 3 : 1.5,
+        _announcer.Enqueue(new(head + rest, FaceOf(ev, source), targets.Count > 0 ? 3 : 1.5,
             card => targets.Select(TargetControl).OfType<Control>().Select(to => new ArrowLayer.Arrow(card, to, BoardStyle.Targeting)),
             Group: group, Merge: (shown, _) => shown with { Times = shown.Times + 1, Text = $"{head} \u00d7{shown.Times + 1}{rest}" }));
     }
@@ -3375,87 +3001,4 @@ public partial class GameBoard : Control
         return stack.Count > 0 && stack[^1].AbilityText is not null ? stack[^1].Card.Id : null;
     }
 
-    /// <summary>The number floating over each life counter or card right now, to add the next change of the same kind to it.</summary>
-    private readonly Dictionary<string, (Label Label, int Total, ulong At)> _floats = new();
-    private readonly Dictionary<Label, Tween> _floatTweens = new();
-
-    /// <summary>
-    /// Shows a life or damage change as a floating number; a change of the same kind to the same place soon after (the same
-    /// ability resolving again and again) adds to the number already floating instead of showing another. Returns whether
-    /// a new number was shown (the burst and flash go with the first one only).
-    /// </summary>
-    /// <param name="key">What the change is about (the place and the card causing it); null: never added to another.</param>
-    private bool FloatChange(string? key, int change, Vector2 globalCenter, Color color, float rise)
-    {
-        if (key is not null && _floats.TryGetValue(key, out var shown) && IsInstanceValid(shown.Label) && Time.GetTicksMsec() - shown.At < 1500 * BoardStyle.AnimationScale)
-        {
-            int total = shown.Total + change;
-            var label = shown.Label;
-            label.Text = total > 0 ? $"+{total}" : $"{total}";
-            // Seen again from the start: the fading begins anew.
-            if (_floatTweens.Remove(label, out var old)) old.Kill();
-            label.Modulate = Colors.White;
-            var fade = label.CreateTween();
-            fade.TweenProperty(label, "modulate:a", 0.0f, 0.5 * BoardStyle.AnimationScale).SetDelay(0.9 * BoardStyle.AnimationScale);
-            fade.TweenCallback(Callable.From(() => { _floatTweens.Remove(label); label.QueueFree(); }));
-            _floatTweens[label] = fade;
-            _floats[key] = (label, total, Time.GetTicksMsec());
-            return false;
-        }
-        var made = SpawnFloatingText(change > 0 ? $"+{change}" : $"{change}", globalCenter, color, rise);
-        if (key is not null) _floats[key] = (made, change, Time.GetTicksMsec());
-        return true;
-    }
-
-    private Label SpawnFloatingText(string text, Vector2 globalCenter, Color color, float rise = 60)
-    {
-        var label = BoardStyle.MakeLabel(text, 34, color);
-        label.AddThemeConstantOverride("outline_size", 8);
-        label.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.85f));
-        label.ZIndex = BoardStyle.Z.Floaters;
-        AddChild(label);
-        label.ResetSize();
-        label.GlobalPosition = globalCenter - label.Size / 2;
-        var tween = label.CreateTween().SetParallel();
-        float k = BoardStyle.AnimationScale;
-        tween.TweenProperty(label, "position:y", label.Position.Y - rise, 1.1 * k).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
-        tween.TweenProperty(label, "modulate:a", 0.0f, 0.5 * k).SetDelay(0.6 * k);
-        tween.Chain().TweenCallback(Callable.From(() => { _floatTweens.Remove(label); label.QueueFree(); }));
-        _floatTweens[label] = tween;
-        return label;
-    }
-
-    private void ToggleLog()
-    {
-        _logPanel.Visible = !_logPanel.Visible;
-        if (_logPanel.Visible) _unreadLog = 0;
-        UpdateLogBadge();
-    }
-
-    private void UpdateLogBadge()
-    {
-        _logBadge.Text = _unreadLog > 99 ? "99+" : _unreadLog.ToString();
-        _logBadge.GetParent<Control>().Visible = _unreadLog > 0;
-    }
-
-    private void ShowGameOver(string text)
-    {
-        var lines = text.Split('\n', 2);
-        _gameOverText.Text = lines[0];
-        _gameOverReasons.Text = lines.Length > 1 ? lines[1] : "";
-        bool shown = _gameOver.Visible;
-        _gameOver.Visible = true;
-        _actionPanel.Visible = false;
-        bool inEvent = _match?.Event is not null || (_online is not null && App.Instance.Online.EventSession is not null);
-        if (_newGameButton is not null) _newGameButton.Visible = !inEvent && _online is null;
-        if (_backToEventButton is not null)
-        {
-            _backToEventButton.Visible = inEvent;
-            if (_match?.Event is { } hook) _backToEventButton.Text = hook.ReturnText;
-        }
-        // It covers the table: the controller's arrows reach only its buttons, its main one first.
-        if (shown) return;
-        Control? first = _backToEventButton is { Visible: true } ? _backToEventButton : _newGameButton is { Visible: true } ? _newGameButton : null;
-        Arcanum.UI.PadFocus.Cover(_gameOver, first);
-    }
 }

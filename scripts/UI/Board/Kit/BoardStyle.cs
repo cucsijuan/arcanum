@@ -286,51 +286,16 @@ public static class BoardStyle
         _ => null,
     };
 
-    /// <summary>Color for a mana symbol badge, as in the hand cost pips.</summary>
-    public static (Color Bg, Color Fg) PipColors(char symbol) => symbol switch
+    /// <summary>Round badge of a cost's symbol.</summary>
+    public static Panel MakePip(CostPip symbol, float diameter = 14, int fontSize = 9)
     {
-        'W' => (new Color("f8f3d8"), new Color("222")),
-        'U' => (new Color("4ea4e6"), new Color("fff")),
-        'B' => (new Color("8a8090"), new Color("fff")),
-        'R' => (new Color("e8573e"), new Color("fff")),
-        'G' => (new Color("2fa45a"), new Color("fff")),
-        _ => (new Color("c9c6c0"), new Color("222")),
-    };
-
-    /// <summary>Round mana symbol badge ("2", "G", ...).</summary>
-    public static Panel MakePip(string symbol, float diameter = 14, int fontSize = 9)
-    {
-        var (bg, fg) = PipColors(symbol.Length == 1 ? symbol[0] : '0');
         var pip = new Panel { CustomMinimumSize = new Vector2(diameter, diameter), MouseFilter = Control.MouseFilterEnum.Ignore };
-        var box = Box(bg, (int)(diameter / 2), new Color("111"), 1);
+        var box = Box(symbol.Background, (int)(diameter / 2), new Color("111"), 1);
         box.SetContentMarginAll(0);
         pip.AddThemeStyleboxOverride("panel", box);
-        var label = new InkCenteredText { Text = symbol, FontSize = fontSize, Color = fg, MouseFilter = Control.MouseFilterEnum.Ignore };
+        var label = new InkCenteredText { Text = symbol.Symbol, FontSize = fontSize, Color = symbol.Ink, MouseFilter = Control.MouseFilterEnum.Ignore };
         label.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         pip.AddChild(label);
         return pip;
-    }
-
-    /// <summary>A row of pips for a cost, e.g. "{1}{G}" → (1)(G).</summary>
-    public static HBoxContainer MakeCostRow(string cost, float diameter = 22, int fontSize = 13)
-    {
-        var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", 3);
-        foreach (var symbol in ParseCostSymbols(cost)) row.AddChild(MakePip(symbol, diameter, fontSize));
-        return row;
-    }
-
-    /// <summary>Splits "{2}{B}{B}" into ["2", "B", "B"].</summary>
-    public static IEnumerable<string> ParseCostSymbols(string? cost)
-    {
-        if (string.IsNullOrEmpty(cost) || cost == "{0}") yield break;
-        int i = 0;
-        while ((i = cost.IndexOf('{', i)) >= 0)
-        {
-            int close = cost.IndexOf('}', i);
-            if (close < 0) yield break;
-            yield return cost.Substring(i + 1, close - i - 1);
-            i = close + 1;
-        }
     }
 }

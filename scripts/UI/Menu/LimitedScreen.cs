@@ -418,7 +418,7 @@ public partial class LimitedScreen : Control
 
     private void ShowPreview(CardNode card, Control anchor)
     {
-        if (card.View is not { IsHidden: false } view) return; // (still face down, out of the pack)
+        if (card.View() is not { IsHidden: false } view) return; // (still face down, out of the pack)
         _preview.Setup(view, showCostPips: false);
         Label? rarity = null;
         if (_rarities.TryGetValue(card, out var word) && word.Length > 0)
@@ -646,7 +646,7 @@ public partial class LimitedScreen : Control
                 name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
                 name.ClipText = true;
                 row.AddChild(name);
-                row.AddChild(BoardStyle.MakeCostRow(x.Def.ManaCost.ToString(), 16, 10));
+                row.AddChild(ManaPips.Row(x.Def.ManaCost.ToString(), 16, 10));
                 var def = x.Def;
                 PadFocus.Shows(row, () => ShowPreviewLeftOf(def, row), () => _preview.Visible = false);
                 list.AddChild(row);
@@ -743,7 +743,7 @@ public partial class LimitedScreen : Control
             var basic = Session.BasicLand(color);
             int count = deck.Main.Where(e => e.Name == name).Sum(e => e.Count);
             var cell = new VBoxContainer();
-            var (bg, fg) = BoardStyle.PipColors(ColorLetter(color));
+            var (bg, fg) = ManaPips.Colors(ColorLetter(color));
             var label = BoardStyle.MakeLabel($"{name}\n{count}", 13, BoardStyle.Text);
             label.HorizontalAlignment = HorizontalAlignment.Center;
             cell.AddChild(label);

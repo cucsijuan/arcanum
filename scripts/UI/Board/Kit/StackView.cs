@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-using Arcanum.Engine.Views;
 using Godot;
 
 namespace Arcanum.UI.Board;
 
 /// <summary>
-/// Spells waiting to resolve, cascaded with the top of the stack in front. The same ability of the same card with the same
-/// targets, several times in a row (a trigger for each creature that died), shows once with a "×N" tag; anything else between
-/// them keeps them apart. Taller than a share of the screen, the stack scrolls, kept at its top (the next to resolve).
+/// What waits to resolve, cascaded with the top of the stack in front. The same thing several times in a row (a trigger
+/// for each card that died) shows once with a "×N" tag; anything else between them keeps them apart. Taller than a share of the screen, the stack scrolls, kept at its top (the next to resolve).
 /// </summary>
 public partial class StackView : Control
 {
@@ -18,7 +16,7 @@ public partial class StackView : Control
 
     private static readonly float RowWidth = BoardStyle.BattlefieldCardSize.X + 176;
 
-    private readonly Label _title = BoardStyle.MakeLabel(Loc.T("Stack"), 13);
+    private readonly Label _title = BoardStyle.MakeLabel("", 13);
     private readonly ScrollContainer _scroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass };
     private readonly Control _content = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly List<CardNode> _cards = new();
@@ -50,19 +48,20 @@ public partial class StackView : Control
         return row >= 0 && row < _cards.Count && _cards[row].Visible ? _cards[row] : null;
     }
 
-    /// <summary>The same ability of the same card, with the same targets: shown as one row.</summary>
-    private static bool Same(StackItemView a, StackItemView b) =>
-        a.AbilityText is not null && a.AbilityText == b.AbilityText && a.Card.Id == b.Card.Id && a.Controller == b.Controller
-        && a.Targets.SequenceEqual(b.Targets);
+    /// <param name="Card">The card, or the source of the ability.</param>
+    /// <param name="Text">What an ability does, shown beside its card (null: the card itself waits).</param>
+    public sealed record Item(CardFace Card, string? Text = null);
 
-    public void Refresh(IReadOnlyList<StackItemView> stack)
+    /// <param name="items">What waits, from the bottom up.</param>
+    /// <param name="same">Whether two neighbours (by index) are the same thing again, shown as one row.</param>
+    public void Refresh(string title, IReadOnlyList<Item> items, Func<int, int, bool> same)
     {
-        Visible = stack.Count > 0;
-        _title.Text = Loc.T($"Stack ({stack.Count})");
+        Visible = items.Count > 0;
+        _title.Text = title;
         _rows.Clear();
-        for (int i = 0; i < stack.Count; i++)
+        for (int i = 0; i < items.Count; i++)
         {
-            if (_rows.Count > 0 && Same(stack[_rows[^1].Last], stack[i])) _rows[^1] = (_rows[^1].First, i);
+            if (_rows.Count > 0 && same(_rows[^1].Last, i)) _rows[^1] = (_rows[^1].First, i);
             else _rows.Add((i, i));
         }
         while (_cards.Count < _rows.Count)
@@ -100,7 +99,7 @@ public partial class StackView : Control
                 continue;
             }
             var (first, last) = _rows[r];
-            var item = stack[last];
+            var item = items[last];
             bool top = r == _rows.Count - 1;
             // Drawn in order, so each row covers the one before it and the top of the stack is in front.
             _content.MoveChild(_cards[r], child++);
@@ -110,8 +109,8 @@ public partial class StackView : Control
             _cards[r].Position = new Vector2(0, r * Cascade);
             // Abilities show their text next to the source card, so they read differently from spells; under another row,
             // only its first line, which fits above the next one.
-            _labels[r].Visible = item.AbilityText is not null;
-            _labels[r].Text = item.AbilityText ?? "";
+            _labels[r].Visible = item.Text is not null;
+            _labels[r].Text = item.Text ?? "";
             _labels[r].MaxLinesVisible = top ? -1 : 1;
             _labels[r].Position = new Vector2(BoardStyle.BattlefieldCardSize.X + 6, r * Cascade + 2);
             _counts[r].Visible = last > first;

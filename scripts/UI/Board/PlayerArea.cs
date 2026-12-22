@@ -313,7 +313,7 @@ public partial class PlayerArea : Control
 
     /// <summary>The card shown on top of one of this player's piles (a commander in the command zone, the graveyard's top card...).</summary>
     public CardNode? PileCard(CardId id) =>
-        new[] { _command, _command2, _graveyard, _exile, _library }.Select(p => p.TopCard).FirstOrDefault(n => n.Visible && n.View?.Id == id);
+        new[] { _command, _command2, _graveyard, _exile, _library }.Select(p => p.TopCard).FirstOrDefault(n => n.Visible && n.View()?.Id == id);
 
     /// <summary>Marks that make otherwise identical tokens differ for now (picked as an attacker, a target...); a different mark splits a stack.</summary>
     public Func<CardId, string?>? StackMark { get; set; }
@@ -633,7 +633,7 @@ public partial class PlayerArea : Control
         {
             var entry = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
             entry.AddThemeConstantOverride("separation", 2);
-            entry.AddChild(BoardStyle.MakePip(type.ToSymbol().ToString(), 20, 12));
+            entry.AddChild(BoardStyle.MakePip(ManaPips.Pip(type.ToSymbol().ToString()), 20, 12));
             entry.AddChild(BoardStyle.MakeLabel($"\u00d7{amount}", 13));
             _pool.AddChild(entry);
         }

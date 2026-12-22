@@ -300,7 +300,7 @@ msgstr "Una mesa preparada con auras, habilidades estáticas, hechizos con objet
 msgid "A rival: their decks get better every week."
 msgstr "Un rival: sus mazos mejoran cada semana."
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgid "A stop gives you priority after that step's action happens (e.g. at BLK, once blockers are declared).\nCombat damage is dealt as soon as DMG begins, so tricks before damage go at BLK.\nWhen your creatures are in combat, the game also stops at BLK if you can play something."
 msgstr "Una parada te da prioridad después de la acción de ese paso (por ejemplo, en BLQ, cuando ya se declararon los bloqueadores).\nEl daño de combate se hace apenas empieza DAÑ, así que los trucos van en BLQ.\nSi tus criaturas están en combate y puedes jugar algo, el juego también para en BLQ."
 
@@ -333,7 +333,7 @@ msgstr "APUESTA"
 msgid "ARCANUM 486"
 msgstr "ARCANUM 486"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "ATK"
 msgstr "ATQ"
@@ -603,7 +603,7 @@ msgstr "Cualquier tipo"
 msgid "Appearance"
 msgstr "Apariencia"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Arcane (violet)"
 msgstr "Arcano (violeta)"
 
@@ -807,12 +807,12 @@ msgstr "Valor de maná promedio: {0:0.00}"
 msgid "Average {0:0.00} · without lands"
 msgstr "Promedio {0:0.00} · sin tierras"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "BC"
 msgstr "IC"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "BLK"
 msgstr "BLQ"
@@ -832,7 +832,7 @@ msgid "Back home"
 msgstr "Volver a casa"
 
 #: scripts/Client/App.cs
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Back to event"
 msgstr "Volver al evento"
 
@@ -947,7 +947,7 @@ msgstr "¿Empezar la partida con {0} en el campo de batalla?"
 msgid "Beginning of Combat"
 msgstr "Inicio del combate"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Beginning of combat"
 msgstr "Inicio del combate"
@@ -1005,7 +1005,7 @@ msgctxt "phrase"
 msgid "Black"
 msgstr "Negro"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Black dragon"
 msgstr "Dragón negro"
 
@@ -1067,7 +1067,7 @@ msgctxt "phrase"
 msgid "Blue"
 msgstr "Azul"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Blue dragon"
 msgstr "Dragón azul"
 
@@ -2401,7 +2401,7 @@ msgid "Click: one more copy · Right-click: one fewer"
 msgstr "Clic: una copia más · Clic derecho: una menos"
 
 #: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Board/ZoneViewer.cs
+#: scripts/UI/Board/Kit/CardsViewer.cs
 #: scripts/UI/Career/CareerScreen.cs
 #: scripts/UI/Decks/DeckPicker.cs
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
@@ -2506,7 +2506,7 @@ msgstr "Colores"
 msgid "Colors: what they ask for vs. what your lands make"
 msgstr "Colores: lo que piden y lo que dan tus tierras"
 
-#: scripts/UI/Board/StepTrack.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step"
 msgid "Combat"
 msgstr "Combate"
@@ -2515,7 +2515,7 @@ msgstr "Combate"
 msgid "Combat Damage"
 msgstr "Daño de combate"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Combat damage"
 msgstr "Daño de combate"
@@ -2819,7 +2819,7 @@ msgctxt "phrase"
 msgid "Crew {0}: tap creatures with total power {1} or more"
 msgstr "Tripular {0}: gira criaturas con fuerza total {1} o más"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Crimson"
 msgstr "Carmesí"
 
@@ -2849,7 +2849,7 @@ msgstr "Imagen propia…"
 msgid "DAY {0} / {1}"
 msgstr "DÍA {0} / {1}"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "DMG"
 msgstr "DAÑ"
@@ -2858,7 +2858,7 @@ msgstr "DAÑ"
 msgid "DROP SPECIAL"
 msgstr "ESPECIAL DEL DROP"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "DRW"
 msgstr "ROB"
@@ -2883,7 +2883,7 @@ msgctxt "phrase"
 msgid "Damage equal to {0}'s power"
 msgstr "Daño igual a la fuerza de {0}"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Dark lord"
 msgstr "Señor oscuro"
 
@@ -2999,7 +2999,7 @@ msgstr "Declaración de atacantes"
 msgid "Declare Blockers Step"
 msgstr "Declaración de bloqueadores"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Declare attackers"
 msgstr "Declarar atacantes"
@@ -3009,7 +3009,7 @@ msgctxt "phrase"
 msgid "Declare attackers."
 msgstr "Declara atacantes."
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Declare blockers"
 msgstr "Declarar bloqueadores"
@@ -3023,7 +3023,7 @@ msgstr "Declara bloqueadoras."
 msgid "Decline"
 msgstr "Rechazar"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Deep ocean"
 msgstr "Océano profundo"
 
@@ -3193,7 +3193,7 @@ msgid "Don't pay"
 msgstr "No pagar"
 
 #: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 #: scripts/UI/Career/CareerScreen.cs
 #: scripts/UI/Career/DeckDesk.cs
 #: scripts/UI/Menu/DeckBuilder.Search.cs
@@ -3217,7 +3217,7 @@ msgctxt "phrase"
 msgid "Double it ({0})"
 msgstr "Duplicarlo ({0})"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 #, csharp-format
 msgid "Double-faced — [F] see the other face · {0}"
 msgstr "Dos caras — [F] ver la otra · {0}"
@@ -3309,9 +3309,9 @@ msgstr "Drafteando: sobre {0} de {1}, elección {2}"
 msgid "Drafts and builds its own deck"
 msgstr "Draftea y arma su propio mazo"
 
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Board/EventLogFormatter.cs
 #: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Board/PhaseBar.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Draw"
 msgstr "Robar"
@@ -3357,16 +3357,16 @@ msgstr "¿Abandonar?"
 msgid "Duplicate"
 msgstr "Duplicar"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Dwarves"
 msgstr "Enanos"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "EC"
 msgstr "FC"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "END"
 msgstr "FIN"
@@ -3405,11 +3405,11 @@ msgstr "Editar mazo"
 msgid "Effects"
 msgstr "Efectos"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Elves"
 msgstr "Elfos"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Ember (red)"
 msgstr "Brasa (rojo)"
 
@@ -3459,7 +3459,7 @@ msgstr "Encantamiento"
 msgid "Enchantments"
 msgstr "Encantamientos"
 
-#: scripts/UI/Board/StepTrack.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step"
 msgid "End"
 msgstr "Final"
@@ -3476,12 +3476,12 @@ msgstr "Terminarla"
 msgid "End of Combat"
 msgstr "Final del combate"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "End of combat"
 msgstr "Final del combate"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "End step"
 msgstr "Paso final"
@@ -3923,7 +3923,7 @@ msgstr "F3 vista de zonas · puntero en [{0:0.###}, {1:0.###}] · Ctrl+clic lo c
 msgid "FOIL"
 msgstr "FOIL"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 msgctxt "full control, short"
 msgid "FULL"
 msgstr "TOTAL"
@@ -4013,7 +4013,7 @@ msgstr "Terminado: tu resultado es {0}"
 msgid "Flashback {0}"
 msgstr "Flashback de {0}"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 msgid "Flip back"
 msgstr "Dar vuelta"
 
@@ -4147,12 +4147,12 @@ msgstr "Del {0:dddd d 'de' MMMM} al {1:dddd d 'de' MMMM}: juega las rondas cualq
 msgid "From: {0}    ·    {1:dddd, MMMM d}"
 msgstr "De: {0}    ·    {1:dddd d 'de' MMMM}"
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Full control"
 msgstr "Control total"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 msgid "Full control: stop at every priority, even with nothing to do"
 msgstr "Control total: parar en cada prioridad, aunque no haya nada que hacer"
 
@@ -4190,7 +4190,7 @@ msgstr "Juego"
 msgid "Game in progress"
 msgstr "Partida en curso"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Game log"
 msgstr "Registro de la partida"
 
@@ -4336,15 +4336,15 @@ msgctxt "phrase"
 msgid "Green"
 msgstr "Verde"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Green dragon"
 msgstr "Dragón verde"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Green felt"
 msgstr "Paño verde"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Grid (default)"
 msgstr "Cuadrícula (por defecto)"
 
@@ -4361,7 +4361,7 @@ msgstr "Grupo: "
 msgid "Groups"
 msgstr "Grupos"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Grove (green)"
 msgstr "Arboleda (verde)"
 
@@ -4428,7 +4428,7 @@ msgstr "Oculta las cartas cuyas reglas todavía no funcionan"
 msgid "Hide hand"
 msgstr "Ocultar mano"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 msgid "Hide text"
 msgstr "Ocultar texto"
 
@@ -4509,7 +4509,7 @@ msgstr "Cuánto brillan las cartas foil bajo el puntero. Bájalo si cuesta leer 
 msgid "How your booster opens at the start of each draft round: swipe across its tear line yourself (it opens by itself if you wait), let it tear open, or skip straight to the cards."
 msgstr "Cómo se abre tu sobre en cada ronda de draft: lo cortas deslizando sobre la línea (si esperas, se abre solo), se abre solo, o vas directo a las cartas."
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Humans"
 msgstr "Humanos"
 
@@ -5053,7 +5053,7 @@ msgstr "Cerrar {0}"
 msgid "Locked: {0}"
 msgstr "Bloqueada: {0}"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Log"
 msgstr "Registro"
 
@@ -5197,12 +5197,12 @@ msgstr "Precio más bajo"
 msgid "Loyalty: {0}"
 msgstr "Lealtad: {0}"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "M1"
 msgstr "P1"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "M2"
 msgstr "P2"
@@ -5211,24 +5211,24 @@ msgstr "P2"
 msgid "MOST WANTED"
 msgstr "MÁS BUSCADO"
 
-#: scripts/UI/Board/StepTrack.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step"
 msgid "Main"
 msgstr "Principal"
 
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Board/EventLogFormatter.cs
-#: scripts/UI/Board/PhaseBar.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Main 1"
 msgstr "Principal 1"
 
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Board/EventLogFormatter.cs
-#: scripts/UI/Board/PhaseBar.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Main 2"
 msgstr "Principal 2"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Main menu"
 msgstr "Menú principal"
 
@@ -5307,7 +5307,7 @@ msgstr "Miembro"
 msgid "Members play {0} free daily matches every day against the store's regulars, for cash or boosters. New members get {1} and {2} boosters of this week's featured set ({3}). Click a deck to see what it is about:"
 msgstr "Los miembros juegan {0} partidas diarias gratis contra los habituales de la tienda, por dinero o sobres. Los nuevos reciben {1} y {2} sobres del set destacado de la semana ({3}). Haz clic en un mazo para ver cómo es:"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 #: scripts/UI/Menu/PlayFrame.cs
 msgid "Menu"
 msgstr "Menú"
@@ -5478,7 +5478,7 @@ msgstr "NINGUNA CARTA COINCIDE"
 msgid "Name"
 msgstr "Nombre"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Nebula"
 msgstr "Nebulosa"
 
@@ -5503,11 +5503,11 @@ msgstr "Mazo nuevo"
 msgid "New event"
 msgstr "Evento nuevo"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "New game"
 msgstr "Partida nueva"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "New game (same decks)"
 msgstr "Partida nueva (mismos mazos)"
 
@@ -6034,7 +6034,7 @@ msgstr "SALAS ABIERTAS"
 msgid "ORDER  {0}"
 msgstr "PEDIR  {0}"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Obsidian (black)"
 msgstr "Obsidiana (negro)"
 
@@ -6044,7 +6044,7 @@ msgctxt "phrase"
 msgid "Odd"
 msgstr "Impar"
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 #: scripts/UI/Menu/SettingsKit.cs
 msgid "Off"
 msgstr "No"
@@ -6069,7 +6069,7 @@ msgstr "Ofrenda: sacrifica un permanente ({0} cuesta menos según su coste de ma
 msgid "Older boosters turn up on {0} now and then."
 msgstr "De vez en cuando aparecen sobres más viejos en {0}."
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 #: scripts/UI/Menu/SettingsKit.cs
 msgid "On"
 msgstr "Sí"
@@ -6281,11 +6281,11 @@ msgstr "Pedido: llega mañana"
 msgid "Other"
 msgstr "Otros"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 msgid "Other face"
 msgstr "Otra cara"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 #, csharp-format
 msgid "Other face of {0} — [F] flip back · {1}"
 msgstr "Otra cara de {0} — [F] volver · {1}"
@@ -7349,7 +7349,7 @@ msgctxt "phrase"
 msgid "Red"
 msgstr "Rojo"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Red dragon"
 msgstr "Dragón rojo"
 
@@ -7463,7 +7463,7 @@ msgstr "Reiniciar ahora"
 msgid "Restart the game"
 msgstr "Reinicia el juego"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Resume"
 msgstr "Continuar"
 
@@ -7551,7 +7551,7 @@ msgctxt "phrase"
 msgid "Reveal {0}?"
 msgstr "¿Revelar {0}?"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Riders"
 msgstr "Jinetes"
 
@@ -7648,7 +7648,7 @@ msgstr "Reglas"
 msgid "Rules and options"
 msgstr "Reglas y opciones"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 msgid "Rules text"
 msgstr "Texto de reglas"
 
@@ -7985,8 +7985,8 @@ msgstr "Lugar {0} · Tú"
 msgid "Seat {0} · {1}"
 msgstr "Lugar {0} · {1}"
 
-#: scripts/UI/Board/GameBoard.Compact.cs
 #: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Panel.cs
 msgid "See table"
 msgstr "Ver la mesa"
 
@@ -8120,7 +8120,7 @@ msgstr "Muéstrame el lugar otra vez  >>"
 msgid "Show only the suggested cards you have"
 msgstr "Mostrar solo las cartas sugeridas que tienes"
 
-#: scripts/UI/Board/GameBoard.Compact.cs
+#: scripts/UI/Board/Kit/BoardScreen.Panel.cs
 msgid "Show the question"
 msgstr "Mostrar la pregunta"
 
@@ -8263,7 +8263,7 @@ msgstr "Saltar el recorrido"
 msgid "Skip this version"
 msgstr "Omitir esta versión"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Slate"
 msgstr "Pizarra"
 
@@ -8425,11 +8425,7 @@ msgctxt "phrase"
 msgid "Splice {0} onto {1} (pay {2})?"
 msgstr "¿Empalmar {0} en {1} (paga {2})?"
 
-#: scripts/UI/Board/StackView.cs
-msgid "Stack"
-msgstr "Pila"
-
-#: scripts/UI/Board/StackView.cs
+#: scripts/UI/Board/GameBoard.cs
 #, csharp-format
 msgid "Stack ({0})"
 msgstr "Pila ({0})"
@@ -8508,7 +8504,7 @@ msgstr "Quedarme con este jugador"
 msgid "Step"
 msgstr "Paso"
 
-#: scripts/UI/Board/StepTrack.cs
+#: scripts/UI/Board/Kit/StepTrack.cs
 msgid "Steps of the turn. Touch to choose where the game stops for you."
 msgstr "Los pasos del turno. Toca para elegir dónde para el juego."
 
@@ -8516,7 +8512,7 @@ msgstr "Los pasos del turno. Toca para elegir dónde para el juego."
 msgid "Still needed"
 msgstr "Falta"
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 msgid "Stop at every priority, even with nothing to do"
 msgstr "Parar en cada prioridad, aunque no haya nada que hacer"
 
@@ -8524,12 +8520,12 @@ msgstr "Parar en cada prioridad, aunque no haya nada que hacer"
 msgid "Stop at every priority, even with nothing to do."
 msgstr "Parar en cada prioridad, aunque no haya nada que hacer."
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 #, csharp-format
 msgid "Stop at {0} during opponents' turns"
 msgstr "Parar en {0} en los turnos rivales"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 #, csharp-format
 msgid "Stop at {0} during your turn"
 msgstr "Parar en {0} en tu turno"
@@ -8539,11 +8535,11 @@ msgstr "Parar en {0} en tu turno"
 msgid "Stopped: {0}"
 msgstr "Detenido: {0}"
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 msgid "Stops"
 msgstr "Paradas"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 msgid "Stops: touch to choose where the game stops for you"
 msgstr "Paradas: toca para elegir dónde para el juego"
 
@@ -8618,7 +8614,7 @@ msgstr "HOY"
 msgid "TOMORROW"
 msgstr "MAÑANA"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "TURN"
 msgstr "TURNO"
 
@@ -9257,7 +9253,7 @@ msgctxt "phrase"
 msgid "The game restarts."
 msgstr "La partida se reinicia."
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 msgid "The game stops at these steps for you to act; at the others it passes on."
 msgstr "El juego para en estos pasos para que actúes; en los demás sigue de largo."
 
@@ -9559,11 +9555,11 @@ msgstr "El tamaño de la ventana cuando no usas pantalla completa (solo los que 
 msgid "Their cards are in demand; {0}, this week's featured set, sells a little lower."
 msgstr "Sus cartas están muy pedidas; las de {0}, el set destacado de la semana, se venden un poco más baratas."
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 msgid "Their turn"
 msgstr "Su turno"
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 msgid "Their turns"
 msgstr "Sus turnos"
 
@@ -9821,7 +9817,7 @@ msgctxt "phrase"
 msgid "Three times that many creature tokens"
 msgstr "El triple de esa cantidad de fichas de criatura"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Tide (blue)"
 msgstr "Marea (azul)"
 
@@ -10035,7 +10031,7 @@ msgctxt "clock"
 msgid "UNTIMED"
 msgstr "SIN LÍMITE"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "UPK"
 msgstr "MAN"
@@ -10058,7 +10054,7 @@ msgstr "Armadura umbral: destruir {0}"
 msgid "Uncommon"
 msgstr "Infrecuente"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Undo (Ctrl+Z)"
 msgstr "Deshacer (Ctrl+Z)"
 
@@ -10165,8 +10161,8 @@ msgstr "Actualizar"
 msgid "Updates"
 msgstr "Actualizaciones"
 
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Board/EventLogFormatter.cs
-#: scripts/UI/Board/PhaseBar.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Upkeep"
 msgstr "Mantenimiento"
@@ -10480,7 +10476,7 @@ msgctxt "phrase"
 msgid "White"
 msgstr "Blanco"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "White dragon"
 msgstr "Dragón blanco"
 
@@ -11173,8 +11169,8 @@ msgid "Your table: {0}."
 msgstr "Tu mesa: {0}."
 
 #: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Board/PhaseBar.cs
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Your turn"
 msgstr "Tu turno"
@@ -11195,11 +11191,11 @@ msgstr "[EN CURSO] {0}, día {1} de {2}"
 msgid "[TODAY!] {0}"
 msgstr "[¡HOY!] {0}"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 msgid "[T] hide text"
 msgstr "[T] ocultar texto"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 msgid "[T] show text"
 msgstr "[T] ver texto"
 
@@ -12736,7 +12732,7 @@ msgstr "{0} cartas, {1} tuyas · página {2} de {3}"
 msgid "{0} cards, {1}, worth {2}"
 msgstr "{0} cartas, {1}, valor {2}"
 
-#: scripts/UI/Board/MulliganView.cs
+#: scripts/UI/Board/Kit/HandView.cs
 #, csharp-format
 msgid "{0} cards. Scroll to see them all; hover a card to see it large."
 msgstr "{0} cartas. Desplázate para verlas todas; pasa el mouse por una para verla grande."
@@ -14421,7 +14417,7 @@ msgid "{0}'s speed is {1}. It goes up by 1 (once each turn, up to 4) when an opp
 msgstr "La velocidad de {0} es {1}. Sube 1 (una vez por turno, hasta 4) cuando un oponente pierde vidas durante el turno de {2}."
 
 #: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 #, csharp-format
 msgid "{0}'s turn"
 msgstr "Turno de {0}"
@@ -16220,7 +16216,7 @@ msgstr "{0}: tu mazo debe ser legal en {1}."
 msgid "{0}: your move"
 msgstr "{0}: te toca"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 #, csharp-format
 msgid "{0}: your turn"
 msgstr "{0}: tu turno"

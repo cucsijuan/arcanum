@@ -1,34 +1,76 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System.Text.RegularExpressions;
-using Arcanum.Engine.Views;
 using Godot;
 
 namespace Arcanum.UI.Board;
 
 /// <summary>
-/// The game log's card names are links: the card shows in the large preview, beside the log, while the pointer is on its
-/// name. A touch on a name shows it until the next touch. With a controller, the log (once open) is reached with the
-/// arrows like the table's cards; up and down then go from name to name, newest first, each one showing its card.
+/// The game log, opened from the corner. Its card names are links: the card shows in the large preview, beside the log,
+/// while the pointer is on its name. A touch on a name shows it until the next touch. With a controller, the log (once
+/// open) is reached with the arrows like the table's cards; up and down then go from name to name, newest first, each one
+/// showing its card.
 /// </summary>
-public partial class GameBoard
+public abstract partial class BoardScreen
 {
+    protected readonly PanelContainer _logPanel = new();
+    protected readonly RichTextLabel _log = new();
+    protected readonly Label _logBadge = BoardStyle.MakeLabel("", 10, Colors.White);
+    protected int _unreadLog;
+
+    protected void BuildLog()
+    {
+        _logPanel.AnchorTop = 1; _logPanel.AnchorBottom = 1;
+        _logPanel.OffsetLeft = 14; _logPanel.OffsetTop = -420; _logPanel.OffsetRight = 384; _logPanel.OffsetBottom = -64;
+        _logPanel.AddThemeStyleboxOverride("panel", BoardStyle.DialogBox(PanelKind.Board, new Color(0.06f, 0.06f, 0.07f, 0.95f), 8, BoardStyle.PanelBorder, 1, artPadding: 8));
+        _log.ScrollFollowing = true;
+        _log.BbcodeEnabled = true;
+        _log.AddThemeFontSizeOverride("normal_font_size", 13);
+        _log.AddThemeColorOverride("default_color", BoardStyle.Text);
+        _logPanel.AddChild(_log);
+        SetUpLogLinks();
+        _logPanel.Visible = false;
+        _logPanel.ZIndex = BoardStyle.Z.Log;
+        AddChild(_logPanel);
+    }
+
+    protected void ToggleLog()
+    {
+        _logPanel.Visible = !_logPanel.Visible;
+        if (_logPanel.Visible) _unreadLog = 0;
+        UpdateLogBadge();
+    }
+
+    protected void UpdateLogBadge()
+    {
+        _logBadge.Text = _unreadLog > 99 ? "99+" : _unreadLog.ToString();
+        _logBadge.GetParent<Control>().Visible = _unreadLog > 0;
+    }
+
+    /// <summary>Adds a line to the log, counted in its badge while the log is closed.</summary>
+    protected void Log(string line)
+    {
+        AppendLogLine(line);
+        if (!_logPanel.Visible) _unreadLog++;
+        UpdateLogBadge();
+    }
+
     /// <summary>Each linked card as the line saw it (it may have left that zone or the game since), with its paragraph.</summary>
-    private readonly List<(CardView Card, int Paragraph)> _logCards = new();
+    protected readonly List<(CardFace Card, int Paragraph)> _logCards = new();
 
     /// <summary>The log's lines as written, links included (built again to mark the name a controller picked).</summary>
-    private readonly List<string> _logLines = new();
+    protected readonly List<string> _logLines = new();
 
-    private int _logParagraphs;
+    protected int _logParagraphs;
 
     /// <summary>The link the controller picked, or -1.</summary>
-    private int _logPick = -1;
+    protected int _logPick = -1;
 
     /// <summary>The preview shows a card from the log (not one on the table).</summary>
-    private bool _previewFromLog;
+    protected bool _previewFromLog;
 
-    private static readonly Color LogLinkColor = new(0.96f, 0.85f, 0.55f);
+    protected static readonly Color LogLinkColor = new(0.96f, 0.85f, 0.55f);
 
-    private void SetUpLogLinks()
+    protected void SetUpLogLinks()
     {
         _log.MetaUnderlined = true;
         _log.MetaHoverStarted += meta => { if (!_touch && LinkOf(meta) is { } i) ShowLogCard(i); };
@@ -43,14 +85,14 @@ public partial class GameBoard
         _logPanel.VisibilityChanged += () => { if (!_logPanel.Visible && _previewFromLog) { PickLogLink(-1); HideLogCard(); } };
     }
 
-    /// <summary>A card's name in a log line, as a link (see <see cref="EventLogFormatter.Format"/>).</summary>
-    private string LogLink(CardView card, string name)
+    /// <summary>A card's name in a log line, as a link .</summary>
+    protected string LogLink(CardFace card, string name)
     {
         _logCards.Add((card, _logParagraphs));
         return $"[url={_logCards.Count - 1}][color=#{LogLinkColor.ToHtml(false)}]{name.Replace("[", "[lb]")}[/color][/url]";
     }
 
-    private void AppendLogLine(string line)
+    protected void AppendLogLine(string line)
     {
         // The links were made before the line knew where it goes: a line opening a turn starts with a blank paragraph.
         if (line.StartsWith('\n'))
@@ -61,7 +103,7 @@ public partial class GameBoard
         _logParagraphs += line.Count(c => c == '\n') + 1;
     }
 
-    private void ClearLog()
+    protected void ClearLog()
     {
         _log.Clear();
         _logLines.Clear();
@@ -70,10 +112,10 @@ public partial class GameBoard
         _logPick = -1;
     }
 
-    private int? LinkOf(Variant meta) => int.TryParse(meta.AsString(), out var i) && i >= 0 && i < _logCards.Count ? i : null;
+    protected int? LinkOf(Variant meta) => int.TryParse(meta.AsString(), out var i) && i >= 0 && i < _logCards.Count ? i : null;
 
     /// <summary>The preview beside the log panel, so it covers none of its lines.</summary>
-    private void ShowLogCard(int link)
+    protected void ShowLogCard(int link)
     {
         var at = new Vector2(_logPanel.Position.X + _logPanel.Size.X + 12,
             Mathf.Clamp(_logPanel.Position.Y + _logPanel.Size.Y - BoardStyle.PreviewSize.Y, 8, Mathf.Max(8, Size.Y - BoardStyle.PreviewSize.Y - 8)));
@@ -81,7 +123,7 @@ public partial class GameBoard
         _previewFromLog = true;
     }
 
-    private void HideLogCard()
+    protected void HideLogCard()
     {
         if (!_previewFromLog) return;
         _previewFromLog = false;
@@ -90,7 +132,7 @@ public partial class GameBoard
     }
 
     /// <summary>Up and down on the focused log go from name to name (newest at the bottom); left and right leave it.</summary>
-    private bool LogTakesArrow(InputEvent @event)
+    protected bool LogTakesArrow(InputEvent @event)
     {
         if (!_log.HasFocus() || _logCards.Count == 0) return false;
         int step = @event.IsActionPressed("ui_up") ? -1 : @event.IsActionPressed("ui_down") ? 1 : 0;
@@ -102,7 +144,7 @@ public partial class GameBoard
     }
 
     /// <summary>Marks the picked name (the log is written again with it highlighted) and scrolls to its line.</summary>
-    private void PickLogLink(int link)
+    protected void PickLogLink(int link)
     {
         if (link == _logPick) return;
         _logPick = link;
@@ -113,4 +155,3 @@ public partial class GameBoard
         if (link >= 0) _log.ScrollToParagraph(Math.Max(0, _logCards[link].Paragraph - 2));
     }
 }
-
