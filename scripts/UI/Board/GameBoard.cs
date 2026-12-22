@@ -1744,12 +1744,12 @@ public partial class GameBoard : Control
                     // "Add two mana in any combination of …": choose the mana this source adds.
                     var name = view.FindCard(combo.Source)?.Name ?? "source";
                     _actionExtra.AddChild(BoardStyle.MakeLabel($"{name}: choose the mana to add", 14, BoardStyle.Text, bold: true));
-                    foreach (var mana in Combinations(combo))
+                    foreach (var mana in Combinations(combo, remaining))
                     {
                         var (_, excess) = ManaPayment.Apply(remaining, mana);
                         var button = AddChoiceButton(string.Concat(mana.Select(t => $"{{{t.ToSymbol()}}}")) + (excess > 0 ? "  (some of it floats)" : ""), () =>
                         {
-                            _staged.Add(new ManaTap(combo.Source, mana[0], combo.Option, mana));
+                            _staged.Add(new ManaTap(combo.Source, mana[0], combo.Option, mana) { Amount = combo.AnyAmount ? mana.Count : null });
                             _comboSource = null;
                             Refresh();
                         });
@@ -1942,6 +1942,12 @@ public partial class GameBoard : Control
                     _actionExtra.Visible = true;
                     _actionExtra.AddChild(BoardStyle.MakeLabel($"Blocking costs {blockTax} per creature (you can pay for {b.Request.AffordableBlockers})", 14, BoardStyle.Attacking));
                 }
+                if (b.Request.BlockerCosts.Count > 0)
+                {
+                    _actionExtra.Visible = true;
+                    var costs = string.Join(", ", b.Request.BlockerCosts.Select(kv => $"{FindCard(kv.Key)?.View?.Name ?? "a creature"} {{{kv.Value}}}"));
+                    _actionExtra.AddChild(BoardStyle.MakeLabel($"Blocking with these costs mana: {costs}", 14, BoardStyle.Attacking));
+                }
                 var confirmBlocks = AddButton(_blocks.Count == 0 ? "No blocks" : $"Confirm blocks ({_blocks.Count})", () => b.Answer(blocks), primary: true);
                 confirmBlocks.Disabled = !legal;
                 break;
@@ -2077,8 +2083,15 @@ public partial class GameBoard : Control
     }
 
     /// <summary>Every combination of mana a "in any combination" source can add.</summary>
-    private static List<IReadOnlyList<ManaType>> Combinations(ManaSourceOption source) =>
-        new Arcanum.Engine.Cards.ManaOption(source.Types, source.Amount) { Combination = true }.Combinations().ToList();
+    private static List<IReadOnlyList<ManaType>> Combinations(ManaSourceOption source, ManaCost remaining)
+    {
+        if (!source.AnyAmount) return new Arcanum.Engine.Cards.ManaOption(source.Types, source.Amount) { Combination = true }.Combinations().ToList();
+        // "Remove X counters: add X mana in any combination": as many as still help (no more than it has), without floating any when possible.
+        int n = Math.Max(1, Math.Min(source.Amount, remaining.ManaValue));
+        var all = new Arcanum.Engine.Cards.ManaOption(source.Types, n) { Combination = true }.Combinations().ToList();
+        var exact = all.Where(m => ManaPayment.Apply(remaining, m).Excess == 0).ToList();
+        return exact.Count > 0 ? exact : all;
+    }
 
     /// <summary>A mana type this source can add that still helps pay <paramref name="remaining"/>, preferring colored pips.</summary>
     private static ManaType? UsefulType(ManaSourceOption source, ManaCost remaining)

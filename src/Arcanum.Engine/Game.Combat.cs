@@ -119,7 +119,12 @@ public sealed partial class Game
 
     /// <summary>"The attacking player chooses how each creature blocks each combat": who declares the blocks of a defending player's creatures.</summary>
     private PlayerId BlockDeclarer(PlayerId defender) =>
-        State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.AttackingPlayerChoosesBlocks) ? State.ActivePlayer : defender;
+        BlocksChosenFor(defender) is { } chosenBy ? chosenBy.Chooser
+        : State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.AttackingPlayerChoosesBlocks) ? State.ActivePlayer : defender;
+
+    /// <summary>"You choose how those creatures block" this turn, by an opponent of the defending player (the latest such effect).</summary>
+    private (PlayerId Chooser, int Turn, CardId Source)? BlocksChosenFor(PlayerId defender) =>
+        State.BlocksChosenThisTurn.LastOrDefault(b => b.Turn == State.TurnNumber && State.OpponentsOf(b.Chooser).Contains(defender)) is { Turn: > 0 } found ? found : null;
 
     /// <summary>
     /// Banding (rule 702.22c): as attackers are declared, the attacking player may declare bands, each of one or more attacking creatures with
@@ -267,9 +272,11 @@ public sealed partial class Game
 
     /// <summary>The part of attacking <paramref name="defender"/> (or a planeswalker they control) that depends on the creature: {X} for each permanent saying "unless its controller pays {X}, where X is the number of counters on that creature".</summary>
     private int AttackerTax(PlayerId defender, Card attacker) =>
-        attacker.Counters.Values.Sum() is var counters and > 0
+        (attacker.Counters.Values.Sum() is var counters and > 0
             ? State.PermanentsControlledBy(defender).Count(c => c.HasTextAbilities && c.Definition.AttackTaxPerCounter) * counters
-            : 0;
+            : 0)
+        // "This creature can't attack or block unless you pay {2}."
+        + (attacker.HasTextAbilities ? attacker.Definition.AttackOrBlockCost : 0);
 
     /// <summary>The creatures of the player whose attacks cost something of their own (<see cref="AttackerTax"/>).</summary>
     private IReadOnlyList<AttackerTaxView> AttackerTaxesFor(PlayerId player) =>
@@ -312,7 +319,8 @@ public sealed partial class Game
     /// <summary>Evasion: flying can only be blocked by flying or reach (702.9b); "can't be blocked by ..." restrictions.</summary>
     private bool CanBlock(Card blocker, Card attacker) =>
         !blocker.Has(Keyword.CantBlock) && !blocker.Has(Keyword.Decayed) && !attacker.Has(Keyword.CantBeBlocked) && !ProtectedFrom(attacker, blocker)
-        && (!attacker.Has(Keyword.Flying) || blocker.Has(Keyword.Flying) || blocker.Has(Keyword.Reach))
+        && (!attacker.Has(Keyword.Flying) || blocker.Has(Keyword.Flying) || blocker.Has(Keyword.Reach)
+            || (blocker.HasTextAbilities && blocker.Definition.BlocksAsThoughReach is { } asReach && Matches(asReach, attacker, attacker.Controller, blocker, blocker.Controller)))
         && (!blocker.Has(Keyword.CanBlockOnlyFlyers) || attacker.Has(Keyword.Flying)) // "can block only creatures with flying"
         && attacker.Has(Keyword.Shadow) == blocker.Has(Keyword.Shadow) // shadow (702.28b)
         // "Creatures your opponents control without flying or reach can't block creatures with power 2 or less."
@@ -418,7 +426,7 @@ public sealed partial class Game
                             ? State.Battlefield.Select(State.GetCard).Count(e => e.AttachedTo == c.Id && e.HasSubtype("Equipment")) : 0)))
                     .Where(x => x.Extra > 0).Select(x => new ExtraBlock(x.Id, x.Extra)).ToList(),
                 CantBlockAlone = possible.Where(id => State.GetCard(id).Has(Keyword.CantBlockAlone)).ToList(),         // 506.5
-                MustBlock = possible.Where(id => State.GetCard(id).Has(Keyword.BlocksEachCombat) || AllCreaturesBlock()).ToList(), // 509.1c
+                MustBlock = possible.Where(id => State.GetCard(id).Has(Keyword.BlocksEachCombat) || AllCreaturesBlock() || BlocksChosenFor(defender) is not null).ToList(), // 509.1c
                 OneBlockingCreature = State.OneBlockerThisCombat.Any(o => o.Player == defender && o.Combat == State.CombatSerial),
                 MustBlockPairs = State.BlockRequirementsThisCombat.Where(r => (r.Combat == State.CombatSerial || r.Combat == -State.TurnNumber) && possible.Contains(r.Blocker)
                         && State.GetCard(r.Blocker).Version == r.BlockerVersion && attackers.Any(a => a.Id == r.Attacker && a.Version == r.AttackerVersion))

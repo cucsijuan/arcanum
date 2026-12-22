@@ -142,6 +142,10 @@ public sealed partial class Game
             Queue(mount.Id, TriggerEvent.BecomesSaddled, mount.Controller, new TriggerInfo(mount.Id, mount.Version));
         if (e is BecameCrewed crewed && State.GetCard(crewed.Vehicle) is { Zone: Zone.Battlefield } vehicle)
             Queue(vehicle.Id, TriggerEvent.BecomesCrewed, vehicle.Controller, new TriggerInfo(vehicle.Id, vehicle.Version));
+        // "Whenever that creature is dealt damage this turn" (a delayed trigger about that object).
+        if (e is DamageDealt { TargetCard: { } watchedId, Amount: > 0 } watchedDamage && State.GetCard(watchedId) is { Zone: Zone.Battlefield } watchedCard)
+            foreach (var watch in State.WhenDealtDamageThisTurn.Where(w => w.Card == watchedId && w.Version == watchedCard.Version && w.Turn == State.TurnNumber).ToList())
+                AddPending(watch.Source, watch.Ability, watch.Controller, new TriggerInfo(watchedCard.Id, watchedCard.Version, watchedCard.Controller, watchedDamage.Amount));
         // "Whenever a creature is dealt damage".
         if (e is DamageDealt { TargetCard: { } dealtId } dealtToCreature && State.GetCard(dealtId) is { Zone: Zone.Battlefield } dealtCard && dealtCard.IsCreature)
             QueueObservers(TriggerEvent.CreatureDealtDamage, dealtCard, dealtCard.Controller,
@@ -860,7 +864,7 @@ public sealed partial class Game
                 {
                     State.AtNextUpkeep.Remove(delayed);
                     _pendingTriggers.Add(new PendingTrigger(delayed.Source, delayed.Ability, delayed.Controller,
-                        new TriggerInfo(delayed.AboutCard?.Card, delayed.AboutCard?.Version ?? 0, delayed.About, delayed.Amount))
+                        new TriggerInfo(delayed.AboutCard?.Card, delayed.AboutCard?.Version ?? 0, delayed.About, delayed.Amount) { Batch = delayed.AboutBatch })
                     {
                         SourceTransforms = delayed.SourceTransforms, SourceVersion = delayed.SourceVersion ?? -1,
                     });
@@ -1003,7 +1007,7 @@ public sealed partial class Game
     private void Queue(CardId source, TriggerEvent trigger, PlayerId controller, TriggerInfo? info = null)
     {
         foreach (var ability in TriggerAbilitiesOf(State.GetCard(source)))
-            if (ability.Trigger == trigger && !(ability.Filter is { } filter && trigger is TriggerEvent.BlocksCreature or TriggerEvent.BlocksOrBecomesBlockedByCreature or TriggerEvent.BecomesBlockedByCreature or TriggerEvent.OpponentDiscards
+            if (ability.Trigger == trigger && !(ability.Filter is { } filter && trigger is TriggerEvent.BlocksCreature or TriggerEvent.BlocksOrBecomesBlockedByCreature or TriggerEvent.BecomesBlockedByCreature or TriggerEvent.OpponentDiscards or TriggerEvent.DealsCombatDamageToCreature
                     && info?.Subject is { } other && !Matches(filter with { Controller = ControllerFilter.Any }, State.GetCard(other), State.GetCard(other).Controller, State.GetCard(source), controller)))
                 AddPending(source, ability, controller, info); // "blocks a creature with flying" / "discards a creature card": the filter is about the other card
     }

@@ -293,6 +293,8 @@ public enum SubjectKind
     ControllersOfDestroyed,
     /// <summary>The controller of each permanent destroyed and put into a graveyard this way, once per permanent (APNAP order).</summary>
     EachDestroyedToGraveyardController,
+    /// <summary>"For each creature destroyed this way, its controller …": the controller of each permanent destroyed this way, once per permanent (APNAP order), wherever it went.</summary>
+    EachDestroyedController,
     /// <summary>The controllers of the permanents exiled this way, one entry for each permanent ("its controller draws a card").</summary>
     ControllersOfExiled,
     /// <summary>"Each player who drew a card this way".</summary>
@@ -366,6 +368,12 @@ public sealed record Subject(SubjectKind Kind, int Index = 0, ObjectFilter? Filt
 
     /// <summary>For <see cref="SubjectKind.Each"/>: leaves out the chosen targets ("each other creature you control").</summary>
     public bool ExceptTargets { get; init; }
+
+    /// <summary>With <see cref="SubjectKind.Each"/>: only permanents the defending player controls (of the attacking creature the trigger is about, or the source).</summary>
+    public bool ControlledByDefendingPlayer { get; init; }
+
+    /// <summary>For <see cref="SubjectKind.Each"/>: leaves out the object the trigger is about ("each other creature" than that creature).</summary>
+    public bool ExceptTriggered { get; init; }
 
     /// <summary>For <see cref="SubjectKind.Each"/>: not the objects chosen earlier in the effect ("creatures other than … and the chosen creature").</summary>
     public bool ExceptChosen { get; init; }

@@ -98,6 +98,9 @@ public sealed record ManaOption(IReadOnlyList<ManaType> Types, int Amount = 1, O
     /// <summary>"Spend this mana only to turn permanents face up": besides <see cref="OnlyFor"/> spells (<see cref="Abilities.ObjectFilter.Nothing"/>: none), it may pay for that.</summary>
     public bool ForFaceUp { get; init; }
 
+    /// <summary>"…, pay a mana cost to turn a manifested creature face up, or pay a morph cost": it may pay those (not disguise or cloak costs).</summary>
+    public bool ForMorph { get; init; }
+
     /// <summary>"{T}, Exile this artifact: Add {U}": exiling its source is part of the cost.</summary>
     public bool ExileSelf { get; init; }
 

@@ -292,6 +292,12 @@ public sealed record AttachedIs(ObjectFilter Filter) : Condition;
 /// <summary>"If the modified creature was sacrificed": this spell was cast paying the additional cost alternative at that index.</summary>
 public sealed record AdditionalCostOptionPaid(int Index) : Condition;
 
+/// <summary>"If you revealed a Dragon card or controlled a Dragon as you cast this spell" (<see cref="Cards.CardDefinition.MayRevealFromHand"/>).</summary>
+public sealed record RevealedOrControlledAsCast : Condition;
+
+/// <summary>"If tribute wasn't paid" (rule 702.104b): no opponent put the tribute counters on this permanent as it entered.</summary>
+public sealed record TributeNotPaid : Condition;
+
 /// <summary>Exactly N creatures are attacking ("attacks alone": 1, the only creature declared as an attacker).</summary>
 public sealed record AttackingCreaturesExactly(int Count) : Condition;
 
@@ -433,6 +439,12 @@ public sealed record EquippedInCombatWith(ObjectFilter Filter) : Condition;
 
 /// <summary>"If you control a creature with the greatest power among creatures on the battlefield" (ties included).</summary>
 public sealed record YouControlGreatestPower : Condition;
+
+/// <summary>"If you control the creature with the greatest toughness or tied for the greatest toughness" among creatures on the battlefield.</summary>
+public sealed record YouControlGreatestToughness : Condition;
+
+/// <summary>"If a creature card with [keyword] was exiled with this creature's delve ability" (the cards exiled to cast it, as they are in exile).</summary>
+public sealed record DelvedCreatureCardWith(Cards.Keyword Keyword) : Condition;
 
 /// <summary>"if no other creature has greater power": the target creature is on the battlefield and no other creature's power exceeds its.</summary>
 public sealed record TargetHasGreatestPower(int Index) : Condition;

@@ -264,7 +264,7 @@ public sealed partial class Game
                     BeginSimultaneous();
                     foreach (var id in State.GetPlayer(player).Library.Take(Math.Max(0, Eval(et.Count, ctx with { AffectedPlayer = player }))).ToList())
                     {
-                        await MoveCardAsync(id, Zone.Exile);
+                        await MoveCardAsync(id, Zone.Exile, faceDown: et.FaceDown);
                         if (State.GetCard(id).Zone == Zone.Exile) ctx.Results.Exiled.Add(id);
                     }
                     EndSimultaneous();
@@ -638,7 +638,7 @@ public sealed partial class Game
                 break;
             case AttachSelf a:
                 if (SourceOnBattlefield(ctx))
-                    foreach (var card in CardsFor(a.To, ctx).Where(c => !ctx.Source.HasSubtype("Equipment") || c.IsCreature))
+                    foreach (var card in CardsFor(a.To, ctx).Where(c => (!ctx.Source.HasSubtype("Equipment") || c.IsCreature) && MayBeAttachedTo(ctx.Source, c)))
                     {
                         BecomeAttached(ctx.Source, card.Id); await ChooseCopiedOnAttachAsync(ctx.Source); // a new timestamp as it becomes attached (rule 613.7e)
                         ctx.Source.ReconfiguredTo = a.Reconfigure ? card.Id : null;
@@ -1165,6 +1165,7 @@ public sealed partial class Game
                     // to what it can enchant (rule 701.3b).
                     if (!(card.HasSubtype("Equipment") || card.HasSubtype("Aura") || card.HasSubtype("Fortification"))) continue;
                     if (card.HasSubtype("Equipment") && !host.IsCreature) continue;
+                    if (!MayBeAttachedTo(card, host)) continue;
                     if (card.Definition.EnchantTarget is { } enchant && !CanEnchant(card, enchant, host)) continue;
                     if (card.AttachedTo == host.Id) continue;
                     BecomeAttached(card, host.Id); await ChooseCopiedOnAttachAsync(card); // a new timestamp as it becomes attached (rule 613.7e)
@@ -1297,8 +1298,13 @@ public sealed partial class Game
                 foreach (var card in blinked)
                 {
                     if (bl.Transformed && !card.IsDoubleFaced) continue;
-                    await MoveCardAsync(card.Id, Zone.Battlefield, controller: newController ?? (bl.UnderYourControl ? ctx.Controller : card.Owner), tapped: bl.Tapped, transformed: bl.Transformed,
-                        withCounters: bl.EnterCounters > 0 ? new[] { (CounterKind.PlusOnePlusOne, bl.EnterCounters) } : null);
+                    if (bl.FaceDown) _enteringFaceDown = card.Id;
+                    try
+                    {
+                        await MoveCardAsync(card.Id, Zone.Battlefield, controller: newController ?? (bl.UnderYourControl ? ctx.Controller : card.Owner), tapped: bl.Tapped, transformed: bl.Transformed,
+                            withCounters: bl.EnterCounters > 0 ? new[] { (CounterKind.PlusOnePlusOne, bl.EnterCounters) } : null);
+                    }
+                    finally { if (bl.FaceDown) _enteringFaceDown = null; }
                     if (bl.Attacking && card.Zone == Zone.Battlefield) await PutIntoCombatAttackingAsync(card, ctx, triggeredPlayer: false);
                 }
                 EndEnteringTogether();

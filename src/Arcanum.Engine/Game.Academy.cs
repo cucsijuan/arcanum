@@ -240,6 +240,24 @@ public sealed partial class Game
                 ctx.Source.Animated = (ctx.Source.Version, card.Id, card.Version);
                 break;
             }
+            case BecomeAuraManifesting:
+            {
+                bool aura = ctx.Source.Zone == Zone.Battlefield && IsSourceObject(ctx);
+                if (aura)
+                {
+                    State.LastingEffects.Add(new UntilEndOfTurnEffect(ctx.Source.Id, ctx.Source.Version, 0, 0, Array.Empty<Cards.Keyword>())
+                        { AddSubtypes = new[] { "Aura" }, Timestamp = NewTimestamp() });
+                    ctx.Source.BecameAura = (ctx.Source.Version, new TargetSpec(TargetKind.Creature));
+                    RecomputeContinuousEffects();
+                }
+                if (await ManifestTopAsync(ctx.Controller) is not { } manifested) break;
+                ctx.Results.Created.Add(manifested);
+                if (aura && ctx.Source.Zone == Zone.Battlefield && State.GetCard(manifested) is { Zone: Zone.Battlefield } host && CanEnchant(ctx.Source, new TargetSpec(TargetKind.Creature), host))
+                {
+                    BecomeAttached(ctx.Source, manifested); await ChooseCopiedOnAttachAsync(ctx.Source);
+                }
+                break;
+            }
             case AnimateEnchantedCard:
             {
                 if (ctx.Source.Zone != Zone.Battlefield || !IsSourceObject(ctx) || ctx.Source.AttachedTo is not { } enchanted) break;

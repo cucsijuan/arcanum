@@ -1265,6 +1265,11 @@ public sealed partial class Game
 
     /// <summary>Whether a permanent with the given subtype (an Aura, an Equipment) is attached to <paramref name="obj"/>.</summary>
     /// <summary>Attaches it to the host: a new timestamp (rule 613.7e), and "whenever [it] becomes attached" triggers.</summary>
+    /// <summary>"This Equipment can be attached only to a creature with toughness 4 or greater" (rule 301.5c): whether <paramref name="host"/> qualifies.</summary>
+    private bool MayBeAttachedTo(Card attachment, Card host) =>
+        attachment.Definition.AttachOnlyTo is not { } only || !attachment.HasTextAbilities
+        || Matches(only with { Controller = ControllerFilter.Any }, host, host.Controller, attachment, attachment.Controller);
+
     private void BecomeAttached(Card attachment, CardId host)
     {
         attachment.AttachedTo = host;

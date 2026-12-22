@@ -502,6 +502,9 @@ public sealed class Card
     /// </summary>
     public (int AuraVersion, CardId Creature, int CreatureVersion)? Animated { get; set; }
 
+    /// <summary>An enchantment that became an Aura with an enchant ability of its own ("it becomes an Aura with enchant creature"): its version then and that ability.</summary>
+    public (int Version, Abilities.TargetSpec Enchant)? BecameAura { get; set; }
+
     /// <summary>A token copy of a card that wasn't on the battlefield (an exiled card): that card and its version then ("return the exiled card").</summary>
     public (CardId Card, int Version)? CopiedFromCard { get; set; }
 
@@ -1139,6 +1142,12 @@ public sealed class Card
     /// <summary>Which of its additional cost alternatives was paid to cast it (index into the definition's options; null: none).</summary>
     public int? AdditionalCostOptionPaid { get; set; }
 
+    /// <summary>"If you revealed a Dragon card or controlled a Dragon as you cast this spell" (<see cref="CardDefinition.MayRevealFromHand"/>): it did.</summary>
+    public bool RevealedOrControlledAsCast { get; set; }
+
+    /// <summary>Tribute (rule 702.104a): an opponent put the tribute counters on it as it entered.</summary>
+    public bool TributePaid { get; set; }
+
     /// <summary>As a spell: the creatures tapped to pay for it with convoke (rule 702.51c), as the objects they were.</summary>
     public List<(CardId Card, int Version)> Convokers { get; set; } = new();
 
@@ -1279,6 +1288,8 @@ public sealed class Card
         CastAtInstantSpeed = false;
         CastWithAlternativeCost = false;
         AdditionalCostOptionPaid = null;
+        RevealedOrControlledAsCast = false;
+        TributePaid = false;
         TimesKicked = 0;
         SquadPaid = 0;
         Renowned = false;

@@ -75,13 +75,38 @@ public sealed record BlockRequest(
     /// <summary>With a block tax: how many blocking creatures the player can pay for now.</summary>
     public int AffordableBlockers { get; init; } = int.MaxValue;
 
+    /// <summary>
+    /// Blockers with a cost of their own ("this creature can't block unless you pay {2}"): the generic mana each one costs to block,
+    /// on top of any <see cref="TaxPerBlocker"/>. A requirement only a costly block could obey isn't required (rule 509.1c).
+    /// </summary>
+    public IReadOnlyDictionary<CardId, int> BlockerCosts { get; init; } = new Dictionary<CardId, int>();
+
+    /// <summary>With <see cref="BlockerCosts"/>: the generic mana the player can pay now (what those costs can add up to).</summary>
+    public int GenericBudget { get; init; } = int.MaxValue;
+
     /// <summary>"Can't block with more than one creature this combat": at most one creature blocks.</summary>
     public bool OneBlockingCreature { get; init; }
 
     private int? _maxRequirements;
 
     /// <summary>The most requirements any legal declaration obeys.</summary>
-    public int MaxRequirements => _maxRequirements ??= Search(Array.Empty<BlockDeclaration>()).Requirements;
+    public int MaxRequirements => _maxRequirements ??= BlockerCosts.Count == 0
+        ? Search(Array.Empty<BlockDeclaration>()).Requirements
+        // Rule 509.1c: the most requirements obeyable without paying, so the costly blockers left out.
+        : WithoutBlockers(BlockerCosts.Keys).MaxRequirements;
+
+    /// <summary>The same declaration with some creatures unable to block (a costly blocker the player won't pay for).</summary>
+    public BlockRequest WithoutBlockers(IEnumerable<CardId> left)
+    {
+        var gone = left.ToHashSet();
+        return this with
+        {
+            _maxRequirements = null,
+            BlockerCosts = BlockerCosts.Where(kv => !gone.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value),
+            Blockers = Blockers.Where(b => !gone.Contains(b)).ToList(),
+            CanBlock = CanBlock.Where(kv => !gone.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value),
+        };
+    }
 
     /// <summary>Whether this declaration has requirements to obey at all.</summary>
     public bool HasRequirements => MustBeBlocked.Count > 0 || Lures.Any(a => Blockers.Any(b => Able(b, a))) || MustBlock.Any(b => Attackers.Any(a => Able(b, a)))

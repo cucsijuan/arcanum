@@ -24,10 +24,15 @@ public sealed partial class Game
     /// player gaining life chooses (rule 616.1), and once one has turned the event into life loss ("that player loses that much
     /// life instead") those about gaining life no longer apply. Nothing happens if the player can't gain life (rule 119.7).
     /// </summary>
+    /// <summary>"Players can't gain life this turn" / "Your opponents can't gain life this turn" (rule 119.7).</summary>
+    private bool CantGainLifeThisTurn(PlayerId player) =>
+        State.PlayersCantGainLifeTurn == State.TurnNumber
+        || State.OpponentsCantGainLifeThisTurn.Any(o => o.Turn == State.TurnNumber && State.OpponentsOf(o.Player).Contains(player));
+
     private async Task GainLifeAsync(PlayerId player, int amount)
     {
         if (amount <= 0 || State.GetPlayer(player).HasLost || State.GetPlayer(player).LifeLocked || State.GetPlayer(player).CantGainLifeForRestOfGame
-            || State.PlayersCantGainLifeTurn == State.TurnNumber) return;
+            || CantGainLifeThisTurn(player)) return;
         // "Enchanted player can't gain life."
         if (State.Battlefield.Select(State.GetCard).Any(c => c.AttachedPlayer == player && c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.EnchantedPlayerCantGainLife) != 0)) return;
         if (State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && (c.Definition.PlayersCantGainLife || (c.Definition.OpponentsCantGainLife && c.Controller != player)))) return;

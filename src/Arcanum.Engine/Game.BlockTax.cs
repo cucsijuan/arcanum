@@ -26,6 +26,10 @@ public sealed partial class Game
     /// </summary>
     private BlockRequest WithBlockTax(BlockRequest request, Core.PlayerId defender)
     {
+        // "This creature can't block unless you pay {2}": a cost of its own for each such creature.
+        var own = request.Blockers.Select(State.GetCard).Where(c => c.HasTextAbilities && c.Definition.AttackOrBlockCost > 0)
+            .ToDictionary(c => c.Id, c => c.Definition.AttackOrBlockCost);
+        if (own.Count > 0) request = request with { BlockerCosts = own, GenericBudget = GenericBudget(defender) };
         if (BlockTax() is not { } tax) return request;
         int affordable = 0;
         var cost = Mana.ManaCost.Zero;
@@ -46,7 +50,7 @@ public sealed partial class Game
         for (int attempt = 0; ; attempt++)
         {
             // A copy point (see Copy) when blocking is free: with a block tax the attempts to pay would have to be resumed too.
-            bool copyPoint = attempt == 0 && request.TaxPerBlocker is null;
+            bool copyPoint = attempt == 0 && request.TaxPerBlocker is null && request.BlockerCosts.Count == 0;
             if (copyPoint) _waiting = ResumePoint.Blockers;
             IReadOnlyList<BlockDeclaration> declared;
             // The defending player still pays any cost to block (the attacking player may only choose the blocks).
@@ -55,14 +59,16 @@ public sealed partial class Game
             finally { if (copyPoint) _waiting = ResumePoint.None; }
             Require(request.IsLegal(declared, out var reason), reason ?? "Illegal blocks.");
             // "The attacking player chooses how each creature blocks": the defending player is told what was chosen for their creatures.
-            if (declarer != defender && State.Battlefield.Select(State.GetCard).FirstOrDefault(c => c.HasTextAbilities && c.Definition.AttackingPlayerChoosesBlocks) is { } chooser)
+            if (declarer != defender && (BlocksChosenFor(defender) is { } chosenBy ? State.GetCard(chosenBy.Source)
+                    : State.Battlefield.Select(State.GetCard).FirstOrDefault(c => c.HasTextAbilities && c.Definition.AttackingPlayerChoosesBlocks)) is { } chooser)
                 Emit(new Events.ChoiceMade(chooser.Id, declared.Count == 0
                     ? $"{State.GetPlayer(declarer).Name} chooses that no creature of {State.GetPlayer(defender).Name} blocks"
                     : $"{State.GetPlayer(declarer).Name} chooses the blocks: {string.Join(", ", declared.Select(b => $"{State.GetCard(b.Blocker).Name} blocks {State.GetCard(b.Attacker).Name}"))}") { Sentence = true });
-            if (declared.Count == 0 || BlockTax() is not { } tax) return declared;
-            var total = Mana.ManaCost.Zero;
             var blockers = declared.Select(b => b.Blocker).Distinct().ToList();
-            foreach (var _ in blockers) total = total.Plus(tax);
+            var total = Mana.ManaCost.Zero;
+            if (BlockTax() is { } tax) foreach (var _ in blockers) total = total.Plus(tax);
+            total = total.PlusGeneric(blockers.Sum(b => request.BlockerCosts.GetValueOrDefault(b)));
+            if (declared.Count == 0 || total.ManaValue == 0) return declared;
             if (Payable(defender, total, null) && await PayManaAsync(State.GetPlayer(defender), blockers[0], total, null)) return declared;
             if (attempt >= 4) return Array.Empty<BlockDeclaration>();
         }

@@ -16,6 +16,8 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("untilYourNextTurnWhenever", out var uynt))
             return new UntilYourNextTurnWhenever(Parse("{\"abilities\":[" + uynt.GetRawText() + "]}").Abilities.OfType<TriggeredAbility>().Single());
         if (e.TryGetProperty("opponentsBlockWithOneThisCombat", out _)) return new OpponentsBlockWithOneThisCombat();
+        if (e.TryGetProperty("opponentsBlockThisTurnYouChoose", out _)) return new OpponentsBlockThisTurnYouChoose();
+        if (e.TryGetProperty("nextInstantSorceryFromHandToHand", out _)) return new NextInstantSorceryFromHandToHand();
         return null;
     }
 }

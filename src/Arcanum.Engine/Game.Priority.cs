@@ -670,8 +670,13 @@ public sealed partial class Game
         State.GetPlayer(player).PlayersOrPlaneswalkersAttackedThisTurn.Any(attacked => State.OpponentsOf(player).Contains(attacked)
             && State.PermanentsControlledBy(attacked).Any(c => c.HasTextAbilities && c.Definition.OpponentsWhoAttackedYouCantCast));
 
+    /// <summary>"As long as this creature is attacking, defending player can't cast spells": an attacking creature with it attacks the player.</summary>
+    private bool AttackedByASilencer(PlayerId player) =>
+        State.Combat?.Attacks.Any(a => a.Defender == player && State.GetCard(a.Attacker) is { Zone: Zone.Battlefield, HasTextAbilities: true } attacker
+                                       && attacker.Definition.DefendingPlayerCantCastWhileAttacking) == true;
+
     private bool SpellsForbidden(PlayerId player) =>
-        CombatLockdown() || OpponentsCantCastNow(player) || AttackedALockingOpponent(player) ||
+        CombatLockdown() || OpponentsCantCastNow(player) || AttackedALockingOpponent(player) || AttackedByASilencer(player) ||
         State.SpellsForbiddenTurn == State.TurnNumber || State.SpellsForbiddenFor.Contains((player, State.TurnNumber)) || ForbiddenDuringEquippersTurn(player)
         || State.GetPlayer(player).CantCastSpellsUntilNextTurn || State.GetPlayer(player).CantCastSpellsRestOfGame;
 
@@ -939,7 +944,10 @@ public sealed partial class Game
     private Card? StaticExiledWithPermission(Card card, PlayerId player) =>
         card.Zone == Zone.Exile && card.ExiledWith is { } with
         && State.GetCard(with.Source) is { Zone: Zone.Battlefield, HasTextAbilities: true } holder && holder.Version == with.Version
-        && (holder.Definition.CastExiledWithThisEachPlayerNotOwned ? card.Owner != player && State.ActivePlayer == player : card.Owner == player && holder.Controller == player)
+        && (holder.Definition.CastExiledWithThisEachPlayerNotOwned ? card.Owner != player && State.ActivePlayer == player
+            : holder.Definition.CastExiledWithThisAnyOwner ? holder.Controller == player : card.Owner == player && holder.Controller == player)
+        && !(holder.Definition.CastExiledWithThisOneSpellPerTurn && !card.Is(CardType.Land)
+             && State.ExiledWithSpellsCast.Contains((holder.Id, holder.Version, State.TurnNumber)))
         && holder.Definition.CastExiledWithThis is { } filter && (!holder.Definition.CastExiledWithThisYourTurn || State.ActivePlayer == player)
         && (!card.Is(CardType.Land) || holder.Definition.CastExiledWithThisPlay)
         && (holder.Definition.CastExiledWithThisWhile is not { } exiledWhile || Holds(exiledWhile, player, holder))
@@ -949,7 +957,7 @@ public sealed partial class Game
     /// <summary>Exiled cards <paramref name="player"/> may currently play.</summary>
     private IEnumerable<CardId> PlayableExile(PlayerId player) =>
         State.GetPlayer(player).Exile.Where(id => StaticExiledWithPermission(State.GetCard(id), player) is not null).Concat(
-        (State.Battlefield.Any(id => State.GetCard(id).Definition.CastExiledWithThisEachPlayerNotOwned)
+        (State.Battlefield.Any(id => State.GetCard(id).Definition is { CastExiledWithThisEachPlayerNotOwned: true } or { CastExiledWithThisAnyOwner: true })
             ? State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.Owner != player && StaticExiledWithPermission(c, player) is not null).Select(c => c.Id)
             : Enumerable.Empty<CardId>())).Concat(
         State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith is not null && ExiledWithPlayRightFor(c, player) is not null).Select(c => c.Id)).Concat(
@@ -1114,6 +1122,8 @@ public sealed partial class Game
         if (source.Zone == Zone.Battlefield && source.Has(Keyword.CantActivateNonManaAbilities) && !IsManaAbility(ability)) return false;
         if (State.ActivationLockedFor(source, player)) return false;
         if (ability.Cost.UnattachEquipment && !State.Battlefield.Select(State.GetCard).Any(c => c.AttachedTo == source.Id && c.HasSubtype("Equipment"))) return false;
+        // "Exile one or more [creature] cards from your graveyard": enough such cards to exile at least MinX of them.
+        if (ability.Cost.ExileGraveyardX && ExilableFromGraveyard(State.GetPlayer(player), ability.Cost.Extra ?? new ExtraCost(), source.Id).Count < Math.Max(ability.MinX, 0)) return false;
         // Loyalty abilities: sorcery timing (or instant timing through an effect), one per planeswalker per turn (606.3).
         bool loyaltyTiming = sorcerySpeed || State.GetPlayer(player).InstantLoyaltySubtypes.Any(source.HasSubtype)
             || (source.Definition.LoyaltyAtInstantSpeedIfEnteredThisTurn && source.HasTextAbilities && source.ZoneChangedTurn == State.TurnNumber);
@@ -1427,6 +1437,20 @@ public sealed partial class Game
             case ActivateManaAbility mana:
             {
                 var source = State.GetCard(mana.Source);
+                if (mana.Option < source.ManaOptions.Count && source.ManaOptions[mana.Option] is { Combination: true, RemovesCounters: not null } removingAny)
+                {
+                    // "Remove X counters: add X mana in any combination of colors": the player chooses X, then the mana.
+                    int removed = await ControllerOf(playerId).ChooseNumberAsync(ViewFor(playerId),
+                        new NumberRequest($"{source.Name}: remove how many counters (one mana each)?", source.Id, 0, removingAny.Amount));
+                    Require(removed >= 0 && removed <= removingAny.Amount, $"Remove between 0 and {removingAny.Amount} counters.");
+                    if (removed == 0) { await TapForManaAsync(player, new ManaTap(mana.Source, mana.Type, mana.Option) { Amount = 0 }); return true; }
+                    var someCombinations = (removingAny with { Amount = removed }).Combinations().ToList();
+                    int somePick = await ControllerOf(playerId).ChooseOptionAsync(ViewFor(playerId), new OptionRequest($"{source.Name}: choose the mana to add", source.Id,
+                        someCombinations.Select(c => string.Concat(c.Select(t => $"{{{t.ToSymbol()}}}"))).ToList(), OptionKind.Other));
+                    Require(somePick >= 0 && somePick < someCombinations.Count, "Choose one of the combinations.");
+                    await TapForManaAsync(player, new ManaTap(mana.Source, someCombinations[somePick][0], mana.Option, someCombinations[somePick]) { Amount = removed });
+                    return true;
+                }
                 if (mana.Option < source.ManaOptions.Count && source.ManaOptions[mana.Option].Combination)
                 {
                     // "Add two mana in any combination of …": the player chooses the mana.
@@ -1606,6 +1630,9 @@ public sealed partial class Game
                                 && GraveyardRightUsed(card) is { Finality: true }
                                 || (card.Zone == Zone.Exile && StaticExiledWithPermission(card, player.Id) is { Definition.CastExiledWithThisFinality: true });
         var rightSubtypes = viaFinalityRight ? GraveyardRightUsed(card)?.AddSubtypes : null;
+        // "You can't cast more than one spell this way each turn": casting one uses this turn's spell.
+        var oneSpellExiledHolder = fromExile && !card.Is(CardType.Land) && StaticExiledWithPermission(card, player.Id) is { Definition.CastExiledWithThisOneSpellPerTurn: true } oneHolder
+            && ExiledWithPlayRightFor(card, player.Id) is null ? oneHolder : null;
         // "You may cast a creature spell from your graveyard this turn": casting one ends that permission.
         var oneSpellRight = fromGraveyard && !flashback && permissionGroup == 0 && !State.PlayableFromGraveyard.Any(p => p.Card == cardId && p.Version == card.Version)
                             && GraveyardRightUsed(card) is { OneSpell: true } usedRight ? usedRight : null;
@@ -1959,9 +1986,13 @@ public sealed partial class Game
 
         // 601.2c: targets. "Costs {N} less if it targets …": when the announcements need that reduction, only targets that
         // give it can be chosen; "costs {N} more if it targets …": only targets it can still be paid with.
+        // With several targets, only taxes for targeting count: a target that alone makes the spell unaffordable can't be in any choice.
         Func<Abilities.Target, bool>? affordable = ability is { Targets.Count: 1 }
                                                    && (card.Definition.SelfCostReduction?.IfTargets is not null || card.Definition.CostIncreaseIfTargetsFilter is not null
                                                        || State.Battlefield.Any(id => State.GetCard(id).Definition.OpponentSpellsTargetingThisCostLife > 0) || AnyTargetingTax())
+                                                   || ability is { Targets.Count: > 1 } && card.Definition.SelfCostReduction?.IfTargets is null
+                                                      && !State.PermanentsControlledBy(player.Id).Any(p => p.HasTextAbilities && p.Definition.YourSpellsCostLessPerTarget)
+                                                      && (State.Battlefield.Any(id => State.GetCard(id).Definition.OpponentSpellsTargetingThisCostLife > 0) || AnyTargetingTax())
             ? t => CanPayToCast(card, player.Id, choices, new[] { new ChosenTarget(t, VersionOf(t)) })
             : null;
         // "As though it had flash if it targets …": cast at a time only that allows, its target has to be one that does.
@@ -2003,7 +2034,12 @@ public sealed partial class Game
         // 601.2f: the total cost, locked in.
         var cost = TotalCastingCost(card, player.Id, choices, targets);
         int targetingLife = TargetingLifeTax(player.Id, targets);
-        if (!CanPayCastingCost(card, player.Id, choices, cost, targetingLife)) return false; // the targets chosen don't allow what was announced
+        if (!CanPayCastingCost(card, player.Id, choices, cost, targetingLife))
+        {
+            // The targets chosen together cost more than can be paid: the cast is illegal and is undone (rules 601.2h, 732).
+            _playerCancels++;
+            return false;
+        }
         var nonMana = NonManaCastingCosts(card, choices);
         // "Collect evidence X, where X is the total mana value of the permanents this spell targets": the targets are chosen by now.
         if (nonMana.Any(e => e.CollectEvidenceTargetsManaValue))
@@ -2031,6 +2067,22 @@ public sealed partial class Game
             {
                 cost = cost.PlusGeneric(extra.RevealOrPay);
                 if (!CanPayCastingCost(card, player.Id, choices, cost, targetingLife)) return false;
+            }
+        }
+        // "As an additional cost to cast this spell, you may reveal a Dragon card from your hand" (601.2b-f). Controlling one
+        // as the spell is cast counts the same, so the player is asked only when they control none.
+        bool revealedForCast = false;
+        if (card.Definition.MayRevealFromHand is { } mayReveal
+            && !State.PermanentsControlledBy(player.Id).Any(p => Matches(mayReveal with { Controller = ControllerFilter.Any }, p, player.Id, card, player.Id)))
+        {
+            var revealable = player.Hand.Where(id => id != cardId && Matches(mayReveal with { Controller = ControllerFilter.Any }, State.GetCard(id), player.Id, card, player.Id)).ToList();
+            if (revealable.Count > 0)
+            {
+                var shown = await ControllerOf(player.Id).ChooseCardsAsync(ViewFor(player.Id), new CardChoiceRequest(
+                    $"{card.Name}: you may reveal a card from your hand", cardId,
+                    revealable.Select(id => ViewBuilder.Card(State, id, player.Id)).ToList(), 0, 1, CardChoicePurpose.Keep));
+                Require(shown.Count <= 1 && shown.All(revealable.Contains), "Reveal one of the listed cards.");
+                if (shown.Count == 1) { Emit(new CardsRevealed(player.Id, shown)); revealedForCast = true; }
             }
         }
         // 601.2g-h: paying. Delve (702.66): each card exiled from the graveyard while casting pays for {1}.
@@ -2289,6 +2341,7 @@ public sealed partial class Game
         card.CastFromGraveyard = fromGraveyard;
         if (permissionGroup != 0) State.PlayableFromGraveyard.RemoveAll(p => p.Group == permissionGroup);
         if (oneSpellRight is not null) State.GraveyardCastRights.Remove(oneSpellRight);
+        if (oneSpellExiledHolder is not null) State.ExiledWithSpellsCast.Add((oneSpellExiledHolder.Id, oneSpellExiledHolder.Version, State.TurnNumber));
         card.CastFromExile = fromExile;
         card.AsCastConditionHeld = card.Definition.AsCastCondition is { } asCast && Holds(asCast, player.Id, card);
         card.AsCastQuantityValue = card.Definition.AsCastQuantity is { } asCastQuantity
@@ -2333,6 +2386,8 @@ public sealed partial class Game
         // "If you cast it any time a sorcery couldn't have been cast": not the caster's main phase with an empty stack (this spell aside).
         card.CastAtInstantSpeed = !(player.Id == State.ActivePlayer && State.Step.IsMain()
             && State.Stack.All(item => item is SpellOnStack own && own.Card == card.Id));
+        card.RevealedOrControlledAsCast = revealedForCast || (card.Definition.MayRevealFromHand is { } revealFilter
+            && State.PermanentsControlledBy(player.Id).Any(p => Matches(revealFilter with { Controller = ControllerFilter.Any }, p, player.Id, card, player.Id)));
         card.AdditionalCostOptionPaid = choices.Option is { } paidOption && card.Definition.AdditionalCostOptions is { } costOptions && costOptions.ToList().FindIndex(o => ReferenceEquals(o, paidOption)) is var optionIndex and >= 0 ? optionIndex : null;
         card.CastWithAlternativeCost = choices.Way.Kind == CastingWayKind.Alternative && (card.Zone != Zone.Graveyard
             ? card.Definition.AlternativeCost?.Cost.Equals(choices.Way.Mana) == true
@@ -2359,6 +2414,10 @@ public sealed partial class Game
         player.SpellsCastThisTurn.Add(cardId);
         if (fromHand) player.SpellsCastFromHandThisTurn++;
         else player.PlayedOrCastNotFromHandThisTurn = true;
+        // "The next time you cast an instant or sorcery spell from your hand this turn": every such effect applies to this spell, then ends.
+        if (fromHand && (card.Is(CardType.Instant) || card.Is(CardType.Sorcery))
+            && State.NextInstantSorceryFromHandToHand.RemoveAll(n => n.Player == player.Id && n.Turn == State.TurnNumber) > 0)
+            State.ToHandOnResolution.Add((cardId, card.Version));
         if (!card.Is(CardType.Creature)) player.NoncreatureSpellsCastThisTurn++;
         int castBefore = State.SpellsCastThisTurnCount++;
         PushStack(new SpellOnStack(cardId, player.Id, targets)
@@ -2710,6 +2769,21 @@ public sealed partial class Game
                 return false;
             }
             Require(x >= 0 && x <= most, $"X must be between 0 and {most}.");
+            announcedX = x;
+        }
+        if (ability.Cost.ExileGraveyardX && announcedX is null)
+        {
+            // "Exile X [creature] cards from your graveyard" with no {X} to pay: X is how many cards you choose to exile (Rule 107.3a);
+            // "one or more" sets MinX to 1.
+            int most = ExilableFromGraveyard(player, ability.Cost.Extra ?? new ExtraCost(), source.Id).Count;
+            if (most < ability.MinX) return false;
+            x = await ControllerOf(player.Id).ChooseNumberAsync(ViewFor(player.Id), new NumberRequest($"{source.Name}: choose X (exile X cards from your graveyard)", source.Id, ability.MinX, most) { CanCancel = true });
+            if (x == NumberRequest.Cancelled)
+            {
+                _playerCancels++;
+                return false;
+            }
+            Require(x >= ability.MinX && x <= most, $"X must be between {ability.MinX} and {most}.");
             announcedX = x;
         }
         if (ability.Cost.RemoveCountersX && announcedX is null && ability.Cost.Extra is { RemoveCountersFrom: not null } removeXExtra)
@@ -3727,14 +3801,17 @@ public sealed partial class Game
         await PayManaTapsAsync(player, source, cost, exclude, null, null) is not null;
 
     /// <summary>Paying to unlock a door (<paramref name="unlock"/>) or turn a permanent face up: unrestricted mana, or mana that may be spent on that.</summary>
-    private static ManaPayment.OptionUsable SpecialActionOptions(bool unlock) => (_, option) => !option.XCostsOnly && (option.OnlyFor is null || (unlock ? option.ForUnlock : option.ForFaceUp));
-    private static Func<ManaUnit, bool> SpecialActionUnits(bool unlock) => unit => !unit.XCostsOnly && (unit.OnlyFor is null || (unlock ? unit.ForUnlock : unit.ForFaceUp));
+    /// <remarks><paramref name="morph"/>: the cost is a morph cost or a manifested creature's mana cost (mana "only to pay a morph cost" may pay it).</remarks>
+    private static ManaPayment.OptionUsable SpecialActionOptions(bool unlock, bool morph = false) => (_, option) => !option.XCostsOnly
+        && (option.OnlyFor is null || (unlock ? option.ForUnlock : option.ForFaceUp || (morph && option.ForMorph)));
+    private static Func<ManaUnit, bool> SpecialActionUnits(bool unlock, bool morph = false) => unit => !unit.XCostsOnly
+        && (unit.OnlyFor is null || (unlock ? unit.ForUnlock : unit.ForFaceUp || (morph && unit.ForMorph)));
 
-    private async Task<bool> PayForSpecialActionAsync(Player player, CardId source, ManaCost cost, bool unlock) =>
-        await PayManaTapsAsync(player, source, cost, null, SpecialActionOptions(unlock), SpecialActionUnits(unlock)) is not null;
+    private async Task<bool> PayForSpecialActionAsync(Player player, CardId source, ManaCost cost, bool unlock, bool morph = false) =>
+        await PayManaTapsAsync(player, source, cost, null, SpecialActionOptions(unlock, morph), SpecialActionUnits(unlock, morph)) is not null;
 
-    private bool AffordableForSpecialAction(PlayerId player, ManaCost cost, bool unlock) =>
-        AnyColorRule(player, cost).Variants().Any(v => ManaPayment.FindPlan(State, player, v, null, SpecialActionOptions(unlock), SpecialActionUnits(unlock)) is not null);
+    private bool AffordableForSpecialAction(PlayerId player, ManaCost cost, bool unlock, bool morph = false) =>
+        AnyColorRule(player, cost).Variants().Any(v => ManaPayment.FindPlan(State, player, v, null, SpecialActionOptions(unlock, morph), SpecialActionUnits(unlock, morph)) is not null);
 
     /// <summary>What paid a mana cost: sources tapped and restricted / rider mana spent.</summary>
     private sealed record ManaPaid(IReadOnlyList<ManaTap> Taps, IReadOnlyList<ManaUnit> SpecialSpent)
@@ -3876,7 +3953,7 @@ public sealed partial class Game
         {
             if (onlyFor is not null || rider != ManaRider.None || snow || option is { CantPayGeneric: true } || option is { XCostsOnly: true })
                 player.ManaPool.AddSpecial(new ManaUnit(type, source.Id, onlyFor, option?.AbilitiesToo ?? false, rider)
-                    { Snow = snow, EquipOnly = option?.EquipOnly ?? false, PowerUpOnly = option?.PowerUpOnly ?? false, AbilitiesOnly = option?.AbilitiesOnly ?? false, AnyAbility = option?.AnyAbility ?? false, ForUnlock = option?.ForUnlock ?? false, ForFaceUp = option?.ForFaceUp ?? false, CantPayGeneric = option?.CantPayGeneric ?? false, XCostsOnly = option?.XCostsOnly ?? false, FromArtifact = source.IsArtifact, FromDesert = source.HasSubtype("Desert"), FromCreature = source.IsCreature, FromBasicLand = IsBasicLand(source) });
+                    { Snow = snow, EquipOnly = option?.EquipOnly ?? false, PowerUpOnly = option?.PowerUpOnly ?? false, AbilitiesOnly = option?.AbilitiesOnly ?? false, AnyAbility = option?.AnyAbility ?? false, ForUnlock = option?.ForUnlock ?? false, ForFaceUp = option?.ForFaceUp ?? false, ForMorph = option?.ForMorph ?? false, CantPayGeneric = option?.CantPayGeneric ?? false, XCostsOnly = option?.XCostsOnly ?? false, FromArtifact = source.IsArtifact, FromDesert = source.HasSubtype("Desert"), FromCreature = source.IsCreature, FromBasicLand = IsBasicLand(source) });
             else AddPoolMana(player, type, source);
             Emit(new ManaAdded(player.Id, type, tap.Source));
         }
@@ -4248,6 +4325,17 @@ public sealed partial class Game
                         card.PlottedTurn = State.TurnNumber;
                         Emit(new BecamePlotted(card.Id));
                     }
+                    Emit(new SpellResolved(spell.Card));
+                    break;
+                }
+                // "Put that card into your hand instead of into your graveyard as it resolves"; with rebound too, its controller chooses which applies (616.1).
+                if (!card.Types.IsPermanent() && discard == Zone.Graveyard && State.ToHandOnResolution.Remove((card.Id, card.Version))
+                    && !(card.CastFromHand && (card.GainedRebound || card.Definition.Keywords.Contains("Rebound", StringComparer.OrdinalIgnoreCase))
+                         && !await ControllerOf(card.Controller).ChooseYesNoAsync(ViewFor(card.Controller), new YesNoRequest(
+                             $"Put {card.Name} into your hand instead of exiling it with rebound?", card.Id))))
+                {
+                    await MoveCardAsync(spell.Card, Zone.Hand);
+                    Emit(new ChoiceMade(card.Id, "returned to its owner's hand as it resolved"));
                     Emit(new SpellResolved(spell.Card));
                     break;
                 }

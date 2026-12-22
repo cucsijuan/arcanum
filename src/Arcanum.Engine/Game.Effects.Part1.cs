@@ -256,7 +256,7 @@ public sealed partial class Game
                 if (ctx.Source.Zone != Zone.Battlefield || !ctx.Source.IsCreature || PlayersFor(ex.Player, ctx).Cast<PlayerId?>().FirstOrDefault() is not { } swapped) break;
                 var player = State.GetPlayer(swapped);
                 int life = player.Life, toughness = ctx.Source.Toughness, delta = toughness - life;
-                bool cantGain = player.CantGainLifeForRestOfGame || State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && (c.Definition.PlayersCantGainLife || (c.Definition.OpponentsCantGainLife && c.Controller != swapped)));
+                bool cantGain = player.CantGainLifeForRestOfGame || CantGainLifeThisTurn(swapped) || State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && (c.Definition.PlayersCantGainLife || (c.Definition.OpponentsCantGainLife && c.Controller != swapped)));
                 if (player.LifeLocked || (delta > 0 && cantGain) || (delta < 0 && player.CantLoseLifeNow(State.TurnNumber))) break; // 701.12a
                 if (delta > 0) await GainLifeAsync(swapped, delta);
                 else if (delta < 0) ChangeLife(swapped, delta);
@@ -278,7 +278,7 @@ public sealed partial class Game
                 var them = State.GetPlayer(other);
                 int yours = you.Life, theirs = them.Life;
                 if (yours == theirs) break;
-                bool CantGain(Player p) => p.CantGainLifeForRestOfGame || State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && (c.Definition.PlayersCantGainLife || (c.Definition.OpponentsCantGainLife && c.Controller != p.Id))
+                bool CantGain(Player p) => p.CantGainLifeForRestOfGame || CantGainLifeThisTurn(p.Id) || State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && (c.Definition.PlayersCantGainLife || (c.Definition.OpponentsCantGainLife && c.Controller != p.Id))
                     || (c.AttachedPlayer == p.Id && c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.EnchantedPlayerCantGainLife) != 0));
                 var gainer = yours < theirs ? you : them;
                 var loser = yours < theirs ? them : you;
@@ -1438,7 +1438,7 @@ public sealed partial class Game
                     // that spell's name and colors as the source of what it does.
                     // Shown with its printing's picture, or the picture of the card that made it when the emblem was never printed.
                     var emblem = new Card(id, new CardDefinition { Name = ce.Name, Abilities = ce.Abilities, IsEmblem = true, IsToken = true, Replaces = ce.Replaces, GrantsRetraceInGraveyard = ce.GrantsRetraceInGraveyard,
-                        PreventAllButOneToYouAnd = ce.PreventAllButOneToYouAnd,
+                        PreventAllButOneToYouAnd = ce.PreventAllButOneToYouAnd, OpponentsCantCastNoncreatureSpells = ce.OpponentsCantCastNoncreatureSpells,
                         ImageKey = ce.ImageKey ?? (ctx.Source.Definition.IsEmblem ? ctx.Source.Definition.ImageKey : ctx.Source.PrintedDefinition.ImageKey),
                         Colors = ce.UntilEndOfYourNextTurn ? ctx.Source.Colors.ToList() : Array.Empty<string>(),
                         OracleText = ce.EmblemText ?? string.Join("\n", ce.Abilities.Select(a => a.Text)) }, emblemOwner)

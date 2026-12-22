@@ -203,7 +203,7 @@ public class ReturnAndRebuttalVocabularyTests
             """{ "abilities": [{ "static": { "affects": "self", "keywords": ["Protection from spells that are one or more colors"] }, "text": "Protection from spells that are one or more colors" }] }"""));
         var pinger = duel.Add(Duel.P0, Make("Brass Pinger", "Artifact", "{2}", null, "{T}: deal 1 damage to any target.",
             """{ "abilities": [{ "cost": "{T}", "targets": ["any"], "effects": [{ "damage": 1, "to": "target" }], "text": "{T}: deal 1 damage to any target." }] }"""));
-        var shot = duel.InHand(Duel.P0, Make("Ember Shot", "Instant", "{R}", null, "Deal 2 damage to any target.",
+        var shot = duel.InHand(Duel.P0, Make("Cinder Shot", "Instant", "{R}", null, "Deal 2 damage to any target.",
             """{ "spell": { "targets": ["any"], "effects": [{ "damage": 2, "to": "target" }], "text": "Deal 2 damage to any target." } }"""));
         duel.Lands(Duel.P0, 1);
         List<Arcanum.Engine.Abilities.Target> spellLegal = new(), pingerLegal = new();

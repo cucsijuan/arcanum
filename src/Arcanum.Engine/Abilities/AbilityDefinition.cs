@@ -443,6 +443,12 @@ public sealed record TargetingCostIncrease(ObjectFilter Targeted, int Amount) : 
 {
     public bool Spells { get; init; }
     public bool Abilities { get; init; }
+
+    /// <summary>"… that target you or a permanent you control": targeting the source's controller counts too.</summary>
+    public bool OrYou { get; init; }
+
+    /// <summary>Only while this holds (a Siege's chosen mode).</summary>
+    public Condition? While { get; init; }
 }
 
 /// <summary>
@@ -883,6 +889,9 @@ public enum TriggerEvent
     CreatureBecomesRenowned,
     /// <summary>"Whenever a [filter] creature becomes blocked": once per attacker as it becomes blocked (rule 509.3c; subject: that attacker).</summary>
     CreatureBecomesBlocked,
+
+    /// <summary>"Whenever a creature you control fights" (rule 701.14): about each creature that fights, once per fight.</summary>
+    CreatureFights,
     /// <summary>"Whenever a [filter] permanent becomes the target of a spell or ability you control" (subject: that permanent), also when a target is changed to it.</summary>
     BecomesTargetOfYours,
     /// <summary>"Whenever this deals combat damage to a player or planeswalker": once for each player or planeswalker dealt damage (amount: that damage).</summary>
@@ -1614,6 +1623,9 @@ public sealed record ObjectFilter(
 
     /// <summary>"That has the same name as a card in your graveyard" (the graveyard of the filter's controller; not the object itself).</summary>
     public bool SharesNameWithYourGraveyard { get; init; }
+
+    /// <summary>"With the same name as a card in their graveyard": a card in the graveyard of the object's controller (not the object itself).</summary>
+    public bool SharesNameWithItsControllersGraveyard { get; init; }
 
     /// <summary>"With the same name as the exiled card": shares a name with a card exiled with the source.</summary>
     public bool SameNameAsExiledWithSource { get; init; }

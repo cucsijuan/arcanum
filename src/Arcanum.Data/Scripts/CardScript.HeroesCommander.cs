@@ -8,13 +8,14 @@ namespace Arcanum.Data.Scripts;
 public static partial class CardScriptParser
 {
     /// <summary>
-    /// { "adapt": 3 }, { "monstrosity": "X" }, { "explore": "triggered" }, { "connive": subject } (adapt and monstrosity take "what",
+    /// { "adapt": 3 }, { "bolster": 2 }, { "monstrosity": "X" }, { "explore": "triggered" }, { "connive": subject } (adapt and monstrosity take "what",
     /// default the source), { "sacrificeAllBut": 2, "filter": f, "who": subject }. Null when the effect isn't one of these.
     /// </summary>
     private static Effect? ParseHeroesCommanderEffect(JsonElement e)
     {
         Subject What() => e.TryGetProperty("what", out var w) ? ParseSubject(w) : Subject.Self;
         if (e.TryGetProperty("adapt", out var adapt)) return new Adapt(ParseQuantity(adapt), What());
+        if (e.TryGetProperty("bolster", out var bolster)) return new Bolster(ParseQuantity(bolster));
         if (e.TryGetProperty("monstrosity", out var monstrosity)) return new Monstrosity(ParseQuantity(monstrosity), What());
         if (e.TryGetProperty("explore", out var explore)) return new Explore(ParseSubject(explore));
         if (e.TryGetProperty("connive", out var connive)) return new Connive(ParseSubject(connive), e.TryGetProperty("count", out var conniveCount) ? ParseQuantity(conniveCount) : null);
@@ -37,6 +38,8 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("putExiledWithThis", out var pew))
             return new PutExiledWithThis(ParseFilter(pew, ControllerFilter.Any),
                 e.TryGetProperty("counterKinds", out var pek) ? pek.EnumerateArray().Select(k => ParseCounterKind(k.GetString())).ToList() : Array.Empty<CounterKind>());
+        if (e.TryGetProperty("whenDealtDamageThisTurn", out var wddt))
+            return new WhenDealtDamageThisTurn(ParseSubject(wddt), EffectList(e.GetProperty("effects")), e.TryGetProperty("text", out var wddx) ? wddx.GetString()! : "Whenever that creature is dealt damage this turn");
         if (e.TryGetProperty("whenDiesThisTurn", out var wdt))
             return new WhenDiesThisTurn(ParseSubject(wdt), EffectList(e.GetProperty("effects")), e.TryGetProperty("text", out var wdx) ? wdx.GetString()! : "When that creature dies this turn") { UnderYourControl = e.TryGetProperty("underYourControl", out var wdu) && wdu.GetBoolean(), Lasting = e.TryGetProperty("lasting", out var wdl) && wdl.GetBoolean(), OrExiled = e.TryGetProperty("orExiled", out var wdo) && wdo.GetBoolean(), Targets = e.TryGetProperty("targets", out _) ? Targets(e) : Array.Empty<TargetSpec>() };
         if (e.TryGetProperty("earthbend", out var ebd)) return new Earthbend(e.TryGetProperty("what", out var ebw) ? ParseSubject(ebw) : Subject.TargetAt(0), ParseQuantity(ebd));

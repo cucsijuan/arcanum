@@ -589,6 +589,9 @@ public sealed partial class GameState
     /// <summary>"When that creature dies this turn, …": delayed triggers watching one creature (as that object) for the rest of the turn.</summary>
     public List<(CardId Card, int Version, int Turn, CardId Source, PlayerId Controller, Abilities.TriggeredAbility Ability, bool UnderControllersControl, bool OrExiled)> WhenDiesThisTurn { get; } = new();
 
+    /// <summary>"Whenever that creature is dealt damage this turn, …" (a delayed triggered ability about that object, for that turn).</summary>
+    public List<(CardId Card, int Version, int Turn, CardId Source, PlayerId Controller, Abilities.TriggeredAbility Ability)> WhenDealtDamageThisTurn { get; } = new();
+
     /// <summary>"When that token leaves the battlefield, …": delayed abilities watching one object (rule 603.7c), used once.</summary>
     public List<LeavesWatch> WhenLeaves { get; } = new();
 
@@ -711,6 +714,18 @@ public sealed partial class GameState
 
     /// <summary>"Exile that spell instead of putting it into your graveyard as it resolves. If you do, it becomes plotted."</summary>
     public HashSet<(CardId Card, int Version)> PlotOnResolution { get; } = new();
+
+    /// <summary>"The next time you cast an instant or sorcery spell from your hand this turn, put that card into your hand instead of into your graveyard as it resolves": the player and the turn.</summary>
+    public List<(PlayerId Player, int Turn)> NextInstantSorceryFromHandToHand { get; } = new();
+
+    /// <summary>"You can't cast more than one spell this way each turn": the permanents whose exiled cards were cast from this turn.</summary>
+    public HashSet<(CardId Holder, int Version, int Turn)> ExiledWithSpellsCast { get; } = new();
+
+    /// <summary>"Permanents you control can't be the targets of [blue or black] spells your opponents control this turn": the player, the turn and the spells.</summary>
+    public List<(PlayerId Player, int Turn, Abilities.ObjectFilter Spells)> PermanentsUntargetableBySpells { get; } = new();
+
+    /// <summary>Spells (as cast) that go to their owner's hand instead of the graveyard as they resolve.</summary>
+    public HashSet<(CardId Card, int Version)> ToHandOnResolution { get; } = new();
 
     /// <summary>"You may exile that spell instead of putting it into its owner's graveyard as it resolves": the permanent it's exiled with and who chooses.</summary>
     public Dictionary<(CardId Card, int Version), (CardId Source, int SourceVersion, PlayerId Chooser)> ExileWithSourceOnResolution { get; } = new();
@@ -904,6 +919,9 @@ public sealed partial class GameState
     /// <summary>"Players can't gain life this turn": the turn it applies to.</summary>
     public int PlayersCantGainLifeTurn { get; set; } = -1;
 
+    /// <summary>"Your opponents can't gain life this turn": the player whose opponents can't, and the turn.</summary>
+    public List<(PlayerId Player, int Turn)> OpponentsCantGainLifeThisTurn { get; } = new();
+
     /// <summary>The turn during which permanents enter tapped ("Permanents enter tapped this turn"), or -1.</summary>
     public int PermanentsEnterTappedTurn { get; set; } = -1;
 
@@ -918,6 +936,9 @@ public sealed partial class GameState
 
     /// <summary>"Can't block with more than one creature this combat": the player and the combat (<see cref="CombatSerial"/>).</summary>
     public List<(PlayerId Player, int Combat)> OneBlockerThisCombat { get; } = new();
+
+    /// <summary>"Creatures your opponents control block this turn if able, and you choose how those creatures block": that player, the turn and the source.</summary>
+    public List<(PlayerId Chooser, int Turn, CardId Source)> BlocksChosenThisTurn { get; } = new();
 
     /// <summary>"Target creature blocks that creature this combat if able": the blocker, the attacker and the combat.</summary>
     public List<(CardId Blocker, int BlockerVersion, CardId Attacker, int AttackerVersion, int Combat)> BlockRequirementsThisCombat { get; } = new();

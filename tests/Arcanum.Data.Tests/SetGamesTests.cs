@@ -39,7 +39,9 @@ public class SetGamesTests
 
         var cast = new HashSet<string>();
         var errors = new List<string>();
-        for (int g = 0; g < games; g++)
+        // ARCANUM_SMOKE_FROM: the first game to play (to replay one game of a longer run).
+        int from = int.TryParse(Environment.GetEnvironmentVariable("ARCANUM_SMOKE_FROM"), out var f0) ? f0 : 0;
+        for (int g = from; g < games; g++)
         {
             var rng = new Random(1000 + g);
             IReadOnlyList<CardDefinition> Deck()
@@ -72,6 +74,8 @@ public class SetGamesTests
                 errors.Add($"game {g} turn {game.State.TurnNumber}: {ex.GetType().Name}: {ex.Message}\n   {stack}\n   stack: {onStack}\n   recent: {recent}");
             }
             // A legal action that came to nothing without the bot backing out of it is an engine error too.
+            if (game.FailedActions.Count > 0)
+                errors.Add($"game {g}: last events: " + string.Join(" | ", game.Log.TakeLast(12).Select(e => e.ToString())));
             errors.AddRange(game.FailedActions.Select(f => $"game {g}: chosen action came to nothing: {f}"));
         }
         var never = pool.Select(d => d.Name).Where(name => !cast.Contains(name) && !(db.Find(name)?.Definition.Is(CardType.Land) ?? false)).ToList();

@@ -31,6 +31,8 @@ public sealed record ManaUnit(ManaType Type, Core.CardId Source, Abilities.Objec
     /// <summary>Besides the spells it may pay for, it may pay to unlock a door (<see cref="Cards.ManaOption.ForUnlock"/>) or turn a permanent face up.</summary>
     public bool ForUnlock { get; init; }
     public bool ForFaceUp { get; init; }
+    /// <summary>It may pay a morph cost or a manifested creature's mana cost to turn it face up (<see cref="Cards.ManaOption.ForMorph"/>).</summary>
+    public bool ForMorph { get; init; }
 
     /// <summary>"This mana can't be spent to pay generic mana costs": only colored (or colorless) symbols.</summary>
     public bool CantPayGeneric { get; init; }

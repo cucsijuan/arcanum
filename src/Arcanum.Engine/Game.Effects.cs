@@ -354,6 +354,8 @@ public sealed partial class Game
                                                                && (!subject.SameNameAsTarget || (ctx.TargetAt(subject.Index)?.Card is { } named && (c.Id == named || (State.GetCard(named) is { FaceDown: false } namesake && !c.FaceDown && namesake.Name == c.Name))))
                                                                && (!subject.ExceptTargets || ctx.Targets.All(t => t.Target.Card != c.Id))
                                                                && (!subject.ExceptChosen || !ctx.Results.Chosen.Contains(c.Id))
+                                                               && (!subject.ExceptTriggered || ctx.Trigger?.Subject != c.Id)
+                                                               && (!subject.ControlledByDefendingPlayer || PlayersFor(new Subject(SubjectKind.DefendingPlayer), ctx).Contains(c.Controller))
                                                                && (!subject.AttachedToTarget || (ctx.ChosenAt(subject.Index)?.Card is { } host && c.AttachedTo == host))).ToList(),
         _ => Array.Empty<Card>(),
     };
@@ -405,6 +407,7 @@ public sealed partial class Game
         SubjectKind.ChosenPlayer when ctx.Source.ChosenPlayer is { } enteredChoice => new[] { enteredChoice },
         SubjectKind.ControllersOfDestroyed => State.ApnapOrder().Where(ctx.Results.DestroyedControllers.Contains).ToList(),
         SubjectKind.EachDestroyedToGraveyardController => State.ApnapOrder().SelectMany(p => ctx.Results.DestroyedToGraveyardControllers.Where(c => c == p)).ToList(),
+        SubjectKind.EachDestroyedController => State.ApnapOrder().SelectMany(p => ctx.Results.DestroyedControllers.Where(c => c == p)).ToList(),
         // "For each permanent exiled this way, its controller …": one entry per permanent, with the controller it last had.
         SubjectKind.ControllersOfExiled => ctx.Results.Exiled.Select(State.GetCard).Where(c => c.LastKnownInfo is not null && c.LastKnownInfo.Version == c.Version - 1)
             .Select(c => c.LastKnownInfo!.Controller).OrderBy(p => State.ApnapOrder().ToList().IndexOf(p)).ToList(),

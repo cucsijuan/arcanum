@@ -196,6 +196,28 @@ public sealed partial class Game
                 foreach (var card in CardsFor(adapt.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
                     if (card.CounterCount(CounterKind.PlusOnePlusOne) == 0) PutCounters(card, CounterKind.PlusOnePlusOne, Eval(adapt.Count, ctx), ctx.Controller);
                 break;
+            case Bolster bolster:
+            {
+                // 701.39a-b: the count is known first; then the controller chooses among their creatures tied for the least toughness.
+                int bolsterN = Eval(bolster.Count, ctx);
+                var who = ctx.Controller;
+                var creatures = State.PermanentsControlledBy(who).Where(c => c.IsCreature).ToList();
+                if (creatures.Count == 0) break;
+                int least = creatures.Min(c => c.Toughness);
+                var tied = creatures.Where(c => c.Toughness == least).ToList();
+                var chosen = tied[0];
+                if (tied.Count > 1)
+                {
+                    var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
+                        $"Bolster {bolsterN}: choose a creature with the least toughness among creatures you control", ctx.Source.Id,
+                        tied.Select(c => ViewBuilder.Card(State, c.Id, who)).ToList(), 1, 1, CardChoicePurpose.Keep));
+                    Require(pick.Count == 1 && tied.Any(c => c.Id == pick[0]), "Choose one of the listed creatures.");
+                    chosen = tied.First(c => c.Id == pick[0]);
+                }
+                Emit(new ChoiceMade(chosen.Id, $"{ctx.Source.Name}: bolster {bolsterN} on {chosen.Name}") { Sentence = true });
+                if (bolsterN > 0) PutCounters(chosen, CounterKind.PlusOnePlusOne, bolsterN, who);
+                break;
+            }
             case Monstrosity monstrosity:
                 foreach (var card in CardsFor(monstrosity.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
                 {
@@ -321,6 +343,11 @@ public sealed partial class Game
             case AttackTaxUntilYourNextTurn tax:
                 State.AttackTaxesUntilNextTurn.Add((ctx.Controller, tax.Tax));
                 Emit(new ChoiceMade(ctx.Source.Id, $"until {State.GetPlayer(ctx.Controller).Name}'s next turn, attacking them costs {tax.Tax} for each creature"));
+                break;
+            case WhenDealtDamageThisTurn wdd:
+                foreach (var card in CardsFor(wdd.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
+                    State.WhenDealtDamageThisTurn.Add((card.Id, card.Version, State.TurnNumber, ctx.Source.Id, ctx.Controller,
+                        new TriggeredAbility { Trigger = TriggerEvent.Reflexive, Effects = wdd.Effects, Text = wdd.Text }));
                 break;
             case WhenDiesThisTurn wd:
                 foreach (var card in CardsFor(wd.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())

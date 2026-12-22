@@ -136,6 +136,7 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("revealTopDuel", out var rtd)) return new RevealTopDuel(ParseSubject(rtd));
         if (e.TryGetProperty("animateEnchantedCard", out _)) return new AnimateEnchantedCard();
         if (e.TryGetProperty("becomeAuraAnimating", out var baa)) return new BecomeAuraAnimatingTarget(ParseSubject(baa));
+        if (e.TryGetProperty("becomeAuraManifesting", out _)) return new BecomeAuraManifesting();
         if (e.TryGetProperty("sacrificeAnimated", out _)) return new AnimateEnchantedCard(Sacrifice: true);
         // { "whenYourCreatureDealsCombatDamageThisTurn": subject, "effects": [...], "text": "..." }: "triggered" in the effects is that object.
         if (e.TryGetProperty("whenYourCreatureDealsCombatDamageThisTurn", out var wyc))

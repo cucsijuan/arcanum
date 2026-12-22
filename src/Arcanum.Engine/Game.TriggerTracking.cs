@@ -23,6 +23,13 @@ public sealed partial class Game
     }
 
     /// <summary>"Whenever a creature you control becomes blocked": once for each attacker as it becomes blocked (rule 509.3c).</summary>
+    /// <summary>Two creatures fight (rule 701.14): "whenever a creature [you control] fights" sees each of them (a creature fighting itself once).</summary>
+    private void QueueFighters(Card first, Card second)
+    {
+        QueueObservers(TriggerEvent.CreatureFights, first, first.Controller);
+        if (second.Id != first.Id) QueueObservers(TriggerEvent.CreatureFights, second, second.Controller);
+    }
+
     private void QueueCreatureBecameBlocked(Card attacker) =>
         QueueObservers(TriggerEvent.CreatureBecomesBlocked, attacker, attacker.Controller);
 

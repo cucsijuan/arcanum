@@ -840,6 +840,8 @@ public sealed partial record CardDefinition
     /// <summary>With <see cref="AsEntersExileFromGraveyard"/>: "as this enters, exile a creature card from a graveyard" (imprint) — exactly
     /// one card if any can be, from any player's graveyard, not up to X from yours.</summary>
     public bool AsEntersExileOneFromAnyGraveyard { get; init; }
+    /// <summary>"As this creature enters, exile an instant or sorcery card from your graveyard": exactly one, from its controller's graveyard.</summary>
+    public bool AsEntersExileOneFromYourGraveyard { get; init; }
 
     /// <summary>A token created by an embalm ability (not copiable in practice: a copy of it sets this anew).</summary>
     public bool Embalmed { get; init; }
@@ -993,6 +995,12 @@ public sealed partial record CardDefinition
     /// <summary>"Hexproof from instants" and similar: card types of opponents' sources that can't target it.</summary>
     public CardType HexproofFromTypes { get; init; }
 
+    /// <summary>
+    /// "As an additional cost to cast this spell, you may reveal a Dragon card from your hand": what may be revealed, and what controlling
+    /// as it is cast counts the same ("if you revealed a Dragon card or controlled a Dragon as you cast this spell").
+    /// </summary>
+    public ObjectFilter? MayRevealFromHand { get; init; }
+
     /// <summary>Additional costs of which the caster pays exactly one ("sacrifice a creature or pay {3}{B}").</summary>
     public IReadOnlyList<CostOption>? AdditionalCostOptions { get; init; }
 
@@ -1016,6 +1024,21 @@ public sealed partial record CardDefinition
     public ObjectFilter? CostIncreaseIfTargetsFilter { get; init; }
 
     /// <summary>"You may cast [filter] spells without paying their mana costs" (a permanent's static ability).</summary>
+    /// <summary>Tribute N (rule 702.104a): as it enters, an opponent of its controller's choice may put N +1/+1 counters on it.</summary>
+    public int Tribute { get; init; }
+
+    /// <summary>"Your opponents can't cast noncreature spells" (an emblem).</summary>
+    public bool OpponentsCantCastNoncreatureSpells { get; init; }
+
+    /// <summary>"Dash costs you pay cost {2} less (as long as this creature is on the battlefield)": the generic amount.</summary>
+    public int DashCostsLess { get; init; }
+
+    /// <summary>"This Equipment can be attached only to a creature with toughness 4 or greater" (rule 301.5c): what it may be attached to.</summary>
+    public ObjectFilter? AttachOnlyTo { get; init; }
+
+    /// <summary>"This creature can block Dragons as though it had reach": attackers matching this it may block as if it had reach (702.17b).</summary>
+    public ObjectFilter? BlocksAsThoughReach { get; init; }
+
     public ObjectFilter? CastSpellsFree { get; init; }
 
     /// <summary>"If this card is in your opening hand, you may begin the game with it on the battlefield."</summary>
@@ -1049,6 +1072,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"You may cast this card from your graveyard as long as [condition]" (no extra cost).</summary>
     public Condition? GraveyardCastIf { get; init; }
+
+    /// <summary>"If you pay {1} more to cast it for each other creature card in your graveyard": generic mana added when cast from a graveyard.</summary>
+    public Quantity? GraveyardCastMoreFor { get; init; }
 
     /// <summary>"Merfolk and Druid cards in your graveyard have retrace": the cards of its controller's graveyard that match (rule 702.81).</summary>
     public ObjectFilter? GrantsRetraceInGraveyard { get; init; }
@@ -1265,6 +1291,9 @@ public sealed partial record CardDefinition
 
     /// <summary>Your opponents can't cast spells during your turn.</summary>
     public bool OpponentsCantCastDuringYourTurn { get; init; }
+
+    /// <summary>"As long as this creature is attacking, defending player can't cast spells."</summary>
+    public bool DefendingPlayerCantCastWhileAttacking { get; init; }
 
     /// <summary>"Your opponents can't cast spells from anywhere other than their hands."</summary>
     public bool OpponentsCastOnlyFromHand { get; init; }
@@ -1573,6 +1602,9 @@ public sealed partial record CardDefinition
     public ObjectFilter? FlashIfTargets { get; init; }
 
     /// <summary>"Creatures can't attack you unless their controller pays [cost] for each of those creatures" (while <see cref="AttackTaxIf"/> holds).</summary>
+    /// <summary>"This creature can't attack or block unless you pay {2}": generic mana its controller pays for it to attack or to block (rules 508.1d, 509.1d).</summary>
+    public int AttackOrBlockCost { get; init; }
+
     public ManaCost? AttackTax { get; init; }
     public Condition? AttackTaxIf { get; init; }
 
@@ -1792,6 +1824,10 @@ public sealed partial record CardDefinition
     public Abilities.ExtraCost? CastExiledWithThisExtra { get; init; }
     /// <summary>"You may play cards exiled with this": lands too (a land play), not only spells.</summary>
     public bool CastExiledWithThisPlay { get; init; }
+    /// <summary>"You may play lands and cast spells from among cards exiled with this": its controller may, whoever owns them.</summary>
+    public bool CastExiledWithThisAnyOwner { get; init; }
+    /// <summary>"You can't cast more than one spell this way each turn" (lands may still be played).</summary>
+    public bool CastExiledWithThisOneSpellPerTurn { get; init; }
     /// <summary>"As long as [condition], you may play cards exiled with this": the permission applies only while it holds.</summary>
     public Abilities.Condition? CastExiledWithThisWhile { get; init; }
 

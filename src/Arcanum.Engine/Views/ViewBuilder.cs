@@ -89,6 +89,9 @@ public static class ViewBuilder
         Zone.Battlefield => card.TurnedFaceDown && card.IsCreature && !state.GetPlayer(viewer).HasLost
                             && ((state.OpponentsOf(viewer).Contains(card.Controller)
                                  && state.PermanentsControlledBy(viewer).Any(c => c.HasTextAbilities && (c.Definition.ExtraRules & Cards.ExtraRules.LookAtOpponentsFaceDownCreatures) != 0))
+                                // "You may look at face-down creatures you don't control any time."
+                                || (card.Controller != viewer
+                                    && state.PermanentsControlledBy(viewer).Any(c => c.HasTextAbilities && (c.Definition.ExtraRules & Cards.ExtraRules.LookAtFaceDownCreaturesYouDontControl) != 0))
                                 // "Until end of turn, you may look at face-down creatures you don't control any time."
                                 || (card.Controller != viewer && state.GetPlayer(viewer).LooksAtFaceDownTurn == state.TurnNumber)),
         _ => false,

@@ -1193,6 +1193,7 @@ public sealed partial class Game
                         await MoveCardAsync(card.Id, Zone.Battlefield, controller: ra.As?.UnderOwnersControl == true ? card.Owner : ctx.Controller,
                             transformed: ra.As?.Transformed == true);
                         if (ra.As is { } becomes && card.Zone == Zone.Battlefield) BecomeAsItEnters(card, becomes, ctx);
+                        if (card.Zone == Zone.Battlefield) ctx.Results.Entered.Add(card.Id); // "exile those creatures at the beginning of your next upkeep"
                     }
                 EndEnteringTogether();
                 _aurasEnchantCreaturesOnly = false;
@@ -1358,6 +1359,7 @@ public sealed partial class Game
             case PutIntoLibrary pl:
             {
                 var placed = new List<(CardId Card, PlayerId Owner, bool Bottom)>();
+                var pending = new List<(CardId Card, PlayerId Owner, bool Bottom)>();
                 foreach (var card in (pl.What.Kind == SubjectKind.Self && (SourceIn(ctx, Zone.Graveyard) || SourceIn(ctx, Zone.Exile)) ? new[] { ctx.Source } : CardsFor(pl.What, ctx)).ToList())
                 {
                     if (pl.What.Kind == SubjectKind.Found && card.Zone == Zone.Stack) continue;
@@ -1381,9 +1383,24 @@ public sealed partial class Game
                     }
                     bool bottom = !pl.Top && (pl.Bottom || await ControllerOf(card.Owner).ChooseYesNoAsync(ViewFor(card.Owner),
                         new YesNoRequest($"Put {card.Name} on the bottom of your library? (No: on top)", card.Id)));
-                    await MoveCardAsync(card.Id, Zone.Library, toBottom: bottom);
-                    if (card.Zone == Zone.Library) ctx.Results.PutIntoLibrary.Add(card.Id);
-                    placed.Add((card.Id, card.Owner, bottom));
+                    pending.Add((card.Id, card.Owner, bottom));
+                }
+                // Several cards put on the same end of one library at once: their owner arranges them in any order (rule 401.4).
+                foreach (var group in pending.GroupBy(x => (x.Owner, x.Bottom)))
+                {
+                    var cards = group.Select(x => x.Card).ToList();
+                    if (cards.Count > 1)
+                        cards = (await OrderAsync(group.Key.Owner, cards, group.Key.Bottom
+                            ? "Choose the card to put on the bottom of your library next (first goes deepest)"
+                            : "Choose the card to put on top of your library next (the last one ends on top)", ctx.Source)).ToList();
+                    // Each card put on the bottom goes under the ones before it: the first chosen (the deepest) moves last.
+                    if (group.Key.Bottom) cards.Reverse();
+                    foreach (var id in cards)
+                    {
+                        await MoveCardAsync(id, Zone.Library, toBottom: group.Key.Bottom);
+                        if (State.GetCard(id).Zone == Zone.Library) ctx.Results.PutIntoLibrary.Add(id);
+                        placed.Add((id, group.Key.Owner, group.Key.Bottom));
+                    }
                 }
                 // Several cards put on the same end of a library at once: their owner doesn't reveal the order (rule 401.4).
                 foreach (var group in placed.GroupBy(x => (x.Owner, x.Bottom)))
@@ -1482,6 +1499,7 @@ public sealed partial class Game
                 if (first.Id != second.Id) fightParts.Add(new DamagePart(second, first, null, secondPower, false));
                 ctx.Results.Fought.Add((first.Id, first.Version));
                 if (first.Id != second.Id) ctx.Results.Fought.Add((second.Id, second.Version));
+                QueueFighters(first, second);
                 await DealDamageEventAsync(fightParts);
                 break;
             }
@@ -1498,6 +1516,7 @@ public sealed partial class Game
                     if (hunter.Zone != Zone.Battlefield || !hunter.IsCreature || quarry.Zone != Zone.Battlefield || !quarry.IsCreature) continue;
                     fights.Add(new DamagePart(hunter, quarry, null, hunter.Power, false));
                     fights.Add(new DamagePart(quarry, hunter, null, quarry.Power, false));
+                    QueueFighters(hunter, quarry);
                 }
                 await DealDamageEventAsync(fights);
                 break;

@@ -267,6 +267,8 @@ public sealed partial class Game
         if (filter.ChosenParity && (source?.ChosenParity is not { } parity || (ManaValueOf(obj) % 2 == 0 ? "even" : "odd") != parity)) return false;
         if (filter.SharesNameWithYourGraveyard
             && !State.GetPlayer(sourceController).Graveyard.Any(id => id != obj.Id && State.GetCard(id).Name == obj.Name)) return false;
+        if (filter.SharesNameWithItsControllersGraveyard
+            && !State.GetPlayer(obj.Controller).Graveyard.Any(id => id != obj.Id && State.GetCard(id).Name == obj.Name)) return false;
         if (filter.SameNameAsExiledWithSource && (source is null
             || !State.Cards.Values.Any(c => c.Zone == Zone.Exile && c.ExiledWith == (source.Id, source.Version) && !c.FaceDown && c.Name == obj.Name))) return false;
         if (filter.SharesNameWithYourLegendary

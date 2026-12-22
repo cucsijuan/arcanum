@@ -224,6 +224,8 @@ public sealed partial class Game
             HasEnduringStory => player.HasEnduringStory,
             HasCitysBlessing => player.HasCitysBlessing,
             AdditionalCostOptionPaid acop => source?.AdditionalCostOptionPaid == acop.Index,
+            RevealedOrControlledAsCast => source?.RevealedOrControlledAsCast == true,
+            TributeNotPaid => source is { Zone: Zone.Battlefield, TributePaid: false },
             AttachedToAnotherPlayers => source?.AttachedTo is { } host && State.GetCard(host) is { Zone: Zone.Battlefield } hostCard && hostCard.Controller != controller,
             APlayerHandAtMost h => State.LivingPlayers.Any(p => p.Hand.Count <= h.Count),
             ALibraryAtMost l => State.LivingPlayers.Any(p => p.Library.Count <= l.Count),
@@ -284,6 +286,10 @@ public sealed partial class Game
                 || State.BlocksThisTurn.Any(b => b.Blocker == source.Id && b.BlockerVersion == source.Version)),
             YouControlGreatestPower => State.Battlefield.Select(State.GetCard).Where(c => c.IsCreature).ToList() is { Count: > 0 } all
                                        && all.Where(c => c.Controller == controller).Select(c => c.Power).DefaultIfEmpty(int.MinValue).Max() >= all.Max(c => c.Power),
+            YouControlGreatestToughness => State.Battlefield.Select(State.GetCard).Where(c => c.IsCreature).ToList() is { Count: > 0 } allT
+                                       && allT.Where(c => c.Controller == controller).Select(c => c.Toughness).DefaultIfEmpty(int.MinValue).Max() >= allT.Max(c => c.Toughness),
+            DelvedCreatureCardWith delvedWith => source is not null && source.Delved.Any(d => State.GetCard(d.Card) is { Zone: Zone.Exile } exiled && exiled.Version == d.Version
+                                       && exiled.Definition.IsCreature() && exiled.Definition.KeywordAbilities.Contains(delvedWith.Keyword)),
             WasCastFromGraveyard => source?.CastFromGraveyard == true,
             WasCastFromExile => source?.CastFromExile == true,
             CardsDrawnThisTurn d => player.CardsDrawnThisTurn >= d.AtLeast,

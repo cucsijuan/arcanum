@@ -1370,7 +1370,22 @@ public sealed partial class BotController : IPlayerController
             var paid = blocks.Select(b => b.Blocker).Distinct().Take(request.AffordableBlockers).ToHashSet();
             blocks = request.Complete(blocks.Where(b => paid.Contains(b.Blocker)).ToList()).ToList();
         }
-        if (Search is not null && request.TaxPerBlocker is null) blocks = (await SearchBlocksAsync(view, request, blocks)).ToList();
+        // Creatures with a cost of their own to block: only those the mana left pays for, cheapest first in the plan's order.
+        if (request.BlockerCosts.Count > 0)
+        {
+            int budget = request.GenericBudget;
+            var unpaid = new List<CardId>();
+            foreach (var blocker in blocks.Select(b => b.Blocker).Distinct())
+                if (request.BlockerCosts.TryGetValue(blocker, out int cost))
+                {
+                    if (cost <= budget) budget -= cost;
+                    else unpaid.Add(blocker);
+                }
+            var costly = request.BlockerCosts.Keys.Where(k => !blocks.Any(b => b.Blocker == k) || unpaid.Contains(k));
+            var free = request.WithoutBlockers(costly);
+            blocks = free.Complete(blocks.Where(b => free.Blockers.Contains(b.Blocker)).ToList()).ToList();
+        }
+        if (Search is not null && request.TaxPerBlocker is null && request.BlockerCosts.Count == 0) blocks = (await SearchBlocksAsync(view, request, blocks)).ToList();
         if (blocks.Count > 0) await PaceAsync();
         return blocks;
     }

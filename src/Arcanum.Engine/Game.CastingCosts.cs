@@ -397,6 +397,9 @@ public sealed partial class Game
         if (card.Zone == Zone.Command && Config.Commander is { } rules)
             cost = cost.PlusGeneric(rules.TaxPerCast * State.GetPlayer(card.Owner).CommanderCasts.GetValueOrDefault(card.Id));
         if (c.FlashExtra && card.Definition.FlashExtraCost is { } flash) cost = cost.Plus(flash);
+        // "You may cast this creature from your graveyard if you pay {1} more to cast it for each other creature card in your graveyard."
+        if (card.Zone == Zone.Graveyard && card.Definition.GraveyardCastMoreFor is { } graveyardMore)
+            cost = cost.PlusGeneric(Math.Max(0, Eval(graveyardMore, new EffectContext(caster, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))));
         // "Costs {2} more to cast if it targets a Dragon": only once targets are chosen (before that, the cheaper case is possible).
         if (card.Definition.CostIncreaseIfTargetsFilter is { } dearer && targets is not null
             && targets.Any(t => t.Target.Card is { } tc && State.GetCard(tc) is var tcard && Matches(dearer with { Controller = ControllerFilter.Any }, tcard, tcard.Controller, card, caster)))
@@ -448,6 +451,9 @@ public sealed partial class Game
         int harmonized = c.HarmonizeTapped is { } tapped ? Math.Max(0, State.GetCard(tapped).Power) : 0;
         harmonized += c.EmergeSacrificed is { } emerged ? ManaValueOf(State.GetCard(emerged)) : 0; // emerge: less by its mana value (702.119a)
         int ifPaid = card.Definition.SelfCostReduction is { IfAdditionalCostPaid: true } paidReduction && c.AdditionalCostPaid ? paidReduction.Amount : 0;
+        // "Dash costs you pay cost {2} less": each such permanent the caster controls, when the spell is cast for its dash cost.
+        if (c.Way.Kind == CastingWayKind.Dash)
+            ifPaid += State.PermanentsControlledBy(caster).Where(p => p.HasTextAbilities).Sum(p => p.Definition.DashCostsLess);
         // "Spells you cast cost {1} less to cast for each target": before targets are chosen, its required targets.
         int perTargetLess = State.PermanentsControlledBy(caster).Count(p => p.HasTextAbilities && p.Definition.YourSpellsCostLessPerTarget);
         if (perTargetLess > 0)
@@ -682,12 +688,14 @@ public sealed partial class Game
     {
         if (targets is null) return 0;
         var targeted = targets.Select(t => t.Target.Card).OfType<CardId>().Distinct().Select(State.GetCard).Where(t => t.Zone == Zone.Battlefield).ToList();
-        if (targeted.Count == 0) return 0;
+        var targetedPlayers = targets.Select(t => t.Target.Player).OfType<PlayerId>().Distinct().ToList();
+        if (targeted.Count == 0 && targetedPlayers.Count == 0) return 0;
         int total = 0;
         foreach (var taxer in State.Battlefield.Select(State.GetCard))
             foreach (var tax in taxer.Abilities.OfType<TargetingCostIncrease>())
                 if ((spells ? tax.Spells : tax.Abilities) && State.OpponentsOf(taxer.Controller).Contains(caster)
-                    && targeted.Any(t => Matches(tax.Targeted, t, t.Controller, taxer, taxer.Controller)))
+                    && (targeted.Any(t => Matches(tax.Targeted, t, t.Controller, taxer, taxer.Controller)) || (tax.OrYou && targetedPlayers.Contains(taxer.Controller)))
+                    && (tax.While is not { } taxWhile || Holds(taxWhile, taxer.Controller, taxer)))
                     total += tax.Amount;
         return total;
     }
@@ -917,6 +925,8 @@ public sealed partial class Game
     private bool NoncreatureForbidden(Card card, PlayerId caster) =>
         !card.Is(CardType.Creature) && State.NoncreatureSpellsForbiddenFor.Contains((caster, State.TurnNumber))
         || !card.Is(CardType.Creature) && State.NoncreatureForbiddenUntilYourNextTurn.Any(t => t.Restricted == caster)
+        // An emblem with "Your opponents can't cast noncreature spells."
+        || !card.Is(CardType.Creature) && State.Emblems.Select(State.GetCard).Any(em => em.Definition.OpponentsCantCastNoncreatureSpells && State.OpponentsOf(em.Controller).Contains(caster))
         // "Can't cast spells from anywhere other than their hands."
         || card.Zone != Zone.Hand && State.CastOnlyFromHand.Any(r => r.Restricted == caster)
         || card.Zone != Zone.Hand && State.OpponentsOf(caster).Any(o => State.PermanentsControlledBy(o).Any(c => c.HasTextAbilities && c.Definition.OpponentsCastOnlyFromHand))

@@ -41,6 +41,10 @@ public sealed partial class Game
             QuantityKind.PermanentCount when q.ControlledByTriggeredPlayer => ctx.Trigger?.Player is { } who
                 ? State.PermanentsControlledBy(who).Count(c => Matches((q.Filter ?? ObjectFilter.YourCreatures) with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller))
                 : 0,
+            // "Each player's life total becomes the number of creatures they control": the player being affected.
+            QuantityKind.PermanentCount when q.OfAffectedPlayer => ctx.AffectedPlayer is { } affected
+                ? State.PermanentsControlledBy(affected).Count(c => Matches((q.Filter ?? ObjectFilter.YourCreatures) with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller))
+                : 0,
             QuantityKind.PermanentCount when q.ControlledByDefendingPlayer => PlayersFor(new Subject(SubjectKind.DefendingPlayer), ctx).Take(1)
                 .Sum(defending => State.PermanentsControlledBy(defending).Count(c => Matches((q.Filter ?? ObjectFilter.YourCreatures) with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller))),
             QuantityKind.PermanentCount when q.ControlledByAttachedController => ctx.Source.AttachedTo is { } host

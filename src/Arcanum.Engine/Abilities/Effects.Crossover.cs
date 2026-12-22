@@ -15,3 +15,9 @@ public sealed record UntilYourNextTurnWhenever(TriggeredAbility Ability) : Cross
 
 /// <summary>"Each opponent can't block with more than one creature this combat."</summary>
 public sealed record OpponentsBlockWithOneThisCombat : CrossoverEffect;
+
+/// <summary>"Creatures your opponents control block this turn if able, and you choose how those creatures block" (rule 509.1a, 509.1c).</summary>
+public sealed record OpponentsBlockThisTurnYouChoose : CrossoverEffect;
+
+/// <summary>"The next time you cast an instant or sorcery spell from your hand this turn, put that card into your hand instead of into your graveyard as it resolves."</summary>
+public sealed record NextInstantSorceryFromHandToHand : CrossoverEffect;

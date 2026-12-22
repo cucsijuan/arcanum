@@ -31,13 +31,20 @@ public sealed partial class Game
     /// <summary>Face-down permanents the player controls that they can turn face up now, paying their morph costs (702.37e, 116.2b).</summary>
     private IEnumerable<PlayerAction> TurnFaceUpActions(PlayerId playerId)
     {
-        bool Affordable(ManaCost cost) => AffordableForSpecialAction(playerId, cost, unlock: false);
+        bool Affordable(ManaCost cost, bool morphCost) => AffordableForSpecialAction(playerId, cost, unlock: false, morphCost);
         foreach (var c in State.PermanentsControlledBy(playerId).Where(c => c.TurnedFaceDown && !CantBeTurnedFaceUp(c)).ToList())
         {
-            if (TurnFaceUpCostOf(c) is { } morph && Affordable(morph)) yield return new TurnFaceUp(c.Id);
-            if (ManifestTurnUpCost(c) is { } cost && Affordable(cost)) yield return new TurnFaceUp(c.Id, ForManaCost: true);
+            if (TurnFaceUpCostOf(c) is { } morph && Affordable(morph, IsMorphCostPayment(c, forManaCost: false))) yield return new TurnFaceUp(c.Id);
+            if (ManifestTurnUpCost(c) is { } cost && Affordable(cost, IsMorphCostPayment(c, forManaCost: true))) yield return new TurnFaceUp(c.Id, ForManaCost: true);
         }
     }
+
+    /// <summary>
+    /// Turning it face up pays a morph cost (megamorph too, not disguise) or a manifested creature's mana cost (not a cloaked one's):
+    /// what mana "only to pay a morph cost or turn a manifested creature face up" may pay for.
+    /// </summary>
+    private static bool IsMorphCostPayment(Card card, bool forManaCost) =>
+        forManaCost ? card.Manifested : card.PrintedDefinition.Morph is not null;
 
     /// <summary>An Aura on it says "as long as enchanted creature is face down, it can't be turned face up".</summary>
     private bool CantBeTurnedFaceUp(Card card) =>
@@ -96,6 +103,35 @@ public sealed partial class Game
         return made;
     }
 
+    /// <summary>
+    /// "Look at the top N cards of your library. Manifest one of those cards, then put the other on the top or bottom of your library."
+    /// </summary>
+    private async Task<CardId?> ManifestOneOfTopAsync(PlayerId player, CardId source, int look)
+    {
+        var looked = State.GetPlayer(player).Library.Take(look).ToList();
+        if (looked.Count == 0) return null;
+        foreach (var id in looked) State.GetCard(id).KnownTo.Add(player);
+        var pick = looked.Count == 1 ? looked : await ControllerOf(player).ChooseCardsAsync(ViewFor(player), new CardChoiceRequest(
+            $"{State.GetCard(source).Name}: choose the card to manifest", source,
+            looked.Select(id => ViewBuilder.Card(State, id, player)).ToList(), 1, 1, CardChoicePurpose.Keep));
+        Require(pick.Count == 1 && looked.Contains(pick[0]), "Choose one of the cards.");
+        var made = await ManifestAsync(player, pick[0]);
+        foreach (var other in looked.Where(id => id != pick[0] && State.GetCard(id).Zone == Zone.Library).ToList())
+        {
+            var bottom = await ControllerOf(player).ChooseCardsAsync(ViewFor(player), new CardChoiceRequest(
+                $"{State.GetCard(source).Name}: choose it to put it on the bottom of your library (otherwise it stays on top)", source,
+                new[] { ViewBuilder.Card(State, other, player) }, 0, 1, CardChoicePurpose.ScryToBottom));
+            Require(bottom.Count == 0 || bottom[0] == other, "Choose that card or none.");
+            if (bottom.Count == 1)
+            {
+                await MoveCardAsync(other, Zone.Library, toBottom: true);
+                Emit(new ChoiceMade(source, "put a card on the bottom of their library"));
+            }
+            else Emit(new ChoiceMade(source, "put a card on top of their library"));
+        }
+        return made;
+    }
+
     /// <summary>Manifest (rule 701.40a): the card goes onto the battlefield face down as a 2/2 creature under the player's control.</summary>
     private async Task<CardId?> ManifestAsync(PlayerId player, CardId top)
     {
@@ -142,13 +178,13 @@ public sealed partial class Game
         if (!action.ForManaCost && cost!.XCount > 0)
         {
             int most = 0;
-            while (most < 40 && AffordableForSpecialAction(player.Id, cost.WithX(most + 1), unlock: false)) most++;
+            while (most < 40 && AffordableForSpecialAction(player.Id, cost.WithX(most + 1), unlock: false, IsMorphCostPayment(card, action.ForManaCost))) most++;
             int x = await ControllerOf(player.Id).ChooseNumberAsync(ViewFor(player.Id), new NumberRequest($"Turn {card.PrintedDefinition.Name} face up: choose X", card.Id, 0, most));
             Require(x >= 0 && x <= most, "Choose an X you can pay.");
             cost = cost.WithX(x);
             card.TurnedFaceUpX = x;
         }
-        if (!await PayForSpecialActionAsync(player, card.Id, cost!, unlock: false)) return false;
+        if (!await PayForSpecialActionAsync(player, card.Id, cost!, unlock: false, IsMorphCostPayment(card, action.ForManaCost))) return false;
         // Megamorph: as it's turned face up, if its megamorph cost was paid, it gets a +1/+1 counter (702.37b).
         TurnFaceUpNow(card, player.Id, megamorph: !action.ForManaCost && card.PrintedDefinition.Megamorph);
         return true;

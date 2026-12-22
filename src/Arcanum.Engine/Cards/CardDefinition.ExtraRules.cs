@@ -119,6 +119,8 @@ public enum ExtraRules : long
     ExtraTreasureWithTreasures = 1L << 54,
     /// <summary>"Combat damage that would be dealt by creatures you control can't be prevented."</summary>
     YourCreaturesCombatDamageUnpreventable = 1L << 55,
+    /// <summary>"You may look at face-down creatures you don't control any time."</summary>
+    LookAtFaceDownCreaturesYouDontControl = 1L << 56,
 }
 
 public sealed partial record CardDefinition

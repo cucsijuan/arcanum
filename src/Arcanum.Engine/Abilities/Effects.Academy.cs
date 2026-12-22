@@ -27,6 +27,13 @@ public sealed record AnimateEnchantedCard(bool Sacrifice = false) : AcademyEffec
 public sealed record BecomeAuraAnimatingTarget(Subject What) : AcademyEffect;
 
 /// <summary>
+/// "When this enchantment enters, it becomes an Aura with enchant creature. Manifest the top card of your library and attach this
+/// enchantment to it." If the enchantment has left the battlefield, the card is still manifested; if nothing is manifested, the
+/// unattached Aura goes to the graveyard as a state-based action (704.5m).
+/// </summary>
+public sealed record BecomeAuraManifesting : AcademyEffect;
+
+/// <summary>
 /// "You and target opponent each reveal the top card of your library. You each lose life equal to the mana value of the card revealed by the
 /// other player. You each put the card you revealed into your hand."
 /// </summary>

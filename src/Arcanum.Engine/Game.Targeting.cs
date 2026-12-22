@@ -207,6 +207,9 @@ public sealed partial class Game
             // "Can't be the target of spells or abilities your opponents control this turn."
             if (card.UntargetableByOpponentsOf.Any(u => u.Turn == State.TurnNumber && State.OpponentsOf(u.Player).Contains(controller))) continue;
             if (card.StaticUntargetableByOpponentsOf.Any(p => State.OpponentsOf(p).Contains(controller))) continue;
+            // "Permanents you control can't be the targets of blue or black spells your opponents control this turn."
+            if (!_abilityTargeting && sourceCard.Zone != Zone.Battlefield && State.PermanentsUntargetableBySpells.Any(u => u.Turn == State.TurnNumber && u.Player == card.Controller
+                    && State.OpponentsOf(u.Player).Contains(controller) && Matches(u.Spells with { Controller = ControllerFilter.Any }, sourceCard, controller, sourceCard, controller))) continue;
             if (CantBeTargetedBy(card, sourceCard)) continue; // "can't be the target of nongreen spells or abilities from nongreen sources"
             if (card.Controller != controller && !ignoresHexproof && card.HasTextAbilities && (card.Definition.HexproofFromTypes & sourceCard.Types) != 0) continue;
             yield return Target.Of(card.Id);

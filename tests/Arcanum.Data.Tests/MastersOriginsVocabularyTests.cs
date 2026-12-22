@@ -386,7 +386,7 @@ public class MastersOriginsVocabularyTests
                 duel.Add(Duel.P1, Make("Sealed Gate", "Artifact", "{2}", null,
                     "Each player can cast only one nonartifact spell each turn.",
                     """{ "oneNonartifactSpellEachTurn": true }"""));
-            var first = duel.InHand(Duel.P0, Make("Quick Draw", "Instant", "{R}", null, "Draw a card.",
+            var first = duel.InHand(Duel.P0, Make("Hasty Draw", "Instant", "{R}", null, "Draw a card.",
                 """{ "spell": { "effects": [{ "draw": 1 }], "text": "Draw a card." } }"""));
             var second = duel.InHand(Duel.P0, Make("Quick Scout", "Instant", "{R}", null, "Draw a card.",
                 """{ "spell": { "effects": [{ "draw": 1 }], "text": "Draw a card." } }"""));
@@ -435,7 +435,7 @@ public class MastersOriginsVocabularyTests
             var glint = duel.InHand(Duel.P0, Make("Glint Surge", "Instant", "{R}", null,
                 "Kicker {1}\nIf this spell was kicked, it has split second.\nDraw a card.",
                 """{ "splitSecondIfKicked": true, "spell": { "effects": [{ "draw": 1 }], "text": "Draw a card." } }""", "Kicker"));
-            var response = duel.InHand(Duel.P1, Make("Quick Draw", "Instant", "{R}", null, "Draw a card.",
+            var response = duel.InHand(Duel.P1, Make("Hasty Draw", "Instant", "{R}", null, "Draw a card.",
                 """{ "spell": { "effects": [{ "draw": 1 }], "text": "Draw a card." } }"""));
             duel.Lands(Duel.P0, 2); // {R} and the kicker {1}
             duel.Lands(Duel.P1, 1); // {R} for the response

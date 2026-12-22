@@ -102,7 +102,11 @@ public sealed record ReturnToHand(Subject What) : Effect
 public sealed record TapIt(Subject What) : Effect;
 public sealed record UntapIt(Subject What) : Effect;
 /// <summary>"Target opponent exiles the top X cards of their library" (face up; the cards are "exiled this way").</summary>
-public sealed record ExileTopOfLibrary(Quantity Count, Subject Who) : Effect;
+public sealed record ExileTopOfLibrary(Quantity Count, Subject Who) : Effect
+{
+    /// <summary>"… exile it and the top card of your library in a face-down pile": exiled face down.</summary>
+    public bool FaceDown { get; init; }
+}
 
 public sealed record Mill(Quantity Count, Subject Who) : Effect
 {
@@ -897,6 +901,12 @@ public sealed record SkipNextUntapStep(Subject Who) : Effect;
 /// <summary>"Target creature can't be the target of spells or abilities your opponents control this turn."</summary>
 public sealed record UntargetableByOpponentsThisTurn(Subject What) : Effect;
 
+/// <summary>
+/// "Permanents you control can't be the targets of blue or black spells your opponents control this turn": every permanent the controller
+/// controls this turn, those that come later too (the effect changes no characteristics, rule 611.2c).
+/// </summary>
+public sealed record YourPermanentsUntargetableBySpellsThisTurn(ObjectFilter Spells) : Effect;
+
 public sealed record CastFromGraveyardFree(ObjectFilter Filter, Quantity MaxManaValue, bool ExileAfter) : Effect
 {
     /// <summary>"Cast any number of …": the controller keeps casting matching cards, one at a time, until they stop.</summary>
@@ -1167,7 +1177,11 @@ public sealed record DestroyOneAtRandom(Subject Among) : Effect;
 public sealed record DamageCantBePreventedThisTurn : Effect;
 
 /// <summary>"Players can't gain life this turn."</summary>
-public sealed record PlayersCantGainLifeThisTurn : Effect;
+public sealed record PlayersCantGainLifeThisTurn : Effect
+{
+    /// <summary>"Your opponents can't gain life this turn": only the controller's opponents.</summary>
+    public bool OpponentsOnly { get; init; }
+}
 
 /// <summary>
 /// "That player exiles the top card of their library. If it's a land card, the player puts it onto the battlefield. Otherwise, the player casts
@@ -1186,6 +1200,9 @@ public sealed record PermanentsEnterTappedThisTurn : Effect;
 
 /// <summary>"Until end of turn, you may look at face-down creatures you don't control any time" (the ability's controller).</summary>
 public sealed record LookAtFaceDownThisTurn : Effect;
+
+/// <summary>"You may look at each face-down creature that's attacking or blocking": the controller learns what those face-down permanents are.</summary>
+public sealed record LookAtFaceDown(Subject What) : Effect;
 
 /// <summary>"Each creature you control is no longer goaded": the goad effects on them end.</summary>
 public sealed record Ungoad(Subject What) : Effect;
@@ -1231,6 +1248,17 @@ public sealed record Cloak(Subject Who, int Count = 1) : Effect
 public sealed record TurnFaceDown(Subject What) : Effect;
 
 public sealed record CloakCards(Subject What) : Effect;
+
+/// <summary>
+/// "Manifest those cards" (rule 701.40a): the given cards (out of the battlefield and the stack) go onto the battlefield face down as 2/2
+/// creatures under the ability's controller, one at a time, in a random order (a pile that was shuffled face down).
+/// </summary>
+public sealed record ManifestCards(Subject What) : Effect;
+
+/// <summary>
+/// "Look at the top two cards of your library. Manifest one of those cards, then put the other on the top or bottom of your library."
+/// </summary>
+public sealed record ManifestOneOfTop(int Look) : Effect;
 
 /// <summary>"Goad target creature" (rule 701.15): it attacks each combat if able, and a player other than the goader if able, until the goader's next turn.</summary>
 public sealed record Goad(Subject What) : Effect
@@ -1416,6 +1444,9 @@ public sealed record MillUntil(Subject Who, ObjectFilter Until) : Effect;
 /// <summary>Create an emblem for the controller: an object in the command zone with these abilities.</summary>
 public sealed record CreateEmblem(string Name, IReadOnlyList<AbilityDefinition> Abilities) : Effect
 {
+    /// <summary>An emblem with "Your opponents can't cast noncreature spells."</summary>
+    public bool OpponentsCantCastNoncreatureSpells { get; init; }
+
     /// <summary>Rule-changing effects of the emblem ("You may cast spells from your hand without paying their mana costs").</summary>
     public Cards.Replacements Replaces { get; init; }
 
@@ -2248,6 +2279,9 @@ public sealed record PreventCounters(Subject What) : Effect;
 /// <summary>Exile the subject, then return it to the battlefield at once under its owner's control.</summary>
 public sealed record Blink(Subject What) : Effect
 {
+    /// <summary>"Then return it to the battlefield face down": a face-down 2/2 creature (rule 708.2), turned face up by its morph cost.</summary>
+    public bool FaceDown { get; init; }
+
     /// <summary>"Exile it and up to one [other], then return those cards": these are exiled and returned with it, at the same time.</summary>
     public Subject? And { get; init; }
 
@@ -2708,6 +2742,9 @@ public sealed record PreventDamageThisTurn(bool CombatOnly, Subject? DealtBy = n
 
     /// <summary>"… and planeswalkers you control".</summary>
     public bool ToYourPlaneswalkers { get; init; }
+
+    /// <summary>"… and permanents you control".</summary>
+    public bool ToYourPermanents { get; init; }
 
     /// <summary>"By sources you don't control".</summary>
     public bool SourcesNotYours { get; init; }

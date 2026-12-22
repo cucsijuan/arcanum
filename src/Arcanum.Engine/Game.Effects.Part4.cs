@@ -225,8 +225,20 @@ public sealed partial class Game
                     RecomputeContinuousEffects();
                 }
                 break;
+            case LookAtFaceDown lfd:
+            {
+                var looked = CardsFor(lfd.What, ctx).Where(c => c.Zone == Zone.Battlefield && c.TurnedFaceDown && c.Controller != ctx.Controller).ToList();
+                if (looked.Count == 0) break;
+                Look(ctx.Controller, looked.Select(c => c.Id));
+                Emit(new Events.ChoiceMade(ctx.Source.Id,
+                    $"{State.GetPlayer(ctx.Controller).Name} looks at {looked.Count} face-down creature{(looked.Count == 1 ? "" : "s")}") { Sentence = true });
+                break;
+            }
             case LookAtFaceDownThisTurn:
                 State.GetPlayer(ctx.Controller).LooksAtFaceDownTurn = State.TurnNumber;
+                break;
+            case PlayersCantGainLifeThisTurn { OpponentsOnly: true }:
+                State.OpponentsCantGainLifeThisTurn.Add((ctx.Controller, State.TurnNumber));
                 break;
             case PlayersCantGainLifeThisTurn:
                 State.PlayersCantGainLifeTurn = State.TurnNumber;
@@ -312,6 +324,17 @@ public sealed partial class Game
                 foreach (var card in CardsFor(cloakCards.What, ctx).Where(c => c.Zone != Zone.Battlefield && c.Zone != Zone.Stack).ToList())
                     if (await CloakAsync(ctx.Controller, card.Id) is { } cloakedCard) ctx.Results.Created.Add(cloakedCard);
                 break;
+            case ManifestOneOfTop oneOfTop:
+                if (await ManifestOneOfTopAsync(ctx.Controller, ctx.Source.Id, oneOfTop.Look) is { } manifestedTop) ctx.Results.Created.Add(manifestedTop);
+                break;
+            case ManifestCards manifestCards:
+            {
+                var pile = CardsFor(manifestCards.What, ctx).Where(c => c.Zone != Zone.Battlefield && c.Zone != Zone.Stack).ToList();
+                Rng.Shuffle(pile);
+                foreach (var card in pile)
+                    if (await ManifestAsync(ctx.Controller, card.Id) is { } manifestedCard) ctx.Results.Created.Add(manifestedCard);
+                break;
+            }
             case Goad gd:
                 foreach (var card in CardsFor(gd.What, ctx).ToList())
                 {
@@ -609,7 +632,8 @@ public sealed partial class Game
                     UntilTurnOf = pdt.UntilYourNextTurn ? ctx.Controller : null,
                     SourceFilter = pdt.Sources, FilterController = ctx.Controller, ToPlayer = pdt.ToYou ? ctx.Controller : null, ToCreaturesOf = pdt.ToYourCreatures ? ctx.Controller : null,
                     ToPlaneswalkersOf = pdt.ToYourPlaneswalkers ? ctx.Controller : null, SourceNotControlledBy = pdt.SourcesNotYours ? ctx.Controller : null,
-                    WhenPreventedImmediately = pdt.Immediately,
+                    ToPermanentsOf = pdt.ToYourPermanents ? ctx.Controller : null,
+                    WhenPreventedImmediately = pdt.Immediately, Targets = ctx.Targets.Skip(ctx.TargetOffset).ToList(),
                     SourceOpponentsOf = pdt.SourcesOfOpponents ? ctx.Controller : null, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp(),
                     WhenCreatureDamagePrevented = pdt.WhenCreatureDamagePrevented is { } prevented
                         ? new TriggeredAbility { Trigger = TriggerEvent.Reflexive, Effects = prevented, Text = pdt.WhenPreventedText ?? "Whenever damage from a creature is prevented this way" }
@@ -1439,6 +1463,9 @@ public sealed partial class Game
                 Shuffle(player);
                 break;
             }
+            case YourPermanentsUntargetableBySpellsThisTurn yp:
+                State.PermanentsUntargetableBySpells.Add((ctx.Controller, State.TurnNumber, yp.Spells));
+                break;
             case UntargetableByOpponentsThisTurn ubo:
                 foreach (var card in CardsFor(ubo.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
                     card.UntargetableByOpponentsOf.Add((ctx.Controller, State.TurnNumber));

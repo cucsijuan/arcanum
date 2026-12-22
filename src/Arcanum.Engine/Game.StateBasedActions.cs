@@ -67,6 +67,12 @@ public sealed partial class Game
                 if (!legal && card.Bestowed) bestowedUnattach.Add(card);
                 else if (!legal) toGraveyard.Add(card);
             }
+            else if (card.BecameAura is { } ownEnchant && ownEnchant.Version == card.Version && card.HasSubtype("Aura"))
+            {
+                // "It becomes an Aura with enchant creature" (704.5m): attached to a permanent its enchant ability allows.
+                if (!(card.AttachedTo is { } host && State.GetCard(host) is { Zone: Zone.Battlefield } h && CanEnchant(card, ownEnchant.Enchant, h)))
+                    toGraveyard.Add(card);
+            }
             else if (card.Animated is { } becameAura && becameAura.AuraVersion == card.Version && card.HasSubtype("Aura"))
             {
                 // "Enchant creature put onto the battlefield with [this]" on an enchantment that became an Aura (704.5m).
@@ -74,6 +80,7 @@ public sealed partial class Game
                     toGraveyard.Add(card);
             }
             else if (card.AttachedTo is { } equipped && (State.GetCard(equipped) is not { Zone: Zone.Battlefield, IsCreature: true } eq || ProtectedFrom(eq, card)
+                         || !MayBeAttachedTo(card, eq) // "can be attached only to a creature with toughness 4 or greater" (301.5c)
                          // An Equipment that's also a creature can't equip a creature unless it has reconfigure (301.5c, 704.5n).
                          || (card.IsCreature && card.HasSubtype("Equipment") && !card.Definition.Keywords.Contains("Reconfigure", StringComparer.OrdinalIgnoreCase))))
             {

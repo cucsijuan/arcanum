@@ -317,18 +317,19 @@ public sealed partial class Game
                 withCounters = (withCounters ?? Array.Empty<(Abilities.CounterKind, int)>()).Concat(copiedKinds).ToList();
             // "As this enters, exile up to X creature cards from your graveyard. It enters with three +1/+1 counters for each one" (rule 614.1c).
             // "As this enters, exile a creature card from a graveyard" (imprint): exactly one, from any graveyard.
-            bool exileOne = EnteringFace(card, transformed).AsEntersExileOneFromAnyGraveyard;
+            bool exileOneFromYours = EnteringFace(card, transformed).AsEntersExileOneFromYourGraveyard;
+            bool exileOne = EnteringFace(card, transformed).AsEntersExileOneFromAnyGraveyard || exileOneFromYours;
             if (EnteringFace(card, transformed).AsEntersExileFromGraveyard is { } asEntersExile
                 && (exileOne ? 1 : _enteringCastX is { } enteringX && enteringX.Card == id ? enteringX.X : 0) is var exileUpTo and > 0)
             {
-                var exilable = (exileOne ? State.ApnapOrder().SelectMany(p => State.GetPlayer(p).Graveyard) : State.GetPlayer(newController).Graveyard).Select(State.GetCard)
+                var exilable = (exileOne && !exileOneFromYours ? State.ApnapOrder().SelectMany(p => State.GetPlayer(p).Graveyard) : State.GetPlayer(newController).Graveyard).Select(State.GetCard)
                     .Where(c => c.Id != id && Matches(asEntersExile with { Controller = Abilities.ControllerFilter.Any }, c, c.Owner, card, newController)).ToList();
                 if (exilable.Count > 0)
                 {
                     int most = Math.Min(exileUpTo, exilable.Count);
                     int least = exileOne ? 1 : 0;
                     var picked = await ControllerOf(newController).ChooseCardsAsync(ViewFor(newController), new Players.CardChoiceRequest(
-                        exileOne ? $"{card.Name}: exile a card from a graveyard" : $"{card.Name}: exile up to {most} card{(most == 1 ? "" : "s")} from your graveyard", id,
+                        exileOneFromYours ? $"{card.Name}: exile a card from your graveyard" : exileOne ? $"{card.Name}: exile a card from a graveyard" : $"{card.Name}: exile up to {most} card{(most == 1 ? "" : "s")} from your graveyard", id,
                         exilable.Select(c => ViewBuilder.Card(State, c.Id, newController)).ToList(), least, most, Players.CardChoicePurpose.Keep));
                     Require(picked.Count >= least && picked.Count <= most && picked.Distinct().Count() == picked.Count && picked.All(p => exilable.Any(c => c.Id == p)),
                         exileOne ? "Choose one of them." : $"Choose up to {most} of them.");
@@ -345,6 +346,19 @@ public sealed partial class Game
                     int each = EnteringFace(card, transformed).AsEntersExileCountersEach;
                     if (exiledCount > 0 && each > 0)
                         withCounters = (withCounters ?? Array.Empty<(Abilities.CounterKind, int)>()).Append((Abilities.CounterKind.PlusOnePlusOne, exiledCount * each)).ToList();
+                }
+            }
+            // Tribute N (702.104a): as it enters, an opponent of the controller's choice may put N +1/+1 counters on it.
+            if (EnteringFace(card, transformed) is { Tribute: > 0 and var tribute } && _enteringFaceDown != id
+                && await ChooseOpponentAsync(newController, card, $"{card.Name}: choose an opponent for tribute {tribute}") is { } tributeOpponent)
+            {
+                bool paid = await ControllerOf(tributeOpponent).ChooseYesNoAsync(ViewFor(tributeOpponent), new Players.YesNoRequest(
+                    $"Tribute {tribute}: put {tribute} +1/+1 counter{(tribute == 1 ? "" : "s")} on {card.Name}? If you don't, its tribute ability applies.", id));
+                Emit(new Events.ChoiceMade(id, paid ? $"{State.GetPlayer(tributeOpponent).Name} pays tribute" : $"{State.GetPlayer(tributeOpponent).Name} doesn't pay tribute") { Sentence = true });
+                if (paid)
+                {
+                    withCounters = (withCounters ?? Array.Empty<(Abilities.CounterKind, int)>()).Append((Abilities.CounterKind.PlusOnePlusOne, tribute)).ToList();
+                    _pendingTribute.Add((id, card.Version));
                 }
             }
             // Read ahead (702.155): as the Saga enters, its controller chooses the chapter it starts on.
@@ -462,6 +476,7 @@ public sealed partial class Game
 
     /// <summary>Chapters chosen for read ahead Sagas about to enter (by card and version before the move).</summary>
     private readonly Dictionary<(CardId Card, int Version), int> _pendingReadAhead = new();
+    private readonly HashSet<(CardId Card, int Version)> _pendingTribute = new();
 
     /// <summary>Copies chosen for cards about to enter (by card and version before the move).</summary>
     private readonly Dictionary<(CardId Card, int Version), Cards.CardDefinition> _pendingCopies = new();
@@ -711,7 +726,10 @@ public sealed partial class Game
                            && (from == Zone.Battlefield ? card.HasTextAbilities && card.Definition.CountersRemainExceptHandOrLibrary : card.PrintedDefinition.CountersRemainExceptHandOrLibrary)
             ? card.Counters.Where(kv => kv.Value > 0).ToList() : null;
         int spellTimesKicked = card.TimesKicked;
+        // "If you revealed a Dragon card or controlled a Dragon as you cast this spell": the permanent it becomes knows too.
+        bool revealedOrControlled = from == Zone.Stack && to == Zone.Battlefield && card.RevealedOrControlledAsCast;
         card.ResetStatus();
+        card.RevealedOrControlledAsCast = revealedOrControlled;
         if (keptCounters is not null) foreach (var (kind, n) in keptCounters) card.Counters[kind] = n;
         if (castDoor is { } door) card.UnlockedDoors = 1 << door;
         if (spentToCast is not null) { card.SpentManaTypes = spentToCast; card.ManaSpent = manaSpentToCast; card.ArtifactManaSpent = artifactManaSpentToCast; card.Delved.AddRange(delvedToCast!); }
@@ -865,6 +883,7 @@ public sealed partial class Game
                 if (from == Zone.Stack && State.FinalityOnEnter.Remove((id, card.Version - 1))) enterCounters.Add((Abilities.CounterKind.Finality, 1));
                 // A Saga enters with a lore counter (714.3a); read ahead, with as many as the chosen chapter, and the chapters it skips don't
                 // trigger (702.155c).
+                if (_pendingTribute.Remove((id, card.Version - 1))) card.TributePaid = true;
                 if (card.Definition.FinalChapter > 0)
                 {
                     int lore = _pendingReadAhead.Remove((id, card.Version - 1), out var startChapter) ? startChapter : 1;

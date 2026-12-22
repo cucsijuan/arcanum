@@ -4258,3 +4258,128 @@ Keys that the earlier sections don't list. The engine side of each is in [engine
 
 ### Counter kinds
 - `spore` is a counter kind (`"spore"` where the script takes a kind).
+
+## Bolster, manifest, block choice and damage watch vocabulary
+
+### Effects
+- `{ "bolster": N }`: the controller puts N +1/+1 counters on one creature they control with the least toughness (rule 701.39).
+  `N` is a quantity. If several creatures are tied for the least toughness, the controller chooses one of them. Nothing happens
+  when they control no creature.
+- `{ "manifestCards": subject }`: manifests each card of the subject, in random order (e.g. `"exiled"`).
+- `{ "manifestOneOfTop": N }`: look at the top N cards of your library. You choose one to manifest. Then, for each other card, you
+  choose whether it goes on the bottom; a card you don't put on the bottom stays on top. With one card, it is manifested without a
+  choice.
+- `{ "becomeAuraManifesting": true }`: the source gets the Aura subtype until end of turn, with enchant creature, and you manifest
+  the top card of your library. If the source is still on the battlefield and the manifested card is a creature on the
+  battlefield that the source can enchant, the source attaches to it. Otherwise the source is put into its owner's graveyard
+  as a state-based action (rule 704.5m).
+- `{ "preventDamage": true, "toYourPermanents": true }`: prevents damage dealt to any permanent you control. The narrower
+  `"toYourCreatures"` and `"toYourPlaneswalkers"` still exist. With `"immediately"` and `"whenPrevented"`, the all-damage shield passes
+  the spell's own targets to those effects too.
+- `{ "exileTopOfLibrary": quantity, "faceDown": true }`: the cards are exiled face down.
+- `{ "whenDealtDamageThisTurn": subject, "effects": [ … ], "text": "…" }`: a delayed trigger for the subject creature. Each time that
+  creature is dealt damage this turn, the effects run. It works only while the creature stays on the battlefield as the same object.
+  The creature is the triggering object and `"triggerAmount"` is the damage dealt. `"text"` is optional.
+- `{ "opponentsBlockThisTurnYouChoose": true }`: this turn, the creatures your opponents control must block if able, and you choose
+  how they block. The defending player is told what you chose.
+- `{ "nextInstantSorceryFromHandToHand": true }`: the next instant or sorcery spell you cast from your hand this turn goes back to
+  your hand as it resolves, instead of into your graveyard. If that spell also has rebound, a yes-or-no question decides: yes puts it
+  into your hand, no lets rebound apply.
+
+### Triggers
+- `"dealsCombatDamageToCreature"` with `"filter"`: the filter is about the creature that was dealt the damage, not about the source
+  (e.g. `{ "blocking": true }`). Use `"batched": true` for "one or more".
+- `"atNextUpkeep"` with `"aboutAll": subject`: the delayed trigger is about each object the subject matches. Its effects read them as
+  subject `"batch"`. `"reanimateAll"` fills `"enteredThisWay"` with the cards it returned.
+
+### Subjects
+- `{ "each": filter, "exceptTriggered": true }`: each matching object except the one that caused the trigger.
+- `{ "each": filter, "controlledBy": "defendingPlayer" }`: each matching object controlled by the defending player of the attacking
+  creature that caused the trigger.
+
+### Conditions and quantities
+- `"greatestToughness"`: you control a creature with the greatest toughness among the creatures on the battlefield. A tie counts.
+- `{ "delvedCreatureWith": "Flying" }`: a creature card exiled to pay this card's delve has that keyword.
+
+### Costs, mana and static abilities
+- `extraMana` with `"types": "{W}{U}{B}{R}{G}"`, `"combination": true` and `"removeCounters": "storage"`: remove any number of storage
+  counters from the source, then add that much mana in any combination of the listed colors. The player chooses the number first,
+  then the mana. The payment panel shows the same choice.
+- `targetingCostIncrease` with `"orYou": true`: the increase also applies when the spell or ability targets you, the controller of
+  the permanent, and not only when it targets a matching permanent.
+- `targetingCostIncrease` with `"while": condition`: the increase applies only while the condition holds.
+- Card-wide `"defendingPlayerCantCastWhileAttacking": true`: while a creature with this attacks the defending player, that player
+  can't cast spells.
+
+## Reveal, exile, tribute and fight vocabulary
+
+### Root keys
+- `"mayRevealFromHand": filter`: as you cast this spell (rule 601.2b), you may reveal a card from your hand that matches the filter.
+  The reveal is an additional cost. You are asked only when you control no permanent matching the filter and such a card is in your
+  hand. The condition `"revealedOrControlledAsCast"` is true when you revealed a card or controlled a matching permanent as the spell
+  was cast. The result stays on the card as it moves from the stack to the battlefield.
+  `{ "mayRevealFromHand": { "subtype": "Dragon" }, "spell": { "targets": ["creature"], "effects": [{ "damage": 3, "to": "target" }, { "if": "revealedOrControlledAsCast", "then": [{ "damage": 3, "to": "targetController" }] }] } }`
+- `"entersWithCountersIf": "revealedOrControlledAsCast"` with `"entersWithCounters": N` (a permanent spell): the counters are put on
+  it as it enters only when the condition holds.
+- `"attackOrBlockCost": N`: "This creature can't attack or block unless you pay {N}." The attack cost is an attack tax, paid with the
+  other attack taxes. The block cost is paid as blocks are declared. A requirement to block (rule 509.1c) doesn't count a creature whose
+  cost isn't paid. `{ "attackOrBlockCost": 2 }`
+- `"tribute": N`: tribute (rule 702.104a). As this permanent enters, its controller chooses an opponent. That opponent decides whether
+  N +1/+1 counters go on it. The choice is announced. `{ "tribute": 2, "abilities": [{ "trigger": "enters", "effects": [{ "if": "tributeNotPaid", "then": [{ "draw": 1 }] }] }] }`
+- `"blocksAsThoughReach": filter`: this creature can block the attacking creatures that match the filter as though it had reach. The
+  filter is about the attacker. `{ "blocksAsThoughReach": { "subtype": "Dragon" } }`
+- `"attachOnlyTo": filter`: an Aura or Equipment can be attached only to a permanent that matches the filter (rule 301.5c). Equip and
+  attach skip other hosts, and a state-based action unattaches it when its host stops matching. The rule is checked while the card has
+  its script abilities. `{ "attachOnlyTo": { "minToughness": 4 }, "abilities": [ … ] }`
+- `"graveyardCastMoreFor": quantity` with `"graveyardCastIf"`: you may cast this card from your graveyard, and it costs {1} more for each
+  counted object (the quantity, as generic mana). `{ "graveyardCastIf": { "all": [] }, "graveyardCastMoreFor": { "graveyard": { "types": ["creature"], "other": true } } }`
+- `"dashCostsLess": N`: while this permanent is on the battlefield, each dash cost its controller pays costs {N} less generic mana.
+  `{ "dashCostsLess": 2 }`
+- `"asEntersExileFromGraveyard": { "filter": filter, "oneFromYourGraveyard": true }`: as this card enters, you exile one card that
+  matches the filter from your graveyard. Other values can read the exiled card, e.g. `"powerFrom": "manaValueExiledWithSource"`.
+  `{ "asEntersExileFromGraveyard": { "filter": { "types": ["instant", "sorcery"] }, "oneFromYourGraveyard": true }, "powerFrom": "manaValueExiledWithSource", "toughnessFrom": "manaValueExiledWithSource" }`
+- `"rules": ["LookAtFaceDownCreaturesYouDontControl"]`: card-wide rule. You may look at face-down creatures you don't control at any
+  time. `{ "rules": ["LookAtFaceDownCreaturesYouDontControl"] }`
+- `"castExiledWithThis"` options (see the costs section below): `"anyOwner": true` and `"oneSpellPerTurn": true`.
+
+### Triggers
+- `"creatureFights"` with `"filter"`: fires for each creature that fights (rule 701.14), so both fighters are checked against the
+  filter. `{ "trigger": "creatureFights", "filter": { "types": ["creature"], "controller": "you" }, "effects": [{ "counters": 1, "what": "triggered" }] }`
+
+### Subjects
+- `"eachDestroyedController"`: the controller of each permanent destroyed this way, once per permanent. It is used as the `"who"` of an
+  effect. `{ "loseLife": 2, "who": "eachDestroyedController" }`
+
+### Filters
+- `"sharesNameWithItsControllersGraveyard": true`: the object has the same name as a card in the graveyard of its controller. The
+  object itself doesn't count. `{ "types": ["creature"], "sharesNameWithItsControllersGraveyard": true }`
+
+### Quantities and conditions
+- `{ "count": filter, "controlledBy": "affected" }`: the permanents the affected player controls. With `"who": "everyone"`, each player
+  gets their own count. `{ "lifeBecomes": { "count": { "types": ["creature"] }, "controlledBy": "affected" }, "who": "everyone" }`
+- `"tributeNotPaid"` (condition): true while this permanent is on the battlefield and no tribute counters were put on it as it entered.
+- `"revealedOrControlledAsCast"` (condition): see `"mayRevealFromHand"` above.
+
+### Effects
+- `{ "lookAtFaceDown": subject }`: the controller looks at the face-down creatures the subject matches that they don't control.
+  `{ "spell": { "targets": ["creature"], "effects": [{ "lookAtFaceDown": "target" }] } }`
+- `{ "blink": "self", "faceDown": true }`: exile this permanent, then return it to the battlefield face down, as a 2/2 with no name,
+  text or mana cost. `{ "abilities": [{ "cost": "{1}", "effects": [{ "blink": "self", "faceDown": true }] }] }`
+- `{ "toLibrary": "eachTarget", "bottom": true }` with several cards: cards that go to the same end of one library are ordered by their
+  owner (rule 401.4). The first card chosen goes deepest. `{ "spell": { "targets": ["creature", "creature"], "effects": [{ "toLibrary": "eachTarget", "bottom": true }] } }`
+- `{ "opponentsCantGainLifeThisTurn": true }`: your opponents can't gain life this turn. You can.
+  `{ "spell": { "effects": [{ "opponentsCantGainLifeThisTurn": true }] } }`
+- `{ "yourPermanentsUntargetableBySpells": spellFilter }`: this turn, permanents you control can't be targeted by spells your opponents
+  control that match the spell filter. `{ "spell": { "effects": [{ "yourPermanentsUntargetableBySpells": { "colors": ["U", "B"] } }] } }`
+- `"emblem"` with `"opponentsCantCastNoncreatureSpells": true`: the emblem stops your opponents from casting noncreature spells. The same
+  key as an effect (without `"emblem"`) does it for this turn. `{ "spell": { "effects": [{ "emblem": "Silence emblem", "opponentsCantCastNoncreatureSpells": true, "emblemText": "Your opponents can't cast noncreature spells.", "abilities": [] }] } }`
+
+### Costs and mana
+- `"exileGraveyardCards:X"` in an activated ability's cost with no `{X}`: X is chosen when the ability is activated, as the number of
+  cards to exile (rule 107.3a). "One or more" sets the minimum to 1. The effects can use X.
+  `{ "abilities": [{ "cost": "{1}, exileGraveyardCards:X", "effects": [{ "counters": "X", "what": "self" }] }] }`
+- `extraMana` with `"forMorph": true`: the mana may pay a morph cost, and a manifested creature's mana cost, to turn it face up.
+  `"onlyFor": { "faceDown": true }` limits the option to face-down permanents. `{ "extraMana": [{ "types": "{C}", "onlyFor": { "faceDown": true }, "forMorph": true }] }`
+- `"castExiledWithThis"` with `"anyOwner": true`: the controller of the permanent may cast the cards exiled with it, whoever owns them.
+  With `"oneSpellPerTurn": true`, only one spell per turn may be cast from those cards. Lands don't count against it. The land
+  permission needs `"play": true`. `{ "castExiledWithThis": { "filter": {}, "play": true, "anyOwner": true, "oneSpellPerTurn": true } }`

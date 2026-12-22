@@ -151,6 +151,9 @@ public static class ManaPayment
     private static IEnumerable<ManaTap> TapsOf(Card source, int option)
     {
         var mana = source.ManaOptions[option];
+        // "Remove X counters: add X mana in any combination of colors": each number of counters, fewest first, and each combination of that many.
+        if (mana is { Combination: true, RemovesCounters: not null })
+            return Enumerable.Range(1, mana.Amount).SelectMany(n => (mana with { Amount = n }).Combinations().Select(c => new ManaTap(source.Id, c[0], option, c) { Amount = n }));
         if (mana.Combination) return mana.Combinations().Select(c => new ManaTap(source.Id, c[0], option, c));
         // "Remove any number of counters: add one mana for each": each number of counters, fewest first.
         if (mana.RemovesCounters is not null)
@@ -210,6 +213,8 @@ public static class ManaPayment
         var mana = source.ManaOptions[tap.Option];
         if (tap.Amount is { } removed && (mana.RemovesCounters is null || removed < 0 || removed > mana.Amount)) return false;
         if (!mana.Combination) return tap.Combination is null && mana.Types.Contains(tap.Type);
+        if (mana.RemovesCounters is not null)
+            return (tap.Combination is null && tap.Amount == 0) || tap.Combination is { } some && some.Count >= 1 && some.Count <= mana.Amount && (tap.Amount is not { } n || n == some.Count) && some.All(mana.Types.Contains);
         return tap.Combination is { } c && c.Count == mana.Amount && c.All(mana.Types.Contains);
     }
 

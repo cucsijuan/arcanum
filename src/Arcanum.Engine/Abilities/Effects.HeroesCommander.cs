@@ -27,6 +27,12 @@ public sealed record SoulbondPair(bool ThisEntered) : HeroesCommanderEffect;
 public sealed record Adapt(Quantity Count, Subject What) : HeroesCommanderEffect;
 
 /// <summary>
+/// "Bolster N" (rule 701.39a): "Choose a creature with the least toughness among creatures you control and put N +1/+1 counters on it."
+/// The choice is made as the effect happens, among the tied ones (701.39b); it doesn't target.
+/// </summary>
+public sealed record Bolster(Quantity Count) : HeroesCommanderEffect;
+
+/// <summary>
 /// "Monstrosity N" (rule 701.37a): "If this permanent isn't monstrous, put N +1/+1 counters on it and it becomes monstrous." Monstrous
 /// is a designation that stays until the permanent leaves the battlefield (701.37b).
 /// </summary>
@@ -113,6 +119,12 @@ public sealed record OpponentGraveyardAtLeast(int Count) : Condition;
 
 /// <summary>"Until your next turn, creatures can't attack you unless their controller pays [tax] for each of those creatures."</summary>
 public sealed record AttackTaxUntilYourNextTurn(Mana.ManaCost Tax) : HeroesCommanderEffect;
+
+/// <summary>
+/// "Whenever that creature is dealt damage this turn, [effects]": a delayed triggered ability (rule 603.7) about that object, which
+/// triggers each time it is dealt damage this turn; "triggered" is the creature and the amount is the damage dealt.
+/// </summary>
+public sealed record WhenDealtDamageThisTurn(Subject What, IReadOnlyList<Effect> Effects, string Text) : HeroesCommanderEffect;
 
 /// <summary>"When that creature dies this turn, [effects]": a delayed triggered ability (rule 603.7) about that object; "triggered" is the card it became.</summary>
 public sealed record WhenDiesThisTurn(Subject What, IReadOnlyList<Effect> Effects, string Text) : HeroesCommanderEffect

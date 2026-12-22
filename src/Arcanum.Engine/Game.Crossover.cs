@@ -47,6 +47,13 @@ public sealed partial class Game
             case UntilYourNextTurnWhenever later:
                 State.UntilYourNextTurnTriggers.Add((ctx.Source.Id, ctx.Controller, later.Ability));
                 break;
+            case OpponentsBlockThisTurnYouChoose:
+                State.BlocksChosenThisTurn.Add((ctx.Controller, State.TurnNumber, ctx.Source.Id));
+                Emit(new Events.ChoiceMade(ctx.Source.Id, $"creatures {State.GetPlayer(ctx.Controller).Name}'s opponents control block this turn if able, and {State.GetPlayer(ctx.Controller).Name} chooses how they block") { Sentence = true });
+                break;
+            case NextInstantSorceryFromHandToHand:
+                State.NextInstantSorceryFromHandToHand.Add((ctx.Controller, State.TurnNumber));
+                break;
             case OpponentsBlockWithOneThisCombat:
                 foreach (var opponent in State.OpponentsOf(ctx.Controller)) State.OneBlockerThisCombat.Add((opponent, State.CombatSerial));
                 break;
