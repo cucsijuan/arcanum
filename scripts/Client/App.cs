@@ -115,6 +115,7 @@ public partial class App : Node
     public override async void _Ready()
     {
         Instance = this;
+        Arcanum.Games.GameRegistry.Register(Arcanum.Games.Classic.ClassicGame.Instance);
         GetTree().AutoAcceptQuit = false; // closing the window goes through QuitGame (the career's last change reaches the cloud)
         // The console's sockets refuse no-delay on accepted connections (and are then unusable).
         Arcanum.Net.Transport.TcpConnection.UseNoDelay = OS.GetName() != "Switch";

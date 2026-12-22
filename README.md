@@ -24,6 +24,8 @@ Early development. See [docs/roadmap.md](docs/roadmap.md) for milestones and wha
 | `src/Arcanum.Engine` | Rules engine. Pure .NET 8, no Godot dependency, deterministic. |
 | `src/Arcanum.Cards` | Generic cards for tests and the offline demo. |
 | `src/Arcanum.Data` | Content modules, card data import, card scripts, deck lists. |
+| `src/Arcanum.Games` | The contract a card game fulfils so the platform can play it (`IGameDefinition`, `MatchSetup`, `IMatch`, `GameRegistry`). No rules. |
+| `src/Arcanum.Games.Classic` | The current engine behind that contract (`ClassicGame`, id `classic`): its matches, computer seats and search recording. |
 | `docs/` | Card script format and other documentation. |
 | `tests/` | xUnit tests (`dotnet test`). |
 | project root | Godot project (`project.godot`, `Arcanum.csproj`). |

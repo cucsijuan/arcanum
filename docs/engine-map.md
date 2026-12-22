@@ -10,6 +10,7 @@ Where things live in the rules engine and how a new mechanic goes in. The script
 | `src/Arcanum.Engine` | The rules: game state, turn structure, priority, stack, combat, abilities, mana. No card names. |
 | `src/Arcanum.Data` | Card data import (`CardData/`), script parsing (`Scripts/`), formats and deck checks (`Formats/`), boosters and limited (`Limited/`), career, modules, the mesh radio client (`Mesh/`, see [Mesh radio](#mesh-radio-experimental)). |
 | `src/Arcanum.Bots` | The computer players (`BotController`, its deck plan, and search by simulation in `Simulation/`). See [Computer players](#computer-players). |
+| `src/Arcanum.Games`, `src/Arcanum.Games.Classic` | The contract a card game fulfils, and the engine behind it. See [Games and the game contract](#games-and-the-game-contract). |
 | `scripts/` | The Godot client (UI, board, menus). |
 | `tools/SupportDump` | Lists which cards are fully supported and why not (`support.tsv`, `why.tsv`). |
 | `tools/PrepareCardData` | Makes a module's `card-data.bin` from the sources in its `sources.json` (`dotnet run --project tools/PrepareCardData -- <module folder> <output folder>`). The module's release workflow runs it. |
@@ -271,7 +272,7 @@ Large groups of related vocabulary get their own partial files so the main switc
 | Counters from other permanents as a creature enters (`othersEnterWithCounterKindsOfThis`) | `CounterKindsFromOthers` (`Game.Counters.cs`), added to the enter counters in `Game.Zones.cs` and `Game.Effects.Helpers.cs` |
 | Discarding cards as a permanent enters for keyword counters (`entersDiscardingForKeywordCounters`) | the choice of cards to discard is a pending enter choice (`Game.Zones.cs`); `DiscardKeywordCounters` (`Game.Counters.cs`) maps each keyword to its counter; the discard and the counters are in `Game.Priority.cs` |
 | Token creation replacements (twice that many, extra Food, Clue, Food and Treasure, Squirrels, Fish into Shark) | `CreateTokenEventAsync` (`Game.Effects.Helpers.cs`) |
-| Pictures of tokens made without one (a Food, Clue or Treasure made by a replacement) | `PictureForToken` (`Game.Effects.Helpers.cs`), called by `CreateTokenAsync`: the picture of another token of the same kind (name, power/toughness, colors) in the game, else that of a `CreateTokens` effect of a card in the game, else the public `TokenPicture` delegate, which `GameSession.cs` sets to the card data's first `TokenArts` picture. Kept in copies (`Game.Copy.cs`, `FieldRule.Keep`) |
+| Pictures of tokens made without one (a Food, Clue or Treasure made by a replacement) | `PictureForToken` (`Game.Effects.Helpers.cs`), called by `CreateTokenAsync`: the picture of another token of the same kind (name, power/toughness, colors) in the game, else that of a `CreateTokens` effect of a card in the game, else the public `TokenPicture` delegate, which the local game sets to the card data's first `TokenArts` picture (`GameSession.cs`, passed in `ClassicSetup.TokenPicture`). Kept in copies (`Game.Copy.cs`, `FieldRule.Keep`) |
 | Emblem pictures: the emblems printed with a card (its related parts whose type line starts with "Emblem", imported with its tokens) give the `ImageKey` of a `CreateEmblem` by name (`CardFactory.WithTokenImages`, `EmblemPicture`; `Tokens()` in `OracleJsonl.cs`). The emblem shows that picture; only an emblem that was never printed takes the picture of the card that made it (`CreateEmblem` in `Game.Effects.Part1.cs`). Takes effect once the module's card data is rebuilt (PrepareCardData) | `src/Arcanum.Data/CardData/OracleJsonl.cs`, `src/Arcanum.Data/CardData/CardFactory.cs`, `src/Arcanum.Engine/Game.Effects.Part1.cs`, `tests/Arcanum.Data.Tests/ScriptTests.cs` (`TokenImageTests`) |
 | Equipment that is a copy of the creature exiled with it (`copyExiledWhileAttached`) | `State.AttachedCopies` (`State/GameState.cs`), a layer 1 effect in `RecomputeContinuousEffects` (`Game.Layers.cs`); entries are dropped when the attachment or its host leaves |
 | Control that lasts while an Aura stays attached (`gainControl` with `whileAttachmentAttached`) | `ControlEffect.WhileAttached` (`State/GameState.cs`), set in `Game.Effects.Part2.cs`; the expiry is checked in `RecomputeContinuousEffects` (`Game.Layers.cs`) |
@@ -810,6 +811,24 @@ overlapping patterns resolve by position), so add a new effect record as a `case
 cases, not at the end of a file. Helpers that cases call go in `Game.Effects.Helpers.cs`, counter placement in `Game.Counters.cs`,
 and quantities in `Game.Quantities.cs`.
 
+## Games and the game contract
+
+A card game plugs into the platform through the contract in `src/Arcanum.Games`. The platform (collection, boosters,
+career, online services, the client) does not change per game. `IGameDefinition` has an `Id` and `CreateMatch(MatchSetup)`,
+which returns an `IMatch` that is not started yet. A game refuses a setup of another kind with an `ArgumentException`.
+
+| Piece | Where |
+|-------|-------|
+| `IGameDefinition` (`Id`, `CreateMatch`), `IMatch` (`Definition`, `PlayerCount`, `RunAsync`, `Result`, null while the match is played) and `MatchResult` (`Winners` seat numbers; `IsDraw` when none) | `src/Arcanum.Games/IGameDefinition.cs` |
+| `MatchSetup` (the seed, the seats): an abstract record that each game extends. `MatchSeat` (`Name`, `Kind`: `SeatKind.Person` with an `Input`, or `SeatKind.Computer` with a `ComputerLevel`) | `src/Arcanum.Games/IGameDefinition.cs` |
+| `GameRegistry`: `Register` (a game with the same id is replaced), `Find(id)` (null when the build lacks the game), `All` | `src/Arcanum.Games/GameRegistry.cs` |
+| `ClassicGame` (id `classic`, `Instance`): the engine as a game. `CreateMatch` takes a `ClassicSetup` | `src/Arcanum.Games.Classic/ClassicGame.cs` |
+| `ClassicSetup` (the game `Config`, each seat's `ClassicDeck`, and the computer's `ComputerPace`, `ComputerAlwaysKeeps`, `Search` (`ClassicSearch`), `Prepare`, `WrapController`, `TokenPicture`) | `src/Arcanum.Games.Classic/ClassicGame.cs` |
+| `ClassicMatch`: builds the `BotController` for each computer seat (`KnowDeck`, `SeedSlips`, the printed rules), the search recording when a computer seat searches (`GameRecording.Record`, `Searches`), the wrapped controllers, and the engine's `Game` (`Game`, `Bots`). `RunAsync` runs that `Game` | `src/Arcanum.Games.Classic/ClassicMatch.cs` |
+| The local game: `GameSession` makes its seats (a person gets a `UiPlayerController`, a computer seat a `SeatKind.Computer`) and calls `CreateMatch` on `GameRegistry.Find("classic")`. `App._Ready` registers `ClassicGame.Instance` | `scripts/Client/GameSession.cs`, `scripts/Client/App.cs` |
+| Hosted online games still build the engine's `Game` directly (`GameHost`); they don't go through the contract yet | `src/Arcanum.Net/Host/GameHost.cs` |
+| The board reads the engine's `Game` and `GameView` through `GameSession.Game`, which is the match's `Game` | `scripts/Client/GameSession.cs`, `scripts/UI/Board/GameBoard.cs` |
+
 ## Board view
 
 The board shows one table at a time (compact) or every table at once (full). `Settings.BoardView` is "auto", "compact" or "full";
@@ -918,7 +937,7 @@ plain heuristics. Search by simulation is on top of that when `Search` is set. T
 | Deck plan from the deck list (`DeckPlan.Build`): themes with their payoff and enabler counts, `Aggression` (−1 control to +1 aggro), `AverageManaValue`, `Lands`, `Colors`; `DeckFit` for a card | `src/Arcanum.Bots/DeckPlan.cs` |
 | Synergy: `ThemeKind`, `Theme` (a creature type, artifacts or enchantments, instants and sorceries, counters and the other kinds), `Synergy.Payoffs` (what a card rewards) and `Synergy.Enables` (what it brings to a theme), both read from the card's abilities; `IsSacrificeOutlet`, `AllAbilities` | `src/Arcanum.Bots/Synergy.cs` |
 | Plan in use: `KnowDeck`, `UsePlan`, `Parts` (`PlanParts` flags), the synergy value of a permanent on a board | `src/Arcanum.Bots/BotController.Plan.cs` |
-| Which decks are known: the bot's own list, from the client's seats (`GameSession.cs`) and from the host's seats (`Seat.cs`, online computer seats) | `scripts/Client/GameSession.cs`, `src/Arcanum.Net/Host/Seat.cs` |
+| Which decks are known: the bot's own list, from the local game's computer seats (`ClassicMatch` calls `KnowDeck` with each seat's deck, given by `GameSession.cs`) and from the host's seats (`Seat.cs`, online computer seats) | `src/Arcanum.Games.Classic/ClassicMatch.cs`, `scripts/Client/GameSession.cs`, `src/Arcanum.Net/Host/Seat.cs` |
 | Computer search on the host (`HostOptions.ComputerSearch`, the `ComputerSearch` record: budget, rollouts, horizon, candidates): when set, `GameHost` records every seat's answers from the start (`GameRecording.Record`) and sets `GameRecording.Live` to the game. Each `Seat`'s computer (the `Computer` property, for computer seats and for seats the computer plays after a player drops) gets a `Simulator` for that recording. The client sets it from `GameSession.SearchSettings` (offline and for the games this device hosts; in events only with six or more processors, `OnlineService.Events.cs`). Games the career service hosts don't set it | `src/Arcanum.Net/Host/GameHost.cs`, `src/Arcanum.Net/Host/Seat.cs`, `scripts/Client/GameSession.cs`, `scripts/Client/OnlineService.cs`, `scripts/Client/OnlineService.Events.cs` |
 | Spell choice by what the mana allows (`PlanParts.Curve`: the best set of spells, `BestUseOfMana`, not the single best one), the synergy and fit of each spell (`PlanParts.Casting`) | `src/Arcanum.Bots/BotController.Plan.cs` |
 | Land to play (`ChooseLand`, `PlanParts.Lands`): the land that gives the colors the hand's spells still lack, untapped when something can be cast with it this turn | `src/Arcanum.Bots/BotController.Plan.cs` |
