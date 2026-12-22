@@ -681,7 +681,6 @@ public partial class DeckBuilder
             RoundStyle.StyleOption(option);
             option.ClipText = true;
         }
-        _suggestSection.TooltipText = "Group of suggested cards";
         _suggestSection.ItemSelected += _ => ShowSuggestions();
         _suggestSort.ItemSelected += _ => ShowSuggestions();
         _suggestVariant.TooltipText = "All the commander's decks, only budget or expensive ones, or one theme";
@@ -749,8 +748,8 @@ public partial class DeckBuilder
             _modes[1].TooltipText = commander ? "The cards most played with your commander, by the community's decks"
                 : "The cards played by the community's decks most like yours";
             _suggestSort.TooltipText = commander
-                ? "Most played: share of the decks that could play the card that do · Highest synergy: played the most above other decks of its colors" + PriceSortHint
-                : "Most played: share of the decks like yours that play the card · Highest synergy: played more by the decks most like yours" + PriceSortHint;
+                ? "Most played: in the most decks · Highest synergy: played more here than in other decks of these colors" + PriceSortHint
+                : "Most played: in the most decks like yours · Highest synergy: played more by the decks most like yours" + PriceSortHint;
             _suggestVariant.TooltipText = commander ? "All the commander's decks, only budget or expensive ones, or one theme"
                 : "All the decks like yours, or one of them (with how many of your cards it plays)";
             if (!commander)

@@ -491,6 +491,8 @@ shows them and the pointer's position; Ctrl+click copies a point).
     Discord. A file the service doesn't have is copied once from the online services' Player Data Storage, where their
     library runs (PC). Writes go only to the service.
   - Without a Discord sign-in the career stays on the device.
+  - A development build plays a copy of the career, in `user://career-dev`, and never sends anything to the cloud. A
+    device with no career takes the cloud's copy read-only (see [building.md](building.md)).
   - Entering the career (from the main menu, and the first time after the game starts) waits for the cloud before it can
     be played: the screen says "Getting your career from the cloud…". If the cloud doesn't answer within 45 seconds, the
     career on this device is played, and a toast says it goes to the cloud when the cloud answers.

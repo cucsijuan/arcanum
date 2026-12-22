@@ -18,6 +18,7 @@ public sealed partial class CareerService
     /// </summary>
     public async Task<string> PullByRadioAsync(Func<int, int, int, Task<bool>> takeTheirs, IProgress<string>? progress = null, CancellationToken cancel = default)
     {
+        if (IsCopy) return CopyStatus;
         if (World is not { } world) return "Card data isn't available: the career can't be brought.";
         var local = LocalBundle();
         var mine = _save;

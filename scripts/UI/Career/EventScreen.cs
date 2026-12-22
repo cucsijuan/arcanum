@@ -40,7 +40,7 @@ public partial class EventScreen : Control
 
     public EventScreen()
     {
-        _home = CareerStyle.Button("< Home", Leave, 20);
+        _home = CareerStyle.Button("< " + Loc.T("Home"), Leave, 20);
         _home.ZIndex = 500; // stays usable over a booster being opened
         _booster = new DraftBooster(this, card => ShowPreview(card, card.GetParent<Control>()), _home) { OpenedRound = _openedRound };
     }
@@ -165,7 +165,7 @@ public partial class EventScreen : Control
     private void ShowDraft(EventSpec spec, EventEntry entry, LimitedEvent running)
     {
         var draft = Service.DraftState!;
-        _title.Text = $"{spec.Name} · {Career.World!.SetName(entry.Set)} · pack {draft.Round + 1} of {draft.Rounds}, pick {draft.PickInRound + 1}";
+        _title.Text = $"{spec.Name} · {Career.World!.SetName(entry.Set)} · " + Loc.T($"pack {draft.Round + 1} of {draft.Rounds}, pick {draft.PickInRound + 1}");
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         body.AddThemeConstantOverride("separation", 24);
         _content.AddChild(body);
@@ -195,8 +195,8 @@ public partial class EventScreen : Control
         // The picks so far, on a note.
         var note = Note(new Vector2(360, 0));
         var list = (VBoxContainer)note.GetChild(0);
-        list.AddChild(CareerStyle.Text($"Your picks ({draft.Picks.Count})", 24, CareerStyle.PaperEdge));
-        list.AddChild(CareerStyle.Text("Click a card on the table to take it; the rest of the booster goes to the next player.", 17, CareerStyle.InkDim, wrap: true));
+        list.AddChild(CareerStyle.Text(Loc.T($"Your picks ({draft.Picks.Count})"), 24, CareerStyle.PaperEdge));
+        list.AddChild(CareerStyle.Text(Loc.T("Click a card on the table to take it; the rest of the booster goes to the next player."), 17, CareerStyle.InkDim, wrap: true));
         if (ratings is not null) list.AddChild(DraftGrades.Credit(ratings, CareerStyle.InkDim));
         var picks = new VBoxContainer();
         foreach (var card in draft.Picks.AsEnumerable().Reverse())

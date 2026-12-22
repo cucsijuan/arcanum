@@ -49,18 +49,59 @@ because it can contain signing credentials):
 
 Command-line export (after creating the presets): `godot --headless --path . --export-release "Linux" build/linux/Arcanum.x86_64`.
 
+## Development and public releases
+
+Work goes on the `develop` branch of both repositories, the game and the content module. `main` holds what is public.
+
+| | Development | Public |
+|---|---|---|
+| Branch | `develop` | `main` |
+| Version | `0.73.0-dev.1` | `0.73.0` |
+| Tag | `0.73.0-dev.1` (no `v`) | `v0.73.0` |
+| GitHub | Pre-release. Its notes are the commits since the last release | Release. Its notes are `docs/releases/v0.73.0.md` |
+| itch.io, wiki, career service | Not touched | Updated |
+| Script | `tools/release_dev.sh` | `tools/release.sh` |
+
+The development tag has no `v` on purpose. Tags starting with `v` deploy the career service (see below), and the service
+checks careers for one game version only. A development release leaves it as it is.
+
+The Version choice under Settings → Updates picks the releases a build updates to, Public or Development. By default a
+development build follows development releases and any other build follows public ones.
+
+To publish a development release, run `tools/release_dev.sh`. Options: `--console` also builds the console version and
+adds it, `--module DIR` gives the content module's checkout (`../arcanum-classic` by default; `none` leaves it out), and
+`--dry-run` only shows the versions. Both checkouts must be on `develop`, committed and up to date with GitHub. The
+script sets the next development version (`0.73.0-dev.2` after `0.73.0-dev.1`; `0.74.0-dev.1` after `0.73.0`), commits
+`Version …`, pushes, tags and waits for the build. The content module is released first, and only when it changed since
+its last tag (the manifest's version alone doesn't count).
+
+To publish a public release:
+1. Merge `develop` into `main` in the game's checkout and push it (nothing is published without a tag): the module's
+   release is built with the code of the game's `main`.
+2. Release the content module. In its checkout, merge `develop` into `main`, set the version in `manifest.json`
+   to `X.Y.Z`, and tag `vX.Y.Z`.
+3. Write `docs/releases/vX.Y.Z.md` on `develop`.
+4. Run `tools/release.sh X.Y.Z --yes --merge-develop` from the game checkout. It merges `develop` into `main`, sets the
+   version, builds and tests, commits, pushes, tags `vX.Y.Z` and waits for the release. Then it adds the console version,
+   updates itch.io and the wiki, and moves `develop` on to `main`.
+
+A fix that only the public version needs is made on `main` and released that way. Then `main` is merged into `develop`.
+
+### Build and publish details
+
 Releases are built by GitHub Actions (`.github/workflows/release.yml`): pushing a tag `vX.Y.Z` (matching
 `config/version` in `project.godot`) runs the tests, exports Linux and Windows with the presets in
 `.github/export/export_presets.cfg` and publishes a release with both zips and the notes in `docs/releases/vX.Y.Z.md`.
+A tag like `0.73.0-dev.1` (no `v`) publishes a pre-release instead, with the commits since the last release as its notes.
 Running the workflow by hand only exports, keeping the zips as workflow artifacts.
 
-`tools/release.sh` does the whole release. It asks for the version, sets it in `project.godot`, creates the release notes from the last notes' Install section and opens them in `$EDITOR` when they're missing, builds and runs the tests, optionally tests the export on GitHub, commits `Version X.Y.Z` with any changed tracked files (after asking), pushes, and after confirmation pushes the tag and waits for the release.
+`tools/release.sh` does the whole public release. It asks for the version, sets it in `project.godot`, creates the release notes from the last notes' Install section and opens them in `$EDITOR` when they're missing, builds and runs the tests, optionally tests the export on GitHub, commits `Version X.Y.Z` with any changed tracked files (after asking), pushes, and after confirmation pushes the tag and waits for the release. `--merge-develop` first merges `develop` into `main` and, when the release is out, moves `develop` on to `main`.
 
-When the workflow has published the release and `../godot-switch` is there, `tools/release.sh` adds the console version. It runs `build_arcanum.sh --no-module` in that checkout with `ARCANUM_SRC` set to this one, and uploads `Arcanum-vX.Y.Z-console.zip` (the NRO at `switch/arcanum-nx/arcanum.nro`, laid out as on the SD card). The build runs on this machine because it needs the console toolchain. A failed console build only prints a warning. The home screen entry (NSP) is never published, since it is made with a console's keys. The game's update check on the console takes this zip (see "Updates from the game" in that checkout's README).
+When the workflow has published the release and `../godot-switch` is there, `tools/console_release.sh TAG` adds the console version. `tools/release.sh` and `tools/release_dev.sh --console` call it. It runs `build_arcanum.sh --no-module` in that checkout with `ARCANUM_SRC` set to this one, and uploads `Arcanum-<tag>-console.zip` (the NRO at `switch/arcanum-nx/arcanum.nro`, laid out as on the SD card). The build runs on this machine because it needs the console toolchain. A failed console build only prints a warning. The home screen entry (NSP) is never published, since it is made with a console's keys. The game's update check on the console takes this zip (see "Updates from the game" in that checkout's README).
 
 With `ITCH_TARGET=<user>/<game>` set and butler installed, `tools/release.sh` also pushes the release to itch.io after the console build (`tools/itch_push.sh X.Y.Z`). The script downloads the release's Linux and Windows zips from GitHub and pushes each to its channel (`linux`, `windows`) with `butler push --userversion X.Y.Z`. It refuses a zip that holds content module files (`manifest.json`, `sources.json`, `card-data.bin`). `--dry-run` only downloads and shows what would be pushed. Once: install butler and run `butler login`. A failed push only prints a warning, so rerun `tools/itch_push.sh X.Y.Z` by hand. The store page's settings and description are in `tools/itch/page.md`. Screenshots that show a module's cards stay out of the repository and are taken with `ARCANUM_BLUR_ART=1`.
 
-The release workflow also deploys the career service after a tag's release is published (`.github/workflows/deploy-service.yml`), so it checks careers of the new version. A manual `server/Arcanum.CareerService/deploy/deploy.sh` is only needed when the service's systemd unit changed. The deploy also keeps the version it replaces and the time of the change, so careers played offline with the previous version can still be checked after the update (see [career-mode.md](career-mode.md), *The career service that seals careers*). For a new content module version, run `server/Arcanum.CareerService/deploy/publish-content.sh <module dir> ubuntu@arcanum-career.duckdns.org <dump dir>/cards.jsonl.gz` from the game repository, after the module's release tag. The card data file is built first: `dotnet run --project tools/PrepareCardData -- <module dir> <work dir>` writes `<work dir>/card-data.bin`, then `dotnet run --project tools/SupportDump -- <module dir> <work dir>/card-data.bin <dump dir>` writes `<dump dir>/cards.jsonl.gz`. Pass the file explicitly: without the third argument the script reads the game's user data folder, where the installed game deletes the `cards*.jsonl.gz` files when it starts. The script prints `Published <id> <version> to <host>:<dir>` when it is done (see [career-mode.md](career-mode.md), *Career service hosting*).
+The release workflow also deploys the career service after a `v` tag's release is published (`.github/workflows/deploy-service.yml`), so it checks careers of the new version. A manual `server/Arcanum.CareerService/deploy/deploy.sh` is only needed when the service's systemd unit changed. The deploy also keeps the version it replaces and the time of the change, so careers played offline with the previous version can still be checked after the update (see [career-mode.md](career-mode.md), *The career service that seals careers*). For a new content module version, run `server/Arcanum.CareerService/deploy/publish-content.sh <module dir> ubuntu@arcanum-career.duckdns.org <dump dir>/cards.jsonl.gz` from the game repository, after the module's release tag. The card data file is built first: `dotnet run --project tools/PrepareCardData -- <module dir> <work dir>` writes `<work dir>/card-data.bin`, then `dotnet run --project tools/SupportDump -- <module dir> <work dir>/card-data.bin <dump dir>` writes `<dump dir>/cards.jsonl.gz`. Pass the file explicitly: without the third argument the script reads the game's user data folder, where the installed game deletes the `cards*.jsonl.gz` files when it starts. The script prints `Published <id> <version> to <host>:<dir>` when it is done (see [career-mode.md](career-mode.md), *Career service hosting*).
 
 The project wiki (https://github.com/cucsijuan/arcanum/wiki) mirrors docs/: the player guide (`docs/guide/`), the developer docs (building, engine-map, card-scripts, career-mode, online-services, roadmap; review-backlog stays out) and the release notes. `tools/wiki_sync.py` builds the pages: links between docs become wiki links, other relative links point at the file on GitHub, a Home page and a sidebar are generated, and each page names its source file. Pages that don't come from docs/ are removed. Without options it writes the pages to a temporary clone and shows what changed; `--push` publishes them. `tools/release.sh` runs it with `--push` at the end of a release. Edit docs/, never the wiki.
 

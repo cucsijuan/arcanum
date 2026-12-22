@@ -273,7 +273,7 @@ public partial class CareerScreen
             }
             else
             {
-                var inLabel = CareerStyle.Text("You're in. Order before it's gone!", 20, DropGold, wrap: true);
+                var inLabel = CareerStyle.Text("You're in.", 20, DropGold, wrap: true);
                 inLabel.HorizontalAlignment = HorizontalAlignment.Center;
                 column.AddChild(inLabel);
             }

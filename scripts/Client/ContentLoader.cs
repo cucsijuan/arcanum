@@ -186,10 +186,10 @@ public partial class ContentLoader : Node
         if (OS.HasFeature("editor")
             && Folders(Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), ".."))).Where(IsModule).Order(StringComparer.Ordinal).FirstOrDefault() is { } checkout)
             return checkout;
-        return Folders(ProjectSettings.GlobalizePath("user://modules"))
+        return Channel.ModuleFolders.Select(modules => Folders(modules)
             .Where(dir => !Path.GetFileName(dir).StartsWith('.') && IsModule(dir))
             .OrderByDescending(dir => File.GetLastWriteTimeUtc(Path.Combine(dir, "manifest.json")))
-            .FirstOrDefault();
+            .FirstOrDefault()).FirstOrDefault(dir => dir is not null);
     }
 
     private async Task<string?> ResolveDownloadUrlAsync(string index, string downloadField)

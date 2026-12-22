@@ -187,7 +187,7 @@ public partial class DeckBuilder : Control
             if (RoundStyle.SpacedTitleFont(15) is { } font) _format.AddThemeFontOverride("font", font);
         }
         _format.ClipText = !_compact;
-        _format.TooltipText = "The format the deck is built for: its rules check the deck, and the search shows the cards legal in it";
+        _format.TooltipText = "The deck is checked against this format, and the search shows only its legal cards";
         _format.ItemSelected += _ => { MarkDirty(); RunSearch(); RefreshDeck(); };
         if (!_compact) bar.AddChild(_format);
 
@@ -198,7 +198,7 @@ public partial class DeckBuilder : Control
         bar.AddChild(_countChip);
         if (!_compact)
         {
-            _priceChip.TooltipText = "What the deck goes for on Cardmarket: the chosen printings, else the cheapest";
+            _priceChip.TooltipText = "Price on Cardmarket, for the printings you chose or the cheapest ones";
             _priceChip.MouseFilter = MouseFilterEnum.Pass;
             bar.AddChild(_priceChip);
         }
@@ -308,7 +308,6 @@ public partial class DeckBuilder : Control
         _legalBox.TooltipText = (errors.Count == 0 ? $"Legal in {Format.Name}" : string.Join("\n", errors.Take(8).Select(e => "• " + e.Message)))
                                 + "\nClick for the deck's statistics";
         _dirtyMark.Visible = _dirty;
-        _name.TooltipText = "The deck's name: click to change it";
     }
 
     // ---------------------------------------------------------------- the deck changes
@@ -321,7 +320,7 @@ public partial class DeckBuilder : Control
     {
         if (_readOnly)
         {
-            MenuKit.Toast(this, "This deck is open to look at: press Edit to change it.");
+            MenuKit.Toast(this, "Press Edit to change this deck.");
             return;
         }
         // Removing from the results takes a copy of any printing when that exact printing isn't in the deck.

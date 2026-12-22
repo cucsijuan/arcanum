@@ -157,6 +157,7 @@ public sealed partial class CareerService
     /// </summary>
     public async Task<bool> CheckByRadioAsync(IProgress<string>? progress = null, CancellationToken cancel = default)
     {
+        if (IsCopy) return false;
         int count = await UncheckedAsync();
         if (count == 0) return false;
         progress?.Report($"Sending {count} action{(count == 1 ? "" : "s")} over the radio…");

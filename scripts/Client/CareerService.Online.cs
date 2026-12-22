@@ -205,6 +205,7 @@ public sealed partial class CareerService
     public async Task<string?> CheckInAsync()
     {
         if (CurrentEvent() is not var (spec, entry, _) || Online is not { } online) return "You aren't in an online event.";
+        if (IsCopy) return "Online career events aren't available in the development version.";
         if (!IsChecked) await SyncAsync();
         if (!IsChecked) return CheckStatus.Length > 0 ? CheckStatus : "The career service hasn't checked this career yet.";
         using var service = await ServiceAsync();

@@ -1,0 +1,177 @@
+msgid ""
+msgstr ""
+"Language: es\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Language-Name: Español\n"
+"X-Offered: no\n"
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "A tabletop card game engine"
+msgstr "Un motor para juegos de cartas"
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Build, import and export decks"
+msgstr "Arma, importa y exporta mazos"
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Career"
+msgstr "Carrera"
+
+#: scripts/UI/Career/EventScreen.cs
+msgid "Click a card on the table to take it; the rest of the booster goes to the next player."
+msgstr "Haz clic en una carta para llevártela. El resto del sobre pasa al siguiente jugador."
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Click a card to select it, then take it (or double-click). The other players pick at the same time."
+msgstr "Haz clic en una carta para seleccionarla y luego llévatela (o haz doble clic). Los demás eligen al mismo tiempo."
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Close the game"
+msgstr "Cierra el juego"
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Constructed, Commander, draft or sealed, against the computer or other people"
+msgstr "Construido, Commander, draft o sellado, contra la computadora u otras personas"
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Continue"
+msgstr "Continuar"
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Decks"
+msgstr "Mazos"
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Draft · pack {0} of {1} · pick {2} · passing left"
+msgstr "Draft · sobre {0} de {1} · elección {2} · pasa a la izquierda"
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Draft · pack {0} of {1} · pick {2} · passing right"
+msgstr "Draft · sobre {0} de {1} · elección {2} · pasa a la derecha"
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Extras"
+msgstr "Extras"
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Gameplay, appearance, audio and video"
+msgstr "Juego, apariencia, sonido y video"
+
+#: scripts/UI/Career/EventScreen.cs
+msgid "Home"
+msgstr "Casa"
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Join game"
+msgstr "Unirse a una partida"
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Join someone's room with an invite code or an address, or from the open rooms (rooms are opened from Play)"
+msgstr "Entra a una sala con un código, una dirección o desde la lista de salas abiertas (las salas se abren desde Jugar)"
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Language"
+msgstr "Idioma"
+
+#: scripts/UI/Career/DraftGrades.cs
+#, csharp-format
+msgid "Number {0} of {1}"
+msgstr "Número {0} de {1}"
+
+#: scripts/UI/Menu/MainMenu.cs
+msgctxt "main menu"
+msgid "Play"
+msgstr "Jugar"
+
+#: scripts/UI/Menu/BoosterOpening.cs
+msgid "Press the confirm button to open your booster"
+msgstr "Pulsa el botón de confirmar para abrir el sobre"
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Quit"
+msgstr "Salir"
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Sandbox, card data, mesh radio and about"
+msgstr "Mesa de pruebas, datos de cartas, radio mesh y créditos"
+
+#: scripts/UI/Career/DraftGrades.cs
+#, csharp-format
+msgid "Set average: {0:P1}"
+msgstr "Promedio del set: {0:P1}"
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Settings"
+msgstr "Ajustes"
+
+#: scripts/UI/Menu/BoosterOpening.cs
+msgid "Skip"
+msgstr "Saltar"
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Start with one deck, win matches and build a collection"
+msgstr "Empieza con un mazo, gana partidas y arma tu colección"
+
+#: scripts/UI/Menu/BoosterOpening.cs
+msgid "Swipe across the line to open your booster"
+msgstr "Desliza sobre la línea para abrir el sobre"
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Take card"
+msgstr "Llevar carta"
+
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "The language of the menus and messages. Cards stay in English."
+msgstr "El idioma de los menús y mensajes. Las cartas siguen en inglés."
+
+#: scripts/UI/Career/DraftGrades.cs
+msgid "Too few games for a grade"
+msgstr "Pocas partidas para una nota"
+
+#: scripts/UI/Career/DraftGrades.cs
+#, csharp-format
+msgid "Usually picked {0}"
+msgstr "Suele salir en turno {0:n}"
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Waiting for the other players…"
+msgstr "Esperando a los demás jugadores…"
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Welcome to Arcanum"
+msgstr "Te damos la bienvenida a Arcanum"
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "What should other players call you? You can change it later in Settings."
+msgstr "¿Con qué nombre te verán los demás? Puedes cambiarlo después en Ajustes."
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "When time runs out, a card is taken for you."
+msgstr "Si se acaba el tiempo, el juego elige una carta por ti."
+
+#: scripts/UI/Career/DraftGrades.cs
+#, csharp-format
+msgid "Wins {0:P1} when in hand"
+msgstr "En mano gana {0:P1}"
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Your name"
+msgstr "Tu nombre"
+
+#: scripts/UI/Career/EventScreen.cs
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Your picks ({0})"
+msgstr "Tus elecciones ({0})"
+
+#: scripts/UI/Career/DraftGrades.cs
+msgid "in the set's pick order"
+msgstr "en el orden de elección del set"
+
+#: scripts/UI/Career/EventScreen.cs
+#, csharp-format
+msgid "pack {0} of {1}, pick {2}"
+msgstr "sobre {0} de {1}, elección {2}"

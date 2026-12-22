@@ -707,7 +707,7 @@ public partial class DeckDesk : Control
                 if (pick.Browse) CollectionCard(pickCard, key, copies);
                 else
                 {
-                    pickCard.TooltipText = $"Choose this card\n{copies}";
+                    pickCard.TooltipText = copies;
                     pickCard.Clicked += _ => pick.Picked(key);
                 }
                 _grid.AddChild(pickTile);
@@ -869,10 +869,9 @@ public partial class DeckDesk : Control
     private void BuildSuggestionBar()
     {
         _suggestBar.AddThemeConstantOverride("separation", 8);
-        _suggestSection.TooltipText = "Group of suggested cards";
         _suggestSection.ItemSelected += _ => ShowSuggestions();
         foreach (var sort in SuggestionSorts) _suggestSort.AddItem(sort);
-        _suggestSort.TooltipText = "Most played: share of the decks that could play the card that do · Highest synergy: played the most above other decks of its colors";
+        _suggestSort.TooltipText = "Most played: in the most decks · Highest synergy: played more here than in other decks of these colors";
         _suggestSort.ItemSelected += _ => ShowSuggestions();
         _suggestVariant.TooltipText = "All the commander's decks, only budget or expensive ones, or one theme";
         _suggestVariant.ItemSelected += _ => LoadInsights();
@@ -926,8 +925,8 @@ public partial class DeckDesk : Control
         if (_suggesting)
         {
             _suggestSort.TooltipText = _commander
-                ? "Most played: share of the decks that could play the card that do · Highest synergy: played the most above other decks of its colors"
-                : "Most played: share of the decks like yours that play the card · Highest synergy: played more by the decks most like yours";
+                ? "Most played: in the most decks · Highest synergy: played more here than in other decks of these colors"
+                : "Most played: in the most decks like yours · Highest synergy: played more by the decks most like yours";
             _suggestVariant.TooltipText = _commander ? "All the commander's decks, only budget or expensive ones, or one theme"
                 : "All the decks like yours, or one of them (the ones with the most of your cards first)";
             if (!_commander)
@@ -1295,7 +1294,6 @@ public partial class DeckDesk : Control
                 card.HoverEnded += _ => HidePreview();
                 card.Clicked += _ => { _deck.Commander.Remove(entry); Dirty(); Refresh(); };
                 PadFocus.Pressable(card);
-                card.TooltipText = "Click to take it out";
                 box.AddChild(card);
             }
             if (_deck.Commander.Count == 0)
@@ -1326,7 +1324,6 @@ public partial class DeckDesk : Control
                 card.HoverStarted += c => ShowPreview(c, c);
                 card.HoverEnded += _ => HidePreview();
                 card.Clicked += _ => Remove(entry.Name);
-                card.TooltipText = "Click to take it out";
                 // Covered by the next one but for its title bar: the arrows go up and down the stack one by one.
                 PadFocus.Pressable(card, i < inColumn.Count - 1 ? step : null);
                 stack.AddChild(card);
@@ -1494,7 +1491,7 @@ public partial class DeckDesk : Control
             return;
         }
         var info = _info;
-        MenuKit.Modal(this, "Delete this deck?", $"“{info.Name}” goes away; its cards stay in your collection.", null,
+        MenuKit.Modal(this, $"Delete “{info.Name}”?", "You keep the cards.", null,
             ("Keep it", () => { }), ("Delete", () => { Career.Decks.Delete(info); RefreshSaved(); NewDeck(); }));
     }
 

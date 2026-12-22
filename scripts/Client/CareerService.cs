@@ -15,8 +15,19 @@ namespace Arcanum.Client;
 /// </summary>
 public sealed partial class CareerService
 {
-    /// <summary>Where the career lives: user://career, or ARCANUM_CAREER_DIR (test runs that must not touch the player's career).</summary>
-    private static string Folder => OS.GetEnvironment("ARCANUM_CAREER_DIR") is { Length: > 0 } dir ? dir : "user://career";
+    /// <summary>
+    /// Where the career lives: user://career (a development build's own copy: <see cref="Channel.CareerFolder"/>), or
+    /// ARCANUM_CAREER_DIR (test runs that must not touch the player's career).
+    /// </summary>
+    private static readonly string Folder = OS.GetEnvironment("ARCANUM_CAREER_DIR") is { Length: > 0 } dir ? dir : Channel.CareerFolder();
+
+    /// <summary>
+    /// A development build plays a copy of the career: it takes the cloud's when it has none, and never sends anything to
+    /// the cloud or the career service.
+    /// </summary>
+    private static bool IsCopy => Channel.IsDevelopmentBuild;
+
+    public const string CopyStatus = "Development version: this is a copy of your career. It isn't saved to the cloud.";
 
     private static string SavePath => ProjectSettings.GlobalizePath(Folder + "/career.sav");
 
@@ -349,6 +360,11 @@ public sealed partial class CareerService
             return _running;
         }
         if (OS.GetEnvironment("ARCANUM_CAREER_OFFLINE") == "1" || World is null) return Task.CompletedTask;
+        if (IsCopy && HasCareer)
+        {
+            SetCloud(CopyStatus);
+            return Task.CompletedTask;
+        }
         return _running = RunSyncAsync();
     }
 
@@ -372,6 +388,7 @@ public sealed partial class CareerService
 
     private async Task SyncOnce()
     {
+        if (IsCopy && HasCareer) return; // (started here while the cloud was asked)
         SetActivity("Checking the cloud…");
         if (await App.Instance.Online.CloudAsync() is not { } cloud)
         {
@@ -391,6 +408,13 @@ public sealed partial class CareerService
             bool read = sync is CloudSync.Conflict or CloudSync.Download;
             return (remote, sync, read && local is not null ? CareerCloud.Read(local, key) : null, read ? CareerCloud.Read(remote!, key) : null);
         });
+        if (IsCopy)
+        {
+            // (one started here meanwhile stays)
+            if (sync == CloudSync.Download && !HasCareer && SameFiles(local, LocalBundle())) TakeBundle(remote!, local);
+            SetCloud(CopyStatus);
+            return;
+        }
         // What happened, for the player: the cloud had nothing newer, got this device's, or gave its own.
         var done = "Saved to the cloud";
         switch (sync)

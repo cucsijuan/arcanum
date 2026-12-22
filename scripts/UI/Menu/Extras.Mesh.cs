@@ -87,6 +87,7 @@ public partial class Extras
         {
             var career = App.Instance.Career;
             if (!career.HasCareer) return "There is no career on this device.";
+            if (Channel.IsDevelopmentBuild) return CareerService.CopyStatus;
             if (await career.UncheckedAsync() == 0) return "Nothing to send: the career service checked every action.";
             await career.CheckByRadioAsync(progress, cancel);
             return career.CheckStatus;

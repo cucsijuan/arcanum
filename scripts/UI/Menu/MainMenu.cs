@@ -101,7 +101,7 @@ public partial class MainMenu : Control
         var title = Tight(BoardStyle.MakeTitle("ARCANUM", 84));
         title.AddThemeConstantOverride("outline_size", 2);
         header.AddChild(title);
-        header.AddChild(Tight(BoardStyle.MakeLabel("A tabletop card game engine", 20, BoardStyle.TextDim)));
+        header.AddChild(Tight(BoardStyle.MakeLabel(Loc.T("A tabletop card game engine"), 20, BoardStyle.TextDim)));
         header.AddThemeConstantOverride("separation", 6);
         column.AddChild(header);
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
@@ -212,7 +212,7 @@ public partial class MainMenu : Control
         }
         if (!settings.NameChosen)
         {
-            var name = MenuKit.TextField("", "Your name");
+            var name = MenuKit.TextField("", Loc.T("Your name"));
             name.CustomMinimumSize = new Vector2(360, 44);
             name.MaxLength = 32;
             void Keep()
@@ -222,7 +222,7 @@ public partial class MainMenu : Control
                 Settings.Save();
                 OfferRejoin();
             }
-            var dialog = MenuKit.Modal(this, "Welcome to Arcanum", "What should other players call you? You can change it later in Settings.", name, ("Continue", Keep));
+            var dialog = MenuKit.Modal(this, Loc.T("Welcome to Arcanum"), Loc.T("What should other players call you? You can change it later in Settings."), name, (Loc.T("Continue"), Keep));
             name.TextSubmitted += _ =>
             {
                 dialog.QueueFree();
@@ -252,19 +252,19 @@ public partial class MainMenu : Control
     {
         var items = new List<(string, string, Action)>
         {
-            ("Play", "Start a game against the computer, on this device or online: constructed formats, commander, draft or sealed", () => App.Instance.GoTo(App.PlaySetupScene)),
-            ("Career", "Life as a card player: daily matches, boosters, a collection and the store's regulars", () =>
+            (Loc.C("main menu", "Play"), Loc.T("Constructed, Commander, draft or sealed, against the computer or other people"), () => App.Instance.GoTo(App.PlaySetupScene)),
+            (Loc.T("Career"), Loc.T("Start with one deck, win matches and build a collection"), () =>
             {
                 App.Instance.Career.NeedsCloudCheck = true; // from the menu: the cloud's career is fetched first
                 App.Instance.GoTo(App.CareerScene);
             }),
-            ("Join game", "Join someone's room with an invite code or an address, or from the open rooms (rooms are opened from Play)",
+            (Loc.T("Join game"), Loc.T("Join someone's room with an invite code or an address, or from the open rooms (rooms are opened from Play)"),
                 () => App.Instance.GoTo(App.OnlineScene)),
-            ("Decks", "Build, import and export decks", () => App.Instance.GoTo(App.DeckBuilderScene)),
-            ("Settings", "Gameplay, appearance, audio and video", () => App.Instance.GoTo(App.SettingsScene)),
-            ("Extras", "Sandbox, card data, mesh radio and about", () => App.Instance.GoTo(App.ExtrasScene)),
+            (Loc.T("Decks"), Loc.T("Build, import and export decks"), () => App.Instance.GoTo(App.DeckBuilderScene)),
+            (Loc.T("Settings"), Loc.T("Gameplay, appearance, audio and video"), () => App.Instance.GoTo(App.SettingsScene)),
+            (Loc.T("Extras"), Loc.T("Sandbox, card data, mesh radio and about"), () => App.Instance.GoTo(App.ExtrasScene)),
         };
-        if (!OS.HasFeature("mobile")) items.Add(("Quit", "Close the game", App.Instance.QuitGame));
+        if (!OS.HasFeature("mobile")) items.Add((Loc.T("Quit"), Loc.T("Close the game"), App.Instance.QuitGame));
         return items;
     }
 
@@ -315,27 +315,41 @@ public partial class MainMenu : Control
 
     // ---------------------------------------------------------------- updates
 
+    private static bool _channelChanged;
+
+    /// <summary>The player chose other releases (settings): the menu looks for them when it shows next.</summary>
+    public static void CheckChannel()
+    {
+        _checkedUpdates = false;
+        _channelChanged = true;
+        Settings.Current.SkippedGameVersion = null;
+    }
+
     /// <summary>
     /// Once per run: offers a newer game release (exported desktop builds), or else a newer release of the installed content
     /// module. Skipped versions aren't offered again.
     /// </summary>
     private async void CheckForUpdates()
     {
-        if (_checkedUpdates || !Settings.Current.CheckForUpdates) return;
+        if (_checkedUpdates || !Settings.Current.CheckForUpdates && !_channelChanged) return;
         _checkedUpdates = true;
         GD.Print($"Update check: running {Updater.GameVersion} on {OS.GetName()}, checks the game: {Updater.ChecksGame}");
         if (Updater.ChecksGame && await Updater.NewerGameAsync() is { } game && game.Tag != Settings.Current.SkippedGameVersion)
         {
-            if (IsInsideTree()) ShowUpdate(game, isGame: true);
+            if (IsInstanceValid(this) && IsInsideTree()) ShowUpdate(game, isGame: true);
+            else _checkedUpdates = false; // the player had left the menu: offered when it shows again
             return;
         }
         await App.Instance.ContentReady;
         // Only a module installed by the game is updated (not a copy used while developing).
         if (App.Instance.Module is not { } module
-            || !Path.GetFullPath(module.Directory).StartsWith(Path.GetFullPath(ProjectSettings.GlobalizePath("user://modules")), StringComparison.OrdinalIgnoreCase))
+            || !Path.GetFullPath(module.Directory).StartsWith(Path.GetFullPath(ProjectSettings.GlobalizePath("user://")), StringComparison.OrdinalIgnoreCase))
             return;
-        if (await Updater.NewerModuleAsync(module.Manifest) is { } content && content.Tag != Settings.Current.SkippedModuleVersion && IsInsideTree())
-            ShowUpdate(content, isGame: false);
+        if (await Updater.NewerModuleAsync(module.Manifest) is { } content && content.Tag != Settings.Current.SkippedModuleVersion)
+        {
+            if (IsInstanceValid(this) && IsInsideTree()) ShowUpdate(content, isGame: false);
+            else _checkedUpdates = false;
+        }
     }
 
     private ScrollContainer? _notesScroll;
@@ -390,11 +404,15 @@ public partial class MainMenu : Control
         title.HorizontalAlignment = HorizontalAlignment.Center;
         box.AddChild(title);
         box.AddChild(BoardStyle.MakeLabel(isGame ? $"You have {Updater.GameVersion}." : $"You have {App.Instance.Module?.Manifest.Version}.", Px(15), BoardStyle.TextDim));
+        if (isGame && Channel.IsDevelopmentBuild && !release.Version.IsDevelopment)
+            box.AddChild(BoardStyle.MakeLabel("This is the public version. It plays your own career, not this version's copy.", Px(15), UiArt.Gold));
+        else if (isGame && !Channel.IsDevelopmentBuild && release.Version.IsDevelopment)
+            box.AddChild(BoardStyle.MakeLabel("This is a development version. It plays a copy of your career.", Px(15), UiArt.Gold));
         // The career's latest actions are best checked by the career service with the version they were played with.
         var career = App.Instance.Career;
         bool needsCheck = isGame && career.HasCareer && !career.IsChecked && career.CheckStatus.Length > 0;
         if (needsCheck)
-            box.AddChild(BoardStyle.MakeLabel("Your career has actions the career service hasn't checked yet: updating checks them first when it can.", Px(15), UiArt.Gold));
+            box.AddChild(BoardStyle.MakeLabel("Your career will be synced before updating.", Px(15), UiArt.Gold));
         float width = Math.Min(Px(580), Size.X * 0.85f);
         var notes = new RichTextLabel { Text = PlainNotes(release.Notes), FitContent = true, ScrollActive = false, CustomMinimumSize = new Vector2(width - 20, 0) };
         notes.AddThemeFontSizeOverride("normal_font_size", Px(14));

@@ -561,7 +561,9 @@ public partial class LimitedScreen : Control
     private void ShowDraft()
     {
         var draft = Session.DraftState!;
-        _title.Text = $"Draft · pack {draft.Round + 1} of {draft.Rounds} · pick {draft.PickInRound + 1} · passing {(draft.PassesLeft ? "left" : "right")}";
+        _title.Text = draft.PassesLeft
+            ? Loc.T($"Draft · pack {draft.Round + 1} of {draft.Rounds} · pick {draft.PickInRound + 1} · passing left")
+            : Loc.T($"Draft · pack {draft.Round + 1} of {draft.Rounds} · pick {draft.PickInRound + 1} · passing right");
         // An online update redraws the pick screen while this player is choosing: the card they selected stays selected.
         var pickKey = $"{Session.Current!.Seed}:{draft.Round}:{draft.PickInRound}";
         if (draft.Picked || _selectedFor != pickKey) _selected = -1;
@@ -574,12 +576,12 @@ public partial class LimitedScreen : Control
         var left = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         left.AddThemeConstantOverride("separation", 12);
         body.AddChild(left);
-        left.AddChild(MenuKit.Hint(draft.Picked ? Session.Status ?? "Waiting for the other players…"
-            : "Click a card to select it, then take it (or double-click). The other players pick at the same time."
-              + (Session.IsOnline ? " When time runs out, a card is taken for you." : "")));
+        left.AddChild(MenuKit.Hint(draft.Picked ? Session.Status ?? Loc.T("Waiting for the other players…")
+            : Loc.T("Click a card to select it, then take it (or double-click). The other players pick at the same time.")
+              + (Session.IsOnline ? " " + Loc.T("When time runs out, a card is taken for you.") : "")));
         var grid = new Control { MouseFilter = MouseFilterEnum.Pass };
         left.AddChild(MenuKit.FittedCards(grid, draft.Pack.Count + draft.PickInRound, TileSize, 10));
-        var take = BoardStyle.MakePrimaryButton("Take card", 20);
+        var take = BoardStyle.MakePrimaryButton(Loc.T("Take card"), 20);
         take.CustomMinimumSize = new Vector2(220, 52);
         take.Disabled = true;
         take.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
@@ -618,7 +620,7 @@ public partial class LimitedScreen : Control
         var right = new VBoxContainer { CustomMinimumSize = new Vector2(360, 0) };
         right.AddThemeConstantOverride("separation", 6);
         var picks = draft.Picks;
-        right.AddChild(MenuKit.SectionTitle($"Your picks ({picks.Count})"));
+        right.AddChild(MenuKit.SectionTitle(Loc.T($"Your picks ({picks.Count})")));
         right.AddChild(PickList(picks));
         body.AddChild(MenuKit.Card(right, 14));
     }
@@ -718,7 +720,7 @@ public partial class LimitedScreen : Control
         foreach (var entry in deck.Main.Where(e => !basics.Contains(e.Name)).OrderBy(e => DefinitionOf(e).Is(CardType.Land)).ThenBy(e => DefinitionOf(e).ManaCost.ManaValue).ThenBy(e => e.Name))
         {
             var def = DefinitionOf(entry);
-            var row = new Button { Flat = true, FocusMode = FocusModeEnum.None, Alignment = HorizontalAlignment.Left, TooltipText = "Take it out of the deck" };
+            var row = new Button { Flat = true, FocusMode = FocusModeEnum.None, Alignment = HorizontalAlignment.Left };
             row.Text = $"{entry.Count}  {entry.Name}";
             row.AddThemeFontSizeOverride("font_size", 14);
             PadFocus.Shows(row, () => ShowPreviewLeftOf(def, row), () => _preview.Visible = false);

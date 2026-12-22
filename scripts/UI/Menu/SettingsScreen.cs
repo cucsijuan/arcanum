@@ -192,10 +192,20 @@ public partial class SettingsScreen : Control
             Settings.Save();
         };
         box.AddChild(Row("Your name", playerName, "What other players see in online games, and the name of the first seat on this device."));
+        if (Languages.Offered is { Count: > 1 } languages)
+            box.AddChild(Row(Loc.T("Language"), SettingsKit.Choice(languages.Select(l => l.Name).ToList(),
+                    Math.Max(0, languages.ToList().FindIndex(l => l.Code == S.Language)), selected =>
+                    {
+                        S.Language = languages[selected].Code;
+                        Settings.Save();
+                        Languages.Apply();
+                        App.Instance.GoTo(App.SettingsScene); // drawn again in it
+                    }),
+                Loc.T("The language of the menus and messages. Cards stay in English.")));
         box.AddChild(Switch("Confirm mana payment", S.ConfirmManaPayment, v => S.ConfirmManaPayment = v,
             "Before a spell is cast, choose which lands to tap instead of letting the game pay for you."));
         box.AddChild(Switch("Computer thinks ahead", S.BotThinksAhead, v => S.BotThinksAhead = v,
-            "Computer opponents try their main plays and attacks by playing the game on from each one: stronger, but each decision takes longer on small devices. Applies from the next game."));
+            "Computer opponents think ahead. They play better but take longer. Applies from the next game."));
         box.AddChild(Switch("Record games (testing)", S.RecordGames, v => S.RecordGames = v,
             "Keep a recording of every game played on this device, or hosted from it, so a problem can be replayed and seen again (Online → Replay the last recording). Players who join another device's game record nothing: the host records it. Applies from the next game."));
         box.AddChild(Switch("Show both hands in hotseat", S.RevealHandsInHotseat, v => S.RevealHandsInHotseat = v,
@@ -239,6 +249,14 @@ public partial class SettingsScreen : Control
         box.AddChild(SettingsKit.Section("Updates"));
         box.AddChild(Switch("Check for updates at start", S.CheckForUpdates, v => S.CheckForUpdates = v,
             "When the game starts, look for a newer version of the game or of the card content and offer to install it."));
+        if (Updater.ChecksGame)
+            box.AddChild(Row("Version", SettingsKit.Choice(new List<string> { "Public", "Development" }, Channel.Current == Channel.Development ? 1 : 0, selected =>
+                {
+                    S.UpdateChannel = selected == 1 ? Channel.Development : Channel.Public;
+                    MainMenu.CheckChannel();
+                    Settings.Save();
+                }),
+                "Development versions come out more often and may have errors. They play a copy of your career. Go back to the main menu to get the version you choose."));
 
         box.AddChild(SettingsKit.Section("Card pictures"));
         box.AddChild(Switch("Download every card picture", S.DownloadEveryPicture, v =>
@@ -246,9 +264,7 @@ public partial class SettingsScreen : Control
                 S.DownloadEveryPicture = v;
                 CardImageCache.DownloadEvery(v ? App.Instance.Cards : null);
             },
-            "Card pictures download when a card is first seen and stay on this device. On, every card's picture also downloads in " +
-            "the background (after the ones you are looking at), so cards show at once everywhere. It takes about 5 GB " +
-            "and goes on where it stopped each time the game starts."));
+            "Downloads every card picture in the background (about 5 GB). If off, pictures download when you first see a card."));
         var everyState = BoardStyle.MakeLabel("", 16);
         everyState.CustomMinimumSize = new Vector2(SettingsKit.ControlWidth, 0);
         box.AddChild(Row("Downloaded", everyState, "How many card pictures are on this device, while every picture is downloading."));
@@ -272,8 +288,7 @@ public partial class SettingsScreen : Control
         var limits = new[] { (0, "No limit"), (30, "30 seconds"), (60, "1 minute"), (120, "2 minutes"), (300, "5 minutes") };
         box.AddChild(Row("Time per decision", SettingsKit.Choice(limits.Select(l => l.Item2).ToList(), Math.Max(0, Array.FindIndex(limits, l => l.Item1 == S.DecisionSeconds)),
             i => { S.DecisionSeconds = limits[i].Item1; Settings.Save(); }),
-            "For games you host: how long each player has for a decision before the computer makes it for them (they keep playing afterwards). " +
-            "Passing priority with your stops never counts. Players who disconnect have their own wait."));
+            "How long each player has to decide in games you host. When time runs out, the computer decides for them."));
         return box;
     }
 

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Arcanum.Client;
-using Arcanum.Data.Career;
 using Arcanum.Data.Limited;
 using Arcanum.UI.Board;
 using Godot;
@@ -56,15 +55,15 @@ public static class DraftGrades
         var lines = new List<string>();
         if (stats.InHandWinRate is { } rate)
         {
-            lines.Add($"Wins {rate:P1} when in hand");
-            lines.Add(grade is null ? "Too few games for a grade" : $"Set average: {ratings.Mean:P1}");
+            lines.Add(Loc.T($"Wins {rate:P1} when in hand"));
+            lines.Add(grade is null ? Loc.T("Too few games for a grade") : Loc.T($"Set average: {ratings.Mean:P1}"));
         }
         else if (stats.Rank is { } rank)
         {
-            lines.Add($"Number {rank} of {ratings.Ranked}");
-            lines.Add("in the set's pick order");
+            lines.Add(Loc.T($"Number {rank} of {ratings.Ranked}"));
+            lines.Add(Loc.T("in the set's pick order"));
         }
-        if (stats.TakenAt is { } at) lines.Add($"Usually picked {CareerRules.Ordinal((int)Math.Round(at))}");
+        if (stats.TakenAt is { } at) lines.Add(Loc.T($"Usually picked {new Ordinal((int)Math.Round(at))}"));
         if (lines.Count == 0) return null;
 
         var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };

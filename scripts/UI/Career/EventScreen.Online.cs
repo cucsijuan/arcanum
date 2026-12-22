@@ -28,7 +28,7 @@ public partial class EventScreen
         {
             var starts = OnlineEvents.Starts(spec, entry.Day).Where(s => s > now).ToList();
             Line(starts.Count > 0
-                ? $"Tables start at {string.Join(", ", starts.Select(s => s.ToLocalTime().ToString("HH:mm")))}. Check in up to {spec.Online!.CheckIn} minutes before a start; the career service seats everyone checked in, and the computer takes the empty seats."
+                ? $"Tables start at {string.Join(", ", starts.Select(s => s.ToLocalTime().ToString("HH:mm")))}. Check in up to {spec.Online!.CheckIn} minutes before the start. The computer fills any empty seats."
                 : "There are no more starts today.");
             // Testing: ARCANUM_CAREER_AUTO=online checks in as soon as check-in opens.
             if (OnlineEvents.CheckInOpen(spec, entry.Day, now) is { } openNow && OS.GetEnvironment("ARCANUM_CAREER_AUTO") == "online" && !_autoCheckedIn)
@@ -56,7 +56,7 @@ public partial class EventScreen
         if (online.Result is { } mine)
         {
             Line($"Your result: {mine.Wins}-{mine.Losses}{(mine.Draws > 0 ? $"-{mine.Draws}" : "")}, {Ordinal(mine.Place)} place.");
-            Line("Waiting for the career service to confirm it (the host's report and yours must agree)…", CareerStyle.InkDim);
+            Line("Waiting for the result to be confirmed…", CareerStyle.InkDim);
             Act("Leave without a result", ConfirmLeaveOnline);
             _content.AddChild(buttons);
             PollOnline(confirm: true);
@@ -66,7 +66,7 @@ public partial class EventScreen
         // A two-day event between its days, or out at the cut.
         if (online.Out)
         {
-            Line("You didn't make the cut. Your final place is known when the event ends; the career service confirms it then.");
+            Line("You didn't make the cut. You'll get your final place when the event ends.");
             Act("Leave without a result", ConfirmLeaveOnline);
             _content.AddChild(buttons);
             PollOnline();

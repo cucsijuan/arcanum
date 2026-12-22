@@ -92,7 +92,7 @@ public partial class CareerScreen
         rows.AddThemeConstantOverride("separation", 0);
         list.AddChild(rows);
         var items = threads.ToList();
-        if (items.Count == 0) rows.AddChild(Padded(CareerStyle.Text("Nothing here right now. Check back later!", 18, CareerStyle.InkDim)));
+        if (items.Count == 0) rows.AddChild(Padded(CareerStyle.Text("No posts today.", 18, CareerStyle.InkDim)));
         for (int i = 0; i < items.Count; i++)
         {
             if (i > 0) rows.AddChild(new ColorRect { Color = new Color(Cardboard, 0.35f), CustomMinimumSize = new Vector2(0, 1) });
@@ -226,7 +226,7 @@ public partial class CareerScreen
         var today = CareerRules.DayOf(Career.Now);
         if (CareerRules.Spotlight(World, today) is [var (spot, spotStart), ..]) body.AddChild(SpotlightCallout(spot, spotStart));
         foreach (var news in World.News(today)) body.AddChild(CareerStyle.Text(news, 19, CareerStyle.Ink, wrap: true));
-        body.AddChild(CareerStyle.Text("Here's what's on at the store this week. See you there!", 19, CareerStyle.Ink, wrap: true));
+        body.AddChild(CareerStyle.Text("This week at the store:", 19, CareerStyle.Ink, wrap: true));
         for (int i = 0; i < 7; i++)
         {
             var day = today.AddDays(i);
@@ -366,7 +366,7 @@ public partial class CareerScreen
             // An online event: at a table online with people (the career service seats them), and, unless it's online
             // only, at the store against the computer.
             if (online) links.AddChild(Link($"Register online ({price})", async () => await Career.EnterOnlineAsync(e, pay, deck?.Deck)));
-            if (e.Online is not { PvpOnly: true }) links.AddChild(Link($"Register ({price}) and Go to LGS", () => { Career.Enter(e, pay, deck?.Deck); return Task.CompletedTask; }));
+            if (e.Online is not { PvpOnly: true }) links.AddChild(Link($"Register ({price}) and go to the store", () => { Career.Enter(e, pay, deck?.Deck); return Task.CompletedTask; }));
 
             Button Link(string text, Func<Task> enter)
             {

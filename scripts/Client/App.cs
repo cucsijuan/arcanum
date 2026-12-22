@@ -120,6 +120,7 @@ public partial class App : Node
         Arcanum.Net.Transport.TcpConnection.UseNoDelay = OS.GetName() != "Switch";
         AddSymbolFallbacks();
         Settings.Load();
+        Languages.Apply();
         Settings.Apply();
         // Kit scroll bars everywhere (screens set the rest of their look themselves).
         if (Arcanum.UI.UiArt.Theme() is { } theme) GetTree().Root.Theme = theme;
@@ -220,7 +221,7 @@ public partial class App : Node
     /// </summary>
     private async Task OfferModuleZipsAsync()
     {
-        Arcanum.Data.Modules.ModuleInstaller.CleanUp(ProjectSettings.GlobalizePath("user://modules"));
+        Arcanum.Data.Modules.ModuleInstaller.CleanUp(Channel.ModulesFolder);
         var offered = ModuleZips.Offered();
         if (offered.Count == 0) return;
         var (layer, screen) = QuestionLayer();
@@ -276,7 +277,7 @@ public partial class App : Node
                 ContentStatus = message;
                 ContentProgress?.Invoke(message);
             });
-            await Task.Run(() => Arcanum.Data.Modules.ModuleInstaller.InstallFromZip(path, ProjectSettings.GlobalizePath("user://modules"),
+            await Task.Run(() => Arcanum.Data.Modules.ModuleInstaller.InstallFromZip(path, Channel.ModulesFolder,
                 (done, total) =>
                 {
                     int percent = total == 0 ? 100 : done * 100 / total;

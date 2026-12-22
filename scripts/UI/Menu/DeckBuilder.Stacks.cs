@@ -450,7 +450,7 @@ public partial class DeckBuilder
             cover.CustomMinimumSize = new Vector2(0, Px(44));
             cover.Pressed += () =>
             {
-                if (_readOnly) { MenuKit.Toast(this, "This deck is open to look at: press Edit to change it."); return; }
+                if (_readOnly) { MenuKit.Toast(this, "Press Edit to change this deck."); return; }
                 _deck.Cover = isCover ? null : line.Name;
                 MarkDirty();
                 ShowStackLine();
@@ -464,7 +464,7 @@ public partial class DeckBuilder
     /// <summary>One copy of the line to the other section: main deck and sideboard, a commander back to the main deck.</summary>
     private void MoveToOtherSection(DeckEntry line)
     {
-        if (_readOnly) { MenuKit.Toast(this, "This deck is open to look at: press Edit to change it."); return; }
+        if (_readOnly) { MenuKit.Toast(this, "Press Edit to change this deck."); return; }
         var from = Section;
         var to = _editingSideboard ? _deck.Main : _editingCommander ? _deck.Main : _deck.Sideboard;
         DeckList.Adjust(from, line.Name, -1, line.Set, line.Number, line.Foil);
@@ -528,7 +528,7 @@ public partial class DeckBuilder
     /// <summary>The foil finish (when the printing exists in foil) and the card's printings to switch the line to.</summary>
     private void OpenPrintingMenu(DeckEntry entry, CardEntry card, Control at)
     {
-        if (_readOnly) { MenuKit.Toast(this, "This deck is open to look at: press Edit to change it."); return; }
+        if (_readOnly) { MenuKit.Toast(this, "Press Edit to change this deck."); return; }
         const int foilId = 1000000;
         var menu = new PopupMenu();
         menu.AddCheckItem("Foil  ✦", foilId);

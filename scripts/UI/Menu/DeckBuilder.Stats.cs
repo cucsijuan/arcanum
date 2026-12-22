@@ -280,7 +280,6 @@ public partial class DeckBuilder
                 var avg = Dim(key is not null && average!.TryGetValue(key, out var a) ? a.ToString() : "–");
                 avg.CustomMinimumSize = new Vector2(_compact ? 34 : Px(34), 0);
                 avg.HorizontalAlignment = HorizontalAlignment.Right;
-                avg.TooltipText = "The community's average deck";
                 row.AddChild(avg);
             }
             content.AddChild(row);

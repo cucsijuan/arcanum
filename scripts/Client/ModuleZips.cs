@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Arcanum.Data;
 using Arcanum.Data.Modules;
 using Godot;
 
@@ -28,12 +29,11 @@ public static class ModuleZips
         {
             return Array.Empty<Found>();
         }
-        var modules = ProjectSettings.GlobalizePath("user://modules");
         var declined = Settings.Current.DeclinedModuleZips;
         return zips
             .Select(path => (Path: path, Manifest: ModuleInstaller.PeekManifest(path)))
             .Where(z => z.Manifest is { ApiVersion: <= ContentModule.SupportedApiVersion })
-            .Select(z => new Found(z.Path, z.Manifest!, InstalledVersion(modules, z.Manifest!.Id)))
+            .Select(z => new Found(z.Path, z.Manifest!, InstalledVersion(z.Manifest!.Id)))
             .Where(f => Newer(f.Manifest.Version, f.Installed) && !declined.Contains(Key(f.Manifest)))
             .GroupBy(f => f.Manifest.Id)
             .Select(g => g.OrderByDescending(f => VersionOf(f.Manifest.Version)).First())
@@ -49,12 +49,12 @@ public static class ModuleZips
 
     private static string Key(ModuleManifest manifest) => $"{manifest.Id} {manifest.Version}";
 
-    private static string? InstalledVersion(string modules, string id)
+    private static string? InstalledVersion(string id)
     {
-        var manifest = System.IO.Path.Combine(modules, id, "manifest.json");
+        var manifest = Channel.ModuleFolders.Select(modules => System.IO.Path.Combine(modules, id, "manifest.json")).FirstOrDefault(File.Exists);
         try
         {
-            return File.Exists(manifest) ? ContentModule.ReadManifest(File.ReadAllText(manifest)).Version : null;
+            return manifest is not null ? ContentModule.ReadManifest(File.ReadAllText(manifest)).Version : null;
         }
         catch (Exception e) when (e is IOException or System.Text.Json.JsonException or InvalidDataException or KeyNotFoundException)
         {
@@ -65,5 +65,5 @@ public static class ModuleZips
     private static bool Newer(string version, string? installed) =>
         installed is null || VersionOf(version) > VersionOf(installed);
 
-    private static Version VersionOf(string text) => Version.TryParse(text, out var v) ? v : new Version(0, 0);
+    private static ReleaseVersion VersionOf(string text) => ReleaseVersion.Parse(text) ?? new ReleaseVersion(new Version(0, 0), null);
 }

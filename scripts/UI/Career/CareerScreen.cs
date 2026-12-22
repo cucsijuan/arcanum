@@ -108,7 +108,7 @@ public partial class CareerScreen : Control
             await Task.WhenAny(sync, Task.Delay(TimeSpan.FromSeconds(45)));
             if (!IsInstanceValid(this)) return;
             Career.NeedsCloudCheck = !sync.IsCompleted;
-            if (!sync.IsCompleted) MenuKit.Toast(this, "The cloud isn't answering: the career on this computer is played. It goes to the cloud when it answers.");
+            if (!sync.IsCompleted) MenuKit.Toast(this, "Can't reach the cloud. You're playing the career saved on this computer, and it will sync later.");
         }
         loading.QueueFree();
 
@@ -1055,7 +1055,7 @@ public partial class CareerScreen : Control
                 reply.AddChild(choose);
                 break;
             case ChatStep.Agreed:
-                reply.AddChild(CareerStyle.Button("Head to the LGS", () =>
+                reply.AddChild(CareerStyle.Button("Go to the store", () =>
                 {
                     try
                     {
@@ -1150,7 +1150,6 @@ public partial class CareerScreen : Control
                 {
                     var node = small.GetChild<CardNode>(0);
                     node.MouseDefaultCursorShape = CursorShape.PointingHand;
-                    node.TooltipText = "Ask for this card";
                     node.Clicked += _ =>
                     {
                         _chatWant = wanted;
@@ -1185,7 +1184,7 @@ public partial class CareerScreen : Control
         var column = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, AnchorRight = 1, AnchorBottom = 1 };
         column.AddThemeConstantOverride("separation", 26);
         overlay.AddChild(column);
-        var title = CareerStyle.Text(won ? "You won this card!" : "You lost this card...", 44, glow);
+        var title = CareerStyle.Text(won ? "You won this card!" : "You lost this card", 44, glow);
         title.HorizontalAlignment = HorizontalAlignment.Center;
         column.AddChild(title);
 
@@ -1308,7 +1307,7 @@ public partial class CareerScreen : Control
         if (Career.CheckedCareerDiffers)
         {
             var back = CareerStyle.Button("Go back to the checked career", () => MenuKit.Modal(this, "Go back to the checked career?",
-                "The career here is replaced by the one the career service checked; this one is kept as a backup file.", null,
+                "This career will be replaced by the last verified one. A backup of this one is kept.", null,
                 ("Keep this one", () => { }), ("Go back", async () => { if (!await Career.TakeCheckedCareerAsync()) MenuKit.Modal(this, "The checked career couldn't be fetched", "Try again later.", null, ("OK", () => { })); Refresh(); })), 16);
             back.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
             page.AddChild(back);
@@ -1326,7 +1325,7 @@ public partial class CareerScreen : Control
         static string Summary(CareerSave save) =>
             $"{save.State.Day:MMM d}, {CareerRules.Money(save.State.Cash)}, {save.State.CollectionSize} cards, last played {save.State.LastUtc.ToLocalTime():MMM d HH:mm}";
         MenuKit.Modal(this, "Two careers",
-            "Your career on this computer and the one in the cloud went on separately (played on two computers without syncing).\n\n"
+            "You played this career on two computers without syncing, so there are two versions.\n\n"
             + $"This computer: {Summary(mine)}\nThe cloud: {Summary(theirs)}\n\nWhich one do you keep? The other is saved as a backup file in the career's folder.", null,
             ("Decide later", () => answer.TrySetResult(null)),
             ("Use the cloud's", () => answer.TrySetResult(false)),

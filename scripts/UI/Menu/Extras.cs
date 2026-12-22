@@ -115,7 +115,7 @@ public partial class Extras : Control
         Arcanum.Data.Modules.ModuleManifest manifest;
         try
         {
-            manifest = Arcanum.Data.Modules.ModuleInstaller.InstallFromZip(zipPath, ProjectSettings.GlobalizePath("user://modules"));
+            manifest = Arcanum.Data.Modules.ModuleInstaller.InstallFromZip(zipPath, Channel.ModulesFolder);
         }
         catch (Exception e)
         {

@@ -276,7 +276,7 @@ public partial class OnlineScreen : Control
             Close();
             return;
         }
-        MenuKit.Modal(this, "Close the room?", "Everyone in it is sent away.", null, ("Keep it open", () => { }), ("Close the room", Close));
+        MenuKit.Modal(this, "Close the room?", "Everyone will be disconnected.", null, ("Keep it open", () => { }), ("Close the room", Close));
     }
 
     private void CloseToPlay() => AskClose(() =>
@@ -358,9 +358,6 @@ public partial class OnlineScreen : Control
             left.AddChild(address.Panel);
 
             left.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
-            var note = RoundStyle.Label("Once in, you see the room: your seat, the deck you bring (chosen with the same deck picker) and the other players until the host starts.", f.Px(13), RoundStyle.Dim);
-            RoundStyle.Wrap(note);
-            left.AddChild(note);
         }
 
         row.AddChild(Rooms());
@@ -638,7 +635,7 @@ public partial class OnlineScreen : Control
             if (open > 0)
             {
                 var fill = f.FooterButton("Fill with the computer", Online.FillWithComputer);
-                fill.TooltipText = "The computer plays every seat nobody took (with its own decks, or its own boosters in an event)";
+                fill.TooltipText = "The computer plays the empty seats";
             }
             // Always offered: while the room can't start, it says why instead.
             var start = f.FooterButton(isEvent ? "Start event" : "Start game", () =>
