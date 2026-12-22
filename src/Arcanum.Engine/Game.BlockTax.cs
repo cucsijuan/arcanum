@@ -19,6 +19,11 @@ public sealed partial class Game
         return total.ManaValue > 0 ? total : null;
     }
 
+    /// <summary>What it costs its controller for the creature to attack or to block: its own text and that of the Auras on it.</summary>
+    private int AttackOrBlockCostOf(State.Card creature) =>
+        (creature.HasTextAbilities ? creature.Definition.AttackOrBlockCost : 0)
+        + State.Battlefield.Select(State.GetCard).Where(a => a.AttachedTo == creature.Id && a.HasTextAbilities).Sum(a => a.Definition.EnchantedAttackOrBlockCost);
+
     /// <summary>
     /// A block declaration with a block tax (rule 509.1c): a requirement that could only be obeyed by paying a cost is not
     /// required, and every block costs something, so no requirement has to be obeyed (blocking as a requirement says stays
@@ -27,8 +32,7 @@ public sealed partial class Game
     private BlockRequest WithBlockTax(BlockRequest request, Core.PlayerId defender)
     {
         // "This creature can't block unless you pay {2}": a cost of its own for each such creature.
-        var own = request.Blockers.Select(State.GetCard).Where(c => c.HasTextAbilities && c.Definition.AttackOrBlockCost > 0)
-            .ToDictionary(c => c.Id, c => c.Definition.AttackOrBlockCost);
+        var own = request.Blockers.Select(State.GetCard).Where(c => AttackOrBlockCostOf(c) > 0).ToDictionary(c => c.Id, AttackOrBlockCostOf);
         if (own.Count > 0) request = request with { BlockerCosts = own, GenericBudget = GenericBudget(defender) };
         if (BlockTax() is not { } tax) return request;
         int affordable = 0;

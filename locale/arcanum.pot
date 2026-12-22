@@ -3635,6 +3635,12 @@ msgid "Exile it ({0}, {1})"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Zones.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Exile it and take an extra turn ({0})"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Zones.cs
 msgctxt "phrase"
 msgid "Exile it instead (it would leave the battlefield)"
 msgstr ""
@@ -9803,6 +9809,12 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Morph.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "Turn {0} face up: choose the card to reveal"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Morph.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "Turn {0} face up?"
 msgstr ""
 
@@ -14432,6 +14444,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose a card name that hasn't been chosen"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Academy.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a card to exile from this hand"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Heroes.cs

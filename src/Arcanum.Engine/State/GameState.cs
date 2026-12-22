@@ -393,6 +393,9 @@ public sealed record DelayedTrigger(CardId Source, Abilities.TriggeredAbility Ab
     /// <summary>The delayed ability triggers for creatures with this name (whoever controls them), not for its controller's creatures.</summary>
     public string? CreatureNamed { get; init; }
 
+    /// <summary>"On your next turn": only on the first turn of that player after this turn number.</summary>
+    public int? NextTurnAfter { get; init; }
+
     /// <summary>"Unless they pay {2} before that step": <see cref="About"/> may pay this as a special action to remove the delayed ability.</summary>
     public Mana.ManaCost? AvoidCost { get; init; }
 }

@@ -34,10 +34,14 @@ public sealed partial class Game
         bool Affordable(ManaCost cost, bool morphCost) => AffordableForSpecialAction(playerId, cost, unlock: false, morphCost);
         foreach (var c in State.PermanentsControlledBy(playerId).Where(c => c.TurnedFaceDown && !CantBeTurnedFaceUp(c)).ToList())
         {
-            if (TurnFaceUpCostOf(c) is { } morph && Affordable(morph, IsMorphCostPayment(c, forManaCost: false))) yield return new TurnFaceUp(c.Id);
+            if (TurnFaceUpCostOf(c) is { } morph && (c.PrintedDefinition.MorphRevealsColor is null || MorphReveals(c).Count > 0) && Affordable(morph, IsMorphCostPayment(c, forManaCost: false))) yield return new TurnFaceUp(c.Id);
             if (ManifestTurnUpCost(c) is { } cost && Affordable(cost, IsMorphCostPayment(c, forManaCost: true))) yield return new TurnFaceUp(c.Id, ForManaCost: true);
         }
     }
+
+    /// <summary>"Morph—Reveal a [color] card in your hand": the cards its controller may reveal to pay it.</summary>
+    private List<CardId> MorphReveals(Card card) => card.PrintedDefinition.MorphRevealsColor is not { } color ? new()
+        : State.GetPlayer(card.Controller).Hand.Where(id => ColorsOf(State.GetCard(id)).Contains(color)).ToList();
 
     /// <summary>
     /// Turning it face up pays a morph cost (megamorph too, not disguise) or a manifested creature's mana cost (not a cloaked one's):
@@ -173,6 +177,17 @@ public sealed partial class Game
         Require(card.Zone == Zone.Battlefield && card.TurnedFaceDown && card.Controller == player.Id && cost is not null && !CantBeTurnedFaceUp(card),
             action.ForManaCost ? "Only a manifested creature card you control can be turned face up for its mana cost."
                 : "Only a face-down permanent you control with morph or disguise can be turned face up.");
+        // "Morph—Reveal a white card in your hand": the player chooses the card, and it is shown to everyone.
+        if (!action.ForManaCost && card.PrintedDefinition.MorphRevealsColor is not null)
+        {
+            var reveals = MorphReveals(card);
+            Require(reveals.Count > 0, "You have no card to reveal.");
+            var shown = reveals.Count == 1 ? reveals : await ControllerOf(player.Id).ChooseCardsAsync(ViewFor(player.Id), new CardChoiceRequest(
+                $"Turn {card.PrintedDefinition.Name} face up: choose the card to reveal", card.Id,
+                reveals.Select(id => ViewBuilder.Card(State, id, player.Id)).ToList(), 1, 1, CardChoicePurpose.Keep));
+            Require(shown.Count == 1 && reveals.Contains(shown[0]), "Choose one of the cards.");
+            Emit(new CardsRevealed(player.Id, shown.ToList()));
+        }
         // A cost with {X} (disguise {X}{3}{W}): X is chosen now, as large as the player can pay.
         card.TurnedFaceUpX = 0;
         if (!action.ForManaCost && cost!.XCount > 0)

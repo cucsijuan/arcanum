@@ -177,7 +177,9 @@ public static partial class CardFactory
             LandMayhem = record.TypeLine.Contains("Land") && ReminderText().Replace(record.OracleText, "").Split('\n').Any(l => l.Trim() == "Mayhem"),
             OptionalAdditionalCost = KeywordInstances(record.OracleText, "Bargain") > 0 ? BargainCost
                 : KeywordLineNumber(record.OracleText, TeamworkLine()) is int teamwork and > 0 ? new Engine.Abilities.ExtraCost { CrewPower = teamwork, Teamwork = true } : null,
-            Morph = KeywordLineCost(record.OracleText, MorphLine()) ?? KeywordLineCost(record.OracleText, MegamorphLine()),
+            Morph = KeywordLineCost(record.OracleText, MorphLine()) ?? KeywordLineCost(record.OracleText, MegamorphLine())
+                ?? (MorphRevealsColor(record.OracleText) is null ? null : ManaCost.Zero),
+            MorphRevealsColor = MorphRevealsColor(record.OracleText),
             Megamorph = KeywordLineCost(record.OracleText, MegamorphLine()) is not null,
             Disguise = KeywordLineCost(record.OracleText, DisguiseLine()),
             Impending = KeywordLineCost(record.OracleText, ImpendingLine()),
@@ -438,7 +440,7 @@ public static partial class CardFactory
             if (EntersTappedLine().IsMatch(line)) continue;
             if (KickerLine().IsMatch(line) || FlashbackLine().IsMatch(line) || WardLine().IsMatch(line) || line == "This spell can't be countered") continue;
             if (CyclingLine().IsMatch(line)) continue;
-            if (line == "Bargain" || MayhemLine().IsMatch(line) || (line == "Mayhem" && record.TypeLine.Contains("Land")) || TeamworkLine().IsMatch(line) || UnearthLine().IsMatch(line) || ForetellLine().IsMatch(line) || PlotLine().IsMatch(line) || MorphLine().IsMatch(line) || MegamorphLine().IsMatch(line) || DisguiseLine().IsMatch(line) || ImpendingLine().IsMatch(line) || OffspringLine().IsMatch(line)) continue;
+            if (line == "Bargain" || MayhemLine().IsMatch(line) || (line == "Mayhem" && record.TypeLine.Contains("Land")) || TeamworkLine().IsMatch(line) || UnearthLine().IsMatch(line) || ForetellLine().IsMatch(line) || PlotLine().IsMatch(line) || MorphLine().IsMatch(line) || MorphRevealLine().IsMatch(line) || MegamorphLine().IsMatch(line) || DisguiseLine().IsMatch(line) || ImpendingLine().IsMatch(line) || OffspringLine().IsMatch(line)) continue;
             if (EvokeLine().IsMatch(line) || EvokeExileLine().IsMatch(line) || EncoreLine().IsMatch(line) || MobilizeLine().IsMatch(line) || HarmonizeLine().IsMatch(line) || BeamMeUpLine().IsMatch(line)) continue;
             if (FabricateLine().IsMatch(line) || EternalizeLine().IsMatch(line) || EmbalmLine().IsMatch(line) || SuspendLine().IsMatch(line) || DredgeLine().IsMatch(line) || line == "Demonstrate") continue;
             if (CasualtyLine().IsMatch(line) || EchoLine().IsMatch(line) || line == "Echo—Discard a card" || CumulativeUpkeepLine().IsMatch(line) || BestowLine().IsMatch(line) || SaddleLine().IsMatch(line) || PrototypeLine().IsMatch(line)) continue;
@@ -781,6 +783,14 @@ public static partial class CardFactory
         ReminderText().Replace(oracleText, "").Split('\n').Select(l => line.Match(WithoutLabel(l.Trim().TrimEnd('.'))))
             .FirstOrDefault(m => m.Success) is { } m ? ManaCost.Parse(m.Groups["cost"].Value) : null;
 
+    /// <summary>The color letter of "Morph—Reveal a white card in your hand"; null for any other morph.</summary>
+    private static string? MorphRevealsColor(string oracleText) =>
+        ReminderText().Replace(oracleText, "").Split('\n').Select(l => MorphRevealLine().Match(l.Trim().TrimEnd('.')))
+            .FirstOrDefault(m => m.Success)?.Groups["color"].Value switch
+            {
+                "white" => "W", "blue" => "U", "black" => "B", "red" => "R", "green" => "G", _ => null,
+            };
+
     /// <summary>The number on a keyword line such as "Toxic 2" or "Escape—{3}{B}{B}, Exile four other cards from your graveyard" (its "n" group).</summary>
     private static int? KeywordLineNumber(string oracleText, Regex line) =>
         ReminderText().Replace(oracleText, "").Split('\n').Select(l => line.Match(WithoutLabel(l.Trim().TrimEnd('.'))))
@@ -991,6 +1001,7 @@ public static partial class CardFactory
             {
                 Cost = new Engine.Abilities.AbilityCost(ManaCost.Parse(outlast.Groups["cost"].Value), Tap: true),
                 SorcerySpeed = true,
+                Outlast = true,
                 Effects = new Engine.Abilities.Effect[] { new Engine.Abilities.AddCounters(1, Engine.Abilities.Subject.Self) },
                 Text = $"{line} ({outlast.Groups["cost"].Value}, {{T}}: Put a +1/+1 counter on this creature. Outlast only as a sorcery.)",
             };
@@ -1307,6 +1318,9 @@ public static partial class CardFactory
 
     [GeneratedRegex(@"^Morph (?<cost>(\{[0-9WUBRGC]+\})+)$")]
     private static partial Regex MorphLine();
+
+    [GeneratedRegex(@"^Morph—Reveal a (?<color>white|blue|black|red|green) card in your hand$")]
+    private static partial Regex MorphRevealLine();
 
     [GeneratedRegex(@"^Megamorph (?<cost>(\{[0-9WUBRGC]+\})+)$")]
     private static partial Regex MegamorphLine();

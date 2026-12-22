@@ -418,7 +418,13 @@ public sealed partial class Game
                 var pool = State.GetPlayer(ctx.Controller).Graveyard.Where(id => Matches(rr.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), ctx.Controller, ctx.Source, ctx.Controller)).ToList();
                 Rng.Shuffle(pool);
                 BeginEnteringTogether();
-                foreach (var id in pool.Take(rr.Count)) await MoveCardAsync(id, Zone.Battlefield, controller: ctx.Controller);
+                foreach (var id in pool.Take(rr.Count))
+                {
+                    await MoveCardAsync(id, Zone.Battlefield, controller: ctx.Controller);
+                    if (State.GetCard(id) is not { Zone: Zone.Battlefield } back) continue;
+                    ctx.Results.Entered.Add(id);
+                    if (rr.ExileIfLeaves) State.ExileIfLeaves.Add((id, back.Version));
+                }
                 EndEnteringTogether();
                 break;
             }
@@ -642,7 +648,9 @@ public sealed partial class Game
                     ctx.Source.Id, yard.Select(id => ViewBuilder.Card(State, id, who)).ToList(), 0, yard.Count, CardChoicePurpose.Sacrifice));
                 Require(pick.Distinct().Count() == pick.Count && pick.All(yard.Contains), "Choose cards from your graveyard.");
                 if (pick.Count == 0 || TypesOf(pick) < eg.CardTypes) break; // fewer types: nothing is exiled
+                BeginSimultaneous();
                 foreach (var id in pick) await MoveCardAsync(id, Zone.Exile);
+                EndSimultaneous();
                 var permanents = pick.Where(id => State.GetCard(id).Zone == Zone.Exile && State.GetCard(id).Definition.Types.IsPermanent()).ToList();
                 if (permanents.Count == 0) break;
                 var back = permanents.Count == 1 ? permanents : await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest($"{ctx.Source.Name}: put a permanent card from among them onto the battlefield",

@@ -179,6 +179,7 @@ public sealed partial class Game
         if (filter.TargetsMatching is { } targeted && !(obj.Zone == Zone.Stack && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == obj.Id) is { } targeting
                 && targeting.Targets.Any(t => t.Target.Card is { } tc && State.GetCard(tc) is { Zone: Zone.Battlefield } tcard
                                               && Matches(targeted, tcard, tcard.Controller, source, sourceController)))) return false;
+        if (filter.HostOfSource && (source is null || source.AttachedTo != obj.Id)) return false;
         if (filter.AttachedToYourPermanent && !(attachedTo is { } yourHost && State.GetCard(yourHost) is { Zone: Zone.Battlefield } yh && yh.Controller == sourceController)) return false;
         if (filter.AttachedToCreature && !(attachedTo is { } host && State.GetCard(host) is { Zone: Zone.Battlefield, IsCreature: true })) return false;
         if (filter.MaxManaValueSourcePower && source is not null
@@ -975,6 +976,15 @@ public sealed partial class Game
                 // "Whenever you tap a land / a nonland permanent for mana, add one mana of any type that permanent produced."
                 + battlefield.Count(c => c.Controller == card.Controller && c.HasTextAbilities
                     && (card.Is(CardType.Land) ? c.Definition.ExtraManaFromLands : c.Definition.ExtraManaFromNonlandPermanents));
+        // "Activated abilities of [matching permanents] cost {N} more to activate", mana abilities included.
+        foreach (var card in battlefield) card.ManaAbilityTax = 0;
+        foreach (var taxer in battlefield)
+            foreach (var increase in taxer.Abilities.OfType<AbilityCostIncrease>().Where(i => i.Sources is not null))
+                foreach (var card in battlefield)
+                    if (Matches(increase.Sources! with { Controller = ControllerFilter.Any }, card, card.Controller, taxer, taxer.Controller)
+                        && (!increase.OpponentsOnly || State.OpponentsOf(taxer.Controller).Contains(card.Controller))
+                        && (increase.While is not { } taxWhile || Holds(taxWhile, taxer.Controller, taxer)))
+                        card.ManaAbilityTax += increase.Amount;
         foreach (var card in battlefield.Where(c => c.Definition.ExtraManaOptions.Count > 0))
         {
             card.InactiveManaOptions.Clear();

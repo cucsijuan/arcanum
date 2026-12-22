@@ -620,7 +620,8 @@ public sealed partial class Game
         }
 
         // Mana abilities can be activated any time the player has priority (rule 605.3a).
-        foreach (var source in ManaPayment.AvailableSources(State, playerId, usable: (_, _) => true))
+        foreach (var source in ManaPayment.AvailableSources(State, playerId, usable: (_, _) => true, includeTaxed: true)
+                     .Where(c => c.ManaAbilityTax == 0 || Payable(playerId, ManaCost.Zero.PlusGeneric(c.ManaAbilityTax), c.Id)))
             foreach (var option in ManaPayment.UsableOptions(source, ManaPayment.Affordable(State, (_, _) => true)))
                 // "One mana of each color" is a single activation, not a choice of type.
                 // "One mana of each color" and "in any combination" are single activations (the combination is chosen as it's activated).
@@ -1295,6 +1296,10 @@ public sealed partial class Game
             && (targets is not null ? targets.Select(t => t.Target.Card) : ability.Targets.SelectMany(spec => LegalTargets(spec, player, source.Id)).Select(t => t.Card))
                .OfType<CardId>().Any(id => Matches(reduceFor with { Controller = ControllerFilter.Any }, State.GetCard(id), State.GetCard(id).Controller, source, player)))
             cost = cost.MinusGeneric(ability.CostReductionAmount);
+        if (ability.IsEquip && source.HasTextAbilities && source.Definition.EquipCostsLessIfTargets is var (lessFor, less2)
+            && (targets is not null ? targets.Select(t => t.Target.Card) : ability.Targets.SelectMany(spec => LegalTargets(spec, player, source.Id)).Select(t => t.Card))
+               .OfType<CardId>().Any(id => Matches(lessFor with { Controller = ControllerFilter.Any }, State.GetCard(id), State.GetCard(id).Controller, source, player)))
+            cost = cost.MinusGeneric(less2);
         // Before targets are chosen, whether two of the player's creatures could be its targets.
         if (ability.CostReductionIfTargetsTwoOfYours && (targets is not null
                 ? targets.Select(t => t.Target.Card).OfType<CardId>().Distinct().Count(id => State.GetCard(id) is { Zone: Zone.Battlefield, IsCreature: true } t && t.Controller == player) >= 2
@@ -1437,6 +1442,8 @@ public sealed partial class Game
             case ActivateManaAbility mana:
             {
                 var source = State.GetCard(mana.Source);
+                // "Activated abilities of enchanted creature cost {3} more to activate" (mana abilities too).
+                if (source.ManaAbilityTax > 0 && !await PayManaAsync(player, source.Id, ManaCost.Zero.PlusGeneric(source.ManaAbilityTax), source.Id)) return false;
                 if (mana.Option < source.ManaOptions.Count && source.ManaOptions[mana.Option] is { Combination: true, RemovesCounters: not null } removingAny)
                 {
                     // "Remove X counters: add X mana in any combination of colors": the player chooses X, then the mana.
@@ -2202,7 +2209,9 @@ public sealed partial class Game
             Emit(new ManaSpentOnSpell(player.Id, spentBefore, player.ManaSpentOnSpellsThisTurn));
         }
         if (choices.Way.Life + targetingLife > 0) PayLife(player.Id, choices.Way.Life + targetingLife);
+        BeginSimultaneous(); // "whenever one or more cards are put into exile from your graveyard"
         foreach (var id in delved) await MoveCardAsync(id, Zone.Exile);
+        EndSimultaneous();
         // The cards exiled with delve to cast it, known to the spell once it's on the stack (and to the permanent it becomes).
         var delvedCards = delved.Select(State.GetCard).Where(c => c.Zone == Zone.Exile).Select(c => (c.Id, c.Version)).ToList();
         List<Card>? conspirators = null;
@@ -2788,7 +2797,8 @@ public sealed partial class Game
         }
         if (ability.Cost.RemoveCountersX && announcedX is null && ability.Cost.Extra is { RemoveCountersFrom: not null } removeXExtra)
         {
-            int most = CounterHolders(player.Id, removeXExtra, source.Id).Select(c => RemovableCounters(c, removeXExtra)).DefaultIfEmpty(0).Max();
+            var removable = CounterHolders(player.Id, removeXExtra, source.Id).Select(c => RemovableCounters(c, removeXExtra)).DefaultIfEmpty(0).ToList();
+            int most = removeXExtra.RemoveCountersFromOne ? removable.Max() : removable.Sum(); // "from an artifact" / "from among creatures"
             x = await ControllerOf(player.Id).ChooseNumberAsync(ViewFor(player.Id), new NumberRequest($"{source.Name}: choose X (remove X counters)", source.Id, 0, most) { CanCancel = true });
             if (x == NumberRequest.Cancelled)
             {
@@ -3036,6 +3046,11 @@ public sealed partial class Game
             foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == player.Id).ToList())
                 foreach (var watching in abilities.Where(a => a.Trigger == TriggerEvent.YouActivatePowerUp))
                     AddPending(observer.Id, watching, player.Id, new TriggerInfo(source.Id, source.Version, player.Id));
+        // "Whenever you activate this creature's outlast ability".
+        if (ability.Outlast)
+            foreach (var watching in Observers().Where(o => o.Card.Id == source.Id && o.Card.Controller == player.Id).SelectMany(o => o.Abilities)
+                         .Where(a => a.Trigger == TriggerEvent.YouActivateThisOutlast).ToList())
+                AddPending(source.Id, watching, player.Id, new TriggerInfo(source.Id, source.Version, player.Id));
         // "Whenever an opponent activates an ability of [a permanent] that isn't a mana ability" / "whenever you activate an ability".
         if (source.Zone == Zone.Battlefield)
             foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller != player.Id))
@@ -3564,12 +3579,14 @@ public sealed partial class Game
         {
             var exiled = await Choose(ExtraChoice.Exile);
             var linkedTo = State.GetCard(source);
+            BeginSimultaneous();
             foreach (var id in exiled)
             {
                 await MoveCardAsync(id, Zone.Exile);
                 if (extra.ExileLinked && State.GetCard(id).Zone == Zone.Exile)
                     State.GetCard(id).ExiledWith = (source, linkedTo.Version + (linkedTo.Zone == Zone.Stack ? 1 : 0));
             }
+            EndSimultaneous();
             _lastExiledForCost.AddRange(exiled);
             if (extra.CollectEvidence > 0)
             {

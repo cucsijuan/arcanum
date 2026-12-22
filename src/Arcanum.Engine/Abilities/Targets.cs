@@ -381,6 +381,9 @@ public sealed record Subject(SubjectKind Kind, int Index = 0, ObjectFilter? Filt
     /// <summary>For <see cref="SubjectKind.Each"/>: only permanents attached to the target at <see cref="Index"/> ("all Equipment attached to that creature").</summary>
     public bool AttachedToTarget { get; init; }
 
+    /// <summary>"All Auras attached to them": attached to any of the targets that are still legal.</summary>
+    public bool AttachedToEachTarget { get; init; }
+
     /// <summary>For <see cref="SubjectKind.FixedPlayer"/>.</summary>
     public PlayerId? Player { get; init; }
 

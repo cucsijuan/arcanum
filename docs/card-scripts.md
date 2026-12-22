@@ -142,6 +142,8 @@ Effects say who or what they affect with these values:
 | `triggeredPlayerOpponents` | The opponents of the triggered player |
 | `chosenPlayer` | The player an earlier effect chose; if none did, the player chosen as the source entered (`"chooseOnEnter": "player"`) |
 | `{ "each": filter }` | Every permanent matching the filter (controller defaults to any) |
+| `{ "each": filter, "attachedTo": "target" }` | Every matching permanent attached to the first target (`"target2"` and so on work too) |
+| `{ "each": filter, "attachedTo": "eachTarget" }` | Every matching permanent attached to any of the legal targets |
 
 A `{ "choose": filter }` subject is valid only for attaching (`"attach"` with `"to"`). Anywhere else the parser rejects it.
 Write a `"choose"` effect, then use `chosen` as the subject.
@@ -1556,6 +1558,9 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - **Morph**: the cost is read from the rules text line "Morph {cost}" (rule 702.37), so no script key is needed. A card with morph in
   hand can be cast face down as a 2/2 creature for {3}. A face-down permanent can be turned face up for its morph cost at any time its
   controller has priority. A land with morph isn't supported yet.
+- **Morph—Reveal a [color] card in your hand**: the line is read from the rules text (rule 702.37) and the turn-up costs no mana.
+  It is offered only while the controller has a card of that color in hand. With more than one such card, the player chooses which
+  one is revealed, and it is shown to everyone. The face-down cast still costs {3}.
 - **Megamorph**: the line "Megamorph {cost}" (rule 702.37b) is read the same way, its cost is the morph cost. A permanent turned face up for
   that cost gets a +1/+1 counter. Turning it face up for a mana cost (a manifested card) doesn't add the counter.
 - **Attack triggers doubled for one option**: `"extraTriggersFromAttacking": true` with `"extraTriggersFromAttackingOption": "<option>"`
@@ -2263,6 +2268,8 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
   resolves this turn, the second list the second time, and `"otherwise"` after the last.
 - `{ "eachCreatureDamagesController": 1 }`: each creature deals that much damage to its controller.
 - `{ "reanimateRandom": 2, "filter": filter }`: return that many matching cards at random from your graveyard to the battlefield.
+  With `"exileIfLeaves": true`, each one that returns is exiled instead when it leaves the battlefield. The cards that entered
+  this way are the subject `"enteredThisWay"` for the later effects.
 - `{ "returnRandomToHand": quantity }`: return that many cards at random from your graveyard to your hand (all of them if fewer).
 - `{ "eachPlayerChoosesCreatureToDestroy": true }`: starting with the next opponent, each player chooses a creature you don't control;
   the chosen ones are destroyed.
@@ -2523,7 +2530,8 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
   For each, pay 4 life or put it on top of your library.
 - `{ "exileFromHandUntilLeaves": filter, "of": subject }` (`of` defaults to the first target): look at that player's hand. The
   source's controller may exile a matching card from it until the source leaves the battlefield, and then it returns to its owner's
-  hand. Nothing is exiled if no card matches or the source has already left.
+  hand. Nothing is exiled if no card matches or the source has already left. With `"revealed": true`, the hand is revealed to
+  everyone and the controller must choose a matching card (one is required, not optional).
 - Subject `{ "eachTarget": filter }`: the targets that match the filter, e.g. "each of those creatures you don't control".
 - On an enters-the-battlefield trigger, `"countOf"` and `"upTo"` with X use the X paid as the permanent was cast.
 - `{ "castFromGraveyardThisTurnEach": filter }`: each matching card in your graveyard gains "You may cast this card from your
@@ -2726,6 +2734,11 @@ Each of these flags is read from the card while it is on the battlefield, and ap
 - Activated ability `"onlyChosenColorMana": true`: its mana must be mana of the source's chosen color.
 - `{ "abilityCostIncrease": { "amount": N, "opponentsOnly": true, "while": condition } }` as an entry of `"abilities"`: activated
   abilities cost N generic mana more. `"opponentsOnly"` limits it to the abilities opponents activate; `"while"` is optional.
+  With `"sources": filter`, it applies to the activated abilities of the matching permanents (any controller, unless
+  `"opponentsOnly"`) and, unlike the default, to their "{T}: Add" mana abilities too. A mana ability that costs more is not tapped
+  automatically in a payment: the player activates it as an action and pays the extra mana.
+  `{ "abilities": [{ "abilityCostIncrease": { "amount": 3, "sources": { "hostOfSource": true } } }] }` on an Aura: the activated
+  abilities of the enchanted creature cost {3} more.
 - `{ "spellCostIncrease": { "spells": f, "amount": N, "while": condition } }` as an entry of `"abilities"`: the `"while"` condition
   is optional; without it the increase always applies (while the source is on the battlefield). `"perOtherSpellThisTurn": true`:
   the increase is `amount` for each other spell that player has cast this turn (the spell being cast is not counted).
@@ -3236,7 +3249,9 @@ Keys used by the starship set's cards, its commander decks and its bonus sheet t
   activated from the graveyard.
 - Cost token `sacrifice:nontoken creature`: a sacrifice cost of another nontoken permanent of that type.
 - Cost token `removeCountersFromAmong:N:type[:kind][:other]`: remove N counters from among permanents of the type you control. With a kind,
-  only counters of that kind count. `other` leaves out the source.
+  only counters of that kind count. `other` leaves out the source. With `X` in place of N (`removeCountersFromAmong:X:creature:+1/+1`),
+  X is chosen as the cost is paid, and the counters may come from several of the matching permanents (unlike `removeXCountersFrom`,
+  which takes them from one).
 - Cost token `sacrificeAny:artifact&creature`: sacrifice a permanent that is every listed type (an artifact creature).
 - `"waterbend": N` (or `"waterbend": "X"`) in an extra cost object: the cost is paid with waterbending. The generic cost is N (or the
   spell's X), and the artifacts and creatures you control may be tapped to pay it, each for {1}. Ward and unless costs can use it too.
@@ -4327,7 +4342,8 @@ Keys that the earlier sections don't list. The engine side of each is in [engine
   it as it enters only when the condition holds.
 - `"attackOrBlockCost": N`: "This creature can't attack or block unless you pay {N}." The attack cost is an attack tax, paid with the
   other attack taxes. The block cost is paid as blocks are declared. A requirement to block (rule 509.1c) doesn't count a creature whose
-  cost isn't paid. `{ "attackOrBlockCost": 2 }`
+  cost isn't paid. An Aura's `"enchantedAttackOrBlockCost"` adds the same kind of cost to the creature it enchants (see below).
+  `{ "attackOrBlockCost": 2 }`
 - `"tribute": N`: tribute (rule 702.104a). As this permanent enters, its controller chooses an opponent. That opponent decides whether
   N +1/+1 counters go on it. The choice is announced. `{ "tribute": 2, "abilities": [{ "trigger": "enters", "effects": [{ "if": "tributeNotPaid", "then": [{ "draw": 1 }] }] }] }`
 - `"blocksAsThoughReach": filter`: this creature can block the attacking creatures that match the filter as though it had reach. The
@@ -4387,3 +4403,48 @@ Keys that the earlier sections don't list. The engine side of each is in [engine
 - `"castExiledWithThis"` with `"anyOwner": true`: the controller of the permanent may cast the cards exiled with it, whoever owns them.
   With `"oneSpellPerTurn": true`, only one spell per turn may be cast from those cards. Lands don't count against it. The land
   permission needs `"play": true`. `{ "castExiledWithThis": { "filter": {}, "play": true, "anyOwner": true, "oneSpellPerTurn": true } }`
+
+## Extra turns, mana costs and delayed attacks vocabulary
+
+### Root keys
+- `"playersSkipExtraTurns": true`: if a player would begin an extra turn, that player skips it. This is for every player, not only
+  opponents (`"opponentsSkipExtraTurns"` is for opponents only). `{ "playersSkipExtraTurns": true }`
+- `"exiledForExtraTurnInsteadOfGraveyard": true`: if this permanent would be put into a graveyard from the battlefield, it is exiled
+  instead, and its controller takes an extra turn after this one. `{ "exiledForExtraTurnInsteadOfGraveyard": true }`
+- `"untapDuringOthersUntapStepsEach": filter`: during each other player's untap step, untap each matching permanent you control.
+  `{ "untapDuringOthersUntapStepsEach": { "types": ["creature"], "hasCounterKind": "gem" } }`
+- `"equipCostsLessIfTargets": { "filter": filter, "less": N }`: this Equipment's equip ability costs {N} less if it targets a matching
+  creature, whoever controls it. Before targets are chosen, any legal target that matches counts.
+  `{ "equipCostsLessIfTargets": { "filter": { "subtype": "Dragon" }, "less": 2 } }`
+- `"enchantedAttackOrBlockCost": N` (on an Aura): the enchanted creature can't attack or block unless its controller pays {N}. The
+  cost adds to the creature's own `"attackOrBlockCost"`, if it has one. Attacks pay it with the other attack taxes, and blocks pay it
+  as blocks are declared (see `"attackOrBlockCost"` above). `{ "enchantedAttackOrBlockCost": 2 }`
+
+### Triggers
+- `"exiledFromGraveyard"`: whenever one or more cards are put into exile from your graveyard. Use `"batched": true` and a filter of
+  `{ "controller": "you" }`. Cards exiled together by delve, a cost or an exile-graveyard effect are one event. The quantity
+  `"batchCount"` is how many cards it was. `{ "trigger": "exiledFromGraveyard", "batched": true, "filter": { "controller": "you" }, "effects": [{ "counters": "batchCount", "what": "self" }] }`
+- `"youActivateThisOutlast"`: whenever you activate this creature's outlast ability. The outlast line itself is read from the keyword
+  line (see Keywords and rules text). `{ "trigger": "youActivateThisOutlast", "effects": [{ "draw": 1 }] }`
+
+### Filters
+- `"ownedByOpponent": true`: the object is owned by an opponent of the source's controller. It is used in
+  `"exiledInsteadOfGraveyard"`: `{ "exiledInsteadOfGraveyard": { "types": ["creature"], "token": false, "ownedByOpponent": true } }`
+  exiles a nontoken creature an opponent owns when it would die, and a creature card an opponent owns that would go to a graveyard
+  from anywhere else.
+- `"hostOfSource": true`: the permanent the source is attached to. The source is an Aura or Equipment. It is used in
+  `"abilityCostIncrease"` sources: `{ "sources": { "hostOfSource": true } }`.
+
+### Effects
+- `{ "exileReturnAttackingNextTurn": subject }`: exile the subject. On your next turn it returns under your control, tapped and
+  attacking, at the beginning of the declare attackers step. A turn with no declare attackers step (its combat was skipped) doesn't
+  count, and the return is lost. `{ "exileReturnAttackingNextTurn": "self" }`
+
+### Costs and mana
+- `"abilityCostIncrease"` with `"sources"` also taxes the "{T}: Add" mana abilities of the matching permanents (see
+  `"abilityCostIncrease"` in the auras section above).
+  The source isn't tapped for a payment that needs that mana. The player activates the ability as an action and pays the extra mana.
+  Such an ability is listed only when the player can pay for it.
+
+### Counter kinds
+- `gem` is a counter kind (`"gem"` where the script takes a kind).

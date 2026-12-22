@@ -276,7 +276,7 @@ public sealed partial class Game
             ? State.PermanentsControlledBy(defender).Count(c => c.HasTextAbilities && c.Definition.AttackTaxPerCounter) * counters
             : 0)
         // "This creature can't attack or block unless you pay {2}."
-        + (attacker.HasTextAbilities ? attacker.Definition.AttackOrBlockCost : 0);
+        + AttackOrBlockCostOf(attacker);
 
     /// <summary>The creatures of the player whose attacks cost something of their own (<see cref="AttackerTax"/>).</summary>
     private IReadOnlyList<AttackerTaxView> AttackerTaxesFor(PlayerId player) =>

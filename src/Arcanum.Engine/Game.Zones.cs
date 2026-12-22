@@ -48,6 +48,8 @@ public sealed partial class Game
         TopOfLibraryInsteadOfDiscard,
         /// <summary>The creature's own "if this creature would die, put it on the bottom of its owner's library instead".</summary>
         LibraryBottomInsteadOfDying,
+        /// <summary>The permanent's own "if this would be put into a graveyard from the battlefield, instead exile it and take an extra turn after this one".</summary>
+        ExileForExtraTurn,
     }
 
     /// <summary>One replacement effect that would modify where a card goes (rule 614.1a).</summary>
@@ -94,6 +96,8 @@ public sealed partial class Game
                 list.Add(new(ZoneReplacementKind.ExileInsteadOfDying));
             if (from == Zone.Battlefield && card.IsCreature && card.HasTextAbilities && card.Definition.LibraryBottomInsteadOfDying)
                 list.Add(new(ZoneReplacementKind.LibraryBottomInsteadOfDying));
+            if (from == Zone.Battlefield && card.HasTextAbilities && card.Definition.ExiledForExtraTurnInsteadOfGraveyard)
+                list.Add(new(ZoneReplacementKind.ExileForExtraTurn));
             if (from == Zone.Battlefield && card.CounterCount(Abilities.CounterKind.Finality) > 0) list.Add(new(ZoneReplacementKind.Finality));
             if ((card.Replaces & Cards.Replacements.ShuffleIntoLibraryInsteadOfGraveyard) != 0) list.Add(new(ZoneReplacementKind.ShuffleIntoLibrary));
             if (discarded && from == Zone.Hand && card.Definition.Madness is not null && card.HasTextAbilities) list.Add(new(ZoneReplacementKind.Madness));
@@ -168,6 +172,7 @@ public sealed partial class Game
         ZoneReplacementKind.ExileUncastEntering => "Exile it (it would enter the battlefield without being cast)",
         ZoneReplacementKind.ExileInsteadOfDying => $"Exile it ({card.Name} would die)",
         ZoneReplacementKind.LibraryBottomInsteadOfDying => $"Put it on the bottom of its owner's library ({card.Name} would die)",
+        ZoneReplacementKind.ExileForExtraTurn => $"Exile it and take an extra turn ({card.Name})",
         ZoneReplacementKind.Finality => $"Exile it ({card.Name} has a finality counter)",
         ZoneReplacementKind.ExiledInsteadOfOpponentsGraveyard => $"Exile it ({replacement.By!.Name}, {State.GetPlayer(replacement.By.Controller).Name})",
         ZoneReplacementKind.Madness => $"Exile it (madness: {card.Name} may then be cast for {card.Definition.Madness})",
@@ -667,6 +672,7 @@ public sealed partial class Game
             if (applied.Kind == ZoneReplacementKind.ExileInsteadOfGraveyard) State.ExileInsteadOfGraveyard.Remove((id, card.Version));
             if (applied.Kind == ZoneReplacementKind.BattlefieldInsteadOfGraveyard && State.BattlefieldInsteadOfGraveyard.Remove((id, card.Version), out var taker)) controller = taker;
             if (applied.Kind == ZoneReplacementKind.LibraryBottomInsteadOfDying) toBottom = true;
+            if (applied.Kind == ZoneReplacementKind.ExileForExtraTurn) State.ExtraTurns.Add(card.Controller); // rule 500.7
             if (applied.Kind == ZoneReplacementKind.BottomInsteadOfGraveyard)
             {
                 State.BottomInsteadOfGraveyard.Remove((id, card.Version));

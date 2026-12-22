@@ -362,10 +362,14 @@ public partial class BoosterOpening : Control
         return ImageTexture.CreateFromImage(image);
     }
 
-    /// <summary>The photographed pack inside its white background (an RGBA8 picture's bytes).</summary>
+    /// <summary>The photographed pack inside its white or light gray background (an RGBA8 picture's bytes).</summary>
     private static Rect2I PackBounds(byte[] data, int w, int h)
     {
-        bool Ink(int x, int y) { int i = (y * w + x) * 4; return Math.Min(data[i], Math.Min(data[i + 1], data[i + 2])) < 230; }
+        int Lightness(int x, int y) { int i = (y * w + x) * 4; return Math.Min(data[i], Math.Min(data[i + 1], data[i + 2])); }
+        // A light gray background shows in the four corners: the pack is what's clearly darker than it.
+        int corner = Math.Min(Math.Min(Lightness(0, 0), Lightness(w - 1, 0)), Math.Min(Lightness(0, h - 1), Lightness(w - 1, h - 1)));
+        int ink = corner is > 212 and < 242 ? corner - 12 : 230;
+        bool Ink(int x, int y) => Lightness(x, y) < ink;
         bool Row(int y) { int n = 0; for (int x = 0; x < w; x += 2) if (Ink(x, y)) n++; return n > w / 20; }
         bool Column(int x) { int n = 0; for (int y = 0; y < h; y += 2) if (Ink(x, y)) n++; return n > h / 20; }
         int top = 0, bottom = h - 1, left = 0, right = w - 1;

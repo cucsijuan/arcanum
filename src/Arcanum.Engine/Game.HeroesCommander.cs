@@ -606,6 +606,24 @@ public sealed partial class Game
                     State.AtNextDeclareAttackers.Add((new DelayedTrigger(card.Id, WarpStrikeReturn, card.Owner, 0) { AboutCard = (card.Id, card.Version) }, card.Owner));
                 }
                 break;
+            case ExileReturnAttackingNextTurn away:
+                foreach (var card in CardsFor(away.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
+                {
+                    await MoveCardAsync(card.Id, Zone.Exile);
+                    if (card.Zone != Zone.Exile) continue; // a token ceased to exist
+                    State.AtNextDeclareAttackers.Add((new DelayedTrigger(card.Id, ReturnAttacking, ctx.Controller, 0)
+                        { AboutCard = (card.Id, card.Version), NextTurnAfter = State.TurnNumber }, ctx.Controller));
+                }
+                break;
+            case ReturnTappedAttacking:
+            {
+                // Still the card that was exiled (rule 400.7).
+                var card = ctx.Source;
+                if (card.Zone != Zone.Exile || ctx.Trigger?.Subject != card.Id || ctx.Trigger.SubjectVersion != card.Version) break;
+                await MoveCardAsync(card.Id, Zone.Battlefield, controller: ctx.Controller, tapped: true);
+                if (card.Zone == Zone.Battlefield && card.IsCreature && State.Combat is { } joined) joined.Attacks.Add(await AttackFor(card, ctx)); // rule 508.4
+                break;
+            }
             case ReturnTappedAttackingUnblockable:
             {
                 // Still the card that was exiled (rule 400.7).
@@ -1113,6 +1131,13 @@ public sealed partial class Game
         Trigger = TriggerEvent.NextDeclareAttackers,
         Effects = new Effect[] { new ReturnTappedAttackingUnblockable() },
         Text = "Warp-strike: return it to the battlefield tapped and attacking. It can't be blocked this combat.",
+    };
+
+    private static readonly TriggeredAbility ReturnAttacking = new()
+    {
+        Trigger = TriggerEvent.NextDeclareAttackers,
+        Effects = new Effect[] { new ReturnTappedAttacking() },
+        Text = "Return it to the battlefield under your control tapped and attacking.",
     };
 
     private static readonly TriggeredAbility ReboundUpkeep = new()

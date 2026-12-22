@@ -30,6 +30,7 @@ public sealed partial class Game
             && !HasGrantedFlashback(obj)) return false;
         if (filter.PowerNotEqualToughness && power == toughness) return false;
         if (filter.NotOwnedByYou && obj.Owner == sourceController) return false;
+        if (filter.OwnedByOpponent && !State.OpponentsOf(sourceController).Contains(obj.Owner)) return false;
         if (filter.NotOwnedByItsController && obj.Owner == obj.Controller) return false;
         if (filter.OwnedByYou && obj.Owner != sourceController) return false;
         if (filter.AttackedThisTurn && obj.AttacksThisTurn == 0) return false;

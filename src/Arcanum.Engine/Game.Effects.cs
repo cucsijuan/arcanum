@@ -356,7 +356,8 @@ public sealed partial class Game
                                                                && (!subject.ExceptChosen || !ctx.Results.Chosen.Contains(c.Id))
                                                                && (!subject.ExceptTriggered || ctx.Trigger?.Subject != c.Id)
                                                                && (!subject.ControlledByDefendingPlayer || PlayersFor(new Subject(SubjectKind.DefendingPlayer), ctx).Contains(c.Controller))
-                                                               && (!subject.AttachedToTarget || (ctx.ChosenAt(subject.Index)?.Card is { } host && c.AttachedTo == host))).ToList(),
+                                                               && (!subject.AttachedToTarget || (ctx.ChosenAt(subject.Index)?.Card is { } host && c.AttachedTo == host))
+                                                               && (!subject.AttachedToEachTarget || (c.AttachedTo is { } on && Enumerable.Range(0, ctx.Targets.Count).Any(i => ctx.TargetAt(i)?.Card == on)))).ToList(),
         _ => Array.Empty<Card>(),
     };
 
