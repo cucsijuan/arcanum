@@ -363,7 +363,7 @@ public partial class BoosterOpening : Control
     }
 
     /// <summary>The photographed pack inside its white or light gray background (an RGBA8 picture's bytes).</summary>
-    private static Rect2I PackBounds(byte[] data, int w, int h)
+    internal static Rect2I PackBounds(byte[] data, int w, int h)
     {
         int Lightness(int x, int y) { int i = (y * w + x) * 4; return Math.Min(data[i], Math.Min(data[i + 1], data[i + 2])); }
         // A light gray background shows in the four corners: the pack is what's clearly darker than it.

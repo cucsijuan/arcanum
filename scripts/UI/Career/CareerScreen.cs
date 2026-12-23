@@ -44,7 +44,7 @@ public partial class CareerScreen : Control
         Hotspot.Rect("precons", Loc.T("Preconstructed decks"), 0.29f, 0.56f, 0.17f, 0.31f),
         Hotspot.Rect("counter", Loc.T("Sell cards"), 0.25f, 0.87f, 0.6f, 0.13f),
         Hotspot.Rect("offers", Loc.T("Today's offers"), 0.83f, 0.45f, 0.14f, 0.21f),
-        Hotspot.Rect("mats", Loc.T("Playmats"), 0.80f, 0.24f, 0.19f, 0.18f),
+        Hotspot.Rect("mats", Loc.T("Playmats"), 0.808f, 0.205f, 0.185f, 0.168f),
     };
 
     /// <summary>Set before coming back to this screen: what to show first ("store", or a website page).</summary>
@@ -124,6 +124,7 @@ public partial class CareerScreen : Control
         _store = new ArtScene(Picture("store.jpg"), Hotspot.Load(Kit + "store.json", StoreSpots)) { Visible = false };
         _store.Activated += OnStore;
         _store.BackRequested += Back;
+        if (_store.Spot("boosters") is not null) _store.AddInset(_rack, Hotspot.LoadArea(Kit + "store.json", "rack", StoreRack.Area));
         AddChild(_store);
 
         BuildHud();
@@ -463,9 +464,23 @@ public partial class CareerScreen : Control
         _desktop.Show(new MonitorDesktop(World.Content.Mail.Service, tabs, mails.Take(5).ToList(), mails.Count(m => m.Item3), Career.Now.ToLocalTime().ToString("HH:mm")));
     }
 
+    private readonly StoreRack _rack = new();
+
+    /// <summary>The store's rack holds what it sells today: the week's set first, then the newest ones.</summary>
+    private void UpdateRack()
+    {
+        if (!_store.Visible) return;
+        var day = CareerRules.DayOf(Career.Now);
+        var featured = World.FeaturedSet(day);
+        _rack.Show(World.Content.Sets.Where(s => World.StoreSellsBoosters(s, day)).Select(s => (Code: s, Set: World.Sets[s])).Where(s => s.Set.PackImage is not null)
+            .OrderByDescending(s => s.Code.Equals(featured, StringComparison.OrdinalIgnoreCase)).ThenByDescending(s => s.Set.Released, StringComparer.Ordinal)
+            .Take(StoreRack.Places).Select(s => s.Set.PackImage!).ToList());
+    }
+
     private void UpdateHud()
     {
         UpdateDesktop();
+        UpdateRack();
         Presence.ShowCareer(_web is not null ? Loc.T("Looking at the PC") : _place == Place.Store ? Loc.T("At the LGS") : Loc.T("In their room"));
         _back.Text = _note is not null || _web is not null ? Loc.T("Close") : _place == Place.Store ? Loc.T("Back home") : Loc.T("Exit");
         if (_mailTag is not null)

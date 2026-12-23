@@ -397,7 +397,11 @@ shows them and the pointer's position; Ctrl+click copies a point).
   first, and on the results it closes the computer. Testing: `ARCANUM_OPEN=career` with
   `ARCANUM_CAREER_PAGE=mart` opens the market's results, `mart:<search>` opens a search, and `martcard:<search>` opens
   the first result's card page.
-- **The store:** `store.jpg`. The booster rack, the preconstructed decks and the counter (selling cards) open paper
+- **The store:** `store.jpg`. The rack's two upper rows hold the boosters on sale that day (`StoreRack.cs`): the
+  week's set first, then the newest ones, up to ten, each made from its own photo in the picture's big pixels. The
+  picture has packs of made-up games painted in every place, which show until the photo is there or when fewer sets are
+  sold; a picture with another rack says where those rows are with `"rack": [x, y, width, height]` in `store.json`. The
+  playmats are sold at the shelf with their boxes and tubes. The booster rack, the preconstructed decks and the counter (selling cards) open paper
   notes over the dimmed picture. The playmats on the shelf above the computer (hotspot `mats`) open a note listing
   each mat with a preview, *Buy*, *Use* or *On the table*, and *No playmat*. Esc goes back home.
 - **Hotspots** glow along their outline under the pointer, show their name, and follow the arrow keys and Enter.
