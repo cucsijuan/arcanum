@@ -412,6 +412,9 @@ public sealed class Player
     /// <summary>"You gain hexproof until your next turn": cleared as this player's next turn begins.</summary>
     public bool HexproofUntilNextTurn { get; set; }
 
+    /// <summary>"You gain protection from the color of your choice until end of turn": the colors, and the turn.</summary>
+    public (int Turn, IReadOnlyList<string> Colors) ProtectedFromColorsThisTurn { get; set; } = (-1, Array.Empty<string>());
+
     /// <summary>"You gain hexproof from blue and from black until end of turn": the colors, and the turn.</summary>
     public (int Turn, IReadOnlyList<string> Colors) HexproofFromColorsThisTurn { get; set; } = (-1, Array.Empty<string>());
 

@@ -451,6 +451,9 @@ public sealed partial class Game
                     foreach (var equipment in State.Battlefield.Select(State.GetCard).Where(e => e.AttachedTo == equippedOne).ToList())
                         Queue(equipment.Id, Abilities.TriggerEvent.EquippedBlocksOrBecomesBlocked, equipment.Controller,
                             new TriggerInfo(other, State.GetCard(other).Version, State.GetCard(other).Controller));
+                foreach (var equipment in State.Battlefield.Select(State.GetCard).Where(e => e.AttachedTo == b.Attacker).ToList())
+                    Queue(equipment.Id, Abilities.TriggerEvent.EquippedBecomesBlockedByCreature, equipment.Controller,
+                        new TriggerInfo(b.Blocker, State.GetCard(b.Blocker).Version, State.GetCard(b.Blocker).Controller));
                 // "Whenever this creature blocks or becomes blocked by a creature" / "blocks a creature": once per creature on the
                 // other side, about that creature (rule 509.3d, 509.3f).
                 foreach (var (self, other) in new[] { (b.Blocker, b.Attacker), (b.Attacker, b.Blocker) })

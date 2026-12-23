@@ -20,6 +20,8 @@ public sealed partial class Game
         if (card.Zone != Zone.Battlefield || card.PrintedDefinition.BackFace is not { } back) return false;
         var into = card.Transformed ? card.PrintedDefinition : back;
         if (into.Is(CardType.Instant) || into.Is(CardType.Sorcery)) return false;
+        // "Non-Human Werewolves you control can't transform."
+        if (State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.CantTransform is { } banned && Matches(banned, card, card.Controller, c, c.Controller))) return false;
         card.Transformed = !card.Transformed;
         card.TransformCount++;
         RecomputeContinuousEffects();

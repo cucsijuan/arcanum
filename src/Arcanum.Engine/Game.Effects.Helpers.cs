@@ -376,6 +376,7 @@ public sealed partial class Game
             card.CopyEndsAtCleanup = card.Definition.EntersAsCopyUntilEndOfTurn;
             card.CopiedDefinition = copiedAs;
         }
+        if (await EnterAsYourMoldAsync(card, card.CopiedDefinition ?? card.Definition, controller, faceDown: false) is { } moldedToken) card.CopiedDefinition = moldedToken;
         State.Cards.Add(id, card);
         State.Battlefield.Add(id);
         // "A token that's a copy of that Aura attached to that creature": it enters attached (rule 303.4f / 301.5c).
@@ -624,9 +625,9 @@ public sealed partial class Game
                 }
             }
             if (search.MayBattlefieldIf is { } mayIf && chosen.Count > 0 && Holds(mayIf, who, source)
-                && await ControllerOf(who).ChooseYesNoAsync(ViewFor(who), new YesNoRequest($"Put {State.GetCard(chosen[0]).Name} onto the battlefield tapped (instead of into your hand)?", chosen[0])))
+                && await ControllerOf(who).ChooseYesNoAsync(ViewFor(who), new YesNoRequest(search.MayBattlefieldUntapped ? $"Put {State.GetCard(chosen[0]).Name} onto the battlefield (instead of into your hand)?" : $"Put {State.GetCard(chosen[0]).Name} onto the battlefield tapped (instead of into your hand)?", chosen[0])))
                 toBattlefield = chosen[0];
-            bool untappedInstead = false;
+            bool untappedInstead = search.MayBattlefieldUntapped && toBattlefield is not null;
             if (search.BattlefieldInsteadIf is { } insteadIf && chosen.Count > 0 && Holds(insteadIf, who, source)
                 && (search.BattlefieldInsteadIfFound is not { } insteadFilter || Matches(insteadFilter with { Controller = ControllerFilter.Any }, State.GetCard(chosen[0]), who, source, who)))
             {
@@ -663,12 +664,19 @@ public sealed partial class Game
                     if (found.Definition.EnchantTarget is not { } enchant || !AuraHosts(found, found.Definition, enchant, who).Contains(attachHost)) continue;
                     searchHost = attachHost;
                 }
+                if (search.AttachToPlayer is { } cursedPlayer && to == Zone.Battlefield)
+                {
+                    var found = State.GetCard(id);
+                    if (!PlayersAuraMayEnchant(found, found.Definition, who).Contains(cursedPlayer)) continue; // it stays in the library
+                    _enteringAttachedPlayer = (id, cursedPlayer);
+                }
                 if (search.HandOrGraveyard)
                     to = await ControllerOf(who).ChooseOptionAsync(ViewFor(who), new OptionRequest($"{source.Name}: put {State.GetCard(id).Name} into your hand or graveyard?",
                         id, new[] { "Hand", "Graveyard" }, OptionKind.Other)) == 1 ? Zone.Graveyard : Zone.Hand;
                 await MoveCardAsync(id, to, controller: who, attachTo: searchHost, tapped: search.Tapped || (toBattlefield is not null && !untappedInstead),
                     withCounters: search.EntersWithCounter is { } enterKind && to == Zone.Battlefield ? new[] { (enterKind, search.EntersWithCounterCount) } : null,
                     faceDown: search.FaceDown && to == Zone.Exile);
+                if (search.AttachToPlayer is not null) _enteringAttachedPlayer = null;
                 if (search.FaceDown && to == Zone.Exile) Look(who, new[] { id });
             }
             EndEnteringTogether();
@@ -826,6 +834,9 @@ public sealed partial class Game
         && !((spell.Is(CardType.Instant) || spell.Is(CardType.Sorcery)) && Has(spell.Controller, Replacements.YourInstantsAndSorceriesCantBeCountered))
         && !State.PermanentsControlledBy(spell.Controller).Any(p => p.HasTextAbilities && (p.Definition.YourSpellsCantBeCountered || (spell.IsCreature && p.Definition.YourCreatureSpellsCantBeCountered) || (spell.Is(CardType.Enchantment) && p.Definition.YourEnchantmentSpellsCantBeCountered)))
         && !State.Battlefield.Select(State.GetCard).Any(p => p.HasTextAbilities && p.Definition.SpellsCantBeCountered) // "Spells can't be countered."
+        // "Spells you control can't be countered by blue or black spells this turn": while such a spell is resolving.
+        && !(_resolvingSpell is { } countering && State.WardedFromSpells.Any(w => w.Turn == State.TurnNumber && w.Player == spell.Controller
+             && Matches(w.Spells with { Controller = ControllerFilter.Any }, State.GetCard(countering.Card), countering.Controller, null, w.Player)))
         && State.GetPlayer(spell.Controller).SpellsCantBeCounteredTurn != State.TurnNumber; // "Spells you control can't be countered this turn."
 
     private async Task LookAtTopTakeAsync(PlayerId who, LookAtTopTake look, Card source, EffectResults? results = null, Func<Task<ObjectFilter?>>? beforeTake = null,

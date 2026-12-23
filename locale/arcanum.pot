@@ -2261,6 +2261,7 @@ msgctxt "phrase"
 msgid "Choose what {0} attacks"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Curses.cs
 #: src/Arcanum.Engine/Game.Zones.cs
 #, csharp-format
 msgctxt "phrase"
@@ -7070,6 +7071,12 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Damage.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "Prevent it and remove a +1/+1 counter ({0})"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Damage.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "Prevent it and remove a shield counter ({0})"
 msgstr ""
 
@@ -7401,6 +7408,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "Put {0} on the bottom of {1}'s library?"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Effects.Helpers.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Put {0} onto the battlefield (instead of into your hand)?"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
@@ -13905,6 +13918,12 @@ msgctxt "phrase"
 msgid "{0} may cast spells from their hand this turn without paying their mana costs"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Damage.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} mills that many cards instead ({1})"
+msgstr ""
+
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
 #, csharp-format
 msgid "{0} mulligan"
@@ -15457,6 +15476,18 @@ msgstr ""
 msgid "{0}: choose what it blocks (up to two; click it again when done)"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Curses.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose what it deals {1} damage to"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Curses.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose what it enters as a copy of"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Zones.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15548,6 +15579,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose {1} {2} doesn't control"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Effects.Part2.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: copy {1}?"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Horizons.cs
@@ -15647,6 +15684,12 @@ msgctxt "phrase"
 msgid "{0}: exile a card from your graveyard"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: exile a card from your graveyard and pay its mana cost"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15741,6 +15784,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: exile {1} card(s) from your hand"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: exile {1} cards from your graveyard"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part1.cs

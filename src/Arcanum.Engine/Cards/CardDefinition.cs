@@ -1224,6 +1224,33 @@ public sealed partial record CardDefinition
     /// <summary>"If a source would deal damage to the chosen player or a permanent they control, it deals double that damage instead."</summary>
     public bool DoublesDamageToChosenPlayer { get; init; }
 
+    /// <summary>"Non-Human Werewolves you control can't transform."</summary>
+    public Abilities.ObjectFilter? CantTransform { get; init; }
+
+    /// <summary>"If this creature would be dealt damage, prevent that damage and remove a +1/+1 counter from it": one counter for each damage event.</summary>
+    public bool PreventsDamageToSelfRemovingCounter { get; init; }
+
+    /// <summary>"If another creature would deal combat damage to equipped creature, it deals double that damage to equipped creature instead."</summary>
+    public bool DoublesCombatDamageToEquipped { get; init; }
+
+    /// <summary>"If equipped creature would deal combat damage, it deals double that damage instead."</summary>
+    public bool DoublesEquippedCombatDamage { get; init; }
+
+    /// <summary>"If a [creature] you control would deal combat damage to a player, instead that player mills that many cards."</summary>
+    public Abilities.ObjectFilter? CombatDamageToPlayersMillsInstead { get; init; }
+
+    /// <summary>"Creatures you control enter as a copy of this creature."</summary>
+    public bool YourCreaturesEnterAsCopies { get; init; }
+
+    /// <summary>"Spells with the chosen name can't be cast" (by any player).</summary>
+    public bool ChosenNameCantBeCast { get; init; }
+
+    /// <summary>On an Aura on a player: "Enchanted player can't cast more than one spell each turn."</summary>
+    public bool EnchantedPlayerOneSpellPerTurn { get; init; }
+
+    /// <summary>On an Aura on a player: "If a source would deal damage to enchanted player, it deals double that damage to that player instead."</summary>
+    public bool DoublesDamageToEnchantedPlayer { get; init; }
+
     /// <summary>"If a source would deal damage to you, prevent that damage and put a [kind] counter on this."</summary>
     public Abilities.CounterKind? PreventDamageToYouAddCounter { get; init; }
 

@@ -300,7 +300,7 @@ public sealed class EventHost
 
     private void NewPick()
     {
-        _deadline = Now + TimeSpan.FromSeconds(_options.PickSeconds(_draft!.PackFor(0).Count))
+        _deadline = Now + TimeSpan.FromSeconds(_options.PickSeconds(Enumerable.Range(0, _draft!.Seats).Max(s => _draft.PackFor(s).Count)))
                     + (_draft.PickInRound == 0 ? _options.OpeningTime : TimeSpan.Zero);
     }
 

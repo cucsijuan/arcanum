@@ -60,8 +60,11 @@ public sealed class DraftSession
     /// <summary>The booster in front of a seat now.</summary>
     public IReadOnlyList<PoolCard> PackFor(int seat) => IsComplete ? Array.Empty<PoolCard>() : _packs[seat];
 
-    /// <summary>Whether a seat has already chosen its card for this pick.</summary>
-    public bool HasPicked(int seat) => _pending[seat] is not null;
+    /// <summary>
+    /// Whether a seat has nothing to choose for this pick: it has already chosen its card, or its booster is empty. Boosters of one kind
+    /// may differ by a card (one in 4 has a basic land), so near the end of a round some seats sit out the last pick.
+    /// </summary>
+    public bool HasPicked(int seat) => _pending[seat] is not null || (!IsComplete && _packs[seat].Count == 0);
 
     /// <summary>
     /// A seat takes the card at <paramref name="index"/> of its booster. When every seat has picked, the cards are
@@ -73,12 +76,13 @@ public sealed class DraftSession
         if (index < 0 || index >= _packs[seat].Count) throw new ArgumentOutOfRangeException(nameof(index));
         if (_pending[seat] is not null) throw new InvalidOperationException("This seat already picked.");
         _pending[seat] = index;
-        if (_pending.Any(p => p is null)) return;
+        if (Enumerable.Range(0, Seats).Any(s => !HasPicked(s))) return;
 
         for (int s = 0; s < Seats; s++)
         {
-            var card = _packs[s][_pending[s]!.Value];
-            _packs[s].RemoveAt(_pending[s]!.Value);
+            if (_pending[s] is not { } taken) continue; // an empty booster
+            var card = _packs[s][taken];
+            _packs[s].RemoveAt(taken);
             Picks[s].Add(card);
             _pending[s] = null;
         }

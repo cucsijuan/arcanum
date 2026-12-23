@@ -207,6 +207,9 @@ public sealed partial class Game
         /// <summary>Controllers of abilities countered by this effect, by stack object id ("its controller draws a card").</summary>
         public Dictionary<int, PlayerId> CounteredAbilityControllers { get; } = new();
         public int Destroyed { get; set; }
+
+        /// <summary>The cards revealed from a library by "reveals cards until …" ("for each card revealed this way").</summary>
+        public int RevealedCount { get; set; }
         /// <summary>The cards this effect destroyed that went to a graveyard ("a creature card put into your graveyard this way").</summary>
         public List<CardId> DestroyedCards { get; } = new();
         /// <summary>The controller of each permanent destroyed, once per permanent ("its controller reveals ...").</summary>
@@ -415,7 +418,7 @@ public sealed partial class Game
         SubjectKind.PlayersDamagedThisWay => State.ApnapOrder().Where(ctx.Results.DamagedPlayers.Contains).ToList(),
         SubjectKind.PlayersWhoDrewThisWay => State.ApnapOrder().Where(ctx.Results.PlayersWhoDrew.Contains).ToList(),
         SubjectKind.ActivePlayer => new[] { State.ActivePlayer },
-        SubjectKind.EnchantedPlayer => (ctx.Source.Zone == Zone.Battlefield ? ctx.Source.AttachedPlayer : null) is { } enchantedPlayer ? new[] { enchantedPlayer } : Array.Empty<PlayerId>(),
+        SubjectKind.EnchantedPlayer => EnchantedPlayerOf(ctx.Source) is { } enchantedPlayer ? new[] { enchantedPlayer } : Array.Empty<PlayerId>(),
         SubjectKind.OpponentsDamagedBySameName => State.ApnapOrder().Where(o => o != ctx.Controller).Where(o => State.GetPlayer(o).CombatDamagedByNames.Contains(ctx.Source.Name)).ToList(),
         SubjectKind.YouAndChosenPlayer => ctx.Results.ChosenPlayer is { } picked2 ? new[] { ctx.Controller, picked2 } : new[] { ctx.Controller },
         SubjectKind.OpponentsWhoVotedWithYou => OpponentsByVote(ctx, agreeing: true),

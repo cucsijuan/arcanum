@@ -638,6 +638,8 @@ public sealed partial class Game
             case PlayerLost lost:
                 foreach (var watcher in State.Battlefield.Select(State.GetCard).Where(w => w.ChosenPlayer == lost.Player).ToList())
                     Queue(watcher.Id, TriggerEvent.ChosenPlayerLoses, watcher.Controller, new TriggerInfo(Player: lost.Player));
+                foreach (var witness in State.Battlefield.Select(State.GetCard).ToList())
+                    Queue(witness.Id, TriggerEvent.PlayerLoses, witness.Controller, new TriggerInfo(Player: lost.Player));
                 break;
             case ControlChanged changed when changed.Previous is { } previous:
                 CollectControlChangeTriggers(changed, previous);
@@ -997,7 +999,7 @@ public sealed partial class Game
     {
         if (moved.Zone != Zone.Graveyard) return;
         foreach (var (observer, abilities) in Observers().ToList())
-            foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.CardPutIntoAnyGraveyard && observer.Id != moved.Id))
+            foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.CardPutIntoAnyGraveyard && observer.Id != moved.Id && (a.FromZone is not { } anyFrom || anyFrom == from) && a.NotFromZone != from))
                 if (Matches((ability.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, moved, moved.Owner, observer, observer.Controller))
                     AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(moved.Id, moved.Version, moved.Owner));
         foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == moved.Owner).ToList())
@@ -1010,7 +1012,10 @@ public sealed partial class Game
     {
         foreach (var ability in TriggerAbilitiesOf(State.GetCard(source)))
             if (ability.Trigger == trigger && !(ability.Filter is { } filter && trigger is TriggerEvent.BlocksCreature or TriggerEvent.BlocksOrBecomesBlockedByCreature or TriggerEvent.BecomesBlockedByCreature or TriggerEvent.OpponentDiscards or TriggerEvent.DealsCombatDamageToCreature
-                    && info?.Subject is { } other && !Matches(filter with { Controller = ControllerFilter.Any }, State.GetCard(other), State.GetCard(other).Controller, State.GetCard(source), controller)))
+                    && info?.Subject is { } other && !Matches(filter with { Controller = ControllerFilter.Any }, State.GetCard(other), State.GetCard(other).Controller, State.GetCard(source), controller))
+                // "Whenever a Human deals damage to you" / "blocks or becomes blocked by a Vampire": that creature, as it last existed if it left.
+                && !(ability.Filter is { } about && trigger is TriggerEvent.CreatureDealsDamageToYou or TriggerEvent.EquippedBlocksOrBecomesBlocked
+                    && info?.Subject is { } creature && !Matches(about with { Controller = ControllerFilter.Any }, State.GetCard(creature), State.GetCard(creature).Controller, State.GetCard(source), controller, lastKnown: true)))
                 AddPending(source, ability, controller, info); // "blocks a creature with flying" / "discards a creature card": the filter is about the other card
     }
 

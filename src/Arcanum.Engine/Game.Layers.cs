@@ -48,7 +48,14 @@ public sealed partial class Game
         if (filter.Controller == ControllerFilter.Opponent && objController == sourceController) return false;
         if (filter.Other && source is not null && obj.Id == source.Id) return false;
         if (filter.NotCard is { } notCard && obj.Id == notCard) return false;
-        if (filter.OnlyCard is { } onlyCard && obj.Id != onlyCard) return false;
+        if (filter.OnlyCard is { } onlyCard && (obj.Id != onlyCard || filter.OnlyCardVersion is { } onlyVersion && obj.Version != onlyVersion)) return false;
+        if (filter.ControlledByEnchantedPlayer && (source is null || EnchantedPlayerOf(source) != objController)) return false;
+        if (filter.AttachedToEnchantedPlayer && (source is null || EnchantedPlayerOf(source) is not { } cursedOne || obj.AttachedPlayer != cursedOne)) return false;
+        if (filter.AttachedToYou && obj.AttachedPlayer != sourceController) return false;
+        if (filter.NotNamedLikeCursesOnEnchantedPlayer && source is not null && EnchantedPlayerOf(source) is { } cursed
+            && State.Battlefield.Select(State.GetCard).Any(c => c.AttachedPlayer == cursed && c.HasSubtype("Curse") && c.Name == obj.Name)) return false;
+        if (filter.SharesCreatureTypeWithHost && ((source?.Zone == Zone.Battlefield ? source.AttachedTo : source?.LastKnownInfo?.AttachedTo) is not { } sharedHost
+            || !SharesCreatureType(obj, State.GetCard(sharedHost)))) return false;
         if (filter.IsGranter && filter.OnlyCard is null) return false;
         if (filter.HasActivatedAbility && !obj.Abilities.Any(a => a is ActivatedAbility) && !obj.ManaOptions.Any()) return false;
         if (filter.DoubleFaced && !obj.IsDoubleFaced) return false;
@@ -1286,7 +1293,7 @@ public sealed partial class Game
         {
             var effect = effects[i];
             if (!effect.LosesAbilities && effect.Keywords.Count == 0 && effect.Abilities is null && effect.LoseKeywords is null && !effect.CantAttackOwner
-                && effect.CantAttackPlayerAndPlaneswalkers is null && effect.GrantsMana is null && !effect.CantActivateAbilities && effect.GrantsReplaces == Replacements.None) continue;
+                && effect.CantAttackPlayerAndPlaneswalkers is null && effect.GrantsMana is null && effect.GrantsManaOptions is null && !effect.CantActivateAbilities && effect.GrantsReplaces == Replacements.None) continue;
             var card = State.GetCard(effect.Card);
             var only = new[] { card };
             var writes = Aspect.Other;
@@ -1304,6 +1311,7 @@ public sealed partial class Game
                 {
                     if (effect.LosesAbilities) LoseAllAbilities(card);
                     if (effect.GrantsMana is { } mana) card.GrantedManaOptions.Add(new ManaOption(mana, effect.GrantsManaAmount));
+                    if (effect.GrantsManaOptions is { } options) card.GrantedManaOptions.AddRange(options);
                     card.GrantedReplaces |= effect.GrantsReplaces;
                     card.GrantedKeywords.UnionWith(effect.Keywords);
                     card.LostKeywords.ExceptWith(effect.Keywords);

@@ -44,6 +44,12 @@ public sealed record UntilEndOfTurnEffect(CardId Card, int Version, int Power, i
     /// <summary>"Can't be blocked by creatures that player controls this turn."</summary>
     public PlayerId? UnblockableBy { get; init; }
 
+    /// <summary>"Gains protection from non-Human creatures": from sources matching this.</summary>
+    public Abilities.ObjectFilter? ProtectionFrom { get; init; }
+
+    /// <summary>"Gains all activated abilities of that card": the mana abilities among them.</summary>
+    public IReadOnlyList<Cards.ManaOption>? GrantsManaOptions { get; init; }
+
     /// <summary>Keywords it loses (layer 6).</summary>
     public IReadOnlyList<Cards.Keyword>? LoseKeywords { get; init; }
 
@@ -726,6 +732,9 @@ public sealed partial class GameState
 
     /// <summary>"Permanents you control can't be the targets of [blue or black] spells your opponents control this turn": the player, the turn and the spells.</summary>
     public List<(PlayerId Player, int Turn, Abilities.ObjectFilter Spells)> PermanentsUntargetableBySpells { get; } = new();
+
+    /// <summary>"Spells you control can't be countered by [matching] spells this turn, and creatures you control can't be the targets of [matching] spells this turn."</summary>
+    public List<(PlayerId Player, int Turn, Abilities.ObjectFilter Spells)> WardedFromSpells { get; } = new();
 
     /// <summary>Spells (as cast) that go to their owner's hand instead of the graveyard as they resolve.</summary>
     public HashSet<(CardId Card, int Version)> ToHandOnResolution { get; } = new();

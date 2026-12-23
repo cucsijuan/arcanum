@@ -279,8 +279,9 @@ public sealed partial class Game
                         var milled = new List<Card>();
                         int count = Eval(m.Count, ctx with { AffectedPlayer = player });
                         // "If an opponent would mill one or more cards, they mill that many cards plus four instead" (each such permanent applies).
-                        if (count > 0) count = await MillReplacementsAsync(player, count);
-                        foreach (var id in State.GetPlayer(player).Library.Take(count).ToList())
+                        if (count > 0 && !m.FromBottom) count = await MillReplacementsAsync(player, count);
+                        var library = State.GetPlayer(player).Library;
+                        foreach (var id in (m.FromBottom ? library.AsEnumerable().Reverse().Take(count) : library.Take(count)).ToList())
                         {
                             await MoveCardAsync(id, Zone.Graveyard);
                             // A card a replacement effect sent elsewhere wasn't put into the graveyard "this way".
@@ -293,7 +294,7 @@ public sealed partial class Game
                                 && nonland.SelectMany(c => c.Colors).GroupBy(c => c).Any(g => g.Count() >= 2);
                     }
                     while (again && State.GetPlayer(player).Library.Count > 0);
-                    if (ctx.Results.Milled.Any(id => State.GetCard(id).Owner == player))
+                    if (!m.FromBottom && ctx.Results.Milled.Any(id => State.GetCard(id).Owner == player))
                         foreach (var (observer, abilities) in Observers().Where(o => State.OpponentsOf(o.Card.Controller).Contains(player)).ToList())
                             foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.OpponentMills))
                                 AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(Player: player));
@@ -507,6 +508,7 @@ public sealed partial class Game
                     {
                         LoseKeywords = p.LoseKeywords,
                         ProtectionFromTypes = p.ProtectionFromTypes,
+                        ProtectionFrom = p.ProtectionFrom,
                         Timestamp = p.CantHaveLostKeywords ? long.MaxValue : NewTimestamp(), WhileSource = p.WhileSourceRemains ? (ctx.Source.Id, ctx.Source.Version) : null,
                         WhileSourceTapped = p.WhileSourceTapped,
                         WhileControlledBy = p.WhileYouControlSource ? ctx.Controller : null,
@@ -914,18 +916,7 @@ public sealed partial class Game
                 var all = State.Battlefield.Select(State.GetCard).Where(c => Matches(dab.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller)).ToList();
                 var keep = all.Count == 0 ? Array.Empty<CardId>() : await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller),
                     new CardChoiceRequest($"Choose up to {dab.Keep} to keep", ctx.Source.Id, all.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller)).ToList(), 0, Math.Min(dab.Keep, all.Count), CardChoicePurpose.Keep));
-                BeginSimultaneous();
-                foreach (var card in all.Where(c => !keep.Contains(c.Id) && !c.Has(Keyword.Indestructible)))
-                {
-                    if (await SurvivesDestructionAsync(card)) continue;
-                    bool creature = card.IsCreature;
-                    await MoveCardAsync(card.Id, Zone.Graveyard);
-                    ctx.Results.Destroyed++;
-                    if (card.Zone == Zone.Graveyard) ctx.Results.DestroyedCards.Add(card.Id);
-                    Emit(new PermanentDestroyed(card.Id, ctx.Controller));
-                    if (creature && card.Zone == Zone.Graveyard) Emit(new CreatureDied(card.Id));
-                }
-                EndSimultaneous();
+                await DestroyTogetherAsync(all.Where(c => !keep.Contains(c.Id)).ToList(), ctx);
                 break;
             }
             case HandToBottom hb:

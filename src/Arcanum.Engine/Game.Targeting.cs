@@ -207,6 +207,9 @@ public sealed partial class Game
             // "Can't be the target of spells or abilities your opponents control this turn."
             if (card.UntargetableByOpponentsOf.Any(u => u.Turn == State.TurnNumber && State.OpponentsOf(u.Player).Contains(controller))) continue;
             if (card.StaticUntargetableByOpponentsOf.Any(p => State.OpponentsOf(p).Contains(controller))) continue;
+            // "Creatures you control can't be the targets of blue or black spells this turn", whoever controls the spells.
+            if (!_abilityTargeting && sourceCard.Zone != Zone.Battlefield && card.IsCreature && State.WardedFromSpells.Any(u => u.Turn == State.TurnNumber && u.Player == card.Controller
+                    && Matches(u.Spells with { Controller = ControllerFilter.Any }, sourceCard, controller, sourceCard, controller))) continue;
             // "Permanents you control can't be the targets of blue or black spells your opponents control this turn."
             if (!_abilityTargeting && sourceCard.Zone != Zone.Battlefield && State.PermanentsUntargetableBySpells.Any(u => u.Turn == State.TurnNumber && u.Player == card.Controller
                     && State.OpponentsOf(u.Player).Contains(controller) && Matches(u.Spells with { Controller = ControllerFilter.Any }, sourceCard, controller, sourceCard, controller))) continue;
@@ -232,6 +235,10 @@ public sealed partial class Game
         if (card.ProtectedFromPlayers.Contains(sourceController)) return true;
         if (card.ProtectedFromRingBearers && source.IsRingBearerNow && source.Zone == Zone.Battlefield) return true;
         if ((card.ProtectionFromTypes & (source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lkt ? lkt.Types : source.Types)) != 0) return true;
+        // "Protection from non-Human creatures until end of turn": sources as they last existed.
+        foreach (var effect in State.UntilEndOfTurn)
+            if (effect.ProtectionFrom is { } warded && effect.Card == card.Id && effect.Version == card.Version
+                && Matches(warded with { Controller = ControllerFilter.Any }, source, sourceController, card, card.Controller, lastKnown: source.Zone is not (Zone.Battlefield or Zone.Stack))) return true;
         // Protection from a creature type ("from Demons and from Dragons"): sources with that subtype, as they last existed.
         if ((card.HasTextAbilities ? card.Definition.ProtectionFromSubtypes.Concat(card.GrantedProtectionFromSubtypes) : card.GrantedProtectionFromSubtypes).Any(t =>
                 source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lks ? lks.HasSubtype(t) : source.HasSubtype(t))) return true;
@@ -265,7 +272,9 @@ public sealed partial class Game
 
     /// <summary>Whether a player's protection from card types covers this source (as it last existed if it left).</summary>
     private bool PlayerProtectedFromSource(PlayerId player, Card? source) =>
-        source is not null && (PlayerProtectionFromTypes(player) & (source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lk ? lk.Types : source.Types)) != 0;
+        source is not null && State.GetPlayer(player).ProtectedFromColorsThisTurn is var (turn, shieldColors) && turn == State.TurnNumber
+            && (source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lkColors ? lkColors.Colors : source.Colors).Any(shieldColors.Contains)
+        || source is not null && (PlayerProtectionFromTypes(player) & (source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lk ? lk.Types : source.Types)) != 0;
 
     /// <summary>"As though they didn't have hexproof": this turn (an activated ability) or while the player controls a permanent saying so.</summary>
     private bool IgnoresHexproof(PlayerId targetingPlayer) =>

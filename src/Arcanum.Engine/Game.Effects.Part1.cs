@@ -244,6 +244,8 @@ public sealed partial class Game
                         await MoveCardAsync(id, Zone.Exile);
                         ctx.Results.Exiled.Add(id);
                         if (ech.Linked && State.GetCard(id) is { Zone: Zone.Exile } imprinted) imprinted.ExiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
+                        if (ech.YouMayPlay && State.GetCard(id) is { Zone: Zone.Exile } taken)
+                            State.PlayableFromExile.Add(new PlayableFromExile(id, taken.Version, ctx.Controller, int.MaxValue) { MadeOnTurn = State.TurnNumber });
                         if (ech.OwnerMayPlay && State.GetCard(id) is { Zone: Zone.Exile } exiled)
                             State.PlayableFromExile.Add(new PlayableFromExile(id, exiled.Version, exiled.Owner, int.MaxValue)
                                 { CostMore = ech.PlayCostMore, LandEntersTapped = ech.LandsEnterTapped, MadeOnTurn = State.TurnNumber });
@@ -430,7 +432,8 @@ public sealed partial class Game
             }
             case ReturnRandomToHand rrh:
             {
-                var graveyard = State.GetPlayer(ctx.Controller).Graveyard.ToList();
+                var graveyard = State.GetPlayer(ctx.Controller).Graveyard.Where(id => rrh.Filter is not { } randomFilter
+                    || Matches(randomFilter with { Controller = ControllerFilter.Any }, State.GetCard(id), ctx.Controller, ctx.Source, ctx.Controller)).ToList();
                 Rng.Shuffle(graveyard);
                 BeginSimultaneous();
                 foreach (var id in graveyard.Take(Math.Max(0, Eval(rrh.Count, ctx)))) await MoveCardAsync(id, Zone.Hand);
@@ -992,6 +995,9 @@ public sealed partial class Game
                 break;
             case HorizonsEffect horizons:
                 await ApplyHorizonsAsync(horizons, ctx);
+                break;
+            case CursesEffect curses:
+                await ApplyCursesAsync(curses, ctx);
                 break;
             case OriginsEffect origins:
                 await ApplyOriginsAsync(origins, ctx);
@@ -1619,7 +1625,12 @@ public sealed partial class Game
                         keep.Add(pick[0]);
                         Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(player).Name} keeps {State.GetCard(pick[0]).Name}"));
                     }
-                    sacrificing.AddRange(mine.Where(c => !keep.Contains(c.Id) && !(ko.NonlandOnly && c.Is(CardType.Land))).Select(c => c.Id));
+                    sacrificing.AddRange(mine.Where(c => !keep.Contains(c.Id) && !(ko.NonlandOnly && c.Is(CardType.Land)) && (!ko.DestroyRest || ko.Kinds is not { } kinds || kinds.Any(c.Is))).Select(c => c.Id));
+                }
+                if (ko.DestroyRest)
+                {
+                    await DestroyTogetherAsync(sacrificing.Select(State.GetCard).ToList(), ctx);
+                    break;
                 }
                 BeginSimultaneous();
                 foreach (var id in sacrificing)

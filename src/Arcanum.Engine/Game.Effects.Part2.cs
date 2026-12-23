@@ -703,6 +703,8 @@ public sealed partial class Game
                     var copiers = cs.EachOtherPlayer ? State.ApnapOrder().Where(p => p != original.Controller).ToList()
                         : cs.By is { } by ? PlayersFor(by, ctx).Take(1).ToList() : new List<PlayerId> { ctx.Controller };
                     foreach (var copier in copiers)
+                    {
+                        if (cs.Optional && !await ControllerOf(copier).ChooseYesNoAsync(ViewFor(copier), new YesNoRequest($"{ctx.Source.Name}: copy {State.GetCard(oid).Name}?", oid))) continue;
                         for (int i = 0; i < copies; i++)
                         {
                             await CopySpellAsync(original, copier, cs.NotLegendary);
@@ -716,6 +718,7 @@ public sealed partial class Game
                                 _copiesGainHaste.Add(hasted.Card);
                             }
                         }
+                    }
                     if (cs.SpellsGain is { } gains && State.GetCard(oid) is { Zone: Zone.Stack } stillOnStack) stillOnStack.GrantedKeywords.UnionWith(gains);
                 }
                 break;
@@ -1067,6 +1070,7 @@ public sealed partial class Game
                     {
                         var top = State.GetCard(library[0]);
                         bool found = Matches(mu.Until with { Controller = ControllerFilter.Any }, top, player, ctx.Source, ctx.Controller);
+                        ctx.Results.RevealedCount++;
                         await MoveCardAsync(top.Id, Zone.Graveyard);
                         if (found) break;
                     }
@@ -1309,8 +1313,9 @@ public sealed partial class Game
                     if (search.Count <= 0) continue;
                     if (sl.AttachTo is { } searchHost)
                     {
-                        if (CardsFor(searchHost, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield) is not { } hostCard) continue;
-                        search = search with { AttachToCard = hostCard.Id };
+                        if (CardsFor(searchHost, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield) is { } hostCard) search = search with { AttachToCard = hostCard.Id };
+                        else if (PlayersFor(searchHost, ctx).Cast<PlayerId?>().FirstOrDefault() is { } hostPlayer) search = search with { AttachToPlayer = hostPlayer };
+                        else continue;
                     }
                     _searchWithExiled = sl.WithExiled ? ctx.Results.Exiled.ToList() : new List<CardId>();
                     // "For each player, search that player's library": every listed library in turn order, each shuffled by its owner.

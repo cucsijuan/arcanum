@@ -1117,6 +1117,9 @@ public sealed partial class Game
         // A choice of costs: activatable when one of them can be paid.
         if (ability.CostOptions is { } costOptions)
             return costOptions.Any(o => CanActivate(source, ability with { Cost = o.Cost, CostOptions = null }, index, player, sorcerySpeed));
+        // "Exile a creature card from your graveyard and pay its mana cost": activatable when some card's cost can be paid.
+        if (ability.Cost.PaysExiledCardsManaCost)
+            return CardsPayableForTheirCost(source, ability, player).Any(c => CanActivate(source, PayingFor(ability, c), index, player, sorcerySpeed));
         if (CombatLockdown() && !IsManaAbility(ability)) return false;
         // "Its activated abilities can't be activated" (mana abilities too).
         if (source.Zone == Zone.Battlefield && source.AbilitiesCantBeActivated) return false;
@@ -1937,7 +1940,7 @@ public sealed partial class Game
             ability = own with { Targets = splicedTargets, Effects = splicedEffects, TargetRule = TargetRule.None };
         }
         // X: in the cost it's cast for, or in an additional cost ("pay X life", "exile X cards from your graveyard").
-        bool exilesX = flashback && card.Zone == Zone.Graveyard && card.Definition.FlashbackExilesX;
+        bool exilesX = flashback && card.Zone == Zone.Graveyard && card.Definition.FlashbackExilesX || card.Definition.AdditionalCost?.ExileGraveyardX == true;
         bool blightsX = card.Definition.AdditionalCost?.BlightX == true || card.Definition.AdditionalCost?.WaterbendX == true || card.Definition.AdditionalCost?.DiscardX == true;
         bool kickerX = choices.Kicked && card.Definition.Kicker is { XCount: > 0 };
         if (choices.Way.Mana.XCount > 0 || card.Definition.PayXLife || exilesX || blightsX || kickerX)
@@ -2243,11 +2246,14 @@ public sealed partial class Game
         // What the additional costs sacrificed or discarded stays known to the spell ("the sacrificed creature's power").
         var costSacrificed = new List<CardId>();
         var costDiscarded = new List<CardId>();
+        var costExiled = new List<CardId>(); // "the exiled card's power"
         card.Beheld = Array.Empty<(CardId, int)>();
         foreach (var (extra, picked) in nonMana.Zip(extraPicks))
         {
             _lastBeheld.Clear();
+            _lastExiledForCost.Clear();
             costSacrificed.AddRange(await PayExtraAsync(player.Id, extra, cardId, picks: picked));
+            costExiled.AddRange(_lastExiledForCost);
             if (extra.Discard > 0) costDiscarded.AddRange(_lastDiscardedForCost);
             if (_lastBeheld.Count > 0) card.Beheld = _lastBeheld.Select(id => (id, State.GetCard(id).Version)).ToList();
         }
@@ -2432,7 +2438,7 @@ public sealed partial class Game
         PushStack(new SpellOnStack(cardId, player.Id, targets)
         {
             Ability = ability != CastingTargets(card.Definition) ? ability : null,
-            X = x, Kicked = kicked, BuybackPaid = choices.BuybackPaid, Flashback = flashback || choices.Way.Kind is CastingWayKind.Harmonize or CastingWayKind.BeamMeUp, GiftTo = giftTo, SacrificedForCost = costSacrificed, DiscardedForCost = costDiscarded, Division = division, KickCount = choices.KickCount, SquadCount = choices.SquadCount, Dashed = choices.Way.Kind == CastingWayKind.Dash, Warped = choices.Way.Kind == CastingWayKind.Warp, Blitzed = choices.Way.Kind == CastingWayKind.Blitz, Evoked = choices.Way.Kind == CastingWayKind.Evoke, CompleatedFewer = compleatedFewer,
+            X = x, Kicked = kicked, BuybackPaid = choices.BuybackPaid, Flashback = flashback || choices.Way.Kind is CastingWayKind.Harmonize or CastingWayKind.BeamMeUp, GiftTo = giftTo, SacrificedForCost = costSacrificed, DiscardedForCost = costDiscarded, ExiledForCost = costExiled, Division = division, KickCount = choices.KickCount, SquadCount = choices.SquadCount, Dashed = choices.Way.Kind == CastingWayKind.Dash, Warped = choices.Way.Kind == CastingWayKind.Warp, Blitzed = choices.Way.Kind == CastingWayKind.Blitz, Evoked = choices.Way.Kind == CastingWayKind.Evoke, CompleatedFewer = compleatedFewer,
             WebSlung = choices.Way.Kind == CastingWayKind.WebSlinging, WebSlungReturnedManaValue = choices.Way.Kind == CastingWayKind.WebSlinging ? _lastReturnedForCostManaValue : 0,
             SneakAttack = sneakAttack,
             Impended = choices.Way.Kind == CastingWayKind.Impending, Escaped = choices.Way.Kind == CastingWayKind.Escape, Prowled = choices.Way.Kind == CastingWayKind.Prowl, KickedWith = (choices.Kicked ? 1 : 0) | (choices.Kicked2 ? 2 : 0), OffspringPaid = choices.OffspringPaid, GrantedOffspringPaid = choices.GrantedOffspringPaid.Count,
@@ -2614,6 +2620,21 @@ public sealed partial class Game
             }
             ability = ability with { Cost = payable[pick].Cost, CostOptions = null };
         }
+        if (ability.Cost.PaysExiledCardsManaCost)
+        {
+            bool sorceryNow = State.ActivePlayer == player.Id && State.Step.IsMain() && State.Stack.Count == 0;
+            var payableCards = CardsPayableForTheirCost(source, ability, player.Id).Where(c => CanActivate(source, PayingFor(ability, c), action.Index, player.Id, sorceryNow)).ToList();
+            if (payableCards.Count == 0) return false;
+            var exiling = await ControllerOf(player.Id).ChooseCardsAsync(ViewFor(player.Id), new CardChoiceRequest($"{source.Name}: exile a card from your graveyard and pay its mana cost", source.Id,
+                payableCards.Select(c => ViewBuilder.Card(State, c.Id, player.Id)).ToList(), 1, 1, CardChoicePurpose.ToBattlefield) { CanCancel = true });
+            if (exiling.Count == 0)
+            {
+                _playerCancels++;
+                return false;
+            }
+            Require(exiling.Count == 1 && payableCards.Any(c => c.Id == exiling[0]), "Choose one of the cards.");
+            ability = PayingFor(ability, State.GetCard(exiling[0]));
+        }
         var exclude = ability.Cost.Tap ? source.Id : (CardId?)null;
         // X is announced before targets are chosen (rule 601.2b): "target creature with power X" needs it.
         int? announcedX = null;
@@ -2771,7 +2792,7 @@ public sealed partial class Game
         if (ability.Cost.RemoveSelfCountersX && announcedX is null)
         {
             int most = source.CounterCount(ability.Cost.RemoveCounterKind);
-            x = await ControllerOf(player.Id).ChooseNumberAsync(ViewFor(player.Id), new NumberRequest($"{source.Name}: choose X (remove X counters)", source.Id, 0, most) { CanCancel = true });
+            x = ability.Cost.RemoveSelfCountersAll ? most : await ControllerOf(player.Id).ChooseNumberAsync(ViewFor(player.Id), new NumberRequest($"{source.Name}: choose X (remove X counters)", source.Id, 0, most) { CanCancel = true });
             if (x == NumberRequest.Cancelled)
             {
                 _playerCancels++;
@@ -3531,6 +3552,12 @@ public sealed partial class Game
         foreach (var kind in Enum.GetValues<ExtraChoice>())
         {
             if (ExtraChoiceFor(playerId, extra, source, kind) is not { } choice) continue;
+            // The card to exile was chosen first ("exile a creature card from your graveyard and pay its mana cost").
+            if (kind == ExtraChoice.Exile && extra.ExileFromGraveyardFilter?.OnlyCard is { } known && choice.Valid(new[] { known }))
+            {
+                chosen[kind] = new[] { known };
+                continue;
+            }
             var answer = await ControllerOf(playerId).ChooseCardsAsync(ViewFor(playerId), choice.Request with { CanCancel = true });
             if (answer.Count == 0 && choice.Request.Min > 0)
             {

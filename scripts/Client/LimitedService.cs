@@ -336,12 +336,15 @@ public sealed class LimitedService : ILimitedSession
     private void BotPicks()
     {
         var draft = _draft!;
-        for (int seat = 0; seat < draft.Seats; seat++)
-        {
-            if (Current!.Seats[seat].IsHuman || draft.HasPicked(seat)) continue;
-            draft.Pick(seat, Game.Pick(draft.PackFor(seat), draft.Picks[seat], _random, Current.Seats[seat].Skill, Ratings));
-            if (draft.IsComplete) { FinishPools(); return; }
-        }
+        // While the person's booster is empty (boosters may differ by a card), the others go on without them.
+        do
+            for (int seat = 0; seat < draft.Seats; seat++)
+            {
+                if (Current!.Seats[seat].IsHuman || draft.HasPicked(seat)) continue;
+                draft.Pick(seat, Game.Pick(draft.PackFor(seat), draft.Picks[seat], _random, Current.Seats[seat].Skill, Ratings));
+                if (draft.IsComplete) { FinishPools(); return; }
+            }
+        while (draft.HasPicked(Current!.HumanSeat));
     }
 
     /// <summary>Pools are complete: the computer players build their decks.</summary>

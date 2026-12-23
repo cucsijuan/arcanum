@@ -4448,3 +4448,104 @@ Keys that the earlier sections don't list. The engine side of each is in [engine
 
 ### Counter kinds
 - `gem` is a counter kind (`"gem"` where the script takes a kind).
+
+## Curses, transform bans, molds and wards vocabulary
+
+These keys need content API 50 or later.
+
+### Root keys
+- `"doublesDamageToEnchantedPlayer": true` (on an Aura that enchants a player): damage dealt to the enchanted player is doubled.
+  `{ "doublesDamageToEnchantedPlayer": true }`
+- `"enchantedPlayerOneSpellPerTurn": true` (on an Aura that enchants a player): the enchanted player can cast only one spell each turn.
+  `{ "enchantedPlayerOneSpellPerTurn": true }`
+- `"chosenNameCantBeCast": true` with `"chooseOnEnter": "nonlandCardName"`: the nonland card name chosen as this enters can't be cast.
+  This is for every player, not only opponents (`"opponentsCantCastChosenName"` is for opponents only).
+  `{ "chooseOnEnter": "nonlandCardName", "chosenNameCantBeCast": true }`
+- `"yourCreaturesEnterAsCopies": true`: creatures and tokens you control enter as a copy of this permanent. The entering creature's own
+  "as this enters" and "enters with" abilities no longer apply. With several different such permanents, the player chooses one.
+  `{ "yourCreaturesEnterAsCopies": true }`
+- `"combatDamageToPlayersMillsInstead": filter`: combat damage that a matching creature would deal to a player is not dealt. That player
+  mills that many cards instead. This is a replacement, not prevention. `{ "combatDamageToPlayersMillsInstead": { "types": ["creature"], "controller": "you" } }`
+- `"doublesEquippedCombatDamage": true` (on Equipment): the equipped creature's combat damage is doubled.
+- `"doublesCombatDamageToEquipped": true` (on Equipment): combat damage another creature deals to the equipped creature is doubled.
+- `"preventsDamageToSelfRemovingCounter": true` (on a creature): damage dealt to it is prevented, and a +1/+1 counter is removed from it.
+  Only one counter is removed per damage event, however many sources dealt the damage. If the damage can't be prevented, the counter is
+  still removed (rule 615.12). `{ "preventsDamageToSelfRemovingCounter": true }`
+- `"cantTransform": filter`: matching permanents you control can't transform while this permanent is on the battlefield.
+  `{ "cantTransform": { "types": ["creature"] } }`
+- `"additionalCost": { "exileGraveyard": "X" }`: as an additional cost, exile X cards from your graveyard. X is announced with the spell.
+
+### Costs
+- `"payExiledCardsCost"` with `"exileGraveyardCards:1:creature"`: exile a creature card from your graveyard and pay its mana cost. The card is
+  chosen first. The mana to pay is the exiled card's own mana cost. The subject `"exiledForCost"` is that card.
+  Both tokens go in the ability's cost, together.
+- `"removeCounters:all:<kind>"`: remove all counters of that kind from this permanent. X is how many were removed.
+  `"removeCounters:all:eyeball"`
+
+### Triggers
+- `"playerLoses"`: whenever a player loses the game.
+- `"equippedBlockedByCreature"`: whenever a creature blocks the equipped creature. It triggers once for each blocking creature, and that
+  creature is the triggered object.
+- `"cardPutIntoAnyGraveyard"` honours `"fromZone"` and `"notFromZone"`.
+- `"creatureDealsDamageToYou"` and `"equippedBlocksOrBlocked"` honour `"filter"`, which matches the other creature: the one that dealt the
+  damage, or the one that blocked or was blocked by the equipped creature.
+- At the beginning of the enchanted player's upkeep: `{ "trigger": "eachUpkeep", "when": "enchantedPlayersTurn" }`, with the subject
+  `"activePlayer"` in its effects.
+
+### Conditions
+- `"triggeredPlayerIsEnchanted"`: the triggered player is the player the source Aura enchants.
+- `"spellsCastLastTurn": N` is true when some player cast at least N spells last turn. Transform by last turn's spells:
+  `"if": { "not": { "spellsCastLastTurn": 1 } }` and `"if": { "spellsCastLastTurn": 2 }`.
+
+### Filters
+- `"controlledByEnchantedPlayer": true`: controlled by the player the source Aura enchants.
+- `"attachedToEnchantedPlayer": true`: attached to the player the source Aura enchants.
+- `"attachedToYou": true`: attached to you (a player).
+- `"notNamedLikeCursesOnEnchantedPlayer": true`: its name is not the name of a Curse attached to the enchanted player.
+- `"sharesCreatureTypeWithHost": true`: shares a creature type with the permanent the source is attached to.
+
+### Subjects
+- `"enchantedPlayer"` also works as last known information after the Aura has left the battlefield.
+
+### Quantities
+- `"exiledForCostPower"`: the total power of the cards exiled to pay the cost of this spell or ability.
+- `"greatestManaValueMilled"`: the greatest mana value among the cards milled this way.
+- `"revealedUntilThisWay"`: the number of cards revealed by `"millUntil"`.
+- `{ "countersOnCreator": "<kind>" }`: only as a token's `"powerFrom"` or `"toughnessFrom"`. It counts the counters of that kind on the
+  permanent that made the token, fixed to that permanent. It is 0 once that permanent is gone.
+
+### Effects and options
+- `"mill"` with `"fromBottom": true`: the bottom cards of the library go to the graveyard. It isn't milling: what changes or watches mills doesn't apply.
+- `"returnRandomToHand"` with `"filter"`: returns that many random cards matching the filter to hand.
+  `{ "returnRandomToHand": 1, "filter": { "types": ["creature"] } }`
+- `"keepOneOfEachType"` with `"destroyRest": true`: the chooser keeps one of each kind (`"kinds"`, card types by default), and the
+  rest are destroyed. `"nonlandOnly": true` leaves out lands. `"chooser"` names who chooses.
+- `"exileFromHand"` with `"youMayPlay": true`: the cards exiled from the hand may be played by you.
+- `"copySpell"` with `"eachOtherPlayer": true`: each other player copies the spell, in turn order. With `"optional": true`, each of them
+  may decline.
+- `"exileFromGraveyardChosen"` with `"count"`: exiles that many chosen cards from a graveyard.
+  `{ "exileFromGraveyardChosen": { "types": ["creature"] }, "count": 2 }`
+- `"revealTop"` with `"lookFirst": true` and `"revealAny": true`: the top card is looked at first. With `"revealAny"`, it is revealed
+  whether or not it matches the filter.
+- `"search"` with `"attachTo"` naming a player: for an Aura that enchants players, the found card is attached to that player.
+  `"mayBattlefieldUntapped": true` beside `"mayBattlefieldIf"`: the card the player may put onto the battlefield enters untapped.
+- `"copy"` and `"tokens"` with `"exileAtEndOfCombat": true`: the tokens made are exiled at end of combat.
+- `"atNextEndStepAbout": "self"` in a `"dies"` trigger: the delayed ability at the next end step is about the card in the graveyard.
+- `"pump"` with `"protectionFrom": filter`: until end of turn, the creature has protection from the objects that match the filter.
+- `{ "shuffleSelfRevealNamed": "Name" }`: this creature's owner shuffles it into their library. If that player does, they reveal cards
+  from the top until a card named Name is revealed. That card goes onto the battlefield, and the other revealed cards go to the graveyard.
+- `{ "gainActivatedAbilitiesOf": subject }`: this permanent gains all activated abilities of that card until end of turn, mana abilities
+  included.
+- `{ "mayCastThisTurnWhenYouDo": "target", "effects": [ … ], "text": "…" }`: you may cast the target card from a graveyard this turn. When
+  you cast it this turn, the effects happen. The delayed ability is about that object only.
+- `{ "damagePlayerOrTheirPlaneswalker": 1, "who": subject }`: deals that damage to the player or to a planeswalker that player controls.
+  It is not a target, and the effect's controller chooses which.
+- `{ "youGainProtectionFromChosenColor": true }`: after a `"chooseColor"` effect, you gain protection from the chosen color until end of turn.
+- `{ "wardYourSpellsAndCreaturesFromSpells": filter }`: until end of turn, your spells can't be countered by the spells that match the
+  filter, and your creatures can't be the targets of them, whoever controls those spells.
+
+### Keywords and rules text
+- A flashback line with X in its cost, such as `"Flashback {X}{R}"`, is read.
+
+### Counter kinds
+- `slime` and `eyeball` are counter kinds (`"slime"`, `"eyeball"` where the script takes a kind).

@@ -156,6 +156,7 @@ public class BotDraftTests
             for (int seat = 0; seat < Seats && !draft.IsComplete; seat++)
             {
                 int s = seat;
+                if (draft.HasPicked(s)) continue; // an empty booster
                 int pick = DraftPicker.Pick(draft.PackFor(s).Select(c => option(s, c)).ToList(), draft.Picks[s].Select(c => option(s, c)).ToList(), random);
                 lock (generator) draft.Pick(s, pick);
             }

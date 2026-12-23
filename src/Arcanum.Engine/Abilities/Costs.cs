@@ -155,6 +155,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>"Blight X": the spell's X counters (<see cref="Blight"/> once X is announced).</summary>
     public bool BlightX { get; init; }
 
+    /// <summary>"Exile X cards from your graveyard": the spell's X cards (<see cref="ExileFromGraveyard"/> once X is announced).</summary>
+    public bool ExileGraveyardX { get; init; }
+
     /// <summary>"Discard X land cards": the spell's X cards (<see cref="Discard"/> once X is announced).</summary>
     public bool DiscardX { get; init; }
 

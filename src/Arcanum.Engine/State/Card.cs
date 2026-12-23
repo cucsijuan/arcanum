@@ -1226,6 +1226,7 @@ public sealed class Card
                 Blocking = WasBlocking,
                 Supertypes = Supertypes,
                 AttachedTo = AttachedTo,
+                AttachedPlayer = AttachedPlayer,
                 Version = Version,
                 ManaValue = ManaValue,
                 // Its copiable values (rule 707.2): a double-faced card's whole card, with the face that was up.
@@ -1434,6 +1435,9 @@ public sealed record LastKnown(int Power, int Toughness, Core.PlayerId Controlle
     public bool HasTextAbilities { get; init; } = true;
     public Supertype Supertypes { get; init; }
     public Core.CardId? AttachedTo { get; init; }
+
+    /// <summary>The player it enchanted (an Aura on a player).</summary>
+    public Core.PlayerId? AttachedPlayer { get; init; }
 
     /// <summary>Its copiable values as it last existed on the battlefield ("create a token that's a copy of that creature", rule 707.4).</summary>
     public CardDefinition? CopiableValues { get; init; }

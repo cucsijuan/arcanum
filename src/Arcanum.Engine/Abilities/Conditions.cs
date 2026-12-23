@@ -399,6 +399,9 @@ public sealed record BatchHas(ObjectFilter Filter) : Condition;
 /// <summary>The player the event happened to is you ("deals combat damage to you").</summary>
 public sealed record TriggeredPlayerIsYou : Condition;
 
+/// <summary>The player the trigger is about is the one the source Aura enchants ("deals combat damage to enchanted player").</summary>
+public sealed record TriggeredPlayerIsEnchanted : Condition;
+
 /// <summary>The player the trigger is about is one of your opponents ("deals combat damage to an opponent").</summary>
 public sealed record TriggeredPlayerIsOpponent : Condition;
 

@@ -1419,7 +1419,7 @@ public static partial class CardFactory
     [GeneratedRegex(@"^Impending (?<count>[0-9]+)—(?<cost>(\{[0-9WUBRGC]+\})+)$")]
     private static partial Regex ImpendingLine();
 
-    [GeneratedRegex(@"^Flashback ((\{[0-9WUBRGC]+\})+)$")]
+    [GeneratedRegex(@"^Flashback ((\{[0-9XWUBRGCP/]+\})+)$")]
     private static partial Regex FlashbackLine();
 
     [GeneratedRegex(@"^[Ww]ard(?: (?<mana>(\{[0-9WUBRGC]+\})+)|—(?:(?<mana>(\{[0-9WUBRGC]+\})+), )?[Pp]ay (?<life>\d+) life)$")]

@@ -199,6 +199,15 @@ public sealed record AbilityCost(ManaCost Mana, bool Tap = false, bool Sacrifice
     /// <summary>"Remove X counters from an artifact or creature you control": X is announced and X counters are removed from one permanent matching <see cref="Extra"/>'s filter.</summary>
     public bool RemoveCountersX { get; init; }
 
+    /// <summary>"Remove all [kind] counters from this": X is how many it has, with nothing to choose.</summary>
+    public bool RemoveSelfCountersAll { get; init; }
+
+    /// <summary>
+    /// "Exile a creature card from your graveyard and pay its mana cost": the mana to pay is the mana cost of the card exiled for the
+    /// <see cref="Extra"/> cost, which is chosen first. A card with no mana cost can't be exiled for it (rule 118.6).
+    /// </summary>
+    public bool PaysExiledCardsManaCost { get; init; }
+
     /// <summary>"Remove any number of +1/+1 counters from this creature": X of <see cref="RemoveCounterKind"/>, chosen as it's activated.</summary>
     public bool RemoveSelfCountersX { get; init; }
 
@@ -723,6 +732,8 @@ public enum TriggerEvent
     ChosenCreatureLeaves,
     /// <summary>"When the chosen player loses the game."</summary>
     ChosenPlayerLoses,
+    /// <summary>"Whenever a player loses the game".</summary>
+    PlayerLoses,
     /// <summary>"At the beginning of each of your postcombat main phases."</summary>
     YourPostcombatMain,
     /// <summary>"At the beginning of each of your main phases" (precombat and postcombat).</summary>
@@ -996,6 +1007,8 @@ public enum TriggerEvent
     BecomesCrewed,
     /// <summary>"Whenever equipped creature becomes blocked": once however many creatures block it; about that creature.</summary>
     EquippedBecomesBlocked,
+    /// <summary>"Whenever equipped creature becomes blocked by a creature": once for each blocker, about it.</summary>
+    EquippedBecomesBlockedByCreature,
 }
 
 /// <summary>"When/Whenever/At [event], [effect]." (rule 603).</summary>
@@ -1259,6 +1272,24 @@ public sealed record ObjectFilter(
 
     /// <summary>Only this object.</summary>
     public Core.CardId? OnlyCard { get; init; }
+
+    /// <summary>With <see cref="OnlyCard"/>: only that object, this version of it (rule 400.7).</summary>
+    public int? OnlyCardVersion { get; init; }
+
+    /// <summary>Controlled by the player the source Aura enchants ("creatures enchanted player controls").</summary>
+    public bool ControlledByEnchantedPlayer { get; init; }
+
+    /// <summary>Attached to the player the source Aura enchants ("the number of Curses attached to them").</summary>
+    public bool AttachedToEnchantedPlayer { get; init; }
+
+    /// <summary>Attached to the ability's controller ("all Curses attached to you").</summary>
+    public bool AttachedToYou { get; init; }
+
+    /// <summary>"That doesn't have the same name as a Curse attached to enchanted player".</summary>
+    public bool NotNamedLikeCursesOnEnchantedPlayer { get; init; }
+
+    /// <summary>"That shares a creature type with enchanted creature": the permanent the source is attached to.</summary>
+    public bool SharesCreatureTypeWithHost { get; init; }
 
     /// <summary>Not this object.</summary>
     public Core.CardId? NotCard { get; init; }

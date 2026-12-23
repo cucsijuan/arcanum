@@ -112,6 +112,9 @@ public sealed record Mill(Quantity Count, Subject Who) : Effect
 {
     /// <summary>"If two nonland cards that share a color were milled this way, repeat this process."</summary>
     public bool RepeatWhileNonlandShareColor { get; init; }
+
+    /// <summary>"Puts the bottom card of their library into their graveyard": from the bottom, which isn't milling (rule 701.13).</summary>
+    public bool FromBottom { get; init; }
 }
 /// <summary>
 /// "For each player, you choose a creature that player controls. Then each player sacrifices all other creatures they control
@@ -206,6 +209,9 @@ public sealed record PumpUntilEndOfTurn(Quantity Power, Quantity Toughness, Subj
 
     /// <summary>"Gains protection from artifacts until end of turn": protection from these card types.</summary>
     public Cards.CardType ProtectionFromTypes { get; init; }
+
+    /// <summary>"Gain protection from non-Human creatures until end of turn": protection from sources matching this.</summary>
+    public ObjectFilter? ProtectionFrom { get; init; }
 }
 
 /// <summary>Put +1/+1 (or -1/-1) counters on a creature.</summary>
@@ -247,6 +253,9 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
     /// <summary>"Sacrifice that token at end of combat".</summary>
     public bool SacrificeAtEndOfCombat { get; init; }
 
+    /// <summary>"Exile that token at end of combat."</summary>
+    public bool ExileAtEndOfCombat { get; init; }
+
     /// <summary>"At the beginning of the end step on your next turn, sacrifice that token" (a delayed trigger, rule 603.7).</summary>
     public bool SacrificeAtEndStepOfYourNextTurn { get; init; }
 
@@ -264,7 +273,7 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
 }
 
 public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divinity, Revival, Page, Wish, Soul, Incubation, Fellowship, Bait, Stash, Lore, Hone, Quest, Trample, Indestructible, Lifelink, Shadow, Hope, Influence, Burden,
-    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem }
+    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball }
 
 /// <summary>Look at the top N cards of your library; put any number on the bottom, the rest back on top (rule 701.22).</summary>
 public sealed record Scry(int Count) : Effect
@@ -386,6 +395,9 @@ public sealed record SearchLibrary(ObjectFilter Filter, int Count, State.Zone To
     /// <summary>"Put that card onto the battlefield attached to [this creature]": the Aura's host; one it can't enchant leaves the Aura in the library (303.4g).</summary>
     public Subject? AttachTo { get; init; }
 
+    /// <summary>"Attached to [that player]": the player <see cref="AttachTo"/> names, found as the effect resolves (a Curse).</summary>
+    public Core.PlayerId? AttachToPlayer { get; init; }
+
     /// <summary>The host <see cref="AttachTo"/> names, found as the effect resolves.</summary>
     public Core.CardId? AttachToCard { get; init; }
 
@@ -416,6 +428,9 @@ public sealed record SearchLibrary(ObjectFilter Filter, int Count, State.Zone To
 
     /// <summary>"If [condition], you may put that card onto the battlefield tapped. If you don't, put it into your hand": decided once it's found.</summary>
     public Condition? MayBattlefieldIf { get; init; }
+
+    /// <summary>With <see cref="MayBattlefieldIf"/>: it is put onto the battlefield untapped (the card doesn't say "tapped").</summary>
+    public bool MayBattlefieldUntapped { get; init; }
 
     /// <summary>Up to this many instead of <see cref="Count"/> ("that many basic land cards").</summary>
     public Quantity? CountFrom { get; init; }
@@ -1156,6 +1171,9 @@ public sealed record RevealTop(ObjectFilter Filter, bool Optional, IReadOnlyList
 
     /// <summary>Kinship: "look at the top card … If it shares a creature type with this creature, you may reveal it. If you do, …": only a matching card is revealed.</summary>
     public bool LookFirst { get; init; }
+
+    /// <summary>With <see cref="LookFirst"/>: "you may reveal that card", whatever it is, before it's checked.</summary>
+    public bool RevealAny { get; init; }
 }
 
 /// <summary>Several effects that are one event ("put a +1/+1 counter and a lifelink counter on it"): "one or more" triggers see it once.</summary>
@@ -1593,6 +1611,9 @@ public sealed record KeepOneOfEachType(Subject Who) : Effect
 
     /// <summary>"Sacrifices all other nonland permanents": lands are never sacrificed.</summary>
     public bool NonlandOnly { get; init; }
+
+    /// <summary>"Each player chooses a creature they control. Destroy the rest": the others of <see cref="Kinds"/> are destroyed, not sacrificed.</summary>
+    public bool DestroyRest { get; init; }
 }
 
 /// <summary>
@@ -1867,6 +1888,9 @@ public sealed record CopySpell(Subject What, Quantity Count) : Effect
 
     /// <summary>"Each other player copies that spell": every player but the spell's controller gets a copy, made in APNAP order.</summary>
     public bool EachOtherPlayer { get; init; }
+
+    /// <summary>"Each other player may copy that spell": each of them is asked.</summary>
+    public bool Optional { get; init; }
 
     /// <summary>"Except the copy isn't legendary".</summary>
     public bool NotLegendary { get; init; }
@@ -2218,6 +2242,9 @@ public sealed record ExileCardsFromHand(Quantity Count, Subject Who) : Effect
 {
     /// <summary>"And may play that card for as long as it remains exiled": its owner gets that permission.</summary>
     public bool OwnerMayPlay { get; init; }
+
+    /// <summary>"You may play that card for as long as it remains exiled": the effect's controller gets that permission.</summary>
+    public bool YouMayPlay { get; init; }
 
     /// <summary>With <see cref="OwnerMayPlay"/>: "each spell cast this way costs {N} more to cast".</summary>
     public int PlayCostMore { get; init; }
@@ -3196,6 +3223,9 @@ public sealed record ExileChosenFromGraveyard(ObjectFilter Filter) : Effect
     /// <summary>The cards are exiled with the source ("each creature card you own exiled with it").</summary>
     public bool Linked { get; init; }
 
+    /// <summary>"Exiles two cards from their graveyard": that many at once (all of them if fewer).</summary>
+    public int Count { get; init; } = 1;
+
     /// <summary>"Exile a card from a graveyard": exactly one, from any graveyard (if there is one).</summary>
     public bool OneFromAnyGraveyard { get; init; }
 }
@@ -3448,7 +3478,11 @@ public sealed record ReanimateRandom(int Count, ObjectFilter Filter) : Effect
 }
 
 /// <summary>"Return X cards at random from your graveyard to your hand" (all of them if fewer).</summary>
-public sealed record ReturnRandomToHand(Quantity Count) : Effect;
+public sealed record ReturnRandomToHand(Quantity Count) : Effect
+{
+    /// <summary>"Return a [creature] card at random": only the cards matching this.</summary>
+    public ObjectFilter? Filter { get; init; }
+}
 
 /// <summary>"Exile an instant or sorcery card at random from your graveyard" (linked to the source when <see cref="Linked"/>).</summary>
 public sealed record ExileRandomFromYourGraveyard(int Count, ObjectFilter Filter) : Effect

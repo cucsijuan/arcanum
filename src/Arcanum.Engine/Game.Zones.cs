@@ -316,15 +316,19 @@ public sealed partial class Game
             var newController = controller ?? card.Owner;
             // "You may have this creature enter as a copy of …": chosen as it enters, so it enters with the copy's characteristics.
             if (await ChooseCopyAsync(card, newController, transformed) is { } copied) _pendingCopies[(id, card.Version)] = copied;
+            if (await EnterAsYourMoldAsync(card, _pendingCopies.GetValueOrDefault((id, card.Version)) ?? EnteringFace(card, transformed), newController, _enteringFaceDown == id) is { } molded)
+                _pendingCopies[(id, card.Version)] = molded;
+            // Its other "as this enters" abilities are those it has as that copy.
+            var asEntering = _pendingCopies.GetValueOrDefault((id, card.Version)) ?? EnteringFace(card, transformed);
             if (_pendingCopyCounters.Remove((id, card.Version), out int copyCounters))
                 withCounters = (withCounters ?? Array.Empty<(Abilities.CounterKind, int)>()).Append((Abilities.CounterKind.PlusOnePlusOne, copyCounters)).ToList();
             if (_pendingCopyCounterKinds.Remove((id, card.Version), out var copiedKinds))
                 withCounters = (withCounters ?? Array.Empty<(Abilities.CounterKind, int)>()).Concat(copiedKinds).ToList();
             // "As this enters, exile up to X creature cards from your graveyard. It enters with three +1/+1 counters for each one" (rule 614.1c).
             // "As this enters, exile a creature card from a graveyard" (imprint): exactly one, from any graveyard.
-            bool exileOneFromYours = EnteringFace(card, transformed).AsEntersExileOneFromYourGraveyard;
-            bool exileOne = EnteringFace(card, transformed).AsEntersExileOneFromAnyGraveyard || exileOneFromYours;
-            if (EnteringFace(card, transformed).AsEntersExileFromGraveyard is { } asEntersExile
+            bool exileOneFromYours = asEntering.AsEntersExileOneFromYourGraveyard;
+            bool exileOne = asEntering.AsEntersExileOneFromAnyGraveyard || exileOneFromYours;
+            if (asEntering.AsEntersExileFromGraveyard is { } asEntersExile
                 && (exileOne ? 1 : _enteringCastX is { } enteringX && enteringX.Card == id ? enteringX.X : 0) is var exileUpTo and > 0)
             {
                 var exilable = (exileOne && !exileOneFromYours ? State.ApnapOrder().SelectMany(p => State.GetPlayer(p).Graveyard) : State.GetPlayer(newController).Graveyard).Select(State.GetCard)
@@ -348,13 +352,13 @@ public sealed partial class Game
                         State.GetCard(p).ExiledWith = (id, enteringVersion);
                         exiledCount++;
                     }
-                    int each = EnteringFace(card, transformed).AsEntersExileCountersEach;
+                    int each = asEntering.AsEntersExileCountersEach;
                     if (exiledCount > 0 && each > 0)
                         withCounters = (withCounters ?? Array.Empty<(Abilities.CounterKind, int)>()).Append((Abilities.CounterKind.PlusOnePlusOne, exiledCount * each)).ToList();
                 }
             }
             // Tribute N (702.104a): as it enters, an opponent of the controller's choice may put N +1/+1 counters on it.
-            if (EnteringFace(card, transformed) is { Tribute: > 0 and var tribute } && _enteringFaceDown != id
+            if (asEntering is { Tribute: > 0 and var tribute } && _enteringFaceDown != id
                 && await ChooseOpponentAsync(newController, card, $"{card.Name}: choose an opponent for tribute {tribute}") is { } tributeOpponent)
             {
                 bool paid = await ControllerOf(tributeOpponent).ChooseYesNoAsync(ViewFor(tributeOpponent), new Players.YesNoRequest(
@@ -367,7 +371,7 @@ public sealed partial class Game
                 }
             }
             // Read ahead (702.155): as the Saga enters, its controller chooses the chapter it starts on.
-            if (EnteringFace(card, transformed) is { ReadAhead: true, FinalChapter: > 1 and var lastChapter })
+            if (asEntering is { ReadAhead: true, FinalChapter: > 1 and var lastChapter })
             {
                 int chapter = await ControllerOf(newController).ChooseNumberAsync(ViewFor(newController),
                     new Players.NumberRequest($"{card.Name}: read ahead — choose the chapter to start on", id, 1, lastChapter));
@@ -380,13 +384,21 @@ public sealed partial class Game
                 && aura.Subtypes.Contains("Aura", StringComparer.OrdinalIgnoreCase))
             {
                 var hosts = AuraHosts(card, aura, enchant, newController);
-                if (hosts.Count == 0)
+                bool onPlayer = enchant.Kind == Abilities.TargetKind.Player;
+                bool playerKnown = onPlayer && _enteringAttachedPlayer is { } knownHost && knownHost.Card == id;
+                if (onPlayer && !playerKnown && PlayersAuraMayEnchant(card, aura, newController) is { Count: > 0 } enchantable)
+                {
+                    var player = enchantable.Count == 1 ? enchantable[0] : await ChooseAuraPlayerAsync(card, enchant, enchantable, newController);
+                    _enteringAttachedPlayer = (id, player);
+                    playerKnown = true;
+                }
+                if (onPlayer ? !playerKnown : hosts.Count == 0)
                 {
                     _pendingCopies.Remove((id, card.Version));
                     _pendingCopyOrigins.Remove((id, card.Version));
                     return;
                 }
-                attachTo = hosts.Count == 1 ? hosts[0] : await ChooseAuraHostAsync(card, enchant, hosts, newController);
+                if (!onPlayer) attachTo = hosts.Count == 1 ? hosts[0] : await ChooseAuraHostAsync(card, enchant, hosts, newController);
             }
         }
         if (!(_movePlans.TryGetValue((id, card.Version), out var planned) && planned.Requested == to))
@@ -422,12 +434,19 @@ public sealed partial class Game
             // choice can be made, before anything else happens. An Aura with nothing to enchant stays where it is (303.4g).
             var newController = controller ?? card.Owner;
             var entering = EnteringFace(card, transformed);
-            bool copyChoice = entering.EntersAsCopyOf is { } copyFilter && CopyCandidates(card, copyFilter, newController).Count > 0;
+            bool copyChoice = entering.EntersAsCopyOf is { } copyFilter && CopyCandidates(card, copyFilter, newController).Count > 0
+                || entering.IsCreature() && MoldsForCreatures(card, newController).Count > 1;
+            if (!copyChoice && entering.IsCreature() && MoldsForCreatures(card, newController) is [{ } mold]) _pendingCopies[(id, card.Version)] = CastFromMold(card, mold);
             if (entering.EnchantTarget is { } enchant && entering.Subtypes.Contains("Aura", StringComparer.OrdinalIgnoreCase))
             {
                 var hosts = AuraHosts(card, entering, enchant, newController);
-                if (hosts.Count == 0) return;
-                if (hosts.Count == 1 && !copyChoice) attachTo = hosts[0];
+                if (enchant.Kind == Abilities.TargetKind.Player)
+                {
+                    if (PlayersAuraMayEnchant(card, entering, newController).Count == 0) return;
+                    copyChoice = true;
+                }
+                else if (hosts.Count == 0) return;
+                else if (hosts.Count == 1 && !copyChoice) attachTo = hosts[0];
                 else copyChoice = true;
             }
             if (copyChoice)
@@ -827,6 +846,7 @@ public sealed partial class Game
                 card.BaseController = card.Controller;
                 card.AttachedTo = attachTo;
                 card.AttachedPlayer = _enteringAttachedPlayer is { } enchanting && enchanting.Card == id ? enchanting.Player : null;
+                if (card.AttachedPlayer is not null) _enteringAttachedPlayer = null;
                 // Replacement effects that modify how the permanent enters (rule 614.1c).
                 if (tapped || enteredTappedAsCopy || card.Definition.EntersTapped || (from == Zone.Stack && State.EntersTappedFromStack.Remove((id, card.Version - 1)))) card.Tapped = true;
                 // "If you do, it gains '…'" (cast with a permission that grants abilities): for as long as it stays on the battlefield.

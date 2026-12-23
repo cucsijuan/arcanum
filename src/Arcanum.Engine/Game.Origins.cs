@@ -370,8 +370,8 @@ public sealed partial class Game
                 ? valueHalves.All(h => Banned(h.ManaCost.ManaValue)) : Banned(ManaValueOf(card))) return true;
         }
         var banned = State.Battlefield.Select(State.GetCard)
-            .Where(p => p.Definition.OpponentsCantCastChosenName && p.ChosenName is not null && !p.LosesAbilities && !p.LosesTextAbilities
-                        && State.OpponentsOf(p.Controller).Contains(caster))
+            .Where(p => p.ChosenName is not null && !p.LosesAbilities && !p.LosesTextAbilities
+                        && (p.Definition.ChosenNameCantBeCast || p.Definition.OpponentsCantCastChosenName && State.OpponentsOf(p.Controller).Contains(caster)))
             .Select(p => p.ChosenName!).ToHashSet(StringComparer.OrdinalIgnoreCase);
         // "Your opponents can't cast spells with the same name as the exiled card."
         // "Players can't cast spells with the same name as the exiled card" (every player, its controller too).

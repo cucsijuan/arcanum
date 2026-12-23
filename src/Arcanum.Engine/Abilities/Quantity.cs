@@ -213,6 +213,8 @@ public enum QuantityKind
     OpponentsAttackedThisTurn,
     /// <summary>The total mana value of the cards exiled to pay the cost of the resolving ability or spell.</summary>
     ExiledForCostManaValue,
+    /// <summary>The total power of the cards exiled to pay this spell's cost ("damage equal to the exiled card's power").</summary>
+    ExiledForCostPower,
     /// <summary>The counters of kind <see cref="Quantity.Counter"/> on the target at <see cref="Quantity.Index"/> ("the number of +1/+1 counters on that creature").</summary>
     TargetCounters,
     /// <summary>The number of counters of all kinds on the target at <see cref="Quantity.Index"/> (as it last existed on the battlefield).</summary>
@@ -581,6 +583,12 @@ public enum QuantityKind
     TriggeredExcessDamageThisTurn,
     /// <summary>How many players have lost the game ("for each player who has lost the game").</summary>
     PlayersWhoLostTheGame,
+    /// <summary>"The greatest mana value among the milled cards".</summary>
+    GreatestManaValueMilledThisWay,
+    /// <summary>"For each card revealed this way" (<see cref="MillUntil"/>).</summary>
+    RevealedUntilThisWay,
+    /// <summary>In a token's own abilities: the number of counters on the permanent that created it ("the number of slime counters on [that permanent]").</summary>
+    CountersOnCreator,
     /// <summary>Nontoken creatures that died under the controller's control this turn.</summary>
     YourNontokenCreaturesDiedThisTurn,
     /// <summary>The total power of the objects chosen by this effect ("the total power of those creatures").</summary>
@@ -604,6 +612,9 @@ public sealed record Quantity(int Value, QuantityKind Kind = QuantityKind.Fixed,
 {
     /// <summary>For <see cref="QuantityKind.PermanentCount"/>: count only what the target player at <see cref="Index"/> controls.</summary>
     public bool ControlledByTarget { get; init; }
+
+    /// <summary>For <see cref="QuantityKind.CountersOnCreator"/>: the object the text names, fixed as the token is created (rule 201.5a).</summary>
+    public (Core.CardId Card, int Version)? BoundTo { get; init; }
 
     /// <summary>For <see cref="QuantityKind.PermanentCount"/>: count what all the target players control ("the total number of creatures those players control").</summary>
     public bool ControlledByEachTarget { get; init; }

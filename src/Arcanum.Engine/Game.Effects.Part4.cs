@@ -126,7 +126,7 @@ public sealed partial class Game
                     // Kinship: look at it; only a matching card may be revealed.
                     var looked = State.GetCard(player.Library[0]);
                     Look(ctx.Controller, new[] { looked.Id });
-                    if (!Matches(rt.Filter with { Controller = ControllerFilter.Any }, looked, ctx.Controller, ctx.Source, ctx.Controller)) break;
+                    if (!rt.RevealAny && !Matches(rt.Filter with { Controller = ControllerFilter.Any }, looked, ctx.Controller, ctx.Source, ctx.Controller)) break;
                     if (rt.Optional && !await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest($"Reveal {looked.Name}?", looked.Id))) break;
                 }
                 else if (rt.Optional && !await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest("Reveal the top card of your library?", ctx.Source.Id))) break;
@@ -538,7 +538,7 @@ public sealed partial class Game
                         hosts = (t.AttachToEach ? legal : legal.Take(1)).Cast<Card?>().ToList();
                     }
                     foreach (var host in hosts)
-                    foreach (var token in (await CreateTokenEventAsync(player, t.Token, count, t.Tapped, ctx.Source)).Originals)
+                    foreach (var token in (await CreateTokenEventAsync(player, NamingCreator(t.Token, ctx), count, t.Tapped, ctx.Source)).Originals)
                     {
                         ctx.Results.Created.Add(token);
                         if (host is { Zone: Zone.Battlefield } && State.GetCard(token) is { Definition.EnchantTarget: not null } auraToken)
@@ -553,6 +553,7 @@ public sealed partial class Game
                         else if (t.Attacking && State.Combat is { } openCombat)
                             openCombat.Attacks.Add(await AttackFor(State.GetCard(token), ctx));
                         if (t.SacrificeAtEndOfCombat) State.SacrificeAtEndOfCombat.Add((token, State.GetCard(token).Version));
+                        if (t.ExileAtEndOfCombat) State.ExileAtEndOfCombat.Add((token, State.GetCard(token).Version));
                         // Marked as made during an end step, so only the controller's end step of a later turn counts.
                         if (t.SacrificeAtEndStepOfYourNextTurn)
                             State.AtPlayersNextEndStep.Add((new DelayedTrigger(ctx.Source.Id, SacrificeThatToken, ctx.Controller, 0) { AboutCard = (token, State.GetCard(token).Version) },
@@ -1020,6 +1021,22 @@ public sealed partial class Game
                 var graveyards = ecg.UpToOneFromAnyGraveyard || ecg.OneFromAnyGraveyard ? State.Players.SelectMany(p => p.Graveyard) : State.GetPlayer(who).Graveyard;
                 var options = graveyards.Select(State.GetCard).Where(c => Matches(ecg.Filter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, who)).ToList();
                 if (options.Count == 0) break;
+                if (ecg.Count > 1)
+                {
+                    // "Exiles two cards from their graveyard": all at once, as many as there are.
+                    int take = Math.Min(ecg.Count, options.Count);
+                    var several = take == options.Count ? options.Select(c => c.Id).ToList() : (await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
+                        $"{ctx.Source.Name}: exile {take} cards from your graveyard", ctx.Source.Id, options.Select(c => ViewBuilder.Card(State, c.Id, who)).ToList(), take, take, CardChoicePurpose.Discard))).ToList();
+                    Require(several.Count == take && several.Distinct().Count() == take && several.All(id => options.Any(c => c.Id == id)), "Choose cards from your graveyard.");
+                    BeginSimultaneous();
+                    foreach (var id in several)
+                    {
+                        await MoveCardAsync(id, Zone.Exile);
+                        if (State.GetCard(id).Zone == Zone.Exile) ctx.Results.Exiled.Add(id);
+                    }
+                    EndSimultaneous();
+                    break;
+                }
                 var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
                     ecg.AnyNumber ? "Exile any number of cards from your graveyard" : ecg.UpToOneFromAnyGraveyard ? $"{ctx.Source.Name}: you may exile a card from a graveyard"
                         : ecg.OneFromAnyGraveyard ? $"{ctx.Source.Name}: exile a card from a graveyard" : ecg.UpToOne ? $"{ctx.Source.Name}: you may exile a card from your graveyard" : "Exile a card from your graveyard", ctx.Source.Id,
@@ -1160,6 +1177,9 @@ public sealed partial class Game
             case AtNextEndStepAbout an:
                 foreach (var card in CardsFor(an.About, ctx).Concat(an.About.Kind == SubjectKind.Target && ctx.ChosenAt(an.About.Index)?.Card is { } tc2 ? new[] { State.GetCard(tc2) } : Array.Empty<Card>()).Distinct().ToList())
                     State.AtNextEndStepEffects.Add((ctx.Source.Id, ctx.Controller, card.Id, card.Version, an.Effects, null, ctx.Source.TransformCount));
+                // "When this creature dies, return it … at the beginning of the next end step": the card, where it went (rule 400.7).
+                if (an.About.Kind == SubjectKind.Self && ctx.Source.Zone != Zone.Battlefield && IsSourceObject(ctx))
+                    State.AtNextEndStepEffects.Add((ctx.Source.Id, ctx.Controller, ctx.Source.Id, ctx.Source.Version, an.Effects, null, ctx.Source.TransformCount));
                 // "That artifact" after it left the battlefield (it was sacrificed): the later effects see it as it last existed there.
                 if (an.About.Kind == SubjectKind.Triggered && ctx.Trigger is { Subject: { } goneId } goneInfo && State.GetCard(goneId).Version != goneInfo.SubjectVersion)
                     State.AtNextEndStepEffects.Add((ctx.Source.Id, ctx.Controller, goneId, goneInfo.SubjectVersion, an.Effects, null, ctx.Source.TransformCount));

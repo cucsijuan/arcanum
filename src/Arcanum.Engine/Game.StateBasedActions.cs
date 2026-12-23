@@ -53,7 +53,7 @@ public sealed partial class Game
             {
                 bool legal = enchant.Kind == Abilities.TargetKind.Player
                     // "Enchant player" / "Enchant opponent": a player still in the game, an opponent if it says so, without protection from it.
-                    ? card.AttachedPlayer is { } enchanted && !State.GetPlayer(enchanted).HasLost && !State.GetPlayer(enchanted).Protected
+                    ? card.AttachedPlayer is { } enchanted && !State.GetPlayer(enchanted).HasLost && !State.GetPlayer(enchanted).Protected && !PlayerProtectedFromSource(enchanted, card)
                       && (enchant.Controller != Abilities.ControllerFilter.Opponent || State.OpponentsOf(card.Controller).Contains(enchanted))
                     // "Enchant creature put onto the battlefield with this Aura": only that creature (Animate-style Auras).
                     : card.Animated is { } animated && animated.AuraVersion == card.Version

@@ -172,6 +172,7 @@ public sealed partial class Game
                 .Where(c => c.Controller == ctx.Controller && (q.Filter is null || Matches(q.Filter, c, c.Controller, ctx.Source, ctx.Controller))).Sum(c => c.Power) ?? 0,
             QuantityKind.OpponentCount => State.OpponentsOf(ctx.Controller).Count(),
             QuantityKind.OpponentsAttackedThisTurn => State.GetPlayer(ctx.Controller).PlayersAttackedThisTurn.Count(p => State.OpponentsOf(ctx.Controller).Contains(p)),
+            QuantityKind.ExiledForCostPower => ctx.Results.ExiledForCost.Select(State.GetCard).Sum(c => c.Power),
             QuantityKind.ExiledForCostManaValue => ctx.Results.ExiledForCost.Select(State.GetCard).Sum(ManaValueOf),
             QuantityKind.TargetCounters => ctx.ChosenAt(q.Index)?.Card is { } countedOn && State.GetCard(countedOn) is { Zone: Zone.Battlefield } counted ? counted.CounterCount(q.Counter) : 0,
             QuantityKind.CardsInAllHands => State.LivingPlayers.Sum(p => p.Hand.Count),
@@ -309,6 +310,10 @@ public sealed partial class Game
                 .Count(t => (ctx.Trigger?.Batch ?? new List<(CardId, int)>()).Select(b => State.GetCard(b.Card)).Concat(ctx.Trigger?.Subject is { } one && ctx.Trigger.Batch is null ? new[] { State.GetCard(one) } : Array.Empty<Card>())
                     .Any(c => c.Definition.Is(t))),
             QuantityKind.CreatedThisWay => ctx.Results.Created.Count,
+            QuantityKind.GreatestManaValueMilledThisWay => ctx.Results.Milled.Select(id => ManaValueOf(State.GetCard(id))).DefaultIfEmpty(0).Max(),
+            QuantityKind.RevealedUntilThisWay => ctx.Results.RevealedCount,
+            QuantityKind.CountersOnCreator => q.BoundTo is { } creator && State.GetCard(creator.Card) is { Zone: Zone.Battlefield } maker && maker.Version == creator.Version
+                ? maker.CounterCount(q.Counter) : 0,
             QuantityKind.PlayersWhoLostTheGame => State.Players.Count(p => p.HasLost),
             QuantityKind.AsCastQuantity => ctx.Source.AsCastQuantityValue,
             QuantityKind.TimesThisResolvedThisTurn => ctx.Ability is { } resolvingAbility ? ctx.Source.ResolvedThisTurn.GetValueOrDefault(resolvingAbility) : 0,

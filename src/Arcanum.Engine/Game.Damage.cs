@@ -67,6 +67,7 @@ public sealed partial class Game
             _damageBatch.AddRange(parts);
             return;
         }
+        _counterRemovedForDamage.Clear();
         var final = await ReplaceDamageAsync(parts.Where(p => p.Amount > 0 && StillDamageable(p)).ToList());
         bool many = final.Count > 1;
         if (many) BeginSimultaneous();
@@ -78,6 +79,12 @@ public sealed partial class Game
         foreach (var (miller, count) in _preventedDamageMills.ToList())
             await ApplyAsync(new Mill(new Quantity(count), Subject.EachOpponent), new EffectContext(miller.Controller, miller, Array.Empty<ChosenTarget>(), Array.Empty<bool>()));
         _preventedDamageMills.Clear();
+        // "Instead that player mills that many cards": all of one player's at once.
+        var milledInstead = _millsInsteadOfDamage.GroupBy(m => m.Player).Select(g => (Player: g.Key, Count: g.Sum(m => m.Count), g.First().By)).ToList();
+        _millsInsteadOfDamage.Clear();
+        foreach (var (miller, count, by) in milledInstead)
+            await ApplyAsync(new Mill(new Quantity(count), Subject.TriggeredPlayer), new EffectContext(State.GetCard(by).Controller, State.GetCard(by), Array.Empty<ChosenTarget>(), Array.Empty<bool>())
+                { Trigger = new TriggerInfo(Player: miller) });
         // "The source's controller draws cards equal to the damage prevented this way."
         foreach (var (drawer, count, swan) in _preventedDamageDraws.ToList())
             await ApplyAsync(new DrawCards(new Quantity(count), Subject.You), new EffectContext(drawer, State.GetCard(swan), Array.Empty<ChosenTarget>(), Array.Empty<bool>()));
@@ -233,6 +240,12 @@ public sealed partial class Game
     /// <summary>Mills owed by "prevent that damage and each opponent mills that many cards", done once the damage event is over.</summary>
     private readonly List<(Card Controller, int Count)> _preventedDamageMills = new();
 
+    /// <summary>Mills owed by "instead that player mills that many cards", done once the damage event is over.</summary>
+    private readonly List<(PlayerId Player, int Count, CardId By)> _millsInsteadOfDamage = new();
+
+    /// <summary>The creatures that already lost a counter to "prevent that damage and remove a +1/+1 counter" in this damage event.</summary>
+    private readonly HashSet<CardId> _counterRemovedForDamage = new();
+
     /// <summary>Draws owed by "prevent that damage; the source's controller draws cards equal to the damage prevented", done once the damage event is over.</summary>
     private readonly List<(PlayerId Drawer, int Count, CardId Shield)> _preventedDamageDraws = new();
 
@@ -363,6 +376,25 @@ public sealed partial class Game
                     return 0;
                 }));
         }
+        // "If this creature would be dealt damage, prevent that damage and remove a +1/+1 counter from it": one counter however many sources
+        // deal it damage at once; damage that can't be prevented is dealt, and the counter is still removed (rule 615.12).
+        if (part.ToCard is { Zone: Zone.Battlefield, HasTextAbilities: true } horde && horde.Definition.PreventsDamageToSelfRemovingCounter)
+            Add(new DamageModifier("removeOneCounter", $"removeOneCounter:{horde.Id}", $"Prevent it and remove a +1/+1 counter ({horde.Name})", n =>
+            {
+                if (_counterRemovedForDamage.Add(horde.Id)) RemoveCountersFrom(horde, CounterKind.PlusOnePlusOne, 1);
+                if (!preventable) return n;
+                notePrevented(n);
+                return 0;
+            }));
+        // "If a Zombie you control would deal combat damage to a player, instead that player mills that many cards" (not prevention).
+        if (part is { Combat: true, ToPlayer: { } millingPlayer } && source.Zone == Zone.Battlefield)
+            foreach (var alchemist in State.PermanentsControlledBy(source.Controller).Where(c => c.HasTextAbilities && c.Definition.CombatDamageToPlayersMillsInstead is { } mills
+                         && Matches(mills, source, source.Controller, c, c.Controller)).ToList())
+                Add(new DamageModifier("millInstead", $"millInstead:{alchemist.Id}", $"{State.GetPlayer(millingPlayer).Name} mills that many cards instead ({alchemist.Name})", n =>
+                {
+                    _millsInsteadOfDamage.Add((millingPlayer, n, alchemist.Id));
+                    return 0;
+                }));
         // "Is dealt to any target instead" (redirection, rule 614.9).
         foreach (var (shieldId, allowance) in redirectAllowance ?? new Dictionary<int, int>())
         {
@@ -608,6 +640,17 @@ public sealed partial class Game
         // "If a source would deal damage to the chosen player or a permanent they control, it deals double that damage instead."
         foreach (var c in State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities && c.Definition.DoublesDamageToChosenPlayer && c.ChosenPlayer == victim))
             result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
+        // "If a source would deal damage to enchanted player, it deals double that damage to that player instead."
+        if (targetPlayer is { } bled)
+            foreach (var c in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedPlayer == bled && c.HasTextAbilities && c.Definition.DoublesDamageToEnchantedPlayer))
+                result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
+        // "If equipped creature would deal combat damage, it deals double that damage instead. If another creature would deal combat damage to
+        // equipped creature, it deals double that damage to equipped creature instead."
+        if (combat && creature && source.Zone == Zone.Battlefield)
+            foreach (var c in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo is not null && c.HasSubtype("Equipment") && c.HasTextAbilities
+                         && (c.Definition.DoublesEquippedCombatDamage && c.AttachedTo == source.Id
+                             || c.Definition.DoublesCombatDamageToEquipped && targetCard is not null && c.AttachedTo == targetCard.Id && source.Id != targetCard.Id)))
+                result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
         // "Double all damage [this creature] would deal."
         if (source.Zone == Zone.Battlefield && source.HasTextAbilities && source.Definition.DoublesOwnDamage)
             result.Add(($"double:{source.Id}", $"Double it ({source.Name})", 2));

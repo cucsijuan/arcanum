@@ -2265,6 +2265,7 @@ msgctxt "phrase"
 msgid "Choose what {0} attacks"
 msgstr "Elige a qué ataca {0}"
 
+#: src/Arcanum.Engine/Game.Curses.cs
 #: src/Arcanum.Engine/Game.Zones.cs
 #, csharp-format
 msgctxt "phrase"
@@ -7074,6 +7075,12 @@ msgstr "Prevenirlo y poner esa cantidad de contadores +1/+1 en {0} ({1})"
 #: src/Arcanum.Engine/Game.Damage.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "Prevent it and remove a +1/+1 counter ({0})"
+msgstr "Prevenirlo y quitar un contador +1/+1 ({0})"
+
+#: src/Arcanum.Engine/Game.Damage.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "Prevent it and remove a shield counter ({0})"
 msgstr "Prevenirlo y quitar un contador de escudo ({0})"
 
@@ -7406,6 +7413,12 @@ msgstr "¿Poner {0} en el fondo de tu biblioteca? (No: en la posición {1} desde
 msgctxt "phrase"
 msgid "Put {0} on the bottom of {1}'s library?"
 msgstr "¿Poner {0} en el fondo de la biblioteca de {1}?"
+
+#: src/Arcanum.Engine/Game.Effects.Helpers.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Put {0} onto the battlefield (instead of into your hand)?"
+msgstr "¿Poner {0} en el campo de batalla (en lugar de en tu mano)?"
 
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 #, csharp-format
@@ -13909,6 +13922,12 @@ msgctxt "phrase"
 msgid "{0} may cast spells from their hand this turn without paying their mana costs"
 msgstr "{0} puede lanzar hechizos de su mano este turno sin pagar sus costes de maná"
 
+#: src/Arcanum.Engine/Game.Damage.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} mills that many cards instead ({1})"
+msgstr "En su lugar, {0} muele esa cantidad de cartas ({1})"
+
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
 #, csharp-format
 msgid "{0} mulligan"
@@ -15461,6 +15480,18 @@ msgstr "{0}: elige qué bloquea (cualquier cantidad; haz clic otra vez en ella a
 msgid "{0}: choose what it blocks (up to two; click it again when done)"
 msgstr "{0}: elige qué bloquea (hasta dos; haz clic otra vez en ella al terminar)"
 
+#: src/Arcanum.Engine/Game.Curses.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose what it deals {1} damage to"
+msgstr "{0}: elige a qué hace {1} de daño"
+
+#: src/Arcanum.Engine/Game.Curses.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose what it enters as a copy of"
+msgstr "{0}: elige de qué entra como copia"
+
 #: src/Arcanum.Engine/Game.Zones.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15553,6 +15584,12 @@ msgstr "{0}: elige {1} para conservar; sacrificas el resto"
 msgctxt "phrase"
 msgid "{0}: choose {1} {2} doesn't control"
 msgstr "{0}: elige {1} que {2} no controle"
+
+#: src/Arcanum.Engine/Game.Effects.Part2.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: copy {1}?"
+msgstr "{0}: ¿copiar {1}?"
 
 #: src/Arcanum.Engine/Game.Horizons.cs
 #, csharp-format
@@ -15651,6 +15688,12 @@ msgctxt "phrase"
 msgid "{0}: exile a card from your graveyard"
 msgstr "{0}: exilia una carta de tu cementerio"
 
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: exile a card from your graveyard and pay its mana cost"
+msgstr "{0}: exilia una carta de tu cementerio y paga su coste de maná"
+
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15746,6 +15789,12 @@ msgstr "{0}: exilia hasta {1} cartas de tu cementerio"
 msgctxt "phrase"
 msgid "{0}: exile {1} card(s) from your hand"
 msgstr "{0}: exilia {1} carta(s) de tu mano"
+
+#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: exile {1} cards from your graveyard"
+msgstr "{0}: exilia {1} cartas de tu cementerio"
 
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #, csharp-format

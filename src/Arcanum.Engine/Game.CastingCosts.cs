@@ -575,6 +575,7 @@ public sealed partial class Game
         // "Blight X": X is announced by now (601.2b), so the cost is that many counters.
         return costs.OfType<ExtraCost>().Select(e => e.BlightX ? e with { BlightX = false, Blight = c.X } : e)
             .Select(e => e.WaterbendX ? e with { WaterbendX = false, Waterbend = c.X } : e)
+            .Select(e => e.ExileGraveyardX ? e with { ExileGraveyardX = false, ExileFromGraveyard = c.X } : e)
             .Select(e => e.DiscardX ? e with { DiscardX = false, Discard = c.X } : e).ToList();
     }
 
@@ -949,6 +950,9 @@ public sealed partial class Game
         // "Each player can't cast more than one spell each turn."
         || State.GetPlayer(caster).SpellsCastThisTurn.Count > 0 && State.Players.Any(p => HasRule(p.Id, Cards.ExtraRules.EachPlayerOneSpellPerTurn))
         || State.GetPlayer(caster).SpellsCastThisTurn.Count > 0 && HasRule(caster, Cards.ExtraRules.YouOneSpellPerTurn)
+        // "Enchanted player can't cast more than one spell each turn."
+        || State.GetPlayer(caster).SpellsCastThisTurn.Count > 0
+           && State.Battlefield.Select(State.GetCard).Any(c => c.AttachedPlayer == caster && c.HasTextAbilities && c.Definition.EnchantedPlayerOneSpellPerTurn)
         // "Noncreature spells with mana value equal to the chosen number can't be cast" (X counts as 0 until announced).
         || (card.CastHalf is null && !card.AsAdventure && card.PrintedDefinition.SplitHalves is { } prelateHalves
             ? prelateHalves.All(h => ManaValueForbidden(card, h.ManaCost.ManaValue, h.Types))
