@@ -57,16 +57,21 @@ public class EventTests
         return null;
     }
 
+    private static List<CardDefinition> CardsOf(IEnumerable<DeckEntry> entries) => entries.SelectMany(e => Enumerable.Repeat(Cards[e.Name], e.Count)).ToList();
+
+    private static List<DraftOption> Options(IEnumerable<PoolCard> pool) => pool.Select(p => new DraftOption(Cards[p.Name], p.Rarity)).ToList();
+
     private static readonly FormatRules Constructed = new() { Id = "test", Name = "Test", MinDeckSize = 40, SideboardMax = 15 };
 
     private static EventRules Rules(int boosterSize) => new()
     {
         CheckSideboarding = (deck, registered) => DeckValidator.ValidateSideboarding(deck, registered, Constructed).Select(i => i.Message).FirstOrDefault(),
         Boosters = _ => new TestBoosters(boosterSize),
-        Option = p => new DraftOption(Cards[p.Name], p.Rarity),
+        Pick = (pack, picks, random, skill) => DraftPicker.Pick(Options(pack), Options(picks), random, skill),
         AutoBuild = AutoBuild,
         CheckDeck = CheckDeck,
-        Cards = deck => deck.Main.SelectMany(e => Enumerable.Repeat(Cards[e.Name], e.Count)).ToList(),
+        Game = ClassicGame.Instance,
+        Match = (seed, seats, decks) => new ClassicSetup(new Engine.GameConfig { Seed = seed }, seats, decks.Select(d => new ClassicDeck(CardsOf(d.Main), null, CardsOf(d.Sideboard))).ToList()),
     };
 
     /// <summary>A person at the event, played automatically: picks, builds, readies and plays their games.</summary>
@@ -85,7 +90,7 @@ public class EventTests
     public void ADraftWithPeopleAndComputersRunsToTheEnd()
     {
         var clock = new FakeClock();
-        var lobby = new LobbyHost(new LobbySettings("Limited", false, 20, 4, "1", "c", Event: "Draft"), _ => throw new InvalidOperationException(), clock.Func);
+        var lobby = new LobbyHost(new LobbySettings("Limited", false, 4, "1", "c", Event: "Draft"), _ => throw new InvalidOperationException(), clock.Func);
         var listener = new InMemoryListener();
         lobby.AddListener(listener);
         var host = new LobbyClient(listener.Connect(), NetTable.Identity("Host", lobby.HostToken, "1", "c"), clock.Func);

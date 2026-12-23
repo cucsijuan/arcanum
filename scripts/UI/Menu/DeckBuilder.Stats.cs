@@ -2,6 +2,7 @@
 using Arcanum.Client;
 using Arcanum.Data.Decks;
 using Arcanum.Data.Formats;
+using Arcanum.Data.Play;
 using Arcanum.UI.Decks;
 using Arcanum.UI.Board;
 using Godot;
@@ -18,7 +19,7 @@ namespace Arcanum.UI.Menu;
 public partial class DeckBuilder
 {
     private readonly VBoxContainer _statsGrid = new();
-    private bool _onThePlay = true;
+    private bool _onThePlay = true, _asksWhoIsFirst;
 
     // The sample hand: the library left after drawing, the hand, and the cards still to put on the bottom after mulligans.
     private readonly List<DeckEntry> _library = new();
@@ -42,12 +43,19 @@ public partial class DeckBuilder
     /// </summary>
     private void RefreshStats()
     {
-        if (App.Instance.Cards is null || App.Instance.Formats.Count == 0) return;
+        if (App.Instance.Play is null || App.Instance.Formats.Count == 0) return;
         _statsStale = false;
         RoundStyle.Clear(_statsGrid);
         // Commander-style decks play their commander from the command zone: the curve and types count it, the draws don't.
         List<DeckLine> Lines(IEnumerable<DeckEntry> entries) => DeckPicker.LinesOf(entries, Cards);
-        var panels = Guide.Panels(new DeckCount(Lines(_deck.Commander.Concat(_deck.Main)), Lines(_deck.Main), _onThePlay)).Select(GamePanel).Append(PricePanel()).ToList();
+        var counted = Guide.Panels(new DeckCount(Lines(_deck.Commander.Concat(_deck.Main)), Lines(_deck.Main), _onThePlay)).ToList();
+        bool asks = counted.OfType<BarsPanel>().Any(p => p.AsksWhoIsFirst);
+        if (asks != _asksWhoIsFirst)
+        {
+            _asksWhoIsFirst = asks;
+            UpdateHints();
+        }
+        var panels = counted.Select(GamePanel).Concat(HasPrices ? new[] { PricePanel() } : Array.Empty<Control>()).ToList();
         HBoxContainer Row(float share)
         {
             var row = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsStretchRatio = share };
@@ -72,7 +80,7 @@ public partial class DeckBuilder
             // Two columns of three, with the gap between them.
             Callable.From(() =>
             {
-                if (IsInstanceValid(hand) && first is not null && IsInstanceValid(first)) hand.CustomMinimumSize = new Vector2(first.GetChild<Control>(0).Size.X * 2 + Px(16), 0);
+                if (IsInstanceValid(hand) && first is not null && IsInstanceValid(first)) hand.CustomMinimumSize = new Vector2(first.GetChildCount() < 3 ? 0 : first.GetChild<Control>(0).Size.X * 2 + Px(16), 0);
             }).CallDeferred();
         }
         if (_handBox is not null) ShowHand();
@@ -341,9 +349,9 @@ public partial class DeckBuilder
         var total = Strong(Euros(commander + main + side), RoundStyle.Gold, _compact ? 22 : Px(22));
         var panel = StatsPanel(Loc.T("Price"), total, out var content, 4);
         var parts = new List<string>();
-        if (_deck.Commander.Count > 0) parts.Add(Loc.T($"Commander {Euros(commander)}"));
+        if (_deck.Commander.Count > 0) parts.Add($"{Leaders!.Title} {Euros(commander)}");
         parts.Add(Loc.T($"Main {Euros(main)}"));
-        if (_deck.Sideboard.Count > 0) parts.Add(Loc.T($"Side {Euros(side)}"));
+        if (_deck.Sideboard.Count > 0) parts.Add($"{Side!.Title} {Euros(side)}");
         var line = Dim(string.Join(" · ", parts) + " · " + (unpriced > 0 ? Loc.T($"{unpriced} without a price") : Loc.T("all priced")), SmallSize);
         line.TooltipText = Loc.T("Cardmarket prices: the chosen printings, else the cheapest");
         content.AddChild(line);
@@ -377,13 +385,14 @@ public partial class DeckBuilder
     private Control ValidationPanel()
     {
         var panel = StatsPanel(Loc.T("Validation"), null, out var content, 8);
-        var issues = DeckValidator.Validate(_deck, Format, Cards);
+        var issues = Play.Check(_deck, Format);
         var errors = issues.Where(i => i.Severity == IssueSeverity.Error).ToList();
         var warnings = issues.Where(i => i.Severity == IssueSeverity.Warning).ToList();
         content.AddChild(errors.Count == 0 ? Strong(Loc.T($"✓ Legal in {Loc.Content(Format.Name)}"), new Color("7fe0a0"))
             : Strong(Loc.N(errors.Count, $"✗ {errors.Count} problem for {Loc.Content(Format.Name)}", $"✗ {errors.Count} problems for {Loc.Content(Format.Name)}"), new Color("ff8a6c")));
         int main = _deck.Main.Sum(e => e.Count), side = _deck.Sideboard.Sum(e => e.Count), commanders = _deck.Commander.Sum(e => e.Count);
-        content.AddChild(RoundStyle.Label((commanders > 0 ? Loc.N(commanders, $"{commanders} commander", $"{commanders} commanders") + ", " : "") + Loc.T($"{main} cards in the main deck, {side} in the side"), TextSize));
+        content.AddChild(RoundStyle.Label((commanders > 0 ? (Format.Commander ? Loc.N(commanders, $"{commanders} commander", $"{commanders} commanders") : $"{Leaders!.Title}: {commanders}") + ", " : "")
+            + (Side is null ? Loc.T($"{main} cards in the main deck") : Loc.T($"{main} cards in the main deck, {side} in the side")), TextSize));
         content.AddChild(RoundStyle.Label(warnings.Count == 0 ? Loc.T("Every card playable") : Loc.N(warnings.Count, $"{warnings.Count} card not fully supported", $"{warnings.Count} cards not fully supported"), TextSize,
             warnings.Count == 0 ? RoundStyle.Text : new Color("e0b050")));
         var note = Dim(errors.Count == 0 ? Loc.T("Problems would show here.") : string.Join("\n", errors.Take(6).Select(e => "• " + Loc.Said(e.Message))) + (errors.Count > 6 ? "\n• " + Loc.T($"…and {errors.Count - 6} more") : ""), SmallSize);
@@ -408,7 +417,7 @@ public partial class DeckBuilder
 
     private HBoxContainer? _handButtons;
 
-    /// <summary>A new sample hand: the main deck shuffled, seven drawn, no mulligans.</summary>
+    /// <summary>A new sample hand: the main deck shuffled and the opening hand drawn, no mulligans.</summary>
     private void DealHand() => DealHand(show: true);
 
     private void DealHand(bool show)
@@ -418,6 +427,8 @@ public partial class DeckBuilder
         if (_compact && show) OpenHandOverlay();
         else if (show) ShowHand();
     }
+
+    private OpeningHand Opening => Play.Opening(_deck, Format);
 
     private void Shuffle()
     {
@@ -430,7 +441,7 @@ public partial class DeckBuilder
             int j = _shuffle.Next(i + 1);
             (_library[i], _library[j]) = (_library[j], _library[i]);
         }
-        Draw(7);
+        Draw(Opening.Cards);
         _toBottom = _mulligans;
     }
 
@@ -443,7 +454,7 @@ public partial class DeckBuilder
         }
     }
 
-    /// <summary>A mulligan: a new hand of seven, then as many cards on the bottom as mulligans taken (chosen by clicking them).</summary>
+    /// <summary>A mulligan: a new hand, then as many cards on the bottom as mulligans taken (chosen by clicking them).</summary>
     private void Mulligan()
     {
         _mulligans++;
@@ -459,14 +470,15 @@ public partial class DeckBuilder
         var buttons = !overlay && _handButtons is not null && IsInstanceValid(_handButtons) ? _handButtons : new HBoxContainer();
         RoundStyle.Clear(buttons);
         buttons.AddThemeConstantOverride("separation", _compact ? 8 : Px(10));
-        var status = _deck.Main.Sum(e => e.Count) < 7 ? Loc.T("The main deck needs at least seven cards.")
+        var status = _deck.Main.Sum(e => e.Count) < Opening.Cards ? Loc.T($"The main deck needs at least {Opening.Cards} cards.")
             : _toBottom > 0 ? Loc.N(_toBottom, $"Mulligan {_mulligans}: click {_toBottom} card to put on the bottom.", $"Mulligan {_mulligans}: click {_toBottom} cards to put on the bottom.")
-            : Loc.T($"{_hand.Count} cards · {_library.Count} in the library") + (_mulligans > 0 ? " · " + Loc.N(_mulligans, $"{_mulligans} mulligan", $"{_mulligans} mulligans") : "");
+            : Loc.T($"{_hand.Count} cards · {_library.Count} in the deck") + (_mulligans > 0 ? " · " + Loc.N(_mulligans, $"{_mulligans} mulligan", $"{_mulligans} mulligans") : "");
         var label = Dim(status, SmallSize);
         if (_toBottom > 0) label.AddThemeColorOverride("font_color", RoundStyle.Gold);
         buttons.AddChild(label);
         foreach (var (text, action) in new (string, Action)[] { (Loc.T("Draw one"), () => { Draw(1); ShowHand(); }), (Loc.T("Mulligan"), Mulligan), (Loc.T("New hand"), () => DealHand()) })
         {
+            if (text == Loc.T("Mulligan") && !Opening.Mulligans) continue;
             var button = RoundStyle.Button(text, text == Loc.T("New hand") ? RoundKind.Primary : RoundKind.Button, _compact ? 15 : Px(15));
             if (text == Loc.T("New hand") && RoundStyle.BoldFont is { } bold) button.AddThemeFontOverride("font", bold);
             button.CustomMinimumSize = new Vector2(0, _compact ? 38 : Px(40));
@@ -491,7 +503,7 @@ public partial class DeckBuilder
             var line = _hand[i];
             int index = i;
             var node = new CardNode { Size = size, CustomMinimumSize = size };
-            if (Cards.Find(line.Name) is not null) node.Setup(ViewOf(DefinitionOf(line.Name, line.Set, line.Number, line.Foil), -7), showCostPips: false);
+            if (Cards.Find(line.Name) is not null) node.Setup(FaceOf(line.Name, line.Set, line.Number, line.Foil, id: -7), showCostPips: false);
             node.Clicked += _ => PutOnBottom(index);
             if (!_compact)
             {

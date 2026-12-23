@@ -80,7 +80,11 @@ public sealed record CardNumber(string Name, Func<CardListing, int> Of);
 
 /// <summary>A pile of a deck's cards.</summary>
 /// <param name="Order">Its place among the piles.</param>
-public sealed record CardGroup(string Id, string Title, int Order);
+public sealed record CardGroup(string Id, string Title, int Order)
+{
+    /// <summary>From this place on, the piles of cards that aren't played like the rest (lands, cards not known): lists leave them for the end.</summary>
+    public const int Apart = 99;
+}
 
 /// <param name="GroupOf">A card's pile (null: a card not known).</param>
 public sealed record CardGrouping(string Name, Func<CardListing?, CardGroup> GroupOf);

@@ -15,7 +15,8 @@ public static class CardWords
     };
 
     /// <summary>A rarity by its English word ("mythic").</summary>
-    public static string Rarity(string rarity) => rarity.ToLowerInvariant() switch
+    public static string Rarity(string rarity) => Client.App.Game.Cards.Search.Rarities.FirstOrDefault(r => r.Id.Equals(rarity, StringComparison.OrdinalIgnoreCase))?.Name
+        ?? rarity.ToLowerInvariant() switch
     {
         "common" => Loc.T("Common"), "uncommon" => Loc.T("Uncommon"), "rare" => Loc.T("Rare"), "mythic" => Loc.T("Mythic"), "special" => Loc.T("Special"),
         "land" => Loc.T("Basic land"), { Length: > 0 } other => char.ToUpperInvariant(other[0]) + other[1..], _ => "",

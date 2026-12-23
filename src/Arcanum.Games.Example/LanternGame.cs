@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Arcanum.Data.Localization;
+using Arcanum.Data.Modules;
+using Arcanum.Data.Play;
 using Arcanum.Games.Cards;
 using Arcanum.Games.Online;
 
@@ -9,7 +12,7 @@ namespace Arcanum.Games.Example;
 /// lanterns try to put each other's light out. Cards in hand do three jobs: they are played, they pay for other cards
 /// (their fuel) and they guard against strikes. The rules are in <see cref="LanternMatch"/>.
 /// </summary>
-public sealed class LanternGame : IGameDefinition
+public sealed class LanternGame : IContentGame
 {
     public const string GameId = "example";
 
@@ -18,6 +21,12 @@ public sealed class LanternGame : IGameDefinition
     private LanternGame() { }
 
     public string Id => GameId;
+
+    public string Name => "Lantern Duel";
+    public string Description => Loc.T("The example game: two keepers of lanterns, 20 cards");
+    public bool NeedsModule => false;
+    public bool Hotseat => false;
+    public IGameContent Load(ContentModule? module, Action<string>? progress = null) => new LanternContent();
 
     public ICardGuide Cards => LanternGuide.Instance;
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Arcanum.Client;
+using Arcanum.Games;
 using Arcanum.Games.Example;
 using Arcanum.UI.Board;
 using Godot;
@@ -22,6 +23,7 @@ public partial class LanternBoard : BoardScreen
         public readonly TableMat Mat = new();
         public readonly Label Name = BoardStyle.MakeTitle("", 22);
         public readonly Label Light = BoardStyle.MakeTitle("", 48, BoardStyle.Playable);
+        public readonly Label Note = BoardStyle.MakeLabel("", 14, BoardStyle.TextDim); // who plays, when they dropped
         public readonly ZonePile Deck = new(Loc.T("Deck")), Discard = new(Loc.C("pile", "Discard"));
     }
 
@@ -30,7 +32,7 @@ public partial class LanternBoard : BoardScreen
     private readonly List<CardNode> _hiddenHand = new();
     private readonly CardsViewer _viewer = new();
     private readonly TurnChime _chime = new();
-    private LanternSession? _session;
+    private ILanternTable? _session;
 
     /// <summary>The cards picked so far for the open question.</summary>
     private readonly HashSet<int> _picked = new();
@@ -57,6 +59,13 @@ public partial class LanternBoard : BoardScreen
         BuildMenu();
         UpdateLogBadge();
         Resized += () => { if (_session is not null) Refresh(); };
+        if (App.Instance.Online.Session is LanternOnlineSession online)
+        {
+            FollowHost(online);
+            Begin(online);
+            ShowSeats();
+            return;
+        }
         // ARCANUM_SEED makes the first match reproducible (testing, screenshots).
         Begin(ulong.TryParse(OS.GetEnvironment("ARCANUM_SEED"), out var seed) ? seed : (ulong)Time.GetTicksUsec());
     }
@@ -68,10 +77,9 @@ public partial class LanternBoard : BoardScreen
         {
             var side = _sides[seat];
             int whose = seat;
-            side.Mat.Turned = seat == 1;
-            side.Mat.SetStyle(Settings.Current.Playmats.ElementAtOrDefault(seat) ?? "grid");
-            side.Light.HorizontalAlignment = side.Name.HorizontalAlignment = HorizontalAlignment.Center;
-            foreach (var part in new Control[] { side.Mat, side.Name, side.Light, side.Deck, side.Discard }) AddChild(part);
+            side.Note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            side.Note.HorizontalAlignment = side.Light.HorizontalAlignment = side.Name.HorizontalAlignment = HorizontalAlignment.Center;
+            foreach (var part in new Control[] { side.Mat, side.Note, side.Name, side.Light, side.Deck, side.Discard }) AddChild(part);
             side.Discard.CardHoverStarted += HoverStarted;
             side.Discard.CardHoverEnded += HoverEnded;
             side.Discard.CardClicked += _ => ShowDiscard(whose);
@@ -89,15 +97,32 @@ public partial class LanternBoard : BoardScreen
 
     protected override void NewGame() => Begin((ulong)Time.GetTicksUsec());
 
+    protected override bool CanStartNewGame => Hosted is null;
+
+    /// <summary>A match on this device: the one the play screen set up, or a ready deck against the other.</summary>
     private void Begin(ulong seed)
+    {
+        var (mine, theirs) = PlaysVigil ? (LanternCards.Vigil, LanternCards.Blaze) : (LanternCards.Blaze, LanternCards.Vigil);
+        var setup = App.Instance.PendingSetup as LanternSetup ?? new LanternSetup(seed,
+            new[] { new MatchSeat(Settings.PlayerName, SeatKind.Person), new MatchSeat(Loc.T("Computer"), SeatKind.Computer) }, new[] { mine, theirs });
+        Begin(new LanternSession(setup with { Seed = seed }));
+    }
+
+    private void Begin(ILanternTable session)
     {
         _session?.Leave();
         _announcer.Clear();
         _gameOver.Visible = false;
         _viewer.Visible = false;
         ClearLog();
-        var decks = PlaysVigil ? (Mine: LanternCards.Vigil, Theirs: LanternCards.Blaze) : (Mine: LanternCards.Blaze, Theirs: LanternCards.Vigil);
-        var session = _session = new LanternSession(seed, Settings.Current.PlayerNames.FirstOrDefault() ?? Loc.T("You"), decks.Mine, Loc.T("Computer"), decks.Theirs) { Presentation = PresentationAsync };
+        _session = session;
+        _resultShown = false;
+        session.Presentation = PresentationAsync;
+        for (int seat = 0; seat < 2; seat++)
+        {
+            _sides[seat].Mat.Turned = seat != session.Seat; // whoever sits here is at the bottom
+            _sides[seat].Mat.SetStyle(Settings.Current.Playmats.ElementAtOrDefault(seat == session.Seat ? 0 : 1) ?? "grid");
+        }
         session.Changed += () => { if (_session == session && IsInsideTree()) Refresh(); };
         session.Happened += e => { if (_session == session && IsInsideTree()) OnHappened(e); };
         session.Failed += e =>
@@ -110,7 +135,7 @@ public partial class LanternBoard : BoardScreen
 
     protected override void Undo()
     {
-        if (_session is not { CanUndo: true } session) return;
+        if (_session is not { CanUndo: true } session || InEvent) return;
         ClearLog();
         session.Undo();
     }
@@ -145,6 +170,11 @@ public partial class LanternBoard : BoardScreen
     }
 
     private static LanternKind? KindOf(LanternEvent e) => e.Card is { } card ? LanternCards.Get(card.Name).Kind : null;
+
+    protected override string SeatName(int seat) => NameOf(seat);
+
+    private readonly string?[] _seatNotes = new string?[2];
+    protected override void ShowSeatNote(int seat, string? note) => _seatNotes[seat] = note;
 
     private string NameOf(int seat) => _session!.View.Players[seat].Name;
 
@@ -186,10 +216,14 @@ public partial class LanternBoard : BoardScreen
     // ---------------------------------------------------------------- drawing
 
     private double _sizeCheck;
+    private bool _resultShown;
 
     public override void _Process(double delta)
     {
         base._Process(delta);
+        TickSeats();
+        // The last blow is shown before the result, and nothing else happens after it.
+        if (!_resultShown && _session?.View.Winner is not null && !IsPresenting) Refresh();
         // The compact board can be turned on in the settings, or by the screen becoming small.
         _sizeCheck -= delta;
         if (_sizeCheck > 0 || _session is null) return;
@@ -215,11 +249,16 @@ public partial class LanternBoard : BoardScreen
         }
         var view = _session.View;
         _turnNumber.Text = $"{Math.Max(1, view.Turn)}";
-        _undoButton.Disabled = !_session.CanUndo;
+        _undoButton.Disabled = !_session.CanUndo || InEvent; // no take-backs in event games
         DrawTable(view, question);
         DrawQuestion(view, question);
         if (view.Winner is { } winner && !IsPresenting)
+        {
+            _resultShown = true;
+            ReportWinner(winner);
+            if (Autoplay && InEvent) GetTree().CreateTimer(2).Timeout += BackToEvent;
             ShowGameOver((winner == _session.Seat ? Loc.T("You win") : Loc.T($"{NameOf(winner)} wins")) + "\n" + Loc.T($"{NameOf(1 - winner)}'s light went out"));
+        }
     }
 
     /// <summary>Everything is placed by fractions of the screen, so one layout does for a monitor and for a handheld screen.</summary>
@@ -240,6 +279,9 @@ public partial class LanternBoard : BoardScreen
             // Name and light over the piles (under them, on the far side).
             float column = left - 3 * pad, top = own ? h * 0.56f : h * 0.215f;
             side.Name.Text = player.Name;
+            side.Note.Text = _seatNotes[seat] ?? "";
+            side.Note.Position = new Vector2(2 * pad, own ? h * 0.69f : h * 0.345f);
+            side.Note.Size = new Vector2(left - 5 * pad, 0);
             side.Name.ClipText = true;
             side.Name.AddThemeColorOverride("font_color", view.Active == seat ? BoardStyle.ActiveBorder : BoardStyle.Text);
             side.Light.Text = $"{player.Light}";

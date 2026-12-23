@@ -7,7 +7,7 @@ using Arcanum.Engine.Cards;
 namespace Arcanum.Data.Formats;
 
 /// <summary>
-/// Deck construction rules of a format, loaded from a content module's formats/*.json. The engine knows nothing
+/// A kind of game and the rules of its decks, loaded from a content module's formats/*.json; any game's. The engine knows nothing
 /// about specific formats; it only applies these generic rules.
 /// </summary>
 public sealed record FormatRules
@@ -41,7 +41,26 @@ public sealed record FormatRules
     /// <summary>Starting life total for games in this format.</summary>
     public int StartingLife { get; init; } = 20;
 
+    /// <summary>The fewest players a game of the format has.</summary>
+    public int MinPlayers { get; init; } = 2;
+
+    /// <summary>The most players; null: as many as the platform seats.</summary>
+    public int? MaxPlayers { get; init; }
+
+    /// <summary>The most players a table seats.</summary>
+    public const int TableSeats = 4;
+
+    /// <summary>The players a game of it takes, its game mode's when it has one.</summary>
+    public int FewestPlayers => Mode?.MinPlayers ?? MinPlayers;
+    public int MostPlayers => Math.Min(TableSeats, Mode?.MaxPlayers ?? MaxPlayers ?? TableSeats);
+
     public string Description { get; init; } = "";
+
+    /// <summary>
+    /// The whole description of the format, for what a game reads of its own (a hero's life, the equipment allowed); null
+    /// for one written in code.
+    /// </summary>
+    public string? Source { get; init; }
 
     /// <summary>The game mode these are the deck rules of (a plugin, modes/*.lua); null for a plain format.</summary>
     public GameModes.GameModeScript? Mode { get; init; }
@@ -66,6 +85,9 @@ public sealed record FormatRules
             Commander = e.TryGetProperty("commander", out var c) && c.GetBoolean(),
             Limited = e.TryGetProperty("limited", out var l) && l.GetBoolean(),
             Description = Str("description") ?? "",
+            MinPlayers = Int("minPlayers") ?? 2,
+            MaxPlayers = Int("maxPlayers"),
+            Source = json,
         };
     }
 
@@ -143,27 +165,8 @@ public static class DeckValidator
     /// A limited deck (rule 100.2b): at least the format's minimum size, made of cards from <paramref name="pool"/>
     /// (no more copies than the pool has) plus any number of basic lands.
     /// </summary>
-    public static List<DeckIssue> ValidateLimited(DeckList deck, FormatRules format, IReadOnlyList<Limited.PoolCard> pool, CardDatabase cards)
-    {
-        var issues = new List<DeckIssue>();
-        int main = deck.Main.Sum(e => e.Count);
-        if (main < format.MinDeckSize) issues.Add(new(IssueSeverity.Error, $"Deck has {main} cards; {format.Name} needs at least {format.MinDeckSize}."));
-        var available = pool.GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
-        foreach (var group in deck.Main.GroupBy(e => e.Name, StringComparer.OrdinalIgnoreCase))
-        {
-            var name = group.First().Name;
-            var entry = cards.Find(name);
-            if (entry is null) { issues.Add(new(IssueSeverity.Error, $"Unknown card: {name}.", name)); continue; }
-            bool basic = entry.IsBasicLand;
-            int copies = group.Sum(e => e.Count);
-            int have = available.GetValueOrDefault(name);
-            if (!basic && copies > have)
-                issues.Add(new(IssueSeverity.Error, have == 0 ? $"{name} isn't in your pool." : $"{copies} copies of {name}; your pool has {have}.", name));
-            if (entry.Support != CardSupport.Full)
-                issues.Add(new(IssueSeverity.Warning, $"{name} isn't fully supported yet; some of its rules won't work.", name));
-        }
-        return issues;
-    }
+    public static List<DeckIssue> ValidateLimited(DeckList deck, FormatRules format, IReadOnlyList<Limited.PoolCard> pool, CardDatabase cards) =>
+        Play.LimitedDecks.Check(deck, format, pool, cards, c => c is CardEntry { IsBasicLand: true });
 
     /// <summary>
     /// A constructed deck changed between the games of a match (rule 100.4a): its main deck made only of the cards

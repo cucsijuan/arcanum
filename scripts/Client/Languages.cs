@@ -30,7 +30,7 @@ public static class Languages
     private static ContentModule? _module;
 
     /// <summary>The module whose texts are shown: it brings their translations (its locale/&lt;language&gt;.po).</summary>
-    public static void UseModule(ContentModule module)
+    public static void UseModule(ContentModule? module)
     {
         _module = module;
         ApplyModule();

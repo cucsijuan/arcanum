@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Arcanum.Client;
 using Arcanum.Data.Formats;
+using Arcanum.Data.Play;
 using Arcanum.Engine.Core;
 using Arcanum.Net.Lobby;
 using Arcanum.Net.Protocol;
@@ -519,7 +520,7 @@ public partial class OnlineScreen : Control
     {
         if (_searching) return;
         _searching = true;
-        if (_kind == PageKind.Join) Rebuild();
+        if (IsInsideTree() && _kind == PageKind.Join) Rebuild();
         try { _found = await Online.SearchLobbiesAsync(); }
         catch (Exception e)
         {
@@ -527,7 +528,7 @@ public partial class OnlineScreen : Control
             ShowStatus(Loc.T($"Couldn't look for rooms: {Loc.Said(e.Message)}"));
         }
         _searching = false;
-        if (IsInsideTree() && _kind == PageKind.Join) Rebuild();
+        if (IsInstanceValid(this) && IsInsideTree() && _kind == PageKind.Join) Rebuild(); // the screen may be gone by now
     }
 
     // ------------------------------------------------------------------ the room
@@ -539,8 +540,8 @@ public partial class OnlineScreen : Control
         _lobbyDecksFor = formatName;
         _lobbyDecks.Clear();
         var format = LobbyFormat(formatName);
-        _lobbyDecks.AddRange(format is null || App.Instance.Cards is not { } cards ? _decks
-            : _decks.Where(d => DeckValidator.Validate(App.Instance.Decks.Peek(d), format, cards).All(i => i.Severity != IssueSeverity.Error)));
+        _lobbyDecks.AddRange(format is null || App.Instance.Play is not { } play ? _decks
+            : _decks.Where(d => play.IsLegal(App.Instance.Decks.Peek(d), format)));
         return _lobbyDecks;
     }
 
@@ -849,7 +850,7 @@ public partial class OnlineScreen : Control
     {
         if (state.Event is { } ev) return new() { (Loc.T("Event"), Loc.Said(ev)), (Loc.T("Players"), Loc.T($"{taken} of {state.Seats.Count}")) };
         var facts = new List<(string, string)> { (Loc.T("Format"), Loc.Content(format?.Name ?? state.Format)), (Loc.T("Players"), Loc.T($"{taken} of {state.Seats.Count}")) };
-        if (format is not null) facts.Add((Loc.T("Life"), format.StartingLife.ToString()));
+        if (format is not null) facts.AddRange(PlayFrame.RulesOf(format).Take(1));
         return facts;
     }
 

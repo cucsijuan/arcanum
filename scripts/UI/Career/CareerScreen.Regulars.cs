@@ -70,7 +70,7 @@ public partial class CareerScreen
             block.AddChild(CareerStyle.Text(Loc.T("Decks you've seen: ") + string.Join(", ", decks.Select(d => DeckColors(d.List)).Distinct()) + ".", 18, CareerStyle.InkDim, wrap: true));
             // The cards they play most across those decks (lands aside), the most copies first.
             var cards = decks.SelectMany(d => d.List.Main)
-                .Where(e => !World.IsBasicLand(e.Name) && World.Cards.Find(e.Name) is { } c && (c.Types & Arcanum.Engine.Cards.CardType.Land) == 0)
+                .Where(e => !World.IsBasicLand(e.Name) && Cards.Find(e.Name) is { } c && (c.Types & Arcanum.Engine.Cards.CardType.Land) == 0)
                 .GroupBy(e => e.Name).Select(g => (Name: g.Key, Copies: g.Sum(e => e.Count)))
                 .OrderByDescending(c => c.Copies).ThenBy(c => c.Name, StringComparer.Ordinal).Take(8).ToList();
             var row = new HFlowContainer();

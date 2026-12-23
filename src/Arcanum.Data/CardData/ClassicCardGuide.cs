@@ -85,8 +85,11 @@ public sealed class ClassicCardGuide : ICardGuide
         new(Loc.T("Type"), TypeGroup),
         new(Loc.T("Mana value"), c => Apart(c) ?? (Entry(c!).ManaValue is var v && v >= Top
             ? new CardGroup($"{Top}+", $"{Loc.T("Mana value")} {Top}+", Top) : new CardGroup($"{v}", $"{Loc.T("Mana value")} {v}", v))),
-        new(Loc.T("Color"), c => Apart(c) ?? (ColorOf(c!) is var color ? new CardGroup(color.Id, color.Name, Colors.ToList().FindIndex(x => x.Id == color.Id)) : null!)),
+        ByColor,
     };
+
+    public CardGrouping ByColor => new(Loc.T("Color"),
+        c => Apart(c) ?? (ColorOf(c!) is var color ? new CardGroup(color.Id, color.Name, Colors.ToList().FindIndex(x => x.Id == color.Id)) : null!));
 
     private static CardGroup TypeGroup(CardListing? card)
     {

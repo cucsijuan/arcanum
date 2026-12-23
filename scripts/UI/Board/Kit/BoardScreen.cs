@@ -37,15 +37,38 @@ public abstract partial class BoardScreen : Control
     protected virtual void Undo() { }
 
     /// <summary>The game belongs to an event: it ends with a way back to it instead of a new game.</summary>
-    protected virtual bool InEvent => false;
+    protected bool InEvent => Event is not null || Hosted is not null && App.Instance.Online.EventSession is not null;
+
+    /// <summary>The event the match on this device is part of; null: none, or one run by a host.</summary>
+    protected virtual EventHook? Event => _event;
+    private readonly EventHook? _event = TakeEvent();
+    private bool _resultReported;
+
+    private static EventHook? TakeEvent()
+    {
+        if (App.Instance is not { } app) return null; // a board opened on its own (tests) is made before the application is
+        var pending = app.PendingEvent;
+        app.PendingEvent = null;
+        return pending;
+    }
+
+    /// <summary>The match is over: its event is told who won, once (the winning seat; null: a draw).</summary>
+    protected void ReportWinner(int? winner)
+    {
+        if (Event is not { } hook || _resultReported) return;
+        _resultReported = true;
+        hook.RecordWinner(winner);
+    }
 
     /// <summary>A new game can be started from here (not in a game someone else runs).</summary>
     protected virtual bool CanStartNewGame => true;
 
-    /// <summary>The text of the way back to the event (null: the usual one).</summary>
-    protected virtual string? BackToEventText => null;
-
-    protected virtual void BackToEvent() { }
+    /// <summary>The match is over: back to the event it is part of.</summary>
+    protected void BackToEvent()
+    {
+        if (Event is { } hook) App.Instance.GoTo(hook.ReturnScene);
+        else if (App.Instance.Online.EventSession is not null) App.Instance.Online.BackToEvent();
+    }
 
     /// <summary>A panel of the board open over the table (its stops): Esc or the back button closes it. Null: none.</summary>
     protected virtual Control? OpenPanel => null;
@@ -281,7 +304,7 @@ public abstract partial class BoardScreen : Control
         if (_backToEventButton is not null)
         {
             _backToEventButton.Visible = InEvent;
-            if (BackToEventText is { } text) _backToEventButton.Text = text;
+            if (Event?.ReturnText is { } text) _backToEventButton.Text = text;
         }
         // It covers the table: the controller's arrows reach only its buttons, its main one first.
         if (shown) return;

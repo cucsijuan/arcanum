@@ -277,7 +277,7 @@ public partial class CareerScreen : Control
                     Career.Do(new BuyBooster(Career.Now, set, "collector"));
                     var key = CareerRules.SealedKey(set, "collector");
                     var peek = CareerRandom.For(State.Seed, "booster", State.BoostersOpened);
-                    if (World.Generator(set, "collector").Open(peek).Any(c => fracture ? c.Foil && World.Cards.IsFracture(c.Name, c.Set, c.Number) : c.Surge))
+                    if (World.Generator(set, "collector").Open(peek).Any(c => fracture ? c.Foil && Cards.IsFracture(c.Name, c.Set, c.Number) : c.Surge))
                     {
                         OpenBooster(key);
                         return true;
@@ -1562,8 +1562,8 @@ public partial class CareerScreen : Control
     }
 
     /// <summary>"foil", "surge foil", "foil-etched", "fracture foil" or "ripple foil".</summary>
-    private string FoilWord(CardKey card) => card.Surge ? Loc.T("surge foil") : card.Etched ? Loc.T("foil-etched") : World.Cards.IsFracture(card.Name, card.Set, card.Number) ? Loc.T("fracture foil")
-        : World.Cards.IsRipple(card.Name, card.Set, card.Number) ? Loc.T("ripple foil") : "foil";
+    private string FoilWord(CardKey card) => card.Surge ? Loc.T("surge foil") : card.Etched ? Loc.T("foil-etched") : Cards.IsFracture(card.Name, card.Set, card.Number) ? Loc.T("fracture foil")
+        : Cards.IsRipple(card.Name, card.Set, card.Number) ? Loc.T("ripple foil") : "foil";
 
     /// <summary>"Foil", "Special art", "Special art · foil" (collector-only arts say so), or null for a plain card.</summary>
     private string? ArtTag(CardKey card, CardArt art)

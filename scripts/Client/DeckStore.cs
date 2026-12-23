@@ -13,6 +13,12 @@ public sealed record DeckInfo(string Name, string FormatId, string Path, bool Is
 /// </summary>
 public sealed class DeckStore(string folder = "user://decks", bool starters = true)
 {
+    /// <summary>In place of a file's path, for the decks that come with the game itself.</summary>
+    private const string ReadyPrefix = "ready:";
+
+    /// <summary>The format of a deck that names none.</summary>
+    private static string DefaultFormat => App.PlaysClassic ? "casual" : App.Instance.Formats.FirstOrDefault()?.Id ?? "casual";
+
     private string Directory => ProjectSettings.GlobalizePath(folder);
 
     public List<DeckInfo> List(Arcanum.Data.Modules.ContentModule? module)
@@ -29,9 +35,11 @@ public sealed class DeckStore(string folder = "user://decks", bool starters = tr
                 var path = System.IO.Path.Combine(module.Directory, "decks", name + ".txt");
                 // Starter decks with a Commander section are commander decks.
                 bool commander = module.ReadDeck(name).Split('\n').Any(l => l.Trim().Equals("Commander", StringComparison.OrdinalIgnoreCase));
-                decks.Add(new DeckInfo(Pretty(name), commander ? "commander" : "casual", path, IsStarter: true));
+                decks.Add(new DeckInfo(Pretty(name), App.PlaysClassic ? commander ? "commander" : "casual" : HeadersOf(module.ReadDeck(name)).Format ?? DefaultFormat, path, IsStarter: true));
             }
         }
+        if (starters && App.Instance.Play is { } play)
+            decks.AddRange(play.ReadyDecks.Select(d => new DeckInfo(d.Name, d.FormatId, ReadyPrefix + d.Id, IsStarter: true)));
         return decks;
     }
 
@@ -59,6 +67,7 @@ public sealed class DeckStore(string folder = "user://decks", bool starters = tr
 
     private string TextOf(string path)
     {
+        if (path.StartsWith(ReadyPrefix)) return App.Instance.Play!.ReadyDecks.First(d => d.Id == path[ReadyPrefix.Length..]).Text;
         var file = new FileInfo(path);
         if (_texts.TryGetValue(path, out var kept) && file.Exists && kept.Written == file.LastWriteTimeUtc && kept.Length == file.Length) return kept.Text;
         var text = File.ReadAllText(path);
@@ -86,13 +95,20 @@ public sealed class DeckStore(string folder = "user://decks", bool starters = tr
 
     private DeckInfo ReadInfo(string path, bool isStarter)
     {
-        string name = System.IO.Path.GetFileNameWithoutExtension(path), format = "casual";
-        foreach (var line in TextOf(path).Split('\n', 6).Take(5))
+        var (name, format) = HeadersOf(TextOf(path));
+        return new DeckInfo(name ?? System.IO.Path.GetFileNameWithoutExtension(path), format ?? DefaultFormat, path, isStarter);
+    }
+
+    /// <summary>The "# name:" and "# format:" lines a deck list starts with (null: it has none).</summary>
+    private static (string? Name, string? Format) HeadersOf(string text)
+    {
+        string? name = null, format = null;
+        foreach (var line in text.Split('\n', 6).Take(5))
         {
             if (line.StartsWith("# name:")) name = line[7..].Trim();
             else if (line.StartsWith("# format:")) format = line[9..].Trim();
         }
-        return new DeckInfo(name, format, path, isStarter);
+        return (name, format);
     }
 
     private static string FileName(string name)

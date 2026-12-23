@@ -3,6 +3,7 @@ using Arcanum.Client;
 using Arcanum.Data.CardData;
 using Arcanum.Data.Decks;
 using Arcanum.Data.Formats;
+using Arcanum.Data.Play;
 using Arcanum.Engine.Cards;
 using Arcanum.Engine.Views;
 using Arcanum.UI.Board;
@@ -118,7 +119,13 @@ public partial class DeckBuilder : Control
         if (OS.GetEnvironment("ARCANUM_DECK_PICKER") is "1" or "2") OpenPicker();
     }
 
-    private CardDatabase Cards => App.Instance.Cards!;
+    private static IGameContent Play => App.Instance.Play!;
+    private static ICardCatalog Cards => Play.Cards;
+
+    /// <summary>The deck's sections besides the main one, in the chosen format; a section the format hasn't shows while the deck has cards in it.</summary>
+    private DeckSection? Leaders => Play.Sections(Format).Leaders
+        ?? (_deck.Commander.Count > 0 ? new DeckSection(Loc.T("Commander"), "", "", "Commander") : null);
+    private DeckSection? Side => Play.Sections(Format).Side ?? (_deck.Sideboard.Count > 0 ? DeckSection.Sideboard : null);
     private FormatRules Format => App.Instance.Formats[Math.Max(0, _format.Selected)];
 
     // ---------------------------------------------------------------- header
@@ -295,13 +302,14 @@ public partial class DeckBuilder : Control
     private void UpdateTitle()
     {
         _countChip.Text = "";
-        if (App.Instance.Formats.Count == 0 || App.Instance.Cards is null) return;
+        if (App.Instance.Formats.Count == 0 || App.Instance.Play is null) return;
         int cards = _deck.Commander.Sum(e => e.Count) + _deck.Main.Sum(e => e.Count);
         _countChip.Text = _compact ? $"{cards}/{Format.MinDeckSize}" : $"{cards} / {Format.MinDeckSize}";
         var prices = _deck.Commander.Concat(_deck.Main).Concat(_deck.Sideboard)
             .Select(e => (e.Count, Price: Cards.Find(e.Name) is { } c ? PriceOf(c, e.Set, e.Number, e.Foil) : null)).ToList();
+        _priceChip.Visible = HasPrices;
         _priceChip.Text = Euros(prices.Sum(p => p.Count * (p.Price ?? 0)));
-        var issues = DeckValidator.Validate(_deck, Format, Cards);
+        var issues = Play.Check(_deck, Format);
         var errors = issues.Where(i => i.Severity == IssueSeverity.Error).ToList();
         _legalChip.Text = errors.Count == 0 ? Loc.T("✓ Legal") : Loc.N(errors.Count, $"✗ {errors.Count} problem", $"✗ {errors.Count} problems");
         RoundStyle.SetPill(_legalBox, _legalChip, errors.Count == 0);
@@ -314,7 +322,8 @@ public partial class DeckBuilder : Control
 
     private List<DeckEntry> Section => _editingTokens ? _deck.Main : _editingCommander ? _deck.Commander : _editingSideboard ? _deck.Sideboard : _deck.Main;
 
-    private void Add(string name, int delta, string? set = null, string? number = null, bool foil = false) => AddTo(Section, name, delta, set, number, foil);
+    private void Add(string name, int delta, string? set = null, string? number = null, bool foil = false) =>
+        AddTo(delta > 0 && Section == _deck.Main && Cards.Find(name) is { } card && Play.Leads(card, Format) ? _deck.Commander : Section, name, delta, set, number, foil);
 
     private void AddTo(List<DeckEntry> section, string name, int delta, string? set = null, string? number = null, bool foil = false)
     {
@@ -341,9 +350,10 @@ public partial class DeckBuilder : Control
     /// <summary>Everything that shows the deck again: the header, the deck beside the search, and the view shown (the others when next shown).</summary>
     private void RefreshDeck()
     {
-        if (App.Instance.Cards is null) return;
-        bool commanderFormat = App.Instance.Formats.Count > 0 && Format.Commander;
-        if (!commanderFormat && _deck.Commander.Count == 0 && _editingCommander) _editingCommander = false;
+        if (App.Instance.Play is null) return;
+        if (Leaders is null) _editingCommander = false;
+        else if (Play.Sections(Format).Leaders is { } leaders) _deck.LeaderHeading = leaders.Heading;
+        if (Side is null) _editingSideboard = false;
         if (DeckTokens().Count == 0) _editingTokens = false;
         UpdateTitle();
         RefreshRail();
@@ -366,16 +376,27 @@ public partial class DeckBuilder : Control
 
     private static CardView ViewOf(CardDefinition d, int id) => MenuKit.CardViewOf(d, id);
 
-    /// <summary>The card's definition in a printing (its art, foil when asked and possible), or its default one.</summary>
-    private CardDefinition DefinitionOf(string name, string? set, string? number, bool foil = false) =>
-        Cards.TryGet(name, set, number, foil, out var d) ? d : Cards.Find(name)!.Definition;
+    /// <summary>A card the game knows, in a printing (its art, foil when asked and possible) or its default one.</summary>
+    private static CardFace FaceOf(string name, string? set, string? number, bool foil = false, int id = -1) =>
+        GameScreens.Of(App.Game).Face(Cards.Find(name)!, set, number, foil) with { Id = id };
 
     /// <summary>
     /// What a copy goes for on Cardmarket (prices from when the card data was downloaded): its printing's, foil or not, when one
     /// is chosen, else the cheapest printing's. Null: not listed.
     /// </summary>
-    private static double? PriceOf(CardEntry entry, string? set, string? number, bool foil = false) =>
-        set is not null && entry.Record.FindPrinting(set, number) is { } printing ? printing.Prices.EurFor(foil) : CardFilter.CheapestPrice(entry, euros: true);
+    private static double? PriceOf(CardListing entry, string? set, string? number, bool foil = false) =>
+        set is not null && entry.Info.FindPrinting(set, number) is { } printing ? printing.Prices.EurFor(foil) : CardFilter.CheapestPrice(entry, euros: true);
+
+    /// <summary>The game's cards come in printings to choose from.</summary>
+    private static bool HasPrintings => App.PlaysClassic || Cards.Sets.Count > 0;
+
+    /// <summary>The game's cards have market prices (else nothing about prices shows).</summary>
+    private static bool HasPrices => App.PlaysClassic || (_priced ??= new()).GetValue(Play, p => new(p.Cards.Cards.Any(c => CardFilter.CheapestPrice(c, euros: true) is not null))).Value;
+    private static System.Runtime.CompilerServices.ConditionalWeakTable<IGameContent, System.Runtime.CompilerServices.StrongBox<bool>>? _priced;
+
+    /// <summary>What a copy costs, beside the card ("" in a game without prices).</summary>
+    private static string PriceText(CardListing entry, string? set, string? number, bool foil = false) =>
+        PriceOf(entry, set, number, foil) is { } price ? Loc.T($"{Euros(price)} each") : HasPrices ? Loc.T("no price") : "";
 
     private static string Euros(double price) => price.ToString("€0.00", System.Globalization.CultureInfo.InvariantCulture);
 
@@ -384,16 +405,16 @@ public partial class DeckBuilder : Control
     /// <summary>Shows the large card beside <paramref name="anchor"/>, on whichever side has room.</summary>
     private void ShowPreview(CardNode card, Control anchor)
     {
-        if (card.View() is not { } view) return;
+        if (card.Face is not { } face) return;
         _preview.MirrorFoil(card); // a foil card shines on the preview as it does under the pointer
-        _preview.Setup(view, showCostPips: false);
+        _preview.Setup(face, showCostPips: false);
         PlacePreview(anchor.GetGlobalRect());
     }
 
-    private void ShowPreviewOf(CardView view, Rect2 beside)
+    private void ShowPreviewOf(CardFace face, Rect2 beside)
     {
         _preview.MirrorFoil(null);
-        _preview.Setup(view, false);
+        _preview.Setup(face, false);
         PlacePreview(beside);
     }
 
@@ -451,13 +472,15 @@ public partial class DeckBuilder : Control
         if (!_compact) return;
         RoundStyle.Clear(_hintBar);
         _hintBar.AddThemeConstantOverride("separation", 22);
+        // What the game or the deck has none of (printings, a side, playing first in the statistics) isn't offered.
+        string printing = HasPrintings ? Loc.T("Printing & foil") : "", move = Side is null && !_editingCommander ? "" : _editingSideboard || _editingCommander ? Loc.T("To main") : Loc.T("To side");
         (string, string)[] hints = _view switch
         {
-            View.Search => new[] { ("A", Loc.T("Add")), ("Y", Loc.T("Remove")), ("X", Loc.T("Printing & foil")), ("−", Loc.T("Filters")), ("B", Loc.T("Back")) },
-            View.Stacks => new[] { ("A", Loc.T("Add one")), ("Y", Loc.T("Remove one")), ("X", Loc.T("Printing & foil")), ("−", _editingSideboard ? Loc.T("To main") : Loc.T("To side")), ("B", Loc.T("Back")) },
-            _ => new[] { ("X", Loc.T("Sample hand")), ("Y", _onThePlay ? Loc.T("Playing first / second") : Loc.T("Playing second / first")), ("B", Loc.T("Back")) },
+            View.Search => new[] { ("A", Loc.T("Add")), ("Y", Loc.T("Remove")), ("X", printing), ("−", Loc.T("Filters")), ("B", Loc.T("Back")) },
+            View.Stacks => new[] { ("A", Loc.T("Add one")), ("Y", Loc.T("Remove one")), ("X", printing), ("−", move), ("B", Loc.T("Back")) },
+            _ => new[] { ("X", Loc.T("Sample hand")), ("Y", !_asksWhoIsFirst ? "" : _onThePlay ? Loc.T("Playing first / second") : Loc.T("Playing second / first")), ("B", Loc.T("Back")) },
         };
-        foreach (var (button, does) in hints) _hintBar.AddChild(Hint(button, does));
+        foreach (var (button, does) in hints.Where(h => h.Item2.Length > 0)) _hintBar.AddChild(Hint(button, does));
     }
 
     /// <summary>
@@ -515,7 +538,7 @@ public partial class DeckBuilder : Control
             case JoyButton.Y when _view == View.Stacks && _stackLine is { } line:
                 Add(line.Name, -1, line.Set, line.Number, line.Foil);
                 break;
-            case JoyButton.Y when _view == View.Stats:
+            case JoyButton.Y when _view == View.Stats && _asksWhoIsFirst:
                 SetOnThePlay(!_onThePlay);
                 break;
             case JoyButton.X when _view == View.Stats:

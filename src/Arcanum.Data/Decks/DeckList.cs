@@ -36,8 +36,14 @@ public sealed partial class DeckList
     public List<DeckEntry> Main { get; } = new();
     public List<DeckEntry> Sideboard { get; } = new();
 
-    /// <summary>Commander(s), for formats that use them.</summary>
+    /// <summary>Commander(s), for formats that use them; in other games, whoever leads the deck (<see cref="LeaderHeading"/>).</summary>
     public List<DeckEntry> Commander { get; } = new();
+
+    /// <summary>The headings the leaders' section is known by, whatever the game.</summary>
+    private static readonly string[] LeaderHeadings = { "Commander", "Leader", "Hero" };
+
+    /// <summary>The heading of the leaders' section in the list's text, as it was read.</summary>
+    public string LeaderHeading { get; set; } = LeaderHeadings[0];
 
     /// <summary>
     /// Pictures chosen for the deck's tokens, by token kind (<see cref="CardData.CardDatabase.TokenKind"/>): each game
@@ -84,8 +90,9 @@ public sealed partial class DeckList
                 section = deck.Main;
                 continue;
             }
-            if (line.Equals("Commander", StringComparison.OrdinalIgnoreCase) || line.Equals("Commander:", StringComparison.OrdinalIgnoreCase))
+            if (LeaderHeadings.FirstOrDefault(h => line.TrimEnd(':').Equals(h, StringComparison.OrdinalIgnoreCase)) is { } leaders)
             {
+                deck.LeaderHeading = leaders;
                 section = deck.Commander;
                 continue;
             }
@@ -130,7 +137,7 @@ public sealed partial class DeckList
                 sb.Append('\n');
             }
         }
-        Section("Commander", Commander);
+        Section(LeaderHeading, Commander);
         Section("Deck", Main);
         Section("Sideboard", Sideboard);
         if (TokenArt.Count > 0 || Cover is not null) sb.Append('\n');

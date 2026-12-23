@@ -2,6 +2,8 @@
 using Arcanum.Bots;
 using Arcanum.Bots.Simulation;
 using Arcanum.Data.CardData;
+using Arcanum.Data.Localization;
+using Arcanum.Data.Play;
 using Arcanum.Engine;
 using Arcanum.Engine.Cards;
 using Arcanum.Engine.Core;
@@ -12,7 +14,7 @@ using Arcanum.Games.Online;
 namespace Arcanum.Games.Classic;
 
 /// <summary>The game Arcanum started with, played by <see cref="Game"/> (src/Arcanum.Engine), through the game contract.</summary>
-public sealed class ClassicGame : IGameDefinition
+public sealed class ClassicGame : IPlayableGame
 {
     public const string GameId = "classic";
 
@@ -21,6 +23,10 @@ public sealed class ClassicGame : IGameDefinition
     private ClassicGame() { }
 
     public string Id => GameId;
+
+    public string Name => Loc.T("Classic");
+    public string Description => Loc.T("The game Arcanum started with: Constructed, Commander, draft, sealed and career");
+    public bool Hotseat => true;
 
     public ICardGuide Cards => ClassicCardGuide.Instance;
 

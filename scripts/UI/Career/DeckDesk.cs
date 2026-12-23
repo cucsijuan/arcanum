@@ -51,7 +51,7 @@ public partial class DeckDesk : Control
     {
         var all = registered.Main.Concat(registered.Sideboard).ToList();
         var pool = all.SelectMany(e => Enumerable.Repeat(new PoolCard(e.Name, e.Set ?? "", e.Number ?? "", "", e.Foil, e.Surge) { Etched = e.Etched }, e.Count)).ToList();
-        var basics = LimitedService.Basics.Values.ToDictionary(n => n, n => all.Where(e => e.Name.Equals(n, StringComparison.OrdinalIgnoreCase)).Sum(e => e.Count));
+        var basics = Arcanum.Games.Classic.ClassicLimited.Basics.Values.ToDictionary(n => n, n => all.Where(e => e.Name.Equals(n, StringComparison.OrdinalIgnoreCase)).Sum(e => e.Count));
         List<string> Problems(DeckList d) => DeckValidator.ValidateSideboarding(d, registered, format).Where(i => i.Severity == IssueSeverity.Error).Select(i => Loc.Said(i.Message)).ToList();
         // Leaving with a deck that can't be played keeps the one there was.
         void Kept(DeckList d) => keep(Problems(d).Count == 0 ? DeckValidator.WithSideboardFrom(d, registered) : deck);
@@ -1343,7 +1343,7 @@ public partial class DeckDesk : Control
         foreach (var child in _basics.GetChildren()) child.QueueFree();
         var limit = _pool?.Basics;
         _basics.AddChild(CareerStyle.Text(limit is null ? (_compact ? Loc.T("Basics (free):") : Loc.T("Basic lands (free):")) : Loc.T("Basic lands:"), _compact ? 16 : 18, new Color(1f, 0.95f, 0.85f)));
-        foreach (var (color, name) in LimitedService.Basics)
+        foreach (var (color, name) in Arcanum.Games.Classic.ClassicLimited.Basics)
         {
             int count = InDeck(name);
             if (limit is not null && limit.GetValueOrDefault(name) == 0 && count == 0) continue;

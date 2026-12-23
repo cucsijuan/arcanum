@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Arcanum.Client;
 using Arcanum.Data.CardData;
 using Godot;
 
@@ -24,9 +25,17 @@ public static class CardSearchBox
         "  eur<1 usd>=5  price · border:borderless · frame:showcase frame:2015 · order:eur order:usd\n" +
         "  !\"exact name\" · -t:creature  not · t:elf or t:goblin · (a or b) · o:/regex/ · order:mv direction:desc");
 
+    /// <summary>The help in the other games: what every game's search has, and the game's own words.</summary>
+    private static string OtherHelp => Loc.T(
+        "Loose words search card names. Keywords search the rest:\n" +
+        "  r:rare  rarity · s:abc  set · cn<50 · date>=2020 · year<2010 · f:...  legal in a format · banned: restricted:\n" +
+        "  eur<1 usd>=5  price · a:name  artist · order:eur order:released direction:desc\n" +
+        "  !\"exact name\" · -r:rare  not · r:rare or r:common · (a or b)")
+        + (App.Game.Cards.Search.Help is { Length: > 0 } own ? "\n" + own : "");
+
     /// <summary>Reads the search in the box and shows its warnings on it.</summary>
     /// <param name="extra">The screen's own terms (a career's prices and copies), explained in the tooltip too.</param>
-    public static CardFilter Read(LineEdit box, CardDatabase cards, SearchTerms? extra = null)
+    public static CardFilter Read(LineEdit box, ICardCatalog cards, SearchTerms? extra = null)
     {
         var filter = cards.Filter(box.Text, extra);
         Show(box, filter, extra);
@@ -36,7 +45,8 @@ public static class CardSearchBox
     /// <summary>Shows a search's warnings on its box (in the tooltip, the text turning amber), or just the help.</summary>
     public static void Show(LineEdit box, CardFilter filter, SearchTerms? extra = null)
     {
-        var help = extra is null ? Help : Help + "\n" + extra.Help;
+        var help = App.PlaysClassic ? Help : OtherHelp;
+        if (extra is not null) help += "\n" + extra.Help;
         box.TooltipText = filter.Warnings.Count == 0 ? help : string.Join("\n", filter.Warnings) + "\n\n" + help;
         if (filter.Warnings.Count > 0) box.AddThemeColorOverride("font_color", new Color(1f, 0.75f, 0.3f));
         else box.RemoveThemeColorOverride("font_color");

@@ -54,7 +54,7 @@ public class OnlineServicesTests
         var backend = new InMemoryOnlineServices.Backend();
         using var hostServices = new InMemoryOnlineServices(backend, "host");
         using var playerServices = new InMemoryOnlineServices(backend, "player");
-        var lobby = new LobbyHost(new LobbySettings("Casual", false, 20, 2, "1", "c"), list => new DeckCheck(Array.Empty<CardDefinition>(), null, null));
+        var lobby = new LobbyHost(new LobbySettings("Casual", false, 2, "1", "c"), _ => null);
         var listing = Listing("Host", InviteCode.New());
         lobby.AddListener(hostServices.Network.Listen(listing.LobbyId));
         listing = await hostServices.Lobbies.PublishAsync(listing);
@@ -76,7 +76,7 @@ public class OnlineServicesTests
         var backend = new InMemoryOnlineServices.Backend();
         using var hostServices = new InMemoryOnlineServices(backend, "host");
         using var playerServices = new InMemoryOnlineServices(backend, "player");
-        var lobby = new LobbyHost(new LobbySettings("Casual", false, 20, 2, "1", "c"), list => new DeckCheck(Array.Empty<CardDefinition>(), null, null));
+        var lobby = new LobbyHost(new LobbySettings("Casual", false, 2, "1", "c"), _ => null);
         var listing = Listing("Host", InviteCode.New());
         lobby.AddListener(hostServices.Network.Listen(listing.LobbyId));
         listing = await hostServices.Lobbies.PublishAsync(listing);
@@ -107,7 +107,7 @@ public class OnlineServicesTests
         using var hostServices = new InMemoryOnlineServices(backend, "host");
         var playerServices = new CombinedOnlineServices(new LanOnlineServices(47099), new InMemoryOnlineServices(backend, "player"));
         using var _ = playerServices;
-        var lobby = new LobbyHost(new LobbySettings("Casual", false, 20, 2, "1", "c"), list => new DeckCheck(Array.Empty<CardDefinition>(), null, null));
+        var lobby = new LobbyHost(new LobbySettings("Casual", false, 2, "1", "c"), _ => null);
         var listing = Listing("Host", InviteCode.New());
         lobby.AddListener(hostServices.Network.Listen(listing.LobbyId));
         await hostServices.Lobbies.PublishAsync(listing);
@@ -134,7 +134,7 @@ public class OnlineServicesTests
         int port = 47090 + Random.Shared.Next(9);
         using var hostServices = new LanOnlineServices(port);
         using var playerServices = new LanOnlineServices(port);
-        var lobby = new LobbyHost(new LobbySettings("Casual", false, 20, 2, "1", "c"), list => new DeckCheck(Array.Empty<CardDefinition>(), null, null));
+        var lobby = new LobbyHost(new LobbySettings("Casual", false, 2, "1", "c"), _ => null);
         var listing = Listing("Host", InviteCode.New());
         lobby.AddListener(hostServices.Network.Listen(listing.LobbyId));
         listing = await hostServices.Lobbies.PublishAsync(listing);

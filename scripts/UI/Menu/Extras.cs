@@ -62,7 +62,8 @@ public partial class Extras : Control
         start.Pressed += () => App.Instance.GoTo(App.PlaySetupScene);
         sandbox.AddChild(MenuKit.Hint(Loc.T("Choose decks on the Play screen and enable \"Start from the sandbox board\".")));
         sandbox.AddChild(start);
-        root.AddChild(MenuKit.Card(sandbox));
+        if (App.PlaysClassic) root.AddChild(MenuKit.Card(sandbox));
+        else sandbox.QueueFree();
 
         var example = new VBoxContainer();
         example.AddThemeConstantOverride("separation", 10);
@@ -78,11 +79,21 @@ public partial class Extras : Control
             play.Pressed += () =>
             {
                 Arcanum.UI.Example.LanternBoard.PlaysVigil = vigil;
-                App.Instance.GoTo(App.ExampleScene);
+                App.Instance.PendingSetup = null;
+                App.Instance.GoTo(GameScreens.BoardOf(Arcanum.Games.Example.LanternGame.Instance));
             };
             decks.AddChild(play);
         }
         example.AddChild(decks);
+        if (App.Game is not Arcanum.Games.Example.LanternGame)
+        {
+            example.AddChild(MenuKit.Hint(Loc.T("Chosen as the game, it has the whole menu: its own decks and deck builder, and rooms online. Change game in the main menu goes back.")));
+            var choose = BoardStyle.MakeButton(Loc.T("Choose this game"), 16);
+            choose.CustomMinimumSize = new Vector2(300, 44);
+            choose.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+            choose.Pressed += () => _ = App.Instance.ChooseGameAsync(Arcanum.Games.Example.LanternGame.Instance);
+            example.AddChild(choose);
+        }
         root.AddChild(MenuKit.Card(example));
 
         root.AddChild(MeshRadioCard());

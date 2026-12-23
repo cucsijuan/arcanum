@@ -36,6 +36,8 @@ public sealed class LanternSearch : ICardSearchLanguage
 
     public CardTerm? Is(string value) => null;
 
+    public string Help => Loc.T("  t:keeper  kind · o:\"draw a card\"  rules text · cost<=2 power>=4 guard>=3 fuel=2");
+
     public bool LacksData(string value) => false;
 
     public IReadOnlyDictionary<string, Func<CardListing, double?>> Numbers { get; } = new Dictionary<string, Func<CardListing, double?>>

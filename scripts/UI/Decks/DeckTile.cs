@@ -102,7 +102,7 @@ public partial class DeckTile : Control
     /// </summary>
     public static string DisplayName(DeckInfo info)
     {
-        if (!info.IsStarter) return info.Name;
+        if (!info.IsStarter || !App.PlaysClassic) return info.Name.Replace(" (starter)", "");
         var words = System.IO.Path.GetFileNameWithoutExtension(info.Path).Split('-', '_', ' ').Where(w => w.Length > 0).ToList();
         if (words.Count == 2 && words[1].Length is 2 or 3 && words[1].All(c => "wubrg".Contains(c)))
             return string.Join("-", words[1].Select(c => CardWords.Color(char.ToUpperInvariant(c).ToString())));
@@ -124,7 +124,7 @@ public partial class DeckTile : Control
     public void SetSummary(DeckSummary? summary)
     {
         Summary = summary;
-        var colors = summary?.Colors.Select(c => ColorOf.GetValueOrDefault(c, Colorless)).ToList() ?? new List<Color>();
+        var colors = summary?.Colors.Select(c => c.StartsWith('#') ? new Color(c) : ColorOf.GetValueOrDefault(c, Colorless)).ToList() ?? new List<Color>();
         if (colors.Count == 0) colors.Add(summary is null ? RoundStyle.Line : Colorless);
         var bands = new Vector4[5];
         for (int i = 0; i < bands.Length; i++)
@@ -171,15 +171,14 @@ public partial class DeckTile : Control
 
     private void LoadArt(string cardName, string which)
     {
-        if (App.Instance.Cards?.Find(cardName) is not { } card) return;
-        var key = CardImageCache.KeysFor(card.Definition).FirstOrDefault();
-        if (key is null) return;
+        if (App.Instance.Play?.Cards.Find(cardName) is not { } card) return;
+        var screen = GameScreens.Of(App.Game);
+        if (screen.Face(card, null, null, false).ImageKey is not { } key) return;
         CardImageCache.Request(key, texture =>
         {
             if (!IsInstanceValid(this)) return;
             var size = texture.GetSize();
-            // The art of a usual card frame: most of the width, from under the name to above the type line.
-            var region = new Vector4(0.08f, 0.11f, 0.84f, 0.44f);
+            var region = new Vector4(screen.Art.Position.X, screen.Art.Position.Y, screen.Art.Size.X, screen.Art.Size.Y);
             _material.SetShaderParameter("art_" + which, texture);
             _material.SetShaderParameter("region_" + which, region);
             _material.SetShaderParameter("aspect_" + which, size.Y > 0 ? size.X * region.Z / (size.Y * region.W) : 1.37f);

@@ -5,7 +5,7 @@ namespace Arcanum.Games.Cards;
 /// <param name="Short">What stands for it in a search ("r").</param>
 /// <param name="Ranked">Whether it is higher than the ranked ones before it, so a search can compare it (<c>r&gt;=rare</c>).</param>
 /// <param name="Color">The color of its letter in the filters ("rrggbb"; null: plain).</param>
-public sealed record Rarity(string Id, string Short, bool Ranked = true, string? Color = null);
+public sealed record Rarity(string Id, string Short, bool Ranked = true, string? Color = null, string? Name = null);
 
 /// <summary>
 /// What a game adds to the card search language (<see cref="CardSearch"/>): the terms about its own facts. The terms
@@ -36,4 +36,7 @@ public interface ICardSearchLanguage
 
     /// <summary>The rarities printings have, lowest first.</summary>
     IReadOnlyList<Rarity> Rarities { get; }
+
+    /// <summary>The game's keywords explained, a line for each few, for the search box's help; the ones every game has are explained by the box.</summary>
+    string Help => "";
 }

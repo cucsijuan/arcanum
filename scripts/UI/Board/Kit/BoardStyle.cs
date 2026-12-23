@@ -286,6 +286,15 @@ public static class BoardStyle
         _ => null,
     };
 
+    /// <summary>A row of badges for a cost.</summary>
+    public static HBoxContainer MakeCost(IEnumerable<CostPip> cost, float diameter = 22, int fontSize = 13)
+    {
+        var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", 3);
+        foreach (var pip in cost) row.AddChild(MakePip(pip, diameter, fontSize));
+        return row;
+    }
+
     /// <summary>Round badge of a cost's symbol.</summary>
     public static Panel MakePip(CostPip symbol, float diameter = 14, int fontSize = 9)
     {

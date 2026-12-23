@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-using Arcanum.Bots.Limited;
-using Arcanum.Data.CardData;
 using Arcanum.Data.Decks;
 using Arcanum.Data.Formats;
 using Arcanum.Data.Limited;
-using Arcanum.Engine.Cards;
-using Arcanum.Engine.Mana;
+using Arcanum.Data.Play;
+using Arcanum.Games.Cards;
 using Godot;
 
 namespace Arcanum.Client;
 
 /// <summary>Something limited events can be played with: a set with boosters, or a cube list.</summary>
-public sealed record LimitedSource(string Id, string Name, bool IsCube, int BoostersPerPlayer, int SealedBoosters);
+public sealed record LimitedSource(string Id, string Name, bool IsCube, int BoostersPerPlayer, int SealedBoosters, int CubeBoosterSize = 15);
 
 /// <summary>
 /// Runs the current draft or sealed event for the client: creates it, makes the computer players pick and build
@@ -20,6 +18,9 @@ public sealed record LimitedSource(string Id, string Name, bool IsCube, int Boos
 /// </summary>
 public sealed class LimitedService : ILimitedSession
 {
+    /// <summary>The Play screen's event, kept with the other things of the game being played.</summary>
+    private const string CurrentEvent = "limited/current.json";
+
     private readonly string _savePath, _returnScene;
     private readonly Func<string?> _table;
     private readonly Func<string?> _tournamentMat;
@@ -27,7 +28,7 @@ public sealed class LimitedService : ILimitedSession
     private readonly Func<string?> _eventName;
     private readonly Func<string, bool, string?>? _tableMat;
 
-    /// <param name="savePath">Where the event is saved (the career keeps its events apart from the Play screen's).</param>
+    /// <param name="savePath">Where the event is saved, in the folder of the game being played unless it says one (the career keeps its events apart from the Play screen's).</param>
     /// <param name="returnScene">Where a game of the event goes back to.</param>
     /// <param name="table">A table picture for the event's games (see <see cref="MatchSetup.Table"/>), asked for each game.</param>
     /// <param name="broadcast">The event's name when its games show a tournament's broadcast overlay (see <see cref="MatchSetup.Broadcast"/>), asked for each game.</param>
@@ -35,7 +36,7 @@ public sealed class LimitedService : ILimitedSession
     /// <param name="eventName">The event's name, for the player's Discord activity; null: "Draft match" or "Sealed match".</param>
     /// <param name="ratingsForPlayer">Whether the player may use the set's draft statistics (shown as grades, and in "Build for me").</param>
     /// <param name="tableMat">The playmat a player puts on the table, by their name and whether they are the person here (see <see cref="MatchSetup.TableMats"/>).</param>
-    public LimitedService(string savePath = "user://limited/current.json", string returnScene = App.LimitedScene, Func<string?>? table = null, bool ratingsForPlayer = false,
+    public LimitedService(string savePath = CurrentEvent, string returnScene = App.LimitedScene, Func<string?>? table = null, bool ratingsForPlayer = false,
         Func<string, bool, string?>? tableMat = null, Func<string?>? tournamentMat = null, Func<string?>? broadcast = null, Func<string?>? eventName = null)
     {
         _eventName = eventName ?? (() => null);
@@ -65,15 +66,17 @@ public sealed class LimitedService : ILimitedSession
         return ratings;
     }
 
-    private string SavePath => ProjectSettings.GlobalizePath(_savePath);
-    private static string UserCubes => ProjectSettings.GlobalizePath("user://cubes");
+    private string SavePath => ProjectSettings.GlobalizePath(_savePath.Contains("://") ? _savePath : App.GameFolder + _savePath);
+    private static string UserCubes => ProjectSettings.GlobalizePath(App.GameFolder + "cubes");
 
     private DraftSession? _draft;
     private Random _random = new();
 
     public LimitedEvent? Current { get; private set; }
 
-    private static CardDatabase Cards => App.Instance.Cards!;
+    private static IGameContent Play => App.Instance.Play!;
+    private static ICardCatalog Cards => Play.Cards;
+    private static ILimitedGame Game => Play.Limited!;
 
     /// <summary>The draft in progress (restored from the saved event when needed).</summary>
     public DraftSession? Draft
@@ -109,7 +112,7 @@ public sealed class LimitedService : ILimitedSession
 
     public void PlayNext()
     {
-        App.Instance.PendingMatch = NextGame();
+        PrepareNextGame();
         App.Instance.GoTo(App.GameBoardScene);
     }
 
@@ -121,14 +124,16 @@ public sealed class LimitedService : ILimitedSession
     public List<LimitedSource> Sources()
     {
         var list = new List<LimitedSource>();
-        if (App.Instance.Module is not { } module || App.Instance.Cards is null) return list;
-        foreach (var set in module.LoadSets().Where(s => s.Booster is not null))
+        if (App.Instance.Play?.Limited is not { } game) return list;
+        var module = App.Instance.Module;
+        foreach (var set in (module?.LoadSets() ?? new List<SetDefinition>()).Where(s => s.Booster is not null))
         {
             var generator = GeneratorOf(set);
             if (generator.EmptySheets.Any()) continue; // the card data doesn't know this set's printings
             list.Add(new LimitedSource("set:" + set.Code, generator.Name, false, set.BoostersPerPlayer, set.SealedBoosters));
         }
-        foreach (var name in module.CubeNames()) list.Add(new LimitedSource("cube:module:" + name, Loc.T($"Cube: {Pretty(name)}"), true, 3, 6));
+        foreach (var cube in game.Cubes) list.Add(new LimitedSource("cube:game:" + cube.Id, Loc.T($"Cube: {cube.Name}"), true, cube.Boosters, cube.SealedBoosters, cube.BoosterSize));
+        foreach (var name in module?.CubeNames() ?? Array.Empty<string>()) list.Add(new LimitedSource("cube:module:" + name, Loc.T($"Cube: {Pretty(name)}"), true, 3, 6));
         if (Directory.Exists(UserCubes))
             foreach (var file in Directory.EnumerateFiles(UserCubes, "*.txt").Order())
                 list.Add(new LimitedSource("cube:user:" + System.IO.Path.GetFileNameWithoutExtension(file), Loc.T($"Cube: {Pretty(System.IO.Path.GetFileNameWithoutExtension(file))}"), true, 3, 6));
@@ -158,13 +163,14 @@ public sealed class LimitedService : ILimitedSession
     }
 
     private static readonly Dictionary<SetDefinition, BoosterGenerator> _generators = new(ReferenceEqualityComparer.Instance);
-    private static Arcanum.Data.CardData.CardDatabase? _generatorCards;
+    private static ICardCatalog? _generatorCards;
 
     /// <summary>A source's name to show, without building its boosters as <see cref="Sources"/> does.</summary>
     public static string SourceName(string sourceId)
     {
         if (sourceId.StartsWith("set:") && App.Instance.Module?.LoadSets().FirstOrDefault(s => "set:" + s.Code == sourceId) is { } set) return set.Name;
         var parts = sourceId.Split(':', 3);
+        if (parts is ["cube", "game", var own]) return Loc.T($"Cube: {App.Instance.Play?.Limited?.Cubes.FirstOrDefault(c => c.Id == own)?.Name ?? own}");
         return parts.Length == 3 && parts[0] == "cube" ? Loc.T($"Cube: {Pretty(parts[2])}") : sourceId;
     }
 
@@ -173,8 +179,8 @@ public sealed class LimitedService : ILimitedSession
     private static List<PoolCard> CubeCards(string sourceId, List<string>? unknown = null)
     {
         var parts = sourceId.Split(':', 3);
-        string text = parts[1] == "module"
-            ? App.Instance.Module!.ReadCube(parts[2])
+        string text = parts[1] == "game" ? Game.Cubes.First(c => c.Id == parts[2]).Cards
+            : parts[1] == "module" ? App.Instance.Module!.ReadCube(parts[2])
             : File.ReadAllText(System.IO.Path.Combine(UserCubes, parts[2] + ".txt"));
         return CubeBoosters.CardsFrom(DeckList.Parse(text), Cards, unknown);
     }
@@ -250,9 +256,7 @@ public sealed class LimitedService : ILimitedSession
 
     public void Abandon()
     {
-        _strength.Clear();
-        Current = null;
-        _draft = null;
+        Forget();
         if (File.Exists(SavePath)) File.Delete(SavePath);
     }
 
@@ -265,7 +269,7 @@ public sealed class LimitedService : ILimitedSession
         {
             var unknown = new List<string>();
             cube = CubeCards(source.Id, unknown);
-            int needed = (mode == LimitedMode.Draft ? seats.Count * source.BoostersPerPlayer : seats.Count * source.SealedBoosters) * 15;
+            int needed = (mode == LimitedMode.Draft ? seats.Count * source.BoostersPerPlayer : seats.Count * source.SealedBoosters) * source.CubeBoosterSize;
             if (cube.Count < needed)
             {
                 error = mode == LimitedMode.Draft ? Loc.T($"This cube has {cube.Count} cards; a draft for {seats.Count} needs {needed}.") : Loc.T($"This cube has {cube.Count} cards; sealed for {seats.Count} needs {needed}.");
@@ -275,7 +279,7 @@ public sealed class LimitedService : ILimitedSession
         }
         return new LimitedEvent
         {
-            Mode = mode, Source = source.Id, CubeCards = cube, BestOf = bestOf, Seed = seed,
+            Mode = mode, Source = source.Id, CubeCards = cube, CubeBoosterSize = source.CubeBoosterSize, BestOf = bestOf, Seed = seed,
             BoostersPerPlayer = mode == LimitedMode.Draft ? source.BoostersPerPlayer : source.SealedBoosters,
             RoundsTotal = Math.Min(3, seats.Count - 1),
             Seats = seats.ToList(),
@@ -310,23 +314,6 @@ public sealed class LimitedService : ILimitedSession
         return null;
     }
 
-    public static DraftOption Option(PoolCard card) => Option(card, null);
-
-    /// <summary>A card as the computer players judge it, with what the set's statistics say of it.</summary>
-    public static DraftOption Option(PoolCard card, DraftRatings? ratings)
-    {
-        var definition = DeckList.TryResolve(Cards, card.ToEntry(), out var d) ? d : Cards.Find(card.Name)!.Definition;
-        return ratings?.Score(card.Name) is var (score, confidence)
-            ? new DraftOption(definition, card.Rarity, score, confidence)
-            : new DraftOption(definition, card.Rarity);
-    }
-
-    private List<DraftOption> Options(IEnumerable<PoolCard> cards)
-    {
-        var ratings = Ratings;
-        return cards.Select(c => Option(c, ratings)).ToList();
-    }
-
     /// <summary>The person takes a card; the computer players pick at the same time, then the boosters move on.</summary>
     public void HumanPick(int index)
     {
@@ -343,7 +330,7 @@ public sealed class LimitedService : ILimitedSession
     {
         var draft = Draft!;
         int human = Current!.HumanSeat;
-        return DraftPicker.Pick(Options(draft.PackFor(human)), Options(draft.Picks[human]), _random, EventSeat.DefaultSkill);
+        return Game.Pick(draft.PackFor(human), draft.Picks[human], _random, EventSeat.DefaultSkill, Ratings);
     }
 
     private void BotPicks()
@@ -352,7 +339,7 @@ public sealed class LimitedService : ILimitedSession
         for (int seat = 0; seat < draft.Seats; seat++)
         {
             if (Current!.Seats[seat].IsHuman || draft.HasPicked(seat)) continue;
-            draft.Pick(seat, DraftPicker.Pick(Options(draft.PackFor(seat)), Options(draft.Picks[seat]), _random, Current.Seats[seat].Skill));
+            draft.Pick(seat, Game.Pick(draft.PackFor(seat), draft.Picks[seat], _random, Current.Seats[seat].Skill, Ratings));
             if (draft.IsComplete) { FinishPools(); return; }
         }
     }
@@ -377,65 +364,25 @@ public sealed class LimitedService : ILimitedSession
 
     // ---------------------------------------------------------------- decks
 
-    /// <summary>The limited format of the module (or a built-in one).</summary>
-    public static FormatRules Format => App.Instance.Formats.FirstOrDefault(f => f.Limited)
-                                        ?? new FormatRules { Id = "limited", Name = "Limited", MinDeckSize = 40, MaxCopies = 99, Limited = true };
+    /// <summary>The rules of the game's limited decks.</summary>
+    public static FormatRules Format => Game.Format;
 
     /// <summary>The player's deck built from their pool ("Build for me"): with the set's statistics only when the player may use them.</summary>
     public DeckList AutoBuild(IReadOnlyList<PoolCard> pool) => AutoBuild(pool, Current?.Source, RatingsForPlayer ? 1 : 0);
 
-    /// <summary>
-    /// A 40-card deck built from a pool by a builder of this skill (see the draft bots), with basic lands of the event's
-    /// set (<paramref name="source"/>).
-    /// </summary>
-    public static DeckList AutoBuild(IReadOnlyList<PoolCard> pool, string? source, double skill = EventSeat.DefaultSkill)
-    {
-        var ratings = RatingsFor(source);
-        var choice = LimitedDeckBuilder.Build(pool.Select(c => Option(c, ratings)).ToList(), skill);
-        var deck = new DeckList();
-        foreach (var index in choice.PoolCards)
-        {
-            var entry = pool[index].ToEntry();
-            DeckList.Adjust(deck.Main, entry.Name, 1, entry.Set, entry.Number);
-        }
-        foreach (var (color, count) in choice.BasicLands.Where(kv => kv.Value > 0))
-        {
-            var basic = BasicLand(color, source);
-            DeckList.Adjust(deck.Main, basic.Name, count, basic.Set, basic.Number);
-        }
-        foreach (var (card, index) in pool.Select((c, i) => (c, i)).Where(x => !choice.PoolCards.Contains(x.i)))
-        {
-            var entry = card.ToEntry();
-            DeckList.Adjust(deck.Sideboard, entry.Name, 1, entry.Set, entry.Number);
-        }
-        return deck;
-    }
+    /// <summary>A deck built from a pool by a builder of this skill, as the game's computer players build theirs.</summary>
+    /// <param name="source">Where the boosters came from (<see cref="LimitedEvent.Source"/>).</param>
+    public static DeckList AutoBuild(IReadOnlyList<PoolCard> pool, string? source, double skill = EventSeat.DefaultSkill) =>
+        Game.Build(pool, SetOf(source), skill, RatingsFor(source));
 
-    private static readonly Dictionary<ManaType, string> BasicNames = new()
-    {
-        [ManaType.White] = "Plains", [ManaType.Blue] = "Island", [ManaType.Black] = "Swamp", [ManaType.Red] = "Mountain", [ManaType.Green] = "Forest",
-    };
-
-    public static IReadOnlyDictionary<ManaType, string> Basics => BasicNames;
-
-    /// <summary>A basic land for the deck, in the event set's printing when the set has one.</summary>
-    public DeckEntry BasicLand(ManaType color) => BasicLand(color, Current?.Source);
-
-    public static DeckEntry BasicLand(ManaType color, string? source)
-    {
-        var name = BasicNames[color];
-        if (source is not null && source.StartsWith("set:") && Cards.Find(name)?.Record.Printings
-                .Where(p => p.Set.Equals(source[4..], StringComparison.OrdinalIgnoreCase))
-                .OrderBy(p => p.CollectorNumber, Comparer<string>.Create(OracleJsonl.CompareNumbers)).FirstOrDefault() is { } printing)
-            return new DeckEntry(1, name, printing.Set.ToUpperInvariant(), printing.CollectorNumber);
-        return new DeckEntry(1, name);
-    }
+    /// <summary>The set an event's boosters are of (null: a cube's).</summary>
+    public static string? SetOf(string? source) => source?.StartsWith("set:") == true ? source[4..] : null;
 
     public List<DeckIssue> Validate(EventSeat seat) => ValidateSeat(seat);
 
     public static List<DeckIssue> ValidateSeat(EventSeat seat) =>
         seat.Deck is null ? new List<DeckIssue> { new(IssueSeverity.Error, Loc.T("No deck yet.")) }
-            : DeckValidator.ValidateLimited(seat.Deck, Format, seat.Pool, Cards);
+            : Game.Check(seat.Deck, seat.Pool).ToList();
 
     // ---------------------------------------------------------------- rounds
 
@@ -486,11 +433,37 @@ public sealed class LimitedService : ILimitedSession
     private double DeckStrength(EventSeat seat) => _strength.TryGetValue(seat, out var s) ? s : _strength[seat] = DeckStrength(seat.Deck);
 
     /// <summary>How strong a deck is (to settle matches between computer players without playing them).</summary>
-    public static double DeckStrength(DeckList? deck)
+    public static double DeckStrength(DeckList? deck) => deck is null ? 1 : Game.Strength(deck);
+
+    /// <summary>The next game of the person's match is what the game's board starts when it opens.</summary>
+    public void PrepareNextGame()
     {
-        var spells = (deck?.Main ?? new List<DeckEntry>()).Where(e => Cards.Find(e.Name) is { } c && !c.Definition.Is(CardType.Land));
-        double total = spells.Sum(e => CardRating.Rate(Cards.Find(e.Name)!.Definition) * e.Count);
-        return Math.Max(1, total);
+        if (App.PlaysClassic)
+        {
+            App.Instance.PendingMatch = NextGame();
+            return;
+        }
+        if (Current is not { CurrentMatch: { } match } ev) return;
+        var order = new[] { ev.HumanSeat, match.Opponent(ev.HumanSeat)!.Value };
+        match.Started ??= DateTime.UtcNow;
+        Save();
+        App.Instance.PendingSetup = Play.Setup(new MatchOrder(Format, (ulong)Random.Shared.NextInt64(),
+            order.Select(s => new Arcanum.Games.MatchSeat(ev.Seats[s].Name, ev.Seats[s].IsHuman ? Arcanum.Games.SeatKind.Person : Arcanum.Games.SeatKind.Computer,
+                ComputerLevel: ev.Seats[s].IsHuman ? 0 : ev.Seats[s].Level)).ToList(),
+            order.Select(s => ev.Seats[s].PlayedDeck()).ToList()));
+        App.Instance.PendingEvent = Hook(match, order[0], order[1]);
+    }
+
+    private EventHook Hook(EventMatch match, int human, int opponent) =>
+        new(winner => RecordGame(match, winner is null ? null : winner == 0 ? human : opponent),
+            _returnScene, Loc.T($"Round {Current!.Rounds.Count} · game {match.WinsA + match.WinsB + match.Draws + 1}"));
+
+    /// <summary>Forgets the event in memory: another game is chosen, whose own is read when it is asked for.</summary>
+    public void Forget()
+    {
+        _strength.Clear();
+        Current = null;
+        _draft = null;
     }
 
     /// <summary>The next game of the person's current match, ready for the game board.</summary>
@@ -501,12 +474,11 @@ public sealed class LimitedService : ILimitedSession
         int human = ev.HumanSeat, opponent = match.Opponent(human)!.Value;
         var seats = new[] { human, opponent }.Select(s =>
         {
-            var (deck, unknown) = ev.Seats[s].Deck!.Resolve(Cards);
+            var (deck, unknown) = ev.Seats[s].Deck!.Resolve(App.Instance.Cards!);
             if (unknown.Count > 0) GD.PushWarning($"{ev.Seats[s].Name}'s deck: unknown cards {string.Join(", ", unknown)}");
-            var (sideboard, _) = ev.Seats[s].SideboardFromPool().Resolve(Cards);
+            var (sideboard, _) = ev.Seats[s].SideboardFromPool().Resolve(App.Instance.Cards!);
             return new GameSession.Seat(ev.Seats[s].Name, deck, IsBot: !ev.Seats[s].IsHuman, Sideboard: sideboard, Level: ev.Seats[s].Level);
         }).ToList();
-        int game = match.WinsA + match.WinsB + match.Draws + 1;
         // The round's clock runs from the match's first game.
         if (match.Started is null)
         {
@@ -523,8 +495,7 @@ public sealed class LimitedService : ILimitedSession
         {
             LimitedSet = ev.Source is { } source && source.StartsWith("set:") ? source[4..] : null,
             Label = $"{_eventName() ?? (ev.Mode == LimitedMode.Draft ? Loc.T("Draft match") : Loc.T("Sealed match"))} · {RoundName(ev, round)}",
-            Event = new EventHook(winner => RecordGame(match, winner is null ? null : winner == 0 ? human : opponent),
-                _returnScene, Loc.T($"Round {ev.Rounds.Count} · game {game}")),
+            Event = Hook(match, human, opponent),
             Table = _table(),
             TableMats = _tableMat is null ? null : new[] { human, opponent }.Select(s => _tableMat(ev.Seats[s].Name, ev.Seats[s].IsHuman)).ToList(),
             TournamentMat = _tournamentMat(),

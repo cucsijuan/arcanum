@@ -22,8 +22,18 @@
 | M14+ | Dedicated headless server, more card coverage, stronger computer opponent, puzzles, statistics, visual themes | planned |
 
 Multi-game platform: card games are written against the games contract (see [engine-map.md](engine-map.md#games-and-the-game-contract)).
-The classic game is the first. Lantern Duel (id `example`) is an original example game, playable from Extras, and the authors' guide is
+The classic game is the first. Lantern Duel (id `example`) is an original example game, and the authors' guide is
 [making-a-game.md](making-a-game.md).
+
+- Done: a game can be the program's game, not only one board (`App.Game`, **Change game**, `ARCANUM_GAME`), with its files in
+  `user://games/<id>/`. Its content, formats, ready decks and deck checks (`IGameContent`), and the deck builder, deck lists and
+  sample hands made from them. Rooms carry the game's id and are refused across games. Draft and sealed per game (`ILimitedGame`),
+  with each game's event kept in its own folder. The career rules behind `ICareerGame`, tested with an invented game. A content
+  module names its game in its manifest.
+- Left, for the career per game: its screens (`scripts/UI/Career/`), `CareerService`, the save folder and cloud file, and the
+  career server (`server/Arcanum.CareerService`).
+- Left, elsewhere: the sandbox, the career deck desk and the Commander suggestions still use only the classic game. **Change
+  game** lists the example only while it is the game being played.
 
 ## Backlog
 
@@ -37,9 +47,6 @@ The classic game is the first. Lantern Duel (id `example`) is an original exampl
   a quarter of the boosters). Its 250 cards need scripts first, and some need new mechanics: banding, infect,
   cumulative upkeep, buyback, rebound, convoke, domain, assist and others. Then add the slot back to the module's set
   booster (the booster definition it was converted from has it).
-
-- Games: the app's play screen, deck builder, lobby and online rooms, career, draft and boosters use only the classic game
-  (`App.Game` is fixed to it).
 
 - Code review after M11: rules fixes, duplicated paths and hygiene, prioritized in [review-backlog.md](review-backlog.md).
 

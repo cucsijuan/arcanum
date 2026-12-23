@@ -107,12 +107,12 @@ public sealed class DraftBooster(Control screen, Action<CardNode> showPreview, p
         for (int i = 0; i < _cards.Count; i++)
         {
             var card = _cards[i];
-            if (!GodotObject.IsInstanceValid(card) || card.View() is not { } face) continue;
+            if (!GodotObject.IsInstanceValid(card) || card.Face is not { } face) continue;
             card.MouseFilter = Control.MouseFilterEnum.Ignore; // not to be picked before it is seen
             var place = card.Position;
             card.Position = card.GetParent<Control>().GetGlobalTransform().AffineInverse() * from - card.Size / 2;
             card.Scale = new Vector2(0.4f, 0.4f);
-            card.Setup(face with { IsHidden = true }, showCostPips: false);
+            card.Setup(face with { FaceUp = false }, showCostPips: false);
             var deal = card.CreateTween();
             deal.TweenInterval(i * 0.05);
             deal.TweenCallback(Callable.From(() => card.Modulate = Colors.White));

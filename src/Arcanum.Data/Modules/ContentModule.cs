@@ -8,7 +8,13 @@ namespace Arcanum.Data.Modules;
 /// release" document in the format of GitHub's releases API: tag_name, body, html_url, assets with name,
 /// browser_download_url and size); none, and the game doesn't look for updates of it.
 /// </summary>
-public sealed record ModuleManifest(string Id, string Name, string Version, int ApiVersion, string License, string Description, string? Updates = null);
+public sealed record ModuleManifest(string Id, string Name, string Version, int ApiVersion, string License, string Description, string? Updates = null)
+{
+    /// <summary>The game the module is for (<see cref="Games.IGameDefinition.Id"/>); a manifest without one is for the game Arcanum started with.</summary>
+    public string Game { get; init; } = DefaultGame;
+
+    public const string DefaultGame = "classic";
+}
 
 /// <param name="IncludeIfLegalIn">Keep a card only if it is legal, restricted or banned in one of these formats (empty: keep all).</param>
 /// <param name="ExcludeLayouts">Card layouts that are not playable cards and are skipped on import.</param>
@@ -16,6 +22,9 @@ public sealed record CardSource(
     string Format, string Index, string DownloadField, string UpdatedField,
     IReadOnlyList<string> IncludeIfLegalIn, IReadOnlyList<string> ExcludeLayouts)
 {
+    /// <summary>No source: the module brings its card data.</summary>
+    public static readonly CardSource None = new("", "", "", "", Array.Empty<string>(), Array.Empty<string>());
+
     public Arcanum.Data.CardData.ImportFilter ToFilter() => new(IncludeIfLegalIn, ExcludeLayouts);
 }
 
@@ -30,7 +39,11 @@ public sealed record CardSource(
 /// <param name="FileBackByIdTemplate">The same for a double-faced printing's back face.</param>
 /// <param name="FileMinIntervalMs">How far apart requests to the file host start.</param>
 public sealed record ImageSource(string UrlTemplate, int MinIntervalMs, string? ByIdTemplate = null, string? BackUrlTemplate = null, string? BackByIdTemplate = null,
-    int? ByNameMinIntervalMs = null, string? FileByIdTemplate = null, string? FileBackByIdTemplate = null, int FileMinIntervalMs = 0);
+    int? ByNameMinIntervalMs = null, string? FileByIdTemplate = null, string? FileBackByIdTemplate = null, int FileMinIntervalMs = 0)
+{
+    /// <summary>No source by name or id: each card's data says where its picture is.</summary>
+    public static readonly ImageSource None = new("", 100);
+}
 
 /// <summary>Where every printing of every card comes from (sets, collector numbers, rarities, exact images).</summary>
 public sealed record PrintingSource(string Index, string DownloadField);
@@ -93,7 +106,10 @@ public sealed class ContentModule
         var m = manifestDoc.RootElement;
         return new ModuleManifest(
             Required(m, "id"), Required(m, "name"), Required(m, "version"),
-            m.GetProperty("apiVersion").GetInt32(), Required(m, "license"), Optional(m, "description") ?? "", Optional(m, "updates"));
+            m.GetProperty("apiVersion").GetInt32(), Required(m, "license"), Optional(m, "description") ?? "", Optional(m, "updates"))
+        {
+            Game = Optional(m, "game") ?? ModuleManifest.DefaultGame,
+        };
     }
 
     public static ContentModule Load(string directory)
@@ -102,14 +118,17 @@ public sealed class ContentModule
         if (manifest.ApiVersion > SupportedApiVersion)
             throw new InvalidDataException($"Module '{manifest.Id}' needs engine API {manifest.ApiVersion}; this build supports {SupportedApiVersion}.");
 
-        using var sourcesDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(directory, "sources.json")));
+        // A module of another game may bring its cards made and name each picture's address: it needs no sources.
+        var sourcesFile = Path.Combine(directory, "sources.json");
+        bool classic = manifest.Game == ModuleManifest.DefaultGame;
+        using var sourcesDoc = JsonDocument.Parse(classic || File.Exists(sourcesFile) ? File.ReadAllText(sourcesFile) : "{}");
         var s = sourcesDoc.RootElement;
-        var cards = s.GetProperty("cards");
+        if (!classic && !s.TryGetProperty("images", out _))
+            return new ContentModule(directory, manifest, new ModuleSources(Optional(s, "userAgent") ?? "Arcanum", CardSource.None, ImageSource.None));
         var images = s.GetProperty("images");
         var sources = new ModuleSources(
             Optional(s, "userAgent") ?? "Arcanum",
-            new CardSource(Required(cards, "format"), Required(cards, "index"), Required(cards, "downloadField"), Required(cards, "updatedField"),
-                StringList(cards, "includeIfLegalIn"), StringList(cards, "excludeLayouts")),
+            !classic && !s.TryGetProperty("cards", out _) ? CardSource.None : CardsOf(s.GetProperty("cards")),
             new ImageSource(Required(images, "urlTemplate"), images.TryGetProperty("minIntervalMs", out var ms) ? ms.GetInt32() : 100,
                 Optional(images, "byIdTemplate"), Optional(images, "backUrlTemplate"), Optional(images, "backByIdTemplate"),
                 images.TryGetProperty("byNameMinIntervalMs", out var byName) ? byName.GetInt32() : null,
@@ -135,6 +154,9 @@ public sealed class ContentModule
                 : null);
 
         return new ContentModule(directory, manifest, sources);
+
+        static CardSource CardsOf(JsonElement cards) => new(Required(cards, "format"), Required(cards, "index"), Required(cards, "downloadField"),
+            Required(cards, "updatedField"), StringList(cards, "includeIfLegalIn"), StringList(cards, "excludeLayouts"));
     }
 
     /// <summary>The module's decks by name (looked up once: a module's files don't change while it's loaded).</summary>

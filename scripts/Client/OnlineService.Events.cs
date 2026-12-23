@@ -3,6 +3,8 @@ using System.Text.Json.Nodes;
 using Arcanum.Data.Decks;
 using Arcanum.Data.Formats;
 using Arcanum.Data.Limited;
+using Arcanum.Data.Play;
+using Arcanum.Games.Classic;
 using Arcanum.Net.Client;
 using Arcanum.Net.Events;
 using Arcanum.Net.Host;
@@ -59,8 +61,8 @@ public partial class OnlineService
     {
         Leave();
         string what = $"{(mode == LimitedMode.Draft ? "Draft" : "Sealed")} · {source.Name}" + (bestOf > 1 ? " · best of three" : "");
-        var settings = new LobbySettings("Limited", false, 20, players, Version, ContentId, Event: what);
-        _lobby = new LobbyHost(settings, _ => new DeckCheck(Array.Empty<Arcanum.Engine.Cards.CardDefinition>(), null, null));
+        var settings = new LobbySettings("Limited", false, players, Version, ContentId, Event: what) { Game = App.Game.Id };
+        _lobby = new LobbyHost(settings, _ => null);
         _lobby.Changed += () => Changed?.Invoke();
         if (!Listen(port))
         {
@@ -111,31 +113,33 @@ public partial class OnlineService
 
     private static EventRules Rules(LimitedEvent ev)
     {
-        var cards = App.Instance.Cards!;
+        var play = App.Instance.Play!;
+        var game = play.Limited!;
+        // An event runs several games at once: the computer thinks ahead in them only on devices with processors to spare.
+        var search = System.Environment.ProcessorCount >= 6 ? GameSession.SearchSettings(() => null) : null;
         return new EventRules
         {
             Boosters = opened => LimitedService.BoosterSource(ev, opened, new Random(ev.Seed ^ 0x5eed)),
-            Option = card => LimitedService.Option(card, LimitedService.RatingsFor(ev.Source)),
+            Pick = (pack, picks, random, skill) => game.Pick(pack, picks, random, skill, LimitedService.RatingsFor(ev.Source)),
             AutoBuild = pool => LimitedService.AutoBuild(pool, ev.Source),
-            CheckDeck = (deck, pool) => DeckValidator.ValidateLimited(deck, LimitedService.Format, pool, cards)
+            CheckDeck = (deck, pool) => game.Check(deck, pool)
                 .FirstOrDefault(i => i.Severity == IssueSeverity.Error)?.Message,
             // A constructed event (a career one is in its format): deck changes between games only with the sideboard.
             CheckSideboarding = (deck, registered) => DeckValidator.ValidateSideboarding(deck, registered, App.Instance.Career.ConstructedFormat ?? FormatRules.Casual)
                 .FirstOrDefault(i => i.Severity == IssueSeverity.Error)?.Message,
-            Cards = deck => deck.Resolve(cards).Item1,
+            Game = App.Game,
+            Match = (seed, seats, decks) => play.Setup(new MatchOrder(game.Format, seed, seats, decks) { ComputerPace = EventPaceAsync }) switch
+            {
+                ClassicSetup classic => classic with { Search = search },
+                var setup => setup,
+            },
             Strength = LimitedService.DeckStrength,
         };
     }
 
     private EventOptions EventOptions() => new()
     {
-        // An event runs several games at once: the computer thinks ahead in them only on devices with processors to spare.
         Games = new HostOptions { Version = Version, Content = ContentId, DecisionTime = DecisionTime },
-        Table = HostTable() with
-        {
-            ComputerPace = EventPaceAsync,
-            ComputerSearch = System.Environment.ProcessorCount >= 6 ? GameSession.SearchSettings(() => null) : null,
-        },
     };
 
     /// <summary>Several games run at once: the computer pauses briefly, without waiting for this screen's animations.</summary>
@@ -277,7 +281,7 @@ public partial class OnlineService
             Leave();
             return;
         }
-        if (Session?.View is { IsGameOver: true })
+        if (Session is { IsOver: true })
         {
             Session = null;
             _gameClient?.Close();

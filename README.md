@@ -7,6 +7,8 @@ with a clean, modern board.
 ## Content modules
 Arcanum is a rules engine and client; it ships no card content. Card data sources, card ability scripts,
 formats and sample decks come from a content module installed at runtime (see `docs/card-scripts.md`). Without a module the game says so at start and can install one from a zip file.
+A module names the game it is for in its manifest's `game` field (`classic` when there is none). A game can also be
+the program's game, with its own decks, rooms, draft and sealed (see [docs/making-a-game.md](docs/making-a-game.md)).
 
 ### Available modules
 - [arcanum-classic](https://github.com/cucsijuan/arcanum-classic): download `arcanum-classic-vX.Y.Z.zip` from its [latest release](https://github.com/cucsijuan/arcanum-classic/releases/latest), then install it from the game: it offers to at the first start, or use **Extras → Install module from zip…**.
@@ -23,7 +25,7 @@ Early development. See [docs/roadmap.md](docs/roadmap.md) for milestones and wha
 |------|------|
 | `src/Arcanum.Engine` | Rules engine. Pure .NET 8, no Godot dependency, deterministic. |
 | `src/Arcanum.Cards` | Generic cards for tests and the offline demo. |
-| `src/Arcanum.Data` | Content modules, card data import, card scripts, deck lists. |
+| `src/Arcanum.Data` | Content modules, card data import, card scripts, deck lists, the game content contract (`Play/`: `IContentGame`, `IGameContent`, `ILimitedGame`) and the career's rules contract (`Career/ICareerGame`). |
 | `src/Arcanum.Games` | The contract a card game fulfils so the platform can play it and show its cards (`IGameDefinition`, `MatchSetup`, `IMatch`, `GameRegistry`; `Cards/`: `CardInfo`, `CardListing`, `ICardGuide`, `ICardSearchLanguage`; `Online/`: `IOnlineGame`, `GameData`). No rules. |
 | `src/Arcanum.Games.Classic` | The current engine behind that contract (`ClassicGame`, id `classic`): its matches, computer seats, search recording and its online side (`Online/`). |
 | `src/Arcanum.Games.Example` | An example game on the same contract (Lantern Duel, id `example`), with its own rules. The guide to writing a game is [docs/making-a-game.md](docs/making-a-game.md). |

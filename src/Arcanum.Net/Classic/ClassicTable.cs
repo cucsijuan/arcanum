@@ -15,8 +15,8 @@ public sealed record HostSeat(string Name, IReadOnlyList<CardDefinition> Deck, I
     string? Token = null, IReadOnlyList<CardDefinition>? Sideboard = null);
 
 /// <summary>
-/// The classic game's part of hosting: what the games a lobby or an event starts share, and how they are made. The rest
-/// of the host (<see cref="GameHost"/>) plays any game; lobbies and events still bring decks of this one.
+/// A classic game hosted straight from its cards, without the game's content (the tests' games): what its games share, and
+/// how they are made. Lobbies and events make theirs from the game's content.
 /// </summary>
 public sealed record ClassicTable
 {

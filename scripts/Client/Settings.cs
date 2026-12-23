@@ -29,12 +29,20 @@ public sealed class SettingsData
     /// <summary>Career guided tours seen or skipped on this device ("&lt;career seed&gt;:&lt;tour&gt;").</summary>
     public string[] CareerTours { get; set; } = Array.Empty<string>();
 
+    /// <summary>The game being played (<see cref="Arcanum.Games.IGameDefinition.Id"/>).</summary>
+    public string Game { get; set; } = "classic";
+
     /// <summary>The mode last chosen on the Play screen: a format id, "draft" or "sealed".</summary>
     public string PlayMode { get; set; } = "casual";
+
+    /// <summary>The same for the other games, by their ids.</summary>
+    public Dictionary<string, string> PlayModes { get; set; } = new();
     /// <summary>Address of the last online game joined.</summary>
     public string LastHostAddress { get; set; } = "";
     /// <summary>Seat token of the online game in progress (to get back in after this device closed); empty when none.</summary>
     public string LastSeatToken { get; set; } = "";
+    /// <summary>The game that seat is of (<see cref="Game"/>): only while it is the one played can this device get back in.</summary>
+    public string LastSeatGame { get; set; } = "classic";
     /// <summary>How the game in progress was reached when joined through the online services (a saved lobby route); empty for an address.</summary>
     public string LastLobbyRoute { get; set; } = "";
     /// <summary>That token is an event's (draft, sealed), not a single game's.</summary>
@@ -132,6 +140,17 @@ public static class Settings
 
     /// <summary>This player's name: in online games, and for the first seat on this device.</summary>
     public static string PlayerName => Current.PlayerNames.ElementAtOrDefault(0) is { Length: > 0 } name ? name : "Player 1";
+
+    /// <summary>The kind of game last chosen on the Play screen, in the game being played.</summary>
+    public static string PlayMode
+    {
+        get => App.PlaysClassic ? Current.PlayMode : Current.PlayModes.GetValueOrDefault(App.Game.Id, "");
+        set
+        {
+            if (App.PlaysClassic) Current.PlayMode = value;
+            else Current.PlayModes[App.Game.Id] = value;
+        }
+    }
 
     public static event Action? Changed;
 

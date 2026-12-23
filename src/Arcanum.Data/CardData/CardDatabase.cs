@@ -78,7 +78,7 @@ public sealed class CardEntry : CardListing
     /// Whether the card has the basic supertype. A definition takes its supertypes from the record's type lines, so a card
     /// with no such word in any of them is known not to be basic without making its definition.
     /// </summary>
-    public bool IsBasic => SaysBasic && (Definition.Supertypes & Supertype.Basic) != 0;
+    public override bool IsBasic => SaysBasic && (Definition.Supertypes & Supertype.Basic) != 0;
 
     /// <summary>Whether the card is a basic land (see <see cref="IsBasic"/>).</summary>
     public bool IsBasicLand => IsBasic && Definition.Is(CardType.Land);
@@ -129,7 +129,7 @@ public sealed record CardQuery
 }
 
 /// <summary>All cards known to the client, looked up by name. Built from a module's imported card data.</summary>
-public sealed class CardDatabase : ICardDatabase
+public sealed class CardDatabase : ICardDatabase, ICardCatalog
 {
     private readonly Dictionary<string, CardEntry> _byName;
     private readonly List<CardEntry> _sorted;
@@ -346,6 +346,10 @@ public sealed class CardDatabase : ICardDatabase
             return printings.List;
         }
     }
+
+    IEnumerable<CardListing> ICardCatalog.Cards => _sorted;
+    CardListing? ICardCatalog.Find(string name) => Find(name);
+    IEnumerable<(CardListing Card, Printing Printing)> ICardCatalog.PrintingsOf(string set) => PrintingsIn(set).Select(x => ((CardListing)x.Card, x.Printing));
 
     private sealed class SetPrintings
     {

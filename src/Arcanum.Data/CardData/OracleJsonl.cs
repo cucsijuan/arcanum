@@ -213,25 +213,7 @@ public static class OracleJsonl
         records.Select(r => printings.TryGetValue(r.OracleId, out var list) ? r with { Printings = list } : r);
 
     /// <summary>Collector numbers in numeric order ("9" before "10"), with any letters after the digits breaking ties.</summary>
-    public static int CompareNumbers(string a, string b)
-    {
-        // The first digits, read by hand: sorting a set asks for them thousands of times, which is slow through a substring.
-        static int Number(string n)
-        {
-            int i = 0;
-            while (i < n.Length && !char.IsDigit(n[i])) i++;
-            int start = i;
-            long value = 0;
-            while (i < n.Length && char.IsDigit(n[i]))
-            {
-                if (n[i] is < '0' or > '9') return int.MaxValue;
-                value = Math.Min(value * 10 + (n[i++] - '0'), int.MaxValue);
-            }
-            return i > start ? (int)value : int.MaxValue;
-        }
-        int na = Number(a), nb = Number(b);
-        return na != nb ? na.CompareTo(nb) : string.CompareOrdinal(a, b);
-    }
+    public static int CompareNumbers(string a, string b) => CollectorNumbers.Compare(a, b);
 
     /// <summary>
     /// The version of the compact form <see cref="WriteCompact"/> writes. Bumped when it or the import rules change, so a

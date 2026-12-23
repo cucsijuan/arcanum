@@ -36,8 +36,8 @@ public partial class OnlineService
     public void HostCareerTable(OnlineTable table, string title, Func<IReadOnlyList<EventSeat>, LimitedEvent> build, int dayEndsAfter = 0, DateTime? nextDay = null)
     {
         Leave();
-        var settings = new LobbySettings("Limited", false, 20, table.Seats, Version, ContentId, Event: title);
-        _lobby = new LobbyHost(settings, _ => new DeckCheck(Array.Empty<Arcanum.Engine.Cards.CardDefinition>(), null, null));
+        var settings = new LobbySettings("Limited", false, table.Seats, Version, ContentId, Event: title);
+        _lobby = new LobbyHost(settings, _ => null);
         _lobby.Changed += () => Changed?.Invoke();
         if (!Listen(0))
         {
@@ -79,8 +79,8 @@ public partial class OnlineService
             Status?.Invoke(Loc.T("Your seat isn't in the first day's save."));
             return false;
         }
-        var settings = new LobbySettings("Limited", false, 20, table.Seats, Version, ContentId, Event: title);
-        _lobby = new LobbyHost(settings, _ => new DeckCheck(Array.Empty<Arcanum.Engine.Cards.CardDefinition>(), null, null));
+        var settings = new LobbySettings("Limited", false, table.Seats, Version, ContentId, Event: title);
+        _lobby = new LobbyHost(settings, _ => null);
         _lobby.Changed += () => Changed?.Invoke();
         if (!Listen(0))
         {

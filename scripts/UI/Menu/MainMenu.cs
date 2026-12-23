@@ -67,7 +67,12 @@ public partial class MainMenu : Control
         else if (OS.GetEnvironment("ARCANUM_OPEN") == "example" && !_opened)
         {
             _opened = true;
-            Callable.From(() => App.Instance.GoTo(App.ExampleScene)).CallDeferred();
+            Callable.From(() => App.Instance.GoTo(GameScreens.BoardOf(Arcanum.Games.Example.LanternGame.Instance))).CallDeferred();
+        }
+        else if (OS.GetEnvironment("ARCANUM_OPEN") == "decks" && !_opened)
+        {
+            _opened = true;
+            Callable.From(() => App.Instance.GoTo(App.DeckBuilderScene)).CallDeferred();
         }
         // ARCANUM_OPEN=booster: the first set's booster opens over the menu (checking how a pack looks and tears).
         else if (OS.GetEnvironment("ARCANUM_OPEN") == "booster" && !_opened && BoosterOpening.Available)
@@ -106,7 +111,7 @@ public partial class MainMenu : Control
         var title = Tight(BoardStyle.MakeTitle("ARCANUM", 84));
         title.AddThemeConstantOverride("outline_size", 2);
         header.AddChild(title);
-        header.AddChild(Tight(BoardStyle.MakeLabel(Loc.T("A tabletop card game engine"), 20, BoardStyle.TextDim)));
+        header.AddChild(Tight(BoardStyle.MakeLabel(App.PlayableGames.Count > 1 ? App.Game.Name : Loc.T("A tabletop card game engine"), 20, BoardStyle.TextDim)));
         header.AddThemeConstantOverride("separation", 6);
         column.AddChild(header);
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
@@ -255,20 +260,26 @@ public partial class MainMenu : Control
 
     private List<(string Text, string Hint, Action Action)> MainItems()
     {
+        bool classic = App.PlaysClassic;
         var items = new List<(string, string, Action)>
         {
-            (Loc.C("main menu", "Play"), Loc.T("Constructed, Commander, draft or sealed, against the computer or other people"), () => App.Instance.GoTo(App.PlaySetupScene)),
-            (Loc.T("Career"), Loc.T("Start with one deck, win matches and build a collection"), () =>
+            (Loc.C("main menu", "Play"), classic ? Loc.T("Constructed, Commander, draft or sealed, against the computer or other people") : Loc.T("Against the computer or other people"),
+                () => App.Instance.GoTo(App.PlaySetupScene)),
+        };
+        if (classic)
+            items.Add((Loc.T("Career"), Loc.T("Start with one deck, win matches and build a collection"), () =>
             {
                 App.Instance.Career.NeedsCloudCheck = true; // from the menu: the cloud's career is fetched first
                 App.Instance.GoTo(App.CareerScene);
-            }),
-            (Loc.T("Join game"), Loc.T("Join someone's room with an invite code or an address, or from the open rooms (rooms are opened from Play)"),
-                () => App.Instance.GoTo(App.OnlineScene)),
-            (Loc.T("Decks"), Loc.T("Build, import and export decks"), () => App.Instance.GoTo(App.DeckBuilderScene)),
-            (Loc.T("Settings"), Loc.T("Gameplay, appearance, audio and video"), () => App.Instance.GoTo(App.SettingsScene)),
-            (Loc.T("Extras"), Loc.T("Sandbox, card data, mesh radio and about"), () => App.Instance.GoTo(App.ExtrasScene)),
-        };
+            }));
+        items.Add((Loc.T("Join game"), Loc.T("Join someone's room with an invite code or an address, or from the open rooms (rooms are opened from Play)"),
+            () => App.Instance.GoTo(App.OnlineScene)));
+        items.Add((Loc.T("Decks"), Loc.T("Build, import and export decks"), () => App.Instance.GoTo(App.DeckBuilderScene)));
+        if (App.PlayableGames is { Count: > 1 } games)
+            items.Add((Loc.T("Change game"), Loc.T($"You are playing {App.Game.Name}"), () => ShowItems(Loc.T("Choose a game"), games
+                .Select(g => (g.Name, g.Description, (Action)(() => _ = App.Instance.ChooseGameAsync(g)))).Append((Loc.T("Back"), "", () => ShowItems(null, MainItems()))).ToList())));
+        items.Add((Loc.T("Settings"), Loc.T("Gameplay, appearance, audio and video"), () => App.Instance.GoTo(App.SettingsScene)));
+        items.Add((Loc.T("Extras"), Loc.T("Sandbox, card data, mesh radio and about"), () => App.Instance.GoTo(App.ExtrasScene)));
         if (!OS.HasFeature("mobile")) items.Add((Loc.T("Quit"), Loc.T("Close the game"), App.Instance.QuitGame));
         return items;
     }

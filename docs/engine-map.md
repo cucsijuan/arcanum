@@ -824,15 +824,24 @@ which returns an `IMatch` that is not started yet. A game refuses a setup of ano
 | `IGameDefinition` (`Id`, `CreateMatch`), `IMatch` (`Definition`, `PlayerCount`, `RunAsync`, `Result`, null while the match is played) and `MatchResult` (`Winners` seat numbers; `IsDraw` when none) | `src/Arcanum.Games/IGameDefinition.cs` |
 | `MatchSetup` (the seed, the seats): an abstract record that each game extends. `MatchSeat` (`Name`, `Kind`: `SeatKind.Person` with an `Input`, or `SeatKind.Computer` with a `ComputerLevel`) | `src/Arcanum.Games/IGameDefinition.cs` |
 | `GameRegistry`: `Register` (a game with the same id is replaced), `Find(id)` (null when the build lacks the game), `All` | `src/Arcanum.Games/GameRegistry.cs` |
+| `IPlayableGame` (`Name`, `Description`, `Hotseat`: a game the program can play as its game), `IContentGame` (`NeedsModule`, `Load(module, progress)`, which returns the game's `IGameContent`) | `src/Arcanum.Data/Play/IGameContent.cs` |
+| `IGameContent` (the game's content: `Cards`, `Formats`, `ReadyDecks`, `Check`, `Sections`, `Leads`, `Opening`, `Facts`, `Describe`, `Limited`, `Setup(MatchOrder)`), `MatchOrder` (the format, the seed, the seats, the decks), `ReadyDeck`, `DeckSections`, `DeckSection`, `FormatFact`, `OpeningHand`, and `GameContentChecks` (`IsLegal`, `Problem`) | `src/Arcanum.Data/Play/IGameContent.cs` |
+| `GameContent` (abstract base: a card guide, a catalog and the formats; checks decks by size and copies, describes decks by their cards; `CardsOf<T>` for a seat's cards; `Setup` and `Opening` are its own) | `src/Arcanum.Data/Play/GameContent.cs` |
+| `ClassicContent` (the classic game's `IGameContent`, from its module's cards, formats and search) and `LanternContent : GameContent` (the example) | `src/Arcanum.Games.Classic/ClassicContent.cs`, `src/Arcanum.Games.Example/LanternContent.cs` |
+| `ILimitedGame` (`Format`, `Cubes`, `FreeCards`, `FreeCardsTitle`, `BuilderHint`, `AutoBuildHint`, `Piles`, `Pick`, `Build`, `Check`, `Strength`, `InShort`), `GameCube`, `FreeCard`, `LimitedDecks` (the checks and the pool-to-deck helpers every limited deck uses) | `src/Arcanum.Data/Play/ILimitedGame.cs` |
+| `ClassicLimited` and `LanternLimited`: each game's draft and sealed rules | `src/Arcanum.Games.Classic/ClassicLimited.cs`, `src/Arcanum.Games.Example/LanternLimited.cs` |
+| `ICareerGame` (`Cards`, `Casual`, `Multiplayer`, `IsFree`, `IsSwappable`, `CostOf`, `ColorsOf`, `Check`): the rules the career asks of a game's cards. `ClassicCareer` is the classic game's. `CareerWorld` takes one | `src/Arcanum.Data/Career/ICareerGame.cs` |
+| `ModuleManifest.Game` (the manifest's `game` field; `classic` when there is none), read by `ContentModule.ReadManifest`. `ContentLoader.ModuleFor(id)` finds a game's module | `src/Arcanum.Data/Modules/ContentModule.cs`, `scripts/Client/ContentLoader.cs` |
+| `ICardCatalog` (`Cards`, `Sets`, `Find(name)`, `FindSet`, `PrintingsOf`, `Filter`, `CanBeFoil`), `CardCatalog` (made from a list of `CardListing`s and an `ICardSearchLanguage`), `CardCriteria` | `src/Arcanum.Games/Cards/CardCatalog.cs` |
 | `ClassicGame` (id `classic`, `Instance`): the engine as a game. `CreateMatch` takes a `ClassicSetup` | `src/Arcanum.Games.Classic/ClassicGame.cs` |
 | `ClassicSetup` (the game `Config`, each seat's `ClassicDeck`, and the computer's `ComputerPace`, `ComputerAlwaysKeeps`, `Search` (`ClassicSearch`), `Prepare`, `WrapController`, `TokenPicture`) | `src/Arcanum.Games.Classic/ClassicGame.cs` |
 | `ClassicMatch`: builds the `BotController` for each computer seat (`KnowDeck`, `SeedSlips`, the printed rules), the search recording when a computer seat searches (`GameRecording.Record`, `Searches`), the wrapped controllers, and the engine's `Game` (`Game`, `Bots`). `RunAsync` runs that `Game` | `src/Arcanum.Games.Classic/ClassicMatch.cs` |
-| The local game: `GameSession` makes its seats (a person gets a `UiPlayerController`, a computer seat a `SeatKind.Computer`) and calls `CreateMatch` on `App.Game` (`ClassicGame.Instance`). `App` registers `App.Game` in `GameRegistry` at startup | `scripts/Client/GameSession.cs`, `scripts/Client/App.cs` |
+| The local game: `GameSession` makes its seats (a person gets a `UiPlayerController`, a computer seat a `SeatKind.Computer`) and calls `CreateMatch` on `App.Game`, the game chosen (`ClassicGame.Instance` unless another was chosen). `App` registers the classic and the example game in `GameRegistry` at startup | `scripts/Client/GameSession.cs`, `scripts/Client/App.cs` |
 | Hosted online games: `GameHost` runs any game's `IOnlineGame.Host`. The classic game's hosted match (`ClassicHostedMatch`) builds the engine's `Game` and its seats (`ClassicSeat`), and the lobby and event hosts make it through `ClassicTable`. See [A game online](#games-and-the-game-contract) | `src/Arcanum.Net/Host/GameHost.cs`; `src/Arcanum.Games.Classic/Online/ClassicHostedMatch.cs` |
 | The board reads the engine's `Game` and `GameView` through `GameSession.Game`, which is the match's `Game` | `scripts/Client/GameSession.cs`, `scripts/UI/Board/GameBoard.cs` |
 | `IMatchSession` (what any game's board plays: `PlayerCount`, `Seat`, `Question`, `RevealAll`, `FollowsOthers`, `IsReplaying`, `CanUndo`, `Presentation`, `Changed`, `Failed`, `Start`, `Poll`, `Leave`). `IBoardSession : IMatchSession` adds the classic game's views, decisions and events | `scripts/Client/IMatchSession.cs`, `scripts/Client/IBoardSession.cs` |
 | `GameScreens`: the board scene of each game, by game id (`Register(gameId, scene)`, `BoardOf(game)`, `IsBoard(scene)`). The classic game's board is registered there. `App.GameBoardScene` is `BoardOf(App.Game)` | `scripts/Client/GameScreens.cs`, `scripts/Client/App.cs` |
-| `BoardScreen` (abstract `Control`, the base of a game's board): the parts every board has, built by the board in its own layout, and what the board says (`Refresh`, `Match`, `NewGame`, and the virtual `Undo`, `InEvent`, `CanStartNewGame`, `BackToEventText`, `BackToEvent`, `ShowBesidePreview`). See **A game's board** below | `scripts/UI/Board/Kit/BoardScreen.cs`, `BoardScreen.Panel.cs`, `BoardScreen.Preview.cs`, `BoardScreen.Log.cs` |
+| `BoardScreen` (abstract `Control`, the base of a game's board): the parts every board has, built by the board in its own layout, and what the board says (`Refresh`, `Match`, `NewGame`, and the virtual `Undo`, `InEvent`, `CanStartNewGame`, `BackToEventText`, `BackToEvent`, `ShowBesidePreview`; `ReportWinner(winner)` when an event's match ends). See **A game's board** below | `scripts/UI/Board/Kit/BoardScreen.cs`, `BoardScreen.Panel.cs`, `BoardScreen.Preview.cs`, `BoardScreen.Log.cs` |
 | The board kit, for any game: `Announcer`, `ArrowLayer`, `BoardStyle`, `CardNode` (`Setup(CardFace, showCostPips)`), `CardFace` (what a card shows, with `CostPip` and `StatTag`), `CardsViewer`, `HandView`, `Playmat`, `TournamentMat`, `PhaseBar`, `StepTrack`, `StopsPanel`, `TurnSteps` (`TurnStep`, `ITurnStops`), `StackView`, `TurnBanner`, `TurnChime`, `TurnGlow`, `ZonePile`, `InkCenteredText`. It names no game's rules (`GenericRepositoryTests.TheBoardKitKnowsNoGame` checks it) | `scripts/UI/Board/Kit/` (namespace `Arcanum.UI.Board`) |
 | The classic game's side of the board: `GameBoard : BoardScreen` (the table, decisions, highlights, announcements of events), `ClassicFaces` (`CardView` to `CardFace`), `ManaPips`, `ClassicTurn` (the steps and `ClassicStops`), `ZoneViewer : CardsViewer` | `scripts/UI/Board/` |
 | `CardInfo` (abstract record, the part of a card record every game has: `RulesId`, `Name`, `Legalities`, `IsToken`, `RelatedTokens`, `DefaultPrintingId`, `Printings`, `DefaultPrinting`, `FindPrinting`). A game's card record extends it: `CardRecord : CardInfo` | `src/Arcanum.Games/Cards/CardInfo.cs`, `src/Arcanum.Data/CardData/CardRecord.cs` |
@@ -844,6 +853,29 @@ which returns an `IMatch` that is not started yet. A game refuses a setup of ano
 | The statistics: `DeckPanel` and its kinds `ColumnsPanel`, `PairsPanel` and `BarsPanel`, `DeckGlance` (the curve beside a deck), `DeckCount` (the deck's cards, played and drawn), `DeckLine` | `src/Arcanum.Games/Cards/DeckPanel.cs` |
 | `ICardSearchLanguage` (the game's own keywords (`Keyword`), its `is:` values (`Is`, `LacksData`), `Numbers` and `Orders` for `order:`, `Rarities`), and `Rarity` | `src/Arcanum.Games/Cards/ICardSearchLanguage.cs` |
 | The classic game's guide (`ClassicCardGuide.Instance`) and search language (`ClassicCardSearch.Instance`, an `ICardSearchLanguage`); `ClassicGame.Cards` returns the guide | `src/Arcanum.Data/CardData/ClassicCardGuide.cs`, `src/Arcanum.Data/CardData/ClassicCardSearch.cs`, `src/Arcanum.Games.Classic/ClassicGame.cs` |
+
+**Whole games.** A game can be the program's game, not only the game of one board. `App.Game` is the game chosen, saved as
+`Settings.Current.Game`; `App.PlaysClassic` tells whether it is the classic game, and the career and the sandbox check it.
+`App.PlayableGames` lists the games that can be chosen (the one being played, and each registered game that needs no module or
+has its module installed); the main menu's **Change game** shows when more than one is listed. `App.ChooseGameAsync` makes a
+game the program's game and loads its content. A game's files are in `user://games/<id>/`; the classic game keeps `user://`.
+`ARCANUM_GAME=<id>` plays a game for a test run.
+
+The game's content is `App.Play` (`IGameContent`). The deck builder, the deck lists and the play screen take their formats,
+deck checks (`Check`), sections (`Sections`, `Leads`), sample hand (`Opening`), format facts (`Facts`), deck descriptions
+(`Describe`) and ready decks (`ReadyDecks`) from it, and the platform's match orders go to its `Setup(MatchOrder)`. Draft and
+sealed are offered when `Limited` is not null: the platform runs the event (the boosters, the picks, the rounds), and the game's
+`ILimitedGame` says what a computer player picks and builds and which decks are allowed. An event is kept in its game's folder,
+and choosing another game drops the one held in memory. An event's match is played on the game's board: `App.PendingEvent` (an
+`EventHook`) tells the board, and the board calls `ReportWinner(seat)` when the match ends. In an online event, the end of a
+round's time goes through `IHostedMatch.CallTime(turn)` (`TimeCalledAt` says whether it was called); the defaults do nothing.
+
+The career is not offered with a game yet. `ICareerGame` holds what the career asks of a game's cards (`CostOf`, `ColorsOf`,
+`IsFree`, `IsSwappable`, `Check`, and the formats), and `CareerWorld` takes one. The career's screens, `CareerService`, its save
+folder and its server still belong to the classic game. `tests/Arcanum.Data.Tests/CareerTests.Game.cs` runs the career rules
+with an invented game.
+
+The steps for a whole game are in [making-a-game.md](making-a-game.md).
 
 **The card guide.** The deck screens take their filters, orders, piles and statistics from `App.Game.Cards`, so they don't
 know a game's rules. The search builds its facet tests into `CardQuery.Tests` (`CardDatabase.Search` applies them), its orders from
@@ -868,7 +900,7 @@ Every new text goes through `Loc.T` and is translated in the same change (see [l
 are in `tests/Arcanum.Data.Tests/CardGuideTests.cs`, which also runs the search with an invented second game (`TileSearch`).
 
 Still classic-only: the career deck desk (`scripts/UI/Career/DeckDesk.cs`), the colors and kinds of `DeckTile.cs` and
-`DeckSummary.cs`, the suggestions, and the sample hand.
+`DeckSummary.cs`, and the suggestions (`CanSuggest` in `scripts/UI/Menu/DeckBuilder.Search.cs`).
 
 **A game online.** A game is played online when its `IGameDefinition.Online` is not null (null: the game isn't played
 online). The platform does what every game has: connections, seats and their secrets, the version and content check, the
@@ -885,7 +917,7 @@ The contract is `IOnlineGame` (`Codec`, `Host`, `Join`) with `IHostedMatch`, `IR
 | Checks and the computer | `ClassicSeat` checks each answer against the engine's own request (a wrong answer is asked again by `Seat`), applies the player's stops, and plays the computer's decisions with `BotController`. The questions are `ClassicQuestions.cs` | `src/Arcanum.Games.Classic/Online/ClassicSeat.cs`, `ClassicQuestions.cs` |
 | The platform, on the host | `GameHost` (`IMatchTable`) runs the match for its seats: greetings, tokens, the grace period, the decision time limit, refused answers, the record and the replay of recorded answers. `Seat` is one seat | `src/Arcanum.Net/Host/GameHost.cs`, `src/Arcanum.Net/Host/Seat.cs`, `src/Arcanum.Net/Protocol/Greeting.cs` |
 | The platform, on a player's device | `GameClient` gets the connection, the messages and the time left for a question. It passes the host's messages to the `IRemoteMatch` and sends back its answers | `src/Arcanum.Net/Client/GameClient.cs` |
-| Lobbies and events | `ClassicTable` gives a lobby or an event the classic game's pace, computer search and card names, and makes its `GameHost` from the decks. Lobbies and events take only this game for now | `src/Arcanum.Net/Classic/ClassicTable.cs`, `src/Arcanum.Net/Lobby/LobbyHost.cs`, `src/Arcanum.Net/Events/EventHost.cs` |
+| Lobbies and events | `LobbyHost.Start(options, game, setup)` and an event (`EventRules.Game`, `EventRules.Match`) make the game's `GameHost`. A room carries the game's id (`LobbySettings.Game`), and `Greeting.Refusal` refuses a player of another game ("The host is playing a different game."). `ClassicTable` is the classic game's hosting record and is used by the tests only | `src/Arcanum.Net/Lobby/LobbyHost.cs`, `src/Arcanum.Net/Events/EventHost.cs`, `src/Arcanum.Net/Protocol/Greeting.cs`, `src/Arcanum.Net/Classic/ClassicTable.cs` |
 
 A recorded answer keeps the same format as before, so older saves and recordings load. `tests/Arcanum.Net.Tests/OtherGameTests.cs`
 plays an invented tile game through `GameHost` and `GameClient`, so the platform's online code is tested without the classic engine.
@@ -909,8 +941,9 @@ phase bar and the stops panel take the game's steps as a list of `TurnStep`, and
 (`scripts/UI/Board/GameBoard.cs`).
 
 **An example game.** `src/Arcanum.Games.Example` is an original game, Lantern Duel (id `example`), that uses this contract
-with its own rules, cards, questions, view, computer player, card guide and online side. Its board is in `scripts/UI/Example/`
-and `scenes/example/`, and its tests are in `tests/Arcanum.Net.Tests/ExampleGameTests.cs`. The authors' guide, which goes
+with its own rules, cards, questions, view, computer player, card guide and online side. It is a whole game as well: its
+content (`LanternContent`), its menu entry (`LanternGame`), its draft and sealed (`LanternLimited`) and its rooms. Its board is in
+`scripts/UI/Example/` and `scenes/example/`, and its tests are in `tests/Arcanum.Net.Tests/ExampleGameTests.cs`. The authors' guide, which goes
 through each piece in order, is [making-a-game.md](making-a-game.md).
 
 ## Board view

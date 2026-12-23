@@ -3,6 +3,7 @@ using Arcanum.Client;
 using Arcanum.Data.Decks;
 using Arcanum.Data.Formats;
 using Arcanum.Data.Limited;
+using Arcanum.Data.Play;
 using Arcanum.UI.Board;
 using Arcanum.UI.Decks;
 using Godot;
@@ -54,6 +55,7 @@ public partial class PlaySetup : Control
         SetAnchorsPreset(LayoutPreset.FullRect);
         MenuKit.AddBackdrop(this);
         if (OpenOnline) _opponents = PlayFrame.Opponents.Online;
+        if (_opponents == PlayFrame.Opponents.Hotseat && !App.Game.Hotseat) _opponents = PlayFrame.Opponents.Computer;
         OpenOnline = false;
         _frame = PlayFrame.Build(this, Loc.T("Play"), () => App.Instance.GoTo(App.MainMenuScene), ChooseOpponents);
 
@@ -66,7 +68,7 @@ public partial class PlaySetup : Control
         if (App.Instance.Cards is not null) Service.Load(); // an event left unfinished
         for (int i = 0; i < 4; i++) _names.Add(Settings.Current.PlayerNames.ElementAtOrDefault(i) ?? $"Player {i + 1}");
 
-        string mode = Settings.Current.PlayMode;
+        string mode = Settings.PlayMode;
         DeckInfo? preset = WithDeck is { } chosen ? _allDecks.FirstOrDefault(d => d.Path == chosen.Path) : null;
         WithDeck = null;
         if (preset is not null)
@@ -101,10 +103,10 @@ public partial class PlaySetup : Control
     /// <summary>A format offers its legal decks and sets the game's rules; draft and sealed show how to set up their event.</summary>
     private void ChooseMode(string id, DeckInfo? firstSeat = null)
     {
-        if (id is "draft" or "sealed" && App.Instance.Cards is null) id = FormatRules.Casual.Id;
-        if (Settings.Current.PlayMode != id)
+        if (id is "draft" or "sealed" && App.Instance.Play?.Limited is null) id = FormatRules.Casual.Id;
+        if (Settings.PlayMode != id)
         {
-            Settings.Current.PlayMode = id;
+            Settings.PlayMode = id;
             Settings.Save();
         }
         _modeId = id;
@@ -126,16 +128,16 @@ public partial class PlaySetup : Control
         Rebuild();
     }
 
-    private int MinPlayers => Math.Max(2, _format.Mode?.MinPlayers ?? 2);
-    private int MaxPlayers => Math.Min(4, _format.Mode?.MaxPlayers ?? 4);
+    private int MinPlayers => _format.FewestPlayers;
+    private int MaxPlayers => _format.MostPlayers;
 
     /// <summary>The saved and starter decks with no problem in <paramref name="format"/> (all of them without card data to check).</summary>
     private List<DeckInfo> LegalDecks(FormatRules format)
     {
-        if (App.Instance.Cards is not { } cards) return _allDecks;
+        if (App.Instance.Play is not { } play) return _allDecks;
         if (!_legal.TryGetValue(format.Id, out var legal))
             _legal[format.Id] = legal = _allDecks
-                .Where(d => DeckValidator.Validate(App.Instance.Decks.Peek(d), format, cards).All(i => i.Severity != IssueSeverity.Error))
+                .Where(d => play.IsLegal(App.Instance.Decks.Peek(d), format))
                 .ToList();
         return legal;
     }
@@ -183,7 +185,7 @@ public partial class PlaySetup : Control
         f.Center.AddChild(f.TitleBlock(Loc.Content(_format.Name), description, players));
 
         var legal = LegalDecks(_format);
-        if (legal.Count == 0 && App.Instance.Cards is not null)
+        if (legal.Count == 0 && App.Instance.Play is not null)
         {
             var none = RoundStyle.Label(Loc.T($"No deck is legal in {Loc.Content(_format.Name)} yet: build one under Decks, or choose another kind of game."), f.Px(16), RoundStyle.Text);
             RoundStyle.Wrap(none);
@@ -204,9 +206,12 @@ public partial class PlaySetup : Control
             else
             {
                 f.Aside.AddChild(f.Facts(PlayFrame.RulesOf(_format)));
-                f.Aside.AddChild(f.Divider());
-                f.Aside.AddChild(f.Heading(Loc.T("Options")));
-                f.Aside.AddChild(SandboxSwitch());
+                if (App.PlaysClassic)
+                {
+                    f.Aside.AddChild(f.Divider());
+                    f.Aside.AddChild(f.Heading(Loc.T("Options")));
+                    f.Aside.AddChild(SandboxSwitch());
+                }
             }
             f.Aside.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
             f.Aside.AddChild(f.Divider());
@@ -215,7 +220,7 @@ public partial class PlaySetup : Control
             f.Aside.AddChild(note);
         }
 
-        bool startable = legal.Count > 0 || App.Instance.Cards is null;
+        bool startable = legal.Count > 0 || App.Instance.Play is null;
         if (f.Compact)
         {
             if (online) f.SetPadHints(("A", Loc.T("Change deck")), ("X", Loc.T("Room")), ("+", Loc.T("Open room")));
@@ -554,6 +559,16 @@ public partial class PlaySetup : Control
             StartEvent(_modeId == "draft" ? LimitedMode.Draft : LimitedMode.Sealed);
             return;
         }
+        if (App.Instance.Play is { } play && !App.PlaysClassic)
+        {
+            if (Enumerable.Range(0, _players).Any(i => _seatDecks.ElementAtOrDefault(i) is null)) return;
+            var players = Enumerable.Range(0, _players).Select(i => IsComputer(i) ? new Arcanum.Games.MatchSeat(Who(i), Arcanum.Games.SeatKind.Computer)
+                : new Arcanum.Games.MatchSeat(_names[i] is { Length: > 0 } named ? named : Loc.T($"Player {i + 1}"), Arcanum.Games.SeatKind.Person)).ToList();
+            App.Instance.PendingSetup = play.Setup(new MatchOrder(_format, (ulong)Random.Shared.NextInt64(), players,
+                Enumerable.Range(0, _players).Select(i => App.Instance.Decks.Load(_seatDecks[i]!).Deck).ToList()));
+            App.Instance.GoTo(App.GameBoardScene);
+            return;
+        }
         if (App.Instance.Cards is not { } cards || Enumerable.Range(0, _players).Any(i => _seatDecks.ElementAtOrDefault(i) is null))
         {
             App.Instance.PendingMatch = null; // generic demo
@@ -631,7 +646,10 @@ public partial class PlaySetup : Control
             bool pressed = trigger.AxisValue > 0.6f && last <= 0.6f;
             last = trigger.AxisValue;
             if (!pressed) return;
-            ChooseOpponents((PlayFrame.Opponents)(((int)_opponents + (trigger.Axis == JoyAxis.TriggerLeft ? 2 : 1)) % 3));
+            int step = trigger.Axis == JoyAxis.TriggerLeft ? 2 : 1;
+            var next = (PlayFrame.Opponents)(((int)_opponents + step) % 3);
+            if (next == PlayFrame.Opponents.Hotseat && !App.Game.Hotseat) next = (PlayFrame.Opponents)(((int)next + step) % 3);
+            ChooseOpponents(next);
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -640,7 +658,7 @@ public partial class PlaySetup : Control
         {
             case JoyButton.LeftShoulder or JoyButton.RightShoulder:
                 var ids = App.Instance.Formats.Where(f => !f.Limited).Select(f => f.Id).ToList();
-                if (App.Instance.Cards is not null) ids.AddRange(new[] { "draft", "sealed" });
+                if (App.Instance.Play?.Limited is not null) ids.AddRange(new[] { "draft", "sealed" });
                 int at = Math.Max(0, ids.IndexOf(_modeId));
                 ChooseMode(ids[(at + (pad.ButtonIndex == JoyButton.LeftShoulder ? ids.Count - 1 : 1)) % ids.Count]);
                 break;
@@ -668,7 +686,7 @@ public partial class PlaySetup : Control
             default:
                 return;
         }
-        GetViewport().SetInputAsHandled();
+        GetViewport()?.SetInputAsHandled();
     }
 
     /// <summary>Asks for the name of a player's seat (the handheld layout has no name fields); a computer's seat says so.</summary>
@@ -699,7 +717,7 @@ public partial class PlaySetup : Control
         var box = new VBoxContainer { CustomMinimumSize = new Vector2(460, 0) };
         box.AddThemeConstantOverride("separation", 10);
         box.AddChild(_frame.Facts(PlayFrame.RulesOf(_format)));
-        if (_opponents != PlayFrame.Opponents.Online) box.AddChild(SandboxSwitch());
+        if (_opponents != PlayFrame.Opponents.Online && App.PlaysClassic) box.AddChild(SandboxSwitch());
         MenuKit.Modal(this, _opponents == PlayFrame.Opponents.Online ? Loc.T("Room") : Loc.T("Rules and options"), "", box, (Loc.T("Close"), () => { }));
     }
 }

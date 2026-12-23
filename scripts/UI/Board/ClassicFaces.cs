@@ -30,6 +30,13 @@ public static class ClassicFaces
 
     public static CardFace Of(CardView view) => Of(view, withOtherFace: true);
 
+    /// <summary>A card as the deck screens list it, in a printing (null: the usual one).</summary>
+    public static CardFace Listed(CardListing card, string? set, string? number, bool foil)
+    {
+        var entry = (Arcanum.Data.CardData.CardEntry)card;
+        return Of(Menu.MenuKit.CardViewOf(App.Instance.Cards is { } cards && cards.TryGet(entry.Name, set, number, foil, out var printed) ? printed : entry.Definition));
+    }
+
     private static CardFace Of(CardView view, bool withOtherFace)
     {
         // A face-down spell or permanent shows the card back, with its face-down P/T on the battlefield (rule 708.2).

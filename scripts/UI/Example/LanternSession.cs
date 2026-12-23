@@ -5,12 +5,26 @@ using Arcanum.Games.Example;
 
 namespace Arcanum.UI.Example;
 
+/// <summary>What the example game's board needs of a match, played here or run by a host.</summary>
+public interface ILanternTable : IMatchSession
+{
+    /// <summary>The match as this seat sees it.</summary>
+    LanternView View { get; }
+
+    event Action<LanternEvent>? Happened;
+
+    /// <summary>Answers the pending question; an answer it doesn't take is ignored.</summary>
+    void Answer(LanternAnswer answer);
+
+    void Undo();
+}
+
 /// <summary>
 /// A match of the example game against the computer, for its board: it waits for the person's answers and keeps them, so a
 /// decision is taken back by playing the match again from its seed up to there. The match runs on the main thread; it only
 /// waits, never blocks.
 /// </summary>
-public sealed class LanternSession : IMatchSession, ILanternPlayer
+public sealed class LanternSession : ILanternTable, ILanternPlayer
 {
     private readonly LanternSetup _setup;
     private readonly List<LanternAnswer> _answers = new();
@@ -22,13 +36,15 @@ public sealed class LanternSession : IMatchSession, ILanternPlayer
     /// <summary>The questions answered, to know how far taking back goes.</summary>
     private readonly List<LanternQuestion> _asked = new();
 
-    public LanternSession(ulong seed, string name, IReadOnlyList<LanternCard> deck, string computer, IReadOnlyList<LanternCard> computerDeck)
+    /// <param name="setup">The match; its first person is the one at this screen, whose answers come from the board.</param>
+    public LanternSession(LanternSetup setup)
     {
-        _setup = new LanternSetup(seed, new[] { new MatchSeat(name, SeatKind.Person, this), new MatchSeat(computer, SeatKind.Computer) }, new[] { deck, computerDeck });
+        Seat = setup.Seats.TakeWhile(s => s.Kind != SeatKind.Person).Count();
+        _setup = setup with { Seats = setup.Seats.Select((s, i) => i == Seat ? s with { Input = this } : s).ToList() };
     }
 
     public int PlayerCount => 2;
-    public int Seat => 0;
+    public int Seat { get; }
     public object? Question { get; private set; }
     public bool RevealAll => false;
     public bool FollowsOthers => true;

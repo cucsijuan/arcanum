@@ -543,7 +543,7 @@ public partial class DeckPicker : Control
         foreach (var format in _actions.Only is null ? formats : new List<Arcanum.Data.Formats.FormatRules>())
             if (decks.Count(d => d.Summary?.LegalFormats.Contains(format.Id) == true) is var n and > 0)
                 groups.Add(new Group(Loc.T("By format"), Loc.Content(format.Name), (_, s) => s?.LegalFormats.Contains(format.Id) == true, n));
-        var sets = App.Instance.Cards?.Sets ?? Array.Empty<SetInfo>();
+        var sets = App.Instance.Play?.Cards.Sets ?? Array.Empty<SetInfo>();
         foreach (var set in decks.Where(d => d.Summary?.Set is not null).GroupBy(d => d.Summary!.Set!)
                      .OrderByDescending(g => sets.FirstOrDefault(s => s.Code == g.Key)?.Released ?? "").ThenBy(g => g.Key))
         {
@@ -747,7 +747,7 @@ public partial class DeckPicker : Control
         if (summary.LegalFormats.Count == 0) chips.AddChild(RoundStyle.Label(Loc.T("No format: see the deck's problems in the editor."), 14, RoundStyle.Dim));
         _detail.AddChild(chips);
 
-        if (App.Instance.Cards is { } cards && Peek(info) is { } deck)
+        if (App.Instance.Play is { Cards: var cards } && Peek(info) is { } deck)
         {
             var lines = LinesOf(deck.Commander.Concat(deck.Main), cards);
             var piles = App.Game.Cards.Groupings[0];
@@ -782,7 +782,7 @@ public partial class DeckPicker : Control
     }
 
     /// <summary>The cards of a deck the game knows, for what it says of the deck.</summary>
-    public static List<DeckLine> LinesOf(IEnumerable<DeckEntry> entries, CardDatabase cards) =>
+    public static List<DeckLine> LinesOf(IEnumerable<DeckEntry> entries, ICardCatalog cards) =>
         entries.Select(e => (Card: cards.Find(e.Name), e.Count)).Where(x => x.Card is not null).Select(x => new DeckLine(x.Card!, x.Count)).ToList();
 
     /// <summary>The game's small chart of a deck.</summary>

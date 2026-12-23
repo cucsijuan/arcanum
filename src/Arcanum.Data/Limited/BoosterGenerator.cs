@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-using Arcanum.Data.CardData;
 using Arcanum.Data.Decks;
-using Arcanum.Engine.Cards;
+using Arcanum.Games.Cards;
 
 namespace Arcanum.Data.Limited;
 
@@ -19,7 +18,7 @@ public sealed record PoolCard(string Name, string Set, string Number, string Rar
     internal PoolCard In(SheetSpec sheet) =>
         sheet.Surge ? this with { Foil = true, Surge = true } : sheet.Etched ? this with { Foil = true, Etched = true } : sheet.Foil ? this with { Foil = true } : this;
 
-    public static PoolCard Of(CardEntry card, Printing printing) => new(card.Name, printing.Set, printing.CollectorNumber, printing.Rarity);
+    public static PoolCard Of(CardListing card, Printing printing) => new(card.Name, printing.Set, printing.CollectorNumber, printing.Rarity);
 }
 
 /// <summary>Where a limited event's boosters come from: a set's boosters or a cube.</summary>
@@ -46,14 +45,14 @@ public sealed class BoosterGenerator : IBoosterSource
     public SetDefinition Set { get; }
 
     /// <param name="spec">Which of the set's boosters (its play or draft booster when null).</param>
-    public BoosterGenerator(SetDefinition set, CardDatabase cards, BoosterSpec? spec = null)
+    public BoosterGenerator(SetDefinition set, ICardCatalog cards, BoosterSpec? spec = null)
     {
         Set = set;
         _spec = spec ?? set.Booster ?? throw new InvalidOperationException($"Set '{set.Code}' has no booster definition.");
         foreach (var (name, sheet) in _spec.Sheets)
         {
             var code = sheet.Set ?? set.Code;
-            var printings = cards.PrintingsIn(code).Where(x => Fits(sheet, x.Card, x.Printing)).ToList();
+            var printings = cards.PrintingsOf(code).Where(x => Fits(sheet, x.Card, x.Printing)).ToList();
             _sheets[name] = printings.GroupBy(x => x.Card.Name).Select(g => g.Select(x => PoolCard.Of(x.Card, x.Printing)).ToArray()).ToList();
             if (sheet.Run is { } run)
             {
@@ -77,7 +76,7 @@ public sealed class BoosterGenerator : IBoosterSource
     /// <summary>Sheets that matched no card (the card data doesn't know the set, or the module's sheet is wrong).</summary>
     public IEnumerable<string> EmptySheets => _sheets.Where(kv => kv.Value.Count == 0).Select(kv => kv.Key);
 
-    private static bool Fits(SheetSpec sheet, CardEntry card, Printing printing)
+    private static bool Fits(SheetSpec sheet, CardListing card, Printing printing)
     {
         if (sheet.Rarity is { } rarity && !printing.Rarity.Equals(rarity, StringComparison.OrdinalIgnoreCase)) return false;
         if (sheet.Booster is { } booster && printing.Booster != booster) return false;

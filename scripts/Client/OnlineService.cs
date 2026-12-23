@@ -2,6 +2,7 @@
 using System.Text.Json;
 using Arcanum.Data.Decks;
 using Arcanum.Data.Formats;
+using Arcanum.Data.Play;
 using Arcanum.Engine;
 using Arcanum.Engine.Core;
 using Arcanum.Engine.Players;
@@ -25,7 +26,9 @@ namespace Arcanum.Client;
 public partial class OnlineService : Node
 {
     public const int DefaultPort = 47013;
-    private const string SavePath = "user://online/hosted.json";
+
+    /// <summary>The interrupted game hosted here, one for each game Arcanum plays.</summary>
+    private static string SavePath => App.GameFolder + "online/hosted.json";
     private static readonly TimeSpan RetryEvery = TimeSpan.FromSeconds(3);
 
     // Hosting
@@ -45,7 +48,8 @@ public partial class OnlineService : Node
     private DateTime _nextRetry;
     private bool _connecting;
 
-    public NetSession? Session { get; private set; }
+    /// <summary>This device's seat in a match being played, whatever the game.</summary>
+    public IOnlineSession? Session { get; private set; }
     public LobbyClient? Lobby => _lobbyClient;
 
     private (string Source, FormatRules? Format) _lobbyMode;
@@ -90,22 +94,23 @@ public partial class OnlineService : Node
     /// <summary>The playmat this player shows the others: their own built-in one (a custom image stays on this device).</summary>
     private static string? OwnPlaymat => Settings.Current.Playmats.ElementAtOrDefault(0) is { } id && !id.StartsWith("custom:") ? id : null;
 
-    public static string ContentId => App.Instance.Module?.Manifest.Id ?? "generic";
+    /// <summary>What a room says it is played with: rooms of other games and other content aren't listed or joined.</summary>
+    public static string ContentId => App.Instance.Module?.Manifest.Id ?? (App.PlaysClassic ? "generic" : App.Game.Id);
 
     // ------------------------------------------------------------------ hosting
 
     /// <summary>Opens a lobby on <paramref name="port"/>; this device's player takes seat 0 (their deck is chosen in the lobby, or given here).</summary>
     public void Host(string name, FormatRules format, int players, int port, DeckInfo? deck = null)
     {
-        if (format.Mode is { } mode && (players < mode.MinPlayers || players > mode.MaxPlayers))
+        if (players < format.FewestPlayers || players > format.MostPlayers)
         {
-            Status?.Invoke(mode.MinPlayers == mode.MaxPlayers ? Loc.T($"{mode.Name} is for {mode.MinPlayers} players.")
-                : Loc.T($"{mode.Name} is for {mode.MinPlayers} to {mode.MaxPlayers} players."));
+            Status?.Invoke(format.FewestPlayers == format.MostPlayers ? Loc.T($"{Loc.Content(format.Name)} is for {format.FewestPlayers} players.")
+                : Loc.T($"{Loc.Content(format.Name)} is for {format.FewestPlayers} to {format.MostPlayers} players."));
             return;
         }
         Leave();
-        var settings = new LobbySettings(format.Name, format.Commander, format.StartingLife, players, Version, ContentId);
-        _lobby = new LobbyHost(settings, list => CheckDeck(list, format), mode: format.Mode);
+        var settings = new LobbySettings(format.Name, format.Commander, players, Version, ContentId) { Game = App.Game.Id };
+        _lobby = new LobbyHost(settings, list => DeckProblem(list, format), mode: format.Mode);
         _hostFormat = format;
         _lobby.Changed += () => Changed?.Invoke();
         try
@@ -150,7 +155,7 @@ public partial class OnlineService : Node
         var format = _hostFormat ?? FormatRules.Casual;
         var decks = App.Instance.Decks.List(App.Instance.Module)
             .Select(d => (Info: d, List: App.Instance.Decks.Load(d).Deck.Export()))
-            .Where(d => App.Instance.FormatById(d.Info.FormatId).Commander == format.Commander && CheckDeck(d.List, format).Problem is null)
+            .Where(d => App.Instance.FormatById(d.Info.FormatId).Commander == format.Commander && DeckProblem(d.List, format) is null)
             .OrderBy(_ => Random.Shared.Next())
             .ToList();
         if (decks.Count == 0)
@@ -177,7 +182,8 @@ public partial class OnlineService : Node
         ulong seed = (ulong)Random.Shared.NextInt64();
         _save!.Seed = seed;
         _save.Seats = _lobby.Setup.ToList();
-        _lobby.Start(seed, HostOptions(), HostTable());
+        var format = _hostFormat!;
+        _lobby.Start(HostOptions(), App.Game, (seats, lists) => MatchOf(format, seed, seats, lists));
         UpdatePublishedLobby(); // started: the listing has no free seats any more
     }
 
@@ -186,16 +192,11 @@ public partial class OnlineService : Node
         DecisionTime = DecisionTime,
     };
 
-    /// <summary>How the computer plays in the games this device hosts, and the cards' names.</summary>
-    private ClassicTable HostTable() => new()
-    {
-        ComputerPace = ComputerPaceAsync,
-        ComputerSearch = GameSession.SearchSettings(() => null), // the computer seats this device hosts think ahead as offline
-        CardNames = App.Instance?.Cards?.Names,
-        NonbasicLandNames = App.Instance?.Cards?.NonbasicLandNames,
-        CreatureCardNames = App.Instance?.Cards?.CreatureCardNames,
-    };
+    /// <summary>The match of these seats and deck lists, as the active game makes it.</summary>
+    private Arcanum.Games.MatchSetup MatchOf(FormatRules format, ulong seed, IReadOnlyList<Arcanum.Games.MatchSeat> seats, IReadOnlyList<string> lists) =>
+        App.Instance.Play!.Setup(new MatchOrder(format, seed, seats, lists.Select(DeckList.Parse).ToList()) { ComputerPace = ComputerPaceAsync });
 
+    /// <summary>How the computer plays in the games of the classic events this device hosts, and the cards' names.</summary>
     /// <summary>The decision time limit chosen in the settings (null: no limit).</summary>
     private static TimeSpan? DecisionTime => Settings.Current.DecisionSeconds > 0 ? TimeSpan.FromSeconds(Settings.Current.DecisionSeconds) : null;
 
@@ -237,40 +238,34 @@ public partial class OnlineService : Node
             save.Seats = save.Seats.Select((s, i) => s with { IsComputer = i > 0, Token = s.Token is { Length: > 0 } token ? token : Guid.NewGuid().ToString("N") }).ToList();
         var format = App.Instance.FormatById(save.Format);
         // The mode as it was when the game started (the file may have changed since), so the answers replay the same game.
-        Arcanum.Data.GameModes.GameModeScript? mode = null;
         if (save.Mode is { } source)
         {
             try
             {
-                mode = Arcanum.Data.GameModes.GameModeScript.Parse(source, App.Instance.Formats);
+                format = Arcanum.Data.GameModes.GameModeScript.Parse(source, App.Instance.Formats).Format;
             }
             catch (FormatException e)
             {
                 Status?.Invoke(Loc.T($"The saved game can't be resumed: its game mode can't be read ({Loc.Said(e.Message)})."));
                 return false;
             }
-            format = mode.Format;
         }
-        var seats = new List<HostSeat>();
-        foreach (var seat in save.Seats)
+        // A recording of a game played on this device gives its own starting life and rules.
+        format = format with { StartingLife = save.StartingLife ?? format.StartingLife, Commander = save.Commander ?? format.Commander };
+        GameHost game;
+        try
         {
-            var check = CheckDeck(seat.DeckList, format);
-            if (check.Problem is not null && check.Deck.Count == 0)
-            {
-                Status?.Invoke(Loc.T($"The saved game can't be resumed: {seat.Name}'s deck can't be read."));
-                return false;
-            }
-            seats.Add(new HostSeat(seat.Name, check.Deck, check.Commanders, seat.IsComputer, seat.IsComputer ? null : seat.Token, check.Sideboard));
+            // The same match as when it started, so the recorded answers replay the same game.
+            var seats = save.Seats.Select(s => new Arcanum.Games.MatchSeat(s.Name, s.IsComputer ? Arcanum.Games.SeatKind.Computer : Arcanum.Games.SeatKind.Person)).ToList();
+            game = new GameHost(App.Game, MatchOf(format, save.Seed, seats, save.Seats.Select(s => s.DeckList).ToList()),
+                HostOptions() with { Version = Version, Content = ContentId, Replay = save.Answers }, save.Seats.Select(s => s.IsComputer ? null : s.Token).ToList());
         }
-        var options = HostOptions() with { Version = Version, Content = ContentId, Replay = save.Answers };
-        // The same config as when the game started (LobbyHost.Start), so the recorded answers replay the same game.
-        var table = HostTable();
-        var config = table.Config(save.Seed) with
+        catch (Exception e)
         {
-            StartingLife = save.StartingLife ?? format.StartingLife, Commander = save.Commander ?? format.Commander ? new CommanderRules() : null,
-        };
-        if (mode is not null) config = mode.ApplyTo(config);
-        var game = table.Host(config, seats, options);
+            GD.PushWarning($"The saved game can't be resumed: {e}");
+            Status?.Invoke(Loc.T($"The saved game can't be resumed: {Loc.Said(e.Message)}"));
+            return false;
+        }
         try
         {
             _tcp = new TcpConnectionListener(save.Port);
@@ -302,27 +297,10 @@ public partial class OnlineService : Node
     private GameHost? HostedGame => _lobby?.Game ?? _resumed;
 
     /// <summary>Gives a disconnected player's seat to the computer now.</summary>
-    public void ReplaceWithComputer(PlayerId seat) => HostedGame?.ReplaceWithComputer(seat.Value);
+    public void ReplaceWithComputer(int seat) => HostedGame?.ReplaceWithComputer(seat);
 
-    private DeckCheck CheckDeck(string list, FormatRules format)
-    {
-        if (App.Instance.Cards is not { } cards) return new DeckCheck(Array.Empty<Arcanum.Engine.Cards.CardDefinition>(), null, "The host has no card data.");
-        DeckList deck;
-        try
-        {
-            deck = DeckList.Parse(list);
-        }
-        catch (Exception e)
-        {
-            return new DeckCheck(Array.Empty<Arcanum.Engine.Cards.CardDefinition>(), null, $"Unreadable deck list: {Loc.Said(e.Message)}");
-        }
-        var (definitions, unknown) = deck.Resolve(cards);
-        var commanders = format.Commander ? deck.ResolveCommanders(cards) : null;
-        if (!format.Commander) definitions.AddRange(deck.ResolveCommanders(cards));
-        string? problem = unknown.Count > 0 ? $"Cards the host doesn't know: {string.Join(", ", unknown.Take(3))}" : null;
-        problem ??= DeckValidator.Validate(deck, format, cards).FirstOrDefault(i => i.Severity == IssueSeverity.Error)?.Message;
-        return new DeckCheck(definitions, commanders, problem, format.Commander ? null : deck.ResolveSideboard(cards));
-    }
+    /// <summary>Why a deck list can't be played in a format here, or null when it can.</summary>
+    private static string? DeckProblem(string list, FormatRules format) => App.Instance.Play is { } play ? play.Problem(list, format) : "The host has no card data.";
 
     private void ListAddresses()
     {
@@ -418,7 +396,7 @@ public partial class OnlineService : Node
     private static LobbyListing? SavedRoute => CanRejoin && LobbyRoute.TryLoad(Settings.Current.LastLobbyRoute, out var route) ? route : null;
 
     /// <summary>A game this device joined is still in progress (as far as it knows): it can get back in.</summary>
-    public static bool CanRejoin => Settings.Current.LastSeatToken.Length > 0
+    public static bool CanRejoin => Settings.Current.LastSeatToken.Length > 0 && Settings.Current.LastSeatGame == App.Game.Id
         && (Settings.Current.LastHostAddress.Length > 0 || Settings.Current.LastLobbyRoute.Length > 0);
 
     /// <summary>The place the last joined game is at, for the button: the host's address, or the service it was found on.</summary>
@@ -429,6 +407,7 @@ public partial class OnlineService : Node
     /// <summary>Remembers how the lobby just joined was reached: through the services, or by address.</summary>
     private void RememberRoute()
     {
+        Settings.Current.LastSeatGame = App.Game.Id;
         Settings.Current.LastLobbyRoute = _route is { } route ? LobbyRoute.Save(route) : "";
         Settings.Current.LastHostAddress = _route is not null ? "" : _address.Contains(':') ? $"[{_address}]:{_port}" : $"{_address}:{_port}";
     }
@@ -564,34 +543,21 @@ public partial class OnlineService : Node
             if (!eventGame) ForgetSeat(); // the seat is gone (game over or another game)
             Status?.Invoke(Loc.Said(reason));
         };
-        var match = NetSession.MatchOf(client);
-        if (!eventGame) match.ViewChanged += view => { if (view.IsGameOver) ForgetSeat(); };
-        void Ready(Arcanum.Engine.Views.GameView _)
+        GameScreens.Of(App.Game).Joined!(client, session =>
         {
-            match.ViewChanged -= Ready;
-            if (Session is not null) return;
-            Session = new NetSession(client, PolicyFromSettings(), Settings.Current.ConfirmManaPayment);
-            Session.ConnectionChanged += connected => { if (!connected) _nextRetry = DateTime.UtcNow + RetryEvery; };
+            if (Session is not null || _gameClient != client) return;
+            Session = session;
+            if (!eventGame) session.Changed += () => { if (session.IsOver) ForgetSeat(); };
+            session.ConnectionChanged += connected => { if (!connected) _nextRetry = DateTime.UtcNow + RetryEvery; };
             Changed?.Invoke();
             App.Instance.GoTo(App.GameBoardScene);
-        }
-        match.ViewChanged += Ready;
-    }
-
-    private static AutoPassPolicy PolicyFromSettings()
-    {
-        var policy = new AutoPassPolicy();
-        policy.OwnTurnStops.Clear();
-        policy.OwnTurnStops.UnionWith(Settings.ParseSteps(Settings.Current.OwnTurnStops));
-        policy.OpponentTurnStops.UnionWith(Settings.ParseSteps(Settings.Current.OpponentTurnStops));
-        policy.FullControl = Settings.Current.FullControl;
-        return policy;
+        });
     }
 
     /// <summary>A joined player lost the host: try the same address again with the seat's token.</summary>
     private async void Reconnect()
     {
-        if (_connecting || _identity is null || IsHosting || Session?.View is { IsGameOver: true }) return;
+        if (_connecting || _identity is null || IsHosting || Session is { IsOver: true }) return;
         _connecting = true;
         try
         {
@@ -623,7 +589,7 @@ public partial class OnlineService : Node
         _lobbyClient?.Poll();
         _eventClient?.Poll();
         _gameClient?.Poll();
-        if (Session is { IsConnected: false } && !_connecting && DateTime.UtcNow >= _nextRetry) Reconnect();
+        if (Session is { IsConnected: false, IsOver: false } && !_connecting && DateTime.UtcNow >= _nextRetry) Reconnect();
         if (EventSession is not null && _eventClient is { IsConnected: false } && !_connecting && DateTime.UtcNow >= _nextRetry) ReconnectEvent();
         SaveHostedGame();
         SaveHostedEvent();
@@ -715,7 +681,7 @@ public partial class OnlineService : Node
     }
 
     /// <summary>Where the "Record games" setting keeps the recordings (one file per game).</summary>
-    public const string RecordingsFolder = "user://recordings";
+    public static string RecordingsFolder => App.GameFolder + "recordings";
 
     /// <summary>Writes a game's recording (<paramref name="name"/>.json in <see cref="RecordingsFolder"/>), replacing the earlier one.</summary>
     public static void WriteRecording(string name, HostedSave save)

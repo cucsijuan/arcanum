@@ -131,7 +131,7 @@ public class PacketRelayTests
         using var nearby = new CombinedOnlineServices(new InMemoryOnlineServices(lan, "near"), new Named(new InMemoryOnlineServices(internet, "near"), "Internet"));
         using var faraway = new CombinedOnlineServices(new InMemoryOnlineServices(new InMemoryOnlineServices.Backend(), "far"), new Named(new InMemoryOnlineServices(internet, "far"), "Internet"));
 
-        var lobby = new LobbyHost(new LobbySettings("Casual", false, 20, 3, "1", "c"), list => new DeckCheck(Array.Empty<CardDefinition>(), null, null));
+        var lobby = new LobbyHost(new LobbySettings("Casual", false, 3, "1", "c"), _ => null);
         var listing = new LobbyListing(LobbyIds.New(), "Host", "Casual", false, 3, 2, "1", "c", InviteCode.New());
         lobby.AddListener(host.Network.Listen(listing.LobbyId));
         listing = await host.Lobbies.PublishAsync(listing);

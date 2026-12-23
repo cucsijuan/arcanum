@@ -17,6 +17,9 @@ A game brings what makes it that game:
 
 - an id and an `IGameDefinition` (`LanternGame`);
 - its cards, as `CardInfo` records, and the listings the deck screens use (`CardListing`);
+- its content, as `IGameContent`: its formats, its ready-made decks, its deck checks, and how a match starts from the order the platform makes;
+- its menu entry, as `IPlayableGame` (a name and a description), and its loader, as `IContentGame`;
+- for draft and sealed, its `ILimitedGame`: the cubes, what a computer player picks and builds, and the deck builder's piles;
 - its setup, the seats and the cards each seat plays with (`MatchSetup`, a record the game extends);
 - its match: the rules, run from the setup (`IMatch`);
 - its views, events, questions and answers, as its own records;
@@ -26,8 +29,9 @@ A game brings what makes it that game:
 - its board: a session (`IMatchSession`), a board scene (`BoardScreen`) and its card faces;
 - its texts, in the same translation files as the rest of the app.
 
-The collection, boosters, career and online services are the platform's. A game does not change them. The end of this guide
-lists what still uses only the classic game.
+The online services, the rooms and the events are the platform's. A game does not change them. A career is offered with the
+classic game only: its rules sit behind `ICareerGame`, but its screens and service do not take another game yet. The end of
+this guide lists what still uses only the classic game.
 
 ## The pieces
 
@@ -36,6 +40,11 @@ lists what still uses only the classic game.
 | The game: id, cards, online side, match | `IGameDefinition` (`Id`, `Cards`, `Online`, `CreateMatch`) | `src/Arcanum.Games.Example/LanternGame.cs` |
 | The setup: seats and each seat's cards | `MatchSetup`, `MatchSeat`, `SeatKind` | `src/Arcanum.Games.Example/LanternGame.cs` (`LanternSetup`) |
 | Cards | `CardInfo`, `CardListing` | `src/Arcanum.Games.Example/LanternCard.cs` |
+| Content: formats, ready decks, deck checks, sections, the match's setup | `IGameContent`, `GameContent` (base class), `ReadyDeck`, `MatchOrder` | `src/Arcanum.Games.Example/LanternContent.cs` |
+| Menu entry and loader | `IPlayableGame` (`Name`, `Description`, `Hotseat`), `IContentGame` (`NeedsModule`, `Load`) | `src/Arcanum.Games.Example/LanternGame.cs` |
+| Draft and sealed | `ILimitedGame`, `GameCube`, `FreeCard`, `LimitedDecks` | `src/Arcanum.Games.Example/LanternLimited.cs` |
+| A content module of the game | `ModuleManifest.Game` (the manifest's `game` field) | `src/Arcanum.Data/Modules/ContentModule.cs` |
+| Career rules (not offered per game yet) | `ICareerGame` | `src/Arcanum.Data/Career/ICareerGame.cs` |
 | Questions and checking answers | Own records (`[JsonDerivedType]`), `LanternAnswer` | `src/Arcanum.Games.Example/LanternQuestions.cs` |
 | Match rules | `IMatch`, `MatchResult` | `src/Arcanum.Games.Example/LanternMatch.cs` |
 | View and events | Own records, sent as `GameData` | `src/Arcanum.Games.Example/LanternView.cs` |
@@ -244,9 +253,64 @@ write a number over it with `SetCaption`. `ArrowLayer.Arrow` draws a line from o
 - Add its board scene to `GameScreens` (`scripts/Client/GameScreens.cs`), by the game's id. `BoardOf(game)` then gives the scene
   to play it on, and throws if the id has none.
 - To open the game from a menu, set any static option the board needs and call `App.Instance.GoTo(...)` with the scene.
-  The example's Extras screen (`scripts/UI/Menu/Extras.cs`) has two buttons, one for each deck.
+  The example's Extras screen (`scripts/UI/Menu/Extras.cs`) has two buttons, one for each deck. They play the deck on the
+  board without choosing the game. Its **Choose this game** button makes the game the program's game.
 - `ARCANUM_OPEN=example` opens the game at start (`scripts/UI/Menu/MainMenu.cs`). A game needs its own entry there to be
   opened at start.
+
+### The whole game: content, menu, decks, rooms, draft and sealed
+
+A board is one part of a game. These steps make it a whole game: the program can play it as its game (the main menu's
+**Change game**), with its own decks and deck builder, rooms online, and draft and sealed. The example does each step.
+
+1. **Content.** Write the content as a class that extends `GameContent` (`LanternContent`). Pass it the card guide, the card
+   catalog (`CardCatalog`, made from the cards and the game's `ICardSearchLanguage`) and the formats. Override `Setup(MatchOrder)`,
+   which turns the platform's order (the format, the seed, the seats and their decks) into the game's setup, and `Opening(deck, format)`,
+   the sample hand. `CardsOf<T>` gives each seat's cards, one for each copy. The base class checks the deck's size and copies, and
+   warns about a card that is not fully supported. Override `Facts` for the lines a format shows, `ReadyDecks` for the decks the
+   game comes with, and `Sections` and `Leads` for a game whose decks have leaders.
+2. **Loader.** `IContentGame.Load(module, progress)` returns the content (`LanternGame`). The example's cards are in its code, so
+   `NeedsModule` is false. A game whose cards come from a content module returns true: it is offered only with its module
+   installed. `Hotseat` says whether people can take turns on one device.
+3. **Module.** A content module names its game with the `game` field of its manifest. A manifest without the field is the classic
+   game's. `ContentLoader.ModuleFor(id)` finds the module: `ARCANUM_MODULE_PATH` first, then (in the editor) a checkout next to
+   the project, then the installed modules. A module of another game needs no `sources.json`.
+4. **Menu and choice.** `GameRegistry.Register` makes the game known at start (`App`). `App.PlayableGames` lists the game being
+   played and the other registered games that need no module or have theirs installed. The main menu's **Change game** shows when
+   more than one is listed. `App.ChooseGameAsync(game)` makes the game the program's game, saves its id (`Settings.Current.Game`) and loads
+   its content. The example is listed only while it is the game being played, so **Extras**, then **Choose this game**, is how it is
+   chosen. A game's files go in `user://games/<id>/`; the classic game keeps `user://`. `ARCANUM_GAME=<id>` plays a game for a test run.
+   Its screens go in `GameScreens`: a `GameScreen` with the board scene, `Joined` (the online seat's session) and `Face` (the card
+   pictures of the deck lists).
+5. **Decks and the deck builder.** The deck screens take the filters and piles from `App.Game.Cards` and the rules from the content
+   (`App.Play`): `Formats`, `Check`, `Sections`, `Opening`, `Facts` and `Describe`. The ready decks are those of `ReadyDecks`. The
+   search box shows the game's `ICardSearchLanguage.Help`.
+6. **Rooms.** A game is played in rooms when its `IGameDefinition.Online` is not null. A room carries the game's id
+   (`LobbySettings.Game`), and a player of another game is refused with "The host is playing a different game." The rooms of the
+   play screen and of **Join game** are the chosen game's. `ARoomOfItStartsItsMatchFromTheDeckLists` runs a room through `LobbyHost`.
+7. **Draft and sealed.** `IGameContent.Limited` returns an `ILimitedGame`. When it is not null, Draft and Sealed are offered on the
+   play screen. Write:
+   - `Format`: a `FormatRules` with `Limited = true`;
+   - `Cubes`: each cube as a deck list text, with its boosters per player and its sealed boosters (`GameCube`);
+   - `Pick`: the card a computer player takes from a booster; `Build`: the deck it builds from a pool, the rest in the sideboard;
+     `Check`: what is wrong with a deck from a pool (`LimitedDecks.Check` has the rules every limited deck has); `Strength`: how
+     strong a deck is, to settle matches between computer players;
+   - the deck builder's texts and piles: `BuilderHint`, `AutoBuildHint`, `Piles` and `InShort`;
+   - `FreeCards`, the cards a deck may have without a pool (none by default).
+
+   Boosters also come from the content module's sets that have booster definitions. The platform runs the event: the boosters,
+   the picks, the rounds and the matches. Each game keeps its events in its own folder. `LanternLimited` is the model, and
+   `ADraftOfItRunsToTheEnd` plays a whole draft.
+8. **Matches of an event.** An event's match is played on the game's board. `App.PendingEvent` tells the board that it is part of
+   an event, and `BoardScreen` takes it when the board opens. When the match ends, the board calls `ReportWinner(seat)` with the
+   winning seat (null for a draw). The board's **Back to the event** button then returns to the event. Inside an event a new game
+   is not offered, and undo is off: the example's board disables its undo button while `InEvent`. Ctrl+Z also calls `Undo()`, so
+   a board's `Undo()` must check `InEvent` too, as the example's does.
+   In an online event, the end of a round's time is `IHostedMatch.CallTime(turn)`, with `TimeCalledAt`. The defaults do nothing,
+   so a game without turns keeps them.
+9. **Career.** The career is not offered with a game yet. Its rules sit behind `ICareerGame`: `Casual`, `Multiplayer`, `IsFree`,
+   `IsSwappable`, `CostOf`, `ColorsOf` and `Check`. `CareerWorld` takes one, and the classic game's is `ClassicCareer`.
+   `tests/Arcanum.Data.Tests/CareerTests.Game.cs` runs the career rules with an invented game.
 
 ### Texts and translation
 
@@ -276,6 +340,8 @@ Look at `tests/Arcanum.Net.Tests/ExampleGameTests.cs` first. Its tests are the m
 - **Online.** Play a match through `GameHost` and `GameClient`, and check that a hand stays hidden and that a match resumes
   from its record (`ItIsPlayedOnlineAndHandsStayHidden`, `AnOnlineMatchResumesFromItsRecordAndTheComputerCanTakeASeat`).
   `tests/Arcanum.Net.Tests/OtherGameTests.cs` does the same with an invented tile game.
+- **Whole game.** The content's ready decks and deck checks (`ItsContentHasReadyDecksAndChecksOthers`), a room (`ARoomOfItStartsItsMatchFromTheDeckLists`),
+  and a whole draft (`ADraftOfItRunsToTheEnd`). The career rules are tested with an invented game in `tests/Arcanum.Data.Tests/CareerTests.Game.cs`.
 - **Board.** Check the board by screenshot, in the normal and the handheld layout. The board kit may not name any game's
   rules (`GenericRepositoryTests.TheBoardKitKnowsNoGame` checks it).
 - **Texts.** `dotnet run --project tools/ExtractTexts -- --check` must pass.
@@ -285,6 +351,9 @@ Run the tests with `dotnet test tests/Arcanum.Net.Tests`, and build the client w
 ## How to try it
 
 - Open **Extras**, then the **Example game** card. Choose **Play the Blaze deck** or **Play the Vigil deck**.
+- **Extras**, then **Choose this game**, makes the example the program's game. Then the main menu has its decks, the play
+  screen its rooms, draft and sealed, and **Change game** goes back to the classic game.
+- `ARCANUM_GAME=example` starts the program with the example as its game.
 - `ARCANUM_OPEN=example` opens the game at start, with the Blaze deck.
 - `ARCANUM_SEED=<n>` makes the first match reproducible. It works with `ARCANUM_OPEN=example`.
 - `ARCANUM_AUTOPLAY=1` makes the computer answer for the person too, for test runs.
@@ -295,5 +364,8 @@ The other environment variables are in [building](building.md).
 
 ## What isn't per game yet
 
-- The app's play screen, deck builder, lobby/online rooms, career, draft and boosters still use only the classic game (`App.Game` is fixed to it).
-- The example's online side is covered by tests through `GameHost`/`GameClient` but has no lobby in the app.
+- The career: its screens (`scripts/UI/Career/`), `CareerService`, the save folder and cloud file, and the career server
+  (`server/Arcanum.CareerService`). The career is offered with the classic game only.
+- The sandbox (in **Extras**, and the play screen's sandbox switch), the career deck desk (`scripts/UI/Career/DeckDesk.cs`),
+  and the Commander and deck suggestions of the deck builder (`CanSuggest` in `scripts/UI/Menu/DeckBuilder.Search.cs`).
+  These are the classic game's.

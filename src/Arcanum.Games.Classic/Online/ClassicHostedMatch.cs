@@ -33,6 +33,9 @@ public sealed class ClassicHostedMatch : IHostedMatch
 
     internal ClassicSetup Setup { get; }
 
+    public int? TimeCalledAt => Game.TimeCalledAt;
+    public void CallTime(int? turn = null) => Game.CallTime(turn);
+
     /// <summary>The record of the game the computer's search plays on from (with <see cref="ClassicSetup.Search"/>).</summary>
     internal GameRecording? Recording { get; }
 

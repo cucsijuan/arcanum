@@ -2,6 +2,7 @@
 using Arcanum.Client;
 using Arcanum.Data.Decks;
 using Arcanum.Data.Formats;
+using Arcanum.Data.Play;
 using Arcanum.UI.Decks;
 using Godot;
 
@@ -93,6 +94,7 @@ public sealed class PlayFrame
             strip.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             foreach (var tab in tabs) tab.CustomMinimumSize = new Vector2(Mathf.Max(Compact ? 130 : Px(190), tab.CustomMinimumSize.X), tab.CustomMinimumSize.Y);
             OpponentTabs = tabs;
+            tabs[(int)Opponents.Hotseat].Disabled = !App.Game.Hotseat;
             bar.AddChild(strip);
             if (Compact) bar.AddChild(RoundStyle.Key("ZR"));
         }
@@ -321,7 +323,7 @@ public sealed class PlayFrame
         }
         Section(Loc.T("Constructed"), formats.Where(f => f.Mode is null).Select(f => (f.Id, Loc.Content(f.Name), Loc.Content(f.Description))), true);
         Section(Loc.T("Variants"), formats.Where(f => f.Mode is not null).Select(f => (f.Id, Loc.Content(f.Name), Loc.Content(f.Description))), false);
-        if (App.Instance.Cards is not null)
+        if (App.Instance.Play?.Limited is not null)
             Section(Loc.T("Limited"), new[] { ("draft", Loc.T("Draft"), DraftText), ("sealed", Loc.T("Sealed"), SealedText) }, false, joined: true);
     }
 
@@ -329,7 +331,7 @@ public sealed class PlayFrame
     public sealed record OnlineChoices(bool Joining, Action OpenRoom, Action Join);
 
     public static string DraftText => Loc.T("Open boosters at a table, take one card and pass the rest. With what you took you build a deck and play the event's rounds.");
-    public static string SealedText => Loc.T("Open six boosters, build a deck from what you get and play the event's rounds.");
+    public static string SealedText => Loc.T("Open your boosters, build a deck from what you get and play the event's rounds.");
 
     private MarginContainer Indent(Control content)
     {
@@ -357,28 +359,13 @@ public sealed class PlayFrame
         return grid;
     }
 
+    private static IReadOnlyList<FormatFact> FactsOf(FormatRules format) => App.Instance.Play?.Facts(format) ?? Arcanum.Games.Classic.ClassicContent.FactsOf(format);
+
     /// <summary>The rules a format sets for the game, as the side panel lists them.</summary>
-    public static List<(string, string)> RulesOf(FormatRules format)
-    {
-        string size = format.MaxDeckSize is { } max && max == format.MinDeckSize ? Loc.T($"{max} cards") : Loc.T($"{format.MinDeckSize}+ cards");
-        string copies = format.MaxCopies == 1 ? Loc.T("one of each") : Loc.T($"up to {format.MaxCopies} of each");
-        var facts = new List<(string, string)> { (Loc.T("Life"), format.StartingLife.ToString()), (Loc.T("Deck"), $"{size}, {copies}") };
-        facts.Add((Loc.T("Commander"), format.Commander ? Loc.T("Yes, with commander tax") : Loc.T("No")));
-        if (format.Commander) facts.Add((Loc.T("Commander damage"), "21"));
-        if (format.Mode is { } mode) facts.Add((Loc.T("Players"), mode.MinPlayers == mode.MaxPlayers ? $"{mode.MinPlayers}" : Loc.T($"{mode.MinPlayers} to {mode.MaxPlayers}")));
-        return facts;
-    }
+    public static List<(string, string)> RulesOf(FormatRules format) => FactsOf(format).Select(f => (f.Label, f.Value)).ToList();
 
     /// <summary>The format's rules in one line, as a handheld screen shows them under its name ("40 life · 60+ cards, up to 4 of each").</summary>
-    public static string RulesLine(FormatRules format)
-    {
-        string size = format.MaxDeckSize is { } max && max == format.MinDeckSize ? Loc.T($"{max} cards") : Loc.T($"{format.MinDeckSize}+ cards");
-        string copies = format.MaxCopies == 1 ? Loc.T("one of each") : Loc.T($"up to {format.MaxCopies} of each");
-        var parts = new List<string> { Loc.T($"{format.StartingLife} life"), $"{size}, {copies}" };
-        if (format.Commander) parts.Add(Loc.T("21 commander damage"));
-        if (format.Mode is { } mode) parts.Add(mode.MinPlayers == mode.MaxPlayers ? Loc.T($"{mode.MinPlayers} players") : Loc.T($"{mode.MinPlayers} to {mode.MaxPlayers} players"));
-        return string.Join(" · ", parts);
-    }
+    public static string RulesLine(FormatRules format) => string.Join(" · ", FactsOf(format).Select(f => f.Short).OfType<string>());
 
     /// <summary>The format's name and what it is, over the middle.</summary>
     public HBoxContainer TitleBlock(string title, string description, Control? right = null)
@@ -664,11 +651,11 @@ public sealed class PlayFrame
     /// <summary>The summary line of a deck for a format: its size, who leads it, and whether it is legal.</summary>
     public static (string Line, bool Problem) DeckLine(DeckInfo info, FormatRules format)
     {
-        if (App.Instance.Cards is not { } cards) return ("", false);
+        if (App.Instance.Play is not { } play) return ("", false);
         DeckList deck;
         try { deck = App.Instance.Decks.Peek(info); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException) { return (Loc.T("The deck can't be read"), true); }
-        var issues = DeckValidator.Validate(deck, format, cards);
+        var issues = play.Check(deck, format);
         var error = issues.FirstOrDefault(i => i.Severity == IssueSeverity.Error);
         int warnings = issues.Count(i => i.Severity != IssueSeverity.Error);
         string led = deck.Commander.Count > 0 ? " · " + Loc.T($"led by {string.Join(" & ", deck.Commander.Select(c => c.Name))}") : "";

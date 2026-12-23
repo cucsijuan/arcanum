@@ -28,11 +28,14 @@ public sealed class CareerWorld
 
     /// <summary>The season's changes to the calendar and prices (see <see cref="CareerSeason"/>).</summary>
     public CareerSeason Season { get; }
-    public CardDatabase Cards { get; }
+
+    /// <summary>The game the career is of: what its cards and decks are to the career's rules.</summary>
+    public ICareerGame Game { get; }
+    public ICardCatalog Cards => Game.Cards;
     public IReadOnlyDictionary<string, SetDefinition> Sets { get; }
 
-    /// <summary>The Commander format's rules (the module's, or the usual ones).</summary>
-    public Arcanum.Data.Formats.FormatRules CommanderFormat { get; }
+    /// <summary>The rules of the format for several players.</summary>
+    public Arcanum.Data.Formats.FormatRules CommanderFormat => Game.Multiplayer;
 
     /// <summary>The module's formats by id.</summary>
     public IReadOnlyDictionary<string, Arcanum.Data.Formats.FormatRules> Formats { get; }
@@ -43,25 +46,26 @@ public sealed class CareerWorld
     /// </summary>
     public Arcanum.Data.Formats.FormatRules FormatOf(EventSpec e) =>
         e.Kind == CareerRules.Commander ? CommanderFormat
-        : string.IsNullOrEmpty(e.Format) ? Arcanum.Data.Formats.FormatRules.Casual
+        : string.IsNullOrEmpty(e.Format) ? Game.Casual
         : Formats.TryGetValue(e.Format, out var format) ? format
         : throw new CareerRuleException($"{e.Name} is played in a format this game doesn't know ('{e.Format}').");
 
-    /// <param name="readDeck">A module deck's text by name, or null when there is no such deck.</param>
-    /// <param name="formats">The module's formats (for the Commander format's rules).</param>
-    /// <param name="season">The season's changes (none: the content's calendar and prices as they are).</param>
+    /// <summary>The classic game's career.</summary>
     public CareerWorld(CareerContent content, CardDatabase cards, IEnumerable<SetDefinition> sets, Func<string, string?> readDeck,
+        IEnumerable<Arcanum.Data.Formats.FormatRules>? formats = null, CareerSeason? season = null)
+        : this(content, new ClassicCareer(cards, formats), sets, readDeck, formats, season) { }
+
+    /// <param name="readDeck">A module deck's text by name, or null when there is no such deck.</param>
+    /// <param name="formats">The module's formats (the events name them).</param>
+    /// <param name="season">The season's changes (none: the content's calendar and prices as they are).</param>
+    public CareerWorld(CareerContent content, ICareerGame game, IEnumerable<SetDefinition> sets, Func<string, string?> readDeck,
         IEnumerable<Arcanum.Data.Formats.FormatRules>? formats = null, CareerSeason? season = null)
     {
         Season = season ?? CareerSeason.None;
-        CommanderFormat = formats?.FirstOrDefault(f => f.Commander) ?? new Arcanum.Data.Formats.FormatRules
-        {
-            Id = "commander", Name = "Commander", MinDeckSize = 100, MaxDeckSize = 100, MaxCopies = 1, Commander = true, StartingLife = 40,
-        };
         Formats = (formats ?? Array.Empty<Arcanum.Data.Formats.FormatRules>()).GroupBy(f => f.Id, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         Content = content;
-        Cards = cards;
+        Game = game;
         Sets = sets.ToDictionary(s => s.Code, StringComparer.OrdinalIgnoreCase);
         _readDeck = readDeck;
     }
@@ -184,18 +188,18 @@ public sealed class CareerWorld
 
     public int PreconPrice(PreconSpec precon) => precon.Price > 0 ? precon.Price : Content.PreconPrice;
 
-    public bool IsBasicLand(string name) => Cards.Find(name) is { IsBasicLand: true };
+    public bool IsBasicLand(string name) => Cards.Find(name) is { } card && Game.IsFree(card);
 
     /// <summary>A card's value in cents, from its printing's rarity (a card without a known printing counts as its rarest one); a foil is worth more.</summary>
     public int Value(CardKey card)
     {
         if (card.Surge) return (int)(Value(card with { Foil = false, Surge = false }) * Content.SurgeMultiplier);
         if (card.Etched) return (int)(Value(card with { Foil = false, Etched = false }) * Content.EtchedMultiplier);
-        if (card.Foil && Cards.IsFracture(card.Name, card.Set, card.Number)) return (int)(Value(card with { Foil = false }) * Content.FractureMultiplier);
-        if (card.Foil && Cards.IsRipple(card.Name, card.Set, card.Number)) return (int)(Value(card with { Foil = false }) * Content.RippleMultiplier);
+        if (card.Foil && Cards.Find(card.Name)?.Info.FindPrinting(card.Set, card.Number)?.Fracture == true) return (int)(Value(card with { Foil = false }) * Content.FractureMultiplier);
+        if (card.Foil && Cards.Find(card.Name)?.Info.FindPrinting(card.Set, card.Number)?.Ripple == true) return (int)(Value(card with { Foil = false }) * Content.RippleMultiplier);
         if (card.Foil) return (int)(Value(card with { Foil = false }) * Content.FoilMultiplier);
         if (IsBasicLand(card.Name)) return 0;
-        var printings = Cards.Find(card.Name)?.Record.Printings ?? (IReadOnlyList<Printing>)Array.Empty<Printing>();
+        var printings = Cards.Find(card.Name)?.Info.Printings ?? (IReadOnlyList<Printing>)Array.Empty<Printing>();
         var printing = printings.FirstOrDefault(p => p.Set.Equals(card.Set, StringComparison.OrdinalIgnoreCase) && p.CollectorNumber == card.Number);
         var rarities = printing is not null ? new[] { printing.Rarity } : printings.Select(p => p.Rarity).ToArray();
         return rarities.Length == 0 ? Content.Values.GetValueOrDefault("common") : rarities.Max(r => Content.Values.GetValueOrDefault(r.ToLowerInvariant()));
@@ -209,8 +213,8 @@ public sealed class CareerWorld
         lock (_kept)
         {
             if (_printings.TryGetValue(set, out var list)) return list;
-            list = Cards.PrintingsIn(set)
-                .Where(x => x.Printing.Booster && x.Card.Support == CardSupport.Full && !IsBasicLand(x.Card.Name))
+            list = Cards.PrintingsOf(set)
+                .Where(x => x.Printing.Booster && x.Card.IsSupported && !IsBasicLand(x.Card.Name))
                 .GroupBy(x => x.Card.Name)
                 .Select(g => PoolCard.Of(g.First().Card, g.First().Printing))
                 .Select(c => (c, Value(CardKey.Of(c))))
@@ -237,7 +241,7 @@ public sealed class CareerWorld
             if (!_baseNumbers.TryGetValue(card.Set, out bases))
             {
                 _baseNumbers[card.Set] = bases = new(StringComparer.OrdinalIgnoreCase);
-                foreach (var (entry, printing) in Cards.PrintingsIn(card.Set)) bases.TryAdd(entry.Name, printing.CollectorNumber);
+                foreach (var (entry, printing) in Cards.PrintingsOf(card.Set)) bases.TryAdd(entry.Name, printing.CollectorNumber);
             }
         if (!bases.TryGetValue(card.Name, out var number) || number == card.Number) return CardArt.Usual;
         return InPlayBoosters.Contains($"{card.Set.ToLowerInvariant()}|{card.Number}") ? CardArt.SpecialPlay : CardArt.SpecialCollector;
@@ -276,7 +280,7 @@ public sealed class CareerWorld
                 if (definition.BoosterOf(kind) is not { } spec) continue;
                 foreach (var sheet in spec.Sheets.Keys)
                     foreach (var card in Generator(set, kind).Sheet(sheet))
-                        if (seen.Add($"{card.Set.ToLowerInvariant()}|{card.Number}") && !IsBasicLand(card.Name) && Cards.SupportOf(card.Name) == CardSupport.Full)
+                        if (seen.Add($"{card.Set.ToLowerInvariant()}|{card.Number}") && !IsBasicLand(card.Name) && Cards.Find(card.Name) is { IsSupported: true })
                             list.Add(new SingleCandidate(card with { Foil = false, Surge = false, Etched = false }, ArtOf(CardKey.Of(card with { Foil = false, Surge = false, Etched = false }))));
             }
         }
@@ -293,7 +297,7 @@ public sealed class CareerWorld
         foreach (var set in Sets.Values)
         {
             if (cancel.IsCancellationRequested) return;
-            Cards.PrintingsIn(set.Code);
+            _ = Cards.PrintingsOf(set.Code).FirstOrDefault(); // puts them in order
             if (set.Booster is not null) Generator(set.Code);
         }
         _ = InPlayBoosters;

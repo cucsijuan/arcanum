@@ -35,6 +35,16 @@ public interface IHostedMatch : IMatch
 
     /// <summary>A message of the game's own from a player (<see cref="IRemoteMatch.Welcome"/>): their settings, not an answer.</summary>
     void Receive(int seat, GameData message, IGameCodec codec);
+
+    /// <summary>The turn the round's time was called at, in an event's match; null before.</summary>
+    int? TimeCalledAt => null;
+
+    /// <summary>
+    /// The round's time is up: the match ends as the game's tournament rules say (a few more turns). A game without such
+    /// rules plays on until it is won.
+    /// </summary>
+    /// <param name="turn">The turn it was called at, in a match being resumed; null: now.</param>
+    void CallTime(int? turn = null) { }
 }
 
 /// <summary>What the host does for the match it runs. Everything happens on the host's thread.</summary>

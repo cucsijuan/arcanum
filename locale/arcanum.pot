@@ -15,6 +15,10 @@ msgstr ""
 msgid "  Nothing matches"
 msgstr ""
 
+#: src/Arcanum.Games.Example/LanternGuide.cs
+msgid "  t:keeper  kind · o:\"draw a card\"  rules text · cost<=2 power>=4 guard>=3 fuel=2"
+msgstr ""
+
 #: scripts/UI/Career/DeckDesk.cs
 msgid "  usd>=2 (or price:, p:)  what the card goes for · qty>=2 (or copies:, owned:)  copies you have (not in decks, with that toggle)"
 msgstr ""
@@ -166,7 +170,7 @@ msgctxt "phrase"
 msgid "21 combat damage from a commander"
 msgstr ""
 
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Games.Classic/ClassicContent.cs
 msgid "21 commander damage"
 msgstr ""
 
@@ -453,6 +457,10 @@ msgstr ""
 #: scripts/UI/Career/EventScreen.cs
 #, csharp-format
 msgid "After round {0}, the top {1} play a single-elimination playoff."
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Against the computer or other people"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
@@ -825,6 +833,7 @@ msgstr ""
 #: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Decks/DeckPicker.cs
 #: scripts/UI/Menu/DeckBuilder.cs
+#: scripts/UI/Menu/MainMenu.cs
 #: scripts/UI/Menu/OnlineScreen.cs
 #: scripts/UI/Menu/PlayFrame.cs
 #: scripts/UI/Menu/PlaySetup.cs
@@ -872,7 +881,7 @@ msgstr ""
 msgid "Basic land"
 msgstr ""
 
-#: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Games.Classic/ClassicLimited.cs
 msgid "Basic lands"
 msgstr ""
 
@@ -1000,7 +1009,6 @@ msgid "Bestow {0}"
 msgstr ""
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/LimitedScreen.cs
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Black"
 msgstr ""
@@ -1062,7 +1070,6 @@ msgid "Blocking {0}"
 msgstr ""
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/LimitedScreen.cs
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Blue"
 msgstr ""
@@ -1194,6 +1201,10 @@ msgstr ""
 #: scripts/UI/Career/DeckDesk.cs
 #: scripts/UI/Menu/DeckBuilder.Search.cs
 msgid "Budget"
+msgstr ""
+
+#: src/Arcanum.Games.Example/LanternLimited.cs
+msgid "Build a deck with the best 25 cards of your pool"
 msgstr ""
 
 #: scripts/UI/Career/DeckDesk.cs
@@ -1356,7 +1367,7 @@ msgstr ""
 msgid "Cards in the deck (commander and main deck) and the least the format asks for"
 msgstr ""
 
-#: scripts/Client/OnlineService.cs
+#: src/Arcanum.Data/Play/IGameContent.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Cards the host doesn't know: {0}"
@@ -1706,6 +1717,10 @@ msgstr ""
 msgid "Change deck"
 msgstr ""
 
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Change game"
+msgstr ""
+
 #: scripts/UI/Menu/PlayFrame.cs
 msgid "Change the deck"
 msgstr ""
@@ -1829,6 +1844,10 @@ msgstr ""
 #: src/Arcanum.Data/Career/CareerRules.cs
 msgctxt "phrase"
 msgid "Choose a deck."
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Choose a game"
 msgstr ""
 
 #: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
@@ -2197,6 +2216,10 @@ msgctxt "phrase"
 msgid "Choose the {0} {1} keeps"
 msgstr ""
 
+#: scripts/UI/Menu/Extras.cs
+msgid "Choose this game"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #, csharp-format
 msgctxt "phrase"
@@ -2310,6 +2333,10 @@ msgstr ""
 msgid "Choosing a game"
 msgstr ""
 
+#: scripts/UI/Menu/Extras.cs
+msgid "Chosen as the game, it has the whole menu: its own decks and deck builder, and rooms online. Change game in the main menu goes back."
+msgstr ""
+
 #: scripts/UI/Board/CardStatusPanel.cs
 #, csharp-format
 msgid "Chosen color: {0}"
@@ -2335,6 +2362,10 @@ msgctxt "phrase"
 msgid "Clash: choose it to put it on the bottom of your library (otherwise it stays on top)"
 msgstr ""
 
+#: src/Arcanum.Games.Classic/ClassicGame.cs
+msgid "Classic"
+msgstr ""
+
 #: scripts/UI/Board/EventLogFormatter.cs
 msgid "Cleanup"
 msgstr ""
@@ -2349,7 +2380,11 @@ msgctxt "phrase"
 msgid "Cleave {0}"
 msgstr ""
 
-#: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Games.Example/LanternLimited.cs
+msgid "Click a card of your pool to put it in your deck; click a card in the deck list to take it out."
+msgstr ""
+
+#: src/Arcanum.Games.Classic/ClassicLimited.cs
 msgid "Click a card of your pool to put it in your deck; click a card in the deck list to take it out. Basic lands are free."
 msgstr ""
 
@@ -2369,7 +2404,7 @@ msgstr ""
 msgid "Click a deck's art to change it · The computer plays the deck of its seat"
 msgstr ""
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Games.Classic/ClassicContent.cs
 msgid "Click a legendary creature on the left to make it your commander."
 msgstr ""
 
@@ -2503,7 +2538,6 @@ msgid "Color {0}"
 msgstr ""
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/LimitedScreen.cs
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Colorless"
 msgstr ""
@@ -2543,11 +2577,12 @@ msgstr ""
 #: scripts/UI/Board/PlayerArea.cs
 #: scripts/UI/Career/CareerScreen.Spotlight.cs
 #: scripts/UI/Career/DeckDesk.cs
-#: scripts/UI/Menu/PlayFrame.cs
+#: scripts/UI/Menu/DeckBuilder.cs
+#: src/Arcanum.Games.Classic/ClassicContent.cs
 msgid "Commander"
 msgstr ""
 
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Games.Classic/ClassicContent.cs
 msgid "Commander damage"
 msgstr ""
 
@@ -2557,12 +2592,6 @@ msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
 msgid "Commander match"
-msgstr ""
-
-#: scripts/UI/Menu/DeckBuilder.Search.cs
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
-#, csharp-format
-msgid "Commander {0}"
 msgstr ""
 
 #: scripts/UI/CardWords.cs
@@ -2653,7 +2682,7 @@ msgstr ""
 msgid "Connecting to {0}:{1}…"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Online.cs
 msgid "Connection to the host lost — reconnecting…"
 msgstr ""
 
@@ -2948,7 +2977,7 @@ msgstr ""
 
 #: scripts/UI/Example/LanternBoard.cs
 #: scripts/UI/Menu/DeckBuilder.cs
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Data/Play/GameContent.cs
 msgid "Deck"
 msgstr ""
 
@@ -2972,6 +3001,7 @@ msgid "Deck has {0} cards; {1} allows at most {2}."
 msgstr ""
 
 #: src/Arcanum.Data/Formats/FormatRules.cs
+#: src/Arcanum.Data/Play/ILimitedGame.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Deck has {0} cards; {1} needs at least {2}."
@@ -3635,7 +3665,8 @@ msgid "Every table: all players' tables at once. One table at a time: the table 
 msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
-msgid "Everyone opens a booster, takes a card and passes the rest: left, then right, then left. Then build a deck of 40 or more cards and play three Swiss rounds against the computer players at your table."
+#, csharp-format
+msgid "Everyone opens a booster, takes a card and passes the rest: left, then right, then left. Then build a deck of {0} or more cards and play three Swiss rounds against the computer players at your table."
 msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
@@ -4386,7 +4417,6 @@ msgid "Graveyard of {0} ({1})"
 msgstr ""
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/LimitedScreen.cs
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Green"
 msgstr ""
@@ -4950,7 +4980,6 @@ msgid "Land chances by turn"
 msgstr ""
 
 #: scripts/UI/Career/DeckDesk.cs
-#: scripts/UI/Menu/LimitedScreen.cs
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Lands"
 msgstr ""
@@ -5049,9 +5078,12 @@ msgid "Library"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.Compact.cs
-#: scripts/UI/Menu/OnlineScreen.cs
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Games.Classic/ClassicContent.cs
 msgid "Life"
+msgstr ""
+
+#: src/Arcanum.Games.Example/LanternContent.cs
+msgid "Light"
 msgstr ""
 
 #: scripts/UI/Example/LanternBoard.cs
@@ -5229,6 +5261,10 @@ msgstr ""
 
 #: scripts/Client/ContentLoader.cs
 msgid "Looking up printings…"
+msgstr ""
+
+#: scripts/UI/Menu/CardSearchBox.cs
+msgid "Loose words search card names. Keywords search the rest:\n  r:rare  rarity · s:abc  set · cn<50 · date>=2020 · year<2010 · f:...  legal in a format · banned: restricted:\n  eur<1 usd>=5  price · a:name  artist · order:eur order:released direction:desc\n  !\"exact name\" · -r:rare  not · r:rare or r:common · (a or b)"
 msgstr ""
 
 #: scripts/UI/Menu/CardSearchBox.cs
@@ -5496,7 +5532,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/LimitedScreen.cs
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Multicolor"
 msgstr ""
@@ -5636,7 +5671,7 @@ msgid "Ninjutsu: return an unblocked attacker you control to its owner's hand"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Games.Classic/ClassicContent.cs
 msgid "No"
 msgstr ""
 
@@ -5687,7 +5722,7 @@ msgstr ""
 msgid "No colored mana symbols or colored lands yet."
 msgstr ""
 
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#: src/Arcanum.Games.Classic/ClassicContent.cs
 msgid "No commander yet: choose a legendary creature in Search cards."
 msgstr ""
 
@@ -6305,11 +6340,12 @@ msgid "Open sandbox"
 msgstr ""
 
 #: scripts/UI/Menu/PlayFrame.cs
-msgid "Open six boosters, build a deck from what you get and play the event's rounds."
+msgid "Open your boosters, build a deck from what you get and play the event's rounds."
 msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
-msgid "Open your boosters, build a deck of 40 or more cards from them plus any basic lands, and play three Swiss rounds."
+#, csharp-format
+msgid "Open your boosters, build a deck of {0} or more cards and play three Swiss rounds."
 msgstr ""
 
 #: scripts/UI/Career/CareerScreen.Drops.cs
@@ -6371,7 +6407,6 @@ msgstr ""
 msgid "Ordered: it arrives tomorrow"
 msgstr ""
 
-#: scripts/UI/Menu/LimitedScreen.cs
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #: src/Arcanum.Games.Example/LanternGuide.cs
 msgid "Other"
@@ -6632,7 +6667,7 @@ msgctxt "phrase"
 msgid "Payment is short by {0}."
 msgstr ""
 
-#: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Games.Classic/ClassicLimited.cs
 msgid "Pick the best two colors and build a 40-card deck automatically"
 msgstr ""
 
@@ -6788,8 +6823,8 @@ msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
 #: scripts/UI/Menu/OnlineScreen.cs
-#: scripts/UI/Menu/PlayFrame.cs
 #: scripts/UI/Menu/PlaySetup.cs
+#: src/Arcanum.Data/Play/GameContent.cs
 msgid "Players"
 msgstr ""
 
@@ -7427,6 +7462,10 @@ msgstr ""
 msgid "Ready to play."
 msgstr ""
 
+#: src/Arcanum.Data/Play/GameContent.cs
+msgid "Ready-made"
+msgstr ""
+
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Ready. Waiting for your opponent…"
 msgstr ""
@@ -7452,7 +7491,6 @@ msgid "Record games (testing)"
 msgstr ""
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/LimitedScreen.cs
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Red"
 msgstr ""
@@ -8247,10 +8285,9 @@ msgstr ""
 msgid "Shuffling…"
 msgstr ""
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
-#, csharp-format
-msgid "Side {0}"
+#: src/Arcanum.Data/Play/IGameContent.cs
+msgctxt "deck section"
+msgid "Side"
 msgstr ""
 
 #: scripts/UI/Career/EventScreen.cs
@@ -9333,6 +9370,10 @@ msgstr ""
 msgid "The event isn't over yet."
 msgstr ""
 
+#: src/Arcanum.Games.Example/LanternGame.cs
+msgid "The example game: two keepers of lanterns, 20 cards"
+msgstr ""
+
 #: scripts/Client/OnlineService.CareerTable.cs
 #, csharp-format
 msgid "The first day can't be resumed: {0}"
@@ -9357,6 +9398,10 @@ msgstr ""
 #: src/Arcanum.Data/Career/CareerRules.Trade.cs
 msgctxt "phrase"
 msgid "The forum doesn't take sale posts yet."
+msgstr ""
+
+#: src/Arcanum.Games.Classic/ClassicGame.cs
+msgid "The game Arcanum started with: Constructed, Commander, draft, sealed and career"
 msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
@@ -9476,9 +9521,6 @@ msgid "The main deck becomes {0}, with the cards you have; the ones you don't ha
 msgstr ""
 
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
-msgid "The main deck needs at least seven cards."
-msgstr ""
-
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "The main deck needs at least {0} cards."
@@ -9612,15 +9654,14 @@ msgstr ""
 
 #: scripts/Client/OnlineService.cs
 #, csharp-format
-msgid "The saved game can't be resumed: {0}'s deck can't be read."
+msgid "The saved game can't be resumed: {0}"
 msgstr ""
 
 #: scripts/UI/Career/DeckDesk.cs
 msgid "The set's scenes: cards whose art joins into one picture, the ones you don't have in grey"
 msgstr ""
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#: src/Arcanum.Data/Play/IGameContent.cs
 msgid "The sideboard is empty."
 msgstr ""
 
@@ -9684,6 +9725,10 @@ msgstr ""
 
 #: scripts/UI/Career/DeckDesk.cs
 msgid "The usual one"
+msgstr ""
+
+#: src/Arcanum.Games.Example/LanternLimited.cs
+msgid "The whole shelf"
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
@@ -9965,7 +10010,7 @@ msgstr ""
 msgid "Time per decision"
 msgstr ""
 
-#: scripts/Client/NetSession.cs
+#: scripts/Client/IOnlineSession.cs
 msgid "Time ran out: the computer made that choice for you."
 msgstr ""
 
@@ -10205,6 +10250,7 @@ msgid "Undo (Ctrl+Z)"
 msgstr ""
 
 #: src/Arcanum.Data/Formats/FormatRules.cs
+#: src/Arcanum.Data/Play/ILimitedGame.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Unknown card: {0}."
@@ -10257,7 +10303,7 @@ msgstr ""
 msgid "Unopened boosters"
 msgstr ""
 
-#: scripts/Client/OnlineService.cs
+#: src/Arcanum.Data/Play/IGameContent.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Unreadable deck list: {0}"
@@ -10612,7 +10658,6 @@ msgid "While the Discord app is open on this computer, your Discord profile show
 msgstr ""
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/LimitedScreen.cs
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "White"
 msgstr ""
@@ -10676,13 +10721,12 @@ msgstr ""
 msgid "Yes"
 msgstr ""
 
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Games.Classic/ClassicContent.cs
 msgid "Yes, with commander tax"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Career/CareerScreen.Forum.cs
-#: scripts/UI/Example/LanternBoard.cs
 #: scripts/UI/Menu/OnlineScreen.cs
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "You"
@@ -10712,6 +10756,11 @@ msgstr ""
 #: src/Arcanum.Data/Career/CareerRules.cs
 msgctxt "phrase"
 msgid "You are already in an event."
+msgstr ""
+
+#: scripts/UI/Menu/MainMenu.cs
+#, csharp-format
+msgid "You are playing {0}"
 msgstr ""
 
 #: scripts/UI/Career/CareerScreen.Forum.cs
@@ -11717,6 +11766,11 @@ msgstr ""
 msgid "colorless"
 msgstr ""
 
+#: scripts/UI/Board/Kit/BoardScreen.Online.cs
+msgctxt "seat"
+msgid "computer"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 msgctxt "phrase"
 msgid "connived"
@@ -11738,7 +11792,12 @@ msgstr ""
 msgid "deck"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Online.cs
+msgctxt "seat"
+msgid "disconnected"
+msgstr ""
+
+#: scripts/UI/Board/Kit/BoardScreen.Online.cs
 #, csharp-format
 msgid "disconnected · computer in {0}:{1:00}"
 msgstr ""
@@ -11962,8 +12021,7 @@ msgstr ""
 msgid "no pictures"
 msgstr ""
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#: scripts/UI/Menu/DeckBuilder.cs
 msgid "no price"
 msgstr ""
 
@@ -12013,7 +12071,7 @@ msgctxt "phrase"
 msgid "on top of your library"
 msgstr ""
 
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Data/Play/GameContent.cs
 msgid "one of each"
 msgstr ""
 
@@ -12334,7 +12392,7 @@ msgctxt "phrase"
 msgid "until {0}'s next turn, attacking them costs {1} for each creature"
 msgstr ""
 
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Data/Play/GameContent.cs
 #, csharp-format
 msgid "up to {0} of each"
 msgstr ""
@@ -12845,6 +12903,7 @@ msgstr[1] ""
 #: scripts/UI/Career/DeckDesk.cs
 #: scripts/UI/Decks/DeckPicker.cs
 #: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Data/Play/GameContent.cs
 #, csharp-format
 msgid "{0} cards"
 msgstr ""
@@ -12852,6 +12911,11 @@ msgstr ""
 #: scripts/UI/Career/CareerScreen.Drops.cs
 #, csharp-format
 msgid "{0} cards + a bonus card"
+msgstr ""
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "{0} cards in the main deck"
 msgstr ""
 
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
@@ -12878,7 +12942,7 @@ msgstr ""
 
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
 #, csharp-format
-msgid "{0} cards · {1} in the library"
+msgid "{0} cards · {1} in the deck"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
@@ -13033,7 +13097,7 @@ msgctxt "phrase"
 msgid "{0} copies of {1}; your deck and sideboard have {2}."
 msgstr ""
 
-#: src/Arcanum.Data/Formats/FormatRules.cs
+#: src/Arcanum.Data/Play/ILimitedGame.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} copies of {1}; your pool has {2}."
@@ -13145,8 +13209,7 @@ msgctxt "phrase"
 msgid "{0} dredges {1}"
 msgstr ""
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#: scripts/UI/Menu/DeckBuilder.cs
 #, csharp-format
 msgid "{0} each"
 msgstr ""
@@ -13623,6 +13686,7 @@ msgid "{0} isn't connected."
 msgstr ""
 
 #: src/Arcanum.Data/Formats/FormatRules.cs
+#: src/Arcanum.Data/Play/ILimitedGame.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} isn't fully supported yet; some of its rules won't work."
@@ -13634,7 +13698,7 @@ msgctxt "phrase"
 msgid "{0} isn't in your deck or sideboard."
 msgstr ""
 
-#: src/Arcanum.Data/Formats/FormatRules.cs
+#: src/Arcanum.Data/Play/ILimitedGame.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} isn't in your pool."
@@ -13705,9 +13769,14 @@ msgid_plural "{0} lands by turn {1}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Games.Classic/ClassicContent.cs
 #, csharp-format
 msgid "{0} life"
+msgstr ""
+
+#: src/Arcanum.Games.Example/LanternContent.cs
+#, csharp-format
+msgid "{0} light"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
@@ -13928,7 +13997,7 @@ msgstr ""
 #: scripts/UI/Career/CareerScreen.Forum.cs
 #: scripts/UI/Career/CareerScreen.Spotlight.cs
 #: scripts/UI/Menu/LimitedScreen.cs
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Data/Play/GameContent.cs
 #, csharp-format
 msgid "{0} players"
 msgstr ""
@@ -14211,12 +14280,12 @@ msgstr ""
 msgid "{0} to the graveyard, {1} on top"
 msgstr ""
 
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Data/Play/GameContent.cs
 #, csharp-format
 msgid "{0} to {1}"
 msgstr ""
 
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Data/Play/GameContent.cs
 #, csharp-format
 msgid "{0} to {1} players"
 msgstr ""
@@ -14633,7 +14702,7 @@ msgstr ""
 msgid "{0}'s {1} triggers, but there are no legal targets"
 msgstr ""
 
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Data/Play/GameContent.cs
 #, csharp-format
 msgid "{0}+ cards"
 msgstr ""
@@ -16593,7 +16662,7 @@ msgstr[1] ""
 msgid "✦ Foil"
 msgstr ""
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Online.cs
 #, csharp-format
 msgid "🤖 Let the computer play for {0} now"
 msgstr ""

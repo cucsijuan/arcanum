@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System.Text.Json;
+using Arcanum.Data.Decks;
+using Arcanum.Data.Limited;
+using Arcanum.Data.Play;
 using Arcanum.Games;
 using Arcanum.Games.Example;
 using Arcanum.Games.Online;
 using Arcanum.Net.Client;
+using Arcanum.Net.Events;
 using Arcanum.Net.Host;
+using Arcanum.Net.Lobby;
 using Arcanum.Net.Protocol;
 using Arcanum.Net.Transport;
 
@@ -318,5 +323,130 @@ public class ExampleGameTests
         Assert.Equal(table.Host.Answers, resumed.Host.Answers);
         Assert.Equal(table.Host.Match.Result!.Winners, resumed.Host.Match.Result!.Winners);
         Assert.True(back.Asked.Count < table.Host.Answers.Count(a => a.Seat == 0));
+    }
+
+    // ---------------------------------------------------------------- what the platform's screens ask of it
+
+    [Fact]
+    public void ItsContentHasReadyDecksAndChecksOthers()
+    {
+        var content = LanternGame.Instance.Load(null);
+        var duel = Assert.Single(content.Formats);
+        Assert.Equal(2, content.ReadyDecks.Count);
+        foreach (var ready in content.ReadyDecks)
+        {
+            var deck = DeckList.Parse(ready.Text);
+            Assert.True(content.IsLegal(deck, duel));
+            Assert.Equal(new[] { duel.Id }, content.Describe(deck, ready.Id).LegalFormats);
+            Assert.Null(content.Problem(ready.Text, duel));
+        }
+        var card = content.Cards.Cards.First().Name;
+        Assert.NotNull(content.Problem($"29 {card}", duel)); // too few, too many copies
+        Assert.NotNull(content.Problem("30 Nothing Like It", duel));
+        Assert.Equal((2, 2), (duel.FewestPlayers, duel.MostPlayers));
+    }
+
+    [Fact]
+    public void ARoomOfItStartsItsMatchFromTheDeckLists()
+    {
+        var content = LanternGame.Instance.Load(null);
+        var duel = content.Formats[0];
+        var clock = new FakeClock();
+        var lobby = new LobbyHost(new LobbySettings(duel.Name, false, 2, "1", "c") { Game = LanternGame.GameId }, list => content.Problem(list, duel), clock.Func);
+        var listener = new InMemoryListener();
+        lobby.AddListener(listener);
+        var host = new LobbyClient(listener.Connect(), new ClientIdentity(LanternGame.GameId, "Host", lobby.HostToken, "1", "c"), clock.Func);
+        void Step(int times, params Action[] more)
+        {
+            for (int i = 0; i < times; i++)
+            {
+                clock.Advance(TimeSpan.FromMilliseconds(50));
+                foreach (var poll in more) poll();
+            }
+        }
+        host.SubmitDeck("Short", "3 " + content.Cards.Cards.First().Name);
+        lobby.SetComputer(1, "Computer", "Vigil", content.ReadyDecks[1].Text);
+        Step(5, lobby.Poll, host.Poll);
+        Assert.NotNull(lobby.StartProblem);
+        host.SubmitDeck("Blaze", content.ReadyDecks[0].Text);
+        Step(5, lobby.Poll, host.Poll);
+        Assert.Null(lobby.StartProblem);
+
+        var game = lobby.Start(new HostOptions { Clock = clock.Func }, LanternGame.Instance,
+            (seats, lists) => content.Setup(new MatchOrder(duel, 7, seats, lists.Select(DeckList.Parse).ToList())));
+        Step(3, lobby.Poll, host.Poll);
+        var match = (LanternRemote)LanternGame.Instance.Online.Join();
+        match.Player = new Player(q => LanternComputer.Answer(match.View!, q));
+        var client = host.JoinGame(match);
+        Step(2000, game.Poll, client.Poll);
+        Assert.NotNull(game.Match.Result);
+        Assert.Equal("Computer", match.View!.Players[1].Name);
+    }
+
+    [Fact]
+    public void ADraftOfItRunsToTheEnd()
+    {
+        var content = LanternGame.Instance.Load(null);
+        var limited = content.Limited!;
+        var cube = limited.Cubes[0];
+        var cards = CubeBoosters.CardsFrom(DeckList.Parse(cube.Cards), content.Cards);
+        Assert.True(cards.Count >= 8 * cube.SealedBoosters * cube.BoosterSize); // enough for a full table's sealed event
+        var clock = new FakeClock();
+        var listener = new InMemoryListener();
+        var ev = new EventHost(new LimitedEvent
+        {
+            Mode = LimitedMode.Draft, Source = "cube:game:shelf", CubeCards = cards, CubeBoosterSize = cube.BoosterSize, BoostersPerPlayer = cube.Boosters, RoundsTotal = 2, BestOf = 3, Seed = 5,
+            Seats = Enumerable.Range(0, 4).Select(i => new EventSeat { Name = $"Player {i}", IsHuman = i == 0 }).ToList(),
+        }, new[] { "me", null, null, null }, new EventRules
+        {
+            Boosters = _ => new CubeBoosters(cube.Name, cards, cube.BoosterSize, new Random(5)),
+            Pick = (pack, picks, random, skill) => limited.Pick(pack, picks, random, skill, null),
+            AutoBuild = pool => limited.Build(pool, null, 1, null),
+            CheckDeck = (deck, pool) => limited.Check(deck, pool).FirstOrDefault()?.Message,
+            Strength = limited.Strength,
+            Game = LanternGame.Instance,
+            Match = (seed, seats, decks) => content.Setup(new MatchOrder(limited.Format, seed, seats, decks)),
+        }, new EventOptions { Clock = clock.Func, Games = new HostOptions { Version = "1", Content = "c" } });
+        ev.AddListener(listener);
+        ClientIdentity Identity(string token) => new(LanternGame.GameId, "Player 0", token, "1", "c");
+        var me = new EventClient(listener.Connect(), Identity("me"), greet: true, clock.Func);
+        ev.Start();
+        GameClient? game = null;
+        string? gameToken = null;
+        int picks = 0, games = 0;
+        for (int step = 0; step < 100_000 && ev.Event.Stage != EventStage.Finished; step++)
+        {
+            clock.Advance(TimeSpan.FromMilliseconds(250));
+            ev.Poll();
+            me.Poll();
+            game?.Poll();
+            if (me.Event is not { } info) continue;
+            if (info.Draft is { Picked: false, Pack.Count: > 0 } draft && picks <= draft.Round * cube.BoosterSize + draft.Pick)
+            {
+                me.Pick(limited.Pick(draft.Pack, draft.Picks, new Random(1), 1, null));
+                picks++;
+            }
+            if (info is { Stage: EventStage.Building, Ready: false, Deck: null } && info.Pool.Count > 0)
+            {
+                me.SubmitDeck("mine", limited.Build(info.Pool, null, 1, null).Export());
+                me.Ready();
+            }
+            if (info.GameToken is { } token && token != gameToken)
+            {
+                gameToken = token;
+                games++;
+                var match = (LanternRemote)LanternGame.Instance.Online.Join();
+                match.Player = new Player(q => LanternComputer.Answer(match.View!, q));
+                game = new GameClient(listener.Connect(), Identity(token), match, clock.Func);
+            }
+            if (info is { Stage: EventStage.Playing, GameToken: null, Ready: false, SecondsLeft: >= 0 }) me.Ready();
+        }
+        Assert.Equal(EventStage.Finished, ev.Event.Stage);
+        Assert.Equal(30, picks);
+        Assert.True(games >= 4); // two rounds, the best of three
+        Assert.Equal(25, ev.Event.Seats[0].Deck!.Main.Sum(e => e.Count));
+        Assert.All(ev.Event.Seats, seat => Assert.Empty(limited.Check(seat.Deck!, seat.Pool)));
+        var stolen = DeckList.Parse(content.ReadyDecks[0].Text);
+        Assert.Contains(limited.Check(stolen, ev.Event.Seats[0].Pool), i => i.Message.Contains("pool"));
     }
 }

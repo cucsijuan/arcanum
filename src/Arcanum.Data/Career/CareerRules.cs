@@ -2,7 +2,6 @@
 using Arcanum.Data.Decks;
 using Arcanum.Data.Formats;
 using Arcanum.Data.Limited;
-using Arcanum.Engine.Cards;
 
 namespace Arcanum.Data.Career;
 
@@ -172,26 +171,25 @@ public static partial class CareerRules
     /// <summary>A deck's value: its cards' values (basic lands are worth nothing).</summary>
     public static int DeckValue(DeckList deck, CareerWorld world) => deck.Main.Concat(deck.Sideboard).Sum(e => world.Value(CardKey.Of(e)) * e.Count);
 
-    /// <summary>The colors of a deck's spells' mana costs (W, U, B, R, G).</summary>
+    /// <summary>The colors of a deck's cards, as the game tells them.</summary>
     public static HashSet<char> DeckColors(DeckList deck, CareerWorld world)
     {
         var colors = new HashSet<char>();
         foreach (var entry in deck.Main)
             if (world.Cards.Find(entry.Name) is { } card)
-                foreach (char c in card.ManaCost.ToString())
-                    if ("WUBRG".Contains(c)) colors.Add(c);
+                colors.UnionWith(world.Game.ColorsOf(card));
         return colors;
     }
 
     /// <summary>Why a deck can't be played in a career match (cards not owned, not a legal casual or Commander deck); empty when it can.</summary>
     public static List<string> DeckProblems(DeckList deck, CareerState state, CareerWorld world, bool commander = false) =>
-        DeckProblems(deck, state, world, commander ? world.CommanderFormat : FormatRules.Casual);
+        DeckProblems(deck, state, world, commander ? world.CommanderFormat : world.Game.Casual);
 
     /// <summary>What keeps a career deck from being played in a format: cards the collection lacks, then the format's errors.</summary>
     public static List<string> DeckProblems(DeckList deck, CareerState state, CareerWorld world, FormatRules format)
     {
         var problems = Missing(deck, state, world).Select(m => $"You have {m.Owned} of the {m.Needed} {m.Name} this deck uses.").ToList();
-        problems.AddRange(DeckValidator.Validate(deck, format, world.Cards)
+        problems.AddRange(world.Game.Check(deck, format)
             .Where(i => i.Severity == IssueSeverity.Error).Select(i => i.Message));
         return problems;
     }
@@ -352,7 +350,7 @@ public static partial class CareerRules
         Opponents(state, world).FirstOrDefault(o => o.Id == id) ?? throw new CareerRuleException("You can't play that regular yet.");
 
     private static DeckList PlayableDeck(string text, CareerState state, CareerWorld world, bool commander = false) =>
-        PlayableDeck(text, state, world, commander ? world.CommanderFormat : FormatRules.Casual);
+        PlayableDeck(text, state, world, commander ? world.CommanderFormat : world.Game.Casual);
 
     private static DeckList PlayableDeck(string text, CareerState state, CareerWorld world, FormatRules format)
     {
@@ -365,7 +363,7 @@ public static partial class CareerRules
 
     /// <summary>Whether a deck is legal in a format, collection aside (the computer players' decks).</summary>
     public static bool LegalIn(DeckList deck, FormatRules format, CareerWorld world) =>
-        DeckValidator.Validate(deck, format, world.Cards).All(i => i.Severity != IssueSeverity.Error);
+        world.Game.Check(deck, format).All(i => i.Severity != IssueSeverity.Error);
 
     private static CareerResult EndMatch(CareerState state, FinishMatch result, CareerWorld world)
     {
@@ -463,8 +461,8 @@ public static partial class CareerRules
         var improved = DeckList.Parse(deck.Export());
         var colors = DeckColors(deck, world);
         var pool = world.Content.Sets.SelectMany(world.Playable)
-            .Where(c => world.Cards.Find(c.Card.Name) is { } e && (e.Types & CardType.Land) == 0
-                && e.ManaCost.ToString().Where(ch => "WUBRG".Contains(ch)).All(colors.Contains))
+            .Where(c => world.Cards.Find(c.Card.Name) is { } e && world.Game.IsSwappable(e)
+                && world.Game.ColorsOf(e).All(colors.Contains))
             .GroupBy(c => c.Card.Name).Select(g => g.First()).ToList();
         for (int week = 1; week <= weeks; week++)
         {
@@ -473,13 +471,13 @@ public static partial class CareerRules
             {
                 // The least valuable spell goes; a better card of about its mana value, not yet four times in the deck, comes in.
                 var weakest = improved.Main
-                    .Where(e => world.Cards.Find(e.Name) is { } c && (c.Types & CardType.Land) == 0)
+                    .Where(e => world.Cards.Find(e.Name) is { } c && world.Game.IsSwappable(c))
                     .OrderBy(e => world.Value(CardKey.Of(e))).ThenBy(e => e.Name, StringComparer.Ordinal).FirstOrDefault();
                 if (weakest is null) break;
                 int value = world.Value(CardKey.Of(weakest));
-                int manaValue = world.Cards.Find(weakest.Name)!.ManaValue;
-                var better = pool.Where(c => c.Value > value && Math.Abs(world.Cards.Find(c.Card.Name)!.ManaValue - manaValue) <= 1
-                        && improved.Main.Where(e => e.Name == c.Card.Name).Sum(e => e.Count) < 4).ToList();
+                int manaValue = world.Game.CostOf(world.Cards.Find(weakest.Name)!);
+                var better = pool.Where(c => c.Value > value && Math.Abs(world.Game.CostOf(world.Cards.Find(c.Card.Name)!) - manaValue) <= 1
+                        && improved.Main.Where(e => e.Name == c.Card.Name).Sum(e => e.Count) < world.Game.Casual.MaxCopies).ToList();
                 if (better.Count == 0) break;
                 var chosen = better[random.Next(better.Count)].Card;
                 DeckList.Adjust(improved.Main, weakest.Name, -1, weakest.Set, weakest.Number);
@@ -1023,7 +1021,7 @@ public static partial class CareerRules
         var cards = new List<PoolCard>();
         foreach (var entry in deck.Main.Concat(deck.Sideboard).Concat(deck.Commander))
         {
-            var rarity = world.Cards.Find(entry.Name)?.Record.Printings
+            var rarity = world.Cards.Find(entry.Name)?.Info.Printings
                 .FirstOrDefault(p => p.Set.Equals(entry.Set ?? "", StringComparison.OrdinalIgnoreCase) && p.CollectorNumber == entry.Number)?.Rarity ?? "";
             for (int i = 0; i < entry.Count; i++) cards.Add(new PoolCard(entry.Name, entry.Set?.ToLowerInvariant() ?? "", entry.Number ?? "", rarity, entry.Foil));
         }

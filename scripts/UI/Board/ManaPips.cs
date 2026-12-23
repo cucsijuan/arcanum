@@ -28,13 +28,7 @@ public static class ManaPips
     public static IReadOnlyList<CostPip> Of(string? cost) => Symbols(cost).Select(Pip).ToArray();
 
     /// <summary>A row of badges for a cost.</summary>
-    public static HBoxContainer Row(string cost, float diameter = 22, int fontSize = 13)
-    {
-        var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", 3);
-        foreach (var pip in Of(cost)) row.AddChild(BoardStyle.MakePip(pip, diameter, fontSize));
-        return row;
-    }
+    public static HBoxContainer Row(string cost, float diameter = 22, int fontSize = 13) => BoardStyle.MakeCost(Of(cost), diameter, fontSize);
 
     /// <summary>Splits "{2}{B}{B}" into ["2", "B", "B"].</summary>
     public static IEnumerable<string> Symbols(string? cost)

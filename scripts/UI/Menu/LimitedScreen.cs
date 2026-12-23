@@ -4,6 +4,7 @@ using Arcanum.Data.CardData;
 using Arcanum.Data.Decks;
 using Arcanum.Data.Formats;
 using Arcanum.Data.Limited;
+using Arcanum.Data.Play;
 using Arcanum.Engine.Cards;
 using Arcanum.Engine.Core;
 using Arcanum.Engine.Mana;
@@ -58,7 +59,8 @@ public partial class LimitedScreen : Control
     private int _clockTotal = 1, _clockLeft = -1, _clockSounded = -1;
     private double _clockSince;
     private ILimitedSession? _watched;
-    private static CardDatabase Cards => App.Instance.Cards!;
+    private static ICardCatalog Cards => App.Instance.Play!.Cards;
+    private static ILimitedGame Game => App.Instance.Play!.Limited!;
 
     public override async void _Ready()
     {
@@ -94,9 +96,9 @@ public partial class LimitedScreen : Control
         if (OS.GetEnvironment("ARCANUM_CELEBRATE") is { Length: > 0 } celebrateDeck && App.Instance.Module is { } module)
         {
             var celebrated = DeckList.Parse(module.ReadDeck(celebrateDeck));
-            var basics = LimitedService.Basics.Values.ToHashSet();
+            var basics = Game.FreeCards(null).Select(f => f.Card.Name).ToHashSet();
             AddChild(new Celebration(celebrated.Main.Where(e => !basics.Contains(e.Name) && Cards.Find(e.Name) is not null)
-                .SelectMany(e => Enumerable.Repeat(ViewOf(DefinitionOf(e)), e.Count)).ToList(), Loc.T("You won the draft!")));
+                .SelectMany(e => Enumerable.Repeat(FaceOf(e), e.Count)).ToList(), Loc.T("You won the draft!")));
         }
         if (!Session.IsOnline) Service.Load();
         _watched = Session;
@@ -286,7 +288,7 @@ public partial class LimitedScreen : Control
             return;
         }
         GD.Print($"LIMITED round {ev.Rounds.Count} game");
-        App.Instance.PendingMatch = Service.NextGame();
+        Service.PrepareNextGame();
         App.Instance.GoTo(App.GameBoardScene);
     }
 
@@ -385,10 +387,10 @@ public partial class LimitedScreen : Control
     private void Celebrate(LimitedEvent ev, int seat)
     {
         if (_autoOnline || OS.GetEnvironment("ARCANUM_LIMITED").Length > 0) return;
-        var basics = LimitedService.Basics.Values.ToHashSet();
+        var basics = Game.FreeCards(null).Select(f => f.Card.Name).ToHashSet();
         var cards = (ev.Seats[seat].Deck?.Main ?? new List<DeckEntry>())
             .Where(e => !basics.Contains(e.Name) && Cards.Find(e.Name) is not null)
-            .SelectMany(e => Enumerable.Repeat(ViewOf(DefinitionOf(e)), e.Count))
+            .SelectMany(e => Enumerable.Repeat(FaceOf(e), e.Count))
             .OrderBy(_ => Random.Shared.Next())
             .ToList();
         AddChild(new Celebration(cards, ev.Mode == LimitedMode.Draft ? Loc.T("You won the draft!") : Loc.T("You won the event!")));
@@ -396,20 +398,24 @@ public partial class LimitedScreen : Control
 
     // ---------------------------------------------------------------- helpers
 
-    private static CardDefinition DefinitionOf(PoolCard card) =>
-        DeckList.TryResolve(Cards, card.ToEntry(), out var d) ? d : Cards.Find(card.Name)!.Definition;
+    private static CardFace FaceOf(PoolCard card) => FaceOf(card.ToEntry());
 
-    private static CardDefinition DefinitionOf(DeckEntry entry) =>
-        DeckList.TryResolve(Cards, entry, out var d) ? d : Cards.Find(entry.Name)!.Definition;
+    private static CardFace FaceOf(DeckEntry entry) => GameScreens.Of(App.Game).Face(Cards.Find(entry.Name)!, entry.Set, entry.Number, entry.Foil);
 
-    private static CardView ViewOf(CardDefinition d) => MenuKit.CardViewOf(d);
+    private static int CostOf(string name) => App.Game.Cards.Cost.Of(Cards.Find(name)!);
 
-    private CardNode Tile(CardDefinition definition, Control parent)
+    private static CardGroup PileOf(string name) => Game.Piles.GroupOf(Cards.Find(name));
+
+    /// <summary>The cards in the game's piles, each by cost and name.</summary>
+    private static IEnumerable<(string Title, List<PoolCard> Cards)> Piles(IEnumerable<PoolCard> cards) => cards.GroupBy(c => PileOf(c.Name))
+        .OrderBy(g => g.Key.Order).Select(g => (g.Key.Title, g.OrderBy(c => CostOf(c.Name)).ThenBy(c => c.Name).ToList()));
+
+    private CardNode Tile(CardFace face, Control parent)
     {
         var holder = new Control { CustomMinimumSize = TileSize };
         var card = new CardNode { Size = TileSize };
         holder.AddChild(card);
-        card.Setup(ViewOf(definition), showCostPips: false);
+        card.Setup(face, showCostPips: false);
         card.HoverStarted += c => ShowPreview(c, holder);
         card.HoverEnded += _ => _preview.Visible = false;
         parent.AddChild(holder);
@@ -418,8 +424,8 @@ public partial class LimitedScreen : Control
 
     private void ShowPreview(CardNode card, Control anchor)
     {
-        if (card.View() is not { IsHidden: false } view) return; // (still face down, out of the pack)
-        _preview.Setup(view, showCostPips: false);
+        if (card.Face is not { FaceUp: true } face) return; // (still face down, out of the pack)
+        _preview.Setup(face, showCostPips: false);
         Label? rarity = null;
         if (_rarities.TryGetValue(card, out var word) && word.Length > 0)
         {
@@ -435,9 +441,9 @@ public partial class LimitedScreen : Control
     }
 
     /// <summary>The card large, beside a list row (lists sit on the right, so the preview goes to their left).</summary>
-    private void ShowPreviewLeftOf(CardDefinition definition, Control row)
+    private void ShowPreviewLeftOf(CardFace face, Control row)
     {
-        _preview.Setup(ViewOf(definition), false);
+        _preview.Setup(face, false);
         _foot.Fill(_preview, null);
         var rect = row.GetGlobalRect();
         _preview.Position = new Vector2(rect.Position.X - _preview.Size.X - 16, Math.Clamp(rect.Position.Y - 120, 90, GetViewportRect().Size.Y - _preview.Size.Y - 20));
@@ -452,25 +458,8 @@ public partial class LimitedScreen : Control
         return scroll;
     }
 
-    private static string ColorGroup(CardDefinition d)
-    {
-        if (d.Is(CardType.Land)) return Loc.T("Lands");
-        var colors = d.ColorList;
-        return colors.Count == 0 ? Loc.T("Colorless") : colors.Count > 1 ? Loc.T("Multicolor") : colors[0] switch
-        {
-            "W" => Loc.T("White"), "U" => Loc.T("Blue"), "B" => Loc.T("Black"), "R" => Loc.T("Red"), "G" => Loc.T("Green"), _ => Loc.T("Other"),
-        };
-    }
-
-    private static string[] GroupOrder => new[] { Loc.T("White"), Loc.T("Blue"), Loc.T("Black"), Loc.T("Red"), Loc.T("Green"), Loc.T("Multicolor"), Loc.T("Colorless"), Loc.T("Lands"), Loc.T("Other") };
-
-    private static string DeckColors(DeckList? deck)
-    {
-        if (deck is null) return "";
-        var colors = deck.Main.Select(e => Cards.Find(e.Name)?.Definition).OfType<CardDefinition>().Where(d => !d.Is(CardType.Land))
-            .SelectMany(d => d.ColorList).Distinct().OrderBy(c => "WUBRG".IndexOf(c, StringComparison.Ordinal));
-        return string.Concat(colors);
-    }
+    /// <summary>A deck in a word, as its game puts it.</summary>
+    private static string DeckColors(DeckList? deck) => deck is null ? "" : Game.InShort(deck);
 
     // ---------------------------------------------------------------- setup
 
@@ -504,8 +493,8 @@ public partial class LimitedScreen : Control
             bestOf.ItemSelected += i => _bestOfIndex = (int)i;
             box.AddChild(MenuKit.Row(Loc.T("Matches"), bestOf, 180));
             box.AddChild(MenuKit.Hint(_mode == LimitedMode.Draft
-                ? Loc.T("Everyone opens a booster, takes a card and passes the rest: left, then right, then left. Then build a deck of 40 or more cards and play three Swiss rounds against the computer players at your table.")
-                : Loc.T("Open your boosters, build a deck of 40 or more cards from them plus any basic lands, and play three Swiss rounds.")));
+                ? Loc.T($"Everyone opens a booster, takes a card and passes the rest: left, then right, then left. Then build a deck of {Game.Format.MinDeckSize} or more cards and play three Swiss rounds against the computer players at your table.")
+                : Loc.T($"Open your boosters, build a deck of {Game.Format.MinDeckSize} or more cards and play three Swiss rounds.")));
 
             var actions = new HBoxContainer();
             actions.AddThemeConstantOverride("separation", 12);
@@ -593,7 +582,7 @@ public partial class LimitedScreen : Control
         for (int i = 0; i < pack.Count; i++)
         {
             int index = i;
-            var node = Tile(DefinitionOf(pack[i]), grid);
+            var node = Tile(FaceOf(pack[i]), grid);
             _rarities[node] = pack[i].Rarity;
             PadFocus.Reachable(node);
             nodes.Add(node);
@@ -636,19 +625,19 @@ public partial class LimitedScreen : Control
     {
         var list = new VBoxContainer();
         list.AddThemeConstantOverride("separation", 2);
-        foreach (var group in cards.Select(c => (Card: c, Def: DefinitionOf(c))).GroupBy(x => ColorGroup(x.Def)).OrderBy(g => Array.IndexOf(GroupOrder, g.Key)))
+        foreach (var (title, pile) in Piles(cards))
         {
-            list.AddChild(BoardStyle.MakeLabel($"{group.Key} ({group.Count()})", 14, BoardStyle.TextDim, bold: true));
-            foreach (var x in group.OrderBy(x => x.Def.ManaCost.ManaValue).ThenBy(x => x.Card.Name))
+            list.AddChild(BoardStyle.MakeLabel($"{title} ({pile.Count})", 14, BoardStyle.TextDim, bold: true));
+            foreach (var card in pile)
             {
                 var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Stop };
-                var name = BoardStyle.MakeLabel(x.Card.Name, 14);
+                var name = BoardStyle.MakeLabel(card.Name, 14);
                 name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
                 name.ClipText = true;
                 row.AddChild(name);
-                row.AddChild(ManaPips.Row(x.Def.ManaCost.ToString(), 16, 10));
-                var def = x.Def;
-                PadFocus.Shows(row, () => ShowPreviewLeftOf(def, row), () => _preview.Visible = false);
+                var face = FaceOf(card);
+                row.AddChild(BoardStyle.MakeCost(face.Cost, 16, 10));
+                PadFocus.Shows(row, () => ShowPreviewLeftOf(face, row), () => _preview.Visible = false);
                 list.AddChild(row);
             }
         }
@@ -673,7 +662,7 @@ public partial class LimitedScreen : Control
         var left = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         left.AddThemeConstantOverride("separation", 10);
         body.AddChild(left);
-        left.AddChild(MenuKit.Hint(Loc.T("Click a card of your pool to put it in your deck; click a card in the deck list to take it out. Basic lands are free.")));
+        left.AddChild(MenuKit.Hint(Game.BuilderHint));
         var poolBox = new VBoxContainer();
         poolBox.AddThemeConstantOverride("separation", 10);
         left.AddChild(Scroll(poolBox));
@@ -687,18 +676,18 @@ public partial class LimitedScreen : Control
             if (i >= 0) inDeck[i] = inDeck[i] with { Count = inDeck[i].Count - 1 };
             else sideboard.Add(card);
         }
-        foreach (var group in sideboard.Select(c => (Card: c, Def: DefinitionOf(c))).GroupBy(x => ColorGroup(x.Def)).OrderBy(g => Array.IndexOf(GroupOrder, g.Key)))
+        foreach (var (title, pile) in Piles(sideboard))
         {
-            poolBox.AddChild(BoardStyle.MakeLabel($"{group.Key} ({group.Count()})", 15, BoardStyle.TextDim, bold: true));
+            poolBox.AddChild(BoardStyle.MakeLabel($"{title} ({pile.Count})", 15, BoardStyle.TextDim, bold: true));
             var flow = new HFlowContainer();
             flow.AddThemeConstantOverride("h_separation", 8);
             flow.AddThemeConstantOverride("v_separation", 8);
             poolBox.AddChild(flow);
-            foreach (var x in group.OrderBy(x => x.Def.ManaCost.ManaValue).ThenBy(x => x.Card.Name))
+            foreach (var card in pile)
             {
-                var node = Tile(x.Def, flow);
+                var node = Tile(FaceOf(card), flow);
                 PadFocus.Pressable(node);
-                var entry = x.Card.ToEntry();
+                var entry = card.ToEntry();
                 node.Clicked += _ =>
                 {
                     DeckList.Adjust(deck.Main, entry.Name, 1, entry.Set, entry.Number);
@@ -716,14 +705,14 @@ public partial class LimitedScreen : Control
         right.AddChild(MenuKit.SectionTitle(Loc.T($"Deck ({deck.Main.Sum(e => e.Count)})")));
         var list = new VBoxContainer();
         list.AddThemeConstantOverride("separation", 2);
-        var basics = LimitedService.Basics.Values.ToHashSet();
-        foreach (var entry in deck.Main.Where(e => !basics.Contains(e.Name)).OrderBy(e => DefinitionOf(e).Is(CardType.Land)).ThenBy(e => DefinitionOf(e).ManaCost.ManaValue).ThenBy(e => e.Name))
+        var basics = Game.FreeCards(null).Select(f => f.Card.Name).ToHashSet();
+        foreach (var entry in deck.Main.Where(e => !basics.Contains(e.Name)).OrderBy(e => PileOf(e.Name).Order >= CardGroup.Apart).ThenBy(e => CostOf(e.Name)).ThenBy(e => e.Name))
         {
-            var def = DefinitionOf(entry);
+            var face = FaceOf(entry);
             var row = new Button { Flat = true, FocusMode = FocusModeEnum.None, Alignment = HorizontalAlignment.Left };
             row.Text = $"{entry.Count}  {entry.Name}";
             row.AddThemeFontSizeOverride("font_size", 14);
-            PadFocus.Shows(row, () => ShowPreviewLeftOf(def, row), () => _preview.Visible = false);
+            PadFocus.Shows(row, () => ShowPreviewLeftOf(face, row), () => _preview.Visible = false);
             row.Pressed += () =>
             {
                 DeckList.Adjust(deck.Main, entry.Name, -1, entry.Set, entry.Number);
@@ -735,15 +724,15 @@ public partial class LimitedScreen : Control
         }
         right.AddChild(Scroll(list));
 
-        right.AddChild(MenuKit.SectionTitle(Loc.T("Basic lands")));
+        var free = Game.FreeCards(LimitedService.SetOf(ev.Source));
+        if (free.Count > 0) right.AddChild(MenuKit.SectionTitle(Game.FreeCardsTitle));
         var lands = new HBoxContainer();
         lands.AddThemeConstantOverride("separation", 8);
-        foreach (var (color, name) in LimitedService.Basics)
+        foreach (var (basic, color) in free)
         {
-            var basic = Session.BasicLand(color);
+            var name = basic.Name;
             int count = deck.Main.Where(e => e.Name == name).Sum(e => e.Count);
             var cell = new VBoxContainer();
-            var (bg, fg) = ManaPips.Colors(ColorLetter(color));
             var label = BoardStyle.MakeLabel($"{name}\n{count}", 13, BoardStyle.Text);
             label.HorizontalAlignment = HorizontalAlignment.Center;
             cell.AddChild(label);
@@ -764,11 +753,11 @@ public partial class LimitedScreen : Control
             }
             cell.AddChild(buttons);
             var panel = new PanelContainer();
-            panel.AddThemeStyleboxOverride("panel", BoardStyle.Box(bg with { A = 0.25f }, 6));
+            panel.AddThemeStyleboxOverride("panel", BoardStyle.Box(new Color(color) with { A = 0.25f }, 6));
             panel.AddChild(cell);
             lands.AddChild(panel);
         }
-        right.AddChild(lands);
+        if (free.Count > 0) right.AddChild(lands);
 
         var issues = Session.Validate(seat);
         var errors = issues.Where(i => i.Severity == IssueSeverity.Error).ToList();
@@ -781,7 +770,7 @@ public partial class LimitedScreen : Control
         actions.AddThemeConstantOverride("separation", 10);
         var auto = BoardStyle.MakeButton(Loc.T("Build for me"), 16);
         auto.CustomMinimumSize = new Vector2(150, 46);
-        auto.TooltipText = Loc.T("Pick the best two colors and build a 40-card deck automatically");
+        auto.TooltipText = Game.AutoBuildHint;
         auto.Pressed += () => { seat.Deck = Session.AutoBuild(seat.Pool); Session.DeckEdited(); Show(); };
         actions.AddChild(auto);
         var clear = BoardStyle.MakeButton(Loc.T("Clear"), 16);
@@ -795,11 +784,6 @@ public partial class LimitedScreen : Control
         actions.AddChild(finish);
         right.AddChild(actions);
     }
-
-    private static char ColorLetter(ManaType color) => color switch
-    {
-        ManaType.White => 'W', ManaType.Blue => 'U', ManaType.Black => 'B', ManaType.Red => 'R', ManaType.Green => 'G', _ => 'C',
-    };
 
     // ---------------------------------------------------------------- rounds and standings
 

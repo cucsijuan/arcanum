@@ -37,16 +37,14 @@ public partial class ContentLoader : Node
     /// <summary>Loads the module and its card data. Returns false (and leaves <see cref="Cards"/> null) if unavailable.</summary>
     public async Task<bool> LoadAsync()
     {
-        var moduleDir = FindModuleDirectory();
+        var moduleDir = ModuleFor(ModuleManifest.DefaultGame);
         if (moduleDir is null)
         {
             GD.Print("No content module found; using generic demo cards.");
             return false;
         }
         Module = ContentModule.Load(moduleDir);
-        Languages.UseModule(Module);
         CardImageCache.Configure(Module);
-        UI.Board.BoardStyle.SetModuleCardBacks(Module.Sources.CardBacks ?? Array.Empty<CardBackSource>());
 
         var dataDir = ProjectSettings.GlobalizePath($"user://card_data/{Module.Manifest.Id}");
         Directory.CreateDirectory(dataDir);
@@ -167,15 +165,24 @@ public partial class ContentLoader : Node
     }
 
     /// <summary>Whether a module is installed (or given by ARCANUM_MODULE_PATH, or next to the project in editor runs).</summary>
-    public static bool HasModule => FindModuleDirectory() is not null;
+    public static bool HasModule => HasModuleFor(ModuleManifest.DefaultGame);
+
+    /// <summary>Whether a module of a game is installed.</summary>
+    public static bool HasModuleFor(string game) => ModuleFor(game) is not null;
 
     /// <summary>
-    /// The module to use: ARCANUM_MODULE_PATH ("none": no module, to see the game without one), then (editor runs) a module checkout next to the project, then an
+    /// The folder of the module to use for a game: ARCANUM_MODULE_PATH ("none": no module, to see the game without one), then (editor runs) a module checkout next to the project, then an
     /// installed module (the one installed last when there are several). The game knows no module by name.
     /// </summary>
-    private static string? FindModuleDirectory()
+    public static string? ModuleFor(string game)
     {
-        static bool IsModule(string dir) => File.Exists(Path.Combine(dir, "manifest.json")) && File.Exists(Path.Combine(dir, "sources.json"));
+        bool IsModule(string dir)
+        {
+            var manifest = Path.Combine(dir, "manifest.json");
+            if (!File.Exists(manifest) || game == ModuleManifest.DefaultGame && !File.Exists(Path.Combine(dir, "sources.json"))) return false;
+            try { return ContentModule.ReadManifest(File.ReadAllText(manifest)).Game == game; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or KeyNotFoundException or InvalidOperationException or InvalidDataException) { return false; }
+        }
         static IEnumerable<string> Folders(string parent)
         {
             try { return Directory.Exists(parent) ? Directory.GetDirectories(parent) : Array.Empty<string>(); }

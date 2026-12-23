@@ -54,7 +54,6 @@ public partial class GameBoard : BoardScreen
 
     // A game that belongs to an event (limited): the result is reported once and the game ends with a way back.
     private MatchSetup? _match;
-    private bool _resultReported;
 
     // In-progress choices for the pending decision.
     private readonly HashSet<CardId> _selected = new();
@@ -142,7 +141,7 @@ public partial class GameBoard : BoardScreen
         App.Instance.ContentProgress -= OnProgress;
         _loading.Visible = false;
 
-        if (App.Instance.Online.Session is { } online)
+        if (App.Instance.Online.Session is NetSession online)
         {
             StartOnline(online);
             return;
@@ -379,24 +378,12 @@ public partial class GameBoard : BoardScreen
 
     protected override Control? OpenPanel => _stopsPanel.Visible ? _stopsPanel : null;
 
-    protected override bool InEvent => _match?.Event is not null || (_online is not null && App.Instance.Online.EventSession is not null);
+    protected override EventHook? Event => _match?.Event;
     protected override bool CanStartNewGame => _online is null;
-    protected override string? BackToEventText => _match?.Event?.ReturnText;
-
-    protected override void BackToEvent()
-    {
-        if (_match?.Event is { } hook) App.Instance.GoTo(hook.ReturnScene);
-        else if (App.Instance.Online.EventSession is not null) App.Instance.Online.BackToEvent();
-    }
-
     // ---------------------------------------------------------------- online
 
     private NetSession? _online;
     private bool _leavingToEvent;
-    private readonly Dictionary<PlayerId, (SeatState State, DateTime? Deadline)> _seatStates = new();
-    private readonly VBoxContainer _seatPanel = new();
-    private readonly Label _connectionLost = BoardStyle.MakeLabel(Loc.T("Connection to the host lost — reconnecting…"), 18, BoardStyle.Attacking);
-    private ulong _nextSeatTick;
 
     /// <summary>A seat in a game run by a host: no new game or undo; who plays each seat is shown.</summary>
     private void StartOnline(NetSession online)
@@ -404,59 +391,16 @@ public partial class GameBoard : BoardScreen
         _online = online;
         // A game of a career event played online looks as it does offline (the event's table, mat and overlay).
         if (App.Instance.Online.EventSession is not null && App.Instance.Career.OnlineEventLook() is { } look) _match = look;
-        if (_newGameItem is not null) _newGameItem.Visible = false;
-        online.SeatChanged += OnSeatChanged;
-        online.Notice += text => Arcanum.UI.Menu.MenuKit.Toast(this, text);
-        online.ConnectionChanged += connected => _connectionLost.Visible = !connected;
-
-        _connectionLost.Visible = false;
-        _connectionLost.AnchorLeft = 0.5f; _connectionLost.AnchorRight = 0.5f;
-        _connectionLost.GrowHorizontal = GrowDirection.Both;
-        _connectionLost.OffsetTop = 14;
-        _connectionLost.ZIndex = BoardStyle.Z.Menu - 1;
-        AddChild(_connectionLost);
-        _seatPanel.AnchorLeft = 0.5f; _seatPanel.AnchorRight = 0.5f;
-        _seatPanel.GrowHorizontal = GrowDirection.Both;
-        _seatPanel.OffsetTop = 44;
-        _seatPanel.ZIndex = BoardStyle.Z.Menu - 1;
-        AddChild(_seatPanel);
+        FollowHost(online);
         StartSession(online);
-        foreach (var status in online.Seats.Values) OnSeatChanged(status);
+        ShowSeats();
     }
 
-    private void OnSeatChanged(SeatStatus status)
-    {
-        DateTime? deadline = status is { State: SeatState.Disconnected, SecondsLeft: >= 0 } ? DateTime.UtcNow.AddSeconds(status.SecondsLeft) : null;
-        _seatStates[new PlayerId(status.Seat)] = (status.State, deadline);
-        UpdateSeatNotes();
-    }
+    protected override string SeatName(int seat) => _session.ViewFor(Bottom).Players[seat].Name;
 
-    /// <summary>Shows who plays each seat beside its name, and lets the host give a dropped player's seat to the computer.</summary>
-    private void UpdateSeatNotes()
+    protected override void ShowSeatNote(int seat, string? note)
     {
-        if (_online is null) return;
-        foreach (var child in _seatPanel.GetChildren()) child.QueueFree();
-        foreach (var (seat, (state, deadline)) in _seatStates)
-        {
-            if (seat.Value >= _areas.Count) continue;
-            string? note = state switch
-            {
-                SeatState.Computer => "\U0001F916 computer",
-                SeatState.Disconnected when deadline is { } d => Loc.T($"disconnected · computer in {Math.Max(0, (int)(d - DateTime.UtcNow).TotalSeconds) / 60}:{Math.Max(0, (int)(d - DateTime.UtcNow).TotalSeconds) % 60:00}"),
-                SeatState.Disconnected => "disconnected",
-                _ => null,
-            };
-            _areas[seat.Value].SeatNote = note;
-            if (state == SeatState.Disconnected && App.Instance.Online.IsHostingGame)
-            {
-                var name = _session.ViewFor(Bottom).Players[seat.Value].Name;
-                var button = BoardStyle.MakeButton(Loc.T($"\U0001F916 Let the computer play for {name} now"), 14);
-                var target = seat;
-                button.Pressed += () => App.Instance.Online.ReplaceWithComputer(target);
-                _seatPanel.AddChild(button);
-            }
-        }
-        if (_online.View is not null) Refresh();
+        if (seat < _areas.Count) _areas[seat].SeatNote = note;
     }
 
     private void StartSession(IBoardSession session)
@@ -889,11 +833,7 @@ public partial class GameBoard : BoardScreen
             // Say why everyone else lost, so a sudden defeat is never a mystery.
             var winner = view.Winner is { } w ? Loc.T($"{view.Players[w.Value].Name} wins!") : Loc.T("Draw");
             var reasons = _lost.Select(l => Loc.T($"{view.Players[l.Player.Value].Name} lost: {Loc.Said(l.Reason)}"));
-            if (_match?.Event is { } hook && !_resultReported)
-            {
-                _resultReported = true;
-                hook.RecordWinner(view.Winner?.Value);
-            }
+            ReportWinner(view.Winner?.Value);
             ShowGameOver(winner + "\n" + string.Join("\n", reasons));
             // Automatic play of a whole event (smoke tests): go back to the event on its own.
             if (_autoplay && _match?.Event is { } back)
@@ -1902,19 +1842,7 @@ public partial class GameBoard : BoardScreen
     {
         base._Process(delta);
         if (_session is not null) CheckScreen(delta);
-        if (_online is not null)
-        {
-            int left = _online.DecisionSecondsLeft;
-            _decisionTimer.Visible = left >= 0;
-            if (left >= 0) _decisionTimer.Text = $"⏱ {left / 60}:{left % 60:00}";
-            ShowPanelTabTime(left);
-        }
-        // Count down the seats waiting for a disconnected player.
-        if (_online is not null && Time.GetTicksMsec() >= _nextSeatTick && _seatStates.Values.Any(s => s.Deadline is not null))
-        {
-            _nextSeatTick = Time.GetTicksMsec() + 1000;
-            UpdateSeatNotes();
-        }
+        TickSeats();
     }
 
     public override void _UnhandledInput(InputEvent @event)

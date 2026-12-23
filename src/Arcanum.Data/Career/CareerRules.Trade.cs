@@ -89,12 +89,12 @@ public static partial class CareerRules
     private static string Rarity(PoolCard card) => card.Rarity.ToLowerInvariant();
 
     private static bool FoilOnly(CareerWorld world, PoolCard card) =>
-        world.Cards.Find(card.Name)?.Record.Printings.FirstOrDefault(p => p.Set.Equals(card.Set, StringComparison.OrdinalIgnoreCase) && p.CollectorNumber == card.Number)?.FoilOnly == true;
+        world.Cards.Find(card.Name)?.Info.Printings.FirstOrDefault(p => p.Set.Equals(card.Set, StringComparison.OrdinalIgnoreCase) && p.CollectorNumber == card.Number)?.FoilOnly == true;
 
     /// <summary>A card's rarity in its printing (its highest when the printing isn't known).</summary>
     public static string RarityOf(CareerWorld world, CardKey card)
     {
-        var printings = world.Cards.Find(card.Name)?.Record.Printings ?? (IReadOnlyList<Printing>)Array.Empty<Printing>();
+        var printings = world.Cards.Find(card.Name)?.Info.Printings ?? (IReadOnlyList<Printing>)Array.Empty<Printing>();
         var printing = printings.FirstOrDefault(p => p.Set.Equals(card.Set, StringComparison.OrdinalIgnoreCase) && p.CollectorNumber == card.Number);
         return (printing?.Rarity ?? printings.Select(p => p.Rarity).FirstOrDefault() ?? "common").ToLowerInvariant();
     }
