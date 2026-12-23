@@ -373,7 +373,10 @@ public sealed class Player
     public bool LifeCantChangeThisTurn { get; set; }
 
     /// <summary>The player's life total can't change now.</summary>
-    public bool LifeLocked => LifeCantChange || LifeCantChangeThisTurn;
+    public bool LifeLocked => LifeCantChange || LifeCantChangeThisTurn || LifeLockedByPermanent;
+
+    /// <summary>A permanent the player controls says their life total can't change (kept up to date with the continuous effects).</summary>
+    public bool LifeLockedByPermanent { get; set; }
 
     /// <summary>"Until end of turn, whenever you tap a Mountain for mana, add an additional {R}": instances this turn.</summary>
     public int ExtraRedFromMountainsThisTurn { get; set; }

@@ -27,7 +27,7 @@ public sealed record CardFace
     /// <summary>A shiny copy: its picture shines under the pointer.</summary>
     public bool Foil { get; init; }
 
-    /// <summary>Special printings the picture is drawn with ("surge", "etched", "fracture", "ripple").</summary>
+    /// <summary>Special printings the picture is drawn with ("surge", "etched", "fracture", "ripple", "galaxy").</summary>
     public IReadOnlyCollection<string> Finishes { get; init; } = Array.Empty<string>();
 
     /// <summary>What it costs, as round symbols.</summary>

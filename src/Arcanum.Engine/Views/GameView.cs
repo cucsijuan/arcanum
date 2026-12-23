@@ -80,6 +80,9 @@ public sealed record CardView
     /// <summary>A ripple foil copy: the client draws the ripples.</summary>
     public bool Ripple { get; init; }
 
+    /// <summary>A galaxy foil copy: the client draws its lights and star dust.</summary>
+    public bool Galaxy { get; init; }
+
     // What effects changed compared with the printed card (shown beside the card preview).
     public Supertype Supertypes { get; init; }
     public IReadOnlyList<string> Subtypes { get; init; } = Array.Empty<string>();

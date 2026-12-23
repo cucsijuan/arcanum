@@ -82,6 +82,8 @@ public sealed partial class Game
         ControlGreaterManaValueThanTarget gmv => ctx.TargetAt(0)?.Card is { } comparedId && State.GetCard(comparedId) is var compared
             && State.PermanentsControlledBy(ctx.Controller).Any(c => c.ManaValue > ManaValueOf(compared) && Matches(gmv.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller)),
         DefenderIsMonarch => ctx.Trigger is { Defender: { } attackedMonarch, AttackedPlaneswalker: null } && State.Monarch == attackedMonarch,
+        DefenderPoisoned => ctx.Trigger?.Defender is { } poisonedOne && State.GetPlayer(poisonedOne).Poison > 0,
+        TriggeredControllerHadAnotherEnter another => HadAnotherEnter(another.Filter, ctx),
         DefenderHasMoreLifeThanYou => ctx.Trigger?.Defender is { } attackedPlayer && State.GetPlayer(attackedPlayer).Life > State.GetPlayer(ctx.Controller).Life,
         DefenderHasMoreLifeThanAnotherOpponent => ctx.Trigger?.Defender is { } defender
             && State.OpponentsOf(ctx.Controller).Any(o => o != defender && State.GetPlayer(o).Life < State.GetPlayer(defender).Life),
@@ -128,7 +130,7 @@ public sealed partial class Game
             or QuantityKind.TriggeredSpellModeChoices or QuantityKind.TriggeredExcessDamageThisTurn;
         return condition switch
         {
-            TriggeredAttacksPlayerAlone or TriggeredAttacksPlayer or TriggeredMatches or TriggeredInHand or TriggeredInExile or TriggeredInGraveyard or TriggeredPlayerHasMostLife or TriggeredHadCounters or TriggeredPlayerIsYou or TriggeredPlayerIsEnchanted or TriggeredPlayerIsOpponent or TriggeredNameUnique or TriggeredPlayerHasMore or DefenderHasMoreLifeThanAnotherOpponent or DefenderHasMoreLifeThanYou or DefenderIsOpponentMonarch or DefenderIsMonarch or TriggeredAbilityCostHasX or FoundHas or CreatedHas or TriggeredPlayerFirstLossThisTurn or TriggeredPlayerFirstLossOnTheirTurn or TriggeredCrewedBySource or Evolves or SoulbondCanPair or TriggeredPlayerHasMoreLands or AttackersMatchChosenNumber or TriggeredPlayerIsActive or TriggeredPlayerControls or TriggeredBlockedAttackingYourOpponent or BatchHas or NotTriggeredPlayersTurn or SpellCouldTargetAnotherOpponentsPermanent => HoldsIn(condition, ctx),
+            DefenderPoisoned or TriggeredControllerHadAnotherEnter or TriggeredAttacksPlayerAlone or TriggeredAttacksPlayer or TriggeredMatches or TriggeredInHand or TriggeredInExile or TriggeredInGraveyard or TriggeredPlayerHasMostLife or TriggeredHadCounters or TriggeredPlayerIsYou or TriggeredPlayerIsEnchanted or TriggeredPlayerIsOpponent or TriggeredNameUnique or TriggeredPlayerHasMore or DefenderHasMoreLifeThanAnotherOpponent or DefenderHasMoreLifeThanYou or DefenderIsOpponentMonarch or DefenderIsMonarch or TriggeredAbilityCostHasX or FoundHas or CreatedHas or TriggeredPlayerFirstLossThisTurn or TriggeredPlayerFirstLossOnTheirTurn or TriggeredCrewedBySource or Evolves or SoulbondCanPair or TriggeredPlayerHasMoreLands or AttackersMatchChosenNumber or TriggeredPlayerIsActive or TriggeredPlayerControls or TriggeredBlockedAttackingYourOpponent or BatchHas or NotTriggeredPlayersTurn or SpellCouldTargetAnotherOpponentsPermanent => HoldsIn(condition, ctx),
             QuantityAtLeast qa when AboutTrigger(qa.Quantity) => HoldsIn(condition, ctx),
             IncrementHolds => source.Zone == Zone.Battlefield && source.IsCreature && info?.SpellManaSpent is { } spent && (spent > source.Power || spent > source.Toughness),
             // "When this enters, if X is 5 or more": the X it was cast with (107.3m).
@@ -363,7 +365,7 @@ public sealed partial class Game
                 .Any(o => od.LastTurn ? o.NoncombatDamageTakenLastTurn > 0 : o.DamageTakenThisTurn > o.CombatDamageTakenThisTurn),
             SourceFrontFaceUp => source is { Zone: Zone.Battlefield, Transformed: false, IsDoubleFaced: true },
             ExertedThisTurn => source is not null && source.ExertedTurn == State.TurnNumber,
-            TriggeredPlayerHasMostLife or TriggeredPlayerIsYou or TriggeredPlayerIsEnchanted or TriggeredPlayerIsOpponent or TriggeredNameUnique or TriggeredPlayerHasMore or DefenderHasMoreLifeThanAnotherOpponent or TriggeredAbilityCostHasX or FoundHas or CreatedHas or BatchHas or CastThisWay => true, // checked where known
+            DefenderPoisoned or TriggeredControllerHadAnotherEnter or TriggeredPlayerHasMostLife or TriggeredPlayerIsYou or TriggeredPlayerIsEnchanted or TriggeredPlayerIsOpponent or TriggeredNameUnique or TriggeredPlayerHasMore or DefenderHasMoreLifeThanAnotherOpponent or TriggeredAbilityCostHasX or FoundHas or CreatedHas or BatchHas or CastThisWay => true, // checked where known
             EnteredThisTurn et => player.EnteredThisTurn.Count(e => State.GetCard(e.Card) is var c
                 && (c.Version == e.Version && c.Zone == Zone.Battlefield
                     ? Matches(et.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, source, controller)

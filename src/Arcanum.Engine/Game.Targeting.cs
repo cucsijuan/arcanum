@@ -483,6 +483,11 @@ public sealed partial class Game
                 if (State.OpponentsOf(aimed.Controller).Contains(item.Controller))
                     Queue(aimed.Id, TriggerEvent.BecomesTargetOfOpponentSpell, aimed.Controller, new TriggerInfo(aimed.Id, aimed.Version, item.Controller));
             }
+        // "Whenever you become the target of a spell": once however often it targets that player.
+        if (item is SpellOnStack)
+            foreach (var aimedPlayer in item.Targets.Select(t => t.Target.Player).OfType<PlayerId>().Distinct().ToList())
+                foreach (var watcher in PermanentsAndEmblemsOf(aimedPlayer).ToList())
+                    Queue(watcher.Id, TriggerEvent.YouBecomeTargetOfSpell, aimedPlayer, new TriggerInfo(Player: item.Controller, Amount: item.Id));
         // "Whenever you become the target of a spell or ability an opponent controls" (rule 603.2): a player targeted, once however often.
         foreach (var targetedPlayer in item.Targets.Select(t => t.Target.Player).OfType<PlayerId>().Distinct().ToList())
         {

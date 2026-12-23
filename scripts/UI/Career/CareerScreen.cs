@@ -1595,9 +1595,10 @@ public partial class CareerScreen : Control
         box.AddChild(Scrolled(grid));
     }
 
-    /// <summary>"foil", "surge foil", "foil-etched", "fracture foil" or "ripple foil".</summary>
+    /// <summary>"foil", "surge foil", "foil-etched", "fracture foil", "ripple foil" or "galaxy foil".</summary>
     private string FoilWord(CardKey card) => card.Surge ? Loc.T("surge foil") : card.Etched ? Loc.T("foil-etched") : Cards.IsFracture(card.Name, card.Set, card.Number) ? Loc.T("fracture foil")
-        : Cards.IsRipple(card.Name, card.Set, card.Number) ? Loc.T("ripple foil") : "foil";
+        : Cards.IsRipple(card.Name, card.Set, card.Number) ? Loc.T("ripple foil")
+        : Cards.IsGalaxy(card.Name, card.Set, card.Number) ? Loc.T("galaxy foil") : "foil";
 
     /// <summary>"Foil", "Special art", "Special art · foil" (collector-only arts say so), or null for a plain card.</summary>
     private string? ArtTag(CardKey card, CardArt art)

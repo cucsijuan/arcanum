@@ -7,7 +7,7 @@ namespace Arcanum.UI;
 /// <summary>
 /// ARCANUM_PAD_KEYS="w12 r r d a b" (testing): presses the controller's buttons in that order (l, r, u, d the arrows,
 /// a confirm, b back, x the left face button, y the top one, L / R the shoulders, + / - the plus and minus buttons; w&lt;seconds&gt; waits; c&lt;x&gt;,&lt;y&gt; clicks the mouse there, h&lt;x&gt;,&lt;y&gt; moves it
-/// there, k&lt;Key&gt; presses that keyboard key, e.g. kT), with what has
+/// there, m&lt;x&gt;,&lt;y&gt;,&lt;seconds&gt; slides it there, k&lt;Key&gt; presses that keyboard key, e.g. kT), with what has
 /// the focus printed after each, then quits. The waiting starts once the cards are loaded (or there are none, or a
 /// question about content modules is up at start). With ARCANUM_SHOTS a picture is left after each press
 /// (pad_01_r.png…).
@@ -37,6 +37,12 @@ public partial class PadScript : Node
             if (step[0] == 'w')
             {
                 await Wait(double.Parse(step[1..], CultureInfo.InvariantCulture));
+                continue;
+            }
+            if (step[0] == 'm' && step[1..].Split(',') is [var mx, var my, var seconds])
+            {
+                await Slide(new Vector2(float.Parse(mx, CultureInfo.InvariantCulture), float.Parse(my, CultureInfo.InvariantCulture)),
+                    double.Parse(seconds, CultureInfo.InvariantCulture));
                 continue;
             }
             if (step[0] is 'c' or 'h' && step[1..].Split(',') is [var cx, var cy])
@@ -79,11 +85,31 @@ public partial class PadScript : Node
         await Wait(0.6);
     }
 
-    private async Task Hover(Vector2 at)
+    private Vector2 _pointer;
+
+    private void Point(Vector2 at)
     {
+        _pointer = at;
         GetViewport().WarpMouse(at);
         Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at, Relative = new Vector2(1, 1) });
+    }
+
+    private async Task Hover(Vector2 at)
+    {
+        Point(at);
         await Wait(0.6);
+    }
+
+    /// <summary>Moves the pointer there little by little (recordings).</summary>
+    private async Task Slide(Vector2 to, double seconds)
+    {
+        var from = _pointer;
+        for (double passed = 0; passed < seconds; passed += GetProcessDeltaTime())
+        {
+            Point(from.Lerp(to, (float)(passed / seconds)));
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        Point(to);
     }
 
     private async Task Click(Vector2 at)

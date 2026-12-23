@@ -440,7 +440,7 @@ public partial class CardNode : Control
     }
 
     /// <summary>Special printings the picture's shader knows how to draw.</summary>
-    private static readonly string[] Finishes = { "surge", "etched", "fracture", "ripple" };
+    private static readonly string[] Finishes = { "surge", "etched", "fracture", "ripple", "galaxy" };
 
     public void Setup(CardFace face, bool showCostPips)
     {

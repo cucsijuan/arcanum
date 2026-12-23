@@ -660,6 +660,18 @@ public enum TriggerEvent
     YourSourceDealsDamageToYou,
     /// <summary>"Whenever a creature deals damage to you" (combat or not): about that creature.</summary>
     CreatureDealsDamageToYou,
+
+    /// <summary>"Whenever a permanent deals damage to you" (about the permanent, as it last existed if it left).</summary>
+    PermanentDealsDamageToYou,
+
+    /// <summary>"Whenever this becomes unattached from a permanent": about the permanent it was attached to (rule 701.3d: leaving the battlefield too).</summary>
+    BecomesUnattached,
+
+    /// <summary>"Whenever this creature blocks or becomes blocked": once a combat, however many creatures there are.</summary>
+    BlocksOrBecomesBlocked,
+
+    /// <summary>"Whenever you become the target of a spell" (anyone's).</summary>
+    YouBecomeTargetOfSpell,
     /// <summary>"Whenever you expend N": as you spend your Nth total mana to cast spells this turn.</summary>
     YouExpend,
     /// <summary>"When this Class becomes level N" (rule 716.2d): N is the ability's own <see cref="AbilityDefinition.ClassLevel"/>.</summary>
@@ -1670,6 +1682,15 @@ public sealed record ObjectFilter(
 
     /// <summary>"With the same name as the exiled card": shares a name with a card exiled with the source.</summary>
     public bool SameNameAsExiledWithSource { get; init; }
+
+    /// <summary>"That share a card type with the exiled card": a card type of a face-up card exiled with the source.</summary>
+    public bool SharesCardTypeWithExiledWithSource { get; init; }
+
+    /// <summary>"If it has the same name as a permanent": a permanent anyone controls (not the object itself).</summary>
+    public bool SharesNameWithAPermanent { get; init; }
+
+    /// <summary>"With three or more level counters on it."</summary>
+    public (CounterKind Kind, int Count)? CountersAtLeast { get; init; }
 
     /// <summary>"With no abilities": no rules text in other zones; on the battlefield, none left (lost) or none at all.</summary>
     public bool NoAbilities { get; init; }

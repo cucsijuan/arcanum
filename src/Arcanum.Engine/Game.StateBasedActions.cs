@@ -138,6 +138,7 @@ public sealed partial class Game
 
         foreach (var card in bestowedUnattach)
         {
+            NoteUnattached(card);
             card.AttachedTo = null;
             card.Bestowed = false;
             any = true;
@@ -148,6 +149,7 @@ public sealed partial class Game
             // Unattached because what it was attached to left: remember that object ("an Equipment that was attached to it").
             if (card.AttachedTo is { } formerHost && State.GetCard(formerHost) is { Zone: not Zone.Battlefield } gone)
                 card.FormerHost = (formerHost, gone.LastKnownInfo?.Version ?? gone.Version - 1);
+            NoteUnattached(card);
             card.AttachedTo = null;
         }
         if (unattach.Count > 0) { RecomputeContinuousEffects(); any = true; }

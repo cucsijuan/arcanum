@@ -987,10 +987,10 @@ public sealed partial class Game
                     .Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList();
                 if (options.Count > 0)
                 {
-                    var chosen = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller),
-                        new CardChoiceRequest(se.DifferentNames ? $"Search your library: choose up to {se.Count} with different names to exile" : $"Search your library: choose up to {se.Count} to exile",
+                    var chosen = se.DifferentNames
+                        ? await ChooseDifferentNamesAsync(ctx, options, se.Count, n => $"Search your library: choose a card with a different name to exile ({n} of up to {se.Count})")
+                        : await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest($"Search your library: choose up to {se.Count} to exile",
                             ctx.Source.Id, options, 0, Math.Min(se.Count, options.Count), CardChoicePurpose.ToHand));
-                    if (se.DifferentNames) Require(chosen.Select(id => State.GetCard(id).Name).Distinct().Count() == chosen.Count, "Choose cards with different names.");
                     BeginSimultaneous();
                     foreach (var id in chosen.Where(id => options.Any(o => o.Id == id)))
                     {

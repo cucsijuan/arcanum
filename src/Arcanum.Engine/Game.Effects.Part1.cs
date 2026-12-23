@@ -557,6 +557,11 @@ public sealed partial class Game
                     if (State.GetCard(exiledId) is { Zone: Zone.Exile } exiledCard)
                     {
                         ctx.Results.Exiled.Add(exiledId);
+                        if (lx.OnlyExile)
+                        {
+                            exiledCard.ExiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
+                            continue;
+                        }
                         State.PlayableFromExile.Add(new PlayableFromExile(exiledId, exiledCard.Version, ctx.Controller, int.MaxValue)
                         {
                             AnyManaType = !lx.NormalMana, AnyColorOnly = lx.AnyColorOnly, CastOnly = lx.CastOnly, MadeOnTurn = State.TurnNumber, CastTypes = lx.CastTypes,
@@ -996,6 +1001,9 @@ public sealed partial class Game
             case HorizonsEffect horizons:
                 await ApplyHorizonsAsync(horizons, ctx);
                 break;
+            case RelicsEffect relics:
+                await ApplyRelicsAsync(relics, ctx);
+                break;
             case CursesEffect curses:
                 await ApplyCursesAsync(curses, ctx);
                 break;
@@ -1416,7 +1424,7 @@ public sealed partial class Game
                     int least = dc.Optional ? 0 : n;
                     // "You may choose …. If you do, …. If you don't, …": with nothing chosen (or nothing to choose) the "else" happens.
                     var chosen = n == 0 ? Array.Empty<CardId>() : await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller),
-                        new CardChoiceRequest($"Choose {(dc.Optional ? "up to " : "")}{n} card(s) for {State.GetPlayer(player).Name} to discard", ctx.Source.Id, options, least, n, CardChoicePurpose.Discard));
+                        new CardChoiceRequest($"Choose {(dc.Optional ? "up to " : "")}{n} card(s) for {State.GetPlayer(player).Name} to {(dc.ShuffleInstead ? "shuffle into their library" : "discard")}", ctx.Source.Id, options, least, n, CardChoicePurpose.Discard));
                     Require(chosen.Count >= least && chosen.Count <= n && chosen.Distinct().Count() == chosen.Count && chosen.All(id => options.Any(o => o.Id == id)), "Choose among the revealed cards.");
                     if (chosen.Count == 0)
                     {
@@ -1424,7 +1432,12 @@ public sealed partial class Game
                         continue;
                     }
                     Emit(new ChosenFromHand(ctx.Controller, player, chosen.ToList()));
-                    if (dc.BottomInstead)
+                    if (dc.ShuffleInstead)
+                    {
+                        foreach (var id in chosen) await MoveCardAsync(id, Zone.Library);
+                        Shuffle(State.GetPlayer(player));
+                    }
+                    else if (dc.BottomInstead)
                     {
                         Emit(new CardsRevealed(player, chosen.ToList()));
                         foreach (var id in chosen) await MoveCardAsync(id, Zone.Library, toBottom: true);

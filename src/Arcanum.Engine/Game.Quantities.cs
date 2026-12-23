@@ -52,7 +52,9 @@ public sealed partial class Game
                 : 0,
             QuantityKind.PermanentCount when q.ControlledByEachTarget => ctx.Targets.Where((t, i) => i < ctx.TargetLegal.Length && ctx.TargetLegal[i]).Select(t => t.Target.Player).OfType<PlayerId>().Distinct()
                 .Sum(owner => State.PermanentsControlledBy(owner).Count(c => Matches((q.Filter ?? ObjectFilter.YourCreatures) with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller))),
-            QuantityKind.PermanentCount when q.ControlledByTarget => ctx.TargetAt(q.Index)?.Player is { } owner
+            QuantityKind.PermanentCount when q.ControlledByTarget =>
+                // The target player, or the controller of the target ("more creatures than that spell's controller").
+                (ctx.TargetAt(q.Index)?.Player ?? (ctx.ChosenAt(q.Index)?.Card is { } aimed ? ControllerOrLastKnown(State.GetCard(aimed), ctx.ChosenVersionAt(q.Index)) : (PlayerId?)null)) is { } owner
                 ? State.PermanentsControlledBy(owner).Count(c => Matches((q.Filter ?? ObjectFilter.YourCreatures) with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller))
                 : 0,
             QuantityKind.YourUnlockedDoors => UnlockedDoorsOf(ctx.Controller).Doors,
@@ -174,6 +176,8 @@ public sealed partial class Game
             QuantityKind.OpponentsAttackedThisTurn => State.GetPlayer(ctx.Controller).PlayersAttackedThisTurn.Count(p => State.OpponentsOf(ctx.Controller).Contains(p)),
             QuantityKind.ExiledForCostPower => ctx.Results.ExiledForCost.Select(State.GetCard).Sum(c => c.Power),
             QuantityKind.ExiledForCostManaValue => ctx.Results.ExiledForCost.Select(State.GetCard).Sum(ManaValueOf),
+            QuantityKind.RevealedForCostManaValue => ctx.Results.RevealedForCostManaValue,
+            QuantityKind.LowestLifeTotal => State.LivingPlayers.Min(p => p.Life),
             QuantityKind.TargetCounters => ctx.ChosenAt(q.Index)?.Card is { } countedOn && State.GetCard(countedOn) is { Zone: Zone.Battlefield } counted ? counted.CounterCount(q.Counter) : 0,
             QuantityKind.CardsInAllHands => State.LivingPlayers.Sum(p => p.Hand.Count),
             QuantityKind.YourCreaturesSharingACreatureType => YourCreaturesSharingACreatureType(ctx.Controller),
@@ -394,7 +398,7 @@ public sealed partial class Game
     /// <summary>Quantities that need a resolving spell's targets or results (checked only while it resolves).</summary>
     /// <summary>A quantity worked out for each object a static ability affects.</summary>
     private static bool DependsOnAffected(Quantity? q) =>
-        q is not null && (q.Kind is QuantityKind.OtherCreaturesSharingTypeWithAffected or QuantityKind.OtherCreaturesYouControlNamedLikeAffected or QuantityKind.EquipmentAttachedToAffected or QuantityKind.AffectedAttacksThisTurn or QuantityKind.AffectedCreatureTypes || (q.Parts?.Any(DependsOnAffected) ?? false));
+        q is not null && (q.Kind is QuantityKind.OtherCreaturesSharingTypeWithAffected or QuantityKind.OtherCreaturesYouControlNamedLikeAffected or QuantityKind.EquipmentAttachedToAffected or QuantityKind.AffectedAttacksThisTurn or QuantityKind.AffectedCreatureTypes or QuantityKind.AffectedManaValue || (q.Parts?.Any(DependsOnAffected) ?? false));
 
     private static bool DependsOnTargets(Quantity q) => q.Kind is QuantityKind.TargetPower or QuantityKind.TargetToughness or QuantityKind.TargetManaValue or QuantityKind.TargetColors
         or QuantityKind.X or QuantityKind.TriggerAmount or QuantityKind.TriggeredPower or QuantityKind.TriggeredToughness or QuantityKind.SacrificedPower or QuantityKind.SacrificedToughness or QuantityKind.TappedForCostPower

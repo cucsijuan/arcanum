@@ -732,7 +732,7 @@ public sealed partial class Game
     /// <summary>Whether a player can sacrifice the permanent ("this artifact can't be sacrificed", "you can't sacrifice those creatures this turn").</summary>
     private bool CanBeSacrificedBy(Card card, PlayerId player) =>
         !(card.Definition.CantBeSacrificed && card.HasTextAbilities) && !card.StaticCantBeSacrificed
-        && !(card.Controller == player && ShieldedFromOpponentsDiscardOrSacrifice(player))
+        && !(card.Controller == player && (ShieldedFromOpponentsDiscardOrSacrifice(player) || ShieldedFromOpponentsSacrifice(player)))
         && !State.CantSacrificeThisTurn.Any(r => r.Card == card.Id && r.Version == card.Version && r.Player == player && r.Turn == State.TurnNumber);
 
     private async Task SacrificePermanentAsync(CardId id)
@@ -783,6 +783,7 @@ public sealed partial class Game
         : cost.Sacrifice is { } s ? $"Sacrifice {SacrificeNoun(s, cost.SacrificeCount)}"
         : cost.PayLife > 0 ? $"Pay {cost.PayLife} life"
         : cost.Energy > 0 ? $"Pay {EnergyText(cost.Energy)}"
+        : cost.RevealFromHand is not null ? "Reveal a card from your hand"
         : cost.ExileTopmostFromGraveyard ? "Exile the top matching card of your graveyard"
         : cost.ExileFromGraveyard > 0 ? $"Exile {cost.ExileFromGraveyard} cards from your graveyard"
         : cost.ExileCardTypes > 0 ? $"Exile cards from your graveyard with {cost.ExileCardTypes} or more card types among them"
@@ -1283,6 +1284,7 @@ public sealed partial class Game
 
     private void BecomeAttached(Card attachment, CardId host)
     {
+        if (attachment.AttachedTo is { } previousHost && previousHost != host) NoteUnattached(attachment);
         attachment.AttachedTo = host;
         attachment.ReconfiguredTo = null; // attached by other means than reconfigure (the reconfigure attach sets it again)
         attachment.Timestamp = 0;

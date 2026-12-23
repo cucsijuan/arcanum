@@ -329,6 +329,14 @@ public sealed partial class Game
                     if (selfCounted.Zone == Zone.Battlefield) PutCounters(selfCounted, CounterKind.PlusOnePlusOne, n, selfCounted.Controller);
                     return 0;
                 }));
+            if (part.ToCard is { IsCreature: true } shrinking && shrinking.Zone == Zone.Battlefield && shrinking.HasTextAbilities
+                && (shrinking.Definition.ExtraRules & ExtraRules.PreventsDamageToSelfForMinusCounters) != 0)
+                Add(new DamageModifier("preventMinusCounters", $"preventMinusCountersSelf:{shrinking.Id}", $"Prevent it and put that many -1/-1 counters on {shrinking.Name}", n =>
+                {
+                    notePrevented(n);
+                    if (shrinking.Zone == Zone.Battlefield) PutCounters(shrinking, CounterKind.MinusOneMinusOne, n, shrinking.Controller);
+                    return 0;
+                }));
             // "If a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards."
             if (part.ToPlayer is { } milled && State.OpponentsOf(SourceController(source)).Contains(milled))
                 foreach (var skinner in State.PermanentsControlledBy(SourceController(source)).Where(c => c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.YourDamageToOpponentsMillsInstead) != 0))
@@ -635,6 +643,9 @@ public sealed partial class Game
         // "If a source you control would deal damage to a permanent or player, it deals triple that damage … instead."
         foreach (var c in State.PermanentsControlledBy(controller).Where(c => c.HasTextAbilities && c.Definition.TriplesDamageOfYourSources))
             result.Add(($"triple:{c.Id}", $"Triple it ({c.Name})", 3));
+        if (source.Zone == Zone.Stack && (source.Is(CardType.Instant) || source.Is(CardType.Sorcery)) && source.Colors.Contains("R"))
+            foreach (var c in State.PermanentsControlledBy(controller).Where(c => c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.DoublesDamageOfYourRedInstantsAndSorceries) != 0))
+                result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
         foreach (var c in State.PermanentsControlledBy(controller).Where(c => c.HasTextAbilities && c.Definition.DoublesDamageOfYourSources))
             result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
         // "If a source would deal damage to the chosen player or a permanent they control, it deals double that damage instead."

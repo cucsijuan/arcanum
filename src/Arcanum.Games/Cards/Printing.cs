@@ -26,6 +26,9 @@ public sealed record Printing(
     /// <summary>Its foils are ripple foils (a foil treatment whose rings spread like ripples on water): every foil copy shows it.</summary>
     public bool Ripple => PromoTypes.Contains("ripplefoil");
 
+    /// <summary>Its foils are galaxy foils (a foil treatment with round lights and star dust in it): every foil copy shows it.</summary>
+    public bool Galaxy => PromoTypes.Contains("galaxyfoil");
+
     /// <summary>The artwork's identifier in the card source (the same picture across printings), when it has one.</summary>
     public string? Illustration { get; init; }
 

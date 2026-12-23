@@ -604,7 +604,7 @@ public sealed partial class Game
                 int? next = pdt.Next is { } nextQty ? Math.Max(0, Eval(nextQty, ctx)) : null;
                 if (next == 0) break;
                 // "Prevent the next N damage that would be dealt to any target this turn": the target may be a player.
-                if (next is not null && shielded.Kind == SubjectKind.Target && ctx.TargetAt(shielded.Index) is { Player: { } shieldedPlayer })
+                if (next is not null && (shielded.Kind == SubjectKind.You ? ctx.Controller : shielded.Kind == SubjectKind.Target ? ctx.TargetAt(shielded.Index)?.Player : null) is { } shieldedPlayer)
                 {
                     State.PreventionShields.Add(new PreventionShield(State.TurnNumber, pdt.CombatOnly)
                         { ToPlayer = shieldedPlayer, Remaining = next, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp() });
@@ -622,6 +622,11 @@ public sealed partial class Game
             }
             case AttacksSourceNextTurn asn:
                 AddAttackSourceRequirements(asn, ctx);
+                break;
+            case PreventDamageThisTurn { FromChosenSource: true } chosenSource:
+                if (await ChooseDamageSourceAsync(ctx) is { } dealing)
+                    State.PreventionShields.Add(new PreventionShield(State.TurnNumber, chosenSource.CombatOnly)
+                        { DealtBy = (dealing.Id, dealing.Version), ToPlayer = chosenSource.ToYou ? ctx.Controller : null, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp() });
                 break;
             case PreventDamageThisTurn pdt:
                 if (pdt.DealtBy is { } by)
@@ -971,12 +976,9 @@ public sealed partial class Game
             {
                 var searcher = State.GetPlayer(ctx.Controller);
                 if (!await BeginSearchAsync(ctx.Controller, searcher, ctx.Source.Id)) break;
-                var library = searcher.Library.ToList();
-                var found = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
-                    $"Search your library: choose up to {gifts.Count} cards with different names", ctx.Source.Id,
-                    library.Select(id => ViewBuilder.Card(State, id, ctx.Controller, reveal: true)).ToList(), 0, Math.Min(gifts.Count, library.Count), CardChoicePurpose.ToHand));
-                Require(found.All(library.Contains) && found.Distinct().Count() == found.Count
-                    && found.Select(id => State.GetCard(id).Name).Distinct().Count() == found.Count, $"Choose up to {gifts.Count} cards with different names.");
+                var library = searcher.Library.Where(id => gifts.Filter is not { } giftFilter || Matches(giftFilter with { Controller = ControllerFilter.Any }, State.GetCard(id), ctx.Controller, ctx.Source, ctx.Controller)).ToList();
+                var found = await ChooseDifferentNamesAsync(ctx, library.Select(id => ViewBuilder.Card(State, id, ctx.Controller, reveal: true)).ToList(), gifts.Count,
+                    n => $"Search your library: choose a card with a different name ({n} of up to {gifts.Count})");
                 if (found.Count > 0)
                 {
                     Emit(new CardsRevealed(ctx.Controller, found.ToList()));

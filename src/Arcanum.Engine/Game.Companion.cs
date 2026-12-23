@@ -102,7 +102,7 @@ public sealed partial class Game
         if (card.Zone != Zone.Battlefield || card.LicidEnd is null) return true;
         // The effect ends: a creature again, no longer attached to anything (rule 301.5c, 704.5p).
         card.LicidEnd = null;
-        if (card.AttachedTo is not null) card.AttachedTo = null;
+        if (card.AttachedTo is not null) { NoteUnattached(card); card.AttachedTo = null; }
         RecomputeContinuousEffects();
         Emit(new ChoiceMade(card.Id, $"{player.Name} pays {cost} to end the effect: {card.Name} is a creature again") { Sentence = true });
         return true;

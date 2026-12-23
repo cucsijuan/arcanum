@@ -1082,6 +1082,7 @@ public sealed partial class GameState
     /// <summary><paramref name="player"/> can't activate this permanent's abilities now (an artifact, creature or enchantment, during the turn of a player who forbids it).</summary>
     public bool ActivationLockedFor(Card source, PlayerId player) =>
         AbilitiesForbiddenFor.Contains((player, TurnNumber)) ||
+        (NamesThatCantActivate.Count > 0 && NamesThatCantActivate.Any(n => HasName(source, n))) ||
         source.Zone == Zone.Battlefield && (source.IsArtifact || source.IsCreature || source.Is(global::Arcanum.Engine.Cards.CardType.Enchantment)) && OpponentLockedDuringActiveTurn(player);
 
     /// <summary>Next living player after <paramref name="from"/> in turn order.</summary>

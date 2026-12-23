@@ -384,7 +384,7 @@ public sealed class CardDatabase : ICardDatabase, ICardCatalog
             if (!_byPrinting.TryGetValue(key, out definition!))
             {
                 definition = printing is null ? entry.Definition : CardFactory.ForPrinting(entry.Definition, printing, Picture(entry.Record, printing));
-                if (foil) definition = definition with { Foil = true, Fracture = printing?.Fracture == true, Ripple = printing?.Ripple == true };
+                if (foil) definition = definition with { Foil = true, Fracture = printing?.Fracture == true, Ripple = printing?.Ripple == true, Galaxy = printing?.Galaxy == true };
                 _byPrinting[key] = definition;
             }
         }
@@ -409,6 +409,10 @@ public sealed class CardDatabase : ICardDatabase, ICardCatalog
     /// <summary>Whether this printing's foils are ripple foils.</summary>
     public bool IsRipple(string name, string? set, string? collectorNumber) =>
         set is not null && _byName.TryGetValue(name, out var entry) && entry.Record.FindPrinting(set, collectorNumber)?.Ripple == true;
+
+    /// <summary>Whether this printing's foils are galaxy foils.</summary>
+    public bool IsGalaxy(string name, string? set, string? collectorNumber) =>
+        set is not null && _byName.TryGetValue(name, out var entry) && entry.Record.FindPrinting(set, collectorNumber)?.Galaxy == true;
 
     /// <summary>Whether the card can be a foil copy in this printing (or, without a set, in its default printing).</summary>
     public bool CanBeFoil(string name, string? set, string? collectorNumber) =>

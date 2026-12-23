@@ -114,6 +114,7 @@ public sealed partial class Game
                 foreach (var card in CardsFor(ua.What, ctx).ToList())
                     if (card.AttachedTo is { } host && State.GetCard(host) is { Zone: Zone.Battlefield, IsCreature: true } h && h.Controller == ctx.Controller)
                     {
+                        NoteUnattached(card);
                         card.AttachedTo = null;
                         Emit(new ChoiceMade(card.Id, "unattached"));
                         RecomputeContinuousEffects();
@@ -497,6 +498,7 @@ public sealed partial class Game
             case Unattach un:
                 foreach (var card in CardsFor(un.What, ctx).Where(c => c.AttachedTo is not null).ToList())
                 {
+                    NoteUnattached(card);
                     card.AttachedTo = null;
                     Emit(new ChoiceMade(card.Id, "unattached"));
                     RecomputeContinuousEffects();

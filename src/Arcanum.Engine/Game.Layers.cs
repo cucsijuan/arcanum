@@ -279,6 +279,10 @@ public sealed partial class Game
             && !State.GetPlayer(obj.Controller).Graveyard.Any(id => id != obj.Id && State.GetCard(id).Name == obj.Name)) return false;
         if (filter.SameNameAsExiledWithSource && (source is null
             || !State.Cards.Values.Any(c => c.Zone == Zone.Exile && c.ExiledWith == (source.Id, source.Version) && !c.FaceDown && c.Name == obj.Name))) return false;
+        if (filter.SharesCardTypeWithExiledWithSource && (source is null || !SharesCardTypeWithExiledWith(source, types))) return false;
+        if (filter.SharesNameWithAPermanent && !State.Battlefield.Any(id => id != obj.Id && obj.Name.Length > 0 && HasName(State.GetCard(id), obj.Name))) return false;
+        if (filter.CountersAtLeast is { } wantedCounters
+            && (lk is null ? obj.CounterCount(wantedCounters.Kind) : lk.Counters.GetValueOrDefault(wantedCounters.Kind)) < wantedCounters.Count) return false;
         if (filter.SharesNameWithYourLegendary
             && !State.PermanentsControlledBy(sourceController).Any(c => (c.Supertypes & Supertype.Legendary) != 0 && c.Name == obj.Name)) return false;
         if (filter.Multicolored is { } multi && (colors.Count > 1) != multi) return false;
@@ -310,6 +314,7 @@ public sealed partial class Game
         if (RefreshMaxSpeed()) RecomputeContinuousEffectsOnce();
         // Soulbond (702.95e): a pair breaks for good when either stops being a creature, leaves, or changes control; then once more without it.
         if (UnpairBroken()) RecomputeContinuousEffectsOnce();
+        RefreshLocks();
     }
 
     private void RecomputeContinuousEffectsOnce()
@@ -1087,6 +1092,7 @@ public sealed partial class Game
             card.GrantedProtectionFromManaValueAtLeast = null;
             card.AuraColorProtections.Clear();
             card.StaticDamagePrevention = StaticDamagePrevention.None;
+            card.PreventsFromEachSource = 0;
             card.AbilitiesCantBeActivated = false;
             card.StaticCantBeSacrificed = false;
             card.StaticUntargetableByOpponentsOf.Clear();
@@ -1175,7 +1181,7 @@ public sealed partial class Game
         foreach (var candidate in StaticCandidates(context, a => a.LosesAllAbilities || a.Keywords is { Count: > 0 } || a.GrantedKeywords.Count > 0 || a.KeywordsFromExiled is not null
                                                        || a.GrantsAbilities is not null || a.GrantsMana is not null || a.GrantsWard is not null || a.GrantsWardLife > 0
                                                        || a.GrantsGraveyardAbilities is not null || a.GrantsYourCreaturesAbilities is not null || a.GrantsOtherPlaneswalkersLoyaltyAbilities || a.GrantsExiledCreatureAbilities || a.GrantsExiledCardAbilities is not null || a.GrantsChosenLinkedCardAbilities || a.CantAttackYou || a.CantAttackYouOrPlaneswalkers || a.CantBlockYourCreatures || a.Goads || a.ProtectionFromRingBearers || a.ProtectionFromSubtypes is not null || a.LandwalkChosenType || a.ProtectionFromChosenPlayer || a.ProtectionFromTypes != 0 || a.ProtectionFromChosenColor || a.ProtectionFromOwnColors || a.ProtectionFromColorsAmongYourPermanents || a.ProtectionFromColorsOutsideCommanderIdentity
-                                                       || a.LosesKeywords is not null || a.PreventsDamage != StaticDamagePrevention.None || a.CantActivateAbilities || a.CantBeSacrificed || a.UntargetableByOpponents
+                                                       || a.LosesKeywords is not null || a.PreventsFromEachSource > 0 || a.PreventsDamage != StaticDamagePrevention.None || a.CantActivateAbilities || a.CantBeSacrificed || a.UntargetableByOpponents
                                                        || a.GrantsCantBeBlockedBy is not null || a.GrantsCantBlock is not null || a.GrantsDyingTriggerBonus || a.GrantsReplaces != Cards.Replacements.None, locks))
         {
             var (source, ability, _) = candidate;
@@ -1205,6 +1211,7 @@ public sealed partial class Game
                 }
                 if (ability.LosesKeywords is { } loses) { card.LostKeywords.UnionWith(loses); card.GrantedKeywords.ExceptWith(loses); }
                 card.StaticDamagePrevention |= ability.PreventsDamage;
+                card.PreventsFromEachSource += ability.PreventsFromEachSource;
                 if (ability.CantActivateAbilities) card.AbilitiesCantBeActivated = true;
                 if (ability.CantBeSacrificed) card.StaticCantBeSacrificed = true;
                 if (ability.UntargetableByOpponents) card.StaticUntargetableByOpponentsOf.Add(source.Controller);

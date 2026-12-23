@@ -56,6 +56,7 @@ public sealed partial class Game
         context.Results.Sacrificed.AddRange(item.SacrificedForCost);
         context.Results.Discarded.AddRange(item.DiscardedForCost);
         context.Results.ExiledForCost.AddRange(item.ExiledForCost);
+        context.Results.RevealedForCostManaValue = item.RevealedForCostManaValue;
         context.Results.TappedForCost.AddRange(item.TappedForCost);
         context.Results.UnattachedForCost.AddRange(item.UnattachedForCost);
         context.Results.ReturnedForCost.AddRange(item.ReturnedForCost);
@@ -226,6 +227,9 @@ public sealed partial class Game
         public CardId? Amassed { get; set; }
         public List<CardId> Discarded { get; } = new();
         public List<CardId> ExiledForCost { get; } = new();
+
+        /// <summary>The mana value of the card revealed from hand to pay a cost.</summary>
+        public int RevealedForCostManaValue { get; set; }
         public List<(CardId Card, int Version)> TappedForCost { get; } = new();
         public List<(CardId Card, int Version)> UnattachedForCost { get; } = new();
         /// <summary>The permanents returned to hand to pay its cost.</summary>
@@ -319,7 +323,9 @@ public sealed partial class Game
             .Where(a => a.Source == ctx.Source.Id && a.SourceVersion == (ctx.SourceVersion ?? ctx.Source.Version)
                         && State.GetCard(a.Card) is { Zone: Zone.Battlefield } c && c.Version == a.Version)
             .Select(a => State.GetCard(a.Card)).Distinct().ToList(),
-        SubjectKind.ExiledWithSource => State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith == (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version)
+        SubjectKind.ExiledWithSource => State.Cards.Values.Where(c => c.Zone == Zone.Exile
+                // "When this dies, … the exiled card": exiled with it as it was on the battlefield (rule 603.10a, 607.2a).
+                && (c.ExiledWith == (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version) || ctx.SourceLeftVersion is { } onBattlefield && c.ExiledWith == (ctx.Source.Id, onBattlefield))
                 && (subject.Filter is null || Matches(subject.Filter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller)))
             .OrderBy(c => c.ExiledWithOrder).ToList(),
         SubjectKind.NontokenAttachedToTriggered => ctx.Trigger?.Subject is { } attachedHost

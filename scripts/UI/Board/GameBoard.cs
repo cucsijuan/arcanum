@@ -299,10 +299,13 @@ public partial class GameBoard : BoardScreen
                         },
                     },
                 });
-            // ARCANUM_SANDBOX_CARDS=<name>;<name>: those cards of the card data on player one's battlefield too (a card's choices on screen).
+            // ARCANUM_SANDBOX_CARDS=<name>;<name>: those cards of the card data on player one's battlefield too (a card's choices on screen);
+            // <name>|<set>|<number> for one printing.
             if (App.Instance.Cards is { } cardData)
                 foreach (var name in OS.GetEnvironment("ARCANUM_SANDBOX_CARDS").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                    if (cardData.TryGet(name, out var extra)) game.SetupPermanent(p1, extra);
+                    if (name.Split('|') is [var card, var set, var number]
+                            ? cardData.TryGet(card, set, number, foil: false, out var extra) : cardData.TryGet(name, out extra))
+                        game.SetupPermanent(p1, extra);
             game.SetupInHand(p1, Arcanum.Cards.GenericCards.EmberBolt);
             game.SetupInHand(p1, Arcanum.Cards.GenericCards.MightySurge);
             game.SetupInHand(p1, Arcanum.Cards.GenericCards.Rend);

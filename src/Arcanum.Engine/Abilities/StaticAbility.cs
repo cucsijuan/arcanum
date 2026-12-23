@@ -221,6 +221,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>"Prevent all [noncombat] damage that would be dealt to [affected permanents]".</summary>
     public StaticDamagePrevention PreventsDamage { get; init; }
 
+    /// <summary>"If a source would deal damage to you or a creature you control, prevent N of that damage" (as an ability of the affected permanent).</summary>
+    public int PreventsFromEachSource { get; init; }
+
     /// <summary>"Enchanted creature is a copy of the chosen creature": a continuous copy effect (layer 1) of the creature chosen as the source entered.</summary>
     public bool CopiesChosenCreature { get; init; }
 

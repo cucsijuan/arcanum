@@ -37,6 +37,9 @@ public abstract record StackItem(PlayerId Controller, IReadOnlyList<ChosenTarget
     /// <summary>Cards exiled from a graveyard to pay its costs ("the exiled cards").</summary>
     public IReadOnlyList<CardId> ExiledForCost { get; init; } = Array.Empty<CardId>();
 
+    /// <summary>The mana value of the card revealed from hand to pay its costs ("the revealed card's mana value").</summary>
+    public int RevealedForCostManaValue { get; init; }
+
     /// <summary>Permanents tapped to pay its costs, with the object version they had ("the tapped creature's power").</summary>
     public IReadOnlyList<(CardId Card, int Version)> TappedForCost { get; init; } = Array.Empty<(CardId, int)>();
 

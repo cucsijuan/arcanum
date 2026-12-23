@@ -646,6 +646,12 @@ public sealed record NoMonarch : Condition;
 public sealed record DefenderIsOpponentMonarch : Condition;
 /// <summary>"Whenever that creature attacks the monarch": the attacked player is the monarch.</summary>
 public sealed record DefenderIsMonarch : Condition;
+
+/// <summary>"If defending player is poisoned" (rule 702.164: one or more poison counters), about the attack the trigger was for.</summary>
+public sealed record DefenderPoisoned : Condition;
+
+/// <summary>"If that player had another [land] enter the battlefield under their control this turn": the controller of the permanent the trigger was about.</summary>
+public sealed record TriggeredControllerHadAnotherEnter(ObjectFilter Filter) : Condition;
 /// <summary>The source has been harnessed: its infinity (∞) abilities function.</summary>
 public sealed record SourceHarnessed : Condition;
 /// <summary>"If [this] dealt damage to another creature this turn".</summary>

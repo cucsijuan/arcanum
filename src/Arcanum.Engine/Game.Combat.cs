@@ -329,6 +329,9 @@ public sealed partial class Game
         && !attacker.UnblockableBy.Contains(blocker.Controller)
         && !blocker.CantBlockCreaturesOf.Contains(attacker.Controller) // "creatures with flying can't block creatures you control"
         && !(State.Combat?.Unblockable.Contains((attacker.Id, attacker.Version)) ?? false)
+        && !State.CantBeBlockedThisTurn.Any(r => r.Turn == State.TurnNumber && Matches(r.Filter with { Controller = Abilities.ControllerFilter.Any }, attacker, attacker.Controller, null, r.Controller))
+        && !(attacker.Definition.CantBeBlockedIfDefenderControls is { } given && attacker.HasTextAbilities
+             && State.PermanentsControlledBy(blocker.Controller).Any(p => Matches(given with { Controller = Abilities.ControllerFilter.Any }, p, p.Controller, attacker, attacker.Controller)))
         && !State.CantBlockThisTurn.Any(r => r.Turn == State.TurnNumber && Matches(r.Filter with { Controller = Abilities.ControllerFilter.Any }, blocker, blocker.Controller, null, r.Controller))
         && !State.CantBlockSourceThisTurn.Any(r => r.Turn == State.TurnNumber && r.Blocker == blocker.Id && r.BlockerVersion == blocker.Version && r.Attacker == attacker.Id && r.AttackerVersion == attacker.Version)
         && !Landwalks.Any(w => attacker.Has(w.Keyword) && State.PermanentsControlledBy(blocker.Controller).Any(c => c.Is(CardType.Land) && c.HasSubtype(w.Land)))
@@ -469,6 +472,7 @@ public sealed partial class Game
             foreach (var attacker in newlyBlocked)
             {
                 Queue(attacker, Abilities.TriggerEvent.BecomesBlocked, State.GetCard(attacker).Controller);
+                Queue(attacker, Abilities.TriggerEvent.BlocksOrBecomesBlocked, State.GetCard(attacker).Controller);
                 QueueCreatureBecameBlocked(State.GetCard(attacker));
                 // "Whenever equipped creature becomes blocked": once, about that creature.
                 foreach (var equipment in State.Battlefield.Select(State.GetCard).Where(e => e.AttachedTo == attacker).ToList())

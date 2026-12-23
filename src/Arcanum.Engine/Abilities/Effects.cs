@@ -273,7 +273,7 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
 }
 
 public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divinity, Revival, Page, Wish, Soul, Incubation, Fellowship, Bait, Stash, Lore, Hone, Quest, Trample, Indestructible, Lifelink, Shadow, Hope, Influence, Burden,
-    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball }
+    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening }
 
 /// <summary>Look at the top N cards of your library; put any number on the bottom, the rest back on top (rule 701.22).</summary>
 public sealed record Scry(int Count) : Effect
@@ -834,6 +834,9 @@ public sealed record DiscardChosenByYou(Subject Who, ObjectFilter? Filter, int C
 
     /// <summary>"That player reveals the chosen card, puts it on the bottom of their library" instead of discarding it.</summary>
     public bool BottomInstead { get; init; }
+
+    /// <summary>"That player shuffles that card into their library" instead of discarding it.</summary>
+    public bool ShuffleInstead { get; init; }
 
     /// <summary>"If you don't, …": done for that player when no card was chosen (none could be, or you chose none).</summary>
     public IReadOnlyList<Effect>? Else { get; init; }
@@ -2791,6 +2794,9 @@ public sealed record PreventDamageThisTurn(bool CombatOnly, Subject? DealtBy = n
     /// <summary>Only damage dealt by sources an opponent of the effect's controller controls ("by sources your opponents control").</summary>
     public bool SourcesOfOpponents { get; init; }
 
+    /// <summary>"Prevent all damage a source of your choice would deal …": the source is chosen as this resolves.</summary>
+    public bool FromChosenSource { get; init; }
+
     /// <summary>
     /// "Whenever damage from a creature is prevented this way, [effects]": a delayed triggered ability for the rest of the turn, about the creature that
     /// would have dealt the damage ("triggered").
@@ -3510,6 +3516,9 @@ public sealed record LookAtTopExileOneFaceDown(int Count, Subject Of) : Effect
     public bool NormalMana { get; init; }
     /// <summary>"Put the rest on the bottom of your library in any order" (not a random order).</summary>
     public bool RestAnyOrder { get; init; }
+
+    /// <summary>The exiled card can't be played: it is only exiled with the source ("turn the exiled card face up" comes later).</summary>
+    public bool OnlyExile { get; init; }
 }
 
 /// <summary>
@@ -3736,7 +3745,11 @@ public sealed record SearchAndCastFree(ObjectFilter Filter) : Effect;
 /// "Search your library for up to N cards with different names and reveal them. [Opponent] chooses M of those cards. Put the chosen
 /// cards into your graveyard and the rest into your hand. Then shuffle."
 /// </summary>
-public sealed record SearchDifferentNamesOpponentPicks(int Count, int Picks, Subject Chooser) : Effect;
+public sealed record SearchDifferentNamesOpponentPicks(int Count, int Picks, Subject Chooser) : Effect
+{
+    /// <summary>"Up to four land cards with different names": only matching cards can be found.</summary>
+    public ObjectFilter? Filter { get; init; }
+}
 
 /// <summary>"Target creature can't block this creature this turn."</summary>
 public sealed record CantBlockSourceThisTurn(Subject What) : Effect;

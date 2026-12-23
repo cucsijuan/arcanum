@@ -131,17 +131,25 @@ public sealed partial class Game
             await MoveCardAsync(top.Id, Zone.Graveyard);
     }
 
-    /// <summary>The controller chooses a source (a permanent or a spell); the next damage it would deal them this turn is prevented, and the reflexive ability waits.</summary>
-    private async Task PreventNextFromChosenSourceAsync(PreventNextFromChosenSource p, EffectContext ctx)
+    /// <summary>"A source of your choice": a permanent or a spell on the stack (null: there is none).</summary>
+    private async Task<Card?> ChooseDamageSourceAsync(EffectContext ctx)
     {
         var who = ctx.Controller;
         var sources = State.Battlefield.Concat(State.Stack.OfType<SpellOnStack>().Select(s => s.Card)).Distinct().Where(id => id != ctx.Source.Id).ToList();
-        if (sources.Count == 0) return;
+        if (sources.Count == 0) return null;
         var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
             $"{ctx.Source.Name}: choose a source", ctx.Source.Id, sources.Select(id => ViewBuilder.Card(State, id, who)).ToList(), 1, 1, CardChoicePurpose.DamageSource));
         Require(pick.Count == 1 && sources.Contains(pick[0]), "Choose a source.");
         var source = State.GetCard(pick[0]);
         Emit(new Events.ChoiceMade(ctx.Source.Id, source.Name));
+        return source;
+    }
+
+    /// <summary>The controller chooses a source (a permanent or a spell); the next damage it would deal them this turn is prevented, and the reflexive ability waits.</summary>
+    private async Task PreventNextFromChosenSourceAsync(PreventNextFromChosenSource p, EffectContext ctx)
+    {
+        var who = ctx.Controller;
+        if (await ChooseDamageSourceAsync(ctx) is not { } source) return;
         State.PreventionShields.Add(new PreventionShield(State.TurnNumber, false)
         {
             DealtBy = (source.Id, source.Version), ToPlayer = who, ToPermanentsOf = p.AndYourPermanents ? who : null, NextTimeOnly = p.Amount is null,

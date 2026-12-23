@@ -4549,3 +4549,96 @@ These keys need content API 50 or later.
 
 ### Counter kinds
 - `slime` and `eyeball` are counter kinds (`"slime"`, `"eyeball"` where the script takes a kind).
+
+## Rules flags, unattaching, levels and reveals vocabulary
+
+These keys need content API 51 or later.
+
+### Root keys
+- Root `"rules"` flags, in effect while the permanent is on the battlefield with its abilities:
+  - `"YourLifeTotalCantChange"`: your life total can't change. `{ "rules": ["YourLifeTotalCantChange"] }`
+  - `"ChosenNameCantBeActivated"` with `"chooseOnEnter": "nonlandCardName"`: activated abilities of sources with the chosen name can't
+    be activated. Mana abilities are included, in any zone. A split card counts under either of its names.
+    `{ "chooseOnEnter": "nonlandCardName", "rules": ["ChosenNameCantBeActivated"] }`
+  - `"OpponentsCantMakeYouSacrifice"`: spells and abilities your opponents control can't make you sacrifice permanents.
+  - `"PreventsDamageToSelfForMinusCounters"` (on a creature): damage dealt to it is prevented, and it gets one -1/-1 counter for each
+    point prevented.
+  - `"DoublesDamageOfYourRedInstantsAndSorceries"`: a red instant or sorcery spell you control deals double damage.
+- `"cantBeBlockedIfDefenderControls": filter` (on a creature): it can't be blocked as long as the defending player controls a
+  permanent that matches the filter. `{ "cantBeBlockedIfDefenderControls": { "types": ["artifact"] } }`
+- Ability `{ "spellsHaveRebound": filter, "text": "…" }`: spells that match the filter and that you control have rebound (rule 702.88),
+  as if they had the keyword. `{ "spellsHaveRebound": { "types": ["instant", "sorcery"] }, "text": "…" }`
+
+### Triggers
+- `"permanentDealsDamageToYou"`: whenever a permanent deals damage to you. The triggered object is that permanent, as it last existed
+  if it has left the battlefield.
+- `"becomesUnattached"`: whenever this becomes unattached from a permanent, for any reason. That includes the attachment leaving the
+  battlefield and moving to another permanent. The triggered object is the permanent it was attached to. To sacrifice that permanent
+  only when you control it: `{ "if": { "triggered": { "controller": "you" } }, "then": [{ "sacrificeIt": "triggered" }] }` in the trigger's effects.
+- `"blocksOrBecomesBlocked"`: whenever this creature blocks or becomes blocked. It triggers once per combat, however many creatures
+  block it.
+- `"youBecomeTargetOfSpell"`: whenever you become the target of a spell, anyone's. It triggers once for each spell, however many times
+  that spell targets you.
+
+### Conditions
+- `"if": "defendingPlayerPoisoned"`: on a trigger about an attack, the defending player has one or more poison counters.
+- `{ "triggeredControllerHadAnotherEnter": filter }`: the controller of the permanent the trigger is about had another permanent that
+  matches the filter enter under their control this turn. Permanents that entered at the same time count. The filter's controller is
+  not used.
+  `{ "if": { "triggeredControllerHadAnotherEnter": { "types": ["land"] } } }`
+
+### Filters
+- `"sharesCardTypeWithExiledWithSource": true`: shares a card type with a face-up card exiled with the source.
+- `"sharesNameWithAPermanent": true`: has the name of a permanent on the battlefield. The object itself doesn't count.
+- `"countersAtLeast": { "kind": "level", "count": 3 }`: has that many counters of that kind or more.
+
+### Quantities
+- `"revealedForCostManaValue"`: the mana value of the card revealed from hand to pay the cost (see `"revealFromHand"` below).
+- `"lowestLifeTotal"`: the lowest life total among the players still in the game.
+
+### Costs
+- `"additionalCost": { "revealFromHand": filter }`, and the other extra costs: reveal a card from your hand that matches the filter.
+  The source is never one of those cards. The player chooses the card. The cost can't be paid if no card matches.
+  `{ "additionalCost": { "revealFromHand": { "types": ["creature"] } } }`
+
+### Static abilities
+- `"preventsFromEachSource": N` (in a `"static"`): if a source would deal damage to you or a creature you control, prevent N of that
+  damage. Each such permanent prevents N from each source, so two of them prevent 2N in total.
+  `{ "static": { "affects": "self", "preventsFromEachSource": 1 } }`
+
+### Effects and options
+- `{ "revealTopOf": subject }`: the subject reveals the top card of their library. The card stays there. Later effects of the same
+  ability can use it as the card found. `{ "revealTopOf": "target" }`
+- `{ "lookAtLibraryTop": 1, "of": subject }`: you look at the top cards of that library. Only you see them. `of` defaults to you.
+  `{ "lookAtLibraryTop": 1, "of": "target" }`
+- `{ "anyOpponentMay": "Question?", "effects": [ … ], "otherwise": [ … ] }`: each opponent, in turn order, is asked the question. The
+  first one who says yes gets the `"effects"`. If no opponent says yes, the `"otherwise"` effects happen.
+- `{ "cantBeBlockedThisTurn": filter }`: the matching creatures can't be blocked this turn. Creatures that arrive later this turn are
+  affected too. `{ "cantBeBlockedThisTurn": { "types": ["creature"] } }`
+- `{ "shuffleFromHand": N }`: you choose N cards from your hand (or all of them, if you have fewer) and shuffle them into your library.
+  Then the library is shuffled.
+- `{ "castFromOutsideFree": filter }`: you may cast the nonland cards you own outside the game that match the filter without paying
+  their mana costs. You cast them one at a time, as this resolves, and you may stop at any time.
+- `"preventDamage"` also takes `"fromChosenSource": true`: prevent all damage a source of your choice would deal (to you, with
+  `"toYou": true`). The source is chosen as the effect resolves. `{ "preventDamage": true, "toYou": true, "fromChosenSource": true }`
+- `"preventDamage"` with `"to": "you"` and `"next": N`: prevent the next N damage that would be dealt to you.
+  `{ "preventDamage": true, "to": "you", "next": 3 }`
+- `"discardChosen"` with `"shuffleInstead": true`: the chosen card is shuffled into that player's library instead of discarded.
+- `"lookAtTopExileOneFaceDown"` with `"noPlay": true`: the card is only exiled with the source. It can't be played.
+- `"searchDifferentNamesOpponentPicks"` with `"filter"`: only the cards that match the filter can be found.
+- `{ "attacksSourceNextTurn": "target" }` with a player as the target: every creature that player controls attacks this planeswalker
+  during their next turn, if able. Creatures that come under their control later that turn are affected too.
+- `"sacrificeAllBut": 0` keeps no permanent, so the player isn't asked which to keep. The matching permanents are all sacrificed.
+
+### Level up (leveler cards)
+- The level up ability is an ordinary sorcery-speed activated ability that puts a level counter on the source. Its text starts with
+  "Level up". This is not the Class `"levelUp"` key.
+  `{ "cost": "{1}", "sorcery": true, "effects": [ { "counters": 1, "what": "self", "kind": "level" } ], "text": "Level up {1}" }`
+- A level band is a static with `"while"` on the level counters. `"atMost"` is optional and sets the top of the band. The band's
+  `"setPower"`, `"setToughness"`, `"keywords"` and `"grants"` apply while it holds.
+  `{ "static": { "affects": "self", "while": { "counters": 2, "kind": "level", "atMost": 3 }, "setPower": 3, "setToughness": 3, "keywords": ["Flying"] } }`
+- A band that changes other permanents is a separate static with the same `"while"`:
+  `{ "static": { "affects": "creatures:you", "other": true, "subtype": "Merfolk", "while": { "counters": 4, "kind": "level" }, "pump": [1, 1] } }`
+
+### Counter kinds
+- `awakening` and `level` are counter kinds (`"awakening"`, `"level"` where the script takes a kind).

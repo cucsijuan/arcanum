@@ -176,6 +176,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>How many such cards ("exile two blue cards from your hand").</summary>
     public int ExileFromHandCount { get; init; } = 1;
 
+    /// <summary>"Reveal a creature card from your hand" (the source isn't one of them).</summary>
+    public ObjectFilter? RevealFromHand { get; init; }
+
     /// <summary>"Discard your hand": every card in the hand (an empty hand pays it too).</summary>
     public bool DiscardHand { get; init; }
 

@@ -88,6 +88,17 @@ public sealed partial class Game
     /// <summary>"If a [matching] source would deal damage to you, prevent N of that damage" of the permanents the damaged player controls.</summary>
     private IEnumerable<DamageModifier> DamageToYouReductionsFor(DamagePart part, bool preventable, Action<int> notePrevented)
     {
+        // "If a source would deal damage to you or a creature you control, prevent N of that damage."
+        if (preventable && (part.ToPlayer ?? (part.ToCard is { Zone: Zone.Battlefield, IsCreature: true } theirs ? theirs.Controller : null)) is { } guardedPlayer)
+            foreach (var guard in State.PermanentsControlledBy(guardedPlayer).Where(c => c.PreventsFromEachSource > 0).ToList())
+            {
+                int less = guard.PreventsFromEachSource;
+                yield return new DamageModifier($"prevent{less}", $"preventEach:{guard.Id.Value}", $"Prevent {less} of it ({guard.Name})", d =>
+                {
+                    notePrevented(Math.Min(less, d));
+                    return Math.Max(0, d - less);
+                }) { PlainPrevention = true };
+            }
         if (!preventable || part.ToPlayer is not { } player) yield break;
         var source = part.Source;
         foreach (var c in State.PermanentsControlledBy(player).Where(c => c.HasTextAbilities && c.Definition.DamageToYouReductions is not null).ToList())
@@ -154,6 +165,12 @@ public sealed partial class Game
     {
         var planeswalker = ctx.Source;
         if (planeswalker.Zone != Zone.Battlefield || (ctx.SourceVersion is { } v && v != planeswalker.Version)) return;
+        // "During target opponent's next turn, creatures that player controls attack [this] if able."
+        if (effect.What.Kind == SubjectKind.Target && ctx.TargetAt(effect.What.Index) is { Player: { } everyCreatureOf })
+        {
+            State.AllAttackPlaneswalkerRequirements.Add(new AllAttackPlaneswalkerRequirement(planeswalker.Id, planeswalker.Version, everyCreatureOf));
+            return;
+        }
         foreach (var card in CardsFor(effect.What, ctx).Where(c => c.Zone == Zone.Battlefield && c.IsCreature).ToList())
             State.AttackPlaneswalkerRequirements.Add(new AttackPlaneswalkerRequirement(card.Id, card.Version, planeswalker.Id, planeswalker.Version, card.Controller));
     }
@@ -163,6 +180,8 @@ public sealed partial class Game
     {
         State.AttackPlaneswalkerRequirements.RemoveAll(r => r.ActiveTurn is { } turn && turn < State.TurnNumber);
         foreach (var r in State.AttackPlaneswalkerRequirements.Where(r => r.Player == active && r.ActiveTurn is null)) r.ActiveTurn = State.TurnNumber;
+        State.AllAttackPlaneswalkerRequirements.RemoveAll(r => r.ActiveTurn is { } turn && turn < State.TurnNumber);
+        foreach (var r in State.AllAttackPlaneswalkerRequirements.Where(r => r.Player == active && r.ActiveTurn is null)) r.ActiveTurn = State.TurnNumber;
     }
 
     /// <summary>The requirements to attack a planeswalker that apply to this creature now (the same objects, that planeswalker still attackable).</summary>
@@ -171,5 +190,9 @@ public sealed partial class Game
             .Where(r => r.ActiveTurn == State.TurnNumber && r.Card == creature.Id && r.Version == creature.Version
                         && State.GetCard(r.Planeswalker) is { Zone: Zone.Battlefield } pw && pw.Version == r.PlaneswalkerVersion && defenders.Contains(pw.Controller))
             .Select(r => new AttackRequirement(creature.Id, AttackRequirementKind.AttacksPlaneswalker, State.GetCard(r.Planeswalker).Controller) { Planeswalker = r.Planeswalker })
+            .Concat(State.AllAttackPlaneswalkerRequirements
+                .Where(r => r.ActiveTurn == State.TurnNumber && r.Player == creature.Controller
+                            && State.GetCard(r.Planeswalker) is { Zone: Zone.Battlefield } pw && pw.Version == r.PlaneswalkerVersion && defenders.Contains(pw.Controller))
+                .Select(r => new AttackRequirement(creature.Id, AttackRequirementKind.AttacksPlaneswalker, State.GetCard(r.Planeswalker).Controller) { Planeswalker = r.Planeswalker }))
             .Distinct();
 }

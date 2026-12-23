@@ -130,6 +130,8 @@ public sealed record PhasedIn(CardId Card) : GameEvent;
 public sealed record HandRevealed(PlayerId Player, IReadOnlyList<CardId> Cards, PlayerId? Chooser = null) : GameEvent;
 /// <summary><paramref name="Looker"/> looks at <paramref name="Player"/>'s hand: only they (and its owner) see those cards.</summary>
 public sealed record HandLookedAt(PlayerId Looker, PlayerId Player, IReadOnlyList<CardId> Cards) : GameEvent;
+/// <summary><paramref name="Looker"/> looks at the top cards of <paramref name="Player"/>'s library: only they see those cards.</summary>
+public sealed record LibraryTopLookedAt(PlayerId Looker, PlayerId Player, IReadOnlyList<CardId> Cards) : GameEvent;
 /// <summary><paramref name="Chooser"/> chose these cards from <paramref name="Player"/>'s hand (for that player to discard).</summary>
 public sealed record ChosenFromHand(PlayerId Chooser, PlayerId Player, IReadOnlyList<CardId> Cards) : GameEvent;
 public sealed record PermanentSacrificed(CardId Card) : GameEvent;

@@ -270,7 +270,7 @@ public sealed partial class Game
                     if (theirs.Count == 0) continue;
                     int most = Math.Min(sab.Keep, theirs.Count);
                     int least = sab.Exactly ? most : 0;
-                    var keep = await ControllerOf(player).ChooseCardsAsync(ViewFor(player), new CardChoiceRequest(
+                    var keep = most == 0 ? Array.Empty<CardId>() : await ControllerOf(player).ChooseCardsAsync(ViewFor(player), new CardChoiceRequest(
                         sab.Exactly ? $"{ctx.Source.Name}: choose {most} to keep; you sacrifice the rest" : $"{ctx.Source.Name}: choose up to {sab.Keep} to keep; you sacrifice the rest", ctx.Source.Id,
                         theirs.Select(c => ViewBuilder.Card(State, c.Id, player)).ToList(), least, most, CardChoicePurpose.Keep));
                     Require(keep.Count >= least && keep.Count <= most && keep.Distinct().Count() == keep.Count && keep.All(id => theirs.Any(c => c.Id == id)), "Choose permanents you control.");
@@ -1153,7 +1153,7 @@ public sealed partial class Game
     /// </summary>
     private async Task<bool> ReboundAsync(Card spell)
     {
-        if (!spell.CastFromHand || !(spell.GainedRebound || spell.Definition.Keywords.Contains("Rebound", StringComparer.OrdinalIgnoreCase))) return false;
+        if (!spell.CastFromHand || !HasRebound(spell)) return false;
         var caster = spell.Controller;
         await MoveCardAsync(spell.Id, Zone.Exile);
         if (spell.Zone == Zone.Exile)

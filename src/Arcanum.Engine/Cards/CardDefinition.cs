@@ -376,6 +376,9 @@ public sealed partial record CardDefinition
     /// <summary>A ripple foil copy (how it looks only).</summary>
     public bool Ripple { get; init; }
 
+    /// <summary>A galaxy foil copy (how it looks only).</summary>
+    public bool Galaxy { get; init; }
+
     /// <summary>"This spell can't be countered."</summary>
     public bool CantBeCountered { get; init; }
 
@@ -904,6 +907,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"This creature can't attack unless defending player controls [a permanent matching this]" (an Island...).</summary>
     public ObjectFilter? CantAttackUnlessDefenderControls { get; init; }
+
+    /// <summary>"This creature can't be blocked as long as defending player controls an artifact."</summary>
+    public ObjectFilter? CantBeBlockedIfDefenderControls { get; init; }
 
     /// <summary>Protection from these creature types ("protection from Demons and from Dragons", rule 702.16): from sources with any of them.</summary>
     public IReadOnlyList<string> ProtectionFromSubtypes { get; init; } = Array.Empty<string>();

@@ -1178,8 +1178,19 @@ public sealed partial class Game
         bool targetingBefore = _abilityTargeting;
         _abilityTargeting = true;
         bool anyTargets;
-        try { anyTargets = HasLegalTargets(ability, player, source.Id); }
-        finally { _abilityTargeting = targetingBefore; }
+        int announcedBefore = _announcedX;
+        try
+        {
+            // "Target card with mana value X": X isn't announced yet, so any X that could be paid for may be the one with a target.
+            if (_announcedX < 0 && ability.Targets.Any(t => t.Filter is { ManaValueIsX: true }) && ActivationCost(source, ability, player, null) is { XCount: > 0 } withX)
+            {
+                int most = MaxAffordableX(player, withX, ability.Cost.Tap ? source.Id : null);
+                anyTargets = false;
+                for (_announcedX = ability.MinX; _announcedX <= most && !anyTargets; _announcedX++) anyTargets = HasLegalTargets(ability, player, source.Id);
+            }
+            else anyTargets = HasLegalTargets(ability, player, source.Id);
+        }
+        finally { _abilityTargeting = targetingBefore; _announcedX = announcedBefore; }
         if (!anyTargets) return false;
         var needed = ActivationCost(source, ability, player, null).PlusGeneric(ability.Cost.SnowMana)
             .WithX(ability.XIs is { } fixedX ? Math.Max(0, Eval(fixedX, new EffectContext(player, source, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))) : ability.MinX);
@@ -2247,6 +2258,7 @@ public sealed partial class Game
         var costSacrificed = new List<CardId>();
         var costDiscarded = new List<CardId>();
         var costExiled = new List<CardId>(); // "the exiled card's power"
+        _lastRevealedForCostManaValue = 0; // "the revealed card's mana value"
         card.Beheld = Array.Empty<(CardId, int)>();
         foreach (var (extra, picked) in nonMana.Zip(extraPicks))
         {
@@ -2438,7 +2450,7 @@ public sealed partial class Game
         PushStack(new SpellOnStack(cardId, player.Id, targets)
         {
             Ability = ability != CastingTargets(card.Definition) ? ability : null,
-            X = x, Kicked = kicked, BuybackPaid = choices.BuybackPaid, Flashback = flashback || choices.Way.Kind is CastingWayKind.Harmonize or CastingWayKind.BeamMeUp, GiftTo = giftTo, SacrificedForCost = costSacrificed, DiscardedForCost = costDiscarded, ExiledForCost = costExiled, Division = division, KickCount = choices.KickCount, SquadCount = choices.SquadCount, Dashed = choices.Way.Kind == CastingWayKind.Dash, Warped = choices.Way.Kind == CastingWayKind.Warp, Blitzed = choices.Way.Kind == CastingWayKind.Blitz, Evoked = choices.Way.Kind == CastingWayKind.Evoke, CompleatedFewer = compleatedFewer,
+            X = x, Kicked = kicked, BuybackPaid = choices.BuybackPaid, Flashback = flashback || choices.Way.Kind is CastingWayKind.Harmonize or CastingWayKind.BeamMeUp, GiftTo = giftTo, SacrificedForCost = costSacrificed, DiscardedForCost = costDiscarded, ExiledForCost = costExiled, RevealedForCostManaValue = _lastRevealedForCostManaValue, Division = division, KickCount = choices.KickCount, SquadCount = choices.SquadCount, Dashed = choices.Way.Kind == CastingWayKind.Dash, Warped = choices.Way.Kind == CastingWayKind.Warp, Blitzed = choices.Way.Kind == CastingWayKind.Blitz, Evoked = choices.Way.Kind == CastingWayKind.Evoke, CompleatedFewer = compleatedFewer,
             WebSlung = choices.Way.Kind == CastingWayKind.WebSlinging, WebSlungReturnedManaValue = choices.Way.Kind == CastingWayKind.WebSlinging ? _lastReturnedForCostManaValue : 0,
             SneakAttack = sneakAttack,
             Impended = choices.Way.Kind == CastingWayKind.Impending, Escaped = choices.Way.Kind == CastingWayKind.Escape, Prowled = choices.Way.Kind == CastingWayKind.Prowl, KickedWith = (choices.Kicked ? 1 : 0) | (choices.Kicked2 ? 2 : 0), OffspringPaid = choices.OffspringPaid, GrantedOffspringPaid = choices.GrantedOffspringPaid.Count,
@@ -2962,6 +2974,7 @@ public sealed partial class Game
             var pickGear = gear.Count == 1 ? new List<CardId> { gear[0].Id } : (await ControllerOf(player.Id).ChooseCardsAsync(ViewFor(player.Id), new CardChoiceRequest(
                 $"{source.Name}: unattach an Equipment", source.Id, gear.Select(c => ViewBuilder.Card(State, c.Id, player.Id)).ToList(), 1, 1, CardChoicePurpose.Keep))).ToList();
             Require(pickGear.Count == 1 && gear.Any(c => c.Id == pickGear[0]), "Choose an Equipment attached to it.");
+            NoteUnattached(State.GetCard(pickGear[0]));
             State.GetCard(pickGear[0]).AttachedTo = null;
             _lastUnattachedForCost.Add((pickGear[0], State.GetCard(pickGear[0]).Version));
             Emit(new ChoiceMade(source.Id, $"unattached {State.GetCard(pickGear[0]).Name}"));
@@ -2969,11 +2982,13 @@ public sealed partial class Game
         if (ability.Cost.UnattachGranter && ability.GrantedBy is { } unattachedGranter && State.GetCard(unattachedGranter) is { Zone: Zone.Battlefield } unattachedGear
             && unattachedGear.AttachedTo == source.Id)
         {
+            NoteUnattached(unattachedGear);
             unattachedGear.AttachedTo = null;
             Emit(new ChoiceMade(source.Id, $"unattached {unattachedGear.Name}"));
         }
         if (ability.Cost.UnattachSelf && source.Zone == Zone.Battlefield && source.AttachedTo is not null)
         {
+            NoteUnattached(source);
             source.AttachedTo = null;
             Emit(new ChoiceMade(source.Id, $"unattached {source.Name}"));
         }
@@ -3244,6 +3259,7 @@ public sealed partial class Game
         if (extra.Blight > 0 && BlightCandidates(playerId).Count == 0) return false;
         if (extra.Energy > player.Energy) return false; // rule 107.14
         if (extra.ExileFromHand is not null && ExilableFromHand(playerId, extra, source).Count < extra.ExileFromHandCount) return false;
+        if (extra.RevealFromHand is { } revealing && RevealableFromHand(playerId, revealing, source).Count == 0) return false;
         if (extra.ExileYouControl is { } exileFilter && ExilablePermanents(playerId, exileFilter, source).Count < extra.ExileYouControlCount) return false;
         if (extra.Craft is { } craft && !CraftPayable(playerId, craft, source)) return false;
         return true;
@@ -3373,7 +3389,7 @@ public sealed partial class Game
     /// <summary>What the last behold cost chose or revealed.</summary>
     private readonly List<CardId> _lastBeheld = new();
 
-    private enum ExtraChoice { Exile, Tap, Discard, Return, Sacrifice, Behold, Blight, ExileFromHand, ExilePermanent, Craft }
+    private enum ExtraChoice { Exile, Tap, Discard, Return, Sacrifice, Behold, Blight, ExileFromHand, ExilePermanent, Craft, RevealFromHand }
 
     /// <summary>The permanents a player may exile for "exile a creature you control" (not the source).</summary>
     private List<Card> ExilablePermanents(PlayerId player, ObjectFilter filter, CardId source) =>
@@ -3495,6 +3511,12 @@ public sealed partial class Game
                 int n = extra.ExileFromHandCount;
                 return (new CardChoiceRequest(n == 1 ? "Exile a card from your hand to pay the cost" : $"Exile {n} cards from your hand to pay the cost", source, Views(cards), n, n, CardChoicePurpose.Discard),
                     c => c.Count == n && Distinct(c) && c.All(cards.Contains), n == 1 ? "Exile one of the listed cards." : $"Exile {n} of the listed cards.");
+            }
+            case ExtraChoice.RevealFromHand when extra.RevealFromHand is { } revealing:
+            {
+                var cards = RevealableFromHand(playerId, revealing, source);
+                return (new CardChoiceRequest("Reveal a card from your hand to pay the cost", source, Views(cards), 1, 1, CardChoicePurpose.Keep),
+                    c => c.Count == 1 && cards.Contains(c[0]), "Reveal one of the listed cards.");
             }
             case ExtraChoice.ExilePermanent when extra.ExileYouControl is { } exileFilter:
             {
@@ -3704,6 +3726,12 @@ public sealed partial class Game
             EndSimultaneous();
             _lastExiledForCost.AddRange(exiled);
         }
+        if (extra.RevealFromHand is not null)
+        {
+            var shown = await Choose(ExtraChoice.RevealFromHand);
+            Emit(new CardsRevealed(playerId, shown.ToList()));
+            _lastRevealedForCostManaValue = shown.Sum(id => ManaValueOf(State.GetCard(id)));
+        }
         _lastDiscardedForCost.Clear();
         if (extra.DiscardHand)
         {
@@ -3834,6 +3862,9 @@ public sealed partial class Game
     /// <summary>Cards discarded by the last cost paid.</summary>
     private readonly List<CardId> _lastDiscardedForCost = new();
     private readonly List<CardId> _lastExiledForCost = new();
+
+    /// <summary>The mana value of the card revealed from hand by the last cost paid that way.</summary>
+    private int _lastRevealedForCostManaValue;
     private readonly List<(CardId Card, int Version)> _lastTappedForCost = new();
 
     /// <summary>The Equipment unattached to pay the ability being activated.</summary>
@@ -4374,7 +4405,7 @@ public sealed partial class Game
                 }
                 // "Put that card into your hand instead of into your graveyard as it resolves"; with rebound too, its controller chooses which applies (616.1).
                 if (!card.Types.IsPermanent() && discard == Zone.Graveyard && State.ToHandOnResolution.Remove((card.Id, card.Version))
-                    && !(card.CastFromHand && (card.GainedRebound || card.Definition.Keywords.Contains("Rebound", StringComparer.OrdinalIgnoreCase))
+                    && !(card.CastFromHand && HasRebound(card)
                          && !await ControllerOf(card.Controller).ChooseYesNoAsync(ViewFor(card.Controller), new YesNoRequest(
                              $"Put {card.Name} into your hand instead of exiling it with rebound?", card.Id))))
                 {

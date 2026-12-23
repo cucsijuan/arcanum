@@ -200,6 +200,11 @@ public sealed partial class Game
             && (hurter.Zone == Zone.Battlefield ? hurter.IsCreature : (hurter.LastKnownInfo?.Types ?? 0).HasFlag(CardType.Creature)))
             foreach (var card in PermanentsAndEmblemsOf(creatureHurt).ToList())
                 Queue(card.Id, TriggerEvent.CreatureDealsDamageToYou, creatureHurt, new TriggerInfo(hurter.Id, hurter.Version, creatureHurt, byCreature.Amount));
+        // "Whenever a permanent deals damage to you": about the permanent.
+        if (e is DamageDealt { TargetPlayer: { } permanentHurt } byPermanent && byPermanent.Amount > 0 && State.GetCard(byPermanent.Source) is var hurting
+            && (hurting.Zone == Zone.Battlefield || SourceLeftBattlefield(hurting)))
+            foreach (var card in PermanentsAndEmblemsOf(permanentHurt).ToList())
+                Queue(card.Id, TriggerEvent.PermanentDealsDamageToYou, permanentHurt, new TriggerInfo(hurting.Id, hurting.Version, permanentHurt, byPermanent.Amount));
         // "Whenever a source you control deals damage to you."
         if (e is DamageDealt { TargetPlayer: { } selfHurt } ownDamage && ownDamage.Amount > 0 && SourceController(State.GetCard(ownDamage.Source)) == selfHurt)
             foreach (var card in PermanentsAndEmblemsOf(selfHurt).ToList())
@@ -418,6 +423,7 @@ public sealed partial class Game
                 Queue(b.Blocker, TriggerEvent.Blocks, State.GetCard(b.Blocker).Controller, About(State.GetCard(b.Attacker)));
                 QueueObservers(TriggerEvent.CreatureBlocks, State.GetCard(b.Blocker), State.GetCard(b.Blocker).Controller);
                 Queue(b.Blocker, TriggerEvent.AttacksOrBlocks, State.GetCard(b.Blocker).Controller);
+                Queue(b.Blocker, TriggerEvent.BlocksOrBecomesBlocked, State.GetCard(b.Blocker).Controller);
                 foreach (var gear in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo == b.Blocker && (c.HasSubtype("Equipment") || c.HasSubtype("Aura"))).ToList())
                     Queue(gear.Id, TriggerEvent.EquippedAttacksOrBlocks, gear.Controller, About(State.GetCard(b.Blocker)));
                 break;

@@ -707,6 +707,7 @@ public sealed partial class Game
         {
             case Zone.Battlefield:
                 card.LeftBattlefieldTurn = State.TurnNumber;
+                NoteUnattached(card);
                 foreach (var watcher in State.Battlefield.Select(State.GetCard).Where(w => w.ChosenCreature is { } chosen && chosen.Card == id && chosen.Version == card.Version).ToList())
                     Queue(watcher.Id, Abilities.TriggerEvent.ChosenCreatureLeaves, watcher.Controller, new TriggerInfo(id, card.Version, card.Controller));
                 card.WasAttacking = State.Combat?.FindAttack(id) is not null;
@@ -1291,6 +1292,7 @@ public sealed partial class Game
             case CardsRevealed r: RevealToAll(r.Cards); break;
             case HandRevealed h: RevealToAll(h.Cards); break;
             case HandLookedAt l: Look(l.Looker, l.Cards); break;
+            case LibraryTopLookedAt t: Look(t.Looker, t.Cards); break;
         }
         NoteLibraryTopLooks();
     }

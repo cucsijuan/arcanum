@@ -1796,6 +1796,11 @@ msgctxt "phrase"
 msgid "Choose a card from your graveyard (total mana value {0} or less, {1} left; choose none to stop)"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Relics.cs
+msgctxt "phrase"
+msgid "Choose a card from your hand to shuffle into your library"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
 msgid "Choose a card to play without paying its mana cost"
@@ -2231,6 +2236,12 @@ msgctxt "phrase"
 msgid "Choose up to {0} card(s) for {1} to discard"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Part1.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose up to {0} card(s) for {1} to shuffle into their library"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #, csharp-format
 msgctxt "phrase"
@@ -2289,10 +2300,22 @@ msgctxt "phrase"
 msgid "Choose {0} card(s) for {1} to discard"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Part1.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose {0} card(s) for {1} to shuffle into their library"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Choose {0} cards from your hand to cloak"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Relics.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose {0} cards from your hand to shuffle into your library"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Priority.cs
@@ -7080,6 +7103,12 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Damage.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "Prevent it and put that many -1/-1 counters on {0}"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Damage.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "Prevent it and remove a +1/+1 counter ({0})"
 msgstr ""
 
@@ -7691,9 +7720,19 @@ msgctxt "phrase"
 msgid "Return {0} permanents to their owners' hands to pay the cost"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Helpers.cs
+msgctxt "phrase"
+msgid "Reveal a card from your hand"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 msgctxt "phrase"
 msgid "Reveal a card from your hand or the top card of your library"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Priority.cs
+msgctxt "phrase"
+msgid "Reveal a card from your hand to pay the cost"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Companion.cs
@@ -7715,6 +7754,11 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "Reveal it and put it on top of your library ({0})"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Priority.cs
+msgctxt "phrase"
+msgid "Reveal one of the listed cards."
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
@@ -8084,6 +8128,18 @@ msgctxt "phrase"
 msgid "Search your library: choose a card to cast without paying its mana cost"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Search your library: choose a card with a different name ({0} of up to {1})"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Effects.Part2.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Search your library: choose a card with a different name to exile ({0} of up to {1})"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 #, csharp-format
 msgctxt "phrase"
@@ -8114,12 +8170,6 @@ msgctxt "phrase"
 msgid "Search your library: choose any number to put {0}"
 msgstr ""
 
-#: src/Arcanum.Engine/Game.Effects.Part4.cs
-#, csharp-format
-msgctxt "phrase"
-msgid "Search your library: choose up to {0} cards with different names"
-msgstr ""
-
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
 #, csharp-format
 msgctxt "phrase"
@@ -8130,12 +8180,6 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "Search your library: choose up to {0} to put {1}"
-msgstr ""
-
-#: src/Arcanum.Engine/Game.Effects.Part2.cs
-#, csharp-format
-msgctxt "phrase"
-msgid "Search your library: choose up to {0} with different names to exile"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
@@ -11974,6 +12018,10 @@ msgstr ""
 msgid "from {0}"
 msgstr ""
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "galaxy foil"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
 msgid "goaded"
@@ -13692,6 +13740,12 @@ msgstr ""
 msgid "{0} is on today! Here are the details:"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Relics.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} is on top of {1}'s library"
+msgstr ""
+
 #: scripts/UI/Career/CareerScreen.Forum.cs
 #, csharp-format
 msgid "{0} is on! Here are the details:"
@@ -13884,6 +13938,11 @@ msgstr ""
 #: scripts/UI/Board/EventLogFormatter.cs
 #, csharp-format
 msgid "{0} locks {1}."
+msgstr ""
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0} looks at the top card of {1}'s library."
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
@@ -14282,6 +14341,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} sacrifices pile {1}"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Relics.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} says yes"
 msgstr ""
 
 #: scripts/UI/Board/EventLogFormatter.cs
@@ -16473,6 +16538,7 @@ msgid "{0}: you may cast one of these without paying its mana cost"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
+#: src/Arcanum.Engine/Game.Relics.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: you may cast one of these without paying its mana cost (or none to stop)"

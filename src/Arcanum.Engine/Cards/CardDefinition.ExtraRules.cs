@@ -121,6 +121,16 @@ public enum ExtraRules : long
     YourCreaturesCombatDamageUnpreventable = 1L << 55,
     /// <summary>"You may look at face-down creatures you don't control any time."</summary>
     LookAtFaceDownCreaturesYouDontControl = 1L << 56,
+    /// <summary>"Your life total can't change."</summary>
+    YourLifeTotalCantChange = 1L << 57,
+    /// <summary>"Activated abilities of sources with the chosen name can't be activated" (mana abilities too, in any zone).</summary>
+    ChosenNameCantBeActivated = 1L << 58,
+    /// <summary>"Spells and abilities your opponents control can't cause you to sacrifice permanents."</summary>
+    OpponentsCantMakeYouSacrifice = 1L << 59,
+    /// <summary>"If damage would be dealt to this creature, prevent that damage. Put a -1/-1 counter on this creature for each 1 damage prevented this way."</summary>
+    PreventsDamageToSelfForMinusCounters = 1L << 60,
+    /// <summary>"If a red instant or sorcery spell you control would deal damage, it deals double that damage instead."</summary>
+    DoublesDamageOfYourRedInstantsAndSorceries = 1L << 61,
 }
 
 public sealed partial record CardDefinition

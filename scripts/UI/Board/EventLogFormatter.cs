@@ -85,6 +85,7 @@ public static class EventLogFormatter
             HandRevealed { Chooser: { } chooser } hr => Loc.T($"{P(hr.Player)} reveals their hand; {P(chooser)} chooses from it."),
             HandRevealed hr => Loc.T($"{P(hr.Player)} reveals their hand."),
             HandLookedAt hl => Loc.T($"{P(hl.Looker)} looks at {P(hl.Player)}'s hand."),
+            LibraryTopLookedAt lt => Loc.T($"{P(lt.Looker)} looks at the top card of {P(lt.Player)}'s library."),
             ChosenFromHand ch => Loc.T($"{P(ch.Chooser)} chooses {string.Join(", ", ch.Cards.Select(C))} from {P(ch.Player)}'s hand."),
             CardDiscarded d => Loc.T($"{P(d.Player)} discards {C(d.Card)}."),
             LookedAtTop { Scry: true } l => Loc.T($"{P(l.Player)} scries {l.Looked} ({l.Moved} to the bottom)."),

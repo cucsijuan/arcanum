@@ -601,6 +601,10 @@ public enum QuantityKind
     OtherCreaturesYouControlNamedLikeAffected,
     /// <summary>The source spell's <c>AsCastQuantity</c>, as it stood when it was cast.</summary>
     AsCastQuantity,
+    /// <summary>"The revealed card's mana value" (the card revealed from hand as a cost).</summary>
+    RevealedForCostManaValue,
+    /// <summary>"The lowest life total among all players."</summary>
+    LowestLifeTotal,
 }
 
 /// <summary>

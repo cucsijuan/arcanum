@@ -7,7 +7,9 @@
 // tilting the card would), and drift slowly on their own. A fracture foil is a holographic glitter of small triangular chips
 // pointing every way over silver: each chip is a tiny mirror with its own tilt and a color a little off the rainbow that sweeps
 // across the card; turning the card (the pointer) lights other chips and shifts the colors. A ripple foil has soft wavy rings
-// that spread from a few points, like ripples on a pool, each ring a halo with its own turn of the rainbow. A foil-etched card shines on its
+// that spread from a few points, like ripples on a pool, each ring a halo with its own turn of the rainbow. A galaxy foil has round
+// lights of three sizes and star dust in the foil: each light is a tiny grating of its own, so it lights up in one pure color and
+// runs through the rainbow as the card turns (the pointer), then goes out; dark ink hides them. A foil-etched card shines on its
 // frame and not its picture: a soft, frosted silver with a fine grain and only a faint rainbow, brightest where the pointer is.
 shader_type canvas_item;
 
@@ -23,6 +25,8 @@ uniform float surge = 0.0;
 uniform float fracture = 0.0;
 // A ripple foil (1) or not (0).
 uniform float ripple = 0.0;
+// A galaxy foil (1) or not (0).
+uniform float galaxy = 0.0;
 // A foil-etched card (1) or not (0).
 uniform float etched = 0.0;
 // Drawn in greys, darker (1), as a card the player doesn't have; or in color (0).
@@ -98,8 +102,32 @@ vec3 chips(vec2 p, float turn, float seed) {
 	return vec3(id, on);
 }
 
+// One size of a galaxy foil's lights: a round disc in some cells of a grid of `cell` card heights. Returns the disc's color as the card
+// is held now (`tilt`) and how much of it shows: blue as it starts to light, through green and yellow to red, then only a pale ghost.
+// `middle` is the disc's middle, where the caller looks at the ink that may cover it.
+vec4 lights(vec2 pos, float cell, float size, float share, vec2 tilt, float soft, float seed, out vec2 middle) {
+	vec2 id = floor(pos / cell);
+	middle = pos;
+	if (hash2(id + seed) > share) {
+		return vec4(0.0);
+	}
+	float r = size * mix(0.75, 1.15, hash2(id + seed + 11.0));
+	middle = (id + 0.5 + (hash22(id + seed + 3.7) - 0.5) * max(0.0, 1.0 - 4.4 * r / cell)) * cell;
+	float d = length(pos - middle);
+	float disc = 1.0 - smoothstep(r - soft, r + soft, d);
+	float halo = exp(-d * d / (r * r * 2.0)) * 0.4 * (1.0 - smoothstep(r * 1.5, r * 2.2, d));
+	float turn = hash2(id + seed + 21.0) * 6.2832;
+	float at = fract(hash2(id + seed + 31.0) + dot(vec2(cos(turn), sin(turn)), tilt) * 0.9 + (pos.x + pos.y) * 0.2);
+	float lit = smoothstep(0.0, 0.04, at) * smoothstep(0.3, 0.24, at);
+	vec3 color = hsl(mix(250.0, 8.0, clamp(at / 0.28, 0.0, 1.0)), 1.0, 0.6);
+	color = mix(color, vec3(1.0), (1.0 - smoothstep(0.0, r * 0.9, d)) * 0.5);
+	float ghost = disc * 0.1 * (1.0 - lit);
+	return vec4(mix(vec3(0.82, 0.86, 0.95), color, lit), max(max(disc, halo) * lit, ghost));
+}
+
 void fragment() {
 	vec4 tex = texture(TEXTURE, UV);
+	vec3 print = tex.rgb;
 	if (foil > 0.0) {
 		// Rainbow: an ellipse 140% by 110% of the card around the pointer, three hues 80° apart fading out at 82%.
 		float hue = foil_at.x * 300.0;
@@ -109,7 +137,7 @@ void fragment() {
 			: mix(hsl(hue + 80.0, 0.62, 0.56), hsl(hue + 160.0, 0.55, 0.48), clamp((t - 0.35) / 0.27, 0.0, 1.0));
 		float reach = clamp((0.82 - t) / 0.2, 0.0, 1.0);
 		// On a surge foil the paper's streaks carry the color: the even wash is faint.
-		tex.rgb = mix(tex.rgb, color_dodge(tex.rgb, rainbow), reach * 0.72 * foil * (1.0 - 0.75 * surge) * (1.0 - 0.8 * etched));
+		tex.rgb = mix(tex.rgb, color_dodge(tex.rgb, rainbow), reach * 0.72 * foil * (1.0 - 0.75 * surge) * (1.0 - 0.8 * etched) * (1.0 - 0.84 * galaxy));
 		// Glare: white, faint, reaching the farthest corner.
 		float g = length((UV - foil_at) / (max(foil_at, 1.0 - foil_at) * 1.41421));
 		float glare = g < 0.4 ? mix(0.18, 0.05, g / 0.4) : mix(0.05, 0.0, clamp((g - 0.4) / 0.28, 0.0, 1.0));
@@ -191,6 +219,50 @@ void fragment() {
 		float light = (0.35 + 0.65 * foil) * clamp(1.25 - length(UV - foil_at) * 0.9, 0.3, 1.0);
 		vec3 tinted = clamp(tex.rgb * (0.45 + 0.9 * rainbow) + rainbow * 0.2, 0.0, 1.0);
 		tex.rgb = mix(tex.rgb, tinted, crest * 0.85 * light * ripple);
+	}
+	if (galaxy > 0.0) {
+		vec2 pos = UV * vec2(rect_size.x / rect_size.y, 1.0);
+		float soft = max(0.0012, 0.6 / rect_size.y);
+		vec2 tilt = (foil_at - 0.5) + vec2(sin(TIME * 0.21), cos(TIME * 0.17)) * 0.1;
+		// The foil shows through the ink where it's light; black ink covers it.
+		float ink = smoothstep(0.22, 0.6, max(print.r, max(print.g, print.b)));
+		float light = (0.6 + 0.4 * foil) * galaxy * ink;
+		// A silver sheen under the ink, brightest near the pointer.
+		tex.rgb = mix(tex.rgb, overlay(tex.rgb, vec3(0.72, 0.74, 0.8)), 0.35 * light * clamp(1.1 - length(UV - foil_at) * 1.4, 0.0, 1.0));
+		// Star dust: white specks with a hint of color gathered in swirling clouds, each catching the light on its own.
+		vec2 swirl = pos + vec2(fbm(pos * 3.0, 2), fbm(pos * 3.0 + 7.0, 2)) * 0.25;
+		float cloud = smoothstep(0.5, 0.75, fbm(swirl * 5.5 + vec2(3.0, 9.0), 3) + 0.1);
+		for (int i = 0; i < 2; i++) {
+			float cell = i == 0 ? 0.0135 : 0.0085;
+			vec2 q = pos + float(i) * vec2(0.0043, 0.0071);
+			vec2 id = floor(q / cell) + float(i) * 71.0;
+			vec2 middle = 0.5 + (hash22(id) - 0.5) * 0.6;
+			float speck = 1.0 - smoothstep(0.08, 0.17 + soft / cell, length(fract(q / cell) - middle));
+			float turn = hash2(id + 5.0) * 6.2832;
+			float wink = pow(0.5 + 0.5 * cos(6.2832 * (hash2(id + 8.0) + dot(vec2(cos(turn), sin(turn)), tilt) * 1.6)), 4.0);
+			vec3 color = mix(vec3(1.0), hsl(hash2(id + 13.0) * 360.0, 1.0, 0.7), 0.3);
+			tex.rgb = mix(tex.rgb, color, speck * wink * step(hash2(id + 2.0), 0.03 + 0.75 * cloud) * 0.85 * light);
+		}
+		// The lights, small ones first. The ink over a light is the print's average around its middle, so that letters don't cut it up.
+		vec2 to_uv = vec2(rect_size.y / rect_size.x, 1.0);
+		vec2 shifts[3] = {vec2(0.017, 0.011), vec2(0.031, 0.052), vec2(0.0)};
+		vec4 sizes[3] = {vec4(0.045, 0.0042, 0.35, 90.0), vec4(0.08, 0.0085, 0.4, 50.0), vec4(0.135, 0.0145, 0.6, 0.0)};
+		for (int i = 0; i < 3; i++) {
+			vec2 middle;
+			vec4 disc = lights(pos + shifts[i], sizes[i].x, sizes[i].y, sizes[i].z, tilt, soft, sizes[i].w, middle);
+			if (disc.a <= 0.0) {
+				continue;
+			}
+			float bright = 0.0;
+			for (int j = 0; j < 8; j++) {
+				float a = float(j) * 0.7854;
+				vec3 near = texture(TEXTURE, clamp((middle - shifts[i] + vec2(cos(a), sin(a)) * sizes[i].y * (j % 2 == 0 ? 0.5 : 1.0)) * to_uv, 0.0, 1.0)).rgb;
+				bright += max(near.r, max(near.g, near.b)) / 8.0;
+			}
+			// Letters stay readable through a light.
+			float letter = smoothstep(0.25, 0.5, abs(max(print.r, max(print.g, print.b)) - bright)) * 0.75;
+			tex.rgb = mix(tex.rgb, disc.rgb, disc.a * (1.0 - letter) * smoothstep(0.18, 0.45, bright) * (0.6 + 0.4 * foil) * galaxy);
+		}
 	}
 	if (grey > 0.0) {
 		float l = dot(tex.rgb, vec3(0.299, 0.587, 0.114));

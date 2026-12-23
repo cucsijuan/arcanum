@@ -345,7 +345,7 @@ public class PilesAndCageVocabularyTests
         };
         duel.Lands(Duel.P0, 1);
         duel.Attacker.Targets = (_, request) => new[] { request.Legal[0].First(t => t.Player == Duel.P1) };
-        duel.Attacker.Choose = (_, request) => request.Options.Where(o => found.Contains(o.Id)).Select(o => o.Id).ToList(); // the caster takes all four
+        duel.Attacker.Choose = (_, request) => request.Options.Where(o => found.Contains(o.Id)).Take(1).Select(o => o.Id).ToList(); // the caster takes all four, one at a time
         duel.Attacker.Act = (_, legal) => Cast(gifts)(legal) ?? PassPriority.Instance;
         int inGraveyard = -1, inHand = -1;
         duel.Game.EventRaised += e =>

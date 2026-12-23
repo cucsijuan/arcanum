@@ -462,6 +462,9 @@ public sealed class Card
     /// <summary>Damage static abilities prevent to it ("prevent all noncombat damage that would be dealt to equipped creature").</summary>
     public StaticDamagePrevention StaticDamagePrevention { get; internal set; }
 
+    /// <summary>"If a source would deal damage to you or a creature you control, prevent N of that damage": how much its static abilities prevent now.</summary>
+    public int PreventsFromEachSource { get; internal set; }
+
     /// <summary>"Its activated abilities can't be activated" applies to it (mana abilities too).</summary>
     public bool AbilitiesCantBeActivated { get; internal set; }
 
