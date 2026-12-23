@@ -377,7 +377,10 @@ shows them and the pointer's position; Ctrl+click copies a point).
   monitor growing from where it stands): the mailbox (the first tab, see *Mailbox*), the store's website with the forum
   (events, the buy and sell board), the regulars, the challenges, the standings and the "my log" page (unopened
   boosters, news), and signing up for a new career. Once the market is open, the browser's second tab is CardMart (see
-  *The market site*). A "N new mails" tag above the computer opens it; clicking the computer opens on the mailbox while
+  *The market site*). On its screen the game draws an old system's desktop (`RoomMonitor.cs`), 174 by 134 big pixels put
+  over the picture's own screen: the browser on the mailbox with the career's newest mails, the unread count, the tabs of
+  the sites open so far and the time. A room picture with another monitor says where its glass is with
+  `"screen": [x, y, width, height]` (fractions) in `room.json`. A "N new mails" tag above the computer opens it; clicking the computer opens on the mailbox while
   there is unread mail. The boxes of cards on the shelf open the decks; the stack on the desk
   opens "my cards", the collection in the desk's collection mode (every owned printing with its copies and price, scenes,
   and right-click to sell on the forum).
@@ -394,7 +397,11 @@ shows them and the pointer's position; Ctrl+click copies a point).
   first, and on the results it closes the computer. Testing: `ARCANUM_OPEN=career` with
   `ARCANUM_CAREER_PAGE=mart` opens the market's results, `mart:<search>` opens a search, and `martcard:<search>` opens
   the first result's card page.
-- **The store:** `store.jpg`. The booster rack, the preconstructed decks and the counter (selling cards) open paper
+- **The store:** `store.jpg`. The rack's two upper rows hold the boosters on sale that day (`StoreRack.cs`): the
+  week's set first, then the newest ones, up to ten, each made from its own photo in the picture's big pixels. The
+  picture has packs of made-up games painted in every place, which show until the photo is there or when fewer sets are
+  sold; a picture with another rack says where those rows are with `"rack": [x, y, width, height]` in `store.json`. The
+  playmats are sold at the shelf with their boxes and tubes. The booster rack, the preconstructed decks and the counter (selling cards) open paper
   notes over the dimmed picture. The playmats on the shelf above the computer (hotspot `mats`) open a note listing
   each mat with a preview, *Buy*, *Use* or *On the table*, and *No playmat*. Esc goes back home.
 - **Hotspots** glow along their outline under the pointer, show their name, and follow the arrow keys and Enter.

@@ -3029,6 +3029,7 @@ msgid "Deck sent. Waiting for the other players to finish theirs…"
 msgstr ""
 
 #: scripts/UI/Career/CareerScreen.cs
+#: scripts/UI/Career/RoomMonitor.cs
 #: scripts/UI/Decks/DeckPicker.cs
 #: scripts/UI/Menu/DeckBuilder.Search.cs
 #: scripts/UI/Menu/MainMenu.cs
@@ -3422,6 +3423,10 @@ msgstr ""
 
 #: scripts/UI/Career/EventScreen.cs
 msgid "Drop out?"
+msgstr ""
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "Drops"
 msgstr ""
 
 #: scripts/UI/Decks/DeckPicker.cs
@@ -4720,6 +4725,11 @@ msgstr ""
 msgid "Inbox"
 msgstr ""
 
+#: scripts/UI/Career/RoomMonitor.cs
+msgctxt "computer"
+msgid "Inbox"
+msgstr ""
+
 #: scripts/UI/Career/CareerScreen.Mail.cs
 #, csharp-format
 msgid "Inbox  ·  {0} new"
@@ -5337,6 +5347,10 @@ msgstr ""
 msgid "MOST WANTED"
 msgstr ""
 
+#: scripts/UI/Career/RoomMonitor.cs
+msgid "Mail"
+msgstr ""
+
 #: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step"
 msgid "Main"
@@ -5393,6 +5407,10 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Morph.cs
 msgctxt "phrase"
 msgid "Manifest dread: choose the card to manifest (the other goes into your graveyard)"
+msgstr ""
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "Mart"
 msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
@@ -5538,6 +5556,10 @@ msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Music"
+msgstr ""
+
+#: scripts/UI/Career/RoomMonitor.cs
+msgid "My PC"
 msgstr ""
 
 #: scripts/UI/Career/CareerScreen.cs
@@ -8594,6 +8616,11 @@ msgstr ""
 msgid "Start"
 msgstr ""
 
+#: scripts/UI/Career/RoomMonitor.cs
+msgctxt "task bar"
+msgid "Start"
+msgstr ""
+
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "Start draft"
 msgstr ""
@@ -10121,6 +10148,10 @@ msgctxt "phrase"
 msgid "Transform {0} as it enters?"
 msgstr ""
 
+#: scripts/UI/Career/RoomMonitor.cs
+msgid "Trash"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Zones.cs
 #, csharp-format
 msgctxt "phrase"
@@ -10579,6 +10610,10 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "Waterbend: those permanents are needed for mana; choose again (up to {0})"
+msgstr ""
+
+#: scripts/UI/Career/RoomMonitor.cs
+msgid "Web"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.CastingCosts.cs
@@ -13897,6 +13932,11 @@ msgstr ""
 #: scripts/UI/Career/CareerScreen.cs
 #, csharp-format
 msgid "{0} needs cash and sells {1} for {2} (it's worth {3})."
+msgstr ""
+
+#: scripts/UI/Career/RoomMonitor.cs
+#, csharp-format
+msgid "{0} new"
 msgstr ""
 
 #: scripts/UI/Career/CareerScreen.cs
