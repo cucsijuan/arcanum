@@ -377,7 +377,10 @@ shows them and the pointer's position; Ctrl+click copies a point).
   monitor growing from where it stands): the mailbox (the first tab, see *Mailbox*), the store's website with the forum
   (events, the buy and sell board), the regulars, the challenges, the standings and the "my log" page (unopened
   boosters, news), and signing up for a new career. Once the market is open, the browser's second tab is CardMart (see
-  *The market site*). A "N new mails" tag above the computer opens it; clicking the computer opens on the mailbox while
+  *The market site*). On its screen the game draws an old system's desktop (`RoomMonitor.cs`), 174 by 134 big pixels put
+  over the picture's own screen: the browser on the mailbox with the career's newest mails, the unread count, the tabs of
+  the sites open so far and the time. A room picture with another monitor says where its glass is with
+  `"screen": [x, y, width, height]` (fractions) in `room.json`. A "N new mails" tag above the computer opens it; clicking the computer opens on the mailbox while
   there is unread mail. The boxes of cards on the shelf open the decks; the stack on the desk
   opens "my cards", the collection in the desk's collection mode (every owned printing with its copies and price, scenes,
   and right-click to sell on the forum).

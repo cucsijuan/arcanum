@@ -115,7 +115,11 @@ public partial class CareerScreen : Control
         _room = new ArtScene(Picture("room.jpg"), Hotspot.Load(Kit + "room.json", RoomSpots));
         _room.Activated += OnRoom;
         _room.BackRequested += Back;
+        if (_room.Spot("computer") is not null) _room.AddInset(_desktop, Hotspot.LoadArea(Kit + "room.json", "screen", RoomMonitor.Area));
         AddChild(_room);
+        var clock = new Godot.Timer { WaitTime = 5, Autostart = true }; // the task bar's clock
+        clock.Timeout += UpdateDesktop;
+        AddChild(clock);
 
         _store = new ArtScene(Picture("store.jpg"), Hotspot.Load(Kit + "store.json", StoreSpots)) { Visible = false };
         _store.Activated += OnStore;
@@ -445,8 +449,23 @@ public partial class CareerScreen : Control
         viewport.SetInputAsHandled();
     }
 
+    private readonly RoomMonitor _desktop = new();
+
+    /// <summary>The room's computer shows the career's mailbox and the time.</summary>
+    private void UpdateDesktop()
+    {
+        if (!_room.Visible) return;
+        var day = CareerRules.DayOf(Career.Now);
+        var tabs = new List<(MonitorSite, string)> { (MonitorSite.Mail, World.Content.Mail.Service), (MonitorSite.Store, World.Content.StoreName.Split(' ')[0]) };
+        if (Career.HasCareer && CareerMart.Open(World, day)) tabs.Add((MonitorSite.Mart, Loc.T("Mart")));
+        if (DropsOpen) tabs.Add((MonitorSite.Drops, Loc.T("Drops")));
+        var mails = Mails().Select(m => (m.From.Split(' ')[0], m.Subject, !IsRead(m.Id))).ToList();
+        _desktop.Show(new MonitorDesktop(World.Content.Mail.Service, tabs, mails.Take(5).ToList(), mails.Count(m => m.Item3), Career.Now.ToLocalTime().ToString("HH:mm")));
+    }
+
     private void UpdateHud()
     {
+        UpdateDesktop();
         Presence.ShowCareer(_web is not null ? Loc.T("Looking at the PC") : _place == Place.Store ? Loc.T("At the LGS") : Loc.T("In their room"));
         _back.Text = _note is not null || _web is not null ? Loc.T("Close") : _place == Place.Store ? Loc.T("Back home") : Loc.T("Exit");
         if (_mailTag is not null)

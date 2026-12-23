@@ -3003,6 +3003,7 @@ msgid "Deck sent. Waiting for the other players to finish theirs…"
 msgstr "Mazo enviado. Esperando a que los demás terminen el suyo…"
 
 #: scripts/UI/Career/CareerScreen.cs
+#: scripts/UI/Career/RoomMonitor.cs
 #: scripts/UI/Decks/DeckPicker.cs
 #: scripts/UI/Menu/DeckBuilder.Search.cs
 #: scripts/UI/Menu/MainMenu.cs
@@ -3397,6 +3398,10 @@ msgstr "Abandonar"
 #: scripts/UI/Career/EventScreen.cs
 msgid "Drop out?"
 msgstr "¿Abandonar?"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "Drops"
+msgstr "Drops"
 
 #: scripts/UI/Decks/DeckPicker.cs
 msgid "Duplicate"
@@ -4694,6 +4699,11 @@ msgstr "En el {0:P0} de los mazos que podrían jugarla ({1:N0} de {2:N0})."
 msgid "Inbox"
 msgstr "Bandeja de entrada"
 
+#: scripts/UI/Career/RoomMonitor.cs
+msgctxt "computer"
+msgid "Inbox"
+msgstr "Recibidos"
+
 #: scripts/UI/Career/CareerScreen.Mail.cs
 #, csharp-format
 msgid "Inbox  ·  {0} new"
@@ -5305,6 +5315,10 @@ msgstr "P2"
 msgid "MOST WANTED"
 msgstr "MÁS BUSCADO"
 
+#: scripts/UI/Career/RoomMonitor.cs
+msgid "Mail"
+msgstr "Correo"
+
 #: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step"
 msgid "Main"
@@ -5362,6 +5376,10 @@ msgstr "Valor de maná {0} o más"
 msgctxt "phrase"
 msgid "Manifest dread: choose the card to manifest (the other goes into your graveyard)"
 msgstr "Manifestar temor: elige la carta que manifiestas (la otra va a tu cementerio)"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "Mart"
+msgstr "Mart"
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Master volume"
@@ -5508,6 +5526,10 @@ msgstr "Multicolor"
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Music"
 msgstr "Música"
+
+#: scripts/UI/Career/RoomMonitor.cs
+msgid "My PC"
+msgstr "Mi PC"
 
 #: scripts/UI/Career/CareerScreen.cs
 msgid "My cards"
@@ -8561,6 +8583,11 @@ msgstr "Posiciones"
 msgid "Start"
 msgstr "Empezar"
 
+#: scripts/UI/Career/RoomMonitor.cs
+msgctxt "task bar"
+msgid "Start"
+msgstr "Inicio"
+
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "Start draft"
 msgstr "Empezar draft"
@@ -10080,6 +10107,10 @@ msgctxt "phrase"
 msgid "Transform {0} as it enters?"
 msgstr "¿Transformar {0} al entrar?"
 
+#: scripts/UI/Career/RoomMonitor.cs
+msgid "Trash"
+msgstr "Papelera"
+
 #: src/Arcanum.Engine/Game.Zones.cs
 #, csharp-format
 msgctxt "phrase"
@@ -10538,6 +10569,10 @@ msgstr "Control del agua {{{0}}}: gira hasta {1} artefactos y criaturas endereza
 msgctxt "phrase"
 msgid "Waterbend: those permanents are needed for mana; choose again (up to {0})"
 msgstr "Control del agua: esos permanentes hacen falta para maná; elige otra vez (hasta {0})"
+
+#: scripts/UI/Career/RoomMonitor.cs
+msgid "Web"
+msgstr "Web"
 
 #: src/Arcanum.Engine/Game.CastingCosts.cs
 #, csharp-format
@@ -13833,6 +13868,11 @@ msgstr "{0} necesita reputación de {1}."
 #, csharp-format
 msgid "{0} needs cash and sells {1} for {2} (it's worth {3})."
 msgstr "{0} necesita dinero y vende {1} por {2} (vale {3})."
+
+#: scripts/UI/Career/RoomMonitor.cs
+#, csharp-format
+msgid "{0} new"
+msgstr "{0} sin leer"
 
 #: scripts/UI/Career/CareerScreen.cs
 #, csharp-format
