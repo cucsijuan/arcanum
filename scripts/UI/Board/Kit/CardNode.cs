@@ -439,8 +439,8 @@ public partial class CardNode : Control
         }).CallDeferred();
     }
 
-    /// <summary>Special printings the picture's shader knows how to draw.</summary>
-    private static readonly string[] Finishes = { "surge", "etched", "fracture", "ripple", "galaxy" };
+    /// <summary>Special printings the picture's shader knows how to draw, numbered from 1 in this order.</summary>
+    private static readonly string[] Finishes = new[] { "surge", "etched" }.Concat(Arcanum.Games.Cards.SpecialFoils.All).ToArray();
 
     public void Setup(CardFace face, bool showCostPips)
     {
@@ -451,8 +451,7 @@ public partial class CardNode : Control
         bool showBack = !face.FaceUp;
         _back.Visible = showBack;
         FoilShine = _foilSource is not null ? FoilShine : IsHovered ? 1 : 0;
-        foreach (var finish in Finishes)
-            ((ShaderMaterial)_face.Material).SetShaderParameter(finish, face.Finishes.Contains(finish) ? 1f : 0f);
+        ((ShaderMaterial)_face.Material).SetShaderParameter("finish", face.Finishes.Count == 0 ? 0 : Array.IndexOf(Finishes, face.Finishes.First()) + 1);
         if (showBack)
         {
             // Applied on every setup so the current card back setting is used even by nodes created earlier.

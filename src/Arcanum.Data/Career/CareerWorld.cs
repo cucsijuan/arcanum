@@ -195,9 +195,7 @@ public sealed class CareerWorld
     {
         if (card.Surge) return (int)(Value(card with { Foil = false, Surge = false }) * Content.SurgeMultiplier);
         if (card.Etched) return (int)(Value(card with { Foil = false, Etched = false }) * Content.EtchedMultiplier);
-        if (card.Foil && Cards.Find(card.Name)?.Info.FindPrinting(card.Set, card.Number)?.Fracture == true) return (int)(Value(card with { Foil = false }) * Content.FractureMultiplier);
-        if (card.Foil && Cards.Find(card.Name)?.Info.FindPrinting(card.Set, card.Number)?.Ripple == true) return (int)(Value(card with { Foil = false }) * Content.RippleMultiplier);
-        if (card.Foil && Cards.Find(card.Name)?.Info.FindPrinting(card.Set, card.Number)?.Galaxy == true) return (int)(Value(card with { Foil = false }) * Content.GalaxyMultiplier);
+        if (card.Foil && Cards.Find(card.Name)?.Info.FindPrinting(card.Set, card.Number)?.SpecialFoil is not null) return (int)(Value(card with { Foil = false }) * Content.SpecialFoilMultiplier);
         if (card.Foil) return (int)(Value(card with { Foil = false }) * Content.FoilMultiplier);
         if (IsBasicLand(card.Name)) return 0;
         var printings = Cards.Find(card.Name)?.Info.Printings ?? (IReadOnlyList<Printing>)Array.Empty<Printing>();

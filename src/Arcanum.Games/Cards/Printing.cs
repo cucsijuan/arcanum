@@ -20,14 +20,14 @@ public sealed record Printing(
     /// <summary>Made only in foil (collector booster treatments, surge foils): every copy of it is a foil.</summary>
     public bool FoilOnly { get; init; }
 
-    /// <summary>Its foils are fracture foils (a foil treatment with a shattered pattern): every foil copy shows it.</summary>
+    /// <summary>
+    /// The special treatment of its foils ("fracture", "ripple", "galaxy", "halo", ...; see <see cref="SpecialFoils"/>), which every
+    /// foil copy shows. Null: its foils are ordinary ones.
+    /// </summary>
+    public string? SpecialFoil => Fracture ? "fracture" : SpecialFoils.Of(PromoTypes);
+
+    /// <summary>Marked as a fracture foil apart from its promo kinds (older card files).</summary>
     public bool Fracture { get; init; }
-
-    /// <summary>Its foils are ripple foils (a foil treatment whose rings spread like ripples on water): every foil copy shows it.</summary>
-    public bool Ripple => PromoTypes.Contains("ripplefoil");
-
-    /// <summary>Its foils are galaxy foils (a foil treatment with round lights and star dust in it): every foil copy shows it.</summary>
-    public bool Galaxy => PromoTypes.Contains("galaxyfoil");
 
     /// <summary>The artwork's identifier in the card source (the same picture across printings), when it has one.</summary>
     public string? Illustration { get; init; }

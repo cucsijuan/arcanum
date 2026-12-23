@@ -384,7 +384,7 @@ public sealed class CardDatabase : ICardDatabase, ICardCatalog
             if (!_byPrinting.TryGetValue(key, out definition!))
             {
                 definition = printing is null ? entry.Definition : CardFactory.ForPrinting(entry.Definition, printing, Picture(entry.Record, printing));
-                if (foil) definition = definition with { Foil = true, Fracture = printing?.Fracture == true, Ripple = printing?.Ripple == true, Galaxy = printing?.Galaxy == true };
+                if (foil) definition = definition with { Foil = true, SpecialFoil = printing?.SpecialFoil };
                 _byPrinting[key] = definition;
             }
         }
@@ -392,27 +392,32 @@ public sealed class CardDatabase : ICardDatabase, ICardCatalog
     }
 
     /// <summary>
-    /// The printing whose picture shows a printing: for one made only in foil, a printing of the same artwork that isn't
-    /// (the same set's first), so the foil is drawn by the game on the plain picture; otherwise the printing itself.
+    /// The printing whose picture shows a printing: for one made only in foil, a printing of the same artwork and layout that isn't
+    /// (the same set's first), so the foil is drawn by the game on the plain picture (unless the treatment has inks of its own); otherwise the printing itself.
     /// </summary>
     private static Printing Picture(CardRecord record, Printing printing)
     {
-        if (!printing.FoilOnly || printing.Illustration is null) return printing;
-        return record.Printings.Where(p => !p.FoilOnly && p.Illustration == printing.Illustration)
+        if (!printing.FoilOnly || printing.Illustration is null || SpecialFoils.HasOwnInk(printing.SpecialFoil)) return printing;
+        return record.Printings.Where(p => !p.FoilOnly && p.Illustration == printing.Illustration && SameLayout(p, printing))
             .OrderBy(p => p.Set == printing.Set ? 0 : 1).FirstOrDefault() ?? printing;
     }
 
-    /// <summary>Whether this printing's foils are fracture foils.</summary>
-    public bool IsFracture(string name, string? set, string? collectorNumber) =>
-        set is not null && _byName.TryGetValue(name, out var entry) && entry.Record.FindPrinting(set, collectorNumber)?.Fracture == true;
+    /// <summary>Frame effects and promo kinds that change what is printed on the card, not only how it shines.</summary>
+    private static readonly HashSet<string> LayoutMarks = new()
+    {
+        "showcase", "extendedart", "shatteredglass", "fullart", "scroll", "poster", "concept", "vault", "magnified", "portrait",
+        "upsidedown", "sourcematerial", "moonlitland", "imagine", "dossier",
+    };
 
-    /// <summary>Whether this printing's foils are ripple foils.</summary>
-    public bool IsRipple(string name, string? set, string? collectorNumber) =>
-        set is not null && _byName.TryGetValue(name, out var entry) && entry.Record.FindPrinting(set, collectorNumber)?.Ripple == true;
+    /// <summary>Whether two printings of an artwork look the same: border, frame and layout.</summary>
+    private static bool SameLayout(Printing a, Printing b) =>
+        a.Border == b.Border && a.Frame == b.Frame && a.FullArt == b.FullArt && a.Textless == b.Textless
+        && a.FrameEffects.Concat(a.PromoTypes).Where(LayoutMarks.Contains).ToHashSet()
+            .SetEquals(b.FrameEffects.Concat(b.PromoTypes).Where(LayoutMarks.Contains));
 
-    /// <summary>Whether this printing's foils are galaxy foils.</summary>
-    public bool IsGalaxy(string name, string? set, string? collectorNumber) =>
-        set is not null && _byName.TryGetValue(name, out var entry) && entry.Record.FindPrinting(set, collectorNumber)?.Galaxy == true;
+    /// <summary>The special treatment of this printing's foils (see <see cref="SpecialFoils"/>), or null.</summary>
+    public string? SpecialFoil(string name, string? set, string? collectorNumber) =>
+        set is not null && _byName.TryGetValue(name, out var entry) ? entry.Record.FindPrinting(set, collectorNumber)?.SpecialFoil : null;
 
     /// <summary>Whether the card can be a foil copy in this printing (or, without a set, in its default printing).</summary>
     public bool CanBeFoil(string name, string? set, string? collectorNumber) =>

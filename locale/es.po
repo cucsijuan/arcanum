@@ -11902,6 +11902,10 @@ msgctxt "seat"
 msgid "computer"
 msgstr "computadora"
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "confetti foil"
+msgstr "confetti foil"
+
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 msgctxt "phrase"
 msgid "connived"
@@ -11913,11 +11917,19 @@ msgctxt "phrase"
 msgid "convoked with {0}"
 msgstr "convocado con {0}"
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "cosmic foil"
+msgstr "cosmic foil"
+
 #: src/Arcanum.Engine/Game.Crossover.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "creatures {0}'s opponents control block this turn if able, and {1} chooses how they block"
 msgstr "las criaturas de los oponentes de {0} bloquean este turno si pueden, y {1} elige cómo bloquean"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "dazzle foil"
+msgstr "dazzle foil"
 
 #: scripts/UI/Career/CareerScreen.Forum.cs
 msgid "deck"
@@ -11933,6 +11945,14 @@ msgstr "desconectado"
 msgid "disconnected · computer in {0}:{1:00}"
 msgstr "desconectado · computadora en {0}:{1:00}"
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "double rainbow foil"
+msgstr "double rainbow foil"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "dragonscale foil"
+msgstr "dragonscale foil"
+
 #: src/Arcanum.Engine/Game.StateBasedActions.cs
 msgctxt "phrase"
 msgid "drew from an empty library"
@@ -11943,6 +11963,10 @@ msgstr "robó de una biblioteca vacía"
 msgctxt "phrase"
 msgid "earthbends {0} ({1})"
 msgstr "control de la tierra {0} ({1})"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "embossed foil"
+msgstr "embossed foil"
 
 #: scripts/UI/Career/CareerScreen.Spotlight.cs
 #, csharp-format
@@ -11986,6 +12010,10 @@ msgid "explored: {0} into the hand"
 msgstr "exploró: {0} a la mano"
 
 #: scripts/UI/Career/CareerScreen.cs
+msgid "facet foil"
+msgstr "facet foil"
+
+#: scripts/UI/Career/CareerScreen.cs
 msgid "foil-etched"
 msgstr "foil grabado"
 
@@ -12026,6 +12054,10 @@ msgstr "desde {0}"
 msgid "galaxy foil"
 msgstr "galaxy foil"
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "gleaming gold foil"
+msgstr "gleaming gold foil"
+
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
 msgid "goaded"
@@ -12035,6 +12067,10 @@ msgstr "incitada"
 #: scripts/UI/Career/CareerScreen.cs
 msgid "green"
 msgstr "verde"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "halo foil"
+msgstr "halo foil"
 
 #: src/Arcanum.Engine/Game.Priority.cs
 msgctxt "phrase"
@@ -12079,6 +12115,10 @@ msgstr "en tu cementerio"
 msgctxt "phrase"
 msgid "into your hand"
 msgstr "en tu mano"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "invisible ink foil"
+msgstr "invisible ink foil"
 
 #: scripts/UI/Board/GameBoard.cs
 msgid "is destroyed"
@@ -12142,6 +12182,14 @@ msgstr "0 vidas o menos"
 #: src/Arcanum.Games.Example/LanternTable.cs
 msgid "light left"
 msgstr "de luz"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "mana foil"
+msgstr "mana foil"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "neon ink foil"
+msgstr "neon ink foil"
 
 #: scripts/UI/Career/CareerScreen.Regulars.cs
 msgid "newcomer"
@@ -12278,6 +12326,14 @@ msgctxt "phrase"
 msgid "puts {0} {1} counters on {2}"
 msgstr "pone {0} contadores {1} en {2}"
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "rainbow foil"
+msgstr "rainbow foil"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "raised foil"
+msgstr "raised foil"
+
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 msgctxt "phrase"
 msgid "rebound: exiled until its caster's next upkeep"
@@ -12333,6 +12389,14 @@ msgstr "sacó {0} en un d{1}"
 #, csharp-format
 msgid "round {0} of {1}"
 msgstr "ronda {0} de {1}"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "silver scroll foil"
+msgstr "silver scroll foil"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "singularity foil"
+msgstr "singularity foil"
 
 #: scripts/UI/Career/CareerScreen.Mart.cs
 msgid "sold out"
@@ -12423,6 +12487,10 @@ msgstr "{0} objetivo que controles"
 msgctxt "phrase"
 msgid "ten poison counters"
 msgstr "diez contadores de veneno"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "textured foil"
+msgstr "textured foil"
 
 #: scripts/UI/Board/GameBoard.cs
 msgid "that planeswalker"

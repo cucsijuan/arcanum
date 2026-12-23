@@ -74,14 +74,8 @@ public sealed record CardView
     public bool Surge { get; init; }
     /// <summary>A foil-etched copy: the client draws the etched shine.</summary>
     public bool Etched { get; init; }
-    /// <summary>A fracture foil copy: the client draws the fracture pattern.</summary>
-    public bool Fracture { get; init; }
-
-    /// <summary>A ripple foil copy: the client draws the ripples.</summary>
-    public bool Ripple { get; init; }
-
-    /// <summary>A galaxy foil copy: the client draws its lights and star dust.</summary>
-    public bool Galaxy { get; init; }
+    /// <summary>The special treatment of a foil copy ("ripple", "galaxy", "halo", ...), which the client draws; null: none.</summary>
+    public string? SpecialFoil { get; init; }
 
     // What effects changed compared with the printed card (shown beside the card preview).
     public Supertype Supertypes { get; init; }

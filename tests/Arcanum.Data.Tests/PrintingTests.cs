@@ -246,18 +246,18 @@ public class PrintingTests
         var records = OracleJsonl.WithPrintings(OracleJsonl.Import(Text(Cards)), printings).ToList();
         var db = new CardDatabase(records, new Dictionary<string, CardScript>());
         var cub = db.Find("Glade Cub")!.Record;
-        Assert.True(cub.FindPrinting("new", "20")!.Fracture);
-        Assert.False(cub.FindPrinting("new", "10★")!.Fracture);
-        Assert.True(db.IsFracture("Glade Cub", "NEW", "20"));
-        Assert.True(db.TryGet("Glade Cub", "NEW", "20", foil: false, out var copy) && copy.Foil && copy.Fracture);
-        Assert.True(db.TryGet("Glade Cub", "NEW", "10", foil: true, out var plain) && !plain.Fracture);
+        Assert.Equal("fracture", cub.FindPrinting("new", "20")!.SpecialFoil);
+        Assert.Null(cub.FindPrinting("new", "10★")!.SpecialFoil);
+        Assert.Equal("fracture", db.SpecialFoil("Glade Cub", "NEW", "20"));
+        Assert.True(db.TryGet("Glade Cub", "NEW", "20", foil: false, out var copy) && copy.Foil && copy.SpecialFoil == "fracture");
+        Assert.True(db.TryGet("Glade Cub", "NEW", "10", foil: true, out var plain) && plain.SpecialFoil is null);
 
         // The compact card file keeps the mark.
         var compact = new MemoryStream();
         OracleJsonl.WriteCompact(records, compact);
         compact.Position = 0;
         var again = new CardDatabase(OracleJsonl.ReadCompact(compact), new Dictionary<string, CardScript>());
-        Assert.True(again.IsFracture("Glade Cub", "NEW", "20"));
+        Assert.Equal("fracture", again.SpecialFoil("Glade Cub", "NEW", "20"));
     }
 
     [Fact]
@@ -268,18 +268,18 @@ public class PrintingTests
         var records = OracleJsonl.WithPrintings(OracleJsonl.Import(Text(Cards)), printings).ToList();
         var db = new CardDatabase(records, new Dictionary<string, CardScript>());
         var cub = db.Find("Glade Cub")!.Record;
-        Assert.True(cub.FindPrinting("new", "20")!.Ripple);
-        Assert.False(cub.FindPrinting("new", "10★")!.Ripple);
-        Assert.True(db.IsRipple("Glade Cub", "NEW", "20"));
-        Assert.True(db.TryGet("Glade Cub", "NEW", "20", foil: false, out var copy) && copy.Foil && copy.Ripple);
-        Assert.True(db.TryGet("Glade Cub", "NEW", "10", foil: true, out var plain) && !plain.Ripple);
+        Assert.Equal("ripple", cub.FindPrinting("new", "20")!.SpecialFoil);
+        Assert.Null(cub.FindPrinting("new", "10★")!.SpecialFoil);
+        Assert.Equal("ripple", db.SpecialFoil("Glade Cub", "NEW", "20"));
+        Assert.True(db.TryGet("Glade Cub", "NEW", "20", foil: false, out var copy) && copy.Foil && copy.SpecialFoil == "ripple");
+        Assert.True(db.TryGet("Glade Cub", "NEW", "10", foil: true, out var plain) && plain.SpecialFoil is null);
 
         // The compact card file keeps the mark.
         var compact = new MemoryStream();
         OracleJsonl.WriteCompact(records, compact);
         compact.Position = 0;
         var again = new CardDatabase(OracleJsonl.ReadCompact(compact), new Dictionary<string, CardScript>());
-        Assert.True(again.IsRipple("Glade Cub", "NEW", "20"));
+        Assert.Equal("ripple", again.SpecialFoil("Glade Cub", "NEW", "20"));
     }
 
     [Fact]
@@ -290,18 +290,48 @@ public class PrintingTests
         var records = OracleJsonl.WithPrintings(OracleJsonl.Import(Text(Cards)), printings).ToList();
         var db = new CardDatabase(records, new Dictionary<string, CardScript>());
         var cub = db.Find("Glade Cub")!.Record;
-        Assert.True(cub.FindPrinting("new", "20")!.Galaxy);
-        Assert.False(cub.FindPrinting("new", "10★")!.Galaxy);
-        Assert.True(db.IsGalaxy("Glade Cub", "NEW", "20"));
-        Assert.True(db.TryGet("Glade Cub", "NEW", "20", foil: false, out var copy) && copy.Foil && copy.Galaxy);
-        Assert.True(db.TryGet("Glade Cub", "NEW", "10", foil: true, out var plain) && !plain.Galaxy);
+        Assert.Equal("galaxy", cub.FindPrinting("new", "20")!.SpecialFoil);
+        Assert.Null(cub.FindPrinting("new", "10★")!.SpecialFoil);
+        Assert.Equal("galaxy", db.SpecialFoil("Glade Cub", "NEW", "20"));
+        Assert.True(db.TryGet("Glade Cub", "NEW", "20", foil: false, out var copy) && copy.Foil && copy.SpecialFoil == "galaxy");
+        Assert.True(db.TryGet("Glade Cub", "NEW", "10", foil: true, out var plain) && plain.SpecialFoil is null);
 
         // The compact card file keeps the mark.
         var compact = new MemoryStream();
         OracleJsonl.WriteCompact(records, compact);
         compact.Position = 0;
         var again = new CardDatabase(OracleJsonl.ReadCompact(compact), new Dictionary<string, CardScript>());
-        Assert.True(again.IsGalaxy("Glade Cub", "NEW", "20"));
+        Assert.Equal("galaxy", again.SpecialFoil("Glade Cub", "NEW", "20"));
+    }
+
+    [Fact]
+    public void AFoilOnlyPrintingShowsAPlainPictureOfItsOwnLayoutOnly()
+    {
+        const string prints = """
+            {"oracle_id":"o-1","id":"p-paper","name":"Glade Cub","set":"new","set_name":"New Set","collector_number":"30","rarity":"common","released_at":"2024-01-01","set_type":"expansion","lang":"en","illustration_id":"art-1","border_color":"borderless","frame":"2015","finishes":["nonfoil"],"frame_effects":["showcase"]}
+            {"oracle_id":"o-1","id":"p-plain","name":"Glade Cub","set":"new","set_name":"New Set","collector_number":"31","rarity":"common","released_at":"2024-01-01","set_type":"expansion","lang":"en","illustration_id":"art-1","border_color":"borderless","frame":"2015","finishes":["nonfoil"]}
+            {"oracle_id":"o-1","id":"p-textured","name":"Glade Cub","set":"new","set_name":"New Set","collector_number":"32","rarity":"common","released_at":"2024-01-01","set_type":"expansion","lang":"en","illustration_id":"art-1","border_color":"borderless","frame":"2015","finishes":["foil"],"promo_types":["textured"]}
+            {"oracle_id":"o-1","id":"p-paperfoil","name":"Glade Cub","set":"new","set_name":"New Set","collector_number":"33","rarity":"common","released_at":"2024-01-01","set_type":"expansion","lang":"en","illustration_id":"art-1","border_color":"borderless","frame":"2015","finishes":["foil"],"frame_effects":["showcase"]}
+            {"oracle_id":"o-1","id":"p-full","name":"Glade Cub","set":"new","set_name":"New Set","collector_number":"34","rarity":"common","released_at":"2024-01-01","set_type":"expansion","lang":"en","illustration_id":"art-1","border_color":"borderless","frame":"2015","finishes":["foil"],"full_art":true}
+            {"oracle_id":"o-1","id":"p-neon","name":"Glade Cub","set":"new","set_name":"New Set","collector_number":"35","rarity":"common","released_at":"2024-01-01","set_type":"expansion","lang":"en","illustration_id":"art-1","border_color":"borderless","frame":"2015","finishes":["foil"],"promo_types":["neonink"]}
+            """;
+        var printings = OracleJsonl.ImportPrintings(Text(prints));
+        var db = new CardDatabase(OracleJsonl.WithPrintings(OracleJsonl.Import(Text(Cards)), printings).ToList(), new Dictionary<string, CardScript>());
+        string? Picture(string number) => db.TryGet("Glade Cub", "NEW", number, foil: true, out var card) ? card.ImageKey : null;
+        Assert.Contains("p-plain", Picture("32"));
+        Assert.Contains("p-paper", Picture("33"));
+        Assert.DoesNotContain("p-paperfoil", Picture("33"));
+        Assert.Contains("p-full", Picture("34")); // no plain printing looks like it: its own picture
+        Assert.Contains("p-neon", Picture("35")); // its ink is its own
+    }
+
+    [Theory]
+    [InlineData("halofoil", "halo")] [InlineData("manafoil", "mana")] [InlineData("doublerainbow", "double rainbow")] [InlineData("neonink", "neon ink")]
+    public void PromoKindsNameTheSpecialFoil(string promo, string foil)
+    {
+        Assert.Equal(foil, SpecialFoils.Of(new[] { "boosterfun", promo }));
+        Assert.Contains(foil, SpecialFoils.All);
+        Assert.Null(SpecialFoils.Of(new[] { "boosterfun" }));
     }
 
     [Fact]

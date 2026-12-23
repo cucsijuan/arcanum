@@ -11898,6 +11898,10 @@ msgctxt "seat"
 msgid "computer"
 msgstr ""
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "confetti foil"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 msgctxt "phrase"
 msgid "connived"
@@ -11909,10 +11913,18 @@ msgctxt "phrase"
 msgid "convoked with {0}"
 msgstr ""
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "cosmic foil"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Crossover.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "creatures {0}'s opponents control block this turn if able, and {1} chooses how they block"
+msgstr ""
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "dazzle foil"
 msgstr ""
 
 #: scripts/UI/Career/CareerScreen.Forum.cs
@@ -11929,6 +11941,14 @@ msgstr ""
 msgid "disconnected · computer in {0}:{1:00}"
 msgstr ""
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "double rainbow foil"
+msgstr ""
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "dragonscale foil"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.StateBasedActions.cs
 msgctxt "phrase"
 msgid "drew from an empty library"
@@ -11938,6 +11958,10 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "earthbends {0} ({1})"
+msgstr ""
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "embossed foil"
 msgstr ""
 
 #: scripts/UI/Career/CareerScreen.Spotlight.cs
@@ -11982,6 +12006,10 @@ msgid "explored: {0} into the hand"
 msgstr ""
 
 #: scripts/UI/Career/CareerScreen.cs
+msgid "facet foil"
+msgstr ""
+
+#: scripts/UI/Career/CareerScreen.cs
 msgid "foil-etched"
 msgstr ""
 
@@ -12022,6 +12050,10 @@ msgstr ""
 msgid "galaxy foil"
 msgstr ""
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "gleaming gold foil"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
 msgid "goaded"
@@ -12030,6 +12062,10 @@ msgstr ""
 #: scripts/UI/Board/CardStatusPanel.cs
 #: scripts/UI/Career/CareerScreen.cs
 msgid "green"
+msgstr ""
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "halo foil"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Priority.cs
@@ -12074,6 +12110,10 @@ msgstr ""
 #: src/Arcanum.Engine/Game.SpecialEffects.cs
 msgctxt "phrase"
 msgid "into your hand"
+msgstr ""
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "invisible ink foil"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
@@ -12137,6 +12177,14 @@ msgstr ""
 
 #: src/Arcanum.Games.Example/LanternTable.cs
 msgid "light left"
+msgstr ""
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "mana foil"
+msgstr ""
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "neon ink foil"
 msgstr ""
 
 #: scripts/UI/Career/CareerScreen.Regulars.cs
@@ -12274,6 +12322,14 @@ msgctxt "phrase"
 msgid "puts {0} {1} counters on {2}"
 msgstr ""
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "rainbow foil"
+msgstr ""
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "raised foil"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 msgctxt "phrase"
 msgid "rebound: exiled until its caster's next upkeep"
@@ -12328,6 +12384,14 @@ msgstr ""
 #: scripts/UI/Menu/PlaySetup.cs
 #, csharp-format
 msgid "round {0} of {1}"
+msgstr ""
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "silver scroll foil"
+msgstr ""
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "singularity foil"
 msgstr ""
 
 #: scripts/UI/Career/CareerScreen.Mart.cs
@@ -12418,6 +12482,10 @@ msgstr ""
 #: src/Arcanum.Engine/Game.StateBasedActions.cs
 msgctxt "phrase"
 msgid "ten poison counters"
+msgstr ""
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "textured foil"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs

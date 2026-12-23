@@ -65,9 +65,8 @@ public static class ClassicFaces
 
     private static string[] Finishes(CardView view)
     {
-        if (!view.Surge && !view.Etched && !view.Fracture && !view.Ripple && !view.Galaxy) return Array.Empty<string>();
-        return new[] { (view.Surge, "surge"), (view.Etched, "etched"), (view.Fracture, "fracture"), (view.Ripple, "ripple"), (view.Galaxy, "galaxy") }
-            .Where(f => f.Item1).Select(f => f.Item2).ToArray();
+        if (view.SpecialFoil is { } special) return new[] { special };
+        return view.Surge ? new[] { "surge" } : view.Etched ? new[] { "etched" } : Array.Empty<string>();
     }
 
     /// <summary>Power/toughness or loyalty as printed (on the battlefield the corner tag shows the current ones instead).</summary>

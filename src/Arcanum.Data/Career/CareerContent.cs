@@ -50,14 +50,8 @@ public sealed record CareerContent
     /// <summary>A foil-etched card's value as a multiple of the card's.</summary>
     public double EtchedMultiplier { get; init; } = 2;
 
-    /// <summary>A fracture foil's value as a multiple of the card's.</summary>
-    public double FractureMultiplier { get; init; } = 4;
-
-    /// <summary>A ripple foil's value as a multiple of the card's.</summary>
-    public double RippleMultiplier { get; init; } = 4;
-
-    /// <summary>A galaxy foil's value as a multiple of the card's.</summary>
-    public double GalaxyMultiplier { get; init; } = 4;
+    /// <summary>The value of a foil with a special treatment (fracture, ripple, galaxy, ...) as a multiple of the card's.</summary>
+    public double SpecialFoilMultiplier { get; init; } = 4;
 
     /// <summary>What the store pays for a card, as a fraction of its value.</summary>
     public double SellRate { get; init; } = 0.5;

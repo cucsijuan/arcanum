@@ -282,7 +282,7 @@ public partial class CareerScreen : Control
                     Career.Do(new BuyBooster(Career.Now, set, "collector"));
                     var key = CareerRules.SealedKey(set, "collector");
                     var peek = CareerRandom.For(State.Seed, "booster", State.BoostersOpened);
-                    if (World.Generator(set, "collector").Open(peek).Any(c => fracture ? c.Foil && Cards.IsFracture(c.Name, c.Set, c.Number) : c.Surge))
+                    if (World.Generator(set, "collector").Open(peek).Any(c => fracture ? c.Foil && Cards.SpecialFoil(c.Name, c.Set, c.Number) == "fracture" : c.Surge))
                     {
                         OpenBooster(key);
                         return true;
@@ -1595,10 +1595,31 @@ public partial class CareerScreen : Control
         box.AddChild(Scrolled(grid));
     }
 
-    /// <summary>"foil", "surge foil", "foil-etched", "fracture foil", "ripple foil" or "galaxy foil".</summary>
-    private string FoilWord(CardKey card) => card.Surge ? Loc.T("surge foil") : card.Etched ? Loc.T("foil-etched") : Cards.IsFracture(card.Name, card.Set, card.Number) ? Loc.T("fracture foil")
-        : Cards.IsRipple(card.Name, card.Set, card.Number) ? Loc.T("ripple foil")
-        : Cards.IsGalaxy(card.Name, card.Set, card.Number) ? Loc.T("galaxy foil") : "foil";
+    /// <summary>"foil", "surge foil", "foil-etched" or the special treatment's name ("galaxy foil").</summary>
+    private string FoilWord(CardKey card) => card.Surge ? Loc.T("surge foil") : card.Etched ? Loc.T("foil-etched") : Cards.SpecialFoil(card.Name, card.Set, card.Number) switch
+    {
+        "fracture" => Loc.T("fracture foil"),
+        "ripple" => Loc.T("ripple foil"),
+        "galaxy" => Loc.T("galaxy foil"),
+        "halo" => Loc.T("halo foil"),
+        "confetti" => Loc.T("confetti foil"),
+        "dazzle" => Loc.T("dazzle foil"),
+        "mana" => Loc.T("mana foil"),
+        "dragonscale" => Loc.T("dragonscale foil"),
+        "textured" => Loc.T("textured foil"),
+        "raised" => Loc.T("raised foil"),
+        "embossed" => Loc.T("embossed foil"),
+        "double rainbow" => Loc.T("double rainbow foil"),
+        "rainbow" => Loc.T("rainbow foil"),
+        "neon ink" => Loc.T("neon ink foil"),
+        "invisible ink" => Loc.T("invisible ink foil"),
+        "facet" => Loc.T("facet foil"),
+        "silver scroll" => Loc.T("silver scroll foil"),
+        "gleaming gold" => Loc.T("gleaming gold foil"),
+        "cosmic" => Loc.T("cosmic foil"),
+        "singularity" => Loc.T("singularity foil"),
+        _ => "foil",
+    };
 
     /// <summary>"Foil", "Special art", "Special art · foil" (collector-only arts say so), or null for a plain card.</summary>
     private string? ArtTag(CardKey card, CardArt art)

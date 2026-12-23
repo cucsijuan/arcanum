@@ -370,14 +370,8 @@ public sealed partial record CardDefinition
     /// <summary>A foil-etched copy (how it looks only).</summary>
     public bool Etched { get; init; }
 
-    /// <summary>A fracture foil copy (how it looks only).</summary>
-    public bool Fracture { get; init; }
-
-    /// <summary>A ripple foil copy (how it looks only).</summary>
-    public bool Ripple { get; init; }
-
-    /// <summary>A galaxy foil copy (how it looks only).</summary>
-    public bool Galaxy { get; init; }
+    /// <summary>The special treatment of a foil copy ("ripple", "galaxy", "halo", ...), or null (how it looks only).</summary>
+    public string? SpecialFoil { get; init; }
 
     /// <summary>"This spell can't be countered."</summary>
     public bool CantBeCountered { get; init; }
