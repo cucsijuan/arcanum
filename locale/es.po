@@ -11438,6 +11438,14 @@ msgstr "Tu turno"
 msgid "Your {0} triggers, but there are no legal targets"
 msgstr "Tu {0} se dispara, pero no hay objetivos legales"
 
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
+msgid "[F] flip back"
+msgstr "[F] volver a girar"
+
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
+msgid "[F] see the other face"
+msgstr "[F] ver la otra cara"
+
 #: scripts/UI/Career/CareerScreen.Spotlight.cs
 #, csharp-format
 msgid "[ON NOW] {0}, day {1} of {2}"

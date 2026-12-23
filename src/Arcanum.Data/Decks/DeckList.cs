@@ -236,6 +236,7 @@ public sealed partial class DeckList
         });
     }
 
-    [GeneratedRegex(@"^(?<count>\d+)x?\s+(?<name>[^(]+?)(\s+\((?<set>[^)]*)\)(\s+(?<number>[^\s*]+))?.*)?$")]
+    // A color in parentheses belongs to the name, in games whose cards come in several.
+    [GeneratedRegex(@"^(?<count>\d+)x?\s+(?<name>[^(]+?(\s+\((red|yellow|blue)\))?)(\s+\((?<set>[^)]*)\)(\s+(?<number>[^\s*]+))?.*)?$")]
     private static partial Regex EntryLine();
 }

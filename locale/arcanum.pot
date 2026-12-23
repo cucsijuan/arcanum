@@ -11434,6 +11434,14 @@ msgstr ""
 msgid "Your {0} triggers, but there are no legal targets"
 msgstr ""
 
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
+msgid "[F] flip back"
+msgstr ""
+
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
+msgid "[F] see the other face"
+msgstr ""
+
 #: scripts/UI/Career/CareerScreen.Spotlight.cs
 #, csharp-format
 msgid "[ON NOW] {0}, day {1} of {2}"

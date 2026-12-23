@@ -27,6 +27,12 @@ public abstract partial class BoardScreen
     /// <summary>The card to show large for this one (a card lying face down that this player may look at).</summary>
     protected virtual CardFace RealFace(CardFace card) => card;
 
+    /// <summary>Where the preview of a card on the table goes: at the left, unless the game's board keeps something there.</summary>
+    protected virtual Vector2 PreviewPlace(CardNode node) => new(16, (Size.Y - BoardStyle.PreviewSize.Y) / 2);
+
+    /// <summary>The board writes a card's text beside its preview when asked to (<see cref="ShowBesidePreview"/>).</summary>
+    protected virtual bool WritesCardText => true;
+
     /// <summary>The preview was opened for another card.</summary>
     protected virtual void PreviewOpened() { }
 
@@ -72,7 +78,7 @@ public abstract partial class BoardScreen
     protected void ShowPreview(CardNode node)
     {
         if (node.Face is not { } face || !CanPreview(face)) return;
-        ShowPreview(face, node, new Vector2(16, (Size.Y - BoardStyle.PreviewSize.Y) / 2));
+        ShowPreview(face, node, PreviewPlace(node));
     }
 
     /// <param name="foil">The card on the table whose foil shine the preview mirrors, if any.</param>
@@ -112,14 +118,17 @@ public abstract partial class BoardScreen
         // With a controller: its buttons, drawn as the controller's keys. Else the keys, which need a keyboard: on the
         // handheld layout only a double-faced card's other face is said (in the panel).
         bool pad = Arcanum.UI.PadFocus.UsingButtons;
-        _previewPadHint.Visible = pad;
-        _previewHint.Visible = !_compact && !pad;
+        bool hints = WritesCardText || view.OtherFace is not null;
+        _previewPadHint.Visible = pad && hints;
+        _previewHint.Visible = !_compact && !pad && hints;
+        if (!hints) return;
         if (pad)
         {
             foreach (var child in _previewPadHint.GetChildren()) child.QueueFree();
-            var hints = new List<(string, string)> { ("−", _previewShowsText ? Loc.T("Hide text") : Loc.T("Rules text")) };
-            if (view.OtherFace is not null) hints.Add(("R", _previewOtherFace ? Loc.T("Flip back") : Loc.T("Other face")));
-            var bar = Arcanum.UI.RoundStyle.HintBar(hints.ToArray());
+            var keys = new List<(string, string)>();
+            if (WritesCardText) keys.Add(("−", _previewShowsText ? Loc.T("Hide text") : Loc.T("Rules text")));
+            if (view.OtherFace is not null) keys.Add(("R", _previewOtherFace ? Loc.T("Flip back") : Loc.T("Other face")));
+            var bar = Arcanum.UI.RoundStyle.HintBar(keys.ToArray());
             _previewPadHint.AddChild(bar);
             _previewPadHint.Size = new Vector2(_preview.Size.X, 28);
             // Under the preview; on the handheld layout over it (under it are the player's name and life).
@@ -129,8 +138,9 @@ public abstract partial class BoardScreen
             return;
         }
         if (_compact) return;
+        if (!WritesCardText) _previewHint.Text = _previewOtherFace ? Loc.T("[F] flip back") : Loc.T("[F] see the other face");
         var textKey = _previewShowsText ? Loc.T("[T] hide text") : Loc.T("[T] show text");
-        _previewHint.Text = view.OtherFace is null ? textKey
+        if (WritesCardText) _previewHint.Text = view.OtherFace is null ? textKey
             : _previewOtherFace ? Loc.T($"Other face of {view.Name} — [F] flip back · {textKey}") : Loc.T($"Double-faced — [F] see the other face · {textKey}");
         _previewHint.Size = new Vector2(_preview.Size.X, 20);
         _previewHint.Position = _preview.Position + new Vector2(0, _preview.Size.Y + 4);

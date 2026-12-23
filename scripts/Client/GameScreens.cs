@@ -22,6 +22,19 @@ public sealed record GameScreen(string Board, Action<GameClient, Action<IOnlineS
 {
     /// <summary>The illustration's place in a card's picture (left, top, width, height, as parts of it): what stands for a deck in the lists.</summary>
     public Rect2 Art { get; init; } = new(0.08f, 0.11f, 0.84f, 0.44f);
+
+    /// <summary>Makes the board when <see cref="Board"/> is <see cref="BroughtBoard.Scene"/>: a module has no scenes of its own.</summary>
+    public Func<BoardScreen>? Make { get; init; }
+}
+
+/// <summary>
+/// A game whose rules and screens come in a content module next to this checkout: its client folder is compiled into this
+/// program (Arcanum.csproj), and each class like this in it is found and registered at the start.
+/// </summary>
+public interface IBroughtGame
+{
+    Arcanum.Data.Play.IPlayableGame Game { get; }
+    GameScreen Screen { get; }
 }
 
 /// <summary>The screens each game brings, by the game's id: a game registers them beside its rules.</summary>
@@ -32,6 +45,17 @@ public static class GameScreens
         [ClassicGame.Instance.Id] = new("res://scenes/game_board/GameBoard.tscn", NetSession.WhenReady, ClassicFaces.Listed),
         [LanternGame.Instance.Id] = new("res://scenes/example/LanternBoard.tscn", LanternOnlineSession.WhenReady, (card, _, _, _) => LanternFaces.Of(new CardSeen(-1, card.Name))),
     };
+
+    /// <summary>Registers the games that content modules bring, with their screens.</summary>
+    public static void RegisterBrought()
+    {
+        foreach (var type in typeof(GameScreens).Assembly.GetTypes().Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IBroughtGame).IsAssignableFrom(t)))
+        {
+            var brought = (IBroughtGame)Activator.CreateInstance(type)!;
+            GameRegistry.Register(brought.Game);
+            Register(brought.Game.Id, brought.Screen);
+        }
+    }
 
     public static void Register(string gameId, GameScreen screen) => Screens[gameId] = screen;
 

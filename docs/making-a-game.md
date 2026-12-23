@@ -348,6 +348,29 @@ Look at `tests/Arcanum.Net.Tests/ExampleGameTests.cs` first. Its tests are the m
 
 Run the tests with `dotnet test tests/Arcanum.Net.Tests`, and build the client with `dotnet build Arcanum.csproj`.
 
+## A game that comes in a module
+
+A game can live in a content module instead of this checkout. Its rules, its cards and its client screens are then in
+the module's repository, and the program compiles them in when that repository sits next to this checkout. This
+repository names no such game.
+
+- The module's `client/Client.props` adds a `ProjectReference` to the module's rules project, and compiles the module's
+  `client/*.cs` into the program. `Arcanum.csproj` imports every `../arcanum-*/client/Client.props`. A published build
+  contains the module's game only when its repository is there at build time.
+- A client file's name must differ from the name of a Godot class. The props file keeps the files apart from the project's scripts.
+- A client class implements `IBroughtGame`: `Game` (the `IPlayableGame`) and `Screen` (a `GameScreen`). It is not abstract.
+  `GameScreens.RegisterBrought()` finds these classes at start, when `App` starts. It registers the game and its screen.
+- The screen's board is `BroughtBoard.Scene`. `BroughtBoard` adds the board that the screen's `Make` returns, for the
+  program's game (`App.Game`). The module's board class is a `BoardScreen`, as the example's is.
+- Texts: `Loc` looks in the game's own catalog first, then in the module's (`Loc.Content` reads the module's texts directly).
+  Run `dotnet run --project tools/ExtractTexts -- --module ../arcanum-<name>` to collect the module's texts into its
+  `locale/module.pot`. It scans the module's `client/` and `src/`. From `src/` it takes only the `*Questions.cs` and
+  `*DeckRules.cs` files, for the texts shown with `Loc.Said`.
+- The board can change how a card preview is shown. `BoardScreen` has two virtual members for this: `PreviewPlace(CardNode)`
+  sets where the preview goes, and `WritesCardText` (true by default) says whether the board writes a card's text beside it.
+  A module's board overrides them when it keeps something on that side, or when it has no card text to write.
+- To test it, set `ARCANUM_GAME=<id>` and `ARCANUM_OPEN=game`. That opens the program on the game, with the module's sample decks.
+
 ## How to try it
 
 - Open **Extras**, then the **Example game** card. Choose **Play the Blaze deck** or **Play the Vigil deck**.

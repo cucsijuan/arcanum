@@ -545,7 +545,9 @@ public partial class CardImageCache : Node
     {
         if (bytes.Length == 0) return null;
         var image = new Image();
-        if (image.LoadJpgFromBuffer(bytes) != Error.Ok && image.LoadPngFromBuffer(bytes) != Error.Ok) return null;
+        // By how it begins: a loader given another kind of picture fills the log with errors.
+        var read = bytes.AsSpan().StartsWith("RIFF"u8) ? image.LoadWebpFromBuffer(bytes) : bytes is [0x89, ..] ? image.LoadPngFromBuffer(bytes) : image.LoadJpgFromBuffer(bytes);
+        if (read != Error.Ok) return null;
         if (BlurArt) BlurArtWindow(image);
         image.GenerateMipmaps();
         return image;

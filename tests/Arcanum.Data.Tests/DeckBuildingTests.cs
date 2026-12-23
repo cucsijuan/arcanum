@@ -27,6 +27,14 @@ public class DeckBuildingTests
     });
 
     [Fact]
+    public void AColorInParenthesesBelongsToTheName()
+    {
+        var deck = DeckList.Parse("3 Ember Bolt (red)\n2 Ember Bolt (blue) (ABC) 12 *F*\n1 Night Vigil (ABC) 7");
+        Assert.Equal(new[] { new DeckEntry(3, "Ember Bolt (red)"), new DeckEntry(2, "Ember Bolt (blue)", "ABC", "12", Foil: true), new DeckEntry(1, "Night Vigil", "ABC", "7") }, deck.Main);
+        Assert.Equal(deck.Main, DeckList.Parse(deck.Export()).Main);
+    }
+
+    [Fact]
     public void SearchFiltersByTextColorTypeAndManaValue()
     {
         Assert.Equal(new[] { "Ember Bolt" }, Db.Search(new CardQuery { Text = "o:damage" }).Select(e => e.Name));

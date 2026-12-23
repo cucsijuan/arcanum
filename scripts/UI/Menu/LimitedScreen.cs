@@ -726,17 +726,20 @@ public partial class LimitedScreen : Control
 
         var free = Game.FreeCards(LimitedService.SetOf(ev.Source));
         if (free.Count > 0) right.AddChild(MenuKit.SectionTitle(Game.FreeCardsTitle));
-        var lands = new HBoxContainer();
-        lands.AddThemeConstantOverride("separation", 8);
+        // A few go in a row; a game with many of them (its heroes, say) has them in lines that scroll.
+        bool many = free.Count > 6;
+        Container lands = many ? new HFlowContainer() : new HBoxContainer();
+        foreach (var gap in new[] { "separation", "h_separation", "v_separation" }) lands.AddThemeConstantOverride(gap, 8);
         foreach (var (basic, color) in free)
         {
             var name = basic.Name;
             int count = deck.Main.Where(e => e.Name == name).Sum(e => e.Count);
             var cell = new VBoxContainer();
-            var label = BoardStyle.MakeLabel($"{name}\n{count}", 13, BoardStyle.Text);
+            var label = BoardStyle.MakeLabel($"{name}\n{count}", 13, count > 0 && many ? BoardStyle.Playable : BoardStyle.Text);
             label.HorizontalAlignment = HorizontalAlignment.Center;
+            if (many) (label.CustomMinimumSize, label.ClipText, label.TextOverrunBehavior) = (new Vector2(116, 0), true, TextServer.OverrunBehavior.TrimEllipsis);
             cell.AddChild(label);
-            var buttons = new HBoxContainer();
+            var buttons = new HBoxContainer { Alignment = many ? BoxContainer.AlignmentMode.Center : BoxContainer.AlignmentMode.Begin };
             foreach (var (text, delta) in new[] { ("−", -1), ("+", 1) })
             {
                 var b = BoardStyle.MakeButton(text, 14, compact: true);
@@ -755,9 +758,20 @@ public partial class LimitedScreen : Control
             var panel = new PanelContainer();
             panel.AddThemeStyleboxOverride("panel", BoardStyle.Box(new Color(color) with { A = 0.25f }, 6));
             panel.AddChild(cell);
+            if (many && Cards.Find(name) is not null)
+            {
+                panel.MouseFilter = MouseFilterEnum.Pass;
+                PadFocus.Shows(panel, () => ShowPreviewLeftOf(FaceOf(basic), panel), () => _preview.Visible = false);
+            }
             lands.AddChild(panel);
         }
-        if (free.Count > 0) right.AddChild(lands);
+        if (many)
+        {
+            var scroll = Scroll(lands);
+            (scroll.CustomMinimumSize, scroll.SizeFlagsVertical) = (new Vector2(560, 260), SizeFlags.Fill);
+            right.AddChild(scroll);
+        }
+        else if (free.Count > 0) right.AddChild(lands);
 
         var issues = Session.Validate(seat);
         var errors = issues.Where(i => i.Severity == IssueSeverity.Error).ToList();

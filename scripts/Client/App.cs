@@ -191,6 +191,7 @@ public partial class App : Node
         Instance = this;
         Arcanum.Games.GameRegistry.Register(ClassicGame.Instance);
         Arcanum.Games.GameRegistry.Register(LanternGame.Instance);
+        GameScreens.RegisterBrought();
         GetTree().AutoAcceptQuit = false; // closing the window goes through QuitGame (the career's last change reaches the cloud)
         // The console's sockets refuse no-delay on accepted connections (and are then unusable).
         Arcanum.Net.Transport.TcpConnection.UseNoDelay = OS.GetName() != "Switch";

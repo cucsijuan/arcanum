@@ -20,8 +20,8 @@ internal sealed partial class Phrases
     public Phrases(Catalog catalog, Catalog? content)
     {
         // The most specific first: the ones with the most words of their own.
-        var phrases = catalog.Entries.Where(e => e.Context == Loc.PhraseContext).Select(e => (Entry: e, Places: Place()))
-            .Concat(content?.Entries.Where(e => ContentPlace().IsMatch(e.Source)).Select(e => (Entry: e, Places: ContentPlace())) ?? Array.Empty<(CatalogEntry, Regex)>());
+        var phrases = catalog.Entries.Concat(content?.Entries ?? Array.Empty<CatalogEntry>()).Where(e => e.Context == Loc.PhraseContext).Select(e => (Entry: e, Places: Place()))
+            .Concat(content?.Entries.Where(e => e.Context != Loc.PhraseContext && ContentPlace().IsMatch(e.Source)).Select(e => (Entry: e, Places: ContentPlace())) ?? Array.Empty<(CatalogEntry, Regex)>());
         foreach (var (entry, places) in phrases.Where(p => p.Entry.Translated).OrderByDescending(p => p.Places.Replace(p.Entry.Source, "").Length))
             Add(entry.Source, entry.Translations[0], places);
     }

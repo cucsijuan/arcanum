@@ -37,6 +37,8 @@
     <!-- The translations (scripts/Client/Languages.cs reads them). -->
     <EmbeddedResource Include="locale/*.po" LogicalName="locale/%(Filename)%(Extension)" />
   </ItemGroup>
+  <!-- Games that come in content modules next to this checkout: each brings its rules and its screens (see docs/making-a-game.md). -->
+  <Import Project="$(MSBuildThisFileDirectory)../arcanum-*/client/Client.props" />
   <ItemGroup>
     <PackageReference Include="QRCoder" Version="1.6.0" />
   </ItemGroup>
