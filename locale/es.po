@@ -835,6 +835,7 @@ msgid "BLK"
 msgstr "BLQ"
 
 #: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/TableBoard.cs
 #: scripts/UI/Decks/DeckPicker.cs
 #: scripts/UI/Menu/DeckBuilder.cs
 #: scripts/UI/Menu/MainMenu.cs
@@ -1298,12 +1299,12 @@ msgstr "No se puede conectar con la nube. Juegas la carrera guardada en esta com
 #: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Career/CareerScreen.cs
 #: scripts/UI/Decks/DeckPicker.cs
-#: scripts/UI/Example/LanternBoard.cs
 #: scripts/UI/Menu/AccountPrompt.cs
 #: scripts/UI/Menu/DeckBuilder.cs
 #: scripts/UI/Menu/Extras.Mesh.cs
 #: scripts/UI/Menu/PlaySetup.cs
 #: scripts/UI/Menu/SettingsScreen.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -1773,6 +1774,10 @@ msgstr "Verificando tu carrera primero…"
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Checking…"
 msgstr "Verificando…"
+
+#: scripts/UI/Board/TableBoard.cs
+msgid "Choose"
+msgstr "Elige"
 
 #: src/Arcanum.Data/Career/CareerRules.cs
 msgctxt "phrase"
@@ -2610,8 +2615,9 @@ msgstr "Compañero: {0} a tu mano ({{3}})"
 
 #: scripts/Client/OnlineService.cs
 #: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/TableBoard.cs
 #: scripts/UI/Career/CareerScreen.cs
-#: scripts/UI/Example/LanternBoard.cs
+#: scripts/UI/Menu/Extras.cs
 #: scripts/UI/Menu/OnlineScreen.cs
 #: scripts/UI/Menu/PlayFrame.cs
 #: scripts/UI/Menu/PlaySetup.cs
@@ -2980,9 +2986,9 @@ msgstr "Hacer {0} de ese daño a {1} en su lugar ({2})"
 msgid "Decide later"
 msgstr "Decidir después"
 
-#: scripts/UI/Example/LanternBoard.cs
 #: scripts/UI/Menu/DeckBuilder.cs
 #: src/Arcanum.Data/Play/GameContent.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgid "Deck"
 msgstr "Mazo"
 
@@ -3175,7 +3181,7 @@ msgstr "La versión del juego es distinta (anfitrión: {0}, la tuya: {1})."
 msgid "Discard"
 msgstr "Descartar"
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgctxt "pile"
 msgid "Discard"
 msgstr "Descarte"
@@ -3185,7 +3191,7 @@ msgctxt "phrase"
 msgid "Discard a card"
 msgstr "Descartar una carta"
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 #, csharp-format
 msgid "Discard cards to pay: fuel {0} of {1}"
 msgstr "Descarta cartas para pagar: combustible {0} de {1}"
@@ -3255,11 +3261,12 @@ msgctxt "phrase"
 msgid "Don't change a target"
 msgstr "No cambiar ningún objetivo"
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgid "Don't guard"
 msgstr "No cubrirse"
 
 #: scripts/Client/App.cs
+#: scripts/UI/Menu/Extras.cs
 msgid "Don't install"
 msgstr "No instalar"
 
@@ -3576,7 +3583,7 @@ msgid "End this career?"
 msgstr "¿Terminar esta carrera?"
 
 #: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgid "End turn"
 msgstr "Terminar turno"
 
@@ -4243,7 +4250,7 @@ msgstr "De: {0}    ·    {1:dddd d 'de' MMMM}"
 msgid "Fuel"
 msgstr "Combustible"
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 #, csharp-format
 msgid "Fuel {0}"
 msgstr "Combustible {0}"
@@ -4465,16 +4472,16 @@ msgstr "Grupos"
 msgid "Grove (green)"
 msgstr "Arboleda (verde)"
 
-#: scripts/UI/Example/LanternBoard.cs
 #: src/Arcanum.Games.Example/LanternGuide.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgid "Guard"
 msgstr "Guardia"
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgid "Guard with these"
 msgstr "Cubrirse con estas"
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 #, csharp-format
 msgid "Guard {0}"
 msgstr "Guardia {0}"
@@ -4741,6 +4748,7 @@ msgid "Inbox  ·  {0} new"
 msgstr "Bandeja de entrada  ·  {0} sin leer"
 
 #: scripts/Client/App.cs
+#: scripts/UI/Menu/Extras.cs
 msgid "Install"
 msgstr "Instalar"
 
@@ -5101,7 +5109,7 @@ msgstr "Vidas"
 msgid "Light"
 msgstr "Luz"
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgid "Light left"
 msgstr "Luz restante"
 
@@ -6161,7 +6169,7 @@ msgstr "No es tuya"
 msgid "Nothing is listed today."
 msgstr "Hoy no hay nada publicado."
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgid "Nothing left to play"
 msgstr "No queda nada que jugar"
 
@@ -6514,7 +6522,7 @@ msgid "Paste the cube's card list: one \"1 Card Name\" per line (a set code and 
 msgstr "Pega la lista del cubo: un \"1 Nombre de la carta\" por línea (con código de set y número eliges la impresión). Se reparten sobres de 15 cartas."
 
 #: scripts/UI/Board/GameBoard.Compact.cs
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgid "Pay"
 msgstr "Pagar"
 
@@ -6733,7 +6741,7 @@ msgctxt "main menu"
 msgid "Play"
 msgstr "Jugar"
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgid "Play a card or strike with a keeper"
 msgstr "Juega una carta o golpea con un guardián"
 
@@ -6783,6 +6791,7 @@ msgid "Play this {0} in your deck (every copy)"
 msgstr "Usar esta {0} en tu mazo (todas las copias)"
 
 #: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/TableBoard.cs
 #, csharp-format
 msgid "Play {0}"
 msgstr "Jugar {0}"
@@ -8025,6 +8034,7 @@ msgctxt "phrase"
 msgid "Sealed · {0} · best of three"
 msgstr "Sellado · {0} · al mejor de tres"
 
+#: scripts/UI/Board/TableBoard.cs
 #: scripts/UI/Career/CareerScreen.Mart.cs
 #: scripts/UI/Menu/DeckBuilder.Search.cs
 msgid "Search"
@@ -8177,9 +8187,11 @@ msgstr "Lugar {0} · {1}"
 
 #: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Board/Kit/BoardScreen.Panel.cs
+#: scripts/UI/Board/TableBoard.cs
 msgid "See table"
 msgstr "Ver la mesa"
 
+#: scripts/UI/Board/TableBoard.cs
 #: scripts/UI/Career/CareerScreen.Drops.cs
 msgid "See the cards"
 msgstr "Ver las cartas"
@@ -8615,6 +8627,7 @@ msgid "Splice {0} onto {1} (pay {2})?"
 msgstr "¿Empalmar {0} en {1} (paga {2})?"
 
 #: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/TableBoard.cs
 #, csharp-format
 msgid "Stack ({0})"
 msgstr "Pila ({0})"
@@ -8724,7 +8737,7 @@ msgstr "Parar en {0} en los turnos rivales"
 msgid "Stop at {0} during your turn"
 msgstr "Parar en {0} en tu turno"
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgid "Stopped"
 msgstr "Golpe detenido"
 
@@ -9452,6 +9465,10 @@ msgstr "El juego con el que empezó Arcanum: construido, Commander, draft, sella
 msgid "The game can start when they are taken or filled with the computer"
 msgstr "La partida puede empezar cuando se ocupen o los tome la computadora"
 
+#: scripts/UI/Board/TableBoard.cs
+msgid "The game is a draw"
+msgstr "La partida termina en empate"
+
 #: scripts/UI/Board/EventLogFormatter.cs
 msgid "The game is a draw."
 msgstr "La partida termina en empate."
@@ -9478,7 +9495,7 @@ msgctxt "phrase"
 msgid "The game restarts."
 msgstr "La partida se reinicia."
 
-#: scripts/UI/Example/LanternBoard.cs
+#: scripts/UI/Board/TableBoard.cs
 msgid "The game stopped because of an error."
 msgstr "La partida se detuvo por un error."
 
@@ -9935,6 +9952,10 @@ msgstr "Es una versión de desarrollo. Usa una copia de tu carrera."
 msgid "This is the public version. It plays your own career, not this version's copy."
 msgstr "Es la versión pública. Usa tu propia carrera, no la copia de esta versión."
 
+#: scripts/Client/GameCode.cs
+msgid "This module brings a program of its own, which can do anything on this device that the game can. Install it only if you trust whoever made it."
+msgstr "Este módulo trae un programa propio, que puede hacer en este dispositivo todo lo que puede hacer el juego. Instálalo solo si confías en quien lo hizo."
+
 #: scripts/UI/Menu/DeckBuilder.Stacks.cs
 msgid "This printing wasn't made in foil"
 msgstr "Esta impresión no existe en foil"
@@ -10080,7 +10101,7 @@ msgstr "¡Tiempo! Terminó la ronda: no empieza otra partida y el enfrentamiento
 msgid "Time! The round is over: this turn and {0} more turns, then the game is a draw."
 msgstr "¡Tiempo! Terminó la ronda: este turno y {0} más, y después es empate."
 
-#: scripts/UI/Example/LanternFaces.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgid "Tired"
 msgstr "Cansado"
 
@@ -10207,7 +10228,7 @@ msgid "Turn face up for {0} ({1})"
 msgstr "Poner boca arriba por {0} ({1})"
 
 #: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Example/LanternBoard.cs
+#: scripts/UI/Board/TableBoard.cs
 #, csharp-format
 msgid "Turn {0}"
 msgstr "Turno {0}"
@@ -10234,6 +10255,11 @@ msgstr "¿Poner {0} boca arriba?"
 #, csharp-format
 msgid "Turn {0} · Life {1}"
 msgstr "Turno {0} · Vidas {1}"
+
+#: scripts/UI/Board/TableBoard.cs
+#, csharp-format
+msgid "Turn {0}: {1}"
+msgstr "Turno {0}: {1}"
 
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 msgctxt "phrase"
@@ -11054,7 +11080,7 @@ msgstr "Te quedas con las cartas."
 msgid "You leave it in last place, without prizes."
 msgstr "Lo dejas en último puesto, sin premios."
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 #, csharp-format
 msgid "You lose {0} light"
 msgstr "Pierdes {0} de luz"
@@ -11175,7 +11201,7 @@ msgstr "Ya jugaste esta partida."
 msgid "You were playing a game at {0} that hasn't finished. Get back into it?"
 msgstr "Estabas jugando una partida en {0} que no terminó. ¿Volver a entrar?"
 
-#: scripts/UI/Example/LanternBoard.cs
+#: scripts/UI/Board/TableBoard.cs
 msgid "You win"
 msgstr "Has ganado"
 
@@ -11428,8 +11454,9 @@ msgstr "Tu mesa: {0}."
 #: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Board/Kit/PhaseBar.cs
 #: scripts/UI/Board/Kit/StopsPanel.cs
-#: scripts/UI/Example/LanternBoard.cs
+#: scripts/UI/Board/TableBoard.cs
 #: scripts/UI/Menu/SettingsScreen.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgid "Your turn"
 msgstr "Tu turno"
 
@@ -12063,6 +12090,10 @@ msgstr "vidas iguales a su fuerza"
 msgctxt "phrase"
 msgid "life total 0 or less"
 msgstr "0 vidas o menos"
+
+#: src/Arcanum.Games.Example/LanternTable.cs
+msgid "light left"
+msgstr "de luz"
 
 #: scripts/UI/Career/CareerScreen.Regulars.cs
 msgid "newcomer"
@@ -13222,7 +13253,7 @@ msgstr "{0} mazos"
 msgid "{0} dies."
 msgstr "{0} muere."
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 #, csharp-format
 msgid "{0} discards {1}"
 msgstr "{0} descarta {1}"
@@ -13257,6 +13288,11 @@ msgstr "empates: {0}"
 #, csharp-format
 msgid "{0} draws a card."
 msgstr "{0} roba una carta."
+
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "{0} draws {1}"
+msgstr "{0} roba {1}"
 
 #: scripts/UI/Board/EventLogFormatter.cs
 #, csharp-format
@@ -13384,6 +13420,11 @@ msgstr "¿Contra qué tipo de carta gana protección {0}?"
 msgid "{0} gains {1} life."
 msgstr "{0} gana {1} vidas."
 
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "{0} gains {1} light from {2}"
+msgstr "{0} gana {1} de luz con {2}"
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #, csharp-format
 msgctxt "phrase"
@@ -13421,7 +13462,7 @@ msgstr "Empieza {0}."
 msgid "{0} goes home with {1}."
 msgstr "{1} se lleva {0} a su casa."
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 #, csharp-format
 msgid "{0} guards with {1}"
 msgstr "{0} se cubre con {1}"
@@ -13871,6 +13912,11 @@ msgstr "{0} mira la mano de {1}."
 msgid "{0} loses ({1})."
 msgstr "{0} pierde ({1})."
 
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "{0} loses {1} light to {2}"
+msgstr "{0} pierde {1} de luz por {2}"
+
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
 msgid "{0} loses: {1}"
@@ -14095,10 +14141,15 @@ msgid_plural "{0} players: you and {1} computers"
 msgstr[0] "{0} jugadores: tú y {1} de la computadora"
 msgstr[1] "{0} jugadores: tú y {1} de la computadora"
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 #, csharp-format
 msgid "{0} plays {1}"
 msgstr "{0} juega {1}"
+
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "{0} plays {1}, paid with {2}"
+msgstr "{0} juega {1}, pagada con {2}"
 
 #: scripts/UI/Board/EventLogFormatter.cs
 #, csharp-format
@@ -14249,7 +14300,7 @@ msgid_plural "{0} sellers"
 msgstr[0] "{0} vendedor"
 msgstr[1] "{0} vendedores"
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 #, csharp-format
 msgid "{0} shuffles the discard pile into a new deck and loses {1} light"
 msgstr "{0} baraja su descarte para formar un mazo nuevo y pierde {1} de luz"
@@ -14292,12 +14343,12 @@ msgstr[1] "{0} fuentes"
 msgid "{0} starts their engines: speed 1."
 msgstr "{0} enciende los motores: velocidad 1."
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 #, csharp-format
 msgid "{0} strikes for {1}"
 msgstr "{0} golpea con {1} de fuerza"
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 #, csharp-format
 msgid "{0} strikes with {1}"
 msgstr "{0} golpea con {1}"
@@ -14463,8 +14514,9 @@ msgstr "Se ignoró {0}: {1}"
 msgid "{0} waterbends"
 msgstr "{0} hace control del agua"
 
+#: scripts/UI/Board/TableBoard.cs
 #: scripts/UI/Career/CareerScreen.Forum.cs
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 #, csharp-format
 msgid "{0} wins"
 msgstr "{0} victorias"
@@ -14689,7 +14741,7 @@ msgctxt "phrase"
 msgid "{0}'s coin came up tails"
 msgstr "la moneda de {0} salió cruz"
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 #, csharp-format
 msgid "{0}'s discard pile"
 msgstr "Descarte de {0}"
@@ -14724,7 +14776,7 @@ msgstr "Cementerio de {0}"
 msgid "{0}'s hand"
 msgstr "la mano de {0}"
 
-#: scripts/UI/Example/LanternBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 #, csharp-format
 msgid "{0}'s light went out"
 msgstr "La luz de {0} se apagó"
@@ -14763,7 +14815,7 @@ msgstr "La velocidad de {0} es {1}. Sube 1 (una vez por turno, hasta 4) cuando u
 
 #: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Board/Kit/PhaseBar.cs
-#: scripts/UI/Example/LanternBoard.cs
+#: scripts/UI/Board/TableBoard.cs
 #, csharp-format
 msgid "{0}'s turn"
 msgstr "Turno de {0}"

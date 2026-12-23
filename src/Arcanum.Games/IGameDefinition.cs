@@ -45,7 +45,11 @@ public sealed record MatchSeat(string Name, SeatKind Kind, object? Input = null,
 /// What every match starts from; each game extends it with its own settings and each seat's cards. The seed decides
 /// every random event, so the same setup and the same answers play the same match.
 /// </summary>
-public abstract record MatchSetup(ulong Seed, IReadOnlyList<MatchSeat> Seats);
+public abstract record MatchSetup(ulong Seed, IReadOnlyList<MatchSeat> Seats)
+{
+    /// <summary>Awaited before each decision of the computer, so that a screen can show what happened first; null: no wait.</summary>
+    public Func<Task>? ComputerPace { get; init; }
+}
 
 /// <summary>How a match ended: the seats that won (none: a draw).</summary>
 public sealed record MatchResult(IReadOnlyList<int> Winners)

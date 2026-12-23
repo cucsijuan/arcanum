@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System.Text.Json;
+using Arcanum.Games.Table;
 
 namespace Arcanum.Data.Modules;
 
@@ -14,7 +15,15 @@ public sealed record ModuleManifest(string Id, string Name, string Version, int 
     public string Game { get; init; } = DefaultGame;
 
     public const string DefaultGame = "classic";
+
+    /// <summary>The rules of a game of its own that the module brings; null: it is only content.</summary>
+    public ModuleCode? Code { get; init; }
 }
+
+/// <summary>A program library in a module: it runs with everything the game itself can do, so the player is asked before it is installed.</summary>
+/// <param name="File">The library, from the module's folder ("code/My.Game.dll").</param>
+/// <param name="Api">The table API it was made with (<see cref="Games.Table.TableApi.Version"/>).</param>
+public sealed record ModuleCode(string File, int Api);
 
 /// <param name="IncludeIfLegalIn">Keep a card only if it is legal, restricted or banned in one of these formats (empty: keep all).</param>
 /// <param name="ExcludeLayouts">Card layouts that are not playable cards and are skipped on import.</param>
@@ -80,7 +89,8 @@ public sealed record ModuleSources(string UserAgent, CardSource Cards, ImageSour
 
 /// <summary>
 /// A content module installed on disk: where card data and images come from, card scripts, formats and decks.
-/// Modules are data only (JSON, text, Lua), so the same module works on every platform.
+/// Modules are data (JSON, text, Lua), so the same module works on every platform; one that brings a game of its own has
+/// its rules too, as a library (<see cref="ModuleManifest.Code"/>).
 /// </summary>
 public sealed class ContentModule
 {
@@ -109,14 +119,20 @@ public sealed class ContentModule
             m.GetProperty("apiVersion").GetInt32(), Required(m, "license"), Optional(m, "description") ?? "", Optional(m, "updates"))
         {
             Game = Optional(m, "game") ?? ModuleManifest.DefaultGame,
+            Code = m.TryGetProperty("code", out var code) ? new ModuleCode(Required(code, "file"), code.GetProperty("api").GetInt32()) : null,
         };
     }
+
+    /// <summary>Why this build can't use a module; null: it can.</summary>
+    public static string? Unusable(ModuleManifest manifest) =>
+        manifest.ApiVersion > SupportedApiVersion ? $"Module '{manifest.Id}' needs engine API {manifest.ApiVersion}; this build supports {SupportedApiVersion}."
+        : manifest.Code is { } code && code.Api > TableApi.Version ? $"Module '{manifest.Id}' was made for a newer Arcanum: update the game to use it."
+        : null;
 
     public static ContentModule Load(string directory)
     {
         var manifest = ReadManifest(File.ReadAllText(Path.Combine(directory, "manifest.json")));
-        if (manifest.ApiVersion > SupportedApiVersion)
-            throw new InvalidDataException($"Module '{manifest.Id}' needs engine API {manifest.ApiVersion}; this build supports {SupportedApiVersion}.");
+        if (Unusable(manifest) is { } why) throw new InvalidDataException(why);
 
         // A module of another game may bring its cards made and name each picture's address: it needs no sources.
         var sourcesFile = Path.Combine(directory, "sources.json");
@@ -243,6 +259,13 @@ public sealed class ContentModule
         }
         return files;
     }
+
+    /// <summary>
+    /// The scripts as they are written, by id (the file's name), in the ids' order: for a game whose scripts are of its own
+    /// kind. Read this way they are found in an installed module too, which keeps them in <see cref="ScriptsArchive"/>.
+    /// </summary>
+    public IReadOnlyList<(string Id, string Json)> ReadScripts() =>
+        ScriptFiles().OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => (Path.GetFileNameWithoutExtension(f.Name), f.Text())).ToList();
 
     /// <summary>
     /// Whether an entry of scripts.zip is a card script: the module's zip kept whole (scripts/name.json, at its root

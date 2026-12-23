@@ -26,7 +26,8 @@ A game brings what makes it that game:
 - its computer player, which answers from a view only;
 - its card guide and search words (`ICardGuide`, `ICardSearchLanguage`);
 - its online side, `IOnlineGame`, or null when the game is not played online;
-- its board: a session (`IMatchSession`), a board scene (`BoardScreen`) and its card faces;
+- its table, as `ITableGame`: an `ITable` that says what the platform's board shows and how each click is answered. The
+  platform draws the board, runs the session and gives the deck screens their card pictures. A game writes no board scene;
 - its texts, in the same translation files as the rest of the app.
 
 The online services, the rooms and the events are the platform's. A game does not change them. A career is offered with the
@@ -51,9 +52,9 @@ this guide lists what still uses only the classic game.
 | Computer player | Own function, from the view | `src/Arcanum.Games.Example/LanternComputer.cs` |
 | Card guide and search words | `ICardGuide`, `ICardSearchLanguage`, `CardListing` | `src/Arcanum.Games.Example/LanternGuide.cs` |
 | Online side | `IOnlineGame`, `IHostedMatch`, `IRemoteMatch`, `IMatchTable`, `IGameCodec`, `GameData`, `SeatQuestion<T>` | `src/Arcanum.Games.Example/LanternOnline.cs` |
-| Session for the board | `IMatchSession` | `scripts/UI/Example/LanternSession.cs` |
-| Card faces | `CardFace` (board kit) | `scripts/UI/Example/LanternFaces.cs` |
-| Board | `BoardScreen` | `scripts/UI/Example/LanternBoard.cs`, `scenes/example/LanternBoard.tscn` |
+| Table: what the board shows and asks | `ITableGame`, `ITable`, `IWatchedMatch`, `IWatchedRemote`, `TableView`, `TableAsk`, `TableNews` | `src/Arcanum.Games.Example/LanternTable.cs` |
+| Session and board | Platform: `TableSession`, `TableOnlineSession`, `TableBoard` | `scripts/Client/TableSession.cs`, `scripts/UI/Board/TableBoard.cs` |
+| Table check (tests) | `TableCheck.PlayAsync` | `src/Arcanum.Games/Table/TableCheck.cs` |
 | Registration | `GameRegistry`, `GameScreens` | `scripts/Client/App.cs`, `scripts/Client/GameScreens.cs` |
 | Tests | xUnit | `tests/Arcanum.Net.Tests/ExampleGameTests.cs` |
 
@@ -68,7 +69,8 @@ this guide lists what still uses only the classic game.
    has texts to translate, as the example does.
 3. Add the project to `Arcanum.sln`, reference it from `Arcanum.csproj` (the client) and from the test project that runs its
    tests (`tests/Arcanum.Net.Tests/Arcanum.Net.Tests.csproj` for the example).
-4. Put the client's files in `scripts/UI/<Name>/` and the board scene in `scenes/<name>/`.
+4. A game with a table needs no files in `scripts/` or `scenes/`. A game with its own board (see the end of this guide) puts its
+   files in `scripts/UI/<Name>/` and its scene in `scenes/<name>/`.
 
 ### Cards
 
@@ -125,7 +127,7 @@ is null while it is played, and `MatchResult` gives the winning seats (none: a d
   `LanternEvent` records. An event hides nothing, because every seat is told the same.
 - **No screens.** The match knows nothing about the board. Pauses and announcements belong to the board (see below).
 
-The example's setup has an optional `ComputerPace`. The match awaits it before each computer decision, so a board can show
+The base `MatchSetup` has an optional `ComputerPace`. The match awaits it before each computer decision, so a board can show
 what happened first.
 
 ### The view
@@ -192,66 +194,110 @@ reads a message of the game's own from a player. The example has no settings of 
 The platform does the rest: greetings, seats, the grace period, the time limit for a decision, refused answers, and replaying
 the record. A game does not write any of that.
 
-### The session
+### The table
 
-The board needs an `IMatchSession`. It is the seat's screen-side match: it starts the match, answers the questions the
-person is asked, and takes decisions back when the game allows it. The example's `LanternSession` does this.
+A table game describes its table, and the platform draws it. The platform's `TableBoard` is the board of every such game:
+it shows the table, takes the clicks, runs the session (on this device, online, and with take back) and draws the card
+pictures of the deck screens. The game writes no session, no board and no faces. Its `ITableGame.Table(content)` gives the
+`ITable` for the content loaded. The example's table is `LanternTable`.
 
-- It implements `ILanternPlayer` for the person's seat (`MatchSeat.Input`), and it runs a local match against the computer.
-  The match waits in `AnswerAsync` until the board answers. `Question` holds the question on screen.
-- `Answer(answer)` takes an answer only if `Check` accepts it. The answer is kept in a list.
-- **Undo replays from the seed.** The session makes a new match from the same setup and gives it the kept answers at once.
-  It removes the last answer. When that answer is a payment, the play it paid for goes with it. Events of a match that
-  was taken back are dropped.
-- `Presentation` is set by the board. The session awaits it before it shows a question or makes a computer decision.
-- `Changed` tells the board to redraw. `Failed` reports an exception. `Leave` ends the match when the board closes.
+**What the table does.** `ITable` has these members:
 
-### Faces and the board
+| Member | What it is for |
+|--------|----------------|
+| `Describe(TableMoment)` | The table as one seat sees it: a `TableView`. The moment has the seat, the question (null: none) and the picks so far. |
+| `Tell(happened, view, seat)` | What a seat is told of one event, as a `TableNews`; null when it needs no telling. |
+| `Takes(question, answer)` | Whether these numbers answer the question. The session checks each answer with it. |
+| `Input(answer)` | A person's `MatchSeat.Input`: wraps the function the match awaits for an answer. |
+| `Computer(view, question)` | The answer of the computer. Test runs with `ARCANUM_AUTOPLAY=1` use it for the person too. |
+| `Settled(view, question, settled)` | The answer of a question that needn't be asked, because it has only one, or the person settled it before with a button's `Settles`. Null (the default): ask it. |
+| `IsPart(question)` | Whether a question is only part of a decision, such as paying for a card. Taking back goes over it. Default false. |
+| `Listed(card, set, number)` | A card as the deck screens draw it. `set` picks the printing asked for; null is the usual one. |
+| `Art` | Where a card's illustration sits in its picture, as fractions (`TableArt`). |
+| `PicturesSayAll` | True when the card pictures already carry all their words, so the large view doesn't write them again. Default false. |
 
-**Faces.** `LanternFaces.Of(seen, inPlay, tired)` turns a card into a `CardFace` (id, name, cost pips, text frame,
-stat and marks). `LanternFaces.Hidden(id)` makes a face-down card. The example has no pictures, so its text frame is its face.
-A game with pictures sets `CardFace.ImageKey`.
+**The match.** The match of a table game is an `IWatchedMatch`: an `IMatch` with `Seen(seat)` (the match as a seat may
+see it) and `Watch(told)` (everything that happens from now on goes to `told`). A remote seat of an online match is an
+`IWatchedRemote`: `Seen` is null until the first view, `ViewChanged` is raised when the view changes, and `Follow(told, answer)`
+says who is told what happens and who answers the questions from now on (nulls: nobody). The example's `LanternMatch`
+and `LanternRemote` do this.
 
-**The board.** `LanternBoard : BoardScreen` is the scene's root (`scenes/example/LanternBoard.tscn`). It does this:
+**What a view shows.** `TableView` holds what a seat's board shows. It has no sizes, pixels or colors of the board.
 
-- In `_Ready`, it sets the layout to the full rectangle, builds its table, and then calls the base class's parts:
-  `BuildAnnouncer`, `BuildCorner`, `BuildActionPanelFrame` (the question panel), `BuildLog`, `BuildPreview`,
-  `BuildGameOver` and `BuildMenu`. Then it calls `UpdateLogBadge` and starts a match with `Begin(seed)`.
-  Build only the parts the game wants.
-- It overrides `Match` (the session), `Refresh()` and `NewGame()`. It overrides `Undo()` to call the session, and
-  `OpenPanel` for a panel open over the table (the example's discard pile viewer, a `CardsViewer`).
-- `Refresh()` draws the table from `_session.View` and the open question. It places each card where the view says it is,
-  by the card's id, so a card already on the table slides to its new place. It also calls `DrawQuestion`, and `ShowGameOver`
-  when the view has a winner. Call it from the session's `Changed` event and when the screen is resized.
-- `DrawQuestion` writes the step title and prompt, adds one `AddButton` per answer (the primary one is gold) and calls
-  `PlaceActionPanel`. It shows the question's panel with `ShowPanelTab` and offers the focus with `PadFocus.Offer`. An answer
-  goes to the session, and the panel is hidden until the next question.
-- `OnHappened` writes each event to the log with `Log`, and redraws. It queues an announcement with
-  `_announcer.Enqueue(new Announcer.Announcement(...))` for what the computer does and for chance events. It floats light
-  changes with `FloatChange` and holds the game for a moment with `Hold`. The log's lines are in English and are not translated.
-- The board does not wait itself. The session awaits its `Presentation`, which the board sets to `PresentationAsync`. That
-  completes when the announcements and holds are over. This is how the game pauses for each opponent action.
+- The turn: `Turn` (1 is the first), `Active` (the seat whose turn it is, -1 for nobody), `Moment` (the part of the turn),
+  `Note` (a line beside it), `Ending` and `Winners` (null while it is played; the seats that won, none for a draw).
+- `Sides`: one `TableSide` for each player, with `Name`, the big number `Score` and what it is (`ScoreName`), `Counters`
+  (a line each) and `Zones`. The board draws two players, one half each.
+- `Zones`: a `TableZone` with an `Id` (unique for the player), `Title`, `Heading`, `Cards` (or only a `Count` when the cards
+  are hidden) and `Gathers` (equal tokens drawn as one with how many). Its `Place` (`TablePlace`) says where it goes:
+  - `Piles`: a pile beside the player's name, with its top card seen. Four fit.
+  - `Front`: the row of cards in play.
+  - `Hand`: the hand. Without cards to show, its backs.
+  - `Aside`: only a button with how many there are, which opens them.
+- `Middle`: the `TableGroup`s between the players, from left to right: an attack, and what stands against it (`Against`).
+  `Active` makes one bigger.
+- `Stack`: the `TableItem`s that wait to resolve. The last one is on top.
+- `Arrows`: a `TableArrow` from one `TableSpot` to another. A spot is a card by its id (`TableSpot.Of`) or a player by seat
+  (`TableSpot.Player`). Its `Kind` is `TableArrowKind.Attack` or `Target`.
+- `Ask`: what this seat is asked (a `TableAsk`), or null.
 
-**Board readability.** Any new action a player can see gets an announcement or a pause (`Announcer`, `PresentationAsync`).
-Check each changed screen by screenshot.
+A `TableCard` is what each card looks like: its `Id` (the answers name cards by it; `TableCard.Unknown` for a card no one
+may tell apart), `Name`, `FaceUp`, `Picture` (the picture's name, null for the frame alone), `Foil`, `Cost` (`TableSymbol`s),
+`Frame` (the frame's color, for a card drawn without a picture), `TypeLine`, `Rules`, `Printed`, `Number` (the number that counts now, as a `TableNumber`),
+`Caption`, `Counters`, `Marks`, `Attacking`, `AlsoIds` (other ids that mean the card) and `OtherFace`.
 
-**Handheld.** The board draws with fractions of its own size, so one layout serves a monitor and a handheld screen. The
-compact board follows `Settings.CompactBoard`: the board view setting, or automatic on a small screen. The example reads it
-in `Refresh` and checks it twice a second in `_Process`, so a change takes effect while the game runs. On the compact board
-the question panel stands on the bottom edge. The example doesn't override `SideColumn`, so the tab that brings a put-away panel back
-stands in the bottom right corner. The base class releases the focus of a card or button clicked with the mouse, so Space
-still gives the question's default answer. Test the layout with `ARCANUM_SMALL_SCREEN=1` (see [building](building.md)).
+**What a question shows.** `TableAsk` is the panel of a question:
 
-Use `CardNode` for a card on the table, `ZonePile` for a deck or discard pile, `TableMat` for a player's side, and
-`CardsViewer` for a list of cards. Mark a card as playable or selected with `CardNode.SetHighlight(CardHighlight...)`, and
-write a number over it with `SetCaption`. `ArrowLayer.Arrow` draws a line from one card or pile to another.
+- `Title` and `Text`. With `About` (a `TableAbout`: what waits on the stack, when the question is whether to answer it),
+  the panel says that instead.
+- `Cards`: each a `TableChoice` with `Caption` and `Uses`. A `TableUse` is a play or an ability with its `Text`, `Cost` and
+  `Answer`. A card with no uses is picked. With `Min` and `Max` of exactly one, clicking the card answers.
+- `Options` (a list of `TableOption`), `Names` (a long list to search in, the likeliest first) and `Amount` (a `TableAmount`
+  with `Min`, `Max` and `Start`).
+- `Buttons`: each a `TableButton` with its `Answer` (null: the picked cards), `Primary` (gold, and the space bar gives it),
+  `Enabled` and `Settles`.
+- `Ordered` (the order of the picks is written over the cards), `Look` (the cards are only to be looked at) and
+  `StartsOnCards` (with a controller, the focus starts on the cards).
+
+An answer is a list of numbers. Their meaning is the game's: card ids, an option's number, an amount.
+
+**What happens.** `Tell` returns a `TableNews` for an event, or null. Each part is told where it belongs; a part left out
+isn't told:
+
+- `TurnOf`: a turn began, by seat. The board says it.
+- `Line`: the log's line. It gets a function that writes each card's name, which the log makes a link of it.
+- `Said`: what is said over the board while the match waits.
+- `Card` and `Aims` (with `AimKind`): the card shown with the news, and what it is aimed at.
+- `Change` and `At`: a number that went up or down, floated over a card or player.
+- `Seconds`: how long the match waits so that the change can be seen on the table.
+
+**Rules of the table API.** The table API is in `src/Arcanum.Games/Table/` (`TableView.cs`, `TableAsk.cs`, `ITable.cs`).
+
+- The records are filled by their properties (`new TableCard { ... }`), never by constructors. Each property has a default.
+- The API only grows. Something new is a property with a default, so a table written for an older version works as before.
+  `TableApi.Version` goes up with each addition.
+- When a game needs something the API doesn't have, the API grows for every game. Code for one module doesn't go into the
+  platform.
+
+**Test it.** `TableCheck.PlayAsync(game, table, setup)` plays a whole match through the table, as the board does, with the
+computer answering for every seat. It returns what is wrong, and an empty list when nothing is. It reports a question with no
+text, an answer the table doesn't take, a pressable thing that isn't an answer, a computer answer that can't be given with
+what is shown, two cards with one id, and a seat that isn't told how the match ended. The example's tests are in
+`tests/Arcanum.Net.Tests/ExampleGameTests.cs`.
+
+**Handheld and readability.** The platform's board lays out the table for a monitor and a handheld screen. Check a table
+game's screens in both layouts with `ARCANUM_SMALL_SCREEN=1` (see [building](building.md)). Every action a player can see
+gets an announcement or a pause: the board announces `Said` and holds for `Seconds`, so the game sets them on each news
+that needs one.
+
+A table game needs no entry in `GameScreens`: `GameScreens.Of` gives every `ITableGame` without its own screens the platform's board.
 
 ### Registration
 
 - Register the game with the registry at start, next to the classic game. The example does this in `App`'s startup
   (`GameRegistry.Register(...)`, `scripts/Client/App.cs`). A game with the same id replaces the old one.
-- Add its board scene to `GameScreens` (`scripts/Client/GameScreens.cs`), by the game's id. `BoardOf(game)` then gives the scene
-  to play it on, and throws if the id has none.
+- A game with its own board adds its scene to `GameScreens` (`scripts/Client/GameScreens.cs`), by the game's id. `BoardOf(game)`
+  then gives the scene to play it on, and throws if the id has none. A table game needs no entry (see The table).
 - To open the game from a menu, set any static option the board needs and call `App.Instance.GoTo(...)` with the scene.
   The example's Extras screen (`scripts/UI/Menu/Extras.cs`) has two buttons, one for each deck. They play the deck on the
   board without choosing the game. Its **Choose this game** button makes the game the program's game.
@@ -280,8 +326,8 @@ A board is one part of a game. These steps make it a whole game: the program can
    more than one is listed. `App.ChooseGameAsync(game)` makes the game the program's game, saves its id (`Settings.Current.Game`) and loads
    its content. The example is listed only while it is the game being played, so **Extras**, then **Choose this game**, is how it is
    chosen. A game's files go in `user://games/<id>/`; the classic game keeps `user://`. `ARCANUM_GAME=<id>` plays a game for a test run.
-   Its screens go in `GameScreens`: a `GameScreen` with the board scene, `Joined` (the online seat's session) and `Face` (the card
-   pictures of the deck lists).
+   A table game's screens are the platform's (see The table). A game with its own board gives a `GameScreen` in `GameScreens`:
+   the board scene, `Joined` (the online seat's session) and `Face` (the card pictures of the deck lists).
 5. **Decks and the deck builder.** The deck screens take the filters and piles from `App.Game.Cards` and the rules from the content
    (`App.Play`): `Formats`, `Check`, `Sections`, `Opening`, `Facts` and `Describe`. The ready decks are those of `ReadyDecks`. The
    search box shows the game's `ICardSearchLanguage.Help`.
@@ -304,8 +350,8 @@ A board is one part of a game. These steps make it a whole game: the program can
 8. **Matches of an event.** An event's match is played on the game's board. `App.PendingEvent` tells the board that it is part of
    an event, and `BoardScreen` takes it when the board opens. When the match ends, the board calls `ReportWinner(seat)` with the
    winning seat (null for a draw). The board's **Back to the event** button then returns to the event. Inside an event a new game
-   is not offered, and undo is off: the example's board disables its undo button while `InEvent`. Ctrl+Z also calls `Undo()`, so
-   a board's `Undo()` must check `InEvent` too, as the example's does.
+   is not offered, and undo is off: the platform's table board disables its undo button while `InEvent`, and Ctrl+Z does nothing
+   then. A game with its own board must check `InEvent` in its `Undo()`, because Ctrl+Z also calls `Undo()`.
    In an online event, the end of a round's time is `IHostedMatch.CallTime(turn)`, with `TimeCalledAt`. The defaults do nothing,
    so a game without turns keeps them.
 9. **Career.** The career is not offered with a game yet. Its rules sit behind `ICareerGame`: `Casual`, `Multiplayer`, `IsFree`,
@@ -342,6 +388,8 @@ Look at `tests/Arcanum.Net.Tests/ExampleGameTests.cs` first. Its tests are the m
   `tests/Arcanum.Net.Tests/OtherGameTests.cs` does the same with an invented tile game.
 - **Whole game.** The content's ready decks and deck checks (`ItsContentHasReadyDecksAndChecksOthers`), a room (`ARoomOfItStartsItsMatchFromTheDeckLists`),
   and a whole draft (`ADraftOfItRunsToTheEnd`). The career rules are tested with an invented game in `tests/Arcanum.Data.Tests/CareerTests.Game.cs`.
+- **Table.** `TableCheck.PlayAsync` plays whole matches through the table, and must return nothing wrong
+  (`ExampleGameTests.cs`, `TheTableCheckFindsAnAnswerThatIsntOffered` checks that it finds a fault).
 - **Board.** Check the board by screenshot, in the normal and the handheld layout. The board kit may not name any game's
   rules (`GenericRepositoryTests.TheBoardKitKnowsNoGame` checks it).
 - **Texts.** `dotnet run --project tools/ExtractTexts -- --check` must pass.
@@ -350,26 +398,51 @@ Run the tests with `dotnet test tests/Arcanum.Net.Tests`, and build the client w
 
 ## A game that comes in a module
 
-A game can live in a content module instead of this checkout. Its rules, its cards and its client screens are then in
-the module's repository, and the program compiles them in when that repository sits next to this checkout. This
-repository names no such game.
+A game can live in a content module instead of this checkout. Its rules and its cards are in the module's repository. The
+module's zip brings the rules as a program library, which the game loads when it starts. This repository names no such game.
 
-- The module's `client/Client.props` adds a `ProjectReference` to the module's rules project, and compiles the module's
-  `client/*.cs` into the program. `Arcanum.csproj` imports every `../arcanum-*/client/Client.props`. A published build
-  contains the module's game only when its repository is there at build time.
-- A client file's name must differ from the name of a Godot class. The props file keeps the files apart from the project's scripts.
-- A client class implements `IBroughtGame`: `Game` (the `IPlayableGame`) and `Screen` (a `GameScreen`). It is not abstract.
-  `GameScreens.RegisterBrought()` finds these classes at start, when `App` starts. It registers the game and its screen.
-- The screen's board is `BroughtBoard.Scene`. `BroughtBoard` adds the board that the screen's `Make` returns, for the
-  program's game (`App.Game`). The module's board class is a `BoardScreen`, as the example's is.
-- Texts: `Loc` looks in the game's own catalog first, then in the module's (`Loc.Content` reads the module's texts directly).
+- **The manifest says where the library is.** `manifest.json` has a `code` field: `"code": { "file": "code/Name.dll", "api": 1 }`.
+  `file` is the library, from the module's folder. `api` is the table API it was made with (`TableApi.Version`, now 1).
+  A module without `code` is only content.
+- **The game's id is the manifest's `game` field.** The library's game must have that `Id`, and no game of the same id may be
+  registered already (`classic` and `example` are taken).
+- **The library has exactly one class that implements `ITableGame`**, and the game takes that one. The class is not abstract.
+  It has a public static `Instance` property, or a public constructor without parameters.
+- **The player is asked first.** A library runs with everything the game can do on this device, so a module with `code` is
+  installed only when the player agrees to the notice (`GameCode.Notice`). `ModuleInstaller.InstallFromZip` refuses such a zip
+  unless it is told the player agreed.
+- **The game refuses a library made for a newer table API.** A `code.api` above `TableApi.Version` is not loaded, and the
+  game says to update it. A module whose `apiVersion` is above the game's content API is refused too.
+- **Building.** The module's project (`src/Arcanum.Games.<Name>/`) references `Arcanum.Games` (and `Arcanum.Data`, for `Loc`)
+  in the checkout. Its `.csproj` copies the built library into the module's `code/` folder after each build, so git
+  can ignore `code/`.
+- **Developing.** A Debug `dotnet build Arcanum.csproj` in the checkout builds the module projects next to it
+  (`../arcanum-*/src/Arcanum.Games.*/*.csproj`), so their `code/` folders are ready when the game starts. A Release build
+  doesn't. A module with a `client/` folder is compiled into the program by its props file instead (see the older way below).
+- **The zip.** The module's zip must contain the built `code/` folder, built in Release: a script in the
+  module that builds the project with `-c Release` and adds the library to a `git archive` of the module does it.
+- **Scripts.** Read a game's own scripts with `ContentModule.ReadScripts()`, not from the folder: an installed module keeps
+  them in one `scripts.zip`.
+- **Texts.** `Loc` looks in the game's own catalog first, then in the module's (`Loc.Content` reads the module's texts directly).
   Run `dotnet run --project tools/ExtractTexts -- --module ../arcanum-<name>` to collect the module's texts into its
-  `locale/module.pot`. It scans the module's `client/` and `src/`. From `src/` it takes only the `*Questions.cs` and
-  `*DeckRules.cs` files, for the texts shown with `Loc.Said`.
+  `locale/module.pot`. It scans the module's `src/` (and `client/`, if it has one). From `src/` it takes only the `*Questions.cs`
+  and `*DeckRules.cs` files, for the texts shown with `Loc.Said`.
+- To test it, set `ARCANUM_GAME=<id>`, and `ARCANUM_OPEN=game` to open the program on the game, with the module's sample decks.
+
+### The older way: a client folder
+
+A module can still bring its own screens in a `client/` folder, which is compiled into the program by `client/Client.props`.
+Use it only for a board the table API can't describe. It works only in builds made with the module's repository next to the
+checkout: a published build doesn't contain it. The props file adds a `ProjectReference` to the module's rules project, and
+`Arcanum.csproj` imports every `../arcanum-*/client/Client.props`. The Debug build above leaves such a module out.
+
+- A client file's name must differ from the name of a Godot class.
+- A client class implements `IBroughtGame`: `Game` (the `IPlayableGame`) and `Screen` (a `GameScreen`). It is not abstract.
+  `GameScreens.RegisterBrought()` finds these classes at start. It registers the game and its screen.
+- The screen's board is `BroughtBoard.Scene`. `BroughtBoard` adds the board that the screen's `Make` returns, for the
+  program's game (`App.Game`). The board is a `BoardScreen`.
 - The board can change how a card preview is shown. `BoardScreen` has two virtual members for this: `PreviewPlace(CardNode)`
   sets where the preview goes, and `WritesCardText` (true by default) says whether the board writes a card's text beside it.
-  A module's board overrides them when it keeps something on that side, or when it has no card text to write.
-- To test it, set `ARCANUM_GAME=<id>` and `ARCANUM_OPEN=game`. That opens the program on the game, with the module's sample decks.
 
 ## How to try it
 
@@ -380,6 +453,8 @@ repository names no such game.
 - `ARCANUM_OPEN=example` opens the game at start, with the Blaze deck.
 - `ARCANUM_SEED=<n>` makes the first match reproducible. It works with `ARCANUM_OPEN=example`.
 - `ARCANUM_AUTOPLAY=1` makes the computer answer for the person too, for test runs.
+- `ARCANUM_DECKS=<name>,<name>` plays the named decks of the content, or deck files. On the table board, `ARCANUM_GAME`,
+  `ARCANUM_OPEN=example`, `ARCANUM_SEED`, `ARCANUM_AUTOPLAY` and `ARCANUM_DECKS` all work.
 - `ARCANUM_SMALL_SCREEN=1` draws the handheld layout on a computer.
 - Undo is Ctrl+Z, or the undo button in the corner.
 

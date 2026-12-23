@@ -67,7 +67,7 @@ public partial class MainMenu : Control
         else if (OS.GetEnvironment("ARCANUM_OPEN") == "example" && !_opened)
         {
             _opened = true;
-            Callable.From(() => App.Instance.GoTo(GameScreens.BoardOf(Arcanum.Games.Example.LanternGame.Instance))).CallDeferred();
+            Callable.From(() => Extras.PlayExample(vigil: false)).CallDeferred();
         }
         else if (OS.GetEnvironment("ARCANUM_OPEN") == "decks" && !_opened)
         {
@@ -210,10 +210,10 @@ public partial class MainMenu : Control
     private async void Welcome()
     {
         if (_welcomed || !IsInsideTree()) return;
-        _welcomed = true;
-        // Not under the questions about content modules asked at start.
+        // Not under the questions about content modules asked at start (what they install may show the menu anew).
         await App.Instance.ModuleQuestionsAnswered;
-        if (!IsInsideTree()) return;
+        if (_welcomed || !IsInsideTree()) return;
+        _welcomed = true;
         var settings = Settings.Current;
         if (!settings.NameChosen && settings.PlayerNames[0] is { Length: > 0 } saved && saved != "Player 1")
         {

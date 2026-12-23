@@ -154,6 +154,10 @@ public partial class App : Node
     public static List<IPlayableGame> PlayableGames => Arcanum.Games.GameRegistry.All.OfType<IPlayableGame>()
         .Where(g => g == Game || g is not LanternGame && (g is not IContentGame { NeedsModule: true } || ContentLoader.HasModuleFor(g.Id))).ToList();
 
+    /// <summary>Without cards for the classic game, the game there is a module for is played at the start; null: the one chosen is fine.</summary>
+    private static IContentGame? OnlyGame() => !PlaysClassic || ContentLoader.HasModule ? null
+        : Arcanum.Games.GameRegistry.All.OfType<IContentGame>().FirstOrDefault(g => g.NeedsModule && ContentLoader.HasModuleFor(g.Id));
+
     /// <summary>Plays another game from now on: the menu shows, and its content loads if it hasn't yet.</summary>
     public async Task ChooseGameAsync(IPlayableGame game)
     {
@@ -192,6 +196,7 @@ public partial class App : Node
         Arcanum.Games.GameRegistry.Register(ClassicGame.Instance);
         Arcanum.Games.GameRegistry.Register(LanternGame.Instance);
         GameScreens.RegisterBrought();
+        GameCode.Load();
         GetTree().AutoAcceptQuit = false; // closing the window goes through QuitGame (the career's last change reaches the cloud)
         // The console's sockets refuse no-delay on accepted connections (and are then unusable).
         Arcanum.Net.Transport.TcpConnection.UseNoDelay = OS.GetName() != "Switch";
@@ -201,6 +206,7 @@ public partial class App : Node
         var chosen = OS.GetEnvironment("ARCANUM_GAME") is { Length: > 0 } asked ? asked : Settings.Current.Game;
         if (Arcanum.Games.GameRegistry.Find(chosen) is IPlayableGame game && (game is not IContentGame { NeedsModule: true } || ContentLoader.HasModuleFor(game.Id)))
             _loaded = Unloaded(game);
+        if (OnlyGame() is { } only) _loaded = Unloaded(only);
         _games[Game.Id] = _loaded;
         Languages.Apply();
         ContentStatus = Loc.T("Starting…");
@@ -273,7 +279,6 @@ public partial class App : Node
     /// <param name="starting">The app is starting: the questions about content modules come first.</param>
     private async Task LoadGameAsync(bool starting = false)
     {
-        var loading = _loaded;
         void Show(string status)
         {
             ContentStatus = status;
@@ -281,7 +286,15 @@ public partial class App : Node
         }
         try
         {
-            if (starting) await OfferModuleZipsAsync();
+            if (starting)
+            {
+                await OfferModuleZipsAsync();
+                bool added = GameCode.Load(); // what was just installed
+                if (added && OnlyGame() is { } only) _loaded = _games[only.Id] = Unloaded(only);
+                // The menu was already on screen: it shows what can be played now.
+                if (added && GetTree().CurrentScene?.SceneFilePath == MainMenuScene) GoTo(MainMenuScene);
+            }
+            var loading = _loaded;
             if (PlaysClassic) await AskForModuleAsync();
             _moduleQuestions.TrySetResult();
             if (loading.Status is null)
@@ -366,7 +379,8 @@ public partial class App : Node
             Arcanum.UI.Menu.MenuKit.Modal(screen, Loc.T("Content module found"),
                 Loc.T($"{name} is next to the game ({System.IO.Path.GetFileName(found.Path)}).") +
                 (found.Installed is { } installed ? " " + Loc.T($"It replaces the installed {installed}.") : "") + "\n" + Loc.T("Install it?") +
-                (ModuleInstaller.BringsCardData(found.Path) ? "" : "\n\n" + Loc.T("The first start with it downloads its card data, which takes a few minutes.")),
+                GameCode.Notice(found.Manifest) +
+                (found.Manifest.Game != ModuleManifest.DefaultGame || ModuleInstaller.BringsCardData(found.Path) ? "" : "\n\n" + Loc.T("The first start with it downloads its card data, which takes a few minutes.")),
                 null, (Loc.T("Don't install"), () => answer.TrySetResult(false)), (Loc.T("Install"), () => answer.TrySetResult(true)));
             if (!await answer.Task)
             {
@@ -413,7 +427,7 @@ public partial class App : Node
                 {
                     int percent = total == 0 ? 100 : done * 100 / total;
                     if (Interlocked.Exchange(ref shown, percent) != percent) report.Report(Loc.T($"Installing {name}… {percent}%"));
-                }));
+                }, acceptCode: true)); // each way here has said so
             GD.Print($"Installed {name} in {(DateTime.UtcNow - started).TotalSeconds:F0} s.");
             return true;
         }
@@ -458,6 +472,13 @@ public partial class App : Node
                     Loc.T($"{System.IO.Path.GetFileName(path)} has no content module in it."), null, ("OK", () => closed.TrySetResult()));
                 await closed.Task;
                 continue;
+            }
+            if (manifest.Code is not null)
+            {
+                var trusted = new TaskCompletionSource<bool>();
+                Arcanum.UI.Menu.MenuKit.Modal(screen, Loc.T("Install a content module"), $"{manifest.Name} {manifest.Version}" + GameCode.Notice(manifest), null,
+                    (Loc.T("Don't install"), () => trusted.TrySetResult(false)), (Loc.T("Install"), () => trusted.TrySetResult(true)));
+                if (!await trusted.Task) continue;
             }
             await InstallZipAsync(screen, path, $"{manifest.Name} {manifest.Version}");
         }

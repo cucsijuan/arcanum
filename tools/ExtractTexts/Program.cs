@@ -117,7 +117,11 @@ void ModuleTexts(string folder)
 
         void Walk(JsonElement e, string path)
         {
-            if (e.ValueKind == JsonValueKind.Object) foreach (var p in e.EnumerateObject()) Walk(p.Value, $"{path}/{p.Name}");
+            if (e.ValueKind == JsonValueKind.Object)
+            {
+                bool question = e.TryGetProperty("may", out var may) && may.ValueKind == JsonValueKind.Array;
+                foreach (var p in e.EnumerateObject()) Walk(p.Value, question && p.Name == "text" ? $"{path}/may" : $"{path}/{p.Name}");
+            }
             else if (e.ValueKind == JsonValueKind.Array) foreach (var x in e.EnumerateArray()) Walk(x, path + "/-");
             else if (e.ValueKind == JsonValueKind.String && e.GetString() is { } text && text.Any(char.IsLetter) && IsShown(path))
             {
@@ -134,6 +138,8 @@ void ModuleTexts(string folder)
             "formats" => path is "/name" or "/description",
             "ratings" => path == "/credit",
             "sets" => Regex.IsMatch(path, "^/(booster|boosters/[^/]+)/description$"),
+            // (a brought game's scripts: a question is the "text" beside what may be done, an optional cost is asked by its name)
+            "scripts" when Regex.IsMatch(path, "/(optionalCosts|insteadOfCost)/-/name$") => true,
             "scripts" => asked.Contains(path[(path.LastIndexOf('/') + 1)..]) || Regex.IsMatch(path, "/(targets/-|aura|chooseEffect/-|options/-|drawInstead)/text$"),
             _ => false,
         };

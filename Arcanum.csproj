@@ -46,5 +46,15 @@
   <ItemGroup>
     <Using Include="Arcanum.Games.Cards" />
   </ItemGroup>
+  <!-- Developing: the rules of games in content modules next to this checkout are built with it, each into its module's code folder, from where the game loads them (see docs/making-a-game.md). -->
+  <Target Name="BuildModuleCode" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug'">
+    <ItemGroup>
+      <ModuleCode Include="$(MSBuildThisFileDirectory)../arcanum-*/src/Arcanum.Games.*/*.csproj" />
+      <!-- One that still has screens of its own is compiled in, above. -->
+      <ModuleCode Remove="@(ModuleCode)" Condition="Exists('%(RootDir)%(Directory)../../client/Client.props')" />
+    </ItemGroup>
+    <MSBuild Projects="@(ModuleCode)" Targets="Restore" Properties="ArcanumDir=$(MSBuildThisFileDirectory);RestoringModuleCode=true" ContinueOnError="WarnAndContinue" />
+    <MSBuild Projects="@(ModuleCode)" Targets="Build" Properties="ArcanumDir=$(MSBuildThisFileDirectory)" ContinueOnError="WarnAndContinue" />
+  </Target>
 
 </Project>

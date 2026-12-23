@@ -174,14 +174,25 @@ public partial class ContentLoader : Node
     /// The folder of the module to use for a game: ARCANUM_MODULE_PATH ("none": no module, to see the game without one), then (editor runs) a module checkout next to the project, then an
     /// installed module (the one installed last when there are several). The game knows no module by name.
     /// </summary>
-    public static string? ModuleFor(string game)
+    public static string? ModuleFor(string game) => Modules(game).FirstOrDefault().Folder;
+
+    /// <summary>The module used for each game that has one.</summary>
+    public static IReadOnlyList<(string Folder, ModuleManifest Manifest)> ModulesInUse() => Modules(null).GroupBy(m => m.Manifest.Game).Select(g => g.First()).ToList();
+
+    /// <summary>The modules on this device for a game (null: any), the one to use first.</summary>
+    private static IEnumerable<(string Folder, ModuleManifest Manifest)> Modules(string? game)
     {
-        bool IsModule(string dir)
+        IEnumerable<(string, ModuleManifest)> In(string dir)
         {
-            var manifest = Path.Combine(dir, "manifest.json");
-            if (!File.Exists(manifest) || game == ModuleManifest.DefaultGame && !File.Exists(Path.Combine(dir, "sources.json"))) return false;
-            try { return ContentModule.ReadManifest(File.ReadAllText(manifest)).Game == game; }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or KeyNotFoundException or InvalidOperationException or InvalidDataException) { return false; }
+            var file = Path.Combine(dir, "manifest.json");
+            ModuleManifest manifest;
+            try
+            {
+                if (!File.Exists(file)) yield break;
+                manifest = ContentModule.ReadManifest(File.ReadAllText(file));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or KeyNotFoundException or InvalidOperationException or InvalidDataException) { yield break; }
+            if ((game is null || manifest.Game == game) && (manifest.Game != ModuleManifest.DefaultGame || File.Exists(Path.Combine(dir, "sources.json")))) yield return (dir, manifest);
         }
         static IEnumerable<string> Folders(string parent)
         {
@@ -189,15 +200,13 @@ public partial class ContentLoader : Node
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Array.Empty<string>(); }
         }
         var env = OS.GetEnvironment("ARCANUM_MODULE_PATH");
-        if (env == "none") return null;
-        if (!string.IsNullOrEmpty(env) && IsModule(env)) return env;
-        if (OS.HasFeature("editor")
-            && Folders(Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), ".."))).Where(IsModule).Order(StringComparer.Ordinal).FirstOrDefault() is { } checkout)
-            return checkout;
-        return Channel.ModuleFolders.Select(modules => Folders(modules)
-            .Where(dir => !Path.GetFileName(dir).StartsWith('.') && IsModule(dir))
-            .OrderByDescending(dir => File.GetLastWriteTimeUtc(Path.Combine(dir, "manifest.json")))
-            .FirstOrDefault()).FirstOrDefault(dir => dir is not null);
+        if (env == "none") return Array.Empty<(string, ModuleManifest)>();
+        var found = string.IsNullOrEmpty(env) ? Array.Empty<(string, ModuleManifest)>() : In(env);
+        if (OS.HasFeature("editor"))
+            found = found.Concat(Folders(Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), ".."))).Order(StringComparer.Ordinal).SelectMany(In));
+        return found.Concat(Channel.ModuleFolders.SelectMany(modules => Folders(modules)
+            .Where(dir => !Path.GetFileName(dir).StartsWith('.')).SelectMany(In)
+            .OrderByDescending(m => File.GetLastWriteTimeUtc(Path.Combine(m.Item1, "manifest.json")))));
     }
 
     private async Task<string?> ResolveDownloadUrlAsync(string index, string downloadField)

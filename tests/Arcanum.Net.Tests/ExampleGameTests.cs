@@ -5,7 +5,9 @@ using Arcanum.Data.Limited;
 using Arcanum.Data.Play;
 using Arcanum.Games;
 using Arcanum.Games.Example;
+using Arcanum.Games.Cards;
 using Arcanum.Games.Online;
+using Arcanum.Games.Table;
 using Arcanum.Net.Client;
 using Arcanum.Net.Events;
 using Arcanum.Net.Host;
@@ -34,14 +36,14 @@ public class ExampleGameTests
         new[] { LanternCards.Blaze, LanternCards.Vigil });
 
     /// <summary>A match in which each seat answers with its own function, and what happened in it.</summary>
-    private sealed class Table
+    private sealed class Played
     {
         public readonly LanternMatch Match;
         public readonly List<LanternEvent> Events = new();
         public readonly Player[] Players;
 
         /// <param name="act">What each seat does in its turns and when it is struck; null answers nothing. Paying takes the first cards that are enough.</param>
-        public Table(IReadOnlyList<LanternCard> deck, Func<LanternMatch, LanternQuestion, LanternAnswer?> act, ulong seed = 1)
+        public Played(IReadOnlyList<LanternCard> deck, Func<LanternMatch, LanternQuestion, LanternAnswer?> act, ulong seed = 1)
         {
             LanternMatch? match = null;
             Players = Enumerable.Range(0, 2).Select(_ => new Player(q => act(match!, q) ?? (q is PayQuestion pay ? Pay(pay) : LanternAnswer.Nothing))).ToArray();
@@ -50,7 +52,7 @@ public class ExampleGameTests
             Match.Happened += Events.Add;
         }
 
-        public Table Run() { Match.RunAsync().GetAwaiter().GetResult(); return this; }
+        public Played Run() { Match.RunAsync().GetAwaiter().GetResult(); return this; }
     }
 
     private static LanternAnswer Pay(PayQuestion pay)
@@ -64,12 +66,37 @@ public class ExampleGameTests
         return new LanternAnswer(paid);
     }
 
+    [Fact]
+    public async Task ItsTableOffersEveryAnswerAndTellsEveryMatch()
+    {
+        for (ulong seed = 1; seed <= 20; seed++) Assert.Empty(await TableCheck.PlayAsync(LanternGame.Instance, LanternTable.Instance, Computers(seed)));
+    }
+
+    [Fact]
+    public async Task TheTableCheckFindsAnAnswerThatIsntOffered()
+    {
+        var wrong = await TableCheck.PlayAsync(LanternGame.Instance, new Shy(), Computers(1));
+        Assert.Contains(wrong, w => w.Contains("no button takes them"));
+    }
+
+    /// <summary>A table that forgets the buttons of its questions.</summary>
+    private sealed class Shy : ITable
+    {
+        private static ITable Whole => LanternTable.Instance;
+        public TableView Describe(TableMoment moment) => Whole.Describe(moment) is var view && view.Ask is { } ask ? view with { Ask = ask with { Buttons = Array.Empty<TableButton>() } } : view;
+        public TableNews? Tell(object happened, object view, int seat) => Whole.Tell(happened, view, seat);
+        public bool Takes(object question, IReadOnlyList<int> answer) => Whole.Takes(question, answer);
+        public object Input(Func<object, Task<IReadOnlyList<int>>> answer) => Whole.Input(answer);
+        public IReadOnlyList<int> Computer(object view, object question) => Whole.Computer(view, question);
+        public TableCard Listed(CardListing card, string? set, string? number) => Whole.Listed(card, set, number);
+    }
+
     // ---------------------------------------------------------------- rules
 
     [Fact]
     public void TheOneWhoWaitsHasAHandAndTheHandIsFilledEachTurn()
     {
-        var table = new Table(Only("Tossed Cinder"), (_, _) => null).Run();
+        var table = new Played(Only("Tossed Cinder"), (_, _) => null).Run();
         Assert.Equal(new[] { LanternEventKind.Drew, LanternEventKind.TurnBegan, LanternEventKind.Drew, LanternEventKind.TurnBegan, LanternEventKind.Drew }, table.Events.Take(5).Select(e => e.Kind));
         // The second player starts their first turn with five already: one more at least.
         Assert.Equal(new[] { 5, 4, 1 }, table.Events.Where(e => e.Kind == LanternEventKind.Drew).Take(3).Select(e => e.Amount));
@@ -78,7 +105,7 @@ public class ExampleGameTests
     [Fact]
     public void AMatchInWhichNobodyActsEndsByReshuffling()
     {
-        var table = new Table(Only("Tossed Cinder"), (_, _) => null).Run();
+        var table = new Played(Only("Tossed Cinder"), (_, _) => null).Run();
         Assert.Single(table.Match.Result!.Winners);
         var costs = table.Events.Where(e => e.Kind == LanternEventKind.Reshuffled && e.Seat != table.Match.Result.Winners[0]).Select(e => e.Amount).ToList();
         Assert.Equal(Enumerable.Range(1, costs.Count), costs);
@@ -89,7 +116,7 @@ public class ExampleGameTests
     public void AStrikeIsPaidWithOtherCardsAndTakesLightAway()
     {
         bool struck = false;
-        var table = new Table(Only("Flask of Lamp Oil"), (_, q) => q is TurnQuestion turn && !struck ? (struck = true) ? LanternAnswer.Of(turn.Playable[0]) : null : null).Run();
+        var table = new Played(Only("Flask of Lamp Oil"), (_, q) => q is TurnQuestion turn && !struck ? (struck = true) ? LanternAnswer.Of(turn.Playable[0]) : null : null).Run();
         var played = table.Events.First(e => e.Kind == LanternEventKind.Played);
         Assert.Single(played.Others!); // cost 2, and each one is worth 2
         var lost = table.Events.First(e => e.Kind == LanternEventKind.LostLight);
@@ -101,7 +128,7 @@ public class ExampleGameTests
     {
         // Wicklash: power 3, guard 2, draws a card when it hits.
         int strikes = 0;
-        var table = new Table(Only("Wicklash"), (_, q) => q switch
+        var table = new Played(Only("Wicklash"), (_, q) => q switch
         {
             TurnQuestion turn when strikes < 2 && turn.Playable.Count > 0 => ++strikes > 0 ? LanternAnswer.Of(turn.Playable[0]) : null,
             GuardQuestion guard => new LanternAnswer(guard.Options.Take(strikes == 1 ? 1 : 2).Select(o => o.Card).ToList()),
@@ -117,7 +144,7 @@ public class ExampleGameTests
     [Fact]
     public void AKeeperStrikesOnceATurnFromTheNextOneAndThreeFit()
     {
-        var table = new Table(Only("Candlewick Child"), (match, q) => q is TurnQuestion turn ? turn.Ready.Concat(turn.Playable).Cast<int?>().FirstOrDefault() is { } id ? LanternAnswer.Of(id) : null : null).Run();
+        var table = new Played(Only("Candlewick Child"), (match, q) => q is TurnQuestion turn ? turn.Ready.Concat(turn.Playable).Cast<int?>().FirstOrDefault() is { } id ? LanternAnswer.Of(id) : null : null).Run();
         foreach (var turn in table.Players.SelectMany(p => p.Asked).OfType<TurnQuestion>()) Assert.True(turn.Ready.Count <= LanternMatch.MaxKeepers);
         var turns = new List<List<LanternEvent>>();
         foreach (var e in table.Events)
@@ -144,7 +171,7 @@ public class ExampleGameTests
         var names = LanternCards.All.Where(c => c.Kind == LanternKind.Charm).Select(c => c.Name).ToArray();
         for (ulong seed = 1; seed <= 20; seed++)
         {
-            var table = new Table(Only(names), (match, q) =>
+            var table = new Played(Only(names), (match, q) =>
             {
                 if (q is not TurnQuestion turn) return null;
                 now = null;

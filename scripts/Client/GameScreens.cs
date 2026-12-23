@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Arcanum.Data.Play;
 using Arcanum.Games;
 using Arcanum.Games.Classic;
-using Arcanum.Games.Example;
+using Arcanum.Games.Table;
 using Arcanum.Net.Client;
 using Arcanum.UI.Board;
-using Arcanum.UI.Example;
 using Godot;
 
 namespace Arcanum.Client;
@@ -37,13 +37,12 @@ public interface IBroughtGame
     GameScreen Screen { get; }
 }
 
-/// <summary>The screens each game brings, by the game's id: a game registers them beside its rules.</summary>
+/// <summary>The screens each game is played on, by the game's id. A game that describes its table (<see cref="ITableGame"/>) needs none of its own: it gets the platform's.</summary>
 public static class GameScreens
 {
     private static readonly Dictionary<string, GameScreen> Screens = new()
     {
         [ClassicGame.Instance.Id] = new("res://scenes/game_board/GameBoard.tscn", NetSession.WhenReady, ClassicFaces.Listed),
-        [LanternGame.Instance.Id] = new("res://scenes/example/LanternBoard.tscn", LanternOnlineSession.WhenReady, (card, _, _, _) => LanternFaces.Of(new CardSeen(-1, card.Name))),
     };
 
     /// <summary>Registers the games that content modules bring, with their screens.</summary>
@@ -60,11 +59,32 @@ public static class GameScreens
     public static void Register(string gameId, GameScreen screen) => Screens[gameId] = screen;
 
     public static GameScreen Of(IGameDefinition game) =>
-        Screens.TryGetValue(game.Id, out var screen) ? screen : throw new InvalidOperationException($"The game '{game.Id}' has no screens.");
+        Screens.TryGetValue(game.Id, out var screen) ? screen
+        : game is ITableGame described ? Described(described)
+        : throw new InvalidOperationException($"The game '{game.Id}' has no screens.");
+
+    private static (IGameContent Content, ITable Table)? _described;
+
+    /// <summary>The platform's own screens, for a game that describes its table.</summary>
+    private static GameScreen Described(ITableGame game)
+    {
+        // The table of the content loaded, which is this game's whenever its cards or its matches are shown.
+        ITable Table()
+        {
+            var content = App.Instance.Play ?? throw new InvalidOperationException("The game's content isn't loaded.");
+            if (_described?.Content != content) _described = (content, game.Table(content));
+            return _described.Value.Table;
+        }
+        var screen = new GameScreen(TableBoard.Scene, (client, ready) => TableOnlineSession.WhenReady(Table(), client, ready),
+            (card, set, number, foil) => TableFaces.Of(Table().Listed(card, set, number)) with { Foil = foil });
+        return App.Instance.Play is null || App.Game.Id != game.Id ? screen : screen with { Art = ArtOf(Table().Art) };
+    }
+
+    private static Rect2 ArtOf(TableArt art) => new(art.Left, art.Top, art.Width, art.Height);
 
     /// <summary>The scene <paramref name="game"/> is played on.</summary>
     public static string BoardOf(IGameDefinition game) => Of(game).Board;
 
     /// <summary>Whether a scene is some game's board.</summary>
-    public static bool IsBoard(string scene) => Screens.Values.Any(s => s.Board == scene);
+    public static bool IsBoard(string scene) => scene == TableBoard.Scene || Screens.Values.Any(s => s.Board == scene);
 }

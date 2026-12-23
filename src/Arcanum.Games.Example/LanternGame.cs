@@ -4,6 +4,7 @@ using Arcanum.Data.Modules;
 using Arcanum.Data.Play;
 using Arcanum.Games.Cards;
 using Arcanum.Games.Online;
+using Arcanum.Games.Table;
 
 namespace Arcanum.Games.Example;
 
@@ -12,7 +13,7 @@ namespace Arcanum.Games.Example;
 /// lanterns try to put each other's light out. Cards in hand do three jobs: they are played, they pay for other cards
 /// (their fuel) and they guard against strikes. The rules are in <see cref="LanternMatch"/>.
 /// </summary>
-public sealed class LanternGame : IContentGame
+public sealed class LanternGame : ITableGame
 {
     public const string GameId = "example";
 
@@ -30,6 +31,8 @@ public sealed class LanternGame : IContentGame
 
     public ICardGuide Cards => LanternGuide.Instance;
 
+    public ITable Table(IGameContent content) => LanternTable.Instance;
+
     public IOnlineGame Online => LanternOnline.Instance;
 
     public IMatch CreateMatch(MatchSetup setup) => new LanternMatch(this, Of(setup));
@@ -41,11 +44,7 @@ public sealed class LanternGame : IContentGame
 
 /// <summary>A match of Lantern Duel. A person's <see cref="MatchSeat.Input"/> is an <see cref="ILanternPlayer"/>.</summary>
 /// <param name="Decks">Each seat's cards, in seat order.</param>
-public sealed record LanternSetup(ulong Seed, IReadOnlyList<MatchSeat> Seats, IReadOnlyList<IReadOnlyList<LanternCard>> Decks) : MatchSetup(Seed, Seats)
-{
-    /// <summary>Awaited before each computer decision, so a screen can show what happened first; null: no wait.</summary>
-    public Func<Task>? ComputerPace { get; init; }
-}
+public sealed record LanternSetup(ulong Seed, IReadOnlyList<MatchSeat> Seats, IReadOnlyList<IReadOnlyList<LanternCard>> Decks) : MatchSetup(Seed, Seats);
 
 /// <summary>Where a person's answers come from: the screen, a recording, a test.</summary>
 public interface ILanternPlayer

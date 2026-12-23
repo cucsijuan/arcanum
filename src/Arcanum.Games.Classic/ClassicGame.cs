@@ -52,9 +52,6 @@ public sealed record ClassicSearch(TimeSpan? Budget, int Rollouts, int Horizon, 
 public sealed record ClassicSetup(GameConfig Config, IReadOnlyList<MatchSeat> Seats, IReadOnlyList<ClassicDeck> Decks)
     : MatchSetup(Config.Seed, Seats)
 {
-    /// <summary>Waits before each computer action (so a screen can show it); null: no wait.</summary>
-    public Func<Task>? ComputerPace { get; init; }
-
     /// <summary>The computer keeps every opening hand (a prepared position).</summary>
     public bool ComputerAlwaysKeeps { get; init; }
 

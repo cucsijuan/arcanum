@@ -1,8 +1,8 @@
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://scripts/UI/Example/LanternBoard.cs" id="1"]
+[ext_resource type="Script" path="res://scripts/UI/Board/TableBoard.cs" id="1"]
 
-[node name="LanternBoard" type="Control"]
+[node name="TableBoard" type="Control"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0

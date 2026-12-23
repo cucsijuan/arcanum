@@ -4,6 +4,7 @@ using Arcanum.Data.Formats;
 using Arcanum.Data.Localization;
 using Arcanum.Data.Modules;
 using Arcanum.Games;
+using Arcanum.Games.Table;
 
 namespace Arcanum.Data.Play;
 
@@ -33,6 +34,13 @@ public interface IContentGame : IPlayableGame
     /// <param name="module">The content module installed for the game (its manifest names it); null when it has none.</param>
     /// <param name="progress">Told what is being done, for the screen.</param>
     IGameContent Load(ContentModule? module, Action<string>? progress = null);
+}
+
+/// <summary>A game played on the platform's own board: it only describes its table (docs/making-a-game.md).</summary>
+public interface ITableGame : IContentGame
+{
+    /// <summary>The game's table, for matches with this content.</summary>
+    ITable Table(IGameContent content);
 }
 
 /// <summary>A deck the game comes with, when it isn't a file of its content module.</summary>

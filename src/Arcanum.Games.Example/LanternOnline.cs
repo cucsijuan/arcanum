@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System.Text.Json;
 using Arcanum.Games.Online;
+using Arcanum.Games.Table;
 
 namespace Arcanum.Games.Example;
 
@@ -52,7 +53,7 @@ public sealed class LanternOnline : IOnlineGame
 }
 
 /// <summary>A player's side of an online match: what their seat sees, and their answers from <see cref="Player"/>.</summary>
-public sealed class LanternRemote(IGameCodec codec) : IRemoteMatch
+public sealed class LanternRemote(IGameCodec codec) : IWatchedRemote
 {
     public int Seat { get; private set; } = -1;
 
@@ -65,6 +66,16 @@ public sealed class LanternRemote(IGameCodec codec) : IRemoteMatch
     public event Action? ViewChanged;
     public event Action<LanternEvent>? HappenedHere;
 
+    object? IWatchedRemote.Seen => View;
+
+    private Action<object>? _told;
+
+    public void Follow(Action<object>? told, Func<object, Task<IReadOnlyList<int>>>? answer)
+    {
+        _told = told;
+        Player = answer is null ? null : new LanternTable.Answers(answer);
+    }
+
     public void Welcome(int seat, Action<GameData> send) => Seat = seat;
 
     void IRemoteMatch.View(GameData view)
@@ -75,7 +86,9 @@ public sealed class LanternRemote(IGameCodec codec) : IRemoteMatch
 
     public void Happened(GameData happened)
     {
-        if (codec.Read<LanternEvent>(happened) is { } e) HappenedHere?.Invoke(e);
+        if (codec.Read<LanternEvent>(happened) is not { } e) return;
+        HappenedHere?.Invoke(e);
+        _told?.Invoke(e);
     }
 
     public async Task<GameData> AnswerAsync(GameData question)

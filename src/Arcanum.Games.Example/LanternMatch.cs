@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Arcanum.Games.Table;
+
 namespace Arcanum.Games.Example;
 
 /// <summary>
@@ -10,7 +12,7 @@ namespace Arcanum.Games.Example;
 /// All it needs from outside is an answer to each question (<c>ask</c>), so the same rules run here, on a host and in tests.
 /// </para>
 /// </summary>
-public sealed class LanternMatch : IMatch
+public sealed class LanternMatch : IWatchedMatch
 {
     public const int StartingLight = 25, HandSize = 5, FirstHandSize = 4, MaxKeepers = 3;
 
@@ -78,6 +80,9 @@ public sealed class LanternMatch : IMatch
 
     /// <summary>Raised as things happen, with the match already changed.</summary>
     public event Action<LanternEvent>? Happened;
+
+    object IWatchedMatch.Seen(int seat) => ViewFor(seat);
+    void IWatchedMatch.Watch(Action<object> told) => Happened += e => told(e);
 
     /// <param name="revealAll">Every hand is seen (watching, tests).</param>
     public LanternView ViewFor(int seat, bool revealAll = false) => new(_turn, _active,
