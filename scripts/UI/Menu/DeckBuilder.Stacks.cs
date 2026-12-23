@@ -193,8 +193,8 @@ public partial class DeckBuilder
         int Order(string group) => _stackGroup.Selected switch
         {
             0 => Array.IndexOf(DeckSummaries.GroupOrder, group),
-            1 => group == "Lands" ? 99 : group == "7+" ? 7 : int.Parse(group),
-            _ => Array.IndexOf(new[] { Loc.T("White"), Loc.T("Blue"), Loc.T("Black"), Loc.T("Red"), Loc.T("Green"), Loc.T("Multicolor"), Loc.T("Colorless"), "Lands" }, group),
+            1 => group == Loc.T("Lands") ? 99 : group == "7+" ? 7 : int.TryParse(group, out int value) ? value : 98,
+            _ => Array.IndexOf(new[] { Loc.T("White"), Loc.T("Blue"), Loc.T("Black"), Loc.T("Red"), Loc.T("Green"), Loc.T("Multicolor"), Loc.T("Colorless"), Loc.T("Lands") }, group),
         };
         IEnumerable<(DeckEntry Entry, CardEntry? Card)> Sorted(IEnumerable<(DeckEntry Entry, CardEntry? Card)> group) => _stackSort.Selected switch
         {
@@ -225,7 +225,7 @@ public partial class DeckBuilder
         {
             var column = new VBoxContainer { CustomMinimumSize = new Vector2(size.X, 0) };
             column.AddThemeConstantOverride("separation", _compact ? 6 : Px(8));
-            string title = (_stackGroup.Selected == 1 && group != "Lands" ? Loc.T("Mana value") + " " : "") + CardWords.Group(group);
+            string title = (_stackGroup.Selected == 1 && group != Loc.T("Lands") ? Loc.T("Mana value") + " " : "") + CardWords.Group(group);
             column.AddChild(RoundStyle.RuleHeading(title, lines.Sum(l => l.Entry.Count).ToString(), _compact ? 16 : Px(19), countAtEnd: true));
             var stack = new Control { CustomMinimumSize = new Vector2(size.X, (lines.Count - 1) * overlap + size.Y) };
             for (int i = 0; i < lines.Count; i++)
