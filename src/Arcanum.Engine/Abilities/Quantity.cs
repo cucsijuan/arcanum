@@ -173,6 +173,14 @@ public enum QuantityKind
     GreatestToughness,
     /// <summary>The greatest number of permanents matching the filter one opponent controls.</summary>
     GreatestAmongOpponents,
+    /// <summary>The number of creatures in the controller's party (rule 700.8).</summary>
+    PartySize,
+    /// <summary>"For each mana spent to cast it": the mana spent on the source itself.</summary>
+    ManaSpentToCastSource,
+    /// <summary>The highest life total among all players.</summary>
+    HighestLifeTotal,
+    /// <summary>The +1/+1 counters the controller put this turn on creatures that were then under their control.</summary>
+    PlusOneCountersPutOnYourCreaturesThisTurn,
     /// <summary>Counters of <see cref="Quantity.Counter"/> kind among permanents matching the filter.</summary>
     CountersAmong,
     /// <summary>Total mana value of the other spells the controller cast this turn.</summary>

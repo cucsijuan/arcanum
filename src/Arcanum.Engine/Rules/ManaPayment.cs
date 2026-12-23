@@ -26,7 +26,8 @@ public static class ManaPayment
     public static OptionUsable Affordable(GameState state, OptionUsable? usable) =>
         (source, option) => (usable ?? Unrestricted)(source, option) && option.LifeCost <= state.GetPlayer(source.Controller).Life
                             && !(option.OncePerTurn && source.ManaOptionsUsedThisTurn.Contains(option))
-                            && (option.LifeCost == 0 || state.GetPlayer(source.Controller).CantLoseLifeTurn != state.TurnNumber); // rule 119.8
+                            && (option.LifeCost == 0 || state.GetPlayer(source.Controller).CantLoseLifeTurn != state.TurnNumber) // rule 119.8
+                            && !(state.CostsCantTakeLifeOrNonlands && (option.LifeCost > 0 || ((option.SacrificeSelf || source.Definition.SacrificeForMana) && !source.Is(CardType.Land))));
 
     /// <summary>Indices of the source's mana abilities usable here.</summary>
     public static List<int> UsableOptions(Card source, OptionUsable? usable) =>

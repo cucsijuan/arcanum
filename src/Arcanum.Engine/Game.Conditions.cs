@@ -331,6 +331,8 @@ public sealed partial class Game
                 .Count(c => Matches(ot.Filter with { Controller = ControllerFilter.Any }, c, o, source, controller))) >= ot.AtLeast,
             APlayerControlsNone none => State.Players.Where(p => !p.HasLost).Any(p => !State.PermanentsControlledBy(p.Id)
                 .Any(c => Matches(none.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, source, controller))),
+            OpponentControlsNone ocn => State.OpponentsOf(controller).Any(o => !State.PermanentsControlledBy(o)
+                .Any(c => Matches(ocn.Filter with { Controller = ControllerFilter.Any }, c, o, source, controller))),
             OpponentControls oc => State.OpponentsOf(controller).Any(o => State.PermanentsControlledBy(o)
                 .Count(c => Matches(oc.Filter with { Controller = ControllerFilter.Any }, c, o, source, controller)) >= oc.AtLeast),
             OpponentDealtDamageThisTurn od => State.OpponentsOf(controller).Any(o => State.GetPlayer(o).DamageTakenThisTurn >= od.AtLeast),

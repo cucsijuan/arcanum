@@ -389,6 +389,12 @@ public sealed partial class Game
         // It enters with the counters other permanents give it (rule 614.1c), so they are there when its enters triggers are collected.
         var entering = new List<(CounterKind Kind, int Count)>();
         if (enterCounters > 0) entering.Add((CounterKind.PlusOnePlusOne, enterCounters)); // "a token with N +1/+1 counters on it"
+        AddOwnEnterCounters(card, entering); // "enters with", loyalty, vanishing: a token copy has them too (rule 707.5)
+        if (card.Definition.FinalChapter > 0)
+        {
+            card.ReadAheadChapter = 1;
+            entering.Add((CounterKind.Lore, 1)); // 714.3a
+        }
         if (_pendingCopyCounters.Remove((id, card.Version), out int copyCounters)) entering.Add((CounterKind.PlusOnePlusOne, copyCounters));
         if (_pendingCopyCounterKinds.Remove((id, card.Version), out var copiedKinds)) entering.AddRange(copiedKinds);
         if (ExtraEnterCounters(card) is var extra and > 0) entering.Add((CounterKind.PlusOnePlusOne, extra));
@@ -735,6 +741,33 @@ public sealed partial class Game
         && !(card.Controller == player && (ShieldedFromOpponentsDiscardOrSacrifice(player) || ShieldedFromOpponentsSacrifice(player)))
         && !State.CantSacrificeThisTurn.Any(r => r.Card == card.Id && r.Version == card.Version && r.Player == player && r.Turn == State.TurnNumber);
 
+    /// <summary>A cost being paid as an effect resolves (ward, "unless they pay", "you may pay"), not to cast a spell or activate an ability.</summary>
+    private bool _effectCost;
+
+    /// <summary>"Players can't pay life or sacrifice nonland permanents to cast spells or activate abilities", for the cost being worked out now.</summary>
+    private bool CostBan => State.CostsCantTakeLifeOrNonlands && !_effectCost;
+
+    /// <summary>Whether the permanent can be sacrificed to pay the cost being worked out now.</summary>
+    private bool CanBeSacrificedForCost(Card card, PlayerId player) => CanBeSacrificedBy(card, player) && (card.Is(CardType.Land) || !CostBan);
+
+    /// <summary><see cref="CanPayExtra"/> for a cost paid as an effect resolves.</summary>
+    private bool CanPayEffectCost(PlayerId player, ExtraCost? extra, CardId source)
+    {
+        bool before = _effectCost;
+        _effectCost = true;
+        try { return CanPayExtra(player, extra, source); }
+        finally { _effectCost = before; }
+    }
+
+    /// <summary><see cref="PayExtraAsync"/> for a cost paid as an effect resolves.</summary>
+    private async Task<IReadOnlyList<CardId>> PayEffectCostAsync(PlayerId player, ExtraCost? extra, CardId source, PlayerId? causedBy = null)
+    {
+        bool before = _effectCost;
+        _effectCost = true;
+        try { return await PayExtraAsync(player, extra, source, causedBy); }
+        finally { _effectCost = before; }
+    }
+
     private async Task SacrificePermanentAsync(CardId id)
     {
         if (State.GetCard(id) is { Zone: Zone.Battlefield } doomed && !CanBeSacrificedBy(doomed, doomed.Controller)) return;
@@ -936,7 +969,9 @@ public sealed partial class Game
             }
             bool enterTransformed = look.MayTransform && look.TakeTo == Zone.Battlefield && State.GetCard(id) is { PrintedDefinition: { BackFace: not null, IsModalDoubleFaced: false } } twoFaced
                 && await ControllerOf(who).ChooseYesNoAsync(ViewFor(who), new YesNoRequest($"Transform {twoFaced.Name} as it enters?", source.Id));
-            await MoveCardAsync(id, look.TakeTo, controller: who, tapped: look.Tapped || look.Attacking, transformed: enterTransformed, faceDown: look.FaceDown && look.TakeTo == Zone.Exile);
+            await MoveCardAsync(id, look.TakeTo, controller: who, tapped: look.Tapped || look.Attacking, transformed: enterTransformed, faceDown: look.FaceDown && look.TakeTo == Zone.Exile,
+                withCounters: look.EnterCountersIf is { } extraCounters && look.TakeTo == Zone.Battlefield && Matches(extraCounters.If with { Controller = ControllerFilter.Any }, State.GetCard(id), who, source, who)
+                    ? new List<(CounterKind, int)> { (extraCounters.Kind, extraCounters.Count) } : null);
             if (look.TakeTo == Zone.Exile && State.GetCard(id) is { Zone: Zone.Exile } exiledNow)
             {
                 if (look.FaceDown) Look(who, new[] { id });

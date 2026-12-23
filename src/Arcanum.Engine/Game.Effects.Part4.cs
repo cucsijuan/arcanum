@@ -1406,14 +1406,16 @@ public sealed partial class Game
                 await MoveCardAsync(pick[0], Zone.Hand);
                 break;
             }
-            case OutsideCardToHand:
+            case OutsideCardToHand wish:
             {
                 var you = ctx.Controller;
-                var outside = State.GetPlayer(you).Outside.Select(State.GetCard).Where(c => c.Owner == you).ToList();
+                var outside = State.GetPlayer(you).Outside.Select(State.GetCard).Where(c => c.Owner == you
+                    && (wish.Filter is not { } wanted || Matches(wanted with { Controller = ControllerFilter.Any }, c, you, ctx.Source, you))).ToList();
                 if (outside.Count == 0) break;
                 var chosen = await ControllerOf(you).ChooseCardsAsync(ViewFor(you), new CardChoiceRequest($"{ctx.Source.Name}: you may put a card you own from outside the game into your hand", ctx.Source.Id,
                     outside.Select(c => ViewBuilder.Card(State, c.Id, you, reveal: true)).ToList(), 0, 1, CardChoicePurpose.ToHand));
                 Require(chosen.Count <= 1 && chosen.All(id => outside.Any(c => c.Id == id)), "Choose one of the listed cards.");
+                if (wish.Filter is not null && chosen.Count > 0) Emit(new CardsRevealed(you, chosen.ToList()));
                 foreach (var id in chosen) await MoveCardAsync(id, Zone.Hand);
                 break;
             }

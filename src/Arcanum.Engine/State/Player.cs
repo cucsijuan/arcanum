@@ -81,6 +81,15 @@ public sealed class Player
     /// <summary>Additional lands this player may play this turn ("you may play an additional land this turn").</summary>
     public int ExtraLandsThisTurn { get; set; }
 
+    /// <summary>"Lands you control enter tapped this turn": the turn that says so.</summary>
+    public int LandsEnterTappedTurn { get; set; } = -1;
+
+    /// <summary>+1/+1 counters this player put this turn on creatures they controlled then.</summary>
+    public int PlusOneCountersPutOnYourCreaturesThisTurn { get; set; }
+
+    /// <summary>Kicked spells this player cast this turn ("the first kicked spell you cast each turn").</summary>
+    public int KickedSpellsCastThisTurn { get; set; }
+
     /// <summary>Equip abilities activated this turn.</summary>
     public int EquipsThisTurn { get; set; }
 

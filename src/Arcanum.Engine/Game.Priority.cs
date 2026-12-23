@@ -720,8 +720,8 @@ public sealed partial class Game
     private bool ReductionApplies(SpellCostReduction reduction, Card permanent, Card card, PlayerId caster) =>
         Matches(reduction.Spells with { Controller = ControllerFilter.Any }, card, caster, permanent, caster)
         && (reduction.While is not { } holds || Holds(holds, permanent.Controller, permanent))
-        && (!reduction.FirstOfTurn || !State.GetPlayer(caster).SpellsCastThisTurn.Select(State.GetCard)
-            .Any(c => c.Id != card.Id && Matches(reduction.Spells with { Controller = ControllerFilter.Any, InHand = null }, c, caster, permanent, caster)))
+        && (!reduction.FirstOfTurn || (reduction.Spells.Kicked ? State.GetPlayer(caster).KickedSpellsCastThisTurn == 0 : !State.GetPlayer(caster).SpellsCastThisTurn.Select(State.GetCard)
+            .Any(c => c.Id != card.Id && Matches(reduction.Spells with { Controller = ControllerFilter.Any, InHand = null }, c, caster, permanent, caster))))
         // The spell being cast is counted once its costs are paid, so the spells counted are those cast before it.
         && (reduction.NthOfTurn is not { } nth || State.GetPlayer(caster).SpellsCastThisTurn.Count == nth - 1);
 
@@ -1160,14 +1160,14 @@ public sealed partial class Game
                 .Any(c => (c.Replaces & Replacements.StopsChosenNameAbilities) != 0 && c.ChosenName == source.Name)) return false;
         if (ability.Cost.ReturnSelfToHand && source.Zone != Zone.Battlefield) return false;
         if (ability.Cost.SelfToLibraryBottom && source.Zone != Zone.Battlefield) return false;
-        if (ability.Cost.SacrificeSelf && source.Zone == Zone.Battlefield && !CanBeSacrificedBy(source, player)) return false;
+        if (ability.Cost.SacrificeSelf && source.Zone == Zone.Battlefield && !CanBeSacrificedForCost(source, player)) return false;
         if (ability.Cost.TapGranter && (ability.GrantedBy is not { } granter || State.GetCard(granter) is not { Zone: Zone.Battlefield, Tapped: false })) return false;
         if (ability.Cost.UnattachGranter && (ability.GrantedBy is not { } unattached || State.GetCard(unattached) is not { Zone: Zone.Battlefield } unattachedCard
             || unattachedCard.AttachedTo != source.Id)) return false;
         if (ability.Cost.UnattachSelf && (source.Zone != Zone.Battlefield || source.AttachedTo is null)) return false;
         if (ability.Cost.ExileGranter && (ability.GrantedBy is not { } exiled || State.GetCard(exiled) is not { Zone: Zone.Battlefield })) return false;
         if (ability.Cost.SacrificeGranter && (ability.GrantedBy is not { } sacrificed || State.GetCard(sacrificed) is not { Zone: Zone.Battlefield } sacrificedCard
-            || !CanBeSacrificedBy(sacrificedCard, player))) return false;
+            || !CanBeSacrificedForCost(sacrificedCard, player))) return false;
         if (ability.ActivationCondition is { } condition && !Holds(condition, player, source)) return false;
         if (ability.Cost.Tap && (source.Tapped || (source.IsSummoningSick && !ActivatesAsThoughHaste(source, player)))) return false;
         if (ability.Cost.UntapSelf && (!source.Tapped || (source.IsSummoningSick && !ActivatesAsThoughHaste(source, player)))) return false;
@@ -1548,7 +1548,12 @@ public sealed partial class Game
     private Task<bool> CastSpellAsync(Player player, CardId cardId, bool adventure = false, bool exileAfter = false, int? half = null, bool withPriority = false,
         bool? back = null, Func<Card, bool>? faceAllowed = null) =>
         ActingAsync(new ActingObject(cardId, player.Id, null, Array.Empty<ChosenTarget>()),
-            () => CastSpellUnwrappedAsync(player, cardId, adventure, exileAfter, half, withPriority, back, faceAllowed));
+            async () =>
+            {
+                bool cast = await CastSpellUnwrappedAsync(player, cardId, adventure, exileAfter, half, withPriority, back, faceAllowed);
+                if (!cast && State.GetCard(cardId) is { Zone: not (Zone.Stack or Zone.Battlefield) } undone) undone.Kicked = false; // a cast undone after announcing the kicker
+                return cast;
+            });
 
     /// <summary>Runs <paramref name="body"/> with <paramref name="acting"/> as the spell or ability its choices are for (<see cref="GameState.Acting"/>).</summary>
     private async Task<T> ActingAsync<T>(ActingObject acting, Func<Task<T>> body)
@@ -1849,7 +1854,8 @@ public sealed partial class Game
             if (CanPayToCast(card, player.Id, choices with { CasualtyPaid = choices.CasualtyPaid.Append(n).ToList() })
                 && await ControllerOf(player.Id).ChooseYesNoAsync(ViewFor(player.Id), new YesNoRequest($"Casualty {n}: sacrifice a creature with power {n} or greater to copy {card.Name}?", cardId)))
                 choices = choices with { CasualtyPaid = choices.CasualtyPaid.Append(n).ToList() };
-        bool kicked = choices.Kicked || choices.Kicked2 || choices.KickCount > 0;
+        bool kicked = choices.IsKicked;
+        card.Kicked = kicked; // "the first kicked spell you cast each turn costs {1} less"; put back if the cast is undone
         // "Choose another target for each time this spell was kicked": the multikicker count is known now (601.2b), and the
         // spell keeps it while it resolves ("draw a card for each time it was kicked").
         card.TimesKicked = choices.KickCount;
@@ -1960,6 +1966,7 @@ public sealed partial class Game
             int limit = card.Definition.MaxX is { } maxX ? Eval(maxX, new EffectContext(player.Id, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>())) : 99;
             int max = 0;
             while (max < Math.Min(99, limit) && CanPayToCast(card, player.Id, choices with { X = max + 1 })) max++;
+            if (ReducedByExactXTarget(card)) max = Enumerable.Range(minX, 100).LastOrDefault(n => PayableWithExactX(card, player.Id, choices with { X = n }), max);
             // "X target creatures": an X above the number of different legal targets can't be cast (601.2c), so it isn't offered.
             if (ability is not null && ability.Targets.Any(t => t.RepeatFrom is not null && t.RepeatExactly))
             {
@@ -2439,6 +2446,7 @@ public sealed partial class Game
         card.CastDuringMainPhase = player.Id == State.ActivePlayer && State.Step.IsMain();
         card.HasteOnEnter = haste;
         player.SpellsCastThisTurn.Add(cardId);
+        if (card.Kicked) player.KickedSpellsCastThisTurn++;
         if (fromHand) player.SpellsCastFromHandThisTurn++;
         else player.PlayedOrCastNotFromHandThisTurn = true;
         // "The next time you cast an instant or sorcery spell from your hand this turn": every such effect applies to this spell, then ends.
@@ -3230,7 +3238,7 @@ public sealed partial class Game
         if (extra.DiscardDifferentNames && player.Hand.Where(id => id != source && DiscardableFor(extra, id, playerId, source))
                 .Select(id => State.GetCard(id).Name).Distinct().Count() < extra.Discard) return false;
         int life = LifeToPay(extra, playerId);
-        if (life > player.Life || (life > 0 && player.CantLoseLifeNow(State.TurnNumber))) return false; // rule 119.8
+        if (life > player.Life || (life > 0 && (player.CantLoseLifeNow(State.TurnNumber) || CostBan))) return false; // rule 119.8
         if (ExilableFromGraveyard(player, extra, source).Count < extra.ExileFromGraveyard) return false;
         if (extra.CollectEvidence > 0 && ExilableFromGraveyard(player, extra, source).Sum(id => State.GetCard(id).ManaValue) < extra.CollectEvidence) return false;
         if (extra.ExileBlackSymbols > 0 && ExilableFromGraveyard(player, extra, source).Sum(id => BlackSymbols(State.GetCard(id))) < extra.ExileBlackSymbols) return false;
@@ -3376,7 +3384,7 @@ public sealed partial class Game
     {
         var sourceCard = State.GetCard(source);
         var any = filter with { Controller = ControllerFilter.Any };
-        return State.PermanentsControlledBy(player).Where(c => Matches(any, c, player, sourceCard, player) && CanBeSacrificedBy(c, player)).ToList();
+        return State.PermanentsControlledBy(player).Where(c => Matches(any, c, player, sourceCard, player) && CanBeSacrificedForCost(c, player)).ToList();
     }
 
     /// <summary>The cards an additional cost's choices name (exile, tap, discard, return, sacrifice), chosen before anything is paid.</summary>
@@ -3909,7 +3917,7 @@ public sealed partial class Game
         int phyrexianLife = 0;
         if (cost.HasLifeSymbols)
         {
-            var ways = cost.LifeOptions().Where(o => (o.Life == 0 || (o.Life <= player.Life && player.CantLoseLifeTurn != State.TurnNumber))
+            var ways = cost.LifeOptions().Where(o => (o.Life == 0 || (o.Life <= player.Life && player.CantLoseLifeTurn != State.TurnNumber && !State.CostsCantTakeLifeOrNonlands))
                 && o.Mana.Variants().Any(v => ManaPayment.FindPlan(State, player.Id, v, exclude, usable, unitUsable) is not null))
                 .GroupBy(o => o.Life).Select(g => g.First()).OrderBy(o => o.Life).ToList();
             if (ways.Count == 0) throw new InvalidOperationException($"Legal action became unpayable: {State.GetCard(source).Name} costing {cost}.");
@@ -4136,7 +4144,7 @@ public sealed partial class Game
             }
         if (option is { AddsCounter: { } addsCounter }) PutCounters(source, addsCounter, 1, player.Id);
         if (option is { ExileSelf: true }) await MoveCardAsync(source.Id, Zone.Exile);
-        if (option is { CopyNextInstantOrSorcery: true }) State.CopyNextInstantOrSorcery.Add((player.Id, State.TurnNumber, 1, false));
+        if (option is { CopyNextInstantOrSorcery: true }) State.CopyNextInstantOrSorcery.Add((player.Id, State.TurnNumber, 1, false, int.MaxValue));
         if (option?.WhenNextCast is { } whenNext)
             State.WhenNextCast.Add((new DelayedTrigger(source.Id, whenNext.Ability, player.Id, 0) { SourceVersion = source.Version }, whenNext.Spells, State.TurnNumber));
         ManaPoolChanged();

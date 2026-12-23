@@ -677,6 +677,9 @@ public sealed record OpponentControls(ObjectFilter Filter, int AtLeast) : Condit
 /// <summary>"If a player controls no creatures": some player in the game (you too) controls no matching permanent.</summary>
 public sealed record APlayerControlsNone(ObjectFilter Filter) : Condition;
 
+/// <summary>"If an opponent controls no basic lands": some opponent controls no matching permanent.</summary>
+public sealed record OpponentControlsNone(ObjectFilter Filter) : Condition;
+
 /// <summary>"[Option] — …": the source chose that option as it entered.</summary>
 public sealed record ChoseOption(string Option) : Condition;
 

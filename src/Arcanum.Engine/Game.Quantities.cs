@@ -96,6 +96,10 @@ public sealed partial class Game
                 .Where(c => c.Count == 2).Select(c => c[0] + c[1]).Distinct().Count(),
             QuantityKind.GreatestManaValueDiscardedThisWay => ctx.Results.Discarded.Select(id => State.GetCard(id).ManaValue).DefaultIfEmpty(0).Max(),
             QuantityKind.AttachedPower => ctx.Source.Zone == Zone.Battlefield && ctx.Source.AttachedTo is { } host ? State.GetCard(host).Power : 0,
+            QuantityKind.PartySize => PartySize(ctx.Controller),
+            QuantityKind.ManaSpentToCastSource => ctx.Source.ManaSpent,
+            QuantityKind.HighestLifeTotal => State.LivingPlayers.Select(p => p.Life).DefaultIfEmpty(0).Max(),
+            QuantityKind.PlusOneCountersPutOnYourCreaturesThisTurn => State.GetPlayer(ctx.Controller).PlusOneCountersPutOnYourCreaturesThisTurn,
             QuantityKind.GreatestPower => State.PermanentsControlledBy(ctx.Controller).Where(c => c.IsCreature).Select(c => c.Power).DefaultIfEmpty(0).Max(),
             QuantityKind.AttackersOfAffectedPlayer => State.Combat?.Attacks.Count(a => a.Defender == (ctx.AffectedPlayer ?? ctx.Controller) && a.Planeswalker is null) ?? 0,
             QuantityKind.TriggeredSpellTargets => ctx.Trigger?.Subject is { } aimingSpell

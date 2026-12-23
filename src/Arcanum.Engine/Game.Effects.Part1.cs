@@ -1100,6 +1100,7 @@ public sealed partial class Game
                     {
                         Power = tc.SetPower ?? copy.Power,
                         Toughness = tc.SetToughness ?? copy.Toughness,
+                        Loyalty = tc.SetLoyalty ?? copy.Loyalty,
                         PowerFrom = tc.SetPower is not null ? null : copy.PowerFrom,
                         ToughnessFrom = tc.SetToughness is not null ? null : copy.ToughnessFrom,
                         Colors = tc.SetColors ?? (tc.AddColors is { } addColors ? copy.ColorList.Concat(addColors).Distinct().ToList() : copy.Colors),
@@ -1353,7 +1354,7 @@ public sealed partial class Game
                 State.CopyEachSpellThisTurn.Add((ctx.Controller, State.TurnNumber));
                 break;
             case CopyNextInstantOrSorcery cn:
-                State.CopyNextInstantOrSorcery.Add((ctx.Controller, State.TurnNumber, cn.PerCommanderCast ? -1 : cn.Copies, cn.AnySpell));
+                State.CopyNextInstantOrSorcery.Add((ctx.Controller, State.TurnNumber, cn.PerCommanderCast ? -1 : cn.Copies, cn.AnySpell, cn.MaxManaValue ?? int.MaxValue));
                 break;
             case CastFromEachLibraryTopFree:
             {
@@ -1509,7 +1510,9 @@ public sealed partial class Game
                 {
                     if (ep.FaceDown) Look(player, new[] { id }); // "exile them face down; you may look at them"
                     await MoveCardAsync(id, Zone.Exile, faceDown: ep.FaceDown);
-                    if (State.GetCard(id).Zone == Zone.Exile) ctx.Results.Exiled.Add(id); // "the exiled card", "when you exile a card this way"
+                    if (State.GetCard(id).Zone != Zone.Exile) continue;
+                    ctx.Results.Exiled.Add(id); // "the exiled card", "when you exile a card this way"
+                    if (ep.Linked) State.GetCard(id).ExiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
                 }
                 EndSimultaneous();
                 IReadOnlyList<CardId> playable = top;

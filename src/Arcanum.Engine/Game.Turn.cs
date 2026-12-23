@@ -313,6 +313,8 @@ public sealed partial class Game
             player.CardsDrawnThisTurn = 0;
             player.DrawnThisTurn.Clear();
             player.LifeGainsThisTurn = 0;
+            player.PlusOneCountersPutOnYourCreaturesThisTurn = 0;
+            player.KickedSpellsCastThisTurn = 0;
             player.SpellsCastLastTurn = player.SpellsCastThisTurn.Count;
             player.SpellsCastThisTurn.Clear();
             player.NoncreatureSpellsCastThisTurn = 0;

@@ -323,6 +323,8 @@ public enum SubjectKind
     ActivePlayer,
     /// <summary>"The player or planeswalker that creature is attacking", for the creature of a "whenever a creature attacks" trigger, as it was when it triggered.</summary>
     AttackedByTriggered,
+    /// <summary>"Each player this creature attacked this turn" (not its attacks on planeswalkers).</summary>
+    PlayersAttackedBySourceThisTurn,
     /// <summary>"Each of its controller's opponents": the opponents of the controller of the trigger's object, as it last existed, in turn order.</summary>
     TriggeredControllerOpponents,
     /// <summary>"Each of that player's opponents": the opponents of the trigger's player, in turn order.</summary>

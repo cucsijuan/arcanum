@@ -29,6 +29,9 @@ public sealed partial class GameState
     /// <summary>"Activated abilities of sources with the chosen name can't be activated": those names, kept up to date with the continuous effects.</summary>
     public List<string> NamesThatCantActivate { get; } = new();
 
+    /// <summary>"Players can't pay life or sacrifice nonland permanents to cast spells or activate abilities" (worked out again with the continuous effects).</summary>
+    public bool CostsCantTakeLifeOrNonlands { get; set; }
+
     /// <summary>"Creatures can't be blocked this turn": what it applies to (rule 611.2c: creatures that arrive later too), with the effect's controller.</summary>
     public List<(Abilities.ObjectFilter Filter, PlayerId Controller, int Turn)> CantBeBlockedThisTurn { get; } = new();
 

@@ -124,7 +124,7 @@ public sealed partial class Game
                     .Where(o => (o.Extra is { Waterbend: > 0 } wbOption
                                     ? WaterbendPayable(payer.Id, (o.Mana ?? Mana.ManaCost.Zero).PlusGeneric(wbOption.Waterbend), wbOption.Waterbend, null)
                                     : o.Mana is null || Payable(payer.Id, o.Mana, null))
-                                && CanPayExtra(payer.Id, o.Extra, ctx.Source.Id)).ToList();
+                                && CanPayEffectCost(payer.Id, o.Extra, ctx.Source.Id)).ToList();
                 CostOption? way = null;
                 if (ways.Count > 0)
                 {
@@ -154,7 +154,7 @@ public sealed partial class Game
                 {
                     if (mp.OncePerTurn) ctx.Source.DoneThisTurn.Add(mp);
                     _lastDiscardedForCost.Clear();
-                    ctx.Results.Sacrificed.AddRange(await PayExtraAsync(payer.Id, way.Extra, ctx.Source.Id)); // "the sacrificed permanent"
+                    ctx.Results.Sacrificed.AddRange(await PayEffectCostAsync(payer.Id, way.Extra, ctx.Source.Id)); // "the sacrificed permanent"
                     ctx.Results.Discarded.AddRange(_lastDiscardedForCost); // "a creature card was discarded this way"
                     await ApplyAllAsync(mp.Effects, ctx);
                 }
@@ -923,6 +923,20 @@ public sealed partial class Game
             {
                 var who = ctx.Controller;
                 var hand = State.GetPlayer(who).Hand.ToList();
+                if (hb.AnyNumber)
+                {
+                    if (hand.Count == 0) break;
+                    var any = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest("Put any number of cards from your hand on the bottom of your library", ctx.Source.Id,
+                        hand.Select(id => ViewBuilder.Card(State, id, who)).ToList(), 0, hand.Count, CardChoicePurpose.ScryToBottom));
+                    Require(any.Distinct().Count() == any.Count && any.All(hand.Contains), "Choose cards from your hand.");
+                    foreach (var id in any)
+                    {
+                        await MoveCardAsync(id, Zone.Library, toBottom: true);
+                        if (State.GetCard(id).Zone == Zone.Library) ctx.Results.PutIntoLibrary.Add(id);
+                    }
+                    PlacedInUnseenOrder(any, who);
+                    break;
+                }
                 int n = Math.Min(hb.Count, hand.Count);
                 if (n == 0) break;
                 var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest($"Put {n} card(s) from your hand on the bottom of your library", ctx.Source.Id,
@@ -1308,9 +1322,32 @@ public sealed partial class Game
                     Shuffle(State.GetPlayer(card.Owner));
                 }
                 break;
-            case AdditionalLandThisTurn:
-                State.GetPlayer(ctx.Controller).ExtraLandsThisTurn++;
+            case AdditionalLandThisTurn extraLands:
+                State.GetPlayer(ctx.Controller).ExtraLandsThisTurn += Math.Max(0, Eval(extraLands.Count, ctx));
                 break;
+            case YourLandsEnterTappedThisTurn:
+                State.GetPlayer(ctx.Controller).LandsEnterTappedTurn = State.TurnNumber;
+                break;
+            case UnattachFromYourCreature uy:
+            {
+                var worn = State.Battlefield.Select(State.GetCard).Where(e => e.HasSubtype("Equipment") && e.AttachedTo is { } host
+                    && State.GetCard(host) is { Zone: Zone.Battlefield, IsCreature: true } wearer && wearer.Controller == ctx.Controller).ToList();
+                if (worn.Count == 0) break;
+                var loose = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(uy.Prompt, ctx.Source.Id,
+                    worn.Select(e => ViewBuilder.Card(State, e.Id, ctx.Controller)).ToList(), 0, 1, CardChoicePurpose.Keep));
+                Require(loose.Count <= 1 && loose.All(id => worn.Any(e => e.Id == id)), "Choose one of the listed Equipment.");
+                if (loose.Count == 0) break;
+                var gear = State.GetCard(loose[0]);
+                var formerHost = gear.AttachedTo!.Value;
+                NoteUnattached(gear);
+                gear.AttachedTo = null;
+                Emit(new ChoiceMade(gear.Id, "unattached"));
+                RecomputeContinuousEffects();
+                ctx.Results.Found.Clear();
+                ctx.Results.Found.Add(formerHost);
+                await ApplyAllAsync(uy.Effects, ctx);
+                break;
+            }
             case WarpWorld warp:
             {
                 var players = warp.YoursPermanentsThenAuras ? new List<PlayerId> { ctx.Controller } : State.ApnapOrder().ToList();
@@ -1519,9 +1556,9 @@ public sealed partial class Game
             case AnyPlayerMayPay apm:
                 foreach (var payer in State.ApnapOrder().ToList())
                 {
-                    if (!CanPayExtra(payer, apm.Cost, ctx.Source.Id)) continue;
+                    if (!CanPayEffectCost(payer, apm.Cost, ctx.Source.Id)) continue;
                     if (!await ControllerOf(payer).ChooseYesNoAsync(ViewFor(payer), new YesNoRequest($"{ctx.Source.Name}: {DescribeCost(apm.Cost)}?", ctx.Source.Id))) continue;
-                    await PayExtraAsync(payer, apm.Cost, ctx.Source.Id, causedBy: ctx.Controller);
+                    await PayEffectCostAsync(payer, apm.Cost, ctx.Source.Id, causedBy: ctx.Controller);
                     Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(payer).Name} pays: {DescribeCost(apm.Cost)}"));
                     await ApplyAllAsync(apm.Effects, ctx);
                     break;

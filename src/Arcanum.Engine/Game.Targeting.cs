@@ -29,7 +29,7 @@ public sealed partial class Game
             finally { _abilityTargeting = true; }
         }
         if (ability.Modes is { } modes)
-            return modes.Count(m => m.TargetRule == TargetRule.None
+            return modes.Where((_, i) => !SpentMode(ability, State.GetCard(source), i)).Count(m => m.TargetRule == TargetRule.None
                     ? m.Targets.All(spec => IsUpTo(spec) || LegalTargets(spec, controller, source).Any())
                     : HasLegalTargets(m.AsAbility() with { TargetRule = m.TargetRule }, controller, source)) // a whole choice that follows the mode's rule
                 >= (ability.UpToModes || ability.ModesMayRepeat ? 1 : ability.ModeCount);
@@ -443,6 +443,8 @@ public sealed partial class Game
                 return !earlier.Contains(candidate) && (candidate.Card is not { } sct || earlier.All(t => t.Card is not { } e || SharesCreatureType(State.GetCard(e), State.GetCard(sct))));
             case TargetRule.DifferentNames:
                 return !earlier.Contains(candidate) && (candidate.Card is not { } dn || earlier.All(t => t.Card is not { } e || State.GetCard(e).Name != State.GetCard(dn).Name));
+            case TargetRule.DifferentManaValues:
+                return !earlier.Contains(candidate) && (candidate.Card is not { } dmv || earlier.All(t => t.Card is not { } e || State.GetCard(e).ManaValue != State.GetCard(dmv).ManaValue));
             case TargetRule.ShareCardType: // different objects that share a card type
                 return !earlier.Contains(candidate) && (candidate.Card is not { } s || earlier.All(t => t.Card is not { } e || (State.GetCard(e).Types & State.GetCard(s).Types
                     & (CardType.Artifact | CardType.Creature | CardType.Enchantment | CardType.Land | CardType.Planeswalker | CardType.Battle)) != 0));
@@ -481,7 +483,10 @@ public sealed partial class Game
                 QueueObservers(TriggerEvent.BecomesTargetOfSpell, aimed, aimed.Controller);
                 // "Whenever this becomes the target of a spell an opponent controls."
                 if (State.OpponentsOf(aimed.Controller).Contains(item.Controller))
+                {
                     Queue(aimed.Id, TriggerEvent.BecomesTargetOfOpponentSpell, aimed.Controller, new TriggerInfo(aimed.Id, aimed.Version, item.Controller));
+                    QueueObservers(TriggerEvent.PermanentBecomesTargetOfOpponentSpell, aimed, aimed.Controller, new TriggerInfo(aimed.Id, aimed.Version, item.Controller));
+                }
             }
         // "Whenever you become the target of a spell": once however often it targets that player.
         if (item is SpellOnStack)
@@ -610,6 +615,10 @@ public sealed partial class Game
         return chosen;
     }
 
+    /// <summary>"Choose one that hasn't been chosen [this turn]": whether that mode already was.</summary>
+    private bool SpentMode(AbilityDefinition ability, Card source, int mode) =>
+        (ability.ModesOncePerObject || (ability.ModesOncePerTurn && source.ModesTurn == State.TurnNumber)) && source.ChosenModes.Contains(mode);
+
     private async Task<T?> ChooseModesCoreAsync<T>(PlayerId player, T ability, CardId source, bool canCancel, TriggerInfo? info = null) where T : AbilityDefinition
     {
         if (ability.Modes is not { } modes) return ability;
@@ -631,7 +640,7 @@ public sealed partial class Game
             .Where(i => modes[i].TargetRule == TargetRule.None
                 ? modes[i].Targets.All(spec => IsUpTo(spec) || LegalTargets(spec, player, source).Any())
                 : HasLegalTargets(modes[i].AsAbility() with { TargetRule = modes[i].TargetRule }, player, source))
-            .Where(i => !(ability.ModesOncePerObject || ability.ModesOncePerTurn) || !sourceCard.ChosenModes.Contains(i))
+            .Where(i => !SpentMode(ability, sourceCard, i))
             .ToList();
         int min = ability.ZeroModesAllowed ? 0 : ability.UpToModes ? 1 : Math.Min(ability.ModeCount, possible.Count);
         int max = Math.Min(ability.ModeCount, possible.Count);

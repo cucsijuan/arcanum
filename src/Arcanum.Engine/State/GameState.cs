@@ -560,7 +560,7 @@ public sealed partial class GameState
     public List<(CardId Attachment, int AttachmentVersion, CardId Host, int HostVersion, CardId Copied, long Timestamp)> AttachedCopies { get; } = new();
 
     /// <summary>"When you next cast an instant or sorcery spell this turn, copy that spell" (player, turn; copies -1: one for each time the player cast their commander from the command zone).</summary>
-    public List<(PlayerId Player, int Turn, int Copies, bool AnySpell)> CopyNextInstantOrSorcery { get; } = new();
+    public List<(PlayerId Player, int Turn, int Copies, bool AnySpell, int MaxManaValue)> CopyNextInstantOrSorcery { get; } = new();
 
     /// <summary>"Until your next turn, … damage to that player or a permanent that player controls is doubled": the player, the effect's controller and its source.</summary>
     public List<(PlayerId Victim, PlayerId Until, CardId Source)> DamageDoubledAgainst { get; } = new();

@@ -28,7 +28,7 @@ public sealed partial class Game
                 var unlessMana = cu.Mana.PlusGeneric(wardWaterbend);
                 bool canPay = payer.Life >= cu.Life
                               && (unlessMana.ManaValue == 0 || (wardWaterbend > 0 ? WaterbendPayable(item.Controller, unlessMana, wardWaterbend, null) : Payable(item.Controller, cu.Mana, null)))
-                              && CanPayExtra(item.Controller, cu.Extra, item.SourceCard);
+                              && CanPayEffectCost(item.Controller, cu.Extra, item.SourceCard);
                 bool paid = false;
                 // "Ward—Discard a card or pay {2}": the payer picks either way (or neither).
                 if (cu.OrMana is { } orMana)
@@ -41,7 +41,7 @@ public sealed partial class Game
                     int pick = labels.Count == 1 ? 0 : await ControllerOf(item.Controller).ChooseOptionAsync(ViewFor(item.Controller),
                         new OptionRequest($"Pay so {State.GetCard(item.SourceCard).Name} isn't countered?", ctx.Source.Id, labels, OptionKind.Other));
                     Require(pick >= 0 && pick < labels.Count, "Choose one of the options.");
-                    if (canPay && pick == 0) { await PayExtraAsync(item.Controller, cu.Extra!, item.SourceCard); paid = true; }
+                    if (canPay && pick == 0) { await PayEffectCostAsync(item.Controller, cu.Extra!, item.SourceCard); paid = true; }
                     else if (canMana && labels[pick] == $"Pay {orMana}") paid = await PayManaAsync(payer, item.SourceCard, orMana, null);
                     canPay = false;
                 }
@@ -52,7 +52,7 @@ public sealed partial class Game
                            || (wardWaterbend > 0 ? await PayWaterbendAsync(payer, item.SourceCard, unlessMana, wardWaterbend, null) is not null
                                : await PayManaAsync(payer, item.SourceCard, cu.Mana, null));
                     if (paid && cu.Life > 0) PayLife(item.Controller, cu.Life);
-                    if (paid && cu.Extra is { } extraCost) await PayExtraAsync(item.Controller, extraCost, item.SourceCard);
+                    if (paid && cu.Extra is { } extraCost) await PayEffectCostAsync(item.Controller, extraCost, item.SourceCard);
                 }
                 if (paid)
                 {
@@ -389,7 +389,7 @@ public sealed partial class Game
                     if (revealedHit is { } free && HasLegalTargets(CastingTargets(State.GetCard(free).Definition), ctx.Controller, free)
                         && (!ru.CastByDiscarding || State.GetPlayer(ctx.Controller).Hand.Count > 0)
                         && (!ru.CastForEnergy || State.GetPlayer(ctx.Controller).Energy >= State.GetCard(free).ManaValue)
-                        && (!ru.CastForLife || State.GetCard(free).ManaValue == 0 || State.GetPlayer(ctx.Controller).Life >= State.GetCard(free).ManaValue) // rule 119.4
+                        && (!ru.CastForLife || State.GetCard(free).ManaValue == 0 || (State.GetPlayer(ctx.Controller).Life >= State.GetCard(free).ManaValue && !State.CostsCantTakeLifeOrNonlands)) // rule 119.4
                         && await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest(ru.CastByDiscarding
                             ? $"Cast {State.GetCard(free).Name} by discarding a card rather than paying its mana cost?"
                             : ru.CastForEnergy ? $"Cast {State.GetCard(free).Name} by paying {State.GetCard(free).ManaValue} energy rather than its mana cost?"
@@ -492,7 +492,7 @@ public sealed partial class Game
             case Unless un:
                 foreach (var player in PlayersFor(un.Who, ctx).ToList())
                 {
-                    var payable = un.Options.Where(o => CanPayExtra(player, o, ctx.Source.Id)).ToList();
+                    var payable = un.Options.Where(o => CanPayEffectCost(player, o, ctx.Source.Id)).ToList();
                     int pick = payable.Count;
                     if (payable.Count > 0)
                     {
@@ -500,14 +500,14 @@ public sealed partial class Game
                         pick = await ControllerOf(player).ChooseOptionAsync(ViewFor(player), new OptionRequest($"{ctx.Source.Name}: pay a cost, or suffer the effect", ctx.Source.Id, labels, OptionKind.Other));
                         Require(pick >= 0 && pick <= payable.Count, "Choose one of the options.");
                     }
-                    if (pick < payable.Count) await PayExtraAsync(player, payable[pick], ctx.Source.Id, causedBy: ctx.Controller);
+                    if (pick < payable.Count) await PayEffectCostAsync(player, payable[pick], ctx.Source.Id, causedBy: ctx.Controller);
                     else await ApplyAllAsync(un.Otherwise, ctx with { Trigger = (ctx.Trigger ?? new TriggerInfo()) with { Player = player } });
                 }
                 break;
             case OpponentMaySacrifice os:
                 foreach (var player in State.ApnapOrder().Where(p => p != ctx.Controller).ToList())
                 {
-                    var candidates = SacrificeCandidates(player, os.Filter, ctx.Source.Id);
+                    var candidates = State.PermanentsControlledBy(player).Where(c => Matches(os.Filter with { Controller = ControllerFilter.Any }, c, player, ctx.Source, player) && CanBeSacrificedBy(c, player)).ToList();
                     if (candidates.Count == 0) continue;
                     if (!await ControllerOf(player).ChooseYesNoAsync(ViewFor(player), new YesNoRequest($"Sacrifice a creature to {ctx.Source.Name}?", ctx.Source.Id))) continue;
                     var gone = await SacrificeAsync(player, 1, os.Filter, ctx.Source);
@@ -1017,6 +1017,7 @@ public sealed partial class Game
                 int group = pg.OneOnly ? ++_playGroups : 0;
                 var gaining = pg.EachInYourGraveyard is { } each
                     ? State.GetPlayer(ctx.Controller).Graveyard.Select(State.GetCard).Where(c => Matches(each with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller)).ToList()
+                    : pg.What.Kind == SubjectKind.Self ? (IsSourceObject(ctx) ? new List<Card> { ctx.Source } : new List<Card>()) // "you may cast it from your graveyard"
                     : CardsFor(pg.What, ctx).ToList();
                 foreach (var card in gaining.Where(c => c.Zone == Zone.Graveyard && !(pg.OneOnly && c.Is(CardType.Land))))
                     State.PlayableFromGraveyard.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, State.TurnNumber) { ExileInstead = pg.ExileInstead, Group = group });
@@ -1278,8 +1279,8 @@ public sealed partial class Game
                 break;
             case CantActivateThisTurn cat:
                 foreach (var card in CardsFor(cat.What, ctx).Where(c => c.Zone == Zone.Battlefield))
-                    State.UntilEndOfTurn.Add(new UntilEndOfTurnEffect(card.Id, card.Version, 0, 0, Array.Empty<Keyword>())
-                        { CantActivateAbilities = true, Timestamp = NewTimestamp() });
+                    (cat.UntilYourNextTurn ? State.LastingEffects : State.UntilEndOfTurn).Add(new UntilEndOfTurnEffect(card.Id, card.Version, 0, 0, Array.Empty<Keyword>())
+                        { CantActivateAbilities = true, UntilTurnOf = cat.UntilYourNextTurn ? ctx.Controller : null, Timestamp = NewTimestamp() });
                 RecomputeContinuousEffects();
                 break;
             case ReturnCrafted:
@@ -1623,7 +1624,15 @@ public sealed partial class Game
                     int drawnBefore = State.GetPlayer(player).CardsDrawnThisTurn;
                     await DrawAsync(player, Eval(d.Count, ctx with { AffectedPlayer = player }));
                     if (State.GetPlayer(player).CardsDrawnThisTurn > drawnBefore) ctx.Results.PlayersWhoDrew.Add(player);
-                    ctx.Results.Drawn += State.GetPlayer(player).CardsDrawnThisTurn - drawnBefore;
+                    int drawnNow = State.GetPlayer(player).CardsDrawnThisTurn - drawnBefore;
+                    ctx.Results.Drawn += drawnNow;
+                    if (d.Reveal && drawnNow > 0)
+                    {
+                        var shown = State.GetPlayer(player).DrawnThisTurn.TakeLast(drawnNow).Where(id => State.GetCard(id).Zone == Zone.Hand).ToList();
+                        if (shown.Count > 0) Emit(new CardsRevealed(player, shown));
+                        ctx.Results.Found.Clear();
+                        ctx.Results.Found.AddRange(shown);
+                    }
                 }
                 break;
             case GainLife g:

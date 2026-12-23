@@ -677,6 +677,7 @@ public sealed partial class Game
         var from = card.Zone;
         var owner = State.GetPlayer(card.Owner);
         var lastController = card.Controller;
+        if (from == Zone.Battlefield && _simultaneousDepth == 0) _grantsBefore = GrantsNow();
         if (from == Zone.Battlefield) NoteLibraryTopLooks(); // a permission to look at it may be leaving with this card
         // The players who see the card as it moves keep knowing it where it goes, even into a hidden zone.
         var knewIt = State.Players.Where(p => card.IsVisibleTo(p.Id)).Select(p => p.Id).ToList();
@@ -862,29 +863,14 @@ public sealed partial class Game
                 if (card.Definition.EntersTappedUnless is { } unless && !Holds(unless, card.Controller, card)) card.Tapped = true;
                 if (card.IsCreature && OpponentsCreaturesEnterTapped(card.Controller)) card.Tapped = true;
                 if (State.PermanentsEnterTappedTurn == State.TurnNumber) card.Tapped = true; // permanents enter tapped this turn
+                if (card.Is(Cards.CardType.Land) && State.GetPlayer(card.Controller).LandsEnterTappedTurn == State.TurnNumber) card.Tapped = true; // "lands you control enter tapped this turn"
                 // "Lands you control enter untapped" (it wins over "enters tapped": its controller applies it last, rule 616.1).
                 // "Artifacts and lands enter tapped" (any player's permanent saying so).
                 if (EntersTappedByOtherPermanents(id, card.Controller, card.Is(Cards.CardType.Artifact), card.IsCreature, card.Is(Cards.CardType.Land))) card.Tapped = true;
                 if (card.Is(Cards.CardType.Land) && Has(card.Controller, Cards.Replacements.YourLandsEnterUntapped)) card.Tapped = false;
                 EnterAttackingIfReplaced(card);
                 // Counters it enters with (rule 122.6) are on it before it is announced as entered, so its enters triggers see them.
-                if (card.Definition.EntersWithCounters > 0
-                    && (card.Definition.EntersWithCountersIf is not { } cond || Holds(cond, card.Controller, card)))
-                {
-                    enterCounters.Add((card.Definition.EntersWithCounterKind, card.Definition.EntersWithCounters));
-                    if (card.Definition.EntersWithMoreCounters is { } more) enterCounters.AddRange(more);
-                }
-                foreach (var bonus in card.Definition.EntersWithIf ?? Array.Empty<Cards.EnterBonus>())
-                {
-                    if (!Holds(bonus.If, card.Controller, card)) continue;
-                    if (bonus.Counters > 0) enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, bonus.Counters));
-                    enterCounters.AddRange(bonus.OtherCounters);
-                    if (bonus.Keywords.Count > 0 || bonus.Abilities.Count > 0)
-                        State.LastingEffects.Add(new UntilEndOfTurnEffect(id, card.Version, 0, 0, bonus.Keywords)
-                        {
-                            Abilities = bonus.Abilities.Select(a => BindGranter(a, card.Controller)).ToList(), Timestamp = NewTimestamp(),
-                        });
-                }
+                AddOwnEnterCounters(card, enterCounters);
                 // "The next time one or more enchantment creatures you control enter this turn": all those entering together get the counters.
                 if (card.IsCreature && card.Is(Cards.CardType.Enchantment))
                     foreach (var next in State.NextEnchantmentCreaturesEnterWithCounters.Where(n => n.Player == card.Controller && n.Turn == State.TurnNumber).ToList())
@@ -893,14 +879,6 @@ public sealed partial class Game
                         if (_enteringTogether is null) State.NextEnchantmentCreaturesEnterWithCounters.Remove(next);
                         else _enterBonusesUsed.Add(next);
                     }
-                if (card.Definition.EntersWithCountersFrom is { } countFrom)
-                    enterCounters.Add((card.Definition.EntersWithCounterKind, // X is the X it was cast with (rule 107.3m)
-                        Math.Max(0, Eval(countFrom, new EffectContext(card.Controller, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>(), card.CastX)))));
-                if (card.Definition.Loyalty is { } loyalty) // 306.5b
-                    enterCounters.Add((Abilities.CounterKind.Loyalty, Math.Max(0, loyalty - (_enteringFewerLoyalty is { } fewer && fewer.Card == id ? fewer.Fewer : 0))));
-                if (card.Definition.Vanishing > 0) enterCounters.Add((Abilities.CounterKind.Time, card.Definition.Vanishing)); // 702.63a
-                if (card.Definition.Fading > 0) enterCounters.Add((Abilities.CounterKind.Fade, card.Definition.Fading)); // 702.32a
-                if (card.Definition.Modular > 0) enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, card.Definition.Modular)); // 702.43a
                 int sunburst = card.Definition.Sunburst + (card.Definition.ModularSunburst ? 1 : 0) + (from == Zone.Stack && State.SunburstOnEnter.Remove((id, card.Version - 1)) ? 1 : 0);
                 if (sunburst > 0 && from == Zone.Stack
                     && card.SpentManaTypes.Where(t => t is Mana.ManaType.White or Mana.ManaType.Blue or Mana.ManaType.Black or Mana.ManaType.Red or Mana.ManaType.Green).Distinct().Count() is var colors and > 0)
@@ -947,6 +925,37 @@ public sealed partial class Game
         }
         if (meldPartnerLeaving is not null) MovePartnerWithMeld(meldPartnerLeaving, to, toBottom);
         return new MoveInProgress(card, from, to, lastController, plan, enterCounters);
+    }
+
+    /// <summary>The counters a permanent's own rules make it enter with (rule 614.1c), a token's too: its fixed or worked out counters, loyalty, time, fade and modular counters.</summary>
+    private void AddOwnEnterCounters(Card card, List<(Abilities.CounterKind Kind, int Count)> enterCounters)
+    {
+        var id = card.Id;
+        if (card.Definition.EntersWithCounters > 0
+            && (card.Definition.EntersWithCountersIf is not { } cond || Holds(cond, card.Controller, card)))
+        {
+            enterCounters.Add((card.Definition.EntersWithCounterKind, card.Definition.EntersWithCounters));
+            if (card.Definition.EntersWithMoreCounters is { } more) enterCounters.AddRange(more);
+        }
+        foreach (var bonus in card.Definition.EntersWithIf ?? Array.Empty<Cards.EnterBonus>())
+        {
+            if (!Holds(bonus.If, card.Controller, card)) continue;
+            if (bonus.Counters > 0) enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, bonus.Counters));
+            enterCounters.AddRange(bonus.OtherCounters);
+            if (bonus.Keywords.Count > 0 || bonus.Abilities.Count > 0)
+                State.LastingEffects.Add(new UntilEndOfTurnEffect(id, card.Version, 0, 0, bonus.Keywords)
+                {
+                    Abilities = bonus.Abilities.Select(a => BindGranter(a, card.Controller)).ToList(), Timestamp = NewTimestamp(),
+                });
+        }
+        if (card.Definition.EntersWithCountersFrom is { } countFrom && (card.Definition.EntersWithCountersIf is not { } fromCond || Holds(fromCond, card.Controller, card)))
+            enterCounters.Add((card.Definition.EntersWithCounterKind, // X is the X it was cast with (rule 107.3m)
+                Math.Max(0, Eval(countFrom, new EffectContext(card.Controller, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>(), card.CastX)))));
+        if (card.Definition.Loyalty is { } loyalty) // 306.5b
+            enterCounters.Add((Abilities.CounterKind.Loyalty, Math.Max(0, loyalty - (_enteringFewerLoyalty is { } fewer && fewer.Card == id ? fewer.Fewer : 0))));
+        if (card.Definition.Vanishing > 0) enterCounters.Add((Abilities.CounterKind.Time, card.Definition.Vanishing)); // 702.63a
+        if (card.Definition.Fading > 0) enterCounters.Add((Abilities.CounterKind.Fade, card.Definition.Fading)); // 702.32a
+        if (card.Definition.Modular > 0) enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, card.Definition.Modular)); // 702.43a
     }
 
     /// <summary>

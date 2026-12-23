@@ -26,6 +26,9 @@ public sealed partial class Game
         if (filter.InZone is { } zone && obj.Zone != zone) return false;
         if (filter.NotInZone is { } notZone && obj.Zone == notZone) return false;
         if (filter.HasAdventure && (obj.Definition.Adventure is null || obj.Definition.AlternativeSpellKind != "Adventure")) return false;
+        if (filter.HasKicker && !obj.Definition.Keywords.Any(k => k is "Kicker" or "Multikicker")) return false;
+        if (filter.BlockedThisTurn && !State.BlocksThisTurn.Any(b => b.Blocker == obj.Id && b.BlockerVersion == obj.Version)) return false;
+        if (filter.ControllerGraveyardAtLeast is { } buried && State.GetPlayer(obj.Controller).Graveyard.Count < buried) return false;
         if (filter.HasFlashback && obj.Definition.Flashback is null && obj.Definition.FlashbackExtra is null
             && !HasGrantedFlashback(obj)) return false;
         if (filter.PowerNotEqualToughness && power == toughness) return false;

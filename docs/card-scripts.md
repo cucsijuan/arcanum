@@ -4642,3 +4642,69 @@ These keys need content API 51 or later.
 
 ### Counter kinds
 - `awakening` and `level` are counter kinds (`"awakening"`, `"level"` where the script takes a kind).
+
+## Party, kicker, life cost and enter counter vocabulary
+
+These keys need content API 52 or later.
+
+### Root keys
+- `"alsoSubtypes": ["Cleric", "Rogue"]`: the card is also those creature types, in every zone. They are added to the subtypes its type line gives.
+- `"opponentsNonbasicLandsEnterTapped": true`: while this permanent is on the battlefield, nonbasic lands your opponents control enter tapped.
+- `"rules": ["NoLifeOrNonlandSacrificeForCosts"]`: while this permanent is on the battlefield, players can't pay life or sacrifice nonland
+  permanents to cast spells or activate abilities. A cost paid as an effect resolves is still allowed.
+- `"entersWithCounters"` can be a quantity, such as `"manaSpentToCast"`. `"entersWithCountersIf"` also conditions that worked-out count:
+  `{ "entersWithCounters": "manaSpentToCast", "entersWithCountersIf": "alternativeCostPaid" }`
+
+### Quantities
+- `"partySize"`: the number of your creatures that fill the party roles (a Cleric, a Rogue, a Warrior and a Wizard, rule 700.8). Each
+  creature fills one role. A changeling can fill any role.
+- `"highestLifeTotal"`: the highest life total among the players still in the game.
+- `"plusOneCountersPutOnYourCreaturesThisTurn"`: the +1/+1 counters you put this turn on creatures that were under your control then.
+- `"manaSpentToCast"`: the mana spent to cast this card. It is the source's own mana, so it can be used for `"entersWithCounters"`.
+
+### Filters
+- `"hasKicker": true`: the card has a kicker or multikicker cost.
+- `"blockedThisTurn": true`: the creature blocked a creature this turn.
+- `"controllerGraveyardAtLeast": N`: the object's controller has N or more cards in their graveyard.
+- `"maxPowerFrom"` works in target filters too.
+
+### Conditions
+- `{ "opponentControlsNone": filter }`: some opponent controls no permanent that matches the filter ("if an opponent controls no
+  basic lands").
+
+### Subjects
+- `"playersAttackedBySelfThisTurn"`: each player this creature attacked this turn. Attacks on planeswalkers don't count.
+
+### Triggers
+- `"creatureCombatDamageToPlaneswalker"`: whenever a creature that matches the filter deals combat damage to a planeswalker. The
+  triggered object is the planeswalker.
+- `"permanentBecomesTargetOfOpponentSpell"`: whenever a spell an opponent controls targets a permanent that matches the filter. The
+  triggered object is that permanent, and the triggered player is the caster.
+- `"countersPlaced"` with `"fromGraveyard": true`: the ability works from the graveyard, so it watches counters placed while its card is there.
+
+### Targets
+- `"targetRule": "differentManaValues"`: the targets have different mana values.
+
+### Effects and options
+- `"additionalLand"` takes a quantity: `{ "additionalLand": 2 }`. `true` still means one.
+- `{ "yourLandsEnterTappedThisTurn": true }`: lands you control enter tapped this turn.
+- `{ "unattachFromYourCreature": "Question?", "effects": [ … ] }`: you may choose an Equipment, whoever controls it, attached to a
+  creature you control (the text is the prompt). It is unattached, then the effects happen, with that creature "found". Choosing none does nothing.
+- `{ "handToBottom": "any" }`: you put any number of cards from your hand on the bottom of your library. `"putIntoLibraryThisWay"` counts them.
+- `"outsideCardToHand"` with `"filter"`: the card from outside the game must match the filter. It is revealed.
+- `"opponentChoosesFromYourGraveyard"` with `"chooseOnly": true`: the chosen card stays in the graveyard and is "found".
+- `"copyNextInstantOrSorcery"` with `"maxManaValue": N`: only spells with mana value N or less are copied.
+- `"cantActivateThisTurn"` with `"untilYourNextTurn": true`: the restriction lasts until your next turn.
+- `"draw"` with `"reveal": true`: the cards drawn are revealed and "found".
+- `"lookAtTop"` with `"enterCountersIf": { "count": 3, "kind": "counter kind", "if": filter }`: a card you put onto the battlefield
+  from the top that matches the filter enters with that many counters of that kind.
+- `"copy"` with `"setLoyalty": N`: the copy has loyalty N.
+- `"exileTopPlayable"` with `"linked": true`: the exiled cards are linked to the source, so they are exiled with it.
+
+### Static keys
+- `"losesLandTypes": true`: the affected lands lose their land types.
+- `"grantsManaLifeCost": N` with `"grantsMana"`: the granted mana costs N life to produce.
+
+### Spells and mana
+- `"kicked"` works in a `"spellCost"` filter (with `"firstOfTurn"`, the first kicked spell of the turn) and in a mana ability's `"onlyFor"` filter.
+- `"castFromGraveyardThisTurn": "self"` works for a card's own graveyard ability.

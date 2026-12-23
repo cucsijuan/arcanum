@@ -164,6 +164,8 @@ public sealed partial class Game
         if (filter.ManaValueIsTriggerAmount && ManaValueOf(obj) != _triggeredAmount) return false;
         if (filter.IsSource && (source is null || obj.Id != source.Id)) return false;
         if (!MatchesOriginsFilters(filter, obj, power, toughness, HasKeyword, sourceController)) return false;
+        if (filter.MaxPowerFrom is { } maxPowerFrom && (source is null
+            || power > Eval(maxPowerFrom, new EffectContext(sourceController, source, Array.Empty<ChosenTarget>(), Array.Empty<bool>(), Math.Max(0, _announcedX))))) return false;
         if (filter.MaxToughnessFrom is { } maxToughnessFrom && (source is null
             || toughness > Eval(maxToughnessFrom, new EffectContext(sourceController, source, Array.Empty<ChosenTarget>(), Array.Empty<bool>())))) return false;
         if (filter.MaxManaValueFrom is { } maxManaValueFrom && (source is null
@@ -564,7 +566,7 @@ public sealed partial class Game
         }
         static bool NamePart(StaticAbility a) => a.SetName is not null;
         static bool TypePart(StaticAbility a) => a.SetTypes is not null || a.SetSubtypes is not null || a.AddTypes != 0 || a.AddSubtypes is not null || a.AddChosenType
-                                                 || a.SetChosenLandType || a.SetLandType is not null || a.CreatureTypesOfLastExiled || a.RemoveTypes != 0 || a.EveryCreatureType || a.EveryLandType || a.AddLegendary;
+                                                 || a.SetChosenLandType || a.SetLandType is not null || a.CreatureTypesOfLastExiled || a.RemoveTypes != 0 || a.EveryCreatureType || a.EveryLandType || a.AddLegendary || a.LosesLandTypes;
         static bool ColorPart(StaticAbility a) => a.SetColors is not null || a.SetChosenColor;
         var typeStatics = StaticCandidates(context, a => NamePart(a) || TypePart(a) || ColorPart(a), locks);
         LayerEffect TypeEffect(StaticSource candidate, Aspect writes, Action<TypeState> change, Func<IReadOnlyList<Card>, object?>? does = null, Aspect reads = Aspect.None) =>
@@ -615,6 +617,7 @@ public sealed partial class Game
                         t.Types = types;
                         t.Subtypes = t.Subtypes.Where(s => Card.SubtypeFits(s, types)).ToList();
                     }
+                    if (ability.LosesLandTypes) t.Subtypes = t.Subtypes.Where(s => !Card.IsLandType(s)).ToList();
                     if (LandTypeSetBy(source, ability) is { } landType && (t.Types & CardType.Land) != 0)
                     {
                         t.Subtypes = t.Subtypes.Where(s => !Card.IsLandType(s)).Append(landType).ToList();
@@ -1216,7 +1219,7 @@ public sealed partial class Game
                 if (ability.CantBeSacrificed) card.StaticCantBeSacrificed = true;
                 if (ability.UntargetableByOpponents) card.StaticUntargetableByOpponentsOf.Add(source.Controller);
                 if (ability.GrantsAbilities is { } granted) card.GrantedAbilities.AddRange(granted.Select(g => g with { GrantedBy = source.Id }));
-                if (ability.GrantsMana is { } mana) card.GrantedManaOptions.Add(new ManaOption(mana, ability.GrantsManaAmount, ability.GrantsManaOnlyFor) { SacrificeSelf = ability.GrantsManaSacrifice, AbilitiesToo = ability.GrantsManaAbilitiesToo });
+                if (ability.GrantsMana is { } mana) card.GrantedManaOptions.Add(new ManaOption(mana, ability.GrantsManaAmount, ability.GrantsManaOnlyFor) { LifeCost = ability.GrantsManaLifeCost, SacrificeSelf = ability.GrantsManaSacrifice, AbilitiesToo = ability.GrantsManaAbilitiesToo });
                 if (ability.GrantsDyingTriggerBonus) card.DyingTriggerBonus++;
                 card.GrantedReplaces |= ability.GrantsReplaces;
                 if (ability.GrantsWard is { } ward) card.GrantedWards.Add(ward);

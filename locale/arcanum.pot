@@ -7249,6 +7249,11 @@ msgctxt "phrase"
 msgid "Put another {0} counter on it"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+msgctxt "phrase"
+msgid "Put any number of cards from your hand on the bottom of your library"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Heroes.cs
 msgctxt "phrase"
 msgid "Put any number of land cards onto the battlefield tapped"
@@ -12573,6 +12578,7 @@ msgctxt "phrase"
 msgid "umbra armor: {0} is destroyed instead"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
 #: src/Arcanum.Engine/Game.Heroes.cs
 msgctxt "phrase"
 msgid "unattached"
@@ -15118,6 +15124,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose a card from your graveyard to put onto the battlefield"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.SpecialEffects.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a card from {1}'s graveyard to return to the battlefield"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.SpecialEffects.cs

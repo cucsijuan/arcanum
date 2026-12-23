@@ -133,6 +133,8 @@ public enum TargetRule
     ShareCreatureType,
     /// <summary>Different objects with different names ("up to six target creature cards with different names").</summary>
     DifferentNames,
+    /// <summary>Different objects with different mana values ("any number of target creature cards that each have a different mana value").</summary>
+    DifferentManaValues,
 }
 
 /// <summary>One mode of a modal spell or ability.</summary>
@@ -948,6 +950,8 @@ public enum TriggerEvent
     CreatureExiledFromBattlefield,
     /// <summary>"Whenever this becomes the target of a spell an opponent controls" (player: that opponent).</summary>
     BecomesTargetOfOpponentSpell,
+    /// <summary>"Whenever a creature you control … becomes the target of a spell an opponent controls" (an opponent of the permanent's controller; it matches the filter).</summary>
+    PermanentBecomesTargetOfOpponentSpell,
     /// <summary>"Whenever a player draws a card" (subject player: the drawer).</summary>
     AnyPlayerDraws,
     /// <summary>"When this is put into a graveyard from anywhere" (it triggers from the graveyard).</summary>
@@ -1013,6 +1017,8 @@ public enum TriggerEvent
     YourSourceDealsDamageToOpponent,
     /// <summary>"Whenever a creature you control deals combat damage to a creature" (Filter = the creature dealing it; Subject = that creature).</summary>
     CreatureDealsCombatDamageToCreature,
+    /// <summary>"Whenever a creature you control deals combat damage to a planeswalker" (the creature matches the filter; that planeswalker is "triggered").</summary>
+    CreatureDealsCombatDamageToPlaneswalker,
     /// <summary>"At the beginning of each of enchanted player's postcombat main phases" (player: that player).</summary>
     EnchantedPlayersPostcombatMain,
     /// <summary>"Whenever this Vehicle becomes crewed": its crew ability resolved (rule 702.122d).</summary>
@@ -1754,6 +1760,15 @@ public sealed record ObjectFilter(
 
     /// <summary>Has flashback (printed or given by an effect).</summary>
     public bool HasFlashback { get; init; }
+
+    /// <summary>"With a kicker ability".</summary>
+    public bool HasKicker { get; init; }
+
+    /// <summary>"That blocked this turn".</summary>
+    public bool BlockedThisTurn { get; init; }
+
+    /// <summary>"Whose controller has eight or more cards in their graveyard": at least this many.</summary>
+    public int? ControllerGraveyardAtLeast { get; init; }
 
     /// <summary>"A card that has an Adventure" (rule 715.1: an adventurer card; an Omen card doesn't count).</summary>
     public bool HasAdventure { get; init; }

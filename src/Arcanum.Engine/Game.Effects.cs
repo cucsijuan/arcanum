@@ -392,6 +392,7 @@ public sealed partial class Game
         SubjectKind.OtherOpponents => State.ApnapOrder().Where(p => p != ctx.Controller && p != ctx.Trigger?.Player).ToList(),
         SubjectKind.TriggeredPlayerOpponents when ctx.Trigger?.Player is { } tpo => State.OpponentsOf(tpo).ToList(),
         SubjectKind.AttackedBySource when State.Combat?.FindAttack(ctx.Source.Id) is { Planeswalker: null } attackedPlayer => new[] { attackedPlayer.Defender },
+        SubjectKind.PlayersAttackedBySourceThisTurn => State.ApnapOrder().Where(ctx.Source.PlayersAttackedThisTurn.Contains),
         SubjectKind.AttackedByTriggered when ctx.Trigger is { AttackedPlaneswalker: null, Defender: { } attackedPlayer2 } => new[] { attackedPlayer2 },
         SubjectKind.DefendingPlayer when State.Combat?.FindAttack(ctx.Trigger?.Subject ?? ctx.Source.Id) is { } attack => new[] { attack.Defender },
         SubjectKind.DefendingPlayer when ctx.Trigger?.Defender is { } defender => new[] { defender },

@@ -131,6 +131,8 @@ public enum ExtraRules : long
     PreventsDamageToSelfForMinusCounters = 1L << 60,
     /// <summary>"If a red instant or sorcery spell you control would deal damage, it deals double that damage instead."</summary>
     DoublesDamageOfYourRedInstantsAndSorceries = 1L << 61,
+    /// <summary>"Players can't pay life or sacrifice nonland permanents to cast spells or activate abilities."</summary>
+    NoLifeOrNonlandSacrificeForCosts = 1L << 62,
 }
 
 public sealed partial record CardDefinition

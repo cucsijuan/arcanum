@@ -106,7 +106,7 @@ foreach (var file in module is not null ? (Directory.Exists(Path.Combine(module,
 void ModuleTexts(string folder)
 {
     var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-    var asked = new HashSet<string> { "may", "mayPay", "mayPayX", "opponentChooses", "temptingOffer", "label" };
+    var asked = new HashSet<string> { "may", "mayPay", "mayPayX", "opponentChooses", "temptingOffer", "label", "unattachFromYourCreature" };
     var files = new[] { "career/career.json", "career/season.json" }.Select(f => Path.Combine(folder, f)).Where(File.Exists)
         .Concat(new[] { "formats", "ratings", "sets", "scripts" }.Select(d => Path.Combine(folder, d)).Where(Directory.Exists).SelectMany(d => Directory.EnumerateFiles(d, "*.json").Order(StringComparer.Ordinal)));
     foreach (var file in files)

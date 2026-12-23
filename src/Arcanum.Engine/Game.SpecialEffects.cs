@@ -221,12 +221,13 @@ public sealed partial class Game
         if (o.Chooser is not null && named is null) return;
         if ((named ?? await ChooseOpponentAsync(who, ctx.Source, $"{ctx.Source.Name}: choose an opponent to choose the card")) is not { } chooser) return;
         var pick = await ControllerOf(chooser).ChooseCardsAsync(ViewFor(chooser), new CardChoiceRequest(
-            $"{ctx.Source.Name}: choose a card from {State.GetPlayer(who).Name}'s graveyard to return to their hand", ctx.Source.Id,
+            o.ChooseOnly ? $"{ctx.Source.Name}: choose a card from {State.GetPlayer(who).Name}'s graveyard to return to the battlefield"
+                : $"{ctx.Source.Name}: choose a card from {State.GetPlayer(who).Name}'s graveyard to return to their hand", ctx.Source.Id,
             options.Select(c => ViewBuilder.Card(State, c.Id, chooser)).ToList(), 1, 1, CardChoicePurpose.ToHand));
         Require(pick.Count == 1 && options.Any(c => c.Id == pick[0]), "Choose one of the cards.");
         Emit(new Events.ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(chooser).Name} chooses {State.GetCard(pick[0]).Name}"));
         ctx.Results.Found.Add(pick[0]); // "the mana value of that card"
-        await MoveCardAsync(pick[0], Zone.Hand);
+        if (!o.ChooseOnly) await MoveCardAsync(pick[0], Zone.Hand);
     }
 
     /// <summary>The top three: the controller sends one to the hand, one to the bottom and one to exile (playable this turn); fewer cards fill the slots in that order.</summary>

@@ -173,6 +173,12 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>"Nonbasic lands are Mountains": sets the land type of the lands it affects to this basic land type (rule 305.7).</summary>
     public string? SetLandType { get; init; }
 
+    /// <summary>"Loses all land types" (layer 4).</summary>
+    public bool LosesLandTypes { get; init; }
+
+    /// <summary>The life each use of the mana ability it grants costs ("{T}, Pay 1 life: Add …").</summary>
+    public int GrantsManaLifeCost { get; init; }
+
     /// <summary>Grants ward with this cost ("artifacts and creatures you control have ward {1}").</summary>
     public Mana.ManaCost? GrantsWard { get; init; }
 

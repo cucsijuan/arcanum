@@ -489,8 +489,11 @@ public sealed partial class Game
             case CountersPlaced cp when State.GetCard(cp.Card).Zone == Zone.Battlefield:
             {
                 var target = State.GetCard(cp.Card);
-                foreach (var observer in State.Battlefield.Select(State.GetCard).ToList())
-                    foreach (var ability in observer.Abilities.OfType<TriggeredAbility>())
+                // "If this card is in your graveyard": abilities that work from there watch as well.
+                var watching = State.Battlefield.Select(State.GetCard).Select(c => (Card: c, Abilities: c.Abilities.OfType<TriggeredAbility>().Where(x => !x.FromGraveyard)))
+                    .Concat(State.Players.SelectMany(p => p.Graveyard).Select(State.GetCard).Select(c => (Card: c, Abilities: c.Definition.Abilities.OfType<TriggeredAbility>().Where(x => x.FromGraveyard)))).ToList();
+                foreach (var (observer, watched) in watching)
+                    foreach (var ability in watched.ToList())
                     {
                         if (ability.Trigger != TriggerEvent.CountersPlaced || (ability.CounterKind != cp.Kind && !ability.AnyCounterKind)) continue;
                         if (ability.PlacedByYou && cp.By != observer.Controller) continue;
@@ -655,7 +658,7 @@ public sealed partial class Game
                 var spell = State.GetCard(c.Card);
                 spell.ModeChoices = ModeChoicesOf(spell);
                 // "When you next cast an instant or sorcery spell this turn, copy that spell [twice]": each such delayed ability triggers.
-                foreach (var next in State.CopyNextInstantOrSorcery.Where(x => x.Player == c.Player && x.Turn == State.TurnNumber
+                foreach (var next in State.CopyNextInstantOrSorcery.Where(x => x.Player == c.Player && x.Turn == State.TurnNumber && ManaValueOf(spell) <= x.MaxManaValue
                              && (x.AnySpell || spell.Is(CardType.Instant) || spell.Is(CardType.Sorcery))).ToList())
                     {
                         State.CopyNextInstantOrSorcery.Remove(next);
@@ -801,6 +804,7 @@ public sealed partial class Game
                 }
                 if (damaged.Is(CardType.Planeswalker))
                 {
+                    QueueObservers(TriggerEvent.CreatureDealsCombatDamageToPlaneswalker, source, source.Controller, new TriggerInfo(damaged.Id, damaged.Version, damaged.Controller, cd2.Amount));
                     Queue(cd2.Source, TriggerEvent.DealsCombatDamageToPlayerOrPlaneswalker, source.Controller, About(source, damaged.Controller, cd2.Amount));
                     QueueObservers(TriggerEvent.CreatureDealsCombatDamageToPlayerOrPlaneswalker, source, source.Controller, About(source, damaged.Controller, cd2.Amount));
                     // "Whenever that creature deals combat damage to a player or planeswalker this turn" (delayed).
@@ -1034,9 +1038,29 @@ public sealed partial class Game
     /// <summary>Nesting of simultaneous groups: an effect inside a larger event ("a counter and a lifelink counter on each") stays part of it.</summary>
     private int _simultaneousDepth;
 
+    /// <summary>
+    /// The triggered abilities other effects gave each permanent just before the last permanent (or the last group of them) left the battlefield:
+    /// leaves-the-battlefield abilities look back in time (rule 603.10a), so "as long as you control a Cleric, this has 'whenever a creature
+    /// you control dies, …'" still sees its only Cleric die.
+    /// </summary>
+    private List<(CardId Card, int Version, List<TriggeredAbility> Granted)> _grantsBefore = new();
+
+    private List<(CardId Card, int Version, List<TriggeredAbility> Granted)> GrantsNow() =>
+        State.Battlefield.Select(State.GetCard).Where(c => c.GrantedAbilities.Count > 0)
+            .Select(c => (c.Id, c.Version, Granted: c.GrantedAbilities.OfType<TriggeredAbility>().ToList())).Where(x => x.Granted.Count > 0).ToList();
+
+    /// <summary>A permanent's triggered abilities as they were just before the event it looks back at.</summary>
+    private IEnumerable<TriggeredAbility> AbilitiesBefore(Card observer, IEnumerable<TriggeredAbility> now)
+    {
+        var before = _grantsBefore.FirstOrDefault(g => g.Card == observer.Id && g.Version == observer.Version).Granted;
+        if (before is null && observer.GrantedAbilities.Count == 0) return now;
+        return now.Where(a => !observer.GrantedAbilities.Any(g => ReferenceEquals(g, a))).Concat((before ?? new List<TriggeredAbility>()).Where(a => !a.FromGraveyard)).ToList();
+    }
+
     private void BeginSimultaneous()
     {
         _lookBack ??= State.Battlefield.ToList();
+        if (_simultaneousDepth == 0) _grantsBefore = GrantsNow();
         _simultaneousDepth++;
     }
 
@@ -1078,7 +1102,7 @@ public sealed partial class Game
             // "While this card is in your graveyard": a card that got there in this same event (the dying creature itself, or one leaving the
             // battlefield with it) wasn't in the graveyard when it happened (rule 603.10a looks back in time).
             if (lastKnown && observer.Zone == Zone.Graveyard && (observer.Id == subject.Id || _lookBack?.Contains(observer.Id) == true)) continue;
-            foreach (var ability in abilities)
+            foreach (var ability in lastKnown && observer.Zone == Zone.Battlefield ? AbilitiesBefore(observer, abilities) : abilities)
                 if (ability.Trigger == trigger && Matches(ability.Filter ?? DefaultFilter(trigger), subject, subjectController, observer, observer.Controller, lastKnown))
                     AddPending(observer.Id, ability, observer.Controller, info);
         }

@@ -50,6 +50,8 @@ public sealed partial class Game
         public bool Kicked { get; init; }
         /// <summary>The second kicker cost (<see cref="CardDefinition.Kicker2"/>) is paid.</summary>
         public bool Kicked2 { get; init; }
+        /// <summary>A kicker cost is paid, whichever it is.</summary>
+        public bool IsKicked => Kicked || Kicked2 || KickCount > 0;
         /// <summary>The buyback cost is paid (rule 702.27a).</summary>
         public bool BuybackPaid { get; init; }
         /// <summary>The optional additional cost (<see cref="CardDefinition.OptionalAdditionalCost"/>) is paid.</summary>
@@ -589,7 +591,7 @@ public sealed partial class Game
         var extras = NonManaCastingCosts(card, c);
         if (!extras.All(e => CanPayExtra(caster, e, card.Id))) return false;
         int life = c.Way.Life + extras.Sum(e => e.PayLife) + (card.Definition.PayXLife ? c.X : 0) + targetingLife;
-        if (life > 0 && (life > player.Life || player.CantLoseLifeNow(State.TurnNumber))) return false; // rule 119.4, 119.8
+        if (life > 0 && (life > player.Life || player.CantLoseLifeNow(State.TurnNumber) || State.CostsCantTakeLifeOrNonlands)) return false; // rule 119.4, 119.8
         int graveyard = player.Graveyard.Count(id => id != card.Id) - extras.Sum(e => e.ExileFromGraveyard);
         if (graveyard < 0) return false;
         if (c.ConspireCount > 0 && ConspireCandidates(card, caster).Count < 2 * c.ConspireCount) return false;
@@ -659,7 +661,7 @@ public sealed partial class Game
     /// The mana costs a player could pay this cost with: each way of paying its Phyrexian symbols with life they can pay (rules 107.4f, 119.4).
     /// </summary>
     private IEnumerable<ManaCost> LifeAffordable(PlayerId player, ManaCost cost) =>
-        AnyColorRule(player, cost).LifeOptions().Where(o => o.Life == 0 || (o.Life <= State.GetPlayer(player).Life && State.GetPlayer(player).CantLoseLifeTurn != State.TurnNumber)).Select(o => o.Mana);
+        AnyColorRule(player, cost).LifeOptions().Where(o => o.Life == 0 || (o.Life <= State.GetPlayer(player).Life && State.GetPlayer(player).CantLoseLifeTurn != State.TurnNumber && !State.CostsCantTakeLifeOrNonlands)).Select(o => o.Mana);
 
     /// <summary>"You may spend mana as though it were mana of any color" (the payer's permanents, or "players may …" on any permanent): colored symbols become generic, {C} stays.</summary>
     private ManaCost AnyColorRule(PlayerId payer, ManaCost cost)
@@ -678,8 +680,14 @@ public sealed partial class Game
         State.PermanentsControlledBy(payer).Any(c => c.HasTextAbilities && c.Definition.PayLifeForBlackMana) ? cost.PhyrexianFor(ManaType.Black) : cost;
 
     /// <summary>Whether the announcements can be paid for, with the targets chosen (or, before that, the best legal ones).</summary>
-    private bool CanPayToCast(Card card, PlayerId caster, CastingChoices c, IReadOnlyList<ChosenTarget>? targets = null) =>
-        CanPayCastingCost(card, caster, c, TotalCastingCost(card, caster, c, targets), TargetingLifeTax(caster, targets));
+    private bool CanPayToCast(Card card, PlayerId caster, CastingChoices c, IReadOnlyList<ChosenTarget>? targets = null)
+    {
+        // Costs less for a kicked spell, and mana only for kicked spells, see it kicked as these choices would make it.
+        bool kickedBefore = card.Kicked;
+        card.Kicked = c.IsKicked;
+        try { return CanPayCastingCost(card, caster, c, TotalCastingCost(card, caster, c, targets), TargetingLifeTax(caster, targets)); }
+        finally { card.Kicked = kickedBefore; }
+    }
 
     /// <summary>
     /// "Spells your opponents cast that target this creature cost an additional 3 life to cast": the life a spell with these
@@ -751,12 +759,12 @@ public sealed partial class Game
     /// <summary>Permanents the caster could sacrifice for offering (702.48a) with the spell still paid for, greatest mana value first.</summary>
     private List<CardId> OfferingSacrifices(Card card, PlayerId caster, CastingChoices c) =>
         card.Definition.Offering is not { } offering ? new List<CardId>()
-        : State.PermanentsControlledBy(caster).Where(p => p.Id != card.Id && Matches(offering with { Controller = ControllerFilter.Any }, p, caster, card, caster))
+        : State.PermanentsControlledBy(caster).Where(p => p.Id != card.Id && Matches(offering with { Controller = ControllerFilter.Any }, p, caster, card, caster) && CanBeSacrificedForCost(p, caster))
             .OrderByDescending(ManaValueOf).Where(p => CanPayToCast(card, caster, c with { OfferingSacrificed = p.Id })).Select(p => p.Id).ToList();
 
     /// <summary>Creatures the caster could sacrifice for emerge (702.119a) with the spell still paid for, greatest mana value first.</summary>
     private List<CardId> EmergeSacrifices(Card card, PlayerId caster, CastingChoices c) =>
-        State.PermanentsControlledBy(caster).Where(p => (card.Definition.EmergeFromArtifact ? p.Is(CardType.Artifact) : p.IsCreature) && p.Id != card.Id).OrderByDescending(ManaValueOf)
+        State.PermanentsControlledBy(caster).Where(p => (card.Definition.EmergeFromArtifact ? p.Is(CardType.Artifact) : p.IsCreature) && p.Id != card.Id && CanBeSacrificedForCost(p, caster)).OrderByDescending(ManaValueOf)
             .Where(p => CanPayToCast(card, caster, c with { EmergeSacrificed = p.Id })).Select(p => p.Id).ToList();
 
     /// <summary>
@@ -913,6 +921,7 @@ public sealed partial class Game
         int most = MaxAffordableX(caster, way.Mana, card.Id);
         // "Target artifact with mana value X": an exact match, so any X it could pay for may be the one that has a target.
         bool exact = CastingTargets(card.Definition)?.Targets.Any(t => t.Filter is { ManaValueIsX: true } or { PowerIsX: true }) == true;
+        if (ReducedByExactXTarget(card)) return Enumerable.Range(card.Definition.MinX, 100).Any(x => PayableWithExactX(card, caster, new CastingChoices(way) { X = x }));
         try
         {
             for (_announcedX = exact ? card.Definition.MinX : most; _announcedX <= most; _announcedX++)
@@ -920,6 +929,23 @@ public sealed partial class Game
             return false;
         }
         finally { _announcedX = -1; }
+    }
+
+    /// <summary>"Costs {3} less to cast if it targets a [filter]" on a spell whose one target has mana value X: the X announced decides whether some target reduces it.</summary>
+    private bool ReducedByExactXTarget(Card card) =>
+        card.Definition.SelfCostReduction?.IfTargets is not null && CastingTargets(card.Definition) is { Targets: [{ Filter: { ManaValueIsX: true } }] };
+
+    /// <summary>Whether, with the X of these choices, there is a legal target the spell can be paid for with.</summary>
+    private bool PayableWithExactX(Card card, PlayerId caster, CastingChoices choices)
+    {
+        int before = _announcedX;
+        _announcedX = choices.X;
+        try
+        {
+            return LegalTargets(CastingTargets(card.Definition)!.Targets[0], caster, card.Id)
+                .Any(t => CanPayToCast(card, caster, choices, new[] { new ChosenTarget(t, VersionOf(t)) }));
+        }
+        finally { _announcedX = before; }
     }
 
     /// <summary>"Your opponents can't cast noncreature spells this turn."</summary>

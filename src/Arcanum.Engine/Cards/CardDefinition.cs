@@ -1888,6 +1888,9 @@ public sealed partial record CardDefinition
     /// <summary>"Nonbasic lands enter tapped" (every player's, while this is on the battlefield).</summary>
     public bool NonbasicLandsEnterTapped { get; init; }
 
+    /// <summary>"Nonbasic lands your opponents control enter tapped."</summary>
+    public bool OpponentsNonbasicLandsEnterTapped { get; init; }
+
     /// <summary>"Cards in graveyards can't be the targets of spells or abilities."</summary>
     public bool GraveyardCardsCantBeTargeted { get; init; }
 

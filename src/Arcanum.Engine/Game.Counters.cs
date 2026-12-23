@@ -90,7 +90,7 @@ public sealed partial class Game
     /// <summary>The subject names players (a chosen player, "each opponent"), not objects.</summary>
     private static bool IsPlayerSubject(Subject subject) =>
         subject.Kind is SubjectKind.You or SubjectKind.TriggeredController or SubjectKind.EachOpponent or SubjectKind.EachPlayer or SubjectKind.PlayersWithoutMaxSpeed or SubjectKind.Target
-            or SubjectKind.TriggeredPlayer or SubjectKind.OtherOpponents or SubjectKind.TriggeredControllerOpponents or SubjectKind.TriggeredOwner or SubjectKind.AttackedBySource or SubjectKind.AttackedByTriggered
+            or SubjectKind.TriggeredPlayer or SubjectKind.OtherOpponents or SubjectKind.TriggeredControllerOpponents or SubjectKind.TriggeredOwner or SubjectKind.AttackedBySource or SubjectKind.PlayersAttackedBySourceThisTurn or SubjectKind.AttackedByTriggered
             or SubjectKind.SourceOwner or SubjectKind.AttachedOwner or SubjectKind.PlayersOtherThanSourceOwner or SubjectKind.PlayersOtherThanTargetController;
 
     private void PutCounters(Card card, CounterKind kind, int count, PlayerId? placedBy = null)
@@ -286,6 +286,8 @@ public sealed partial class Game
         State.Battlefield.Select(State.GetCard).Any(c => c.Id != id && c.HasTextAbilities
             && ((c.Definition.ArtifactsAndLandsEnterTapped && (artifact || land))
                 || (c.Definition.NonbasicLandsEnterTapped && land && (State.GetCard(id).Supertypes & Cards.Supertype.Basic) == 0)
+                || (c.Definition.OpponentsNonbasicLandsEnterTapped && land && (State.GetCard(id).Supertypes & Cards.Supertype.Basic) == 0
+                    && State.OpponentsOf(c.Controller).Contains(controller))
                 || (c.Definition.OpponentsArtifactsAndCreaturesEnterTapped && (artifact || creature)
                     && State.OpponentsOf(c.Controller).Contains(controller))
                 || (c.Definition.OpponentsArtifactsEnterTapped && artifact && State.OpponentsOf(c.Controller).Contains(controller))));

@@ -19,7 +19,11 @@ public sealed record DealDamage(Quantity Amount, Subject To) : Effect
     /// <summary>The object that deals the damage, when it isn't the source of the effect ("it deals X damage", "that creature deals damage").</summary>
     public Subject? From { get; init; }
 }
-public sealed record DrawCards(Quantity Count, Subject Who) : Effect;
+public sealed record DrawCards(Quantity Count, Subject Who) : Effect
+{
+    /// <summary>"Draw a card and reveal it": the cards drawn are revealed and found.</summary>
+    public bool Reveal { get; init; }
+}
 public sealed record GainLife(Quantity Amount, Subject Who) : Effect;
 public sealed record LoseLife(Quantity Amount, Subject Who) : Effect;
 public sealed record Destroy(Subject What) : Effect
@@ -626,6 +630,9 @@ public sealed record CreateTokenCopy(Subject Of, Quantity Count, bool Haste = fa
     /// <summary>"Except its power is equal to the total power of those creatures": worked out as the effect resolves (overrides <see cref="SetPower"/>).</summary>
     public Quantity? SetPowerFrom { get; init; }
     public Quantity? SetToughnessFrom { get; init; }
+
+    /// <summary>"Except its starting loyalty is 1".</summary>
+    public int? SetLoyalty { get; init; }
     public int? SetPower { get; init; }
     public int? SetToughness { get; init; }
     /// <summary>"A red Balloon in addition to its other colors": colors added to the copied ones.</summary>
@@ -728,6 +735,9 @@ public sealed record LookAtTopTake(int Count, ObjectFilter? Filter, int Take, St
 
     /// <summary>"… with a hatching counter on it": the taken card is exiled with one counter of this kind.</summary>
     public CounterKind? ExileCounter { get; init; }
+
+    /// <summary>"If that card has mana value 3 or less, it enters with three additional +1/+1 counters on it": counters for a matching card put onto the battlefield.</summary>
+    public (CounterKind Kind, int Count, ObjectFilter If)? EnterCountersIf { get; init; }
 
     /// <summary>"You may put a creature card and/or a land card from among them into your hand": up to one card matching each filter.</summary>
     public IReadOnlyList<ObjectFilter>? EachOf { get; init; }
@@ -984,6 +994,9 @@ public sealed record OpponentChoosesFromYourGraveyard(ObjectFilter Filter) : Eff
 {
     /// <summary>The player who chooses ("defending player chooses a nonland card in your graveyard"); null: an opponent of the controller's choice.</summary>
     public Subject? Chooser { get; init; }
+
+    /// <summary>The card is only chosen ("you return that card to the battlefield with …" follows): it stays in the graveyard, found.</summary>
+    public bool ChooseOnly { get; init; }
 }
 
 /// <summary>"Until end of turn, if one or more tokens would be created under your control, twice that many of those tokens are created instead."</summary>
@@ -1389,6 +1402,9 @@ public sealed record CopyNextInstantOrSorcery : Effect
     /// <summary>How many copies ("copy it twice").</summary>
     public int Copies { get; init; } = 1;
 
+    /// <summary>"The next instant or sorcery spell with mana value 2 or less": only spells of at most this mana value; null: any.</summary>
+    public int? MaxManaValue { get; init; }
+
     /// <summary>"Copy the next spell you cast this turn": any spell, not only an instant or sorcery.</summary>
     public bool AnySpell { get; init; }
 
@@ -1502,6 +1518,9 @@ public sealed record CreateEmblem(string Name, IReadOnlyList<AbilityDefinition> 
 /// <summary>Exile the top N cards of your library; you choose one (or all with <paramref name="ChooseOne"/> false) and may play it this turn.</summary>
 public sealed record ExileTopPlayable(int Count, bool ChooseOne = true, bool UntilEndOfNextTurn = false, bool WithoutPaying = false) : Effect
 {
+    /// <summary>The cards are "exiled with" the source, for its other abilities to find.</summary>
+    public bool Linked { get; init; }
+
     /// <summary>"Once each turn, you may cast a spell … from among cards exiled with [this] this turn": one cast per turn among all of them.</summary>
     public bool OnceEachTurnThisTurn { get; init; }
 
@@ -1964,7 +1983,11 @@ public sealed record CantAttackYouOrPlaneswalkersThisTurn(Subject Who) : Effect;
 public sealed record CantActivateWhileTapped(Subject What) : Effect;
 
 /// <summary>"Its activated abilities can't be activated this turn."</summary>
-public sealed record CantActivateThisTurn(Subject What) : Effect;
+public sealed record CantActivateThisTurn(Subject What) : Effect
+{
+    /// <summary>"Until your next turn" instead of this turn.</summary>
+    public bool UntilYourNextTurn { get; init; }
+}
 
 /// <summary>"That spell gains deathtouch and lifelink": keywords for a spell on the stack.</summary>
 public sealed record SpellGains(Subject What, IReadOnlyList<Cards.Keyword> Keywords) : Effect;
@@ -2338,7 +2361,13 @@ public sealed record Blink(Subject What) : Effect
 public sealed record ShuffleIntoLibrary(Subject What) : Effect;
 
 /// <summary>"You may play an additional land this turn."</summary>
-public sealed record AdditionalLandThisTurn : Effect;
+public sealed record AdditionalLandThisTurn(Quantity Count) : Effect;
+
+/// <summary>"Lands you control enter tapped this turn."</summary>
+public sealed record YourLandsEnterTappedThisTurn : Effect;
+
+/// <summary>"You may unattach an Equipment from a creature you control. If you do, …": that creature is found.</summary>
+public sealed record UnattachFromYourCreature(string Prompt, IReadOnlyList<Effect> Effects) : Effect;
 
 /// <summary>"Players can't cast spells this turn."</summary>
 public sealed record NoSpellsThisTurn : Effect;
@@ -2626,7 +2655,11 @@ public sealed record PutFromHand(ObjectFilter Filter) : Effect
 public sealed record DestroyAllButChosen(ObjectFilter Filter, int Keep) : Effect;
 
 /// <summary>"Put a card from your hand on the bottom of your library" (N cards).</summary>
-public sealed record HandToBottom(int Count) : Effect;
+public sealed record HandToBottom(int Count) : Effect
+{
+    /// <summary>"Any number of cards from your hand": as many as you choose, counted as put into the library this way.</summary>
+    public bool AnyNumber { get; init; }
+}
 
 /// <summary>"Reveal any number of [filter] cards in your hand": the revealed cards are found ("for each card revealed this way").</summary>
 public sealed record RevealAnyNumberFromHand(ObjectFilter Filter) : Effect;
@@ -3028,7 +3061,11 @@ public sealed record MountainsAddExtraRedThisTurn : Effect;
 public sealed record RevealTwoFromOutsideOpponentChooses : Effect;
 
 /// <summary>"You may put a card you own from outside the game into your hand."</summary>
-public sealed record OutsideCardToHand : Effect;
+public sealed record OutsideCardToHand : Effect
+{
+    /// <summary>"You may reveal a card you own named X from outside the game": only matching cards, revealed; null: any card.</summary>
+    public ObjectFilter? Filter { get; init; }
+}
 
 /// <summary>
 /// "Each opponent exiles cards from the top of their library until they exile a nonland card": every card exiled this way is
