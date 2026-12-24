@@ -50,6 +50,9 @@ public sealed record CastFromHandFreeThisTurn : HeroesEffect;
 /// <summary>"This creature assigns no combat damage this combat": the source, in the current combat.</summary>
 public sealed record AssignsNoCombatDamageThisCombat : HeroesEffect;
 
+/// <summary>"That creature can't block this combat."</summary>
+public sealed record CantBlockThisCombat(Subject What) : HeroesEffect;
+
 /// <summary>"For each planeswalker you control, you may activate one of its loyalty abilities once this turn as though none of its loyalty abilities have been activated this turn."</summary>
 public sealed record ExtraLoyaltyActivationEachPlaneswalker : HeroesEffect;
 

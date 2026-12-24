@@ -80,11 +80,22 @@ public sealed partial class Game
                 break;
             case GainControlOfSpell gcs:
             {
+                var newController = ctx.Controller;
                 // The spell's controller changes (rule 110.2a for spells); it keeps its choices, and the new controller may choose new targets.
                 if (CardsFor(gcs.What, ctx).FirstOrDefault(c => c.Zone == Zone.Stack) is not { } taken
                     || State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == taken.Id) is not { } spell) break;
+                // "Exchange control of this creature and that spell": nothing if one of them is gone or one player controls both (rule 701.12b).
+                if (gcs.InExchangeFor is { } given)
+                {
+                    if (CardsFor(given, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield) is not { } permanent || permanent.Controller == spell.Controller) break;
+                    if (given.Kind == SubjectKind.Self && !IsSourceObject(ctx)) break;
+                    if (!await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest($"Exchange control of {permanent.Name} and {taken.Name}?", ctx.Source.Id))) break;
+                    newController = permanent.Controller;
+                    State.ControlEffects.Add(new ControlEffect(permanent.Id, permanent.Version, spell.Controller, NewTimestamp()) { MadeOnTurn = State.TurnNumber });
+                    RecomputeContinuousEffects();
+                }
                 var spellAbility = spell.Ability ?? CastingTargets(taken.Definition);
-                taken.Controller = ctx.Controller;
+                taken.Controller = newController;
                 IReadOnlyList<ChosenTarget> newTargets = spell.Targets;
                 if (spellAbility is { Targets.Count: > 0 } && spell.Targets.Count > 0
                     && await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest($"Choose new targets for {taken.Name}?", taken.Id)))
@@ -95,10 +106,10 @@ public sealed partial class Game
                     finally { _announcedX = savedX; }
                 }
                 int at = State.Stack.IndexOf(spell);
-                var taken2 = spell with { Controller = ctx.Controller, Targets = newTargets };
+                var taken2 = spell with { Controller = newController, Targets = newTargets };
                 State.Stack[at] = taken2;
                 _spellsOnStack[(taken.Id, taken.Version)] = taken2;
-                Emit(new ChoiceMade(taken.Id, $"now controlled by {State.GetPlayer(ctx.Controller).Name}"));
+                Emit(new ChoiceMade(taken.Id, $"now controlled by {State.GetPlayer(newController).Name}"));
                 break;
             }
             case ChooseAmong among:

@@ -245,6 +245,9 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
     /// <summary>"Tapped and attacking" with the defending player or planeswalker chosen by the token's controller (rule 508.4).</summary>
     public bool AttackingChosenDefender { get; init; }
 
+    /// <summary>"… that's blocking that creature": they enter blocking the attacking creature the ability is about (rule 509.4).</summary>
+    public bool BlockingTriggered { get; init; }
+
     /// <summary>"Tapped and attacking that opponent": attacking the trigger's defending player.</summary>
     public bool AttackingTriggerDefender { get; init; }
 
@@ -286,7 +289,7 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
 }
 
 public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divinity, Revival, Page, Wish, Soul, Incubation, Fellowship, Bait, Stash, Lore, Hone, Quest, Trample, Indestructible, Lifelink, Shadow, Hope, Influence, Burden,
-    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform, Knowledge, Petrification, Defense, Invitation, Omen, Plot }
+    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform, Knowledge, Petrification, Defense, Invitation, Omen, Plot, Manifestation }
 
 /// <summary>Look at the top N cards of your library; put any number on the bottom, the rest back on top (rule 701.22).</summary>
 public sealed record Scry(int Count) : Effect
@@ -945,7 +948,11 @@ public sealed record PutTriggeredCounters(Subject To) : Effect;
 public sealed record TokenWithDestroyedStats(CardDefinition Token) : Effect;
 
 /// <summary>"Put this creature and each creature it's blocking on top of their owners' libraries, then those players shuffle."</summary>
-public sealed record SelfAndBlockedOnTopThenShuffle : Effect;
+public sealed record SelfAndBlockedOnTopThenShuffle : Effect
+{
+    /// <summary>"… and each creature blocking or blocked by it …".</summary>
+    public bool AndBlocking { get; init; }
+}
 
 /// <summary>"Skip your next turn": each such player skips their next turn (one more turn to skip).</summary>
 public sealed record SkipNextTurn(Subject Who) : Effect;
@@ -3487,7 +3494,11 @@ public sealed record Regenerate(Subject What) : Effect;
 public sealed record CastForMiracle : Effect;
 
 /// <summary>"Gain control of target [noncreature] spell. You may choose new targets for it."</summary>
-public sealed record GainControlOfSpell(Subject What) : Effect;
+public sealed record GainControlOfSpell(Subject What) : Effect
+{
+    /// <summary>"You may exchange control of [this permanent] and that spell": the permanent given for it.</summary>
+    public Subject? InExchangeFor { get; init; }
+}
 
 /// <summary>
 /// "Gain control of target spell … Copy it, then reselect the targets at random for the spell and the copy. The new targets can't be

@@ -567,7 +567,7 @@ trample. Counter kinds `flood`, `supply` and `coin` can be named as `kind`.
   sacrificed at end of combat; 4: when it deals combat damage to a player, each opponent loses 3 life. Trigger
   `ringTempts` ("whenever the Ring tempts you"), quantity `"ringLevel"`.
 - `{ "phaseOut": subject }`: phases out until its controller's next untap step (with what's attached to it).
-- `"cascade": 2` (card-wide): cascade instances. Without it, the count comes from the rules text ("Cascade, cascade" is two). `"minimumBlockers": 3`: can't be blocked except by that many creatures.
+- `"cascade": 2` (card-wide): cascade instances. Without it, the count comes from the rules text ("Cascade, cascade" is two). `"minimumBlockers": 3`: can't be blocked except by that many creatures. `"cantBeBlockedUnlessAllBlock": true` (API 63): can't be blocked unless every creature the defending player controls blocks it; tapped creatures count too, so with one that can't block, it can't be blocked.
 - Keywords `Islandwalk` (and the other landwalks), `Shadow`, `Ascend` (`"citysBlessing"` condition). Indestructible,
   lifelink and shadow counters give their keyword (a shadow counter also makes it a Wraith).
 - `{ "playerProtection": true }`: you have protection from everything until your next turn.
@@ -682,6 +682,11 @@ Triggers: `dealtNoncombatDamage`, `becomesBlocked`, `youScry`, `combatDamageToYo
   blocked", "attacks each combat", goad and the effects below.
 - Card-wide `"cantAttackUnlessDefenderControls": filter` ("can't attack unless defending player controls an Island"): it can't
   attack a player who controls none, nor that player's planeswalkers.
+- Card-wide `"attackCostReturn": filter` (API 63), "can't attack unless you return a [filter] you control to its owner's hand": a cost
+  paid as attackers are declared (rule 508.1g). For each declared attacker with it, you choose one matching permanent you control (a
+  different one each time) and it goes to its owner's hand. If you can't choose one, or don't, the declaration is made again; after
+  five tries, the attackers that need one are left out. A creature returned this way doesn't attack. Attack requirements don't apply
+  to such a creature.
 - `{ "attacksYouThisTurn": "target" }`: the creature attacks the controller of this effect this turn if able (only attacking
   that player obeys it; never paid for, never against a restriction).
 - `{ "skipNextUntap": subject }`: it doesn't untap during its controller's next untap step; with `"player": "target"` during
@@ -1127,7 +1132,9 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - **Cost filters** (activated abilities): `"sacrificeFilter": filter` says what a `sacrifice:` / `sacrificeAny:` cost sacrifices
   ("sacrifice another black creature": `"sacrifice:creature"` with `{ "types": ["creature"], "colors": ["B"] }`); `"tapFilter": filter`
   says what a `tapPermanents:` / `tapCreatures:` cost taps ("tap three untapped Zombies you control": `"tapPermanents:3:creature"` with
-  `{ "types": ["creature"], "subtype": "Zombie" }`, the source included). Cost `life:commanderColors` is "pay life equal to the number of
+  `{ "types": ["creature"], "subtype": "Zombie" }`, the source included). With `"other": true` (API 63) in the `"tapFilter"`, the source
+  isn't one of them. A `sacrifice:` cost with a second `:` is a script error (API 63): `sacrifice:` already means "another", so other
+  limits go in `"sacrificeFilter"`. Cost `life:commanderColors` is "pay life equal to the number of
   colors in your commanders' color identity" (none without a commander).
 - **Filters**: `"allTypes": ["artifact", "creature"]` needs every listed type ("artifact creature"), where `types` needs any one.
 - **Quantities**: `"triggeredToughness"` (the toughness of the object the trigger was about), `{ "halfDown": quantity }` (half, rounded
@@ -1621,6 +1628,7 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - `enchantedLandExtraGreen`: on an Aura, the enchanted land has an extra green mana ability.
 - `yourForestsExtraGreen`: each Forest you control taps for an extra green mana.
 - `opponentsDrawAtMostOne`: each opponent can't draw more than one card each turn.
+- `playersDrawAtMostOne` (API 63): each player can't draw more than one card each turn.
 - `firstTreasureSpellHasCascade`: the first spell with a Treasure cast each turn has cascade.
 - `creatureSpellsGainOffspring: "{2}"`: creature spells you cast gain offspring with that cost.
 - `yourCreaturesAreEveryType`: creatures you control are every creature type.
@@ -2013,7 +2021,8 @@ Numbers in effects can also be these strings:
 ### Targets
 - `"distinctFrom": n` on a target: this target must be different from the other targets from slot n on (not from the earlier
   ones). "Tap two target permanents" after other targets is one use.
-- `"countOf": quantity` on a repeated target: "each of X target …", exactly that many (not "up to").
+- `"countOf": quantity` on a repeated target: "each of X target …", exactly that many (not "up to"). With a cost
+  `sacrifice:creature*X` or `"removeCounters:X"` (API 63), `"countOf": "X"` on the targets announces X before the targets are chosen.
 - `"upTo": n` on a target: up to that many targets. `n` can be a number (such as 100) or a quantity.
 - `"ownedByTarget": "target"` (or `"target2"`): a target card in a graveyard that is owned by the player chosen for that earlier
   target.
@@ -2093,7 +2102,8 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
 - `tokenWithDestroyedStats`: a token spec (as in `tokens`). After a `destroy` in the same effect list, for each creature destroyed this
   way that died (an indestructible one doesn't), a token with its last power and toughness is created.
 - `selfAndBlockedOnTopThenShuffle`: flag. Put this creature and each creature it's blocking on top of their owners' libraries, then
-  those players shuffle.
+  those players shuffle. `"andBlocking": true` (API 63): also each creature blocking this creature (or, if it has left the battlefield,
+  each creature that was blocking it).
 - `skipNextTurn`: subject. Each such player skips their next turn. Each use adds one more turn to skip.
 - Counter kind `eon` exists (for example, an extra turn paid with an eon counter).
 
@@ -2343,6 +2353,7 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
   `{ "counters": "possession" }` in a quantity).
 - `Hour` and `Skewer` are counter kinds too (`"hour"` and `"skewer"` where the script takes a kind).
 - `Film`, `Ingenuity` and `Fuse` are counter kinds too (`"film"`, `"ingenuity"` and `"fuse"` where the script takes a kind).
+- `Manifestation` is a counter kind too (`"manifestation"` where the script takes a kind) (API 63).
 
 ## Academy set vocabulary
 
@@ -2528,6 +2539,9 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
   `"forEachOpponentMustAttack": true` (for each opponent, the tokens attack that opponent this turn if able), `"attachTo": subject`
   (an Aura token enters attached to the first of these it can enchant). The token's `"aura"` key is the target spec of an Aura token,
   for example `"creature"`.
+- `"blockingTriggered": true` on `tokens` (API 63): the token enters blocking the attacking creature the trigger is about (rule 509.4),
+  if that creature is still attacking the token's controller. The creature is then blocked by the token; if it wasn't blocked before,
+  its "becomes blocked" triggers happen.
 - `exileUntilLesserCastFree` with `"untilEndOfTurn": true`: the card hit stays exiled and may be cast free this turn. The rest go to
   the bottom of the library in a random order.
 - `preventNextFromChosenSource` with `"immediately": true`: the effects happen right after the damage event, not as a reflexive
@@ -2895,6 +2909,9 @@ Keys that are not listed in the earlier sections of this file.
 - `"copy": "triggered"`: a copy of the triggered permanent. If it has left the battlefield, the copy uses its last known copiable
   values (rule 608.2h).
 - `"gainControlOfSpell": "target"`: you gain control of the target spell. You may choose new targets for it.
+  `"inExchangeFor": subject` (API 63): you may exchange control of the permanent the subject matches and that spell instead. You are asked
+  yes or no first. If yes, the permanent goes to the spell's controller and the spell goes to the permanent's controller. Nothing happens
+  if the permanent or the spell is gone, or if both have the same controller.
 - `"chooseNewTargetsForOthers": true`: for each spell and ability on the stack that has targets, you are asked whether to choose new
   targets for it. If yes, you choose them.
 - `"counter": "target"` with `"battlefieldInsteadIf": filter`: if the countered spell's card matches the filter (its controller
@@ -4228,10 +4245,15 @@ Keys that the earlier sections don't list. The engine side of each is in [engine
   library, as the caster chooses, instead of its graveyard. See "Almanac vocabulary".
 - `{ "cantBlockSourceThisTurn": subject }`: the subject creature can't block this creature this turn. The restriction is for that
   pair of creatures. A creature that leaves and returns is a new object, so the restriction doesn't apply to it.
+- `{ "cantBlockThisCombat": subject }` (API 63): each creature the subject matches that is on the battlefield can't block in the current
+  combat; a later combat of the same turn isn't affected.
 - `{ "mayPayX": …, "evenZero": true }` with a mana payment (no `"energy"`): the effects happen with X = 0 when you choose 0, or when
   no X above 0 can be paid.
 - `{ "permanentPilesSacrifice": subject }`: the effect's controller separates all permanents the subject player controls into two
   piles. That player chooses one pile and sacrifices every permanent in it. A player with no permanents does nothing.
+- `{ "eachPlayerSacrificesRandomPile": N }` (API 63): starting with you, in turn order, each player separates all permanents they control
+  into N piles (the player chooses the cards of each pile but the last, which gets the rest). Then a pile is picked at random for each
+  player, and every permanent in it is sacrificed, all at the same time. A player with no permanents has empty piles.
 - `"searchLibraryOrGraveyard"` with `"to": "battlefield"` and `"attachTo": subject`: the found Aura enters the battlefield attached to
   the creature the subject matches. An Aura that can't enchant that creature stays where it is (rule 303.4g).
 - `{ "searchDifferentNamesOpponentPicks": N, "picks": M, "chooser": subject }`: search your library for up to N cards with different

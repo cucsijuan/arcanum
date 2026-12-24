@@ -66,6 +66,9 @@ public sealed partial class Game
                     walker.ExtraLoyaltyActivationsThisTurn++;
                 Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(ctx.Controller).Name} may activate a loyalty ability of each of their planeswalkers once more this turn"));
                 break;
+            case CantBlockThisCombat cantBlock:
+                foreach (var card in CardsFor(cantBlock.What, ctx).Where(c => c.Zone == Zone.Battlefield)) State.CantBlockThisCombat.Add((card.Id, card.Version, State.CombatSerial));
+                break;
             case AssignsNoCombatDamageThisCombat:
                 if (State.Combat is not null && ctx.Source.Zone == Zone.Battlefield)
                 {

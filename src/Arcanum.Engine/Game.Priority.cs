@@ -1276,8 +1276,29 @@ public sealed partial class Game
         && State.PermanentsControlledBy(player).Any(c => c.Definition.FreeFirstEquipIf is { } free && c.HasTextAbilities && Holds(free, player, c));
 
     /// <summary>
+    /// The mana sources whose own counters would be gone with the mana they add (they sacrifice themselves or remove counters for it)
+    /// that must be kept back, as few as possible, for a cost of removing counters to be payable afterwards.
+    /// </summary>
+    private IEnumerable<CardId> CounterHoldersToKeep(PlayerId player, ExtraCost extra, CardId source)
+    {
+        int needed = extra.RemoveCountersFromYourCreatures;
+        var holders = CounterHolders(player, extra, source).Where(c => RemovableCounters(c, extra) > 0).ToList();
+        var kept = holders.Where(c => !c.Definition.SacrificeForMana && c.ManaOptions.All(o => o.RemovesCounters is null)).ToList();
+        bool Enough() => extra.RemoveCountersFromOne ? kept.Any(c => RemovableCounters(c, extra) >= needed)
+            : extra.RemoveCountersFromDifferent ? kept.Count >= needed
+            : kept.Sum(c => RemovableCounters(c, extra)) >= needed;
+        foreach (var holder in holders.Except(kept).OrderByDescending(c => RemovableCounters(c, extra)).ToList())
+        {
+            if (Enough()) yield break;
+            kept.Add(holder);
+            yield return holder.Id;
+        }
+    }
+
+    /// <summary>
     /// Mana sources usable for an ability, keeping back creatures that tap for mana when they're needed for a "tap an untapped
-    /// creature you control" cost, and permanents that sacrifice themselves for mana when they're needed for a sacrifice.
+    /// creature you control" cost, and permanents that sacrifice themselves for mana when they're needed for a sacrifice
+    /// or for the counters on them.
     /// </summary>
     private ManaPayment.OptionUsable AbilityManaUsable(Card source, ActivatedAbility ability, PlayerId player)
     {
@@ -1297,6 +1318,7 @@ public sealed partial class Game
                 var selfSacrificing = candidates.Where(c => c.Definition.SacrificeForMana).ToList();
                 if (candidates.Count - selfSacrificing.Count < extra.SacrificeCount) reserved.UnionWith(selfSacrificing.Select(c => c.Id));
             }
+            if (extra.RemoveCountersFromYourCreatures > 0) reserved.UnionWith(CounterHoldersToKeep(player, extra, source.Id));
         }
         return reserved.Count == 0 ? usable : (s, o) => !reserved.Contains(s.Id) && usable(s, o);
     }
@@ -2815,6 +2837,23 @@ public sealed partial class Game
             Require(announcedX >= 0 && announcedX <= energyNow, $"X must be between 0 and {energyNow}.");
             _announcedX = announcedX.Value;
         }
+        // "Sacrifice X creatures: return X target cards", "Remove X counters: tap X target creatures": the same.
+        if (announcedX is null && ability.Targets.Any(t => t.RepeatFrom is not null)
+            && (ability.Cost.RemoveSelfCountersX || (ability.Cost.SacrificeX && ability.Cost.Extra?.Sacrifice is not null)))
+        {
+            int most = ability.Cost.RemoveSelfCountersX ? source.CounterCount(ability.Cost.RemoveCounterKind)
+                : SacrificeCandidates(player.Id, ability.Cost.Extra!.Sacrifice!, source.Id).Count;
+            if (most < ability.MinX) return false;
+            announcedX = ability.Cost.RemoveSelfCountersAll ? most : await ControllerOf(player.Id).ChooseNumberAsync(ViewFor(player.Id), new NumberRequest(
+                ability.Cost.RemoveSelfCountersX ? $"{source.Name}: choose X (remove X counters)" : $"{source.Name}: choose X (sacrifice X)", source.Id, ability.MinX, most) { CanCancel = true });
+            if (announcedX == NumberRequest.Cancelled)
+            {
+                _playerCancels++;
+                return false;
+            }
+            Require(announcedX >= ability.MinX && announcedX <= most, $"X must be between {ability.MinX} and {most}.");
+            _announcedX = announcedX.Value;
+        }
         // "Up to N target …": N optional targets, N known now that X is announced (602.2b → 601.2b-c).
         if (ability.XFromSacrificedManaValue && ability.Cost.Extra?.Sacrifice is { } xSacrifice)
         {
@@ -2989,6 +3028,19 @@ public sealed partial class Game
         if (ability.Cost.ExileGraveyardX && x > 0) extraCost = (extraCost ?? new ExtraCost()) with { ExileFromGraveyard = (extraCost?.ExileFromGraveyard ?? 0) + x };
         if (exiledForX is not null) extraCost = extraCost! with { ExileYouControl = null };
         if (!CanPayExtra(player.Id, extraCost, source.Id)) return false; // more life or cards than X allows
+        // With X known, the mana sources its cost needs are kept back as well; the rest must still be able to pay.
+        var payingFor = ability;
+        if (ability.Cost.SacrificeX || ability.Cost.TapX || ability.Cost.RemoveCountersX)
+        {
+            payingFor = ability with { Cost = ability.Cost with { Extra = extraCost } };
+            if (!ability.TapCreaturesForMana && !ability.Waterbend && ability.Cost.SnowMana == 0
+                && !LifeAffordable(player.Id, cost).Any(m => m.Variants().Any(v => ManaPayment.FindPlan(State, player.Id, v, exclude, AbilityManaUsable(source, payingFor, player.Id),
+                    UnitUsableFor(source, isAbility: true, ability.IsEquip, ability.Cost.Mana?.XCount > 0, ability.PowerUp, ability.Cost.ExileFaceDown)) is not null)))
+            {
+                _playerCancels++;
+                return false;
+            }
+        }
         // What the cost will sacrifice, discard, ...: chosen first, while backing out still changes nothing.
         if (await ChooseExtraAsync(player.Id, extraCost, source.Id) is not { } extraPicks) return false;
 
@@ -3027,10 +3079,10 @@ public sealed partial class Game
         if (ability.Waterbend)
         {
             // "Waterbend {N}": artifacts and creatures tapped while paying pay for {1} each (not the source when {T} is also a cost).
-            if ((manaPaid = await PayWaterbendAsync(player, source.Id, cost, cost.Generic, ability.Cost.Tap ? source.Id : exclude, AbilityManaUsable(source, ability, player.Id),
+            if ((manaPaid = await PayWaterbendAsync(player, source.Id, cost, cost.Generic, ability.Cost.Tap ? source.Id : exclude, AbilityManaUsable(source, payingFor, player.Id),
                     UnitUsableFor(source, isAbility: true, ability.IsEquip, ability.Cost.Mana?.XCount > 0, ability.PowerUp, ability.Cost.ExileFaceDown))) is null) return false;
         }
-        else if ((manaPaid = await PayManaTapsAsync(player, source.Id, cost, exclude, AbilityManaUsable(source, ability, player.Id), UnitUsableFor(source, isAbility: true, ability.IsEquip, ability.Cost.Mana?.XCount > 0, ability.PowerUp, ability.Cost.ExileFaceDown))) is null) return false;
+        else if ((manaPaid = await PayManaTapsAsync(player, source.Id, cost, exclude, AbilityManaUsable(source, payingFor, player.Id), UnitUsableFor(source, isAbility: true, ability.IsEquip, ability.Cost.Mana?.XCount > 0, ability.PowerUp, ability.Cost.ExileFaceDown))) is null) return false;
         int manaTimes = ability.Cost.Tap ? source.ManaMultiplier : 1; // "if you tap a permanent for mana, it produces twice as much", as it is when tapped
         if (ability.Cost.Tap)
         {

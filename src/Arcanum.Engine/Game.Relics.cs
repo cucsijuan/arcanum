@@ -43,7 +43,7 @@ public sealed partial class Game
 
     /// <summary>Whether a face-up card exiled with the source has one of these card types.</summary>
     private bool SharesCardTypeWithExiledWith(Card source, CardType types) =>
-        State.Cards.Values.Any(c => c.Zone == Zone.Exile && !c.FaceDown && c.ExiledWith == (source.Id, source.Version) && (c.Types & types) != 0);
+        State.Cards.Values.Any(c => c.Zone == Zone.Exile && !c.FaceDown && c.ExiledWith == (source.Id, LinkedVersion(source)) && (c.Types & types) != 0);
 
     /// <summary>What permanents forbid players for as long as they are there: worked out again with the continuous effects.</summary>
     private void RefreshLocks()

@@ -3801,6 +3801,12 @@ msgstr[1] "Exactamente {0} tierras en la mano inicial: {1}"
 msgid "Example game"
 msgstr "Juego de ejemplo"
 
+#: src/Arcanum.Engine/Game.Effects.Part2.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Exchange control of {0} and {1}?"
+msgstr "¿Intercambiar el control de {0} y {1}?"
+
 #: src/Arcanum.Engine/Game.Combat.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15238,6 +15244,12 @@ msgctxt "phrase"
 msgid "{0}'s lobby ({1})"
 msgstr "Sala de {0} ({1})"
 
+#: src/Arcanum.Engine/Game.Academy.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}'s pile {1} ({2}): {3}"
+msgstr "Pila {1} de {0} ({2}): {3}"
+
 #: scripts/UI/Menu/LimitedScreen.cs
 #, csharp-format
 msgid "{0}'s sealed deck"
@@ -15846,6 +15858,12 @@ msgstr "{0}: elige uno que controle {1}"
 msgctxt "phrase"
 msgid "{0}: choose one to put onto the battlefield"
 msgstr "{0}: elige una para ponerla en el campo de batalla"
+
+#: src/Arcanum.Engine/Game.Academy.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose pile {1} (the rest are the last pile)"
+msgstr "{0}: elige la pila {1} (el resto forma la última pila)"
 
 #: src/Arcanum.Engine/Game.Voting.cs
 #, csharp-format
@@ -16688,6 +16706,12 @@ msgctxt "phrase"
 msgid "{0}: remove which counter from {1}?"
 msgstr "{0}: ¿qué contador quitas de {1}?"
 
+#: src/Arcanum.Engine/Game.Combat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: return one of these to its owner's hand to attack"
+msgstr "{0}: regresa uno de estos a la mano de su propietario para atacar"
+
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16807,6 +16831,12 @@ msgstr "{0}: elige en secreto una criatura que controle {1} (las criaturas elegi
 msgctxt "phrase"
 msgid "{0}: separate the cards into two piles: choose the first pile (the rest are the second)"
 msgstr "{0}: separa las cartas en dos pilas: elige la primera (el resto es la segunda)"
+
+#: src/Arcanum.Engine/Game.Academy.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: separate your permanents into {1} piles: choose pile {2}"
+msgstr "{0}: separa tus permanentes en {1} pilas: elige la pila {2}"
 
 #: src/Arcanum.Engine/Game.Academy.cs
 #, csharp-format

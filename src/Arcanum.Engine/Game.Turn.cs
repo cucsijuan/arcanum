@@ -734,6 +734,7 @@ public sealed partial class Game
         State.OpponentsCreaturesExileIfDie.Clear();
         State.CombatDamagePrevented.Clear();
         State.NoCombatDamageThisCombat.Clear();
+        State.CantBlockThisCombat.Clear();
         foreach (var emblem in State.EmblemsUntilEndOfTurn)
         {
             State.Emblems.Remove(emblem);

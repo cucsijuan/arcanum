@@ -555,6 +555,7 @@ public sealed partial class Game
                             combat.Attacks.Add(new AttackInfo { Attacker = token, Defender = attack.Defender, Planeswalker = attack.Planeswalker, Battle = attack.Battle });
                         else if (t.Attacking && State.Combat is { } openCombat)
                             openCombat.Attacks.Add(await AttackFor(State.GetCard(token), ctx));
+                        if (t.BlockingTriggered && ctx.Trigger is { Subject: { } blockedOne } about && State.GetCard(blockedOne).Version == about.SubjectVersion) EnterBlocking(State.GetCard(token), blockedOne);
                         if (t.SacrificeAtEndOfCombat) State.SacrificeAtEndOfCombat.Add((token, State.GetCard(token).Version));
                         if (t.ExileAtEndOfCombat) State.ExileAtEndOfCombat.Add((token, State.GetCard(token).Version));
                         // Marked as made during an end step, so only the controller's end step of a later turn counts.
@@ -1679,13 +1680,18 @@ public sealed partial class Game
             case SkipNextUntapStep snu:
                 foreach (var player in PlayersFor(snu.Who, ctx).ToList()) State.GetPlayer(player).UntapStepsToSkip++;
                 break;
-            case SelfAndBlockedOnTopThenShuffle:
+            case SelfAndBlockedOnTopThenShuffle blockedOnTop:
             {
                 var moving = new List<Card>();
                 if (ctx.Source.Zone == Zone.Battlefield && IsSourceObject(ctx)) moving.Add(ctx.Source);
                 if (State.Combat is { } fight)
                     moving.AddRange(fight.Attacks.Where(a => a.Blockers.Contains(ctx.Source.Id)).Select(a => State.GetCard(a.Attacker))
                         .Where(c => c.Zone == Zone.Battlefield && c.IsCreature));
+                if (blockedOnTop.AndBlocking)
+                    moving.AddRange(IsSourceObject(ctx) && ctx.Source.Zone == Zone.Battlefield
+                        ? (State.Combat?.FindAttack(ctx.Source.Id)?.Blockers ?? new()).Select(State.GetCard).Where(c => c.Zone == Zone.Battlefield && c.IsCreature)
+                        : (State.Combat?.BlockersWhenLeft.GetValueOrDefault(ctx.Source.Id) ?? new()).Select(b => (Card: State.GetCard(b.Card), b.Version))
+                            .Where(b => b.Card.Zone == Zone.Battlefield && b.Card.Version == b.Version).Select(b => b.Card));
                 if (moving.Count == 0) break;
                 // They are put on top at the same time; then each of those players shuffles once.
                 var owners = moving.Select(c => c.Owner).Distinct().ToList();

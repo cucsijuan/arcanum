@@ -255,6 +255,15 @@ public sealed partial record CardDefinition
     /// <summary>"Each opponent can't draw more than one card each turn."</summary>
     public bool OpponentsDrawAtMostOne { get; init; }
 
+    /// <summary>"Can't attack unless you return a [filter] you control to its owner's hand": a cost to attack (rule 508.1g).</summary>
+    public Abilities.ObjectFilter? AttackCostReturn { get; init; }
+
+    /// <summary>"Can't be blocked unless all creatures defending player controls block it."</summary>
+    public bool CantBeBlockedUnlessAllBlock { get; init; }
+
+    /// <summary>"Each player can't draw more than one card each turn."</summary>
+    public bool PlayersDrawAtMostOne { get; init; }
+
     /// <summary>"Creatures you control are every creature type", and so are your creature spells and creature cards elsewhere.</summary>
     public bool YourCreaturesAreEveryType { get; init; }
 

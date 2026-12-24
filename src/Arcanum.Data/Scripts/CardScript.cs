@@ -82,6 +82,9 @@ public sealed record CardScript(
     public CreatureOffBattlefield? CreatureOffBattlefield { get; init; }
     public bool YourDyingTriggersExtra { get; init; }
     public bool OpponentsDrawAtMostOne { get; init; }
+    public ObjectFilter? AttackCostReturn { get; init; }
+    public bool CantBeBlockedUnlessAllBlock { get; init; }
+    public bool PlayersDrawAtMostOne { get; init; }
     public bool YourCreaturesAreEveryType { get; init; }
     public ManaCost? CreatureSpellsGainOffspring { get; init; }
     public bool FirstTreasureSpellHasCascade { get; init; }
@@ -694,6 +697,9 @@ public sealed record CardScript(
         CreatureOffBattlefield = CreatureOffBattlefield,
         YourDyingTriggersExtra = YourDyingTriggersExtra,
         OpponentsDrawAtMostOne = OpponentsDrawAtMostOne,
+        AttackCostReturn = AttackCostReturn,
+        CantBeBlockedUnlessAllBlock = CantBeBlockedUnlessAllBlock,
+        PlayersDrawAtMostOne = PlayersDrawAtMostOne,
         YourCreaturesAreEveryType = YourCreaturesAreEveryType,
         CreatureSpellsGainOffspring = CreatureSpellsGainOffspring,
         FirstTreasureSpellHasCascade = FirstTreasureSpellHasCascade,
@@ -1524,6 +1530,9 @@ public static partial class CardScriptParser
                 ? new CreatureOffBattlefield(cob[0].GetInt32(), cob[1].GetInt32(), cob[2].GetString()!) : null,
             YourDyingTriggersExtra = Bool(root, "yourDyingTriggersExtra"),
             OpponentsDrawAtMostOne = Bool(root, "opponentsDrawAtMostOne"),
+            AttackCostReturn = root.TryGetProperty("attackCostReturn", out var acr) ? ParseFilter(acr, ControllerFilter.You) : null,
+            CantBeBlockedUnlessAllBlock = Bool(root, "cantBeBlockedUnlessAllBlock"),
+            PlayersDrawAtMostOne = Bool(root, "playersDrawAtMostOne"),
             YourCreaturesAreEveryType = Bool(root, "yourCreaturesAreEveryType"),
             CreatureSpellsGainOffspring = root.TryGetProperty("creatureSpellsGainOffspring", out var csgo) ? ManaCost.Parse(csgo.GetString()!) : null,
             FirstTreasureSpellHasCascade = Bool(root, "firstTreasureSpellHasCascade"),
@@ -3817,7 +3826,10 @@ public static partial class CardScriptParser
         // "returnFilter": what a "returnPermanent:" cost returns ("a tapped creature you control").
         if (a.TryGetProperty("returnFilter", out var rtf) && extra.ReturnToHand is not null) extra = extra with { ReturnToHand = ParseFilter(rtf, ControllerFilter.You) };
         if (a.TryGetProperty("tapFilter", out var tf) && extra.TapCreatures is { } tap)
-            extra = extra with { TapCreatures = ParseFilter(tf, ControllerFilter.You) with { Other = tap.Other } };
+        {
+            var tapped = ParseFilter(tf, ControllerFilter.You);
+            extra = extra with { TapCreatures = tapped with { Other = tap.Other || tapped.Other } };
+        }
         return cost with { Extra = extra };
     }
 
@@ -4056,6 +4068,7 @@ public static partial class CardScriptParser
                 // "sacrifice:nontoken creature": "sacrifice another nontoken creature".
                 bool nontoken = what.StartsWith("nontoken ", StringComparison.OrdinalIgnoreCase);
                 if (nontoken) what = what[9..];
+                if (what.Contains(':')) throw new FormatException($"Unknown sacrifice cost \"{part}\": \"sacrifice:\" is already \"another\", other limits go in \"sacrificeFilter\".");
                 var kinds = what.Split('|');
                 // "sacrificeAny:artifact&creature": "sacrifice an artifact creature" (every listed type).
                 if (what.Contains('&')) sacrificeOther = new ObjectFilter(Other: !anyPermanent)
@@ -4375,7 +4388,7 @@ public static partial class CardScriptParser
         if (Value("stealCopyRetargetAtRandom") is { } scra) return new StealCopyRetargetAtRandom(scra);
         if (Value("chooseAmong") is { } chooseAmong)
             return new ChooseAmong(chooseAmong, Qty("upTo")) { Filter = e.TryGetProperty("filter", out var caf) ? ParseFilter(caf, ControllerFilter.Any) : null, Required = Flag("required") };
-        if (Value("gainControlOfSpell") is { } gcos) return new GainControlOfSpell(gcos);
+        if (Value("gainControlOfSpell") is { } gcos) return new GainControlOfSpell(gcos) { InExchangeFor = Value("inExchangeFor") };
         if (e.TryGetProperty("simultaneously", out var sim)) return new Simultaneously(EffectList(sim));
         if (Value("suspect") is { } suspect) return new Suspect(suspect);
         if (Value("unsuspect") is { } unsuspect) return new Suspect(unsuspect, No: true);
@@ -5162,7 +5175,7 @@ public static partial class CardScriptParser
             };
         if (Value("returnAtEndOfCombat") is { } raec) return new ReturnToHandAtEndOfCombat(raec);
         if (Flag("eachDrawsDamageDealtToThis")) return new EachDrawsDamageDealtToSource();
-        if (Flag("selfAndBlockedOnTopThenShuffle")) return new SelfAndBlockedOnTopThenShuffle();
+        if (Flag("selfAndBlockedOnTopThenShuffle")) return new SelfAndBlockedOnTopThenShuffle { AndBlocking = Flag("andBlocking") };
         if (Value("skipNextTurn") is { } snt) return new SkipNextTurn(snt);
         if (Value("skipNextUntapStep") is { } snus) return new SkipNextUntapStep(snus);
         if (e.TryGetProperty("tokenWithDestroyedStats", out var twds)) return new TokenWithDestroyedStats(ParseToken(twds));
@@ -5303,7 +5316,7 @@ public static partial class CardScriptParser
                 Investigate = e.GetProperty("token") is { ValueKind: JsonValueKind.String } invTok && invTok.GetString() == "Clue",
                 HasteUntilEndOfTurn = Flag("hasteUntilEndOfTurn"), Attacking = Flag("attacking") || Flag("attackingChosenDefender"), SacrificeAtEndOfCombat = Flag("sacrificeAtEndOfCombat"), ExileAtEndOfCombat = Flag("exileAtEndOfCombat"), SacrificeAtEndStepOfYourNextTurn = Flag("sacrificeAtEndStepOfYourNextTurn"),
                 SacrificeAtYourNextUpkeep = Flag("sacrificeAtYourNextUpkeep"),
-                AttackingEachOpponent = Flag("attackingEachOpponent"), AttackingChosenDefender = Flag("attackingChosenDefender"),
+                AttackingEachOpponent = Flag("attackingEachOpponent"), AttackingChosenDefender = Flag("attackingChosenDefender"), BlockingTriggered = Flag("blockingTriggered"),
                 AttackingTriggerDefender = Flag("attackingTriggerDefender"),
                 ForEachOpponentMustAttack = Flag("forEachOpponentMustAttack"),
                 AttachTo = e.TryGetProperty("attachTo", out var tat) ? ParseSubject(tat) : null,

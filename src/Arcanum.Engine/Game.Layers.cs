@@ -292,7 +292,7 @@ public sealed partial class Game
         if (filter.SharesNameWithItsControllersGraveyard
             && !State.GetPlayer(obj.Controller).Graveyard.Any(id => id != obj.Id && State.GetCard(id).Name == obj.Name)) return false;
         if (filter.SameNameAsExiledWithSource && (source is null
-            || !State.Cards.Values.Any(c => c.Zone == Zone.Exile && c.ExiledWith == (source.Id, source.Version) && !c.FaceDown && c.Name == obj.Name))) return false;
+            || !State.Cards.Values.Any(c => c.Zone == Zone.Exile && c.ExiledWith == (source.Id, LinkedVersion(source)) && !c.FaceDown && c.Name == obj.Name))) return false;
         if (filter.SharesCardTypeWithExiledWithSource && (source is null || !SharesCardTypeWithExiledWith(source, types))) return false;
         if (filter.SharesNameWithAPermanent && !State.Battlefield.Any(id => id != obj.Id && obj.Name.Length > 0 && HasName(State.GetCard(id), obj.Name))) return false;
         if (filter.CountersAtLeast is { } wantedCounters

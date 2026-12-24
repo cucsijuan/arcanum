@@ -1119,7 +1119,7 @@ public sealed partial class Game
         if (State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.PlayersCantDraw)) return;
         // "Each opponent can't draw more than one card each turn": a draw beyond the first doesn't happen.
         if (player.CardsDrawnThisTurn >= 1 && State.Battlefield.Select(State.GetCard)
-                .Any(c => c.HasTextAbilities && c.Definition.OpponentsDrawAtMostOne && State.OpponentsOf(c.Controller).Contains(playerId))) return;
+                .Any(c => c.HasTextAbilities && (c.Definition.PlayersDrawAtMostOne || c.Definition.OpponentsDrawAtMostOne && State.OpponentsOf(c.Controller).Contains(playerId)))) return;
         // "If you would draw a card except the first one you draw in each of your draw steps …"
         bool firstInDrawStep = State.Step == Step.Draw && State.ActivePlayer == playerId && !player.DrewInDrawStep;
         if (State.Step == Step.Draw && State.ActivePlayer == playerId) player.DrewInDrawStep = true;

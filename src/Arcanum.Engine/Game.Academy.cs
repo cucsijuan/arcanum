@@ -359,6 +359,43 @@ public sealed partial class Game
                 EndEnteringTogether();
                 break;
             }
+            case EachPlayerSacrificesRandomPile random:
+            {
+                var order = State.ApnapOrder().ToList();
+                int you = Math.Max(0, order.IndexOf(ctx.Controller));
+                var piles = new List<(PlayerId Player, List<List<CardId>> Piles)>();
+                foreach (var who in order.Skip(you).Concat(order.Take(you))) // starting with you, in turn order; each sees the piles made before
+                {
+                    var left = State.PermanentsControlledBy(who).Select(c => c.Id).ToList();
+                    var made = new List<List<CardId>>();
+                    for (int n = 1; n < random.Piles; n++)
+                    {
+                        if (left.Count == 0) { made.Add(new()); continue; }
+                        var pile = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
+                            n + 1 < random.Piles ? $"{ctx.Source.Name}: separate your permanents into {random.Piles} piles: choose pile {n}"
+                                : $"{ctx.Source.Name}: choose pile {n} (the rest are the last pile)", ctx.Source.Id,
+                            left.Select(id => ViewBuilder.Card(State, id, who)).ToList(), 0, left.Count, CardChoicePurpose.Keep));
+                        Require(pile.All(left.Contains) && pile.Distinct().Count() == pile.Count, "Choose among your permanents.");
+                        made.Add(pile.ToList());
+                        left = left.Where(id => !pile.Contains(id)).ToList();
+                    }
+                    made.Add(left);
+                    piles.Add((who, made));
+                    for (int n = 0; n < made.Count; n++)
+                        Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(who).Name}'s pile {n + 1} ({made[n].Count}): {string.Join(", ", made[n].Select(id => State.GetCard(id).Name))}"));
+                }
+                var lost = new List<(PlayerId Player, CardId Card)>();
+                foreach (var (who, made) in piles)
+                {
+                    int pick = Rng.Next(made.Count);
+                    Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(who).Name} sacrifices pile {pick + 1}"));
+                    lost.AddRange(made[pick].Select(id => (who, id)));
+                }
+                BeginSimultaneous();
+                foreach (var (who, id) in lost.Where(l => State.GetCard(l.Card) is { Zone: Zone.Battlefield } c && c.Controller == l.Player)) await SacrificePermanentAsync(id);
+                EndSimultaneous();
+                break;
+            }
             case PermanentPilesSacrifice pps:
                 foreach (var who in PlayersFor(pps.Who, ctx).ToList())
                 {

@@ -920,6 +920,9 @@ public sealed partial class GameState
     /// <summary>"This creature assigns no combat damage this combat": the creature and the combat (<see cref="CombatSerial"/>).</summary>
     public List<(CardId Card, int Version, int Combat)> NoCombatDamageThisCombat { get; } = new();
 
+    /// <summary>Creatures (as objects) that "can't block this combat".</summary>
+    public List<(CardId Card, int Version, int Combat)> CantBlockThisCombat { get; } = new();
+
     public int TurnNumber { get; set; }
     public PlayerId ActivePlayer { get; set; }
     public PlayerId? PriorityPlayer { get; set; }

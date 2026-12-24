@@ -3797,6 +3797,12 @@ msgstr[1] ""
 msgid "Example game"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Part2.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Exchange control of {0} and {1}?"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Combat.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15234,6 +15240,12 @@ msgctxt "phrase"
 msgid "{0}'s lobby ({1})"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Academy.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}'s pile {1} ({2}): {3}"
+msgstr ""
+
 #: scripts/UI/Menu/LimitedScreen.cs
 #, csharp-format
 msgid "{0}'s sealed deck"
@@ -15841,6 +15853,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose one to put onto the battlefield"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Academy.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose pile {1} (the rest are the last pile)"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Voting.cs
@@ -16684,6 +16702,12 @@ msgctxt "phrase"
 msgid "{0}: remove which counter from {1}?"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Combat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: return one of these to its owner's hand to attack"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16802,6 +16826,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: separate the cards into two piles: choose the first pile (the rest are the second)"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Academy.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: separate your permanents into {1} piles: choose pile {2}"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Academy.cs

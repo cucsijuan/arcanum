@@ -57,6 +57,14 @@ public sealed partial class Game
         _resolvingSource is { } r && r.Card == source.Id && (r.LeftVersion is not null || source.Version != r.Version)
             ? source.LastKnownOf(r.LeftVersion ?? r.Version) : null;
 
+    /// <summary>
+    /// The object "cards exiled with this" speaks of (rule 607.2a): the resolving ability's own source, as the permanent it was when it
+    /// was sacrificed as a cost or left otherwise, and for an ability still on the stack the permanent its source last was.
+    /// </summary>
+    private int LinkedVersion(Card source) =>
+        _resolvingSource is { } r && r.Card == source.Id ? r.LeftVersion ?? r.Version
+        : source.Zone != Zone.Battlefield && source.LastKnownOf(source.Version - 1) is not null ? source.Version - 1 : source.Version;
+
     /// <summary>How the resolving ability's source object (<paramref name="version"/>) last existed on the battlefield, if it did (rule 608.2h).</summary>
     private LastKnown? ResolvingSourceLastKnown(Card source, int version) =>
         source.LastKnownOf(_resolvingSource is { LeftVersion: { } left } r && r.Card == source.Id ? left : version);

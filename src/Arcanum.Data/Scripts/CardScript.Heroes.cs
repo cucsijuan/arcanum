@@ -20,6 +20,7 @@ public static partial class CardScriptParser
             return new FlipCoin(e.TryGetProperty("won", out var won) ? EffectList(won) : Array.Empty<Effect>(), e.TryGetProperty("lost", out var lost) ? EffectList(lost) : Array.Empty<Effect>());
         if (e.TryGetProperty("chooseNumber", out var chn)) return new ChooseNumber(chn[0].GetInt32(), chn[1].GetInt32());
         if (e.TryGetProperty("castFromHandFreeThisTurn", out _)) return new CastFromHandFreeThisTurn();
+        if (e.TryGetProperty("cantBlockThisCombat", out var cbtc)) return new CantBlockThisCombat(ParseSubject(cbtc));
         if (e.TryGetProperty("assignsNoCombatDamageThisCombat", out _)) return new AssignsNoCombatDamageThisCombat();
         if (e.TryGetProperty("extraLoyaltyActivationEachPlaneswalker", out _)) return new ExtraLoyaltyActivationEachPlaneswalker();
         if (e.TryGetProperty("copyAbility", out var cab))
