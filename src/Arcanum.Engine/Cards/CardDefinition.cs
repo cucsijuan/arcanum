@@ -624,6 +624,9 @@ public sealed partial record CardDefinition
     /// <summary>"Morph—Reveal a [color] card in your hand": the color (W, U, B, R, G) of the card revealed to pay it; <see cref="Morph"/> is {0} then.</summary>
     public string? MorphRevealsColor { get; init; }
 
+    /// <summary>"Morph—Return two Islands you control to their owner's hand": what is paid to turn it face up besides <see cref="Morph"/> ({0} then).</summary>
+    public Abilities.ExtraCost? MorphExtraCost { get; init; }
+
     /// <summary>Megamorph (702.37b): <see cref="Morph"/> is its megamorph cost; turned face up for it, it gets a +1/+1 counter.</summary>
     public bool Megamorph { get; init; }
 
@@ -825,6 +828,13 @@ public sealed partial record CardDefinition
 
     /// <summary>"Except his name is [this card's name]": the copy keeps this card's name (rule 707.9b).</summary>
     public bool EntersAsCopyKeepName { get; init; }
+
+    /// <summary>
+    /// "As this creature enters or is turned face up, you may choose another creature. If you do, until this creature is turned face
+    /// down, it becomes a copy of it": the <see cref="EntersAsCopyOf"/> choice is made too as it's turned face up, and the copy ends as
+    /// it's turned face down.
+    /// </summary>
+    public bool CopyAsTurnedFaceUp { get; init; }
 
     /// <summary>"Except if this creature was embalmed, the token has no mana cost, it's white, and it's a Zombie in addition to its other types."</summary>
     public bool EntersAsCopyIfEmbalmed { get; init; }

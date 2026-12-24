@@ -286,7 +286,7 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
 }
 
 public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divinity, Revival, Page, Wish, Soul, Incubation, Fellowship, Bait, Stash, Lore, Hone, Quest, Trample, Indestructible, Lifelink, Shadow, Hope, Influence, Burden,
-    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform, Knowledge, Petrification, Defense, Invitation, Omen }
+    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform, Knowledge, Petrification, Defense, Invitation, Omen, Plot }
 
 /// <summary>Look at the top N cards of your library; put any number on the bottom, the rest back on top (rule 701.22).</summary>
 public sealed record Scry(int Count) : Effect
@@ -425,6 +425,9 @@ public sealed record SearchLibrary(ObjectFilter Filter, int Count, State.Zone To
 
     /// <summary>The card exiled this way is linked to the source ("the exiled card" in its later abilities).</summary>
     public bool Linked { get; init; }
+
+    /// <summary>"Any number of cards with total mana value N or less": chosen one at a time, within what is left of the total.</summary>
+    public int? TotalManaValueAtMost { get; init; }
 
     /// <summary>"Search your library for a Forest card and a Plains card": one card for each of these filters, chosen one at a time.</summary>
     public IReadOnlyList<ObjectFilter>? Each { get; init; }
@@ -2493,6 +2496,21 @@ public sealed record NextDrawThisTurnInstead(IReadOnlyList<Effect> Effects, stri
 /// <summary>"Any player may pay [cost]. If a player does, [effects]": each player in turn order may pay, until one does.</summary>
 public sealed record AnyPlayerMayPay(ExtraCost Cost, IReadOnlyList<Effect> Effects) : Effect;
 
+/// <summary>
+/// "Any player may have this deal N damage to them. If no one does, …": each player is asked in turn order from the active player, until
+/// one accepts; the damage is dealt then, and <paramref name="IfNoOne"/> happens only when nobody accepted.
+/// </summary>
+public sealed record AnyPlayerMayTakeDamage(int Amount, IReadOnlyList<Effect> IfNoOne) : Effect;
+
+/// <summary>"Sacrifice it unless you pay its mana cost reduced by {N}": asked of the controller for each object (X is 0).</summary>
+public sealed record SacrificeUnlessPaysManaCost(Subject What, int ReducedBy) : Effect;
+
+/// <summary>"All damage that would be dealt to this creature this turn is dealt to target creature instead."</summary>
+public sealed record RedirectDamageFromThisTurn(Subject From, Subject To) : Effect;
+
+/// <summary>Keeps a player as the source's chosen player ("that player" in its later abilities).</summary>
+public sealed record RememberPlayer(Subject Who) : Effect;
+
 /// <summary>"Until your next turn, [players] can't cast noncreature spells."</summary>
 public sealed record CantCastNoncreatureUntilYourNextTurn(Subject Who) : Effect;
 
@@ -3187,7 +3205,11 @@ public sealed record SearchLibraryAndOutsideOpponentChooses(ObjectFilter Filter,
 /// "You may reveal an artifact card you own from outside the game or choose a face-up artifact card you own in exile. Put that card
 /// into your hand." (the filter picks the cards)
 /// </summary>
-public sealed record FromOutsideOrExileToHand(ObjectFilter Filter) : Effect;
+public sealed record FromOutsideOrExileToHand(ObjectFilter Filter) : Effect
+{
+    /// <summary>"You may reveal a card you own from outside the game": cards in exile aren't offered.</summary>
+    public bool OutsideOnly { get; init; }
+}
 
 /// <summary>"You may pay any amount of life. If you do, [effects]" ("X" in the effects is the life paid).</summary>
 public sealed record PayAnyLife(IReadOnlyList<Effect> Effects) : Effect;

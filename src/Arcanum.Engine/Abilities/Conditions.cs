@@ -389,6 +389,9 @@ public sealed record VoidThisTurn : Condition;
 /// <summary>"If this creature attacked this turn".</summary>
 public sealed record SourceAttackedThisTurn : Condition;
 
+/// <summary>The source has been under its controller's control continuously since the turn began (its negation: "it came under your control this turn").</summary>
+public sealed record SourceControlledSinceTurnStart : Condition;
+
 /// <summary>"If this creature attacked or blocked this turn".</summary>
 public sealed record SourceAttackedOrBlockedThisTurn : Condition;
 

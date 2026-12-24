@@ -1562,6 +1562,10 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - **Morph—Reveal a [color] card in your hand**: the line is read from the rules text (rule 702.37) and the turn-up costs no mana.
   It is offered only while the controller has a card of that color in hand. With more than one such card, the player chooses which
   one is revealed, and it is shown to everyone. The face-down cast still costs {3}.
+- **Morph—Return a/an/two [basic land type](s) you control to its/their owner's hand** (API 60): the line is read from the rules text
+  (rule 702.37), with no script key. The type is one of Plains, Island, Swamp, Mountain or Forest. The turn-up costs no mana: the lands
+  are returned as the cost is paid, and it is offered only while the controller controls that many of them. The face-down cast still
+  costs {3}.
 - **Megamorph**: the line "Megamorph {cost}" (rule 702.37b) is read the same way, its cost is the morph cost. A permanent turned face up for
   that cost gets a +1/+1 counter. Turning it face up for a mana cost (a manifested card) doesn't add the counter.
 - **Attack triggers doubled for one option**: `"extraTriggersFromAttacking": true` with `"extraTriggersFromAttackingOption": "<option>"`
@@ -5023,7 +5027,7 @@ These keys need content API 55 or later.
 
 ## Almanac vocabulary
 
-These keys need content API 56 or later. Keys marked "(API 57)" need content API 57 or later, keys marked "(API 58)" need content API 58 or later, and keys marked "(API 59)" need content API 59 or later.
+These keys need content API 56 or later. Keys marked "(API 57)" need content API 57 or later, keys marked "(API 58)" need content API 58 or later, keys marked "(API 59)" need content API 59 or later, and keys marked "(API 60)" need content API 60 or later.
 
 ### Effects: names, reveals and control
 - `{ "eachNamesThenRevealsTop": subject }`: each player in the subject names a card name. Then each of them reveals the top card of
@@ -5046,6 +5050,8 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
 - `{ "searchHandOrLibrary": filter, "to": "battlefield", "attachTo": subject }` (API 57): the search offers only Auras that can enchant
   the subject. The Aura enters attached to it.
 - `"become"` with `"setChosenColor": true` (API 57): the subject becomes the color chosen by an earlier `"chooseColor"` effect.
+- `{ "rememberPlayer": subject }` (API 60): the first player the subject matches becomes the source's chosen player, so `"chosenPlayer"`
+  in its later abilities means that player. It does nothing when the source isn't on the battlefield.
 
 ### Effects: combat, casting and damage
 - `{ "skipNextCombatPhase": subject }`: each player in the subject skips their next combat phase.
@@ -5065,6 +5071,12 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
 - `"preventDamage"` with `"fromChosenSource": true` and `"sources": filter` (API 57): the source is chosen among the sources that match
   the filter. Only matching sources are offered. `{ "chosenColor": true }` offers the sources of the color chosen by an earlier
   `"chooseColor"` effect.
+- `{ "anyPlayerMayTakeDamage": N, "ifNoOne": [ effects ] }` (API 60): each player, in turn order from the active player, is asked
+  whether the source deals N damage to them. The first who accepts takes it, and the others aren't asked. A player who accepts counts
+  even if the damage is prevented. The `"ifNoOne"` effects run only when no one accepts.
+- `{ "redirectDamageFromThisTurn": subject, "to": subject }` (API 60): all damage that would be dealt to each permanent the first
+  subject matches is dealt to the permanent the second subject matches instead, this turn. `"to"` defaults to `"target"`. The receiver
+  is the first matching permanent on the battlefield, and it takes the damage only while it is a creature.
 - `"pump"` with `"permanent": true`: the change has no duration. It is not until end of turn.
 - `"nextCreatureSpell"` with `"uncounterable": true`: that spell can't be countered. It can be combined with `"flash"` and `"counters"`.
 
@@ -5078,10 +5090,18 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
 - `{ "sacrificeEachUnlessPaysLife": filter, "life": quantity }` (API 59): for each permanent that matches the filter, its controller
   sacrifices it unless they pay that much life. Each player, in turn order, chooses which of their permanents to pay for, and a player
   can't pay for more than their life allows. Then all the life is paid, and the permanents not paid for are sacrificed at the same time.
+- `{ "sacrificeUnlessPaysManaCost": subject, "reducedBy": N }` (API 60): for each permanent the subject matches that the ability's
+  controller controls, the controller may pay its mana cost reduced by N (`"reducedBy"` defaults to 0, and X is 0). Otherwise it is
+  sacrificed. A permanent with no mana cost can't be paid for, so it is sacrificed.
 
 ### Effects: put and exiled cards
 - `{ "putFromHand": filter, "ifYouDo": [ effects ] }` (API 59): the effects run if a card was put onto the battlefield this way. A
   `{ "repeatProcess": true }` effect inside the list repeats the process from the start.
+- `{ "fromOutsideToHand": filter }` (API 60): you may put a matching card you own from outside the game into your hand. Unlike
+  `"fromOutsideOrExileToHand"`, cards in exile aren't offered.
+- `"totalManaValueAtMost": N` in a `"search"` effect (API 60): the cards found have total mana value N or less. The player chooses one
+  card at a time, and only cards within what is left of the total are offered. The search ends when no card fits or the player chooses
+  none. Use `"count": 100` for any number.
 - `"exileTopPlayable"` with `"castFilter": filter` (API 59): only spells matching the filter can be cast from among the exiled cards. The
   filter is checked on the face being cast.
 - `"exileTopPlayable"` with `"playableIf": filter` (API 59): only the exiled cards that match the filter get the permission, as in "if it's
@@ -5101,6 +5121,8 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
   whoever's it was).
 - `"controlEachGreatestPower"`: you control each creature on the battlefield with the greatest power. It is false with no creatures.
 - `{ "youDealtDamage": N }` (API 59): you were dealt at least N damage this turn. Compare `{ "opponentDealtDamage": N }`.
+- `"controlledSinceTurnStart"` (API 60): the source has been under its controller's control since the turn began. Its negation,
+  `{ "not": "controlledSinceTurnStart" }`, is "came under your control this turn".
 
 ### Triggers
 - `"combatDamageToYouOrPlaneswalker"`: combat damage is dealt to you or to a planeswalker you control. The trigger happens once for you
@@ -5134,6 +5156,8 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
 ### Subjects and targets
 - `"attachedHost"`: the creature that the Equipment is attached to, when this source is an Aura attached to that Equipment.
 - A target with `"opponentOfTriggeredPlayer": true` also works for a permanent target. Its controller is the player compared.
+- `"chosenPlayer"` on a source that has left the battlefield (API 60): the player chosen for it while it was there, so a trigger that
+  happens as it leaves can use the player set by `"rememberPlayer"`.
 
 ### Statics
 - `"preventDamage": "dealtBy"`: prevent all damage that the affected permanents would deal. Damage dealt to them is not prevented.
@@ -5152,6 +5176,8 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
   from all the players still in the game. Damage removes defense counters. When the last one is removed, a Siege is exiled, and its
   controller may cast it transformed (its `"back"` face) without paying its mana cost. All of that is built in: the script gives only
   `"defense"`, the abilities and `"back"`.
+- `"copyAsTurnedFaceUp": true` (API 60, root, with `"entersAsCopy"`): the copy choice is also made as the card is turned face up, if it
+  has no copy yet, and it is face up as that copy from then on. The copy ends when the card is turned face down.
 - `"spellsCostAtLeastWhileUntapped": 3` (API 58): while this permanent is untapped and on the battlefield, each spell that would cost
   less than 3 mana costs 3. The minimum is applied after every increase and reduction. Phyrexian symbols count as one mana. When several
   permanents have it, the highest number applies.
@@ -5178,9 +5204,12 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
 ### Counter kinds
 - `petrification` (as a `"kind"` value).
 - `invitation` and `omen` (API 59, as a `"kind"` value).
+- `plot` (API 60, as a `"kind"` value).
 
 ### Behavior
 - `"lookAtTop"` with `"revealAll": true` and `"required": true`: when every matching card is taken, no choice is asked.
 - A spell with a `"manaValueIsX"` or `"powerIsX"` target (API 57): the X values offered are only those that have a legal target.
 - A single-faced card whose record colors differ from the colors of its mana cost (a color indicator, or "is all colors") has the
   record's colors. No script key is needed.
+- A card that enters face down (a morph or manifest) is not asked for its `"entersAsCopy"` choice (API 60). It can still make that
+  choice later with `"copyAsTurnedFaceUp"`.

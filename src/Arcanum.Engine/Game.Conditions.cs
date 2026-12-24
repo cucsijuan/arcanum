@@ -293,6 +293,7 @@ public sealed partial class Game
                 .Count(c => Matches(st.Filter with { Controller = ControllerFilter.Any }, c, controller, source, controller, lastKnown: true)) >= st.AtLeast,
             YourPermanentLeftThisTurn => player.PermanentLeftThisTurn,
             VoidThisTurn => State.NonlandPermanentLeftThisTurn || State.SpellWarpedThisTurn,
+            SourceControlledSinceTurnStart => source is { ControlledSinceTurnStart: true },
             SourceAttackedThisTurn => source is not null && source.AttacksThisTurn > 0,
             SourceAttackedOrBlockedThisTurn => source is not null && (source.AttacksThisTurn > 0
                 || State.BlocksThisTurn.Any(b => b.Blocker == source.Id && b.BlockerVersion == source.Version)),

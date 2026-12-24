@@ -1603,6 +1603,41 @@ public sealed partial class Game
                     break;
                 }
                 break;
+            case AnyPlayerMayTakeDamage apt:
+            {
+                bool taken = false;
+                foreach (var asked in State.ApnapOrder().ToList())
+                {
+                    if (!await ControllerOf(asked).ChooseYesNoAsync(ViewFor(asked), new YesNoRequest($"{ctx.Source.Name}: have it deal {apt.Amount} damage to you?", ctx.Source.Id))) continue;
+                    Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(asked).Name} takes {apt.Amount} damage"));
+                    await DealDamageAsync(ctx.Source, null, asked, apt.Amount);
+                    taken = true; // accepting is what counts, even if the damage is prevented
+                    break;
+                }
+                if (!taken) await ApplyAllAsync(apt.IfNoOne, ctx);
+                break;
+            }
+            case SacrificeUnlessPaysManaCost sup:
+                foreach (var card in CardsFor(sup.What, ctx).Where(c => c.Zone == Zone.Battlefield && c.Controller == ctx.Controller).ToList())
+                {
+                    var price = card.Definition.ManaCost.WithX(0).MinusGeneric(sup.ReducedBy);
+                    // An object with no mana cost has a cost that can't be paid (rule 118.6).
+                    bool can = !card.Definition.NoManaCost && (price.ManaValue == 0 || Payable(ctx.Controller, price, null));
+                    if (can && await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest($"Pay {price} so {card.Name} isn't sacrificed?", card.Id))
+                        && (price.ManaValue == 0 || await PayManaAsync(State.GetPlayer(ctx.Controller), ctx.Source.Id, price, null))) continue;
+                    await SacrificePermanentAsync(card.Id);
+                    ctx.Results.Sacrificed.Add(card.Id);
+                    ctx.Results.YouSacrificed = true;
+                }
+                break;
+            case RedirectDamageFromThisTurn rdf:
+                if (CardsFor(rdf.To, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield) is { } receiver)
+                    foreach (var from in CardsFor(rdf.From, ctx).Where(c => c.Zone == Zone.Battlefield && c.Id != receiver.Id).ToList())
+                        State.DamageMovedThisTurn.Add((from.Id, from.Version, receiver.Id, receiver.Version));
+                break;
+            case RememberPlayer remember:
+                if (SourceOnBattlefield(ctx) && PlayersFor(remember.Who, ctx).Cast<PlayerId?>().FirstOrDefault() is { } remembered) ctx.Source.ChosenPlayer = remembered;
+                break;
             case NextDrawThisTurnInstead ndi:
                 State.NextDrawShields.Add(new DrawShield(ctx.Controller, ctx.Source.Id, State.TurnNumber, ndi.Effects, ctx.Targets.ToList(), ndi.Text));
                 break;

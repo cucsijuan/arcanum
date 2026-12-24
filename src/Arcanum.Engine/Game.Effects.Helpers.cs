@@ -581,6 +581,23 @@ public sealed partial class Game
                 }
                 chosen = picked;
             }
+            else if (search.TotalManaValueAtMost is { } total)
+            {
+                // "Any number … with total mana value N or less": one at a time, each within what is left of the total.
+                var picked = new List<CardId>();
+                while (picked.Count < search.Count)
+                {
+                    int leftOver = total - picked.Sum(id => State.GetCard(id).ManaValue);
+                    var left = options.Where(o => !picked.Contains(o.Id) && State.GetCard(o.Id).ManaValue <= leftOver).ToList();
+                    if (left.Count == 0) break;
+                    var one = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
+                        $"Search your library: choose a card to put {where} (mana value {leftOver} or less left)", source.Id, left, 0, 1, purpose));
+                    Require(one.Count <= 1 && one.All(id => left.Any(o => o.Id == id)), "Choose among the matching cards.");
+                    if (one.Count == 0) break;
+                    picked.Add(one[0]);
+                }
+                chosen = picked;
+            }
             else if (search.DifferentNames && search.Count > 1)
             {
                 // "With different names": one at a time, each among the names not chosen yet.

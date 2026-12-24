@@ -1091,6 +1091,9 @@ public sealed partial class GameState
     /// <summary>"Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead."</summary>
     public List<(PlayerId Controller, CardId Card, int Version, int Turn)> RedirectToChosenThisTurn { get; } = new();
 
+    /// <summary>"All damage that would be dealt to it this turn is dealt to target creature instead": from which object, to which one.</summary>
+    public List<(CardId From, int FromVersion, CardId To, int ToVersion)> DamageMovedThisTurn { get; } = new();
+
     /// <summary>"Until your next turn, all damage that would be dealt to creatures you control is dealt to that creature instead."</summary>
     public List<(PlayerId Controller, CardId Card, int Version)> RedirectCreaturesUntilYourNextTurn { get; } = new();
 

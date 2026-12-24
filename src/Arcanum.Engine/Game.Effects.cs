@@ -421,6 +421,8 @@ public sealed partial class Game
         SubjectKind.ChosenPlayer when ctx.Results.ChosenPlayer is { } picked => new[] { picked },
         // "The chosen player": the player chosen as the source entered ("as this enters, choose a player").
         SubjectKind.ChosenPlayer when ctx.Source.ChosenPlayer is { } enteredChoice => new[] { enteredChoice },
+        // The source has left the battlefield: the player chosen for it while it was there.
+        SubjectKind.ChosenPlayer when ctx.Source.Zone != Zone.Battlefield && ctx.Source.LastKnownInfo?.ChosenPlayer is { } leftChoice => new[] { leftChoice },
         SubjectKind.ControllersOfDestroyed => State.ApnapOrder().Where(ctx.Results.DestroyedControllers.Contains).ToList(),
         SubjectKind.EachDestroyedToGraveyardController => State.ApnapOrder().SelectMany(p => ctx.Results.DestroyedToGraveyardControllers.Where(c => c == p)).ToList(),
         SubjectKind.EachDestroyedController => State.ApnapOrder().SelectMany(p => ctx.Results.DestroyedControllers.Where(c => c == p)).ToList(),

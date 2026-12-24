@@ -369,7 +369,10 @@ public sealed partial class Game
             }
             case TurnFaceUpFree tfu:
                 foreach (var card in CardsFor(tfu.What, ctx).Where(c => c.Zone == Zone.Battlefield && c.TurnedFaceDown && !CantBeTurnedFaceUp(c)).ToList())
+                {
+                    await CopyAsTurnedFaceUpAsync(card);
                     TurnFaceUpNow(card, ctx.Controller);
+                }
                 break;
             case EachCreatureMustAttackOthers:
                 State.EachCreatureMustAttackOthers.Add(ctx.Controller);

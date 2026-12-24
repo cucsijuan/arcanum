@@ -715,6 +715,7 @@ public sealed partial class Game
         }
         State.UntilEndOfTurn.Clear();
         State.RedirectToChosenThisTurn.Clear();
+        State.DamageMovedThisTurn.Clear();
         State.NextEnteringAreCopies.Clear();
         State.DyingPermanentsReturn.Clear();
         State.CantAttackDuringNextTurn.RemoveAll(r => r.Attacker == State.ActivePlayer && State.TurnNumber > r.Made);

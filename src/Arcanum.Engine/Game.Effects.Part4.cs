@@ -174,6 +174,7 @@ public sealed partial class Game
                 {
                     if (!CantBeTurnedFaceUp(card) && !card.PrintedDefinition.Types.HasFlag(CardType.Instant) && !card.PrintedDefinition.Types.HasFlag(CardType.Sorcery))
                     {
+                        await CopyAsTurnedFaceUpAsync(card);
                         TurnFaceUpNow(card, ctx.Controller);
                         continue;
                     }
@@ -314,6 +315,7 @@ public sealed partial class Game
                 foreach (var card in CardsFor(tfd.What, ctx).Where(c => c.Zone == Zone.Battlefield && !c.TurnedFaceDown).ToList())
                 {
                     card.TurnedFaceDown = true;
+                    if (card.CopyEndsWhenTurnedFaceDown) (card.CopiedDefinition, card.CopyEndsWhenTurnedFaceDown) = (null, false);
                     card.FaceDownAs = null;
                     card.KnownTo.Add(card.Controller);
                     RecomputeContinuousEffects();
@@ -1378,7 +1380,7 @@ public sealed partial class Game
                 var you = ctx.Controller;
                 bool Fits(Card c) => Matches(fo.Filter with { Controller = ControllerFilter.Any }, c, you, ctx.Source, you);
                 var outside = State.GetPlayer(you).Outside.Select(State.GetCard).Where(Fits).ToList();
-                var exiled = State.GetPlayer(you).Exile.Select(State.GetCard).Where(c => !c.FaceDown && Fits(c)).ToList();
+                var exiled = fo.OutsideOnly ? new List<Card>() : State.GetPlayer(you).Exile.Select(State.GetCard).Where(c => !c.FaceDown && Fits(c)).ToList();
                 var options = outside.Concat(exiled).ToList();
                 if (options.Count == 0) break;
                 var pick = await ControllerOf(you).ChooseCardsAsync(ViewFor(you), new CardChoiceRequest($"{ctx.Source.Name}: you may put one of these into your hand", ctx.Source.Id,

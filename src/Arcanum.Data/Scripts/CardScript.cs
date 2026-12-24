@@ -354,6 +354,7 @@ public sealed record CardScript(
     public bool EntersAsCopyFromGraveyards { get; init; }
     public bool EntersAsCopyExilingTwo { get; init; }
     public bool EntersAsCopyKeepName { get; init; }
+    public bool CopyAsTurnedFaceUp { get; init; }
     public bool EntersAsCopyIfEmbalmed { get; init; }
     public bool CantBeAttackedWhileAttached { get; init; }
     public ObjectFilter? AsEntersExileFromGraveyard { get; init; }
@@ -947,6 +948,7 @@ public sealed record CardScript(
         EntersAsCopyFromGraveyards = EntersAsCopyFromGraveyards || d.EntersAsCopyFromGraveyards,
         EntersAsCopyExilingTwo = EntersAsCopyExilingTwo || d.EntersAsCopyExilingTwo,
         EntersAsCopyKeepName = EntersAsCopyKeepName || d.EntersAsCopyKeepName,
+        CopyAsTurnedFaceUp = CopyAsTurnedFaceUp || d.CopyAsTurnedFaceUp,
         EntersAsCopyIfEmbalmed = EntersAsCopyIfEmbalmed || d.EntersAsCopyIfEmbalmed,
         CantBeAttackedWhileAttached = CantBeAttackedWhileAttached || d.CantBeAttackedWhileAttached,
         AsEntersExileFromGraveyard = AsEntersExileFromGraveyard ?? d.AsEntersExileFromGraveyard,
@@ -1839,6 +1841,7 @@ public static partial class CardScriptParser
             EntersAsCopyFromGraveyards = Bool(root, "entersAsCopyFromGraveyards"),
             EntersAsCopyExilingTwo = Bool(root, "entersAsCopyExilingTwo"),
             EntersAsCopyKeepName = Bool(root, "entersAsCopyKeepName"),
+            CopyAsTurnedFaceUp = Bool(root, "copyAsTurnedFaceUp"),
             EntersAsCopyIfEmbalmed = Bool(root, "entersAsCopyIfEmbalmed"),
             CantBeAttackedWhileAttached = Bool(root, "cantBeAttackedWhileAttached"),
             // "asEntersExileFromGraveyard": { "filter": f, "countersEach": 3 }: exile up to X such cards from your graveyard as it enters.
@@ -3232,6 +3235,7 @@ public static partial class CardScriptParser
                 "yourPermanentLeft" => new YourPermanentLeftThisTurn(),
                 "void" => new VoidThisTurn(),
                 "attackedThisTurn" => new SourceAttackedThisTurn(),
+                "controlledSinceTurnStart" => new SourceControlledSinceTurnStart(),
                 "attackedOrBlockedThisTurn" => new SourceAttackedOrBlockedThisTurn(),
                 "greatestPower" => new YouControlGreatestPower(),
                 "greatestToughness" => new YouControlGreatestToughness(),
@@ -4833,6 +4837,7 @@ public static partial class CardScriptParser
                 MaxManaValueFrom = e.TryGetProperty("maxManaValue", out var smmv) ? ParseQuantity(smmv) : null,
                 AttachTo = e.TryGetProperty("attachTo", out var sato) ? ParseSubject(sato) : null,
                 ShareLandType = Flag("shareLandType"),
+                TotalManaValueAtMost = e.TryGetProperty("totalManaValueAtMost", out var stmv) ? stmv.GetInt32() : null,
                 WithExiled = Flag("withExiled"),
                 DifferentNames = Flag("differentNames"),
                 EntersWithCounter = Str("withCounter") is { } swc ? ParseCounterKind(swc) : null,
@@ -5113,6 +5118,13 @@ public static partial class CardScriptParser
         if (Value("lookAtTopMayBottom") is { } ltb) return new LookAtTopMayBottom(ltb) { Count = e.TryGetProperty("count", out _) ? Int("count") : 1, IfYouDo = e.TryGetProperty("ifYouDo", out var ltbY) ? EffectList(ltbY) : null, Otherwise = e.TryGetProperty("otherwise", out var ltbN) ? EffectList(ltbN) : null };
         if (Value("exileLibrary") is { } exl) return new ExileLibrary(exl);
         if (Flag("attackersAttackAgainNotYou")) return new AttackersAttackAgainNotYou();
+        if (e.TryGetProperty("fromOutsideToHand", out var foth)) return new FromOutsideOrExileToHand(ParseFilter(foth, ControllerFilter.Any)) { OutsideOnly = true };
+        if (e.TryGetProperty("anyPlayerMayTakeDamage", out var apmtd))
+            return new AnyPlayerMayTakeDamage(apmtd.GetInt32(), e.TryGetProperty("ifNoOne", out var apno) ? EffectList(apno) : Array.Empty<Effect>());
+        if (e.TryGetProperty("sacrificeUnlessPaysManaCost", out var supm))
+            return new SacrificeUnlessPaysManaCost(ParseSubject(supm), e.TryGetProperty("reducedBy", out var supr) ? supr.GetInt32() : 0);
+        if (e.TryGetProperty("redirectDamageFromThisTurn", out var rdft)) return new RedirectDamageFromThisTurn(ParseSubject(rdft), Subj("to", "target"));
+        if (e.TryGetProperty("rememberPlayer", out var rpl)) return new RememberPlayer(ParseSubject(rpl));
         if (e.TryGetProperty("fromOutsideOrExileToHand", out var foe)) return new FromOutsideOrExileToHand(ParseFilter(foe, ControllerFilter.Any));
         if (e.TryGetProperty("revealTopCastOneFree", out _))
             return new RevealTopCastOneFree(Qty("revealTopCastOneFree"), e.TryGetProperty("filter", out var rtcf) ? ParseFilter(rtcf, ControllerFilter.Any) : new ObjectFilter())

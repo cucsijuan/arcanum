@@ -114,6 +114,9 @@ public sealed class Card
     /// <summary>Its <see cref="CopiedDefinition"/> lasts until this object leaves the battlefield ("until this Aura leaves the battlefield").</summary>
     internal (CardId Card, int Version)? CopyEndsWhenLeaves { get; set; }
 
+    /// <summary>Its <see cref="CopiedDefinition"/> lasts until it is turned face down.</summary>
+    internal bool CopyEndsWhenTurnedFaceDown { get; set; }
+
     /// <summary>The copiable values an earlier, lasting copy effect gave it, back in force once an "until end of turn" one ends.</summary>
     internal CardDefinition? CopiedBeforeEndOfTurn { get; set; }
 
@@ -1258,6 +1261,7 @@ public sealed class Card
             {
                 Name = Name,
                 ChosenType = ChosenType,
+                ChosenPlayer = ChosenPlayer,
                 Colors = Colors.ToList(),
                 Keywords = Enum.GetValues<Keyword>().Where(Has).ToHashSet(),
                 Tapped = Tapped,
@@ -1309,6 +1313,7 @@ public sealed class Card
         CopiedDefinition = null;
         CopyEndsAtCleanup = false;
         CopyEndsAtTurnOf = null;
+        CopyEndsWhenTurnedFaceDown = false;
         CopyEndsWhenLeaves = null;
         CopiedBeforeEndOfTurn = null;
         EffectCopy = null;
@@ -1447,6 +1452,9 @@ public sealed record LastKnown(int Power, int Toughness, Core.PlayerId Controlle
 {
     /// <summary>The object (version) this describes.</summary>
     public int Version { get; init; }
+
+    /// <summary>The player chosen for it ("that player" in an ability that triggers as it leaves).</summary>
+    public Core.PlayerId? ChosenPlayer { get; init; }
 
     public int ManaValue { get; init; }
 

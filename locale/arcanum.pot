@@ -6809,6 +6809,12 @@ msgctxt "phrase"
 msgid "Pay {0} so {1} isn't countered?"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Pay {0} so {1} isn't sacrificed?"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
 #, csharp-format
 msgctxt "phrase"
@@ -8282,6 +8288,12 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
 msgid "Search your library: choose a card to cast without paying its mana cost"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Effects.Helpers.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Search your library: choose a card to put {0} (mana value {1} or less left)"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
@@ -14773,6 +14785,12 @@ msgid_plural "{0} symbols"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} takes {1} damage"
+msgstr ""
+
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
 msgid "{0} targets {1}"
@@ -16379,6 +16397,12 @@ msgstr ""
 #: scripts/UI/Board/GameBoard.Compact.cs
 #, csharp-format
 msgid "{0}: hand {1}, library {2}"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: have it deal {1} damage to you?"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Damage.cs

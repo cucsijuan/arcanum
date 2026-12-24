@@ -440,6 +440,16 @@ public sealed partial class Game
                 return n - moved;
             }));
         }
+        // "All damage that would be dealt to it this turn is dealt to target creature instead."
+        if (part.ToCard is { Zone: Zone.Battlefield } spared)
+            foreach (var (_, _, toId, toVersion) in State.DamageMovedThisTurn.Where(r => r.From == spared.Id && r.FromVersion == spared.Version).Distinct().ToList())
+                if (State.GetCard(toId) is { Zone: Zone.Battlefield, IsCreature: true } takes && takes.Version == toVersion && takes.Id != spared.Id)
+                    Add(new DamageModifier($"moved:{toId}", $"moved:{spared.Id}:{toId}:{toVersion}", $"Deal it to {takes.Name} instead", n =>
+                    {
+                        if (takes.Zone != Zone.Battlefield || takes.Version != toVersion || !takes.IsCreature) return n;
+                        redirected.Add(new DamagePart(part.Source, takes, null, n, part.Combat) { Applied = new HashSet<string>(applied) { $"moved:{spared.Id}:{toId}:{toVersion}" }, Unpreventable = part.Unpreventable });
+                        return 0;
+                    }));
         // "All damage that would be dealt to you and other permanents you control is dealt to this creature instead."
         var victim = part.ToPlayer ?? part.ToCard!.Controller;
         // "Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead."

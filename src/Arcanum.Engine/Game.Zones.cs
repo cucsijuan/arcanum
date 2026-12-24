@@ -342,7 +342,8 @@ public sealed partial class Game
         {
             var newController = controller ?? card.Owner;
             // "You may have this creature enter as a copy of …": chosen as it enters, so it enters with the copy's characteristics.
-            if (await ChooseCopyAsync(card, newController, transformed) is { } copied) _pendingCopies[(id, card.Version)] = copied;
+            // A card entering face down has no such ability (rule 708.2a).
+            if (_enteringFaceDown != id && await ChooseCopyAsync(card, newController, transformed) is { } copied) _pendingCopies[(id, card.Version)] = copied;
             if (await EnterAsYourMoldAsync(card, _pendingCopies.GetValueOrDefault((id, card.Version)) ?? EnteringFace(card, transformed), newController, _enteringFaceDown == id) is { } molded)
                 _pendingCopies[(id, card.Version)] = molded;
             // Its other "as this enters" abilities are those it has as that copy.
@@ -834,6 +835,7 @@ public sealed partial class Game
             // Whether the copy lasts until end of turn is the entering card's own rule, read before the copy took over.
             card.CopyEndsAtCleanup = EnteringFace(card, card.Transformed).EntersAsCopyUntilEndOfTurn;
             enteredTappedAsCopy = EnteringFace(card, card.Transformed).EntersTappedAsCopy;
+            card.CopyEndsWhenTurnedFaceDown = EnteringFace(card, card.Transformed).CopyAsTurnedFaceUp;
             card.CopiedDefinition = copied;
             if (_pendingCopyOrigins.Remove((id, card.Version - 1), out var origin))
                 _pendingTriggers.Add(new PendingTrigger(id, CopyExileOriginalTrigger, controller ?? card.Owner, new TriggerInfo(origin.Original, origin.Version)));
