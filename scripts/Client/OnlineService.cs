@@ -251,7 +251,7 @@ public partial class OnlineService : Node
             }
         }
         // A recording of a game played on this device gives its own starting life and rules.
-        format = format with { StartingLife = save.StartingLife ?? format.StartingLife, Commander = save.Commander ?? format.Commander };
+        format = format with { StartingLife = save.StartingLife ?? format.StartingLife, MultiplayerLife = save.StartingLife is null ? format.MultiplayerLife : null, Commander = save.Commander ?? format.Commander };
         GameHost game;
         try
         {

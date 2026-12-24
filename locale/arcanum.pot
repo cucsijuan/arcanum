@@ -170,10 +170,6 @@ msgctxt "phrase"
 msgid "21 combat damage from a commander"
 msgstr ""
 
-#: src/Arcanum.Games.Classic/ClassicContent.cs
-msgid "21 commander damage"
-msgstr ""
-
 #: scripts/UI/Career/CareerScreen.Spotlight.cs
 msgid "2nd place"
 msgstr ""
@@ -2473,6 +2469,10 @@ msgstr ""
 msgid "Click a legendary creature on the left to make it your commander."
 msgstr ""
 
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+msgid "Click a legendary creature or planeswalker on the left to make it your commander."
+msgstr ""
+
 #: scripts/UI/Menu/DeckBuilder.Search.cs
 msgid "Click cards on the left to add them."
 msgstr ""
@@ -4179,6 +4179,10 @@ msgstr ""
 msgid "Finished: your record {0}"
 msgstr ""
 
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+msgid "First mulligan"
+msgstr ""
+
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
 msgid "Flashback {0}"
@@ -4279,6 +4283,10 @@ msgstr ""
 #: scripts/UI/Career/EventScreen.cs
 #, csharp-format
 msgid "Four players, {0} life, the last one standing wins the game. {1} games tonight."
+msgstr ""
+
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+msgid "Free"
 msgstr ""
 
 #: scripts/UI/Menu/OnlineScreen.cs
@@ -5836,6 +5844,10 @@ msgstr ""
 
 #: src/Arcanum.Games.Classic/ClassicContent.cs
 msgid "No commander yet: choose a legendary creature in Search cards."
+msgstr ""
+
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+msgid "No commander yet: choose a legendary creature or planeswalker in Search cards."
 msgstr ""
 
 #: scripts/UI/Career/DeckDesk.cs
@@ -13140,6 +13152,12 @@ msgctxt "phrase"
 msgid "{0} can't be a commander (it isn't a legendary creature, Vehicle or Spacecraft with power and toughness)."
 msgstr ""
 
+#: src/Arcanum.Data/Formats/FormatRules.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} can't be a commander (it isn't a legendary creature, planeswalker, Vehicle or Spacecraft with power and toughness)."
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
@@ -13366,6 +13384,11 @@ msgid "{0} commander"
 msgid_plural "{0} commanders"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+#, csharp-format
+msgid "{0} commander damage"
+msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
@@ -14102,6 +14125,11 @@ msgstr[1] ""
 #: src/Arcanum.Games.Classic/ClassicContent.cs
 #, csharp-format
 msgid "{0} life"
+msgstr ""
+
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+#, csharp-format
+msgid "{0} life ({1} with 3 or more players)"
 msgstr ""
 
 #: src/Arcanum.Games.Example/LanternContent.cs
@@ -15085,6 +15113,11 @@ msgstr ""
 #: scripts/UI/Career/CareerScreen.cs
 #, csharp-format
 msgid "{0}, online only."
+msgstr ""
+
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+#, csharp-format
+msgid "{0}, or {1} with 3 or more players"
 msgstr ""
 
 #: scripts/UI/Board/CardStatusPanel.cs

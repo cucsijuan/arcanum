@@ -689,6 +689,7 @@ public partial class DeckBuilder
         average.CustomMinimumSize = new Vector2(0, 38);
         average.TooltipText = Loc.T("Replace the main deck with the average deck of the suggestions (or with the deck chosen above)");
         average.Pressed += AskAverageDeck;
+        _useAverage = average;
         _suggestBar.AddThemeConstantOverride("separation", 8);
         _suggestBar.AddChild(Heading(Loc.T("Group")));
         _suggestBar.AddChild(_suggestSection);
@@ -719,10 +720,14 @@ public partial class DeckBuilder
     // Decks like this one are looked for again on the next load (opening suggestions).
     private bool _refind;
 
+    // "Use the average deck": the commander statistics are of 100-card decks, so it isn't offered in a commander format of another size.
+    private Button? _useAverage;
+
     /// <summary>Shows or hides the Search / Suggestions switch as the deck changes, and reloads suggestions for a new commander.</summary>
     private void RefreshSuggestMode()
     {
         _modeRow.Visible = CanSuggest;
+        if (_useAverage is not null) _useAverage.Visible = !Format.Commander || Format.MinDeckSize == 100;
         // Choosing a commander is done from the search.
         if ((!CanSuggest || _editingCommander) && _suggesting) SetSuggesting(false);
         else if (_suggesting && SuggestKey() != _insightsSlug) LoadInsights();

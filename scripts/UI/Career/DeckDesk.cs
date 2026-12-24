@@ -390,7 +390,7 @@ public partial class DeckDesk : Control
             _format.CustomMinimumSize = new Vector2(180, 0);
         }
         row.AddChild(_name);
-        _formats = App.Instance.Formats.Where(f => !f.Limited).ToList();
+        _formats = App.Instance.Formats.Where(f => !f.Limited && (!f.Commander || f.Id == Career.World!.CommanderFormat.Id)).ToList(); // the store has no events for the other commander formats
         if (_formats.Count == 0) _formats = new List<FormatRules> { FormatRules.Casual, Career.World!.CommanderFormat };
         foreach (var format in _formats) _format.AddItem(Loc.T($"{Loc.Content(format.Name)} deck"));
         _format.ItemSelected += i =>

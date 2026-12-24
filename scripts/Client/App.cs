@@ -16,6 +16,9 @@ public sealed record MatchSetup(IReadOnlyList<GameSession.Seat> Seats, int Start
     /// <summary>A game that is part of an event: who won is reported back, and the game ends with a way back to it.</summary>
     public EventHook? Event { get; init; }
 
+    /// <summary>The format played, whose rules the game follows (its commander rules, its free mulligan); null: only what the setup itself says.</summary>
+    public Arcanum.Data.Formats.FormatRules? Format { get; init; }
+
     /// <summary>The game mode (a plugin) whose rules the game adds; null for none.</summary>
     public Arcanum.Data.GameModes.GameModeScript? Mode { get; init; }
 

@@ -177,10 +177,11 @@ public partial class GameBoard : BoardScreen
     }
 
     private Func<ulong, GameSession> MatchFactory(IReadOnlyList<GameSession.Seat> seats, int life, bool commander, Action<Arcanum.Engine.Game>? setup,
-        Arcanum.Data.GameModes.GameModeScript? mode = null, string? limitedSet = null) =>
+        Arcanum.Data.GameModes.GameModeScript? mode = null, string? limitedSet = null,
+        Arcanum.Data.Formats.FormatRules? format = null) =>
         seed =>
         {
-            var session = GameSession.CreateMatch(seed, seats, setup, life, PolicyFromSettings(), Settings.Current.ConfirmManaPayment, commander, mode, limitedSet);
+            var session = GameSession.CreateMatch(seed, seats, setup, life, PolicyFromSettings(), Settings.Current.ConfirmManaPayment, commander, mode, limitedSet, format);
             // The computer's hand stays hidden; with only people at the table it's the players' choice.
             session.RevealAll = !seats.Any(s => s.IsBot) && Settings.Current.RevealHandsInHotseat;
             return session;
@@ -190,7 +191,7 @@ public partial class GameBoard : BoardScreen
     {
         _match = match;
         var setup = match.Sandbox ? SandboxSetup() : null;
-        _newSession = MatchFactory(match.Seats, match.StartingLife, match.Commander, setup, match.Mode, match.LimitedSet);
+        _newSession = MatchFactory(match.Seats, match.StartingLife, match.Commander, setup, match.Mode, match.LimitedSet, match.Format);
     }
 
     /// <summary>Hotseat with the module's sample decks; falls back to generic cards if they can't be built.</summary>

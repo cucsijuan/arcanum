@@ -25,7 +25,8 @@ public sealed class ClassicContent(CardDatabase cards, IReadOnlyList<FormatRules
     public DeckSummary Describe(DeckList deck, string? fileName) => DeckSummaries.Describe(deck, fileName, cards, formats.Where(f => !f.Limited));
 
     public DeckSections Sections(FormatRules format) => new(format.Commander ? new DeckSection(Loc.T("Commander"),
-        Loc.T("Click a legendary creature on the left to make it your commander."), Loc.T("No commander yet: choose a legendary creature in Search cards."), "Commander") : null, DeckSection.Sideboard);
+        format.PlaneswalkerCommanders ? Loc.T("Click a legendary creature or planeswalker on the left to make it your commander.") : Loc.T("Click a legendary creature on the left to make it your commander."),
+        format.PlaneswalkerCommanders ? Loc.T("No commander yet: choose a legendary creature or planeswalker in Search cards.") : Loc.T("No commander yet: choose a legendary creature in Search cards."), "Commander") : null, DeckSection.Sideboard);
 
     public OpeningHand Opening(DeckList deck, FormatRules format) => new(7, Mulligans: true);
 
@@ -36,13 +37,25 @@ public sealed class ClassicContent(CardDatabase cards, IReadOnlyList<FormatRules
     {
         var facts = new List<FormatFact>
         {
-            new(Loc.T("Life"), format.StartingLife.ToString(), Loc.T($"{format.StartingLife} life")), GameContent.DeckFact(format),
+            format.MultiplayerLife is { } more && more != format.StartingLife
+                ? new(Loc.T("Life"), Loc.T($"{format.StartingLife}, or {more} with 3 or more players"), Loc.T($"{format.StartingLife} life ({more} with 3 or more players)"))
+                : new(Loc.T("Life"), format.StartingLife.ToString(), Loc.T($"{format.StartingLife} life")), GameContent.DeckFact(format),
             new(Loc.T("Commander"), format.Commander ? Loc.T("Yes, with commander tax") : Loc.T("No")),
         };
-        if (format.Commander) facts.Add(new(Loc.T("Commander damage"), "21", Loc.T("21 commander damage")));
+        if (format is { Commander: true, CommanderDamage: > 0 and var damage })
+            facts.Add(new(Loc.T("Commander damage"), damage.ToString(), Loc.T($"{damage} commander damage")));
+        if (format.FreeMulligan == true) facts.Add(new(Loc.T("First mulligan"), Loc.T("Free")));
         if (GameContent.PlayersFact(format) is { } players) facts.Add(players);
         return facts;
     }
+
+    /// <summary>A game's settings with those of its format: life, commander rules and free mulligan.</summary>
+    public static GameConfig Rules(GameConfig config, FormatRules format, int players) => config with
+    {
+        StartingLife = format.LifeFor(players),
+        Commander = format.Commander ? new CommanderRules { CommanderDamageToLose = format.CommanderDamage } : null,
+        FreeFirstMulligan = format.FreeMulligan,
+    };
 
     public MatchSetup Setup(MatchOrder order)
     {
@@ -50,8 +63,8 @@ public sealed class ClassicContent(CardDatabase cards, IReadOnlyList<FormatRules
         var config = new GameConfig
         {
             Seed = order.Seed, CardNames = cards.Names, NonbasicLandNames = cards.NonbasicLandNames, CreatureCardNames = cards.CreatureCardNames,
-            StartingLife = format.StartingLife, Commander = format.Commander ? new CommanderRules() : null,
         };
+        config = Rules(config, format, order.Seats.Count);
         if (format.Mode is { } mode) config = mode.ApplyTo(config);
         var decks = order.Decks.Select(deck =>
         {

@@ -58,7 +58,7 @@ public static partial class DeckSummaries
             if (CardFilter.CheapestPrice(card!, euros: true) is { } price) { total += price * line.Count; anyPrice = true; }
 
         return new DeckSummary(
-            KindOf(deck, fileName),
+            KindOf(deck, fileName, formats),
             set,
             ordered,
             deck.Commander.Sum(e => e.Count) + deck.Main.Sum(e => e.Count),
@@ -127,10 +127,17 @@ public static partial class DeckSummaries
     [GeneratedRegex(@"\{([^}]*)\}")]
     private static partial Regex Symbol();
 
-    private static string KindOf(DeckList deck, string? fileName)
+    private static string KindOf(DeckList deck, string? fileName, IEnumerable<FormatRules> formats)
     {
         if (fileName is null) return Yours;
-        if (deck.Commander.Count > 0) return "Commander";
+        if (deck.Commander.Count > 0)
+        {
+            // The game's own commander format, or another one whose decks are of this size (shown by its name).
+            int size = deck.Commander.Sum(e => e.Count) + deck.Main.Sum(e => e.Count);
+            var led = formats.Where(f => f.Commander && f.Mode is null).ToList();
+            int fits = led.FindIndex(f => f.MinDeckSize <= size && size <= (f.MaxDeckSize ?? int.MaxValue));
+            return fits > 0 ? led[fits].Name : "Commander";
+        }
         var words = fileName.ToLowerInvariant().Split('-', '_', ' ');
         if (words.Contains("starter")) return "Starter";
         if (words.Contains("welcome")) return "Welcome";

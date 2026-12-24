@@ -174,10 +174,6 @@ msgctxt "phrase"
 msgid "21 combat damage from a commander"
 msgstr "21 de daño de combate de un comandante"
 
-#: src/Arcanum.Games.Classic/ClassicContent.cs
-msgid "21 commander damage"
-msgstr "21 de daño de comandante"
-
 #: scripts/UI/Career/CareerScreen.Spotlight.cs
 msgid "2nd place"
 msgstr "2.º puesto"
@@ -2477,6 +2473,10 @@ msgstr "Haz clic en la imagen de un mazo para cambiarlo · La computadora juega 
 msgid "Click a legendary creature on the left to make it your commander."
 msgstr "Haz clic en una criatura legendaria de la izquierda para que sea tu comandante."
 
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+msgid "Click a legendary creature or planeswalker on the left to make it your commander."
+msgstr "Haz clic en una criatura o planeswalker legendario de la izquierda para que sea tu comandante."
+
 #: scripts/UI/Menu/DeckBuilder.Search.cs
 msgid "Click cards on the left to add them."
 msgstr "Haz clic en las cartas de la izquierda para agregarlas."
@@ -4183,6 +4183,10 @@ msgstr "Primero termina tu partida."
 msgid "Finished: your record {0}"
 msgstr "Terminado: tu resultado es {0}"
 
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+msgid "First mulligan"
+msgstr "Primer mulligan"
+
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
 msgid "Flashback {0}"
@@ -4284,6 +4288,10 @@ msgstr "Se encontró {0} junto al juego"
 #, csharp-format
 msgid "Four players, {0} life, the last one standing wins the game. {1} games tonight."
 msgstr "Cuatro jugadores, {0} vidas; gana el último en pie. {1} partidas esta noche."
+
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+msgid "Free"
+msgstr "Gratis"
 
 #: scripts/UI/Menu/OnlineScreen.cs
 #: scripts/UI/Menu/PlaySetup.cs
@@ -5841,6 +5849,10 @@ msgstr "Todavía no hay símbolos de maná de color ni tierras que den color."
 #: src/Arcanum.Games.Classic/ClassicContent.cs
 msgid "No commander yet: choose a legendary creature in Search cards."
 msgstr "Todavía sin comandante: elige una criatura legendaria en Buscar cartas."
+
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+msgid "No commander yet: choose a legendary creature or planeswalker in Search cards."
+msgstr "Todavía sin comandante: elige una criatura o planeswalker legendario en Buscar cartas."
 
 #: scripts/UI/Career/DeckDesk.cs
 #: scripts/UI/Menu/DeckBuilder.Search.cs
@@ -13144,6 +13156,12 @@ msgctxt "phrase"
 msgid "{0} can't be a commander (it isn't a legendary creature, Vehicle or Spacecraft with power and toughness)."
 msgstr "{0} no puede ser comandante (no es una criatura legendaria, ni un Vehículo o Nave espacial con fuerza y resistencia)."
 
+#: src/Arcanum.Data/Formats/FormatRules.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} can't be a commander (it isn't a legendary creature, planeswalker, Vehicle or Spacecraft with power and toughness)."
+msgstr "{0} no puede ser comandante (no es una criatura, planeswalker, Vehículo o Nave espacial legendaria con fuerza y resistencia)."
+
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
@@ -13370,6 +13388,11 @@ msgid "{0} commander"
 msgid_plural "{0} commanders"
 msgstr[0] "{0} comandante"
 msgstr[1] "{0} comandantes"
+
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+#, csharp-format
+msgid "{0} commander damage"
+msgstr "{0} de daño de comandante"
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
@@ -14107,6 +14130,11 @@ msgstr[1] "{0} tierras en el turno {1}"
 #, csharp-format
 msgid "{0} life"
 msgstr "{0} vidas"
+
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+#, csharp-format
+msgid "{0} life ({1} with 3 or more players)"
+msgstr "{0} vidas ({1} con 3 o más jugadores)"
 
 #: src/Arcanum.Games.Example/LanternContent.cs
 #, csharp-format
@@ -15090,6 +15118,11 @@ msgstr "{0}+ cartas"
 #, csharp-format
 msgid "{0}, online only."
 msgstr "{0}, solo en línea."
+
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+#, csharp-format
+msgid "{0}, or {1} with 3 or more players"
+msgstr "{0}, o {1} con 3 o más jugadores"
 
 #: scripts/UI/Board/CardStatusPanel.cs
 #, csharp-format

@@ -33,9 +33,9 @@ public sealed class DeckStore(string folder = "user://decks", bool starters = tr
             foreach (var name in module.DeckNames())
             {
                 var path = System.IO.Path.Combine(module.Directory, "decks", name + ".txt");
-                // Starter decks with a Commander section are commander decks.
+                // Starter decks with a Commander section are Commander decks, unless they name their format.
                 bool commander = module.ReadDeck(name).Split('\n').Any(l => l.Trim().Equals("Commander", StringComparison.OrdinalIgnoreCase));
-                decks.Add(new DeckInfo(Pretty(name), App.PlaysClassic ? commander ? "commander" : "casual" : HeadersOf(module.ReadDeck(name)).Format ?? DefaultFormat, path, IsStarter: true));
+                decks.Add(new DeckInfo(Pretty(name), HeadersOf(module.ReadDeck(name)).Format ?? (App.PlaysClassic && commander ? "commander" : DefaultFormat), path, IsStarter: true));
             }
         }
         if (starters && App.Instance.Play is { } play)

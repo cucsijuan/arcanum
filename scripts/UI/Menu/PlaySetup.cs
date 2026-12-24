@@ -589,7 +589,8 @@ public partial class PlaySetup : Control
             string name = bot ? Who(i) : _names[i] is { Length: > 0 } n ? n : Loc.T($"Player {i + 1}");
             seats.Add(new GameSession.Seat(name, definitions, bot, commanders, format.Commander ? deck.ResolveCompanions(cards) : deck.ResolveSideboard(cards)));
         }
-        App.Instance.PendingMatch = new MatchSetup(seats, format.StartingLife, format.Commander, _sandbox) { Label = Loc.T($"{Loc.Content(format.Name)} match"), Mode = format.Mode };
+        App.Instance.PendingMatch = new MatchSetup(seats, format.LifeFor(_players), format.Commander, _sandbox)
+            { Label = Loc.T($"{Loc.Content(format.Name)} match"), Mode = format.Mode, Format = format };
         App.Instance.GoTo(App.GameBoardScene);
     }
 

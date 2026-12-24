@@ -85,7 +85,7 @@ public sealed class GameSession : IBoardSession
         var save = new OnlineService.HostedSave
         {
             Seed = _config.Seed, Mode = ModeSource, Port = 0, StartingLife = _config.StartingLife, Commander = _config.Commander is not null,
-            Format = App.Instance?.Formats.FirstOrDefault(f => f.Commander == (_config.Commander is not null) && f.Mode is null)?.Id ?? "casual",
+            Format = FormatId ?? App.Instance?.Formats.FirstOrDefault(f => f.Commander == (_config.Commander is not null) && f.Mode is null)?.Id ?? "casual",
         };
         for (int i = 0; i < _seats.Count; i++)
         {
@@ -152,20 +152,22 @@ public sealed class GameSession : IBoardSession
     /// <summary>A game for any number of seats (people on this device and/or the computer).</summary>
     /// <param name="commander">Use commander rules (command zone, tax, commander damage).</param>
     /// <param name="mode">A game mode (plugin) adding its rules and settings.</param>
+    /// <param name="format">The format played, for its own commander rules and mulligan.</param>
     public static GameSession CreateMatch(ulong seed, IReadOnlyList<Seat> seats, Action<Game>? setup, int startingLife,
         AutoPassPolicy? policy, bool confirmManaPayment, bool commander, Arcanum.Data.GameModes.GameModeScript? mode = null,
-        string? limitedSet = null) =>
+        string? limitedSet = null, Arcanum.Data.Formats.FormatRules? format = null) =>
         new(WithMode(mode, new GameConfig
             {
                 Seed = seed,
                 StartingLife = startingLife,
                 StartingPlayer = setup is null ? null : new PlayerId(0),
-                Commander = commander ? new CommanderRules() : null,
+                Commander = !commander ? null : format is { Commander: true } ? new CommanderRules { CommanderDamageToLose = format.CommanderDamage } : new CommanderRules(),
+                FreeFirstMulligan = format?.FreeMulligan,
                 CardNames = App.Instance?.Cards?.Names,
                 NonbasicLandNames = App.Instance?.Cards?.NonbasicLandNames,
                 CreatureCardNames = App.Instance?.Cards?.CreatureCardNames,
             }),
-            seats, policy ?? new AutoPassPolicy(), replay: null, setup) { ConfirmManaPayment = confirmManaPayment, LimitedSet = limitedSet, ModeSource = mode?.Source };
+            seats, policy ?? new AutoPassPolicy(), replay: null, setup) { ConfirmManaPayment = confirmManaPayment, LimitedSet = limitedSet, ModeSource = mode?.Source, FormatId = format?.Id };
 
     /// <summary>
     /// The most time a computer player thinking ahead spends on one decision: longer on devices with few processors (a
@@ -184,6 +186,9 @@ public sealed class GameSession : IBoardSession
                  $"{Sim.OutOfTime} out of time, {Arcanum.Bots.BotController.GaveUp} gave up; {Sim.CopiedRollouts} rollouts copied/{Sim.ReplayedRollouts} rebuilt, " +
                  $"{Sim.Copies} copies {System.Diagnostics.Stopwatch.GetElapsedTime(0, Sim.CopyTicks / Math.Max(1, Sim.Copies)).TotalMilliseconds:0.0} ms each; {System.Environment.ProcessorCount} processors, turn {Game.State.TurnNumber}");
     }
+
+    /// <summary>The format played, for the recording of the game; null: not known.</summary>
+    public string? FormatId { get; init; }
 
     /// <summary>The set of a draft or sealed game: the computer imagines its opponents' hidden cards from it.</summary>
     public string? LimitedSet { get; init; }
@@ -292,6 +297,7 @@ public sealed class GameSession : IBoardSession
             ConfirmManaPayment = ConfirmManaPayment,
             LimitedSet = LimitedSet,
             ModeSource = ModeSource,
+            FormatId = FormatId,
         };
     }
 

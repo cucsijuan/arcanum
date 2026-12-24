@@ -57,6 +57,7 @@ public sealed record PlayerSetup(string Name, IPlayerController Controller, IRea
 /// </summary>
 public sealed record CommanderRules
 {
+    /// <summary>Combat damage from one commander that makes a player lose (rule 704.6c); 0: the format has no such rule (903.12h).</summary>
     public int CommanderDamageToLose { get; init; } = 21;
     public int TaxPerCast { get; init; } = 2;
 }
