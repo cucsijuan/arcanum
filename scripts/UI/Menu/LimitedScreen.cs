@@ -492,9 +492,16 @@ public partial class LimitedScreen : Control
             var bestOf = MenuKit.Options(new[] { Loc.T("Best of one"), Loc.T("Best of three") }, _bestOfIndex);
             bestOf.ItemSelected += i => _bestOfIndex = (int)i;
             box.AddChild(MenuKit.Row(Loc.T("Matches"), bestOf, 180));
-            box.AddChild(MenuKit.Hint(_mode == LimitedMode.Draft
-                ? Loc.T($"Everyone opens a booster, takes a card and passes the rest: left, then right, then left. Then build a deck of {Game.Format.MinDeckSize} or more cards and play three Swiss rounds against the computer players at your table.")
-                : Loc.T($"Open your boosters, build a deck of {Game.Format.MinDeckSize} or more cards and play three Swiss rounds.")));
+            // Most games let a deck be bigger; some say its exact size.
+            int size = Game.Format.MinDeckSize;
+            bool exact = Game.Format.MaxDeckSize == size;
+            box.AddChild(MenuKit.Hint((_mode == LimitedMode.Draft, exact) switch
+            {
+                (true, false) => Loc.T($"Everyone opens a booster, takes a card and passes the rest: left, then right, then left. Then build a deck of {size} or more cards and play three Swiss rounds against the computer players at your table."),
+                (true, true) => Loc.T($"Everyone opens a booster, takes a card and passes the rest: left, then right, then left. Then build a deck of {size} cards and play three Swiss rounds against the computer players at your table."),
+                (false, false) => Loc.T($"Open your boosters, build a deck of {size} or more cards and play three Swiss rounds."),
+                (false, true) => Loc.T($"Open your boosters, build a deck of {size} cards and play three Swiss rounds."),
+            }));
 
             var actions = new HBoxContainer();
             actions.AddThemeConstantOverride("separation", 12);

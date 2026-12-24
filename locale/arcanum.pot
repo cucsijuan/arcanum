@@ -881,6 +881,11 @@ msgid "Bargain (sacrifice an artifact, enchantment, or token)"
 msgstr ""
 
 #: scripts/UI/CardWords.cs
+msgctxt "rarity"
+msgid "Basic"
+msgstr ""
+
+#: scripts/UI/CardWords.cs
 msgid "Basic land"
 msgstr ""
 
@@ -3738,6 +3743,11 @@ msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
 #, csharp-format
+msgid "Everyone opens a booster, takes a card and passes the rest: left, then right, then left. Then build a deck of {0} cards and play three Swiss rounds against the computer players at your table."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
 msgid "Everyone opens a booster, takes a card and passes the rest: left, then right, then left. Then build a deck of {0} or more cards and play three Swiss rounds against the computer players at your table."
 msgstr ""
 
@@ -6465,6 +6475,11 @@ msgstr ""
 
 #: scripts/UI/Menu/PlayFrame.cs
 msgid "Open your boosters, build a deck from what you get and play the event's rounds."
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Open your boosters, build a deck of {0} cards and play three Swiss rounds."
 msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs
