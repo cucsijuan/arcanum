@@ -2702,7 +2702,19 @@ public sealed partial class Game
         if (announcedX is null && ability.Targets.Any(t => t.Filter?.PowerIsX == true || t.Filter?.ManaValueIsX == true || t.RepeatFrom is not null) && ActivationCost(source, ability, player.Id, null).XCount > 0)
         {
             int maxX = MaxAffordableX(player.Id, ActivationCost(source, ability, player.Id, null), exclude);
-            announcedX = await ControllerOf(player.Id).ChooseNumberAsync(ViewFor(player.Id), new NumberRequest($"{source.Name}: choose X", source.Id, 0, maxX) { CanCancel = true });
+            // "Target artifact with mana value X": when only some values have a target, those are the ones to choose among.
+            var withTarget = new List<int>();
+            if (ability.Targets.Any(t => t.Filter?.PowerIsX == true || t.Filter?.ManaValueIsX == true) && ability.Targets.All(t => t.RepeatFrom is null))
+                for (_announcedX = 0; _announcedX <= maxX; _announcedX++) if (HasLegalTargets(ability, player.Id, source.Id)) withTarget.Add(_announcedX);
+            _announcedX = -1;
+            if (withTarget.Count > 0 && withTarget.Count <= maxX)
+            {
+                int pick = withTarget.Count == 1 ? 0 : await ControllerOf(player.Id).ChooseOptionAsync(ViewFor(player.Id),
+                    new OptionRequest($"{source.Name}: choose X", source.Id, withTarget.Select(v => $"X = {v}").ToList(), OptionKind.Other));
+                Require(pick >= 0 && pick < withTarget.Count, "Choose one of the values.");
+                announcedX = withTarget[pick];
+            }
+            else announcedX = await ControllerOf(player.Id).ChooseNumberAsync(ViewFor(player.Id), new NumberRequest($"{source.Name}: choose X", source.Id, 0, maxX) { CanCancel = true });
             if (announcedX == NumberRequest.Cancelled)
             {
                 _playerCancels++;
