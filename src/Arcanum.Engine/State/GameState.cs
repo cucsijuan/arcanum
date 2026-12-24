@@ -641,7 +641,13 @@ public sealed partial class GameState
     public List<(CardId Source, int SourceVersion, CardId Card, int Version)> Assimilated { get; } = new();
 
     /// <summary>Attack taxes on attacking a player until that player's next turn.</summary>
-    public List<(PlayerId Protected, Mana.ManaCost Tax)> AttackTaxesUntilNextTurn { get; } = new();
+    public List<(PlayerId Protected, Mana.ManaCost Tax, bool PlaneswalkersToo)> AttackTaxesUntilNextTurn { get; } = new();
+
+    /// <summary>"Players can't cast [filter] spells until the end of your next turn": whose next turn, and the turn it was made.</summary>
+    public List<(Abilities.ObjectFilter Spells, PlayerId Until, int MadeOnTurn)> SpellsForbiddenUntilEndOfNextTurn { get; } = new();
+
+    /// <summary>"The next time target creature adapts this turn, it adapts as though it had no +1/+1 counters on it."</summary>
+    public HashSet<(CardId Card, int Version, int Turn)> AdaptsAsWithoutCounters { get; } = new();
 
     /// <summary>"Until your next turn, your opponents can't cast spells from anywhere other than their hands": the restricted player and whose next turn ends it.</summary>
     public List<(PlayerId Restricted, PlayerId Until)> CastOnlyFromHand { get; } = new();

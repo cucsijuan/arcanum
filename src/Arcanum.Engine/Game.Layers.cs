@@ -260,6 +260,8 @@ public sealed partial class Game
         if (filter.DamagedThisTurnByYourPermanentOrSpell is { } damager && !DamagedThisTurnBy(obj, lastKnown, (r, d) => r.SourceController == sourceController && (r.SourceWasSpell
                 || (d.Version == r.SourceVersion && d.Zone == Zone.Battlefield ? Matches(damager with { Controller = ControllerFilter.Any }, d, d.Controller, source, sourceController)
                     : d.LastKnownInfo is { } gone && gone.Version == r.SourceVersion && Matches(damager with { Controller = ControllerFilter.Any }, d, gone.Controller, source, sourceController, lastKnown: true))))) return false;
+        if (filter.IsSpell && obj.Zone != Zone.Stack) return false;
+        if (filter.AsAdventure && !(obj.AsAdventure && obj.Definition.Subtypes.Contains("Adventure"))) return false;
         if (filter.SnowManaOfItsColorsSpent && !obj.SnowManaSpent.Any(t => t != Mana.ManaType.Colorless && ColorsOf(obj).Any(c => Mana.ManaTypeExtensions.TryParse(c[0], out var own) && own == t))) return false;
         if (filter.HasForetell && obj.Definition.Foretell is null && !obj.GrantedAbilities.Any(a => a is ActivatedAbility { Cost.ExileFaceDown: true })) return false;
         if (filter.SharesCreatureTypeWith is { } kin && !SharesCreatureType(obj, State.GetCard(kin))) return false;

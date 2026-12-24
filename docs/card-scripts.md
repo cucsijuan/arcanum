@@ -3924,7 +3924,7 @@ Keys that the earlier sections don't list. The engine side of each is in [engine
   `"filter"`: only cards matching it. `"free"`: cast without paying the mana cost.
 - `{ "spellsCostLessThisTurn": { "filter": f, "amount": quantity, "untilYourNextTurn": true } }`: the reduction lasts until your next turn.
 - `{ "atTheNextEndStep": { … }, "aboutAll": subject, "if": condition }`: the delayed ability is about all the objects of one batch ("those
-  cards"). `"if"` is checked when it triggers, and `{ "batchCount": … }` counts how many of them are still the same objects.
+  cards"). `"if"` is checked when it triggers, and `{ "batchCount": … }` counts how many objects the event had, also those that have left since.
 - `{ "connive": subject, "count": quantity }`: connive N (rule 701.50e).
 
 ### Triggers
@@ -3952,7 +3952,7 @@ Keys that the earlier sections don't list. The engine side of each is in [engine
   `chooseAmong`).
 - `"playersWhoLostTheGame"` (string): how many players have lost the game.
 - `"yourNontokenCreaturesDiedThisTurn"` (string): nontoken creatures that died under your control this turn.
-- `"batchCount"` (string): how many objects of the trigger's batch are still the same objects (see `aboutAll`).
+- `"batchCount"` (string): how many objects the trigger's batch had, also those that have left since (see `aboutAll`).
 - `"energyPaidOrLostThisTurn"` (string): the energy you paid or lost this turn.
 - `"createdThisWay"` (string): how many objects this effect created.
 - `"greatestManaValueInExile"` (string): the greatest mana value among cards in exile.
@@ -4948,3 +4948,65 @@ These keys need content API 54 or later.
   damage to a player.
 - `"targetRule"` between two targets: the first target offered is only one that leaves a legal second target.
 - Counter kinds `night`, `voyage` and `ghostform` (as `"kind"` values).
+
+## Adamant, spell limits and quiet deaths vocabulary
+
+These keys need content API 55 or later.
+
+### Card-wide keys
+- `"dyingCreaturesDontTrigger": true`: while this is on the battlefield, creatures dying don't cause abilities to trigger. A creature
+  that dies at the same time as this one, and this creature itself, don't cause abilities to trigger either. It works like
+  `"enteringCreaturesDontTrigger"`.
+- `"preventsDamageToSelfWhileCountered": true`: if damage would be dealt to this creature while it has a +1/+1 counter on it, prevent
+  that damage and remove a +1/+1 counter from it. Damage from several sources at the same time removes only one counter.
+- `"youCastOnlyDuringYourTurn": true`: while this is on the battlefield, you can cast spells only during your turn.
+- `"yourSpellsPerTurnLimit": N`: while this is on the battlefield, you can cast no more than N spells each turn. Spells cast before
+  this entered count.
+- `"playersHaveNoMaximumHandSize": true`: while this is on the battlefield, players have no maximum hand size.
+- `"cantAttackUnlessDefenderGraveyard": N`: this creature can't attack unless the defending player has N or more cards in their
+  graveyard.
+
+### Conditions
+- `{ "sameColorSpent": N }`: at least N mana of one color was spent to cast it. Colorless mana isn't a color. Use `"spentToCast"` for
+  specific mana symbols.
+
+### Effects: exile and cast
+- `{ "exileChosenFromHandOrGraveyard": subject, "filter": filter }`: the subject (for example `"target"`) reveals their hand. You choose
+  a card from their hand or graveyard that matches the filter (any card when there is no filter) and exile it. A controller in the
+  filter is ignored. You may cast that card for as long as it stays exiled, and you may spend mana as though it were mana of any
+  color. If no card matches, nothing happens.
+
+### Effects: spell limits
+- `{ "onlyMoreSpellsThisTurn": N }`: you can cast only N more spells this turn, counting the spells you cast this turn so far. If a
+  lower limit was set earlier this turn, the lower one applies.
+- `{ "spellsForbiddenUntilEndOfYourNextTurn": filter }`: players can't cast spells that match the filter until the end of your next
+  turn.
+
+### Effects: adapt and attack tax
+- `{ "nextAdaptAsWithoutCounters": subject }`: the next time that creature adapts this turn, it adapts as though it had no +1/+1
+  counters on it. Only creatures on the battlefield are affected.
+- `"planeswalkersToo": true` next to `"attackTaxUntilYourNextTurn"`: the tax also applies to attacks on planeswalkers you control.
+
+### Triggers
+- `"yourSourceDealsDamageToPlayer"`: whenever a source you control deals damage to a player. The filter matches the source, not the
+  player. The source is the trigger's subject.
+
+### Filters
+- `"isSpell": true`: the object is a spell on the stack, not a card or permanent.
+- `"asAdventure": true`: the object is a spell cast as its Adventure.
+
+### Quantities
+- `"cardTypesAmongPermanentsAndGraveyard"` (string): card types among permanents you control and cards in your graveyard.
+- Graveyard quantity with `"of": "attachedController"`: the graveyard of the controller of the permanent the source is attached to.
+
+### Subjects
+- `"attachedController"`: the controller of the permanent the source is attached to. It is also a value for `"of"` in a graveyard
+  quantity.
+
+### Counter kinds
+- `knowledge` (as a `"kind"` value).
+
+### Changed keys
+- In an extra cost, a `"tap"` part without `"tapCount"` taps one permanent.
+- `{ "copySpell": "self" }` also works in a `"castThis"` trigger while the spell is on the stack.
+- `"batchCount"` counts every object of the event, also those that have left since.

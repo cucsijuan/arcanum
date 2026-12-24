@@ -327,6 +327,7 @@ public sealed partial class Game
             YourMainPhase => State.ActivePlayer == controller && State.Step.IsMain(),
             YourEndStep => State.ActivePlayer == controller && State.Step == Step.End,
             YourUpkeep => State.ActivePlayer == controller && State.Step == Step.Upkeep,
+            SameColorSpentToCast sc => source is not null && MostManaOfOneColorSpent(source) >= sc.Count,
             ManaSpentToCast ms => source is not null && source.SpentManaTypes.Count(t => t == ms.Type) >= ms.Count,
             CreatureCardExiledWithSource => source is not null && LastCreatureExiledWith(source) is not null,
             CardsExiledWithSource => source is not null && State.Cards.Values.Any(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == source.Id && w.Version == source.Version),

@@ -1814,6 +1814,12 @@ msgctxt "phrase"
 msgid "Choose a card from your hand to shuffle into your library"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Fable.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose a card from {0}'s hand or graveyard to exile"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
 msgid "Choose a card to play without paying its mana cost"

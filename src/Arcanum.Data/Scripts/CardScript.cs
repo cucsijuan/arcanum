@@ -581,6 +581,12 @@ public sealed record CardScript(
     public IReadOnlyList<string>? EntersAsCopyCreatureKeywords { get; init; }
     public bool EntersAsCopySnow { get; init; }
     public (string Name, string Text)? EntersEmblem { get; init; }
+    public bool DyingCreaturesDontTrigger { get; init; }
+    public bool PreventsDamageToSelfWhileCountered { get; init; }
+    public bool YouCastOnlyDuringYourTurn { get; init; }
+    public bool PlayersHaveNoMaximumHandSize { get; init; }
+    public int YourSpellsPerTurnLimit { get; init; }
+    public int CantAttackUnlessDefenderGraveyard { get; init; }
     public bool FirstForetellEachTurnFree { get; init; }
 
     /// <summary>"…you may activate exhaust abilities as though they haven't been activated" (<c>"exhaustAsThoughNotActivated": true</c>).</summary>
@@ -1155,6 +1161,12 @@ public sealed record CardScript(
         EntersAsCopyCreatureKeywords = EntersAsCopyCreatureKeywords ?? d.EntersAsCopyCreatureKeywords,
         EntersAsCopySnow = EntersAsCopySnow || d.EntersAsCopySnow,
         EntersEmblem = EntersEmblem ?? d.EntersEmblem,
+        DyingCreaturesDontTrigger = DyingCreaturesDontTrigger || d.DyingCreaturesDontTrigger,
+        PreventsDamageToSelfWhileCountered = PreventsDamageToSelfWhileCountered || d.PreventsDamageToSelfWhileCountered,
+        YouCastOnlyDuringYourTurn = YouCastOnlyDuringYourTurn || d.YouCastOnlyDuringYourTurn,
+        PlayersHaveNoMaximumHandSize = PlayersHaveNoMaximumHandSize || d.PlayersHaveNoMaximumHandSize,
+        YourSpellsPerTurnLimit = Math.Max(YourSpellsPerTurnLimit, d.YourSpellsPerTurnLimit),
+        CantAttackUnlessDefenderGraveyard = Math.Max(CantAttackUnlessDefenderGraveyard, d.CantAttackUnlessDefenderGraveyard),
         FirstForetellEachTurnFree = FirstForetellEachTurnFree || d.FirstForetellEachTurnFree,
         ExhaustAsThoughNotActivated = ExhaustAsThoughNotActivated || d.ExhaustAsThoughNotActivated,
         CrewPowerBonus = CrewPowerBonus != 0 ? CrewPowerBonus : d.CrewPowerBonus,
@@ -2056,6 +2068,12 @@ public static partial class CardScriptParser
             EntersAsCopyCreatureKeywords = root.TryGetProperty("entersAsCopyCreatureKeywords", out var eckV) ? eckV.EnumerateArray().Select(x => x.GetString()!).ToList() : null,
             EntersAsCopySnow = Bool(root, "entersAsCopySnow"),
             EntersEmblem = root.TryGetProperty("entersEmblem", out var eemV) ? (eemV.GetProperty("emblem").GetString()!, eemV.GetProperty("emblemText").GetString()!) : null,
+            DyingCreaturesDontTrigger = Bool(root, "dyingCreaturesDontTrigger"),
+            PreventsDamageToSelfWhileCountered = Bool(root, "preventsDamageToSelfWhileCountered"),
+            YouCastOnlyDuringYourTurn = Bool(root, "youCastOnlyDuringYourTurn"),
+            PlayersHaveNoMaximumHandSize = Bool(root, "playersHaveNoMaximumHandSize"),
+            YourSpellsPerTurnLimit = root.TryGetProperty("yourSpellsPerTurnLimit", out var yourSpellsPerTurnLimitV) ? yourSpellsPerTurnLimitV.GetInt32() : 0,
+            CantAttackUnlessDefenderGraveyard = root.TryGetProperty("cantAttackUnlessDefenderGraveyard", out var cantAttackUnlessDefenderGraveyardV) ? cantAttackUnlessDefenderGraveyardV.GetInt32() : 0,
             FirstForetellEachTurnFree = Bool(root, "firstForetellEachTurnFree"),
             ExhaustAsThoughNotActivated = Bool(root, "exhaustAsThoughNotActivated"),
             CrewPowerBonus = root.TryGetProperty("crewsAsThoughPowerGreater", out var rcb) ? rcb.GetInt32() : 0,
@@ -2148,7 +2166,7 @@ public static partial class CardScriptParser
         DiscardAtRandom = e.TryGetProperty("discardAtRandom", out var dar) && dar.GetBoolean(),
         GetPoison = e.TryGetProperty("poison", out var gpo) ? gpo.GetInt32() : 0,
         SacrificeHalfRoundedUp = e.TryGetProperty("sacrificeHalf", out var shru) && shru.GetBoolean(),
-        TapCount = e.TryGetProperty("tapCount", out var tc) ? tc.GetInt32() : 0,
+        TapCount = e.TryGetProperty("tapCount", out var tc) ? tc.GetInt32() : e.TryGetProperty("tap", out _) ? 1 : 0,
         CrewPower = e.TryGetProperty("crew", out var crew) ? crew.GetInt32() : e.TryGetProperty("teamwork", out var tmw) ? tmw.GetInt32() : 0,
         Teamwork = e.TryGetProperty("teamwork", out _),
         RemoveCountersFromYourCreatures = e.TryGetProperty("removeCountersFromCreatures", out var rc) ? rc.GetInt32() : 0,
@@ -2435,6 +2453,7 @@ public static partial class CardScriptParser
         "attackersBlockedByTarget" => new Subject(SubjectKind.AttackersBlockedByTarget),
         "blockedBySelfThisCombat" => new Subject(SubjectKind.BlockedBySelfThisCombat),
         "attachedOwner" => new Subject(SubjectKind.AttachedOwner),
+        "attachedController" => new Subject(SubjectKind.AttachedController),
         "targetOwner" => new Subject(SubjectKind.TargetOwner),
         "triggered" => Subject.Triggered,
         "triggeredPlayer" => Subject.TriggeredPlayer,
@@ -2781,6 +2800,7 @@ public static partial class CardScriptParser
         "opponentShufflesLibrary" => TriggerEvent.OpponentShufflesLibrary,
         "yourSpellOrAbilityCountersSpell" => TriggerEvent.YourSpellOrAbilityCountersSpell,
         "yourSourceDealsDamageToOpponent" => TriggerEvent.YourSourceDealsDamageToOpponent,
+        "yourSourceDealsDamageToPlayer" => TriggerEvent.YourSourceDealsDamageToPlayer,
         "creatureCombatDamageToPlaneswalker" => TriggerEvent.CreatureDealsCombatDamageToPlaneswalker,
         "creatureCombatDamageToCreature" => TriggerEvent.CreatureDealsCombatDamageToCreature,
         _ => throw new FormatException($"Unknown trigger '{text}'."),
@@ -2878,6 +2898,8 @@ public static partial class CardScriptParser
             DamagedThisTurnByYourSpider = Bool(f, "damagedThisTurnByYourSpider"),
             DamagedThisTurnByYourPermanentOrSpell = f.TryGetProperty("damagedThisTurnByYourPermanentOrSpell", out var dtps) ? ParseFilter(dtps, ControllerFilter.Any) : null,
             SnowManaOfItsColorsSpent = Bool(f, "snowManaOfItsColorsSpent"),
+            IsSpell = Bool(f, "isSpell"),
+            AsAdventure = Bool(f, "asAdventure"),
             HasForetell = Bool(f, "hasForetell"),
             AttachedToThis = Bool(f, "attachedToThis"),
             LesserPowerThanSource = Bool(f, "lesserPower"),
@@ -3224,6 +3246,8 @@ public static partial class CardScriptParser
                 var unknown => throw new FormatException($"Unknown condition '{unknown}'."),
             };
         }
+        // "if at least three mana of the same color was spent to cast it": { "sameColorSpent": 3 }
+        if (c.TryGetProperty("sameColorSpent", out var scs)) return new SameColorSpentToCast(scs.GetInt32());
         // "if {W}{W} was spent to cast it": { "spentToCast": "{W}{W}" }
         if (c.TryGetProperty("spentToCast", out var stc) && ManaCost.Parse(stc.GetString()!) is { Pips.Count: > 0 } spent)
             return new ManaSpentToCast(spent.Pips[0], spent.Pips.Count);
@@ -3622,7 +3646,7 @@ public static partial class CardScriptParser
         {
             // "of": a target ("target"), "affected" (the player being affected), "everyone" (all graveyards) or "opponents".
             var of = e.TryGetProperty("of", out var gof) ? gof.GetString() : null;
-            bool special = of is "affected" or "everyone" or "opponents" or "sourceController" or "defendingPlayer" or "targetController";
+            bool special = of is "affected" or "everyone" or "opponents" or "sourceController" or "defendingPlayer" or "targetController" or "attachedController";
             return new Quantity(0, QuantityKind.GraveyardCount, ParseFilter(gy), times, Index: of is not null && !special ? ParseSubject(of).Index : 0, Offset: offset)
             {
                 ControlledByTarget = of is not null && !special,
@@ -3631,7 +3655,7 @@ public static partial class CardScriptParser
                 OfOpponents = of == "opponents",
                 OfSourceController = of == "sourceController",
                 // "that land's controller": the controller of the target (as it last existed, once destroyed).
-                OfPlayers = of is "defendingPlayer" or "targetController" ? ParseSubject(of) : null,
+                OfPlayers = of is "defendingPlayer" or "targetController" or "attachedController" ? ParseSubject(of) : null,
             };
         }
         if (e.TryGetProperty("poisonCounters", out var pcq)) return new Quantity(0, QuantityKind.PoisonCountersOf, Multiplier: times) { OfPlayers = ParseSubject(pcq) };
@@ -3999,6 +4023,7 @@ public static partial class CardScriptParser
         if (ParseCursesEffect(e) is { } curses) return curses;
         if (ParseRelicsEffect(e) is { } relics) return relics;
         if (ParseSkaldEffect(e) is { } skald) return skald;
+        if (ParseFableEffect(e) is { } fable) return fable;
         if (ParseHeroesCommanderEffect(e) is { } heroesCommander) return heroesCommander;
         if (ParseAcademyEffect(e) is { } academy) return academy;
         if (ParseEnergySpeedEffect(e) is { } energySpeed) return energySpeed;

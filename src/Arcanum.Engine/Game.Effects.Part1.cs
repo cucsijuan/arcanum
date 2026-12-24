@@ -1002,6 +1002,9 @@ public sealed partial class Game
             case HorizonsEffect horizons:
                 await ApplyHorizonsAsync(horizons, ctx);
                 break;
+            case FableEffect fable:
+                await ApplyFableAsync(fable, ctx);
+                break;
             case SkaldEffect skald:
                 await ApplySkaldAsync(skald, ctx);
                 break;

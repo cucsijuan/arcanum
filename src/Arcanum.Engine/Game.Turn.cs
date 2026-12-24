@@ -680,7 +680,8 @@ public sealed partial class Game
             int reduction = reducers.Where(r => latestSet is null || r.Timestamp > latestSet.Timestamp).Sum(r => r.Definition.OpponentsMaximumHandSizeReduction);
             maxHand = Math.Max(0, maxHand - reduction);
         }
-        int excess = Has(active.Id, Cards.Replacements.NoMaximumHandSize) || active.NoMaximumHandSize || active.NoMaximumHandSizeUntilNextTurn ? 0 : active.Hand.Count - maxHand;
+        int excess = Has(active.Id, Cards.Replacements.NoMaximumHandSize) || active.NoMaximumHandSize || active.NoMaximumHandSizeUntilNextTurn
+            || State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.PlayersHaveNoMaximumHandSize) ? 0 : active.Hand.Count - maxHand;
         if (excess > 0)
         {
             var chosen = await ControllerOf(active.Id).ChooseDiscardAsync(ViewFor(active.Id), excess);
@@ -725,6 +726,8 @@ public sealed partial class Game
             State.GetCard(emblem).Zone = Zone.Exile; // gone (an emblem is no card)
         }
         State.EmblemsUntilEndOfTurn.Clear();
+        State.SpellsForbiddenUntilEndOfNextTurn.RemoveAll(f => f.Until == State.ActivePlayer && State.TurnNumber > f.MadeOnTurn);
+        State.AdaptsAsWithoutCounters.Clear();
         foreach (var lasting in State.EmblemsUntilEndOfOwnersNextTurn.Where(e => State.GetCard(e.Emblem).Owner == State.ActivePlayer && State.TurnNumber > e.MadeOnTurn).ToList())
         {
             State.EmblemsUntilEndOfOwnersNextTurn.Remove(lasting);

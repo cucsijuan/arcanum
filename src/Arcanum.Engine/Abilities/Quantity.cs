@@ -388,6 +388,8 @@ public enum QuantityKind
     OpponentsWhoDiscardedFewer,
     /// <summary>Colors among permanents the controller controls (W, U, B, R, G: 0 to 5).</summary>
     ColorsAmongYourPermanents,
+    /// <summary>Card types among permanents you control and cards in your graveyard.</summary>
+    CardTypesAmongPermanentsAndGraveyard,
     /// <summary>"For each permanent you own that your opponents control".</summary>
     YourPermanentsOpponentsControl,
     /// <summary>Different kinds of counters on the source ("for each kind of counter on it").</summary>

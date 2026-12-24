@@ -404,6 +404,16 @@ public sealed partial class Game
                 notePrevented(n);
                 return 0;
             }));
+        // "… while it has a +1/+1 counter on it, prevent that damage and remove a +1/+1 counter": still so for the rest of the damage dealt to it at once.
+        if (part.ToCard is { Zone: Zone.Battlefield, HasTextAbilities: true } sworn && sworn.Definition.PreventsDamageToSelfWhileCountered
+            && (sworn.CounterCount(CounterKind.PlusOnePlusOne) > 0 || _counterRemovedForDamage.Contains(sworn.Id)))
+            Add(new DamageModifier("removeOneCounter", $"removeOneCounter:{sworn.Id}", $"Prevent it and remove a +1/+1 counter ({sworn.Name})", n =>
+            {
+                if (_counterRemovedForDamage.Add(sworn.Id)) RemoveCountersFrom(sworn, CounterKind.PlusOnePlusOne, 1);
+                if (!preventable) return n;
+                notePrevented(n);
+                return 0;
+            }));
         // "If a Zombie you control would deal combat damage to a player, instead that player mills that many cards" (not prevention).
         if (part is { Combat: true, ToPlayer: { } millingPlayer } && source.Zone == Zone.Battlefield)
             foreach (var alchemist in State.PermanentsControlledBy(source.Controller).Where(c => c.HasTextAbilities && c.Definition.CombatDamageToPlayersMillsInstead is { } mills

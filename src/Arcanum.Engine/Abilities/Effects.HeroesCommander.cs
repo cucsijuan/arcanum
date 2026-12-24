@@ -118,7 +118,11 @@ public sealed record TriggeredPlayerControls(ObjectFilter Filter) : Condition;
 public sealed record OpponentGraveyardAtLeast(int Count) : Condition;
 
 /// <summary>"Until your next turn, creatures can't attack you unless their controller pays [tax] for each of those creatures."</summary>
-public sealed record AttackTaxUntilYourNextTurn(Mana.ManaCost Tax) : HeroesCommanderEffect;
+public sealed record AttackTaxUntilYourNextTurn(Mana.ManaCost Tax) : HeroesCommanderEffect
+{
+    /// <summary>"… can't attack you or planeswalkers you control unless …".</summary>
+    public bool PlaneswalkersToo { get; init; }
+}
 
 /// <summary>
 /// "Whenever that creature is dealt damage this turn, [effects]": a delayed triggered ability (rule 603.7) about that object, which

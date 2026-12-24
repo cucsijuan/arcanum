@@ -107,6 +107,10 @@ public sealed partial class Game
             if (State.OpponentsOf(dealerController).Contains(batchVictim))
                 foreach (var card in State.PermanentsControlledBy(dealerController).ToList())
                     Queue(card.Id, TriggerEvent.YourSourceDealsDamageToOpponent, dealerController, new TriggerInfo(batchDealer.Id, batchDealer.Version, batchVictim, toAPlayer.Amount));
+            foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == dealerController).ToList())
+                foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.YourSourceDealsDamageToPlayer).ToList())
+                    if (Matches((ability.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, batchDealer, dealerController, observer, observer.Controller, lastKnown: true))
+                        AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(batchDealer.Id, batchDealer.Version, batchVictim, toAPlayer.Amount));
         }
         // "Whenever this creature deals damage to a player" (combat or noncombat damage; the triggered player is that player).
         if (e is DamageDealt { TargetPlayer: { } anyVictim } toAnyPlayer && State.GetCard(toAnyPlayer.Source) is { } playerDealer)
@@ -1187,6 +1191,7 @@ public sealed partial class Game
     /// <summary>An ability with an intervening "if" clause triggers only if the condition holds now (rule 603.4).</summary>
     private void AddPending(CardId source, TriggeredAbility ability, PlayerId controller, TriggerInfo? info = null)
     {
+        if (_nothingTriggers) return;
         // Other damage dealt at the same time may be what makes it excess: checked once all of it has been dealt.
         bool aboutExcess = ability.Condition is QuantityAtLeast { Quantity.Kind: QuantityKind.TriggeredExcessDamageThisTurn };
         if (ability.Condition is { } condition && !aboutExcess && !HoldsAtTrigger(condition, controller, State.GetCard(source), info)) return;

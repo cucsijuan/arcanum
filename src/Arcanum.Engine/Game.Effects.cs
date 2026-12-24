@@ -381,6 +381,7 @@ public sealed partial class Game
         SubjectKind.RandomOpponent => State.OpponentsOf(ctx.Controller).Where(p => !State.GetPlayer(p).HasLost).ToList() is { Count: > 0 } alive
             ? new[] { alive[Rng.Next(alive.Count)] } : Array.Empty<PlayerId>(),
         SubjectKind.SourceOwner => new[] { ctx.Source.Owner },
+        SubjectKind.AttachedController when SourceOnBattlefield(ctx) && ctx.Source.AttachedTo is { } hostOf => new[] { State.GetCard(hostOf).Controller },
         SubjectKind.AttachedOwner when SourceOnBattlefield(ctx) && ctx.Source.AttachedTo is { } attachedHost => new[] { State.GetCard(attachedHost).Owner },
         SubjectKind.ExiledWithSourceOwners => CardsFor(new Subject(SubjectKind.ExiledWithSource), ctx).Select(c => c.Owner).Distinct().ToList(),
         SubjectKind.PlayersOtherThanSourceOwner => State.ApnapOrder().Where(p => p != ctx.Source.Owner).ToList(),

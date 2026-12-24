@@ -989,6 +989,8 @@ public sealed partial class Game
         // "Each player can't cast more than one noncreature spell each turn."
         || !card.Is(CardType.Creature) && State.GetPlayer(caster).NoncreatureSpellsCastThisTurn > 0
            && State.Players.Any(p => HasRule(p.Id, Cards.ExtraRules.EachPlayerOneNoncreatureSpellPerTurn))
+        || SpellLimitReached(caster)
+        || State.SpellsForbiddenUntilEndOfNextTurn.Any(f => Matches(f.Spells with { Controller = ControllerFilter.Any }, card, caster, null, caster))
         // "Each player can't cast more than one spell each turn."
         || State.GetPlayer(caster).SpellsCastThisTurn.Count > 0 && State.Players.Any(p => HasRule(p.Id, Cards.ExtraRules.EachPlayerOneSpellPerTurn))
         || State.GetPlayer(caster).SpellsCastThisTurn.Count > 0 && HasRule(caster, Cards.ExtraRules.YouOneSpellPerTurn)

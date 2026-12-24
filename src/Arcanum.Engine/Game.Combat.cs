@@ -247,6 +247,7 @@ public sealed partial class Game
          && !State.GetPlayer(defender).PlayersAttackedDuringLastTurn.Contains(attacker.Controller)) ||
         State.NextCombatRules.Any(r => r.Card == attacker.Id && r.Version == attacker.Version && r.Turn == State.TurnNumber && r.Protected == defender) ||
         (attacker.Definition.CantAttackUnlessDefenderPoisoned && attacker.HasTextAbilities && State.GetPlayer(defender).Poison == 0) ||
+        (attacker.Definition.CantAttackUnlessDefenderGraveyard is > 0 and var yard && attacker.HasTextAbilities && State.GetPlayer(defender).Graveyard.Count < yard) ||
         attacker.Definition.CantAttackUnlessDefenderControls is { } needed && attacker.HasTextAbilities
         && !State.PermanentsControlledBy(defender).Any(p => Matches(needed with { Controller = Abilities.ControllerFilter.Any }, p, defender, attacker, attacker.Controller));
 
@@ -263,9 +264,8 @@ public sealed partial class Game
                 && (c.Definition.AttackTaxFilter is not { } only || attacker is not { } who || Matches(only, State.GetCard(who), State.GetCard(who).Controller, c, defender))) total = total.Plus(tax);
             else if (c.Definition.AttackTaxFrom is { } taxFrom && c.HasTextAbilities && !(planeswalker is not null && c.Definition.AttackTaxPlayerOnly))
                 total = total.PlusGeneric(Math.Max(0, Eval(taxFrom, new EffectContext(defender, c, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))));
-        // "Until your next turn, creatures can't attack you unless their controller pays {2} for each of those creatures" (the player only).
-        if (planeswalker is null)
-            foreach (var temporary in State.AttackTaxesUntilNextTurn.Where(t => t.Protected == defender)) total = total.Plus(temporary.Tax);
+        // "Until your next turn, creatures can't attack you unless their controller pays {2} for each of those creatures" (the player only, unless it says planeswalkers too).
+        foreach (var temporary in State.AttackTaxesUntilNextTurn.Where(t => t.Protected == defender && (planeswalker is null || t.PlaneswalkersToo))) total = total.Plus(temporary.Tax);
         if (attacker is { } one) total = total.PlusGeneric(AttackerTax(defender, State.GetCard(one)));
         return total.ManaValue > 0 ? total : null;
     }

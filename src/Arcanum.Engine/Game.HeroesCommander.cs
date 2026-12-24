@@ -194,7 +194,7 @@ public sealed partial class Game
             }
             case Adapt adapt:
                 foreach (var card in CardsFor(adapt.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
-                    if (card.CounterCount(CounterKind.PlusOnePlusOne) == 0) PutCounters(card, CounterKind.PlusOnePlusOne, Eval(adapt.Count, ctx), ctx.Controller);
+                    if (State.AdaptsAsWithoutCounters.Remove((card.Id, card.Version, State.TurnNumber)) || card.CounterCount(CounterKind.PlusOnePlusOne) == 0) PutCounters(card, CounterKind.PlusOnePlusOne, Eval(adapt.Count, ctx), ctx.Controller);
                 break;
             case Bolster bolster:
             {
@@ -341,7 +341,7 @@ public sealed partial class Game
                 break;
             }
             case AttackTaxUntilYourNextTurn tax:
-                State.AttackTaxesUntilNextTurn.Add((ctx.Controller, tax.Tax));
+                State.AttackTaxesUntilNextTurn.Add((ctx.Controller, tax.Tax, tax.PlaneswalkersToo));
                 Emit(new ChoiceMade(ctx.Source.Id, $"until {State.GetPlayer(ctx.Controller).Name}'s next turn, attacking them costs {tax.Tax} for each creature"));
                 break;
             case WhenDealtDamageThisTurn wdd:
@@ -1305,6 +1305,8 @@ public sealed partial class Game
         QuantityKind.Difference => Eval(q.Parts![0], ctx) - Eval(q.Parts![1], ctx),
         QuantityKind.AbsoluteDifference => Math.Abs(Eval(q.Parts![0], ctx) - Eval(q.Parts![1], ctx)),
         QuantityKind.Per => q.Value > 0 ? Math.Max(0, Eval(q.Parts![0], ctx)) / q.Value : 0,
+        QuantityKind.CardTypesAmongPermanentsAndGraveyard => new[] { CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Instant, CardType.Kindred, CardType.Land, CardType.Planeswalker, CardType.Sorcery }
+            .Count(t => State.PermanentsControlledBy(ctx.Controller).Any(c => c.Is(t)) || State.GetPlayer(ctx.Controller).Graveyard.Any(id => State.GetCard(id).Definition.Is(t))),
         QuantityKind.CardTypesInAllGraveyards => new[] { CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Instant, CardType.Kindred, CardType.Land, CardType.Planeswalker, CardType.Sorcery }
             .Count(t => State.Players.Any(p => p.Graveyard.Any(id => State.GetCard(id).Definition.Is(t)))),
         QuantityKind.CardTypesInOpponentsGraveyards => new[] { CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Instant, CardType.Kindred, CardType.Land, CardType.Planeswalker, CardType.Sorcery }

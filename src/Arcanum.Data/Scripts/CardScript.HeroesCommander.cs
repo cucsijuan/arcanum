@@ -56,7 +56,7 @@ public static partial class CardScriptParser
             return new DistributeCountersAmong(ParseFilter(dca, ControllerFilter.Any), ParseQuantity(e.GetProperty("count")),
                 ParseCounterKind(e.TryGetProperty("kind", out var dck) ? dck.GetString() : "+1/+1"))
             { ControlledBy = e.TryGetProperty("controlledBy", out var dcab) ? ParseSubject(dcab.GetString()) : null };
-        if (e.TryGetProperty("attackTaxUntilYourNextTurn", out var atx)) return new AttackTaxUntilYourNextTurn(Arcanum.Engine.Mana.ManaCost.Parse(atx.GetString()!));
+        if (e.TryGetProperty("attackTaxUntilYourNextTurn", out var atx)) return new AttackTaxUntilYourNextTurn(Arcanum.Engine.Mana.ManaCost.Parse(atx.GetString()!)) { PlaneswalkersToo = e.TryGetProperty("planeswalkersToo", out var atxp) && atxp.GetBoolean() };
         if (e.TryGetProperty("distributeCountersFromSelf", out var dcs)) return new DistributeSourceCounters(ParseCounterKind(dcs.GetString()));
         if (e.TryGetProperty("sacrificeAllBut", out var sab))
             return new SacrificeAllBut(e.TryGetProperty("filter", out var sabf) ? ParseFilter(sabf, ControllerFilter.Any) : ObjectFilter.Anything, sab.GetInt32(),
@@ -142,6 +142,7 @@ public static partial class CardScriptParser
             return e.GetString() switch
             {
                 "colorsAmongYourPermanents" => new Quantity(0, QuantityKind.ColorsAmongYourPermanents),
+                "cardTypesAmongPermanentsAndGraveyard" => new Quantity(0, QuantityKind.CardTypesAmongPermanentsAndGraveyard),
                 "yourPermanentsOpponentsControl" => new Quantity(0, QuantityKind.YourPermanentsOpponentsControl),
                 "cardTypesInAllGraveyards" => new Quantity(0, QuantityKind.CardTypesInAllGraveyards),
                 "cardTypesInOpponentsGraveyards" => new Quantity(0, QuantityKind.CardTypesInOpponentsGraveyards),

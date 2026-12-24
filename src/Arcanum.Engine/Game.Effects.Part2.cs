@@ -685,8 +685,9 @@ public sealed partial class Game
                     break;
                 }
                 var originals = cs.What.Kind == SubjectKind.Triggered ? (ctx.Trigger?.Subject is { } ts ? new[] { ts } : Array.Empty<CardId>())
-                    // "Copy this spell" as it resolves.
-                    : cs.What.Kind == SubjectKind.Self && _resolvingSpell is { } selfSpell && selfSpell.Card == ctx.Source.Id ? new[] { ctx.Source.Id }
+                    // "Copy this spell" as it resolves, or while it is on the stack ("when you cast this spell, copy it").
+                    : cs.What.Kind == SubjectKind.Self && (_resolvingSpell is { } selfSpell && selfSpell.Card == ctx.Source.Id
+                                                                         || State.Stack.OfType<SpellOnStack>().Any(onStack => onStack.Card == ctx.Source.Id)) ? new[] { ctx.Source.Id }
                     : cs.What.Kind is SubjectKind.EachTarget or SubjectKind.CastThisWay ? CardsFor(cs.What, ctx).Select(c => c.Id).ToArray()
                     : CardsFor(cs.What, ctx).Take(1).Select(c => c.Id).ToArray();
                 int copies = Eval(cs.Count, ctx);

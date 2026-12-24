@@ -351,7 +351,7 @@ public sealed partial class Game
             QuantityKind.TriggeredToughness => ctx.Trigger is { Subject: { } tt } aboutT ? TriggeredToughnessOf(State.GetCard(tt), aboutT.SubjectVersion) : 0,
             QuantityKind.RingBearerPower => RingBearerOf(ctx.Controller) is { } bearer ? bearer.Power : 0,
             QuantityKind.Sum => q.Parts?.Sum(part => Eval(part, ctx)) ?? 0,
-            QuantityKind.BatchCount => CardsFor(new Subject(SubjectKind.Batch), ctx).Count(),
+            QuantityKind.BatchCount => ctx.Trigger?.Batch?.Count ?? 0, // "that many": also those that have left since
             QuantityKind.BatchTotalPower => ctx.Trigger?.Batch?.Sum(b => State.GetCard(b.Card) is var bc && bc.Zone != Zone.Battlefield && bc.LastKnownInfo is { } bl ? bl.Power : bc.Power) ?? 0,
             QuantityKind.RedNoncombatDamageThisTurn => State.GetPlayer(ctx.Controller).RedNoncombatDamageThisTurn,
             QuantityKind.MaxOf => q.Parts?.Select(part => Eval(part, ctx)).DefaultIfEmpty(0).Max() ?? 0,
@@ -368,7 +368,7 @@ public sealed partial class Game
                 or QuantityKind.YourNontokenCreaturesDestroyedThisWay or QuantityKind.AffectedHalfHandRoundedUp
                 or QuantityKind.AffectedHalfCreaturesRoundedUp or QuantityKind.TriggeredPlayerNoncreatureSpellsThisTurn
                 or QuantityKind.TriggeredManaValue or QuantityKind.TriggeredBlueSymbols or QuantityKind.CrewersOfSourceThisTurn or QuantityKind.TargetPlayersNotDiscarding or QuantityKind.TriggeredSpellModeChoices => EvalAcademy(q, ctx),
-            QuantityKind.Difference or QuantityKind.AbsoluteDifference or QuantityKind.Per or QuantityKind.CardTypesInAllGraveyards or QuantityKind.CardTypesInOpponentsGraveyards or QuantityKind.CardTypesInYourGraveyard or QuantityKind.PermanentTypesInYourGraveyard or QuantityKind.CardTypesYouSacrificedThisTurn or QuantityKind.ColorsAmongYourPermanents or QuantityKind.YourPermanentsOpponentsControl or QuantityKind.CounterKindsOnSource or QuantityKind.ExiledManaValue
+            QuantityKind.Difference or QuantityKind.AbsoluteDifference or QuantityKind.Per or QuantityKind.CardTypesInAllGraveyards or QuantityKind.CardTypesAmongPermanentsAndGraveyard or QuantityKind.CardTypesInOpponentsGraveyards or QuantityKind.CardTypesInYourGraveyard or QuantityKind.PermanentTypesInYourGraveyard or QuantityKind.CardTypesYouSacrificedThisTurn or QuantityKind.ColorsAmongYourPermanents or QuantityKind.YourPermanentsOpponentsControl or QuantityKind.CounterKindsOnSource or QuantityKind.ExiledManaValue
                 or QuantityKind.PlayersWhoLostLifeThisTurn or QuantityKind.OpponentsWhoLostLifeThisTurn or QuantityKind.OpponentsCombatDamagedBySourceOrDragon or QuantityKind.GreatestPowerAsCast or QuantityKind.TriggeredCounterCount or QuantityKind.SacrificedManaValue
                 or QuantityKind.EnteredThisTurnCount or QuantityKind.EnteredThisTurnEver or QuantityKind.OpponentsControlling or QuantityKind.TriggeredPlusOneCounters
                 or QuantityKind.DamageToOpponentsThisTurn or QuantityKind.SourceDamageToTriggeredPlayerThisTurn

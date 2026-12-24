@@ -169,7 +169,17 @@ public sealed partial class Game
         // "as long as you have 30 or more life" change with these events.
         if (e is PermanentTapped or PermanentUntapped or CountersPlaced or LifeChanged or ControlChanged or AttacksDeclared or AttackerDeclared or BlockerDeclared or SpellCast)
             RecomputeContinuousEffects();
-        CollectTriggers(e);
+        if (DeathDoesntTrigger(e))
+        {
+            // Nothing triggers on it, but what the event changes besides is still noted.
+            var pending = _pendingTriggers.ToList();
+            _nothingTriggers = true;
+            CollectTriggers(e);
+            _nothingTriggers = false;
+            _pendingTriggers.Clear();
+            _pendingTriggers.AddRange(pending);
+        }
+        else CollectTriggers(e);
         NoteKnowledge(e);
         if (_mode is not null) _modeEvents.Enqueue(e);
         EventRaised?.Invoke(e);

@@ -1048,6 +1048,8 @@ public enum TriggerEvent
     YourSpellOrAbilityCountersSpell,
     /// <summary>"Whenever a source you control deals damage to an opponent" (each source and each opponent; Subject = that source, Player = that opponent).</summary>
     YourSourceDealsDamageToOpponent,
+    /// <summary>"Whenever [a filtered source] you control deals damage to a player" (each source and each player; Subject = that source, Player = that player).</summary>
+    YourSourceDealsDamageToPlayer,
     /// <summary>"Whenever a creature you control deals combat damage to a creature" (Filter = the creature dealing it; Subject = that creature).</summary>
     CreatureDealsCombatDamageToCreature,
     /// <summary>"Whenever a creature you control deals combat damage to a planeswalker" (the creature matches the filter; that planeswalker is "triggered").</summary>
@@ -1371,6 +1373,12 @@ public sealed record ObjectFilter(
 
     /// <summary>"If {S} of any of that spell's colors was spent to cast it."</summary>
     public bool SnowManaOfItsColorsSpent { get; init; }
+
+    /// <summary>It is a spell (on the stack), not a card or permanent.</summary>
+    public bool IsSpell { get; init; }
+
+    /// <summary>"An Adventure instant or sorcery spell": cast as its Adventure (rule 715.3).</summary>
+    public bool AsAdventure { get; init; }
 
     /// <summary>Shares a creature type with this object, as it last existed on the battlefield (set as an effect happens).</summary>
     public Core.CardId? SharesCreatureTypeWith { get; init; }

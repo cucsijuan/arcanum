@@ -321,6 +321,9 @@ public sealed class Player
     /// <summary>"Rather than pay the mana cost of the next spell you cast this turn, you may pay life equal to that spell's mana value."</summary>
     public bool NextSpellMayPayLifeThisTurn { get; set; }
 
+    /// <summary>"You can cast only one more spell this turn": the most spells they can have cast in that turn.</summary>
+    public (int Turn, int Spells)? SpellTotalThisTurn { get; set; }
+
     /// <summary>"Until end of turn, you may look at face-down creatures you don't control any time": the turn it applies to (0: none).</summary>
     public int LooksAtFaceDownTurn { get; set; }
 
