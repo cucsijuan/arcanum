@@ -40,3 +40,7 @@ public sealed record CopyOneExiledThisWay(ObjectFilter Filter, int Times) : Alma
 /// <summary>"Choose a card in your hand. That player guesses whether the card's mana value is greater than N. If the player guessed wrong, you may cast the card
 /// without paying its mana cost."</summary>
 public sealed record GuessHandCardManaValue(Subject Guesser, int GreaterThan) : AlmanacEffect;
+
+/// <summary>"Choose a card name. Reveal cards from the top of your library until you reveal a card with that name, then put that card into your hand. Exile all other
+/// cards revealed this way, and you lose 1 life for each of the exiled cards."</summary>
+public sealed record NameThenRevealUntil : AlmanacEffect;

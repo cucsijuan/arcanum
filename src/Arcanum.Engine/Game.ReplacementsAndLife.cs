@@ -163,8 +163,7 @@ public sealed partial class Game
     /// never enters the battlefield (and, a token outside the battlefield, ceases to exist: rule 111.7).
     /// </summary>
     private bool TokenExiledInsteadOfEntering(Card token) =>
-        State.ExileUncastEntering.Any(r => r.Turn == State.TurnNumber
-            && Matches(r.Filter with { Controller = ControllerFilter.Any }, token, token.Controller, null, r.Controller));
+        UncastEnteringExiled().Any(r => Matches(r.Filter with { Controller = ControllerFilter.Any }, token, token.Controller, null, r.Controller));
 
     // ------------------------------------------------------------------ combat
 

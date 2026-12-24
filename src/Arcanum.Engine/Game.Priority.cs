@@ -359,6 +359,17 @@ public sealed partial class Game
                 Emit(new ChoiceMade(id, i == 0 ? "Odd" : "Even"));
                 continue;
             }
+            else if (card.Definition.ChooseOnEnter == EnterChoice.Opponent)
+            {
+                if (await ChooseOpponentAsync(who, card, $"{card.Name}: choose an opponent") is not { } opponent) continue;
+                card.ChosenPlayer = opponent;
+                Emit(new ChoiceMade(id, State.GetPlayer(opponent).Name));
+                // "It enters with a -1/-1 counter on it for each creature that player controls": counted now that the player is known.
+                if (card.Definition.EntersWithCountersFrom is { } counted && Eval(counted, new EffectContext(who, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>(), card.CastX)) is var number and > 0)
+                    PutCounters(card, card.Definition.EntersWithCounterKind, number, who);
+                RecomputeContinuousEffects();
+                continue;
+            }
             else if (card.Definition.ChooseOnEnter == EnterChoice.Player)
             {
                 var players = State.LivingPlayers.Select(p => p.Id).ToList();
@@ -1995,9 +2006,20 @@ public sealed partial class Game
         }
         // X: in the cost it's cast for, or in an additional cost ("pay X life", "exile X cards from your graveyard").
         bool exilesX = flashback && card.Zone == Zone.Graveyard && card.Definition.FlashbackExilesX || card.Definition.AdditionalCost?.ExileGraveyardX == true;
-        bool blightsX = card.Definition.AdditionalCost?.BlightX == true || card.Definition.AdditionalCost?.WaterbendX == true || card.Definition.AdditionalCost?.DiscardX == true;
+        bool blightsX = card.Definition.AdditionalCost?.BlightX == true || card.Definition.AdditionalCost?.WaterbendX == true || card.Definition.AdditionalCost?.DiscardX == true
+            || flashback && card.Zone == Zone.Graveyard && card.Definition.FlashbackExtra?.DiscardX == true; // "Flashback—{R}{R}, Discard X cards"
         bool kickerX = choices.Kicked && card.Definition.Kicker is { XCount: > 0 };
-        if (choices.Way.Mana.XCount > 0 || card.Definition.PayXLife || exilesX || blightsX || kickerX)
+        if (choices.Way.Kind == CastingWayKind.Alternative && card.Definition.AlternativeCost?.Extra is { ExileFromHandSetsX: true } fromHandX)
+        {
+            // "Exile a blue card with mana value X from your hand": the X that can be chosen are those cards' mana values.
+            var values = ExilableFromHand(player.Id, fromHandX, cardId).Select(id => ManaValueOf(State.GetCard(id))).Distinct().Order().ToList();
+            if (values.Count == 0) { _playerCancels++; return false; }
+            int which = values.Count == 1 ? 0 : await ControllerOf(player.Id).ChooseOptionAsync(ViewFor(player.Id),
+                new OptionRequest($"{card.Name}: choose X", cardId, values.Select(v => $"X = {v}").ToList(), OptionKind.Other));
+            Require(which >= 0 && which < values.Count, "Choose one of the values.");
+            choices = choices with { X = values[which], XFromExiledHandCard = true };
+        }
+        else if (choices.Way.Mana.XCount > 0 || card.Definition.PayXLife || exilesX || blightsX || kickerX)
         {
             int minX = card.Definition.MinX;
             int limit = card.Definition.MaxX is { } maxX ? Eval(maxX, new EffectContext(player.Id, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>())) : 99;
@@ -2020,7 +2042,7 @@ public sealed partial class Game
             }
             var prompt = choices.Way.Mana.XCount > 0 || kickerX ? $"{card.Name}: choose X"
                 : card.Definition.PayXLife ? $"{card.Name}: choose X (pay X life)"
-                : blightsX && card.Definition.AdditionalCost?.DiscardX == true ? $"{card.Name}: choose X (discard X cards)"
+                : blightsX && (card.Definition.AdditionalCost?.DiscardX == true || card.Definition.FlashbackExtra?.DiscardX == true) ? $"{card.Name}: choose X (discard X cards)"
                 : blightsX ? $"{card.Name}: choose X (blight X)" : $"{card.Name}: choose X (exile X cards from your graveyard)";
             if (max < minX) { _playerCancels++; return false; } // "X can't be 0" and no X can be paid
             // "Target spell with mana value X": when only some values have a target, those are the ones to choose among.
@@ -2895,6 +2917,18 @@ public sealed partial class Game
             Require(x >= 0 && x <= most, $"X must be between 0 and {most}.");
             announcedX = x;
         }
+        if (ability.Cost.RevealX && announcedX is null && ability.Cost.Extra?.RevealFromHand is { } revealXFilter)
+        {
+            int most = RevealableFromHand(player.Id, revealXFilter, source.Id).Count;
+            x = await ControllerOf(player.Id).ChooseNumberAsync(ViewFor(player.Id), new NumberRequest($"{source.Name}: choose X (reveal X cards from your hand)", source.Id, 0, most) { CanCancel = true });
+            if (x == NumberRequest.Cancelled)
+            {
+                _playerCancels++;
+                return false;
+            }
+            Require(x >= 0 && x <= most, $"X must be between 0 and {most}.");
+            announcedX = x;
+        }
         if (ability.Cost.RemoveSelfCountersX && announcedX is null)
         {
             int most = source.CounterCount(ability.Cost.RemoveCounterKind);
@@ -2938,6 +2972,7 @@ public sealed partial class Game
         cost = cost.WithX(x);
         var extraCost = TapsOthers(ability.Cost, ability.Cost.DiscardX && x > 0 ? (ability.Cost.Extra ?? new ExtraCost()) with { Discard = x } : ability.Cost.Extra);
         if (ability.Cost.TapX) extraCost = x > 0 ? extraCost! with { TapCount = x } : extraCost! with { TapCreatures = null, TapCount = 0 };
+        if (ability.Cost.RevealX) extraCost = x > 0 ? extraCost! with { RevealFromHandCount = x } : extraCost! with { RevealFromHand = null };
         if (ability.Cost.SacrificeX) extraCost = x > 0 ? extraCost! with { SacrificeCount = x } : extraCost! with { Sacrifice = null, SacrificeCount = 1 };
         if (ability.Cost.RemoveCountersX) extraCost = x > 0 ? extraCost! with { RemoveCountersFromYourCreatures = x } : extraCost! with { RemoveCountersFrom = null, RemoveCountersFromYourCreatures = 0 };
         if (ability.Cost.EnergyX && x > 0) extraCost = (extraCost ?? new ExtraCost()) with { Energy = (extraCost?.Energy ?? 0) + x };
@@ -3326,6 +3361,7 @@ public sealed partial class Game
         var player = State.GetPlayer(playerId);
         if (extra.GetPoison > 0 && PoisonBanned(playerId)) return false; // a player who can't get poison counters can't pay them (rule 118.3)
         if (player.Hand.Count(id => id != source && DiscardableFor(extra, id, playerId, source)) < extra.Discard) return false;
+        if (extra.DiscardIncluding is not null && !player.Hand.Any(id => id != source && DiscardIncludes(extra, id, playerId, source))) return false;
         if (extra.DiscardDifferentNames && player.Hand.Where(id => id != source && DiscardableFor(extra, id, playerId, source))
                 .Select(id => State.GetCard(id).Name).Distinct().Count() < extra.Discard) return false;
         int life = LifeToPay(extra, playerId);
@@ -3358,7 +3394,7 @@ public sealed partial class Game
         if (extra.Blight > 0 && BlightCandidates(playerId).Count == 0) return false;
         if (extra.Energy > player.Energy) return false; // rule 107.14
         if (extra.ExileFromHand is not null && ExilableFromHand(playerId, extra, source).Count < extra.ExileFromHandCount) return false;
-        if (extra.RevealFromHand is { } revealing && RevealableFromHand(playerId, revealing, source).Count == 0) return false;
+        if (extra.RevealFromHand is { } revealing && RevealableFromHand(playerId, revealing, source).Count < extra.RevealFromHandCount) return false;
         if (extra.ExileYouControl is { } exileFilter && ExilablePermanents(playerId, exileFilter, source).Count < extra.ExileYouControlCount) return false;
         if (extra.Craft is { } craft && !CraftPayable(playerId, craft, source)) return false;
         return true;
@@ -3582,8 +3618,9 @@ public sealed partial class Game
                 var hand = player.Hand.Where(id => id != source && DiscardableFor(extra, id, playerId, source)).ToList();
                 return (new CardChoiceRequest($"Discard {extra.Discard} to pay the cost", source, Views(hand), extra.Discard, extra.Discard, CardChoicePurpose.Discard),
                     c => c.Count == extra.Discard && Distinct(c) && c.All(hand.Contains)
-                         && (!extra.DiscardDifferentNames || c.Select(id => State.GetCard(id).Name).Distinct().Count() == c.Count),
-                    extra.DiscardDifferentNames ? "Discard cards with different names." : "Discard from your hand.");
+                         && (!extra.DiscardDifferentNames || c.Select(id => State.GetCard(id).Name).Distinct().Count() == c.Count)
+                         && (extra.DiscardIncluding is null || c.Any(id => DiscardIncludes(extra, id, playerId, source))),
+                    extra.DiscardDifferentNames ? "Discard cards with different names." : extra.DiscardIncluding is { Subtype: { } including } ? $"One of the cards discarded must be: {including}." : "Discard from your hand.");
             }
             case ExtraChoice.Behold when extra.Behold is { } beholding:
             {
@@ -3614,8 +3651,9 @@ public sealed partial class Game
             case ExtraChoice.RevealFromHand when extra.RevealFromHand is { } revealing:
             {
                 var cards = RevealableFromHand(playerId, revealing, source);
-                return (new CardChoiceRequest("Reveal a card from your hand to pay the cost", source, Views(cards), 1, 1, CardChoicePurpose.Keep),
-                    c => c.Count == 1 && cards.Contains(c[0]), "Reveal one of the listed cards.");
+                int n = extra.RevealFromHandCount;
+                return (new CardChoiceRequest(n == 1 ? "Reveal a card from your hand to pay the cost" : $"Reveal {n} cards from your hand to pay the cost", source, Views(cards), n, n, CardChoicePurpose.Keep),
+                    c => c.Count == n && Distinct(c) && c.All(cards.Contains), n == 1 ? "Reveal one of the listed cards." : $"Reveal {n} of the listed cards.");
             }
             case ExtraChoice.ExilePermanent when extra.ExileYouControl is { } exileFilter:
             {

@@ -159,8 +159,8 @@ public sealed partial class Game
         // nor was a copy of a permanent spell (rule 707.12) resolving from the stack.
         // Whether it is "a creature" is decided as it would exist on the battlefield (rule 614.12): its back face if it enters
         // transformed, with the type-changing effects that would apply to it there.
-        if (to == Zone.Battlefield && from != Zone.Battlefield && !(from == Zone.Stack && card.WasCast) && State.ExileUncastEntering.Any(r => r.Turn == State.TurnNumber
-                && WouldEnterMatching(card, transformed, enteringController ?? card.Owner, r.Filter with { Controller = Abilities.ControllerFilter.Any }, r.Controller)))
+        if (to == Zone.Battlefield && from != Zone.Battlefield && !(from == Zone.Stack && card.WasCast) && UncastEnteringExiled().Any(r =>
+                WouldEnterMatching(card, transformed, enteringController ?? card.Owner, r.Filter with { Controller = Abilities.ControllerFilter.Any }, r.Controller)))
             list.Add(new(ZoneReplacementKind.ExileUncastEntering));
         // A replacement effect gets only one opportunity to affect an event (rule 614.5).
         list.RemoveAll(applied.Contains);
@@ -334,7 +334,7 @@ public sealed partial class Game
             && State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.NonlandPermanentCardsInGraveyardsAndLibrariesCantEnter))
             return;
         // If something exiles it instead of letting it enter, it makes none of the choices for entering (rule 614.1).
-        if (to == Zone.Battlefield && card.Zone != Zone.Battlefield && State.ExileUncastEntering.Count > 0)
+        if (to == Zone.Battlefield && card.Zone != Zone.Battlefield && UncastEnteringExiled().Any())
             _movePlans[(id, card.Version)] = (to, await PlanMoveAsync(card, to, transformed: transformed, enteringController: controller));
         if (to == Zone.Battlefield && card.Zone != Zone.Battlefield
             && !(_movePlans.TryGetValue((id, card.Version), out var early) && early.Requested == to && early.Plan.To != Zone.Battlefield))
@@ -994,7 +994,7 @@ public sealed partial class Game
                     Abilities = bonus.Abilities.Select(a => BindGranter(a, card.Controller)).ToList(), Timestamp = NewTimestamp(),
                 });
         }
-        if (card.Definition.EntersWithCountersFrom is { } countFrom && (card.Definition.EntersWithCountersIf is not { } fromCond || Holds(fromCond, card.Controller, card)))
+        if (card.Definition.EntersWithCountersFrom is { } countFrom && card.Definition.ChooseOnEnter != Cards.EnterChoice.Opponent && (card.Definition.EntersWithCountersIf is not { } fromCond || Holds(fromCond, card.Controller, card)))
             enterCounters.Add((card.Definition.EntersWithCounterKind, // X is the X it was cast with (rule 107.3m)
                 Math.Max(0, Eval(countFrom, new EffectContext(card.Controller, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>(), card.CastX)))));
         if (card.Definition.Loyalty is { } loyalty) // 306.5b

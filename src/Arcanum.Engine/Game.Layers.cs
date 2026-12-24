@@ -109,6 +109,7 @@ public sealed partial class Game
         if (filter.OwnedByYou && obj.Owner != sourceController) return false;
         if (filter.PutIntoZoneThisTurn && obj.ZoneChangedTurn != State.TurnNumber) return false;
         if (filter.AttackingYou && State.Combat?.FindAttack(obj.Id)?.Defender != sourceController) return false;
+        if (filter.AttackingEnchantedPlayer && (source?.AttachedPlayer is not { } cursedPlayer || State.Combat?.FindAttack(obj.Id) is not { Planeswalker: null } atThem || atThem.Defender != cursedPlayer)) return false;
         if (filter.AttackingYouDirectly && (State.Combat?.FindAttack(obj.Id) is not { } direct || direct.Defender != sourceController || direct.Planeswalker is not null)) return false;
         if (filter.CrewedSourceThisTurn && (source is null || !State.CrewedThisTurn.Any(c => c.Vehicle == source.Id && c.Crewer == obj.Id && c.Turn == State.TurnNumber))) return false;
         if (filter.SaddledSourceThisTurn && (source is null || !State.SaddledThisTurn.Any(c => c.Mount == source.Id && c.Saddler == obj.Id && c.SaddlerVersion == obj.Version && c.Turn == State.TurnNumber))) return false;

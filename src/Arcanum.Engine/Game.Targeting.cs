@@ -275,6 +275,8 @@ public sealed partial class Game
 
     /// <summary>Whether a player's protection from card types covers this source (as it last existed if it left).</summary>
     private bool PlayerProtectedFromSource(PlayerId player, Card? source) =>
+        source is not null && State.PermanentsControlledBy(player).Any(c => c.HasTextAbilities && c.Definition.YouHaveProtectionFromChosenName && c.ChosenName is { Length: > 0 } name
+            && (source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } named ? string.Equals(named.Name, name, StringComparison.OrdinalIgnoreCase) : HasName(source, name))) ||
         source is not null && State.GetPlayer(player).ProtectedFromColorsThisTurn is var (turn, shieldColors) && turn == State.TurnNumber
             && (source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lkColors ? lkColors.Colors : source.Colors).Any(shieldColors.Contains)
         || source is not null && (PlayerProtectionFromTypes(player) & (source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lk ? lk.Types : source.Types)) != 0;

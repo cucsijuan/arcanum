@@ -48,6 +48,8 @@ public sealed partial class Game
         /// <summary>Paying extra to cast it as though it had flash.</summary>
         public bool FlashExtra { get; init; }
         public bool Kicked { get; init; }
+        /// <summary>X is the mana value of the card exiled from hand for the alternative cost.</summary>
+        public bool XFromExiledHandCard { get; init; }
         /// <summary>The second kicker cost (<see cref="CardDefinition.Kicker2"/>) is paid.</summary>
         public bool Kicked2 { get; init; }
         /// <summary>A kicker cost is paid, whichever it is.</summary>
@@ -555,7 +557,9 @@ public sealed partial class Game
         if (card.Zone == Zone.Exile && StaticExiledWithPermission(card, card.Owner) is { } holder && ExiledWithPlayRightFor(card, card.Owner) is null
             && !State.PlayableFromExile.Any(p => p.Card == card.Id && p.Version == card.Version && p.Player == card.Owner))
             costs.Add(holder.Definition.CastExiledWithThisExtra);
-        if (c.Way.Kind == CastingWayKind.Alternative) costs.Add(card.Definition.AlternativeCost?.Extra);
+        if (c.Way.Kind == CastingWayKind.Alternative)
+            costs.Add(c.XFromExiledHandCard && card.Definition.AlternativeCost?.Extra is { ExileFromHand: { } withX } setsX
+                ? setsX with { ExileFromHand = withX with { MinManaValue = c.X, MaxManaValue = c.X } } : card.Definition.AlternativeCost?.Extra);
         if (c.Way.Energy > 0) costs.Add(new ExtraCost { Energy = c.Way.Energy });
         if (c.Way.Kind == CastingWayKind.Bestow && card.PrintedDefinition.BestowExtra is { } bestowExtra) costs.Add(bestowExtra); // "Bestow—{R}, Collect evidence 6"
         if (c.ReplicateCount > 0 && card.Definition.ReplicateEnergy > 0) costs.Add(new ExtraCost { Energy = c.ReplicateCount * card.Definition.ReplicateEnergy }); // "Replicate—Pay {E}{E}{E}"

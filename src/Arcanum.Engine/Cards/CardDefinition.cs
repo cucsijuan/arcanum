@@ -17,6 +17,8 @@ public enum EnterChoice { None, Color, CreatureType, CardName, OddOrEven, PayLif
     OpponentsRevealHandsThenNonlandName,
     /// <summary>"As this creature enters, choose a player" (any player, yourself included): <see cref="State.Card.ChosenPlayer"/>.</summary>
     Player,
+    /// <summary>"As this creature enters, choose an opponent" (<see cref="State.Card.ChosenPlayer"/>); the counters it enters with may count what that player controls.</summary>
+    Opponent,
     /// <summary>"As this enters, choose Khans or Dragons": one of <see cref="CardDefinition.EnterOptions"/>.</summary>
     Option,
     /// <summary>"As this enters, choose a number."</summary>

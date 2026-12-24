@@ -1677,6 +1677,9 @@ public sealed record Become(Subject What, int? Power = null, int? Toughness = nu
     IReadOnlyList<string>? AddSubtypes = null, IReadOnlyList<Cards.Keyword>? Keywords = null, IReadOnlyList<AbilityDefinition>? Abilities = null,
     bool Permanent = false) : Effect
 {
+    /// <summary>"Becomes the color of your choice": the color chosen earlier in this resolution.</summary>
+    public bool SetChosenColor { get; init; }
+
     /// <summary>"Become a legendary Equipment artifact named Everflame": the new name and the supertypes gained.</summary>
     public string? SetName { get; init; }
     public Cards.Supertype AddSupertypes { get; init; }
@@ -2561,6 +2564,9 @@ public sealed record SearchHandOrLibrary(ObjectFilter Filter, State.Zone To) : E
 {
     /// <summary>"Search your graveyard, hand, and/or library."</summary>
     public bool AlsoGraveyard { get; init; }
+
+    /// <summary>"Put it onto the battlefield attached to this creature": only Auras that can enchant it (and Equipment) are offered.</summary>
+    public Subject? AttachTo { get; init; }
 }
 
 /// <summary>Add mana in any combination of colors, spendable only on spells matching <paramref name="OnlyFor"/>.</summary>

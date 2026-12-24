@@ -538,7 +538,20 @@ public sealed partial class Game
             {
                 // Another mulligan is pointless once keeping would already leave no cards.
                 if (ToBottom(mulligans[playerId]) >= handSize) continue;
-                if (!await ControllerOf(playerId).KeepHandAsync(ViewFor(playerId), mulligans[playerId])) taking.Add(playerId);
+                while (!await ControllerOf(playerId).KeepHandAsync(ViewFor(playerId), mulligans[playerId]))
+                {
+                    // "Any time you could mulligan and this card is in your hand, you may exile all the cards from your hand, then draw that many cards."
+                    var hand = State.GetPlayer(playerId).Hand.ToList();
+                    if (hand.Select(State.GetCard).FirstOrDefault(c => c.Definition.ExileHandInsteadOfMulligan) is not { } powder
+                        || !await ControllerOf(playerId).ChooseYesNoAsync(ViewFor(playerId), new YesNoRequest($"{powder.Name}: exile all the cards from your hand and draw that many, instead of a mulligan?", powder.Id)))
+                    {
+                        taking.Add(playerId);
+                        break;
+                    }
+                    Emit(new ChoiceMade(powder.Id, $"{State.GetPlayer(playerId).Name} exiles their hand and draws that many cards") { Sentence = true });
+                    foreach (var card in hand) await MoveCardAsync(card, Zone.Exile);
+                    await DrawAsync(playerId, hand.Count);
+                }
             }
             foreach (var playerId in taking)
             {

@@ -20,4 +20,16 @@ public sealed partial record CardDefinition
 
     /// <summary>"If a source would deal damage to equipped creature, prevent X of that damage, where X is …"</summary>
     public Abilities.Quantity? PreventsFromEachSourceToEquipped { get; init; }
+
+    /// <summary>"Any time you could mulligan and this card is in your hand, you may exile all the cards from your hand, then draw that many cards."</summary>
+    public bool ExileHandInsteadOfMulligan { get; init; }
+
+    /// <summary>"You have protection from the chosen card name."</summary>
+    public bool YouHaveProtectionFromChosenName { get; init; }
+
+    /// <summary>"If a nontoken creature would enter and it wasn't cast, exile it instead."</summary>
+    public bool UncastNontokenCreaturesExiled { get; init; }
+
+    /// <summary>"Noncreature spells with mana value 4 or greater can't be cast": the spells nobody can cast.</summary>
+    public IReadOnlyList<Abilities.ObjectFilter>? SpellsThatCantBeCast { get; init; }
 }

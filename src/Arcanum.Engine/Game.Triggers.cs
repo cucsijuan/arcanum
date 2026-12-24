@@ -40,6 +40,10 @@ public sealed partial class Game
                 foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.CardsPutIntoLibrary))
                     if (!_pendingTriggers.Any(p => p.Source == observer.Id && p.Ability == ability))
                         AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(intoLibrary.Card, State.GetCard(intoLibrary.Card).Version, intoLibrary.Owner));
+        // "When this card is put into your hand from your graveyard": an ability of the card itself, wherever it is by then.
+        if (e is CardMoved { From: Zone.Graveyard, To: Zone.Hand } regrown)
+            foreach (var ability in State.GetCard(regrown.Card).Definition.Abilities.OfType<TriggeredAbility>().Where(a => a.Trigger == TriggerEvent.PutIntoHandFromGraveyard))
+                AddPending(regrown.Card, ability, regrown.Owner);
         // "Whenever a creature card leaves your graveyard" (wherever it goes).
         if (e is CardMoved { From: Zone.Graveyard } left) AsInGraveyard(State.GetCard(left.Card), card => QueueObservers(TriggerEvent.LeavesGraveyard, card, left.Owner));
         if (e is CardMoved { From: Zone.Library or Zone.Graveyard, To: Zone.Exile } exiledFromZone) QueueObservers(TriggerEvent.ExiledFromLibraryOrGraveyard, State.GetCard(exiledFromZone.Card), exiledFromZone.Owner);
@@ -444,7 +448,7 @@ public sealed partial class Game
                 QueueFlanking(later);
                 break;
             case LifeChanged l when l.NewLife > l.OldLife:
-                foreach (var card in State.PermanentsControlledBy(l.Player).ToList())
+                foreach (var card in PermanentsAndEmblemsOf(l.Player))
                 {
                     Queue(card.Id, TriggerEvent.YouGainLife, l.Player, new TriggerInfo(Player: l.Player, Amount: l.NewLife - l.OldLife));
                     Queue(card.Id, TriggerEvent.YouGainOrLoseLife, l.Player, new TriggerInfo(Player: l.Player, Amount: l.NewLife - l.OldLife));
@@ -701,15 +705,18 @@ public sealed partial class Game
                              || ability.Trigger == TriggerEvent.AnyPlayerCastsSpell)
                             && Matches((ability.Filter ?? new ObjectFilter()) with { Controller = ControllerFilter.Any }, spell, c.Player, held, held.Owner))
                             AddPending(held.Id, ability, held.Owner, About(spell, c.Player, ManaValueOf(spell)));
-                foreach (var observer in State.Battlefield.Concat(State.Emblems).Select(State.GetCard).ToList())
+                foreach (var observer in State.Battlefield.Concat(State.Emblems).Select(State.GetCard)
+                             // "Whenever you cast a [creature] spell, … return this card from your graveyard": cards in graveyards with an ability that works there.
+                             .Concat(State.Players.SelectMany(p => p.Graveyard).Select(State.GetCard).Where(g => g.Definition.Abilities.OfType<TriggeredAbility>().Any(a => a.FromGraveyard))).ToList())
                 {
+                    bool buried = observer.Zone == Zone.Graveyard;
                     bool mine = observer.Controller == c.Player;
-                    if (mine && !spell.IsCreature && observer.Has(Keyword.Prowess))
+                    if (mine && !buried && !spell.IsCreature && observer.Has(Keyword.Prowess))
                         for (int instances = 1 + (observer.HasTextAbilities ? observer.Definition.ExtraProwess : 0); instances > 0; instances--)
                             for (int copies = 1 + ExtraTriggersFor(observer) + InstantSorceryExtraTriggers(observer, spell, c.Player); copies > 0; copies--) _pendingTriggers.Add(new PendingTrigger(observer.Id, ProwessTrigger, c.Player));
-                    if (mine && observer.Has(Keyword.Extort))
+                    if (mine && !buried && observer.Has(Keyword.Extort))
                         for (int copies = 1 + ExtraTriggersFor(observer) + InstantSorceryExtraTriggers(observer, spell, c.Player); copies > 0; copies--) _pendingTriggers.Add(new PendingTrigger(observer.Id, ExtortTrigger, c.Player));
-                    foreach (var ability in observer.Abilities.OfType<TriggeredAbility>())
+                    foreach (var ability in (buried ? observer.Definition.Abilities : observer.Abilities).OfType<TriggeredAbility>().Where(a => a.FromGraveyard == buried))
                     {
                         var filter = (ability.Filter ?? new ObjectFilter()) with { Controller = ControllerFilter.Any };
                         if (ability.TargetsSource && !(State.Stack.OfType<SpellOnStack>().FirstOrDefault(sp => sp.Card == c.Card)?.Targets.Any(t => t.Target.Card == observer.Id) ?? false))

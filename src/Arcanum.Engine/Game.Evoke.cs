@@ -62,4 +62,8 @@ public sealed partial class Game
     private List<CardId> ExilableFromHand(PlayerId player, ExtraCost extra, CardId source) =>
         State.GetPlayer(player).Hand.Where(id => id != source && extra.ExileFromHand is { } filter
             && Matches(filter with { Controller = ControllerFilter.Any }, State.GetCard(id), player, State.GetCard(source), player)).ToList();
+
+    /// <summary>Whether a card in hand is the "Island card" of "discard an Island card and another card".</summary>
+    private bool DiscardIncludes(ExtraCost extra, CardId id, PlayerId player, CardId source) =>
+        extra.DiscardIncluding is { } filter && Matches(filter with { Controller = ControllerFilter.Any }, State.GetCard(id), player, State.GetCard(source), player);
 }

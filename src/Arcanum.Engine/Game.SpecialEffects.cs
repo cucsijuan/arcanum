@@ -132,10 +132,11 @@ public sealed partial class Game
     }
 
     /// <summary>"A source of your choice": a permanent or a spell on the stack (null: there is none).</summary>
-    private async Task<Card?> ChooseDamageSourceAsync(EffectContext ctx)
+    private async Task<Card?> ChooseDamageSourceAsync(EffectContext ctx, ObjectFilter? only = null)
     {
         var who = ctx.Controller;
-        var sources = State.Battlefield.Concat(State.Stack.OfType<SpellOnStack>().Select(s => s.Card)).Distinct().Where(id => id != ctx.Source.Id).ToList();
+        var sources = State.Battlefield.Concat(State.Stack.OfType<SpellOnStack>().Select(s => s.Card)).Distinct().Where(id => id != ctx.Source.Id
+            && (only is null || Matches(only with { Controller = ControllerFilter.Any }, State.GetCard(id), State.GetCard(id).Controller, ctx.Source, who))).ToList();
         if (sources.Count == 0) return null;
         var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
             $"{ctx.Source.Name}: choose a source", ctx.Source.Id, sources.Select(id => ViewBuilder.Card(State, id, who)).ToList(), 1, 1, CardChoicePurpose.DamageSource));

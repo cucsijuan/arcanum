@@ -1024,6 +1024,9 @@ public sealed partial class Game
                     State.PlayableFromGraveyard.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, State.TurnNumber) { ExileInstead = pg.ExileInstead, Group = group, EntersTapped = pg.EntersTapped });
                 break;
             }
+            case Become { SetChosenColor: true } chosenColored:
+                if (ctx.Source.ChosenColor is { } became) await ApplyAsync(chosenColored with { SetChosenColor = false, SetColors = new[] { became } }, ctx);
+                break;
             case Become b:
             {
                 // "For as long as this remains on the battlefield": nothing happens if it already left (or left and came back as a new object).

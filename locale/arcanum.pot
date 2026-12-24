@@ -6357,6 +6357,12 @@ msgstr ""
 msgid "On the table"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "One of the cards discarded must be: {0}."
+msgstr ""
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "One table at a time"
 msgstr ""
@@ -7870,6 +7876,12 @@ msgctxt "phrase"
 msgid "Reveal {0} and put it into your hand?"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Reveal {0} cards from your hand to pay the cost"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Triggers.cs
 #, csharp-format
 msgctxt "phrase"
@@ -7880,6 +7892,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "Reveal {0} from your opening hand?"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Reveal {0} of the listed cards."
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
@@ -13622,6 +13640,12 @@ msgctxt "phrase"
 msgid "{0} exiles pile {1}"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} exiles their hand and draws that many cards"
+msgstr ""
+
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
 msgid "{0} firebends: red mana until end of combat"
@@ -15293,6 +15317,12 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "{0}: choose X (reveal X cards from your hand)"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "{0}: choose X (sacrifice X)"
 msgstr ""
 
@@ -15588,6 +15618,7 @@ msgid "{0}: choose an exiled card to play this turn without paying its mana cost
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
+#: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose an opponent"
@@ -16184,6 +16215,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: exile a creature you control"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: exile all the cards from your hand and draw that many, instead of a mulligan?"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Priority.cs

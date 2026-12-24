@@ -179,6 +179,15 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>"Reveal a creature card from your hand" (the source isn't one of them).</summary>
     public ObjectFilter? RevealFromHand { get; init; }
 
+    /// <summary>"Reveal X white cards from your hand": how many are revealed.</summary>
+    public int RevealFromHandCount { get; init; } = 1;
+
+    /// <summary>With <see cref="ExileFromHand"/>: "a blue card with mana value X": the card exiled says what X is (chosen as the spell is cast).</summary>
+    public bool ExileFromHandSetsX { get; init; }
+
+    /// <summary>"Discard an Island card and another card": one of the cards discarded matches this.</summary>
+    public ObjectFilter? DiscardIncluding { get; init; }
+
     /// <summary>"Discard your hand": every card in the hand (an empty hand pays it too).</summary>
     public bool DiscardHand { get; init; }
 

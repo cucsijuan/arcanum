@@ -390,6 +390,9 @@ public sealed partial class Game
             if (card.CastHalf is null && !card.AsAdventure && card.PrintedDefinition.SplitHalves is { } valueHalves
                 ? valueHalves.All(h => Banned(h.ManaCost.ManaValue)) : Banned(ManaValueOf(card))) return true;
         }
+        // "Noncreature spells with mana value 4 or greater can't be cast", "noncreature spells with {X} in their mana costs can't be cast".
+        foreach (var p in State.Battlefield.Select(State.GetCard).Where(p => p.HasTextAbilities && p.Definition.SpellsThatCantBeCast is not null))
+            if (p.Definition.SpellsThatCantBeCast!.Any(f => Matches(f, card, caster, p, p.Controller))) return true;
         var banned = State.Battlefield.Select(State.GetCard)
             .Where(p => p.ChosenName is not null && !p.LosesAbilities && !p.LosesTextAbilities
                         && (p.Definition.ChosenNameCantBeCast || p.Definition.OpponentsCantCastChosenName && State.OpponentsOf(p.Controller).Contains(caster)))

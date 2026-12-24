@@ -631,7 +631,7 @@ public sealed partial class Game
                 AddAttackSourceRequirements(asn, ctx);
                 break;
             case PreventDamageThisTurn { FromChosenSource: true } chosenSource:
-                if (await ChooseDamageSourceAsync(ctx) is { } dealing)
+                if (await ChooseDamageSourceAsync(ctx, chosenSource.Sources) is { } dealing)
                     State.PreventionShields.Add(new PreventionShield(State.TurnNumber, chosenSource.CombatOnly)
                         { DealtBy = (dealing.Id, dealing.Version), ToPlayer = chosenSource.ToYou ? ctx.Controller : null, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp() });
                 break;

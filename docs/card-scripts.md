@@ -1355,6 +1355,7 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - **Land tokens**: a token with a basic land type (`"types": "Land Creature — Forest"`) taps for that type's color, as a land does.
 - **Token mana**: `"tapForMana": "{R}{G}"` (the token taps for one of those colors) or `"tapForMana": "any"` (any of the five colors).
   `"sacrificeForMana": true` with `"manaAmount": 3` makes its mana ability sacrifice the token and add that much mana (default 1).
+  The text lists the types to choose from, and the amount is given with `"manaAmount"` (`"grantsManaAmount"` for `"grantsMana"`); a repeated type such as `"{C}{C}"` is a parse error.
 - **Token mana cost**: `"manaCost": "{1}"` in a token spec gives the token that mana cost (default none).
 - **Taxes on opponents**: `{ "spellCostIncrease": { "spells": { "controller": "opponent" }, "amount": 1 } }` as an entry of `"abilities"` ("spells your
   opponents cast cost {1} more"). The filter's `controller` picks whose spells are taxed; the default taxes all spells.
@@ -5018,7 +5019,7 @@ These keys need content API 55 or later.
 
 ## Almanac vocabulary
 
-These keys need content API 56 or later.
+These keys need content API 56 or later. Keys marked "(API 57)" need content API 57 or later.
 
 ### Effects: names, reveals and control
 - `{ "eachNamesThenRevealsTop": subject }`: each player in the subject names a card name. Then each of them reveals the top card of
@@ -5036,6 +5037,11 @@ These keys need content API 56 or later.
   (`"times"` defaults to 1). You may cast the copies without paying their mana costs.
 - `{ "guessHandCardManaValue": subject, "greaterThan": N }`: you choose a card in your hand. The subject guesses whether its mana value
   is greater than N. If the guess is wrong, you may cast the card without paying its mana cost.
+- `{ "nameThenRevealUntil": true }` (API 57): you name a card. Reveal cards from the top of your library until you reveal the named
+  card. That card goes to your hand, and the other revealed cards are exiled. You lose 1 life for each card exiled this way.
+- `{ "searchHandOrLibrary": filter, "to": "battlefield", "attachTo": subject }` (API 57): the search offers only Auras that can enchant
+  the subject. The Aura enters attached to it.
+- `"become"` with `"setChosenColor": true` (API 57): the subject becomes the color chosen by an earlier `"chooseColor"` effect.
 
 ### Effects: combat, casting and damage
 - `{ "skipNextCombatPhase": subject }`: each player in the subject skips their next combat phase.
@@ -5052,8 +5058,9 @@ These keys need content API 56 or later.
 - `"preventDamage"` with `"to"` naming a player target and no `"next"`: all damage that would be dealt to that player this turn is
   prevented. With `"next": N`, the prevention is the next N damage. `"whenPrevented"` works with `"next"`:
   `{ "preventDamage": true, "to": "target", "next": 2, "whenPrevented": [ effects ] }`.
-- `"preventDamage"` with `"sources": { "chosenColor": true }`: the sources are those of the color chosen by an earlier `"chooseColor"`
-  effect.
+- `"preventDamage"` with `"fromChosenSource": true` and `"sources": filter` (API 57): the source is chosen among the sources that match
+  the filter. Only matching sources are offered. `{ "chosenColor": true }` offers the sources of the color chosen by an earlier
+  `"chooseColor"` effect.
 - `"pump"` with `"permanent": true`: the change has no duration. It is not until end of turn.
 - `"nextCreatureSpell"` with `"uncounterable": true`: that spell can't be countered. It can be combined with `"flash"` and `"counters"`.
 
@@ -5074,6 +5081,22 @@ These keys need content API 56 or later.
 - `"dealtCombatDamage"`: whenever this creature is dealt combat damage. It happens once for each source. Use `"batched": true` with
   `"sumAmounts": true` for once for all of the damage together.
 - `"youActivateNonManaAbility"` takes a `"filter"` on the source of the ability: an ability of an artifact, for example.
+- `"putIntoHandFromGraveyard"` (API 57): an ability of the card itself. It triggers when the card is put into a hand from a graveyard,
+  wherever the card is by then.
+- Triggers on casting a spell with `"fromGraveyard": true` (API 57) work only from the graveyard.
+- `"gainLife"` triggers work on an emblem (API 57), for example "whenever you gain life this turn" with `"untilEndOfTurn"`.
+
+### Costs
+- `"exileFromHandSetsX"` (API 57) in the cost of an `"alternativeCost"` with `"exileFromHand"`: X is the mana value of the card exiled.
+  The player chooses it among the possible values.
+- `"discardIncluding": filter` (API 57): one of the cards discarded as a cost must match the filter.
+- `"revealFromHand:X"` as an activated ability's cost token (API 57), with `"revealFilter": filter`: X cards matching the filter are revealed from the hand.
+- `"flashbackExtra": { "discard": "X" }` (API 57): X is announced, and that many cards are discarded.
+
+### Filters
+- `"attackingEnchantedPlayer": true` (API 57): on an Aura that enchants a player, matches creatures attacking that player. Attacks on
+  planeswalkers don't match.
+- `"controlledByChosenPlayer": true` (API 57): matches permanents controlled by the player chosen with `"chooseOnEnter": "opponent"`.
 
 ### Subjects and targets
 - `"attachedHost"`: the creature that the Equipment is attached to, when this source is an Aura attached to that Equipment.
@@ -5095,6 +5118,13 @@ These keys need content API 56 or later.
 - `"cantBeTargetedByOnlyOpponents": true`: with `"cantBeTargetedBySpells"`, the restriction applies only to spells that an opponent of
   this permanent's controller controls.
 - `"youCantPlayLands": true`: you can't play lands.
+- `"exileHandInsteadOfMulligan": true` (API 57): on a mulligan, you may exile your hand and draw that many cards instead.
+- `"youHaveProtectionFromChosenName"` (API 57) with `"chooseOnEnter": "cardName"`: you have protection from the name chosen as this enters.
+- `"uncastNontokenCreaturesExiled": true` (API 57): a nontoken creature that would enter the battlefield without being cast is exiled instead,
+  while this permanent is on the battlefield.
+- `"spellsThatCantBeCast": [ filter, ... ]` (API 57): spells matching any of the filters can't be cast while this permanent is on the battlefield.
+- `"chooseOnEnter": "opponent"` (API 57): as this enters, you choose an opponent, who is the chosen player. An `"entersWithCounters"`
+  count is set after that choice, for example with the `"controlledByChosenPlayer"` filter.
 - `"protectionDoesntRemoveAuras": true`: the protection an Aura gives doesn't remove Auras. Any Aura already attached stays.
 - `"preventsFromEachSourceToEquipped": quantity`: if a source would deal damage to the equipped creature, prevent that much of the damage.
 
@@ -5103,3 +5133,4 @@ These keys need content API 56 or later.
 
 ### Behavior
 - `"lookAtTop"` with `"revealAll": true` and `"required": true`: when every matching card is taken, no choice is asked.
+- A spell with a `"manaValueIsX"` or `"powerIsX"` target (API 57): the X values offered are only those that have a legal target.

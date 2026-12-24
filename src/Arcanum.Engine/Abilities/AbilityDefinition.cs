@@ -216,6 +216,9 @@ public sealed record AbilityCost(ManaCost Mana, bool Tap = false, bool Sacrifice
     /// <summary>"Tap X untapped tokens you control" as a cost: X is announced and that many matching permanents (<see cref="Extra"/>'s tap filter) are tapped.</summary>
     public bool TapX { get; init; }
 
+    /// <summary>"Reveal X white cards from your hand" as a cost: X is announced and that many matching cards (<see cref="Extra"/>'s reveal filter) are revealed.</summary>
+    public bool RevealX { get; init; }
+
     /// <summary>Ninjutsu (rule 702.49): activated from the hand (or, for commander ninjutsu, the command zone) by returning an unblocked attacker you control to its owner's hand.</summary>
     public bool Ninjutsu { get; init; }
 
@@ -778,6 +781,8 @@ public enum TriggerEvent
     EquippedCombatDamageToPlayer,
     /// <summary>"Whenever one or more creatures deal combat damage to you".</summary>
     CombatDamageToYou,
+    /// <summary>"When this card is put into your hand from your graveyard."</summary>
+    PutIntoHandFromGraveyard,
     /// <summary>"Whenever combat damage is dealt to you or a planeswalker you control": once for each of them in a combat damage step, however many creatures deal it.</summary>
     CombatDamageToYouOrPlaneswalker,
     /// <summary>"When one or more of your opponents are dealt combat damage during your turn": once per combat damage step.</summary>
@@ -1443,6 +1448,9 @@ public sealed record ObjectFilter(
 
     /// <summary>Attacking the filter's controller or a planeswalker they control ("a creature attacks you or a planeswalker you control").</summary>
     public bool AttackingYou { get; init; }
+
+    /// <summary>"A creature [that] attacks enchanted player": the player, not their planeswalkers (the source is the Aura).</summary>
+    public bool AttackingEnchantedPlayer { get; init; }
 
     /// <summary>Attacking the filter's controller, not a planeswalker ("creatures attacking you").</summary>
     public bool AttackingYouDirectly { get; init; }

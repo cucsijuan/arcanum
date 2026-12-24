@@ -1752,10 +1752,13 @@ public sealed partial class Game
                 var who = ctx.Controller;
                 var player = State.GetPlayer(who);
                 var filter = shl.Filter with { Controller = ControllerFilter.Any };
+                var searchHost = shl.AttachTo is { } hostSubject ? CardsFor(hostSubject, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield) : null;
+                if (shl.AttachTo is not null && searchHost is null) break;
                 // The library part only for a player who can search it (looked through as it's searched, rule 701.23a).
                 bool canSearch = !CantSearch(who);
                 if (canSearch) { Look(who, player.Library); await CastWhileSearchingAsync(who); }
-                var options = (shl.AlsoGraveyard ? player.Graveyard.Concat(player.Hand) : player.Hand).Concat(canSearch ? player.Library : new List<CardId>()).Select(State.GetCard).Where(c => Matches(filter, c, who, ctx.Source, who))
+                var options = (shl.AlsoGraveyard ? player.Graveyard.Concat(player.Hand) : player.Hand).Concat(canSearch ? player.Library : new List<CardId>()).Select(State.GetCard).Where(c => Matches(filter, c, who, ctx.Source, who)
+                        && (searchHost is null || c.Definition.EnchantTarget is not { } enchants || CanEnchant(c, enchants, searchHost)))
                     .Select(c => ViewBuilder.Card(State, c.Id, who, reveal: true)).ToList();
                 if (options.Count > 0)
                 {
@@ -1764,7 +1767,7 @@ public sealed partial class Game
                     Require(pick.Count <= 1 && pick.All(id => options.Any(o => o.Id == id)), "Choose one of the matching cards.");
                     // "If you search your library this way, shuffle": not when the card comes from the hand.
                     bool fromHand = pick.Count == 1 && State.GetCard(pick[0]).Zone is Zone.Hand or Zone.Graveyard;
-                    foreach (var id in pick) await MoveCardAsync(id, shl.To, controller: who);
+                    foreach (var id in pick) await MoveCardAsync(id, shl.To, controller: who, attachTo: searchHost?.Id);
                     if (fromHand) break;
                 }
                 if (!canSearch) break;

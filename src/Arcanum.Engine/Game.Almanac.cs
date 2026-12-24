@@ -23,6 +23,13 @@ public sealed partial class Game
         State.GetPlayer(player).AttackedThisTurn
         && State.OpponentsOf(player).Any(o => State.PermanentsControlledBy(o).Any(c => c.HasTextAbilities && c.Definition.OpponentsWhoAttackedCantCast));
 
+    private static readonly ObjectFilter NontokenCreature = new(CardType.Creature, Token: false);
+
+    /// <summary>What is exiled instead of entering when it wasn't cast: this turn's effects, and permanents that say so.</summary>
+    private IEnumerable<(ObjectFilter Filter, PlayerId Controller)> UncastEnteringExiled() =>
+        State.ExileUncastEntering.Where(r => r.Turn == State.TurnNumber).Select(r => (r.Filter, r.Controller))
+            .Concat(State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities && c.Definition.UncastNontokenCreaturesExiled).Select(c => (NontokenCreature, c.Controller)));
+
     private async Task ApplyAlmanacAsync(AlmanacEffect effect, EffectContext ctx)
     {
         switch (effect)
@@ -111,6 +118,24 @@ public sealed partial class Game
                 if (!right && State.GetCard(pick[0]) is { } card && !card.Is(CardType.Land) && HasLegalTargets(CastingTargets(card.Definition), ctx.Controller, card.Id)
                     && await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest($"Cast {card.Name} without paying its mana cost?", card.Id)))
                     await CastNowWithoutPayingAsync(player, card.Id);
+                break;
+            }
+            case NameThenRevealUntil:
+            {
+                var player = State.GetPlayer(ctx.Controller);
+                if (await ChooseCardNameAsync(ctx.Controller, ctx.Source.Id, $"{ctx.Source.Name}: choose a card name") is not { } name) break;
+                Emit(new ChoiceMade(ctx.Source.Id, $"{player.Name} names {name}"));
+                int at = player.Library.FindIndex(id => HasName(State.GetCard(id), name));
+                var revealed = player.Library.Take(at < 0 ? player.Library.Count : at + 1).ToList();
+                if (revealed.Count == 0) break;
+                Emit(new CardsRevealed(ctx.Controller, revealed));
+                if (at >= 0) await MoveCardAsync(revealed[^1], Zone.Hand);
+                var others = at >= 0 ? revealed.SkipLast(1).ToList() : revealed;
+                BeginSimultaneous();
+                foreach (var id in others) await MoveCardAsync(id, Zone.Exile);
+                EndSimultaneous();
+                int exiled = others.Count(id => State.GetCard(id).Zone == Zone.Exile);
+                if (exiled > 0) ChangeLife(ctx.Controller, -exiled);
                 break;
             }
             case SearchOneOfEach each:
