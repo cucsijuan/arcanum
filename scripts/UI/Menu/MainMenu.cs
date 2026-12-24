@@ -80,7 +80,7 @@ public partial class MainMenu : Control
             void Open()
             {
                 if (!IsInstanceValid(this) || _opened) return;
-                if (App.Instance.Cards is null) // the sets come with the cards
+                if (App.Instance.Cards is null || App.Instance.Module is null) // the sets come with the module, a moment after the cards
                 {
                     GetTree().CreateTimer(0.5).Timeout += Open;
                     return;
