@@ -1590,6 +1590,8 @@ public sealed partial class Game
                 var exiledBy = (ctx.Source.Id, ExpectedSourceVersion(ctx) ?? ctx.Source.Version);
                 // "Until you exile another card with [this]": the earlier card's permission ends now.
                 if (ep.UntilAnotherExiled && top.Count > 0) State.PlayableFromExile.RemoveAll(p => p.UntilAnotherFrom == exiledBy);
+                if (ep.PlayableIf is { } playableIf)
+                    playable = playable.Where(id => Matches(playableIf with { Controller = ControllerFilter.Any }, State.GetCard(id), State.GetCard(id).Owner, ctx.Source, ctx.Controller)).ToList();
                 foreach (var id in playable)
                     State.PlayableFromExile.Add(new PlayableFromExile(id, State.GetCard(id).Version, player, until, ep.WithoutPaying)
                     {
@@ -1601,7 +1603,7 @@ public sealed partial class Game
                         WhileOnBattlefield = ep.WhileSourceOnBattlefield ? (ctx.Source.Id, ExpectedSourceVersion(ctx) ?? ctx.Source.Version) : null,
                         UntilAnotherFrom = ep.UntilAnotherExiled ? exiledBy : null,
                         Group = onceGroup, MaxManaValue = ep.MaxManaValue,
-                        CastTypes = ep.CastTypes, NotCastTypes = ep.NotCastTypes, UntilTurnOf = ep.UntilYourNextTurn ? ctx.Controller : null,
+                        CastTypes = ep.CastTypes, NotCastTypes = ep.NotCastTypes, CastFilter = ep.CastFilter, UntilTurnOf = ep.UntilYourNextTurn ? ctx.Controller : null,
                     });
                 // "At the beginning of your next end step, [this] deals N damage to each opponent for each of those cards that are still exiled."
                 if (ep.DamagePerStillExiled > 0)

@@ -124,7 +124,7 @@ public sealed partial class Game
             QuantityKind.NontokenCreaturesDiedThisTurn => State.NontokenCreaturesDiedThisTurn,
             QuantityKind.CommanderCasts => State.GetPlayer(ctx.Controller).CommanderCasts.Values.Sum(),
             QuantityKind.TriggeredPlayerAttackersAtYou => State.Combat is { } atYou && ctx.Trigger?.Player is { } attackingPlayer
-                ? atYou.Attacks.Count(x => x.Defender == ctx.Controller && State.GetCard(x.Attacker).Controller == attackingPlayer) : 0,
+                ? atYou.Attacks.Count(x => !x.Battle && x.Defender == ctx.Controller && State.GetCard(x.Attacker).Controller == attackingPlayer) : 0,
             QuantityKind.YourAurasOnTriggeredAtDeath => ctx.Trigger is { Subject: { } deadOne } deadInfo
                 && State.AurasAtDeath.TryGetValue((deadOne, deadInfo.SubjectVersion), out var auraHolders) ? auraHolders.Count(h => h == ctx.Controller) : 0,
             QuantityKind.TriggeredCommanderCasts => ctx.Trigger?.Subject is { } commanderCard ? State.GetPlayer(State.GetCard(commanderCard).Owner).CommanderCasts.GetValueOrDefault(commanderCard) : 0,

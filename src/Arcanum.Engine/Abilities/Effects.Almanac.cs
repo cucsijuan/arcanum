@@ -45,6 +45,12 @@ public sealed record GuessHandCardManaValue(Subject Guesser, int GreaterThan) : 
 /// cards revealed this way, and you lose 1 life for each of the exiled cards."</summary>
 public sealed record NameThenRevealUntil : AlmanacEffect;
 
+/// <summary>"For each [creature], its controller sacrifices it unless they pay X life."</summary>
+public sealed record SacrificeEachUnlessPaysLife(ObjectFilter Filter, Quantity Life) : AlmanacEffect;
+
+/// <summary>A defeated Siege (rule 310.11b): exile it, then its controller may cast it transformed without paying its mana cost.</summary>
+public sealed record DefeatSiege : AlmanacEffect;
+
 /// <summary>"Target spell can't be countered."</summary>
 public sealed record MakeUncounterable(Subject What) : AlmanacEffect;
 

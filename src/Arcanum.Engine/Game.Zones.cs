@@ -128,6 +128,7 @@ public sealed partial class Game
                 list.AddRange(State.Battlefield.Select(State.GetCard)
                     .Where(c => c.HasTextAbilities && c.Definition.OpponentsNontokenCreaturesExiledWithCounter is not null && State.OpponentsOf(c.Controller).Contains(card.Controller))
                     .Select(c => new ZoneReplacement(ZoneReplacementKind.ExiledWithCounter, c)));
+            if (card.Definition.ThisExiledInsteadOfGraveyard && (from != Zone.Battlefield || card.HasTextAbilities)) list.Add(new(ZoneReplacementKind.ExileInsteadOfGraveyard));
             if (State.ExileInsteadOfGraveyard.Contains((card.Id, card.Version))) list.Add(new(ZoneReplacementKind.ExileInsteadOfGraveyard));
             if (State.BattlefieldInsteadOfGraveyard.ContainsKey((card.Id, card.Version))) list.Add(new(ZoneReplacementKind.BattlefieldInsteadOfGraveyard));
             if (State.BottomInsteadOfGraveyard.Contains((card.Id, card.Version))) list.Add(new(ZoneReplacementKind.BottomInsteadOfGraveyard));
@@ -954,7 +955,7 @@ public sealed partial class Game
                 if (card.Definition.EntersPrepared) Prepare(card, announce: false);
                 if (ExtraEnterCounters(card) is var extraCounters and > 0) enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, extraCounters));
                 enterCounters.AddRange(CounterKindsFromOthers(card));
-                if (card.Definition.ChooseOnEnter != Cards.EnterChoice.None || card.Definition.Devour > 0 || card.Definition.EntersRemovingCountersFrom is not null || RiotInstances(card) > 0
+                if (card.Is(Cards.CardType.Battle) || card.Definition.ChooseOnEnter != Cards.EnterChoice.None || card.Definition.Devour > 0 || card.Definition.EntersRemovingCountersFrom is not null || RiotInstances(card) > 0
                     || card.Definition.EntersDiscardingForKeywordCounters is not null || UnleashInstances(card) > 0 || card.Definition.Amplify > 0)
                     State.PendingEnterChoices.Add((id, card.Version));
                 break;
@@ -999,6 +1000,7 @@ public sealed partial class Game
                 Math.Max(0, Eval(countFrom, new EffectContext(card.Controller, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>(), card.CastX)))));
         if (card.Definition.Loyalty is { } loyalty) // 306.5b
             enterCounters.Add((Abilities.CounterKind.Loyalty, Math.Max(0, loyalty - (_enteringFewerLoyalty is { } fewer && fewer.Card == id ? fewer.Fewer : 0))));
+        if (card.Definition.Defense is { } defense) enterCounters.Add((Abilities.CounterKind.Defense, defense)); // 310.4b
         if (card.Definition.Vanishing > 0) enterCounters.Add((Abilities.CounterKind.Time, card.Definition.Vanishing)); // 702.63a
         if (card.Definition.Fading > 0) enterCounters.Add((Abilities.CounterKind.Fade, card.Definition.Fading)); // 702.32a
         if (card.Definition.Modular > 0) enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, card.Definition.Modular)); // 702.43a

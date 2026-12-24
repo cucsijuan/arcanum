@@ -377,7 +377,7 @@ public sealed partial class Game
                 if (ctx.Source.Zone is not (Zone.Hand or Zone.Command) || !IsSourceObject(ctx) || ctx.Ninja is not { } attack) break;
                 await MoveCardAsync(ctx.Source.Id, Zone.Battlefield, controller: ctx.Controller, tapped: true);
                 if (ctx.Source.Zone == Zone.Battlefield && State.Combat is { } combat)
-                    combat.Attacks.Add(new AttackInfo { Attacker = ctx.Source.Id, Defender = attack.Defender, Planeswalker = attack.Planeswalker });
+                    combat.Attacks.Add(new AttackInfo { Attacker = ctx.Source.Id, Defender = attack.Defender, Planeswalker = attack.Planeswalker, Battle = IsBattleAttack(attack.Defender, attack.Planeswalker) });
                 break;
             }
             case HandToTop ht:

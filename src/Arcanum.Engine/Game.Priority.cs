@@ -128,6 +128,7 @@ public sealed partial class Game
             var card = State.GetCard(id);
             if (card.Version != version || card.Zone != Zone.Battlefield) continue;
             var who = card.Controller;
+            if (card.Is(CardType.Battle)) await ChooseProtectorAsync(card); // rule 310.8a, 310.11a
             // Riot (702.136a): a +1/+1 counter or haste, chosen as it enters; each instance is a separate choice (702.136b).
             for (int riot = RiotInstances(card); riot > 0; riot--)
             {
@@ -503,7 +504,7 @@ public sealed partial class Game
         // Cards in hand, commanders in the command zone (rule 903.8), cards with flashback or harmonize in the graveyard and
         // exiled cards the player may play this turn.
         List<CardId> Castable() => player.Hand.Concat(player.Command)
-                .Concat(player.Graveyard.Where(id => State.GetCard(id).Definition is { Flashback: not null } || HarmonizeCost(State.GetCard(id)) is not null || HasGrantedFlashback(State.GetCard(id))
+                .Concat(player.Graveyard.Where(id => State.GetCard(id).Definition is { Flashback: not null } or { Disturb: not null } || HarmonizeCost(State.GetCard(id)) is not null || HasGrantedFlashback(State.GetCard(id))
                     || BeamMeUpWays(State.GetCard(id), playerId).Count > 0))
                 .Concat(PlayableExile(playerId))
                 .Concat(State.PlayableFromGraveyard.Concat(State.FlashbackGranted)
@@ -517,7 +518,7 @@ public sealed partial class Game
         // A modal double-faced card can be cast or played with either face (rules 712.11b, 712.12): a permission or rule that lets a
         // player play or cast cards of some kind covers the card when the face they'd play has that kind. The back faces are looked
         // at with those faces up.
-        var modal = State.Cards.Values.Where(c => c.PrintedDefinition.IsModalDoubleFaced && c.Zone is Zone.Hand or Zone.Command or Zone.Graveyard or Zone.Exile or Zone.Library).ToList();
+        var modal = State.Cards.Values.Where(c => CastableBackFace(c) && c.Zone is Zone.Hand or Zone.Command or Zone.Graveyard or Zone.Exile or Zone.Library).ToList();
         var backCastable = new HashSet<CardId>();
         if (modal.Count > 0)
         {
@@ -540,7 +541,7 @@ public sealed partial class Game
         // be one, unless another way to cast it from exile covers that face.
         bool FaceAllowed(Card card)
         {
-            if (card.Zone != Zone.Exile || !State.PlayableFromExile.Any(p => p.Card == card.Id && (p.CastTypes != 0 || p.NotCastTypes != 0))) return true;
+            if (card.Zone != Zone.Exile || !State.PlayableFromExile.Any(p => p.Card == card.Id && (p.CastTypes != 0 || p.NotCastTypes != 0 || p.CastFilter is not null))) return true;
             _exileFaceStrict = true;
             try { return Castable().Contains(card.Id); }
             finally { _exileFaceStrict = false; }
@@ -870,7 +871,7 @@ public sealed partial class Game
     /// <summary>The extra cost of casting from the graveyard, if the card has one.</summary>
     private ExtraCost? GraveyardCost(Card card) =>
         State.PlayableFromGraveyard.Any(p => p.Card == card.Id && p.Version == card.Version) || card.Definition.Flashback is not null
-        || HasGrantedFlashback(card)
+        || card.Definition.Disturb is not null || HasGrantedFlashback(card)
             ? null
             : GraveyardRightUsed(card) is { } right ? right.Extra
             : card.Definition.GraveyardCastCost
@@ -931,7 +932,7 @@ public sealed partial class Game
     /// <summary>The graveyard cast rights (this turn's, and those of permanents its owner controls) that let the card be cast from there.</summary>
     private List<GraveyardCastRight> GraveyardCastRightsFor(Card card)
     {
-        if (card.Zone != Zone.Graveyard || card.Is(CardType.Land)) return new();
+        if (card.Zone != Zone.Graveyard || card.Is(CardType.Land) || card.Definition.Disturb is not null) return new(); // the back face is cast only with disturb
         var rights = State.GraveyardCastRights.Where(r => r.Player == card.Owner && r.Turn == State.TurnNumber).ToList();
         foreach (var p in State.PermanentsControlledBy(card.Owner).Where(p => p.HasTextAbilities && p.Definition.GraveyardCastFilter is not null))
             if (p.Definition.GraveyardCastWhile is not { } cond || Holds(cond, card.Owner, p))
@@ -1021,6 +1022,9 @@ public sealed partial class Game
                                            // "Noncreature spells from among them": the face being cast; when listing, an Adventure counts too.
                                            && (p.NotCastTypes == 0 || (c.Definition.Types & p.NotCastTypes) == 0
                                                || !_exileFaceStrict && !c.AsAdventure && c.PrintedDefinition.Adventure is { } notAdventure && (notAdventure.Types & p.NotCastTypes) == 0)
+                                           // "Red spells from among them": likewise.
+                                           && (p.CastFilter is not { } castable || Matches(castable with { Controller = ControllerFilter.Any }, c, c.Owner, null, player)
+                                               || !_exileFaceStrict && !c.AsAdventure && c.PrintedDefinition.Adventure is not null)
                                            && !(p.LaterTurnOnly && State.TurnNumber <= p.MadeOnTurn)
                                            && (p.While is not { } condition || Holds(condition, player, null))
                                            && (p.LoreSource is not { } lore || State.LoreCounterTurns.Contains((lore.Card, lore.Version, State.TurnNumber)))
@@ -1615,6 +1619,7 @@ public sealed partial class Game
         bool? back, Func<Card, bool>? faceAllowed)
     {
         var card = State.GetCard(cardId);
+        if (_castTransformed == card.Id) back = true;
         if (card.PrintedDefinition.IsModalDoubleFaced && card.Zone != Zone.Stack && back is null)
         {
             back = await ChooseModalFaceAsync(player, card, faceAllowed);
@@ -1622,7 +1627,7 @@ public sealed partial class Game
         }
         card.AsAdventure = adventure;
         card.CastHalf = half;
-        card.Transformed = back == true && card.PrintedDefinition.IsModalDoubleFaced && card.Zone != Zone.Stack;
+        card.Transformed = back == true && CastableBackFace(card) && card.Zone != Zone.Stack;
         // An aftermath half is exiled whenever it would leave the stack (702.127a).
         if (half is { } h && h != CardDefinition.FusedHalves && card.PrintedDefinition.SplitHalves?[h].Aftermath == true) exileAfter = true;
         if (!await HoldingDilemmasAsync(() => CastAsItIsAsync(player, card, exileAfter, withPriority)))
@@ -2412,7 +2417,7 @@ public sealed partial class Game
         int commanderBonus = card.IsCommander && card.Owner == player.Id
             ? paidMana.SpecialSpent.Count(u => u.Rider == ManaRider.CommanderEntersWithCastCountCounters) * player.CommanderCasts.GetValueOrDefault(cardId) : 0;
         bool fromHand = card.CastFromHand, haste = card.HasteOnEnter, asAdventure = card.AsAdventure;
-        bool backFaceUp = card.Transformed && card.PrintedDefinition.IsModalDoubleFaced; // the face it's cast with stays up on the stack (712.8f)
+        bool backFaceUp = card.Transformed && CastableBackFace(card); // the face it's cast with stays up on the stack (712.8f)
         var castHalf = card.CastHalf;
         await NoteExilePlayAsync(card, player.Id);
         // "When you next cast a creature spell of that type this turn": the spell will enter with an additional +1/+1 counter.
@@ -4639,7 +4644,7 @@ public sealed partial class Game
                     wasCast: card.Types.IsPermanent() && !card.Definition.IsToken, timesKicked: spell.KickCount, squadPaid: spell.SquadCount,
                     withCounters: EnteringCounters(card, spell, escapeChoice),
                     // It enters with the face up that was up on the stack (rule 712.13).
-                    transformed: card.Transformed && card.PrintedDefinition.IsModalDoubleFaced && card.Types.IsPermanent());
+                    transformed: card.Transformed && card.Types.IsPermanent());
                 // Haunt on a spell (702.55a): "when this spell card is put into a graveyard after resolving".
                 if (card.Zone == Zone.Graveyard && !card.Types.IsPermanent() && !card.Definition.IsToken && card.Has(Keyword.Haunt)) QueueHaunt(card, spell.Controller);
                 if (card.Zone == Zone.Battlefield && castAtInstantSpeed && card.HasTextAbilities && card.Definition.SacrificeAtCleanupIfFlashed)
@@ -4668,7 +4673,7 @@ public sealed partial class Game
                 if (card.Zone == Zone.Battlefield && spell.Blitzed) Blitzed(card, spell.Controller);
                 // Sneak: a creature enters attacking what the returned creature was attacking (it was never declared as an attacker).
                 if (card.Zone == Zone.Battlefield && spell.SneakAttack is { } sneakAttack && card.IsCreature && State.Combat is { } sneakCombat)
-                    sneakCombat.Attacks.Add(new AttackInfo { Attacker = card.Id, Defender = sneakAttack.Defender, Planeswalker = sneakAttack.Planeswalker });
+                    sneakCombat.Attacks.Add(new AttackInfo { Attacker = card.Id, Defender = sneakAttack.Defender, Planeswalker = sneakAttack.Planeswalker, Battle = IsBattleAttack(sneakAttack.Defender, sneakAttack.Planeswalker) });
                 // Warp (702.185a): the permanent is exiled at the beginning of the next end step; its owner may cast it from exile on a later turn.
                 if (card.Zone == Zone.Battlefield && spell.Warped) card.CastForWarp = true;
                 if (card.Zone == Zone.Battlefield && spell.Warped)

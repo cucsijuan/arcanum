@@ -33,6 +33,18 @@ public sealed partial record CardDefinition
     /// <summary>"Noncreature spells with mana value 4 or greater can't be cast": the spells nobody can cast.</summary>
     public IReadOnlyList<Abilities.ObjectFilter>? SpellsThatCantBeCast { get; init; }
 
+    /// <summary>Printed defense (battles): it enters with that many defense counters (rule 310.4b).</summary>
+    public int? Defense { get; init; }
+
+    /// <summary>
+    /// On the back face of a card with disturb: "you may cast this card from your graveyard transformed for its disturb cost" (rule 702.146).
+    /// It's cast with this face up.
+    /// </summary>
+    public Mana.ManaCost? Disturb { get; init; }
+
+    /// <summary>"If this would be put into a graveyard from anywhere, exile it instead."</summary>
+    public bool ThisExiledInsteadOfGraveyard { get; init; }
+
     /// <summary>"As long as this artifact is untapped, each spell that would cost less than three mana to cast costs three mana to cast" (0: no such rule).</summary>
     public int SpellsCostAtLeastWhileUntapped { get; init; }
 }

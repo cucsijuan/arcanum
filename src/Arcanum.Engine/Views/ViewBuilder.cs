@@ -168,8 +168,9 @@ public static class ViewBuilder
             Wards = card.Zone == Zone.Battlefield ? WardsOf(card) : Array.Empty<string>(),
             PlusOneCounters = card.CounterCount(Abilities.CounterKind.PlusOnePlusOne),
             MinusOneCounters = card.CounterCount(Abilities.CounterKind.MinusOneMinusOne),
-            Loyalty = card.CounterCount(Abilities.CounterKind.Loyalty),
-            PrintedLoyalty = card.Definition.Loyalty,
+            Loyalty = card.CounterCount(card.Is(Cards.CardType.Battle) ? Abilities.CounterKind.Defense : Abilities.CounterKind.Loyalty),
+            PrintedLoyalty = card.Definition.Loyalty ?? card.Definition.Defense,
+            Protector = card.Protector,
             LoreCounters = card.CounterCount(Abilities.CounterKind.Lore),
             FinalChapter = card.Definition.FinalChapter,
             AttacksEachCombat = card.Definition.AttacksEachCombat && card.HasTextAbilities,
@@ -200,7 +201,8 @@ public static class ViewBuilder
             PrintedKeywords = card.Definition.KeywordAbilities.Select(Cards.Keywords.DisplayName).ToList(),
             LostAllAbilities = card.LostAllAbilities,
             GainedAbilityTexts = card.GainedAbilities.Select(a => a.Text).Where(t => !string.IsNullOrEmpty(t)).ToList(),
-            OtherCounters = card.Counters.Where(kv => kv.Value > 0 && kv.Key is not (Abilities.CounterKind.PlusOnePlusOne or Abilities.CounterKind.MinusOneMinusOne or Abilities.CounterKind.Loyalty))
+            OtherCounters = card.Counters.Where(kv => kv.Value > 0 && kv.Key is not (Abilities.CounterKind.PlusOnePlusOne or Abilities.CounterKind.MinusOneMinusOne or Abilities.CounterKind.Loyalty)
+                    && !(kv.Key == Abilities.CounterKind.Defense && card.Is(Cards.CardType.Battle)))
                 .ToDictionary(kv => kv.Key.ToString(), kv => kv.Value),
             ChosenColor = card.ChosenColor,
             ChosenType = card.ChosenTypeSecret && card.Controller != viewer ? null : card.ChosenType,
@@ -263,8 +265,8 @@ public static class ViewBuilder
         BaseToughness = face.Toughness,
         Keywords = face.KeywordAbilities.Select(Cards.Keywords.DisplayName).ToList(),
         PrintedKeywords = face.KeywordAbilities.Select(Cards.Keywords.DisplayName).ToList(),
-        Loyalty = face.Loyalty ?? 0,
-        PrintedLoyalty = face.Loyalty,
+        Loyalty = face.Loyalty ?? face.Defense ?? 0,
+        PrintedLoyalty = face.Loyalty ?? face.Defense,
         FinalChapter = face.FinalChapter,
         IsToken = card.PrintedDefinition.IsToken,
         OracleText = face.OracleText,

@@ -350,6 +350,9 @@ public sealed partial class BotController : IPlayerController
             CardChoicePurpose.ToHand or CardChoicePurpose.ToBattlefield or CardChoicePurpose.Keep => request.Options.OrderByDescending(Value).Take(request.Max),
             // "A source of your choice": the opponents' most dangerous creature.
             // -1/-1 counters: on the least valuable creature that survives them, else on the least valuable one.
+            // Life for creatures: the most valuable ones, keeping half the life.
+            CardChoicePurpose.PayLife => request.Options.OrderByDescending(Value)
+                .Take(request.Amount <= 0 ? request.Max : Math.Min(request.Max, view.Self.Life / 2 / request.Amount)),
             CardChoicePurpose.Weaken => request.Options.OrderByDescending(c => c.Toughness is { } t && t > request.Amount).ThenBy(Value).Take(request.Min),
             CardChoicePurpose.DamageSource => request.Options.OrderByDescending(c => c.Controller != _me).ThenByDescending(c => c.Power ?? 0).ThenByDescending(Value).Take(request.Min),
             _ => request.Options.OrderBy(Value).Take(request.Min),
@@ -1280,10 +1283,11 @@ public sealed partial class BotController : IPlayerController
         }
         var byThreat = defenders.OrderByDescending(d => Threat(view, d)).ToList();
         var declarations = new List<AttackDeclaration>();
-        // Opposing planeswalkers: attack one with enough safe power to finish it.
-        foreach (var walker in view.Battlefield.Where(c => (c.Types & CardType.Planeswalker) != 0 && defenders.Contains(c.Controller)).OrderByDescending(c => c.Loyalty))
+        // Opposing planeswalkers and its own battles: attack one with enough safe power to finish it.
+        foreach (var walker in view.Battlefield.Where(c => c.CanBeAttacked && defenders.Contains(c.AttackedThrough)
+                     && (c.Protector is null || c.Controller == _me)).OrderByDescending(c => c.Loyalty))
         {
-            var safe = candidates.Where(a => SafeToAttack(a, BlockersOf(walker.Controller), TradeMargin(view, walker.Controller))).OrderByDescending(a => a.Power ?? 0).ToList();
+            var safe = candidates.Where(a => SafeToAttack(a, BlockersOf(walker.AttackedThrough), TradeMargin(view, walker.AttackedThrough))).OrderByDescending(a => a.Power ?? 0).ToList();
             var sent = new List<CardView>();
             foreach (var a in safe)
             {
@@ -1293,7 +1297,7 @@ public sealed partial class BotController : IPlayerController
             if (sent.Sum(x => x.Power ?? 0) < walker.Loyalty) continue;
             foreach (var a in sent)
             {
-                declarations.Add(new AttackDeclaration(a.Id, walker.Controller, walker.Id));
+                declarations.Add(new AttackDeclaration(a.Id, walker.AttackedThrough, walker.Id));
                 candidates.Remove(a);
             }
         }

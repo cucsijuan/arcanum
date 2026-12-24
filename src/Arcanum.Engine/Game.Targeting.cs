@@ -316,7 +316,7 @@ public sealed partial class Game
 
     private static bool MatchesKind(Card card, TargetKind kind) => kind switch
     {
-        TargetKind.Any or TargetKind.Creature => card.IsCreature || (kind == TargetKind.Any && card.Is(CardType.Planeswalker)),
+        TargetKind.Any or TargetKind.Creature => card.IsCreature || (kind == TargetKind.Any && (card.Is(CardType.Planeswalker) || card.Is(CardType.Battle))),
         TargetKind.Permanent or TargetKind.SpellOrPermanent or TargetKind.SpellPermanentOrGraveyardCard or TargetKind.PermanentOrPlayer or TargetKind.PermanentOrSuspendedCard => true,
         TargetKind.SpellOrCreature or TargetKind.CreatureOrGraveyardCreatureCard => card.IsCreature,
         TargetKind.Artifact => card.Is(CardType.Artifact),

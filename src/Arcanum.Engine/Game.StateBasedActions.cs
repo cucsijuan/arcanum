@@ -89,6 +89,16 @@ public sealed partial class Game
             // A planeswalker with no loyalty goes to its owner's graveyard (704.5i).
             if (card.Is(CardType.Planeswalker) && card.CounterCount(Abilities.CounterKind.Loyalty) <= 0
                 && !State.PermanentsControlledBy(card.Controller).Any(p => p.HasTextAbilities && p.Definition.YourPlaneswalkersSurviveZeroLoyalty)) toGraveyard.Add(card);
+            // A battle with no defense goes to its owner's graveyard, unless an ability it's the source of has triggered and hasn't left the stack (704.5v).
+            if (card.Is(CardType.Battle) && card.CounterCount(Abilities.CounterKind.Defense) <= 0
+                && !State.Stack.Any(i => i is AbilityOnStack { Ability: Abilities.TriggeredAbility } a && a.Source == card.Id)
+                && !_pendingTriggers.Any(t => t.Source == card.Id)) toGraveyard.Add(card);
+            // A battle needs a protector: an opponent of its controller, for a Siege (704.5w, 704.5x).
+            else if (card.Is(CardType.Battle) && !ValidProtector(card))
+            {
+                if (!await ChooseProtectorAsync(card)) toGraveyard.Add(card);
+                any = true;
+            }
             // 704.5f: toughness 0 or less (even if indestructible); 704.5g, 704.5h: lethal damage or deathtouch damage.
             if (card.IsCreature && card.Toughness <= 0) died.Add(card);
             else if (card.IsCreature && !card.Has(Keyword.Indestructible) && (card.Damage >= card.Toughness || card.DamagedByDeathtouch) && !await SurvivesDestructionAsync(card, byEffect: false))

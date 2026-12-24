@@ -72,17 +72,17 @@ public static class ClassicFaces
     /// <summary>Power/toughness or loyalty as printed (on the battlefield the corner tag shows the current ones instead).</summary>
     private static string PrintedStat(CardView view) =>
         view.Power is { } p && view.Toughness is { } t ? $"{p}/{t}"
-        : view.PrintedLoyalty is { } loyalty && (view.Types & CardType.Planeswalker) != 0 ? $"\u25c6 {loyalty}" : "";
+        : view.PrintedLoyalty is { } loyalty && (view.Types & (CardType.Planeswalker | CardType.Battle)) != 0 ? $"\u25c6 {loyalty}" : "";
 
     /// <summary>
     /// Creatures on the battlefield always show P/T: gray as printed, green when raised, red when lowered. Damage marked
-    /// on it is shown in the same tag: the toughness left, in red. Planeswalkers show their loyalty in the same corner.
+    /// on it is shown in the same tag: the toughness left, in red. Planeswalkers show their loyalty, and battles their defense, in the same corner.
     /// </summary>
     private static StatTag? StatInPlay(CardView view)
     {
         var edge = new Color("0b0b0d");
         if (view.Power is not { } power || view.Toughness is not { } toughness)
-            return (view.Types & CardType.Planeswalker) != 0 ? new StatTag($"\u25c6 {view.Loyalty}", new Color("5a4a1e"), edge) : null;
+            return (view.Types & (CardType.Planeswalker | CardType.Battle)) != 0 ? new StatTag($"\u25c6 {view.Loyalty}", new Color("5a4a1e"), edge) : null;
         int now = power + toughness, printed = (view.BasePower ?? 0) + (view.BaseToughness ?? 0);
         bool changed = power != view.BasePower || toughness != view.BaseToughness;
         var left = (toughness - view.Damage).ToString();

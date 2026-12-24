@@ -68,7 +68,7 @@ public partial class CardStatusPanel : VBoxContainer
             yield return (Loc.T($"{p}/{t} (printed {c.BasePower}/{c.BaseToughness})"), p + t >= (c.BasePower ?? 0) + (c.BaseToughness ?? 0) ? Gained : Lost);
         if (c.PlusOneCounters > 0) yield return (Loc.T($"+1/+1 counters: {c.PlusOneCounters}"), Counter);
         if (c.MinusOneCounters > 0) yield return (Loc.T($"−1/−1 counters: {c.MinusOneCounters}"), Counter);
-        if (c.Loyalty > 0) yield return (Loc.T($"Loyalty: {c.Loyalty}"), Counter);
+        if (c.Loyalty > 0) yield return ((c.Types & CardType.Battle) != 0 ? Loc.T($"Defense: {c.Loyalty}") : Loc.T($"Loyalty: {c.Loyalty}"), Counter);
         foreach (var (kind, count) in c.OtherCounters) yield return (Loc.T($"{kind} counters: {count}"), Counter);
         if (c.Damage > 0) yield return (Loc.T($"{c.Damage} damage marked"), Lost);
 
@@ -82,6 +82,7 @@ public partial class CardStatusPanel : VBoxContainer
                 yield return (Loc.T($"Attacking {(attack.Planeswalker is { } pw ? NameOf(pw) : Player(attack.Defender))}") + (attack.IsBlocked ? " " + Loc.T("(blocked)") : ""), State);
             foreach (var blocked in view.Attacks.Where(a => a.Blockers.Contains(c.Id))) yield return (Loc.T($"Blocking {NameOf(blocked.Attacker)}"), State);
             if (c.AttachedTo is { } host) yield return (Loc.T($"Attached to {NameOf(host)}"), State);
+            if (c.Protector is { } protector) yield return (Loc.T($"Protected by {Player(protector)}: creatures can attack it"), State);
             if (c.AttachedToPlayer is { } enchanted) yield return (Loc.T($"Enchanting {Player(enchanted)}"), State);
             var attachments = view.Battlefield.Where(a => a.AttachedTo == c.Id).Select(a => a.Name ?? "?").ToList();
             if (attachments.Count > 0) yield return (Loc.T($"Attached: {string.Join(", ", attachments)}"), State);

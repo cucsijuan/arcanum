@@ -911,6 +911,7 @@ public sealed partial class Game
                     }
                 }
                 EndEnteringTogether();
+                if (ph.IfYouDo is { } putThen && pick.Count > 0) await ApplyAllAsync(putThen, ctx);
                 break;
             }
             case RevealAnyNumberFromHand ranh:

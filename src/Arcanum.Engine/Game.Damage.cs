@@ -118,9 +118,9 @@ public sealed partial class Game
         if (many) EndSimultaneous();
     }
 
-    /// <summary>A creature or planeswalker still on the battlefield, or a player still in the game.</summary>
+    /// <summary>A creature, planeswalker or battle still on the battlefield, or a player still in the game.</summary>
     private bool StillDamageable(DamagePart part) => part.ToCard is { } card
-        ? card.Zone == Zone.Battlefield && (card.IsCreature || card.Is(CardType.Planeswalker))
+        ? card.Zone == Zone.Battlefield && (card.IsCreature || card.Is(CardType.Planeswalker) || card.Is(CardType.Battle))
         : part.ToPlayer is { } player && !State.GetPlayer(player).HasLost;
 
     /// <summary>Applies replacement and prevention effects to every part of a damage event; returns the damage actually dealt.</summary>
@@ -204,7 +204,7 @@ public sealed partial class Game
     private bool RedirectTargetValid(RedirectShield shield) => shield.To.Target switch
     {
         { Player: { } player } => !State.GetPlayer(player).HasLost,
-        { Card: { } card } => State.GetCard(card) is { Zone: Zone.Battlefield } c && c.Version == shield.To.Version && (c.IsCreature || c.Is(CardType.Planeswalker)),
+        { Card: { } card } => State.GetCard(card) is { Zone: Zone.Battlefield } c && c.Version == shield.To.Version && (c.IsCreature || c.Is(CardType.Planeswalker) || c.Is(CardType.Battle)),
         _ => false,
     };
 
@@ -815,6 +815,17 @@ public sealed partial class Game
         int loyaltyBefore = target.CounterCount(CounterKind.Loyalty);
         if (target.Is(CardType.Planeswalker))
             target.Counters[CounterKind.Loyalty] = Math.Max(0, target.CounterCount(CounterKind.Loyalty) - amount);
+        // Damage to a battle removes that many defense counters (rule 120.3h).
+        if (target.Is(CardType.Battle))
+        {
+            int defense = target.CounterCount(CounterKind.Defense);
+            RemoveCountersFrom(target, CounterKind.Defense, amount);
+            if (amount > defense && !target.IsCreature)
+            {
+                NoteExcess(target, amount - defense, part.Combat);
+                if (part.Report is { } battleReport && part.CountExcess) battleReport.ExcessDamage += amount - defense;
+            }
+        }
         if (!target.IsCreature)
         {
             part.Report?.Damaged.Add(target.Id);
@@ -879,6 +890,9 @@ public sealed partial class Game
         // Vanishing (702.63a): "When the last time counter is removed from this permanent, sacrifice it."
         if (kind == CounterKind.Time && card.CounterCount(kind) == 0 && card.Zone == Zone.Battlefield && card.HasTextAbilities && card.Definition.HasVanishing)
             _pendingTriggers.Add(new PendingTrigger(card.Id, VanishingSacrifice, card.Controller) { SourceVersion = card.Version });
+        // A Siege with no defense counters left is defeated (310.11b).
+        if (kind == CounterKind.Defense && card.CounterCount(kind) == 0 && card.Zone == Zone.Battlefield && card.HasTextAbilities && card.HasSubtype("Siege"))
+            _pendingTriggers.Add(new PendingTrigger(card.Id, SiegeDefeated, card.Controller) { SourceVersion = card.Version });
         // Suspend (702.62b): "When the last time counter is removed from this card, if it's exiled, you may play it", however it's removed.
         if (kind == CounterKind.Time && card.CounterCount(kind) == 0 && card.Zone == Zone.Exile && card.Suspended)
             _pendingTriggers.Add(new PendingTrigger(card.Id, SuspendPlay, card.Owner));

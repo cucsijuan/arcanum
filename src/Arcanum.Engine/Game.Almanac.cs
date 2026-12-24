@@ -138,6 +138,12 @@ public sealed partial class Game
                 if (exiled > 0) ChangeLife(ctx.Controller, -exiled);
                 break;
             }
+            case SacrificeEachUnlessPaysLife eachPays:
+                await SacrificeEachUnlessPaysLifeAsync(eachPays, ctx);
+                break;
+            case DefeatSiege:
+                await DefeatSiegeAsync(ctx);
+                break;
             case MakeUncounterable sure:
                 foreach (var spell in CardsFor(sure.What, ctx).Where(c => c.Zone == Zone.Stack)) spell.Uncounterable = true;
                 break;
@@ -225,6 +231,34 @@ public sealed partial class Game
         foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == hurt).ToList())
             foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.CombatDamageToYouOrPlaneswalker).ToList())
                 AddPending(observer.Id, ability, hurt, new TriggerInfo(Player: hurt));
+    }
+
+    /// <summary>
+    /// Each player, in turn order, chooses which of their permanents to pay for, never for more life than they have; then all the life is
+    /// paid and the other permanents are sacrificed at the same time.
+    /// </summary>
+    private async Task SacrificeEachUnlessPaysLifeAsync(SacrificeEachUnlessPaysLife s, EffectContext ctx)
+    {
+        int life = Math.Max(0, Eval(s.Life, ctx));
+        var all = State.Battlefield.Select(State.GetCard).Where(c => Matches(s.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller)).ToList();
+        var paid = new List<(PlayerId Player, int Count)>();
+        var lost = new List<CardId>();
+        foreach (var player in State.ApnapOrder().ToList())
+        {
+            var yours = all.Where(c => c.Controller == player).ToList();
+            if (yours.Count == 0) continue;
+            int most = life == 0 ? yours.Count : Math.Min(yours.Count, Math.Max(0, State.GetPlayer(player).Life) / life);
+            IReadOnlyList<CardId> kept = most == 0 ? Array.Empty<CardId>() : await ControllerOf(player).ChooseCardsAsync(ViewFor(player), new CardChoiceRequest(
+                $"Choose the permanents to pay {life} life for. The others are sacrificed.", ctx.Source.Id,
+                yours.Select(c => ViewBuilder.Card(State, c.Id, player)).ToList(), 0, most, CardChoicePurpose.PayLife) { Amount = life });
+            Require(kept.Count <= most && kept.Distinct().Count() == kept.Count && kept.All(id => yours.Any(c => c.Id == id)), $"Choose at most {most} of the listed permanents.");
+            if (kept.Count > 0) paid.Add((player, kept.Count));
+            lost.AddRange(yours.Where(c => !kept.Contains(c.Id) && CanBeSacrificedBy(c, player)).Select(c => c.Id));
+        }
+        foreach (var (player, count) in paid) PayLife(player, life * count);
+        BeginSimultaneous();
+        foreach (var id in lost) await SacrificePermanentAsync(id);
+        EndSimultaneous();
     }
 
     /// <summary>"Casts it without paying its mana cost if able": the cast isn't optional; a cast backed out of is asked again while it can still be cast.</summary>

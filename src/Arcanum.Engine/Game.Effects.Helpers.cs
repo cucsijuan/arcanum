@@ -1311,9 +1311,8 @@ public sealed partial class Game
 
     private static bool IsCreatureType(string subtype) => !NonCreatureSubtypes.Contains(subtype) || subtype == "Army";
 
-    /// <summary>The player a creature put onto the battlefield attacking attacks: its controller chooses among those being attacked (rule 508.4).</summary>
     /// <summary>
-    /// A creature put onto the battlefield attacking (rule 508.4): its controller chooses an opponent or a planeswalker an opponent controls
+    /// A creature put onto the battlefield attacking (rule 508.4): its controller chooses an opponent, a planeswalker an opponent controls or a battle one protects
     /// for it to attack, whoever the other attackers attack. It was never declared as an attacker.
     /// </summary>
     private async Task<AttackInfo> AttackFor(Card creature, EffectContext ctx)
@@ -1321,6 +1320,7 @@ public sealed partial class Game
         var options = State.OpponentsOf(creature.Controller).Select(p => (Player: p, Planeswalker: (CardId?)null, Label: State.GetPlayer(p).Name))
             .Concat(State.OpponentsOf(creature.Controller).SelectMany(p => State.PermanentsControlledBy(p).Where(c => c.Is(CardType.Planeswalker))
                 .Select(w => (Player: p, Planeswalker: (CardId?)w.Id, Label: $"{w.Name} ({State.GetPlayer(p).Name})"))))
+            .Concat(State.OpponentsOf(creature.Controller).SelectMany(p => BattlesProtectedBy(p).Select(b => (Player: p, Planeswalker: (CardId?)b.Id, Label: $"{b.Name} ({State.GetPlayer(p).Name})"))))
             .ToList();
         int pick = 0;
         if (options.Count > 1)
@@ -1329,7 +1329,7 @@ public sealed partial class Game
                 new OptionRequest($"Choose what {creature.Name} attacks", creature.Id, options.Select(o => o.Label).ToList(), OptionKind.Other));
             Require(pick >= 0 && pick < options.Count, "Choose one of the listed players or planeswalkers.");
         }
-        return new AttackInfo { Attacker = creature.Id, Defender = options[pick].Player, Planeswalker = options[pick].Planeswalker };
+        return new AttackInfo { Attacker = creature.Id, Defender = options[pick].Player, Planeswalker = options[pick].Planeswalker, Battle = IsBattleAttack(options[pick].Player, options[pick].Planeswalker) };
     }
 
     /// <summary>Whether that object is legendary (as it last existed if it left the battlefield).</summary>

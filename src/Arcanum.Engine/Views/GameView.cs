@@ -52,9 +52,18 @@ public sealed record CardView
     public bool Unblockable { get; init; }
     /// <summary>Players whose creatures can't block it this turn ("can't be blocked by the player with the most life").</summary>
     public IReadOnlyList<PlayerId> UnblockableBy { get; init; } = Array.Empty<PlayerId>();
-    /// <summary>Loyalty counters (planeswalkers).</summary>
+    /// <summary>The player protecting it (a battle, rule 310.8): creatures attack it through that player, not through its controller.</summary>
+    public PlayerId? Protector { get; init; }
+
+    /// <summary>A planeswalker or a battle: creatures can attack it. The player they attack it through is <see cref="AttackedThrough"/>.</summary>
+    public bool CanBeAttacked => (Types & (Cards.CardType.Planeswalker | Cards.CardType.Battle)) != 0 && ((Types & Cards.CardType.Battle) == 0 || Protector is not null);
+
+    /// <summary>The defending player for a creature attacking this permanent.</summary>
+    public PlayerId AttackedThrough => Protector ?? Controller;
+
+    /// <summary>Loyalty counters (planeswalkers), defense counters (battles).</summary>
     public int Loyalty { get; init; }
-    /// <summary>The loyalty printed on a planeswalker card (shown on its text frame when it has no picture).</summary>
+    /// <summary>The loyalty (or defense) printed on a planeswalker (or battle) card (shown on its text frame when it has no picture).</summary>
     public int? PrintedLoyalty { get; init; }
     /// <summary>Lore counters (Sagas): the chapter reached so far.</summary>
     public int LoreCounters { get; init; }

@@ -20,8 +20,11 @@ public sealed class AttackInfo
     public required CardId Attacker { get; init; }
     public required PlayerId Defender { get; init; }
 
-    /// <summary>The planeswalker being attacked, if it isn't the player.</summary>
+    /// <summary>The planeswalker (or battle) being attacked, if it isn't the player.</summary>
     public CardId? Planeswalker { get; init; }
+
+    /// <summary><see cref="Planeswalker"/> is a battle: <see cref="Defender"/> is its protector (rule 508.5), who isn't being attacked, nor is a planeswalker.</summary>
+    public bool Battle { get; init; }
 
     /// <summary>Blockers in damage assignment order.</summary>
     public List<CardId> Blockers { get; } = new();

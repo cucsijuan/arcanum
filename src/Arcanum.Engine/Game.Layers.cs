@@ -108,7 +108,7 @@ public sealed partial class Game
         if (filter.MaxManaValueControllersGraveyard && ManaValueOf(obj) > State.GetPlayer(obj.Controller).Graveyard.Count) return false;
         if (filter.OwnedByYou && obj.Owner != sourceController) return false;
         if (filter.PutIntoZoneThisTurn && obj.ZoneChangedTurn != State.TurnNumber) return false;
-        if (filter.AttackingYou && State.Combat?.FindAttack(obj.Id)?.Defender != sourceController) return false;
+        if (filter.AttackingYou && !(State.Combat?.FindAttack(obj.Id) is { Battle: false } atYou && atYou.Defender == sourceController)) return false;
         if (filter.AttackingEnchantedPlayer && (source?.AttachedPlayer is not { } cursedPlayer || State.Combat?.FindAttack(obj.Id) is not { Planeswalker: null } atThem || atThem.Defender != cursedPlayer)) return false;
         if (filter.AttackingYouDirectly && (State.Combat?.FindAttack(obj.Id) is not { } direct || direct.Defender != sourceController || direct.Planeswalker is not null)) return false;
         if (filter.CrewedSourceThisTurn && (source is null || !State.CrewedThisTurn.Any(c => c.Vehicle == source.Id && c.Crewer == obj.Id && c.Turn == State.TurnNumber))) return false;

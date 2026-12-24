@@ -274,7 +274,7 @@ public sealed partial class Game
                 {
                     var enchanted = aura.AttachedPlayer!.Value;
                     var against = enchantedAttack.Player == aura.Controller ? enchanted : enchantedAttack.Player == enchanted ? aura.Controller : (PlayerId?)null;
-                    if (against is { } defender && enchantedCombat.Attacks.Any(x => x.Defender == defender))
+                    if (against is { } defender && enchantedCombat.Attacks.Any(x => !x.Battle && x.Defender == defender))
                         AddPending(aura.Id, ability, aura.Controller, new TriggerInfo(Player: enchantedAttack.Player));
                 }
         // "Whenever enchanted player is attacked".
@@ -422,7 +422,7 @@ public sealed partial class Game
                                                       && Matches((watching.Filter ?? ObjectFilter.YourCreatures) with { Controller = ControllerFilter.Any }, att, att.Controller, observer, observer.Controller)))
                                     AddPending(observer.Id, watching, observer.Controller, new TriggerInfo(Player: attacked.Key));
                     // "Whenever one or more creatures attack one of your opponents or a planeswalker they control": once per player or planeswalker attacked.
-                    foreach (var group in declaredCombat.Attacks.GroupBy(x => (x.Defender, x.Planeswalker)).ToList())
+                    foreach (var group in declaredCombat.Attacks.Where(x => !x.Battle).GroupBy(x => (x.Defender, x.Planeswalker)).ToList())
                         foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller != group.Key.Defender))
                             foreach (var watching in abilities.Where(x => x.Trigger == TriggerEvent.CreaturesAttackOpponent && !(x.PlayersOnly && group.Key.Planeswalker is not null)))
                                 AddPending(observer.Id, watching, observer.Controller, new TriggerInfo(group.Key.Planeswalker, 0, group.Key.Defender, group.Count()));
@@ -1146,7 +1146,7 @@ public sealed partial class Game
         // A creature watching for deaths sees its own death too ("whenever this or another creature you control dies").
         if (lastKnown && subject.Zone == Zone.Graveyard)
             foreach (var ability in (subject.LastKnownInfo?.Abilities ?? subject.Definition.Abilities).OfType<TriggeredAbility>())
-                if (ability.Trigger == trigger && ability.Filter is { Other: false } f && Matches(f, subject, subjectController, null, subjectController, lastKnown))
+                if (ability.Trigger == trigger && ability.Filter is { Other: false } f && Matches(f, subject, subjectController, subject, subjectController, lastKnown))
                     AddPending(subject.Id, ability, subjectController, info);
     }
 
@@ -1694,6 +1694,14 @@ public sealed partial class Game
         Trigger = TriggerEvent.YourUpkeep,
         Effects = new Effect[] { new SacrificeIt(Subject.Self) },
         Text = "Vanishing: the last time counter was removed — sacrifice this permanent.",
+    };
+
+    /// <summary>Siege (rule 310.11b): "When the last defense counter is removed from this permanent, exile it, then you may cast it transformed without paying its mana cost."</summary>
+    private static readonly TriggeredAbility SiegeDefeated = new()
+    {
+        Trigger = TriggerEvent.Reflexive,
+        Effects = new Effect[] { new DefeatSiege() },
+        Text = "The last defense counter was removed from this Siege: exile it, then you may cast it transformed without paying its mana cost.",
     };
 
     private static readonly TriggeredAbility SacrificeAtCleanup = new()

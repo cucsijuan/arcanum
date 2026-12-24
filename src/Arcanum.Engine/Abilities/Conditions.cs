@@ -674,6 +674,9 @@ public sealed record ControlGreaterManaValueThanTarget(ObjectFilter Filter) : Co
 /// <summary>"If an opponent was dealt [N] or more damage this turn".</summary>
 public sealed record OpponentDealtDamageThisTurn(int AtLeast) : Condition;
 
+/// <summary>"If you were dealt N or more damage this turn".</summary>
+public sealed record YouDealtDamageThisTurn(int AtLeast) : Condition;
+
 /// <summary>"If you control the [filter] with the greatest mana value or tied for the greatest mana value" (among all such permanents).</summary>
 public sealed record YouControlGreatestManaValue(ObjectFilter Filter) : Condition;
 

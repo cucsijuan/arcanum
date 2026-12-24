@@ -284,8 +284,8 @@ msgstr "¿Jugador nuevo?"
 
 #: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
 msgctxt "phrase"
-msgid "A planeswalker can only be attacked through its controller."
-msgstr "A un planeswalker solo se lo puede atacar a través de su controlador."
+msgid "A planeswalker can only be attacked through its controller, a battle through its protector."
+msgstr "A un planeswalker solo se lo puede atacar a través de su controlador, y a una batalla, a través de su protector."
 
 #: src/Arcanum.Data/Career/CareerRules.Trade.cs
 msgctxt "phrase"
@@ -1661,6 +1661,7 @@ msgid "Cast {0} without paying its mana cost (X = 0)?"
 msgstr "¿Lanzar {0} sin pagar su coste de maná (X = 0)?"
 
 #: src/Arcanum.Engine/Game.Almanac.cs
+#: src/Arcanum.Engine/Game.Battles.cs
 #: src/Arcanum.Engine/Game.CastingCosts.cs
 #: src/Arcanum.Engine/Game.Discover.cs
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
@@ -2216,6 +2217,12 @@ msgstr "Elige el oponente que separa las pilas"
 msgctxt "phrase"
 msgid "Choose the opponent whose hand you look at"
 msgstr "Elige el oponente cuya mano miras"
+
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose the permanents to pay {0} life for. The others are sacrificed."
+msgstr "Elige los permanentes por los que pagas {0} vidas cada uno. Los demás se sacrifican."
 
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
 msgctxt "phrase"
@@ -3180,6 +3187,11 @@ msgstr "Imagen por defecto"
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Default stops"
 msgstr "Paradas por defecto"
+
+#: scripts/UI/Board/CardStatusPanel.cs
+#, csharp-format
+msgid "Defense: {0}"
+msgstr "Defensa: {0}"
 
 #: scripts/UI/Career/DeckDesk.cs
 #: scripts/UI/Decks/DeckPicker.cs
@@ -7323,6 +7335,11 @@ msgstr "Proliferar: ¿darle a {0} otro contador {1}?"
 msgctxt "phrase"
 msgid "Promise an opponent a gift ({0}) for {1}?"
 msgstr "¿Prometer un regalo a un oponente ({0}) por {1}?"
+
+#: scripts/UI/Board/CardStatusPanel.cs
+#, csharp-format
+msgid "Protected by {0}: creatures can attack it"
+msgstr "La protege {0}: las criaturas pueden atacarla"
 
 #: scripts/UI/Board/PlayerArea.cs
 msgid "Protection"
@@ -15941,6 +15958,12 @@ msgstr "{0}: elige el permanente que se copia"
 msgctxt "phrase"
 msgid "{0}: choose the permanent to put a counter on"
 msgstr "{0}: elige el permanente en el que pones un contador"
+
+#: src/Arcanum.Engine/Game.Battles.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the player who protects it"
+msgstr "{0}: elige qué jugador la protege"
 
 #: src/Arcanum.Engine/Game.Almanac.cs
 #, csharp-format

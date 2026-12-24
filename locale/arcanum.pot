@@ -280,7 +280,7 @@ msgstr ""
 
 #: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
 msgctxt "phrase"
-msgid "A planeswalker can only be attacked through its controller."
+msgid "A planeswalker can only be attacked through its controller, a battle through its protector."
 msgstr ""
 
 #: src/Arcanum.Data/Career/CareerRules.Trade.cs
@@ -1657,6 +1657,7 @@ msgid "Cast {0} without paying its mana cost (X = 0)?"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Almanac.cs
+#: src/Arcanum.Engine/Game.Battles.cs
 #: src/Arcanum.Engine/Game.CastingCosts.cs
 #: src/Arcanum.Engine/Game.Discover.cs
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
@@ -2211,6 +2212,12 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Priority.cs
 msgctxt "phrase"
 msgid "Choose the opponent whose hand you look at"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose the permanents to pay {0} life for. The others are sacrificed."
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
@@ -3175,6 +3182,11 @@ msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Default stops"
+msgstr ""
+
+#: scripts/UI/Board/CardStatusPanel.cs
+#, csharp-format
+msgid "Defense: {0}"
 msgstr ""
 
 #: scripts/UI/Career/DeckDesk.cs
@@ -7318,6 +7330,11 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "Promise an opponent a gift ({0}) for {1}?"
+msgstr ""
+
+#: scripts/UI/Board/CardStatusPanel.cs
+#, csharp-format
+msgid "Protected by {0}: creatures can attack it"
 msgstr ""
 
 #: scripts/UI/Board/PlayerArea.cs
@@ -15936,6 +15953,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose the permanent to put a counter on"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Battles.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the player who protects it"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Almanac.cs

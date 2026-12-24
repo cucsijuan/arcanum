@@ -306,7 +306,11 @@ public partial class GameBoard : BoardScreen
                 foreach (var name in OS.GetEnvironment("ARCANUM_SANDBOX_CARDS").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                     if (name.Split('|') is [var card, var set, var number]
                             ? cardData.TryGet(card, set, number, foil: true, out var extra) : cardData.TryGet(name, out extra))
-                        game.SetupPermanent(p1, extra);
+                    {
+                        var put = game.State.GetCard(game.SetupPermanent(p1, extra));
+                        if (extra.Loyalty is { } loyalty) put.Counters[Arcanum.Engine.Abilities.CounterKind.Loyalty] = loyalty;
+                        if (extra.Defense is { } defense) put.Counters[Arcanum.Engine.Abilities.CounterKind.Defense] = defense;
+                    }
             game.SetupInHand(p1, Arcanum.Cards.GenericCards.EmberBolt);
             game.SetupInHand(p1, Arcanum.Cards.GenericCards.MightySurge);
             game.SetupInHand(p1, Arcanum.Cards.GenericCards.Rend);
@@ -1086,8 +1090,8 @@ public partial class GameBoard : BoardScreen
                     if (attacking && _attackWalkers.TryGetValue(id, out var walker)) FindCard(id)?.SetCaption("\u2192 " + (view.FindCard(walker)?.Name ?? "planeswalker"));
                     else if (attacking && a.Defenders.Count > 1) FindCard(id)?.SetCaption("\u2192 " + view.Players[target.Value].Name);
                 }
-                // Opponents' planeswalkers can be attacked too: click one to send the selected attackers at it.
-                foreach (var walker in view.Battlefield.Where(c => (c.Types & Arcanum.Engine.Cards.CardType.Planeswalker) != 0 && a.Defenders.Contains(c.Controller)))
+                // Opponents' planeswalkers and the battles they protect can be attacked too: click one to send the selected attackers at it.
+                foreach (var walker in view.Battlefield.Where(c => c.CanBeAttacked && a.Defenders.Contains(c.AttackedThrough)))
                     FindCard(walker.Id)?.SetHighlight(_attackWalker == walker.Id ? CardHighlight.Selected : CardHighlight.Playable);
                 foreach (var defender in a.Defenders) AreaOf(defender).SetPlayerTargetable(defender == _attackDefender);
                 break;
@@ -2308,8 +2312,8 @@ public partial class GameBoard : BoardScreen
                 }
                 break;
 
-            case AttackDecision a when node.View() is { } pw && (pw.Types & Arcanum.Engine.Cards.CardType.Planeswalker) != 0 && a.Defenders.Contains(pw.Controller):
-                ChooseAttackTarget(pw.Controller, pw.Id);
+            case AttackDecision a when node.View() is { CanBeAttacked: true } pw && a.Defenders.Contains(pw.AttackedThrough):
+                ChooseAttackTarget(pw.AttackedThrough, pw.Id);
                 return;
 
             case BlockDecision b:

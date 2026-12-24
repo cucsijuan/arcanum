@@ -11,7 +11,7 @@ namespace Arcanum.Engine;
 public sealed partial class Game
 {
     /// <summary>
-    /// The controller of the effect may have the attacking creature attack another player or planeswalker (never its own controller or
+    /// The controller of the effect may have the attacking creature attack another player, planeswalker or battle (never its own controller or
     /// their permanents, rule 506.2); it stays attacking, wasn't declared again (no attack triggers), and any block stays as it is.
     /// </summary>
     private async Task ReselectAttackAsync(ReselectAttack reselect, EffectContext ctx)
@@ -26,13 +26,15 @@ public sealed partial class Game
                 choices.Add((State.GetPlayer(player).Name, player, null));
                 foreach (var walker in State.PermanentsControlledBy(player).Where(c => c.Is(CardType.Planeswalker)))
                     choices.Add(($"{walker.Name} ({State.GetPlayer(player).Name})", player, walker.Id));
+                foreach (var battle in BattlesProtectedBy(player))
+                    choices.Add(($"{battle.Name} ({State.GetPlayer(player).Name})", player, battle.Id));
             }
             int current = choices.FindIndex(c => c.Player == attack.Defender && c.Walker == attack.Planeswalker);
             int pick = await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller), new OptionRequest(
                 $"{ctx.Source.Name}: choose what {creature.Name} attacks", creature.Id, choices.Select(c => c.Label).ToList(), OptionKind.Other));
             Require(pick >= 0 && pick < choices.Count, "Choose one of the players or planeswalkers.");
             if (pick == current) continue;
-            var moved = new AttackInfo { Attacker = attack.Attacker, Defender = choices[pick].Player, Planeswalker = choices[pick].Walker, IsBlocked = attack.IsBlocked };
+            var moved = new AttackInfo { Attacker = attack.Attacker, Defender = choices[pick].Player, Planeswalker = choices[pick].Walker, Battle = IsBattleAttack(choices[pick].Player, choices[pick].Walker), IsBlocked = attack.IsBlocked };
             moved.Blockers.AddRange(attack.Blockers);
             moved.BlockedBy.UnionWith(attack.BlockedBy);
             combat.Attacks[combat.Attacks.IndexOf(attack)] = moved;

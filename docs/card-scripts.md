@@ -422,7 +422,7 @@ Quantities also: `sacrificedToughness`, `lifeLostThisWay`, `destroyedThisWay`, `
     Filter `"transformed": true / false` ("a transformed permanent").
   - Copies copy the face that's up: a copy of a transformed permanent has the back face and mana value 0 and can't
     transform; a token copy of a double-faced permanent is a double-faced token, entering with the same face up.
-  - Day/night cards (daybound, nightbound) and cards cast transformed (disturb …) are not run yet.
+  - Day/night cards (daybound, nightbound) are not run yet. Cards cast transformed with disturb are (see the Keywords of the almanac vocabulary).
 - **Modal double-faced cards** (layout `modal_dfc`): the script is written like a transforming card, the front face at the
   root and the back face under `"back": { … }`, and the card is supported only when both faces are. Either face can be
   played: a land face is played as a land and enters with its back face up, and a spell face is cast with that face up,
@@ -5023,7 +5023,7 @@ These keys need content API 55 or later.
 
 ## Almanac vocabulary
 
-These keys need content API 56 or later. Keys marked "(API 57)" need content API 57 or later, and keys marked "(API 58)" need content API 58 or later.
+These keys need content API 56 or later. Keys marked "(API 57)" need content API 57 or later, keys marked "(API 58)" need content API 58 or later, and keys marked "(API 59)" need content API 59 or later.
 
 ### Effects: names, reveals and control
 - `{ "eachNamesThenRevealsTop": subject }`: each player in the subject names a card name. Then each of them reveals the top card of
@@ -5075,6 +5075,17 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
   a single permanent takes it without a choice. The chosen permanents are destroyed together.
 - `{ "counter": "target", "topOrBottomIfCountered": true }` (API 58): a countered spell goes to the top or the bottom of its owner's
   library, as the caster chooses, instead of its graveyard. A spell cast with flashback is still exiled.
+- `{ "sacrificeEachUnlessPaysLife": filter, "life": quantity }` (API 59): for each permanent that matches the filter, its controller
+  sacrifices it unless they pay that much life. Each player, in turn order, chooses which of their permanents to pay for, and a player
+  can't pay for more than their life allows. Then all the life is paid, and the permanents not paid for are sacrificed at the same time.
+
+### Effects: put and exiled cards
+- `{ "putFromHand": filter, "ifYouDo": [ effects ] }` (API 59): the effects run if a card was put onto the battlefield this way. A
+  `{ "repeatProcess": true }` effect inside the list repeats the process from the start.
+- `"exileTopPlayable"` with `"castFilter": filter` (API 59): only spells matching the filter can be cast from among the exiled cards. The
+  filter is checked on the face being cast.
+- `"exileTopPlayable"` with `"playableIf": filter` (API 59): only the exiled cards that match the filter get the permission, as in "if it's
+  red, you may cast it".
 
 ### Quantities
 - `"startingLife"`: the starting life total of the game.
@@ -5089,6 +5100,7 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
 - `"youLostLifeLastTurn"` and `"opponentLostLifeLastTurn"`: you, or an opponent, lost life on the previous turn (the turn before this one,
   whoever's it was).
 - `"controlEachGreatestPower"`: you control each creature on the battlefield with the greatest power. It is false with no creatures.
+- `{ "youDealtDamage": N }` (API 59): you were dealt at least N damage this turn. Compare `{ "opponentDealtDamage": N }`.
 
 ### Triggers
 - `"combatDamageToYouOrPlaneswalker"`: combat damage is dealt to you or to a planeswalker you control. The trigger happens once for you
@@ -5116,6 +5128,8 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
 - `"attackingEnchantedPlayer": true` (API 57): on an Aura that enchants a player, matches creatures attacking that player. Attacks on
   planeswalkers don't match.
 - `"controlledByChosenPlayer": true` (API 57): matches permanents controlled by the player chosen with `"chooseOnEnter": "opponent"`.
+- Write "this creature or another nontoken creature you control" as `{ "anyOf": [ { "self": true }, { ... } ] }`. The `"self"` branch
+  makes a token copy of the card count itself (API 59).
 
 ### Subjects and targets
 - `"attachedHost"`: the creature that the Equipment is attached to, when this source is an Aura attached to that Equipment.
@@ -5128,8 +5142,16 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
 
 ### Keywords
 - `Horsemanship` (API 58, rule 702.31): can't be blocked except by creatures with horsemanship.
+- `Disturb` (API 59, rule 702.146): read from the "Disturb {cost}" line of the front face. Nothing to script. The `"back"` face is what
+  is cast from the graveyard, for the disturb cost. A line "If [name] would be put into a graveyard from anywhere, exile it instead." on
+  the back face is read from the text too, with no script needed.
 
 ### Card-wide keys
+- `"defense": N` (API 59): a battle's printed defense. It enters with that many defense counters. A battle with the subtype Siege:
+  as it enters, its controller chooses an opponent to protect it. Other battles are protected by a player its controller chooses
+  from all the players still in the game. Damage removes defense counters. When the last one is removed, a Siege is exiled, and its
+  controller may cast it transformed (its `"back"` face) without paying its mana cost. All of that is built in: the script gives only
+  `"defense"`, the abilities and `"back"`.
 - `"spellsCostAtLeastWhileUntapped": 3` (API 58): while this permanent is untapped and on the battlefield, each spell that would cost
   less than 3 mana costs 3. The minimum is applied after every increase and reduction. Phyrexian symbols count as one mana. When several
   permanents have it, the highest number applies.
@@ -5155,6 +5177,7 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
 
 ### Counter kinds
 - `petrification` (as a `"kind"` value).
+- `invitation` and `omen` (API 59, as a `"kind"` value).
 
 ### Behavior
 - `"lookAtTop"` with `"revealAll": true` and `"required": true`: when every matching card is taken, no choice is asked.

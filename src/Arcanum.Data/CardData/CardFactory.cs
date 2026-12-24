@@ -82,7 +82,7 @@ public static partial class CardFactory
     /// <summary>Keywords the engine implements. Grows as keyword support lands.</summary>
     /// <remarks>Includes keywords whose rules this factory derives from rules text (Equip, Enchant).</remarks>
     public static ISet<string> SupportedKeywords { get; } =
-        new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Jump-start", "Jump", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Disguise", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Beam me up", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Epic", "Offering", "Casualty", "Devoid", "Echo", "Cumulative upkeep", "Gravestorm", "Bestow", "Station", "Web-slinging", "Sunburst", "Modular", "Saddle", "Cipher", "Reinforce", "Scavenge", "Outlast", "Bushido", "Fading", "Annihilator", "Soulshift", "Recover", "Buyback", "Prototype", "Tribute" }).Concat(ScriptedKeywords),
+        new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Disturb", "Jump-start", "Jump", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Disguise", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Beam me up", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Epic", "Offering", "Casualty", "Devoid", "Echo", "Cumulative upkeep", "Gravestorm", "Bestow", "Station", "Web-slinging", "Sunburst", "Modular", "Saddle", "Cipher", "Reinforce", "Scavenge", "Outlast", "Bushido", "Fading", "Annihilator", "Soulshift", "Recover", "Buyback", "Prototype", "Tribute" }).Concat(ScriptedKeywords),
             StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Why <see cref="Create"/> finds the card unsupported (for tools): each failed requirement, by face.</summary>
@@ -169,6 +169,7 @@ public static partial class CardFactory
             Kicker = derived.Kicker,
             Kicker2 = derived.Kicker2,
             Flashback = derived.Flashback,
+            ThisExiledInsteadOfGraveyard = record.OracleText.Split('\n').Any(l => ExilesItselfInstead(l, record.Name)),
             Foretell = ForetellCost(record.OracleText),
             Mayhem = KeywordLineCost(record.OracleText, MayhemLine()),
             Buyback = KeywordLineCost(record.OracleText, BuybackLine()),
@@ -318,7 +319,8 @@ public static partial class CardFactory
         var (back, backSupport) = Create(FaceRecord(record.Faces[1]), script?.Back);
         // A face without a mana cost has the colors of its color indicator (rule 202.2e); with one, its cost's.
         if (string.IsNullOrEmpty(record.Faces[1].ManaCost)) back = back with { Colors = record.Faces[1].Colors };
-        var definition = front with { BackFace = back };
+        // Disturb is printed on the front face; the card is cast with the back one.
+        var definition = front with { BackFace = back with { Disturb = KeywordLineCost(record.Faces[0].OracleText, DisturbLine()) } };
         bool supported = frontSupport == CardSupport.Full && backSupport == CardSupport.Full;
         return (definition, supported ? CardSupport.Full : CardSupport.Unsupported);
     }
@@ -437,7 +439,7 @@ public static partial class CardFactory
         {
             var line = WithoutLabel(rawLine.Trim().TrimEnd('.'));
             if (line.Length == 0) continue;
-            if (line == "Job select") continue;
+            if (line == "Job select" || DisturbLine().IsMatch(line) || ExilesItselfInstead(line, record.Name)) continue;
             if (TapForManaLine().IsMatch(line) || AnyColorManaLine().IsMatch(line)) continue;
             if (EntersTappedLine().IsMatch(line)) continue;
             if (KickerLine().IsMatch(line) || FlashbackLine().IsMatch(line) || WardLine().IsMatch(line) || line == "This spell can't be countered") continue;
@@ -1421,6 +1423,12 @@ public static partial class CardFactory
     [GeneratedRegex(@"^Impending (?<count>[0-9]+)—(?<cost>(\{[0-9WUBRGC]+\})+)$")]
     private static partial Regex ImpendingLine();
 
+    /// <summary>"If [this card] would be put into a graveyard from anywhere, exile it instead."</summary>
+    private static bool ExilesItselfInstead(string line, string name) =>
+        line.Trim().TrimEnd('.') == $"If {name} would be put into a graveyard from anywhere, exile it instead";
+
+    [GeneratedRegex(@"^Disturb (?<cost>(\{[0-9XWUBRGCP/]+\})+)$")]
+    private static partial Regex DisturbLine();
     [GeneratedRegex(@"^Flashback ((\{[0-9XWUBRGCP/]+\})+)$")]
     private static partial Regex FlashbackLine();
 

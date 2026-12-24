@@ -26,7 +26,8 @@ public sealed partial class Game
         var possible = State.PermanentsControlledBy(active)
             // "Can't attack you" leaves that player's planeswalkers attackable.
             .Where(c => CanAttack(c) && defenders.Any(d => !AttackForbiddenWithPlaneswalkers(c, d)
-                                                          && (!AttackForbidden(c, d) || State.PermanentsControlledBy(d).Any(p => p.Is(CardType.Planeswalker)))))
+                                                          && (!AttackForbidden(c, d) || State.PermanentsControlledBy(d).Any(p => p.Is(CardType.Planeswalker)))
+                                                          || !BattleAttackForbidden(c, d) && BattlesProtectedBy(d).Any()))
             .Select(c => c.Id)
             .ToList();
 
@@ -41,8 +42,9 @@ public sealed partial class Game
             Require(declared.Select(d => d.Attacker).Distinct().Count() == declared.Count, "A creature can attack only once.");
             Require(declared.All(d => possible.Contains(d.Attacker) && defenders.Contains(d.Defender)), "Illegal attacker or defender.");
             Require(declared.All(d => d.Planeswalker is not { } pw
-                                      || State.GetCard(pw) is { Zone: Zone.Battlefield } w && w.Is(CardType.Planeswalker) && w.Controller == d.Defender && CanBeAttacked(w)),
-                "A planeswalker can only be attacked through its controller.");
+                                      || State.GetCard(pw) is { Zone: Zone.Battlefield } w && (w.Is(CardType.Planeswalker) && w.Controller == d.Defender && CanBeAttacked(w)
+                                          || w.Is(CardType.Battle) && w.Protector == d.Defender)),
+                "A planeswalker can only be attacked through its controller, a battle through its protector.");
             // Restrictions are never broken and requirements are obeyed as far as possible (508.1c-d): a declaration that
             // doesn't is illegal, like an illegal block (the request's Complete makes one legal, keeping as much of it as
             // possible).
@@ -70,7 +72,7 @@ public sealed partial class Game
 
             // Every attacker is declared before any "whenever … attacks" ability looks at the attack ("attacks alone", rule 506.5).
             foreach (var d in declared)
-                combat.Attacks.Add(new AttackInfo { Attacker = d.Attacker, Defender = d.Defender, Planeswalker = d.Planeswalker });
+                combat.Attacks.Add(new AttackInfo { Attacker = d.Attacker, Defender = d.Defender, Planeswalker = d.Planeswalker, Battle = IsBattleAttack(d.Defender, d.Planeswalker) });
             await DeclareBandsAsync(active, combat);
             foreach (var d in declared)
             {
@@ -221,13 +223,14 @@ public sealed partial class Game
             Planeswalkers = defenders.SelectMany(d => State.PermanentsControlledBy(d).Where(p => p.Is(CardType.Planeswalker) && CanBeAttacked(p)
                     && !State.PlaneswalkerAttackBans.Any(b => b.Attacker == active && b.Protected == d && b.Turn == State.TurnNumber && (b.Subtype == "" || p.HasSubtype(b.Subtype)))
                     && !State.CantAttackUntilProtectedsTurn.Contains((active, d)) && !CantAttackThisTurnByNextTurnBan(active, d))
-                .Select(p => new AttackablePlaneswalker(p.Id, d))).ToList(),
+                .Select(p => new AttackablePlaneswalker(p.Id, d)))
+                .Concat(defenders.SelectMany(d => BattlesProtectedBy(d).Select(b => new AttackablePlaneswalker(b.Id, d, Battle: true)))).ToList(),
             Forbidden = possible.SelectMany(id => defenders
                     .Where(d => AttackForbidden(State.GetCard(id), d) || AttackForbiddenWithPlaneswalkers(State.GetCard(id), d))
-                    .Select(d => new AttackForbidden(id, d, AttackForbiddenWithPlaneswalkers(State.GetCard(id), d))))
+                    .Select(d => new AttackForbidden(id, d, AttackForbiddenWithPlaneswalkers(State.GetCard(id), d), Battles: BattleAttackForbidden(State.GetCard(id), d))))
                 // A defender attacking only because of "can attack players who attacked you" can't attack their planeswalkers.
                 .Concat(possible.Where(id => State.GetCard(id) is var c && c.Has(Keyword.Defender) && !c.Has(Keyword.CanAttackWithDefender))
-                    .SelectMany(id => defenders.Select(d => new AttackForbidden(id, d, true, OnlyPlaneswalkers: true))))
+                    .SelectMany(id => defenders.Select(d => new AttackForbidden(id, d, true, OnlyPlaneswalkers: true, Battles: true))))
                 .ToList(),
             CantAttackAlone = possible.Where(id => State.GetCard(id).Has(Keyword.CantAttackAlone)).ToList(),
             OnlyAttackAlone = possible.Where(id => State.GetCard(id).Has(Keyword.CanOnlyAttackAlone)).ToList(),
@@ -247,10 +250,25 @@ public sealed partial class Game
 
     private bool AttackForbiddenWithPlaneswalkers(Card attacker, PlayerId defender) =>
         attacker.CantAttackPlayersAndPlaneswalkers.Contains(defender) ||
+        State.NextCombatRules.Any(r => r.Card == attacker.Id && r.Version == attacker.Version && r.Turn == State.TurnNumber && r.Protected == defender) ||
+        AttackForbiddenByDefendingPlayer(attacker, defender);
+
+    /// <summary>A creature that can't attack a battle this player protects: restrictions about the defending player, or defender (it could attack only the player).</summary>
+    private bool BattleAttackForbidden(Card attacker, PlayerId protector) =>
+        AttackForbiddenByDefendingPlayer(attacker, protector) || (attacker.Has(Keyword.Defender) && !attacker.Has(Keyword.CanAttackWithDefender));
+
+    /// <summary>The battles a player protects (rule 310.8): creatures attack them with that player as the defending player.</summary>
+    private IEnumerable<Card> BattlesProtectedBy(PlayerId player) =>
+        State.Battlefield.Select(State.GetCard).Where(c => c.Is(CardType.Battle) && c.Protector == player);
+
+    /// <summary>What is attacked (a permanent, if any) is a battle, not a planeswalker the defending player controls.</summary>
+    private bool IsBattleAttack(PlayerId defender, CardId? attacked) =>
+        attacked is { } id && State.GetCard(id) is var c && c.Is(CardType.Battle) && !(c.Is(CardType.Planeswalker) && c.Controller == defender);
+
+    private bool AttackForbiddenByDefendingPlayer(Card attacker, PlayerId defender) =>
         // Defender lifted only against players who attacked its controller during their last turn (and never their planeswalkers' sake alone).
         (attacker.Has(Keyword.Defender) && !attacker.Has(Keyword.CanAttackWithDefender) && AttacksDespiteDefenderSometimes(attacker)
          && !State.GetPlayer(defender).PlayersAttackedDuringLastTurn.Contains(attacker.Controller)) ||
-        State.NextCombatRules.Any(r => r.Card == attacker.Id && r.Version == attacker.Version && r.Turn == State.TurnNumber && r.Protected == defender) ||
         (attacker.Definition.CantAttackUnlessDefenderPoisoned && attacker.HasTextAbilities && State.GetPlayer(defender).Poison == 0) ||
         (attacker.Definition.CantAttackUnlessDefenderGraveyard is > 0 and var yard && attacker.HasTextAbilities && State.GetPlayer(defender).Graveyard.Count < yard) ||
         attacker.Definition.CantAttackUnlessDefenderControls is { } needed && attacker.HasTextAbilities
@@ -263,6 +281,9 @@ public sealed partial class Game
     private Mana.ManaCost? AttackTax(PlayerId defender, CardId? planeswalker = null, CardId? attacker = null)
     {
         var total = Mana.ManaCost.Zero;
+        // A battle's protector isn't being attacked: only what the creature itself costs to attack.
+        if (IsBattleAttack(defender, planeswalker))
+            return attacker is { } alone && AttackOrBlockCostOf(State.GetCard(alone)) is > 0 and var own ? total.PlusGeneric(own) : null;
         foreach (var c in State.PermanentsControlledBy(defender))
             if (c.Definition.AttackTax is { } tax && c.HasTextAbilities && (c.Definition.AttackTaxIf is not { } cond || Holds(cond, defender, c))
                 && !(planeswalker is not null && c.Definition.AttackTaxPlayerOnly)
@@ -533,7 +554,7 @@ public sealed partial class Game
         void ToDefender(Card attacker, AttackInfo attack, int amount)
         {
             if (attack.Planeswalker is not { } pw) toPlayers.Add((attacker, attack.Defender, amount));
-            else if (State.GetCard(pw) is { Zone: Zone.Battlefield } walker && walker.Is(CardType.Planeswalker)) toCards.Add((attacker, walker, amount));
+            else if (State.GetCard(pw) is { Zone: Zone.Battlefield } walker && (walker.Is(CardType.Planeswalker) || walker.Is(CardType.Battle))) toCards.Add((attacker, walker, amount));
         }
 
         // 510.1: attackers assign first (the attacking player's choices), then blockers.

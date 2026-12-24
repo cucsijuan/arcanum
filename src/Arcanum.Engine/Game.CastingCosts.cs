@@ -197,6 +197,8 @@ public sealed partial class Game
             return card.Zone == Zone.Hand && card.PrintedDefinition.TurnFaceUpCost is not null ? new() { new(CastingWayKind.FaceDown, FaceDownCastCost) } : new();
         if ((card.Zone == Zone.Exile && State.PlayableFromExile.Any(p => p.Card == card.Id && p.Version == card.Version && p.WithoutPaying)) || _castFree.Contains(card.Id))
             return new() { new(CastingWayKind.WithoutPaying, ManaCost.Zero) };
+        // Disturb (rule 702.146a): cast from the graveyard with its back face up, for its disturb cost.
+        if (card.Zone == Zone.Graveyard && card.Definition.Disturb is { } disturb) return new() { new(CastingWayKind.ManaCost, disturb) };
         if (PaysLife(card)) return new() { new(CastingWayKind.PayLife, ManaCost.Zero, card.ManaValue) };
         // "You may cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value": the only way
         // through that permission; another permission to cast it from there lets it be paid for normally.

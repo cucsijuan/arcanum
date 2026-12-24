@@ -345,6 +345,7 @@ public sealed partial class Game
                 .Any(c => Matches(ocn.Filter with { Controller = ControllerFilter.Any }, c, o, source, controller))),
             OpponentControls oc => State.OpponentsOf(controller).Any(o => State.PermanentsControlledBy(o)
                 .Count(c => Matches(oc.Filter with { Controller = ControllerFilter.Any }, c, o, source, controller)) >= oc.AtLeast),
+            YouDealtDamageThisTurn yd => State.GetPlayer(controller).DamageTakenThisTurn >= yd.AtLeast,
             OpponentDealtDamageThisTurn od => State.OpponentsOf(controller).Any(o => State.GetPlayer(o).DamageTakenThisTurn >= od.AtLeast),
             YouControlGreatestManaValue gm => State.Battlefield.Select(State.GetCard).Where(c => Matches(gm.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, source, controller)).ToList() is { Count: > 0 } among
                 && among.Where(c => c.Controller == controller).Select(ManaValueOf).DefaultIfEmpty(int.MinValue).Max() >= among.Max(ManaValueOf),

@@ -24,13 +24,15 @@ public sealed record AttackRequirement(CardId Attacker, AttackRequirementKind Ki
 }
 
 /// <summary>A planeswalker that can be attacked, and the defending player who controls it.</summary>
-public sealed record AttackablePlaneswalker(CardId Planeswalker, PlayerId Controller);
+/// <param name="Battle">It's a battle, and <paramref name="Controller"/> its protector (rule 310.8): what keeps creatures from attacking a player's planeswalkers doesn't protect it.</param>
+public sealed record AttackablePlaneswalker(CardId Planeswalker, PlayerId Controller, bool Battle = false);
 
 /// <summary>
 /// A creature that can't attack a given player; with <paramref name="Planeswalkers"/>, not their planeswalkers either; with
-/// <paramref name="OnlyPlaneswalkers"/>, only their planeswalkers ("can attack players … as though it didn't have defender").
+/// <paramref name="OnlyPlaneswalkers"/>, only their planeswalkers ("can attack players … as though it didn't have defender"); with
+/// <paramref name="Battles"/>, not the battles they protect either (it's about the defending player, who a battle's protector is).
 /// </summary>
-public sealed record AttackForbidden(CardId Attacker, PlayerId Defender, bool Planeswalkers = false, bool OnlyPlaneswalkers = false);
+public sealed record AttackForbidden(CardId Attacker, PlayerId Defender, bool Planeswalkers = false, bool OnlyPlaneswalkers = false, bool Battles = false);
 
 /// <summary>
 /// Everything needed to declare attackers legally (rule 508.1): who may attack whom, the restrictions ("can't attack
@@ -83,8 +85,8 @@ public sealed record AttackRequest(IReadOnlyList<CardId> Attackers, IReadOnlyLis
     public bool MayAttack(CardId attacker, PlayerId defender, CardId? planeswalker = null) =>
         Attackers.Contains(attacker) && Defenders.Contains(defender)
         && (planeswalker is not { } pw ? !Forbidden.Any(f => f.Attacker == attacker && f.Defender == defender && !f.OnlyPlaneswalkers)
-            : Planeswalkers.Any(p => p.Planeswalker == pw && p.Controller == defender)
-              && !Forbidden.Any(f => f.Attacker == attacker && f.Defender == defender && f.Planeswalkers));
+            : Planeswalkers.FirstOrDefault(p => p.Planeswalker == pw && p.Controller == defender) is { } attacked
+              && !Forbidden.Any(f => f.Attacker == attacker && f.Defender == defender && (attacked.Battle ? f.Battles : f.Planeswalkers)));
 
     private static bool Obeys(AttackRequirement r, AttackDeclaration? d) => d is not null && r.Kind switch
     {

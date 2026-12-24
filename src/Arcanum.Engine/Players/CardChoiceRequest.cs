@@ -27,6 +27,8 @@ public enum CardChoicePurpose
     DamageSource,
     /// <summary>The chosen creature gets <see cref="CardChoiceRequest.Amount"/> -1/-1 counters (blight).</summary>
     Weaken,
+    /// <summary>The chooser pays <see cref="CardChoiceRequest.Amount"/> life for each chosen permanent, and sacrifices the others.</summary>
+    PayLife,
 }
 
 /// <summary>

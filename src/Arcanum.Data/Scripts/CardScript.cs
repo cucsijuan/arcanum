@@ -593,6 +593,7 @@ public sealed record CardScript(
     public Quantity? PreventsFromEachSourceToEquipped { get; init; }
     public int DamageCantReduceYourLifeBelow { get; init; }
     public int SpellsCostAtLeastWhileUntapped { get; init; }
+    public int? Defense { get; init; }
     public bool OpponentsWhoAttackedCantCast { get; init; }
     public bool OpponentsWhoCastCantAttack { get; init; }
     public bool PreventsDamageToSelfWhileCountered { get; init; }
@@ -1179,6 +1180,7 @@ public sealed record CardScript(
         OpponentsWhoCastCantAttack = OpponentsWhoCastCantAttack || d.OpponentsWhoCastCantAttack,
         OpponentsWhoAttackedCantCast = OpponentsWhoAttackedCantCast || d.OpponentsWhoAttackedCantCast,
         DamageCantReduceYourLifeBelow = Math.Max(DamageCantReduceYourLifeBelow, d.DamageCantReduceYourLifeBelow),
+        Defense = Defense ?? d.Defense,
         SpellsCostAtLeastWhileUntapped = Math.Max(SpellsCostAtLeastWhileUntapped, d.SpellsCostAtLeastWhileUntapped),
         YouCantPlayLands = YouCantPlayLands || d.YouCantPlayLands,
         ProtectionDoesntRemoveAuras = ProtectionDoesntRemoveAuras || d.ProtectionDoesntRemoveAuras,
@@ -2099,6 +2101,7 @@ public static partial class CardScriptParser
             OpponentsWhoCastCantAttack = Bool(root, "opponentsWhoCastCantAttack"),
             OpponentsWhoAttackedCantCast = Bool(root, "opponentsWhoAttackedCantCast"),
             DamageCantReduceYourLifeBelow = root.TryGetProperty("damageCantReduceYourLifeBelow", out var dcrl) ? dcrl.GetInt32() : 0,
+            Defense = root.TryGetProperty("defense", out var def) ? def.GetInt32() : null,
             SpellsCostAtLeastWhileUntapped = root.TryGetProperty("spellsCostAtLeastWhileUntapped", out var scal) ? scal.GetInt32() : 0,
             YouCantPlayLands = Bool(root, "youCantPlayLands"),
             ProtectionDoesntRemoveAuras = Bool(root, "protectionDoesntRemoveAuras"),
@@ -3385,6 +3388,7 @@ public static partial class CardScriptParser
         if (c.TryGetProperty("aPlayerControlsNone", out var apcn)) return new APlayerControlsNone(ParseFilter(apcn, ControllerFilter.Any));
         if (c.TryGetProperty("opponentControlsNone", out var ocnf)) return new OpponentControlsNone(ParseFilter(ocnf, ControllerFilter.Any));
         if (c.TryGetProperty("opponentControls", out var ocf)) return new OpponentControls(ParseFilter(ocf, ControllerFilter.Any), c.TryGetProperty("count", out var occ) ? occ.GetInt32() : 1);
+        if (c.TryGetProperty("youDealtDamage", out var ydd)) return new YouDealtDamageThisTurn(ydd.GetInt32());
         if (c.TryGetProperty("opponentDealtDamage", out var odd)) return new OpponentDealtDamageThisTurn(odd.GetInt32());
         if (c.TryGetProperty("greatestManaValue", out var gmv)) return new YouControlGreatestManaValue(ParseFilter(gmv));
         if (c.TryGetProperty("batchHas", out var bhf)) return new BatchHas(ParseFilter(bhf, ControllerFilter.Any));
@@ -4614,6 +4618,8 @@ public static partial class CardScriptParser
                 UntilYourNextEndStep = Flag("untilYourNextEndStep"),
                 CastTypes = e.TryGetProperty("castTypes", out var etct) ? ParseTypes(etct) : 0,
                 NotCastTypes = e.TryGetProperty("notCastTypes", out var etnct) ? ParseTypes(etnct) : 0,
+                CastFilter = e.TryGetProperty("castFilter", out var etcf) ? ParseFilter(etcf, ControllerFilter.Any) : null,
+                PlayableIf = e.TryGetProperty("playableIf", out var etpi) ? ParseFilter(etpi, ControllerFilter.Any) : null,
                 UntilYourNextTurn = Flag("untilYourNextTurn"),
                 WhileYouControlSource = Flag("whileYouControlSource"),
                 OnceEachTurnThisTurn = Flag("onceEachTurnThisTurn"),
@@ -5220,6 +5226,7 @@ public static partial class CardScriptParser
                 TappedAttackingIf = e.TryGetProperty("tappedAttackingIf", out var tai) ? ParseFilter(tai, ControllerFilter.Any) : null,
                 MaxManaValue = e.TryGetProperty("maxManaValue", out var phmv) ? ParseQuantity(phmv) : null,
                 UpTo = e.TryGetProperty("upTo", out var phut) ? ParseQuantity(phut) : null,
+                IfYouDo = e.TryGetProperty("ifYouDo", out var phyd) ? EffectList(phyd) : null,
             };
         if (e.TryGetProperty("destroyAllBut", out var dab)) return new DestroyAllButChosen(ParseFilter(dab, ControllerFilter.Any), Int("keep"));
         if (e.TryGetProperty("handToBottom", out _)) return e.GetProperty("handToBottom").ValueKind == JsonValueKind.String ? new HandToBottom(0) { AnyNumber = true } : new HandToBottom(Int("handToBottom"));

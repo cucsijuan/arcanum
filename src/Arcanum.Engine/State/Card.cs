@@ -132,6 +132,9 @@ public sealed class Card
     /// <summary>A player chosen by one of its abilities or as it transformed ("the chosen player").</summary>
     public PlayerId? ChosenPlayer { get; set; }
 
+    /// <summary>The player protecting this battle (rule 310.8): the defending player for creatures attacking it.</summary>
+    public PlayerId? Protector { get; set; }
+
     /// <summary>The copiable values the chosen creature last had on the battlefield (kept when it leaves, rule 608.2h).</summary>
     internal CardDefinition? ChosenCreatureValues { get; set; }
 
@@ -1311,6 +1314,7 @@ public sealed class Card
         EffectCopy = null;
         ChosenCreature = null;
         ChosenPlayer = null;
+        Protector = null;
         ChosenCreatureValues = null;
         Transformed = false; // it leaves the battlefield and is front face up again (712.8a)
         Flipped = false; // a flip card is unflipped anywhere but the battlefield (710.2)

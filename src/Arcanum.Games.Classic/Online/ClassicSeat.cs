@@ -154,8 +154,9 @@ internal sealed class ClassicSeat : IPlayerController
             if (declared.Select(d => d.Attacker).Distinct().Count() != declared.Count) return "A creature can attack only once.";
             if (!declared.All(d => possibleAttackers.Contains(d.Attacker) && defenders.Contains(d.Defender))) return "That creature can't attack that player.";
             if (!declared.All(d => d.Planeswalker is not { } pw
-                                   || S.Cards.TryGetValue(pw, out var w) && w.Zone == Zone.Battlefield && w.Is(Engine.Cards.CardType.Planeswalker) && w.Controller == d.Defender))
-                return "A planeswalker can only be attacked through its controller.";
+                                   || S.Cards.TryGetValue(pw, out var w) && w.Zone == Zone.Battlefield
+                                   && (w.Is(Engine.Cards.CardType.Planeswalker) && w.Controller == d.Defender || w.Is(Engine.Cards.CardType.Battle) && w.Protector == d.Defender)))
+                return "A planeswalker can only be attacked through its controller, a battle through its protector.";
             // Restrictions and requirements, as the engine checks them (rule 508.1c-d).
             if (view.AttackRequest is { } rules && !rules.IsLegal(declared, out var reason)) return reason ?? "Those attacks aren't allowed.";
             return null;
