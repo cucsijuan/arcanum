@@ -1391,6 +1391,29 @@ public sealed partial class Game
                 await MoveCardAsync(pick[0], Zone.Hand);
                 break;
             }
+            case RevealLibraryOpponentChooses fromLibrary:
+            {
+                var you = ctx.Controller;
+                var library = State.GetPlayer(you).Library.ToList();
+                if (library.Count == 0) break;
+                Emit(new CardsRevealed(you, library.ToList()));
+                if (await ChooseOpponentAsync(you, ctx.Source, $"{ctx.Source.Name}: choose the opponent who picks the cards") is not { } chooser) break;
+                var chosen = new List<CardId>();
+                for (int part = 0; part < fromLibrary.Filters.Count; part++)
+                {
+                    // A card that is of two of the kinds can be chosen for both.
+                    var options = library.Where(id => Matches(fromLibrary.Filters[part] with { Controller = ControllerFilter.Any }, State.GetCard(id), you, ctx.Source, you)).ToList();
+                    if (options.Count == 0) continue;
+                    var pick = await ControllerOf(chooser).ChooseCardsAsync(ViewFor(chooser), new CardChoiceRequest(
+                        $"{ctx.Source.Name}: choose a card {State.GetPlayer(you).Name} puts into their hand ({part + 1} of {fromLibrary.Filters.Count})", ctx.Source.Id,
+                        options.Select(id => ViewBuilder.Card(State, id, chooser, reveal: true)).ToList(), 1, 1, CardChoicePurpose.ToHand));
+                    Require(pick.Count == 1 && options.Contains(pick[0]), "Choose one of the revealed cards.");
+                    Emit(new ChoiceMade(pick[0], $"chosen by {State.GetPlayer(chooser).Name}"));
+                    chosen.Add(pick[0]);
+                }
+                foreach (var id in chosen.Distinct()) await MoveCardAsync(id, Zone.Hand);
+                break;
+            }
             case RevealTwoFromOutsideOpponentChooses:
             {
                 var you = ctx.Controller;
@@ -1696,8 +1719,8 @@ public sealed partial class Game
             {
                 // The object as it was on the battlefield (this ability triggered as it left).
                 int version = (ctx.SourceVersion ?? ctx.Source.Version) - (ctx.Source.Zone == Zone.Battlefield ? 0 : 1);
-                var dealtBy = State.DamageLog.Where(r => r.Turn == State.TurnNumber && r.TargetCard == ctx.Source.Id && r.TargetVersion == version)
-                    .GroupBy(r => r.SourceController).ToDictionary(g => g.Key, g => g.Sum(r => r.Amount));
+                var dealtBy = State.DamageLog.Where(r => r.Turn == State.TurnNumber && r.TargetCard == ctx.Source.Id && r.TargetVersion == version && r.SourceController is not null)
+                    .GroupBy(r => r.SourceController!.Value).ToDictionary(g => g.Key, g => g.Sum(r => r.Amount));
                 foreach (var player in State.ApnapOrder().ToList())
                     if (dealtBy.TryGetValue(player, out int amount) && amount > 0) await DrawAsync(player, amount);
                 break;

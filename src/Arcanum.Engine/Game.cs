@@ -387,6 +387,9 @@ public sealed partial class Game
                     State.ExtraTurns.RemoveAt(i);
                     State.NoPowerUpExtraTurns.Remove(i);
                     for (int j = 0; j < State.NoPowerUpExtraTurns.Count; j++) if (State.NoPowerUpExtraTurns[j] > i) State.NoPowerUpExtraTurns[j]--;
+                    State.ExtraTurnEndStepTriggers.RemoveAll(t => t.Turn == i);
+                    for (int j = 0; j < State.ExtraTurnEndStepTriggers.Count; j++)
+                        if (State.ExtraTurnEndStepTriggers[j] is { } later && later.Turn > i) State.ExtraTurnEndStepTriggers[j] = (later.Turn - 1, later.Trigger);
                 }
             State.PowerUpsForbidden = false;
             if (State.ExtraTurns.Count > 0)
@@ -394,6 +397,10 @@ public sealed partial class Game
                 State.ActivePlayer = State.ExtraTurns[^1];
                 State.ExtraTurns.RemoveAt(State.ExtraTurns.Count - 1);
                 State.PowerUpsForbidden = State.NoPowerUpExtraTurns.Remove(State.ExtraTurns.Count);
+                // Its end step abilities wait for the turn about to begin (none happen if the turn is skipped).
+                State.AtNextEndStepTriggers.AddRange(State.ExtraTurnEndStepTriggers.Where(t => t.Turn == State.ExtraTurns.Count)
+                    .Select(t => t.Trigger with { OnlyOnTurn = State.TurnNumber + 1 }));
+                State.ExtraTurnEndStepTriggers.RemoveAll(t => t.Turn == State.ExtraTurns.Count);
                 State.GetPlayer(State.ActivePlayer).BegunExtraTurn = true; // "if you haven't begun an extra turn this game"
                 return true;
             }
@@ -412,7 +419,11 @@ public sealed partial class Game
                     bool extra = NextTurn();
                     // "Skips their next turn" / "if an opponent would begin an extra turn, that player skips that turn instead": that turn
                     // doesn't happen, and the next one is picked the same way (rule 614.10). With both, the player chooses which applies (616.1).
-                    while (!State.IsGameOver && await SkipsTurnAsync(State.ActivePlayer, extra)) extra = NextTurn();
+                    while (!State.IsGameOver && await SkipsTurnAsync(State.ActivePlayer, extra))
+                    {
+                        State.AtNextEndStepTriggers.RemoveAll(t => t.OnlyOnTurn == State.TurnNumber + 1); // "that turn's end step" never comes
+                        extra = NextTurn();
+                    }
                 }
                 _skipDraw = _firstTurn && (Config.StartingPlayerSkipsDraw ?? !IsMultiplayer);
             }
@@ -437,6 +448,7 @@ public sealed partial class Game
         Emit(new GameStarted(startingPlayer, Config.Seed));
         State.ActivePlayer = startingPlayer;
         BeginMode();
+        await CircleColorsAsync();
         await RevealCompanionsAsync();
 
         foreach (var player in State.Players) Shuffle(player);

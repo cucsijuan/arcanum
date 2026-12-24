@@ -69,7 +69,11 @@ public static partial class CardScriptParser
                 Targets = e.TryGetProperty("targets", out var anctg) ? anctg.EnumerateArray().Select(ParseTarget).ToList() : Array.Empty<TargetSpec>(),
                 TargetRule = e.TryGetProperty("targetRule", out var anctr) ? Enum.Parse<TargetRule>(anctr.GetString()!, ignoreCase: true) : TargetRule.None,
                 Text = e.TryGetProperty("text", out var anct) ? anct.GetString() ?? "" : "",
-            });
+            })
+            {
+                AnyTurn = Bool(e, "anyTurn"), // "at the beginning of the next combat", with "aboutAll" for "those cards"
+                AboutAll = e.TryGetProperty("aboutAll", out var ancall) ? ParseSubject(ancall) : null,
+            };
         // { "atEndOfCombat": true, "effects": [...], "text": "..." }: "at end of combat, …" (a delayed ability).
         if (e.TryGetProperty("atEndOfCombat", out var aeoc) && aeoc.ValueKind == JsonValueKind.True)
             return new AtEndOfCombatDelayed(new TriggeredAbility

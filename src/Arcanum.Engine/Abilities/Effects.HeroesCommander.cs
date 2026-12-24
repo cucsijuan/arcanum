@@ -398,6 +398,9 @@ public sealed record SpellsHaveReplicate(ObjectFilter Spells, Mana.ManaCost Cost
 /// <summary>"Enchantment spells you cast from your hand have cascade."</summary>
 public sealed record SpellsHaveCascade(ObjectFilter Spells) : AbilityDefinition;
 
+/// <summary>"Spells you cast have ripple N" (rule 702.60).</summary>
+public sealed record SpellsHaveRipple(ObjectFilter Spells, int Count) : AbilityDefinition;
+
 /// <summary>"If you would create a Fish token, create a 3/3 blue Shark creature token instead" (a replacement effect, rule 614.1a).</summary>
 public sealed record TokenReplacement(string Subtype, Cards.CardDefinition Instead) : AbilityDefinition;
 

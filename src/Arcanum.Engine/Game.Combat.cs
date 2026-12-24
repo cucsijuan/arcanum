@@ -733,7 +733,7 @@ public sealed partial class Game
         ChangeLife(playerId, -amount, paying: true);
     }
 
-    private void ChangeLife(PlayerId playerId, int delta, bool paying = false)
+    private void ChangeLife(PlayerId playerId, int delta, bool paying = false, CardId? causingSpell = null)
     {
         var player = State.GetPlayer(playerId);
         if (delta < 0 && player.CantLoseLifeNow(State.TurnNumber)) return; // "you can't lose life this turn"
@@ -745,7 +745,7 @@ public sealed partial class Game
         if (player.LifeLocked) return; // "their life total can't change"
         int old = player.Life;
         player.Life += delta;
-        Emit(new LifeChanged(playerId, old, player.Life));
+        Emit(new LifeChanged(playerId, old, player.Life) { CausingSpell = causingSpell });
     }
 
     /// <summary>A planeswalker that "can't be attacked" now (attached to a creature, for one that says so).</summary>

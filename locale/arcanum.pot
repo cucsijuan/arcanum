@@ -2042,6 +2042,7 @@ msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
 msgid "Choose the card to put on the bottom next"
@@ -7984,6 +7985,18 @@ msgctxt "phrase"
 msgid "Riot: {0} enters with a +1/+1 counter? (No: it has haste.)"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Ripple: reveal the top {0} card(s) of your library?"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Ripple: you may cast {0} for free (any number, one at a time)"
+msgstr ""
+
 #: scripts/UI/Menu/OnlineScreen.cs
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "Room"
@@ -13073,6 +13086,12 @@ msgstr ""
 msgid "{0} ({1} of your cards)"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Companion.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} ({1} of {2} in your deck): circle two colors ({3} of 2)"
+msgstr ""
+
 #: scripts/UI/Career/CareerScreen.cs
 #, csharp-format
 msgid "{0} ({1} reputation)"
@@ -14392,6 +14411,12 @@ msgctxt "phrase"
 msgid "{0} names {1}"
 msgstr ""
 
+#: src/Arcanum.Data/Formats/FormatRules.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} needs a commander with two or more colors."
+msgstr ""
+
 #: src/Arcanum.Data/Career/CareerRules.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15513,6 +15538,12 @@ msgctxt "phrase"
 msgid "{0}: choose a card {1} owns"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a card {1} puts into their hand ({2} of {3})"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
@@ -16001,6 +16032,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose up to {1}"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.SpecialEffects.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose up to {1} card(s) from your graveyard to put on top of your library"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part3.cs

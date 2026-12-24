@@ -261,7 +261,7 @@ public sealed partial class Game
                 int life = player.Life, toughness = ctx.Source.Toughness, delta = toughness - life;
                 bool cantGain = player.CantGainLifeForRestOfGame || CantGainLifeThisTurn(swapped) || State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && (c.Definition.PlayersCantGainLife || (c.Definition.OpponentsCantGainLife && c.Controller != swapped)));
                 if (player.LifeLocked || (delta > 0 && cantGain) || (delta < 0 && player.CantLoseLifeNow(State.TurnNumber))) break; // 701.12a
-                if (delta > 0) await GainLifeAsync(swapped, delta);
+                if (delta > 0) await GainLifeAsync(swapped, delta, ctx.Source);
                 else if (delta < 0) ChangeLife(swapped, delta);
                 State.LastingEffects.Add(new UntilEndOfTurnEffect(ctx.Source.Id, ctx.Source.Version, 0, 0, Array.Empty<Keyword>()) { SetToughness = life, Timestamp = NewTimestamp() });
                 RecomputeContinuousEffects();
@@ -288,7 +288,7 @@ public sealed partial class Game
                 // 701.12b: if either player can't gain or lose the life the exchange needs, it doesn't happen.
                 if (you.LifeLocked || them.LifeLocked || CantGain(gainer) || loser.CantLoseLifeNow(State.TurnNumber)) break;
                 int diff = Math.Abs(theirs - yours);
-                await GainLifeAsync(gainer.Id, diff);
+                await GainLifeAsync(gainer.Id, diff, ctx.Source);
                 int before = loser.Life;
                 ChangeLife(loser.Id, -diff);
                 if (loser == you && first == ctx.Controller) ctx.Results.LifeLost += Math.Max(0, before - you.Life);
@@ -421,7 +421,7 @@ public sealed partial class Game
             }
             case ReanimateRandom rr:
             {
-                var pool = State.GetPlayer(ctx.Controller).Graveyard.Where(id => Matches(rr.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), ctx.Controller, ctx.Source, ctx.Controller)).ToList();
+                var pool = (rr.From is { } fromWhose ? PlayersFor(fromWhose, ctx) : new[] { ctx.Controller }).SelectMany(who => State.GetPlayer(who).Graveyard).Where(id => Matches(rr.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), ctx.Controller, ctx.Source, ctx.Controller)).ToList();
                 Rng.Shuffle(pool);
                 BeginEnteringTogether();
                 foreach (var id in pool.Take(rr.Count))
@@ -989,6 +989,9 @@ public sealed partial class Game
                 foreach (var player in PlayersFor(et.Who, ctx))
                 {
                     if (et.NoPowerUp) State.NoPowerUpExtraTurns.Add(State.ExtraTurns.Count);
+                    if (et.AtItsEndStep is { } atItsEnd)
+                        State.ExtraTurnEndStepTriggers.Add((State.ExtraTurns.Count, new DelayedTrigger(ctx.Source.Id, atItsEnd, ctx.Controller, 0)
+                            { About = player, SourceVersion = ExpectedSourceVersion(ctx), SourceTransforms = ctx.Source.TransformCount }));
                     State.ExtraTurns.Add(player);
                 }
                 break;

@@ -399,6 +399,7 @@ public sealed partial class Game
         if (_pendingCopyCounterKinds.Remove((id, card.Version), out var copiedKinds)) entering.AddRange(copiedKinds);
         if (ExtraEnterCounters(card) is var extra and > 0) entering.Add((CounterKind.PlusOnePlusOne, extra));
         entering.AddRange(CounterKindsFromOthers(card));
+        AddEnterSubtypes(card);
         var placed = PlaceEnterCounters(card, entering, await OrderEnterCountersAsync(card, entering));
         Emit(new TokenCreated(id, controller));
         Emit(new CardMoved(id, controller, Zone.Exile, Zone.Battlefield, controller));
@@ -919,6 +920,8 @@ public sealed partial class Game
         && !(spell.Definition.CantBeCounteredIfXAtLeast is { } xLimit && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == spell.Id)?.X >= xLimit) // "if X is 5 or more, this spell can't be countered"
         && !((spell.Is(CardType.Instant) || spell.Is(CardType.Sorcery)) && Has(spell.Controller, Replacements.YourInstantsAndSorceriesCantBeCountered))
         && !State.PermanentsControlledBy(spell.Controller).Any(p => p.HasTextAbilities && (p.Definition.YourSpellsCantBeCountered || (spell.IsCreature && p.Definition.YourCreatureSpellsCantBeCountered) || (spell.Is(CardType.Enchantment) && p.Definition.YourEnchantmentSpellsCantBeCountered)))
+        && !State.PermanentsControlledBy(spell.Controller).Any(p => p.HasTextAbilities && p.Definition.YourSpellsCantBeCounteredFilter is { } uncounterable
+             && Matches(uncounterable with { Controller = ControllerFilter.Any }, spell, spell.Controller, p, p.Controller)) // "Green spells you control can't be countered."
         && !State.Battlefield.Select(State.GetCard).Any(p => p.HasTextAbilities && p.Definition.SpellsCantBeCountered) // "Spells can't be countered."
         // "Spells you control can't be countered by blue or black spells this turn": while such a spell is resolving.
         && !(_resolvingSpell is { } countering && State.WardedFromSpells.Any(w => w.Turn == State.TurnNumber && w.Player == spell.Controller
@@ -1261,7 +1264,7 @@ public sealed partial class Game
     {
         var player = State.GetPlayer(who);
         count = Math.Min(count, player.Hand.Count);
-        if (count == 0 || ShieldedFromOpponentsDiscardOrSacrifice(who, causedBy)) return Array.Empty<CardId>();
+        if (count <= 0 || ShieldedFromOpponentsDiscardOrSacrifice(who, causedBy)) return Array.Empty<CardId>();
         var chosen = await ControllerOf(who).ChooseDiscardAsync(ViewFor(who), count);
         Require(chosen.Count == count && chosen.Distinct().Count() == count && chosen.All(player.Hand.Contains),
             $"Must discard exactly {count} distinct cards from hand.");

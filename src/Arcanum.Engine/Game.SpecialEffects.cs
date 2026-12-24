@@ -99,12 +99,16 @@ public sealed partial class Game
     private async Task GraveyardToLibraryTopAsync(GraveyardToLibraryTop g, EffectContext ctx)
     {
         var who = ctx.Controller;
-        var graveyard = State.GetPlayer(who).Graveyard.ToList();
+        var graveyard = State.GetPlayer(who).Graveyard
+            .Where(id => g.Filter is not { } only || Matches(only with { Controller = ControllerFilter.Any }, State.GetCard(id), who, ctx.Source, who)).ToList();
         int n = Math.Min(g.Count, graveyard.Count);
         if (n == 0) return;
-        var chosen = n == graveyard.Count ? graveyard : (await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
+        var chosen = g.UpTo ? (await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
+            $"{ctx.Source.Name}: choose up to {n} card(s) from your graveyard to put on top of your library", ctx.Source.Id,
+            graveyard.Select(id => ViewBuilder.Card(State, id, who)).ToList(), 0, n, CardChoicePurpose.ToHand))).ToList()
+            : n == graveyard.Count ? graveyard : (await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
             $"{ctx.Source.Name}: choose {n} cards to put on top of your library", ctx.Source.Id, graveyard.Select(id => ViewBuilder.Card(State, id, who)).ToList(), n, n, CardChoicePurpose.Keep))).ToList();
-        Require(chosen.Count == n && chosen.Distinct().Count() == n && chosen.All(graveyard.Contains), $"Choose {n} cards from your graveyard.");
+        Require((g.UpTo ? chosen.Count <= n : chosen.Count == n) && chosen.Distinct().Count() == chosen.Count && chosen.All(graveyard.Contains), $"Choose {n} cards from your graveyard.");
         // The order: the first card chosen ends up on top.
         var order = chosen.Count > 1 ? (await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
             "Order them: the first chosen goes on top", ctx.Source.Id, chosen.Select(id => ViewBuilder.Card(State, id, who)).ToList(), chosen.Count, chosen.Count, CardChoicePurpose.Order))).ToList() : chosen;

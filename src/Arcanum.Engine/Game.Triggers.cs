@@ -453,6 +453,12 @@ public sealed partial class Game
                     Queue(card.Id, TriggerEvent.YouGainLife, l.Player, new TriggerInfo(Player: l.Player, Amount: l.NewLife - l.OldLife));
                     Queue(card.Id, TriggerEvent.YouGainOrLoseLife, l.Player, new TriggerInfo(Player: l.Player, Amount: l.NewLife - l.OldLife));
                 }
+                // "Whenever a white instant or sorcery spell causes you to gain life."
+                if (l.CausingSpell is { } causing && State.GetCard(causing) is var gainSpell)
+                    foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == l.Player))
+                        foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.SpellCausesYouToGainLife
+                                     && Matches((a.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, gainSpell, gainSpell.Controller, observer, observer.Controller)))
+                            AddPending(observer.Id, ability, observer.Controller, About(gainSpell, l.Player, l.NewLife - l.OldLife));
                 foreach (var card in State.Battlefield.Select(State.GetCard).Where(c => c.Controller != l.Player && State.OpponentsOf(c.Controller).Contains(l.Player)).ToList())
                     Queue(card.Id, TriggerEvent.OpponentGainsLife, card.Controller, new TriggerInfo(Player: l.Player, Amount: l.NewLife - l.OldLife));
                 break;
@@ -587,7 +593,8 @@ public sealed partial class Game
                 foreach (var (observer, abilities) in Observers())
                     foreach (var watching in abilities.Where(a => a.Trigger == TriggerEvent.PlayerTapsLandForMana
                                  || (a.Trigger == TriggerEvent.OpponentTapsLandForMana && State.OpponentsOf(observer.Controller).Contains(land.Player))))
-                        AddPending(observer.Id, watching, observer.Controller, new TriggerInfo(tapped.Id, tapped.Version, land.Player));
+                        // "Whenever you tap this land for mana": only the land the filter names.
+                        if (watching.Filter is not { } whichLand || Matches(whichLand, tapped, land.Player, observer, observer.Controller)) AddPending(observer.Id, watching, observer.Controller, new TriggerInfo(tapped.Id, tapped.Version, land.Player));
                 break;
             }
             case CountersRemoved removed:
@@ -757,9 +764,9 @@ public sealed partial class Game
                 foreach (var (delayed, turn) in State.AtNextCombatThisTurn.ToList())
                 {
                     State.AtNextCombatThisTurn.Remove((delayed, turn));
-                    if (turn != State.TurnNumber) continue; // "this turn": it lapsed when its turn ended
+                    if (turn != AnyTurn && turn != State.TurnNumber) continue; // "this turn": it lapsed when its turn ended
                     _pendingTriggers.Add(new PendingTrigger(delayed.Source, delayed.Ability, delayed.Controller,
-                        new TriggerInfo(delayed.AboutCard?.Card, delayed.AboutCard?.Version ?? 0, delayed.About, delayed.Amount))
+                        new TriggerInfo(delayed.AboutCard?.Card, delayed.AboutCard?.Version ?? 0, delayed.About, delayed.Amount) { Batch = delayed.AboutBatch })
                     {
                         SourceTransforms = delayed.SourceTransforms, SourceVersion = delayed.SourceVersion ?? -1,
                     });
@@ -940,6 +947,7 @@ public sealed partial class Game
                 foreach (var delayed in State.AtNextEndStepTriggers.ToList())
                 {
                     State.AtNextEndStepTriggers.Remove(delayed);
+                    if (delayed.OnlyOnTurn is { } itsTurn && itsTurn != State.TurnNumber) continue; // that turn ended without an end step
                     var endStepInfo = new TriggerInfo(Player: delayed.About, Amount: delayed.Amount) { Batch = delayed.AboutBatch };
                     // An intervening "if" ("if any of those cards remain exiled"): it triggers only if that holds now (rule 603.4).
                     if (delayed.Ability.Condition is { } endStepIf && !HoldsAtTrigger(endStepIf, delayed.Controller, State.GetCard(delayed.Source), endStepInfo)) continue;
@@ -1621,6 +1629,16 @@ public sealed partial class Game
         Trigger = TriggerEvent.YouCastSpell,
         Effects = new Effect[] { new CascadeEffect() },
         Text = "Cascade",
+    };
+
+    /// <summary>The turn of a delayed "at the beginning of the next combat" that isn't limited to a turn.</summary>
+    private const int AnyTurn = -1;
+
+    private static TriggeredAbility RippleTrigger(int count) => new()
+    {
+        Trigger = TriggerEvent.YouCastSpell,
+        Effects = new Effect[] { new RippleEffect(count) },
+        Text = $"Ripple {count}",
     };
 
     private static readonly TriggeredAbility MeleeTrigger = new()

@@ -1426,6 +1426,18 @@ public sealed partial record CardDefinition
     /// <summary>"Spells you control can't be countered."</summary>
     public bool YourSpellsCantBeCountered { get; init; }
 
+    /// <summary>"Green spells you control can't be countered."</summary>
+    public Abilities.ObjectFilter? YourSpellsCantBeCounteredFilter { get; init; }
+
+    /// <summary>With <see cref="LibraryTopPlay"/>: "if you cast a spell this way, you may cast it as though it had flash."</summary>
+    public bool LibraryTopPlayAsThoughFlash { get; init; }
+
+    /// <summary>"Each other creature you control enters … as a Mutant in addition to its other types": the subtypes, with <see cref="OthersEnterWithCounters"/>.</summary>
+    public IReadOnlyList<string>? OthersEnterAddSubtypes { get; init; }
+
+    /// <summary>"As you create your deck, circle two of the colors below": the colors are chosen for each card of the deck before the game begins.</summary>
+    public bool CirclesTwoColors { get; init; }
+
     /// <summary>"Double all damage that sources you control of the chosen type would deal."</summary>
     public bool DoublesDamageOfChosenType { get; init; }
 

@@ -834,6 +834,33 @@ public sealed partial class Game
                 PlacedInUnseenOrder(rest, null);
                 break;
             }
+            case RippleEffect ripple:
+            {
+                var who = ctx.Controller;
+                var player = State.GetPlayer(who);
+                var name = ctx.Source.Name;
+                int n = Math.Min(ripple.Count, player.Library.Count);
+                if (n == 0 || !await ControllerOf(who).ChooseYesNoAsync(ViewFor(who), new YesNoRequest($"Ripple: reveal the top {n} card(s) of your library?", ctx.Source.Id))) break;
+                var revealed = player.Library.Take(n).ToList();
+                Emit(new CardsRevealed(who, revealed.ToList()));
+                while (true)
+                {
+                    var options = revealed.Where(id => State.GetCard(id) is { Zone: Zone.Library } c && string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)
+                        && !c.Is(CardType.Land) && HasLegalTargets(CastingTargets(c.Definition), who, id)).ToList();
+                    if (options.Count == 0) break;
+                    var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest($"Ripple: you may cast {name} for free (any number, one at a time)", ctx.Source.Id,
+                        options.Select(id => ViewBuilder.Card(State, id, who, reveal: true)).ToList(), 0, 1, CardChoicePurpose.ToBattlefield));
+                    if (pick.Count != 1 || !options.Contains(pick[0]) || !await CastNowWithoutPayingAsync(player, pick[0])) break;
+                }
+                var rest = revealed.Where(id => State.GetCard(id).Zone == Zone.Library).ToList();
+                foreach (var id in (rest = (await OrderAsync(who, rest, "Choose the card to put on the bottom next", ctx.Source)).ToList()))
+                {
+                    player.Library.Remove(id);
+                    player.Library.Add(id);
+                }
+                PlacedInUnseenOrder(rest, who);
+                break;
+            }
             case CastFromHandFree cf:
             {
                 var who = ctx.Controller;
@@ -974,6 +1001,17 @@ public sealed partial class Game
                 }
                 int n = Math.Min(hb.Count, hand.Count);
                 if (n == 0) break;
+                if (hb.Count == HandToBottom.WholeHand)
+                {
+                    var bottomed = (await OrderAsync(who, hand, "Choose the card to put on the bottom next", ctx.Source)).ToList();
+                    foreach (var id in bottomed)
+                    {
+                        await MoveCardAsync(id, Zone.Library, toBottom: true);
+                        if (State.GetCard(id).Zone == Zone.Library) ctx.Results.PutIntoLibrary.Add(id);
+                    }
+                    PlacedInUnseenOrder(bottomed, who);
+                    break;
+                }
                 var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest($"Put {n} card(s) from your hand on the bottom of your library", ctx.Source.Id,
                     hand.Select(id => ViewBuilder.Card(State, id, who)).ToList(), n, n, CardChoicePurpose.ScryToBottom));
                 Require(pick.Count == n && pick.All(hand.Contains), "Choose cards from your hand.");

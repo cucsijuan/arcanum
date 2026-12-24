@@ -273,6 +273,9 @@ public static class DeckValidator
             var outside = card.Record.ColorIdentity.Where(color => !identity.Contains(color) && !(card.IsBasicLand && color == freeBasic)).ToList();
             if (outside.Count > 0)
                 issues.Add(new(IssueSeverity.Error, $"{card.Name} is outside your commander's color identity ({string.Join("", outside)}).", card.Name));
+            // Its color identity is the two colors circled on it, so the commander needs two or more.
+            if (card.Definition.CirclesTwoColors && identity.Count < 2)
+                issues.Add(new(IssueSeverity.Error, $"{card.Name} needs a commander with two or more colors.", card.Name));
         }
     }
 

@@ -822,7 +822,7 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   creature becomes the target of a spell or ability"), `counterRemoved` (once for each counter removed; `"counterKind"`, default +1/+1; `"batched": true` is once per removal event, "one or more
   counters are removed", with the amount the number removed),
   `playerTapsLandForMana` ("whenever a player taps a land for mana": not a mana ability, it goes on the stack, also when lands are tapped
-  while paying).
+  while paying). With `"filter"` (API 61), only the land the filter matches; `{ "self": true }` is "this land".
 - **Static abilities**: `"loseKeywords": ["Flying"]` ("loses flying", in timestamp order with grants), `"cantActivate": true` ("its
   activated abilities can't be activated", mana abilities included).
 - **Costs**: loyalty `-X` (X chosen as it's activated, at most its loyalty; `"X"` in its effects), card-wide `"xManaType": "{B}"` ("spend
@@ -2051,6 +2051,7 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
 - `searchOneOfEachColor`: a list of colors, with `"to": "graveyard"` (default: hand). One card of each color is searched for, each
   one chosen separately; then the library is shuffled.
 - `graveyardToLibraryTop`: number. Put that many cards from your graveyard on top of your library, in the order you choose.
+  With `"filter"` and `"upTo": true` (API 61), only the matching cards are offered, and up to that many may be put (none is allowed).
 - `lookTopToHandOrGraveyard`: filter. Look at the top card: if it matches, you may reveal it and put it into your hand; if not
   put into your hand, you may put it into your graveyard.
 - `preventNextFromChosenSource`: `{ "effects": [ … ], "text": "…" }`. The next damage from a source you choose to you this turn is
@@ -2273,7 +2274,7 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
 - `{ "nthResolutionThisTurn": [ [ effects ], [ effects ] ], "otherwise": [ effects ] }`: the first list the first time this ability
   resolves this turn, the second list the second time, and `"otherwise"` after the last.
 - `{ "eachCreatureDamagesController": 1 }`: each creature deals that much damage to its controller.
-- `{ "reanimateRandom": 2, "filter": filter }`: return that many matching cards at random from your graveyard to the battlefield.
+- `{ "reanimateRandom": 2, "filter": filter }`: return that many matching cards at random from your graveyard to the battlefield. `"from": subject` (API 61) takes them from the graveyard of the player the subject matches instead.
   With `"exileIfLeaves": true`, each one that returns is exiled instead when it leaves the battlefield. The cards that entered
   this way are the subject `"enteredThisWay"` for the later effects.
 - `{ "returnRandomToHand": quantity }`: return that many cards at random from your graveyard to your hand (all of them if fewer).
@@ -2462,7 +2463,8 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
   combat damage to a player this turn. "Triggered" in the effects is the first object of the subject.
 - `{ "atNextCombatThisTurn": subject, "effects": [ … ], "text": "…" }`: at the beginning of the next combat this turn, the effects
   happen for each object the subject names that is on the battlefield as this resolves. "Triggered" in the effects is that object.
-  It lapses if no combat begins that turn.
+  It lapses if no combat begins that turn. With `"anyTurn": true` (API 61), it waits for the next combat of any turn and doesn't lapse.
+  With `"aboutAll": subject` (API 61), the effects are about the objects the subject matches as one batch ("those cards").
 - `{ "doubleTriggeredSpellX": true }`: double the X of the spell the trigger is about, while it is on the stack.
 - `{ "exileTopAsYouChooseCastIfTotalAtMost": N }`: as many times as you choose, exile the top card of your library. If the total
   mana value of the cards exiled this way is N or less, you may cast any number of them without paying their mana costs.
@@ -3373,6 +3375,8 @@ Keys used by the super-hero set and its commander decks that the earlier section
 - `"freeFirstPowerUp": true` (root): you may pay {0} rather than the power-up cost of the first power-up ability you activate each turn.
 - `"powerUpOnly": true` (in an `"extraMana"` entry, or in an `"abilityCost"` object): the mana or cost applies to power-up abilities only.
 - `"noPowerUp": true` on `"extraTurn"`: power-up abilities can't be activated during that extra turn.
+- `{ "extraTurn": true, "atItsEndStep": { "effects": [ … ], "text": "…" } }` (API 61): a delayed ability at the beginning of that extra
+  turn's end step, for that turn only. It doesn't happen if that turn is skipped.
 
 ### Costs
 - `"exileBlackSymbols": N` (in a cost): exile any number of black cards from your graveyard whose mana costs have N or more black
@@ -3958,7 +3962,9 @@ Keys that the earlier sections don't list. The engine side of each is in [engine
 ### Quantities
 - `{ "greatestPowerInAllGraveyards": filter }`: the greatest power among matching cards in all graveyards (the power a characteristic-defining
   ability gives counts).
-- `{ "colorsOf": subject }`: the number of colors of the subject, as it last existed if it left.
+- `{ "colorsOf": "target" }` (a target, or `"target2"` and so on): the number of colors of that target, as it last existed if it left.
+  `{ "colorsOf": "affected" }` (API 61): the number of colors of the object a static ability affects ("gets +1/+0 for each of its colors").
+  Any other `"colorsOf"` value is an error.
 - `"chosenTotalPower"` and `"chosenTotalToughness"` (strings): the total power or toughness of the objects this effect chose (see
   `chooseAmong`).
 - `"playersWhoLostTheGame"` (string): how many players have lost the game.
@@ -4710,6 +4716,8 @@ These keys need content API 52 or later.
 - `{ "unattachFromYourCreature": "Question?", "effects": [ … ] }`: you may choose an Equipment, whoever controls it, attached to a
   creature you control (the text is the prompt). It is unattached, then the effects happen, with that creature "found". Choosing none does nothing.
 - `{ "handToBottom": "any" }`: you put any number of cards from your hand on the bottom of your library. `"putIntoLibraryThisWay"` counts them.
+  `{ "handToBottom": "all" }` (API 61): the whole hand goes to the bottom of your library, in any order. `"putIntoLibraryThisWay"` counts them.
+  Any other text in place of a number or `"any"` / `"all"` is an error.
 - `"outsideCardToHand"` with `"filter"`: the card from outside the game must match the filter. It is revealed.
 - `"opponentChoosesFromYourGraveyard"` with `"chooseOnly": true`: the chosen card stays in the graveyard and is "found".
 - `"copyNextInstantOrSorcery"` with `"maxManaValue": N`: only spells with mana value N or less are copied.
@@ -5027,7 +5035,7 @@ These keys need content API 55 or later.
 
 ## Almanac vocabulary
 
-These keys need content API 56 or later. Keys marked "(API 57)" need content API 57 or later, keys marked "(API 58)" need content API 58 or later, keys marked "(API 59)" need content API 59 or later, and keys marked "(API 60)" need content API 60 or later.
+These keys need content API 56 or later. Keys marked "(API 57)" need content API 57 or later, keys marked "(API 58)" need content API 58 or later, keys marked "(API 59)" need content API 59 or later, keys marked "(API 60)" need content API 60 or later, and keys marked "(API 61)" need content API 61 or later.
 
 ### Effects: names, reveals and control
 - `{ "eachNamesThenRevealsTop": subject }`: each player in the subject names a card name. Then each of them reveals the top card of
@@ -5052,6 +5060,8 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
 - `"become"` with `"setChosenColor": true` (API 57): the subject becomes the color chosen by an earlier `"chooseColor"` effect.
 - `{ "rememberPlayer": subject }` (API 60): the first player the subject matches becomes the source's chosen player, so `"chosenPlayer"`
   in its later abilities means that player. It does nothing when the source isn't on the battlefield.
+- `{ "revealLibraryOpponentChooses": [ filter, filter ] }` (API 61): reveal your library. An opponent you choose picks one card for each
+  filter that has a match, and those cards go to your hand. The library isn't shuffled; a `"shuffle"` effect is a separate effect.
 
 ### Effects: combat, casting and damage
 - `{ "skipNextCombatPhase": subject }`: each player in the subject skips their next combat phase.
@@ -5134,6 +5144,12 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
   wherever the card is by then.
 - Triggers on casting a spell with `"fromGraveyard": true` (API 57) work only from the graveyard.
 - `"gainLife"` triggers work on an emblem (API 57), for example "whenever you gain life this turn" with `"untilEndOfTurn"`.
+- `"spellCausesYouToGainLife"` (API 61) with `"filter"` on the spell: "whenever a white instant or sorcery spell causes you to gain life". The
+  life comes from the spell's effect or from its own lifelink, not from an ability.
+- `{ "spellsHaveRipple": filter, "ripple": N }` (API 61), an ability: a spell you cast that matches the filter has ripple N (rule 702.60).
+  As it is cast, you may reveal the top N cards of your library. You may cast any of them that have the same name as the spell and aren't
+  lands, one at a time, without paying their mana costs. The rest go to the bottom of your library in any order. Each instance of ripple
+  triggers separately.
 
 ### Costs
 - `"exileFromHandSetsX"` (API 57) in the cost of an `"alternativeCost"` with `"exileFromHand"`: X is the mana value of the card exiled.
@@ -5169,6 +5185,8 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
 - `Disturb` (API 59, rule 702.146): read from the "Disturb {cost}" line of the front face. Nothing to script. The `"back"` face is what
   is cast from the graveyard, for the disturb cost. A line "If [name] would be put into a graveyard from anywhere, exile it instead." on
   the back face is read from the text too, with no script needed.
+- `Detain` (API 61, rule 701.35): the keyword action is recognised in the text. The script writes its effect with `"Can't attack"` and
+  `"Can't block"` and with `"cantActivateThisTurn"` with `"untilYourNextTurn": true`.
 
 ### Card-wide keys
 - `"defense": N` (API 59): a battle's printed defense. It enters with that many defense counters. A battle with the subtype Siege:
@@ -5200,6 +5218,16 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
   count is set after that choice, for example with the `"controlledByChosenPlayer"` filter.
 - `"protectionDoesntRemoveAuras": true`: the protection an Aura gives doesn't remove Auras. Any Aura already attached stays.
 - `"preventsFromEachSourceToEquipped": quantity`: if a source would deal damage to the equipped creature, prevent that much of the damage.
+- `"yourMatchingSpellsCantBeCountered": filter` (API 61): spells you control that match the filter can't be countered, as "green spells you
+  control can't be countered".
+- `"playFromLibraryTopAsThoughFlash": true` (API 61) with `"playFromLibraryTop"`: the spells you may cast from the top of your library under
+  that permission can be cast any time you could cast an instant.
+- `"othersEnterAddSubtypes": ["Mutant"]` (API 61) with `"othersEnterWithCounters"`: the creatures that get those counters also enter with
+  these creature types, in addition to their other types.
+- `"circlesTwoColors": true` (API 61): a land whose owner circles two colors as the deck is made. Each copy of the card in the deck is asked
+  for before the game starts, before companions are revealed. In a game with a commander, only the colors of its color identity are offered.
+  The circled colors become the card's mana ability and color identity, and its text gets them. A commander deck with such a card needs a
+  commander with two or more colors.
 
 ### Counter kinds
 - `petrification` (as a `"kind"` value).

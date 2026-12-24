@@ -528,6 +528,9 @@ public sealed partial class GameState
     /// <summary>Positions in <see cref="ExtraTurns"/> of extra turns during which power-up abilities can't be activated.</summary>
     public List<int> NoPowerUpExtraTurns { get; } = new();
 
+    /// <summary>"At the beginning of that turn's end step, …": delayed abilities of extra turns still to come, by position in <see cref="ExtraTurns"/>.</summary>
+    public List<(int Turn, DelayedTrigger Trigger)> ExtraTurnEndStepTriggers { get; } = new();
+
     /// <summary>"During that turn, power-up abilities can't be activated": the current turn is such a turn.</summary>
     public bool PowerUpsForbidden { get; set; }
 

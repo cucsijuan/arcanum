@@ -1681,13 +1681,13 @@ public sealed partial class Game
                 }
                 break;
             case GainLife g:
-                foreach (var player in PlayersFor(g.Who, ctx).ToList()) await GainLifeAsync(player, Eval(g.Amount, ctx));
+                foreach (var player in PlayersFor(g.Who, ctx).ToList()) await GainLifeAsync(player, Eval(g.Amount, ctx), ctx.Source);
                 break;
             case LifeTotalBecomes lb:
                 foreach (var player in PlayersFor(lb.Who, ctx).ToList())
                 {
                     int difference = Eval(lb.Amount, ctx with { AffectedPlayer = player }) - State.GetPlayer(player).Life;
-                    if (difference > 0) await GainLifeAsync(player, difference);
+                    if (difference > 0) await GainLifeAsync(player, difference, ctx.Source);
                     else if (difference < 0) ChangeLife(player, difference);
                 }
                 break;

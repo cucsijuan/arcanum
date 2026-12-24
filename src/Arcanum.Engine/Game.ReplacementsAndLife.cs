@@ -36,7 +36,8 @@ public sealed partial class Game
         || State.Battlefield.Select(State.GetCard).Any(c => c.AttachedPlayer == player && c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.EnchantedPlayerCantGainLife) != 0)
         || State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && (c.Definition.PlayersCantGainLife || (c.Definition.OpponentsCantGainLife && c.Controller != player)));
 
-    private async Task GainLifeAsync(PlayerId player, int amount)
+    /// <param name="cause">What makes the player gain it: noted when it is the spell resolving now ("whenever a spell causes you to gain life").</param>
+    private async Task GainLifeAsync(PlayerId player, int amount, Card? cause = null)
     {
         if (amount <= 0 || CantGainLife(player)) return;
         var applied = new HashSet<string>();
@@ -60,7 +61,7 @@ public sealed partial class Game
             loss = next.BecomesLoss;
         }
         if (amount <= 0) return;
-        ChangeLife(player, loss ? -amount : amount);
+        ChangeLife(player, loss ? -amount : amount, causingSpell: !loss && cause is not null && _resolvingSpell?.Card == cause.Id ? cause.Id : null);
     }
 
     /// <summary>The replacement effects that would modify life gain by this player now (one entry per instance).</summary>

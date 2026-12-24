@@ -924,6 +924,11 @@ public sealed partial class Game
     private bool TimingAllowsExceptFlashByTargets(Card card, PlayerId caster, bool sorcerySpeed) =>
         card.Is(CardType.Instant) || card.Definition.KeywordAbilities.Contains(Keyword.Flash) || sorcerySpeed
         || Has(caster, Replacements.YourSpellsHaveFlash)
+        // "You may cast noncreature spells from the top of your library. If you cast a spell this way, you may cast it as though it had flash."
+        || (card.Zone == Zone.Library && State.GetPlayer(caster).Library.FirstOrDefault() == card.Id
+            && State.PermanentsControlledBy(caster).Any(p => p.HasTextAbilities && p.Definition.LibraryTopPlayAsThoughFlash && p.Definition.LibraryTopPlay is { } plays
+                && !LibraryTopOnceUsed(p) && (p.Definition.LibraryTopPlayIf is not { } playIf || Holds(playIf, caster, p))
+                && Matches(plays with { Controller = ControllerFilter.Any }, card, caster, p, caster)))
         || (card.Definition.FlashIf is { } flashIf && Holds(flashIf, caster, card))
         || GrantedFlash(card, caster);
 

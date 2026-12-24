@@ -919,6 +919,9 @@ public enum TriggerEvent
     CounterRemoved,
     /// <summary>"Whenever a player taps a land for mana" (player: that player, subject: the land).</summary>
     PlayerTapsLandForMana,
+
+    /// <summary>A spell matching the filter causes its controller's life total to rise ("whenever a white instant or sorcery spell causes you to gain life"): its effect or its own lifelink.</summary>
+    SpellCausesYouToGainLife,
     /// <summary>"Whenever an opponent taps a land for mana" (uses the stack when it adds no mana, rule 605.1b); the land is the triggered card.</summary>
     OpponentTapsLandForMana,
     /// <summary>"Whenever this creature blocks or becomes blocked by a creature": once per such creature (subject: that creature).</summary>

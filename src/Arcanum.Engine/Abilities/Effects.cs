@@ -978,7 +978,14 @@ public sealed record ExileRandomFromGraveyardPlayable : Effect;
 public sealed record SearchOneOfEachColor(IReadOnlyList<string> Colors, State.Zone To) : Effect;
 
 /// <summary>"Put N cards from your graveyard on top of your library in any order" (the player chooses them and their order).</summary>
-public sealed record GraveyardToLibraryTop(int Count) : Effect;
+public sealed record GraveyardToLibraryTop(int Count) : Effect
+{
+    /// <summary>"You may put a land card from your graveyard on top of your library": only these cards.</summary>
+    public ObjectFilter? Filter { get; init; }
+
+    /// <summary>"You may": up to that many.</summary>
+    public bool UpTo { get; init; }
+}
 
 /// <summary>"Exile the spell you cast with N time counters on it. If it doesn't have suspend, it gains suspend": the spell the trigger is about, from the stack.</summary>
 public sealed record SuspendTriggeredSpell(int TimeCounters) : Effect;
@@ -1951,6 +1958,9 @@ public sealed record ExtraTurn(Subject Who) : Effect
 {
     /// <summary>"During that turn, power-up abilities can't be activated."</summary>
     public bool NoPowerUp { get; init; }
+
+    /// <summary>"At the beginning of that turn's end step, you lose the game": a delayed ability of that turn only.</summary>
+    public TriggeredAbility? AtItsEndStep { get; init; }
 }
 
 /// <summary>Copy the target spell (or the spell the trigger was about); the copy's controller may choose new targets.</summary>
@@ -2677,6 +2687,12 @@ public sealed record PlayerProtection : Effect;
 /// <summary>Cascade (rule 702.85) for a spell of the given mana value (the trigger amount).</summary>
 public sealed record CascadeEffect : Effect;
 
+/// <summary>
+/// Ripple N as it resolves (rule 702.60a): you may reveal the top N cards of your library, cast any of them with the same name as the
+/// spell without paying their mana costs, and put the rest on the bottom of your library in any order.
+/// </summary>
+public sealed record RippleEffect(int Count) : Effect;
+
 /// <summary>"You may cast a [filter] spell with mana value [max] or less from your hand without paying its mana cost."</summary>
 public sealed record CastFromHandFree(ObjectFilter Filter, Quantity MaxManaValue) : Effect
 {
@@ -2741,6 +2757,9 @@ public sealed record DestroyAllButChosen(ObjectFilter Filter, int Keep) : Effect
 /// <summary>"Put a card from your hand on the bottom of your library" (N cards).</summary>
 public sealed record HandToBottom(int Count) : Effect
 {
+    /// <summary>The count of "put the cards in your hand on the bottom of your library in any order": all of them.</summary>
+    public const int WholeHand = int.MaxValue;
+
     /// <summary>"Any number of cards from your hand": as many as you choose, counted as put into the library this way.</summary>
     public bool AnyNumber { get; init; }
 }
@@ -3152,6 +3171,12 @@ public sealed record MountainsAddExtraRedThisTurn : Effect;
 /// your hand."
 /// </summary>
 public sealed record RevealTwoFromOutsideOpponentChooses : Effect;
+
+/// <summary>
+/// "Reveal the cards in your library. An opponent chooses from among them a [creature card], a [land card], and a [noncreature, nonland
+/// card]. You put the chosen cards into your hand": one card for each filter that any of them matches. The library isn't shuffled by this.
+/// </summary>
+public sealed record RevealLibraryOpponentChooses(IReadOnlyList<ObjectFilter> Filters) : Effect;
 
 /// <summary>"You may put a card you own from outside the game into your hand."</summary>
 public sealed record OutsideCardToHand : Effect
@@ -3629,6 +3654,9 @@ public sealed record EachCreatureDamagesController(int Amount) : Effect;
 /// <summary>"Return [N] [filter] cards at random from your graveyard to the battlefield."</summary>
 public sealed record ReanimateRandom(int Count, ObjectFilter Filter) : Effect
 {
+    /// <summary>"Choose a creature card at random from target opponent's graveyard. Put that card onto the battlefield under your control."</summary>
+    public Subject? From { get; init; }
+
     /// <summary>"If it would leave the battlefield, exile it instead of putting it anywhere else."</summary>
     public bool ExileIfLeaves { get; init; }
 }

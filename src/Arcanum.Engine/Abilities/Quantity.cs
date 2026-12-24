@@ -320,6 +320,8 @@ public enum QuantityKind
     HalfRoundedUp,
     /// <summary>The mana value of the object a static ability is being applied to ("equal to its mana value").</summary>
     AffectedManaValue,
+    /// <summary>The number of colors of the object a static ability is being applied to ("gets +1/+0 for each of its colors").</summary>
+    AffectedColors,
     /// <summary>"For each time it has attacked this turn": of the object a static ability affects.</summary>
     AffectedAttacksThisTurn,
     /// <summary>"Gets +1/+1 for each of its creature types, to a maximum of [Value]": the affected creature's creature types (all of them for a changeling).</summary>

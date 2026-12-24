@@ -33,6 +33,14 @@ public sealed partial class Game
             && (entering.IsCreature || c.Definition.OthersEnterAnyType)
             && (c.Definition.OthersEnterWithCountersFilter is not { } only || Matches(only with { Controller = ControllerFilter.Any }, entering, entering.Controller, c, c.Controller)));
 
+    /// <summary>"… and as a Mutant in addition to its other types": the subtypes the entering permanent gets for as long as it stays.</summary>
+    private void AddEnterSubtypes(Card entering)
+    {
+        var subtypes = OthersGivingEnterCounters(entering).SelectMany(c => c.Definition.OthersEnterAddSubtypes ?? Array.Empty<string>()).Distinct().ToList();
+        if (subtypes.Count > 0)
+            State.LastingEffects.Add(new UntilEndOfTurnEffect(entering.Id, entering.Version, 0, 0, Array.Empty<Keyword>()) { AddSubtypes = subtypes, Timestamp = NewTimestamp() });
+    }
+
     /// <summary>"For each kind of counter on this, each other [filter] you control enters with a counter of that kind on it."</summary>
     private List<(CounterKind Kind, int Count)> CounterKindsFromOthers(Card entering) =>
         State.PermanentsControlledBy(entering.Controller).Where(c => c.Id != entering.Id && c.HasTextAbilities && c.Definition.OthersEnterWithCounterKindsOfThis is { } kinds

@@ -2617,6 +2617,10 @@ public sealed partial class Game
                 .Count(x => Matches(x.g.Spells with { Controller = ControllerFilter.Any }, card, player.Id, x.p, player.Id));
         for (int i = 0; i < cascades; i++) // cascade triggers as the spell is cast (rule 702.85a)
             _pendingTriggers.Add(new PendingTrigger(cardId, CascadeTrigger, player.Id, new TriggerInfo(cardId, card.Version, player.Id, card.ManaValue)));
+        // Ripple triggers as the spell is cast, each instance separately (rules 702.60a and 702.60b).
+        foreach (var ripple in State.PermanentsControlledBy(player.Id).Where(p => p.HasTextAbilities)
+                     .SelectMany(p => p.Abilities.OfType<SpellsHaveRipple>().Where(r => Matches(r.Spells with { Controller = ControllerFilter.Any }, card, player.Id, p, player.Id))).ToList())
+            _pendingTriggers.Add(new PendingTrigger(cardId, RippleTrigger(ripple.Count), player.Id, new TriggerInfo(cardId, card.Version, player.Id)));
         foreach (var source in copySources) QueueCopyThatSpell(source, player.Id, card);
         foreach (var source in scrySources) _pendingTriggers.Add(new PendingTrigger(source, ScryOneForSharedType, player.Id));
         foreach (var source in exileWithSources) _pendingTriggers.Add(new PendingTrigger(source, ExileSpellWithSourceTrigger, player.Id, new TriggerInfo(cardId, card.Version, player.Id)));

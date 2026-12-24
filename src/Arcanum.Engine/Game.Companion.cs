@@ -23,6 +23,41 @@ public sealed partial class Game
         player.Library.Concat(State.Cards.Values.Where(c => c.Owner == player.Id && c.Zone == Zone.Command).Select(c => c.Id))
             .Select(id => State.GetCard(id).PrintedDefinition);
 
+    /// <summary>
+    /// "As you create your deck, circle two of the colors below": asked before anything else happens in the game, for each such card of the
+    /// deck. A commander's deck can only hold cards of the commander's color identity, so only those colors can be circled in it.
+    /// </summary>
+    private async Task CircleColorsAsync()
+    {
+        foreach (var playerId in State.ApnapOrder().ToList())
+        {
+            var player = State.GetPlayer(playerId);
+            var commanders = State.Cards.Values.Where(c => c.IsCommander && c.Owner == playerId).Select(c => c.PrintedDefinition).ToList();
+            var allowed = commanders.SelectMany(d => d.ColorIdentity.Count > 0 ? d.ColorIdentity : d.ColorList).ToHashSet();
+            var letters = ColorLetters.Where(l => commanders.Count == 0 || allowed.Contains(l)).ToList();
+            var cards = player.Library.Where(id => State.GetCard(id).PrintedDefinition.CirclesTwoColors).OrderBy(id => id.Value).ToList();
+            if (letters.Count < 2) continue; // no two colors it could have in this deck
+            for (int n = 0; n < cards.Count; n++)
+            {
+                var circled = new List<string>();
+                while (circled.Count < 2)
+                {
+                    var left = letters.Except(circled).ToList();
+                    int pick = await ControllerOf(playerId).ChooseOptionAsync(ViewFor(playerId), new OptionRequest(
+                        $"{State.GetCard(cards[n]).Name} ({n + 1} of {cards.Count} in your deck): circle two colors ({circled.Count + 1} of 2)", cards[n],
+                        left.Select(l => ColorNames[Array.IndexOf(ColorLetters, l)]).ToList(), OptionKind.Color)
+                    {
+                        // A computer circles the colors its deck has the most cards of.
+                        Suggested = left.IndexOf(left.MaxBy(l => player.Library.Count(id => State.GetCard(id).PrintedDefinition.ColorList.Contains(l)))!),
+                    });
+                    Require(pick >= 0 && pick < left.Count, "Choose one of the colors.");
+                    circled.Add(left[pick]);
+                }
+                State.GetCard(cards[n]).CircleColors(circled.OrderBy(l => Array.IndexOf(ColorLetters, l)).ToList());
+            }
+        }
+    }
+
     /// <summary>Each player in APNAP order may reveal one companion their starting deck allows (103.2b).</summary>
     private async Task RevealCompanionsAsync()
     {

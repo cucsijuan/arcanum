@@ -82,7 +82,11 @@ public sealed record TokensCreated(IReadOnlyList<CardId> Cards, PlayerId Control
 /// <param name="By">The controller of the spell or ability that destroyed it (null when a rule or a replacement did).</param>
 public sealed record PermanentDestroyed(CardId Card, PlayerId? By = null) : GameEvent;
 public sealed record CommanderReturned(CardId Card, PlayerId Owner) : GameEvent;
-public sealed record LifeChanged(PlayerId Player, int OldLife, int NewLife) : GameEvent;
+public sealed record LifeChanged(PlayerId Player, int OldLife, int NewLife) : GameEvent
+{
+    /// <summary>The resolving spell whose effect (or lifelink) made the player gain this life.</summary>
+    public CardId? CausingSpell { get; init; }
+}
 
 /// <summary>A player's speed changed (rule 702.179): got speed 1, increased, or was reduced by an effect of <c>Source</c>.</summary>
 public sealed record SpeedChanged(PlayerId Player, int OldSpeed, int NewSpeed, CardId? Source) : GameEvent;

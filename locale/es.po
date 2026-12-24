@@ -2046,6 +2046,7 @@ msgstr "Elige la carta que pones en tu mano"
 
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
 msgid "Choose the card to put on the bottom next"
@@ -7988,6 +7989,18 @@ msgctxt "phrase"
 msgid "Riot: {0} enters with a +1/+1 counter? (No: it has haste.)"
 msgstr "Disturbio: ¿{0} entra con un contador +1/+1? (No: tiene prisa.)"
 
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Ripple: reveal the top {0} card(s) of your library?"
+msgstr "Ripple: ¿revelar las {0} primeras cartas de tu biblioteca?"
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Ripple: you may cast {0} for free (any number, one at a time)"
+msgstr "Ripple: puedes lanzar {0} gratis (cualquier cantidad, de a una)"
+
 #: scripts/UI/Menu/OnlineScreen.cs
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "Room"
@@ -13077,6 +13090,12 @@ msgstr "{0} (impresa {1})"
 msgid "{0} ({1} of your cards)"
 msgstr "{0} ({1} de tus cartas)"
 
+#: src/Arcanum.Engine/Game.Companion.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} ({1} of {2} in your deck): circle two colors ({3} of 2)"
+msgstr "{0} ({1} de {2} en tu mazo): marca dos colores ({3} de 2)"
+
 #: scripts/UI/Career/CareerScreen.cs
 #, csharp-format
 msgid "{0} ({1} reputation)"
@@ -14396,6 +14415,12 @@ msgctxt "phrase"
 msgid "{0} names {1}"
 msgstr "{0} nombra {1}"
 
+#: src/Arcanum.Data/Formats/FormatRules.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} needs a commander with two or more colors."
+msgstr "{0} necesita un comandante de dos o más colores."
+
 #: src/Arcanum.Data/Career/CareerRules.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15517,6 +15542,12 @@ msgctxt "phrase"
 msgid "{0}: choose a card {1} owns"
 msgstr "{0}: elige una carta de {1}"
 
+#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a card {1} puts into their hand ({2} of {3})"
+msgstr "{0}: elige una carta que {1} pone en su mano ({2} de {3})"
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
@@ -16006,6 +16037,12 @@ msgstr "{0}: elige hasta un {1} para {2}"
 msgctxt "phrase"
 msgid "{0}: choose up to {1}"
 msgstr "{0}: elige hasta {1}"
+
+#: src/Arcanum.Engine/Game.SpecialEffects.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose up to {1} card(s) from your graveyard to put on top of your library"
+msgstr "{0}: elige hasta {1} carta(s) de tu cementerio para poner arriba de tu biblioteca"
 
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #, csharp-format

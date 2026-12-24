@@ -114,7 +114,10 @@ public sealed partial class Game
                     new TriggerInfo(source.Id, source.Version, Amount: bySource.Where(p => p.ToCard is { IsCreature: true }).Sum(p => p.Amount)));
         }
         if (lifelink is null)
-            foreach (var (player, amount) in gained) await GainLifeAsync(player, amount);
+            foreach (var (player, amount) in gained)
+                // Lifelink of the resolving spell itself: life gained by the lifelink of another source isn't caused by the spell.
+                await GainLifeAsync(player, amount, final.Select(p => p.Source).FirstOrDefault(s => s.Id == _resolvingSpell?.Card && s.Controller == player
+                    && (s.Has(Keyword.Lifelink) || SpellHasGrantedLifelink(s))));
         if (many) EndSimultaneous();
     }
 

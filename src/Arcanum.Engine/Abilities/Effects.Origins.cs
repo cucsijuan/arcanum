@@ -64,7 +64,14 @@ public sealed record RevealTopCastFree(Subject Whose, int Count, ObjectFilter Fi
 /// "At the beginning of the next combat this turn, [effects about that creature]": a delayed ability (rule 603.7) about each object
 /// <see cref="About"/> names as this resolves ("triggered" in its effects). It lapses if no combat begins before the turn ends.
 /// </summary>
-public sealed record AtNextCombatThisTurn(Subject? About, TriggeredAbility Ability) : OriginsEffect;
+public sealed record AtNextCombatThisTurn(Subject? About, TriggeredAbility Ability) : OriginsEffect
+{
+    /// <summary>"At the beginning of the next combat": whichever turn it comes in.</summary>
+    public bool AnyTurn { get; init; }
+
+    /// <summary>"Return those cards": the delayed ability is about all the objects this names, as its batch.</summary>
+    public Subject? AboutAll { get; init; }
+}
 
 /// <summary>"At end of combat, [effects]": a delayed ability (rule 603.7) that triggers at the beginning of the next end of combat step.</summary>
 public sealed record AtEndOfCombatDelayed(TriggeredAbility Ability) : OriginsEffect

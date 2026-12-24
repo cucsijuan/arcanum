@@ -36,7 +36,8 @@ public sealed partial class Game
                 State.AtNextCombatThisTurn.Add((new DelayedTrigger(ctx.Source.Id, unrelated.Ability, ctx.Controller, 0)
                 {
                     SourceVersion = ExpectedSourceVersion(ctx), SourceTransforms = ctx.Source.TransformCount,
-                }, State.TurnNumber));
+                    AboutBatch = unrelated.AboutAll is { } aboutAll ? CardsFor(aboutAll, ctx).Distinct().Select(c => (c.Id, c.Version)).ToList() : null,
+                }, unrelated.AnyTurn ? AnyTurn : State.TurnNumber));
                 break;
             case AtEndOfCombatDelayed { About: { } endOfCombatAbout } aboutEndOfCombat:
                 foreach (var card in CardsFor(endOfCombatAbout, ctx).Where(c => c.Zone == Zone.Battlefield).ToList()) // a creature that left is a new object (rule 400.7)
@@ -451,6 +452,7 @@ public sealed partial class Game
 
     private int EvalOrigins(Quantity q, EffectContext ctx) => q.Kind switch
     {
+        QuantityKind.AffectedColors => ctx.AffectedCard is { } painted ? ColorsOf(painted).Count : 0,
         QuantityKind.AffectedManaValue => ctx.AffectedCard is { } affected ? ManaValueOf(affected) : 0,
         QuantityKind.AffectedAttacksThisTurn => ctx.AffectedCard?.AttacksThisTurn ?? 0,
         QuantityKind.AffectedCreatureTypes => ctx.AffectedCard is { } typed ? Math.Min(q.Value, typed.CreatureTypeCount) : 0,

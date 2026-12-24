@@ -957,6 +957,7 @@ public sealed partial class Game
                 if (card.Definition.EntersPrepared) Prepare(card, announce: false);
                 if (ExtraEnterCounters(card) is var extraCounters and > 0) enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, extraCounters));
                 enterCounters.AddRange(CounterKindsFromOthers(card));
+                AddEnterSubtypes(card);
                 if (card.Is(Cards.CardType.Battle) || card.Definition.ChooseOnEnter != Cards.EnterChoice.None || card.Definition.Devour > 0 || card.Definition.EntersRemovingCountersFrom is not null || RiotInstances(card) > 0
                     || card.Definition.EntersDiscardingForKeywordCounters is not null || UnleashInstances(card) > 0 || card.Definition.Amplify > 0)
                     State.PendingEnterChoices.Add((id, card.Version));

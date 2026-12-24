@@ -11,7 +11,18 @@ public sealed class Card
     public CardId Id { get; }
 
     /// <summary>The card as printed (for an adventurer card, the card itself rather than its Adventure).</summary>
-    public CardDefinition PrintedDefinition { get; }
+    public CardDefinition PrintedDefinition { get; private set; }
+
+    /// <summary>
+    /// "As you create your deck, circle two of the colors below": the circled colors become part of the card, so its mana ability, its
+    /// color identity and its copies have them.
+    /// </summary>
+    internal void CircleColors(IReadOnlyList<string> letters) => PrintedDefinition = PrintedDefinition with
+    {
+        CirclesTwoColors = false, ColorIdentity = letters.ToList(),
+        TapForMana = letters.Select(l => Mana.ManaTypeExtensions.TryParse(l[0], out var type) ? type : throw new ArgumentException($"{l} isn't a color")).ToList(),
+        OracleText = $"{PrintedDefinition.OracleText}\nCircled: {string.Join(" ", letters.Select(l => $"{{{l}}}"))}",
+    };
 
     /// <summary>Its characteristics now: those of its Adventure while it is cast as one (rule 715.3), otherwise the printed card's.</summary>
     public CardDefinition Definition => TextChanges.Count == 0 || TurnedFaceDown ? UnchangedDefinition : TextChanged(UnchangedDefinition);

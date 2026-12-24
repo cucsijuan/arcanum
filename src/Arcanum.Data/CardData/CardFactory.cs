@@ -67,6 +67,7 @@ public static partial class CardFactory
         "Clash", // the script's "clash" effect with "ifWin" / "else"
         "Champion", // the script's "champion" enters trigger, its "returnLinkedExiled" leaves trigger and "championed" triggers
         "Blight", // the script's "blight" cost or effect (put N -1/-1 counters on a creature you control)
+        "Detain", // the script's "Can't attack" / "Can't block" and "cantActivateThisTurn" with "untilYourNextTurn" (rule 701.35)
         "Afflict", // the script's "becomesBlocked" trigger: the defending player loses N life (rule 702.130a)
         "Craft", // the script's "craft" ability (rule 702.167)
         "Descend", "Fathomless descent", // ability words: conditions and quantities over the permanent cards in your graveyard
