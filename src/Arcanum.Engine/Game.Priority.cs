@@ -731,7 +731,12 @@ public sealed partial class Game
     /// </summary>
     private void SyncSurveilledPermissions()
     {
-        State.PlayableFromGraveyard.RemoveAll(p => p.FromSurveilled);
+        State.PlayableFromGraveyard.RemoveAll(p => p.FromSurveilled || p.FromPlayersGraveyard);
+        foreach (var right in State.PlayersGraveyardCastRights.Where(r => r.Turn == State.TurnNumber))
+            foreach (var card in State.GetPlayer(right.Of).Graveyard.Select(State.GetCard)
+                         .Where(c => !c.Is(CardType.Land) && Matches(right.Filter with { Controller = ControllerFilter.Any }, c, c.Owner, null, right.Player)).ToList())
+                State.PlayableFromGraveyard.Add(new PlayableFromExile(card.Id, card.Version, right.Player, State.TurnNumber)
+                    { AnyManaType = right.AnyColor, AnyColorOnly = right.AnyColor, CastOnly = true, Group = right.Group, FromPlayersGraveyard = true });
         State.SurveilledIntoGraveyard.RemoveAll(s => s.Turn != State.TurnNumber);
         foreach (var (id, version, _) in State.SurveilledIntoGraveyard)
             if (State.GetCard(id) is { Zone: Zone.Graveyard } card && card.Version == version
@@ -2374,6 +2379,7 @@ public sealed partial class Game
         card.CastHalf = castHalf;
         card.CastFromGraveyard = fromGraveyard;
         if (permissionGroup != 0) State.PlayableFromGraveyard.RemoveAll(p => p.Group == permissionGroup);
+        if (permissionGroup != 0) State.PlayersGraveyardCastRights.RemoveAll(r => r.Group == permissionGroup);
         if (oneSpellRight is not null) State.GraveyardCastRights.Remove(oneSpellRight);
         if (oneSpellExiledHolder is not null) State.ExiledWithSpellsCast.Add((oneSpellExiledHolder.Id, oneSpellExiledHolder.Version, State.TurnNumber));
         card.CastFromExile = fromExile;

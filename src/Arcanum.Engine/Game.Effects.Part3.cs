@@ -209,7 +209,7 @@ public sealed partial class Game
                     chosen = picked;
                 }
                 else chosen = await ControllerOf(who).ChooseCardsAsync(ViewFor(who),
-                    new CardChoiceRequest($"Choose {(rg.UpTo ? "up to " : "")}{max} from your graveyard", ctx.Source.Id, options, rg.UpTo ? 0 : max, max, purpose));
+                    new CardChoiceRequest($"Choose {(rg.UpTo ? "up to " : "")}{max} from {(rg.AnyGraveyard ? "any graveyard" : "your graveyard")}", ctx.Source.Id, options, rg.UpTo ? 0 : max, max, purpose));
                 Require(chosen.Count <= max && (rg.UpTo || chosen.Count == max) && chosen.Distinct().Count() == chosen.Count && chosen.All(id => options.Any(o => o.Id == id)),
                     "Choose among the listed cards.");
                 // "With different mana values": a card with a mana value already chosen isn't returned.
@@ -862,8 +862,13 @@ public sealed partial class Game
                     foreach (var (kind, count, ifMatches) in ph.EnterCountersIf ?? Array.Empty<(CounterKind, Quantity, ObjectFilter)>())
                         if (Matches(ifMatches with { Controller = ControllerFilter.Any }, State.GetCard(id), who, ctx.Source, who) && Eval(count, ctx) is var n and > 0)
                             enterCounters.Add((kind, n));
-                    await MoveCardAsync(id, Zone.Battlefield, controller: who, tapped: ph.Tapped || tappedAttacking,
-                        withCounters: enterCounters.Count > 0 ? enterCounters : null);
+                    if (ph.FaceDownAs is not null) { _enteringFaceDown = id; _enteringFaceDownAs = ph.FaceDownAs; }
+                    try
+                    {
+                        await MoveCardAsync(id, Zone.Battlefield, controller: who, tapped: ph.Tapped || tappedAttacking,
+                            withCounters: enterCounters.Count > 0 ? enterCounters : null);
+                    }
+                    finally { if (ph.FaceDownAs is not null) { _enteringFaceDown = null; _enteringFaceDownAs = null; } }
                     _puttingOntoBattlefieldBy = null;
                     var entered = State.GetCard(id);
                     if (entered.Zone != Zone.Battlefield) continue;

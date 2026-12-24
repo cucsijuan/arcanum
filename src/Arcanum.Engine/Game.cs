@@ -308,6 +308,7 @@ public sealed partial class Game
                 if (_lastCounterPlacement != (placed.Card, State.TurnNumber, _counterPlacements)) counted.CounterEventsThisTurn++;
                 _lastCounterPlacement = (placed.Card, State.TurnNumber, _counterPlacements);
                 counted.CounterPutTurn = State.TurnNumber;
+                if (placed.Kind == Abilities.CounterKind.PlusOnePlusOne && counted.Zone == Zone.Battlefield) State.GetPlayer(counted.Controller).PlusOneCounterPutOnPermanentThisTurn = true;
                 if (placed.By is { } placer && counted.IsCreature) State.GetPlayer(placer).PutCounterOnCreatureThisTurn = true;
                 if (placed.By is { } plusOnes && placed.Kind == Abilities.CounterKind.PlusOnePlusOne && counted.IsCreature && counted.Controller == plusOnes)
                     State.GetPlayer(plusOnes).PlusOneCountersPutOnYourCreaturesThisTurn += placed.Count;

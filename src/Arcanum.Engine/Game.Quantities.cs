@@ -97,6 +97,7 @@ public sealed partial class Game
             QuantityKind.GreatestManaValueDiscardedThisWay => ctx.Results.Discarded.Select(id => State.GetCard(id).ManaValue).DefaultIfEmpty(0).Max(),
             QuantityKind.AttachedPower => ctx.Source.Zone == Zone.Battlefield && ctx.Source.AttachedTo is { } host ? State.GetCard(host).Power : 0,
             QuantityKind.PartySize => PartySize(ctx.Controller),
+            QuantityKind.ConvokedCount => ctx.Source.Convokers.Count,
             QuantityKind.ManaSpentToCastSource => ctx.Source.ManaSpent,
             QuantityKind.HighestLifeTotal => State.LivingPlayers.Select(p => p.Life).DefaultIfEmpty(0).Max(),
             QuantityKind.PlusOneCountersPutOnYourCreaturesThisTurn => State.GetPlayer(ctx.Controller).PlusOneCountersPutOnYourCreaturesThisTurn,

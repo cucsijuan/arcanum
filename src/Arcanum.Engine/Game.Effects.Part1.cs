@@ -1335,6 +1335,10 @@ public sealed partial class Game
             case MayCastFromGraveyardThisTurn mc:
                 State.GraveyardCastRights.Add(new GraveyardCastRight(ctx.Controller, State.TurnNumber, mc.Filter) { Extra = mc.Extra, Finality = mc.Finality, AddSubtypes = mc.AddSubtypes, OneSpell = mc.OneSpell });
                 break;
+            case MayCastFromPlayersGraveyardThisTurn mcp:
+                foreach (var of in PlayersFor(mcp.Whose, ctx).ToList())
+                    State.PlayersGraveyardCastRights.Add(new PlayersGraveyardCastRight(ctx.Controller, of, State.TurnNumber, mcp.Filter, mcp.AnyColor, ++_playGroups));
+                break;
             case CounterTriggering:
                 // "Counter that spell or ability": the stack object that targeted, if it's still on the stack.
                 if (ctx.Trigger is { } targetedBy && State.Stack.FirstOrDefault(x => x.Id == targetedBy.Amount) is { } targeting)

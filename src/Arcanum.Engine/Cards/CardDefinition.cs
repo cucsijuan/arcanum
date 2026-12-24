@@ -1470,6 +1470,9 @@ public sealed partial record CardDefinition
     public Mana.ManaCost? Cleave { get; init; }
     public Abilities.SpellAbility? Cleaved { get; init; }
 
+    /// <summary><see cref="Cleave"/> is an awaken cost (rule 702.113): the spell as cast for it also puts counters on a land you control, which becomes a creature.</summary>
+    public bool CleaveIsAwaken { get; init; }
+
     /// <summary>
     /// "Madness {cost}" (rule 702.35): discarded, it's exiled instead of put into the graveyard, and its owner may then cast it for this cost
     /// (or puts it into their graveyard).

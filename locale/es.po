@@ -824,6 +824,12 @@ msgstr "Media por carta"
 msgid "Average {0:0.00} · without lands"
 msgstr "Promedio {0:0.00} · sin tierras"
 
+#: src/Arcanum.Engine/Game.CastingCosts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Awaken {0}"
+msgstr "Despertar {0}"
+
 #: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "BC"
@@ -1490,6 +1496,12 @@ msgstr "¿Lanzar {0} con control del agua {{{1}}} en lugar de pagar su coste de 
 msgctxt "phrase"
 msgid "Cast {0} face down as a 2/2 creature for {1}?"
 msgstr "¿Lanzar {0} boca abajo como una criatura 2/2 por {1}?"
+
+#: src/Arcanum.Engine/Game.CastingCosts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Cast {0} for its awaken cost {1}?"
+msgstr "¿Lanzar {0} por su coste de despertar {1}?"
 
 #: src/Arcanum.Engine/Game.CastingCosts.cs
 #, csharp-format
@@ -2249,6 +2261,12 @@ msgstr "Elige hasta {0} carta(s) para que {1} las baraje en su biblioteca"
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "Choose up to {0} from any graveyard"
+msgstr "Elige hasta {0} de cualquier cementerio"
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "Choose up to {0} from your graveyard"
 msgstr "Elige hasta {0} de tu cementerio"
 
@@ -2333,6 +2351,12 @@ msgstr "Elige {0} cartas de tus oponentes en el exilio para ponerlas en los ceme
 msgctxt "phrase"
 msgid "Choose {0} exiled card(s) to put into its owner's hand"
 msgstr "Elige {0} carta(s) exiliada(s) para ponerla(s) en la mano de su propietario"
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose {0} from any graveyard"
+msgstr "Elige {0} de cualquier cementerio"
 
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #, csharp-format

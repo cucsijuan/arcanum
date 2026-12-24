@@ -154,7 +154,11 @@ public sealed class CareerWorld
         var kind = rest.Contains("Commander deck", StringComparison.OrdinalIgnoreCase) ? "Commander deck"
             : rest.Contains("Starter Kit", StringComparison.OrdinalIgnoreCase) ? "Starter Kit deck"
             : rest.Contains("Starter Deck", StringComparison.OrdinalIgnoreCase) ? "Starter Deck"
-            : rest.Contains("theme deck", StringComparison.OrdinalIgnoreCase) ? "theme deck"
+            : rest.Contains("theme deck", StringComparison.OrdinalIgnoreCase) || rest.Contains("themed deck", StringComparison.OrdinalIgnoreCase) ? "theme deck"
+            : rest.Contains("Intro Pack", StringComparison.OrdinalIgnoreCase) ? "Intro Pack"
+            : rest.Contains("Clash Pack", StringComparison.OrdinalIgnoreCase) ? "Clash Pack deck"
+            : rest.Contains("Planeswalker Deck", StringComparison.OrdinalIgnoreCase) ? "Planeswalker Deck"
+            : rest.Contains("sample deck", StringComparison.OrdinalIgnoreCase) ? "Sample Deck"
             : rest.Contains("Welcome Deck", StringComparison.OrdinalIgnoreCase) ? "Welcome Deck"
             : null;
         return kind is null ? title : $"{title} ({kind})";

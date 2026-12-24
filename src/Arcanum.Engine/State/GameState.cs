@@ -194,6 +194,9 @@ public sealed record PlayableFromExile(CardId Card, int Version, PlayerId Player
     /// <summary>A permission kept in step with "play cards in your graveyard you've surveilled this turn" (<see cref="Cards.CardDefinition.PlaySurveilledForLife"/>).</summary>
     public bool FromSurveilled { get; init; }
 
+    /// <summary>A permission kept in step with a <see cref="PlayersGraveyardCastRight"/>.</summary>
+    public bool FromPlayersGraveyard { get; init; }
+
     /// <summary>A permission kept in step with "play a land and cast a spell from among cards put into graveyards from libraries this turn"
     /// (<see cref="Cards.CardDefinition.PlaysMilledCards"/>): the permanent that gives it.</summary>
     public (CardId Card, int Version)? MilledHolder { get; init; }
@@ -306,6 +309,8 @@ public sealed record PreventionShield(int Turn, bool CombatOnly)
 
     /// <summary>"… and planeswalkers you control": also damage to planeswalkers this player controls.</summary>
     public PlayerId? ToPlaneswalkersOf { get; init; }
+    /// <summary>"That would be dealt to players": any player, no permanent.</summary>
+    public bool ToPlayersOnly { get; init; }
 
     /// <summary>"By sources you don't control": only damage from sources this player doesn't control.</summary>
     public PlayerId? SourceNotControlledBy { get; init; }
@@ -451,6 +456,9 @@ public sealed record LingeringRestriction(CardId Card, int Version, PlayerId Pla
     public bool WhilePlayerControlsSource { get; init; }
     public Abilities.CounterKind? WhileCounter { get; init; }
 }
+
+/// <summary>"You may cast a [filter] spell from that player's graveyard this turn": one spell, among the cards there as it's cast.</summary>
+public sealed record PlayersGraveyardCastRight(PlayerId Player, PlayerId Of, int Turn, Abilities.ObjectFilter Filter, bool AnyColor, int Group);
 
 public sealed record GraveyardCastRight(PlayerId Player, int Turn, Abilities.ObjectFilter Filter)
 {
@@ -672,6 +680,8 @@ public sealed partial class GameState
 
     /// <summary>"Until end of turn, you may cast [filter] spells from your graveyard": the player, the turn and what they may cast.</summary>
     public List<GraveyardCastRight> GraveyardCastRights { get; } = new();
+
+    public List<PlayersGraveyardCastRight> PlayersGraveyardCastRights { get; } = new();
 
     /// <summary>"Creatures without flying can't block this turn": filters (with the player whose effect it is) for this turn.</summary>
     public List<(Abilities.ObjectFilter Filter, PlayerId Controller, int Turn)> CantBlockThisTurn { get; } = new();

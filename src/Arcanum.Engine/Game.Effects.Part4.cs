@@ -638,7 +638,7 @@ public sealed partial class Game
                     UntilTurnOf = pdt.UntilYourNextTurn ? ctx.Controller : null,
                     SourceFilter = pdt.Sources, FilterController = ctx.Controller, ToPlayer = pdt.ToYou ? ctx.Controller : null, ToCreaturesOf = pdt.ToYourCreatures ? ctx.Controller : null,
                     ToPlaneswalkersOf = pdt.ToYourPlaneswalkers ? ctx.Controller : null, SourceNotControlledBy = pdt.SourcesNotYours ? ctx.Controller : null,
-                    ToPermanentsOf = pdt.ToYourPermanents ? ctx.Controller : null,
+                    ToPermanentsOf = pdt.ToYourPermanents ? ctx.Controller : null, ToPlayersOnly = pdt.ToPlayersOnly,
                     WhenPreventedImmediately = pdt.Immediately, Targets = ctx.Targets.Skip(ctx.TargetOffset).ToList(),
                     SourceOpponentsOf = pdt.SourcesOfOpponents ? ctx.Controller : null, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp(),
                     WhenCreatureDamagePrevented = pdt.WhenCreatureDamagePrevented is { } prevented

@@ -493,6 +493,11 @@ public sealed partial class Game
             int colorless = cost.Pips.Count(p => p == ManaType.Colorless);
             return new ManaCost(Math.Max(0, cost.ManaValue - colorless - cost.Phyrexian.Count - cost.MonoHybrid.Count - cost.PendingGenericReduction), Enumerable.Repeat(ManaType.Colorless, colorless).ToList()) { Phyrexian = cost.Phyrexian };
         }
+        if (card.Zone == Zone.Graveyard && State.PlayableFromGraveyard.Any(p => p.Card == card.Id && p.Version == card.Version && p.AnyManaType && p.AnyColorOnly))
+        {
+            int colorless = cost.Pips.Count(p => p == ManaType.Colorless);
+            return new ManaCost(Math.Max(0, cost.ManaValue - colorless - cost.Phyrexian.Count - cost.MonoHybrid.Count - cost.PendingGenericReduction), Enumerable.Repeat(ManaType.Colorless, colorless).ToList()) { Phyrexian = cost.Phyrexian };
+        }
         // With mana of any type, a {2/W} is best paid as one mana of its color (any mana does).
         if (anyType) return new ManaCost(Math.Max(0, cost.ManaValue - cost.Phyrexian.Count - cost.MonoHybrid.Count - cost.PendingGenericReduction), Array.Empty<ManaType>()) { Phyrexian = cost.Phyrexian };
         // "You may spend colorless mana as though it were mana of any color to cast that spell": each colored symbol may take {C} too.
@@ -1079,6 +1084,7 @@ public sealed partial class Game
                 CastingWayKind.Evoke => $"Cast {card.Name} for its evoke cost {EvokeCostText(card, ways[1].Mana)} (it's sacrificed when it enters)?",
                 CastingWayKind.Overload => $"Cast {card.Name} for its overload cost {ways[1].Mana}?",
                 CastingWayKind.Spectacle => $"Cast {card.Name} for its spectacle cost {ways[1].Mana}?",
+                CastingWayKind.Cleave when card.Definition.CleaveIsAwaken => $"Cast {card.Name} for its awaken cost {ways[1].Mana}?",
                 CastingWayKind.Cleave => $"Cast {card.Name} for its cleave cost {ways[1].Mana} (without the words in square brackets)?",
                 CastingWayKind.Impending => $"Cast {card.Name} for its impending cost {ways[1].Mana}?",
                 CastingWayKind.Bestow => $"Cast {card.Name} bestowed (as an Aura) for {ways[1].Mana}?",
@@ -1108,6 +1114,7 @@ public sealed partial class Game
             CastingWayKind.Evoke => $"Evoke {EvokeCostText(card, w.Mana)}",
             CastingWayKind.Foretold => $"Foretell cost {w.Mana}",
             CastingWayKind.Overload => $"Overload {w.Mana}",
+            CastingWayKind.Cleave when card.Definition.CleaveIsAwaken => $"Awaken {w.Mana}",
             CastingWayKind.Cleave => $"Cleave {w.Mana}",
             CastingWayKind.Spectacle => $"Spectacle {w.Mana}",
             CastingWayKind.Impending => $"Impending {w.Mana}",

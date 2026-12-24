@@ -2618,6 +2618,9 @@ public sealed record CastFromHandFree(ObjectFilter Filter, Quantity MaxManaValue
 /// <summary>"Put any number of [filter] cards from your hand onto the battlefield."</summary>
 public sealed record PutFromHand(ObjectFilter Filter) : Effect
 {
+    /// <summary>"Put … onto the battlefield face down. They're 5/5 artifact creatures": what the face-down permanents are; null: face up.</summary>
+    public Cards.CardDefinition? FaceDownAs { get; init; }
+
     /// <summary>"Tapped and attacking that opponent": attacking the player the source attacks (the trigger's attacker), not a chosen one.</summary>
     public bool AttackingSameDefender { get; init; }
 
@@ -2808,6 +2811,9 @@ public sealed record PreventDamageThisTurn(bool CombatOnly, Subject? DealtBy = n
 
     /// <summary>"… and permanents you control".</summary>
     public bool ToYourPermanents { get; init; }
+
+    /// <summary>"That would be dealt to players".</summary>
+    public bool ToPlayersOnly { get; init; }
 
     /// <summary>"By sources you don't control".</summary>
     public bool SourcesNotYours { get; init; }
@@ -3429,6 +3435,13 @@ public sealed record CounterTriggering : Effect;
 public sealed record IgnoreHexproofThisTurn : Effect;
 
 /// <summary>"Until end of turn, you may cast [filter] spells from your graveyard."</summary>
+/// <summary>"You may cast a [filter] spell from that player's graveyard this turn": one spell, also a card put there later this turn.</summary>
+public sealed record MayCastFromPlayersGraveyardThisTurn(Subject Whose, ObjectFilter Filter) : Effect
+{
+    /// <summary>"You may spend mana as though it were mana of any color to cast that spell."</summary>
+    public bool AnyColor { get; init; }
+}
+
 public sealed record MayCastFromGraveyardThisTurn(ObjectFilter Filter) : Effect
 {
     /// <summary>"By foraging in addition to paying their other costs".</summary>

@@ -74,7 +74,7 @@ public static partial class CardFactory
         "Blitz", // the script's "blitz" cost (with "blitzExtra", "blitzFromGraveyard")
         // Keywords a script turns on with a card-wide rule ("multikicker": "{2}", "storm": true …).
         "Dethrone", "Hideaway", "Heal", "Aftermath", "Fuse",
-        "Devour", "Amplify", "Multikicker", "Replicate", "Escalate", "Improvise", "Myriad", "Squad", "Dash", "Warp", "Sneak", "Splice", "Miracle", "Madness", "Cleave", "Storm", "Undaunted", "Delve", "Conspire",
+        "Devour", "Amplify", "Multikicker", "Replicate", "Escalate", "Improvise", "Myriad", "Squad", "Dash", "Warp", "Sneak", "Splice", "Miracle", "Madness", "Cleave", "Awaken", "For Mirrodin!", "Storm", "Undaunted", "Delve", "Conspire",
         // Pairing rules for two commanders (deck construction); "Partner with" also has a trigger derived below.
         "Partner", "Partner with", "Friends forever", "Choose a background", "Doctor's companion",
     };

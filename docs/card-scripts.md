@@ -4654,8 +4654,12 @@ These keys need content API 52 or later.
   permanents to cast spells or activate abilities. A cost paid as an effect resolves is still allowed.
 - `"entersWithCounters"` can be a quantity, such as `"manaSpentToCast"`. `"entersWithCountersIf"` also conditions that worked-out count:
   `{ "entersWithCounters": "manaSpentToCast", "entersWithCountersIf": "alternativeCostPaid" }`
+- `"awaken": cost` with `"awakened": { spell }`: an alternative cost. When it is paid, the `"awakened"` form of the spell is used. Its
+  effects, such as putting counters on a land you control, are written in that form. It works like `"cleave"` with `"cleaved"`, so the
+  two keys share one path. The keywords Awaken and For Mirrodin! are accepted by the card factory; the script gives their abilities.
 
 ### Quantities
+- `"convokedCount"`: the number of creatures that convoked this spell or permanent, whatever became of them.
 - `"partySize"`: the number of your creatures that fill the party roles (a Cleric, a Rogue, a Warrior and a Wizard, rule 700.8). Each
   creature fills one role. A changeling can fill any role.
 - `"highestLifeTotal"`: the highest life total among the players still in the game.
@@ -4669,6 +4673,7 @@ These keys need content API 52 or later.
 - `"maxPowerFrom"` works in target filters too.
 
 ### Conditions
+- `"plusOneCounterPutOnYourPermanentThisTurn"`: a +1/+1 counter was put on a permanent you control this turn.
 - `{ "opponentControlsNone": filter }`: some opponent controls no permanent that matches the filter ("if an opponent controls no
   basic lands").
 
@@ -4680,6 +4685,7 @@ These keys need content API 52 or later.
   triggered object is the planeswalker.
 - `"permanentBecomesTargetOfOpponentSpell"`: whenever a spell an opponent controls targets a permanent that matches the filter. The
   triggered object is that permanent, and the triggered player is the caster.
+- `"creatureAttacksUnblocked"`: whenever a creature that matches the filter attacks and isn't blocked.
 - `"countersPlaced"` with `"fromGraveyard": true`: the ability works from the graveyard, so it watches counters placed while its card is there.
 
 ### Targets
@@ -4700,6 +4706,11 @@ These keys need content API 52 or later.
   from the top that matches the filter enters with that many counters of that kind.
 - `"copy"` with `"setLoyalty": N`: the copy has loyalty N.
 - `"exileTopPlayable"` with `"linked": true`: the exiled cards are linked to the source, so they are exiled with it.
+- `"preventDamage": "toPlayers"`: the turn-long prevention covers only damage dealt to players.
+- `"putFromHand"` with `"faceDownAs": token spec`: the card enters the battlefield face down, with the characteristics the token spec
+  gives.
+- `{ "mayCastFromGraveyardOf": subject, "filter": f, "anyColorMana": true }`: you may cast one spell matching the filter from that
+  player's graveyard this turn. Mana of any type may be spent on it.
 
 ### Static keys
 - `"losesLandTypes": true`: the affected lands lose their land types.

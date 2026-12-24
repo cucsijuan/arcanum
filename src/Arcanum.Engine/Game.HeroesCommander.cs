@@ -1278,6 +1278,9 @@ public sealed partial class Game
             foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == defender))
                 foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.AttackedUnblockedByOpponent))
                     AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(Player: attacker));
+        // "Whenever a Rogue you control attacks and isn't blocked."
+        foreach (var free in combat.Attacks.Where(a => !a.IsBlocked).Select(a => State.GetCard(a.Attacker)).Where(c => c.Zone == Zone.Battlefield).ToList())
+            QueueObservers(TriggerEvent.CreatureAttacksUnblocked, free, free.Controller);
         // "Whenever this creature attacks a player and isn't blocked."
         foreach (var attack in combat.Attacks.Where(a => a.Planeswalker is null && !a.IsBlocked).ToList())
             Queue(attack.Attacker, TriggerEvent.AttacksPlayerUnblocked, State.GetCard(attack.Attacker).Controller, new TriggerInfo(Player: attack.Defender));
@@ -1370,6 +1373,7 @@ public sealed partial class Game
 
     private bool TurnHappenedHolds(TurnHappened th, EffectContext ctx) => th.Event switch
     {
+        TurnEvent.PlusOneCounterPutOnYourPermanent => State.GetPlayer(ctx.Controller).PlusOneCounterPutOnPermanentThisTurn,
         TurnEvent.YouPutCounterOnCreature => State.GetPlayer(ctx.Controller).PutCounterOnCreatureThisTurn,
         TurnEvent.CounterPutOnSource => ctx.Source.Zone == Zone.Battlefield && ctx.Source.CounterPutTurn == State.TurnNumber,
         TurnEvent.YouPutCounterOnSource => ctx.Source.Zone == Zone.Battlefield && ctx.Source.CounterPutTurn == State.TurnNumber && ctx.Source.CounterPuttersThisTurn.Contains(ctx.Controller),

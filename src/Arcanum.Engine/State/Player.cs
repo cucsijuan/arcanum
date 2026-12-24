@@ -402,6 +402,9 @@ public sealed class Player
     /// <summary>This player put a counter on a creature this turn.</summary>
     public bool PutCounterOnCreatureThisTurn { get; set; }
 
+    /// <summary>A +1/+1 counter was put this turn, by anyone, on a permanent this player controlled then.</summary>
+    public bool PlusOneCounterPutOnPermanentThisTurn { get; set; }
+
     /// <summary>Names of creatures that dealt combat damage to this player this game.</summary>
     public HashSet<string> CombatDamagedByNames { get; } = new();
 

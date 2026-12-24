@@ -491,6 +491,7 @@ public sealed record CardScript(
     public SpellAbility? Overloaded { get; init; }
     public ManaCost? Cleave { get; init; }
     public SpellAbility? Cleaved { get; init; }
+    public bool CleaveIsAwaken { get; init; }
     public ManaCost? Madness { get; init; }
     public ManaCost? Spectacle { get; init; }
     public ManaCost? Ninjutsu { get; init; }
@@ -1045,6 +1046,7 @@ public sealed record CardScript(
         Overloaded = Overloaded ?? d.Overloaded,
         Cleave = Cleave ?? d.Cleave,
         Cleaved = Cleaved ?? d.Cleaved,
+        CleaveIsAwaken = CleaveIsAwaken || d.CleaveIsAwaken,
         Madness = Madness ?? d.Madness,
         Spectacle = Spectacle ?? d.Spectacle,
         Ninjutsu = Ninjutsu ?? d.Ninjutsu,
@@ -1907,8 +1909,9 @@ public static partial class CardScriptParser
             ExtraTriggersFromAttackingOption = root.TryGetProperty("extraTriggersFromAttackingOption", out var etao) ? etao.GetString() : null,
             Overload = root.TryGetProperty("overload", out var ovl) ? ManaCost.Parse(ovl.GetString()!) : null,
             Overloaded = root.TryGetProperty("overloaded", out var ovd) ? WithModes(ovd, new SpellAbility { Targets = Targets(ovd), Effects = Effects(ovd), Text = Text(ovd) }) : null,
-            Cleave = root.TryGetProperty("cleave", out var clv) ? ManaCost.Parse(clv.GetString()!) : null,
-            Cleaved = root.TryGetProperty("cleaved", out var clvd) ? WithModes(clvd, new SpellAbility { Targets = Targets(clvd), Effects = Effects(clvd), Text = Text(clvd) }) : null,
+            Cleave = root.TryGetProperty("cleave", out var clv) || root.TryGetProperty("awaken", out clv) ? ManaCost.Parse(clv.GetString()!) : null,
+            CleaveIsAwaken = root.TryGetProperty("awaken", out _),
+            Cleaved = root.TryGetProperty("cleaved", out var clvd) || root.TryGetProperty("awakened", out clvd) ? WithModes(clvd, new SpellAbility { Targets = Targets(clvd), Effects = Effects(clvd), Text = Text(clvd) }) : null,
             Madness = root.TryGetProperty("madness", out var mad) ? ManaCost.Parse(mad.GetString()!) : null,
             Spectacle = root.TryGetProperty("spectacle", out var spc) ? ManaCost.Parse(spc.GetString()!) : null,
             Ninjutsu = root.TryGetProperty("ninjutsu", out var nj) ? ManaCost.Parse(nj.GetString()!) : root.TryGetProperty("commanderNinjutsu", out var cnj) ? ManaCost.Parse(cnj.GetString()!) : null,
@@ -2468,6 +2471,7 @@ public static partial class CardScriptParser
         "opponentPlaysLand" => TriggerEvent.OpponentPlaysLand,
         "castOrCopy" => TriggerEvent.YouCastOrCopySpell,
         "attackedUnblockedByOpponent" => TriggerEvent.AttackedUnblockedByOpponent,
+        "creatureAttacksUnblocked" => TriggerEvent.CreatureAttacksUnblocked,
         "attacksPlayerUnblocked" => TriggerEvent.AttacksPlayerUnblocked,
         "hauntedCreatureDies" => TriggerEvent.HauntedCreatureDies,
         "youWinCoinFlip" => TriggerEvent.YouWinCoinFlip,
@@ -3029,6 +3033,7 @@ public static partial class CardScriptParser
                 "castFromGraveyard" => new WasCastFromGraveyard(),
                 "castFromExile" => new WasCastFromExile(),
                 "triggeredControllerHasMoreLands" => new TriggeredPlayerHasMoreLands(),
+                "plusOneCounterPutOnYourPermanentThisTurn" => new TurnHappened(TurnEvent.PlusOneCounterPutOnYourPermanent),
                 "youPutCounterOnCreatureThisTurn" => new TurnHappened(TurnEvent.YouPutCounterOnCreature),
                 "counterPutOnSelfThisTurn" => new TurnHappened(TurnEvent.CounterPutOnSource),
                 "youPutCounterOnSelfThisTurn" => new TurnHappened(TurnEvent.YouPutCounterOnSource),
@@ -3408,6 +3413,7 @@ public static partial class CardScriptParser
                     "chosenPlayerExtraCardsInHand" => new Quantity(0, QuantityKind.ChosenPlayerExtraCardsInHand),
                     "greatestPower" => new Quantity(0, QuantityKind.GreatestPower),
                     "manaSpentToCast" => new Quantity(0, QuantityKind.ManaSpentToCastSource),
+                    "convokedCount" => new Quantity(0, QuantityKind.ConvokedCount),
                     "partySize" => new Quantity(0, QuantityKind.PartySize),
                     "highestLifeTotal" => new Quantity(0, QuantityKind.HighestLifeTotal),
                     "plusOneCountersPutOnYourCreaturesThisTurn" => new Quantity(0, QuantityKind.PlusOneCountersPutOnYourCreaturesThisTurn),
@@ -4356,6 +4362,8 @@ public static partial class CardScriptParser
             { Extra = e.TryGetProperty("cost", out var mcgc) ? ParseExtraCost(mcgc) : null, Finality = Flag("finality"),
               AddSubtypes = e.TryGetProperty("addSubtypes", out var mcgs) ? mcgs.EnumerateArray().Select(x => x.GetString()!).ToList() : null,
               OneSpell = Flag("oneSpell") };
+        if (e.TryGetProperty("mayCastFromGraveyardOf", out var mcgo))
+            return new MayCastFromPlayersGraveyardThisTurn(ParseSubject(mcgo), ParseFilter(e.GetProperty("filter"), ControllerFilter.Any)) { AnyColor = Flag("anyColorMana") };
         if (Str("counterTriggeringUnlessPays") is { } ctup) return new CounterTriggeringUnlessPays(ManaCost.Parse(ctup));
         if (Flag("counterTriggering")) return new CounterTriggering();
         if (Flag("copyNextInstantOrSorcery"))
@@ -4772,6 +4780,7 @@ public static partial class CardScriptParser
                 e.TryGetProperty("sources", out var pds) ? ParseFilter(pds, ControllerFilter.Any) : null, Flag("toYou") || (pdm.ValueKind == JsonValueKind.String && pdm.GetString() == "toYou"))
             {
                 ToYourCreatures = Flag("toYourCreatures"),
+                ToPlayersOnly = pdm.ValueKind == JsonValueKind.String && pdm.GetString() == "toPlayers",
                 ToYourPlaneswalkers = Flag("toYourPlaneswalkers"),
                 ToYourPermanents = Flag("toYourPermanents"),
                 SourcesNotYours = Flag("fromOthers"),
@@ -4994,6 +5003,7 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("putFromHand", out var pfh))
             return new PutFromHand(ParseFilter(pfh, ControllerFilter.Any))
             {
+                FaceDownAs = e.TryGetProperty("faceDownAs", out var pfhfd) ? ParseToken(pfhfd) with { IsToken = false } : null,
                 One = Flag("one"), Tapped = Flag("tapped"), Attacking = Flag("attacking") || Flag("attackingSameDefender"), OrGraveyard = Flag("orGraveyard"),
                 AttackingSameDefender = Flag("attackingSameDefender"),
                 Who = e.TryGetProperty("who", out var pfw) ? ParseSubject(pfw) : null,

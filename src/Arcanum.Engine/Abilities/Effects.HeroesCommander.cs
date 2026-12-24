@@ -85,7 +85,7 @@ public sealed record TriggeredPlayerHasMoreLands : Condition;
 /// this turn", "if you lost life this turn" (with "each player": that player), "if a player lost N or more life this turn".</summary>
 public sealed record TurnHappened(TurnEvent Event, int AtLeast = 1) : Condition;
 
-public enum TurnEvent { YouPutCounterOnCreature, CounterPutOnSource, CardLeftYourGraveyard, YouLostLife, PlayerLostLife,
+public enum TurnEvent { YouPutCounterOnCreature, PlusOneCounterPutOnYourPermanent, CounterPutOnSource, CardLeftYourGraveyard, YouLostLife, PlayerLostLife,
     /// <summary>"If you put a counter on this creature this turn": the ability's controller put one on the source.</summary>
     YouPutCounterOnSource,
     /// <summary>"If you descended this turn": a permanent card was put into your graveyard from anywhere this turn.</summary>

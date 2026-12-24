@@ -302,6 +302,7 @@ public sealed partial class Game
             player.CreaturesLeftThisTurn = 0;
             player.RedNoncombatDamageThisTurn = 0;
             player.PutCounterOnCreatureThisTurn = false;
+            player.PlusOneCounterPutOnPermanentThisTurn = false;
             player.AttackedThisTurn = false;
             player.ActivatedLoyaltyThisTurn = false;
             player.InstantLoyaltySubtypes.Clear();
@@ -371,6 +372,7 @@ public sealed partial class Game
         State.PlayableFromGraveyard.RemoveAll(p => p.UntilTurn < State.TurnNumber
                                                    || (p.UntilEndOfNextTurnOf is { } owner && State.LastTurnOf.TryGetValue(owner, out var ownerLast) && ownerLast > p.MadeOnTurn
                                                        && ownerLast != State.TurnNumber));
+        State.PlayersGraveyardCastRights.RemoveAll(r => r.Turn < State.TurnNumber);
         State.FlashbackGranted.RemoveAll(p => p.UntilTurn < State.TurnNumber);
         State.EmbalmGranted.RemoveAll(g => g.Turn < State.TurnNumber);
         State.JumpStartGranted.RemoveAll(g => g.Turn < State.TurnNumber);

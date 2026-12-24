@@ -175,6 +175,8 @@ public enum QuantityKind
     GreatestAmongOpponents,
     /// <summary>The number of creatures in the controller's party (rule 700.8).</summary>
     PartySize,
+    /// <summary>"For each creature that convoked it", whatever became of those creatures.</summary>
+    ConvokedCount,
     /// <summary>"For each mana spent to cast it": the mana spent on the source itself.</summary>
     ManaSpentToCastSource,
     /// <summary>The highest life total among all players.</summary>

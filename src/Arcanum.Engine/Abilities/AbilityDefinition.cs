@@ -1004,6 +1004,8 @@ public enum TriggerEvent
     YouSolveCase,
     /// <summary>"Whenever this creature attacks a player and isn't blocked" (Player = the defending player).</summary>
     AttacksPlayerUnblocked,
+    /// <summary>"Whenever a [creature] you control attacks and isn't blocked" (it matches the filter; its attacks on planeswalkers too).</summary>
+    CreatureAttacksUnblocked,
     /// <summary>Haunt: "when the creature it haunts dies" (of the exiled card haunting it, rule 702.55c).</summary>
     HauntedCreatureDies,
     /// <summary>"Whenever a player cycles a card" on a permanent (Player = who cycled; Card = the card cycled). "You cycle" adds the

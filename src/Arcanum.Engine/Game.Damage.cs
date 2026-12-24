@@ -603,6 +603,7 @@ public sealed partial class Game
         if (shield.ToObject is { } to && !(targetCard is not null && targetCard.Id == to.Card && targetCard.Version == to.Version)) return false;
         if (shield.SourceFilter is { } f && !Matches(f with { Controller = ControllerFilter.Any }, source, source.Controller, null, shield.FilterController)) return false;
         if (shield.SourceNotControlledBy is { } notBy && SourceController(source) == notBy) return false;
+        if (shield.ToPlayersOnly && targetPlayer is null) return false;
         if (shield.ToPlayer is not null || shield.ToCreaturesOf is not null || shield.ToPlaneswalkersOf is not null || shield.ToPermanentsOf is not null)
         {
             if (shield.ToPermanentsOf is { } permanentsOf && targetCard is { Zone: Zone.Battlefield } && targetCard.Controller == permanentsOf) return true;
