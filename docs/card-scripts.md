@@ -4719,3 +4719,87 @@ These keys need content API 52 or later.
 ### Spells and mana
 - `"kicked"` works in a `"spellCost"` filter (with `"firstOfTurn"`, the first kicked spell of the turn) and in a mana ability's `"onlyFor"` filter.
 - `"castFromGraveyardThisTurn": "self"` works for a card's own graveyard ability.
+
+## Madness, emerge and targeting-cost vocabulary
+
+These keys need content API 53 or later.
+
+### Root keys
+- `"offBattlefieldMadness": filter`: each card you own that matches the filter and isn't on the battlefield has madness when you
+  discard it from your hand. Its madness cost is its mana cost.
+- `"doublesDamageToYou": true`: if a source would deal damage to you, it deals double that damage to you instead.
+- `"doublesDamageToSelf": true`: if a source would deal damage to this permanent, it deals double that damage instead. It works
+  while the permanent is on the battlefield.
+- `"opponentsCantCastManaValueAtMost": N`: your opponents can't cast spells with mana value N or less while this permanent is on the
+  battlefield. A spell with {X} is checked with the X it is cast for.
+
+### Mana options
+- `"colorsAmongGraveyard": true` (in an `"extraMana"` option): the option makes one mana of a color of a card in its controller's
+  graveyard, chosen when the mana is made.
+- `"eachPlayerLosesLife": N` (in an `"extraMana"` option): each player loses N life when the ability is activated.
+
+### Spell costs
+- `"opponentsSpellsTargetingThis": true` in a `"spellCost"`: the reduction is for your opponents' spells that target this permanent.
+  Before targets are chosen, it applies when this permanent is a legal target.
+- `"ifTargetsEnchantedPlayer": true` in a `"spellCost"`: the reduction is for your spells that target the player this Aura enchants.
+
+### Conditions
+- `"madnessCostPaid"`: "if this spell's madness cost was paid" (rule 702.35). True for a spell cast for its madness cost.
+- `"attachedDealtNoCombatDamageToCreatureThisTurn"`: the permanent this is attached to hasn't dealt combat damage to a creature this
+  turn. It is the permanent it is attached to now.
+- `{ "eachPlayerLifeAtMost": N }`: each player has N life or less.
+
+### Quantities
+- `"allHandSizes"`: the total number of cards in all players' hands.
+- `{ "either": [a, b], "if": condition }`: `a` while the condition holds, `b` otherwise. Both are quantities.
+
+### Subjects
+- `{ "playersWithLife": N }`: each player with exactly N life.
+- `"opponentsWhoDiscardedSharingType"`: each opponent who discarded, this way, a card that shares a card type with a card you discarded.
+- `"chosenPlayer"` after `"anyOpponentMay"`: the opponent who said yes.
+
+### Triggers
+- `"dealsDamageToCreatures"`: whenever this deals damage to one or more creatures. It is one trigger for the damage event, however
+  many creatures it hit.
+- `"opponentSourceDamagesYouOrYours"`: whenever a source an opponent controls deals damage to you or a permanent you control. It fires
+  once for each player or permanent hurt. The triggered player is the source's controller.
+- `"sacrificedForEmerge"`: when you sacrifice this creature while casting a spell with emerge. It looks back at the creature it was
+  (rule 603.10a).
+- `"targetedBySpell": filter` on a "becomes the target" trigger: the trigger happens only when a spell, not an ability, targets the
+  permanent, and the spell matches the filter. Example: `{ "types": ["instant", "sorcery"] }`.
+- A `"playerDiscards"` trigger honours its `"filter"`: it fires only for a card that matches it.
+
+### Filters
+- `"sameNameAsTriggered": true`: with the same name as the object the ability triggered about (as it was then, if it has moved since).
+
+### Static keys
+- `"mustBeBlockedBy": filter` in a `"static"`: the affected creatures must be blocked by a creature that matches the filter, if able
+  (rule 509.1c). Each affected creature needs one matching blocker.
+
+### Keywords
+- `Can block an additional seven creatures each combat`: the creature can block seven more attackers each combat.
+- `Can't transform`: the permanent can't transform (rule 701.27).
+
+### Effects and options
+- `"sacrifice"` with `"and"` (a filter): the player sacrifices one permanent that matches `"filter"` and one that matches `"and"`, if
+  able. A permanent of both kinds can be only one of them. The count isn't used.
+- `"discardChosen"` with `"and"` (a filter): if the player has another card in hand that matches the filter, you choose one more card
+  for them to discard.
+- `"piles"` takes a quantity, worked out as the piles are made: `{ "piles": quantity }`. `"separator"` (a subject) names the player who
+  separates the piles with `"opponentSeparates"`. Without it, an opponent you choose separates them.
+- `"search"` with `"oneToHandRestToGraveyard": true`: when more than one card is found, one goes to hand and the rest go to the graveyard.
+- `"controlPlayerNextTurn"` with `"thenExtraTurn": true`: after the turn you control, that player takes an extra turn.
+- `"atYourNextMainPhase"` with `"thisTurn": true` (in the same effect as `"atYourNextMainPhase"`): the effect does nothing unless the
+  next main phase is in this turn.
+- `"castFromHandFree"` with `"manaValue"` (a quantity): the spell must have exactly that mana value. `"maxManaValue"` means at most.
+- `"reanimate"` with `"attachTo"` naming a player: an Aura returned this way is attached to that player. If the Aura may not enchant
+  that player, it stays where it is.
+- `"becomeCopy"` with `"target": "self"`: the copy is of the source as it last existed on the battlefield, if it has left.
+- `"ownersMayCastLinkedFree": true`: the owner of each card exiled with this permanent may cast it without paying its mana cost.
+- `"noteStats": subject`: remembers the subject's power and toughness as they are now. `{ "power": "found" }` and
+  `{ "toughness": "found" }` read them later.
+- `"tokenPower"` and `"tokenToughness"` (quantities) in a token effect: the token's stats, worked out as it is created.
+- `"namesakesOfExiled": subject`: the cards with the same name as the card exiled by the earlier effect, taken from that player's
+  graveyard, hand and library.
+- A `"discard"` by several players (a `"who"` naming more than one, not random and without `"otherwiseLoseLife"`): each player chooses
+  in turn order without revealing, then all the chosen cards are discarded at the same time.

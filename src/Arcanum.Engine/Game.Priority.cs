@@ -714,10 +714,27 @@ public sealed partial class Game
     /// <summary>Other players' permanents with "spells cost less" abilities that reduce every player's spells ("instant and sorcery spells cost {2} less").</summary>
     private IEnumerable<(Card Card, IEnumerable<AbilityDefinition> Abilities)> OthersAllPlayerReducers(PlayerId caster) =>
         State.Battlefield.Select(State.GetCard).Where(p => p.Controller != caster)
-            .Select(p => (Card: p, Abilities: p.Abilities.Where(a => a is SpellCostReduction { AllPlayers: true })))
+            .Select(p => (Card: p, Abilities: p.Abilities.Where(a => a is SpellCostReduction { AllPlayers: true } or SpellCostReduction { OpponentsSpellsTargetingThis: true } && State.OpponentsOf(p.Controller).Contains(caster))))
             .Where(p => p.Abilities.Any());
 
+    /// <summary>
+    /// "Spells … that target this creature cost less", "spells … that target enchanted player cost less": the chosen targets include it or, before
+    /// targets are chosen, some legal target is it (the best case).
+    /// </summary>
+    private bool TargetsWhatReduces(SpellCostReduction reduction, Card permanent, Card card, PlayerId caster, IReadOnlyList<ChosenTarget>? targets)
+    {
+        if (!reduction.OpponentsSpellsTargetingThis && !reduction.IfTargetsEnchantedPlayer) return true;
+        bool Is(Target t) => reduction.OpponentsSpellsTargetingThis && t.Card == permanent.Id
+            || reduction.IfTargetsEnchantedPlayer && t.Player is { } aimed && permanent.AttachedPlayer == aimed;
+        return targets?.Any(t => Is(t.Target)) ?? CastingTargets(card.Definition)?.Targets.Any(spec => LegalTargets(spec, caster, card.Id).Any(Is)) == true;
+    }
+
+    /// <summary>Whether some permanent makes spells cost less for what they target.</summary>
+    private bool AnyTargetingDiscount(PlayerId caster) => State.Battlefield.Select(State.GetCard).Any(p => p.Abilities.OfType<SpellCostReduction>()
+        .Any(r => r.OpponentsSpellsTargetingThis && p.Controller != caster || r.IfTargetsEnchantedPlayer && p.Controller == caster));
+
     private bool ReductionApplies(SpellCostReduction reduction, Card permanent, Card card, PlayerId caster) =>
+        (!reduction.OpponentsSpellsTargetingThis || permanent.Controller != caster) &&
         Matches(reduction.Spells with { Controller = ControllerFilter.Any }, card, caster, permanent, caster)
         && (reduction.While is not { } holds || Holds(holds, permanent.Controller, permanent))
         && (!reduction.FirstOfTurn || (reduction.Spells.Kicked ? State.GetPlayer(caster).KickedSpellsCastThisTurn == 0 : !State.GetPlayer(caster).SpellsCastThisTurn.Select(State.GetCard)
@@ -1988,6 +2005,7 @@ public sealed partial class Game
             }
             var prompt = choices.Way.Mana.XCount > 0 || kickerX ? $"{card.Name}: choose X"
                 : card.Definition.PayXLife ? $"{card.Name}: choose X (pay X life)"
+                : blightsX && card.Definition.AdditionalCost?.DiscardX == true ? $"{card.Name}: choose X (discard X cards)"
                 : blightsX ? $"{card.Name}: choose X (blight X)" : $"{card.Name}: choose X (exile X cards from your graveyard)";
             if (max < minX) { _playerCancels++; return false; } // "X can't be 0" and no X can be paid
             int chosenX = await ControllerOf(player.Id).ChooseNumberAsync(ViewFor(player.Id), new NumberRequest(prompt, cardId, minX, max) { CanCancel = true });
@@ -2022,7 +2040,7 @@ public sealed partial class Game
         // With several targets, only taxes for targeting count: a target that alone makes the spell unaffordable can't be in any choice.
         Func<Abilities.Target, bool>? affordable = ability is { Targets.Count: 1 }
                                                    && (card.Definition.SelfCostReduction?.IfTargets is not null || card.Definition.CostIncreaseIfTargetsFilter is not null
-                                                       || State.Battlefield.Any(id => State.GetCard(id).Definition.OpponentSpellsTargetingThisCostLife > 0) || AnyTargetingTax())
+                                                       || State.Battlefield.Any(id => State.GetCard(id).Definition.OpponentSpellsTargetingThisCostLife > 0) || AnyTargetingTax() || AnyTargetingDiscount(player.Id))
                                                    || ability is { Targets.Count: > 1 } && card.Definition.SelfCostReduction?.IfTargets is null
                                                       && !State.PermanentsControlledBy(player.Id).Any(p => p.HasTextAbilities && p.Definition.YourSpellsCostLessPerTarget)
                                                       && (State.Battlefield.Any(id => State.GetCard(id).Definition.OpponentSpellsTargetingThisCostLife > 0) || AnyTargetingTax())
@@ -2284,6 +2302,8 @@ public sealed partial class Game
         if (choices.EmergeSacrificed is { } emergeVictim && State.GetCard(emergeVictim).Zone == Zone.Battlefield)
         {
             await SacrificePermanentAsync(emergeVictim);
+            // "When you sacrifice this creature while casting a spell with emerge": it looks back at the creature it was (rule 603.10a).
+            Queue(emergeVictim, TriggerEvent.SacrificedForEmerge, player.Id, new TriggerInfo(emergeVictim, State.GetCard(emergeVictim).Version, player.Id));
             costSacrificed.Add(emergeVictim);
         }
         if (choices.OfferingSacrificed is { } offeringVictim && State.GetCard(offeringVictim).Zone == Zone.Battlefield)
@@ -4048,6 +4068,8 @@ public sealed partial class Game
         }
         // "This land deals 1 damage to you" / "You gain 1 life" (part of the mana ability, rule 605.3b).
         if (option is { DamageToController: > 0 } hurts) await DealDamageAsync(source, null, player.Id, hurts.DamageToController);
+        if (option is { EachPlayerLosesLife: > 0 } drains)
+            foreach (var drained in State.ApnapOrder().ToList()) ChangeLife(drained, -drains.EachPlayerLosesLife);
         if (option is { GainLife: > 0 } heals) await GainLifeAsync(player.Id, heals.GainLife);
         if (option is { OpponentsGainLife: > 0 } gift)
             foreach (var opponent in State.OpponentsOf(player.Id).ToList()) await GainLifeAsync(opponent, gift.OpponentsGainLife);
@@ -4280,7 +4302,8 @@ public sealed partial class Game
                 .Select(c => (Card: c, Abilities: c.Definition.Abilities.Where(x => x is SpellCostReduction { FromCommandZone: true }))));
         foreach (var (permanent, abilities) in reducers)
             foreach (var reduction in abilities.OfType<SpellCostReduction>().Where(r => r.Color is null && r.Colors is null))
-                if (ReductionApplies(reduction, permanent, card, caster) && (reduction.IfTargets is not { } wantedTarget || ReducedByTargets(card, caster, targets, wantedTarget)))
+                if (ReductionApplies(reduction, permanent, card, caster) && (reduction.IfTargets is not { } wantedTarget || ReducedByTargets(card, caster, targets, wantedTarget))
+                    && TargetsWhatReduces(reduction, permanent, card, caster, targets))
                     total += ReductionAmount(reduction, permanent, caster);
         return total;
     }

@@ -1431,6 +1431,18 @@ public sealed partial class Game
                     var chosen = n == 0 ? Array.Empty<CardId>() : await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller),
                         new CardChoiceRequest($"Choose {(dc.Optional ? "up to " : "")}{n} card(s) for {State.GetPlayer(player).Name} to {(dc.ShuffleInstead ? "shuffle into their library" : "discard")}", ctx.Source.Id, options, least, n, CardChoicePurpose.Discard));
                     Require(chosen.Count >= least && chosen.Count <= n && chosen.Distinct().Count() == chosen.Count && chosen.All(id => options.Any(o => o.Id == id)), "Choose among the revealed cards.");
+                    if (dc.And is { } andCard)
+                    {
+                        var others = hand.Where(c => !chosen.Contains(c.Id) && Matches(andCard with { Controller = ControllerFilter.Any }, c, player, ctx.Source, ctx.Controller))
+                            .Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList();
+                        if (others.Count > 0)
+                        {
+                            var also = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller),
+                                new CardChoiceRequest($"Choose {1} card(s) for {State.GetPlayer(player).Name} to {"discard"}", ctx.Source.Id, others, 1, 1, CardChoicePurpose.Discard));
+                            Require(also.Count == 1 && others.Any(o => o.Id == also[0]), "Choose among the revealed cards.");
+                            chosen = chosen.Concat(also).ToList();
+                        }
+                    }
                     if (chosen.Count == 0)
                     {
                         if (dc.Else is { } otherwise) await ApplyAllAsync(otherwise, ctx with { Trigger = new TriggerInfo(Player: player), AffectedPlayer = player });
@@ -1454,7 +1466,11 @@ public sealed partial class Game
                             if (State.GetCard(id).Zone == Zone.Exile) { State.GetCard(id).ExiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version); ctx.Results.Exiled.Add(id); }
                         }
                     else
+                    {
+                        BeginSimultaneous();
                         foreach (var id in chosen) await DiscardCardAsync(player, id, ctx.Controller, byEffect: true);
+                        EndSimultaneous();
+                    }
                     if (dc.Then is { } then) await ApplyAllAsync(then, ctx with { Trigger = new TriggerInfo(Player: player), AffectedPlayer = player });
                 }
                 break;

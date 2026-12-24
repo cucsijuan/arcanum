@@ -53,6 +53,7 @@ public static partial class CardScriptParser
             };
         if (e.TryGetProperty("namesakesOfTargetSpell", out var nts) && nts.GetBoolean())
             return new NameThenExileFromAllZones(Subject.TargetAt(0), ObjectFilter.Anything) { FromTargetSpell = true, DrawForHandExiled = Flag("drawForHand") };
+        if (e.TryGetProperty("namesakesOfExiled", out var nox)) return new NameThenExileFromAllZones(ParseSubject(nox), ObjectFilter.Anything) { FromExiled = true };
         if (e.TryGetProperty("exileTargetThenNamesakes", out var etn) && etn.GetBoolean())
             return new NameThenExileFromAllZones(Subject.TargetAt(0), ObjectFilter.Anything) { FromTargetPermanent = true };
         if (e.TryGetProperty("exileFromOpponentsGraveyardThenNamesakes", out var efo) && efo.GetBoolean())

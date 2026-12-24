@@ -515,6 +515,12 @@ public sealed record SpellCostReduction(ObjectFilter Spells, int Amount) : Abili
 
     /// <summary>"Spells you cast that target a creature cost {2} less": only spells with a target matching this filter.</summary>
     public ObjectFilter? IfTargets { get; init; }
+
+    /// <summary>"Spells your opponents cast that target this creature cost {1} less to cast": the reduction is for its controller's opponents.</summary>
+    public bool OpponentsSpellsTargetingThis { get; init; }
+
+    /// <summary>"Spells you cast that target enchanted player cost {1} less to cast."</summary>
+    public bool IfTargetsEnchantedPlayer { get; init; }
 }
 
 public enum TriggerEvent
@@ -1006,6 +1012,12 @@ public enum TriggerEvent
     AttacksPlayerUnblocked,
     /// <summary>"Whenever a [creature] you control attacks and isn't blocked" (it matches the filter; its attacks on planeswalkers too).</summary>
     CreatureAttacksUnblocked,
+    /// <summary>"Whenever this deals damage to one or more creatures": once per damage event.</summary>
+    DealsDamageToCreatures,
+    /// <summary>"Whenever a source an opponent controls deals damage to you or a permanent you control": once for each; "that player" is the source's controller.</summary>
+    OpponentSourceDamagesYouOrYours,
+    /// <summary>"When you sacrifice this creature while casting a spell with emerge."</summary>
+    SacrificedForEmerge,
     /// <summary>Haunt: "when the creature it haunts dies" (of the exiled card haunting it, rule 702.55c).</summary>
     HauntedCreatureDies,
     /// <summary>"Whenever a player cycles a card" on a permanent (Player = who cycled; Card = the card cycled). "You cycle" adds the
@@ -1084,6 +1096,9 @@ public sealed record TriggeredAbility : AbilityDefinition
 
     /// <summary>For <see cref="TriggerEvent.CountersPlaced"/>: only counters put on the source itself.</summary>
     public bool OnSelf { get; init; }
+
+    /// <summary>For "becomes the target of …" triggers of any permanent: only of a spell matching this ("of an instant or sorcery spell").</summary>
+    public ObjectFilter? TargetedBySpell { get; init; }
 
     /// <summary>For <see cref="TriggerEvent.CountersPlaced"/>: once for each counter ("whenever a +1/+1 counter is put on …"), not once per event.</summary>
     public bool PerCounter { get; init; }
@@ -1553,6 +1568,9 @@ public sealed record ObjectFilter(
 
     /// <summary>Mana value exactly the amount the trigger is about ("with mana value X" once X was paid for a reflexive ability).</summary>
     public bool ManaValueIsTriggerAmount { get; init; }
+
+    /// <summary>"With the same name as that spell": as the object the ability triggered about (as it was then, if it has moved since).</summary>
+    public bool SameNameAsTriggered { get; init; }
 
     /// <summary>Only the source itself ("sacrifice this enchantment").</summary>
     public bool IsSource { get; init; }

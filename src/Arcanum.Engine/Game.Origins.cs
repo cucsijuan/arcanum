@@ -232,6 +232,13 @@ public sealed partial class Game
             if (aimed.Zone == Zone.Exile) ctx.Results.Exiled.Add(aimed.Id);
             searched = new[] { controller };
         }
+        else if (ne.FromExiled)
+        {
+            // "Search that player's graveyard, hand, and library": the player the ability is about, for the exiled card's name.
+            if (ctx.Results.Exiled.Count == 0) return;
+            name = State.GetCard(ctx.Results.Exiled[^1]).Name;
+            searched = InTurnOrder(ne.Whose, ctx);
+        }
         else if (ne.FromTargetSpell)
         {
             if (ctx.ChosenAt(0)?.Card is not { } spellCard) return;
@@ -363,7 +370,7 @@ public sealed partial class Game
     private bool CastForbiddenByName(Card card, PlayerId caster)
     {
         // "Can't cast spells with the same mana value as that spell": a spell with {X} is checked once X is chosen.
-        if (State.ManaValuesForbiddenUntilYourNextTurn.Count > 0 && card.Definition.ManaCost.XCount == 0)
+        if (card.Definition.ManaCost.XCount == 0 && AnyManaValueForbidden())
         {
             bool Banned(int value) => ManaValueForbidden(caster, value);
             if (card.CastHalf is null && !card.AsAdventure && card.PrintedDefinition.SplitHalves is { } valueHalves
@@ -392,7 +399,14 @@ public sealed partial class Game
 
     /// <summary>Whether the player can't cast spells with this mana value now.</summary>
     private bool ManaValueForbidden(PlayerId caster, int value) =>
-        State.ManaValuesForbiddenUntilYourNextTurn.Any(t => t.Player == caster && t.ManaValue == value);
+        State.ManaValuesForbiddenUntilYourNextTurn.Any(t => t.Player == caster && t.ManaValue == value)
+        // "Your opponents can't cast spells with mana value 3 or less."
+        || State.Battlefield.Select(State.GetCard).Any(p => p.HasTextAbilities && p.Definition.OpponentsCantCastManaValueAtMost is { } most && value <= most
+                                                           && State.OpponentsOf(p.Controller).Contains(caster));
+
+    /// <summary>Whether some effect stops players casting spells of certain mana values.</summary>
+    private bool AnyManaValueForbidden() => State.ManaValuesForbiddenUntilYourNextTurn.Count > 0
+        || State.Battlefield.Select(State.GetCard).Any(p => p.Definition.OpponentsCantCastManaValueAtMost is not null);
 
     /// <summary>
     /// "As this enters, each opponent reveals their hand. You choose the name of a nonland card revealed this way." With no nonland

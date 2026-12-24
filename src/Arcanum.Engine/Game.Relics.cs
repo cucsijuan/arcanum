@@ -130,6 +130,7 @@ public sealed partial class Game
                     if (!await ControllerOf(opponent).ChooseYesNoAsync(ViewFor(opponent), new YesNoRequest(may.Question, ctx.Source.Id))) continue;
                     Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(opponent).Name} says yes"));
                     done = true;
+                    ctx.Results.ChosenPlayer = opponent; // "that player": the one who did
                     await ApplyAllAsync(may.Effects, ctx with { AffectedPlayer = opponent });
                     break;
                 }

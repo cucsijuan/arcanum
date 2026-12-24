@@ -175,6 +175,10 @@ public sealed partial class Game
             Not n => !Holds(n.Inner, controller, source),
             WasKicked => source?.Kicked == true,
             WasKickedWith kw => source is not null && (source.KickedWith & kw.Kicker) != 0,
+            MadnessCostWasPaid => source?.CastForMadness == true,
+            AttachedDealtNoCombatDamageToCreatureThisTurn => source?.AttachedTo is { } hostId && State.GetCard(hostId) is var hostCard
+                && !State.DamageLog.Any(r => r.Turn == State.TurnNumber && r.Combat && r.TargetWasCreature && r.Source == hostCard.Id && r.SourceVersion == hostCard.Version),
+            EachPlayerLifeAtMost each => State.LivingPlayers.All(p => p.Life <= each.Life),
             AlternativeCostWasPaid => source?.CastWithAlternativeCost == true,
             AdditionalCostWasPaid => source?.AdditionalCostPaid == true,
             WasEvoked => source?.Evoked == true,

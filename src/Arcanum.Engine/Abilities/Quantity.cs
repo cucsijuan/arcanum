@@ -177,6 +177,10 @@ public enum QuantityKind
     PartySize,
     /// <summary>"For each creature that convoked it", whatever became of those creatures.</summary>
     ConvokedCount,
+    /// <summary>"The total number of cards in all players' hands".</summary>
+    AllHandSizes,
+    /// <summary>One quantity if a condition holds as it's worked out, another otherwise (<see cref="Quantity.Parts"/>, <see cref="Quantity.When"/>).</summary>
+    Either,
     /// <summary>"For each mana spent to cast it": the mana spent on the source itself.</summary>
     ManaSpentToCastSource,
     /// <summary>The highest life total among all players.</summary>
@@ -665,6 +669,9 @@ public sealed record Quantity(int Value, QuantityKind Kind = QuantityKind.Fixed,
 
     /// <summary>For <see cref="QuantityKind.Sum"/>: the quantities added together.</summary>
     public IReadOnlyList<Quantity>? Parts { get; init; }
+
+    /// <summary>For <see cref="QuantityKind.Either"/>: the first of <see cref="Parts"/> if this holds, the second otherwise.</summary>
+    public Condition? When { get; init; }
 
     public static implicit operator Quantity(int value) => new(value);
 

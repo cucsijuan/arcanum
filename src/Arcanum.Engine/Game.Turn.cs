@@ -206,6 +206,8 @@ public sealed partial class Game
         State.ActivePlayerControlledBy = null;
         var controls = State.PendingPlayerControl.Where(c => c.Controlled == State.ActivePlayer).ToList();
         State.PendingPlayerControl.RemoveAll(c => c.Controlled == State.ActivePlayer);
+        State.ExtraTurns.AddRange(State.ExtraTurnAfterNextTurn.Where(p => p == State.ActivePlayer));
+        State.ExtraTurnAfterNextTurn.RemoveAll(p => p == State.ActivePlayer);
         if (controls.Count > 0 && controls.MaxBy(c => c.Timestamp) is var latest && latest.Controller != State.ActivePlayer && !State.GetPlayer(latest.Controller).HasLost)
         {
             State.ActivePlayerControlledBy = latest.Controller;

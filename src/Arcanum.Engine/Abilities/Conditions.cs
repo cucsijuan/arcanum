@@ -705,3 +705,12 @@ public sealed record YourUpkeep : Condition;
 
 /// <summary>"If {W}{W} was spent to cast it": at least <paramref name="Count"/> mana of that type paid for the source as it was cast.</summary>
 public sealed record ManaSpentToCast(Mana.ManaType Type, int Count) : Condition;
+
+/// <summary>"If this spell's madness cost was paid" (rule 702.35).</summary>
+public sealed record MadnessCostWasPaid : Condition;
+
+/// <summary>"If equipped creature didn't deal combat damage to a creature this turn": the permanent this is attached to now, whatever it was then.</summary>
+public sealed record AttachedDealtNoCombatDamageToCreatureThisTurn : Condition;
+
+/// <summary>"If each player has 10 or less life."</summary>
+public sealed record EachPlayerLifeAtMost(int Life) : Condition;

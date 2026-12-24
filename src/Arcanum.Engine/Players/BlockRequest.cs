@@ -26,6 +26,9 @@ public sealed record BlockRequest(
     /// <summary>Attackers that must be blocked if able: one requirement each, obeyed when it is blocked.</summary>
     public IReadOnlyList<CardId> MustBeBlocked { get; init; } = Array.Empty<CardId>();
 
+    /// <summary>"Must be blocked by a Horror if able": one requirement each, obeyed when one of those creatures blocks that attacker.</summary>
+    public IReadOnlyList<BlockDemand> MustBeBlockedBy { get; init; } = Array.Empty<BlockDemand>();
+
     /// <summary>Creatures that block if able: one requirement each, obeyed when it blocks any attacker.</summary>
     public IReadOnlyList<CardId> MustBlock { get; init; } = Array.Empty<CardId>();
 
@@ -112,7 +115,8 @@ public sealed record BlockRequest(
     public bool HasRequirements => MustBeBlocked.Count > 0 || Lures.Any(a => Blockers.Any(b => Able(b, a))) || MustBlock.Any(b => Attackers.Any(a => Able(b, a)))
                                    || HasPairs;
 
-    private bool HasPairs => MustBlockPairs.Any(p => Able(p.Blocker, p.Attacker));
+    /// <summary>Requirements about particular blockers, which the exhaustive search looks at.</summary>
+    private bool HasPairs => MustBlockPairs.Any(p => Able(p.Blocker, p.Attacker)) || MustBeBlockedBy.Any(d => d.Blockers.Any(b => Able(b, d.Attacker)));
 
     private bool Able(CardId blocker, CardId attacker) => CanBlock.TryGetValue(blocker, out var a) && a.Contains(attacker);
 
@@ -121,7 +125,8 @@ public sealed record BlockRequest(
         MustBeBlocked.Distinct().Count(a => blocks.Any(b => b.Attacker == a))
         + blocks.Distinct().Count(b => Lures.Contains(b.Attacker) && Able(b.Blocker, b.Attacker))
         + MustBlock.Distinct().Count(m => blocks.Any(b => b.Blocker == m))
-        + MustBlockPairs.Distinct().Count(p => blocks.Contains(p));
+        + MustBlockPairs.Distinct().Count(p => blocks.Contains(p))
+        + MustBeBlockedBy.Count(d => blocks.Any(b => b.Attacker == d.Attacker && d.Blockers.Contains(b.Blocker)));
 
     /// <summary>Kept for callers that only add blockers for requirements: same as <see cref="Complete"/>.</summary>
     public IReadOnlyList<BlockDeclaration> WithRequirements(IReadOnlyList<BlockDeclaration> blocks) => Complete(blocks);
@@ -345,6 +350,9 @@ public sealed record BlockRequest(
             blocks.AddRange(free.Take(take).Select(b => new BlockDeclaration(b, attacker)));
         }
         // "Blocks that creature if able": that block, where it stays legal.
+        foreach (var demand in MustBeBlockedBy.Where(d => !blocks.Any(b => b.Attacker == d.Attacker && d.Blockers.Contains(b.Blocker))))
+            if (demand.Blockers.Where(b => Free(blocks, b, demand.Attacker) && ObeysRestrictions(blocks.Append(new BlockDeclaration(b, demand.Attacker)).ToList(), out _)).Cast<CardId?>().FirstOrDefault() is { } answering)
+                blocks.Add(new BlockDeclaration(answering, demand.Attacker));
         foreach (var pair in MustBlockPairs.Distinct().Where(p => !blocks.Contains(p) && Free(blocks, p.Blocker, p.Attacker)))
             if (ObeysRestrictions(blocks.Append(pair).ToList(), out _)) blocks.Add(pair);
         // Attackers that fewer creatures can block first.
@@ -766,3 +774,6 @@ public sealed record BlockRequest(
 
 /// <summary>A blocker that can block <paramref name="Count"/> more attackers than usual (rule 509.1a).</summary>
 public sealed record ExtraBlock(CardId Blocker, int Count);
+
+/// <summary>An attacker that must be blocked by one of these creatures if able ("must be blocked by a Horror if able").</summary>
+public sealed record BlockDemand(CardId Attacker, IReadOnlyList<CardId> Blockers);

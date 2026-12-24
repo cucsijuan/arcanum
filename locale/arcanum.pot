@@ -2019,6 +2019,11 @@ msgstr ""
 msgid "Choose the bridge node"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Helpers.cs
+msgctxt "phrase"
+msgid "Choose the card to put into your hand"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
@@ -11177,6 +11182,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "You may cast a spell that shares a card type with {0} from your hand for free"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "You may cast a spell with mana value {0} from your hand for free"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part3.cs

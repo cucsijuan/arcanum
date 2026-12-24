@@ -102,6 +102,10 @@ public sealed partial class Game
             var source = bySource.First().Source;
             Queue(source.Id, TriggerEvent.DealsDamage, source.Zone == Zone.Battlefield ? source.Controller : source.LastKnownInfo?.Controller ?? source.Controller,
                 new TriggerInfo(source.Id, source.Version, Amount: bySource.Sum(p => p.Amount)));
+            // "Whenever this creature deals damage to one or more creatures": once for all of them.
+            if (bySource.Any(p => p.ToCard is { IsCreature: true }))
+                Queue(source.Id, TriggerEvent.DealsDamageToCreatures, source.Zone == Zone.Battlefield ? source.Controller : source.LastKnownInfo?.Controller ?? source.Controller,
+                    new TriggerInfo(source.Id, source.Version, Amount: bySource.Where(p => p.ToCard is { IsCreature: true }).Sum(p => p.Amount)));
         }
         if (lifelink is null)
             foreach (var (player, amount) in gained) await GainLifeAsync(player, amount);
@@ -652,6 +656,12 @@ public sealed partial class Game
         // "If a source would deal damage to the chosen player or a permanent they control, it deals double that damage instead."
         foreach (var c in State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities && c.Definition.DoublesDamageToChosenPlayer && c.ChosenPlayer == victim))
             result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
+        // "If a source would deal damage to you, it deals double that damage to you instead"; "… to this creature, …".
+        if (targetPlayer is { } doubledPlayer)
+            foreach (var c in State.PermanentsControlledBy(doubledPlayer).Where(c => c.HasTextAbilities && c.Definition.DoublesDamageToYou))
+                result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
+        if (targetCard is { Zone: Zone.Battlefield, HasTextAbilities: true } && targetCard.Definition.DoublesDamageToSelf)
+            result.Add(($"double:{targetCard.Id}", $"Double it ({targetCard.Name})", 2));
         // "If a source would deal damage to enchanted player, it deals double that damage to that player instead."
         if (targetPlayer is { } bled)
             foreach (var c in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedPlayer == bled && c.HasTextAbilities && c.Definition.DoublesDamageToEnchantedPlayer))

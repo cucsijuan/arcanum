@@ -2023,6 +2023,11 @@ msgstr "Elige una de las opciones."
 msgid "Choose the bridge node"
 msgstr "Elige el nodo puente"
 
+#: src/Arcanum.Engine/Game.Effects.Helpers.cs
+msgctxt "phrase"
+msgid "Choose the card to put into your hand"
+msgstr "Elige la carta que pones en tu mano"
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
@@ -11182,6 +11187,12 @@ msgstr "Puedes lanzar gratis hechizos de tu mano (los que quieras, de a uno)"
 msgctxt "phrase"
 msgid "You may cast a spell that shares a card type with {0} from your hand for free"
 msgstr "Puedes lanzar gratis de tu mano un hechizo que comparta un tipo de carta con {0}"
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "You may cast a spell with mana value {0} from your hand for free"
+msgstr "Puedes lanzar gratis un hechizo con valor de maná {0} de tu mano"
 
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #, csharp-format

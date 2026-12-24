@@ -162,6 +162,8 @@ public sealed partial class Game
         if (filter.ExiledWithSource && (source is null || obj.Zone != Zone.Exile || obj.ExiledWith is not { } with || with.Source != source.Id || with.Version != source.Version)) return false;
         if (filter.ManaValueIsX && obj.ManaValue != _announcedX) return false;
         if (filter.ManaValueIsTriggerAmount && ManaValueOf(obj) != _triggeredAmount) return false;
+        if (filter.SameNameAsTriggered && (_triggeredSubject is not { } aboutId || State.GetCard(aboutId) is not { } aboutCard
+                || !(HasName(obj, aboutCard.Name) || aboutCard.PrintedDefinition.SplitHalves is { } spellHalves && spellHalves.Any(h => HasName(obj, h.Name))))) return false;
         if (filter.IsSource && (source is null || obj.Id != source.Id)) return false;
         if (!MatchesOriginsFilters(filter, obj, power, toughness, HasKeyword, sourceController)) return false;
         if (filter.MaxPowerFrom is { } maxPowerFrom && (source is null
@@ -731,10 +733,13 @@ public sealed partial class Game
 
         foreach (var card in battlefield.Where(c => c.Definition.ExtraManaOptions.Any(o => o.ColorsAmongLegendaryCreatureCardsInGraveyard)))
             card.ColorsAmongGraveyardLegends = State.GetPlayer(card.Controller).Graveyard.Select(State.GetCard)
-                .Where(c => c.Definition.IsCreature() && (c.Definition.Supertypes & Supertype.Legendary) != 0).SelectMany(c => c.Definition.Colors).Distinct()
+                .Where(c => c.Definition.IsCreature() && (c.Definition.Supertypes & Supertype.Legendary) != 0).SelectMany(c => c.Definition.ColorList).Distinct()
+                .Select(c => Mana.ManaTypeExtensions.TryParse(c[0], out var t) ? t : (ManaType?)null).OfType<ManaType>().OrderBy(t => t).ToList();
+        foreach (var card in battlefield.Where(c => c.Definition.ExtraManaOptions.Any(o => o.ColorsAmongGraveyardCards)))
+            card.ColorsAmongGraveyardCards = State.GetPlayer(card.Controller).Graveyard.Select(State.GetCard).SelectMany(c => c.Definition.ColorList).Distinct()
                 .Select(c => Mana.ManaTypeExtensions.TryParse(c[0], out var t) ? t : (ManaType?)null).OfType<ManaType>().OrderBy(t => t).ToList();
         foreach (var card in battlefield.Where(c => c.Definition.ExtraManaOptions.Any(o => o.ColorsAmongExiledWithThis)))
-            card.ColorsAmongExiledWithThis = CardsExiledWith(card).SelectMany(c => c.Definition.Colors).Distinct()
+            card.ColorsAmongExiledWithThis = CardsExiledWith(card).SelectMany(c => c.Definition.ColorList).Distinct()
                 .Select(c => Mana.ManaTypeExtensions.TryParse(c[0], out var t) ? t : (ManaType?)null).OfType<ManaType>().OrderBy(t => t).ToList();
         // "For each color among permanents you control" mana abilities follow the colors settled above.
         foreach (var card in battlefield.Where(c => c.Definition.ExtraManaOptions.Any(o => o.ColorsAmongYourPermanents)))
@@ -1081,6 +1086,7 @@ public sealed partial class Game
             card.LostKeywords.Clear();
             card.UnblockableBy.Clear();
             card.BlockRestrictions.Clear();
+            card.BlockDemands.Clear();
             card.CantBlockMatching.Clear();
             card.CantAttackPlayers.Clear();
             card.CantBlockCreaturesOf.Clear();
@@ -1185,7 +1191,7 @@ public sealed partial class Game
                                                        || a.GrantsAbilities is not null || a.GrantsMana is not null || a.GrantsWard is not null || a.GrantsWardLife > 0
                                                        || a.GrantsGraveyardAbilities is not null || a.GrantsYourCreaturesAbilities is not null || a.GrantsOtherPlaneswalkersLoyaltyAbilities || a.GrantsExiledCreatureAbilities || a.GrantsExiledCardAbilities is not null || a.GrantsChosenLinkedCardAbilities || a.CantAttackYou || a.CantAttackYouOrPlaneswalkers || a.CantBlockYourCreatures || a.Goads || a.ProtectionFromRingBearers || a.ProtectionFromSubtypes is not null || a.LandwalkChosenType || a.ProtectionFromChosenPlayer || a.ProtectionFromTypes != 0 || a.ProtectionFromChosenColor || a.ProtectionFromOwnColors || a.ProtectionFromColorsAmongYourPermanents || a.ProtectionFromColorsOutsideCommanderIdentity
                                                        || a.LosesKeywords is not null || a.PreventsFromEachSource > 0 || a.PreventsDamage != StaticDamagePrevention.None || a.CantActivateAbilities || a.CantBeSacrificed || a.UntargetableByOpponents
-                                                       || a.GrantsCantBeBlockedBy is not null || a.GrantsCantBlock is not null || a.GrantsDyingTriggerBonus || a.GrantsReplaces != Cards.Replacements.None, locks))
+                                                       || a.GrantsCantBeBlockedBy is not null || a.GrantsMustBeBlockedBy is not null || a.GrantsCantBlock is not null || a.GrantsDyingTriggerBonus || a.GrantsReplaces != Cards.Replacements.None, locks))
         {
             var (source, ability, _) = candidate;
             var writes = Aspect.Other;
@@ -1225,6 +1231,7 @@ public sealed partial class Game
                 if (ability.GrantsWard is { } ward) card.GrantedWards.Add(ward);
                 if (ability.GrantsWardLife > 0) card.GrantedWardLives.Add(ability.GrantsWardLife);
                 if (ability.GrantsCantBeBlockedBy is { } unblockable) card.BlockRestrictions.Add(unblockable);
+                if (ability.GrantsMustBeBlockedBy is { } demanded && !card.BlockDemands.Contains(demanded)) card.BlockDemands.Add(demanded);
                 if (ability.GrantsCantBlock is { } cantBlock) card.CantBlockMatching.Add(cantBlock);
                 if (ability.CantAttackYou) card.CantAttackPlayers.Add(source.Controller);
                 if (ability.CantBlockYourCreatures) card.CantBlockCreaturesOf.Add(source.Controller);
@@ -1352,7 +1359,7 @@ public sealed partial class Game
         private readonly ManaOption[] _manaOptions = card.GrantedManaOptions.ToArray();
         private readonly ManaCost[] _wards = card.GrantedWards.ToArray();
         private readonly int[] _wardLives = card.GrantedWardLives.ToArray();
-        private readonly ObjectFilter[] _blockRestrictions = card.BlockRestrictions.ToArray(), _cantBlockMatching = card.CantBlockMatching.ToArray();
+        private readonly ObjectFilter[] _blockRestrictions = card.BlockRestrictions.ToArray(), _blockDemands = card.BlockDemands.ToArray(), _cantBlockMatching = card.CantBlockMatching.ToArray();
         private readonly PlayerId[] _cantAttack = card.CantAttackPlayers.ToArray(), _cantBlockCreaturesOf = card.CantBlockCreaturesOf.ToArray(), _cantAttackOrPlaneswalkers = card.CantAttackPlayersAndPlaneswalkers.ToArray(),
             _goaders = card.StaticGoaders.ToArray();
         private readonly (string Color, CardId Aura)[] _colorProtections = card.AuraColorProtections.ToArray();
@@ -1378,6 +1385,7 @@ public sealed partial class Game
             Put(card.GrantedWards, _wards);
             Put(card.GrantedWardLives, _wardLives);
             Put(card.BlockRestrictions, _blockRestrictions);
+            Put(card.BlockDemands, _blockDemands);
             Put(card.CantBlockMatching, _cantBlockMatching);
             Put(card.CantAttackPlayers, _cantAttack);
             Put(card.CantBlockCreaturesOf, _cantBlockCreaturesOf);

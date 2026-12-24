@@ -211,6 +211,7 @@ public sealed partial class Game
                 State.AtYourNextMainPhase.Add(new DelayedTrigger(ctx.Source.Id, next.Ability, ctx.Controller, next.Amount is { } amount ? Eval(amount, ctx) : 0)
                 {
                     SourceVersion = ExpectedSourceVersion(ctx), SourceTransforms = ctx.Source.TransformCount, FirstMainOnly = next.FirstMainOnly,
+                    OnlyOnTurn = next.ThisTurn ? State.TurnNumber : null,
                 });
                 break;
             case WhenDealsCombatDamageThisCombat whenDamage:
@@ -561,6 +562,7 @@ public sealed partial class Game
     /// <summary>"At the beginning of your next main phase": the delayed abilities of the player whose main phase begins.</summary>
     private void ReleaseAtYourNextMainPhase(PlayerId active, bool precombat)
     {
+        State.AtYourNextMainPhase.RemoveAll(d => d.OnlyOnTurn is { } only && only != State.TurnNumber);
         foreach (var delayed in State.AtYourNextMainPhase.Where(d => d.Controller == active && (precombat || !d.FirstMainOnly)).ToList())
         {
             State.AtYourNextMainPhase.Remove(delayed);

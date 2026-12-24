@@ -383,6 +383,9 @@ public sealed record DelayedTrigger(CardId Source, Abilities.TriggeredAbility Ab
     /// <summary>"Your next first main phase": released only as a precombat main phase begins.</summary>
     public bool FirstMainOnly { get; init; }
 
+    /// <summary>"… this turn": only on this turn.</summary>
+    public int? OnlyOnTurn { get; init; }
+
     /// <summary>Only at this player's upkeep ("your next upkeep").</summary>
     public PlayerId? OnlyAtUpkeepOf { get; init; }
 
@@ -435,6 +438,12 @@ public sealed record DamageRecord(int Turn, CardId Source, int SourceVersion, Ca
 
     /// <summary>The source was a creature as it dealt the damage ("dealt damage by two or more creatures this turn").</summary>
     public bool SourceWasCreature { get; init; }
+
+    /// <summary>It was combat damage.</summary>
+    public bool Combat { get; init; }
+
+    /// <summary>It was dealt to a creature (as the damage was dealt).</summary>
+    public bool TargetWasCreature { get; init; }
 }
 
 /// <summary>
@@ -819,6 +828,8 @@ public sealed partial class GameState
     public List<DelayedSpell> DelayedSpells { get; } = new();
 
     /// <summary>Delayed abilities "at the beginning of your next main phase" (precombat or postcombat), for their controller.</summary>
+    public List<(CardId Card, int Version, Mana.ManaCost Cost)> MadnessCosts { get; } = new();
+
     public List<DelayedTrigger> AtYourNextMainPhase { get; } = new();
 
     /// <summary>"When each opponent casts their first spell of the game": delayed abilities from opening-hand reveals, for the whole game.</summary>
@@ -910,6 +921,9 @@ public sealed partial class GameState
     /// one applies when the player's next turn begins, so a skipped turn doesn't use them up.
     /// </summary>
     public List<(PlayerId Controlled, PlayerId Controller, long Timestamp)> PendingPlayerControl { get; } = new();
+
+    /// <summary>"After that turn, that player takes an extra turn": the players who will, once the next turn they actually take is over (one entry for each such turn).</summary>
+    public List<PlayerId> ExtraTurnAfterNextTurn { get; } = new();
 
     /// <summary>The player controlling the active player during this turn (rule 722), or null: the active player controls themselves.</summary>
     public PlayerId? ActivePlayerControlledBy { get; set; }

@@ -420,11 +420,13 @@ public sealed partial class Game
                 attackers.Where(a => MinimumBlockersOf(a) > 1).ToDictionary(a => a.Id, MinimumBlockersOf)) // menace, 702.111b
             {
                 MustBeBlocked = attackers.Where(a => a.Has(Keyword.MustBeBlocked)).Select(a => a.Id).ToList(),
+                MustBeBlockedBy = attackers.SelectMany(a => a.BlockDemands.Select(d => new BlockDemand(a.Id, possible.Where(b => canBlock[b].Contains(a.Id)
+                    && Matches(d with { Controller = Abilities.ControllerFilter.Any }, State.GetCard(b), defender, a, a.Controller)).ToList()))).Where(d => d.Blockers.Count > 0).ToList(),
                 MaximumBlockers = attackers.Where(a => a.Has(Keyword.CantBeBlockedByMoreThanOne)).ToDictionary(a => a.Id, _ => 1),
                 Lures = attackers.Where(a => a.Has(Keyword.Lure)).Select(a => a.Id).ToList(),                          // 509.1c
                 CanBlockAny = possible.Where(id => State.GetCard(id).Has(Keyword.CanBlockAnyNumber)).ToList(),         // 509.1a
                 CanBlockAdditional = possible.Where(id => State.GetCard(id).Has(Keyword.CanBlockAdditional)).ToList(), // 509.1a
-                ExtraBlocks = possible.Select(State.GetCard).Select(c => (c.Id, Extra: (c.Has(Keyword.CanBlockAdditionalNinetyNine) ? 99 : 0)
+                ExtraBlocks = possible.Select(State.GetCard).Select(c => (c.Id, Extra: (c.Has(Keyword.CanBlockAdditionalNinetyNine) ? 99 : 0) + (c.Has(Keyword.CanBlockAdditionalSeven) ? 7 : 0)
                         + (c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.BlocksAdditionalPerEquipment) != 0
                             ? State.Battlefield.Select(State.GetCard).Count(e => e.AttachedTo == c.Id && e.HasSubtype("Equipment")) : 0)))
                     .Where(x => x.Extra > 0).Select(x => new ExtraBlock(x.Id, x.Extra)).ToList(),

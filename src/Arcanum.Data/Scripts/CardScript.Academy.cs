@@ -56,7 +56,7 @@ public static partial class CardScriptParser
                     Effects = EffectList(next.GetProperty("effects")),
                     Text = next.TryGetProperty("text", out var t) ? t.GetString() ?? "" : "",
                 },
-                e.TryGetProperty("amount", out var amount) ? ParseQuantity(amount) : null) { FirstMainOnly = e.TryGetProperty("atYourNextFirstMainPhase", out _) };
+                e.TryGetProperty("amount", out var amount) ? ParseQuantity(amount) : null) { ThisTurn = e.TryGetProperty("thisTurn", out var nmtt) && nmtt.GetBoolean(), FirstMainOnly = e.TryGetProperty("atYourNextFirstMainPhase", out _) };
         // { "whenAttacksThisTurn": subject, "when": condition, "effects": [...], "text": "…" }: "whenever that creature attacks [the monarch] this turn".
         if (e.TryGetProperty("whenAttacksThisTurn", out var wat))
             return new WhenAttacksThisTurn(ParseSubject(wat), new TriggeredAbility

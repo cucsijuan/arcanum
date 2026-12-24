@@ -205,6 +205,11 @@ public sealed partial class Game
             && (hurting.Zone == Zone.Battlefield || SourceLeftBattlefield(hurting)))
             foreach (var card in PermanentsAndEmblemsOf(permanentHurt).ToList())
                 Queue(card.Id, TriggerEvent.PermanentDealsDamageToYou, permanentHurt, new TriggerInfo(hurting.Id, hurting.Version, permanentHurt, byPermanent.Amount));
+        // "Whenever a source an opponent controls deals damage to you or a permanent you control": once for each of them dealt damage.
+        if (e is DamageDealt { Amount: > 0 } anyDamage && (anyDamage.TargetPlayer ?? (anyDamage.TargetCard is { } hurtCard ? State.GetCard(hurtCard).Controller : null)) is { } hurtSide
+            && SourceController(State.GetCard(anyDamage.Source)) is var hurtBy && State.OpponentsOf(hurtSide).Contains(hurtBy))
+            foreach (var card in PermanentsAndEmblemsOf(hurtSide).ToList())
+                Queue(card.Id, TriggerEvent.OpponentSourceDamagesYouOrYours, hurtSide, new TriggerInfo(anyDamage.Source, State.GetCard(anyDamage.Source).Version, hurtBy, anyDamage.Amount));
         // "Whenever a source you control deals damage to you."
         if (e is DamageDealt { TargetPlayer: { } selfHurt } ownDamage && ownDamage.Amount > 0 && SourceController(State.GetCard(ownDamage.Source)) == selfHurt)
             foreach (var card in PermanentsAndEmblemsOf(selfHurt).ToList())

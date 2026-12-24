@@ -103,6 +103,9 @@ public sealed record NameThenExileFromAllZones(Subject Whose, ObjectFilter NameF
     /// </summary>
     public bool FromTargetSpell { get; init; }
 
+    /// <summary>"With the same name as the exiled card": the card this effect exiled earlier, in its owner's zones.</summary>
+    public bool FromExiled { get; init; }
+
     /// <summary>"That player shuffles, then draws a card for each card exiled from their hand this way" (a named card or a target spell's name).</summary>
     public bool DrawForHandExiled { get; init; }
 

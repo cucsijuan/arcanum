@@ -521,10 +521,10 @@ public sealed partial class Game
                 // "Choose an opponent. They look at the top four cards of your library and separate them into a face-down pile and
                 // a face-up pile. Put one pile into your hand and the other into your graveyard."
                 var player = State.GetPlayer(ctx.Controller);
-                var top = player.Library.Take(pl.Count).ToList();
+                var top = player.Library.Take(pl.CountFrom is { } pileCount ? Math.Max(0, Eval(pileCount, ctx)) : pl.Count).ToList();
                 if (top.Count == 0) break;
                 if (pl.Revealed) Emit(new CardsRevealed(ctx.Controller, top));
-                var separator = await ChooseOpponentAsync(ctx.Controller, ctx.Source, "Choose the opponent who separates the piles") ?? State.OpponentsOf(ctx.Controller).First();
+                var separator = pl.Separator is { } named && PlayersFor(named, ctx).ToList() is [var namedSeparator, ..] ? namedSeparator : await ChooseOpponentAsync(ctx.Controller, ctx.Source, "Choose the opponent who separates the piles") ?? State.OpponentsOf(ctx.Controller).First();
                 Look(separator, top);
                 var options = top.Select(id => ViewBuilder.Card(State, id, separator, reveal: true)).ToList();
                 var faceUp = await ControllerOf(separator).ChooseCardsAsync(ViewFor(separator),
@@ -565,7 +565,7 @@ public sealed partial class Game
             case Piles pl:
             {
                 var player = State.GetPlayer(ctx.Controller);
-                var top = player.Library.Take(pl.Count).ToList();
+                var top = player.Library.Take(pl.CountFrom is { } pileCount ? Math.Max(0, Eval(pileCount, ctx)) : pl.Count).ToList();
                 if (top.Count == 0) break;
                 Look(ctx.Controller, top);
                 // "Reveal the top five cards of your library and separate them into two piles": both piles are face up.
@@ -1117,7 +1117,7 @@ public sealed partial class Game
                 break;
             case AddManaColorsAmong amc:
             {
-                var colors = (amc.ExiledWithSource ? CardsExiledWith(ctx.Source).SelectMany(c => c.Definition.Colors)
+                var colors = (amc.ExiledWithSource ? CardsExiledWith(ctx.Source).SelectMany(c => c.Definition.ColorList)
                         : State.PermanentsControlledBy(ctx.Controller).Where(p => Matches(amc.Filter with { Controller = ControllerFilter.Any }, p, p.Controller, ctx.Source, ctx.Controller))
                             .SelectMany(p => p.Colors)).Distinct()
                     .Select(c => Mana.ManaTypeExtensions.TryParse(c[0], out var t) ? t : (ManaType?)null).OfType<ManaType>().OrderBy(t => t).ToList();
@@ -1219,14 +1219,19 @@ public sealed partial class Game
             {
                 // "Return it": only the same object (a card that changed zones again is a new object, rule 400.7).
                 var cards = p.What.Kind == SubjectKind.Self
-                    ? (ctx.Source.Zone is Zone.Graveyard or Zone.Hand or Zone.Exile or Zone.Command && IsSourceObject(ctx)
+                    ? (ctx.Source.Zone is Zone.Graveyard or Zone.Hand or Zone.Exile or Zone.Command && (IsSourceObject(ctx)
+                            // "When enchanted creature dies, return this card to the battlefield": the Aura has gone to the graveyard since (rule 400.7).
+                            || (ctx.Trigger is not null && ctx.Source.Zone == Zone.Graveyard && ExpectedSourceVersion(ctx) is { } wasThere
+                                && ctx.Source.LastKnownInfo?.Version == wasThere && ctx.Source.Version == wasThere + 1))
                         ? new[] { ctx.Source } : Array.Empty<Card>())
                     : p.What.Kind == SubjectKind.Triggered && ctx.Trigger is { Subject: { } tid } ti && State.GetCard(tid) is { } tc
                       && tc.Version == ti.SubjectVersion && tc.Zone != Zone.Battlefield ? new[] { tc }
                     : CardsFor(p.What, ctx).Where(c => c.Zone != Zone.Battlefield).ToArray();
-                BeginEnteringTogether();
                 var attachTo = p.AttachTo is { } host ? CardsFor(host, ctx).FirstOrDefault()?.Id : null;
-                if (p.AttachTo is not null && attachTo is null) break; // an Aura returned attached to a creature that is gone stays where it is
+                // "… transformed under your control attached to target opponent": an Aura that enchants players.
+                PlayerId? attachToPlayer = p.AttachTo is { } playerHost && attachTo is null ? PlayersFor(playerHost, ctx).Cast<PlayerId?>().FirstOrDefault() : null;
+                if (p.AttachTo is not null && attachTo is null && attachToPlayer is null) break; // an Aura returned attached to a creature that is gone stays where it is
+                BeginEnteringTogether();
                 foreach (var card in cards)
                 {
                     if (p.Transformed && !card.IsDoubleFaced) continue; // a card that isn't double-faced stays where it is (rule 712.14a)
@@ -1240,12 +1245,21 @@ public sealed partial class Game
                     bool faceDown = p.FaceDown || (p.FaceDownChoice && await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller),
                         new OptionRequest($"{card.Name}: return it face up or face down?", card.Id, new[] { "Face up", "Face down" }, OptionKind.Other)) == 1);
                     if (faceDown) { _enteringFaceDown = card.Id; _enteringFaceDownAs = p.FaceDownAs; }
+                    if (attachToPlayer is { } cursedPlayer)
+                    {
+                        if (!PlayersAuraMayEnchant(card, EnteringFace(card, p.Transformed), ctx.Controller).Contains(cursedPlayer)) continue; // it stays where it is
+                        _enteringAttachedPlayer = (card.Id, cursedPlayer);
+                    }
                     try
                     {
                         await MoveCardAsync(card.Id, Zone.Battlefield, controller: p.UnderOwnersControl ? card.Owner : ctx.Controller, attachTo: attachTo, tapped: p.Tapped,
                             transformed: p.Transformed, withCounters: withCounters);
                     }
-                    finally { if (faceDown) { _enteringFaceDown = null; _enteringFaceDownAs = null; } }
+                    finally
+                    {
+                        if (faceDown) { _enteringFaceDown = null; _enteringFaceDownAs = null; }
+                        if (attachToPlayer is not null) _enteringAttachedPlayer = null;
+                    }
                     if (p.Attacking) await PutIntoCombatAttackingAsync(card, ctx, p.AttackingTriggeredPlayer);
                     if (card.Zone == Zone.Battlefield) ctx.Results.Entered.Add(card.Id);
                     BecomeAsItEnters(card, p, ctx);
@@ -1339,7 +1353,8 @@ public sealed partial class Game
                 var players = PlayersFor(sac.Who, ctx).ToList();
                 var choices = new List<(PlayerId Player, IReadOnlyList<CardId> Chosen)>();
                 foreach (var player in State.ApnapOrder().Where(players.Contains).ToList())
-                    choices.Add((player, await ChooseSacrificesAsync(player, Eval(sac.Count, ctx with { AffectedPlayer = player }), sac.Filter, ctx.Source)));
+                    choices.Add((player, sac.And is { } andAlso ? await ChooseSacrificePairAsync(player, sac.Filter, andAlso, ctx.Source)
+                        : await ChooseSacrificesAsync(player, Eval(sac.Count, ctx with { AffectedPlayer = player }), sac.Filter, ctx.Source)));
                 BeginSimultaneous();
                 foreach (var (player, chosen) in choices)
                 {
@@ -1527,6 +1542,27 @@ public sealed partial class Game
                     QueueFighters(hunter, quarry);
                 }
                 await DealDamageEventAsync(fights);
+                break;
+            }
+            case Discard { AtRandom: false, OtherwiseLoseLife: 0 } together when PlayersFor(together.Who, ctx).Count() > 1:
+            {
+                // Each player chooses in turn order without revealing, then all of those cards are discarded at the same time (rule 101.4).
+                var picks = new List<(PlayerId Player, IReadOnlyList<CardId> Cards)>();
+                var discarders = PlayersFor(together.Who, ctx).ToList();
+                foreach (var player in State.ApnapOrder().Where(discarders.Contains).ToList())
+                {
+                    var hand = State.GetPlayer(player).Hand;
+                    int n = Math.Min(Eval(together.Count, ctx with { AffectedPlayer = player }), hand.Count);
+                    if (n <= 0 || ShieldedFromOpponentsDiscardOrSacrifice(player, ctx.Controller)) continue;
+                    var picked = await ControllerOf(player).ChooseDiscardAsync(ViewFor(player), n);
+                    Require(picked.Count == n && picked.Distinct().Count() == n && picked.All(hand.Contains), $"Must discard exactly {n} distinct cards from hand.");
+                    picks.Add((player, picked));
+                }
+                BeginSimultaneous();
+                foreach (var (player, cards) in picks)
+                    foreach (var id in cards) await DiscardCardAsync(player, id, ctx.Controller, byEffect: true);
+                EndSimultaneous();
+                foreach (var (_, cards) in picks) ctx.Results.Discarded.AddRange(cards);
                 break;
             }
             case Discard d:

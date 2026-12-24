@@ -492,6 +492,7 @@ public sealed partial class Game
                     int n = Eval(size, ctx);
                     t = t with { Token = t.Token with { Power = n, Toughness = n } };
                 }
+                if (t.Stats is { } stats) t = t with { Token = t.Token with { Power = Eval(stats.Power, ctx), Toughness = Eval(stats.Toughness, ctx) } };
                 if (t.ForEachOpponentMustAttack)
                 {
                     foreach (var opponent in State.ApnapOrder().Where(o => State.OpponentsOf(ctx.Controller).Contains(o)).ToList())
@@ -1791,6 +1792,7 @@ public sealed partial class Game
                 break;
             case ControlPlayerNextTurn cp:
                 // Applies from the start of that player's next turn (rule 722.1); the latest such effect wins.
+                if (cp.ThenExtraTurn) State.ExtraTurnAfterNextTurn.AddRange(PlayersFor(cp.Player, ctx));
                 foreach (var controlled in PlayersFor(cp.Player, ctx).ToList())
                     (cp.CombatPhaseOnly ? State.PendingCombatControl : State.PendingPlayerControl).Add((controlled, ctx.Controller, NewTimestamp()));
                 break;
@@ -1901,9 +1903,10 @@ public sealed partial class Game
             {
                 // The card exiled by madness, still that object (rule 400.7); cast at this time whatever its type (702.35c).
                 if (ctx.Trigger?.Subject is not { } madnessId || State.GetCard(madnessId) is not { Zone: Zone.Exile } card || card.Version != ctx.Trigger.SubjectVersion
-                    || card.Definition.Madness is not { } madnessCost) break;
+                    || (State.MadnessCosts.LastOrDefault(m => m.Card == card.Id && m.Version == card.Version).Cost ?? card.Definition.Madness) is not { } madnessCost) break;
                 bool cast = false;
                 _miracleCost[card.Id] = madnessCost;
+                card.CastForMadness = true; // known as its targets and any division are announced
                 try
                 {
                     if (CanBeCast(card, ctx.Controller, flashExtra: false)
@@ -1911,6 +1914,8 @@ public sealed partial class Game
                         cast = await CastSpellAsync(State.GetPlayer(ctx.Controller), card.Id, back: false);
                 }
                 finally { _miracleCost.Remove(card.Id); }
+                if (!cast) card.CastForMadness = false;
+                State.MadnessCosts.RemoveAll(m => m.Card == madnessId);
                 if (!cast && card.Zone == Zone.Exile && card.Version == ctx.Trigger.SubjectVersion) await MoveCardAsync(card.Id, Zone.Graveyard);
                 break;
             }

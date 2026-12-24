@@ -704,6 +704,26 @@ public sealed partial class Game
                     foreach (var id in ctx.Results.Exiled.Where(id => State.GetCard(id).Zone == Zone.Exile))
                         State.GetCard(id).ExiledWith = (holder.Id, holder.Version);
                 break;
+            case NoteStats note:
+                foreach (var card in CardsFor(note.What, ctx).ToList())
+                {
+                    ctx.Results.Found.Add(card.Id);
+                    ctx.Results.FoundStats[card.Id] = (card.Power, card.Toughness);
+                }
+                break;
+            case OwnersMayCastLinkedFree:
+            {
+                // The object that exiled them, as it was on the battlefield (this ability triggered as it left).
+                int version = (ctx.SourceVersion ?? ctx.Source.Version) - (ctx.Source.Zone == Zone.Battlefield ? 0 : 1);
+                foreach (var card in State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == ctx.Source.Id && w.Version == version).ToList())
+                {
+                    var results = new EffectResults();
+                    results.Found.Add(card.Id);
+                    await ApplyAsync(new CastFromGraveyardNow(ObjectFilter.Anything) { FromExile = true, Free = true, Card = new Subject(SubjectKind.Found) },
+                        ctx with { Controller = card.Owner, Results = results });
+                }
+                break;
+            }
             case ReturnLinkedExiled linkedReturn:
             {
                 // The object that exiled them, as it was on the battlefield (this ability triggered as it left).
@@ -822,13 +842,14 @@ public sealed partial class Game
                 while (true)
                 {
                     var options = State.GetPlayer(who).Hand.Select(State.GetCard)
-                        .Where(c => !c.Is(CardType.Land) && c.ManaValue <= max && Matches(cf.Filter with { Controller = ControllerFilter.Any }, c, who, ctx.Source, who)
+                        .Where(c => !c.Is(CardType.Land) && (cf.Exactly ? CastableFaces(c, f => f.ManaValue == max).Count > 0 : c.ManaValue <= max) && Matches(cf.Filter with { Controller = ControllerFilter.Any }, c, who, ctx.Source, who)
                                     && (spell is null || (c.Definition.Types & spell.Definition.Types) != 0)
                                     && (shared is null || (c.Definition.Types & sharedTypes) != 0)
                                     && HasLegalTargets(CastingTargets(c.Definition), who, c.Id)).ToList();
                     if (options.Count == 0) break;
                     var prompt = cf.AnyNumber ? "You may cast a spell from your hand for free (any number, one at a time)"
                         : shared is not null ? $"You may cast a spell that shares a card type with {shared.Name} from your hand for free"
+                        : cf.Exactly ? $"You may cast a spell with mana value {max} from your hand for free"
                         : $"You may cast a spell with mana value {max} or less from your hand for free";
                     var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(prompt, ctx.Source.Id,
                         options.Select(c => ViewBuilder.Card(State, c.Id, who)).ToList(), 0, 1, CardChoicePurpose.ToBattlefield));

@@ -274,6 +274,9 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
 
     /// <summary>"An X/X token": its power and toughness worked out as it's created.</summary>
     public Quantity? PowerAndToughness { get; init; }
+
+    /// <summary>"With power equal to … and toughness equal to …": worked out as it's created, each on its own.</summary>
+    public (Quantity Power, Quantity Toughness)? Stats { get; init; }
 }
 
 public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divinity, Revival, Page, Wish, Soul, Incubation, Fellowship, Bait, Stash, Lore, Hone, Quest, Trample, Indestructible, Lifelink, Shadow, Hope, Influence, Burden,
@@ -444,6 +447,9 @@ public sealed record SearchLibrary(ObjectFilter Filter, int Count, State.Zone To
 
     /// <summary>"Put one onto the battlefield tapped and the other into your hand."</summary>
     public bool OneToBattlefieldRestToHand { get; init; }
+
+    /// <summary>"Put one into your hand and the other into your graveyard" (a single one found goes into the hand).</summary>
+    public bool OneToHandRestToGraveyard { get; init; }
     /// <summary>"An opponent chooses two of those cards. Put the chosen cards into your graveyard and the rest [where it goes]."</summary>
     public int OpponentChoosesToGraveyard { get; init; }
 
@@ -478,6 +484,9 @@ public sealed record SearchLibrary(ObjectFilter Filter, int Count, State.Zone To
 /// <summary>"[Players] sacrifice N [permanents] of their choice."</summary>
 public sealed record Sacrifice(Quantity Count, ObjectFilter Filter, Subject Who) : Effect
 {
+    /// <summary>"Sacrifices a creature and a planeswalker": also one permanent matching this, another than the first (each if able).</summary>
+    public ObjectFilter? And { get; init; }
+
     /// <summary>"Each player who can't discards a card": how many cards a player who sacrificed nothing discards.</summary>
     public int OtherwiseDiscard { get; init; }
 }
@@ -830,6 +839,9 @@ public sealed record LookAtTopTake(int Count, ObjectFilter? Filter, int Take, St
 /// <summary>"[Player] reveals their hand; you choose a [filter] card from it; they discard it."</summary>
 public sealed record DiscardChosenByYou(Subject Who, ObjectFilter? Filter, int Count = 1) : Effect
 {
+    /// <summary>"A nonland card with mana value 3 or less and a card with mana value 4 or greater": also a second card, another one matching this.</summary>
+    public ObjectFilter? And { get; init; }
+
     /// <summary>"Look at that player's hand and choose a card from it": only the controller sees the hand (it isn't revealed).</summary>
     public bool LookOnly { get; init; }
 
@@ -1819,6 +1831,12 @@ public sealed record OpponentMaySacrifice(ObjectFilter Filter, IReadOnlyList<Eff
 /// <summary>Look at the top N, split them into a face-down and a face-up pile; an opponent picks the pile you put into your hand, the other goes to your graveyard.</summary>
 public sealed record Piles(int Count) : Effect
 {
+    /// <summary>A worked-out number of cards ("the top X plus one cards").</summary>
+    public Quantity? CountFrom { get; init; }
+
+    /// <summary>With <see cref="OpponentSeparates"/>: who separates them ("target opponent looks at …"), when it isn't an opponent of the controller's choice.</summary>
+    public Subject? Separator { get; init; }
+
     /// <summary>"Reveal the top N cards …": both piles are face up.</summary>
     public bool Revealed { get; init; }
 
@@ -2605,6 +2623,9 @@ public sealed record CascadeEffect : Effect;
 /// <summary>"You may cast a [filter] spell with mana value [max] or less from your hand without paying its mana cost."</summary>
 public sealed record CastFromHandFree(ObjectFilter Filter, Quantity MaxManaValue) : Effect
 {
+    /// <summary>"A spell with mana value equal to …": exactly that, not at most.</summary>
+    public bool Exactly { get; init; }
+
     /// <summary>"A spell with lesser mana value that shares a card type with it": compared with the triggering spell.</summary>
     public bool LesserSharingTypeWithTriggered { get; init; }
 
@@ -3025,6 +3046,9 @@ public sealed record ControlPlayerNextTurn(Subject Player) : Effect
 {
     /// <summary>"During their next combat phase" instead of their whole next turn.</summary>
     public bool CombatPhaseOnly { get; init; }
+
+    /// <summary>"After that turn, that player takes an extra turn."</summary>
+    public bool ThenExtraTurn { get; init; }
 }
 
 /// <summary>"Switch [its] power and toughness until end of turn" (layer 7d).</summary>
@@ -3384,6 +3408,12 @@ public sealed record ChooseAmong(Subject Among, Quantity UpTo) : Effect
 
 /// <summary>Madness's trigger (rule 702.35a): the owner may cast the exiled card for its madness cost; if they don't, it goes to their graveyard.</summary>
 public sealed record CastWithMadness : Effect;
+
+/// <summary>"The exiled card's owner may cast that card without paying its mana cost" (the cards exiled with the source, as it resolves).</summary>
+public sealed record OwnersMayCastLinkedFree : Effect;
+
+/// <summary>Remembers the subject's power and toughness as it is now ("a token with power equal to that card's power" once the card has moved): it's "found".</summary>
+public sealed record NoteStats(Subject What) : Effect;
 
 /// <summary>"Put [this spell] on the bottom of its owner's library" as it resolves.</summary>
 public sealed record ThisSpellToLibraryBottom : Effect;

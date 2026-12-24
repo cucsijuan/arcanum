@@ -58,6 +58,9 @@ public sealed partial class Game
         /// <summary>The owner's own permanent exiles what would go to their graveyard ("if a card or token would be put into your graveyard").</summary>
         public bool YoursToExile { get; init; }
 
+        /// <summary>For <see cref="ZoneReplacementKind.Madness"/>: what the card may then be cast for.</summary>
+        public Mana.ManaCost? MadnessCost { get; init; }
+
         /// <summary>The affected player may decline it ("may put it into the command zone instead").</summary>
         public bool Optional => Kind is ZoneReplacementKind.CommandZone or ZoneReplacementKind.TopOfLibraryInsteadOfDiscard;
     }
@@ -100,7 +103,15 @@ public sealed partial class Game
                 list.Add(new(ZoneReplacementKind.ExileForExtraTurn));
             if (from == Zone.Battlefield && card.CounterCount(Abilities.CounterKind.Finality) > 0) list.Add(new(ZoneReplacementKind.Finality));
             if ((card.Replaces & Cards.Replacements.ShuffleIntoLibraryInsteadOfGraveyard) != 0) list.Add(new(ZoneReplacementKind.ShuffleIntoLibrary));
-            if (discarded && from == Zone.Hand && card.Definition.Madness is not null && card.HasTextAbilities) list.Add(new(ZoneReplacementKind.Madness));
+            if (discarded && from == Zone.Hand)
+            {
+                if (card.Definition.Madness is { } ownMadness && card.HasTextAbilities) list.Add(new(ZoneReplacementKind.Madness) { MadnessCost = ownMadness });
+                // "Each Vampire creature card you own that isn't on the battlefield has madness. The madness cost is equal to its mana cost."
+                foreach (var granter in State.PermanentsControlledBy(card.Owner).Where(p => p.HasTextAbilities && p.Definition.OffBattlefieldMadness is not null))
+                    if (Matches(granter.Definition.OffBattlefieldMadness! with { Controller = Abilities.ControllerFilter.Any }, card, card.Owner, granter, granter.Controller)
+                        && list.All(r => !card.Definition.ManaCost.Equals(r.MadnessCost)))
+                        list.Add(new(ZoneReplacementKind.Madness, granter) { MadnessCost = card.Definition.ManaCost });
+            }
             if (discardedByOpponent && from == Zone.Hand && card.Definition.OntoBattlefieldIfOpponentMakesYouDiscard)
                 list.Add(new(ZoneReplacementKind.OntoBattlefieldInsteadOfDiscard));
             if (from == Zone.Battlefield && card.IsCreature)
@@ -175,7 +186,7 @@ public sealed partial class Game
         ZoneReplacementKind.ExileForExtraTurn => $"Exile it and take an extra turn ({card.Name})",
         ZoneReplacementKind.Finality => $"Exile it ({card.Name} has a finality counter)",
         ZoneReplacementKind.ExiledInsteadOfOpponentsGraveyard => $"Exile it ({replacement.By!.Name}, {State.GetPlayer(replacement.By.Controller).Name})",
-        ZoneReplacementKind.Madness => $"Exile it (madness: {card.Name} may then be cast for {card.Definition.Madness})",
+        ZoneReplacementKind.Madness => $"Exile it (madness: {card.Name} may then be cast for {replacement.MadnessCost})",
         ZoneReplacementKind.BattlefieldInsteadOfGraveyard => "Put it onto the battlefield (the spell that countered it)",
         ZoneReplacementKind.TopOfLibraryInsteadOfDiscard => $"Reveal it and put it on top of your library ({replacement.By!.Name})",
         _ => "Put it into the command zone",
@@ -753,10 +764,12 @@ public sealed partial class Game
                            && (from == Zone.Battlefield ? card.HasTextAbilities && card.Definition.CountersRemainExceptHandOrLibrary : card.PrintedDefinition.CountersRemainExceptHandOrLibrary)
             ? card.Counters.Where(kv => kv.Value > 0).ToList() : null;
         int spellTimesKicked = card.TimesKicked;
+        bool castForMadness = to == Zone.Stack && card.CastForMadness;
         // "If you revealed a Dragon card or controlled a Dragon as you cast this spell": the permanent it becomes knows too.
         bool revealedOrControlled = from == Zone.Stack && to == Zone.Battlefield && card.RevealedOrControlledAsCast;
         card.ResetStatus();
         card.RevealedOrControlledAsCast = revealedOrControlled;
+        card.CastForMadness = castForMadness;
         if (keptCounters is not null) foreach (var (kind, n) in keptCounters) card.Counters[kind] = n;
         if (castDoor is { } door) card.UnlockedDoors = 1 << door;
         if (spentToCast is not null) { card.SpentManaTypes = spentToCast; card.ManaSpent = manaSpentToCast; card.ArtifactManaSpent = artifactManaSpentToCast; card.Delved.AddRange(delvedToCast!); }

@@ -47,6 +47,9 @@ public sealed record ManaOption(IReadOnlyList<ManaType> Types, int Amount = 1, O
     /// <summary>Its types are the colors among legendary creature cards in its controller's graveyard.</summary>
     public bool ColorsAmongLegendaryCreatureCardsInGraveyard { get; init; }
 
+    /// <summary>Its types are the colors of the cards in its controller's graveyard ("choose a color of a card in your graveyard").</summary>
+    public bool ColorsAmongGraveyardCards { get; init; }
+
     /// <summary>Its types are the colors of the cards exiled with this permanent ("any of the exiled card's colors", imprint).</summary>
     public bool ColorsAmongExiledWithThis { get; init; }
 
@@ -64,6 +67,9 @@ public sealed record ManaOption(IReadOnlyList<ManaType> Types, int Amount = 1, O
 
     /// <summary>"This land deals 1 damage to you": damage its source deals to its controller when activated.</summary>
     public int DamageToController { get; init; }
+
+    /// <summary>"Each player loses 1 life": life each player loses when it is activated.</summary>
+    public int EachPlayerLosesLife { get; init; }
 
     /// <summary>"You gain 1 life": life its controller gains when it is activated.</summary>
     public int GainLife { get; init; }

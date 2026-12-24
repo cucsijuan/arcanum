@@ -886,12 +886,16 @@ public sealed partial class Game
                     target = State.GetCard(picked[0]);
                 }
                 else target = CardsFor(becomeCopy.Target, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield || c.Zone == Zone.Stack || (becomeCopy.OfGraveyardCard && c.Zone == Zone.Graveyard) || (becomeCopy.OfExiledCard && c.Zone == Zone.Exile));
+                // "That creature becomes a copy of this creature", which has left since: as it last existed on the battlefield (rule 608.2h).
+                CardDefinition? sourceWas = null;
+                if (target is null && becomeCopy.Target.Kind == SubjectKind.Self && ctx.Source.LastKnownOf(ctx.SourceVersion ?? ctx.Source.Version - 1) is { CopiableValues: { } wasValues })
+                    (target, sourceWas) = (ctx.Source, wasValues);
                 if (target is null) break;
                 // "Until this leaves the battlefield" with the source already gone: the effect does nothing (rule 610.3c).
                 if (becomeCopy.UntilSourceLeaves && !SourceOnBattlefield(ctx)) break;
                 // A creature exiled just before: its copiable values as it last existed on the battlefield (rule 707.2).
-                var copiable = target.Zone == Zone.Exile && becomeCopy.OfExiledCard && target.LastKnownInfo?.CopiableValues is { } lastValues && target.LastKnownInfo.Version == target.Version - 1
-                    ? lastValues : target.Definition;
+                var copiable = sourceWas ?? (target.Zone == Zone.Exile && becomeCopy.OfExiledCard && target.LastKnownInfo?.CopiableValues is { } lastValues && target.LastKnownInfo.Version == target.Version - 1
+                    ? lastValues : target.Definition);
                 copiable = copiable with
                 {
                     Name = becomeCopy.ExceptName ?? copiable.Name,

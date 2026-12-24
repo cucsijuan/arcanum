@@ -289,6 +289,10 @@ public enum SubjectKind
     Sacrificers,
     /// <summary>The players dealt damage by this spell or ability so far ("each player dealt damage this way"), in turn order.</summary>
     PlayersDamagedThisWay,
+    /// <summary>"Each opponent who discarded a card that shares a card type with the card you discarded" (this way).</summary>
+    OpponentsWhoDiscardedSharingType,
+    /// <summary>"Each player with exactly N life" (N in <see cref="Subject.Index"/>).</summary>
+    PlayersWithLife,
     /// <summary>"For each land destroyed this way, its controller …": the controllers of the permanents destroyed this way, once each destroyed permanent.</summary>
     ControllersOfDestroyed,
     /// <summary>The controller of each permanent destroyed and put into a graveyard this way, once per permanent (APNAP order).</summary>

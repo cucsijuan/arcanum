@@ -12,6 +12,9 @@ public sealed record AtYourNextMainPhase(TriggeredAbility Ability, Quantity? Amo
 {
     /// <summary>"At the beginning of your next first main phase": only a precombat main phase.</summary>
     public bool FirstMainOnly { get; init; }
+
+    /// <summary>"At the beginning of your next main phase this turn": nothing if this turn has no more of them.</summary>
+    public bool ThisTurn { get; init; }
 }
 
 /// <summary>

@@ -51,6 +51,8 @@ public sealed partial class Game
                     _ => false,
                 };
                 // "Whenever this creature becomes the target …" (valiant): only the observer itself.
+                if (watching && ability.TargetedBySpell is { } bySpell
+                    && !(item is SpellOnStack && State.GetCard(item.SourceCard) is var aiming && Matches(bySpell with { Controller = ControllerFilter.Any }, aiming, item.Controller, observer, observer.Controller))) continue;
                 if (watching && (ability.OnSelf ? aimed.Id == observer.Id : Matches(ability.Filter ?? DefaultFilter(ability.Trigger), aimed, aimed.Controller, observer, observer.Controller)))
                     AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(aimed.Id, aimed.Version, item.Controller)); // "that player": the spell's or ability's controller
             }
@@ -74,6 +76,8 @@ public sealed partial class Game
         {
             SourceController = source.Zone is Zone.Battlefield or Zone.Stack || source.LastKnownInfo is null ? source.Controller : source.LastKnownInfo.Controller,
             SourceWasCreature = source.Zone == Zone.Battlefield ? source.IsCreature : source.LastKnownInfo is { } lk && lk.Version == DamageSourceVersion(source) && lk.Types.HasFlag(Cards.CardType.Creature),
+            Combat = dealt.IsCombat,
+            TargetWasCreature = target is { Zone: Zone.Battlefield, IsCreature: true },
         });
     }
 

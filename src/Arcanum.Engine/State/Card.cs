@@ -486,6 +486,9 @@ public sealed class Card
     /// <summary>Blockers matching one of these can't block it ("can't be blocked by creatures with power 2 or less"), from effects.</summary>
     internal List<Abilities.ObjectFilter> BlockRestrictions { get; } = new();
 
+    /// <summary>What must block it if able ("must be blocked by a Horror if able").</summary>
+    internal List<Abilities.ObjectFilter> BlockDemands { get; } = new();
+
     /// <summary>Attackers matching one of these it can't block ("can't block Detectives"), from static abilities.</summary>
     internal List<Abilities.ObjectFilter> CantBlockMatching { get; } = new();
 
@@ -894,6 +897,7 @@ public sealed class Card
     private ManaOption Resolve(ManaOption o)
     {
         var resolved = o.ColorsAmongYourPermanents ? o with { Types = ColorsAmongYourPermanents }
+            : o.ColorsAmongGraveyardCards ? o with { Types = ColorsAmongGraveyardCards }
             : o.ColorsAmongLegendaryCreatureCardsInGraveyard ? o with { Types = ColorsAmongGraveyardLegends }
             : o.ColorsAmongExiledWithThis ? o with { Types = ColorsAmongExiledWithThis }
             : o.CommanderIdentity ? o with { Types = CommanderIdentityTypes }
@@ -964,7 +968,7 @@ public sealed class Card
                         options[i] = options[i] with
                         {
                             Types = new[] { Mana.ManaType.Black }, Amount = 1, Times = 1, OneOfEach = false, Combination = false, ChosenColorMana = false,
-                            ColorsAmongYourPermanents = false, ColorsAmongMatching = null, ColorsAmongLegendaryCreatureCardsInGraveyard = false,
+                            ColorsAmongYourPermanents = false, ColorsAmongMatching = null, ColorsAmongLegendaryCreatureCardsInGraveyard = false, ColorsAmongGraveyardCards = false,
                             ColorsAmongExiledWithThis = false, CommanderIdentity = false, ColorsOpponentsLandsCouldProduce = false,
                             TypesYourLandsCouldProduce = false, ColorsYourBasicLandsCouldProduce = false,
                         };
@@ -976,7 +980,7 @@ public sealed class Card
                         options[i] = options[i] with
                         {
                             Types = new[] { Mana.ManaType.Colorless }, Amount = 1, Times = 1, OneOfEach = false, Combination = false, ChosenColorMana = false,
-                            ColorsAmongYourPermanents = false, ColorsAmongMatching = null, ColorsAmongLegendaryCreatureCardsInGraveyard = false,
+                            ColorsAmongYourPermanents = false, ColorsAmongMatching = null, ColorsAmongLegendaryCreatureCardsInGraveyard = false, ColorsAmongGraveyardCards = false,
                             ColorsAmongExiledWithThis = false, CommanderIdentity = false, ColorsOpponentsLandsCouldProduce = false,
                             TypesYourLandsCouldProduce = false, ColorsYourBasicLandsCouldProduce = false,
                         };
@@ -1021,7 +1025,7 @@ public sealed class Card
                     if (o is not { Produces: 1, Amount: 1, Times: 1, Combination: false, OneOfEach: false, OnlyFor: null, Rider: ManaRider.None, RemovesCounters: null,
                                    EquipOnly: false, AbilitiesOnly: false, AnyAbility: false, ForUnlock: false, ForFaceUp: false, CantPayGeneric: false,
                                    XCostsOnly: false, ChosenColorMana: false, ColorsAmongYourPermanents: false, ColorsAmongMatching: null,
-                                   ColorsAmongLegendaryCreatureCardsInGraveyard: false, CommanderIdentity: false, ColorsOpponentsLandsCouldProduce: false,
+                                   ColorsAmongLegendaryCreatureCardsInGraveyard: false, ColorsAmongGraveyardCards: false, CommanderIdentity: false, ColorsOpponentsLandsCouldProduce: false,
                                    TypesYourLandsCouldProduce: false, ColorsYourBasicLandsCouldProduce: false, WhenNextCast: null } || o.Types.Count != 1) continue;
                     var types = new List<Mana.ManaType> { o.Types[0] };
                     if (o.Types[0] != Mana.ManaType.Red) types.AddRange(Enumerable.Repeat(Mana.ManaType.Red, ExtraRed));
@@ -1053,6 +1057,9 @@ public sealed class Card
 
     /// <summary>Colors among legendary creature cards in its controller's graveyard (worked out with continuous effects).</summary>
     internal IReadOnlyList<Mana.ManaType> ColorsAmongGraveyardLegends { get; set; } = Array.Empty<Mana.ManaType>();
+
+    /// <summary>The colors of the cards in its controller's graveyard, for mana abilities that say so.</summary>
+    internal IReadOnlyList<Mana.ManaType> ColorsAmongGraveyardCards { get; set; } = Array.Empty<Mana.ManaType>();
 
     /// <summary>The colors of the cards exiled with it, for a "mana of any of the exiled card's colors" ability (worked out with the layers).</summary>
     internal IReadOnlyList<Mana.ManaType> ColorsAmongExiledWithThis { get; set; } = Array.Empty<Mana.ManaType>();
@@ -1147,6 +1154,9 @@ public sealed class Card
 
     /// <summary>Cast for its own alternative cost (<see cref="Cards.CardDefinition.AlternativeCost"/>), for "if the {1}{B} cost was paid".</summary>
     public bool CastWithAlternativeCost { get; set; }
+
+    /// <summary>The spell was cast by paying its madness cost ("if this spell's madness cost was paid", rule 702.35).</summary>
+    public bool CastForMadness { get; set; }
 
     /// <summary>Which of its additional cost alternatives was paid to cast it (index into the definition's options; null: none).</summary>
     public int? AdditionalCostOptionPaid { get; set; }
@@ -1297,6 +1307,7 @@ public sealed class Card
         CastWithMayhem = false;
         CastAtInstantSpeed = false;
         CastWithAlternativeCost = false;
+        CastForMadness = false;
         AdditionalCostOptionPaid = null;
         RevealedOrControlledAsCast = false;
         TributePaid = false;

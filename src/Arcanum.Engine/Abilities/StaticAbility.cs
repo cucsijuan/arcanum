@@ -236,6 +236,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>The affected creatures can't be blocked by creatures matching this ("Juggernauts you control can't be blocked by Walls").</summary>
     public ObjectFilter? GrantsCantBeBlockedBy { get; init; }
 
+    /// <summary>"[Equipped creature] must be blocked by a Horror if able": one creature matching this has to block it (rule 509.1c).</summary>
+    public ObjectFilter? GrantsMustBeBlockedBy { get; init; }
+
     /// <summary>"[Affected] can't block Detectives": attackers matching this it can't block.</summary>
     public ObjectFilter? GrantsCantBlock { get; init; }
 

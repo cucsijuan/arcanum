@@ -641,6 +641,13 @@ public sealed partial class Game
                 untappedInstead = !search.Tapped;
             }
             var toGraveyard = new HashSet<CardId>();
+            if (search.OneToHandRestToGraveyard && chosen.Count > 1)
+            {
+                var kept = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest("Choose the card to put into your hand", source.Id,
+                    chosen.Select(id => ViewBuilder.Card(State, id, who, reveal: true)).ToList(), 1, 1, CardChoicePurpose.ToHand));
+                Require(kept.Count == 1 && chosen.Contains(kept[0]), "Choose one of the cards found.");
+                toGraveyard.UnionWith(chosen.Where(id => id != kept[0]));
+            }
             if (search.OpponentChoosesToGraveyard > 0 && chosen.Count > 0)
             {
                 int n = Math.Min(search.OpponentChoosesToGraveyard, chosen.Count);
@@ -733,6 +740,33 @@ public sealed partial class Game
                 $"Sacrifice exactly {count} of the listed permanents.");
         }
         return chosen;
+    }
+
+    /// <summary>
+    /// "Sacrifices a creature and a planeswalker of their choice": one of each kind, two objects if able, so a permanent of both kinds is
+    /// only the one or the other, and can't be picked so that nothing is left for the other kind when it could be.
+    /// </summary>
+    private async Task<IReadOnlyList<CardId>> ChooseSacrificePairAsync(PlayerId who, ObjectFilter first, ObjectFilter second, Card source)
+    {
+        List<CardId> Candidates(ObjectFilter f) => State.PermanentsControlledBy(who)
+            .Where(c => Matches(f with { Controller = ControllerFilter.Any }, c, who, source, who) && CanBeSacrificedBy(c, who)).Select(c => c.Id).ToList();
+        async Task<CardId> Pick(List<CardId> from)
+        {
+            if (from.Count == 1) return from[0];
+            var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who),
+                new CardChoiceRequest($"Sacrifice {1}", source.Id, from.Select(id => ViewBuilder.Card(State, id, who)).ToList(), 1, 1, CardChoicePurpose.Sacrifice));
+            Require(pick.Count == 1 && from.Contains(pick[0]), $"Sacrifice exactly {1} of the listed permanents.");
+            return pick[0];
+        }
+        var firsts = Candidates(first);
+        var seconds = Candidates(second);
+        if (firsts.Count == 0 && seconds.Count == 0) return Array.Empty<CardId>();
+        if (firsts.Count == 0) return new[] { await Pick(seconds) };
+        if (seconds.Count == 0) return new[] { await Pick(firsts) };
+        var leavingOne = firsts.Where(id => seconds.Any(other => other != id)).ToList();
+        if (leavingOne.Count == 0) return new[] { await Pick(firsts) }; // a single permanent of both kinds
+        var one = await Pick(leavingOne);
+        return new[] { one, await Pick(seconds.Where(id => id != one).ToList()) };
     }
 
     /// <summary>Whether a player can sacrifice the permanent ("this artifact can't be sacrificed", "you can't sacrifice those creatures this turn").</summary>
@@ -846,7 +880,7 @@ public sealed partial class Game
         // resolved (its card has moved on since).
         definition = (definition ?? card.Definition) with { IsToken = true };
         if (notLegendary) definition = definition with { Supertypes = definition.Supertypes & ~Supertype.Legendary }; // "except the copy isn't legendary"
-        var copy = new Card(id, definition, controller) { Zone = Zone.Stack, Controller = controller, Kicked = original.Kicked, KickedWith = original.KickedWith, AdditionalCostPaid = card.AdditionalCostPaid };
+        var copy = new Card(id, definition, controller) { Zone = Zone.Stack, Controller = controller, Kicked = original.Kicked, KickedWith = original.KickedWith, AdditionalCostPaid = card.AdditionalCostPaid, CastForMadness = card.CastForMadness };
         State.Cards.Add(id, copy);
         var ability = original.Ability ?? CastingTargets(card.Definition);
         IReadOnlyList<ChosenTarget> targets = fixedTargets ?? original.Targets;
@@ -1153,6 +1187,7 @@ public sealed partial class Game
         bool byOpponent = causedBy is { } cause && State.OpponentsOf(who).Contains(cause);
         // "If an effect causes you to discard a card, … you may put it on top of your library instead of into your graveyard."
         bool madness = false;
+        Mana.ManaCost? madnessCost = null;
         if (byEffect && HasRule(who, Cards.ExtraRules.EffectDiscardsMayGoOnTop)
             && await ControllerOf(who).ChooseYesNoAsync(ViewFor(who), new YesNoRequest($"Put the discarded {discarded.Name} on top of your library instead of into your graveyard?", card)))
         {
@@ -1163,9 +1198,12 @@ public sealed partial class Game
             var plan = await PlanMoveAsync(discarded, Zone.Graveyard, discardedByOpponent: byOpponent, discarded: true);
             _movePlans[(card, discarded.Version)] = (Zone.Graveyard, plan);
             madness = plan.Applied.Any(r => r.Kind == ZoneReplacementKind.Madness);
+            madnessCost = plan.Applied.FirstOrDefault(r => r.Kind == ZoneReplacementKind.Madness).MadnessCost;
         }
         await MoveCardAsync(card, Zone.Graveyard);
         // Madness (rule 702.35a): "When this card is exiled this way, its owner may cast it by paying [cost] rather than paying its mana cost."
+        // The cost is the one it had as it was discarded, even if what gave it madness is gone by then.
+        if (madness && discarded.Zone == Zone.Exile && madnessCost is not null) State.MadnessCosts.Add((card, discarded.Version, madnessCost));
         if (madness && discarded.Zone == Zone.Exile) AddPending(card, MadnessTrigger, discarded.Owner, new TriggerInfo(card, discarded.Version, discarded.Owner));
         if (discarded.Zone == Zone.Graveyard) discarded.DiscardedTurn = State.TurnNumber;
         Emit(new CardDiscarded(who, card));
@@ -1177,7 +1215,8 @@ public sealed partial class Game
         foreach (var ability in discarded.Definition.Abilities.OfType<TriggeredAbility>().Where(a => a.Trigger == TriggerEvent.DiscardedThis))
             AddPending(card, ability, who, new TriggerInfo(card, discarded.Version, who));
         foreach (var (observer, abilities) in Observers())
-            foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.PlayerDiscards))
+            foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.PlayerDiscards
+                         && (a.Filter is not { } wanted || Matches(wanted, discarded, who, observer, observer.Controller)))) // "a creature card", "one or more land cards"
                 AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(card, discarded.Version, who));
     }
 

@@ -423,6 +423,10 @@ public sealed partial class Game
         SubjectKind.ControllersOfExiled => ctx.Results.Exiled.Select(State.GetCard).Where(c => c.LastKnownInfo is not null && c.LastKnownInfo.Version == c.Version - 1)
             .Select(c => c.LastKnownInfo!.Controller).OrderBy(p => State.ApnapOrder().ToList().IndexOf(p)).ToList(),
         SubjectKind.PlayersDamagedThisWay => State.ApnapOrder().Where(ctx.Results.DamagedPlayers.Contains).ToList(),
+        SubjectKind.PlayersWithLife => State.ApnapOrder().Where(p => State.GetPlayer(p).Life == subject.Index).ToList(),
+        SubjectKind.OpponentsWhoDiscardedSharingType => ctx.Results.Discarded.Select(State.GetCard).ToList() is var thrown
+            && thrown.Where(c => c.Owner == ctx.Controller).Aggregate((CardType)0, (all, c) => all | c.PrintedDefinition.Types) is var yours
+            ? State.ApnapOrder().Where(p => State.OpponentsOf(ctx.Controller).Contains(p) && thrown.Any(c => c.Owner == p && (c.PrintedDefinition.Types & yours) != 0)).ToList() : Array.Empty<PlayerId>(),
         SubjectKind.PlayersWhoDrewThisWay => State.ApnapOrder().Where(ctx.Results.PlayersWhoDrew.Contains).ToList(),
         SubjectKind.ActivePlayer => new[] { State.ActivePlayer },
         SubjectKind.EnchantedPlayer => EnchantedPlayerOf(ctx.Source) is { } enchantedPlayer ? new[] { enchantedPlayer } : Array.Empty<PlayerId>(),

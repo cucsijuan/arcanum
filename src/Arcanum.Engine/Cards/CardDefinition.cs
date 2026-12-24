@@ -1227,6 +1227,18 @@ public sealed partial record CardDefinition
     /// <summary>"Non-Human Werewolves you control can't transform."</summary>
     public Abilities.ObjectFilter? CantTransform { get; init; }
 
+    /// <summary>"Each [filter] card you own that isn't on the battlefield has madness. The madness cost is equal to its mana cost."</summary>
+    public Abilities.ObjectFilter? OffBattlefieldMadness { get; init; }
+
+    /// <summary>"If a source would deal damage to you, it deals double that damage to you instead."</summary>
+    public bool DoublesDamageToYou { get; init; }
+
+    /// <summary>"If a source would deal damage to this creature, it deals double that damage to this creature instead."</summary>
+    public bool DoublesDamageToSelf { get; init; }
+
+    /// <summary>"Your opponents can't cast spells with mana value N or less" (0: no such rule).</summary>
+    public int? OpponentsCantCastManaValueAtMost { get; init; }
+
     /// <summary>"If this creature would be dealt damage, prevent that damage and remove a +1/+1 counter from it": one counter for each damage event.</summary>
     public bool PreventsDamageToSelfRemovingCounter { get; init; }
 
