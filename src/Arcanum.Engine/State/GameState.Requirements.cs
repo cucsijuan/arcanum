@@ -20,6 +20,10 @@ public sealed record AllAttackPlaneswalkerRequirement(CardId Planeswalker, int P
 
 public sealed partial class GameState
 {
+    /// <summary>"You choose which creatures block this combat and how those creatures block": who chooses, the combat and the source. Unlike
+    /// <see cref="BlocksChosenThisTurn"/>, nothing has to block.</summary>
+    public List<(PlayerId Chooser, int Combat, CardId Source)> BlocksChosenThisCombat { get; } = new();
+
     /// <summary>Requirements to attack a given planeswalker during a player's next turn.</summary>
     public List<AttackPlaneswalkerRequirement> AttackPlaneswalkerRequirements { get; } = new();
 

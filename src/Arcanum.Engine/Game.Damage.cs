@@ -507,6 +507,18 @@ public sealed partial class Game
                     notePrevented(n - 1);
                     return 1;
                 }) { PlainPrevention = true });
+        // "If a source would deal damage to equipped creature, prevent X of that damage, where X is the number of creatures you control."
+        if (preventable && part.ToCard is { Zone: Zone.Battlefield } wearer)
+            foreach (var shield in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo == wearer.Id && c.HasTextAbilities && c.Definition.PreventsFromEachSourceToEquipped is not null).ToList())
+            {
+                int less = Math.Max(0, Eval(shield.Definition.PreventsFromEachSourceToEquipped!, new EffectContext(shield.Controller, shield, Array.Empty<ChosenTarget>(), Array.Empty<bool>())));
+                if (less > 0)
+                    Add(new DamageModifier($"prevent{less}", $"preventEquipped:{shield.Id.Value}", $"Prevent {less} of it ({shield.Name})", n =>
+                    {
+                        notePrevented(Math.Min(less, n));
+                        return Math.Max(0, n - less);
+                    }) { PlainPrevention = true });
+            }
         // "If a source would deal damage to you or a Hero you control, prevent all but 1 of that damage." (also an emblem's: "… to you or
         // a planeswalker you control …")
         if (preventable && (part.ToPlayer ?? (part.ToCard is { Zone: Zone.Battlefield } toCard ? toCard.Controller : null)) is { } shieldedPlayer)
@@ -593,6 +605,7 @@ public sealed partial class Game
         foreach (var shield in State.PreventionShields.Where(s => s.ActiveOn(State.TurnNumber) && !s.CountersInstead && (combat || !s.CombatOnly)))
             if (!HasCostOrEffect(shield, source) && ShieldPrevents(shield, source, targetCard, targetPlayer)) return "a prevention effect";
         if (State.DamagePreventions.Any(d => d.Card == source.Id && d.Version == source.Version)) return "its damage is prevented";
+        if ((source.StaticDamagePrevention & StaticDamagePrevention.DealtBy) != 0) return "a static ability"; // "all damage that would be dealt by enchanted creature"
         if (targetPlayer is { } protectedPlayer && State.GetPlayer(protectedPlayer).Protected) return "protection"; // protection from everything
         if (targetPlayer is { } shieldedPlayer && PlayerProtectedFrom(shieldedPlayer, SourceController(source))) return "protection from opponents";
         if (targetPlayer is { } typeShielded && PlayerProtectedFromSource(typeShielded, source)) return "protection"; // 702.16e
@@ -762,6 +775,7 @@ public sealed partial class Game
         int amount = part.Amount;
         if (amount <= 0 || !StillDamageable(part)) return;
         source.HasDealtDamage = true;
+        if (part.Report is { } dealtReport) dealtReport.DamageDealt += amount;
         if (part.Combat) source.HasDealtCombatDamage = true;
         void Lifelink()
         {
@@ -842,6 +856,7 @@ public sealed partial class Game
         Queue(target.Id, TriggerEvent.DealtDamage, target.Controller, new TriggerInfo(target.Id, target.Version, source.Controller, amount)); // once for each source (the player: its controller)
         foreach (var attached in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo == target.Id).ToList())
             Queue(attached.Id, TriggerEvent.AttachedDealtDamage, attached.Controller, new TriggerInfo(target.Id, target.Version, Amount: amount));
+        if (part.Combat) Queue(target.Id, TriggerEvent.DealtCombatDamage, target.Controller, new TriggerInfo(target.Id, target.Version, source.Controller, amount));
         if (!part.Combat)
         {
             Queue(target.Id, TriggerEvent.DealtNoncombatDamage, target.Controller, new TriggerInfo(target.Id, target.Version, Amount: amount));

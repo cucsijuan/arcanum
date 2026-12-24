@@ -696,6 +696,8 @@ public enum TriggerEvent
     NextUpkeep,
     /// <summary>"Whenever this is dealt noncombat damage" (amount: the damage).</summary>
     DealtNoncombatDamage,
+    /// <summary>"Whenever this creature is dealt combat damage" (once for each source; "batched" with "sumAmounts": once for all of it).</summary>
+    DealtCombatDamage,
     /// <summary>"Whenever this creature becomes blocked".</summary>
     BecomesBlocked,
     /// <summary>"Whenever you scry" (amount: cards looked at).</summary>
@@ -776,6 +778,8 @@ public enum TriggerEvent
     EquippedCombatDamageToPlayer,
     /// <summary>"Whenever one or more creatures deal combat damage to you".</summary>
     CombatDamageToYou,
+    /// <summary>"Whenever combat damage is dealt to you or a planeswalker you control": once for each of them in a combat damage step, however many creatures deal it.</summary>
+    CombatDamageToYouOrPlaneswalker,
     /// <summary>"When one or more of your opponents are dealt combat damage during your turn": once per combat damage step.</summary>
     OpponentsDealtCombatDamageDuringYourTurn,
     /// <summary>"Whenever your opponents are dealt combat damage" (any turn): once per combat damage step; batch: the creatures that dealt it.</summary>

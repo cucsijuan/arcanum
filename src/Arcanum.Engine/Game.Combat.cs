@@ -123,8 +123,13 @@ public sealed partial class Game
         : State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.AttackingPlayerChoosesBlocks) ? State.ActivePlayer : defender;
 
     /// <summary>"You choose how those creatures block" this turn, by an opponent of the defending player (the latest such effect).</summary>
-    private (PlayerId Chooser, int Turn, CardId Source)? BlocksChosenFor(PlayerId defender) =>
+    private (PlayerId Chooser, int Turn, CardId Source)? BlocksForcedFor(PlayerId defender) =>
         State.BlocksChosenThisTurn.LastOrDefault(b => b.Turn == State.TurnNumber && State.OpponentsOf(b.Chooser).Contains(defender)) is { Turn: > 0 } found ? found : null;
+
+    /// <summary>Who chooses the blocks of a defending player's creatures by an effect of this turn or this combat (the latest one of this combat first).</summary>
+    private (PlayerId Chooser, CardId Source)? BlocksChosenFor(PlayerId defender) =>
+        State.BlocksChosenThisCombat.LastOrDefault(b => b.Combat == State.CombatSerial && b.Chooser != defender) is { Combat: > 0 } now ? (now.Chooser, now.Source)
+        : BlocksForcedFor(defender) is { } forced ? (forced.Chooser, forced.Source) : null;
 
     /// <summary>
     /// Banding (rule 702.22c): as attackers are declared, the attacking player may declare bands, each of one or more attacking creatures with
@@ -310,6 +315,7 @@ public sealed partial class Game
     private bool CanAttack(Card c) =>
         c.IsCreature && !c.Tapped && !c.IsSummoningSick && (!c.Has(Keyword.Defender) || c.Has(Keyword.CanAttackWithDefender) || AttacksDespiteDefenderSometimes(c))
         && !c.Has(Keyword.CantAttack)
+        && !AttackForbiddenByCasting(c.Controller)
         && State.GetPlayer(c.Controller).CantAttackTurn != State.TurnNumber // "they can't attack this turn"
         // "Only land creatures can attack during that combat phase."
         && (_combatAttackers is not { } onlyAttackers || Matches(onlyAttackers, c, c.Controller, null, c.Controller))
@@ -360,6 +366,10 @@ public sealed partial class Game
     private int LifeLostToDamage(PlayerId playerId, int amount)
     {
         var player = State.GetPlayer(playerId);
+        // "As long as you have 7 or more life, damage that would reduce your life total to less than 7 reduces it to 7 instead."
+        int floor = State.PermanentsControlledBy(playerId).Where(c => c.HasTextAbilities && c.Definition.DamageCantReduceYourLifeBelow is > 0 and var least && player.Life >= least)
+            .Select(c => c.Definition.DamageCantReduceYourLifeBelow).DefaultIfEmpty(0).Max();
+        if (floor > 0 && player.Life - amount < floor) return player.Life - floor;
         if (player.Life - amount < 1 && Has(playerId, Cards.Replacements.DamageCantReduceYourLifeBelowOne)
             && State.PermanentsControlledBy(playerId).Any(c => c.IsCreature))
             return Math.Max(0, player.Life - 1);
@@ -431,7 +441,7 @@ public sealed partial class Game
                             ? State.Battlefield.Select(State.GetCard).Count(e => e.AttachedTo == c.Id && e.HasSubtype("Equipment")) : 0)))
                     .Where(x => x.Extra > 0).Select(x => new ExtraBlock(x.Id, x.Extra)).ToList(),
                 CantBlockAlone = possible.Where(id => State.GetCard(id).Has(Keyword.CantBlockAlone)).ToList(),         // 506.5
-                MustBlock = possible.Where(id => State.GetCard(id).Has(Keyword.BlocksEachCombat) || AllCreaturesBlock() || BlocksChosenFor(defender) is not null).ToList(), // 509.1c
+                MustBlock = possible.Where(id => State.GetCard(id).Has(Keyword.BlocksEachCombat) || AllCreaturesBlock() || BlocksForcedFor(defender) is not null).ToList(), // 509.1c
                 OneBlockingCreature = State.OneBlockerThisCombat.Any(o => o.Player == defender && o.Combat == State.CombatSerial),
                 MustBlockPairs = State.BlockRequirementsThisCombat.Where(r => (r.Combat == State.CombatSerial || r.Combat == -State.TurnNumber) && possible.Contains(r.Blocker)
                         && State.GetCard(r.Blocker).Version == r.BlockerVersion && attackers.Any(a => a.Id == r.Attacker && a.Version == r.AttackerVersion))

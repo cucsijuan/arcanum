@@ -239,6 +239,20 @@ public sealed partial class Game
             name = State.GetCard(ctx.Results.Exiled[^1]).Name;
             searched = InTurnOrder(ne.Whose, ctx);
         }
+        else if (ne.FromRevealedHand)
+        {
+            if (InTurnOrder(ne.Whose, ctx).Cast<PlayerId?>().FirstOrDefault() is not { } revealer) return;
+            var revealedHand = State.GetPlayer(revealer).Hand.ToList();
+            Emit(new HandRevealed(revealer, revealedHand, Chooser: who));
+            var choosableCards = revealedHand.Where(id => Matches(ne.NameFilter with { Controller = ControllerFilter.Any }, State.GetCard(id), revealer, ctx.Source, who)).ToList();
+            if (choosableCards.Count == 0) return;
+            var picked = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest($"Choose a card from {State.GetPlayer(revealer).Name}'s hand", ctx.Source.Id,
+                choosableCards.Select(id => ViewBuilder.Card(State, id, who, reveal: true)).ToList(), 1, 1, CardChoicePurpose.Discard));
+            Require(picked.Count == 1 && choosableCards.Contains(picked[0]), "Choose among the revealed cards.");
+            Emit(new ChosenFromHand(who, revealer, picked.ToList()));
+            name = State.GetCard(picked[0]).Name;
+            searched = new[] { revealer };
+        }
         else if (ne.FromTargetSpell)
         {
             if (ctx.ChosenAt(0)?.Card is not { } spellCard) return;

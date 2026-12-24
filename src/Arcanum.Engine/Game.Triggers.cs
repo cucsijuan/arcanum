@@ -817,6 +817,8 @@ public sealed partial class Game
                 }
                 if (damaged.Is(CardType.Planeswalker))
                 {
+                    if (_combatDamageDealt is null) QueueCombatDamageToYouOrPlaneswalker(damaged.Controller);
+                    else _hurtPlaneswalkersThisStep[damaged.Id] = damaged.Controller;
                     QueueObservers(TriggerEvent.CreatureDealsCombatDamageToPlaneswalker, source, source.Controller, new TriggerInfo(damaged.Id, damaged.Version, damaged.Controller, cd2.Amount));
                     Queue(cd2.Source, TriggerEvent.DealsCombatDamageToPlayerOrPlaneswalker, source.Controller, About(source, damaged.Controller, cd2.Amount));
                     QueueObservers(TriggerEvent.CreatureDealsCombatDamageToPlayerOrPlaneswalker, source, source.Controller, About(source, damaged.Controller, cd2.Amount));
@@ -1483,6 +1485,7 @@ public sealed partial class Game
         var damagers = _combatDamagersThisStep.GetValueOrDefault(hurt)?.ToList() ?? new();
         foreach (var card in State.PermanentsControlledBy(hurt).ToList())
             Queue(card.Id, TriggerEvent.CombatDamageToYou, hurt, new TriggerInfo(Player: hurt) { Batch = damagers.ToList() });
+        QueueCombatDamageToYouOrPlaneswalker(hurt);
     }
 
     /// <summary>"When one or more of your opponents are dealt combat damage during your turn": the active player's permanents, once.</summary>
@@ -1505,6 +1508,8 @@ public sealed partial class Game
     {
         QueueOpponentsDealtCombatDamage(_hurtThisStep);
         foreach (var hurt in _hurtThisStep) QueueCombatDamageToYou(hurt);
+        foreach (var controller in _hurtPlaneswalkersThisStep.Values) QueueCombatDamageToYouOrPlaneswalker(controller);
+        _hurtPlaneswalkersThisStep.Clear();
         _hurtThisStep.Clear();
         _combatDamagersThisStep.Clear();
         var dealt = _combatDamageDealt;

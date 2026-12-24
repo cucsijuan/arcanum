@@ -1197,6 +1197,9 @@ public sealed class Card
     /// <summary>Regeneration shields on it this turn (rule 701.19).</summary>
     public int RegenerationShields { get; set; }
 
+    /// <summary>The turn in which "it can't be regenerated this turn" applies.</summary>
+    public int CantRegenerateTurn { get; set; } = -1;
+
     /// <summary>Times its multikicker / squad cost was paid as it was cast (kept as the spell becomes a permanent).</summary>
     public int TimesKicked { get; set; }
     public int SquadPaid { get; set; }
@@ -1346,6 +1349,7 @@ public sealed class Card
         ExertedTurn = -1;
         SkipsNextUntap = false;
         RegenerationShields = 0;
+        CantRegenerateTurn = -1;
         ChosenColor = null;
         ChosenType = null;
         NamesChosen.Clear();

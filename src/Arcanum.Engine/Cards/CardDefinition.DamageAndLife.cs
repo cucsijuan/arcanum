@@ -33,7 +33,11 @@ public sealed record DamageBonus(ObjectFilter Sources, int Amount)
 /// "If a [matching] source would deal damage to you, prevent <paramref name="Amount"/> of that damage" (a prevention effect,
 /// rule 615): applies once to each source's damage in each damage event.
 /// </summary>
-public sealed record DamageToYouReduction(ObjectFilter Sources, int Amount);
+public sealed record DamageToYouReduction(ObjectFilter Sources, int Amount)
+{
+    /// <summary>"During your turn, prevent …": only while this holds.</summary>
+    public Condition? While { get; init; }
+}
 
 public sealed partial record CardDefinition
 {

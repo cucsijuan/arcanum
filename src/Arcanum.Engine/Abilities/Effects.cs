@@ -190,6 +190,9 @@ public sealed record PumpUntilEndOfTurn(Quantity Power, Quantity Toughness, Subj
     /// <summary>"… and can't have [those keywords]": the loss applies after every grant, whatever its timestamp.</summary>
     public bool CantHaveLostKeywords { get; init; }
 
+    /// <summary>"It loses defender and gains trample" with no duration.</summary>
+    public bool Permanent { get; init; }
+
     /// <summary>Lasts as long as the source stays on the battlefield instead of until end of turn.</summary>
     public bool WhileSourceRemains { get; init; }
 
@@ -280,7 +283,8 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
 }
 
 public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divinity, Revival, Page, Wish, Soul, Incubation, Fellowship, Bait, Stash, Lore, Hone, Quest, Trample, Indestructible, Lifelink, Shadow, Hope, Influence, Burden,
-    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform, Knowledge }
+    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform, Knowledge, Petrification
+}
 
 /// <summary>Look at the top N cards of your library; put any number on the bottom, the rest back on top (rule 701.22).</summary>
 public sealed record Scry(int Count) : Effect
@@ -1385,6 +1389,9 @@ public sealed record MayPayX(string Prompt, IReadOnlyList<Effect> Effects) : Eff
     /// <summary>"You may pay {2}{R} any number of times": X is the number of times this cost is paid (all of it at once).</summary>
     public Mana.ManaCost? EachTime { get; init; }
 
+    /// <summary>"You may pay {X}{R}": the mana paid besides {X}, once.</summary>
+    public Mana.ManaCost? Plus { get; init; }
+
     /// <summary>"You may pay one or more {E}": X is paid in energy counters (1 or more), not mana.</summary>
     public bool Energy { get; init; }
 
@@ -2015,6 +2022,9 @@ public sealed record CantActivateWhileTapped(Subject What) : Effect;
 /// <summary>"Its activated abilities can't be activated this turn."</summary>
 public sealed record CantActivateThisTurn(Subject What) : Effect
 {
+    /// <summary>"Its activated abilities can't be activated" with no duration: for as long as it's on the battlefield.</summary>
+    public bool Permanent { get; init; }
+
     /// <summary>"Until your next turn" instead of this turn.</summary>
     public bool UntilYourNextTurn { get; init; }
 }
@@ -2746,6 +2756,9 @@ public sealed record CastCopyOfExiled(Subject What) : Effect
 
     /// <summary>"You may cast the copy" paying its own mana cost (not free).</summary>
     public bool PayManaCost { get; init; }
+
+    /// <summary>"Cast the copy if able": not a choice.</summary>
+    public bool Must { get; init; }
 
     /// <summary>"Copy that card X times. You may cast the copies": this many copies, each offered in turn.</summary>
     public Quantity? Times { get; init; }
@@ -3636,6 +3649,9 @@ public sealed record MayRemoveCounterFromExiled(CounterKind Kind, Subject Owner,
 /// </summary>
 public sealed record CastFromPlayersHandFree(Subject Of) : Effect
 {
+    /// <summary>"Target opponent reveals their hand. You may cast an instant or sorcery spell from among those cards": the hand is revealed, and only these can be cast.</summary>
+    public ObjectFilter? Revealed { get; init; }
+
     public Quantity? TheyChoose { get; init; }
 }
 

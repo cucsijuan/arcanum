@@ -1203,7 +1203,7 @@ public sealed partial class Game
         var changes = new List<LayerEffect>();
         foreach (var candidate in StaticCandidates(context, a => a.LosesAllAbilities || a.Keywords is { Count: > 0 } || a.GrantedKeywords.Count > 0 || a.KeywordsFromExiled is not null
                                                        || a.GrantsAbilities is not null || a.GrantsMana is not null || a.GrantsWard is not null || a.GrantsWardLife > 0
-                                                       || a.GrantsGraveyardAbilities is not null || a.GrantsYourCreaturesAbilities is not null || a.GrantsOtherPlaneswalkersLoyaltyAbilities || a.GrantsExiledCreatureAbilities || a.GrantsExiledCardAbilities is not null || a.GrantsChosenLinkedCardAbilities || a.CantAttackYou || a.CantAttackYouOrPlaneswalkers || a.CantBlockYourCreatures || a.Goads || a.ProtectionFromRingBearers || a.ProtectionFromSubtypes is not null || a.LandwalkChosenType || a.ProtectionFromChosenPlayer || a.ProtectionFromTypes != 0 || a.ProtectionFromChosenColor || a.ProtectionFromOwnColors || a.ProtectionFromColorsAmongYourPermanents || a.ProtectionFromColorsOutsideCommanderIdentity
+                                                       || a.GrantsGraveyardAbilities is not null || a.GrantsYourCreaturesAbilities is not null || a.GrantsOtherPlaneswalkersLoyaltyAbilities || a.GrantsExiledCreatureAbilities || a.GrantsExiledCardAbilities is not null || a.GrantsChosenLinkedCardAbilities || a.CantAttackYou || a.CantAttackYouOrPlaneswalkers || a.CantBlockYourCreatures || a.Goads || a.ProtectionFromRingBearers || a.ProtectionFromSubtypes is not null || a.LandwalkChosenType || a.ProtectionFromChosenPlayer || a.ProtectionFromTypes != 0 || a.ProtectionFromChosenColor || a.ProtectionFromOwnColors || a.ProtectionFromColorsAmongYourPermanents || a.ProtectionFromEachColor || a.ProtectionFromColorsOutsideCommanderIdentity
                                                        || a.LosesKeywords is not null || a.PreventsFromEachSource > 0 || a.PreventsDamage != StaticDamagePrevention.None || a.CantActivateAbilities || a.CantBeSacrificed || a.UntargetableByOpponents
                                                        || a.GrantsCantBeBlockedBy is not null || a.GrantsMustBeBlockedBy is not null || a.GrantsCantBlock is not null || a.GrantsDyingTriggerBonus || a.GrantsReplaces != Cards.Replacements.None, locks))
         {
@@ -1259,6 +1259,8 @@ public sealed partial class Game
                 if (ability.ProtectionFromChosenColor && source.ChosenColor is { } chosenColor) card.AuraColorProtections.Add((chosenColor, source.Id));
                 if (ability.ProtectionFromOwnColors)
                     foreach (var ownColor in card.Colors) card.AuraColorProtections.Add((ownColor, source.Id));
+                if (ability.ProtectionFromEachColor)
+                    foreach (var letter in ColorLetters) card.AuraColorProtections.Add((letter, source.Id));
                 if (ability.ProtectionFromColorsAmongYourPermanents)
                     foreach (var color in State.PermanentsControlledBy(source.Controller).SelectMany(p => p.Colors).Distinct().ToList())
                         card.AuraColorProtections.Add((color, source.Id));

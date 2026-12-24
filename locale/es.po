@@ -1655,6 +1655,7 @@ msgctxt "phrase"
 msgid "Cast {0} without paying its mana cost (X = 0)?"
 msgstr "¿Lanzar {0} sin pagar su coste de maná (X = 0)?"
 
+#: src/Arcanum.Engine/Game.Almanac.cs
 #: src/Arcanum.Engine/Game.CastingCosts.cs
 #: src/Arcanum.Engine/Game.Discover.cs
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
@@ -1813,6 +1814,12 @@ msgstr "Elige una carta de tu cementerio (valor de maná total {0} o menos, qued
 msgctxt "phrase"
 msgid "Choose a card from your hand to shuffle into your library"
 msgstr "Elige una carta de tu mano para barajarla en tu biblioteca"
+
+#: src/Arcanum.Engine/Game.Origins.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose a card from {0}'s hand"
+msgstr "Elige una carta de la mano de {0}"
 
 #: src/Arcanum.Engine/Game.Fable.cs
 #, csharp-format
@@ -4926,6 +4933,11 @@ msgctxt "phrase"
 msgid "It is the chosen kind"
 msgstr "Es de la clase elegida"
 
+#: src/Arcanum.Engine/Game.Almanac.cs
+msgctxt "phrase"
+msgid "It isn't greater"
+msgstr "No es mayor"
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 msgctxt "phrase"
 msgid "It isn't the chosen kind"
@@ -4962,6 +4974,11 @@ msgstr "Suele valer unos {0}."
 #: scripts/UI/Career/CareerScreen.Forum.cs
 msgid "It's by invitation, and you aren't qualified for it."
 msgstr "Es por invitación y no estás clasificado."
+
+#: src/Arcanum.Engine/Game.Almanac.cs
+msgctxt "phrase"
+msgid "It's greater"
+msgstr "Es mayor"
 
 #: scripts/UI/Career/CareerScreen.Forum.cs
 msgid "It's played online only."
@@ -8237,6 +8254,7 @@ msgctxt "phrase"
 msgid "Search your library: choose a matching card to put {0}"
 msgstr "Busca en tu biblioteca: elige una carta que coincida para ponerla {0}"
 
+#: src/Arcanum.Engine/Game.Almanac.cs
 #: src/Arcanum.Engine/Game.SpecialEffects.cs
 #, csharp-format
 msgctxt "phrase"
@@ -8249,6 +8267,12 @@ msgctxt "phrase"
 msgid "Search your library: choose a {0} card to put {1}"
 msgstr "Busca en tu biblioteca: elige una carta de {0} para ponerla {1}"
 
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Search your library: choose an {0} card"
+msgstr "Busca en tu biblioteca: elige una carta de {0}"
+
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 #, csharp-format
 msgctxt "phrase"
@@ -8260,6 +8284,12 @@ msgstr "Busca en tu biblioteca: elige cualquier cantidad para ponerlas {0}"
 msgctxt "phrase"
 msgid "Search your library: choose up to {0} to exile"
 msgstr "Busca en tu biblioteca: elige hasta {0} para exiliarlas"
+
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Search your library: choose up to {0} to put onto the battlefield"
+msgstr "Busca en tu biblioteca: elige hasta {0} para poner en el campo de batalla"
 
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 #, csharp-format
@@ -13310,6 +13340,12 @@ msgctxt "phrase"
 msgid "{0} chooses the blocks: {1}"
 msgstr "{0} elige los bloqueos: {1}"
 
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} chooses which creatures block this combat and how they block"
+msgstr "{0} elige qué criaturas bloquean en este combate y cómo bloquean"
+
 #: src/Arcanum.Engine/Game.SpecialEffects.cs
 #, csharp-format
 msgctxt "phrase"
@@ -13716,6 +13752,18 @@ msgstr "{1} se lleva {0} a su casa."
 #, csharp-format
 msgid "{0} guards with {1}"
 msgstr "{0} se cubre con {1}"
+
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} guesses right"
+msgstr "{0} acierta"
+
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} guesses wrong"
+msgstr "{0} se equivoca"
 
 #: scripts/UI/Career/EventScreen.cs
 #: scripts/UI/Menu/LimitedScreen.cs
@@ -14260,6 +14308,7 @@ msgstr[1] "{0} mulligans"
 msgid "{0} mulligans ({1})."
 msgstr "{0} hace mulligan ({1})."
 
+#: src/Arcanum.Engine/Game.Almanac.cs
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15304,6 +15353,12 @@ msgctxt "phrase"
 msgid "{0}: choose a card from {1}'s graveyard to return to their hand"
 msgstr "{0}: elige una carta del cementerio de {1} para devolverla a su mano"
 
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a card in your hand"
+msgstr "{0}: elige una carta de tu mano"
+
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15311,6 +15366,7 @@ msgid "{0}: choose a card in {1}'s graveyard (it returns to the battlefield unde
 msgstr "{0}: elige una carta del cementerio de {1} (vuelve al campo de batalla bajo su control)"
 
 #: src/Arcanum.Engine/Game.Academy.cs
+#: src/Arcanum.Engine/Game.Almanac.cs
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #: src/Arcanum.Engine/Game.Origins.cs
 #: src/Arcanum.Engine/Game.Priority.cs
@@ -15324,6 +15380,12 @@ msgstr "{0}: elige un nombre de carta"
 msgctxt "phrase"
 msgid "{0}: choose a card name that hasn't been chosen"
 msgstr "{0}: elige un nombre de carta que no se haya elegido"
+
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a card to copy"
+msgstr "{0}: elige una carta para copiar"
 
 #: src/Arcanum.Engine/Game.Academy.cs
 #, csharp-format
@@ -16217,6 +16279,12 @@ msgstr "{0}: ¿exiliar {1}?"
 msgctxt "phrase"
 msgid "{0}: find {1} cards with different names?"
 msgstr "{0}: ¿buscar {1} cartas con nombres distintos?"
+
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: guess whether the mana value of the card {1} chose is greater than {2}"
+msgstr "{0}: adivina si el valor de maná de la carta que eligió {1} es mayor que {2}"
 
 #: scripts/UI/Board/GameBoard.Compact.cs
 #, csharp-format

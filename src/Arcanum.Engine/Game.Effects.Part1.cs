@@ -476,8 +476,10 @@ public sealed partial class Game
                     Require(seen.Count == n && seen.Distinct().Count() == n && seen.All(hand.Contains), $"Choose {n} cards from your hand.");
                 }
                 if (seen.Count == 0) break;
-                Look(ctx.Controller, seen.ToList());
+                if (ch.Revealed is not null) Emit(new HandRevealed(owner, seen.ToList(), Chooser: ctx.Controller));
+                else Look(ctx.Controller, seen.ToList());
                 var castable = seen.Where(id => State.GetCard(id) is { Zone: Zone.Hand } c && !c.Is(CardType.Land)
+                    && (ch.Revealed is not { } only || Matches(only with { Controller = ControllerFilter.Any }, c, owner, ctx.Source, ctx.Controller))
                     && HasLegalTargets(CastingTargets(c.Definition), ctx.Controller, id)).ToList();
                 if (castable.Count == 0) break;
                 var castPick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
@@ -1002,6 +1004,9 @@ public sealed partial class Game
             case HorizonsEffect horizons:
                 await ApplyHorizonsAsync(horizons, ctx);
                 break;
+            case AlmanacEffect almanac:
+                await ApplyAlmanacAsync(almanac, ctx);
+                break;
             case FableEffect fable:
                 await ApplyFableAsync(fable, ctx);
                 break;
@@ -1301,7 +1306,8 @@ public sealed partial class Game
             {
                 // "Pay any amount of {R}": only mana of that type.
                 ManaCost XCost(int n) => mx.EachTime is { } each ? Enumerable.Range(0, n).Aggregate(ManaCost.Zero, (sum, _) => sum.Plus(each))
-                    : mx.ManaType is { } only ? new ManaCost(0, Enumerable.Repeat(only, n).ToList()) : new ManaCost(n, Array.Empty<ManaType>());
+                    : mx.ManaType is { } only ? new ManaCost(0, Enumerable.Repeat(only, n).ToList())
+                    : mx.Plus is { } plus ? new ManaCost(n, Array.Empty<ManaType>()).Plus(plus) : new ManaCost(n, Array.Empty<ManaType>());
                 int max;
                 if (mx.Energy)
                 {
@@ -1319,7 +1325,7 @@ public sealed partial class Game
                     await ApplyAllAsync(mx.Effects, ctx with { X = paid });
                     break;
                 }
-                if (mx.EachTime is not null) for (max = 0; max < 99 && Payable(ctx.Controller, XCost(max + 1), null); max++) { }
+                if (mx.EachTime is not null || mx.Plus is not null) for (max = 0; max < 99 && Payable(ctx.Controller, XCost(max + 1), null); max++) { }
                 else if (mx.ManaType is null) max = MaxAffordableX(ctx.Controller, ManaCost.Parse("{X}"), null);
                 else for (max = 0; max < 99 && Payable(ctx.Controller, XCost(max + 1), null); max++) { }
                 if (mx.Max is { } cap) max = Math.Min(max, Eval(cap, ctx));

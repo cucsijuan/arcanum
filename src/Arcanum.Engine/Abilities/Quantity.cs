@@ -117,11 +117,18 @@ public enum QuantityKind
 
     /// <summary>Half the starting life total, rounded up.</summary>
     HalfStartingLifeRoundedUp,
+    /// <summary>The starting life total of the game.</summary>
+    StartingLife,
+    /// <summary>The matching cards opponents own in exile ("as long as an opponent owns a card in exile").</summary>
+    OpponentsOwnedInExile,
 
     /// <summary>The source's mana value (as it last existed, when it has left).</summary>
     SourceManaValue,
     /// <summary>Damage dealt beyond lethal to the creature by this effect.</summary>
     ExcessDamage,
+
+    /// <summary>"The damage dealt this way": all the damage this spell or ability dealt so far.</summary>
+    DamageDealtThisWay,
     /// <summary>Cards exiled by this effect that match the filter.</summary>
     ExiledThisWay,
     /// <summary>The number of different mana values among matching permanents you control.</summary>
@@ -273,6 +280,8 @@ public enum QuantityKind
     CardsExiledWithSource,
     /// <summary>The total power of the cards exiled with the source ("the total power of the exiled cards used to craft it").</summary>
     PowerExiledWithSource,
+    /// <summary>The total toughness of the cards exiled with the source.</summary>
+    ToughnessExiledWithSource,
     /// <summary>The total mana value of the cards exiled with the source ("the mana value of the exiled card used to craft it").</summary>
     ManaValueExiledWithSource,
     /// <summary>The colors among the cards exiled with the source (0 to 5).</summary>

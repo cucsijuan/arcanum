@@ -218,6 +218,8 @@ public sealed partial class Game
         /// <summary>The controller of each permanent destroyed that was put into a graveyard ("for each permanent put into a graveyard this way, its controller …").</summary>
         public List<PlayerId> DestroyedToGraveyardControllers { get; } = new();
         public int ExcessDamage { get; set; }
+        /// <summary>All the damage dealt by this effect ("you gain life equal to the damage dealt this way").</summary>
+        public int DamageDealt { get; set; }
         public List<CardId> Exiled { get; } = new();
 
         /// <summary>The permanents that had a counter put on them by the last proliferate.</summary>
@@ -305,6 +307,7 @@ public sealed partial class Game
             .Where(c => subject.Filter is not { } only || Matches(only, c, c.Controller, ctx.Source, ctx.Controller)).ToList(),
         SubjectKind.GranterPermanent when ctx.GrantedBy is { } granter && State.GetCard(granter).Zone == Zone.Battlefield => new[] { State.GetCard(granter) },
         SubjectKind.Attached when SourceOnBattlefield(ctx) && ctx.Source.AttachedTo is { } host => new[] { State.GetCard(host) },
+        SubjectKind.AttachedHost when SourceOnBattlefield(ctx) && ctx.Source.AttachedTo is { } worn && State.GetCard(worn).AttachedTo is { } wearer => new[] { State.GetCard(wearer) },
         SubjectKind.Amassed when ctx.Results.Amassed is { } army && State.GetCard(army).Zone == Zone.Battlefield => new[] { State.GetCard(army) },
         SubjectKind.DamagedThisWay => ctx.Results.Damaged.Distinct().Select(State.GetCard)
             .Where(c => c.Zone == Zone.Battlefield && (subject.Filter is null || Matches(subject.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller))).ToList(),

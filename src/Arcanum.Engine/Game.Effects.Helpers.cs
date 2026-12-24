@@ -959,10 +959,12 @@ public sealed partial class Game
             }
             chosen = picked;
         }
+        else if (look.RevealAll && look.Required && eligible.Count > 0 && eligible.Count <= look.Take)
+            chosen = eligible.ToList(); // "put all creature cards revealed this way into your hand": nothing to choose
         else if (eligible.Count > 0 && look.Take > 0)
         {
             var purpose = look.TakeTo == Zone.Battlefield ? CardChoicePurpose.ToBattlefield : CardChoicePurpose.ToHand; // exiled cards are chosen the same way as cards taken into hand
-            var request = new CardChoiceRequest($"Look at the top {top.Count}: choose {(look.Required ? "" : "up to ")}{look.Take}", source.Id,
+            var request = new CardChoiceRequest($"Look at the top {top.Count}: choose {(look.Required ? "" : "up to ")}{Math.Min(look.Take, eligible.Count)}", source.Id,
                 options.Where(o => eligible.Contains(o.Id)).ToList(), look.Required ? Math.Min(look.Take, eligible.Count) : 0, Math.Min(look.Take, eligible.Count), purpose);
             chosen = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), request);
             Require(chosen.Count <= look.Take && chosen.Distinct().Count() == chosen.Count && chosen.All(eligible.Contains), "Choose among the matching cards.");

@@ -105,6 +105,7 @@ public sealed partial class Game
             _ => true,
         } && (spec.OnlyControlledBy is null || owner == spec.OnlyControlledBy)
           && (!spec.ControlledByTriggeredPlayer || owner == _triggeredPlayer)
+          && (!spec.OpponentOfTriggeredPlayer || _triggeredPlayer is { } facing && State.OpponentsOf(facing).Contains(owner))
           && (!spec.ControlledByDefendingPlayer || DefendingPlayerOfTriggered() == owner);
         var sourceCard = State.GetCard(source);
         bool FilterOk(Card card) => (spec.Filter is not { } f || Matches(f with { Controller = ControllerFilter.Any }, card, card.Controller, sourceCard, controller))
@@ -257,7 +258,9 @@ public sealed partial class Game
         if (card.Has(Keyword.ProtectionFromCorruptedPermanents)
             && (source.Zone == Zone.Battlefield ? source.CounterCount(CounterKind.Corruption) > 0
                 : source.Zone != Zone.Stack && source.LastKnownInfo is { } lkc2 && lkc2.Counters.GetValueOrDefault(CounterKind.Corruption) > 0)) return true;
-        if (card.AuraColorProtections.Any(p => p.Aura != source.Id && colors.Contains(p.Color))) return true;
+        if (card.AuraColorProtections.Any(p => p.Aura != source.Id && colors.Contains(p.Color)
+            // "This effect doesn't remove Auras": the ones already attached to it.
+            && !(source.AttachedTo == card.Id && source.HasSubtype("Aura") && State.GetCard(p.Aura).Definition.ProtectionDoesntRemoveAuras))) return true;
         return colors.Any(c => Keywords.ProtectionFrom(c) is { } protection && card.Has(protection));
     }
 

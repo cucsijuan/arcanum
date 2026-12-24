@@ -51,6 +51,9 @@ public static partial class CardScriptParser
                 PlayOneWhileYouControl = e.TryGetProperty("playOneWhileYouControl", out var powc) && powc.GetBoolean(),
                 All = e.TryGetProperty("all", out var nall) && nall.GetBoolean(),
             };
+        // "That player reveals their hand. You choose a nonland card from it. Search that player's graveyard, hand, and library for all cards with the same name …"
+        if (e.TryGetProperty("namesakesOfChosenFromHand", out var noch))
+            return new NameThenExileFromAllZones(ParseSubject(noch), e.TryGetProperty("filter", out var nochf) ? ParseFilter(nochf, ControllerFilter.Any) : ObjectFilter.Anything) { FromRevealedHand = true, All = true };
         if (e.TryGetProperty("namesakesOfTargetSpell", out var nts) && nts.GetBoolean())
             return new NameThenExileFromAllZones(Subject.TargetAt(0), ObjectFilter.Anything) { FromTargetSpell = true, DrawForHandExiled = Flag("drawForHand") };
         if (e.TryGetProperty("namesakesOfExiled", out var nox)) return new NameThenExileFromAllZones(ParseSubject(nox), ObjectFilter.Anything) { FromExiled = true };

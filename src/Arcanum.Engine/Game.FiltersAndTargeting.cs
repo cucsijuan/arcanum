@@ -142,6 +142,7 @@ public sealed partial class Game
         // "… abilities from artifact sources your opponents control": a spell (its source is on the stack) or a friendly source can still target it.
         && (!card.Definition.CantBeTargetedByOnlyOpponentsAbilities || source.Zone != Zone.Stack && State.OpponentsOf(card.Controller).Contains(source.Controller))
         // "… of blue or black spells": only a spell (being cast, or on the stack) is stopped, not an ability.
+        && (!card.Definition.CantBeTargetedByOnlyOpponents || State.OpponentsOf(card.Controller).Contains(source.Controller))
         && (!card.Definition.CantBeTargetedByOnlySpells || !_abilityTargeting && source.Zone != Zone.Battlefield)
         && Matches(restriction with { Controller = ControllerFilter.Any }, source, source.Controller, card, card.Controller,
             lastKnown: source.Zone is not (Zone.Battlefield or Zone.Stack));

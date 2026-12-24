@@ -336,8 +336,20 @@ public sealed class Player
     /// <summary>"The next creature card you play this turn can be played as though it had flash" (until a creature spell is cast).</summary>
     public bool NextCreatureSpellFlashThisTurn { get; set; }
 
+    /// <summary>The life the player lost during the turn before this one ("if you lost life last turn").</summary>
+    public int LifeLostLastTurn { get; set; }
+
+    /// <summary>"The next [sorcery] spell you cast this turn can be cast as though it had flash": which spells, one entry for each effect.</summary>
+    public List<Abilities.ObjectFilter> NextSpellFlashThisTurn { get; } = new();
+
+    /// <summary>"The next creature spell you cast this turn … can't be countered."</summary>
+    public bool NextCreatureSpellUncounterableThisTurn { get; set; }
+
     /// <summary>"Skips all combat phases of their next turn": waiting for this player's next turn.</summary>
     public bool SkipCombatsNextTurn { get; set; }
+
+    /// <summary>"Skips their next combat phase": how many of this player's combat phases to come are skipped.</summary>
+    public int CombatPhasesToSkip { get; set; }
 
     /// <summary>The turn whose combat phases this player skips (-1: none).</summary>
     public int SkipCombatsTurn { get; set; } = -1;

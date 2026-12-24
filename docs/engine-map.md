@@ -912,6 +912,13 @@ called from `Game.Effects.Part1.cs`, and the helpers `NoteUnattached`, `Revealab
 | Effects of the group in `Effects.Relics.cs` (`revealTopOf`, `lookAtLibraryTop`, `anyOpponentMay`, `cantBeBlockedThisTurn`, `shuffleFromHand`, `castFromOutsideFree`) | `ApplyRelicsAsync` (`Game.Relics.cs`), called from `Game.Effects.Part1.cs`; the records are in `Abilities/Effects.Relics.cs` and parsed by `ParseRelicsEffect` (`Arcanum.Data/Scripts/CardScript.Relics.cs`) |
 | Level up and level bands (leveler cards) | No engine code of their own: the level up ability is an ordinary activated ability with a `kind` of `level` counters, and `WithLevelUp` filters (`Game.Layers.cs`) match its text starting with "Level up". Level bands are statics with a `while` on those counters |
 | Counter kinds `awakening` and `level` | `CounterKind` (`Abilities/Effects.cs`) |
+| Almanac effects (`eachNamesThenRevealsTop`, `scrambleControl`, `searchOneOfEach`, `guessHandCardManaValue`, and the others of `AlmanacEffect`) | `ApplyAlmanacAsync` (`Game.Almanac.cs`), reached from the `case` in `Game.Effects.Part1.cs`. The records are in `Abilities/Effects.Almanac.cs`, parsed by `ParseAlmanacEffect` (`Arcanum.Data/Scripts/CardScript.Almanac.cs`, tried by `ParseEffect`) |
+| Opponents who cast can't attack, opponents who attacked can't cast (`opponentsWhoCastCantAttack`, `opponentsWhoAttackedCantCast`) | `AttackForbiddenByCasting` and `CastingForbiddenByAttacking` (`Game.Almanac.cs`), checked in `Game.Combat.cs` (attacks) and `Game.Priority.cs` (casts). The flags are `CardDefinition` properties (`Cards/CardDefinition.Almanac.cs`) |
+| Life that damage can't reduce below N (`damageCantReduceYourLifeBelow`) | `DamageCantReduceYourLifeBelow` (`Cards/CardDefinition.Almanac.cs`), read in `Game.Combat.cs` |
+| You can't play lands (`youCantPlayLands`) | `YouCantPlayLands` (`Cards/CardDefinition.Almanac.cs`), checked in `Game.Priority.cs` |
+| Damage prevented from each source to the equipped creature (`preventsFromEachSourceToEquipped`) | `PreventsFromEachSourceToEquipped` (`Cards/CardDefinition.Almanac.cs`), read in `Game.Damage.cs` |
+| Trigger `combatDamageToYouOrPlaneswalker` (once for you and once for each planeswalker per damage step) | `QueueCombatDamageToYouOrPlaneswalker` (`Game.Almanac.cs`), called from `Game.Triggers.cs` |
+| Trigger `dealtCombatDamage` (once for each source of combat damage) | `TriggerEvent.DealtCombatDamage` queued in `Game.Damage.cs` |
 
 **Where a new effect goes.** `ApplyAsync` (`Game.Effects.cs`) calls `ApplyGroup1Async`, `ApplyGroup2Async`, `ApplyGroup3Async`
 and `ApplyGroup4Async` in that order (`Game.Effects.Part1.cs` to `Part4.cs`); each returns false for an effect it does not handle,

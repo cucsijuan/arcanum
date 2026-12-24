@@ -241,6 +241,7 @@ public sealed partial class Game
             QuantityKind.DifferentlyNamedTokens => State.PermanentsControlledBy(ctx.Controller).Where(c => c.Definition.IsToken).Select(c => c.Name).Distinct(StringComparer.Ordinal).Count(),
             QuantityKind.CardsExiledWithSource => State.Cards.Values.Count(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == ctx.Source.Id && w.Version == ctx.Source.Version
                 && (q.Filter is not { } exiledFilter || Matches(exiledFilter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller))),
+            QuantityKind.ToughnessExiledWithSource => CardsExiledWith(ctx.Source).Sum(c => c.Definition.Toughness ?? 0),
             QuantityKind.PowerExiledWithSource => CardsExiledWith(ctx.Source).Sum(c => c.Definition.Power ?? 0),
             QuantityKind.ManaValueExiledWithSource => CardsExiledWith(ctx.Source).Sum(ManaValueOf),
             QuantityKind.ColorsExiledWithSource => CardsExiledWith(ctx.Source).SelectMany(c => c.Definition.ColorList).Distinct().Count(),
@@ -281,9 +282,12 @@ public sealed partial class Game
             QuantityKind.PutIntoGraveyardThisWay => q.Filter is { } putFilter
                 ? ctx.Results.PutIntoGraveyard.Select(State.GetCard).Count(c => Matches(putFilter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller))
                 : ctx.Results.PutIntoGraveyard.Count,
+            QuantityKind.StartingLife => Config.StartingLife,
+            QuantityKind.OpponentsOwnedInExile => State.Cards.Values.Count(c => c.Zone == Zone.Exile && State.OpponentsOf(ctx.Controller).Contains(c.Owner)),
             QuantityKind.HalfStartingLifeRoundedUp => (Config.StartingLife + 1) / 2,
             QuantityKind.SourceManaValue => ManaValueOf(ctx.Source),
             QuantityKind.ExcessDamage => ctx.Results.ExcessDamage,
+            QuantityKind.DamageDealtThisWay => ctx.Results.DamageDealt,
             QuantityKind.ExiledThisWay => ctx.Results.Exiled.Count(id => q.Filter is null
                 || Matches(q.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), State.GetCard(id).Owner, ctx.Source, ctx.Controller)),
             QuantityKind.DistinctPowers => State.PermanentsControlledBy(ctx.Controller)

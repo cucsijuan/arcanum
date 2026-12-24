@@ -503,7 +503,7 @@ public sealed partial class Game
                         (power, toughness) = (Eval(p.Power, each), Eval(p.Toughness, each));
                     }
                     if (!(card.IsCreature || (power == 0 && toughness == 0))) continue;
-                    (p.WhileSourceRemains || p.UntilYourNextTurn ? State.LastingEffects : State.UntilEndOfTurn).Add(new UntilEndOfTurnEffect(card.Id, card.Version, power, toughness,
+                    (p.WhileSourceRemains || p.UntilYourNextTurn || p.Permanent ? State.LastingEffects : State.UntilEndOfTurn).Add(new UntilEndOfTurnEffect(card.Id, card.Version, power, toughness,
                         granted)
                     {
                         LoseKeywords = p.LoseKeywords,
@@ -1131,6 +1131,10 @@ public sealed partial class Game
                             await CastSpellAsync(State.GetPlayer(ctx.Controller), id);
                     }
                     finally { _miracleCost.Remove(id); }
+                }
+                else if (cc.Must)
+                {
+                    if (!copy.Is(CardType.Land)) await CastFreeIfAbleAsync(State.GetPlayer(ctx.Controller), id, Zone.Exile);
                 }
                 else if (!copy.Is(CardType.Land) && HasLegalTargets(CastingTargets(copy.Definition), ctx.Controller, id)
                     && await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest($"Cast the copy of {copy.Name} without paying its mana cost?", id)))

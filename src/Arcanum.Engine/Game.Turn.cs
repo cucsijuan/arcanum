@@ -9,6 +9,9 @@ namespace Arcanum.Engine;
 public sealed partial class Game
 {
     private bool _skipCombatDamageSteps;
+
+    /// <summary>The combat phase being gone through is skipped ("skips their next combat phase").</summary>
+    private bool _skippingCombatPhase;
     private bool _endTurnRequested;
 
     /// <summary>"End the combat phase": the rest of the combat phase is skipped, straight to the postcombat main phase.</summary>
@@ -99,6 +102,13 @@ public sealed partial class Game
                     _stepIndex = _turnOrder.IndexOf(Step.BeginCombat) - 1;
                     continue;
                 }
+                // "Skips their next combat phase": the whole phase doesn't happen, once for each such effect (rule 614.10).
+                if (step == Step.BeginCombat)
+                {
+                    _skippingCombatPhase = State.GetPlayer(State.ActivePlayer).CombatPhasesToSkip > 0 && State.GetPlayer(State.ActivePlayer).SkipCombatsTurn != State.TurnNumber;
+                    if (_skippingCombatPhase) State.GetPlayer(State.ActivePlayer).CombatPhasesToSkip--;
+                }
+                if (_skippingCombatPhase && step is (Step.BeginCombat or Step.DeclareAttackers or Step.DeclareBlockers or Step.CombatDamage or Step.EndCombat)) continue;
                 // "Skips all combat phases of their next turn."
                 if (step is Step.BeginCombat or Step.DeclareAttackers or Step.DeclareBlockers or Step.CombatDamage or Step.EndCombat
                     && State.GetPlayer(State.ActivePlayer).SkipCombatsTurn == State.TurnNumber) continue;
@@ -273,6 +283,8 @@ public sealed partial class Game
             player.NextSpellMayPayLifeThisTurn = false;
             player.NextSpellOfSubtypeFlashThisTurn.Clear();
             player.NextCreatureSpellFlashThisTurn = false;
+            player.NextCreatureSpellUncounterableThisTurn = false;
+            player.NextSpellFlashThisTurn.Clear();
             player.NextSpellOfTypeFreeThisTurn.Clear();
             player.NextSpellFreeThisTurn.Clear();
             player.SpellCostReductionsThisTurn.RemoveAll(r => !r.UntilYourNextTurn || player.Id == State.ActivePlayer);
@@ -312,6 +324,7 @@ public sealed partial class Game
             player.LifeGainedThisTurn = 0;
             player.BentThisTurn = Bending.None;
             player.ManaSpentOnSpellsThisTurn = 0;
+            player.LifeLostLastTurn = player.LifeLostThisTurn;
             player.LifeLostThisTurn = 0;
             player.EnergyPaidOrLostThisTurn = 0;
             player.CardsDrawnThisTurn = 0;

@@ -117,6 +117,7 @@ public sealed partial class Game
             for (int i = 0; i < c.Definition.DamageToYouReductions!.Count; i++)
             {
                 var r = c.Definition.DamageToYouReductions[i];
+                if (r.While is { } only && !Holds(only, c.Controller, c)) continue;
                 if (!Matches(r.Sources, source, SourceController(source), c, c.Controller, lastKnown: SourceLeftBattlefield(source))) continue;
                 int n = r.Amount;
                 yield return new DamageModifier(n == int.MaxValue ? "preventAll" : $"prevent{n}", $"preventYou:{c.Id.Value}:{i}", n == int.MaxValue ? $"Prevent all of it ({c.Name})" : $"Prevent {n} of it ({c.Name})", d =>

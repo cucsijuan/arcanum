@@ -357,7 +357,7 @@ public sealed partial class Game
             bool exileOneFromYours = asEntering.AsEntersExileOneFromYourGraveyard;
             bool exileOne = asEntering.AsEntersExileOneFromAnyGraveyard || exileOneFromYours;
             if (asEntering.AsEntersExileFromGraveyard is { } asEntersExile
-                && (exileOne ? 1 : _enteringCastX is { } enteringX && enteringX.Card == id ? enteringX.X : 0) is var exileUpTo and > 0)
+                && (exileOne ? 1 : asEntering.AsEntersExileAnyNumber ? int.MaxValue : _enteringCastX is { } enteringX && enteringX.Card == id ? enteringX.X : 0) is var exileUpTo and > 0)
             {
                 var exilable = (exileOne && !exileOneFromYours ? State.ApnapOrder().SelectMany(p => State.GetPlayer(p).Graveyard) : State.GetPlayer(newController).Graveyard).Select(State.GetCard)
                     .Where(c => c.Id != id && Matches(asEntersExile with { Controller = Abilities.ControllerFilter.Any }, c, c.Owner, card, newController)).ToList();

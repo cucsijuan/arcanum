@@ -1294,7 +1294,7 @@ public sealed partial class Game
                 break;
             case CantActivateThisTurn cat:
                 foreach (var card in CardsFor(cat.What, ctx).Where(c => c.Zone == Zone.Battlefield))
-                    (cat.UntilYourNextTurn ? State.LastingEffects : State.UntilEndOfTurn).Add(new UntilEndOfTurnEffect(card.Id, card.Version, 0, 0, Array.Empty<Keyword>())
+                    (cat.UntilYourNextTurn || cat.Permanent ? State.LastingEffects : State.UntilEndOfTurn).Add(new UntilEndOfTurnEffect(card.Id, card.Version, 0, 0, Array.Empty<Keyword>())
                         { CantActivateAbilities = true, UntilTurnOf = cat.UntilYourNextTurn ? ctx.Controller : null, Timestamp = NewTimestamp() });
                 RecomputeContinuousEffects();
                 break;

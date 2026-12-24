@@ -194,6 +194,9 @@ public sealed partial class Game
             ClassLevelAtLeast cla => source?.Zone == Zone.Battlefield && source.ClassLevel >= cla.Level,
             TopOfLibrary top => player.Library.Count > 0
                                 && Matches(top.Filter with { Controller = ControllerFilter.Any }, State.GetCard(player.Library[0]), controller, source, controller),
+            LostLifeLastTurn last => (last.Opponent ? State.OpponentsOf(controller) : new[] { controller }).Any(p => State.GetPlayer(p).LifeLostLastTurn > 0),
+            ControlEachGreatestPower => State.Battlefield.Select(State.GetCard).Where(c => c.IsCreature).ToList() is { Count: > 0 } creatures
+                && creatures.Max(c => c.Power) is var top && creatures.Where(c => c.Power == top).All(c => c.Controller == controller),
             OpponentLostLifeThisTurn => State.OpponentsOf(controller).Any(o => State.GetPlayer(o).LifeLostThisTurn > 0),
             YourTurn => State.ActivePlayer == controller,
             PlayersLostAtLeast pl => State.Players.Count(p => p.HasLost) >= pl.Count,

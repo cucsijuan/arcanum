@@ -124,6 +124,9 @@ public sealed record ExileTop(Quantity Count, Subject Who) : HeroesEffect
 /// </summary>
 public sealed record NextCreatureSpell(bool Haste, int Counters) : HeroesEffect
 {
+    /// <summary>"That spell can't be countered."</summary>
+    public bool Uncounterable { get; init; }
+
     /// <summary>Only the next creature spell of this creature type ("when you next cast a Bird creature spell this turn"): one additional +1/+1 counter.</summary>
     public string? Type { get; init; }
 

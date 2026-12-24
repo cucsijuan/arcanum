@@ -79,6 +79,9 @@ public sealed record AtEndOfCombatDelayed(TriggeredAbility Ability) : OriginsEff
 /// </summary>
 public sealed record NameThenExileFromAllZones(Subject Whose, ObjectFilter NameFilter) : OriginsEffect
 {
+    /// <summary>"That player reveals their hand. You choose a [filter] card from it": its name is the one searched for (<see cref="NameFilter"/>: which cards).</summary>
+    public bool FromRevealedHand { get; init; }
+
     /// <summary>
     /// "Exile a card from an opponent's graveyard. Then search its owner's graveyard, hand, and library for any number of cards with that
     /// name and exile them. That player shuffles, then draws a card for each card exiled from their hand this way." No name is chosen.

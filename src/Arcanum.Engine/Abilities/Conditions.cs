@@ -81,6 +81,12 @@ public sealed record TargetPlayerLostLife(int Index) : Condition;
 /// <summary>"If an opponent lost life this turn".</summary>
 public sealed record OpponentLostLifeThisTurn : Condition;
 
+/// <summary>"If you lost life last turn" / "if an opponent lost life last turn" (the turn before this one, whoever's it was).</summary>
+public sealed record LostLifeLastTurn(bool Opponent) : Condition;
+
+/// <summary>"If you control each creature on the battlefield with the greatest power" (false with no creatures).</summary>
+public sealed record ControlEachGreatestPower : Condition;
+
 /// <summary>"If it's your turn" / "during your turn".</summary>
 public sealed record YourTurn : Condition;
 

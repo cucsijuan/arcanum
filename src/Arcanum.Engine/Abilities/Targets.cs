@@ -87,7 +87,7 @@ public sealed record TargetSpec(TargetKind Kind, ControllerFilter Controller = C
     /// <summary>"Another target player": not the player the trigger is about (the spell's caster).</summary>
     public bool NotTriggeredPlayer { get; init; }
 
-    /// <summary>"Target player who … is their opponent": an opponent of the player the trigger is about.</summary>
+    /// <summary>"Target player who … is their opponent": an opponent of the player the trigger is about (for a permanent: its controller is one).</summary>
     public bool OpponentOfTriggeredPlayer { get; init; }
 
     /// <summary>"Target permanent or opponent": the player choices are only the controller's opponents.</summary>
@@ -220,6 +220,8 @@ public enum SubjectKind
     TriggeredPlayers,
     /// <summary>The permanent the source Aura/Equipment is attached to ("enchanted creature", "equipped creature").</summary>
     Attached,
+    /// <summary>The creature the enchanted Equipment is attached to ("if enchanted Equipment is attached to a creature, destroy that creature").</summary>
+    AttachedHost,
     /// <summary>Every chosen target (from <see cref="Subject.Index"/> on): "each of those creatures".</summary>
     EachTarget,
     /// <summary>A specific player fixed when an ability was granted ("you" of the spell that granted it).</summary>

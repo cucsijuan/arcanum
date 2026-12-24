@@ -678,12 +678,13 @@ public sealed partial class Game
                                        && attacker.Definition.DefendingPlayerCantCastWhileAttacking) == true;
 
     private bool SpellsForbidden(PlayerId player) =>
-        CombatLockdown() || OpponentsCantCastNow(player) || AttackedALockingOpponent(player) || AttackedByASilencer(player) ||
+        CombatLockdown() || OpponentsCantCastNow(player) || AttackedALockingOpponent(player) || AttackedByASilencer(player) || CastingForbiddenByAttacking(player) ||
         State.SpellsForbiddenTurn == State.TurnNumber || State.SpellsForbiddenFor.Contains((player, State.TurnNumber)) || ForbiddenDuringEquippersTurn(player)
         || State.GetPlayer(player).CantCastSpellsUntilNextTurn || State.GetPlayer(player).CantCastSpellsRestOfGame;
 
     /// <summary>Lands the player may play this turn.</summary>
     private int LandsAllowed(PlayerId playerId) =>
+        State.PermanentsControlledBy(playerId).Any(c => c.HasTextAbilities && c.Definition.YouCantPlayLands) ? 0 : // "you can't play lands"
         Config.LandsPerTurn + State.GetPlayer(playerId).ExtraLandsThisTurn
         + State.PermanentsControlledBy(playerId).Count(c => (c.Replaces & Replacements.AdditionalLandPlay) != 0
                                                             && (c.Definition.AdditionalLandPlayIf is not { } cond || Holds(cond, playerId, c)))
@@ -698,6 +699,7 @@ public sealed partial class Game
         || OthersAllPlayerReducers(caster).Any(p => p.Abilities.OfType<SpellCostReduction>().Any(r => r.GrantsFlash && ReductionApplies(r, p.Card, card, caster)))
         || State.GetPlayer(caster).NextSpellOfSubtypeFlashThisTurn.Any(card.HasSubtype)
         || card.IsCreature && State.GetPlayer(caster).NextCreatureSpellFlashThisTurn
+        || State.GetPlayer(caster).NextSpellFlashThisTurn.Any(f => Matches(f with { Controller = ControllerFilter.Any }, card, caster, null, caster))
         || card.Zone == Zone.Exile && ExilePermissions(caster).Any(p => p.Card == card.Id && p.Version == card.Version && p.AsThoughFlash);
 
     /// <summary>
@@ -2021,7 +2023,25 @@ public sealed partial class Game
                 : blightsX && card.Definition.AdditionalCost?.DiscardX == true ? $"{card.Name}: choose X (discard X cards)"
                 : blightsX ? $"{card.Name}: choose X (blight X)" : $"{card.Name}: choose X (exile X cards from your graveyard)";
             if (max < minX) { _playerCancels++; return false; } // "X can't be 0" and no X can be paid
-            int chosenX = await ControllerOf(player.Id).ChooseNumberAsync(ViewFor(player.Id), new NumberRequest(prompt, cardId, minX, max) { CanCancel = true });
+            // "Target spell with mana value X": when only some values have a target, those are the ones to choose among.
+            var withTarget = new List<int>();
+            if (ability is not null && ability.Targets.Any(t => t.Filter?.PowerIsX == true || t.Filter?.ManaValueIsX == true) && ability.Targets.All(t => t.RepeatFrom is null))
+            {
+                try
+                {
+                    for (_announcedX = minX; _announcedX <= max; _announcedX++) if (HasLegalTargets(ability, player.Id, cardId)) withTarget.Add(_announcedX);
+                }
+                finally { _announcedX = -1; }
+            }
+            int chosenX;
+            if (withTarget.Count > 0 && withTarget.Count <= max - minX)
+            {
+                int xPick = withTarget.Count == 1 ? 0 : await ControllerOf(player.Id).ChooseOptionAsync(ViewFor(player.Id),
+                    new OptionRequest(prompt, cardId, withTarget.Select(v => $"X = {v}").ToList(), OptionKind.Other));
+                Require(xPick >= 0 && xPick < withTarget.Count, "Choose one of the values.");
+                chosenX = withTarget[xPick];
+            }
+            else chosenX = await ControllerOf(player.Id).ChooseNumberAsync(ViewFor(player.Id), new NumberRequest(prompt, cardId, minX, max) { CanCancel = true });
             if (chosenX == NumberRequest.Cancelled)
             {
                 _playerCancels++;
@@ -2451,7 +2471,13 @@ public sealed partial class Game
         player.NextSpellOfTypeFreeThisTurn.RemoveAll(card.Is); // the next spell of that type, whichever way it was paid for
         player.NextSpellFreeThisTurn.RemoveAll(f => Matches(f with { Controller = ControllerFilter.Any }, card, player.Id, null, player.Id));
         player.NextSpellOfSubtypeFlashThisTurn.RemoveAll(card.HasSubtype); // the next spell of that type, whether or not it needed the flash
-        if (card.IsCreature) player.NextCreatureSpellFlashThisTurn = false;
+        if (card.IsCreature)
+        {
+            player.NextCreatureSpellFlashThisTurn = false;
+            if (player.NextCreatureSpellUncounterableThisTurn) uncounterable = true;
+            player.NextCreatureSpellUncounterableThisTurn = false;
+        }
+        player.NextSpellFlashThisTurn.RemoveAll(f => Matches(f with { Controller = ControllerFilter.Any }, card, player.Id, null, player.Id));
         player.SpellCostReductionsThisTurn.RemoveAll(r => r.Next && Matches(r.Filter with { Controller = ControllerFilter.Any }, card, player.Id, card, player.Id));
         if (player.CreatureSpellsUncounterableThisTurn && card.IsCreature) uncounterable = true;
         card.Uncounterable = uncounterable;
@@ -3164,6 +3190,8 @@ public sealed partial class Game
                         AddPending(observer.Id, watching, observer.Controller, new TriggerInfo(source.Id, source.Version, player.Id));
         foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == player.Id))
             foreach (var watching in abilities.Where(a => a.Trigger == TriggerEvent.YouActivateNonManaAbility
+                         // "An ability of an artifact" (as it last existed, when the cost made it leave).
+                         && (a.Filter is not { } ofSource || Matches(ofSource with { Controller = ControllerFilter.Any }, source, player.Id, observer, observer.Controller, lastKnown: source.Zone is not (Zone.Battlefield or Zone.Stack)))
                          && (!a.ActivatedTargetsCreatureOrPlayer || State.Stack[^1].Targets.Any(t => t.Target.Player is not null
                              || t.Target.Card is { } tc && State.GetCard(tc) is { Zone: Zone.Battlefield, IsCreature: true }))))
                 AddPending(observer.Id, watching, observer.Controller, new TriggerInfo(source.Id, source.Version, player.Id, State.Stack[^1].Id));

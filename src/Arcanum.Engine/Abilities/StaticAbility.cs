@@ -31,7 +31,12 @@ public enum AffectedScope
 /// <summary>Damage a static ability prevents to the permanents it affects.</summary>
 /// <summary>Which damage a static ability prevents to the affected permanents ("prevent all combat damage that would be dealt to this creature").</summary>
 [Flags]
-public enum StaticDamagePrevention { None = 0, Noncombat = 1, Combat = 2, All = Noncombat | Combat }
+public enum StaticDamagePrevention
+{
+    None = 0, Noncombat = 1, Combat = 2, All = Noncombat | Combat,
+    /// <summary>"Prevent all damage that would be dealt by [it]": the damage the affected permanents deal, not the damage dealt to them.</summary>
+    DealtBy = 4,
+}
 
 /// <summary>Filter for a static ability: scope, "other" (excludes the source) and an optional subtype.</summary>
 public sealed record AffectedFilter(AffectedScope Scope, bool Other = false, string? Subtype = null);
@@ -160,6 +165,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
 
     /// <summary>"Has protection from each color among permanents you control. This effect doesn't remove this Aura."</summary>
     public bool ProtectionFromColorsAmongYourPermanents { get; init; }
+
+    /// <summary>"Has protection from each color. This effect doesn't remove Auras."</summary>
+    public bool ProtectionFromEachColor { get; init; }
 
     /// <summary>"Has protection from each color that's not in your commander's color identity" (with no commander, from each color, rule 903.4f).</summary>
     public bool ProtectionFromColorsOutsideCommanderIdentity { get; init; }

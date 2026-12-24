@@ -470,10 +470,10 @@ public sealed partial class Game
             case NextCreatureSpell { Type: { } type }:
                 State.NextCreatureSpellBonus.Add((ctx.Controller, type, State.TurnNumber));
                 break;
-            case NextCreatureSpell { Flash: true }:
-                State.GetPlayer(ctx.Controller).NextCreatureSpellFlashThisTurn = true;
-                break;
             case NextCreatureSpell next:
+                if (next.Flash) State.GetPlayer(ctx.Controller).NextCreatureSpellFlashThisTurn = true;
+                if (next.Uncounterable) State.GetPlayer(ctx.Controller).NextCreatureSpellUncounterableThisTurn = true;
+                if (!next.Haste && next.Counters == 0) break;
                 State.NextCreatureSpell.Add((ctx.Controller, State.TurnNumber, next.Haste, next.Counters));
                 break;
             case EachExilesTopPlayLesser:

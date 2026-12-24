@@ -842,6 +842,8 @@ public sealed partial record CardDefinition
     public bool AsEntersExileOneFromAnyGraveyard { get; init; }
     /// <summary>"As this creature enters, exile an instant or sorcery card from your graveyard": exactly one, from its controller's graveyard.</summary>
     public bool AsEntersExileOneFromYourGraveyard { get; init; }
+    /// <summary>"As this creature enters, exile any number of creature cards from your graveyard."</summary>
+    public bool AsEntersExileAnyNumber { get; init; }
 
     /// <summary>A token created by an embalm ability (not copiable in practice: a copy of it sets this anew).</summary>
     public bool Embalmed { get; init; }
@@ -1683,6 +1685,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"Can't be the target of [blue or black] spells": <see cref="CantBeTargetedBy"/> stops only spells, not abilities.</summary>
     public bool CantBeTargetedByOnlySpells { get; init; }
+
+    /// <summary>"Can't be the target of [black or red] spells your opponents control": <see cref="CantBeTargetedBy"/> stops only what an opponent controls.</summary>
+    public bool CantBeTargetedByOnlyOpponents { get; init; }
 
     /// <summary>"If a spell or ability you control would counter a spell, instead exile that spell and you may play that card without paying its mana cost."</summary>
     public bool CounterBecomesExileAndPlay { get; init; }

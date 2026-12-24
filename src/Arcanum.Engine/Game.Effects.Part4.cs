@@ -604,16 +604,22 @@ public sealed partial class Game
             {
                 int? next = pdt.Next is { } nextQty ? Math.Max(0, Eval(nextQty, ctx)) : null;
                 if (next == 0) break;
+                // "By sources of the color of your choice": the color chosen earlier in this resolution.
+                var bySources = pdt.Sources is { ChosenColor: true } ofColor && ctx.Source.ChosenColor is { } preventColor ? ofColor with { ChosenColor = false, Colors = new[] { preventColor } } : pdt.Sources;
                 // "Prevent the next N damage that would be dealt to any target this turn": the target may be a player.
-                if (next is not null && (shielded.Kind == SubjectKind.You ? ctx.Controller : shielded.Kind == SubjectKind.Target ? ctx.TargetAt(shielded.Index)?.Player : null) is { } shieldedPlayer)
+                if ((shielded.Kind == SubjectKind.You ? ctx.Controller : shielded.Kind == SubjectKind.Target ? ctx.TargetAt(shielded.Index)?.Player : null) is { } shieldedPlayer)
                 {
                     State.PreventionShields.Add(new PreventionShield(State.TurnNumber, pdt.CombatOnly)
-                        { ToPlayer = shieldedPlayer, Remaining = next, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp() });
+                        { ToPlayer = shieldedPlayer, SourceFilter = bySources, FilterController = ctx.Controller, Remaining = next, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp(),
+                          // "If damage is prevented this way, this creature deals that much damage to target player."
+                          WhenPrevented = pdt.WhenPrevented is { } toPlayerPrevented
+                              ? new TriggeredAbility { Trigger = TriggerEvent.Reflexive, Effects = toPlayerPrevented, Text = pdt.WhenPreventedText ?? "If damage is prevented this way" } : null,
+                          WhenPreventedImmediately = pdt.Immediately, Targets = ctx.Targets.Skip(ctx.TargetOffset).ToList() });
                     break;
                 }
                 foreach (var card in CardsFor(shielded, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
                     State.PreventionShields.Add(new PreventionShield(State.TurnNumber, pdt.CombatOnly)
-                        { ToObject = (card.Id, card.Version), CountersInstead = pdt.CountersInstead, Remaining = next, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp(),
+                        { ToObject = (card.Id, card.Version), SourceFilter = bySources, FilterController = ctx.Controller, CountersInstead = pdt.CountersInstead, Remaining = next, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp(),
                           UntilTurnOf = pdt.UntilYourNextTurn ? ctx.Controller : null,
                           // "For each 1 damage prevented this way, put a +1/+1 counter on that creature": part of the spell's effect (615.5), with its targets.
                           WhenPrevented = pdt.WhenPrevented is { } toPrevented
