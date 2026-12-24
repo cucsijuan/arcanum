@@ -49,6 +49,8 @@ public sealed partial class Game
             case AtEndOfCombatDelayed endOfCombat:
                 State.AtEndOfCombat.Add(new DelayedTrigger(ctx.Source.Id, endOfCombat.Ability, ctx.Controller, 0)
                 {
+                    AboutBatch = endOfCombat.AboutAll is { } aboutAllEnd ? CardsFor(aboutAllEnd, ctx).Distinct().Select(c => (c.Id, c.Version)).ToList() : null,
+                    OnlyOnTurn = endOfCombat.ThisTurn ? State.TurnNumber : null,
                     SourceVersion = ExpectedSourceVersion(ctx), SourceTransforms = ctx.Source.TransformCount,
                 });
                 break;

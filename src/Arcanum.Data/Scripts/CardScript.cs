@@ -2517,6 +2517,7 @@ public static partial class CardScriptParser
         "castThisWay" => new Subject(SubjectKind.CastThisWay),
         "playersOtherThanTargetController" => new Subject(SubjectKind.PlayersOtherThanTargetController),
         "attackersBlockedByTarget" => new Subject(SubjectKind.AttackersBlockedByTarget),
+        "blockedByBatchThisTurn" => new Subject(SubjectKind.BlockedByBatchThisTurn),
         "blockedBySelfThisCombat" => new Subject(SubjectKind.BlockedBySelfThisCombat),
         "attachedOwner" => new Subject(SubjectKind.AttachedOwner),
         "attachedController" => new Subject(SubjectKind.AttachedController),
@@ -2610,6 +2611,8 @@ public static partial class CardScriptParser
                 : e.TryGetProperty("ownedBy", out var ob) ? ParseSubject(ob.GetString()).Index
                 : e.TryGetProperty("sameNameAs", out var sna) ? ParseSubject(sna.GetString()).Index : 0,
         }
+        // { "anyOf": [subject, …] }: "that card and the sacrificed card".
+        : e.TryGetProperty("anyOf", out var several) ? new Subject(SubjectKind.AnyOf) { Parts = several.EnumerateArray().Select(ParseSubject).ToList() }
         : e.TryGetProperty("discarded", out var df) ? new Subject(SubjectKind.Discarded, Filter: ParseFilter(df, ControllerFilter.Any))
         : e.TryGetProperty("milled", out var mf) ? new Subject(SubjectKind.Milled, Filter: ParseFilter(mf, ControllerFilter.Any))
         : e.TryGetProperty("inYourGraveyard", out var iyg) ? new Subject(SubjectKind.InYourGraveyard, Filter: ParseFilter(iyg, ControllerFilter.Any))
@@ -3180,6 +3183,7 @@ public static partial class CardScriptParser
                 "youLostLifeLastTurn" => new LostLifeLastTurn(false),
                 "controlEachGreatestPower" => new ControlEachGreatestPower(),
                 "yourTurn" => new YourTurn(),
+                "extraTurn" => new DuringExtraTurn(),
                 "sourceInExile" => new SourceInExile(),
                 "sourceSuspended" => new SourceSuspended(),
                 "opponentsEndStep" => new OpponentsEndStep(),
@@ -5091,7 +5095,7 @@ public static partial class CardScriptParser
         if (Value("destroyPowerAbove") is { } dpa) return new DestroyPowerAbove(dpa);
         if (e.TryGetProperty("exileFromGraveyardChosen", out var efgc)) return new ExileChosenFromGraveyard(ParseFilter(efgc, ControllerFilter.Any)) { Count = e.TryGetProperty("count", out var efgn) ? efgn.GetInt32() : 1, AnyNumber = Flag("anyNumber"), UpToOneFromAnyGraveyard = Flag("upToOneFromAnyGraveyard"), OneFromAnyGraveyard = Flag("oneFromAnyGraveyard"), UpToOne = Flag("upToOne"), Linked = Flag("linked") };
         if (e.TryGetProperty("sacrificeOthersReturnTheRest", out var sort)) return new SacrificeOthersReturnTheRest(ParseFilter(sort, ControllerFilter.Any));
-        if (e.TryGetProperty("returnFromGraveyardAll", out var rfga)) return new ReturnAllFromGraveyardToHand(ParseFilter(rfga, ControllerFilter.Any));
+        if (e.TryGetProperty("returnFromGraveyardAll", out var rfga)) return new ReturnAllFromGraveyardToHand(ParseFilter(rfga, ControllerFilter.Any)) { Who = Value("who") };
         if (Flag("copyIfOpponentsTopSharesType")) return new CopyIfOpponentsTopSharesType();
         if (e.TryGetProperty("suspendWhenResolves", out _)) return new SuspendWhenResolves(Int("suspendWhenResolves"));
         if (e.TryGetProperty("choose", out var chf) && chf.ValueKind == JsonValueKind.Object)

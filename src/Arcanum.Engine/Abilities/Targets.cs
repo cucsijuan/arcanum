@@ -343,6 +343,10 @@ public enum SubjectKind
     CastThisWay,
     /// <summary>"Creatures that were blocked by that creature this combat": the attackers the first target blocked in the current combat.</summary>
     AttackersBlockedByTarget,
+    /// <summary>"Each creature that was blocked by one of those creatures this turn": blocked by an object of the batch the ability is about (even one that left).</summary>
+    BlockedByBatchThisTurn,
+    /// <summary>"That card and the sacrificed card": the objects of every subject in <see cref="Subject.Parts"/>.</summary>
+    AnyOf,
     /// <summary>"Each creature it blocked this combat": the attackers the source blocked in the current combat (even after it left the battlefield).</summary>
     BlockedBySelfThisCombat,
     /// <summary>"Its owner" of the permanent the source is attached to ("enchanted creature deals 1 damage to its owner").</summary>
@@ -363,6 +367,9 @@ public enum SubjectKind
 
 public sealed record Subject(SubjectKind Kind, int Index = 0, ObjectFilter? Filter = null)
 {
+    /// <summary>For <see cref="SubjectKind.AnyOf"/>: the subjects joined.</summary>
+    public IReadOnlyList<Subject> Parts { get; init; } = Array.Empty<Subject>();
+
     /// <summary>For <see cref="SubjectKind.Each"/>: only permanents the target player at <see cref="Index"/> controls ("creatures target player controls").</summary>
     public bool ControlledByTarget { get; init; }
 

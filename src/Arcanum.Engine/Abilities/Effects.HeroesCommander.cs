@@ -169,7 +169,17 @@ public sealed record Firebend(Quantity Count) : HeroesCommanderEffect;
 /// "You may put a [filter] card exiled with [this] onto the battlefield under your control [with a finality counter on it]": one card, chosen
 /// among those this object exiled.
 /// </summary>
-public sealed record PutExiledWithThis(ObjectFilter Filter, IReadOnlyList<CounterKind> CounterKinds) : HeroesCommanderEffect;
+public sealed record PutExiledWithThis(ObjectFilter Filter, IReadOnlyList<CounterKind> CounterKinds) : HeroesCommanderEffect
+{
+    /// <summary>"Put a [filter] card exiled with [this] …" (no "you may").</summary>
+    public bool Required { get; init; }
+
+    /// <summary>"That creature is a Nightmare in addition to its other types."</summary>
+    public IReadOnlyList<string> AddSubtypes { get; init; } = Array.Empty<string>();
+
+    /// <summary>"You may put any number of [filter] cards from among them onto the battlefield": the cards exiled by this same effect, as one event.</summary>
+    public bool AnyNumberExiledThisWay { get; init; }
+}
 
 /// <summary>"Exile target [permanent] and all tokens that player controls with the same name as that permanent" (one event).</summary>
 public sealed record ExileWithSameNameTokens(Subject What) : HeroesCommanderEffect;

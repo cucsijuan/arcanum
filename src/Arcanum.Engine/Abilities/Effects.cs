@@ -3399,7 +3399,11 @@ public sealed record ExileChosenFromGraveyard(ObjectFilter Filter) : Effect
 }
 
 /// <summary>"Return all [filter] cards from your graveyard to your hand."</summary>
-public sealed record ReturnAllFromGraveyardToHand(ObjectFilter Filter) : Effect;
+public sealed record ReturnAllFromGraveyardToHand(ObjectFilter Filter) : Effect
+{
+    /// <summary>"Each player returns all [filter] cards from their graveyard to their hand"; null: you.</summary>
+    public Subject? Who { get; init; }
+}
 
 /// <summary>"Choose an opponent": the chosen player is "that player" for the effects after it.</summary>
 public sealed record ChooseAnOpponent : Effect

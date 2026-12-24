@@ -78,6 +78,12 @@ public sealed record AtEndOfCombatDelayed(TriggeredAbility Ability) : OriginsEff
 {
     /// <summary>"It phases out at end of combat": the permanents this names as it resolves ("triggered" in its effects), one delayed ability each.</summary>
     public Subject? About { get; init; }
+
+    /// <summary>One delayed ability about all the objects this names as it resolves (its "batch").</summary>
+    public Subject? AboutAll { get; init; }
+
+    /// <summary>"At this turn's next end of combat": not in a later turn.</summary>
+    public bool ThisTurn { get; init; }
 }
 
 /// <summary>

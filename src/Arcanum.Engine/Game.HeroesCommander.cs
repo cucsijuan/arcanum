@@ -403,17 +403,28 @@ public sealed partial class Game
             }
             case PutExiledWithThis pew:
             {
-                var exiled = State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == ctx.Source.Id
-                        && w.Version == (ctx.SourceVersion ?? ctx.Source.Version)
-                        && Matches(pew.Filter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller)).ToList();
+                var exiled = (pew.AnyNumberExiledThisWay ? ctx.Results.Exiled.Distinct().Select(State.GetCard).Where(c => c.Zone == Zone.Exile)
+                        : State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == ctx.Source.Id && w.Version == (ctx.SourceVersion ?? ctx.Source.Version)))
+                    .Where(c => Matches(pew.Filter with { Controller = ControllerFilter.Any, ManaValueIsX = false }, c, c.Owner, ctx.Source, ctx.Controller)
+                        && (!pew.Filter.ManaValueIsX || ManaValueOf(c) == ctx.X)).ToList(); // "with mana value X"
                 if (exiled.Count == 0) break;
+                int least = pew.Required ? 1 : 0, most = pew.AnyNumberExiledThisWay ? exiled.Count : 1;
                 var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
-                    $"{ctx.Source.Name}: you may put one of these onto the battlefield", ctx.Source.Id,
-                    exiled.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList(), 0, 1, CardChoicePurpose.ToBattlefield));
-                Require(pick.Count <= 1 && pick.All(id => exiled.Any(c => c.Id == id)), "Choose one of the exiled cards.");
+                    pew.AnyNumberExiledThisWay ? $"{ctx.Source.Name}: you may put any number of these onto the battlefield"
+                        : pew.Required ? $"{ctx.Source.Name}: put one of these onto the battlefield" : $"{ctx.Source.Name}: you may put one of these onto the battlefield", ctx.Source.Id,
+                    exiled.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList(), least, most, CardChoicePurpose.ToBattlefield));
+                Require(pick.Count >= least && pick.Count <= most && pick.Distinct().Count() == pick.Count && pick.All(id => exiled.Any(c => c.Id == id)), "Choose one of the exiled cards.");
                 if (pick.Count == 0) break;
-                await MoveCardAsync(pick[0], Zone.Battlefield, controller: ctx.Controller, withCounters: pew.CounterKinds.Select(k => (k, 1)).ToList());
-                if (State.GetCard(pick[0]).Zone == Zone.Battlefield) ctx.Results.Entered.Add(pick[0]);
+                BeginSimultaneous();
+                foreach (var put in pick)
+                {
+                    await MoveCardAsync(put, Zone.Battlefield, controller: ctx.Controller, withCounters: pew.CounterKinds.Select(k => (k, 1)).ToList());
+                    if (State.GetCard(put) is not { Zone: Zone.Battlefield } entered) continue;
+                    ctx.Results.Entered.Add(put);
+                    if (pew.AddSubtypes.Count > 0)
+                        State.LastingEffects.Add(new UntilEndOfTurnEffect(put, entered.Version, 0, 0, Array.Empty<Keyword>()) { AddSubtypes = pew.AddSubtypes, Timestamp = NewTimestamp() });
+                }
+                EndSimultaneous();
                 break;
             }
             case ExileWithSameNameTokens ex:

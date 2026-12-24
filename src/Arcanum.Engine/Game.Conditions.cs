@@ -199,6 +199,7 @@ public sealed partial class Game
                 && creatures.Max(c => c.Power) is var top && creatures.Where(c => c.Power == top).All(c => c.Controller == controller),
             OpponentLostLifeThisTurn => State.OpponentsOf(controller).Any(o => State.GetPlayer(o).LifeLostThisTurn > 0),
             YourTurn => State.ActivePlayer == controller,
+            DuringExtraTurn => State.IsExtraTurn,
             PlayersLostAtLeast pl => State.Players.Count(p => p.HasLost) >= pl.Count,
             SourceInExile => source?.Zone == Zone.Exile,
             SourceSuspended => source is { Zone: Zone.Exile, Suspended: true },

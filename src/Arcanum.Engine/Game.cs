@@ -392,6 +392,7 @@ public sealed partial class Game
                         if (State.ExtraTurnEndStepTriggers[j] is { } later && later.Turn > i) State.ExtraTurnEndStepTriggers[j] = (later.Turn - 1, later.Trigger);
                 }
             State.PowerUpsForbidden = false;
+            State.IsExtraTurn = State.ExtraTurns.Count > 0;
             if (State.ExtraTurns.Count > 0)
             {
                 State.ActivePlayer = State.ExtraTurns[^1];

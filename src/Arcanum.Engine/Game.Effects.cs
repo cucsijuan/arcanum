@@ -347,6 +347,9 @@ public sealed partial class Game
         SubjectKind.FoughtThisWay => ctx.Results.Fought.Where(f => State.GetCard(f.Card) is { Zone: Zone.Battlefield } c && c.Version == f.Version)
             .Select(f => State.GetCard(f.Card)).Distinct().ToList(),
         SubjectKind.Sacrificed => ctx.Results.Sacrificed.Select(State.GetCard).ToList(),
+        SubjectKind.AnyOf => subject.Parts.SelectMany(p => CardsFor(p, ctx)).Distinct().ToList(),
+        SubjectKind.BlockedByBatchThisTurn => State.BlocksThisTurn.Where(b => ctx.Trigger?.Batch?.Contains((b.Blocker, b.BlockerVersion)) == true)
+            .Select(b => (Card: State.GetCard(b.Attacker), Version: b.AttackerVersion)).Where(a => a.Card.Zone == Zone.Battlefield && a.Card.Version == a.Version).Select(a => a.Card).Distinct().ToList(),
         SubjectKind.InYourGraveyard => State.GetPlayer(ctx.Controller).Graveyard.Select(State.GetCard)
             .Where(c => subject.Filter is not { } inGraveyard || Matches(inGraveyard, c, c.Owner, ctx.Source, ctx.Controller)),
         SubjectKind.Milled => ctx.Results.Milled.Select(State.GetCard)

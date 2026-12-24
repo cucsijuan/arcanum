@@ -90,6 +90,9 @@ public sealed record ControlEachGreatestPower : Condition;
 /// <summary>"If it's your turn" / "during your turn".</summary>
 public sealed record YourTurn : Condition;
 
+/// <summary>"During extra turns": the current turn is an extra turn (of any player).</summary>
+public sealed record DuringExtraTurn : Condition;
+
 /// <summary>"During each opponent's end step".</summary>
 public sealed record OpponentsEndStep : Condition;
 

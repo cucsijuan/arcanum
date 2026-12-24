@@ -37,7 +37,14 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("exileWithSameNameTokens", out var ewsn)) return new ExileWithSameNameTokens(ParseSubject(ewsn));
         if (e.TryGetProperty("putExiledWithThis", out var pew))
             return new PutExiledWithThis(ParseFilter(pew, ControllerFilter.Any),
-                e.TryGetProperty("counterKinds", out var pek) ? pek.EnumerateArray().Select(k => ParseCounterKind(k.GetString())).ToList() : Array.Empty<CounterKind>());
+                e.TryGetProperty("counterKinds", out var pek) ? pek.EnumerateArray().Select(k => ParseCounterKind(k.GetString())).ToList() : Array.Empty<CounterKind>())
+            {
+                Required = e.TryGetProperty("required", out var per) && per.GetBoolean(),
+                AddSubtypes = e.TryGetProperty("addSubtypes", out var pes) ? pes.EnumerateArray().Select(t => t.GetString()!).ToList() : Array.Empty<string>(),
+            };
+        // { "putExiledThisWay": filter }: "you may put any number of [filter] cards from among them onto the battlefield" (after "exileTop").
+        if (e.TryGetProperty("putExiledThisWay", out var petw))
+            return new PutExiledWithThis(ParseFilter(petw, ControllerFilter.Any), Array.Empty<CounterKind>()) { AnyNumberExiledThisWay = true };
         if (e.TryGetProperty("whenDealtDamageThisTurn", out var wddt))
             return new WhenDealtDamageThisTurn(ParseSubject(wddt), EffectList(e.GetProperty("effects")), e.TryGetProperty("text", out var wddx) ? wddx.GetString()! : "Whenever that creature is dealt damage this turn");
         if (e.TryGetProperty("whenDiesThisTurn", out var wdt))

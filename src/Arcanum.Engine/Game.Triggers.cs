@@ -792,8 +792,9 @@ public sealed partial class Game
                 foreach (var delayed in State.AtEndOfCombat.ToList())
                 {
                     State.AtEndOfCombat.Remove(delayed);
+                    if (delayed.OnlyOnTurn is { } combatTurn && combatTurn != State.TurnNumber) continue; // that turn had no more combat
                     _pendingTriggers.Add(new PendingTrigger(delayed.Source, delayed.Ability, delayed.Controller,
-                        new TriggerInfo(delayed.AboutCard?.Card, delayed.AboutCard?.Version ?? 0, delayed.About, delayed.Amount))
+                        new TriggerInfo(delayed.AboutCard?.Card, delayed.AboutCard?.Version ?? 0, delayed.About, delayed.Amount) { Batch = delayed.AboutBatch })
                     {
                         SourceTransforms = delayed.SourceTransforms, SourceVersion = delayed.SourceVersion ?? -1,
                     });

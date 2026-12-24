@@ -80,7 +80,12 @@ public static partial class CardScriptParser
             {
                 Trigger = TriggerEvent.NextUpkeep, Effects = EffectList(e.GetProperty("effects")),
                 Text = e.TryGetProperty("text", out var aeoct) ? aeoct.GetString() ?? "" : "",
-            }) { About = e.TryGetProperty("about", out var aeoca) ? ParseSubject(aeoca) : null };
+            })
+            {
+                About = e.TryGetProperty("about", out var aeoca) ? ParseSubject(aeoca) : null,
+                AboutAll = e.TryGetProperty("aboutAll", out var aeocl) ? ParseSubject(aeocl) : null,
+                ThisTurn = e.TryGetProperty("thisTurn", out var aeocn) && aeocn.GetBoolean(),
+            };
         if (e.TryGetProperty("nameAndExile", out var nae))
             return new NameThenExileFromAllZones(ParseSubject(nae),
                 e.TryGetProperty("nameFilter", out var nf) ? ParseFilter(nf, ControllerFilter.Any) : ObjectFilter.Anything)

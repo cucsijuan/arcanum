@@ -283,6 +283,7 @@ played as a land play, not put onto the battlefield. `"withLevelUp": true` match
 | `{ "kickedWith": 1 }` / `{ "kickedWith": 2 }` | The first (1) or the second (2) kicker was paid (both paid: either one is true) |
 | `"opponentLostLife"` | An opponent lost life this turn |
 | `"yourTurn"` | It's your turn |
+| `"extraTurn"` (API 62) | The current turn is an extra turn, of any player |
 | `{ "counters": 3 }` | The source has at least that many +1/+1 counters |
 | `"yourTurnBeforeAttackers"` | It's your turn and attackers haven't been declared yet (no combat yet this turn, or the first combat's beginning of combat step) |
 | `"sourceWasNonlandCreature"` | The source was a nonland creature as it last existed (its last known information) |
@@ -771,7 +772,8 @@ sorcery cast with `castFromGraveyard` is exiled instead of going to a graveyard;
 tapped; if you don't, it goes into your hand); `returnFromGraveyard` takes `"differentManaValues"` and `"anyGraveyard"`; `revealUntil` takes
 `"attachTo"`; `reanimate` takes `"counterKinds"`; `may` takes `"else"`; `atNextUpkeep` takes `"yours"`, `"theirs"`, `"player"` and `"unlessPaid"`; `mayPayX`
 takes `"max"`; `piles` takes `"revealed"`; `exileTopPlayable` takes `"anyMana"` and several libraries; `tokens` takes `"size"` (an X/X
-token); copies take `"exileAtEndOfCombat"`; `exileUntilLeaves` takes `"castable"`.
+token); copies take `"exileAtEndOfCombat"`; `exileUntilLeaves` takes `"castable"`; `returnFromGraveyardAll` takes `"who"` (API 62, e.g.
+`"everyone"`: the cards are returned from that player's graveyard, all at once).
 
 Triggers: `opponentSacrifices`, `opponentActivatesAbility`, `opponentTapsArtifactForMana`, `creatureLeaves`, `creaturesAttackOpponent`
 (subject `attackersOfTriggered`), `playerAttacks` (amount: creatures attacking you), `youActivateNonManaAbility`,
@@ -1270,6 +1272,11 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   - `"exileWithSameNameTokens": subject`: exile the target and all tokens its controller has with the same name (one event).
   - `"putExiledWithThis": filter` with `"counterKinds": [kinds]`: put one matching card exiled with this object onto the battlefield
     under your control, with those counters.
+  - `"putExiledWithThis"` with `"required": true` (API 62): one matching card must be put, when one matches (no "you may"). With
+    `"addSubtypes": ["Nightmare"]` (API 62), the card put gets those creature types, in addition to its other types, and keeps them.
+    A filter with `"manaValueIsX": true` (API 62) matches only cards with the mana value of the X paid for the ability.
+  - `{ "putExiledThisWay": filter }` (API 62), after `"exileTop"`: you may put any number of the matching cards that this effect
+    exiled onto the battlefield, all at once.
   - `"whenDiesThisTurn": subject` with `"effects": […]` and `"text"`: a delayed trigger about that object (rule 603.7). The default
     text is "When that creature dies this turn". `"underYourControl": true`: only if you controlled it as it died. `"lasting": true`:
     no duration, the watch lasts until the object dies or leaves. `"orExiled": true`: "when it dies or is exiled".
@@ -2465,6 +2472,9 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
   happen for each object the subject names that is on the battlefield as this resolves. "Triggered" in the effects is that object.
   It lapses if no combat begins that turn. With `"anyTurn": true` (API 61), it waits for the next combat of any turn and doesn't lapse.
   With `"aboutAll": subject` (API 61), the effects are about the objects the subject matches as one batch ("those cards").
+- `{ "atEndOfCombat": true, "effects": [ … ], "text": "…" }`: a delayed ability at the next end of combat. With `"aboutAll": subject`
+  (API 62), the effects are about the objects the subject matches as one batch. With `"thisTurn": true` (API 62), it happens only
+  at the end of combat of this turn; it does nothing at the end of combat of a later turn.
 - `{ "doubleTriggeredSpellX": true }`: double the X of the spell the trigger is about, while it is on the stack.
 - `{ "exileTopAsYouChooseCastIfTotalAtMost": N }`: as many times as you choose, exile the top card of your library. If the total
   mana value of the cards exiled this way is N or less, you may cast any number of them without paying their mana costs.
@@ -4137,6 +4147,10 @@ Keys that the earlier sections don't list. The engine side of each is in [engine
 ### Subjects
 - `"blockedBySelfThisCombat"`: each creature the source blocked in this combat that is still on the battlefield. The source may
   have left the battlefield.
+- `{ "anyOf": [ subject, … ] }` (API 62): the objects of all those subjects together, e.g. "that card and the sacrificed card".
+  With `"aboutAll"` on `"atNextUpkeep"`, they are one batch.
+- `"blockedByBatchThisTurn"` (API 62): each attacker blocked this turn by an object of the ability's batch, even one that has
+  left the battlefield.
 - `"attachedOwner"`: the owner of the permanent the source is attached to.
 
 ### Quantities

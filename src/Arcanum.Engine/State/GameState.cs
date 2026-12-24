@@ -534,6 +534,9 @@ public sealed partial class GameState
     /// <summary>"During that turn, power-up abilities can't be activated": the current turn is such a turn.</summary>
     public bool PowerUpsForbidden { get; set; }
 
+    /// <summary>The current turn is an extra turn ("can't attack during extra turns").</summary>
+    public bool IsExtraTurn { get; set; }
+
     /// <summary>The latest timestamp handed out (rule 613.7).</summary>
     public long LastTimestamp { get; set; }
 

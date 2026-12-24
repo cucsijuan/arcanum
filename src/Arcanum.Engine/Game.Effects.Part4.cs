@@ -1064,8 +1064,11 @@ public sealed partial class Game
                 break;
             }
             case ReturnAllFromGraveyardToHand ra2:
-                foreach (var id in State.GetPlayer(ctx.Controller).Graveyard.Where(id => Matches(ra2.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), ctx.Controller, ctx.Source, ctx.Controller)).ToList())
-                    await MoveCardAsync(id, Zone.Hand);
+                BeginSimultaneous(); // all of them at once
+                foreach (var returner in PlayersFor(ra2.Who ?? Subject.You, ctx).ToList())
+                    foreach (var id in State.GetPlayer(returner).Graveyard.Where(id => Matches(ra2.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), returner, ctx.Source, ctx.Controller)).ToList())
+                        await MoveCardAsync(id, Zone.Hand);
+                EndSimultaneous();
                 break;
             case ChooseAnOpponent { AtRandom: true }:
             {

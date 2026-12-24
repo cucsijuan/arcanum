@@ -16624,6 +16624,12 @@ msgctxt "phrase"
 msgid "{0}: put how many {1} counters on it?"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.HeroesCommander.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: put one of these onto the battlefield"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Origins.cs
 #, csharp-format
 msgctxt "phrase"
@@ -17177,6 +17183,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: you may put a land card onto the battlefield"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.HeroesCommander.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: you may put any number of these onto the battlefield"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
