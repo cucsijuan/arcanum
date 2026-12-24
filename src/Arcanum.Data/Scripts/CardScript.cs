@@ -592,6 +592,7 @@ public sealed record CardScript(
     public bool ProtectionDoesntRemoveAuras { get; init; }
     public Quantity? PreventsFromEachSourceToEquipped { get; init; }
     public int DamageCantReduceYourLifeBelow { get; init; }
+    public int SpellsCostAtLeastWhileUntapped { get; init; }
     public bool OpponentsWhoAttackedCantCast { get; init; }
     public bool OpponentsWhoCastCantAttack { get; init; }
     public bool PreventsDamageToSelfWhileCountered { get; init; }
@@ -1178,6 +1179,7 @@ public sealed record CardScript(
         OpponentsWhoCastCantAttack = OpponentsWhoCastCantAttack || d.OpponentsWhoCastCantAttack,
         OpponentsWhoAttackedCantCast = OpponentsWhoAttackedCantCast || d.OpponentsWhoAttackedCantCast,
         DamageCantReduceYourLifeBelow = Math.Max(DamageCantReduceYourLifeBelow, d.DamageCantReduceYourLifeBelow),
+        SpellsCostAtLeastWhileUntapped = Math.Max(SpellsCostAtLeastWhileUntapped, d.SpellsCostAtLeastWhileUntapped),
         YouCantPlayLands = YouCantPlayLands || d.YouCantPlayLands,
         ProtectionDoesntRemoveAuras = ProtectionDoesntRemoveAuras || d.ProtectionDoesntRemoveAuras,
         PreventsFromEachSourceToEquipped = PreventsFromEachSourceToEquipped ?? d.PreventsFromEachSourceToEquipped,
@@ -2097,6 +2099,7 @@ public static partial class CardScriptParser
             OpponentsWhoCastCantAttack = Bool(root, "opponentsWhoCastCantAttack"),
             OpponentsWhoAttackedCantCast = Bool(root, "opponentsWhoAttackedCantCast"),
             DamageCantReduceYourLifeBelow = root.TryGetProperty("damageCantReduceYourLifeBelow", out var dcrl) ? dcrl.GetInt32() : 0,
+            SpellsCostAtLeastWhileUntapped = root.TryGetProperty("spellsCostAtLeastWhileUntapped", out var scal) ? scal.GetInt32() : 0,
             YouCantPlayLands = Bool(root, "youCantPlayLands"),
             ProtectionDoesntRemoveAuras = Bool(root, "protectionDoesntRemoveAuras"),
             PreventsFromEachSourceToEquipped = root.TryGetProperty("preventsFromEachSourceToEquipped", out var pfse) ? ParseQuantity(pfse) : null,
@@ -2203,6 +2206,7 @@ public static partial class CardScriptParser
         RevealFromHand = e.TryGetProperty("revealFromHand", out var rfhc) ? ParseFilter(rfhc, ControllerFilter.Any) : null,
         RevealOrPay = e.TryGetProperty("orPay", out var rop) ? rop.GetInt32() : 0,
         DiscardAtRandom = e.TryGetProperty("discardAtRandom", out var dar) && dar.GetBoolean(),
+        OpponentGainsLife = e.TryGetProperty("opponentGainsLife", out var ogl) ? ogl.GetInt32() : 0,
         GetPoison = e.TryGetProperty("poison", out var gpo) ? gpo.GetInt32() : 0,
         SacrificeHalfRoundedUp = e.TryGetProperty("sacrificeHalf", out var shru) && shru.GetBoolean(),
         TapCount = e.TryGetProperty("tapCount", out var tc) ? tc.GetInt32() : e.TryGetProperty("tap", out _) ? 1 : 0,
@@ -3726,6 +3730,7 @@ public static partial class CardScriptParser
             var subject = ParseSubject(power.GetString());
             if (subject.Kind == SubjectKind.Attached) return new Quantity(0, QuantityKind.AttachedPower, Multiplier: times);
             if (subject.Kind == SubjectKind.Triggered) return new Quantity(0, QuantityKind.TriggeredPower, Multiplier: times); // "its power" (the triggering creature)
+            if (subject.Kind is not (SubjectKind.Self or SubjectKind.Target)) throw new FormatException($"No \"power\" of \"{power.GetString()}\".");
             return subject.Kind == SubjectKind.Self
                 ? new Quantity(0, QuantityKind.SourcePower, Multiplier: times)
                 : new Quantity(0, QuantityKind.TargetPower, Multiplier: times, Index: subject.Index);
@@ -3768,6 +3773,8 @@ public static partial class CardScriptParser
         if (cost.Extra is not { } extra) return cost;
         if (Bool(a, "exileLinked")) extra = extra with { ExileLinked = true };
         if (a.TryGetProperty("revealFilter", out var rvf)) extra = extra with { RevealFromHand = ParseFilter(rvf, ControllerFilter.Any) };
+        // "Remove a +1/+1 counter or a charge counter from a permanent you control": the kinds a "removeCounterFrom:" cost takes.
+        if (a.TryGetProperty("removeCounterKinds", out var rck)) extra = extra with { RemoveCounterKinds = rck.EnumerateArray().Select(k => ParseCounterKind(k.GetString())).ToList() };
         if (a.TryGetProperty("discardFilter", out var df)) extra = extra with { DiscardFilter = ParseFilter(df, ControllerFilter.Any) };
         // "Exile this card and two other cards named …": what the exiled graveyard cards must be.
         if (a.TryGetProperty("exileGraveyardFilter", out var egf)) extra = extra with { ExileFromGraveyardFilter = ParseFilter(egf, ControllerFilter.Any) };
@@ -4283,6 +4290,7 @@ public static partial class CardScriptParser
                 IfPaid = e.TryGetProperty("ifPaid", out var cip) ? EffectList(cip) : null,
                 ExilePlayable = Flag("exilePlayable"),
                 ToHandIfCountered = Flag("toHandIfCountered"),
+                TopOrBottomIfCountered = Flag("topOrBottomIfCountered"),
             };
         if (Flag("attachToRandomOtherOpponent")) return new AttachToRandomOtherOpponent();
         if (Value("attach") is { } attach) return e.TryGetProperty("to", out var attachTo) ? new Attach(attach, ParseSubject(attachTo)) : new AttachSelf(attach) { Reconfigure = Flag("reconfigure") };

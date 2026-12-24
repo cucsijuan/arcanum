@@ -75,7 +75,7 @@ public class CommanderInsightsTests
     }
 
     [Theory]
-    [InlineData("Atraxa, Praetors' Voice", "atraxa-praetors-voice")]
+    [InlineData("Ysmira, Wardens' Voice", "ysmira-wardens-voice")]
     [InlineData("Lim-Dûl the Necromancer", "lim-dul-the-necromancer")]
     [InlineData("Jòdah, the Unifier", "jodah-the-unifier")]
     [InlineData("Sol'kanar the Swamp King", "solkanar-the-swamp-king")]

@@ -844,6 +844,7 @@ public sealed partial class Game
 
     internal static string DescribeCost(ExtraCost cost) =>
         cost.GetPoison > 0 ? $"Get {cost.GetPoison} poison counter{(cost.GetPoison > 1 ? "s" : "")}"
+        : cost.OpponentGainsLife > 0 ? $"Have an opponent gain {cost.OpponentGainsLife} life"
         : cost.Bargain ? "Bargain (sacrifice an artifact, enchantment, or token)"
         : cost.Teamwork ? $"Teamwork {cost.CrewPower} (tap creatures you control with total power {cost.CrewPower} or more)"
         : cost.Discard > 0 ? $"Discard {cost.Discard} card{(cost.Discard > 1 ? "s" : "")}{(cost.DiscardAtRandom ? " at random" : "")}"
@@ -1113,7 +1114,7 @@ public sealed partial class Game
     /// Removes a spell from the stack to its owner's graveyard (exile if it was cast with flashback). <paramref name="by"/> controls the
     /// spell or ability that counters it.
     /// </summary>
-    private async Task CounterSpellOnStackAsync(CardId spellCard, PlayerId by, bool toHand = false)
+    private async Task CounterSpellOnStackAsync(CardId spellCard, PlayerId by, bool toHand = false, bool? toLibraryBottom = null)
     {
         var item = State.Stack.OfType<SpellOnStack>().FirstOrDefault(sp => sp.Card == spellCard);
         var spell = State.GetCard(spellCard);
@@ -1137,7 +1138,8 @@ public sealed partial class Game
             State.GetPlayer(item.Controller).CreatureSpellCounteredByOpponentThisTurn = true;
         State.Stack.RemoveAll(s => s is SpellOnStack sp && sp.Card == spellCard);
         // "Put it into its owner's hand instead of into that player's graveyard"; flashback's exile still applies to that move (rule 702.34a).
-        await MoveCardAsync(spellCard, item?.Flashback == true ? Zone.Exile : toHand ? Zone.Hand : Zone.Graveyard);
+        await MoveCardAsync(spellCard, item?.Flashback == true ? Zone.Exile : toHand ? Zone.Hand : toLibraryBottom is not null ? Zone.Library : Zone.Graveyard,
+            toBottom: item?.Flashback != true && !toHand && toLibraryBottom == true);
         Emit(new SpellCountered(spellCard, by));
         foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == by))
             foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.YourSpellOrAbilityCountersSpell))

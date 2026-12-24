@@ -1115,6 +1115,11 @@ msgstr ""
 msgid "Boosters bought here go to your sealed products, ready to open in the store's boosters note."
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+msgctxt "phrase"
+msgid "Bottom"
+msgstr ""
+
 #: src/Arcanum.Data/Career/CareerRules.cs
 #, csharp-format
 msgctxt "phrase"
@@ -2159,6 +2164,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "Choose the opponent who gains control of {0}"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose the opponent who gains {0} life"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
@@ -4611,6 +4622,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "Harmonize: you may tap an untapped creature you control ({0} costs {{X}} less, X its power)"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Effects.Helpers.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Have an opponent gain {0} life"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Combat.cs
@@ -7552,6 +7569,12 @@ msgctxt "phrase"
 msgid "Put {0} on the bottom of {1}'s library?"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Put {0} on the top or the bottom of its owner's library?"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 #, csharp-format
 msgctxt "phrase"
@@ -10332,6 +10355,11 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "Took down your post for {0}."
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+msgctxt "phrase"
+msgid "Top"
 msgstr ""
 
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
@@ -15908,6 +15936,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose the permanent to put a counter on"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the {1} to destroy"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Academy.cs

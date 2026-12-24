@@ -12,7 +12,8 @@ public static partial class CardScriptParser
     /// { "skipNextCombatPhase": "target" }, { "cantBeRegeneratedThisTurn": subject }, { "searchNamesakesOfYours": filter, "card": filter },
     /// { "youChooseBlocksThisCombat": true }, { "searchOneOfEach": [filter, filter], "to": "hand", "reveal": true },
     /// { "nextSpellFlash": filter }, { "copyOneExiledThisWay": filter, "times": 3 },
-    /// { "guessHandCardManaValue": "triggeredPlayer", "greaterThan": 4 }, { "nameThenRevealUntil": true }.
+    /// { "guessHandCardManaValue": "triggeredPlayer", "greaterThan": 4 }, { "nameThenRevealUntil": true },
+    /// { "makeUncounterable": "target" }, { "destroyLandOfEachBasicType": true }.
     /// Null when the effect isn't one of these.
     /// </summary>
     private static Effect? ParseAlmanacEffect(JsonElement e)
@@ -32,6 +33,8 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("copyOneExiledThisWay", out var coe)) return new CopyOneExiledThisWay(ParseFilter(coe, ControllerFilter.Any), e.TryGetProperty("times", out var coet) ? coet.GetInt32() : 1);
         if (e.TryGetProperty("guessHandCardManaValue", out var ghm)) return new GuessHandCardManaValue(ParseSubject(ghm), e.GetProperty("greaterThan").GetInt32());
         if (e.TryGetProperty("nameThenRevealUntil", out _)) return new NameThenRevealUntil();
+        if (e.TryGetProperty("makeUncounterable", out var mun)) return new MakeUncounterable(ParseSubject(mun));
+        if (e.TryGetProperty("destroyLandOfEachBasicType", out _)) return new DestroyLandOfEachBasicType();
         return null;
     }
 }

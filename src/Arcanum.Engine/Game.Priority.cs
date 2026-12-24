@@ -3360,6 +3360,7 @@ public sealed partial class Game
         if (extra is null) return true;
         var player = State.GetPlayer(playerId);
         if (extra.GetPoison > 0 && PoisonBanned(playerId)) return false; // a player who can't get poison counters can't pay them (rule 118.3)
+        if (extra.OpponentGainsLife > 0 && State.OpponentsOf(playerId).All(CantGainLife)) return false; // rule 119.7
         if (player.Hand.Count(id => id != source && DiscardableFor(extra, id, playerId, source)) < extra.Discard) return false;
         if (extra.DiscardIncluding is not null && !player.Hand.Any(id => id != source && DiscardIncludes(extra, id, playerId, source))) return false;
         if (extra.DiscardDifferentNames && player.Hand.Where(id => id != source && DiscardableFor(extra, id, playerId, source))
@@ -3487,7 +3488,8 @@ public sealed partial class Game
 
     /// <summary>The permanents a "remove counters" cost may take counters from: creatures you control, or those matching the cost's filter.</summary>
     private static int RemovableCounters(Card card, ExtraCost extra) =>
-        extra.RemoveCountersKind is { } kind ? card.CounterCount(kind) : card.Counters.Values.Sum();
+        extra.RemoveCountersKind is { } kind ? card.CounterCount(kind)
+        : extra.RemoveCounterKinds is { } kinds ? kinds.Sum(card.CounterCount) : card.Counters.Values.Sum();
 
     private List<Card> CounterHolders(PlayerId player, ExtraCost extra, CardId source) =>
         State.PermanentsControlledBy(player).Where(c => extra.RemoveCountersFrom is { } filter
@@ -3741,6 +3743,10 @@ public sealed partial class Game
             State.GetPlayer(playerId).Poison += extra.GetPoison;
             Emit(new PoisonGiven(playerId, extra.GetPoison));
         }
+        if (extra.OpponentGainsLife > 0
+            && await ChooseOpponentAsync(playerId, State.GetCard(source), $"Choose the opponent who gains {extra.OpponentGainsLife} life",
+                State.OpponentsOf(playerId).Where(o => !CantGainLife(o)).ToList()) is { } gainer)
+            await GainLifeAsync(gainer, extra.OpponentGainsLife);
         bool foraged = extra.Forage;
         if (foraged)
         {
@@ -3828,7 +3834,8 @@ public sealed partial class Game
                 Require(pick.Count == 1 && holders.Any(c => c.Id == pick[0]), "Choose a creature with counters.");
                 var creature = State.GetCard(pick[0]);
                 removedFrom.Add(creature.Id);
-                var kinds = creature.Counters.Where(kv => kv.Value > 0 && (extra.RemoveCountersKind is not { } only || kv.Key == only)).Select(kv => kv.Key).ToList();
+                var kinds = creature.Counters.Where(kv => kv.Value > 0 && (extra.RemoveCountersKind is not { } only || kv.Key == only)
+                    && (extra.RemoveCounterKinds is not { } among || among.Contains(kv.Key))).Select(kv => kv.Key).ToList();
                 var kind = kinds[0];
                 if (kinds.Count > 1)
                 {

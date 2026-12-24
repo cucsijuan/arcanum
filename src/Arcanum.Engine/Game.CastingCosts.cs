@@ -392,6 +392,14 @@ public sealed partial class Game
     /// </summary>
     private ManaCost TotalCastingCost(Card card, PlayerId caster, CastingChoices c, IReadOnlyList<ChosenTarget>? targets)
     {
+        var total = TotalBeforeMinimum(card, caster, c, targets);
+        // "Each spell that would cost less than three mana to cast costs three mana to cast": after every increase and reduction.
+        int least = State.Battlefield.Select(State.GetCard).Where(p => !p.Tapped && p.HasTextAbilities).Select(p => p.Definition.SpellsCostAtLeastWhileUntapped).DefaultIfEmpty(0).Max();
+        return least == 0 ? total : total.AtLeast(least);
+    }
+
+    private ManaCost TotalBeforeMinimum(Card card, PlayerId caster, CastingChoices c, IReadOnlyList<ChosenTarget>? targets)
+    {
         // Cast face down, increases and reductions see the face-down spell ("face-down creature spells you cast cost {1} less", 708.4),
         // also when the cost is worked out before the way is chosen.
         if (c.Way.Kind != CastingWayKind.FaceDown || card.TurnedFaceDown) return TotalCastingCostAsItIs(card, caster, c, targets);

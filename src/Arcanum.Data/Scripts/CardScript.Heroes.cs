@@ -134,6 +134,7 @@ public static partial class CardScriptParser
             {
                 "controlGainedThisWay" => new Quantity(0, QuantityKind.ControlGainedThisWay),
                 "foundManaValue" => new Quantity(0, QuantityKind.FoundManaValue),
+                "discardedPower" => new Quantity(0, QuantityKind.DiscardedPower),
                 "discardedManaValue" => new Quantity(0, QuantityKind.DiscardedManaValue),
                 "cardTypesAmongDiscarded" => new Quantity(0, QuantityKind.CardTypesAmongDiscarded),
                 "cardTypesAmongSpellsCastThisTurn" => new Quantity(0, QuantityKind.CardTypesAmongSpellsCastThisTurn),

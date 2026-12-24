@@ -384,7 +384,7 @@ public sealed partial class Game
             QuantityKind.OpponentsWithFewer => State.OpponentsOf(ctx.Controller).Count(o => OpponentMeasure(q.Measure!, o) < OpponentMeasure(q.Measure!, ctx.Controller)),
             QuantityKind.OpponentsWithMore => State.OpponentsOf(ctx.Controller).Count(o => OpponentMeasure(q.Measure!, o) > OpponentMeasure(q.Measure!, ctx.Controller)),
             QuantityKind.AffectedManaValue or QuantityKind.AffectedAttacksThisTurn or QuantityKind.AffectedCreatureTypes or QuantityKind.FoundPower or QuantityKind.FoundToughness => EvalOrigins(q, ctx),
-            QuantityKind.ManaValueSum or QuantityKind.ColorsAmongYourPermanentsAndSpellsThisTurn or QuantityKind.BlockersOfTriggered or QuantityKind.UnattachedForCostManaValue or QuantityKind.ControlGainedThisWay or QuantityKind.FoundManaValue or QuantityKind.DiscardedManaValue or QuantityKind.FoundMatching
+            QuantityKind.ManaValueSum or QuantityKind.ColorsAmongYourPermanentsAndSpellsThisTurn or QuantityKind.BlockersOfTriggered or QuantityKind.UnattachedForCostManaValue or QuantityKind.DiscardedPower or QuantityKind.ControlGainedThisWay or QuantityKind.FoundManaValue or QuantityKind.DiscardedManaValue or QuantityKind.FoundMatching
                 or QuantityKind.CardTypesAmongDiscarded or QuantityKind.CardTypesAmongSpellsCastThisTurn or QuantityKind.CreaturesDiedThisTurn or QuantityKind.CountersRemovedThisWay or QuantityKind.TimesYouCycledThisName
                 or QuantityKind.SpellsAndAbilitiesCounteredThisWay or QuantityKind.Rolled or QuantityKind.OpponentsDealtCombatDamage => EvalHeroes(q, ctx),
             QuantityKind.PermanentsSacrificedThisTurn => State.PermanentsSacrificedThisTurn,

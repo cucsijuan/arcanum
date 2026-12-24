@@ -177,6 +177,9 @@ public sealed record CounterSpell(Subject What) : Effect
     /// <summary>"If that spell is countered this way, put it into its owner's hand instead of into that player's graveyard."</summary>
     public bool ToHandIfCountered { get; init; }
 
+    /// <summary>"If that spell is countered this way, put that card on your choice of the top or bottom of its owner's library instead of into that player's graveyard."</summary>
+    public bool TopOrBottomIfCountered { get; init; }
+
     /// <summary>"If an artifact or creature spell is countered this way, put that card onto the battlefield under your control instead of into its owner's graveyard."</summary>
     public ObjectFilter? BattlefieldInsteadIf { get; init; }
 }

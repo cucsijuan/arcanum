@@ -1219,7 +1219,7 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   `attackingChosenDefender`; `mayPay` `lifeFrom`; counter spells `unlessPays`, `exileIfCountered`; `sacrificeAtNextUpkeep`,
   `sacrificeAtYourNextEndStep`, `sacrificeAtEndOfCombat` on copies; search `differentNames`; `bite` `times`.
 - **Quantities**: `manaSpent` (on the triggering spell), `{ "manaValueSum": f }`, `controlGainedThisWay`, `foundManaValue`,
-  `{ "found": f }`, `discardedManaValue`, `cardTypesAmongDiscarded`, `creaturesDiedThisTurn`, `countersRemovedThisWay`, `rolled`,
+  `{ "found": f }`, `discardedManaValue`, `discardedPower`, `cardTypesAmongDiscarded`, `creaturesDiedThisTurn`, `countersRemovedThisWay`, `rolled`,
   `opponentsDealtCombatDamage`.
 - **Subjects**: `defendingPlayer`, `{ "milled": f }`, `enteredThisWay`, `exceptChosen`.
 - **Filters**: `notSubtypes`, `zone`, `hasFlashback`; target kinds `ability`, graveyard-or-exiled card; `targetsTotalManaValueAtMost`.
@@ -2212,7 +2212,8 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
   Example: `"attackTax": { "greatestManaValueInGraveyard": { "types": ["creature"] } }`.
 - Keys next to `"cost"` on an activated ability: `"exileYouControl": filter` (exile a matching permanent you control as the cost)
   and `"exileGraveyardFilter": filter` (the other graveyard cards exiled for the cost must match the filter). `"discardFilter"` and
-  `"sacrificeFilter"` are read from the same object.
+  `"sacrificeFilter"` are read from the same object. `"removeCounterKinds"` (API 58) limits a `removeCounterFrom:` cost to counters of
+  the listed kinds.
 
 ### Triggers
 - `yourSecondMainPhase`: at the beginning of your second main phase, on each of your turns.
@@ -2579,7 +2580,8 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
   control; add `:other` to leave out the source).
 - Extra-cost objects (`additionalCost`, `alternativeCost` `extra`, `castFromGraveyardCost`, `castExiledWithThis` `extra`):
   `"discardAtRandom": true` (the discard is at random), `"removeCountersKind": "+1/+1"` (only counters of that kind),
-  `"removeCountersFromDifferent": true` (each counter comes from a different permanent), `"beholdWarpedExile": true` (with
+  `"removeCountersFromDifferent": true` (each counter comes from a different permanent), `"opponentGainsLife": N` (an opponent of the
+  caster's choice gains N life; not payable when no opponent can gain life, API 58), `"beholdWarpedExile": true` (with
   `"behold"`, a warped creature card you own in exile can be beholded).
 
 ### Mana
@@ -4198,6 +4200,8 @@ Keys that the earlier sections don't list. The engine side of each is in [engine
   `"then": [ … ]` with "that player draws a card".
 - `{ "counter": "target", "toHandIfCountered": true }`: a countered spell goes to its owner's hand instead of its graveyard. A spell
   cast with flashback is still exiled, and `"battlefieldInsteadIf"` takes precedence over this.
+- `{ "counter": "target", "topOrBottomIfCountered": true }` (API 58): a countered spell goes to the top or the bottom of its owner's
+  library, as the caster chooses, instead of its graveyard. See "Almanac vocabulary".
 - `{ "cantBlockSourceThisTurn": subject }`: the subject creature can't block this creature this turn. The restriction is for that
   pair of creatures. A creature that leaves and returns is a new object, so the restriction doesn't apply to it.
 - `{ "mayPayX": …, "evenZero": true }` with a mana payment (no `"energy"`): the effects happen with X = 0 when you choose 0, or when
@@ -5019,7 +5023,7 @@ These keys need content API 55 or later.
 
 ## Almanac vocabulary
 
-These keys need content API 56 or later. Keys marked "(API 57)" need content API 57 or later.
+These keys need content API 56 or later. Keys marked "(API 57)" need content API 57 or later, and keys marked "(API 58)" need content API 58 or later.
 
 ### Effects: names, reveals and control
 - `{ "eachNamesThenRevealsTop": subject }`: each player in the subject names a card name. Then each of them reveals the top card of
@@ -5064,11 +5068,22 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
 - `"pump"` with `"permanent": true`: the change has no duration. It is not until end of turn.
 - `"nextCreatureSpell"` with `"uncounterable": true`: that spell can't be countered. It can be combined with `"flash"` and `"counters"`.
 
+### Effects: lands and counters
+- `{ "makeUncounterable": "target" }` (API 58): the spells that the subject matches, while they are on the stack, can't be countered.
+- `{ "destroyLandOfEachBasicType": true }` (API 58): for each basic land type (Plains, Island, Swamp, Mountain, Forest) that a permanent
+  on the battlefield has, the controller chooses one of those permanents. One permanent may be chosen for several types. A type with
+  a single permanent takes it without a choice. The chosen permanents are destroyed together.
+- `{ "counter": "target", "topOrBottomIfCountered": true }` (API 58): a countered spell goes to the top or the bottom of its owner's
+  library, as the caster chooses, instead of its graveyard. A spell cast with flashback is still exiled.
+
 ### Quantities
 - `"startingLife"`: the starting life total of the game.
 - `"opponentsOwnedInExile"`: the number of cards in exile that opponents own.
 - `"damageDealtThisWay"`: the damage this spell or ability has dealt so far.
 - `"toughnessExiledWithSource"`: the total toughness of the cards exiled with the source.
+- `"discardedPower"` (API 58): the total power of the cards discarded this way.
+- `{ "power": subject }` (API 58): the subject is `"self"`, `"target"` (or `"target2"` and so on), `"attached"` or `"triggered"`. Any other
+  subject is a script error.
 
 ### Conditions
 - `"youLostLifeLastTurn"` and `"opponentLostLifeLastTurn"`: you, or an opponent, lost life on the previous turn (the turn before this one,
@@ -5092,6 +5107,10 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
 - `"discardIncluding": filter` (API 57): one of the cards discarded as a cost must match the filter.
 - `"revealFromHand:X"` as an activated ability's cost token (API 57), with `"revealFilter": filter`: X cards matching the filter are revealed from the hand.
 - `"flashbackExtra": { "discard": "X" }` (API 57): X is announced, and that many cards are discarded.
+- `"opponentGainsLife": 3` (API 58) in an extra-cost object: paying the cost has an opponent of the caster's choice gain 3 life. The cost
+  can't be paid if no opponent can gain life.
+- `"removeCounterKinds": ["+1/+1", "charge"]` (API 58) next to `"cost"` on an activated ability: with a "remove counters from your
+  permanents" cost (`removeCounterFrom:`), only counters of these kinds pay it.
 
 ### Filters
 - `"attackingEnchantedPlayer": true` (API 57): on an Aura that enchants a player, matches creatures attacking that player. Attacks on
@@ -5107,7 +5126,13 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
 - `"protectionFromEachColor": true`: the affected objects have protection from each color. The Aura that gives it stays; other Auras too only with
   the card-wide `"protectionDoesntRemoveAuras": true`.
 
+### Keywords
+- `Horsemanship` (API 58, rule 702.31): can't be blocked except by creatures with horsemanship.
+
 ### Card-wide keys
+- `"spellsCostAtLeastWhileUntapped": 3` (API 58): while this permanent is untapped and on the battlefield, each spell that would cost
+  less than 3 mana costs 3. The minimum is applied after every increase and reduction. Phyrexian symbols count as one mana. When several
+  permanents have it, the highest number applies.
 - `"opponentsWhoCastCantAttack": true`: each opponent who cast a spell this turn can't attack with creatures.
 - `"opponentsWhoAttackedCantCast": true`: each opponent who attacked with a creature this turn can't cast spells.
 - `"damageCantReduceYourLifeBelow": N`: while you have N or more life, damage that would reduce your life total to less than N reduces
@@ -5134,3 +5159,5 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
 ### Behavior
 - `"lookAtTop"` with `"revealAll": true` and `"required": true`: when every matching card is taken, no choice is asked.
 - A spell with a `"manaValueIsX"` or `"powerIsX"` target (API 57): the X values offered are only those that have a legal target.
+- A single-faced card whose record colors differ from the colors of its mana cost (a color indicator, or "is all colors") has the
+  record's colors. No script key is needed.

@@ -345,6 +345,7 @@ public sealed partial class Game
         && !(attacker.Has(Keyword.NonbasicLandwalk) && State.PermanentsControlledBy(blocker.Controller).Any(c => c.Is(CardType.Land) && (c.Supertypes & Supertype.Basic) == 0))
         && !(attacker.Has(Keyword.ArtifactLandwalk) && State.PermanentsControlledBy(blocker.Controller).Any(c => c.Is(CardType.Land) && c.Is(CardType.Artifact)))
         && !(IsRingBearer(attacker, 1) && blocker.Power > attacker.Power) // the Ring, level 1
+        && !(attacker.Has(Keyword.Horsemanship) && !blocker.Has(Keyword.Horsemanship)) // horsemanship (702.31b)
         && !(attacker.Has(Keyword.Skulk) && blocker.Power > attacker.Power) // skulk (702.118)
         && !(attacker.Has(Keyword.Intimidate) && !blocker.Is(CardType.Artifact) && !blocker.Colors.Intersect(attacker.Colors).Any()) // intimidate (702.13b)
         && !(attacker.Has(Keyword.Fear) && !blocker.Is(CardType.Artifact) && !blocker.Colors.Contains("B")) // fear (702.36b)

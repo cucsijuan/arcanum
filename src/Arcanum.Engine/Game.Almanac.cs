@@ -138,6 +138,25 @@ public sealed partial class Game
                 if (exiled > 0) ChangeLife(ctx.Controller, -exiled);
                 break;
             }
+            case MakeUncounterable sure:
+                foreach (var spell in CardsFor(sure.What, ctx).Where(c => c.Zone == Zone.Stack)) spell.Uncounterable = true;
+                break;
+            case DestroyLandOfEachBasicType:
+            {
+                var chosen = new List<Card>();
+                foreach (var type in new[] { "Plains", "Island", "Swamp", "Mountain", "Forest" })
+                {
+                    var lands = State.Battlefield.Select(State.GetCard).Where(c => c.HasSubtype(type)).ToList();
+                    if (lands.Count == 0) continue;
+                    var pick = lands.Count == 1 ? new[] { lands[0].Id } : await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
+                        $"{ctx.Source.Name}: choose the {type} to destroy", ctx.Source.Id,
+                        lands.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller)).ToList(), 1, 1, CardChoicePurpose.Weaken));
+                    Require(pick.Count == 1 && lands.Any(c => c.Id == pick[0]), "Choose one of the lands.");
+                    if (chosen.All(c => c.Id != pick[0])) chosen.Add(State.GetCard(pick[0]));
+                }
+                await DestroyTogetherAsync(chosen, ctx);
+                break;
+            }
             case SearchOneOfEach each:
                 await SearchOneOfEachAsync(each, ctx);
                 break;

@@ -44,3 +44,9 @@ public sealed record GuessHandCardManaValue(Subject Guesser, int GreaterThan) : 
 /// <summary>"Choose a card name. Reveal cards from the top of your library until you reveal a card with that name, then put that card into your hand. Exile all other
 /// cards revealed this way, and you lose 1 life for each of the exiled cards."</summary>
 public sealed record NameThenRevealUntil : AlmanacEffect;
+
+/// <summary>"Target spell can't be countered."</summary>
+public sealed record MakeUncounterable(Subject What) : AlmanacEffect;
+
+/// <summary>"Choose a land of each basic land type, then destroy those lands": one land may be chosen for more than one type.</summary>
+public sealed record DestroyLandOfEachBasicType : AlmanacEffect;

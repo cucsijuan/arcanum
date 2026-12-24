@@ -29,13 +29,16 @@ public sealed partial class Game
         State.PlayersCantGainLifeTurn == State.TurnNumber
         || State.OpponentsCantGainLifeThisTurn.Any(o => o.Turn == State.TurnNumber && State.OpponentsOf(o.Player).Contains(player));
 
+    /// <summary>The player can't gain life (rule 119.7), so a cost that has them gain life can't be paid either.</summary>
+    private bool CantGainLife(PlayerId player) =>
+        State.GetPlayer(player).HasLost || State.GetPlayer(player).LifeLocked || State.GetPlayer(player).CantGainLifeForRestOfGame || CantGainLifeThisTurn(player)
+        // "Enchanted player can't gain life."
+        || State.Battlefield.Select(State.GetCard).Any(c => c.AttachedPlayer == player && c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.EnchantedPlayerCantGainLife) != 0)
+        || State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && (c.Definition.PlayersCantGainLife || (c.Definition.OpponentsCantGainLife && c.Controller != player)));
+
     private async Task GainLifeAsync(PlayerId player, int amount)
     {
-        if (amount <= 0 || State.GetPlayer(player).HasLost || State.GetPlayer(player).LifeLocked || State.GetPlayer(player).CantGainLifeForRestOfGame
-            || CantGainLifeThisTurn(player)) return;
-        // "Enchanted player can't gain life."
-        if (State.Battlefield.Select(State.GetCard).Any(c => c.AttachedPlayer == player && c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.EnchantedPlayerCantGainLife) != 0)) return;
-        if (State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && (c.Definition.PlayersCantGainLife || (c.Definition.OpponentsCantGainLife && c.Controller != player)))) return;
+        if (amount <= 0 || CantGainLife(player)) return;
         var applied = new HashSet<string>();
         bool loss = false;
         while (!loss)

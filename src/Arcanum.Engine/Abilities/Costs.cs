@@ -21,6 +21,12 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>"Ward—Get five poison counters": the payer gets this many poison counters (always payable).</summary>
     public int GetPoison { get; init; }
 
+    /// <summary>"You may have an opponent gain N life" instead of paying a mana cost: an opponent who can gain life gains it.</summary>
+    public int OpponentGainsLife { get; init; }
+
+    /// <summary>With <see cref="RemoveCountersFromYourCreatures"/>: only counters of these kinds ("remove a +1/+1 counter or a charge counter").</summary>
+    public IReadOnlyList<CounterKind>? RemoveCounterKinds { get; init; }
+
     /// <summary>"Sacrifice half the [filter] you control, rounded up": <see cref="SacrificeCount"/> is worked out when the cost is paid.</summary>
     public bool SacrificeHalfRoundedUp { get; init; }
 

@@ -32,4 +32,7 @@ public sealed partial record CardDefinition
 
     /// <summary>"Noncreature spells with mana value 4 or greater can't be cast": the spells nobody can cast.</summary>
     public IReadOnlyList<Abilities.ObjectFilter>? SpellsThatCantBeCast { get; init; }
+
+    /// <summary>"As long as this artifact is untapped, each spell that would cost less than three mana to cast costs three mana to cast" (0: no such rule).</summary>
+    public int SpellsCostAtLeastWhileUntapped { get; init; }
 }

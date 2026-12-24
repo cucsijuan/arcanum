@@ -460,6 +460,8 @@ public enum QuantityKind
     FoundMatching,
     /// <summary>The total mana value of the cards this effect discarded ("loses life equal to the discarded card's mana value").</summary>
     DiscardedManaValue,
+    /// <summary>The power of the cards discarded this way.</summary>
+    DiscardedPower,
     /// <summary>"The greatest power among [filter]" (0 when nothing matches).</summary>
     GreatestPowerAmong,
     /// <summary>Converge: the number of colors of mana spent to cast the source.</summary>

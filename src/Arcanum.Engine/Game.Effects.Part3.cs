@@ -471,7 +471,15 @@ public sealed partial class Game
                     bool toYourBattlefield = c.BattlefieldInsteadIf is { } bif && countered.Zone == Zone.Stack && !countered.Definition.IsToken
                                              && Matches(bif with { Controller = ControllerFilter.Any }, countered, countered.Controller, ctx.Source, ctx.Controller);
                     if (toYourBattlefield) State.BattlefieldInsteadOfGraveyard[(spellCard, countered.Version)] = ctx.Controller;
-                    await CounterSpellOnStackAsync(spellCard, ctx.Controller, toHand: c.ToHandIfCountered && !exilePlayable && !toYourBattlefield);
+                    bool? toBottom = null;
+                    if (c.TopOrBottomIfCountered && countered.Zone == Zone.Stack)
+                    {
+                        int end = await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller), new OptionRequest(
+                            $"Put {countered.Name} on the top or the bottom of its owner's library?", ctx.Source.Id, new[] { "Top", "Bottom" }, OptionKind.Other));
+                        Require(end is 0 or 1, "Choose the top or the bottom.");
+                        toBottom = end == 1;
+                    }
+                    await CounterSpellOnStackAsync(spellCard, ctx.Controller, toHand: c.ToHandIfCountered && !exilePlayable && !toYourBattlefield, toLibraryBottom: toBottom);
                     State.BattlefieldInsteadOfGraveyard.Remove((spellCard, countered.Version));
                     if (exilePlayable && countered.Zone == Zone.Exile)
                         State.PlayableFromExile.Add(new PlayableFromExile(spellCard, countered.Version, ctx.Controller, int.MaxValue, WithoutPaying: true));

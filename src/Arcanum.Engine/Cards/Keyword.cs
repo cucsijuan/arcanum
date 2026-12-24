@@ -72,6 +72,8 @@ public enum Keyword
     SplitSecond,
     /// <summary>Can't be blocked by creatures with greater power (rule 702.118).</summary>
     Skulk,
+    /// <summary>Can't be blocked except by creatures with horsemanship (rule 702.31).</summary>
+    Horsemanship,
     /// <summary>Whenever a creature you control attacks alone, it gets +1/+1 until end of turn (rule 702.83).</summary>
     Exalted,
     /// <summary>"All creatures able to block this creature do so" (a blocking requirement for each of them, rule 509.1c).</summary>

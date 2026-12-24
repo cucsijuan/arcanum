@@ -197,6 +197,8 @@ public static partial class CardFactory
             SpliceOntoArcane = record.OracleText.Contains("Splice onto Arcane", StringComparison.Ordinal),
             Casualty = KeywordLineNumber(record.OracleText, CasualtyLine()) ?? 0,
             Devoid = record.Keywords.Contains("Devoid", StringComparer.OrdinalIgnoreCase),
+            // A color indicator (rule 204) or "this creature is all colors" (604.3): the colors aren't those of the mana cost.
+            Colors = record.Faces.Count == 0 && !new HashSet<string>(ManaCost.Parse(record.ManaCost ?? "").Colors()).SetEquals(record.Colors) ? record.Colors : Array.Empty<string>(),
             Gravestorm = KeywordInstances(record.OracleText, "Gravestorm"),
             Paradigm = record.Keywords.Contains("Paradigm", StringComparer.OrdinalIgnoreCase),
             Epic = record.Keywords.Contains("Epic", StringComparer.OrdinalIgnoreCase),

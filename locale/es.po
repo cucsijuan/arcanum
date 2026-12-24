@@ -1119,6 +1119,11 @@ msgstr "Sobres"
 msgid "Boosters bought here go to your sealed products, ready to open in the store's boosters note."
 msgstr "Los sobres que compras aquí van a tus productos sellados, listos para abrir en la nota de sobres de la tienda."
 
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+msgctxt "phrase"
+msgid "Bottom"
+msgstr "Abajo"
+
 #: src/Arcanum.Data/Career/CareerRules.cs
 #, csharp-format
 msgctxt "phrase"
@@ -2164,6 +2169,12 @@ msgstr "Elige el oponente que gana el control"
 msgctxt "phrase"
 msgid "Choose the opponent who gains control of {0}"
 msgstr "Elige el oponente que gana el control de {0}"
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose the opponent who gains {0} life"
+msgstr "Elige al oponente que gana {0} vidas"
 
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 msgctxt "phrase"
@@ -4616,6 +4627,12 @@ msgstr "Armonizar {0}"
 msgctxt "phrase"
 msgid "Harmonize: you may tap an untapped creature you control ({0} costs {{X}} less, X its power)"
 msgstr "Armonizar: puedes girar una criatura enderezada que controles ({0} cuesta {{X}} menos, X es su fuerza)"
+
+#: src/Arcanum.Engine/Game.Effects.Helpers.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Have an opponent gain {0} life"
+msgstr "Hacer que un oponente gane {0} vidas"
 
 #: src/Arcanum.Engine/Game.Combat.cs
 #, csharp-format
@@ -7556,6 +7573,12 @@ msgctxt "phrase"
 msgid "Put {0} on the bottom of {1}'s library?"
 msgstr "¿Poner {0} en el fondo de la biblioteca de {1}?"
 
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Put {0} on the top or the bottom of its owner's library?"
+msgstr "¿Poner {0} en la parte superior o en la parte inferior de la biblioteca de su propietario?"
+
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 #, csharp-format
 msgctxt "phrase"
@@ -10337,6 +10360,11 @@ msgstr "Demasiadas acciones a la vez."
 msgctxt "phrase"
 msgid "Took down your post for {0}."
 msgstr "Quitaste tu publicación de {0}."
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+msgctxt "phrase"
+msgid "Top"
+msgstr "Arriba"
 
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Top bar: the cards' costs. Below: the lands that make that color."
@@ -15913,6 +15941,12 @@ msgstr "{0}: elige el permanente que se copia"
 msgctxt "phrase"
 msgid "{0}: choose the permanent to put a counter on"
 msgstr "{0}: elige el permanente en el que pones un contador"
+
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the {1} to destroy"
+msgstr "{0}: elige la tierra de tipo {1} que se destruirá"
 
 #: src/Arcanum.Engine/Game.Academy.cs
 #, csharp-format

@@ -1043,6 +1043,7 @@ public sealed partial class Game
             .Where(c => Matches(q.Filter ?? ObjectFilter.Anything, c, c.Controller, ctx.Source, ctx.Controller)).Sum(ManaValueOf),
         QuantityKind.ControlGainedThisWay => ctx.Results.ControlGained.Select(State.GetCard).Count(c => c.Zone == Zone.Battlefield),
         QuantityKind.FoundManaValue => ctx.Results.Found.Count > 0 ? ManaValueOf(State.GetCard(ctx.Results.Found[^1])) : 0,
+        QuantityKind.DiscardedPower => ctx.Results.Discarded.Select(State.GetCard).Sum(c => c.Power),
         QuantityKind.DiscardedManaValue => ctx.Results.Discarded.Select(State.GetCard).Sum(ManaValueOf),
         QuantityKind.CardTypesAmongDiscarded => new[] { CardType.Artifact, CardType.Creature, CardType.Enchantment, CardType.Instant, CardType.Land, CardType.Planeswalker,
             CardType.Sorcery, CardType.Battle, CardType.Kindred }.Count(t => ctx.Results.Discarded.Any(id => State.GetCard(id).Is(t))),
