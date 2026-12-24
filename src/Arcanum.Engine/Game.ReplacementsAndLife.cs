@@ -88,6 +88,18 @@ public sealed partial class Game
     /// <summary>"If a [matching] source would deal damage to you, prevent N of that damage" of the permanents the damaged player controls.</summary>
     private IEnumerable<DamageModifier> DamageToYouReductionsFor(DamagePart part, bool preventable, Action<int> notePrevented)
     {
+        // "If a source an opponent controls would deal damage to you or a permanent you control, prevent N of that damage."
+        if (preventable && (part.ToPlayer ?? (part.ToCard is { Zone: Zone.Battlefield } hit ? hit.Controller : null)) is { } sheltered)
+            foreach (var guard in State.PermanentsControlledBy(sheltered).Where(c => c.HasTextAbilities && c.Definition.PreventsFromEachOpponentSource > 0
+                         && State.OpponentsOf(sheltered).Contains(part.Source.Zone is Zone.Battlefield or Zone.Stack || part.Source.LastKnownInfo is null ? part.Source.Controller : part.Source.LastKnownInfo.Controller)).ToList())
+            {
+                int less = guard.Definition.PreventsFromEachOpponentSource;
+                yield return new DamageModifier($"prevent{less}", $"preventOpponents:{guard.Id.Value}", $"Prevent {less} of it ({guard.Name})", d =>
+                {
+                    notePrevented(Math.Min(less, d));
+                    return Math.Max(0, d - less);
+                }) { PlainPrevention = true };
+            }
         // "If a source would deal damage to you or a creature you control, prevent N of that damage."
         if (preventable && (part.ToPlayer ?? (part.ToCard is { Zone: Zone.Battlefield, IsCreature: true } theirs ? theirs.Controller : null)) is { } guardedPlayer)
             foreach (var guard in State.PermanentsControlledBy(guardedPlayer).Where(c => c.PreventsFromEachSource > 0).ToList())

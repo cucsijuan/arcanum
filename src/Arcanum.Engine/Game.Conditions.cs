@@ -185,6 +185,8 @@ public sealed partial class Game
             Escaped => source?.Escaped == true,
             Prowled => source?.Prowled == true,
             WasForetold => source?.CastForetold == true,
+            SourceWasMatching was => source?.LastKnownInfo is not null && Matches(was.Filter with { Controller = ControllerFilter.Any }, source, source.LastKnownInfo.Controller, source, controller, lastKnown: true),
+            WasNthSpellCast nth => source?.SpellNumberThisTurn == nth.Nth,
             CastUsingWebSlinging => source?.WebSlung == true,
             MayhemCostPaid => source?.CastWithMayhem == true,
             WasSneaked ws => source?.Sneaked == true && (!ws.ThisTurn || source.ZoneChangedTurn == State.TurnNumber),

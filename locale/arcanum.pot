@@ -1663,6 +1663,7 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 #: src/Arcanum.Engine/Game.Heroes.cs
+#: src/Arcanum.Engine/Game.Skald.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Cast {0} without paying its mana cost?"
@@ -3886,6 +3887,11 @@ msgid "Exile it ({0}, {1})"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Zones.cs
+msgctxt "phrase"
+msgid "Exile it and return it at the beginning of the next end step"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Zones.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Exile it and take an extra turn ({0})"
@@ -3900,6 +3906,18 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "Exile it with a void counter ({0}, {1})"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Zones.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Exile it with a {0} counter ({1}, {2})"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Zones.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Exile it with an {0} counter ({1}, {2})"
 msgstr ""
 
 #: scripts/UI/Board/ZoneViewer.cs
@@ -4536,6 +4554,11 @@ msgstr ""
 
 #: scripts/UI/Career/CareerScreen.Drops.cs
 msgid "HOW DROPS WORK"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Counters.cs
+msgctxt "phrase"
+msgid "Half that many, rounded down"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.Compact.cs
@@ -7458,6 +7481,12 @@ msgctxt "phrase"
 msgid "Put {0} into your hand instead of exiling it with rebound?"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Put {0} into {1}'s graveyard?"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 #, csharp-format
 msgctxt "phrase"
@@ -9136,6 +9165,11 @@ msgctxt "phrase"
 msgid "That many copies of {0} instead"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Counters.cs
+msgctxt "phrase"
+msgid "That many plus one"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 #, csharp-format
 msgctxt "phrase"
@@ -10335,6 +10369,11 @@ msgstr ""
 msgid "Turn {0}: {1}"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Counters.cs
+msgctxt "phrase"
+msgid "Twice that many"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 msgctxt "phrase"
 msgid "Twice that many tokens"
@@ -11161,6 +11200,12 @@ msgstr ""
 
 #: scripts/UI/Career/CareerScreen.cs
 msgid "You lost this card"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "You may attach an Equipment you control to {0}"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
@@ -12546,6 +12591,12 @@ msgctxt "phrase"
 msgid "the materials"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "the next creatures or planeswalkers to enter this turn enter as copies of {0}"
+msgstr ""
+
 #: scripts/Client/MeshRelay.cs
 msgid "the request is too large for one message."
 msgstr ""
@@ -13243,6 +13294,12 @@ msgctxt "phrase"
 msgid "{0} chooses {1} for the graveyard"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} chooses {1} for the hand"
+msgstr ""
+
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
 msgid "{0} chooses {1} from {2}"
@@ -13270,6 +13327,7 @@ msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 #: src/Arcanum.Engine/Game.Heroes.cs
+#: src/Arcanum.Engine/Game.Skald.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} chosen at random"
@@ -13485,6 +13543,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} escapes with your choice of counter"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} exiled a card face down; it became foretold"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Academy.cs
@@ -14810,6 +14874,18 @@ msgctxt "phrase"
 msgid "{0} {1} boosters"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Counters.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} {1} counter on {2}: which replacement applies next?"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Counters.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} {1} counters on {2}: which replacement applies next?"
+msgstr ""
+
 #: scripts/UI/Menu/MainMenu.cs
 #, csharp-format
 msgid "{0} {1} is installed."
@@ -15028,6 +15104,12 @@ msgctxt "phrase"
 msgid "{0}: add one more mana of which type?"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: add {1} mana of which color?"
+msgstr ""
+
 #: scripts/UI/Career/CareerScreen.Spotlight.cs
 #, csharp-format
 msgid "{0}: an invitation to the {1}, {2:dddd MMMM d}."
@@ -15036,6 +15118,12 @@ msgstr ""
 #: scripts/UI/Career/CareerScreen.Spotlight.cs
 #, csharp-format
 msgid "{0}: an invitation to the {1}."
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: and {1} mana of which other color?"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
@@ -15200,6 +15288,12 @@ msgctxt "phrase"
 msgid "{0}: choose a card to exile from this hand"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a card to exile from {1}'s hand"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Heroes.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15213,6 +15307,7 @@ msgid "{0}: choose a card to put onto the battlefield"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Priority.cs
+#: src/Arcanum.Engine/Game.Skald.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose a card type"
@@ -15379,6 +15474,12 @@ msgctxt "phrase"
 msgid "{0}: choose a source of damage"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a token to copy ({1} chosen so far, or none to stop)"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.SpecialEffects.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15537,6 +15638,12 @@ msgstr ""
 #: scripts/Client/MeshRelay.cs
 #, csharp-format
 msgid "{0}: choose the bridge node first."
+msgstr ""
+
+#: src/Arcanum.Engine/Game.HeroesCommander.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the card it becomes a copy of"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
@@ -15748,6 +15855,12 @@ msgctxt "phrase"
 msgid "{0}: choose {1}"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose {1} card for {2} to put into their hand (the rest go to their graveyard)"
+msgstr ""
+
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
 msgid "{0}: choose {1} card to discard"
@@ -15774,10 +15887,22 @@ msgctxt "phrase"
 msgid "{0}: choose {1} cards for {2} to put into their graveyard (the rest go to their hand)"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose {1} cards for {2} to put into their hand (the rest go to their graveyard)"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose {1} cards from your library and graveyard to keep"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose {1} cards in {2}'s graveyard to shuffle into their library"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.SpecialEffects.cs
@@ -15928,6 +16053,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: exile a card from your graveyard and pay its mana cost"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: exile a card from your hand face down (it becomes foretold)"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
@@ -16411,6 +16542,12 @@ msgctxt "phrase"
 msgid "{0}: separate {1}'s permanents into two piles: choose the first pile (the rest are the second)"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Curses.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: several effects make it enter as a copy. Which one applies last?"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Heroes.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16646,6 +16783,7 @@ msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
+#: src/Arcanum.Engine/Game.Skald.cs
 #: src/Arcanum.Engine/Game.SpecialEffects.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16713,6 +16851,12 @@ msgctxt "phrase"
 msgid "{0}: you may exile a {1} card"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: you may exile any number of these until it leaves the battlefield"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16747,6 +16891,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: you may put a card you own from outside the game into your hand"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: you may put a card you own from outside the game on top of your library"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part1.cs

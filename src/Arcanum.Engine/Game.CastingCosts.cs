@@ -205,8 +205,11 @@ public sealed partial class Game
             return life;
         }
         if (_miracleCost.TryGetValue(card.Id, out var miracle)) return new() { new(CastingWayKind.ManaCost, miracle) };
+        // "You may spend mana from snow sources as though it were mana of any color to cast those spells."
+        if (OpponentsExiledCastable(card, caster) && !PlayableExile(caster).Contains(card.Id))
+            return card.Definition.NoManaCost ? new() : SnowForColors(card.Definition.ManaCost).Select(m => new CastingWay(CastingWayKind.ManaCost, m)).ToList();
         // A foretold card: cast on a later turn for its foretell cost (702.143a), unless something else lets it be cast from exile.
-        if (Foretold(card) && !PlayableExile(caster).Contains(card.Id)) return new() { new(CastingWayKind.Foretold, card.Definition.Foretell!) };
+        if (Foretold(card) && !PlayableExile(caster).Contains(card.Id)) return new() { new(CastingWayKind.Foretold, card.ForetoldCost!) };
         // Airbend: "its owner may cast it for {2} rather than its mana cost"; another permission to cast it from exile lets it be paid for normally too.
         if (card.Zone == Zone.Exile && ExilePermissions(caster).Where(p => p.Card == card.Id).ToList() is { Count: > 0 } exilePermissions
             && exilePermissions.Where(p => p.AltCost is not null).Select(p => (Cost: p.AltCost!, p.AltWaterbend)).Distinct().ToList() is { Count: > 0 } altCosts)
@@ -300,7 +303,7 @@ public sealed partial class Game
                 return new() { new(CastingWayKind.Escape, escape) };
             ways.Add(new(CastingWayKind.Escape, escape));
         }
-        if (card.Zone == Zone.Graveyard && card.Definition.GraveyardAlternativeCost is { } fromGraveyard)
+        if (card.Zone == Zone.Graveyard && GraveyardAlternative(card, caster) is { } fromGraveyard)
         {
             // Only that way from the graveyard, unless something else lets it be cast from there.
             if (!GraveyardCastByOtherPermission(card) && OncePerTurnGraveyardPermissions(card, caster).Count == 0 && !OwnGraveyardCastAbility(card))
@@ -345,6 +348,10 @@ public sealed partial class Game
                 .Select(p => p.Definition.SpellsForEvidence).DefaultIfEmpty(0).Min() is > 0 and var evidence)
             ways.Add(new(CastingWayKind.Evidence, ManaCost.Zero) { Evidence = evidence });
         // "You may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast."
+        if (!card.Definition.NoManaCost)
+            foreach (var cost in State.PermanentsControlledBy(caster).Where(p => p.HasTextAbilities && p.Definition.SpellsAlternativeCost is { } offer
+                         && Matches(offer.Spells with { Controller = ControllerFilter.Any }, card, caster, p, caster)).Select(p => p.Definition.SpellsAlternativeCost!.Value.Cost).Distinct())
+                ways.Add(new(CastingWayKind.RuleAlternative, cost)); // "you may pay {1} rather than pay the mana cost for Rune spells you cast"
         if (HasRule(caster, ExtraRules.YourSpellsForFiveColors)) ways.Add(new(CastingWayKind.RuleAlternative, FiveColors));
         // "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast from exile."
         if (card.Zone == Zone.Exile && FreeFromExileSource(caster) is not null) ways.Add(new(CastingWayKind.FreeFromExile, ManaCost.Zero));
@@ -505,6 +512,10 @@ public sealed partial class Game
             cost = cost with { ColorlessPaysColored = true };
         return BlackLifeRule(caster, cost);
     }
+
+    /// <summary>"[As long as …,] you may cast this card from your graveyard by paying [cost] rather than paying its mana cost."</summary>
+    private ManaCost? GraveyardAlternative(Card card, PlayerId caster) =>
+        card.Definition.GraveyardAlternativeCost is { } cost && (card.Definition.GraveyardAlternativeCostIf is not { } only || Holds(only, caster, card)) ? cost : null;
 
     /// <summary>
     /// Flashback a card in a graveyard has from an effect (its cost is its mana cost): "target card gains flashback until end of turn",

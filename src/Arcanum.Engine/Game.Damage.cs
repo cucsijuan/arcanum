@@ -74,7 +74,9 @@ public sealed partial class Game
         // Life gained through lifelink is gained as the damage is dealt (rule 702.15b), after the replacement effects that
         // modify that life gain (rule 616.1), which may need choices.
         var gained = lifelink ?? new Dictionary<PlayerId, int>();
+        _excessDealt.Clear();
         foreach (var part in final) ApplyDamage(part, gained);
+        QueueExcess();
         // "Prevent that damage and each opponent mills that many cards": the mills the prevention asked for.
         foreach (var (miller, count) in _preventedDamageMills.ToList())
             await ApplyAsync(new Mill(new Quantity(count), Subject.EachOpponent), new EffectContext(miller.Controller, miller, Array.Empty<ChosenTarget>(), Array.Empty<bool>()));
@@ -100,6 +102,10 @@ public sealed partial class Game
         foreach (var bySource in final.GroupBy(p => p.Source.Id))
         {
             var source = bySource.First().Source;
+            foreach (var (delayed, _) in State.WhenDealsCombatDamageThisCombat.Where(w => w.Trigger.Ability.Trigger == TriggerEvent.DealsDamage && w.Combat == -State.TurnNumber
+                         && w.Trigger.AboutCard == (source.Id, source.Version)).ToList()) // "whenever that creature deals damage this turn"
+                _pendingTriggers.Add(new PendingTrigger(delayed.Source, delayed.Ability, delayed.Controller, new TriggerInfo(source.Id, source.Version, Amount: bySource.Sum(p => p.Amount)))
+                    { SourceTransforms = delayed.SourceTransforms, SourceVersion = delayed.SourceVersion ?? -1 });
             Queue(source.Id, TriggerEvent.DealsDamage, source.Zone == Zone.Battlefield ? source.Controller : source.LastKnownInfo?.Controller ?? source.Controller,
                 new TriggerInfo(source.Id, source.Version, Amount: bySource.Sum(p => p.Amount)));
             // "Whenever this creature deals damage to one or more creatures": once for all of them.
@@ -436,6 +442,16 @@ public sealed partial class Game
                         redirected.Add(new DamagePart(part.Source, chosenOne, null, n, part.Combat) { Applied = new HashSet<string>(applied) { $"chosenSponge:{chosenId}:{chosenVersion}" }, Unpreventable = part.Unpreventable });
                         return 0;
                     }));
+        // "Until your next turn, all damage that would be dealt to creatures you control is dealt to that creature instead."
+        if (part.ToCard is { IsCreature: true })
+            foreach (var (_, chosenId, chosenVersion) in State.RedirectCreaturesUntilYourNextTurn.Where(r => r.Controller == victim).Distinct().ToList())
+                if (State.GetCard(chosenId) is { Zone: Zone.Battlefield } shelter && shelter.Version == chosenVersion && shelter.Id != part.ToCard.Id && (shelter.IsCreature || shelter.Is(CardType.Planeswalker)))
+                    Add(new DamageModifier($"creatureSponge:{chosenId}", $"creatureSponge:{chosenId}:{chosenVersion}", $"Deal it to {shelter.Name} instead", n =>
+                    {
+                        if (shelter.Zone != Zone.Battlefield || shelter.Version != chosenVersion) return n;
+                        redirected.Add(new DamagePart(part.Source, shelter, null, n, part.Combat) { Applied = new HashSet<string>(applied) { $"creatureSponge:{chosenId}:{chosenVersion}" }, Unpreventable = part.Unpreventable });
+                        return 0;
+                    }));
         foreach (var sponge in State.PermanentsControlledBy(victim).Where(c => c.IsCreature && (c.Replaces & Replacements.RedirectYourDamageToSelf) != 0 && c.Id != part.ToCard?.Id))
             Add(new DamageModifier($"sponge:{sponge.Id}", $"sponge:{sponge.Id}", $"Deal it to {sponge.Name} instead", n =>
             {
@@ -694,6 +710,10 @@ public sealed partial class Game
         if (wizard)
             foreach (var c in State.PermanentsControlledBy(controller).Where(c => (c.Replaces & Replacements.DoubleWizardDamage) != 0))
                 result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
+        // "If a [filter] source you control would deal damage to a permanent or player, it deals double that damage instead."
+        foreach (var c in State.PermanentsControlledBy(controller).Where(c => c.HasTextAbilities && c.Definition.DoublesDamageOf is not null))
+            if (Matches(c.Definition.DoublesDamageOf! with { Controller = ControllerFilter.Any }, source, controller, c, c.Controller, lastKnown: lki is not null))
+                result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
         // "Double all damage that sources you control of the chosen type would deal."
         foreach (var c in State.PermanentsControlledBy(controller).Where(c => c.HasTextAbilities && c.Definition.DoublesDamageOfChosenType && c.ChosenType is not null))
             if (lki?.HasSubtype(c.ChosenType!) ?? source.HasSubtype(c.ChosenType!))
@@ -749,16 +769,18 @@ public sealed partial class Game
             {
                 if (!PoisonBanned(player))
                 {
-                    State.GetPlayer(player).Poison += amount;
-                    Emit(new PlayerCountersPut(player, amount, source.Controller));
+                    int poison = PlayerCounters(source.Controller, amount, poison: true);
+                    State.GetPlayer(player).Poison += poison;
+                    if (poison > 0) Emit(new PlayerCountersPut(player, poison, source.Controller));
                 }
             }
             else ChangeLife(player, -LifeLostToDamage(player, amount));
             if (part.Combat) RecordCommanderDamage(source, player, amount);
             if (part.Combat && source.Definition.Toxic > 0 && !PoisonBanned(player)) // rule 702.164c
             {
-                State.GetPlayer(player).Poison += source.Definition.Toxic;
-                Emit(new PlayerCountersPut(player, source.Definition.Toxic, source.Controller));
+                int toxic = PlayerCounters(source.Controller, source.Definition.Toxic, poison: true);
+                State.GetPlayer(player).Poison += toxic;
+                if (toxic > 0) Emit(new PlayerCountersPut(player, toxic, source.Controller));
             }
             Lifelink();
             return;
@@ -766,11 +788,17 @@ public sealed partial class Game
         var target = part.ToCard!;
         // Damage to a planeswalker removes that many loyalty counters (rule 120.3c); a planeswalker that is also a creature
         // has the damage marked on it too (rule 120.3e).
+        int loyaltyBefore = target.CounterCount(CounterKind.Loyalty);
         if (target.Is(CardType.Planeswalker))
             target.Counters[CounterKind.Loyalty] = Math.Max(0, target.CounterCount(CounterKind.Loyalty) - amount);
         if (!target.IsCreature)
         {
             part.Report?.Damaged.Add(target.Id);
+            if (target.Is(CardType.Planeswalker) && amount > loyaltyBefore) // more than its loyalty (rule 120.4a)
+            {
+                NoteExcess(target, amount - loyaltyBefore, part.Combat);
+                if (part.Report is { } walkerReport && part.CountExcess) walkerReport.ExcessDamage += amount - loyaltyBefore;
+            }
             Emit(new DamageDealt(source.Id, target.Id, null, amount, part.Combat));
             Lifelink();
             return;
@@ -784,6 +812,7 @@ public sealed partial class Game
         // Lethal damage is 1 from a deathtouch source (rule 702.2c).
         int lethalBefore = target.DamagedByDeathtouch ? 0 : Math.Max(0, target.Toughness - target.Damage);
         if (HasDeathtouch(source) && lethalBefore > 0) lethalBefore = 1;
+        if (target.Is(CardType.Planeswalker)) lethalBefore = Math.Min(lethalBefore, loyaltyBefore); // a planeswalker creature: whichever is less (rule 120.4a)
         // Wither and infect: the damage is -1/-1 counters the source's controller puts on the creature instead of marked damage (rule 120.3d).
         // "All damage is dealt as though its source had wither."
         bool wither = source.Has(Keyword.Wither) || source.Has(Keyword.Infect) || State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.AllDamageWither);
@@ -793,6 +822,7 @@ public sealed partial class Game
         if (amount > lethalBefore) // the excess damage it was dealt this turn (rule 120.4a)
             target.ExcessDamageThisTurn = (State.TurnNumber, target.Version, (target.ExcessDamageThisTurn.Turn == State.TurnNumber && target.ExcessDamageThisTurn.Version == target.Version
                 ? target.ExcessDamageThisTurn.Amount : 0) + amount - lethalBefore);
+        NoteExcess(target, amount - lethalBefore, part.Combat);
         if (part.Report is { } report)
         {
             report.Damaged.Add(target.Id);
@@ -804,8 +834,6 @@ public sealed partial class Game
             Queue(attached.Id, TriggerEvent.AttachedDealtDamage, attached.Controller, new TriggerInfo(target.Id, target.Version, Amount: amount));
         if (!part.Combat)
         {
-            // "Is dealt excess noncombat damage": more than lethal damage (rule 120.4a).
-            if (amount > lethalBefore) QueueObservers(TriggerEvent.ExcessNoncombatDamage, target, target.Controller, new TriggerInfo(target.Id, target.Version, target.Controller, amount - lethalBefore));
             Queue(target.Id, TriggerEvent.DealtNoncombatDamage, target.Controller, new TriggerInfo(target.Id, target.Version, Amount: amount));
         }
         Lifelink();

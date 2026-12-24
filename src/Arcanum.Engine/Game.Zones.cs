@@ -14,6 +14,10 @@ public sealed partial class Game
         ExileIfDies,
         /// <summary>An opponent's "if a card would be put into an opponent's graveyard from anywhere, instead exile it with a void counter on it".</summary>
         ExiledWithVoidCounter,
+        /// <summary>"If a nontoken creature an opponent controls would die, exile that card with a [kind] counter on it instead."</summary>
+        ExiledWithCounter,
+        /// <summary>"… exile it instead. Return it to the battlefield under its owner's control at the beginning of the next end step."</summary>
+        ExiledUntilEndStep,
         /// <summary>The card's own "if it would be put into a graveyard from anywhere, shuffle it into its owner's library instead".</summary>
         ShuffleIntoLibrary,
         /// <summary>"If a creature an opponent controls would die, exile it instead" (<see cref="ZoneReplacement.By"/>).</summary>
@@ -119,6 +123,11 @@ public sealed partial class Game
                     .Where(c => c.Controller != card.Controller && ((c.Replaces & Cards.Replacements.OpponentsCreaturesExiledInsteadOfDying) != 0
                         || (!card.Definition.IsToken && (c.Replaces & (Cards.Replacements.OpponentsNontokenCreaturesExiledInsteadOfDying | Cards.Replacements.OpponentsNontokenCreaturesExiledGainTwoLife)) != 0)))
                     .Select(c => new ZoneReplacement(ZoneReplacementKind.ExiledByOpponentsPermanent, c)));
+            if (from == Zone.Battlefield && State.DyingPermanentsReturn.Any(d => d.Controller == card.Controller && d.Turn == State.TurnNumber)) list.Add(new(ZoneReplacementKind.ExiledUntilEndStep));
+            if (from == Zone.Battlefield && card.IsCreature && !card.Definition.IsToken)
+                list.AddRange(State.Battlefield.Select(State.GetCard)
+                    .Where(c => c.HasTextAbilities && c.Definition.OpponentsNontokenCreaturesExiledWithCounter is not null && State.OpponentsOf(c.Controller).Contains(card.Controller))
+                    .Select(c => new ZoneReplacement(ZoneReplacementKind.ExiledWithCounter, c)));
             if (State.ExileInsteadOfGraveyard.Contains((card.Id, card.Version))) list.Add(new(ZoneReplacementKind.ExileInsteadOfGraveyard));
             if (State.BattlefieldInsteadOfGraveyard.ContainsKey((card.Id, card.Version))) list.Add(new(ZoneReplacementKind.BattlefieldInsteadOfGraveyard));
             if (State.BottomInsteadOfGraveyard.Contains((card.Id, card.Version))) list.Add(new(ZoneReplacementKind.BottomInsteadOfGraveyard));
@@ -172,6 +181,8 @@ public sealed partial class Game
         ZoneReplacementKind.ExileIfDies => "Exile it (it would die this turn)",
         ZoneReplacementKind.ExileIfLeaves => "Exile it instead (it would leave the battlefield)",
         ZoneReplacementKind.ExiledWithVoidCounter => $"Exile it with a void counter ({replacement.By!.Name}, {State.GetPlayer(replacement.By.Controller).Name})",
+        ZoneReplacementKind.ExiledUntilEndStep => "Exile it and return it at the beginning of the next end step",
+        ZoneReplacementKind.ExiledWithCounter => $"Exile it with {(CounterName(replacement.By!.Definition.OpponentsNontokenCreaturesExiledWithCounter!.Value) is var counterName && "aeiou".Contains(counterName[0]) ? "an" : "a")} {counterName} counter ({replacement.By.Name}, {State.GetPlayer(replacement.By.Controller).Name})",
         ZoneReplacementKind.ShuffleIntoLibrary => $"Shuffle it into its owner's library ({card.Name})",
         ZoneReplacementKind.ExiledByOpponentsPermanent when replacement.YoursToExile => $"Exile it ({replacement.By!.Name})",
         ZoneReplacementKind.ExiledByOpponentsPermanent => $"Exile it ({replacement.By!.Name}, {State.GetPlayer(replacement.By.Controller).Name})",
@@ -318,6 +329,10 @@ public sealed partial class Game
         if (to == Zone.Battlefield && card.Zone is Zone.Graveyard or Zone.Library && card.PrintedDefinition.Is(Cards.CardType.Creature)
             && State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.CreatureCardsInGraveyardsAndLibrariesCantEnter))
             return;
+        // "Nonland permanent cards in graveyards and libraries can't enter the battlefield."
+        if (to == Zone.Battlefield && card.Zone is Zone.Graveyard or Zone.Library && !card.PrintedDefinition.Is(Cards.CardType.Land) && Cards.CardTypeExtensions.IsPermanent(card.PrintedDefinition.Types)
+            && State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.NonlandPermanentCardsInGraveyardsAndLibrariesCantEnter))
+            return;
         // If something exiles it instead of letting it enter, it makes none of the choices for entering (rule 614.1).
         if (to == Zone.Battlefield && card.Zone != Zone.Battlefield && State.ExileUncastEntering.Count > 0)
             _movePlans[(id, card.Version)] = (to, await PlanMoveAsync(card, to, transformed: transformed, enteringController: controller));
@@ -331,6 +346,8 @@ public sealed partial class Game
                 _pendingCopies[(id, card.Version)] = molded;
             // Its other "as this enters" abilities are those it has as that copy.
             var asEntering = _pendingCopies.GetValueOrDefault((id, card.Version)) ?? EnteringFace(card, transformed);
+            // "As this enters, you get an emblem with 'you may play cards exiled with this …'."
+            if (asEntering.EntersEmblem is { } emblem && _enteringFaceDown != id) GivePlayExiledEmblem(newController, card, emblem.Name, emblem.Text, card.Version + 1);
             if (_pendingCopyCounters.Remove((id, card.Version), out int copyCounters))
                 withCounters = (withCounters ?? Array.Empty<(Abilities.CounterKind, int)>()).Append((Abilities.CounterKind.PlusOnePlusOne, copyCounters)).ToList();
             if (_pendingCopyCounterKinds.Remove((id, card.Version), out var copiedKinds))
@@ -446,7 +463,7 @@ public sealed partial class Game
             var newController = controller ?? card.Owner;
             var entering = EnteringFace(card, transformed);
             bool copyChoice = entering.EntersAsCopyOf is { } copyFilter && CopyCandidates(card, copyFilter, newController).Count > 0
-                || entering.IsCreature() && MoldsForCreatures(card, newController).Count > 1;
+                || entering.IsCreature() && MoldsForCreatures(card, newController).Count > 1 || NextCopiesFor(entering).Any();
             if (!copyChoice && entering.IsCreature() && MoldsForCreatures(card, newController) is [{ } mold]) _pendingCopies[(id, card.Version)] = CastFromMold(card, mold);
             if (entering.EnchantTarget is { } enchant && entering.Subtypes.Contains("Aura", StringComparer.OrdinalIgnoreCase))
             {
@@ -506,8 +523,9 @@ public sealed partial class Game
     }
 
     /// <summary>The face a card about to enter the battlefield will have up: its back face if it enters transformed (rule 712.14a).</summary>
-    private static Cards.CardDefinition EnteringFace(Card card, bool transformed) =>
-        transformed && card.PrintedDefinition.BackFace is { } back ? back : card.Definition;
+    private Cards.CardDefinition EnteringFace(Card card, bool transformed) =>
+        _enteringAsAura is { } asAura && asAura.Card == card.Id ? asAura.Aura
+        : transformed && card.PrintedDefinition.BackFace is { } back ? back : card.Definition;
 
     /// <summary>Chapters chosen for read ahead Sagas about to enter (by card and version before the move).</summary>
     private readonly Dictionary<(CardId Card, int Version), int> _pendingReadAhead = new();
@@ -598,7 +616,7 @@ public sealed partial class Game
         Emit(new ChoiceMade(card.Id, $"a copy of {original.Name}"));
         // The copiable values are the original's own (with any copy effect on it), not counters or other effects (rule 707.2);
         // being a card (or a token) stays the copy's own.
-        var values = original.Definition with { IsToken = card.PrintedDefinition.IsToken, Foil = card.PrintedDefinition.Foil };
+        var values = original.CopiableDefinition with { IsToken = card.PrintedDefinition.IsToken, Foil = card.PrintedDefinition.Foil };
         // "Except it has haste": part of the copy effect, so of its copiable values (rule 707.9b).
         var entering = EnteringFace(card, transformed);
         // "Except it has vanishing 3 if that creature doesn't have vanishing."
@@ -617,6 +635,13 @@ public sealed partial class Game
         if (entering.EntersAsCopyToughness is { } copyToughness) values = values with { Toughness = copyToughness };
         // "Except it isn't legendary."
         if (entering.EntersAsCopyNotLegendary) values = values with { Supertypes = values.Supertypes & ~Cards.Supertype.Legendary };
+        if (entering.EntersAsCopySnow) values = values with { Supertypes = values.Supertypes | Cards.Supertype.Snow };
+        // "If it's a creature, it enters with two additional +1/+1 counters on it and has changeling."
+        if (values.Types.HasFlag(Cards.CardType.Creature))
+        {
+            if (entering.EntersAsCopyCreatureKeywords is { } creatureKeywords) values = values with { Keywords = values.Keywords.Concat(creatureKeywords).Distinct().ToList() };
+            if (entering.EntersAsCopyCreatureCounters > 0) _pendingCopyCounters[(card.Id, card.Version)] = entering.EntersAsCopyCreatureCounters;
+        }
         if (entering.EntersAsCopyLegendary) values = values with { Supertypes = values.Supertypes | Cards.Supertype.Legendary };
         if (entering.EntersAsCopyPowerToughnessFrom is { } ptFrom) values = values with { PowerFrom = ptFrom, ToughnessFrom = ptFrom };
         // "If you do, it enters with additional counters on it equal to the same number and kinds of counters the copied permanent has on it."
@@ -714,7 +739,7 @@ public sealed partial class Game
                 Queue(replacer.Id, Abilities.TriggerEvent.CreatureExiledInstead, replacer.Controller);
         }
 
-        if (from == Zone.Stack) card.LastOnStack = (card.Version, ManaValueOf(card));
+        if (from == Zone.Stack) { card.LastOnStack = (card.Version, ManaValueOf(card)); card.LastStackName = card.Name; }
         switch (from)
         {
             case Zone.Battlefield:
@@ -751,6 +776,8 @@ public sealed partial class Game
         var stayingFaceDownAs = staysFaceDown ? card.FaceDownAs : null; // a disguised spell keeps its ward {2} as it resolves (708.2a)
         var spentToCast = from == Zone.Stack && to == Zone.Battlefield ? card.SpentManaTypes : null; // what paid for the spell stays known (rule 601.2h)
         int manaSpentToCast = spentToCast is not null ? card.ManaSpent : 0;
+        var snowSpentToCast = spentToCast is not null ? card.SnowManaSpent : Array.Empty<Mana.ManaType>();
+        int spellNumber = spentToCast is not null ? card.SpellNumberThisTurn : 0;
         int artifactManaSpentToCast = spentToCast is not null ? card.ArtifactManaSpent : 0;
         var delvedToCast = spentToCast is not null ? card.Delved.ToList() : null; // "exiled with delve to cast it" stays known too
         // Cast bestowed, it's a bestowed Aura spell on the stack, and the bestowed Aura it becomes as it resolves (702.103b).
@@ -772,7 +799,7 @@ public sealed partial class Game
         card.CastForMadness = castForMadness;
         if (keptCounters is not null) foreach (var (kind, n) in keptCounters) card.Counters[kind] = n;
         if (castDoor is { } door) card.UnlockedDoors = 1 << door;
-        if (spentToCast is not null) { card.SpentManaTypes = spentToCast; card.ManaSpent = manaSpentToCast; card.ArtifactManaSpent = artifactManaSpentToCast; card.Delved.AddRange(delvedToCast!); }
+        if (spentToCast is not null) { card.SpentManaTypes = spentToCast; card.ManaSpent = manaSpentToCast; card.ArtifactManaSpent = artifactManaSpentToCast; card.SnowManaSpent = snowSpentToCast; card.SpellNumberThisTurn = spellNumber; card.Delved.AddRange(delvedToCast!); }
         card.Bestowed = staysBestowed;
         card.Prototyped = staysPrototyped;
         card.TurnedFaceDown = staysFaceDown || (to == Zone.Battlefield && _enteringFaceDown == id);
@@ -834,6 +861,7 @@ public sealed partial class Game
         card.CastFromHand = castFromHand;
         card.WasCast = wasCast;
         card.Zone = to;
+        if (to == Zone.Battlefield && _enteringAsAura is { } enteringAura && enteringAura.Card == id) card.ReturnedAura = enteringAura.Aura;
         // "Instead exile it and you gain 2 life": the life is gained as part of the same event, and the card is "exiled with" that permanent.
         foreach (var applied in plan.Applied)
             if (applied is { Kind: ZoneReplacementKind.ExiledByOpponentsPermanent, By: { } gainer } && to == Zone.Exile
@@ -846,6 +874,11 @@ public sealed partial class Game
         foreach (var applied in plan.Applied)
             if (applied.Kind == ZoneReplacementKind.ExiledWithVoidCounter && to == Zone.Exile)
                 card.Counters[Abilities.CounterKind.Void] = card.CounterCount(Abilities.CounterKind.Void) + 1;
+        if (to == Zone.Exile && !card.PrintedDefinition.IsToken && plan.Applied.Any(a => a.Kind == ZoneReplacementKind.ExiledUntilEndStep))
+            State.AtNextEndStep.Add(new DelayedAction(card.Id, card.Version, Return: true, card.Owner));
+        foreach (var applied in plan.Applied)
+            if (applied is { Kind: ZoneReplacementKind.ExiledWithCounter, By.Definition.OpponentsNontokenCreaturesExiledWithCounter: { } exileCounter } && to == Zone.Exile)
+                card.Counters[exileCounter] = card.CounterCount(exileCounter) + 1;
         // Exiled instead by a permanent that keeps what it exiles this way ("cards exiled with Valgavoth").
         foreach (var applied in plan.Applied)
             if (applied is { Kind: ZoneReplacementKind.ExiledInsteadOfOpponentsGraveyard, By: { } keeper } && to == Zone.Exile

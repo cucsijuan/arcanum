@@ -216,6 +216,7 @@ public sealed partial class Game
         State.GetPlayer(State.ActivePlayer).CantCastSpellsUntilNextTurn = false;
         State.OpponentSpellTaxesUntilYourNextTurn.RemoveAll(t => t.Owner == State.ActivePlayer);
         State.ManaValuesForbiddenUntilYourNextTurn.RemoveAll(t => t.Owner == State.ActivePlayer);
+        State.RedirectCreaturesUntilYourNextTurn.RemoveAll(t => t.Controller == State.ActivePlayer);
         State.NextDrawShields.Clear(); // "this turn" only
         State.NoncreatureForbiddenUntilYourNextTurn.RemoveAll(t => t.Owner == State.ActivePlayer);
         State.GetPlayer(State.ActivePlayer).HexproofUntilNextTurn = false;
@@ -700,6 +701,8 @@ public sealed partial class Game
         }
         State.UntilEndOfTurn.Clear();
         State.RedirectToChosenThisTurn.Clear();
+        State.NextEnteringAreCopies.Clear();
+        State.DyingPermanentsReturn.Clear();
         State.CantAttackDuringNextTurn.RemoveAll(r => r.Attacker == State.ActivePlayer && State.TurnNumber > r.Made);
         if (State.LastingEffects.RemoveAll(e => e.UntilEndOfNextTurnOf == State.ActivePlayer && State.TurnNumber > e.MadeOnTurn) > 0) RecomputeContinuousEffects();
         // "Become a copy of … until end of turn" as it entered.

@@ -389,6 +389,7 @@ public sealed partial class Game
         SubjectKind.TriggeredOwner when ctx.Trigger is { Subject: { } towned } => new[] { State.GetCard(towned).Owner },
         SubjectKind.TriggeredControllerOpponents when ctx.Trigger is { Subject: { } toc } tio
             => State.ApnapOrder().Where(p => p != ControllerOrLastKnown(State.GetCard(toc), tio.SubjectVersion)).ToList(),
+        SubjectKind.OtherPlayers => State.ApnapOrder().Where(p => p != ctx.Controller).ToList(),
         SubjectKind.OtherOpponents => State.ApnapOrder().Where(p => p != ctx.Controller && p != ctx.Trigger?.Player).ToList(),
         SubjectKind.TriggeredPlayerOpponents when ctx.Trigger?.Player is { } tpo => State.OpponentsOf(tpo).ToList(),
         SubjectKind.AttackedBySource when State.Combat?.FindAttack(ctx.Source.Id) is { Planeswalker: null } attackedPlayer => new[] { attackedPlayer.Defender },

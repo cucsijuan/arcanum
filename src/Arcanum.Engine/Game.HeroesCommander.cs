@@ -645,7 +645,7 @@ public sealed partial class Game
                     });
                 break;
             case PlayExiledWithThisThisTurn playExiled:
-                State.ExiledWithPlayRights.Add(new ExiledWithPlayRight(ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version, ctx.Controller, State.TurnNumber, playExiled.CostLess) { CastOnly = playExiled.CastOnly, AnyColor = playExiled.AnyColor });
+                State.ExiledWithPlayRights.Add(new ExiledWithPlayRight(ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version, ctx.Controller, State.TurnNumber, playExiled.CostLess) { Filter = playExiled.Filter, OneSpell = playExiled.OneSpell, CastOnly = playExiled.CastOnly, AnyColor = playExiled.AnyColor });
                 break;
             case ToughnessAboveAssignsThisTurn:
                 State.GetPlayer(ctx.Controller).ToughnessAboveAssignsTurn = State.TurnNumber;
@@ -879,8 +879,8 @@ public sealed partial class Game
                         .Where(c => Matches(among with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller, lastKnown: c.Zone != Zone.Battlefield)).ToList();
                     if (choices.Count == 0) break;
                     var picked = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
-                        $"{ctx.Source.Name}: you may have it become a copy of one of these cards until end of turn", ctx.Source.Id,
-                        choices.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList(), 0, 1, CardChoicePurpose.Keep));
+                        becomeCopy.MustChoose ? $"{ctx.Source.Name}: choose the card it becomes a copy of" : $"{ctx.Source.Name}: you may have it become a copy of one of these cards until end of turn", ctx.Source.Id,
+                        choices.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList(), becomeCopy.MustChoose ? 1 : 0, 1, CardChoicePurpose.Keep));
                     if (picked.Count == 0) break;
                     Require(picked.Count == 1 && choices.Any(c => c.Id == picked[0]), "Choose one of the cards.");
                     target = State.GetCard(picked[0]);
@@ -890,12 +890,16 @@ public sealed partial class Game
                 CardDefinition? sourceWas = null;
                 if (target is null && becomeCopy.Target.Kind == SubjectKind.Self && ctx.Source.LastKnownOf(ctx.SourceVersion ?? ctx.Source.Version - 1) is { CopiableValues: { } wasValues })
                     (target, sourceWas) = (ctx.Source, wasValues);
+                // "Return target creature to its owner's hand. … become copies of that creature": as it last existed on the battlefield.
+                if (target is null && becomeCopy.Target.Kind == SubjectKind.Target && ctx.ChosenAt(becomeCopy.Target.Index)?.Card is { } leftId
+                    && State.GetCard(leftId).LastKnownOf(ctx.ChosenVersionAt(becomeCopy.Target.Index) ?? 0) is { CopiableValues: { } leftValues })
+                    (target, sourceWas) = (State.GetCard(leftId), leftValues);
                 if (target is null) break;
                 // "Until this leaves the battlefield" with the source already gone: the effect does nothing (rule 610.3c).
                 if (becomeCopy.UntilSourceLeaves && !SourceOnBattlefield(ctx)) break;
                 // A creature exiled just before: its copiable values as it last existed on the battlefield (rule 707.2).
                 var copiable = sourceWas ?? (target.Zone == Zone.Exile && becomeCopy.OfExiledCard && target.LastKnownInfo?.CopiableValues is { } lastValues && target.LastKnownInfo.Version == target.Version - 1
-                    ? lastValues : target.Definition);
+                    ? lastValues : target.CopiableDefinition);
                 copiable = copiable with
                 {
                     Name = becomeCopy.ExceptName ?? copiable.Name,
@@ -1230,7 +1234,7 @@ public sealed partial class Game
 
     /// <summary>A card its owner foretold on an earlier turn, still that object in exile: it can be cast for its foretell cost.</summary>
     private bool Foretold(Card card) =>
-        card.Zone == Zone.Exile && card.ForetoldTurn >= 0 && card.ForetoldTurn < State.TurnNumber && card.Definition.Foretell is not null && !card.Is(CardType.Land);
+        card.Zone == Zone.Exile && card.ForetoldTurn >= 0 && card.ForetoldTurn < State.TurnNumber && card.ForetoldCost is not null && !card.Is(CardType.Land);
 
     /// <summary>A card with mayhem its owner discarded this turn, still that object in the graveyard.</summary>
     private bool MayhemCastable(Card card) =>
@@ -1266,11 +1270,17 @@ public sealed partial class Game
     /// <summary>Foretelling (702.143a, a special action): the card goes from its owner's hand into exile face down; only its owner may look at it.</summary>
     private async Task ForetellAsync(PlayerId player, Card card)
     {
+        var cost = ForetellCostOf(card, player);
+        State.GetPlayer(player).ForetoldACardTurn = State.TurnNumber;
         await MoveCardAsync(card.Id, Zone.Exile, faceDown: true);
         if (card.Zone != Zone.Exile) return;
         card.KnownTo.Add(card.Owner);
         card.ForetoldTurn = State.TurnNumber;
+        card.ForetoldCost = cost;
         Emit(new ChoiceMade(card.Id, $"{State.GetPlayer(player).Name} foretold a card"));
+        foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == player).ToList())
+            foreach (var watching in abilities.Where(a => a.Trigger == TriggerEvent.YouForetell))
+                AddPending(observer.Id, watching, player, new TriggerInfo(card.Id, card.Version, player));
     }
 
     /// <summary>"Whenever one or more creatures an opponent controls attack you and aren't blocked", after blockers are declared (rule 509.4).</summary>

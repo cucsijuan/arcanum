@@ -77,6 +77,7 @@ public sealed partial class Game
             SourceController = source.Zone is Zone.Battlefield or Zone.Stack || source.LastKnownInfo is null ? source.Controller : source.LastKnownInfo.Controller,
             SourceWasCreature = source.Zone == Zone.Battlefield ? source.IsCreature : source.LastKnownInfo is { } lk && lk.Version == DamageSourceVersion(source) && lk.Types.HasFlag(Cards.CardType.Creature),
             Combat = dealt.IsCombat,
+            SourceWasSpell = source.Zone == Zone.Stack,
             TargetWasCreature = target is { Zone: Zone.Battlefield, IsCreature: true },
         });
     }

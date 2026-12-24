@@ -573,6 +573,15 @@ public enum QuantityKind
     CardTypesInOpponentsGraveyards,
     /// <summary>"For each mana from a Desert spent to cast this spell".</summary>
     DesertManaSpentOnSource,
+
+    /// <summary>"Each opponent who controls fewer creatures than you" (<see cref="Quantity.Measure"/>).</summary>
+    OpponentsWithFewer,
+
+    /// <summary>"The amount of {S} spent to cast this spell."</summary>
+    SnowManaSpent,
+
+    /// <summary>"Each foretold card you own in exile."</summary>
+    ForetoldInExile,
     /// <summary>"For each different mana value among instant and sorcery cards in your graveyard".</summary>
     DistinctManaValuesInYourGraveyard,
     /// <summary>"The number of card types among other nonland permanents you control" (<see cref="Quantity.Filter"/>).</summary>

@@ -980,7 +980,7 @@ public sealed partial class Game
                 var library = searcher.Library.Where(id => gifts.Filter is not { } giftFilter || Matches(giftFilter with { Controller = ControllerFilter.Any }, State.GetCard(id), ctx.Controller, ctx.Source, ctx.Controller)).ToList();
                 var found = await ChooseDifferentNamesAsync(ctx, library.Select(id => ViewBuilder.Card(State, id, ctx.Controller, reveal: true)).ToList(), gifts.Count,
                     n => $"Search your library: choose a card with a different name ({n} of up to {gifts.Count})");
-                if (found.Count > 0)
+                if (found.Count > 0 && (!gifts.Exactly || found.Count == gifts.Count))
                 {
                     Emit(new CardsRevealed(ctx.Controller, found.ToList()));
                     RevealToAll(found.ToList());
@@ -990,14 +990,15 @@ public sealed partial class Game
                     if (picks < found.Count)
                     {
                         chosen = await ControllerOf(chooser).ChooseCardsAsync(ViewFor(chooser), new CardChoiceRequest(
-                            $"{ctx.Source.Name}: choose {picks} cards for {searcher.Name} to put into their graveyard (the rest go to their hand)", ctx.Source.Id,
+                            gifts.ChosenToHand ? $"{ctx.Source.Name}: choose {picks} card{(picks == 1 ? "" : "s")} for {searcher.Name} to put into their hand (the rest go to their graveyard)"
+                                : $"{ctx.Source.Name}: choose {picks} cards for {searcher.Name} to put into their graveyard (the rest go to their hand)", ctx.Source.Id,
                             found.Select(id => ViewBuilder.Card(State, id, chooser, reveal: true)).ToList(), picks, picks, CardChoicePurpose.Discard));
                         Require(chosen.Count == picks && chosen.Distinct().Count() == picks && chosen.All(found.Contains), $"Choose {picks} of the revealed cards.");
                     }
-                    Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(chooser).Name} chooses {string.Join(", ", chosen.Select(id => State.GetCard(id).Name))} for the graveyard"));
+                    Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(chooser).Name} chooses {string.Join(", ", chosen.Select(id => State.GetCard(id).Name))} for the {(gifts.ChosenToHand ? "hand" : "graveyard")}"));
                     BeginSimultaneous();
-                    foreach (var id in chosen) await MoveCardAsync(id, Zone.Graveyard);
-                    foreach (var id in found.Where(id => !chosen.Contains(id))) await MoveCardAsync(id, Zone.Hand);
+                    foreach (var id in chosen) await MoveCardAsync(id, gifts.ChosenToHand ? Zone.Hand : Zone.Graveyard);
+                    foreach (var id in found.Where(id => !chosen.Contains(id))) await MoveCardAsync(id, gifts.ChosenToHand ? Zone.Graveyard : Zone.Hand);
                     EndSimultaneous();
                 }
                 Shuffle(searcher);
@@ -1413,11 +1414,15 @@ public sealed partial class Game
                 var outside = State.GetPlayer(you).Outside.Select(State.GetCard).Where(c => c.Owner == you
                     && (wish.Filter is not { } wanted || Matches(wanted with { Controller = ControllerFilter.Any }, c, you, ctx.Source, you))).ToList();
                 if (outside.Count == 0) break;
-                var chosen = await ControllerOf(you).ChooseCardsAsync(ViewFor(you), new CardChoiceRequest($"{ctx.Source.Name}: you may put a card you own from outside the game into your hand", ctx.Source.Id,
+                var chosen = await ControllerOf(you).ChooseCardsAsync(ViewFor(you), new CardChoiceRequest($"{ctx.Source.Name}: you may put a card you own from outside the game {(wish.ToLibraryTop ? "on top of your library" : "into your hand")}", ctx.Source.Id,
                     outside.Select(c => ViewBuilder.Card(State, c.Id, you, reveal: true)).ToList(), 0, 1, CardChoicePurpose.ToHand));
                 Require(chosen.Count <= 1 && chosen.All(id => outside.Any(c => c.Id == id)), "Choose one of the listed cards.");
                 if (wish.Filter is not null && chosen.Count > 0) Emit(new CardsRevealed(you, chosen.ToList()));
-                foreach (var id in chosen) await MoveCardAsync(id, Zone.Hand);
+                foreach (var id in chosen)
+                {
+                    await MoveCardAsync(id, wish.ToLibraryTop ? Zone.Library : Zone.Hand);
+                    if (wish.ToLibraryTop && State.GetPlayer(you).Library is var library && library.Remove(id)) library.Insert(0, id);
+                }
                 break;
             }
             case ExileUntilLinked eu:

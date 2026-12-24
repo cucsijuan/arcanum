@@ -32,6 +32,9 @@ public sealed record ManaOption(IReadOnlyList<ManaType> Types, int Amount = 1, O
         return From(0, Amount);
     }
 
+    /// <summary>Besides the spells it may pay for, it may pay for foretelling a card from hand.</summary>
+    public bool ForForetell { get; init; }
+
     /// <summary>Life paid to activate it ("{T}, Pay 1 life: Add {B} or {R}").</summary>
     public int LifeCost { get; init; }
 

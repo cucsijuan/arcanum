@@ -1256,7 +1256,7 @@ public static partial class CardFactory
     [GeneratedRegex(@"^Kicker ((\{[0-9WUBRGCX]+\})+)( and/or (?<second>(\{[0-9WUBRGCX]+\})+))?(\. X can't be 0)?$")]
     private static partial Regex KickerLine();
 
-    [GeneratedRegex(@"^Foretell ((\{[0-9WUBRGC]+\})+)$")]
+    [GeneratedRegex(@"^Foretell ((\{[0-9XWUBRGC]+\})+)$")]
     private static partial Regex ForetellLine();
 
     [GeneratedRegex(@"^Saddle (?<n>[0-9]+)$")]

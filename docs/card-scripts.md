@@ -4803,3 +4803,148 @@ These keys need content API 53 or later.
   graveyard, hand and library.
 - A `"discard"` by several players (a `"who"` naming more than one, not random and without `"otherwiseLoseLife"`): each player chooses
   in turn order without revealing, then all the chosen cards are discarded at the same time.
+
+## Boast, foretell and snow vocabulary
+
+These keys need content API 54 or later.
+
+### Ability keys
+- `"boast": true` in an activated ability: a boast ability (rule 702.142). It can be activated only if the creature attacked this
+  turn, and only once each turn. On its controller's own turn it can be activated twice when that player controls a permanent with
+  `"yourCreaturesBoastTwice"`.
+- `"boastOnly": true` in an `"abilityCost"` reduction: the reduction applies only to boast abilities.
+
+### Card-wide keys
+- `"yourCreaturesBoastTwice": true`: your creatures can boast twice during each of your turns, not once.
+- `"foretellReduction": N`: foretelling a card from your hand costs {N} less. The reductions of all your permanents add up.
+- `"foretellOnAnyTurn": true`: you can foretell cards from your hand on any player's turn.
+- `"handCardsHaveForetell": N`: each nonland card in your hand without foretell has foretell. Its foretell cost is its mana cost less
+  {N}. A card with no mana cost gets no foretell. `0` does nothing.
+- `"firstForetellEachTurnFree": true`: the first card you foretell each turn costs {0} to foretell.
+- `"doublesDamageOf": filter`: if a source you control that matches the filter would deal damage to a permanent or player, it deals
+  double that damage instead.
+- `"halvesCountersOpponentsPut": true`: when an opponent would put counters on a permanent or player, they put half that many of each
+  kind instead, rounded down.
+- `"nonlandPermanentCardsInGraveyardsAndLibrariesCantEnter": true`: nonland permanent cards in graveyards and libraries can't enter the
+  battlefield.
+- `"opponentsPermanentsEnterTapped": filter`: permanents your opponents control that match the filter enter tapped.
+- `"preventsFromEachOpponentSource": N`: if a source an opponent controls would deal damage to you or a permanent you control, N of
+  that damage is prevented.
+- `"opponentsNontokenCreaturesExiledWithCounter": kind`: if a nontoken creature an opponent controls would die, it is exiled with a
+  counter of that kind instead.
+- `"castOpponentsExiledWithCounterSnow": kind`: you may cast spells from among cards in exile that your opponents own and that have a
+  counter of that kind. You may spend mana from snow sources as though it were mana of any color to cast them.
+- `"spellsAlternativeCost": { "spells": filter, "cost": "{...}" }`: you may pay the cost instead of the mana cost for spells you cast
+  that match the filter.
+- `"graveyardAlternativeCost"` with `"graveyardAlternativeCostIf": condition`: the graveyard alternative cost can be used only while the
+  condition holds.
+- `"graveyardAlternativeCostExile": true`: a spell cast for the graveyard alternative cost is exiled instead of going to a graveyard.
+- `"entersAsCopySnow": true`: as this card enters as a copy of another permanent, it is snow in addition to its other types.
+- `"entersAsCopyCreatureCounters": N`: if the copy is a creature, it enters with N more +1/+1 counters.
+- `"entersAsCopyCreatureKeywords": [keywords]`: if the copy is a creature, it also has these keywords.
+- `"entersEmblem": { "emblem": name, "emblemText": text }`: as this enters, you get an emblem with that name and text. It lets you
+  play the cards exiled with this permanent and spend mana of any color to cast them. It keeps working after this permanent is gone,
+  for the cards exiled with it.
+
+### Triggers
+- `"youActivateBoast"`: whenever you activate a boast ability.
+- `"youForetell"`: whenever you foretell a card. Only the foretell special action from hand counts. A card that an effect makes
+  foretold (`"foretellFromHand"`) doesn't.
+- `"excessDamage"`: whenever a permanent is dealt excess damage (damage beyond what it could take: lethal damage for a creature,
+  loyalty for a planeswalker). It fires once for each permanent in a damage event, for combat and noncombat damage alike. The amount
+  is the excess. `"excessNoncombatDamage"` covers planeswalkers too.
+- `"youExileFromHandOrBattlefield"`: whenever you exile cards from your hand or the battlefield. With `"batched": true` it is one
+  trigger for the whole batch, and `"batchCount"` is the number of cards in it.
+- `"upkeep"` with `"fromGraveyard": true`: the triggered ability works while its card is in a graveyard.
+
+### Filters
+- `"hasForetell": true`: the object has foretell, printed or granted.
+- `"snowManaOfItsColorsSpent": true`: snow mana was spent to cast the object, and at least one of that mana is one of the object's
+  colors.
+- `"damagedThisTurnByYourPermanentOrSpell": filter`: the object was dealt damage this turn by a permanent or spell you control that
+  matches the filter.
+- `"attachedToThis": true`: the object is attached to the permanent this ability is on.
+
+### Quantities
+- `"snowManaSpent"`: the number of snow mana spent to cast the source.
+- `"foretoldInExile"`: the number of foretold cards in your exile.
+- `"batchCount"`: the number of cards in the batch of a `"batched"` trigger.
+- `{ "opponentsWithFewer": measure }`: the number of opponents with less of the measure than you. The measures are the ones of
+  `"opponentsWithMore"`, for example `"creatures"`.
+
+### Conditions
+- `{ "castNth": N }`: the source is the Nth spell cast this turn.
+- `{ "sourceWas": filter }` (an object): the source matched the filter as it last was (last known information).
+
+### Subjects
+- `"otherPlayers"`: each player except you.
+
+### Static keys
+- `"addSnow": true` in a `"static"`: the affected permanents are snow in addition to their other types.
+
+### Mana options
+- `"forForetell": true` in an `"extraMana"` option, or with `"onlyFor"` in an `"addMana"` effect: the mana can be spent only to pay
+  foretell costs.
+- Mana from snow sources is snow mana. So is mana from `"addMana"`, `"addManaUntilEndOfTurn"` and extra land mana when the source is snow.
+- A suggested payment uses snow sources first when the spell counts the snow mana spent on it: its rules text has "{S} spent" or
+  "{S} was spent", or it is a creature that has a trigger with a `"snowManaOfItsColorsSpent"` filter. The player can still choose the
+  payment.
+
+### Effects: foretell
+- `"foretellFromHand": N`: exile a card from your hand face down, and it becomes foretold. Its foretell cost is its mana cost less {N}.
+  You choose the card when there is more than one.
+
+### Effects: exile and return
+- `"castFreeFromHandGraveyardOrExile": filter`: you may cast one card that matches the filter from your hand, your graveyard or your
+  exile without paying its mana cost.
+- `"exileSelfGaining"`: an object with `"trigger"`, `"filter"` (optional), `"effects"` and `"text"`. It exiles this permanent, and the
+  triggered ability it gives works while the card stays that object in exile.
+- `"counterOnExiledSelfOrReturn": "question text"` with `"kind"`: you may put a counter of that kind on the card in exile. If you don't,
+  it returns to the battlefield with that many +1/+1 counters, and you draw that many cards.
+- `"exileAnyNumberUntilLeaves": filter`: you may exile any number of your permanents that match the filter until this leaves the
+  battlefield.
+- `"eachOpponentRevealsExileUntilLeaves": filter`: each opponent reveals their hand, and for each one you exile a matching card they
+  revealed until this leaves the battlefield.
+- `"exileDyingPermanentsAndReturn": true`: this turn, permanents you control that would go to a graveyard from the battlefield are
+  exiled instead. They return to the battlefield under their owner's control at the beginning of the next end step.
+- `"returnSelfAsAura": { "enchant": target, "abilities": [abilities] }`: return this card from the graveyard to the battlefield as an
+  Aura. It keeps its own abilities and gets the given ones, with the enchant target.
+- `"millThenCastDifferentNamed": subject` with `"upTo": N`: choose 1 to N at random, and that player mills that many. Then they exile
+  cards from the top until they exile a nonland card with a different name than the spell targeted (the spell is the first target).
+  They may cast that card without paying its mana cost. The exiled cards go to the bottom in random order.
+
+### Effects: copies and entering
+- `"nextEnteringAreCopiesOf": subject`: the next creatures or planeswalkers that enter this turn enter as copies of the chosen one.
+  Each waiting effect is used by what enters at the same time as it.
+- `"copyChosenWithDifferentNames": filter`: choose any number of your permanents that match the filter, with different names. Create a
+  token copy of each.
+- `"equipmentOntoCreated": true`: for each token this created, you may attach an Equipment you control to it.
+- `"chooseCardType": true`: choose a card type. It is kept as the source's chosen type (filter `"chosenCardType"`).
+
+### Effects: other
+- `"redirectYourCreaturesDamageTo": subject` (for example `"chosen"`): until your next turn, all damage that would be dealt to
+  creatures you control is dealt to that creature instead.
+- `"addManaOfTwoColors": N` with `"onlyFor": filter`: add N mana of one color and N of another color you choose. Spend it only to cast
+  spells that match the filter.
+- `"shuffleChosenFromEachGraveyard": N`: choose N cards in each graveyard. Their owners shuffle them into their libraries.
+- `"lookAtTopMayGraveyard": subject`: look at the top card of each player's library. You may put it into its owner's graveyard.
+- `"drawUpToLargestHand": true`: each player with fewer cards in hand than the player with the most draws the difference.
+
+### Effects and options: small keys
+- `"search"` with `"sharesCreatureTypeWithSacrificed": true`: the cards found must share a creature type with the creature you sacrificed.
+  Nothing is searched if no creature was sacrificed.
+- `"searchDifferentNamesOpponentPicks"` with `"exactly": true`: the cards are taken only when the full number is found. The opponent
+  picks them. With `"chosenToHand": true`, the cards the opponent picks go to hand and the rest to the graveyard. Otherwise the
+  reverse.
+- `"outsideCardToHand"` with `"toLibraryTop": true`: the card from outside the game goes to the top of your library, not your hand.
+- `"copy"` (a token copy) with `"enterCounters": N`: the token enters with N +1/+1 counters.
+- `"becomeCopy"` with `"required": true`: you must choose the card the source becomes a copy of, if there are choices. A card that has
+  just left the battlefield is copied as it last existed there.
+- `"playExiledWithThisThisTurn"` with `"filter"`: only the exiled cards that match the filter can be played. With `"oneSpell": true`, you
+  may cast only one spell that way.
+- `"castFromGraveyardThisTurn"` with `"entersTapped": true`: a card played this way enters tapped.
+- `"exileTopPlayable"` with `"landsOnly": true`: the cards exiled this way can be played only if they are lands.
+- `"whenDealsCombatDamageThisTurn"` with `"anyDamage": true`: the trigger is any damage that creature deals this turn, not only combat
+  damage to a player.
+- `"targetRule"` between two targets: the first target offered is only one that leaves a legal second target.
+- Counter kinds `night`, `voyage` and `ghostform` (as `"kind"` values).

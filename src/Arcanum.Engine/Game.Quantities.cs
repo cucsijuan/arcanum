@@ -77,6 +77,8 @@ public sealed partial class Game
             QuantityKind.ReturnedThisWay => ctx.Results.Returned.Count,
             QuantityKind.EnteredThisWay => ctx.Results.Entered.Count,
             QuantityKind.DesertManaSpentOnSource => ctx.Source.DesertManaSpent,
+            QuantityKind.SnowManaSpent => ctx.Source.SnowManaSpent.Count,
+            QuantityKind.ForetoldInExile => State.GetPlayer(ctx.Controller).Exile.Count(id => State.GetCard(id).ForetoldTurn >= 0),
             QuantityKind.DistinctManaValuesInYourGraveyard => State.GetPlayer(ctx.Controller).Graveyard.Select(State.GetCard)
                 .Where(c => q.Filter is null || Matches(q.Filter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller))
                 .Select(c => c.ManaValue).Distinct().Count(),
@@ -375,6 +377,7 @@ public sealed partial class Game
             QuantityKind.HalfRoundedDown => Math.Max(0, Eval(q.Parts![0], ctx)) / 2,
             QuantityKind.Devotion => DevotionTo(ctx.Controller, q.Filter?.Colors ?? Array.Empty<string>()),
             QuantityKind.PlayersWhoDrewThisWay => ctx.Results.PlayersWhoDrew.Count(p => q.Filter?.Controller != ControllerFilter.Opponent || p != ctx.Controller),
+            QuantityKind.OpponentsWithFewer => State.OpponentsOf(ctx.Controller).Count(o => OpponentMeasure(q.Measure!, o) < OpponentMeasure(q.Measure!, ctx.Controller)),
             QuantityKind.OpponentsWithMore => State.OpponentsOf(ctx.Controller).Count(o => OpponentMeasure(q.Measure!, o) > OpponentMeasure(q.Measure!, ctx.Controller)),
             QuantityKind.AffectedManaValue or QuantityKind.AffectedAttacksThisTurn or QuantityKind.AffectedCreatureTypes or QuantityKind.FoundPower or QuantityKind.FoundToughness => EvalOrigins(q, ctx),
             QuantityKind.ManaValueSum or QuantityKind.ColorsAmongYourPermanentsAndSpellsThisTurn or QuantityKind.BlockersOfTriggered or QuantityKind.UnattachedForCostManaValue or QuantityKind.ControlGainedThisWay or QuantityKind.FoundManaValue or QuantityKind.DiscardedManaValue or QuantityKind.FoundMatching

@@ -552,7 +552,8 @@ public sealed partial class Game
                          && (w.Trigger.CreatureNamed is { } named ? source.Name == named : w.Trigger.Controller == source.Controller)).ToList())
                 _pendingTriggers.Add(new PendingTrigger(delayed.Source, delayed.Ability, delayed.Controller,
                     delayed.AboutCard is { } about ? new TriggerInfo(about.Card, about.Version, hurt, amount) : new TriggerInfo(Player: hurt, Amount: amount)));
-        foreach (var (delayed, _) in State.WhenDealsCombatDamageThisCombat.Where(w => (w.Combat == State.CombatSerial || w.Combat == -State.TurnNumber || w.Combat == UntilYourNextTurnCombat) && w.Trigger.AboutCard == (source.Id, source.Version)).ToList())
+        foreach (var (delayed, _) in State.WhenDealsCombatDamageThisCombat.Where(w => (w.Combat == State.CombatSerial || w.Combat == -State.TurnNumber || w.Combat == UntilYourNextTurnCombat) && w.Trigger.AboutCard == (source.Id, source.Version)
+                     && w.Trigger.Ability.Trigger != TriggerEvent.DealsDamage).ToList())
             _pendingTriggers.Add(new PendingTrigger(delayed.Source, delayed.Ability, delayed.Controller, new TriggerInfo(source.Id, source.Version, hurt, amount))
             {
                 SourceTransforms = delayed.SourceTransforms, SourceVersion = delayed.SourceVersion ?? -1,

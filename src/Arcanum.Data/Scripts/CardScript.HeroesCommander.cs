@@ -80,6 +80,8 @@ public static partial class CardScriptParser
             return new PlayExiledWithThisThisTurn(e.TryGetProperty("costLess", out var pewc) ? pewc.GetInt32() : 0)
             {
                 CastOnly = e.TryGetProperty("castOnly", out var pewo) && pewo.GetBoolean(),
+                Filter = e.TryGetProperty("filter", out var pewf) ? ParseFilter(pewf, ControllerFilter.Any) : null,
+                OneSpell = Bool(e, "oneSpell"),
                 AnyColor = e.TryGetProperty("anyColorMana", out var pewa) && pewa.GetBoolean(),
             };
         // { "villainousChoice": "triggeredPlayer", "options": [ { "text": …, "effects": [...] }, { "text": …, "effects": [...] } ] }
@@ -110,6 +112,7 @@ public static partial class CardScriptParser
                 e.TryGetProperty("exceptName", out var bcn) ? bcn.GetString() : null)
             {
                 Lasting = e.TryGetProperty("lasting", out var bcl) && bcl.GetBoolean(),
+                MustChoose = Bool(e, "required"),
                 UntilYourNextTurn = e.TryGetProperty("untilYourNextTurn", out var bcu) && bcu.GetBoolean(),
                 UntilSourceLeaves = e.TryGetProperty("untilSourceLeaves", out var bcsl) && bcsl.GetBoolean(),
                 AddLegendary = e.TryGetProperty("addLegendary", out var bcal) && bcal.GetBoolean(),

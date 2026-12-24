@@ -355,6 +355,9 @@ public sealed partial class Game
         }
         var legal = ability.Targets.Select(spec => (IReadOnlyList<Target>)LegalTargets(spec, player, source)
             .Where(t => affordable is null || t.IsNone || affordable(t)).ToList()).ToList();
+        // "Two target permanents that share a card type": the first can only be one that leaves a legal second.
+        if (ability.TargetRule != TargetRule.None && legal.Count == 2 && !ability.Targets[0].Optional && !ability.Targets[1].Optional && !ability.Targets[1].AnyNumber)
+            legal[0] = legal[0].Where(first => legal[1].Any(second => TargetAllowed(ability, 1, second, new[] { first }))).ToList();
         // Each target of a division gets at least 1 (rule 601.2d); a copy keeps its number of targets.
         int? max = new[] { maxCount, MaxTargetsForDivision(ability, player, source), exactCount }.Where(m => m is not null).Select(m => m!.Value).DefaultIfEmpty(-1).Min() is var m0 && m0 >= 0 ? m0 : null;
         var request = new TargetRequest(source, text, ability.Targets, legal, canCancel)
@@ -389,7 +392,7 @@ public sealed partial class Game
         Require(exactCount is not { } exact || chosen.Count == exact, $"Choose {exactCount} target(s).");
         // Each choice must be legal, different from earlier ones for the same "target" word (115.3), and follow the rules between targets.
         for (int i = 0; i < chosen.Count; i++)
-            Require(request.IsAllowed(i, chosen[i], chosen.Take(i).ToList()), $"Illegal target {chosen[i]}.");
+            Require(request.IsAllowed(i, chosen[i], chosen.Take(i).ToList()), $"Illegal target {chosen[i]} for {State.GetCard(source).Name}: {text}");
         return chosen.Select(t => new ChosenTarget(t, VersionOf(t))).ToList();
     }
 

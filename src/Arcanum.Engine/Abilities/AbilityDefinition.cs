@@ -324,6 +324,9 @@ public sealed record ActivatedAbility : AbilityDefinition
     /// <summary>An exhaust ability (rule 702.177a): activated only once (<see cref="OnlyOnce"/>), and "exhaust ability" for the cards that refer to them.</summary>
     public bool Exhaust { get; init; }
 
+    /// <summary>A boast ability (rule 702.142a): "Activate only if this creature attacked this turn and only once each turn."</summary>
+    public bool Boast { get; init; }
+
     /// <summary>
     /// Power-up: "This ability costs {X} less to activate, where X is this permanent's mana cost, if it entered the battlefield this turn.
     /// Activate only once." (with <see cref="OnlyOnce"/>).
@@ -415,6 +418,9 @@ public sealed record AbilityCostReduction(ObjectFilter Sources, int Amount, bool
 
     /// <summary>"Exhaust abilities of other permanents you control cost {2} less to activate": only exhaust abilities.</summary>
     public bool ExhaustOnly { get; init; }
+
+    /// <summary>"Boast abilities you activate cost {1} less": only boast abilities.</summary>
+    public bool BoastOnly { get; init; }
 
     /// <summary>"Power-up abilities of other creatures you control cost {3} less to activate": only power-up abilities.</summary>
     public bool PowerUpOnly { get; init; }
@@ -865,6 +871,19 @@ public enum TriggerEvent
     YourCreatureAttackingTriggersItsAbility,
     /// <summary>"Whenever you activate an exhaust ability" (mana abilities too; the trigger's amount is the ability's stack object, 0 for a mana ability).</summary>
     YouActivateExhaust,
+
+    /// <summary>"Whenever you activate a boast ability."</summary>
+    YouActivateBoast,
+
+    /// <summary>"Whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield"
+    /// (with "batched"; the batch is those cards and permanents).</summary>
+    YouExileFromHandOrBattlefield,
+
+    /// <summary>"Whenever you foretell a card" (the subject is the exiled card).</summary>
+    YouForetell,
+
+    /// <summary>"Whenever a [filter] is dealt excess damage", combat damage too (the amount is the excess), once for each permanent in a damage event.</summary>
+    ExcessDamage,
     /// <summary>"Whenever you activate a ninjutsu ability" (commander ninjutsu too).</summary>
     YouActivateNinjutsu,
     /// <summary>"Whenever you activate a power-up ability".</summary>
@@ -1346,6 +1365,21 @@ public sealed record ObjectFilter(
 
     /// <summary>Dealt damage this turn by a Spider its controller controlled.</summary>
     public bool DamagedThisTurnByYourSpider { get; init; }
+
+    /// <summary>A source its controller controlled that matched this (as it last existed if it's gone), or a spell they controlled, dealt damage to it this turn.</summary>
+    public ObjectFilter? DamagedThisTurnByYourPermanentOrSpell { get; init; }
+
+    /// <summary>"If {S} of any of that spell's colors was spent to cast it."</summary>
+    public bool SnowManaOfItsColorsSpent { get; init; }
+
+    /// <summary>Shares a creature type with this object, as it last existed on the battlefield (set as an effect happens).</summary>
+    public Core.CardId? SharesCreatureTypeWith { get; init; }
+
+    /// <summary>"A card with foretell."</summary>
+    public bool HasForetell { get; init; }
+
+    /// <summary>"Equipment attached to this creature": it is attached to the source.</summary>
+    public bool AttachedToThis { get; init; }
 
     /// <summary>Historic: an artifact, a legendary or a Saga (rule 700.6).</summary>
     public bool Historic { get; init; }

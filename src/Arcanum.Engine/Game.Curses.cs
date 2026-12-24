@@ -53,6 +53,18 @@ public sealed partial class Game
     /// </summary>
     private async Task<CardDefinition?> EnterAsYourMoldAsync(Card card, CardDefinition entering, PlayerId controller, bool faceDown)
     {
+        // "The next time one or more creatures or planeswalkers enter this turn, they enter as copies of the chosen creature": every one applies; its
+        // controller chooses the order, so the last applied is what it enters as (rule 616.1).
+        var nextCopies = card.Bestowed || _enteringImpended == card.Id || faceDown ? new() : NextCopiesFor(entering).ToList();
+        if (nextCopies.Count > 0)
+        {
+            var options = nextCopies.Select(n => CopiedByNext(card, n)).Concat(entering.IsCreature() ? MoldsForCreatures(card, controller).Select(m => CastFromMold(card, m)) : Array.Empty<CardDefinition>()).ToList();
+            int last = options.Count == 1 ? 0 : await ControllerOf(controller).ChooseOptionAsync(ViewFor(controller), new OptionRequest(
+                $"{card.Name}: several effects make it enter as a copy. Which one applies last?", card.Id, options.Select(o => o.Name).ToList(), OptionKind.Other));
+            Require(last >= 0 && last < options.Count, "Choose one of them.");
+            UseNextCopies(nextCopies);
+            return options[last];
+        }
         if (!faceDown && (!entering.IsCreature() || card.Bestowed || _enteringImpended == card.Id)) return null;
         var molds = MoldsForCreatures(card, controller);
         if (molds.Count == 0) return null;

@@ -17,6 +17,8 @@ public sealed partial class Game
         amount += State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.ExtraEnergy);
         // "If you would get one or more {E}, you get twice that many {E} instead."
         for (int i = State.PermanentsControlledBy(player).Count(c => c.HasTextAbilities && c.Definition.DoubleEnergy); i > 0; i--) amount *= 2;
+        amount = PlayerCounters(player, amount);
+        if (amount == 0) return;
         p.Energy += amount;
         Emit(new EnergyChanged(player, amount, p.Energy, source));
         Emit(new PlayerCountersPut(player, amount, player));

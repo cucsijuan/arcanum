@@ -32,7 +32,7 @@ public sealed partial class Game
             int pick = choices.Count == 1 ? 0 : await ControllerOf(player.Id).ChooseOptionAsync(ViewFor(player.Id), new OptionRequest(
                 $"{giver.Name}: add one more mana of which type?", giver.Id, choices.Select(k => k.ToString()).ToList(), OptionKind.Other));
             Require(pick >= 0 && pick < choices.Count, "Choose one of the types.");
-            player.ManaPool.Add(choices[pick]);
+            AddPoolMana(player, choices[pick], giver);
             Emit(new ManaAdded(player.Id, choices[pick], giver.Id));
         }
     }

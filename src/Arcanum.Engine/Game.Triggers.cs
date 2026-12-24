@@ -43,6 +43,10 @@ public sealed partial class Game
         // "Whenever a creature card leaves your graveyard" (wherever it goes).
         if (e is CardMoved { From: Zone.Graveyard } left) AsInGraveyard(State.GetCard(left.Card), card => QueueObservers(TriggerEvent.LeavesGraveyard, card, left.Owner));
         if (e is CardMoved { From: Zone.Library or Zone.Graveyard, To: Zone.Exile } exiledFromZone) QueueObservers(TriggerEvent.ExiledFromLibraryOrGraveyard, State.GetCard(exiledFromZone.Card), exiledFromZone.Owner);
+        if (e is CardMoved { From: Zone.Hand or Zone.Battlefield, To: Zone.Exile } exiledByYou && (exiledByYou.From == Zone.Hand ? exiledByYou.Owner : _resolvingController) is { } exiler)
+            foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == exiler).ToList())
+                foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.YouExileFromHandOrBattlefield).ToList())
+                    AddPending(observer.Id, ability, exiler, new TriggerInfo(exiledByYou.Card, State.GetCard(exiledByYou.Card).Version, exiler));
         if (e is CardMoved { From: Zone.Graveyard, To: Zone.Exile } fromYard) QueueObservers(TriggerEvent.ExiledFromGraveyard, State.GetCard(fromYard.Card), fromYard.Owner);
         if (e is CardMoved { From: Zone.Graveyard or Zone.Battlefield, To: Zone.Exile } exiledCard && !State.GetCard(exiledCard.Card).PrintedDefinition.IsToken)
             QueueObservers(TriggerEvent.ExiledFromGraveyardOrBattlefield, State.GetCard(exiledCard.Card), exiledCard.From == Zone.Battlefield ? exiledCard.LastController : exiledCard.Owner);
@@ -889,6 +893,10 @@ public sealed partial class Game
                     });
                 }
                 foreach (var card in PermanentsAndEmblemsOf(s.ActivePlayer)) Queue(card.Id, TriggerEvent.YourUpkeep, s.ActivePlayer);
+                // "At the beginning of your upkeep, …" of a card in its owner's graveyard.
+                foreach (var card in State.GetPlayer(s.ActivePlayer).Graveyard.Select(State.GetCard).ToList())
+                    foreach (var ability in card.Definition.Abilities.OfType<TriggeredAbility>().Where(a => a.FromGraveyard && a.Trigger == TriggerEvent.YourUpkeep))
+                        AddPending(card.Id, ability, s.ActivePlayer);
                 // Vanishing (702.63a): "at the beginning of your upkeep, if this permanent has a time counter on it, remove a time counter from it".
                 foreach (var card in State.PermanentsControlledBy(s.ActivePlayer).Where(c => c.HasTextAbilities && c.Definition.HasVanishing && c.CounterCount(CounterKind.Time) > 0).ToList())
                     _pendingTriggers.Add(new PendingTrigger(card.Id, VanishingUpkeep, s.ActivePlayer) { SourceVersion = card.Version });
@@ -1004,6 +1012,7 @@ public sealed partial class Game
             .Concat(State.Players.SelectMany(p => p.Command).Select(State.GetCard)
                 .Where(c => c.Definition.Abilities.OfType<TriggeredAbility>().Any(a => a.FromCommandZone))
                 .Select(c => (c, c.Definition.Abilities.OfType<TriggeredAbility>().Where(a => a.FromCommandZone))))
+            .Concat(ExiledObservers())
             .Concat(State.Players.SelectMany(p => p.Graveyard).Select(State.GetCard)
                 .Where(c => c.Definition.Abilities.OfType<TriggeredAbility>().Any(a => a.FromGraveyard))
                 .Select(c => (c, c.Definition.Abilities.OfType<TriggeredAbility>().Where(a => a.FromGraveyard))))
@@ -1371,6 +1380,8 @@ public sealed partial class Game
         if (--_enteringTogetherDepth > 0) return;
         foreach (var used in _enterBonusesUsed) State.NextEnchantmentCreaturesEnterWithCounters.Remove(used);
         _enterBonusesUsed.Clear();
+        foreach (var next in _nextCopiesUsed) State.NextEnteringAreCopies.Remove(next);
+        _nextCopiesUsed.Clear();
         var entered = _enteringTogether;
         _enteringTogether = null;
         foreach (var id in entered ?? new List<CardId>())

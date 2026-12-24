@@ -59,6 +59,12 @@ public sealed record Prowled : Condition;
 
 /// <summary>"If this spell was foretold": cast for its foretell cost.</summary>
 public sealed record WasForetold : Condition;
+
+/// <summary>"If it was a creature": the source as it last existed on the battlefield.</summary>
+public sealed record SourceWasMatching(ObjectFilter Filter) : Condition;
+
+/// <summary>"If it was the second spell you cast this turn": which spell of its caster's turn the source was.</summary>
+public sealed record WasNthSpellCast(int Nth) : Condition;
 /// <summary>"If its sneak cost was paid" (the spell, or the permanent it became); with <see cref="ThisTurn"/>, "… was paid this turn".</summary>
 public sealed record WasSneaked(bool ThisTurn = false) : Condition;
 /// <summary>"If it was cast using web-slinging" (the source, as a spell or as the permanent it became).</summary>

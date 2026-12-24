@@ -79,7 +79,8 @@ public static partial class CardScriptParser
             return new WhenDealsCombatDamageThisCombat(ParseSubject(wdtx), new TriggeredAbility
             {
                 // "… to a player or planeswalker this turn" also fires on combat damage to a planeswalker.
-                Trigger = e.TryGetProperty("toPlayerOrPlaneswalker", out var wdtp) && wdtp.GetBoolean() ? TriggerEvent.DealsCombatDamageToPlayerOrPlaneswalker : TriggerEvent.DealsCombatDamageToPlayer,
+                Trigger = e.TryGetProperty("anyDamage", out var wdta) && wdta.GetBoolean() ? TriggerEvent.DealsDamage // "whenever that creature deals damage this turn"
+                    : e.TryGetProperty("toPlayerOrPlaneswalker", out var wdtp) && wdtp.GetBoolean() ? TriggerEvent.DealsCombatDamageToPlayerOrPlaneswalker : TriggerEvent.DealsCombatDamageToPlayer,
                 Effects = EffectList(e.GetProperty("effects")),
                 Text = e.TryGetProperty("text", out var wdtt) ? wdtt.GetString() ?? "" : "",
             }) { ThisTurn = true };

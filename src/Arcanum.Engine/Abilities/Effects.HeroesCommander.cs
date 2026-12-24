@@ -282,6 +282,9 @@ public sealed record BecomeCopy(Subject What, Subject Target, string? ExceptName
 {
     public bool Lasting { get; init; }
 
+    /// <summary>"Choose a creature card exiled with this. It becomes a copy of that card": one must be chosen, if there is any.</summary>
+    public bool MustChoose { get; init; }
+
     /// <summary>"Until your next turn, … becomes a copy of …": the copy effect ends as its controller's next turn begins.</summary>
     public bool UntilYourNextTurn { get; init; }
 
@@ -369,6 +372,10 @@ public sealed record PlayExiledWithThisThisTurn(int CostLess) : HeroesCommanderE
 {
     public bool CastOnly { get; init; }
     public bool AnyColor { get; init; }
+
+    /// <summary>"You may cast a creature spell from among cards exiled with this": what may be cast, and only one of them.</summary>
+    public ObjectFilter? Filter { get; init; }
+    public bool OneSpell { get; init; }
 }
 
 /// <summary>"If this spell was cast from exile" (foretold cards, rule 702.143).</summary>

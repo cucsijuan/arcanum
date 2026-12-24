@@ -616,7 +616,7 @@ public sealed partial class Game
             case AddPoison ap:
                 foreach (var player in PlayersFor(ap.Who, ctx).Where(p => !PoisonBanned(p)))
                 {
-                    int poison = ap.UpTo > 0 ? Math.Max(0, ap.UpTo - State.GetPlayer(player).Poison) : ap.Count << CountersYouPutDoublings(ctx.Controller);
+                    int poison = ap.UpTo > 0 ? Math.Max(0, ap.UpTo - State.GetPlayer(player).Poison) : PlayerCounters(ctx.Controller, ap.Count, poison: true);
                     if (poison == 0) continue;
                     State.GetPlayer(player).Poison += poison;
                     Emit(new PoisonGiven(player, poison));
@@ -785,7 +785,7 @@ public sealed partial class Game
                     for (int n = 0; n < count; n++)
                     {
                         if (anyColor.Rider != ManaRider.None || anyColor.OnlyFor is not null)
-                            State.GetPlayer(adder).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, anyColor.OnlyFor, anyColor.OnlyFor is null, anyColor.Rider) { FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
+                            State.GetPlayer(adder).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, anyColor.OnlyFor, anyColor.OnlyFor is null, anyColor.Rider) { Snow = (ctx.Source.Supertypes & Supertype.Snow) != 0, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
                         else if (anyColor.UntilEndOfTurn) State.GetPlayer(adder).ManaPool.AddUntilEndOfTurn(type);
                         else AddPoolMana(State.GetPlayer(adder), type, ctx.Source);
                         Emit(new ManaAdded(adder, type, ctx.Source.Id));
@@ -1020,7 +1020,7 @@ public sealed partial class Game
                     : pg.What.Kind == SubjectKind.Self ? (IsSourceObject(ctx) ? new List<Card> { ctx.Source } : new List<Card>()) // "you may cast it from your graveyard"
                     : CardsFor(pg.What, ctx).ToList();
                 foreach (var card in gaining.Where(c => c.Zone == Zone.Graveyard && !(pg.OneOnly && c.Is(CardType.Land))))
-                    State.PlayableFromGraveyard.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, State.TurnNumber) { ExileInstead = pg.ExileInstead, Group = group });
+                    State.PlayableFromGraveyard.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, State.TurnNumber) { ExileInstead = pg.ExileInstead, Group = group, EntersTapped = pg.EntersTapped });
                 break;
             }
             case Become b:
@@ -1136,10 +1136,10 @@ public sealed partial class Game
                     foreach (var type in am.Types)
                     {
                         if (am.NotForSpellsFromHand)
-                            State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, false, ManaRider.None) { NotForSpellsFromHand = true, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
+                            State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, false, ManaRider.None) { NotForSpellsFromHand = true, Snow = (ctx.Source.Supertypes & Supertype.Snow) != 0, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
                         else if (am.Rider != ManaRider.None || am.XCostsOnly)
-                            State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, am.AbilitiesToo, am.Rider) { XCostsOnly = am.XCostsOnly, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
-                        else if (am.OnlyFor is { } only) State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { ForUnlock = am.ForUnlock, AnyAbility = am.AnyAbility, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
+                            State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, am.AbilitiesToo, am.Rider) { XCostsOnly = am.XCostsOnly, Snow = (ctx.Source.Supertypes & Supertype.Snow) != 0, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
+                        else if (am.OnlyFor is { } only) State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { ForForetell = am.ForForetell, ForUnlock = am.ForUnlock, AnyAbility = am.AnyAbility, Snow = (ctx.Source.Supertypes & Supertype.Snow) != 0, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
                         else AddPoolMana(State.GetPlayer(manaTo), type, ctx.Source);
                         Emit(new ManaAdded(manaTo, type, ctx.Source.Id));
                     }
@@ -1319,6 +1319,11 @@ public sealed partial class Game
                     var search = sl.MaxManaValueX ? sl with { Filter = sl.Filter with { MaxManaValue = ctx.X } } : sl;
                     if (sl.CountFrom is { } countFrom) search = search with { Count = Eval(countFrom, ctx) };
                     if (sl.MaxManaValueFrom is { } maxFrom) search = search with { Filter = search.Filter with { MaxManaValue = Eval(maxFrom, ctx) } };
+                    if (sl.SharesCreatureTypeWithSacrificed)
+                    {
+                        if (ctx.Results.Sacrificed.Count == 0) break;
+                        search = search with { Filter = search.Filter with { SharesCreatureTypeWith = ctx.Results.Sacrificed[0] } };
+                    }
                     if (sl.ManaValueIs is { } exactValue && Eval(exactValue, ctx) is var exact) search = search with { Filter = search.Filter with { MinManaValue = exact, MaxManaValue = exact } };
                     if (sl.SameNameAs is { } namedAs)
                     {

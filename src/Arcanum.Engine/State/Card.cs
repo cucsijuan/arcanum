@@ -41,6 +41,7 @@ public sealed class Card
         : Zone != Zone.Battlefield && PrintedDefinition.CreatureOffBattlefield is not null ? PrintedDefinition.AsOffBattlefield()
         : Bestowed && PrintedDefinition.Bestow is not null ? PrintedDefinition.AsBestowed()
         : Prototyped && PrintedDefinition.Prototype is not null ? PrintedDefinition.AsPrototyped()
+        : ReturnedAura is not null && Zone == Zone.Battlefield ? ReturnedAura
         : LicidEnd is not null && Zone == Zone.Battlefield ? PrintedDefinition.AsLicidAura()
         : PrintedDefinition);
 
@@ -277,6 +278,18 @@ public sealed class Card
     /// <summary>As a spell: how much of the mana spent to cast it was from Deserts.</summary>
     public int DesertManaSpent { get; set; }
 
+    /// <summary>The mana from snow sources spent to cast it, by type: as a spell, and kept as it becomes a permanent ("for each {S} spent to cast it").</summary>
+    public IReadOnlyList<Mana.ManaType> SnowManaSpent { get; set; } = Array.Empty<Mana.ManaType>();
+
+    /// <summary>Which spell of its caster's this turn it was as it was cast (1: the first), kept as it becomes a permanent; 0 when it wasn't cast.</summary>
+    public int SpellNumberThisTurn { get; set; }
+
+    /// <summary>A foretold card in exile: what it costs to cast it on a later turn.</summary>
+    public Mana.ManaCost? ForetoldCost { get; set; }
+
+    /// <summary>"Return it to the battlefield. It's an Aura enchantment with …": what it is while it stays on the battlefield (not copiable).</summary>
+    public CardDefinition? ReturnedAura { get; internal set; }
+
     /// <summary>As a spell: how much of the mana spent to cast it was from Caves.</summary>
     public int CaveManaSpent { get; set; }
 
@@ -288,6 +301,12 @@ public sealed class Card
 
     /// <summary>The spell it was (version) and its mana value with X, as it last existed on the stack.</summary>
     public (int Version, int ManaValue)? LastOnStack { get; set; }
+
+    /// <summary>The name of the spell it was as it left the stack ("a different name than that spell").</summary>
+    public string? LastStackName { get; set; }
+
+    /// <summary>What copies of it copy (rule 707.2): its characteristics without an effect that made it an Aura as it returned.</summary>
+    public CardDefinition CopiableDefinition => ReturnedAura is null || Zone != Zone.Battlefield ? Definition : CopiedDefinition ?? PrintedDefinition;
 
     /// <summary>The X chosen when this permanent was cast (its enters abilities use it, rule 107.3m).</summary>
     public int CastX { get; set; }
@@ -540,10 +559,11 @@ public sealed class Card
 
     /// <summary>Its supertypes now.</summary>
     public Supertype Supertypes => (Definition.NotLegendaryIfToken && (Definition.IsToken || PrintedDefinition.IsToken) ? Definition.Supertypes & ~Supertype.Legendary : Definition.Supertypes)
-                                   | GrantedSupertypes | (StaticLegendary ? Supertype.Legendary : 0);
+                                   | GrantedSupertypes | (StaticLegendary ? Supertype.Legendary : 0) | (StaticSnow ? Supertype.Snow : 0);
 
     /// <summary>A static ability makes it legendary ("is a legendary Soldier in addition to its other types"), set with its other type changes (layer 4).</summary>
     internal bool StaticLegendary { get; set; }
+    internal bool StaticSnow { get; set; }
     internal HashSet<string> GrantedSubtypes { get; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Base power/toughness from a characteristic-defining ability (rule 604.3).</summary>
     internal int? BasePowerOverride { get; set; }
@@ -1243,7 +1263,7 @@ public sealed class Card
                 Version = Version,
                 ManaValue = ManaValue,
                 // Its copiable values (rule 707.2): a double-faced card's whole card, with the face that was up.
-                CopiableValues = !IsCopy && IsDoubleFaced ? PrintedDefinition : Definition,
+                CopiableValues = !IsCopy && IsDoubleFaced ? PrintedDefinition : CopiableDefinition,
                 CopiableBackFaceUp = !IsCopy && IsDoubleFaced && Transformed,
                 Renowned = Renowned,
                 Suspected = Suspected,
@@ -1367,6 +1387,7 @@ public sealed class Card
         CastFromGraveyard = false;
         CastFromExile = false;
         ForetoldTurn = -1;
+        ForetoldCost = null;
         PlottedTurn = -1;
         DiscardedTurn = -1;
         FromLibraryToGraveyardTurn = -1;
@@ -1377,6 +1398,9 @@ public sealed class Card
         ArtifactManaSpent = 0;
         ManaSourcesSpent.Clear();
         DesertManaSpent = 0;
+        SnowManaSpent = Array.Empty<Mana.ManaType>();
+        SpellNumberThisTurn = 0;
+        ReturnedAura = null;
         CaveManaSpent = 0;
         SpentManaTypes = Array.Empty<Mana.ManaType>();
         Prototyped = false;

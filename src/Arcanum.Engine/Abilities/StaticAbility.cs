@@ -107,6 +107,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>"… is legendary in addition to its other types" (a type-changing effect, layer 4).</summary>
     public bool AddLegendary { get; init; }
 
+    /// <summary>"Enchanted land is snow": it has that supertype too.</summary>
+    public bool AddSnow { get; init; }
+
     /// <summary>The granted mana ability also sacrifices the permanent as part of its cost ("{T}, Sacrifice this creature: Add …").</summary>
     public bool GrantsManaSacrifice { get; init; }
 

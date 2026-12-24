@@ -280,7 +280,7 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
 }
 
 public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divinity, Revival, Page, Wish, Soul, Incubation, Fellowship, Bait, Stash, Lore, Hone, Quest, Trample, Indestructible, Lifelink, Shadow, Hope, Influence, Burden,
-    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening }
+    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform }
 
 /// <summary>Look at the top N cards of your library; put any number on the bottom, the rest back on top (rule 701.22).</summary>
 public sealed record Scry(int Count) : Effect
@@ -399,6 +399,9 @@ public sealed record PutOntoBattlefield(Subject What, bool Tapped = false, bool 
 /// </summary>
 public sealed record SearchLibrary(ObjectFilter Filter, int Count, State.Zone To, bool Tapped = false) : Effect
 {
+    /// <summary>"… that shares a creature type with the sacrificed creature" (as it last existed on the battlefield).</summary>
+    public bool SharesCreatureTypeWithSacrificed { get; init; }
+
     /// <summary>"Put that card onto the battlefield attached to [this creature]": the Aura's host; one it can't enchant leaves the Aura in the library (303.4g).</summary>
     public Subject? AttachTo { get; init; }
 
@@ -587,6 +590,9 @@ public sealed record ExileAndReturnAtEndStep(Subject What, bool UnderYourControl
 /// <summary>Create token copies of a permanent, optionally with haste and "sacrifice it at the beginning of the next end step".</summary>
 public sealed record CreateTokenCopy(Subject Of, Quantity Count, bool Haste = false, bool SacrificeAtEndStep = false) : Effect
 {
+    /// <summary>"Except it enters with an additional +1/+1 counter on it."</summary>
+    public int EnterCounters { get; init; }
+
     /// <summary>"Its controller creates a token that's a copy of that creature": the copied permanent's controller creates it.</summary>
     public bool ForItsController { get; init; }
 
@@ -1115,6 +1121,9 @@ public sealed record AddMana(IReadOnlyList<Mana.ManaType> Types) : Effect
     public ObjectFilter? OnlyFor { get; init; }
     public bool ForUnlock { get; init; }
 
+    /// <summary>"Spend this mana only to foretell cards or …".</summary>
+    public bool ForForetell { get; init; }
+
     /// <summary>"This mana can't be spent to cast spells from your hand."</summary>
     public bool NotForSpellsFromHand { get; init; }
 
@@ -1530,6 +1539,9 @@ public sealed record CreateEmblem(string Name, IReadOnlyList<AbilityDefinition> 
 /// <summary>Exile the top N cards of your library; you choose one (or all with <paramref name="ChooseOne"/> false) and may play it this turn.</summary>
 public sealed record ExileTopPlayable(int Count, bool ChooseOne = true, bool UntilEndOfNextTurn = false, bool WithoutPaying = false) : Effect
 {
+    /// <summary>"You may play lands from among those cards."</summary>
+    public bool LandsOnly { get; init; }
+
     /// <summary>The cards are "exiled with" the source, for its other abilities to find.</summary>
     public bool Linked { get; init; }
 
@@ -2078,6 +2090,9 @@ public sealed record GrantEmbalm(Subject What) : Effect;
 /// <summary>"You may cast the target card from your graveyard this turn."</summary>
 public sealed record PlayableFromGraveyardThisTurn(Subject What) : Effect
 {
+    /// <summary>"You may play that card this turn. If you do, it enters tapped" (a land played or a permanent spell cast).</summary>
+    public bool EntersTapped { get; init; }
+
     /// <summary>"You may cast a spell from among those cards": one of them only (casting one ends the permission for the others).</summary>
     public bool OneOnly { get; init; }
 
@@ -3093,6 +3108,9 @@ public sealed record RevealTwoFromOutsideOpponentChooses : Effect;
 /// <summary>"You may put a card you own from outside the game into your hand."</summary>
 public sealed record OutsideCardToHand : Effect
 {
+    /// <summary>"… on top of your library" instead of into the hand.</summary>
+    public bool ToLibraryTop { get; init; }
+
     /// <summary>"You may reveal a card you own named X from outside the game": only matching cards, revealed; null: any card.</summary>
     public ObjectFilter? Filter { get; init; }
 }
@@ -3827,6 +3845,12 @@ public sealed record SearchAndCastFree(ObjectFilter Filter) : Effect;
 /// </summary>
 public sealed record SearchDifferentNamesOpponentPicks(int Count, int Picks, Subject Chooser) : Effect
 {
+    /// <summary>"Search your library for exactly two cards … If you do": with fewer, none is revealed and nothing moves.</summary>
+    public bool Exactly { get; init; }
+
+    /// <summary>"Put the chosen card into your hand and the other into your graveyard."</summary>
+    public bool ChosenToHand { get; init; }
+
     /// <summary>"Up to four land cards with different names": only matching cards can be found.</summary>
     public ObjectFilter? Filter { get; init; }
 }

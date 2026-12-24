@@ -69,6 +69,7 @@ public sealed partial class Game
             case GetExperienceCounter gec:
             {
                 int gained = gec.Count is { } gecCount ? Math.Max(0, Eval(gecCount, ctx)) : 1;
+                gained = PlayerCounters(ctx.Controller, gained);
                 if (gained == 0) break;
                 State.GetPlayer(ctx.Controller).Experience += gained;
                 Emit(new PlayerCountersPut(ctx.Controller, gained, ctx.Controller));
@@ -1001,6 +1002,9 @@ public sealed partial class Game
             case HorizonsEffect horizons:
                 await ApplyHorizonsAsync(horizons, ctx);
                 break;
+            case SkaldEffect skald:
+                await ApplySkaldAsync(skald, ctx);
+                break;
             case RelicsEffect relics:
                 await ApplyRelicsAsync(relics, ctx);
                 break;
@@ -1117,7 +1121,7 @@ public sealed partial class Game
                 if (creatorOrNone is not { } creator) break;
                 _tokensEnterAttachedTo = tc.AttachTo is { } tokenHost ? CardsFor(tokenHost, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield)?.Id : null;
                 List<CardId> madeCopies;
-                try { madeCopies = (await CreateTokenEventAsync(creator, tokenCopy, count, tc.Tapped, ctx.Source, backFaceUp)).Originals; }
+                try { madeCopies = (await CreateTokenEventAsync(creator, tokenCopy, count, tc.Tapped, ctx.Source, backFaceUp, tc.EnterCounters)).Originals; }
                 finally { _tokensEnterAttachedTo = null; }
                 foreach (var made in madeCopies)
                 {
@@ -1405,7 +1409,9 @@ public sealed partial class Game
             case AddManaUntilEndOfTurn mu2:
                 foreach (var type in Enumerable.Repeat(mu2.Types, mu2.Times is { } manaTimes ? Math.Max(0, Eval(manaTimes, ctx)) : 1).SelectMany(t => t))
                 {
-                    State.GetPlayer(ctx.Controller).ManaPool.AddUntilEndOfTurn(type);
+                    if ((ctx.Source.Supertypes & Supertype.Snow) != 0) // mana from a snow source keeps being that
+                        State.GetPlayer(ctx.Controller).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, null, true, ManaRider.None) { Snow = true, UntilEndOfTurn = true });
+                    else State.GetPlayer(ctx.Controller).ManaPool.AddUntilEndOfTurn(type);
                     Emit(new ManaAdded(ctx.Controller, type, ctx.Source.Id));
                 }
                 break;
@@ -1578,7 +1584,7 @@ public sealed partial class Game
                 foreach (var id in playable)
                     State.PlayableFromExile.Add(new PlayableFromExile(id, State.GetCard(id).Version, player, until, ep.WithoutPaying)
                     {
-                        PayLife = ep.PayLife, While = ep.DuringYourNextTurn ? new YourTurn() : ep.While, LaterTurnOnly = ep.DuringYourNextTurn, AnyManaType = ep.AnyManaType, AnyColorOnly = ep.AnyColorOnly, CastOnly = ep.CastOnly || ep.PermanentsOnly, PermanentsOnly = ep.PermanentsOnly,
+                        LandsOnly = ep.LandsOnly, PayLife = ep.PayLife, While = ep.DuringYourNextTurn ? new YourTurn() : ep.While, LaterTurnOnly = ep.DuringYourNextTurn, AnyManaType = ep.AnyManaType, AnyColorOnly = ep.AnyColorOnly, CastOnly = ep.CastOnly || ep.PermanentsOnly, PermanentsOnly = ep.PermanentsOnly,
                         UntilEndOfNextTurnOf = ep.UntilEndOfNextTurn ? ctx.Controller : null, MadeOnTurn = State.TurnNumber,
                         UntilNextEndStepOf = ep.UntilYourNextEndStep ? ctx.Controller : null, MadeDuringEndStep = State.Step == Step.End,
                         WhenPlayed = ep.WhenPlayed is { } whenPlayed ? (ctx.Source.Id, whenPlayed) : null,

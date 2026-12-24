@@ -79,7 +79,7 @@ public class CommanderInsightsTests
     [InlineData("Lim-Dûl the Necromancer", "lim-dul-the-necromancer")]
     [InlineData("Jòdah, the Unifier", "jodah-the-unifier")]
     [InlineData("Sol'kanar the Swamp King", "solkanar-the-swamp-king")]
-    [InlineData("Esika, God of the Tree // The Prismatic Bridge", "esika-god-of-the-tree")]
+    [InlineData("Orla, Keeper of the Grove // The Shimmering Causeway", "orla-keeper-of-the-grove")]
     public void ACommandersPageIsNamedAfterItsFrontFace(string name, string slug) =>
         Assert.Equal(slug, CommanderInsights.Slug(new[] { name }));
 

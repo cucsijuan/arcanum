@@ -148,6 +148,9 @@ public sealed class Player
     /// <summary>The last turn this player activated an exhaust ability (-1: never).</summary>
     public int ExhaustActivatedTurn { get; set; } = -1;
 
+    /// <summary>The last turn this player foretold a card (-1: never).</summary>
+    public int ForetoldACardTurn { get; set; } = -1;
+
     /// <summary>"When you next activate an exhaust ability that isn't a mana ability this turn, copy it": the source and the turn.</summary>
     public (Core.CardId Source, int Turn)? CopyNextExhaust { get; set; }
 

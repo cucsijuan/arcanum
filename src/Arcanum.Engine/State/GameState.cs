@@ -180,6 +180,10 @@ public sealed record ExiledWithPlayRight(CardId Source, int SourceVersion, Playe
 
     /// <summary>"You may spend mana as though it were mana of any color to cast those spells".</summary>
     public bool AnyColor { get; init; }
+
+    /// <summary>"You may cast a creature spell from among them": only matching cards, and with <see cref="OneSpell"/> only one spell.</summary>
+    public Abilities.ObjectFilter? Filter { get; init; }
+    public bool OneSpell { get; init; }
 }
 
 /// <summary>A card in exile <paramref name="Player"/> may play until turn <paramref name="UntilTurn"/> ends (free when <paramref name="WithoutPaying"/>).</summary>
@@ -247,6 +251,12 @@ public sealed record PlayableFromExile(CardId Card, int Version, PlayerId Player
 
     /// <summary>"Each spell cast this way costs {N} more to cast."</summary>
     public int CostMore { get; init; }
+
+    /// <summary>"If you do, it enters tapped": whatever is played with this permission.</summary>
+    public bool EntersTapped { get; init; }
+
+    /// <summary>"You may play lands from among those cards."</summary>
+    public bool LandsOnly { get; init; }
 
     /// <summary>"Each land played this way enters tapped."</summary>
     public bool LandEntersTapped { get; init; }
@@ -438,6 +448,9 @@ public sealed record DamageRecord(int Turn, CardId Source, int SourceVersion, Ca
 
     /// <summary>The source was a creature as it dealt the damage ("dealt damage by two or more creatures this turn").</summary>
     public bool SourceWasCreature { get; init; }
+
+    /// <summary>The source was a spell on the stack as it dealt the damage.</summary>
+    public bool SourceWasSpell { get; init; }
 
     /// <summary>It was combat damage.</summary>
     public bool Combat { get; init; }
@@ -1068,6 +1081,18 @@ public sealed partial class GameState
 
     /// <summary>"Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead."</summary>
     public List<(PlayerId Controller, CardId Card, int Version, int Turn)> RedirectToChosenThisTurn { get; } = new();
+
+    /// <summary>"Until your next turn, all damage that would be dealt to creatures you control is dealt to that creature instead."</summary>
+    public List<(PlayerId Controller, CardId Card, int Version)> RedirectCreaturesUntilYourNextTurn { get; } = new();
+
+    /// <summary>"If a permanent you control would be put into a graveyard from the battlefield this turn, exile it instead. Return it … at the beginning of the next end step."</summary>
+    public List<(PlayerId Controller, int Turn)> DyingPermanentsReturn { get; } = new();
+
+    /// <summary>Abilities cards gained as they were exiled ("Exile this. If you do, it gains …"), while they stay that object in exile.</summary>
+    public List<(CardId Card, int Version, Abilities.TriggeredAbility Ability)> ExiledCardAbilities { get; } = new();
+
+    /// <summary>"The next time one or more creatures or planeswalkers enter this turn, they enter as copies of the chosen creature": the creature, and the turn.</summary>
+    public List<(CardId Card, int Version, int Turn, int Id)> NextEnteringAreCopies { get; } = new();
 
     /// <summary>"That player can't attack you or permanents you control during their next turn": the attacker's next turn after <c>Made</c>.</summary>
     public List<(PlayerId Attacker, PlayerId Protected, int Made)> CantAttackDuringNextTurn { get; } = new();

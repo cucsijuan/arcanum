@@ -257,6 +257,13 @@ public sealed partial class Game
         if (filter.DamagedThisTurnByYourSpider && !DamagedThisTurnBy(obj, lastKnown, (r, d) =>
                 d.Version == r.SourceVersion && d.Zone == Zone.Battlefield ? d.HasSubtype("Spider") && d.Controller == sourceController
                 : d.LastKnownOf(r.SourceVersion) is { } was && was.HasSubtype("Spider") && was.Controller == sourceController)) return false;
+        if (filter.DamagedThisTurnByYourPermanentOrSpell is { } damager && !DamagedThisTurnBy(obj, lastKnown, (r, d) => r.SourceController == sourceController && (r.SourceWasSpell
+                || (d.Version == r.SourceVersion && d.Zone == Zone.Battlefield ? Matches(damager with { Controller = ControllerFilter.Any }, d, d.Controller, source, sourceController)
+                    : d.LastKnownInfo is { } gone && gone.Version == r.SourceVersion && Matches(damager with { Controller = ControllerFilter.Any }, d, gone.Controller, source, sourceController, lastKnown: true))))) return false;
+        if (filter.SnowManaOfItsColorsSpent && !obj.SnowManaSpent.Any(t => t != Mana.ManaType.Colorless && ColorsOf(obj).Any(c => Mana.ManaTypeExtensions.TryParse(c[0], out var own) && own == t))) return false;
+        if (filter.HasForetell && obj.Definition.Foretell is null && !obj.GrantedAbilities.Any(a => a is ActivatedAbility { Cost.ExileFaceDown: true })) return false;
+        if (filter.SharesCreatureTypeWith is { } kin && !SharesCreatureType(obj, State.GetCard(kin))) return false;
+        if (filter.AttachedToThis && (source is null || attachedTo != source.Id)) return false;
         if (filter.PowerGreaterThan is { } above && power <= Eval(above, new EffectContext(sourceController, source ?? obj, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))) return false;
         if (filter.PowerLessThan is { } below && power >= Eval(below, new EffectContext(sourceController, source ?? obj, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))) return false;
         if (filter.LesserPowerThanSource && (source is null || power >= SourcePowerOrLastKnown(source))) return false;
@@ -390,6 +397,7 @@ public sealed partial class Game
             card.Controller = card.BaseController;
             card.GrantedSubtypes.Clear();
             card.StaticLegendary = false;
+            card.StaticSnow = false;
             // "Your Ring-bearer is legendary."
             card.GrantedSupertypes = State.GetPlayer(card.Controller).RingBearer is { } bearer && bearer.Card == card.Id && bearer.Version == card.Version
                 ? Supertype.Legendary : 0;
@@ -546,6 +554,7 @@ public sealed partial class Game
             card.EffectEveryCreatureType = t.EveryCreatureType;
             card.LostCreatureTypes = t.LostCreatureTypes;
             card.StaticLegendary = t.Legendary;
+            card.StaticSnow = t.Snow;
         }
         object? SaveTypes(Card card) => typeStates.TryGetValue(card.Id, out var t) ? t.Clone() : null;
         void RestoreTypes(Card card, object? saved)
@@ -565,10 +574,11 @@ public sealed partial class Game
             card.EffectEveryCreatureType = false;
             card.LostCreatureTypes = false;
             card.StaticLegendary = false;
+            card.StaticSnow = false;
         }
         static bool NamePart(StaticAbility a) => a.SetName is not null;
         static bool TypePart(StaticAbility a) => a.SetTypes is not null || a.SetSubtypes is not null || a.AddTypes != 0 || a.AddSubtypes is not null || a.AddChosenType
-                                                 || a.SetChosenLandType || a.SetLandType is not null || a.CreatureTypesOfLastExiled || a.RemoveTypes != 0 || a.EveryCreatureType || a.EveryLandType || a.AddLegendary || a.LosesLandTypes;
+                                                 || a.SetChosenLandType || a.SetLandType is not null || a.CreatureTypesOfLastExiled || a.RemoveTypes != 0 || a.EveryCreatureType || a.EveryLandType || a.AddLegendary || a.AddSnow || a.LosesLandTypes;
         static bool ColorPart(StaticAbility a) => a.SetColors is not null || a.SetChosenColor;
         var typeStatics = StaticCandidates(context, a => NamePart(a) || TypePart(a) || ColorPart(a), locks);
         LayerEffect TypeEffect(StaticSource candidate, Aspect writes, Action<TypeState> change, Func<IReadOnlyList<Card>, object?>? does = null, Aspect reads = Aspect.None) =>
@@ -628,6 +638,7 @@ public sealed partial class Game
                     if (ability.EveryCreatureType) t.EveryCreatureType = true;
                     if (ability.EveryLandType && (t.Types & CardType.Land) != 0) t.Subtypes.AddRange(LandTypes);
                     if (ability.AddLegendary) t.Legendary = true;
+                    if (ability.AddSnow) t.Snow = true;
                     if (ability.SetSubtypes is { } subtypes) t.Subtypes = Card.ReplaceSubtypes(t.Subtypes, subtypes);
                     t.Types |= ability.AddTypes;
                     t.Types &= ~ability.RemoveTypes;
@@ -1057,6 +1068,7 @@ public sealed partial class Game
 
         /// <summary>It's legendary in addition to its other supertypes.</summary>
         public bool Legendary { get; set; }
+        public bool Snow { get; set; }
 
         /// <summary>Its land subtype was set (rule 305.7).</summary>
         public bool LandTypeSet { get; set; }

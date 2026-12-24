@@ -106,7 +106,7 @@ public static class ManaPayment
     }
 
     public static PaymentPlan? FindPlan(GameState state, PlayerId player, ManaCost cost, CardId? exclude = null, OptionUsable? usable = null,
-        Func<ManaUnit, bool>? unitUsable = null)
+        Func<ManaUnit, bool>? unitUsable = null, bool snowFirst = false)
     {
         var (fromPool, rest) = ApplyPool(cost, state.GetPlayer(player).ManaPool, unitUsable);
         usable = Affordable(state, usable);
@@ -116,6 +116,7 @@ public static class ManaPayment
         var multi = all.Where(c => UsableOptions(c, usable).Any(i => c.ManaOptions[i].Produces > 1 || c.ManaOptions[i].CantPayGeneric)).ToList();
         var single = all.Except(multi)
             .OrderBy(c => c.Definition.SacrificeForMana || c.ManaOptions.Any(o => o.ExileSelf || o.SacrificeSelf)) // keep one-shot sources (Treasure) for last
+            .ThenBy(c => snowFirst && (c.Supertypes & Supertype.Snow) == 0) // "for each {S} spent to cast it"
             .ThenBy(c => SingleTypes(c, usable).Count)
             .ThenBy(c => c.Id.Value)
             .ToList();

@@ -199,6 +199,8 @@ public enum SubjectKind
     /// <summary>The controller of the spell or ability ("you").</summary>
     You,
     EachOpponent,
+    /// <summary>"Each other player": everyone but the controller.</summary>
+    OtherPlayers,
     EachPlayer,
     /// <summary>Each player who doesn't have max speed (speed below 4, rule 702.179e).</summary>
     PlayersWithoutMaxSpeed,
