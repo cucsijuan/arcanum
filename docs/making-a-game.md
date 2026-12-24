@@ -236,6 +236,8 @@ and `LanternRemote` do this.
   - `Aside`: only a button with how many there are, which opens them.
 - `Middle`: the `TableGroup`s between the players, from left to right: an attack, and what stands against it (`Against`).
   `Active` makes one bigger.
+- `Shared`: the `TableCard`s in play that are nobody's or everybody's. The board draws them over the line between the two
+  players, at its left end, and `Middle` begins after them. A card there must not also be in a player's zone.
 - `Stack`: the `TableItem`s that wait to resolve. The last one is on top.
 - `Arrows`: a `TableArrow` from one `TableSpot` to another. A spot is a card by its id (`TableSpot.Of`) or a player by seat
   (`TableSpot.Player`). Its `Kind` is `TableArrowKind.Attack` or `Target`.
@@ -401,8 +403,8 @@ Run the tests with `dotnet test tests/Arcanum.Net.Tests`, and build the client w
 A game can live in a content module instead of this checkout. Its rules and its cards are in the module's repository. The
 module's zip brings the rules as a program library, which the game loads when it starts. This repository names no such game.
 
-- **The manifest says where the library is.** `manifest.json` has a `code` field: `"code": { "file": "code/Name.dll", "api": 1 }`.
-  `file` is the library, from the module's folder. `api` is the table API it was made with (`TableApi.Version`, now 1).
+- **The manifest says where the library is.** `manifest.json` has a `code` field: `"code": { "file": "code/Name.dll", "api": 2 }`.
+  `file` is the library, from the module's folder. `api` is the table API it was made with (`TableApi.Version`, now 2).
   A module without `code` is only content.
 - **The game's id is the manifest's `game` field.** The library's game must have that `Id`, and no game of the same id may be
   registered already (`classic` and `example` are taken).

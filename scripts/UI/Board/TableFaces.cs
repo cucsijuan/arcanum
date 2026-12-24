@@ -12,7 +12,7 @@ public static class TableFaces
     public static CardFace Of(TableCard card) => Of(card, card.Id);
 
     /// <param name="id">What tells it apart on this board, for a hidden card that has no id of its own.</param>
-    public static CardFace Of(TableCard card, int id) => !card.FaceUp ? new CardFace { Id = id, FaceUp = false } : new CardFace
+    public static CardFace Of(TableCard card, int id) => !card.FaceUp ? new CardFace { Id = id, FaceUp = false, Marks = card.Marks } : new CardFace
     {
         Id = id,
         Name = card.Name,

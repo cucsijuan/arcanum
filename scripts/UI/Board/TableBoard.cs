@@ -435,7 +435,7 @@ public partial class TableBoard : BoardScreen
             if (!own) DrawHiddenHand(held.Count > 0 ? 0 : hand.Sum(z => z.Count), CardSize(h * 0.17f), left, right - StackWidth);
         }
 
-        DrawMiddle(left, right, seen);
+        DrawMiddle(left, DrawShared(left, seen), right, seen);
         DrawStack(choices, right);
 
         foreach (var (id, node) in _cards.Where(c => !seen.Contains(c.Key)).ToList())
@@ -482,8 +482,21 @@ public partial class TableBoard : BoardScreen
         }
     }
 
+    /// <summary>What is nobody's lies over the line between the players, at its left end.</summary>
+    /// <returns>Where the rest of the middle begins.</returns>
+    private float DrawShared(float left, HashSet<int> seen)
+    {
+        var size = CardSize(Size.Y * 0.158f);
+        for (int i = 0; i < _view.Shared.Count; i++)
+        {
+            var card = _view.Shared[i];
+            Place(card.Id >= 0 ? card.Id : -4000 - i, card, new Vector2(left + i * (size.X + 8), Size.Y * 0.39f), size, _session!.Seat, seen).ZIndex = i;
+        }
+        return left + _view.Shared.Count * (size.X + 8) + (_view.Shared.Count > 0 ? 16 : 0);
+    }
+
     /// <summary>What happens between the players: each card with the ones against it half behind it; what is happening now is bigger.</summary>
-    private void DrawMiddle(float left, float right, HashSet<int> seen)
+    private void DrawMiddle(float left, float from, float right, HashSet<int> seen)
     {
         float h = Size.Y, top = h * 0.297f;
         string turn = _view.Active >= 0 ? TurnName(_view.Active) : "";
@@ -504,7 +517,7 @@ public partial class TableBoard : BoardScreen
         const float behind = 0.52f;
         Vector2 big = CardSize(h * 0.228f), small = CardSize(h * 0.17f);
         float Width(TableGroup group) => (group.Active ? big : small).X * (1 + behind * group.Against.Count) + 14;
-        float room = right - StackWidth - left, wanted = _view.Middle.Sum(Width), k = wanted > room ? room / wanted : 1, x = left;
+        float room = right - StackWidth - from, wanted = _view.Middle.Sum(Width), k = wanted > room ? room / wanted : 1, x = from;
         int unseen = 0;
         foreach (var group in _view.Middle)
         {

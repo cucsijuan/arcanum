@@ -9,7 +9,7 @@ namespace Arcanum.Games.Table;
 public static class TableApi
 {
     /// <summary>Raised when something is added. A module built for a later one than the program's isn't loaded.</summary>
-    public const int Version = 1;
+    public const int Version = 2;
 }
 
 /// <summary>What a seat sees of a match: everything its board shows. No sizes, places in pixels or colors of the board: those are the platform's.</summary>
@@ -32,6 +32,9 @@ public sealed record TableView
 
     /// <summary>What happens between the players, from left to right: attacks and what stands against them.</summary>
     public IReadOnlyList<TableGroup> Middle { get; init; } = Array.Empty<TableGroup>();
+
+    /// <summary>Cards in play that are nobody's, or everybody's: they lie between the players. Since version 2.</summary>
+    public IReadOnlyList<TableCard> Shared { get; init; } = Array.Empty<TableCard>();
 
     /// <summary>What waits to resolve; the last one is on top.</summary>
     public IReadOnlyList<TableItem> Stack { get; init; } = Array.Empty<TableItem>();

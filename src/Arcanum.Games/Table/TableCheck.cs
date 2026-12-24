@@ -49,7 +49,7 @@ public static class TableCheck
     {
         if (view.Sides.Count != seats) yield return $"{view.Sides.Count} sides for {seats} players.";
         // A card in play that is also between the players is the same one, drawn there.
-        var known = view.Sides.SelectMany(s => s.Zones).SelectMany(z => z.Cards).Select(c => c.Id).Where(id => id != TableCard.Unknown);
+        var known = view.Sides.SelectMany(s => s.Zones).SelectMany(z => z.Cards).Concat(view.Shared).Select(c => c.Id).Where(id => id != TableCard.Unknown);
         foreach (var twice in known.GroupBy(id => id).Where(g => g.Count() > 1)) yield return $"Two cards of the table have the id {twice.Key}.";
         foreach (var side in view.Sides)
             foreach (var twice in side.Zones.GroupBy(z => z.Id).Where(g => g.Count() > 1)) yield return $"Two zones of a player are called '{twice.Key}'.";
