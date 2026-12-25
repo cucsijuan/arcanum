@@ -25,15 +25,18 @@ public class ScriptKeysAreReadTests
     }
 
     [Fact]
-    public void ModuleScriptsHaveNoIgnoredKeysWhenProvided()
+    public async Task ModuleScriptsHaveNoIgnoredKeysWhenProvided()
     {
         var dir = Environment.GetEnvironmentVariable("ARCANUM_MODULE_PATH");
         if (string.IsNullOrEmpty(dir)) return;
         var ignored = new ConcurrentBag<string>();
-        Parallel.ForEach(Directory.GetFiles(Path.Combine(dir, "scripts"), "*.json"), file =>
+        var files = new ConcurrentQueue<string>(Directory.GetFiles(Path.Combine(dir, "scripts"), "*.json"));
+        // Threads of its own: on the pool's, this long work would leave the other tests' waits and timers without any for seconds.
+        await Task.WhenAll(Enumerable.Range(0, Math.Max(1, Environment.ProcessorCount / 2)).Select(_ => Task.Factory.StartNew(() =>
         {
-            foreach (var path in IgnoredKeys(File.ReadAllText(file))) ignored.Add($"{Path.GetFileName(file)} {path}");
-        });
+            while (files.TryDequeue(out var file))
+                foreach (var path in IgnoredKeys(File.ReadAllText(file))) ignored.Add($"{Path.GetFileName(file)} {path}");
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
         Assert.True(ignored.IsEmpty, "Keys the loader doesn't read:\n" + string.Join("\n", ignored.Order().Take(40)));
     }
 

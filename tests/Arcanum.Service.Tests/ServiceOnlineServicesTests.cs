@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Arcanum.CareerService;
 using System.Net;
 using System.Net.Sockets;
 using Arcanum.Net.Services;
@@ -124,6 +125,27 @@ public class ServiceOnlineServicesTests
         await host.Lobbies.RemoveAsync("lobby-1");
         await Until(() => !toHost.IsOpen);
         Assert.Equal("last words", await Receive(toHost)); // what came before the end is still read
+    }
+
+    [Fact]
+    public async Task ManyHostsLeavingRightAfterTheirLastWords_LeaveNoPlayerWaiting()
+    {
+        // The host's connection ends while its last packet is being passed on: many times, since it is a matter of moments.
+        const int lobbies = 600;
+        await using var server = await RelayServer.StartAsync(new LobbyRelayOptions { MaxLobbies = lobbies });
+        await Parallel.ForEachAsync(Enumerable.Range(0, lobbies), new ParallelOptions { MaxDegreeOfParallelism = 16 }, async (i, _) =>
+        {
+            using var host = Services(server, $"host-{i}");
+            using var player = Services(server, $"player-{i}");
+            using var listener = host.Network.Listen($"lobby-{i}");
+            await host.Lobbies.PublishAsync(Listing($"lobby-{i}", $"CODE{i}"));
+            var (toHost, atHost) = await Connect(player, await Find(player, $"CODE{i}"), listener);
+            atHost.Send("last words");
+            await host.Lobbies.RemoveAsync($"lobby-{i}");
+            await Until(() => !toHost.IsOpen);
+            Assert.True(toHost.TryReceive(out var message));
+            Assert.Equal("last words", message);
+        });
     }
 
     [Fact]

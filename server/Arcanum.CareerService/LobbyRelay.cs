@@ -112,13 +112,13 @@ public sealed class LobbyRelay(LobbyRelayOptions options, ILogger<LobbyRelay> lo
             }
         }
         using var socket = await http.WebSockets.AcceptWebSocketAsync();
-        var cancel = http.RequestAborted;
-        var host = new Endpoint(socket);
+        var gone = http.RequestAborted;
+        var host = new Endpoint(socket, gone);
         var buffer = new byte[options.MaxPacket + 4];
 
         // The lobby's description comes first.
         Lobby? lobby = null;
-        using (var first = CancellationTokenSource.CreateLinkedTokenSource(cancel))
+        using (var first = CancellationTokenSource.CreateLinkedTokenSource(gone))
         {
             first.CancelAfter(options.PublishWithin);
             try
@@ -134,7 +134,7 @@ public sealed class LobbyRelay(LobbyRelayOptions options, ILogger<LobbyRelay> lo
                     }
                 }
             }
-            catch (OperationCanceledException) when (!cancel.IsCancellationRequested) { }
+            catch (OperationCanceledException) when (!gone.IsCancellationRequested) { }
         }
         if (lobby is null)
         {
@@ -150,7 +150,8 @@ public sealed class LobbyRelay(LobbyRelayOptions options, ILogger<LobbyRelay> lo
         {
             while (true)
             {
-                var message = await ReceiveAsync(socket, buffer, cancel);
+                // Not cancelled when the host's connection ends: what it sent before that is read first, then the end.
+                var message = await ReceiveAsync(socket, buffer, CancellationToken.None);
                 if (message is not { } got) break;
                 if (got.Text)
                 {
@@ -168,9 +169,9 @@ public sealed class LobbyRelay(LobbyRelayOptions options, ILogger<LobbyRelay> lo
                 if (got.Length < 4) continue;
                 uint to = BinaryPrimitives.ReadUInt32BigEndian(buffer);
                 if (!lobby.Guests.TryGetValue(to, out var target)) continue;
-                await lobby.Budget.SpendAsync(got.Length, cancel);
+                await lobby.Budget.SpendAsync(got.Length, CancellationToken.None);
                 metrics?.Count("relay.bytes", got.Length - 4);
-                await target.SendAsync(buffer.AsMemory(4, got.Length - 4), WebSocketMessageType.Binary, cancel);
+                await target.TrySendAsync(buffer.AsMemory(4, got.Length - 4), WebSocketMessageType.Binary);
             }
         }
         catch (Exception e) when (e is WebSocketException or OperationCanceledException) { }
@@ -214,33 +215,31 @@ public sealed class LobbyRelay(LobbyRelayOptions options, ILogger<LobbyRelay> lo
         try
         {
             using var socket = await http.WebSockets.AcceptWebSocketAsync();
-            var cancel = http.RequestAborted;
-            var guest = new Endpoint(socket);
+            var guest = new Endpoint(socket, http.RequestAborted);
             uint peer = lobby.Add(guest);
             var buffer = new byte[options.MaxPacket + 4];
             try
             {
                 // The host left meanwhile (it closes the players it saw; this one came after).
                 if (lobby.HasLeft) return;
-                await lobby.Host.SendAsync(Write(new Message("open", Peer: peer)), WebSocketMessageType.Text, cancel);
+                await lobby.Host.SendAsync(Write(new Message("open", Peer: peer)), WebSocketMessageType.Text);
                 while (true)
                 {
                     // Received after the peer number's room, so the packet goes to the host as it is.
-                    var message = await ReceiveAsync(socket, buffer.AsMemory(4), cancel);
+                    var message = await ReceiveAsync(socket, buffer.AsMemory(4), CancellationToken.None);
                     if (message is not { } got) break;
                     if (got.Text) continue;
                     BinaryPrimitives.WriteUInt32BigEndian(buffer, peer);
-                    await lobby.Budget.SpendAsync(got.Length + 4, cancel);
+                    await lobby.Budget.SpendAsync(got.Length + 4, CancellationToken.None);
                     metrics?.Count("relay.bytes", got.Length);
-                    await lobby.Host.SendAsync(buffer.AsMemory(0, got.Length + 4), WebSocketMessageType.Binary, cancel);
+                    await lobby.Host.SendAsync(buffer.AsMemory(0, got.Length + 4), WebSocketMessageType.Binary);
                 }
             }
             catch (Exception e) when (e is WebSocketException or OperationCanceledException or ObjectDisposedException) { }
             finally
             {
                 lobby.Guests.TryRemove(peer, out _);
-                try { await lobby.Host.SendAsync(Write(new Message("closed", Peer: peer)), WebSocketMessageType.Text, CancellationToken.None); }
-                catch (Exception e) when (e is WebSocketException or OperationCanceledException or ObjectDisposedException) { }
+                await lobby.Host.TrySendAsync(Write(new Message("closed", Peer: peer)), WebSocketMessageType.Text);
                 await CloseAsync(socket, lobby.HasLeft ? WebSocketCloseStatus.EndpointUnavailable : WebSocketCloseStatus.NormalClosure,
                     lobby.HasLeft ? "the host left" : "bye");
             }
@@ -293,18 +292,29 @@ public sealed class LobbyRelay(LobbyRelayOptions options, ILogger<LobbyRelay> lo
         catch (Exception e) when (e is WebSocketException or OperationCanceledException or ObjectDisposedException or InvalidOperationException) { }
     }
 
-    /// <summary>A socket that several tasks send on, one message at a time.</summary>
-    private sealed class Endpoint(WebSocket socket)
+    /// <summary>
+    /// A socket that several tasks send on, one message at a time. <paramref name="gone"/>: its own connection ended. Only
+    /// that cancels a send, never the end of whoever the message comes from: cancelling a send aborts the socket it is on, so a
+    /// host that leaves would cut its players off without a closing message (and a player that leaves, the whole lobby).
+    /// </summary>
+    private sealed class Endpoint(WebSocket socket, CancellationToken gone)
     {
         private readonly SemaphoreSlim _sending = new(1, 1);
 
         public WebSocket Socket => socket;
 
-        public async Task SendAsync(ReadOnlyMemory<byte> message, WebSocketMessageType type, CancellationToken cancel)
+        public async Task SendAsync(ReadOnlyMemory<byte> message, WebSocketMessageType type)
         {
-            await _sending.WaitAsync(cancel);
-            try { await socket.SendAsync(message, type, true, cancel); }
+            await _sending.WaitAsync(gone);
+            try { await socket.SendAsync(message, type, true, gone); }
             finally { _sending.Release(); }
+        }
+
+        /// <summary>Sends unless this end has left: its own task notices that.</summary>
+        public async Task TrySendAsync(ReadOnlyMemory<byte> message, WebSocketMessageType type)
+        {
+            try { await SendAsync(message, type); }
+            catch (Exception e) when (e is WebSocketException or OperationCanceledException or ObjectDisposedException) { }
         }
     }
 
