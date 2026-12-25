@@ -680,6 +680,7 @@ public partial class LimitedScreen : Control
         {
             var entry = card.ToEntry();
             int i = inDeck.FindIndex(e => e.SameCard(entry.Name, entry.Set, entry.Number) && e.Count > 0);
+            if (i < 0 && Game.Turned(entry.Name) is { } turned) i = inDeck.FindIndex(e => e.SameCard(turned, entry.Set, entry.Number) && e.Count > 0);
             if (i >= 0) inDeck[i] = inDeck[i] with { Count = inDeck[i].Count - 1 };
             else sideboard.Add(card);
         }
@@ -720,14 +721,32 @@ public partial class LimitedScreen : Control
             row.Text = $"{entry.Count}  {entry.Name}";
             row.AddThemeFontSizeOverride("font_size", 14);
             PadFocus.Shows(row, () => ShowPreviewLeftOf(face, row), () => _preview.Visible = false);
+            var otherSide = Game.Turned(entry.Name);
             row.Pressed += () =>
             {
+                // Out of the deck, a card lies again on the side its booster gave.
+                var name = otherSide is not null && seat.Pool.All(c => c.Name != entry.Name) ? otherSide : entry.Name;
                 DeckList.Adjust(deck.Main, entry.Name, -1, entry.Set, entry.Number);
-                DeckList.Adjust(deck.Sideboard, entry.Name, 1, entry.Set, entry.Number);
+                DeckList.Adjust(deck.Sideboard, name, 1, entry.Set, entry.Number);
                 Session.DeckEdited();
                 Show();
             };
-            list.AddChild(row);
+            if (otherSide is null) { list.AddChild(row); continue; }
+            var line = new HBoxContainer();
+            (row.SizeFlagsHorizontal, row.ClipText) = (SizeFlags.ExpandFill, true);
+            line.AddChild(row);
+            var turn = BoardStyle.MakeButton(Loc.T("Turn over"), 13, compact: true);
+            turn.CustomMinimumSize = new Vector2(104, 34);
+            turn.TooltipText = Loc.T("Bring the card on its other side");
+            turn.Pressed += () =>
+            {
+                DeckList.Adjust(deck.Main, entry.Name, -1, entry.Set, entry.Number);
+                DeckList.Adjust(deck.Main, otherSide, 1, entry.Set, entry.Number);
+                Session.DeckEdited();
+                Show();
+            };
+            line.AddChild(turn);
+            list.AddChild(line);
         }
         right.AddChild(Scroll(list));
 
@@ -775,7 +794,8 @@ public partial class LimitedScreen : Control
         if (many)
         {
             var scroll = Scroll(lands);
-            (scroll.CustomMinimumSize, scroll.SizeFlagsVertical) = (new Vector2(560, 260), SizeFlags.Fill);
+            // On a handheld screen the deck keeps most of the room.
+            (scroll.CustomMinimumSize, scroll.SizeFlagsVertical) = (new Vector2(560, GetViewportRect().Size.Y < 900 ? 110 : 260), SizeFlags.Fill);
             right.AddChild(scroll);
         }
         else if (free.Count > 0) right.AddChild(lands);

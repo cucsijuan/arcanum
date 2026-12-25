@@ -9,7 +9,14 @@ using Godot;
 namespace Arcanum.Client;
 
 /// <summary>Something limited events can be played with: a set with boosters, or a cube list.</summary>
-public sealed record LimitedSource(string Id, string Name, bool IsCube, int BoostersPerPlayer, int SealedBoosters, int CubeBoosterSize = 15);
+public sealed record LimitedSource(string Id, string Name, bool IsCube, int BoostersPerPlayer, int SealedBoosters, int CubeBoosterSize = 15)
+{
+    /// <summary>The set the boosters are of; null for a cube.</summary>
+    public SetDefinition? Set { get; init; }
+
+    /// <summary>The boosters each player of a table opens.</summary>
+    public int Boosters(LimitedMode mode, int players) => mode == LimitedMode.Sealed ? SealedBoosters : Set?.DraftBoosters(players) ?? BoostersPerPlayer;
+}
 
 /// <summary>
 /// Runs the current draft or sealed event for the client: creates it, makes the computer players pick and build
@@ -130,7 +137,7 @@ public sealed class LimitedService : ILimitedSession
         {
             var generator = GeneratorOf(set);
             if (generator.EmptySheets.Any()) continue; // the card data doesn't know this set's printings
-            list.Add(new LimitedSource("set:" + set.Code, generator.Name, false, set.BoostersPerPlayer, set.SealedBoosters));
+            list.Add(new LimitedSource("set:" + set.Code, generator.Name, false, set.BoostersPerPlayer, set.SealedBoosters) { Set = set });
         }
         foreach (var cube in game.Cubes) list.Add(new LimitedSource("cube:game:" + cube.Id, Loc.T($"Cube: {cube.Name}"), true, cube.Boosters, cube.SealedBoosters, cube.BoosterSize));
         foreach (var name in module?.CubeNames() ?? Array.Empty<string>()) list.Add(new LimitedSource("cube:module:" + name, Loc.T($"Cube: {Pretty(name)}"), true, 3, 6));
@@ -269,7 +276,7 @@ public sealed class LimitedService : ILimitedSession
         {
             var unknown = new List<string>();
             cube = CubeCards(source.Id, unknown);
-            int needed = (mode == LimitedMode.Draft ? seats.Count * source.BoostersPerPlayer : seats.Count * source.SealedBoosters) * source.CubeBoosterSize;
+            int needed = seats.Count * source.Boosters(mode, seats.Count) * source.CubeBoosterSize;
             if (cube.Count < needed)
             {
                 error = mode == LimitedMode.Draft ? Loc.T($"This cube has {cube.Count} cards; a draft for {seats.Count} needs {needed}.") : Loc.T($"This cube has {cube.Count} cards; sealed for {seats.Count} needs {needed}.");
@@ -280,7 +287,7 @@ public sealed class LimitedService : ILimitedSession
         return new LimitedEvent
         {
             Mode = mode, Source = source.Id, CubeCards = cube, CubeBoosterSize = source.CubeBoosterSize, BestOf = bestOf, Seed = seed,
-            BoostersPerPlayer = mode == LimitedMode.Draft ? source.BoostersPerPlayer : source.SealedBoosters,
+            BoostersPerPlayer = source.Boosters(mode, seats.Count),
             RoundsTotal = Math.Min(3, seats.Count - 1),
             Seats = seats.ToList(),
         };

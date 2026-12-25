@@ -334,7 +334,7 @@ public partial class PlaySetup : Control
         _sourceIndex = Math.Clamp(_sourceIndex, 0, Math.Max(0, sources.Count - 1));
         var source = sources.ElementAtOrDefault(_sourceIndex);
         int players = _tableIndex + 2;
-        int boosters = source is null ? 0 : mode == LimitedMode.Draft ? source.BoostersPerPlayer : source.SealedBoosters;
+        int boosters = source?.Boosters(mode, players) ?? 0;
         string tableText = online ? Loc.T($"{players} players: you and others, or the computer") : Loc.N(players - 1, $"{players} players: you and {players - 1} computer", $"{players} players: you and {players - 1} computers");
         // On a handheld screen the event's facts go in the line under the title (there is no side panel).
         f.Center.AddChild(f.TitleBlock(mode == LimitedMode.Draft ? Loc.T("Draft") : Loc.T("Sealed"), f.Compact

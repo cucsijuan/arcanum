@@ -1183,6 +1183,10 @@ msgstr "Compraste {0} a {1} en {2} por {3}."
 msgid "Bridge node"
 msgstr "Nodo puente"
 
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Bring the card on its other side"
+msgstr "Llevar la carta por su otra cara"
+
 #: scripts/UI/Menu/Extras.Mesh.cs
 msgid "Bring the latest career"
 msgstr "Traer la última carrera"
@@ -10371,6 +10375,10 @@ msgstr "Poner boca arriba ({0})"
 #, csharp-format
 msgid "Turn face up for {0} ({1})"
 msgstr "Poner boca arriba por {0} ({1})"
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Turn over"
+msgstr "Dar vuelta"
 
 #: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Board/TableBoard.cs

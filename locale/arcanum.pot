@@ -1179,6 +1179,10 @@ msgstr ""
 msgid "Bridge node"
 msgstr ""
 
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Bring the card on its other side"
+msgstr ""
+
 #: scripts/UI/Menu/Extras.Mesh.cs
 msgid "Bring the latest career"
 msgstr ""
@@ -10366,6 +10370,10 @@ msgstr ""
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
 msgid "Turn face up for {0} ({1})"
+msgstr ""
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Turn over"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs

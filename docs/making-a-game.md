@@ -344,9 +344,13 @@ A board is one part of a game. These steps make it a whole game: the program can
      `Check`: what is wrong with a deck from a pool (`LimitedDecks.Check` has the rules every limited deck has); `Strength`: how
      strong a deck is, to settle matches between computer players;
    - the deck builder's texts and piles: `BuilderHint`, `AutoBuildHint`, `Piles` and `InShort`;
-   - `FreeCards`, the cards a deck may have without a pool (none by default).
+   - `FreeCards`, the cards a deck may have without a pool (none by default);
+   - `Turned`, for a pool card with two sides: the name of the side it is brought on, when its player chooses the side (the deck
+     list then has a "Turn over" button). Null by default, for cards with no choice.
 
-   Boosters also come from the content module's sets that have booster definitions. The platform runs the event: the boosters,
+   Boosters also come from the content module's sets that have booster definitions. A set's `limited` object has `boostersPerPlayer`,
+   `sealedBoosters` and `smallTable` (`players`, `boostersPerPlayer`): at a draft table of up to `players` players, each player opens
+   `smallTable.boostersPerPlayer` boosters; bigger tables open `boostersPerPlayer` (`SetDefinition.DraftBoosters`). The platform runs the event: the boosters,
    the picks, the rounds and the matches. Each game keeps its events in its own folder. `LanternLimited` is the model, and
    `ADraftOfItRunsToTheEnd` plays a whole draft.
 8. **Matches of an event.** An event's match is played on the game's board. `App.PendingEvent` tells the board that it is part of
