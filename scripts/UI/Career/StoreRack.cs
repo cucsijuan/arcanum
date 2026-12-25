@@ -36,7 +36,7 @@ public partial class StoreRack : Control
         for (int i = 0; i < _photos.Count; i++)
         {
             var key = (_photos[i], Rows[i / Columns.Length].Cells);
-            if (!Drawn.ContainsKey(key)) CardImageCache.Request(CardImageCache.UrlKey(key.Item1), photo => Prepare(key, photo));
+            if (!Drawn.ContainsKey(key)) CardImageCache.Request(CardImageCache.PictureKey(key.Item1), photo => Prepare(key, photo));
         }
         QueueRedraw();
     }

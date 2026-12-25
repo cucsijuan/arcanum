@@ -350,7 +350,7 @@ public sealed class ContentModule
         if (!System.IO.Directory.Exists(dir)) return (sets, errors);
         foreach (var file in System.IO.Directory.EnumerateFiles(dir, "*.json").Order())
         {
-            try { sets.Add(Limited.SetDefinition.Parse(File.ReadAllText(file))); }
+            try { sets.Add(Limited.SetDefinition.Parse(File.ReadAllText(file), Directory)); }
             catch (Exception e) when (e is FormatException or JsonException or KeyNotFoundException or InvalidOperationException) { errors.Add($"{Path.GetFileName(file)}: {e.Message}"); }
         }
         return (sets, errors);

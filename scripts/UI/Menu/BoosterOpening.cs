@@ -72,7 +72,7 @@ public partial class BoosterOpening : Control
     private float _cutFrom = -1, _cutTo = -1;
     private int _direction = 1;
 
-    /// <param name="imageUrl">The set's booster picture, or null for a plain pack labelled <paramref name="label"/>.</param>
+    /// <param name="imageUrl">The set's booster picture (an address or a file), or null for a plain pack labelled <paramref name="label"/>.</param>
     /// <param name="automatic">Tear by itself straight away instead of waiting for a swipe.</param>
     public BoosterOpening(string? imageUrl, (double Top, double Bottom) seals, string label, bool automatic)
     {
@@ -155,7 +155,7 @@ public partial class BoosterOpening : Control
         _strip = (MeshInstance3D)model.FindChild("Strip", true, false)!;
         ((MeshInstance3D)_strip).MaterialOverride = _stripMaterial;
         SetPicture(Picture);
-        if (Picture is null && _imageUrl is not null) CardImageCache.Request(CardImageCache.UrlKey(_imageUrl), texture => { if (IsInstanceValid(this)) SetPicture(texture.GetImage()); });
+        if (Picture is null && _imageUrl is not null) CardImageCache.Request(CardImageCache.PictureKey(_imageUrl), texture => { if (IsInstanceValid(this)) SetPicture(texture.GetImage()); });
 
         // A plain pack carries the name of what it holds.
         _name.Text = _label;

@@ -1354,6 +1354,21 @@ collection shows one scene at a time; cards not owned are drawn grey (`CardNode.
 | Greyed card | `scripts/UI/Board/Kit/CardNode.cs`, `shaders/rounded_card.gdshader` |
 | Tests | `tests/Arcanum.Data.Tests/SetPackTests.cs` |
 
+## Set pack pictures
+
+A set file's `pack` gives the picture of its booster: `image` (one) or `images` (a list), and `seals` (`[top, bottom]`, fractions of
+the height that are the sealed ends of the 3D pack). All of a set's pictures share the same seals. A picture is an address
+(`https://...`, downloaded when needed) or a file of the module by its path from the module's folder, such as
+`pictures/packs/pack-1.webp`; a file outside the module's folder is left out. The play screen shows the first picture
+(`PackImage`). Each booster a draft opens shows the next picture in turn (`PackImageOf`). A game that doesn't read `images`
+shows a plain pack.
+
+| Piece | Where |
+|-------|-------|
+| `pack` in the set file, `PackImages`, `PackImage`, `PackImageOf`, `PackImageSeals` | `Arcanum.Data/Limited/SetDefinition.cs` |
+| Picture key of an address or a file (`CardImageCache.PictureKey`) | `scripts/Client/CardImageCache.cs` |
+| Play screen and draft boosters | `scripts/UI/Menu/PlaySetup.cs`, `scripts/UI/Menu/DraftBooster.cs` |
+
 ## Online play connections
 
 Players connect over TCP. The connection and listener are in `TcpTransport.cs`; the protocol and the host are in `src/Arcanum.Net`. What a game sends in a match is the game's own (see [A game online](#games-and-the-game-contract)).

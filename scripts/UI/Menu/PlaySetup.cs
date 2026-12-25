@@ -532,7 +532,7 @@ public partial class PlaySetup : Control
         var colors = PackColors[source.Id.Sum(c => c) % PackColors.Length]; // the same colors on every run
         var art = new PackArt(colors[1], colors[0]) { CustomMinimumSize = new Vector2(0, artHeight) };
         if (set?.PackImage is { } url)
-            CardImageCache.Request(CardImageCache.UrlKey(url), texture => { if (IsInstanceValid(art)) art.Pack = texture; });
+            CardImageCache.Request(CardImageCache.PictureKey(url), texture => { if (IsInstanceValid(art)) art.Pack = texture; });
         var code = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Position = new Vector2(6, 6) };
         var badge = new StyleBoxFlat { BgColor = new Color(7 / 255f, 5 / 255f, 13 / 255f, 0.8f), BorderColor = RoundStyle.Line with { A = 0.6f }, ContentMarginLeft = 6, ContentMarginRight = 6 };
         badge.SetBorderWidthAll(1);

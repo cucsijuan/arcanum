@@ -361,7 +361,7 @@ A board is one part of a game. These steps make it a whole game: the program can
 
    Boosters also come from the content module's sets that have booster definitions. A set's `limited` object has `boostersPerPlayer`,
    `sealedBoosters` and `smallTable` (`players`, `boostersPerPlayer`): at a draft table of up to `players` players, each player opens
-   `smallTable.boostersPerPlayer` boosters; bigger tables open `boostersPerPlayer` (`SetDefinition.DraftBoosters`). The platform runs the event: the boosters,
+   `smallTable.boostersPerPlayer` boosters; bigger tables open `boostersPerPlayer` (`SetDefinition.DraftBoosters`). A set's `pack` may give `images`, a list of pictures for its boosters (see [Set pack pictures](engine-map.md#set-pack-pictures)). The platform runs the event: the boosters,
    the picks, the rounds and the matches. Each game keeps its events in its own folder. `LanternLimited` is the model, and
    `ADraftOfItRunsToTheEnd` plays a whole draft.
 8. **Matches of an event.** An event's match is played on the game's board. `App.PendingEvent` tells the board that it is part of

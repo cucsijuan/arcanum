@@ -261,7 +261,7 @@ public partial class CareerScreen
         {
             if (TrimmedPacks.TryGetValue(url, out var kept)) picture.Texture = kept;
             else
-                CardImageCache.Request(CardImageCache.UrlKey(url), texture =>
+                CardImageCache.Request(CardImageCache.PictureKey(url), texture =>
                 {
                     var trimmed = TrimmedPacks[url] = Trimmed(texture);
                     if (IsInstanceValid(picture)) picture.Texture = trimmed;

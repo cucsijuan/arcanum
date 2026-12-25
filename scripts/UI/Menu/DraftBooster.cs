@@ -39,7 +39,7 @@ public sealed class DraftBooster(Control screen, Action<CardNode> showPreview, p
     /// first. Redrawn while the pack is still closed (an online update), the new cards wait in it too; once the pick has
     /// moved on (time ran out), the pack goes away.
     /// </summary>
-    /// <param name="round">Names the event and its round.</param>
+    /// <param name="round">Names the event and its round ("event:2").</param>
     /// <param name="source">What the event's boosters are ("set:abc", a cube).</param>
     public void Update(string round, string source, bool firstPick, List<CardNode> cards)
     {
@@ -51,7 +51,7 @@ public sealed class DraftBooster(Control screen, Action<CardNode> showPreview, p
         else if (firstPick && _round != round && Settings.Current.BoosterOpening != "skip" && BoosterOpening.Available)
         {
             _round = round;
-            Open(source, cards);
+            Open(round, source, cards);
         }
     }
 
@@ -62,11 +62,14 @@ public sealed class DraftBooster(Control screen, Action<CardNode> showPreview, p
         _opening = null;
     }
 
-    private void Open(string source, List<CardNode> cards)
+    private void Open(string round, string source, List<CardNode> cards)
     {
         Close(); // (the last one may still be falling away)
         var set = source.StartsWith("set:") ? App.Instance.Module?.LoadSets().FirstOrDefault(s => "set:" + s.Code == source) : null;
-        var opening = new BoosterOpening(set?.PackImage, set?.PackImageSeals ?? (0.07, 0.06), set?.Name ?? "Booster",
+        // Each round's booster has another of the set's pictures; the event says which comes first.
+        int end = round.LastIndexOf(':');
+        int look = round[..Math.Max(end, 0)].Sum(c => c) + (int.TryParse(round[(end + 1)..], out int number) ? number : 0);
+        var opening = new BoosterOpening(set?.PackImageOf(look), set?.PackImageSeals ?? (0.07, 0.06), set?.Name ?? "Booster",
             automatic: Settings.Current.BoosterOpening == "auto");
         _torn = false;
         WaitInPack(cards);

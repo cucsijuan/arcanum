@@ -175,6 +175,9 @@ public partial class CardImageCache : Node
     /// <summary>Image key for a picture in a file on this device (an absolute path).</summary>
     public static string FileKey(string path) => FilePrefix + path;
 
+    /// <summary>Image key for a picture that is either: an address, or a file on this device.</summary>
+    public static string PictureKey(string picture) => picture.Contains("://") ? UrlKey(picture) : FileKey(picture);
+
     /// <summary>
     /// Downloads every card's picture (its usual printing, both faces of a double-faced card) in the background, after
     /// the pictures on screen and a game's cards; the ones on disk already are skipped, so it continues where it stopped.
