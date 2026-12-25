@@ -7,7 +7,11 @@ namespace Arcanum.Data.Career;
 
 /// <summary>What an action did: the cards it gave (an opened booster, a deck) and the cash it moved.</summary>
 /// <param name="GiftDeck">A module deck the action gave the player (its cards are in the collection already), to add to their decks.</param>
-public sealed record CareerResult(IReadOnlyList<PoolCard> Cards, int Cash, string? GiftDeck = null);
+public sealed record CareerResult(IReadOnlyList<PoolCard> Cards, int Cash, string? GiftDeck = null)
+{
+    /// <summary>The module decks a bought product turned out to hold.</summary>
+    public IReadOnlyList<string> Decks { get; init; } = Array.Empty<string>();
+}
 
 /// <summary>A card a deck needs more copies of than the collection has.</summary>
 public sealed record MissingCard(string Name, int Needed, int Owned);
@@ -921,9 +925,16 @@ public static partial class CareerRules
     private static CareerResult Buy(CareerState state, BuyPrecon buy, CareerWorld world)
     {
         var precon = world.Precon(buy.Deck) ?? throw new CareerRuleException("The store doesn't sell that deck.");
-        var cards = precon.AllDecks.SelectMany(deck => DeckCards(world.Deck(deck), world)).ToList();
+        var decks = precon.AllDecks.ToList();
+        if (precon.Pick > 0)
+        {
+            var random = CareerRandom.For(state.Seed, "precon:" + precon.Deck, state.RandomPreconsBought);
+            while (decks.Count > precon.Pick) decks.RemoveAt(random.Next(decks.Count));
+        }
+        var cards = decks.SelectMany(deck => DeckCards(world.Deck(deck), world)).ToList();
         int price = world.PreconPrice(precon);
         Pay(state, price);
+        if (precon.Pick > 0) state.RandomPreconsBought++;
         foreach (var card in cards) state.AddCard(CardKey.Of(card), 1);
         // "Intro pack": the deck and the boosters packed with it.
         string withBoosters = "";
@@ -933,8 +944,10 @@ public static partial class CareerRules
             state.AddSealed(key, precon.Boosters);
             withBoosters = $" and {precon.Boosters} {world.BoosterName(key)}{(precon.Boosters == 1 ? "" : "s")}";
         }
-        state.Note(buy.Utc, precon.With.Count > 0 ? $"Bought {precon.Name ?? "a set of preconstructed decks"} ({cards.Count} cards{withBoosters})." : $"Bought a preconstructed deck ({cards.Count} cards{withBoosters}).");
-        return new CareerResult(cards, -price);
+        state.Note(buy.Utc, precon.Pick > 0
+            ? $"Bought {precon.Name ?? "a set of preconstructed decks"}: {string.Join(", ", decks.Select(d => (world.OfficialDeckTitle(d) ?? d).Split(" (")[0]))} ({cards.Count} cards{withBoosters})."
+            : precon.With.Count > 0 ? $"Bought {precon.Name ?? "a set of preconstructed decks"} ({cards.Count} cards{withBoosters})." : $"Bought a preconstructed deck ({cards.Count} cards{withBoosters}).");
+        return new CareerResult(cards, -price) { Decks = decks };
     }
 
     private static CareerResult Buy(CareerState state, BuyPlaymat buy, CareerWorld world)

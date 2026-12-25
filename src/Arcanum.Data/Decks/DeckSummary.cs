@@ -143,6 +143,7 @@ public static partial class DeckSummaries
         if (words.Contains("welcome")) return "Welcome";
         if (words.Contains("theme")) return "Theme";
         if (words.Contains("jumpstart")) return "Jumpstart";
+        if (words.Contains("battle")) return "Battle Pack";
         return Archetype().IsMatch(fileName) ? "Archetype" : "Constructed";
     }
 

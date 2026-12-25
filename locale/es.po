@@ -1184,6 +1184,12 @@ msgctxt "phrase"
 msgid "Bought {0} from {1} on {2} for {3}."
 msgstr "Compraste {0} a {1} en {2} por {3}."
 
+#: src/Arcanum.Data/Career/CareerRules.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Bought {0}: {1} ({2} cards{3})."
+msgstr "Compraste {0}: {1} ({2} cartas{3})."
+
 #: scripts/UI/Menu/Extras.Mesh.cs
 msgid "Bridge node"
 msgstr "Nodo puente"
@@ -11295,6 +11301,11 @@ msgstr "Terminaste en el puesto {0:n} de {1}, con {2}."
 msgid "You finished {0} of {1}, {2}."
 msgstr "Terminaste en el puesto {0:n} de {1}, {2}."
 
+#: scripts/UI/Career/CareerScreen.cs
+#, csharp-format
+msgid "You got {0}"
+msgstr "Te tocaron {0}"
+
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "You have an unfinished draft"
 msgstr "Tienes un draft sin terminar"
@@ -14520,6 +14531,11 @@ msgstr "{0} correos nuevos"
 #, csharp-format
 msgid "{0} not in the card pool"
 msgstr "{0} fuera de las cartas disponibles"
+
+#: scripts/UI/Career/CareerScreen.cs
+#, csharp-format
+msgid "{0} of these {1} decks, picked at random:"
+msgstr "{0} de estos {1} mazos, elegidos al azar:"
 
 #: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Menu/DeckBuilder.Stacks.cs

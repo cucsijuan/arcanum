@@ -523,7 +523,13 @@ public sealed record PreconSpec(string Deck, int Price = 0)
     /// <summary>The set code of <see cref="Boosters"/> (its play or draft booster).</summary>
     public string? BoosterSet { get; init; }
 
-    /// <summary>Every deck the product contains, <see cref="Deck"/> first.</summary>
+    /// <summary>
+    /// How many of <see cref="AllDecks"/> each copy of the product holds, all different and picked at random (a pack with two of
+    /// a set's five small decks); 0: all of them.
+    /// </summary>
+    public int Pick { get; init; }
+
+    /// <summary>Every deck the product contains (or may contain, see <see cref="Pick"/>), <see cref="Deck"/> first.</summary>
     public IEnumerable<string> AllDecks => With.Prepend(Deck);
 }
 

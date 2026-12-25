@@ -65,6 +65,11 @@ day starts (real day, UTC reset)
 - **Intro packs:** a store precon entry may give `"boosters": N` and `"boosterSet": "<code>"`. Such a deck is an intro pack: the deck
   plus N sealed boosters of that set. On purchase the boosters join the player's sealed products, and the store's tooltip for the
   deck names them.
+- **Packs with random decks:** a store precon entry with `"pick": N` holds N different decks of its `deck` and `with` list,
+  picked at random at each purchase. It needs a `name`, and it can carry `boosters` too. The pick comes from the career seed,
+  the product and the count of such products bought (`CareerState.RandomPreconsBought`), so a replayed journal gives the same
+  decks. The career log names the decks, and `CareerResult.Decks` lists them; only those join the player's decks. The store's
+  tooltip lists every possible deck. Code: `PreconSpec.Pick`, `CareerRules.Buy`; test `CareerTests.RandomPrecon.cs`.
 - **Gift decks:** the module's `giftDecks` are the stores' free decks (welcome decks). The store does not sell them. A
   prize with `giftDeck` gives one at random: one of the prize's set (the featured set; a draft's set) when that set has
   any, otherwise one of all of them. The pick comes from the career seed, the event and its start day, so a replayed

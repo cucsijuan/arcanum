@@ -156,6 +156,7 @@ public sealed class CareerWorld
             : rest.Contains("Starter Deck", StringComparison.OrdinalIgnoreCase) ? "Starter Deck"
             : rest.Contains("theme deck", StringComparison.OrdinalIgnoreCase) || rest.Contains("themed deck", StringComparison.OrdinalIgnoreCase) ? "theme deck"
             : rest.Contains("Intro Pack", StringComparison.OrdinalIgnoreCase) ? "Intro Pack"
+            : rest.Contains("Booster Battle Pack", StringComparison.OrdinalIgnoreCase) ? "Booster Battle Pack deck"
             : rest.Contains("Clash Pack", StringComparison.OrdinalIgnoreCase) ? "Clash Pack deck"
             : rest.Contains("Planeswalker Deck", StringComparison.OrdinalIgnoreCase) ? "Planeswalker Deck"
             : rest.Contains("sample deck", StringComparison.OrdinalIgnoreCase) ? "Sample Deck"

@@ -267,9 +267,8 @@ public partial class CareerScreen : Control
                 OpenWeb(WebPage.Forum, instant: true);
                 return true;
             case var buy when buy.StartsWith("buy:"):
-                var precon = World.Deck(test[4..]);
-                Career.Do(new BuyPrecon(Career.Now, test[4..]));
-                Career.Decks.Save(UniqueDeckName(DeckTitle(test[4..])), precon.Commander.Count > 0 ? CareerRules.Commander : "casual", precon);
+                foreach (var name in Career.Do(new BuyPrecon(Career.Now, test[4..])).Decks)
+                    Career.Decks.Save(UniqueDeckName(DeckTitle(name)), World.Deck(name).Commander.Count > 0 ? CareerRules.Commander : "casual", World.Deck(name));
                 OpenWeb(WebPage.Events, instant: true);
                 return true;
             case var special when special.StartsWith("surge:") || special.StartsWith("fracture:"):
@@ -1698,7 +1697,8 @@ public partial class CareerScreen : Control
             row.AddThemeConstantOverride("separation", 12);
             var name = CareerStyle.Text(precon.Name ?? DeckTitle(precon.Deck), 20);
             name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            name.TooltipText = string.Join("\n\n", decks.Select(d => decks.Count > 1 ? $"{DeckTitle(d.Name)}\n{DeckSummary(d.Deck)}" : DeckSummary(d.Deck)))
+            name.TooltipText = (precon.Pick > 0 ? Loc.T($"{precon.Pick} of these {decks.Count} decks, picked at random:") + "\n\n" : "")
+                               + string.Join("\n\n", decks.Select(d => decks.Count > 1 ? $"{DeckTitle(d.Name)}\n{DeckSummary(d.Deck)}" : DeckSummary(d.Deck)))
                                + (precon.Boosters > 0 && precon.BoosterSet is { } packed ? "\n\n" + Loc.N(precon.Boosters, $"With {precon.Boosters} {World.BoosterName(CareerRules.SealedKey(packed, null))}.", $"With {precon.Boosters} {World.BoosterName(CareerRules.SealedKey(packed, null))}s.") : "");
             name.MouseFilter = MouseFilterEnum.Pass;
             row.AddChild(name);
@@ -1706,10 +1706,11 @@ public partial class CareerScreen : Control
             {
                 Try(() =>
                 {
-                    Career.Do(new BuyPrecon(Career.Now, precon.Deck));
-                    foreach (var (deckName, deck) in decks)
+                    var bought = Career.Do(new BuyPrecon(Career.Now, precon.Deck)).Decks;
+                    foreach (var (deckName, deck) in decks.Where(d => bought.Contains(d.Name)))
                         Career.Decks.Save(UniqueDeckName(DeckTitle(deckName)), deck.Commander.Count > 0 ? CareerRules.Commander : "casual", deck);
-                    MenuKit.Toast(this, precon.Boosters > 0 ? Loc.T("Added to your collection and your decks, the boosters to your sealed products") : Loc.T("Added to your collection and your decks"));
+                    MenuKit.Toast(this, precon.Pick > 0 ? Loc.T($"You got {string.Join(", ", bought.Select(d => DeckTitle(d).Split(" (")[0]))}")
+                        : precon.Boosters > 0 ? Loc.T("Added to your collection and your decks, the boosters to your sealed products") : Loc.T("Added to your collection and your decks"));
                 });
                 RefreshNote();
             }, 18, primary: true);

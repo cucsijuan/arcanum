@@ -72,6 +72,7 @@ public class ModuleCareerTests
     [InlineData("# Jump In! Collector's Edition — the set's preconstructed Commander deck (official decklist).", "Jump In! Collector's Edition (Commander deck)")]
     [InlineData("# Low Tide — one of the set's five Intro Packs: a 60-card deck and two boosters (official decklist).", "Low Tide (Intro Pack)")]
     [InlineData("# Heavy — one of the two decks of the set's Clash Pack, built to play against each other (official decklist).", "Heavy (Clash Pack deck)")]
+    [InlineData("# Lantern Guild — one of the five 22-card decks of the set's Booster Battle Packs (official decklist).", "Lantern Guild (Booster Battle Pack deck)")]
     [InlineData("# Otter — one of the four 60-card themed decks of the set's cooperative box (official decklist).", "Otter (theme deck)")]
     [InlineData("# White and Blue — two of the set's five free 30-card sample decks, shuffled together (official decklists).", "White and Blue (Sample Deck)")]
     [InlineData("# Black-red archetype deck built from game data.", null)]
