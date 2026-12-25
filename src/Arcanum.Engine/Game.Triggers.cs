@@ -87,10 +87,21 @@ public sealed partial class Game
         }
         // "Whenever a creature you control leaves the battlefield" (judged as it last existed there).
         if (e is CardMoved { From: Zone.Battlefield } departed && WasCreature(State.GetCard(departed.Card)))
-            foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == departed.LastController && o.Card.Id != departed.Card))
-                foreach (var watching in abilities.Where(x => x.Trigger == TriggerEvent.CreatureLeaves))
-                    if (Matches((watching.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, State.GetCard(departed.Card), departed.LastController, observer, observer.Controller, lastKnown: true))
-                        AddPending(observer.Id, watching, observer.Controller, new TriggerInfo(departed.Card, State.GetCard(departed.Card).Version, departed.LastController));
+        {
+            var leftCreature = State.GetCard(departed.Card);
+            void Watch(Card observer, PlayerId controller, IEnumerable<TriggeredAbility> abilities)
+            {
+                foreach (var watching in abilities.Where(x => x.Trigger == TriggerEvent.CreatureLeaves).ToList())
+                    if (Matches((watching.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, leftCreature, departed.LastController, observer, controller, lastKnown: true))
+                        AddPending(observer.Id, watching, controller, new TriggerInfo(departed.Card, leftCreature.Version, departed.LastController));
+            }
+            foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == departed.LastController && o.Card.Id != departed.Card).ToList())
+                Watch(observer, observer.Controller, abilities);
+            // Permanents that left at the same time still see this one leave (look back in time).
+            foreach (var gone in (_lookBack ?? new List<CardId>()).Where(id => id != departed.Card).Select(State.GetCard).ToList())
+                if (gone.Zone != Zone.Battlefield && gone.LastKnownInfo is { } lki && lki.Controller == departed.LastController)
+                    Watch(gone, lki.Controller, lki.Abilities.OfType<TriggeredAbility>().Where(x => !x.FromGraveyard));
+        }
         // "Whenever another permanent you control leaves the battlefield" (judged as it last existed there).
         if (e is CardMoved { From: Zone.Battlefield } leftField) QueueObservers(TriggerEvent.PermanentLeaves, State.GetCard(leftField.Card), leftField.LastController);
         if (e is CardMoved { From: Zone.Battlefield, To: Zone.Hand } bounced) QueueObservers(TriggerEvent.PermanentReturnedToHand, State.GetCard(bounced.Card), bounced.LastController);
@@ -551,9 +562,12 @@ public sealed partial class Game
                 foreach (var leftId in (_lookBack ?? new List<CardId>()).Append(gone.Id).Distinct().ToList())
                 {
                     var leftCard = State.GetCard(leftId);
-                    if (leftCard.Zone == Zone.Battlefield || leftCard.LastKnownInfo is not { } leftLki || leftLki.Controller != sacrificer) continue;
-                    foreach (var ability in leftLki.Abilities.OfType<TriggeredAbility>().Where(a => a.Trigger == TriggerEvent.YouSacrifice && !a.FromGraveyard))
-                        if (Matches(ability.Filter ?? ObjectFilter.Anything, gone, sacrificer, leftCard, leftLki.Controller, lastKnown: true))
+                    if (leftCard.Zone == Zone.Battlefield || leftCard.LastKnownInfo is not { } leftLki) continue;
+                    bool own = leftLki.Controller == sacrificer;
+                    foreach (var ability in leftLki.Abilities.OfType<TriggeredAbility>().Where(a => !a.FromGraveyard
+                                 && (a.Trigger == TriggerEvent.PlayerSacrifices || a.Trigger == (own ? TriggerEvent.YouSacrifice : TriggerEvent.OpponentSacrifices))))
+                        if (Matches(ability.Trigger == TriggerEvent.YouSacrifice ? ability.Filter ?? ObjectFilter.Anything
+                                : (ability.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, gone, sacrificer, leftCard, leftLki.Controller, lastKnown: true))
                             AddPending(leftId, ability, leftLki.Controller, new TriggerInfo(gone.Id, gone.Version, sacrificer));
                 }
                 foreach (var (observer, abilities) in Observers())
@@ -1300,7 +1314,8 @@ public sealed partial class Game
     private int ExtraTriggersFromMoving(Card source, TriggeredAbility ability, PlayerId controller, TriggerInfo? info)
     {
         bool selfEvent = ability.Trigger is TriggerEvent.EntersBattlefield or TriggerEvent.LeavesBattlefield or TriggerEvent.LeavesWithoutDying or TriggerEvent.Dies or TriggerEvent.PutIntoGraveyard or TriggerEvent.DiesOrExiled;
-        bool observedEvent = ability.Trigger is TriggerEvent.CreatureEnters or TriggerEvent.PermanentEnters or TriggerEvent.LandEnters or TriggerEvent.CreatureDies;
+        bool observedEvent = ability.Trigger is TriggerEvent.CreatureEnters or TriggerEvent.PermanentEnters or TriggerEvent.LandEnters or TriggerEvent.CreatureDies or TriggerEvent.PermanentDies
+            or TriggerEvent.CreatureDiesOrExiled or TriggerEvent.CreatureExiledFromBattlefield or TriggerEvent.PermanentLeaves or TriggerEvent.PermanentReturnedToHand or TriggerEvent.PermanentLeavesWithoutDying or TriggerEvent.CreatureLeaves;
         if (!selfEvent && !observedEvent) return 0;
         var mover = selfEvent ? source : info?.Subject is { } subject ? State.GetCard(subject) : null;
         if (mover is null) return 0;

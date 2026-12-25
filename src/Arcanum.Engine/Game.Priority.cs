@@ -621,6 +621,7 @@ public sealed partial class Game
         GrantLibraryTopPlot(player);
         GrantGraveyardEncore(player);
         GrantHandNinjutsu(player);
+        GrantHandCycling(player);
         GrantHandForetell(player);
         foreach (var permanent in State.PermanentsControlledBy(playerId).Concat(player.Graveyard.Select(State.GetCard)).Concat(player.Hand.Select(State.GetCard))
                      .Concat(player.Library.Take(1).Select(State.GetCard).Where(c => c.GrantedAbilities.Count > 0))
@@ -1116,6 +1117,32 @@ public sealed partial class Game
                     Text = $"Ninjutsu {cost}",
                 });
             }
+    }
+
+    /// <summary>"Each land card in your hand has cycling {R}" (702.29): a cycling ability for each permanent that gives it.</summary>
+    private void GrantHandCycling(Player player)
+    {
+        foreach (var card in player.Hand.Select(State.GetCard))
+            card.GrantedAbilities.RemoveAll(a => a.GrantedBy is not null && a is ActivatedAbility { IsCycling: true });
+        foreach (var granter in State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities && c.Definition.HandCardsHaveCycling is { } gives
+                     && (gives.EachPlayer || c.Controller == player.Id)).ToList())
+        {
+            var gives = granter.Definition.HandCardsHaveCycling!;
+            foreach (var card in player.Hand.Select(State.GetCard)
+                         .Where(c => Matches(gives.Filter with { Controller = ControllerFilter.Any }, c, player.Id, granter, player.Id)).ToList())
+                card.GrantedAbilities.Add(new ActivatedAbility
+                {
+                    Cost = new AbilityCost(gives.Cost) { FromHand = true },
+                    Effects = new Effect[]
+                    {
+                        gives.Type is null ? new DrawCards(1, Subject.You)
+                            : new SearchLibrary(new ObjectFilter(Subtype: gives.Type, Controller: ControllerFilter.Any), 1, Zone.Hand) { Reveal = true },
+                    },
+                    IsCycling = true,
+                    GrantedBy = granter.Id,
+                    Text = gives.Type is null ? $"Cycling {gives.Cost}" : $"{gives.Type}cycling {gives.Cost}",
+                });
+        }
     }
 
     private void GrantGraveyardEncore(Player player)

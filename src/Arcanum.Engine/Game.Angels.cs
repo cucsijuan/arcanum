@@ -38,6 +38,11 @@ public sealed partial class Game
             case GatherAuras gather:
                 if (CardsFor(gather.Host, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield) is { } host) await GatherAurasAsync(host, ctx);
                 break;
+            case AttacksPlayerUntilEndOfYourNextTurn attacks:
+                if (PlayersFor(attacks.Player, ctx).Cast<PlayerId?>().FirstOrDefault() is not { } attacked) break;
+                foreach (var card in CardsFor(attacks.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
+                    State.AttackPlayerUntilEndOfNextTurn.Add((card.Id, card.Version, attacked, ctx.Controller, State.TurnNumber));
+                break;
             case EachPlayerExilesPermanentsOrHand each:
                 await EachPlayerExilesPermanentsOrHandAsync(Math.Max(0, Eval(each.Count, ctx)), ctx);
                 break;

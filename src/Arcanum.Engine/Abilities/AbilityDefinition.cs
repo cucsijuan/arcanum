@@ -1890,6 +1890,8 @@ public sealed record ObjectFilter(
     public (Core.CardId Card, int Version)? NotObject { get; init; }
     /// <summary>Is controlled by this player ("creatures that player controls", the player settled as the effect happened).</summary>
     public Core.PlayerId? OfPlayer { get; init; }
+    /// <summary>"With a counter on it" (true) or "with no counters on it" (false): counters of any kind, unlike <see cref="HasCounters"/> (+1/+1 only).</summary>
+    public bool? HasAnyCounters { get; init; }
     /// <summary>Is one or both of the two colors chosen for the source ("choose two colors").</summary>
     public bool ChosenColors { get; init; }
     /// <summary>A spell cast from a library.</summary>

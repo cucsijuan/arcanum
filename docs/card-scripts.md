@@ -54,6 +54,12 @@ companion" only decide which two cards can be commanders together.
   triggered ability; one with `cost` is an activated ability (`"sorcery": true` limits it to sorcery timing). An activated
   ability with `"effects": []` does nothing when it resolves. Rolling the planar die outside a planar game is one: the engine has
   no planar game mode, and the card's ruling gives the roll no effect, so its script is only the cost and timing.
+- Creature types named without the word "creature" ("Goblins you control", "whenever a Goblin enters", "target Goblin", "sacrifice a
+  Goblin") match any permanent of that type. So leave `types` out of the filter, use `permanentEnters` / `permanentDies` instead of
+  `creatureEnters` / `creatureDies`, use target kind `permanent`, and write a tap cost as `tapPermanents:N:Goblin` (or `tapPermanents:N`
+  with no kind for any permanent). `Permanent` is not a card type, so `tapPermanents:N:permanent` would look for a subtype named "permanent".
+- The guard test `ScriptKeysAreReadTests` (`tests/Arcanum.Data.Tests`) fails on a script key the loader doesn't read, such as a misspelt
+  one. To check the module's scripts too, run `ARCANUM_MODULE_PATH=<the module folder> dotnet test tests/Arcanum.Data.Tests --filter ScriptKeysAreReadTests`.
 
 ## Static abilities
 
@@ -186,7 +192,7 @@ green mana in your mana pool. `{ "graveyard": filter, "of": "targetController" }
 | Attach this Aura/Equipment | `{ "attach": "target" }` |
 | Tokens | `{ "tokens": 2, "token": { "name": "Soldier", "types": "Creature — Soldier", "power": 1, "toughness": 1, "keywords": [], "colors": ["W"] } }` |
 | Predefined tokens | `{ "tokens": 1, "token": "Treasure" }` (also `"Food"`, `"Clue"`, `"Map"`; `"for": subject` says who gets them, default `you`, e.g. `"targetOwner"` or `"triggeredPlayer"`) |
-| Scry / surveil | `{ "scry": 2 }` / `{ "surveil": 1 }` |
+| Scry / surveil | `{ "scry": 2 }` (`"who": subject` for another player, API 68) / `{ "surveil": 1 }` |
 | Fight | `{ "fight": "target", "with": "target2" }` (or `"fight": "self"`) |
 | Discard (the player chooses) | `{ "discard": 1, "who": "opponents" }` |
 | Only if a condition holds | `{ "if": "raid", "then": [ ... ], "else": [ ... ] }` |
@@ -256,7 +262,7 @@ nothing on resolution unless it still holds.
 { "types": ["instant", "sorcery"], "not": ["creature"], "subtype": "Elf", "controller": "you", "other": true, "minPower": 4, "token": false }
 ```
 
-Also: `hasCounters` (`true` or `false`: has, or has none of, +1/+1 counters), `maxPower`, `maxPowerFrom` (a quantity: the power is at most that), `minToughness`, `minManaValue`, `maxManaValue`, `colors` (any of), `keyword` / `without`,
+Also: `hasCounters` (`true` or `false`: has, or has none of, +1/+1 counters), `hasAnyCounters` (`true` or `false`: has, or has none of, counters of any kind; API 68), `maxPower`, `maxPowerFrom` (a quantity: the power is at most that), `minToughness`, `minManaValue`, `maxManaValue`, `colors` (any of), `keyword` / `without`,
 `kicked` (`true`: a spell for which a kicker or multikicker cost was paid), `tapped`, `inCombat` (attacking or blocking), `attacking`, `blocking`, `multicolored`, `colorless`, `enchanted` (an Aura is attached), `equipped`, `commander`, `supertype` (`"basic"`), `notSubtype`, `unblocked` (an attacking creature that isn't blocked; it matches from the declare blockers step
 through the end of combat).
 
@@ -334,7 +340,7 @@ for), `extraMana` (`[{ "types": "any", "amount": 1, "onlyFor": filter, "abilitie
 
 ### Static abilities
 Besides `affects`/`pump`/`keywords`: `filter`, `while` (condition), quantities in `pump`, `addSubtypes`, `addChosenType`,
-`addTypes`, `grants` (abilities), `losesAbilities`, `setPower`, `setToughness`, `setTypes`, `setSubtypes`, `setColors`,
+`addTypes`, `grants` (abilities), `losesAbilities`, `setPower`, `setToughness`, `setTypes`, `setSubtypes`, `setColors`, `addColors` (API 68: the colors are added),
 `setName`, `grantsMana` / `grantsManaAmount`, `givesControl`. Scope `permanents:you` affects all your permanents.
 `grantsManaOnlyFor`: filter (with `grantsMana`) limits that mana to spells matching the filter. `{ "spellsHaveStorm": filter }`
 gives storm to the spells you cast that match the filter. A granted restricted mana ability is written as static `grantsMana`
@@ -446,6 +452,10 @@ Quantities also: `sacrificedToughness`, `lifeLostThisWay`, `destroyedThisWay`, `
 - **Cycling and typecycling** (`Cycling {2}`, `Mountaincycling {2}`, …) are read from the rules text: activated from
   the hand by discarding the card. A cycling cost of life is read too: `Cycling—Pay 2 life` costs no mana, the life is paid
   to discard the card.
+- `{ "handCardsHaveCycling": { "filter": filter, "cost": "{R}", "type": "Sliver", "eachPlayer": true } }` (API 68): each card in
+  hand that matches the filter has cycling at that cost, while this permanent is on the battlefield. With `"type"` it is typecycling
+  (`"Sliver"` is "slivercycling"): the cycling searches for a card of that type. `"eachPlayer": true` gives it to every player's hand;
+  otherwise only the hand of the permanent's controller gets it.
 
 ## Offspring, forage, classes, expend and pawprint modes
 
@@ -585,7 +595,7 @@ Triggers: `dealtNoncombatDamage`, `becomesBlocked`, `youScry`, `combatDamageToYo
 `"chooseOnEnter": "payLifeOrTapped"` with `"enterLife"`, `costReduction` with `"amountFrom"`, `replaces`
 `FoodAlsoTreasure` and `CastCreaturesFromLibraryTop`, `manaRider` `LegendaryUncounterable`. Costs:
 `sacrifice:legendary artifact`. Quantities: `"greatestPower"`, `"greatestToughness"`, `{ "greatestAmongOpponents": f }`,
-`{ "countersAmong": f, "kind": "lore" }`, `"otherSpellsManaValue"`, `"milledManaValue"`, `"tapped"`,
+`{ "countersAmong": f, "kind": "lore" }`, `{ "countersAmong": f, "controlledBy": subject }` (API 68: the counters on the matching permanents those players control), `"otherSpellsManaValue"`, `"milledManaValue"`, `"tapped"`,
 `{ "count": f, "controlledBy": "triggeredPlayer" }`. Conditions: `"opponentHasMostLife"`, `{ "attackersExactly": 1 }`,
 `{ "attackedWith": 2 }`. Filters: `maxToughness`, `notChosenType`, `leastPower`, `damagedThisTurn`, `blockingSource`,
 `dealtCombatDamageToYou`, `maxManaValueTriggerAmount`.
@@ -603,7 +613,7 @@ Triggers: `dealtNoncombatDamage`, `becomesBlocked`, `youScry`, `combatDamageToYo
   hideaway card put into hand when the source leaves.
 - `{ "cantBlockThisTurn": filter }`: a rules effect for the turn (creatures that arrive later are affected too). With
   `"otherThanTarget": true` (API 65), the creatures that match except the target; with `"controlledByTargetController": true` (API 65),
-  only those the target's controller controls.
+  only those the target's controller controls. With `"controlledBy": subject` (API 68), only those the players given by the subject control.
 - `{ "unblockableByMostLifePlayer": "target" }`: choose a player with the most life or tied (you included); the
   creature can't be blocked by creatures that player controls this turn.
 - Conditions `{ "triggered": filter }` (the object the trigger was about, checked on resolution); subject
@@ -1136,7 +1146,8 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - **Trigger** `combatDamageToPlayerOrPlaneswalker`: "whenever this creature deals combat damage to a player or planeswalker", once for
   each player or planeswalker it damaged (amount: that damage; `"triggerAmount"` is "that many").
 - **Cost filters** (activated abilities): `"sacrificeFilter": filter` says what a `sacrifice:` / `sacrificeAny:` cost sacrifices
-  ("sacrifice another black creature": `"sacrifice:creature"` with `{ "types": ["creature"], "colors": ["B"] }`); `"tapFilter": filter`
+  ("sacrifice another black creature": `"sacrifice:creature"` with `{ "types": ["creature"], "colors": ["B"] }`; `"other": true` in it makes a
+  `sacrificeAny:` cost take another permanent, as `sacrifice:` does, API 68); `"tapFilter": filter`
   says what a `tapPermanents:` / `tapCreatures:` cost taps ("tap three untapped Zombies you control": `"tapPermanents:3:creature"` with
   `{ "types": ["creature"], "subtype": "Zombie" }`, the source included). With `"other": true` (API 63) in the `"tapFilter"`, the source
   isn't one of them. A `sacrifice:` cost with a second `:` is a script error (API 63): `sacrifice:` already means "another", so other
@@ -1882,6 +1893,10 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 ## Keywords, costs, triggers, conditions, quantities and special effects
 
 ### Keywords read from the card data or rules text
+- **Ninjutsu**, **firebending N**, **Ward—{2}, Pay 2 life**, **Equip commander {N}** and **Hexproof from each color**: read from the printed keyword line
+  (`CardFactory`). No script is needed.
+- A card is unsupported when its Aura has no `"aura"` in its script (what it enchants), or when a printed line is only an action word
+  with a period ("Proliferate.") and its script doesn't carry it out.
 - **Storm, Delve, Improvise, Undaunted, Conspire, Devour N, Dash, Miracle, Madness, Replicate, Spectacle, Overload, Emerge, Splice onto ...
   and Escalate with a mana cost** (API 67): read from the card's printed keyword line (`CardFactory`). A script gives them only to
   override the printed line, or when the cost isn't mana. A card with **Retrace** or **Afflict** whose script lacks it is reported as
@@ -2315,6 +2330,9 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
 - `{ "randomGraveyardCardBack": true }`: a random card in your graveyard: a creature goes onto the battlefield, anything else into your hand.
 - `{ "exiledForCostPlayable": true }`: you may play the cards the cost exiled this turn.
 - `{ "attacksRandomOpponent": true }`: an opponent is chosen at random; this creature attacks that player this combat if able.
+- `{ "attacksPlayerUntilEndOfYourNextTurn": "self", "player": subject }` (API 68): the creature (the first subject) attacks the player
+  (the second subject) each combat if able, until the end of your next turn. It is set up at resolution; it ends at the end of your
+  next turn, and a creature that leaves the battlefield and comes back is no longer bound.
 - `{ "exileGraveyardWithTypesReturnOne": 4 }`: you may exile any number of graveyard cards with four or more card types among them; if
   you do, put a permanent card from among them onto the battlefield with a finality counter.
 - `{ "sacrificeSharingTypeToReturnTarget": true }`: you may sacrifice a permanent sharing a card type with the chosen card in your
@@ -2836,7 +2854,7 @@ Each of these flags is read from the card while it is on the battlefield, and ap
 - `{ "exileSpell": "target", "plotted": true }`: the target spell is removed from the stack and exiled. With `"plotted"`, it becomes
   plotted if it is in exile afterwards.
 - `{ "putExiledIntoGraveyard": "triggeredPlayer" }`: you may put one face-up card that player owns from exile into that player's
-  graveyard.
+  graveyard. `"filter": filter` (API 68): only a card matching it may be put.
 - `copyNextInstantOrSorcery` with `"eachThisTurn": true`: "until end of turn, whenever you cast a spell, copy it": every spell you
   cast this turn (any type) is copied once.
 - `repeat` with `"fresh": true`: each repetition starts with new results, so what earlier repetitions exiled or discarded is not
@@ -4221,6 +4239,8 @@ Keys that the earlier sections don't list. The engine side of each is in [engine
 - `{ "searchLibraryTakeOnto": filter, "to": "graveyard" }`: the cards found go to the graveyard.
 - `{ "removeUpToCounters": quantity, "from": subject }`: the number of counters removed is at most that quantity (for example a
   quantity for X). A plain number works as before.
+- `"exactly": true` on `removeUpToCounters` (API 68): the counters are removed, not "up to": as many as there are, at most that
+  number. Only the kinds are chosen.
 - `{ "pump": [1, 0], "protectionFromTypes": ["artifact"] }`: until end of turn, the creature has protection from those card types.
 - `{ "copyForEachOtherCreatureItCouldTarget": filter }`: the spell's controller copies the spell for each permanent that matches the
   filter, of any controller, other than the spell's targets. The copies are for permanents the spell could target. The `true` form

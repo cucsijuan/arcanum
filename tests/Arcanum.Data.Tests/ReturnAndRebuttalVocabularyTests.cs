@@ -369,7 +369,7 @@ public class ReturnAndRebuttalVocabularyTests
         var ox = duel.Add(Duel.P1, Make("Hollow Ox", "Creature — Ox", "{2}", "2/2", "", null));
         var chain = duel.Add(Duel.P0, Make("Chain Lash", "Enchantment — Aura", "{1}", null,
             "At the beginning of each upkeep, if enchanted creature is untapped, tap it.",
-            """{ "abilities": [{ "trigger": "eachUpkeep", "if": { "attachedIs": { "tapped": false } }, "effects": [{ "tap": "attached" }], "text": "At the beginning of each upkeep, if enchanted creature is untapped, tap it." }] }"""));
+            """{ "aura": "creature", "abilities": [{ "trigger": "eachUpkeep", "if": { "attachedIs": { "tapped": false } }, "effects": [{ "tap": "attached" }], "text": "At the beginning of each upkeep, if enchanted creature is untapped, tap it." }] }"""));
         duel.Card(chain).AttachedTo = ox;
         await duel.RunUntilTurn(3); // turn 1's and turn 2's upkeeps have passed
 

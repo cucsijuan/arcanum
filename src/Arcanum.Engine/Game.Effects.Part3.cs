@@ -590,7 +590,8 @@ public sealed partial class Game
             case PutExiledCardIntoGraveyard pe:
                 foreach (var owner in PlayersFor(pe.Owner, ctx).ToList())
                 {
-                    var exiled = State.GetPlayer(owner).Exile.Select(State.GetCard).Where(c => !c.FaceDown).ToList();
+                    var exiled = State.GetPlayer(owner).Exile.Select(State.GetCard)
+                        .Where(c => !c.FaceDown && (pe.Filter is not { } exiledFilter || Matches(exiledFilter with { Controller = ControllerFilter.Any }, c, owner, ctx.Source, ctx.Controller))).ToList();
                     if (exiled.Count == 0) continue;
                     var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
                         $"You may put a face-up exiled card {State.GetPlayer(owner).Name} owns into their graveyard", ctx.Source.Id,
@@ -763,6 +764,11 @@ public sealed partial class Game
                     if (ctx.TargetAt(0)?.Card is not { } spared) break;
                     if (cb.OtherThanTarget) cantBlock = cantBlock with { NotObject = (spared, State.GetCard(spared).Version) };
                     if (cb.ControlledByTargetController) cantBlock = cantBlock with { OfPlayer = State.GetCard(spared).Controller };
+                }
+                if (cb.ControlledBy is { } ofWhom)
+                {
+                    foreach (var one in PlayersFor(ofWhom, ctx).ToList()) State.CantBlockThisTurn.Add((cantBlock with { OfPlayer = one }, ctx.Controller, State.TurnNumber));
+                    break;
                 }
                 State.CantBlockThisTurn.Add((cantBlock, ctx.Controller, State.TurnNumber));
             }

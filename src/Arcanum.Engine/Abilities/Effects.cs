@@ -298,6 +298,9 @@ public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divin
 /// <summary>Look at the top N cards of your library; put any number on the bottom, the rest back on top (rule 701.22).</summary>
 public sealed record Scry(int Count) : Effect
 {
+    /// <summary>"Target player scries N": who scries (you when null).</summary>
+    public Subject? Who { get; init; }
+
     /// <summary>"Scry X": the number worked out as it happens.</summary>
     public Quantity? CountFrom { get; init; }
 }
@@ -2914,6 +2917,9 @@ public sealed record CantBlockThisTurn(ObjectFilter Filter) : Effect
 
     /// <summary>"Creatures that player controls": the target creature's controller.</summary>
     public bool ControlledByTargetController { get; init; }
+
+    /// <summary>"Creatures controlled by that player or by that planeswalker's controller": the players settled as it happens.</summary>
+    public Subject? ControlledBy { get; init; }
 }
 
 /// <summary>"Target creature attacks this turn if able": in the first combat this turn in which it's able to.</summary>
@@ -3066,6 +3072,9 @@ public sealed record RemoveUpToCounters(int Max, Subject From) : Effect
 
     /// <summary>Only counters of this kind ("up to three stun counters").</summary>
     public CounterKind? Kind { get; init; }
+
+    /// <summary>"Remove X counters" (not "up to"): as many as there are, X at most; only their kinds are chosen.</summary>
+    public bool Exactly { get; init; }
 
     /// <summary>"From among all permanents": N at most in all, not on each.</summary>
     public bool Among { get; init; }

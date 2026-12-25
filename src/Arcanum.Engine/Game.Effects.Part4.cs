@@ -1883,13 +1883,16 @@ public sealed partial class Game
                 foreach (var card in CardsFor(ru.From, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
                 {
                     int left = ru.Among ? leftAmong : upTo;
-                    foreach (var kind in card.Counters.Where(kv => kv.Value > 0 && (ru.Kind is null || kv.Key == ru.Kind)).Select(kv => kv.Key).ToList())
+                    var kinds = card.Counters.Where(kv => kv.Value > 0 && (ru.Kind is null || kv.Key == ru.Kind)).Select(kv => kv.Key).ToList();
+                    foreach (var kind in kinds)
                     {
                         if (left == 0) break;
                         int most = Math.Min(left, card.CounterCount(kind));
-                        int n = await ControllerOf(ctx.Controller).ChooseNumberAsync(ViewFor(ctx.Controller),
-                            new NumberRequest($"{ctx.Source.Name}: remove how many {kind} counters from {card.Name}?", ctx.Source.Id, 0, most));
-                        Require(n >= 0 && n <= most, $"Choose a number from 0 to {most}.");
+                        // "Remove X counters": what the kinds still to come can't make up for has to be of this kind.
+                        int least = ru.Exactly ? Math.Clamp(left - kinds.SkipWhile(k => k != kind).Skip(1).Sum(card.CounterCount), 0, most) : 0;
+                        int n = least == most ? most : await ControllerOf(ctx.Controller).ChooseNumberAsync(ViewFor(ctx.Controller),
+                            new NumberRequest($"{ctx.Source.Name}: remove how many {kind} counters from {card.Name}?", ctx.Source.Id, least, most));
+                        Require(n >= least && n <= most, $"Choose a number from {least} to {most}.");
                         if (n > 0)
                         {
                             int before = card.CounterCount(kind);

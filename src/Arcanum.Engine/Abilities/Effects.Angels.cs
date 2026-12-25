@@ -27,5 +27,8 @@ public sealed record SacrificeAtRandomUntilLand(Subject Who) : AngelsEffect;
 /// <summary>"Exile the top card of your library. If it's a permanent card, you may put it onto the battlefield. If you do, repeat this process."</summary>
 public sealed record ExileTopPutPermanentRepeat : AngelsEffect;
 
+/// <summary>"Until the end of your next turn, [creature] attacks [player] each combat if able": a requirement to attack that player (rule 508.1d).</summary>
+public sealed record AttacksPlayerUntilEndOfYourNextTurn(Subject What, Subject Player) : AngelsEffect;
+
 /// <summary>"This creature is paired with a creature with [keyword]" (soulbond's pairs, rule 702.95).</summary>
 public sealed record PairedWithKeyword(Keyword Keyword) : Condition;

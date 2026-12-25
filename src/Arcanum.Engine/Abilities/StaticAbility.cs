@@ -91,6 +91,8 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     public Cards.CardType? SetTypes { get; init; }
     public IReadOnlyList<string>? SetSubtypes { get; init; }
     public IReadOnlyList<string>? SetColors { get; init; }
+    /// <summary>"Is a black Zombie in addition to its other colors and types": colors added (layer 5).</summary>
+    public IReadOnlyList<string>? AddColors { get; init; }
     public string? SetName { get; init; }
 
     /// <summary>Card types added ("is an artifact in addition").</summary>
@@ -329,7 +331,11 @@ public sealed record NoncombatDamageBonusThisTurn(Quantity Amount) : Effect;
 public sealed record CopyExiledWhileAttached : Effect;
 
 /// <summary>"You may put a face-up exiled card they own into their graveyard": the controller picks one (or none) of the player's face-up exiled cards.</summary>
-public sealed record PutExiledCardIntoGraveyard(Subject Owner) : Effect;
+public sealed record PutExiledCardIntoGraveyard(Subject Owner) : Effect
+{
+    /// <summary>"A card that has an Adventure": only the matching exiled cards.</summary>
+    public ObjectFilter? Filter { get; init; }
+}
 
 /// <summary>"Exile target spell. It becomes plotted.": the spell leaves the stack for exile without being countered (a copy ceases to exist).</summary>
 public sealed record ExileSpell(Subject What) : Effect

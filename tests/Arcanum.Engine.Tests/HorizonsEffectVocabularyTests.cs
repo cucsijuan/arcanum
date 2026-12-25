@@ -218,7 +218,7 @@ public class HorizonsEffectVocabularyTests
         var knight = s.Add(P0, Make("Test Skyknight", "Creature — Test", "{0}", "2/2", "Whenever a modified creature you control attacks, double the number of each kind of counter on it. Then for each nontoken permanent attached to it, create a token that's a copy of that permanent attached to that creature.",
             """{ "abilities": [{ "trigger": "creatureAttacks", "filter": { "types": ["creature"], "controller": "you", "modified": true }, "effects": [{ "doubleCounters": "triggered" }, { "copy": "nontokenAttachedToTriggered", "each": true, "attachTo": "triggered" }], "text": "Whenever a modified creature you control attacks, double the number of each kind of counter on it. Then for each nontoken permanent attached to it, create a token that's a copy of that permanent attached to that creature." }] }"""));
         var veil = s.Add(P0, Make("Test Veil", "Enchantment — Aura", "{0}", null, "Enchanted creature gets +1/+0.",
-            """{ "static": { "affects": "enchanted", "pump": [1, 0] }, "text": "Enchanted creature gets +1/+0." }"""));
+            """{ "aura": "creature", "abilities": [{ "static": { "affects": "enchanted", "pump": [1, 0] }, "text": "Enchanted creature gets +1/+0." }] }"""));
         s.Card(knight).Counters[CounterKind.PlusOnePlusOne] = 1;
         s.Card(veil).AttachedTo = knight;
         await s.RunUntilTurn(2);

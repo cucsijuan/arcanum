@@ -140,7 +140,8 @@ public sealed partial class Game
             QuantityKind.GreatestAmongOpponents => State.OpponentsOf(ctx.Controller).Select(o => State.PermanentsControlledBy(o)
                 .Count(c => Matches((q.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller))).DefaultIfEmpty(0).Max(),
             QuantityKind.CountersAmong => State.Battlefield.Select(State.GetCard)
-                .Where(c => Matches(q.Filter ?? ObjectFilter.Anything, c, c.Controller, ctx.Source, ctx.Controller))
+                .Where(c => (q.OfPlayers is not { } countersOf || PlayersFor(countersOf, ctx).Contains(c.Controller))
+                            && Matches(q.Filter ?? ObjectFilter.Anything, c, c.Controller, ctx.Source, ctx.Controller))
                 .Sum(c => q.AnyCounterKind ? c.Counters.Values.Sum() : c.CounterCount(q.Counter)),
             QuantityKind.ManaValueOfOtherSpellsThisTurn => State.GetPlayer(ctx.Controller).SpellsCastThisTurn.Where(id => id != ctx.Source.Id).Sum(id => State.GetCard(id).ManaValue),
             QuantityKind.MilledManaValue => ctx.Results.Milled.Sum(id => State.GetCard(id).ManaValue),

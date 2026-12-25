@@ -639,7 +639,7 @@ public class PoisonManaAndRestartVocabularyTests
         var s = new Scenario();
         var bear = s.Add(P1, Vanilla("Test Stolen Bear", "{1}", "Bear", 2, 2));
         var aura = s.Add(P0, Make("Test Control Aura", "Enchantment — Aura", "{1}", null, "Enchant creature. You control enchanted creature. At the beginning of your upkeep, this Aura deals 1 damage to enchanted creature's owner.",
-            """{ "abilities": [{ "static": { "affects": "enchanted", "givesControl": true }, "text": "You control enchanted creature." }, { "trigger": "upkeep", "effects": [{ "damage": 1, "to": "attachedOwner", "from": "attached" }], "text": "At the beginning of your upkeep, this Aura deals 1 damage to enchanted creature's owner." }] }"""));
+            """{ "aura": "creature", "abilities": [{ "static": { "affects": "enchanted", "givesControl": true }, "text": "You control enchanted creature." }, { "trigger": "upkeep", "effects": [{ "damage": 1, "to": "attachedOwner", "from": "attached" }], "text": "At the beginning of your upkeep, this Aura deals 1 damage to enchanted creature's owner." }] }"""));
         s.Card(aura).AttachedTo = bear;
         s.Attacker.Attack = (_, _, _) => Array.Empty<AttackDeclaration>(); // the stolen creature stays home
         await s.RunUntilTurn(2);

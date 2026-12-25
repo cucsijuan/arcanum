@@ -274,6 +274,8 @@ public sealed partial class Game
             // "Attacks [player] this turn if able."
             foreach (var r in State.AttackPlayerRequirements.Where(r => r.Card == id && r.Version == card.Version && r.Turn == State.TurnNumber && defenders.Contains(r.Player)))
                 requirements.Add(new AttackRequirement(id, AttackRequirementKind.AttacksPlayer, r.Player));
+            foreach (var r in State.AttackPlayerUntilEndOfNextTurn.Where(r => r.Card == id && r.Version == card.Version && defenders.Contains(r.Player)))
+                requirements.Add(new AttackRequirement(id, AttackRequirementKind.AttacksPlayer, r.Player));
             // "Attacks this combat if able."
             if (State.AttacksThisCombat.Any(r => r.Card == id && r.Version == card.Version && r.Combat == State.CombatSerial))
                 requirements.Add(new AttackRequirement(id, AttackRequirementKind.Attacks));

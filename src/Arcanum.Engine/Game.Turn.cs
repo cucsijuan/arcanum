@@ -718,6 +718,7 @@ public sealed partial class Game
         State.DamageMovedThisTurn.Clear();
         State.NextEnteringAreCopies.Clear();
         State.DyingPermanentsReturn.Clear();
+        State.AttackPlayerUntilEndOfNextTurn.RemoveAll(r => r.Until == State.ActivePlayer && State.TurnNumber > r.MadeOnTurn);
         State.CantAttackDuringNextTurn.RemoveAll(r => r.Attacker == State.ActivePlayer && State.TurnNumber > r.Made);
         if (State.LastingEffects.RemoveAll(e => e.UntilEndOfNextTurnOf == State.ActivePlayer && State.TurnNumber > e.MadeOnTurn) > 0) RecomputeContinuousEffects();
         // "Become a copy of … until end of turn" as it entered.

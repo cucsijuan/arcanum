@@ -1491,7 +1491,8 @@ public sealed partial class Game
             }
                 break;
             case Scry sc:
-                await LookAtTopAsync(ctx.Controller, sc.CountFrom is { } scryCount ? Eval(scryCount, ctx) : sc.Count, CardChoicePurpose.ScryToBottom, ctx.Source);
+                foreach (var scrier in sc.Who is { } scryWho ? PlayersFor(scryWho, ctx).ToList() : new List<PlayerId> { ctx.Controller })
+                    await LookAtTopAsync(scrier, sc.CountFrom is { } scryCount ? Eval(scryCount, ctx) : sc.Count, CardChoicePurpose.ScryToBottom, ctx.Source);
                 break;
             case Surveil sv:
             {

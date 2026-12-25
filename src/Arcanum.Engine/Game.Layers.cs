@@ -211,6 +211,7 @@ public sealed partial class Game
         if (filter.WithCounterKind is { } counterKind && (lk is null ? obj.CounterCount(counterKind) : lk.Counters.GetValueOrDefault(counterKind)) <= 0) return false;
         if (filter.WithoutCounterKind is { } noCounterKind && (lk is null ? obj.CounterCount(noCounterKind) : lk.Counters.GetValueOrDefault(noCounterKind)) > 0) return false;
         if (filter.HasCounters is { } hasCounters && ((lk is null ? obj.CounterCount(CounterKind.PlusOnePlusOne) : lk.Counters.GetValueOrDefault(CounterKind.PlusOnePlusOne)) > 0) != hasCounters) return false;
+        if (filter.HasAnyCounters is { } anyCounters && (lk is null ? obj.Counters : lk.Counters).Values.Any(n => n > 0) != anyCounters) return false;
         if (filter.Enchanted is { } enchanted && HasAttached(obj, "Aura") != enchanted) return false;
         if (filter.EnchantedByAnotherAura && !State.Battlefield.Select(State.GetCard).Any(c => c.AttachedTo == obj.Id && c.HasSubtype("Aura") && c.Id != source?.Id)) return false;
         if (filter.Equipped is { } equipped && HasAttached(obj, "Equipment") != equipped) return false;
@@ -588,7 +589,7 @@ public sealed partial class Game
         static bool NamePart(StaticAbility a) => a.SetName is not null;
         static bool TypePart(StaticAbility a) => a.SetTypes is not null || a.SetSubtypes is not null || a.AddTypes != 0 || a.AddSubtypes is not null || a.AddChosenType
                                                  || a.SetChosenLandType || a.SetLandType is not null || a.CreatureTypesOfLastExiled || a.RemoveTypes != 0 || a.EveryCreatureType || a.EveryLandType || a.AddLegendary || a.AddSnow || a.LosesLandTypes;
-        static bool ColorPart(StaticAbility a) => a.SetColors is not null || a.SetChosenColor;
+        static bool ColorPart(StaticAbility a) => a.SetColors is not null || a.AddColors is not null || a.SetChosenColor;
         var typeStatics = StaticCandidates(context, a => NamePart(a) || TypePart(a) || ColorPart(a), locks);
         LayerEffect TypeEffect(StaticSource candidate, Aspect writes, Action<TypeState> change, Func<IReadOnlyList<Card>, object?>? does = null, Aspect reads = Aspect.None) =>
             StaticEffect(context, candidate, writes, card =>
@@ -730,6 +731,7 @@ public sealed partial class Game
                 {
                     if (ability.SetChosenColor && source.ChosenColor is { } chosenColor) t.Colors = new[] { chosenColor };
                     if (ability.SetColors is { } colors) t.Colors = colors;
+                    if (ability.AddColors is { } added) t.Colors = ColorOrder.Where(c => t.Colors.Contains(c) || added.Contains(c)).ToList();
                 }));
             }
             for (int i = 0; i < effects.Count; i++)

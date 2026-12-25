@@ -947,6 +947,9 @@ public sealed partial record CardDefinition
     /// <summary>"Each creature card in your hand has ninjutsu {2}{U}{B}": the ninjutsu cost given.</summary>
     public Mana.ManaCost? HandCreaturesHaveNinjutsu { get; init; }
 
+    /// <summary>"Each land card in your hand has cycling {R}": which cards, and how they cycle.</summary>
+    public HandCycling? HandCardsHaveCycling { get; init; }
+
     /// <summary>"Each Sliver creature card in your graveyard has unearth {2}": which cards, and the unearth cost.</summary>
     public Abilities.ObjectFilter? GraveyardCardsHaveUnearth { get; init; }
 
@@ -2148,3 +2151,9 @@ public sealed record GraveyardCastOncePerTurn(Abilities.ObjectFilter Filter, boo
 /// <summary>Flashback a permanent gives cards in its controller's graveyard: those matching <paramref name="Filter"/>, for <paramref name="Cost"/>
 /// (null: the card's mana cost), only during that player's turn when <paramref name="YourTurnOnly"/>.</summary>
 public sealed record GraveyardFlashbackGrant(ObjectFilter Filter, ManaCost? Cost, bool YourTurnOnly);
+
+/// <summary>
+/// The cycling a permanent gives to cards in hand (rule 702.29): which cards and for what cost; with <paramref name="Type"/> it is typecycling
+/// ("slivercycling"), and with <paramref name="EachPlayer"/> the cards in every player's hand have it.
+/// </summary>
+public sealed record HandCycling(Abilities.ObjectFilter Filter, Mana.ManaCost Cost, string? Type = null, bool EachPlayer = false);

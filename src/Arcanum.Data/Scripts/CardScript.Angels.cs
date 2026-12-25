@@ -11,6 +11,8 @@ public static partial class CardScriptParser
     private static Effect? ParseAngelsEffect(JsonElement e)
     {
         if (e.TryGetProperty("gatherAuras", out var ga)) return new GatherAuras(ParseSubject(ga));
+        if (e.TryGetProperty("attacksPlayerUntilEndOfYourNextTurn", out var apu))
+            return new AttacksPlayerUntilEndOfYourNextTurn(ParseSubject(apu), ParseSubject(e.GetProperty("player")));
         if (e.TryGetProperty("eachPlayerExilesPermanentsOrHand", out var epe)) return new EachPlayerExilesPermanentsOrHand(ParseQuantity(epe));
         if (e.TryGetProperty("sacrificeTypesInChosenOrder", out var sto))
             return new SacrificeTypesInChosenOrder(sto.EnumerateArray().Select(t => Enum.Parse<Engine.Cards.CardType>(t.GetString()!, ignoreCase: true)).ToList());

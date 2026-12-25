@@ -249,6 +249,11 @@ public static partial class CardFactory
         if (station) definition = definition with { Abilities = WithStation(definition.Abilities, record.OracleText) };
         if (WithCrew(definition.Abilities, record.OracleText) is { } crewed) definition = definition with { Abilities = crewed };
         if (WithReconfigure(definition.Abilities, record.OracleText) is { } reconfigured) definition = definition with { Abilities = reconfigured };
+        if (WithNinjutsu(definition.Abilities, record.OracleText) is { } ninja)
+            definition = definition with { Abilities = ninja, CommanderNinjutsu = definition.CommanderNinjutsu || NinjutsuCost(record.OracleText) is { Commander: true } };
+        if (WithFirebending(definition.Abilities, record.OracleText) is { } firebending) definition = definition with { Abilities = firebending };
+        if (definition.HexproofFromColors.Count == 0 && KeywordParts(record.OracleText).Contains("hexproof from each color", StringComparer.OrdinalIgnoreCase))
+            definition = definition with { HexproofFromColors = new[] { "W", "U", "B", "R", "G" } };
         definition = definition with { Abilities = Engine.Abilities.AbilityDefinition.InClassLevelOrder(definition.Abilities) };
 
         // "*" power/toughness is fine when the script defines it (characteristic-defining ability).
@@ -265,7 +270,8 @@ public static partial class CardFactory
                          & Note(KeywordInstances(record.OracleText, "Retrace") == 0 || definition.GraveyardCastCost is not null, record, "retrace missing from the script (\"graveyardCastCost\")")
                          & Note(!AfflictLine().IsMatch(record.OracleText) || definition.Abilities.Any(a => a.Text.StartsWith("Afflict", StringComparison.Ordinal)), record, "afflict missing from the script")
                          & Note(!MissesItsBuyback(record, definition), record, "buyback cost missing from the script (\"buybackCost\")")
-                         & Note(!MissesItsBestowExtra(record, definition), record, "bestow cost part missing from the script (\"bestowExtra\")");
+                         & Note(!MissesItsBestowExtra(record, definition), record, "bestow cost part missing from the script (\"bestowExtra\")")
+                         & Note(!MissesItsEnchantTarget(record, definition), record, "what it enchants missing from the script (\"aura\")");
         return (definition, supported ? CardSupport.Full : CardSupport.Unsupported);
     }
 
@@ -434,6 +440,10 @@ public static partial class CardFactory
         ReminderText().Replace(record.OracleText, "").Split('\n').Any(l => BestowLine().Match(l.Trim().TrimEnd('.')) is { Success: true } m && m.Groups["extra"].Success)
         && definition.BestowExtra is null;
 
+    /// <summary>An Aura whose script doesn't say what it enchants couldn't be cast (rule 303.4a).</summary>
+    private static bool MissesItsEnchantTarget(CardRecord record, CardDefinition definition) =>
+        definition.Subtypes.Contains("Aura") && definition.EnchantTarget is null;
+
     /// <summary>"Buyback—Sacrifice a land" (a buyback cost that isn't mana) is the script's "buybackCost".</summary>
     private static bool MissesItsBuyback(CardRecord record, CardDefinition definition) =>
         ReminderText().Replace(record.OracleText, "").Split('\n').Any(l => l.Trim().StartsWith("Buyback—", StringComparison.Ordinal))
@@ -473,6 +483,8 @@ public static partial class CardFactory
             if (FadingLine().IsMatch(line) || AnnihilatorLine().IsMatch(line) || SoulshiftLine().IsMatch(line) || RecoverLine().IsMatch(line) || BuybackLine().IsMatch(line)) continue;
             if (line.StartsWith("Buyback—", StringComparison.Ordinal)) continue; // the script's "buybackCost" (MissesItsBuyback)
             if (ReinforceLine().IsMatch(line) || ScavengeLine().IsMatch(line) || OutlastLine().IsMatch(line) || BushidoLine().IsMatch(line)) continue;
+            // "Proliferate." is an instruction its script carries out, not a keyword the card has.
+            if (rawLine.TrimEnd().EndsWith('.')) return false;
             // A keyword line: "Flying" or "Flying, trample".
             if (line.Split(',').Select(k => k.Trim()).All(k => record.Keywords.Contains(k, StringComparer.OrdinalIgnoreCase) || WardLine().IsMatch(k))) continue;
             return false;
@@ -534,9 +546,13 @@ public static partial class CardFactory
     /// </summary>
     private static IReadOnlyList<string> PrintedKeywords(CardRecord record)
     {
+        // "Hexproof from monocolored", "trample over planeswalkers": the source names only the first word, the printed line all of it.
+        var whole = KeywordParts(record.OracleText).Where(k => (k.StartsWith("hexproof from ", StringComparison.OrdinalIgnoreCase)
+            || k.StartsWith("trample over ", StringComparison.OrdinalIgnoreCase)) && Engine.Cards.Keywords.TryParse(k, out _)).ToList();
+        IReadOnlyList<string> keywords = whole.Count == 0 ? record.Keywords : record.Keywords.Concat(whole).ToList();
         bool hexproofFrom = record.Keywords.Contains("Hexproof from", StringComparer.OrdinalIgnoreCase);
-        if (!hexproofFrom || PlainHexproof().IsMatch(ReminderText().Replace(record.OracleText, ""))) return record.Keywords;
-        return record.Keywords.Where(k => !k.Equals("Hexproof", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (!hexproofFrom || PlainHexproof().IsMatch(ReminderText().Replace(record.OracleText, ""))) return keywords;
+        return keywords.Where(k => !k.Equals("Hexproof", StringComparison.OrdinalIgnoreCase)).ToList();
     }
 
     /// <summary>"Hexproof" on its own (a keyword line or list), not followed by "from".</summary>
@@ -573,7 +589,7 @@ public static partial class CardFactory
                     Cost = new Engine.Abilities.AbilityCost(ManaCost.Parse(typed.Groups["cost"].Value)),
                     SorcerySpeed = true,
                     Targets = new[] { new Engine.Abilities.TargetSpec(Engine.Abilities.TargetKind.Creature, Engine.Abilities.ControllerFilter.You,
-                        new Engine.Abilities.ObjectFilter(Subtype: typed.Groups["type"].Value)) },
+                        typed.Groups["type"].Value == "commander" ? new Engine.Abilities.ObjectFilter(Commander: true) : new Engine.Abilities.ObjectFilter(Subtype: typed.Groups["type"].Value)) },
                     Effects = new Engine.Abilities.Effect[] { new Engine.Abilities.AttachSelf(Engine.Abilities.Subject.TargetAt(0)) },
                     Text = labelled,
                     IsEquip = true,
@@ -1189,7 +1205,7 @@ public static partial class CardFactory
     [GeneratedRegex(@"^(Partner|Partner with .+|Partner\u2014.+|Friends forever|Choose a Background|Doctor's companion)$")]
     private static partial Regex CommanderPairingLine();
 
-    [GeneratedRegex(@"^(?<type>[A-Za-z ]*?)[Cc]ycling(?: (?<cost>(\{[0-9WUBRGCX]+\})+)|\u2014Pay (?<life>[0-9]+) life)$")]
+    [GeneratedRegex(@"^(?<type>(?:(?:[Bb]asic|[Aa]rtifact) )?[A-Za-z]*?)[Cc]ycling(?: (?<cost>(\{[0-9WUBRGCX/P]+\})+)|\u2014Pay (?<life>[0-9]+) life)$")]
     private static partial Regex CyclingLine();
 
     /// <summary>"Kicker {2}", "Flashback {1}{R}", "Ward {2}" / "Ward—Pay 2 life" / "Ward—{3}, Pay 3 life", "This spell can't be countered".</summary>
@@ -1208,9 +1224,10 @@ public static partial class CardFactory
             }
             if (FlashbackLine().Match(line) is { Success: true } f) flashback = ManaCost.Parse(f.Groups[1].Value);
             // Ward can share a line with other keywords ("Trample, ward {4}").
-            foreach (var part in line.Split(", "))
+            // A ward cost of two parts has a comma of its own ("Flying, ward—{2}, Pay 2 life").
+            foreach (var part in WardCostComma().Replace(line, ";").Split(", "))
             {
-                var w = WardLine().Match(part.Trim());
+                var w = WardLine().Match(part.Trim().Replace(";", ", "));
                 if (!w.Success) continue;
                 if (w.Groups["mana"].Success) ward = ManaCost.Parse(w.Groups["mana"].Value);
                 if (w.Groups["life"].Success) wardLife = int.Parse(w.Groups["life"].Value);
@@ -1273,19 +1290,19 @@ public static partial class CardFactory
     [GeneratedRegex(@"\{([WUBRGC])\}")]
     private static partial Regex ManaSymbol();
 
-    [GeneratedRegex(@"^Equip ((\{[0-9WUBRGC]+\})+)$")]
+    [GeneratedRegex(@"^Equip ((\{[0-9WUBRGC/P]+\})+)$")]
     private static partial Regex EquipLine();
 
-    [GeneratedRegex(@"^Equip (?<type>[A-Z][a-z]+) (?<cost>(\{[0-9WUBRGC]+\})+)$")]
+    [GeneratedRegex(@"^Equip (?<type>[A-Z][a-z]+|commander) (?<cost>(\{[0-9WUBRGC/P]+\})+)$")]
     private static partial Regex TypedEquipLine();
 
     [GeneratedRegex(@"^Enchant (creature|land|artifact|enchantment|permanent|player|opponent)( you control)?$")]
     private static partial Regex EnchantLine();
 
-    [GeneratedRegex(@"^Kicker ((\{[0-9WUBRGCX]+\})+)( and/or (?<second>(\{[0-9WUBRGCX]+\})+))?(\. X can't be 0)?$")]
+    [GeneratedRegex(@"^Kicker ((\{[0-9WUBRGCX/P]+\})+)( and/or (?<second>(\{[0-9WUBRGCX/P]+\})+))?(\. X can't be 0)?$")]
     private static partial Regex KickerLine();
 
-    [GeneratedRegex(@"^Foretell ((\{[0-9XWUBRGC]+\})+)$")]
+    [GeneratedRegex(@"^Foretell ((\{[0-9XWUBRGC/P]+\})+)$")]
     private static partial Regex ForetellLine();
 
     [GeneratedRegex(@"^Saddle (?<n>[0-9]+)$")]
@@ -1333,19 +1350,65 @@ public static partial class CardFactory
         return abilities.Concat(added).ToList();
     }
 
+    /// <summary>The keywords of the card's keyword lines, each on its own: "Flying, hexproof from monocolored" is two.</summary>
+    private static IEnumerable<string> KeywordParts(string oracleText) =>
+        ReminderText().Replace(oracleText, "").Split('\n').SelectMany(l => l.Trim().TrimEnd('.').Split(", ")).Select(k => k.Trim());
+
+    private static (ManaCost Cost, bool Commander)? NinjutsuCost(string oracleText) =>
+        KeywordParts(oracleText).Select(k => NinjutsuLine().Match(k)).FirstOrDefault(m => m.Success) is { } m
+            ? (ManaCost.Parse(m.Groups["cost"].Value), m.Groups["commander"].Success) : null;
+
+    /// <summary>
+    /// Ninjutsu [cost] (rule 702.49a): "[Cost], Reveal this card from your hand, Return an unblocked attacking creature you control to its owner's
+    /// hand: Put this card onto the battlefield from your hand tapped and attacking." Null when the card has none or its script gives it.
+    /// </summary>
+    private static List<Engine.Abilities.AbilityDefinition>? WithNinjutsu(IReadOnlyList<Engine.Abilities.AbilityDefinition> abilities, string oracleText)
+    {
+        if (NinjutsuCost(oracleText) is not { } ninjutsu || abilities.OfType<Engine.Abilities.ActivatedAbility>().Any(a => a.Cost.Ninjutsu)) return null;
+        return abilities.Prepend(new Engine.Abilities.ActivatedAbility
+        {
+            Cost = new Engine.Abilities.AbilityCost(ninjutsu.Cost) { Ninjutsu = true },
+            Effects = new Engine.Abilities.Effect[] { new Engine.Abilities.NinjutsuEnter() },
+            Text = $"{(ninjutsu.Commander ? "Commander ninjutsu" : "Ninjutsu")} {ninjutsu.Cost}",
+        }).ToList();
+    }
+
+    /// <summary>
+    /// Firebending N (rule 702.189a): "Whenever this creature attacks, add N {R}. This mana lasts until end of combat." Null when the card has none
+    /// with a number or its script gives it.
+    /// </summary>
+    private static List<Engine.Abilities.AbilityDefinition>? WithFirebending(IReadOnlyList<Engine.Abilities.AbilityDefinition> abilities, string oracleText)
+    {
+        if (KeywordParts(oracleText).Select(k => FirebendingLine().Match(k)).FirstOrDefault(m => m.Success) is not { } m) return null;
+        if (abilities.OfType<Engine.Abilities.TriggeredAbility>().Any(a => a.Trigger == Engine.Abilities.TriggerEvent.Attacks && a.Effects.OfType<Engine.Abilities.Firebend>().Any())) return null;
+        int n = int.Parse(m.Groups["n"].Value);
+        return abilities.Prepend(new Engine.Abilities.TriggeredAbility
+        {
+            Trigger = Engine.Abilities.TriggerEvent.Attacks,
+            Effects = new Engine.Abilities.Effect[] { new Engine.Abilities.Firebend(n) },
+            Text = $"Firebending {n} (Whenever this creature attacks, add {string.Concat(Enumerable.Repeat("{R}", n))}. This mana lasts until end of combat.)",
+        }).ToList();
+    }
+
+    [GeneratedRegex(@"^(?:(?<commander>Commander ninjutsu)|Ninjutsu) (?<cost>(\{[0-9WUBRGC/P]+\})+)$", RegexOptions.IgnoreCase)]
+    private static partial Regex NinjutsuLine();
+
+    [GeneratedRegex(@"^Firebending (?<n>[0-9]+)$", RegexOptions.IgnoreCase)]
+    private static partial Regex FirebendingLine();
+
     [GeneratedRegex(@"^Teamwork (?<n>[0-9]+)$")]
     private static partial Regex TeamworkLine();
 
-    [GeneratedRegex(@"^Mayhem (?<cost>(\{[0-9WUBRGC]+\})+)$")]
+    [GeneratedRegex(@"^Mayhem (?<cost>(\{[0-9WUBRGC/P]+\})+)$")]
     private static partial Regex MayhemLine();
 
-    [GeneratedRegex(@"^Plot ((\{[0-9WUBRGC]+\})+)$")]
+    [GeneratedRegex(@"^Plot ((\{[0-9WUBRGC/P]+\})+)$")]
     private static partial Regex PlotLine();
 
-    [GeneratedRegex(@"^Unearth(?: ((\{[0-9WUBRGC]+\})+)|—Pay (?<energy>[a-z]+) \{E\})$")]
+    [GeneratedRegex(@"^Unearth(?: ((\{[0-9WUBRGC/P]+\})+)|—Pay (?<energy>[a-z]+) \{E\})$")]
     private static partial Regex UnearthLine();
 
-    [GeneratedRegex(@"^Morph (?<cost>(\{[0-9WUBRGC]+\})+)$")]
+    [GeneratedRegex(@"^Morph (?<cost>(\{[0-9WUBRGC/P]+\})+)$")]
     private static partial Regex MorphLine();
 
     [GeneratedRegex(@"^Morph—Reveal a (?<color>white|blue|black|red|green) card in your hand$")]
@@ -1354,13 +1417,13 @@ public static partial class CardFactory
     [GeneratedRegex(@"^Morph—Return (?<n>an?|two) (?<type>Plains|Island|Swamp|Mountain|Forest)s? you control to (its|their) owner's hand$")]
     private static partial Regex MorphReturnLine();
 
-    [GeneratedRegex(@"^Megamorph (?<cost>(\{[0-9WUBRGC]+\})+)$")]
+    [GeneratedRegex(@"^Megamorph (?<cost>(\{[0-9WUBRGC/P]+\})+)$")]
     private static partial Regex MegamorphLine();
 
     [GeneratedRegex(@"^Disguise (?<cost>(\{[0-9WUBRGC/]+\})+)$")]
     private static partial Regex DisguiseLine();
 
-    [GeneratedRegex(@"^Offspring (?<cost>(\{[0-9WUBRGC]+\})+)$")]
+    [GeneratedRegex(@"^Offspring (?<cost>(\{[0-9WUBRGC/P]+\})+)$")]
     private static partial Regex OffspringLine();
 
     /// <summary>Offspring's trigger (rule 702.175a), added to every card with an offspring cost.</summary>
@@ -1437,10 +1500,10 @@ public static partial class CardFactory
           "text": "Evoke — When this creature enters, if its evoke cost was paid, its controller sacrifices it." } ] }
         """).Abilities[0];
 
-    [GeneratedRegex(@"^Escape—(?<cost>(\{[0-9WUBRGC]+\})+), Exile (?<n>[a-z]+|[0-9]+) other cards from your graveyard$")]
+    [GeneratedRegex(@"^Escape—(?<cost>(\{[0-9WUBRGC/P]+\})+), Exile (?<n>[a-z]+|[0-9]+) other cards from your graveyard$")]
     private static partial Regex EscapeLine();
 
-    [GeneratedRegex(@"^Escape—(?<cost>(\{[0-9WUBRGC]+\})+), Exile any number of other cards from your graveyard with (?<n>[a-z]+|[0-9]+) or more card types among them$")]
+    [GeneratedRegex(@"^Escape—(?<cost>(\{[0-9WUBRGC/P]+\})+), Exile any number of other cards from your graveyard with (?<n>[a-z]+|[0-9]+) or more card types among them$")]
     private static partial Regex EscapeTypesLine();
 
     [GeneratedRegex(@"^(?:~|This creature|This permanent) escapes with (?:an?|(?<n>[a-z]+|[0-9]+)) \+1/\+1 counters? on it$")]
@@ -1481,7 +1544,7 @@ public static partial class CardFactory
           "text": "Ravenous — When this permanent enters, if X is 5 or more, draw a card." } ] }
         """).Abilities[0];
 
-    [GeneratedRegex(@"^Impending (?<count>[0-9]+)—(?<cost>(\{[0-9WUBRGC]+\})+)$")]
+    [GeneratedRegex(@"^Impending (?<count>[0-9]+)—(?<cost>(\{[0-9WUBRGC/P]+\})+)$")]
     private static partial Regex ImpendingLine();
 
     /// <summary>"If [this card] would be put into a graveyard from anywhere, exile it instead."</summary>
@@ -1493,8 +1556,12 @@ public static partial class CardFactory
     [GeneratedRegex(@"^Flashback ((\{[0-9XWUBRGCP/]+\})+)$")]
     private static partial Regex FlashbackLine();
 
-    [GeneratedRegex(@"^[Ww]ard(?: (?<mana>(\{[0-9WUBRGC]+\})+)|—(?:(?<mana>(\{[0-9WUBRGC]+\})+), )?[Pp]ay (?<life>\d+) life)$")]
+    [GeneratedRegex(@"^[Ww]ard(?: (?<mana>(\{[0-9WUBRGC/P]+\})+)|—(?:(?<mana>(\{[0-9WUBRGC/P]+\})+), )?[Pp]ay (?<life>\d+) life)$")]
     private static partial Regex WardLine();
+
+    /// <summary>The comma inside "ward—{2}, Pay 2 life".</summary>
+    [GeneratedRegex(@"(?<=\b[Ww]ard—(\{[0-9WUBRGC/P]+\})+), (?=[Pp]ay )")]
+    private static partial Regex WardCostComma();
 
     [GeneratedRegex(@"^(This land|This creature|This artifact|This permanent) enters tapped$")]
     private static partial Regex EntersTappedLine();

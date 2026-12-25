@@ -1007,6 +1007,9 @@ public sealed partial class GameState
     /// <summary>"[Creature] attacks [player] this turn if able": the creature (card, version), the player and the turn.</summary>
     public List<(CardId Card, int Version, PlayerId Player, int Turn)> AttackPlayerRequirements { get; } = new();
 
+    /// <summary>"Until the end of your next turn, [creature] attacks that player each combat if able": over once the next turn of Until ends.</summary>
+    public List<(CardId Card, int Version, PlayerId Player, PlayerId Until, int MadeOnTurn)> AttackPlayerUntilEndOfNextTurn { get; } = new();
+
     /// <summary>"Attacks that player this combat if able": the creature, the player and the combat (<see cref="CombatSerial"/>).</summary>
     public List<(CardId Card, int Version, PlayerId Player, int Combat)> AttackPlayerThisCombat { get; } = new();
 

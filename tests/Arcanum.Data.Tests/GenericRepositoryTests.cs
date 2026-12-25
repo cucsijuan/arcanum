@@ -46,7 +46,20 @@ public class GenericRepositoryTests
                 names.Add(name);
         }
         if (names.Count == 0) return;
-        var pattern = new Regex(@"\b(" + string.Join("|", names.OrderByDescending(n => n.Length).Select(Regex.Escape)) + @")\b", RegexOptions.Compiled);
+        // Looked up by first word: one expression with every name takes minutes over the whole repository.
+        var byFirstWord = names.OrderByDescending(n => n.Length).ToLookup(n => Regex.Match(n, @"\w+").Value);
+        static bool Word(string text, int i) => i >= 0 && i < text.Length && (char.IsLetterOrDigit(text[i]) || text[i] == '_');
+        string? NameIn(string line)
+        {
+            foreach (Match word in Regex.Matches(line, @"\w+"))
+                foreach (var name in byFirstWord[word.Value])
+                {
+                    int start = word.Index - name.IndexOf(word.Value, StringComparison.Ordinal), end = start + name.Length;
+                    if (start >= 0 && string.CompareOrdinal(line, start, name, 0, name.Length) == 0
+                        && Word(line, start - 1) != Word(line, start) && Word(line, end - 1) != Word(line, end)) return name;
+                }
+            return null;
+        }
 
         var self = Path.GetFullPath(Path.Combine(root, "tests", "Arcanum.Data.Tests", "GenericRepositoryTests.cs"));
         var sep = Path.DirectorySeparatorChar;
@@ -59,7 +72,7 @@ public class GenericRepositoryTests
             if (Path.GetFullPath(file) == self || file.Contains($"{sep}bin{sep}") || file.Contains($"{sep}obj{sep}")) continue;
             var lines = File.ReadAllLines(file);
             for (int i = 0; i < lines.Length; i++)
-                if (pattern.Match(lines[i]) is { Success: true } m) found.Add($"{Path.GetRelativePath(root, file)}:{i + 1} {m.Value}");
+                if (NameIn(lines[i]) is { } name) found.Add($"{Path.GetRelativePath(root, file)}:{i + 1} {name}");
         }
         Assert.True(found.Count == 0, "Module card names in the repository:\n" + string.Join("\n", found.Take(30)));
     }
