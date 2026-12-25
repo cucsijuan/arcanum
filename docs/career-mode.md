@@ -70,6 +70,10 @@ day starts (real day, UTC reset)
   the product and the count of such products bought (`CareerState.RandomPreconsBought`), so a replayed journal gives the same
   decks. The career log names the decks, and `CareerResult.Decks` lists them; only those join the player's decks. The store's
   tooltip lists every possible deck. Code: `PreconSpec.Pick`, `CareerRules.Buy`; test `CareerTests.RandomPrecon.cs`.
+  Instead of `pick`, an entry may give `"contents"`: a list of the combinations the product comes in, one of which each copy
+  holds. An entry of a combination is a deck, or several with `|` between them, one picked at random. Parts that aren't decks
+  to play by themselves live in a folder of the module's decks (`decks/packs/<name>.txt`, named `packs/<name>`). They can be
+  sold and read (`ContentModule.HasDeck`, `ReadDeck`) but aren't listed (`DeckNames`). Code: `PreconSpec.Contents`, `PreconSpec.Draw`.
 - **Gift decks:** the module's `giftDecks` are the stores' free decks (welcome decks). The store does not sell them. A
   prize with `giftDeck` gives one at random: one of the prize's set (the featured set; a draft's set) when that set has
   any, otherwise one of all of them. The pick comes from the career seed, the event and its start day, so a replayed

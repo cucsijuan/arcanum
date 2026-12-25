@@ -18,13 +18,12 @@ public class ModuleCareerTests
         var content = module.LoadCareer(errors);
         Assert.Empty(errors);
         if (content is null) return;
-        var decks = module.DeckNames().ToHashSet();
         var named = content.Starter.Decks
             .Concat(content.Opponents.SelectMany(o => o.Decks))
             .Concat(content.Events.SelectMany(e => e.Decks))
             .Concat(content.Precons.SelectMany(p => p.AllDecks))
             .Concat(content.GiftDecks);
-        Assert.Empty(named.Where(d => !decks.Contains(d)).Distinct());
+        Assert.Empty(named.Where(d => !module.HasDeck(d)).Distinct());
         Assert.All(content.Opponents, o => Assert.InRange(o.Level, 1, 5));
         // A prize that gives a gift deck needs decks to give.
         if (content.Events.SelectMany(e => e.Prizes.Concat(e.Online?.Prizes ?? Array.Empty<Arcanum.Data.Career.PrizeSpec>())).Any(p => p.GiftDeck)) Assert.NotEmpty(content.GiftDecks);

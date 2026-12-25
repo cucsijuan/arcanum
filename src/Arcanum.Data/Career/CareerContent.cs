@@ -529,8 +529,27 @@ public sealed record PreconSpec(string Deck, int Price = 0)
     /// </summary>
     public int Pick { get; init; }
 
-    /// <summary>Every deck the product contains (or may contain, see <see cref="Pick"/>), <see cref="Deck"/> first.</summary>
-    public IEnumerable<string> AllDecks => With.Prepend(Deck);
+    /// <summary>
+    /// The ways a product's decks come together, when not every combination exists: each copy holds one of these at random. An
+    /// entry is a deck, or several with '|' between them, one of which is picked at random ("white-a|white-b").
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<string>> Contents { get; init; } = Array.Empty<IReadOnlyList<string>>();
+
+    /// <summary>How many decks a copy holds when they are picked at random; 0 when every copy is the same.</summary>
+    public int RandomDecks => Contents.Count > 0 ? Contents[0].Count : Pick;
+
+    /// <summary>The decks one copy of the product holds.</summary>
+    public IReadOnlyList<string> Draw(Random random)
+    {
+        if (Contents.Count > 0)
+            return Contents[random.Next(Contents.Count)].Select(entry => entry.Split('|') is var any && any.Length > 1 ? any[random.Next(any.Length)] : entry).ToList();
+        var decks = AllDecks.ToList();
+        while (Pick > 0 && decks.Count > Pick) decks.RemoveAt(random.Next(decks.Count));
+        return decks;
+    }
+
+    /// <summary>Every deck the product contains (or may contain, see <see cref="Pick"/> and <see cref="Contents"/>), <see cref="Deck"/> first.</summary>
+    public IEnumerable<string> AllDecks => With.Prepend(Deck).Concat(Contents.SelectMany(c => c).SelectMany(entry => entry.Split('|'))).Distinct();
 }
 
 /// <param name="Id">Stable id (kept in saves).</param>

@@ -1697,7 +1697,7 @@ public partial class CareerScreen : Control
             row.AddThemeConstantOverride("separation", 12);
             var name = CareerStyle.Text(precon.Name ?? DeckTitle(precon.Deck), 20);
             name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            name.TooltipText = (precon.Pick > 0 ? Loc.T($"{precon.Pick} of these {decks.Count} decks, picked at random:") + "\n\n" : "")
+            name.TooltipText = (precon.RandomDecks > 0 ? Loc.T($"{precon.RandomDecks} of these {decks.Count} decks, picked at random:") + "\n\n" : "")
                                + string.Join("\n\n", decks.Select(d => decks.Count > 1 ? $"{DeckTitle(d.Name)}\n{DeckSummary(d.Deck)}" : DeckSummary(d.Deck)))
                                + (precon.Boosters > 0 && precon.BoosterSet is { } packed ? "\n\n" + Loc.N(precon.Boosters, $"With {precon.Boosters} {World.BoosterName(CareerRules.SealedKey(packed, null))}.", $"With {precon.Boosters} {World.BoosterName(CareerRules.SealedKey(packed, null))}s.") : "");
             name.MouseFilter = MouseFilterEnum.Pass;
@@ -1709,7 +1709,7 @@ public partial class CareerScreen : Control
                     var bought = Career.Do(new BuyPrecon(Career.Now, precon.Deck)).Decks;
                     foreach (var (deckName, deck) in decks.Where(d => bought.Contains(d.Name)))
                         Career.Decks.Save(UniqueDeckName(DeckTitle(deckName)), deck.Commander.Count > 0 ? CareerRules.Commander : "casual", deck);
-                    MenuKit.Toast(this, precon.Pick > 0 ? Loc.T($"You got {string.Join(", ", bought.Select(d => DeckTitle(d).Split(" (")[0]))}")
+                    MenuKit.Toast(this, precon.RandomDecks > 0 ? Loc.T($"You got {string.Join(", ", bought.Select(d => DeckTitle(d).Split(" (")[0]))}")
                         : precon.Boosters > 0 ? Loc.T("Added to your collection and your decks, the boosters to your sealed products") : Loc.T("Added to your collection and your decks"));
                 });
                 RefreshNote();

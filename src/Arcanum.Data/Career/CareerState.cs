@@ -155,7 +155,7 @@ public sealed class CareerState
     /// <summary>Boosters opened so far: each one's contents come from the career seed and its number.</summary>
     public int BoostersOpened { get; set; }
 
-    /// <summary>Products with random decks bought so far (<see cref="PreconSpec.Pick"/>): each one's decks come from the career seed and its number.</summary>
+    /// <summary>Products with random decks bought so far (<see cref="PreconSpec.RandomDecks"/>): each one's decks come from the career seed and its number.</summary>
     public int RandomPreconsBought { get; set; }
 
     /// <summary>The store's offers of <see cref="OffersDay"/>, made when the day began (from the collection as it was then).</summary>

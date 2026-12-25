@@ -925,16 +925,11 @@ public static partial class CareerRules
     private static CareerResult Buy(CareerState state, BuyPrecon buy, CareerWorld world)
     {
         var precon = world.Precon(buy.Deck) ?? throw new CareerRuleException("The store doesn't sell that deck.");
-        var decks = precon.AllDecks.ToList();
-        if (precon.Pick > 0)
-        {
-            var random = CareerRandom.For(state.Seed, "precon:" + precon.Deck, state.RandomPreconsBought);
-            while (decks.Count > precon.Pick) decks.RemoveAt(random.Next(decks.Count));
-        }
+        var decks = precon.Draw(CareerRandom.For(state.Seed, "precon:" + precon.Deck, state.RandomPreconsBought));
         var cards = decks.SelectMany(deck => DeckCards(world.Deck(deck), world)).ToList();
         int price = world.PreconPrice(precon);
         Pay(state, price);
-        if (precon.Pick > 0) state.RandomPreconsBought++;
+        if (precon.RandomDecks > 0) state.RandomPreconsBought++;
         foreach (var card in cards) state.AddCard(CardKey.Of(card), 1);
         // "Intro pack": the deck and the boosters packed with it.
         string withBoosters = "";
@@ -944,7 +939,7 @@ public static partial class CareerRules
             state.AddSealed(key, precon.Boosters);
             withBoosters = $" and {precon.Boosters} {world.BoosterName(key)}{(precon.Boosters == 1 ? "" : "s")}";
         }
-        state.Note(buy.Utc, precon.Pick > 0
+        state.Note(buy.Utc, precon.RandomDecks > 0
             ? $"Bought {precon.Name ?? "a set of preconstructed decks"}: {string.Join(", ", decks.Select(d => (world.OfficialDeckTitle(d) ?? d).Split(" (")[0]))} ({cards.Count} cards{withBoosters})."
             : precon.With.Count > 0 ? $"Bought {precon.Name ?? "a set of preconstructed decks"} ({cards.Count} cards{withBoosters})." : $"Bought a preconstructed deck ({cards.Count} cards{withBoosters}).");
         return new CareerResult(cards, -price) { Decks = decks };

@@ -176,11 +176,21 @@ public sealed class ContentModule
     }
 
     /// <summary>The module's decks by name (looked up once: a module's files don't change while it's loaded).</summary>
+    /// <remarks>Decks in a folder inside it ("packs/name", parts of a product that aren't decks to play by themselves) are read by name, not listed.</remarks>
     public IEnumerable<string> DeckNames() => _deckNames ??= System.IO.Directory.Exists(DecksDirectory)
         ? System.IO.Directory.EnumerateFiles(DecksDirectory, "*.txt").Select(Path.GetFileNameWithoutExtension).OfType<string>().Order().ToList()
         : new List<string>();
 
     private List<string>? _deckNames;
+
+    /// <summary>Whether there is a deck by this name: a listed one, or a part of a product in a folder ("packs/name").</summary>
+    public bool HasDeck(string name) =>
+        (_deckNameSet ??= new(DeckNames().Concat(System.IO.Directory.Exists(DecksDirectory)
+            ? System.IO.Directory.EnumerateDirectories(DecksDirectory).SelectMany(d => System.IO.Directory.EnumerateFiles(d, "*.txt")
+                .Select(f => Path.GetFileName(d) + "/" + Path.GetFileNameWithoutExtension(f)))
+            : Enumerable.Empty<string>()), StringComparer.OrdinalIgnoreCase)).Contains(name);
+
+    private HashSet<string>? _deckNameSet;
 
     /// <summary>A deck's text (its file is read once).</summary>
     public string ReadDeck(string name) => _deckTexts.GetOrAdd(name, n => File.ReadAllText(Path.Combine(DecksDirectory, n + ".txt")));

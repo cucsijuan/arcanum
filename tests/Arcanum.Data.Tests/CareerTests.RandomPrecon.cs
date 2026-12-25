@@ -38,4 +38,16 @@ public partial class CareerTests
         Assert.Equal(3, pairs.Count); // every pair comes up
         Assert.Contains(state.Notes, n => n.Text.StartsWith("Bought Small Pack: ", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void AProductGivesOnlyTheCombinationsItComesIn()
+    {
+        var spec = new PreconSpec("a") { Contents = new[] { new[] { "a", "b" }, new[] { "c1|c2", "a" } } };
+        Assert.Equal(new[] { "a", "b", "c1", "c2" }, spec.AllDecks);
+        Assert.Equal(2, spec.RandomDecks);
+        var seen = Enumerable.Range(0, 100).Select(n => string.Join("+", spec.Draw(CareerRandom.For(7, "test", n)))).ToHashSet();
+        Assert.Equal(new[] { "a+b", "c1+a", "c2+a" }, seen.Order());
+        Assert.Equal(0, new PreconSpec("a").RandomDecks);
+        Assert.Equal(new[] { "a" }, new PreconSpec("a").Draw(new CareerRandom(1)));
+    }
 }
