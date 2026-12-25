@@ -20,7 +20,13 @@ public sealed partial class Game
     /// What the other parts of a cost need after its mana is paid. <see cref="Lost"/> are the permanents that would no longer do if
     /// they gave mana, and <see cref="Enough"/> tells whether those costs can be paid with only these of them left.
     /// </summary>
-    private sealed record ManaReserveNeed(IReadOnlyList<Card> Lost, Func<IReadOnlySet<CardId>, bool> Enough, Func<Card, ManaOption, bool> Bars, bool Tapping, Func<CardId, string> PartsOf);
+    private sealed record ManaReserveNeed(IReadOnlyList<Card> Lost, Func<IReadOnlySet<CardId>, bool> Enough, Func<CardId, string> PartsOf);
+
+    /// <summary>What may not give mana while it's paid: a source's ability, one that removes any number of counters with the number it would remove.</summary>
+    private delegate bool ReserveBars(Card source, ManaOption option);
+
+    /// <summary>The ways to leave a part of a cost payable, each as what it bars; first those that agree with what the player picked, if anything.</summary>
+    private delegate IEnumerable<ReserveBars> ReserveWays(ExtraPicksKept? picks);
 
     /// <summary>One thing a cost asks for: any one of these permanents, a different one for each slot.</summary>
     private sealed class ReserveSlots
@@ -81,11 +87,11 @@ public sealed partial class Game
     /// The needs of these extra costs: permanents to tap, and permanents (or counters on them) that must still be there. Other
     /// parts of the cost already tap those in <paramref name="tapped"/> and sacrifice those in <paramref name="sacrificed"/>.
     /// </summary>
-    private List<ManaReserveNeed> ManaReserveNeeds(PlayerId player, CardId source, IEnumerable<ExtraCost> extras, IReadOnlySet<CardId> tapped, IReadOnlySet<CardId> sacrificed, Action<ReserveSlots, ReserveSlots>? more = null)
+    private List<ReserveWays> ManaReserveNeeds(PlayerId player, CardId source, IEnumerable<ExtraCost> extras, IReadOnlySet<CardId> tapped, IReadOnlySet<CardId> sacrificed, Action<ReserveSlots, ReserveSlots>? more = null)
     {
         var tap = new ReserveSlots();
         var stay = new ReserveSlots();
-        bool counters = false;
+        var needs = new List<ReserveWays>();
         foreach (var unresolved in extras)
         {
             var extra = ResolvedExtra(player, unresolved, source)!;
@@ -118,29 +124,66 @@ public sealed partial class Game
             }
             if (extra.RemoveCountersFromYourCreatures > 0)
             {
-                counters = true;
-                var holders = CounterHolders(player, extra, source).Select(c => (c.Id, Count: RemovableCounters(c, extra))).Where(h => h.Count > 0).ToList();
-                int needed = extra.RemoveCountersFromYourCreatures;
-                stay.AddOther(holders.Select(h => h.Id), there =>
-                {
-                    var left = holders.Where(h => there(h.Id)).ToList();
-                    return extra.RemoveCountersFromOne ? left.Any(h => h.Count >= needed) : extra.RemoveCountersFromDifferent ? left.Count >= needed : left.Sum(h => h.Count) >= needed;
-                });
+                AddCounterNeed(needs, CounterHolders(player, extra, source), c => RemovableCounters(c, extra), extra.RemoveCountersFromYourCreatures,
+                    kind => extra.RemoveCountersKind is { } only ? kind == only : extra.RemoveCounterKinds is not { } among || among.Contains(kind),
+                    extra.RemoveCountersFromOne, extra.RemoveCountersFromDifferent);
             }
         }
         more?.Invoke(tap, stay);
-        var needs = new List<ManaReserveNeed>();
         void Need(ReserveSlots slots, Func<Card, ManaOption, bool> bars, bool tapping)
         {
             if (slots.Slots.Count == 0 && slots.Others.Count == 0) return;
             var lost = State.PermanentsControlledBy(player).Where(c => !c.Tapped && slots.Useful.Contains(c.Id) && c.ManaOptions.Any(o => bars(c, o))).ToList();
             var ids = lost.Select(c => c.Id).ToHashSet();
-            if (lost.Count > 0) needs.Add(new ManaReserveNeed(lost, kept => slots.Filled(id => !ids.Contains(id) || kept.Contains(id)), bars, tapping, slots.PartsOf));
+            if (lost.Count == 0) return;
+            var need = new ManaReserveNeed(lost, kept => slots.Filled(id => !ids.Contains(id) || kept.Contains(id)), slots.PartsOf);
+            needs.Add(picks => ReserveSets(need, picks is null ? new HashSet<CardId>() : tapping ? picks.Tapped : picks.Kept)
+                .Select(kept => (ReserveBars)((s, o) => kept.Contains(s.Id) && bars(s, o))));
         }
         Need(tap, (_, _) => true, tapping: true);
-        Need(stay, (c, o) => LeavesForMana(c, o) || (counters && o.RemovesCounters is not null), tapping: false);
+        Need(stay, LeavesForMana, tapping: false);
         return needs;
     }
+
+    /// <summary>
+    /// Counters a cost removes after its mana is paid: enough have to be left on the permanents that hold them. A holder that may leave
+    /// the battlefield for mana, or give its counters for it, keeps only as many as the cost takes from it and may still give the others.
+    /// </summary>
+    private static void AddCounterNeed(List<ReserveWays> needs, IReadOnlyList<Card> holders, Func<Card, int> count, int needed, Func<CounterKind, bool> counts,
+        bool fromOne = false, bool fromDifferent = false)
+    {
+        bool Bars(Card c, ManaOption o, int left) => LeavesForMana(c, o) || (o.RemovesCounters is { } kind && counts(kind) && count(c) - o.Amount < left);
+        var held = holders.Where(c => count(c) > 0).ToList();
+        var lossy = held.Where(c => c.Zone == Zone.Battlefield && !c.Tapped && c.ManaOptions.Any(o => LeavesForMana(c, o) || (o.RemovesCounters is { } kind && counts(kind))))
+            .OrderBy(c => c.ManaOptions.SelectMany(o => o.Types).Distinct().Count()).ToList();
+        if (lossy.Count == 0) return;
+        var safe = held.Except(lossy).Select(count).ToList();
+        if (fromOne ? safe.Any(n => n >= needed) : (fromDifferent ? safe.Count : safe.Sum()) >= needed) return;
+
+        needs.Add(picks =>
+        {
+            // Alike holders are interchangeable: the first of them never keeps fewer than the next.
+            var groups = lossy.GroupBy(c => (c.Definition, c.Name, c.Power, c.IsSummoningSick, Counters: string.Join(',', c.Counters.Where(k => k.Value > 0).OrderBy(k => k.Key).Select(k => $"{k.Key}{k.Value}")),
+                Picked: picks is not null && (picks.Tapped.Contains(c.Id) || picks.Kept.Contains(c.Id)), Mana: ManaLook(c))).Select(g => g.ToList()).ToList();
+            IEnumerable<Dictionary<CardId, int>> Leaving(int group, int index, int rest, int most, Dictionary<CardId, int> left)
+            {
+                if (rest == 0) { yield return left; yield break; }
+                if (group == groups.Count) yield break;
+                if (index < groups[group].Count)
+                {
+                    var holder = groups[group][index];
+                    for (int n = Math.Min(rest, Math.Min(most, fromDifferent ? 1 : count(holder))); n > 0; n--)
+                        foreach (var way in Leaving(group, index + 1, rest - n, n, new Dictionary<CardId, int>(left) { [holder.Id] = n })) yield return way;
+                }
+                foreach (var way in Leaving(group + 1, 0, rest, int.MaxValue, left)) yield return way;
+            }
+            var ways = fromOne ? groups.Where(g => count(g[0]) >= needed).Select(g => new Dictionary<CardId, int> { [g[0].Id] = needed })
+                : Leaving(0, 0, needed - (fromDifferent ? safe.Count : safe.Sum()), int.MaxValue, new Dictionary<CardId, int>());
+            return ways.Select(left => (ReserveBars)((c, o) => left.TryGetValue(c.Id, out int n) && Bars(c, o, n)));
+        });
+    }
+
+    private static string ManaLook(Card c) => string.Join('/', c.ManaOptions.Select(o => $"{string.Join(',', o.Types)}x{o.Produces}{o.OnlyFor is not null}{o.LifeCost}"));
 
     /// <summary>
     /// The smallest sets of sources to keep back for one need, starting from <paramref name="chosen"/> (what the player picked for the
@@ -153,7 +196,7 @@ public sealed partial class Game
         var rest = need.Lost.Where(c => !start.Contains(c.Id)).ToList();
         var all = need.Lost.Select(c => c.Id).ToHashSet();
         if (!need.Enough(all)) yield break;
-        var groups = rest.GroupBy(c => (c.Definition, c.Name, c.Power, c.Counters.Values.Sum(), c.IsSummoningSick, Parts: need.PartsOf(c.Id), Mana: string.Join('/', c.ManaOptions.Select(o => $"{string.Join(',', o.Types)}x{o.Produces}{o.OnlyFor is not null}{o.LifeCost}"))))
+        var groups = rest.GroupBy(c => (c.Definition, c.Name, c.Power, c.Counters.Values.Sum(), c.IsSummoningSick, Parts: need.PartsOf(c.Id), Mana: ManaLook(c)))
             .Select(g => g.ToList()).OrderBy(g => g[0].ManaOptions.SelectMany(o => o.Types).Distinct().Count()).ToList();
         var found = new List<HashSet<CardId>>();
         IEnumerable<HashSet<CardId>> Of(int group, int size, HashSet<CardId> kept)
@@ -176,19 +219,18 @@ public sealed partial class Game
     /// The mana sources usable while the other parts of a cost stay payable: with the cards already picked for them kept back when the
     /// mana can be paid without those, otherwise with the first of the smallest sets that works. Null if the mana can't be paid so.
     /// </summary>
-    private static ManaPayment.OptionUsable? KeepingBack(IReadOnlyList<ManaReserveNeed> needs, ManaPayment.OptionUsable usable, Func<ManaPayment.OptionUsable, bool> payable, ExtraPicksKept? picks)
+    private static ManaPayment.OptionUsable? KeepingBack(IReadOnlyList<ReserveWays> needs, ManaPayment.OptionUsable usable, Func<ManaPayment.OptionUsable, bool> payable, ExtraPicksKept? picks)
     {
         if (!payable(usable)) return null;
         if (needs.Count == 0) return usable;
-        IEnumerable<ManaPayment.OptionUsable> Ways(int index, ManaPayment.OptionUsable current, bool picked)
+        IEnumerable<ManaPayment.OptionUsable> Ways(int index, ManaPayment.OptionUsable current, ExtraPicksKept? agreeing)
         {
             if (index == needs.Count) { yield return current; yield break; }
-            var need = needs[index];
-            foreach (var kept in ReserveSets(need, picked ? (need.Tapping ? picks!.Tapped : picks!.Kept) : new HashSet<CardId>()))
-                foreach (var way in Ways(index + 1, kept.Count == 0 ? current : (s, o) => !(kept.Contains(s.Id) && need.Bars(s, o)) && current(s, o), picked))
+            foreach (var bars in needs[index](agreeing))
+                foreach (var way in Ways(index + 1, (s, o) => !bars(s, o) && current(s, o), agreeing))
                     yield return way;
         }
-        return (picks is null ? null : Ways(0, usable, true).FirstOrDefault(w => payable(w))) ?? Ways(0, usable, false).FirstOrDefault(w => payable(w));
+        return (picks is null ? null : Ways(0, usable, picks).FirstOrDefault(w => payable(w))) ?? Ways(0, usable, null).FirstOrDefault(w => payable(w));
     }
 
     /// <summary>The permanents a player already picked for the other parts of a cost: those to tap, and those to sacrifice, exile, return, ….</summary>
@@ -217,6 +259,9 @@ public sealed partial class Game
             if (own.SacrificeGranter || own.ExileGranter || own.UnattachGranter) stay.AddOther(new[] { granter }, there => there(granter));
             if (own.TapGranter) tap.AddOther(new[] { granter }, there => there(granter));
         });
+        // Counters the cost takes from the source itself ("{1}, Remove a charge counter from this").
+        if (ability.Cost.RemoveCounters > 0 && source.Zone == Zone.Battlefield)
+            AddCounterNeed(needs, new[] { source }, c => c.CounterCount(ability.Cost.RemoveCounterKind), ability.Cost.RemoveCounters, kind => kind == ability.Cost.RemoveCounterKind);
         return KeepingBack(needs, usable, u => ability.Waterbend ? WaterbendPayable(player, cost, cost.Generic, exclude, u, units)
             : LifeAffordable(player, cost).Any(m => m.Variants().Any(v => ManaPayment.FindPlan(State, player, v, exclude, u, units) is not null)), picks);
     }

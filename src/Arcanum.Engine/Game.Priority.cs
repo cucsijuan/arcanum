@@ -2998,6 +2998,8 @@ public sealed partial class Game
                 return false;
             }
         }
+        // The counters X removes from the source itself have to be left on it too.
+        if (ability.Cost.RemoveSelfCountersX && x > 0) payingFor = payingFor with { Cost = payingFor.Cost with { RemoveCounters = payingFor.Cost.RemoveCounters + x } };
         // What the cost will sacrifice, discard, ...: chosen first, while backing out still changes nothing.
         if (await ChooseExtraAsync(player.Id, extraCost, source.Id) is not { } extraPicks) return false;
 
@@ -4114,7 +4116,7 @@ public sealed partial class Game
         var (fromPool, remaining) = ManaPayment.ApplyPool(cost, player.ManaPool, unitUsable);
         // One entry per usable mana ability, bigger ones first (a click picks the first that helps).
         var sources = ManaPayment.AvailableSources(State, player.Id, exclude, usable)
-            .SelectMany(c => ManaPayment.UsableOptions(c, ManaPayment.Affordable(State, usable)).Select(i => new ManaSourceOption(c.Id, c.ManaOptions[i].Types, c.ManaOptions[i].Amount, i)
+            .SelectMany(c => ManaPayment.UsableOptions(c, ManaPayment.Affordable(State, usable)).Select(i => new ManaSourceOption(c.Id, c.ManaOptions[i].Types, ManaPayment.UsableAmount(c, i, ManaPayment.Affordable(State, usable)), i)
                 { Combination = c.ManaOptions[i].Combination, AnyAmount = c.ManaOptions[i].RemovesCounters is not null, CantPayGeneric = c.ManaOptions[i].CantPayGeneric })
                 .OrderByDescending(o => o.Amount))
             .ToList();
@@ -4128,7 +4130,7 @@ public sealed partial class Game
         }
 
         Require(taps.Select(t => t.Source).Distinct().Count() == taps.Count, "Each source can be tapped only once.");
-        Require(taps.All(t => sources.Any(s => s.Source == t.Source && s.Option == t.Option && s.Types.Contains(t.Type)) && ManaPayment.IsValid(State.GetCard(t.Source), t)), "Illegal mana source.");
+        Require(taps.All(t => ManaPayment.Offered(sources, State.GetCard(t.Source), t) && ManaPayment.IsValid(State.GetCard(t.Source), t)), "Illegal mana source.");
         var (owed, excess) = ManaPayment.ApplyTaps(State, remaining, taps);
         Require(owed.ManaValue == 0, $"Payment is short by {owed}.");
         // No pointless taps: surplus is only allowed when a source adds more mana than is still needed.

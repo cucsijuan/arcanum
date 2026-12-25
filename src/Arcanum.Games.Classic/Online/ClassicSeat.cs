@@ -120,7 +120,7 @@ internal sealed class ClassicSeat : IPlayerController
     {
         if (taps is null) return null; // cancel
         if (taps.Select(t => t.Source).Distinct().Count() != taps.Count) return "Each source can be tapped only once.";
-        if (!taps.All(t => request.Sources.Any(s => s.Source == t.Source && s.Option == t.Option && s.Types.Contains(t.Type))))
+        if (!taps.All(t => ManaPayment.Offered(request.Sources, S.GetCard(t.Source), t)))
             return "That source can't pay for this.";
         var (owed, excess) = ManaPayment.ApplyTaps(S, request.RemainingAfterPool, taps);
         if (owed.ManaValue != 0) return $"Payment is short by {owed}.";

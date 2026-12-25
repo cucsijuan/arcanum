@@ -16,7 +16,10 @@ public sealed record PaymentPlan(IReadOnlyList<ManaType> FromPool, IReadOnlyList
 /// </summary>
 public static class ManaPayment
 {
-    /// <summary>Which of a source's mana abilities may pay for what is being paid (restricted mana, rule 106.6).</summary>
+    /// <summary>
+    /// Which of a source's mana abilities may pay for what is being paid (restricted mana, rule 106.6). An ability that removes any
+    /// number of counters is asked about with the number it would remove as its <see cref="ManaOption.Amount"/>: fewer may be fine when more aren't.
+    /// </summary>
     public delegate bool OptionUsable(Card source, ManaOption option);
 
     /// <summary>Unrestricted mana abilities only (floating mana, unknown use).</summary>
@@ -31,8 +34,26 @@ public static class ManaPayment
 
     /// <summary>Indices of the source's mana abilities usable here.</summary>
     public static List<int> UsableOptions(Card source, OptionUsable? usable) =>
-        Enumerable.Range(0, source.ManaOptions.Count).Where(i => (usable ?? Unrestricted)(source, source.ManaOptions[i]) && source.ManaOptions[i].Produces > 0
+        Enumerable.Range(0, source.ManaOptions.Count).Where(i => source.ManaOptions[i].Produces > 0 && UsableRemoving(source, source.ManaOptions[i], 1, usable)
             && !(source.ManaOptions[i].OncePerTurn && source.ManaOptionsUsedThisTurn.Contains(source.ManaOptions[i]))).ToList();
+
+    private static bool UsableRemoving(Card source, ManaOption option, int counters, OptionUsable? usable) =>
+        (usable ?? Unrestricted)(source, option.RemovesCounters is null ? option : option with { Amount = counters });
+
+    /// <summary>How much one activation can add here: for an ability that removes any number of counters, the most it may remove.</summary>
+    public static int UsableAmount(Card source, int option, OptionUsable? usable)
+    {
+        var mana = source.ManaOptions[option];
+        if (mana.RemovesCounters is null) return mana.Amount;
+        int most = mana.Amount;
+        while (most > 0 && !UsableRemoving(source, mana, most, usable)) most--;
+        return most;
+    }
+
+    /// <summary>Whether a tap is one of those a payment offers, removing no more counters than it allows.</summary>
+    public static bool Offered(IEnumerable<ManaSourceOption> sources, Card source, ManaTap tap) =>
+        sources.Any(s => s.Source == tap.Source && s.Option == tap.Option && s.Types.Contains(tap.Type)
+            && (!s.AnyAmount || (tap.Combination?.Count ?? AmountOf(source, tap)) <= s.Amount));
 
     /// <param name="exclude">A permanent that can't be tapped for mana here (it is tapping for an ability's cost).</param>
     /// <param name="includeTaxed">Also those whose mana abilities cost extra mana (<see cref="Card.ManaAbilityTax"/>): only as an action of their own.</param>
@@ -139,7 +160,7 @@ public static class ManaPayment
         if (SolveMulti(multi, index + 1, remaining, chosen, single, usable) is { } without) return without;
         var source = multi[index];
         foreach (var option in UsableOptions(source, usable))
-            foreach (var tap in TapsOf(source, option))
+            foreach (var tap in TapsOf(source, option, usable))
             {
                 var (left, _) = source.ManaOptions[option].CantPayGeneric ? Apply(remaining, Array.Empty<ManaType>(), Produced(source, tap)) : Apply(remaining, Produced(source, tap));
                 chosen.Add(tap);
@@ -151,16 +172,16 @@ public static class ManaPayment
     }
 
     /// <summary>The different ways one activation of the ability can be made: each type, each combination, or all types at once.</summary>
-    private static IEnumerable<ManaTap> TapsOf(Card source, int option)
+    private static IEnumerable<ManaTap> TapsOf(Card source, int option, OptionUsable? usable)
     {
         var mana = source.ManaOptions[option];
         // "Remove X counters: add X mana in any combination of colors": each number of counters, fewest first, and each combination of that many.
         if (mana is { Combination: true, RemovesCounters: not null })
-            return Enumerable.Range(1, mana.Amount).SelectMany(n => (mana with { Amount = n }).Combinations().Select(c => new ManaTap(source.Id, c[0], option, c) { Amount = n }));
+            return Enumerable.Range(1, UsableAmount(source, option, usable)).SelectMany(n => (mana with { Amount = n }).Combinations().Select(c => new ManaTap(source.Id, c[0], option, c) { Amount = n }));
         if (mana.Combination) return mana.Combinations().Select(c => new ManaTap(source.Id, c[0], option, c));
         // "Remove any number of counters: add one mana for each": each number of counters, fewest first.
         if (mana.RemovesCounters is not null)
-            return mana.Types.Distinct().SelectMany(t => Enumerable.Range(1, mana.Amount).Select(n => new ManaTap(source.Id, t, option) { Amount = n }));
+            return mana.Types.Distinct().SelectMany(t => Enumerable.Range(1, UsableAmount(source, option, usable)).Select(n => new ManaTap(source.Id, t, option) { Amount = n }));
         return (mana.OneOfEach ? mana.Types.Take(1) : mana.Types.Distinct()).Select(t => new ManaTap(source.Id, t, option));
     }
 
