@@ -224,28 +224,37 @@ and `LanternRemote` do this.
 
 **What a view shows.** `TableView` holds what a seat's board shows. It has no sizes, pixels or colors of the board.
 
-- The turn: `Turn` (1 is the first), `Active` (the seat whose turn it is, -1 for nobody), `Moment` (the part of the turn),
+- The turn: `Turn` (1 is the first), `TurnName` (what the turn is called instead of "Turn" and its number, such as "Round 3";
+  empty: "Turn" and the number), `Active` (the seat whose turn it is, -1 for nobody), `Moment` (the part of the turn),
   `Note` (a line beside it), `Ending` and `Winners` (null while it is played; the seats that won, none for a draw).
 - `Sides`: one `TableSide` for each player, with `Name`, the big number `Score` and what it is (`ScoreName`), `Counters`
-  (a line each) and `Zones`. The board draws two players, one half each.
+  (a line each) and `Zones`. The board draws two players, one half each. With `Lanes`, the players are in a left column instead.
 - `Zones`: a `TableZone` with an `Id` (unique for the player), `Title`, `Heading`, `Cards` (or only a `Count` when the cards
   are hidden) and `Gathers` (equal tokens drawn as one with how many). Its `Place` (`TablePlace`) says where it goes:
   - `Piles`: a pile beside the player's name, with its top card seen. Four fit.
-  - `Front`: the row of cards in play.
+  - `Front`: the row of cards in play. With `Lanes`, small cards beside the piles (four fit).
   - `Hand`: the hand. Without cards to show, its backs.
   - `Aside`: only a button with how many there are, which opens them.
 - `Middle`: the `TableGroup`s between the players, from left to right: an attack, and what stands against it (`Against`).
   `Active` makes one bigger.
 - `Shared`: the `TableCard`s in play that are nobody's or everybody's. The board draws them over the line between the two
   players, at its left end, and `Middle` begins after them. A card there must not also be in a player's zone.
+- `Lanes`: the places the players fight over, a `TableLane` each (three fit). Each has a `Card` (the place itself, drawn in
+  the middle of its lane), a `Name`, `Lines` (a line each, such as "Power: you 3, them 2"), `Holder` (the seat that has it
+  now: the lane takes that seat's color; -1 for nobody) and `Sides`, one list for each seat with its cards on the lane, from
+  the middle outwards. A table with lanes is laid out around them: the seat's own cards on the left of each lane, the
+  opponent's on the right, the players in a left column and the hand along the bottom. Such a table has no
+  `Middle` and no `Shared`.
 - `Stack`: the `TableItem`s that wait to resolve. The last one is on top.
 - `Arrows`: a `TableArrow` from one `TableSpot` to another. A spot is a card by its id (`TableSpot.Of`) or a player by seat
   (`TableSpot.Player`). Its `Kind` is `TableArrowKind.Attack` or `Target`.
 - `Ask`: what this seat is asked (a `TableAsk`), or null.
 
 A `TableCard` is what each card looks like: its `Id` (the answers name cards by it; `TableCard.Unknown` for a card no one
-may tell apart), `Name`, `FaceUp`, `Picture` (the picture's name, null for the frame alone), `Foil`, `Cost` (`TableSymbol`s),
-`Frame` (the frame's color, for a card drawn without a picture), `TypeLine`, `Rules`, `Printed`, `Number` (the number that counts now, as a `TableNumber`),
+may tell apart), `Name`, `FaceUp`, `Picture` (the picture's name: `id:` and a printing's id, or `file:` and the whole path of a picture
+file in the module's folder; null for the frame alone), `Foil`, `Cost` (`TableSymbol`s),
+`Frame` (the frame's color, for a card drawn without a picture), `TypeLine`, `Rules`, `Printed`, `Number` (the number that
+counts now, as a `TableNumber`; its `Life` is a second number after an attack, drawn as "2 / 3"),
 `Caption`, `Counters`, `Marks`, `Attacking`, `AlsoIds` (other ids that mean the card) and `OtherFace`.
 
 **What a question shows.** `TableAsk` is the panel of a question:
@@ -258,6 +267,7 @@ may tell apart), `Name`, `FaceUp`, `Picture` (the picture's name, null for the f
   with `Min`, `Max` and `Start`).
 - `Buttons`: each a `TableButton` with its `Answer` (null: the picked cards), `Primary` (gold, and the space bar gives it),
   `Enabled` and `Settles`.
+- `Lanes`: each a `TableLaneChoice` with the `Lane` (its index in the view's `Lanes`) and its `Answer`. Clicking a lane answers.
 - `Ordered` (the order of the picks is written over the cards), `Look` (the cards are only to be looked at) and
   `StartsOnCards` (with a controller, the focus starts on the cards).
 
@@ -284,7 +294,8 @@ isn't told:
 **Test it.** `TableCheck.PlayAsync(game, table, setup)` plays a whole match through the table, as the board does, with the
 computer answering for every seat. It returns what is wrong, and an empty list when nothing is. It reports a question with no
 text, an answer the table doesn't take, a pressable thing that isn't an answer, a computer answer that can't be given with
-what is shown, two cards with one id, and a seat that isn't told how the match ended. The example's tests are in
+what is shown, two cards with one id, a lane that hasn't one side for each seat, a lane choice for a lane the view
+doesn't have, lanes together with a `Middle` or `Shared`, and a seat that isn't told how the match ended. The example's tests are in
 `tests/Arcanum.Net.Tests/ExampleGameTests.cs`.
 
 **Handheld and readability.** The platform's board lays out the table for a monitor and a handheld screen. Check a table
@@ -407,8 +418,8 @@ Run the tests with `dotnet test tests/Arcanum.Net.Tests`, and build the client w
 A game can live in a content module instead of this checkout. Its rules and its cards are in the module's repository. The
 module's zip brings the rules as a program library, which the game loads when it starts. This repository names no such game.
 
-- **The manifest says where the library is.** `manifest.json` has a `code` field: `"code": { "file": "code/Name.dll", "api": 2 }`.
-  `file` is the library, from the module's folder. `api` is the table API it was made with (`TableApi.Version`, now 2).
+- **The manifest says where the library is.** `manifest.json` has a `code` field: `"code": { "file": "code/Name.dll", "api": 3 }`.
+  `file` is the library, from the module's folder. `api` is the table API it was made with (`TableApi.Version`, now 3).
   A module without `code` is only content.
 - **The game's id is the manifest's `game` field.** The library's game must have that `Id`, and no game of the same id may be
   registered already (`classic` and `example` are taken).
