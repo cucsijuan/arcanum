@@ -885,6 +885,11 @@ msgid "Bargain (sacrifice an artifact, enchantment, or token)"
 msgstr "Regatear (sacrifica un artefacto, encantamiento o ficha)"
 
 #: scripts/UI/CardWords.cs
+msgctxt "rarity"
+msgid "Basic"
+msgstr "Básica"
+
+#: scripts/UI/CardWords.cs
 msgid "Basic land"
 msgstr "Tierra básica"
 
@@ -1182,6 +1187,10 @@ msgstr "Compraste {0} a {1} en {2} por {3}."
 #: scripts/UI/Menu/Extras.Mesh.cs
 msgid "Bridge node"
 msgstr "Nodo puente"
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Bring the card on its other side"
+msgstr "Llevar la carta por su otra cara"
 
 #: scripts/UI/Menu/Extras.Mesh.cs
 msgid "Bring the latest career"
@@ -3770,6 +3779,11 @@ msgstr "Todas las mesas"
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Every table: all players' tables at once. One table at a time: the table of the player whose turn it is fills the screen, with your own cards along the bottom, and the list of players beside it opens anyone's table. Automatic picks one table at a time on small screens (handheld consoles, phones)."
 msgstr "Todas las mesas: se ven las de todos los jugadores a la vez. Una mesa por vez: la del jugador de turno ocupa la pantalla, con tus cartas abajo, y la lista de jugadores al costado abre cualquier otra. Automática usa una mesa por vez en pantallas chicas (consolas portátiles, teléfonos)."
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Everyone opens a booster, takes a card and passes the rest: left, then right, then left. Then build a deck of {0} cards and play three Swiss rounds against the computer players at your table."
+msgstr "Cada uno abre un sobre, toma una carta y pasa el resto: a la izquierda, a la derecha y otra vez a la izquierda. Después armas un mazo de {0} cartas y juegas tres rondas suizas contra la computadora."
 
 #: scripts/UI/Menu/LimitedScreen.cs
 #, csharp-format
@@ -6529,6 +6543,11 @@ msgstr "Abrir mesa de pruebas"
 #: scripts/UI/Menu/PlayFrame.cs
 msgid "Open your boosters, build a deck from what you get and play the event's rounds."
 msgstr "Abre tus sobres, arma un mazo con lo que te toque y juega las rondas del evento."
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Open your boosters, build a deck of {0} cards and play three Swiss rounds."
+msgstr "Abre tus sobres, arma un mazo de {0} cartas y juega tres rondas suizas."
 
 #: scripts/UI/Menu/LimitedScreen.cs
 #, csharp-format
@@ -10486,6 +10505,10 @@ msgstr "Poner boca arriba ({0})"
 #, csharp-format
 msgid "Turn face up for {0} ({1})"
 msgstr "Poner boca arriba por {0} ({1})"
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Turn over"
+msgstr "Dar vuelta"
 
 #: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Board/TableBoard.cs

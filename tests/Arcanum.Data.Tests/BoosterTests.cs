@@ -54,6 +54,14 @@ public class BoosterTests
         """;
 
     [Fact]
+    public void ASmallTableMayOpenMoreBoosters()
+    {
+        var set = SetDefinition.Parse(SetJson.Replace("\"sealedBoosters\": 6", "\"sealedBoosters\": 6, \"smallTable\": { \"players\": 4, \"boostersPerPlayer\": 5 }"));
+        Assert.Equal(new[] { 5, 5, 3, 3 }, new[] { 2, 4, 5, 8 }.Select(set.DraftBoosters));
+        Assert.Equal(3, SetDefinition.Parse(SetJson).DraftBoosters(2));
+    }
+
+    [Fact]
     public void SheetsFollowTheDefinition()
     {
         var gen = new BoosterGenerator(SetDefinition.Parse(SetJson), Database());

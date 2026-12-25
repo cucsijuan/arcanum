@@ -118,6 +118,15 @@ public sealed record SetDefinition
     /// <summary>Boosters each player opens in a draft.</summary>
     public int BoostersPerPlayer { get; init; } = 3;
 
+    /// <summary>
+    /// The boosters each player opens in a draft of few players, who see fewer cards: up to this many players, this many
+    /// boosters. Null: as many as any other table.
+    /// </summary>
+    public (int Players, int Boosters)? SmallTable { get; init; }
+
+    /// <summary>Boosters each player of a table opens in a draft.</summary>
+    public int DraftBoosters(int players) => SmallTable is { } small && players <= small.Players ? small.Boosters : BoostersPerPlayer;
+
     /// <summary>Boosters in a sealed pool.</summary>
     public int SealedBoosters { get; init; } = 6;
 
@@ -149,6 +158,8 @@ public sealed record SetDefinition
                 ? more.EnumerateObject().ToDictionary(k => k.Name, k => ParseBooster(k.Value))
                 : new Dictionary<string, BoosterSpec>(),
             BoostersPerPlayer = limited.ValueKind == JsonValueKind.Object && limited.TryGetProperty("boostersPerPlayer", out var bp) ? bp.GetInt32() : 3,
+            SmallTable = limited.ValueKind == JsonValueKind.Object && limited.TryGetProperty("smallTable", out var st)
+                ? (st.GetProperty("players").GetInt32(), st.GetProperty("boostersPerPlayer").GetInt32()) : null,
             SealedBoosters = limited.ValueKind == JsonValueKind.Object && limited.TryGetProperty("sealedBoosters", out var sb) ? sb.GetInt32() : 6,
             PackImage = Pack(e) is { } p && p.TryGetProperty("image", out var image) && image.ValueKind == JsonValueKind.String ? image.GetString() : null,
             PackImageSeals = Seals(Pack(e)) ?? (0.07, 0.06),

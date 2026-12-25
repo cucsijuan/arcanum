@@ -34,6 +34,13 @@ public interface ILimitedGame
     /// <summary>What <see cref="FreeCards"/> are called over their counters.</summary>
     string FreeCardsTitle => "";
 
+    /// <summary>
+    /// The name of a pool card with its other side up, for a card its player brings to a match on the side they choose; null
+    /// (every card of most games) when there is no choice. Turning it again gives the first name back. A deck has the name
+    /// of the side chosen, the pool the one its booster gave.
+    /// </summary>
+    string? Turned(string card) => null;
+
     /// <summary>How the deck builder explains itself, over the pool.</summary>
     string BuilderHint { get; }
 
