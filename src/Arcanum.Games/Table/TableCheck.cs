@@ -49,8 +49,10 @@ public static class TableCheck
     {
         if (view.Sides.Count != seats) yield return $"{view.Sides.Count} sides for {seats} players.";
         // A card in play that is also between the players is the same one, drawn there.
-        var known = view.Sides.SelectMany(s => s.Zones).SelectMany(z => z.Cards).Concat(view.Shared).Select(c => c.Id).Where(id => id != TableCard.Unknown);
+        var known = view.Sides.SelectMany(s => s.Zones).SelectMany(z => z.Cards).Concat(view.Shared).Concat(view.Lanes.SelectMany(l => l.Sides.SelectMany(s => s).Append(l.Card))).Select(c => c.Id).Where(id => id != TableCard.Unknown);
         foreach (var twice in known.GroupBy(id => id).Where(g => g.Count() > 1)) yield return $"Two cards of the table have the id {twice.Key}.";
+        if (view.Lanes.Count > 0 && view.Middle.Count + view.Shared.Count > 0) yield return "A table with lanes shows nothing else between the players.";
+        foreach (var lane in view.Lanes.Where(l => l.Sides.Count != seats)) yield return $"The lane '{lane.Name}' has {lane.Sides.Count} sides for {seats} players.";
         foreach (var side in view.Sides)
             foreach (var twice in side.Zones.GroupBy(z => z.Id).Where(g => g.Count() > 1)) yield return $"Two zones of a player are called '{twice.Key}'.";
     }
@@ -58,7 +60,8 @@ public static class TableCheck
     private static IEnumerable<string> Question(ITable table, object view, object question, int seat, IReadOnlyList<int> answer)
     {
         string name = question.GetType().Name;
-        if (table.Describe(new TableMoment(view, question, seat, Array.Empty<int>())).Ask is not { } ask)
+        var shown = table.Describe(new TableMoment(view, question, seat, Array.Empty<int>()));
+        if (shown.Ask is not { } ask)
         {
             yield return $"{name}: nothing is asked.";
             yield break;
@@ -67,6 +70,8 @@ public static class TableCheck
         // Whatever can be pressed is an answer.
         var pressed = ask.Options.Concat(ask.Names).Select(o => (o.Text, o.Answer)).Concat(ask.Cards.SelectMany(c => c.Uses).Select(u => (u.Text, u.Answer)))
             .Concat(ask.Buttons.Where(b => b.Enabled && b.Answer is not null).Select(b => (b.Text, Answer: b.Answer!))).ToList();
+        foreach (var lane in ask.Lanes.Where(l => l.Lane < 0 || l.Lane >= shown.Lanes.Count)) yield return $"{name}: there is no lane {lane.Lane}.";
+        pressed.AddRange(ask.Lanes.Select(l => ($"lane {l.Lane}", l.Answer)));
         if (ask.Amount is { } amount) pressed.AddRange(new[] { amount.Min, amount.Max }.Select(n => ($"{n}", (IReadOnlyList<int>)new[] { n })));
         foreach (var (text, given) in pressed) if (!table.Takes(question, given)) yield return $"{name}: '{text}' isn't an answer.";
         if (ask is { Min: 1, Max: 1 })

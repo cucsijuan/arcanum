@@ -155,7 +155,8 @@ public partial class App : Node
 
     /// <summary>The games that can be chosen: those with what they need on this device, and the one being played.</summary>
     public static List<IPlayableGame> PlayableGames => Arcanum.Games.GameRegistry.All.OfType<IPlayableGame>()
-        .Where(g => g == Game || g is not LanternGame && (g is not IContentGame { NeedsModule: true } || ContentLoader.HasModuleFor(g.Id))).ToList();
+        .Where(g => g == Game || g is not LanternGame && (g is not IContentGame { NeedsModule: true } || ContentLoader.HasModuleFor(g.Id)))
+        .OrderBy(g => g is not ClassicGame).ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList(); // the modules' folders come in any order
 
     /// <summary>Without cards for the classic game, the game there is a module for is played at the start; null: the one chosen is fine.</summary>
     private static IContentGame? OnlyGame() => !PlaysClassic || ContentLoader.HasModule ? null
@@ -293,7 +294,12 @@ public partial class App : Node
             {
                 await OfferModuleZipsAsync();
                 bool added = GameCode.Load(); // what was just installed
-                if (added && OnlyGame() is { } only) _loaded = _games[only.Id] = Unloaded(only);
+                // A game this program has already may have got its module just now, without bringing any code.
+                if (OnlyGame() is { } only && (added || only.Id != Game.Id))
+                {
+                    _loaded = _games[only.Id] = Unloaded(only);
+                    added = true;
+                }
                 // The menu was already on screen: it shows what can be played now.
                 if (added && GetTree().CurrentScene?.SceneFilePath == MainMenuScene) GoTo(MainMenuScene);
             }
