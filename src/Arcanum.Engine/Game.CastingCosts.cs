@@ -653,39 +653,7 @@ public sealed partial class Game
 
     private bool CanPayCastingMana(Card card, PlayerId caster, CastingChoices c, ManaCost mana) =>
         (mana.Snow == 0 || SnowSourcesFor(caster, card.Id) >= mana.Snow) && !(card.Definition.CantSpendManaToCast && (mana.ManaValue > 0 || mana.XCount > 0))
-        && TapCostReserveFor(card, caster, c, mana) is not null;
-
-    /// <summary>
-    /// The permanents to keep untapped while paying the mana so an additional cost "tap N untapped [creatures and/or lands] you control" can
-    /// still be paid after it (601.2g-h): those that add no mana first, then the first set of mana sources the mana can be paid without.
-    /// Null when no such set leaves the mana payable.
-    /// </summary>
-    private HashSet<CardId>? TapCostReserveFor(Card card, PlayerId caster, CastingChoices c, ManaCost mana)
-    {
-        var usable = SpellManaUsable(card, caster, c);
-        bool Payable(HashSet<CardId> reserved) => LifeAffordable(caster, mana).Any(m => m.Variants().Any(v => ManaPayment.FindPlan(State, caster, v,
-            usable: reserved.Count == 0 ? usable : (s, o) => !reserved.Contains(s.Id) && usable(s, o), unitUsable: UnitUsableFor(card, isAbility: false, costHasX: card.Definition.ManaCost.XCount > 0)) is not null));
-        var tapping = new[] { card.Definition.AdditionalCost, c.Option?.Extra }.Where(e => e?.TapCreatures is not null && e.TapCount > 0).ToList();
-        if (tapping.Count == 0) return Payable(new HashSet<CardId>()) ? new HashSet<CardId>() : null;
-        var candidates = tapping.SelectMany(e => TapCandidates(caster, e!.TapCreatures!, card.Id)).DistinctBy(x => x.Id).ToList();
-        int needed = tapping.Sum(e => e!.TapCount) - candidates.Count(x => x.ManaOptions.Count == 0);
-        var sources = candidates.Where(x => x.ManaOptions.Count > 0).Select(x => x.Id).ToList();
-        if (needed <= 0) return Payable(new HashSet<CardId>()) ? new HashSet<CardId>() : null;
-        foreach (var set in Combinations(sources, needed))
-            if (Payable(set)) return set;
-        return null;
-    }
-
-    private static IEnumerable<HashSet<CardId>> Combinations(IReadOnlyList<CardId> items, int k, int start = 0)
-    {
-        if (k == 0) { yield return new HashSet<CardId>(); yield break; }
-        for (int i = start; i <= items.Count - k; i++)
-            foreach (var rest in Combinations(items, k - 1, i + 1))
-            {
-                rest.Add(items[i]);
-                yield return rest;
-            }
-    }
+        && SpellManaUsable(card, caster, c, mana) is not null;
 
     /// <summary>
     /// The mana costs a player could pay this cost with: each way of paying its Phyrexian symbols with life they can pay (rules 107.4f, 119.4).
@@ -1072,35 +1040,6 @@ public sealed partial class Game
     /// <summary>Untapped creatures the caster controls that share a color with the spell (conspire, 702.78a).</summary>
     private List<Card> ConspireCandidates(Card card, PlayerId caster) =>
         State.PermanentsControlledBy(caster).Where(c => c.IsCreature && !c.Tapped && c.Colors.Any(card.Colors.Contains)).ToList();
-
-    /// <summary>
-    /// Mana sources usable for a spell, keeping back sources that sacrifice themselves for mana (Treasures) when they're
-    /// needed for a sacrifice the spell also costs, and creatures with mana abilities when they're needed for conspire.
-    /// </summary>
-    private ManaPayment.OptionUsable SpellManaUsable(Card card, PlayerId caster, CastingChoices c)
-    {
-        var usable = UsableFor(card, isAbility: false, costHasX: card.Definition.ManaCost.XCount > 0);
-        var reserved = new HashSet<CardId>();
-        foreach (var extra in NonManaCastingCosts(card, c))
-        {
-            if (extra.Sacrifice is not { } filter) continue;
-            var candidates = SacrificeCandidates(caster, filter, card.Id);
-            var selfSacrificing = candidates.Where(s => s.Definition.SacrificeForMana).ToList();
-            if (candidates.Count - selfSacrificing.Count < extra.SacrificeCount) reserved.UnionWith(selfSacrificing.Select(s => s.Id));
-        }
-        if (c.ConspireCount > 0)
-        {
-            var candidates = ConspireCandidates(card, caster);
-            var manaCreatures = candidates.Where(s => s.ManaOptions.Count > 0).ToList();
-            if (candidates.Count - manaCreatures.Count < 2 * c.ConspireCount) reserved.UnionWith(manaCreatures.Select(s => s.Id));
-        }
-        reserved.UnionWith(c.Improvised);
-        reserved.UnionWith(c.Convoked);
-        if (c.HarmonizeTapped is { } harmonizer) reserved.Add(harmonizer);
-        if (c.EmergeSacrificed is { } emergeSacrifice) reserved.Add(emergeSacrifice);
-        if (c.OfferingSacrificed is { } offeringSacrifice) reserved.Add(offeringSacrifice);
-        return reserved.Count == 0 ? usable : (source, o) => !reserved.Contains(source.Id) && usable(source, o);
-    }
 
     /// <summary>Which way to cast the card for (601.2b, 118.9), among those that can be paid.</summary>
     private async Task<CastingWay> ChooseCastingWayAsync(PlayerId player, Card card, IReadOnlyList<CastingWay> ways)

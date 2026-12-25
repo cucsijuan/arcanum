@@ -56,7 +56,7 @@ public partial class GameBoard : BoardScreen
     private MatchSetup? _match;
 
     // In-progress choices for the pending decision.
-    private readonly HashSet<CardId> _selected = new();
+    private readonly List<CardId> _selected = new();
     private readonly List<int> _chosenModes = new();
     private int _number;
 
@@ -2366,17 +2366,25 @@ public partial class GameBoard : BoardScreen
                 break;
 
             case SelectCardsDecision s when node.View()?.Zone == Arcanum.Engine.State.Zone.Hand && node.View().Owner == s.Player:
-                if (!_selected.Remove(id) && _selected.Count < s.Count) _selected.Add(id);
+                PickOrSwap(id, s.Count);
                 break;
 
             case ChooseCardsDecision c when c.Request.Options.Any(o => o.Id == id):
-                if (!_selected.Remove(id) && _selected.Count < c.Request.Max) _selected.Add(id);
+                PickOrSwap(id, c.Request.Max);
                 break;
 
             default:
                 return;
         }
         Refresh();
+    }
+
+    /// <summary>A card pressed in a choice is picked, or let go; one more than fit takes the place of the last one.</summary>
+    private void PickOrSwap(CardId id, int most)
+    {
+        if (_selected.Remove(id) || most <= 0) return;
+        if (_selected.Count >= most) _selected.RemoveAt(_selected.Count - 1);
+        _selected.Add(id);
     }
 
     // ---------------------------------------------------------------- preview, log, game over

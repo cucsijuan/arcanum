@@ -1233,7 +1233,7 @@ public sealed partial class Game
             // "Target card with mana value X": X isn't announced yet, so any X that could be paid for may be the one with a target.
             if (_announcedX < 0 && ability.Targets.Any(t => t.Filter is { ManaValueIsX: true }) && ActivationCost(source, ability, player, null) is { XCount: > 0 } withX)
             {
-                int most = MaxAffordableX(player, withX, ability.Cost.Tap ? source.Id : null);
+                int most = MaxAffordableX(source, ability, player, withX);
                 anyTargets = false;
                 for (_announcedX = ability.MinX; _announcedX <= most && !anyTargets; _announcedX++) anyTargets = HasLegalTargets(ability, player, source.Id);
             }
@@ -1246,12 +1246,7 @@ public sealed partial class Game
         // Creatures tapped for mana of the cost: those that add no mana themselves can't make the rest harder to pay.
         if (ability.TapCreaturesForMana)
             needed = TapForManaReduced(needed, State.PermanentsControlledBy(player).Count(c => c.IsCreature && !c.Tapped && c.Id != source.Id && c.ManaOptions.Count == 0));
-        if (ability.Waterbend)
-            return WaterbendPayable(player, needed, needed.Generic, ability.Cost.Tap ? source.Id : null, AbilityManaUsable(source, ability, player),
-                UnitUsableFor(source, isAbility: true, ability.IsEquip, ability.Cost.Mana?.XCount > 0, ability.PowerUp, ability.Cost.ExileFaceDown));
-        return LifeAffordable(player, needed)
-            .Any(m => m.Variants().Any(v => ManaPayment.FindPlan(State, player, v, exclude: ability.Cost.Tap ? source.Id : null,
-                usable: AbilityManaUsable(source, ability, player), unitUsable: UnitUsableFor(source, isAbility: true, ability.IsEquip, ability.Cost.Mana?.XCount > 0, ability.PowerUp, ability.Cost.ExileFaceDown)) is not null));
+        return AbilityManaUsable(source, ability, player, needed) is not null;
     }
 
     /// <summary>A cost with up to <paramref name="creatures"/> of its mana symbols paid by tapping creatures instead (generic first, then colored).</summary>
@@ -1277,54 +1272,6 @@ public sealed partial class Game
     private bool FreeEquipAvailable(PlayerId player) =>
         State.GetPlayer(player).EquipsThisTurn == 0
         && State.PermanentsControlledBy(player).Any(c => c.Definition.FreeFirstEquipIf is { } free && c.HasTextAbilities && Holds(free, player, c));
-
-    /// <summary>
-    /// The mana sources whose own counters would be gone with the mana they add (they sacrifice themselves or remove counters for it)
-    /// that must be kept back, as few as possible, for a cost of removing counters to be payable afterwards.
-    /// </summary>
-    private IEnumerable<CardId> CounterHoldersToKeep(PlayerId player, ExtraCost extra, CardId source)
-    {
-        int needed = extra.RemoveCountersFromYourCreatures;
-        var holders = CounterHolders(player, extra, source).Where(c => RemovableCounters(c, extra) > 0).ToList();
-        var kept = holders.Where(c => !c.Definition.SacrificeForMana && c.ManaOptions.All(o => o.RemovesCounters is null)).ToList();
-        bool Enough() => extra.RemoveCountersFromOne ? kept.Any(c => RemovableCounters(c, extra) >= needed)
-            : extra.RemoveCountersFromDifferent ? kept.Count >= needed
-            : kept.Sum(c => RemovableCounters(c, extra)) >= needed;
-        foreach (var holder in holders.Except(kept).OrderByDescending(c => RemovableCounters(c, extra)).ToList())
-        {
-            if (Enough()) yield break;
-            kept.Add(holder);
-            yield return holder.Id;
-        }
-    }
-
-    /// <summary>
-    /// Mana sources usable for an ability, keeping back creatures that tap for mana when they're needed for a "tap an untapped
-    /// creature you control" cost, and permanents that sacrifice themselves for mana when they're needed for a sacrifice
-    /// or for the counters on them.
-    /// </summary>
-    private ManaPayment.OptionUsable AbilityManaUsable(Card source, ActivatedAbility ability, PlayerId player)
-    {
-        var usable = UsableFor(source, isAbility: true, ability.IsEquip, ability.Cost.Mana?.XCount > 0, ability.PowerUp, ability.Cost.ExileFaceDown);
-        var reserved = new HashSet<CardId>();
-        if (TapsOthers(ability.Cost, ability.Cost.Extra) is { } extra)
-        {
-            if (extra.TapCreatures is { } tapFilter)
-            {
-                var candidates = TapCandidates(player, tapFilter, source.Id);
-                var manaSources = candidates.Where(c => c.ManaOptions.Count > 0).ToList();
-                if (candidates.Count - manaSources.Count < extra.TapCount) reserved.UnionWith(manaSources.Select(c => c.Id));
-            }
-            if (extra.Sacrifice is { } sacrifice)
-            {
-                var candidates = SacrificeCandidates(player, sacrifice, source.Id);
-                var selfSacrificing = candidates.Where(c => c.Definition.SacrificeForMana).ToList();
-                if (candidates.Count - selfSacrificing.Count < extra.SacrificeCount) reserved.UnionWith(selfSacrificing.Select(c => c.Id));
-            }
-            if (extra.RemoveCountersFromYourCreatures > 0) reserved.UnionWith(CounterHoldersToKeep(player, extra, source.Id));
-        }
-        return reserved.Count == 0 ? usable : (s, o) => !reserved.Contains(s.Id) && usable(s, o);
-    }
 
     /// <summary>
     /// An activated ability's mana cost after reductions: "costs {1} less for each …", equip discounts of the creature it
@@ -2278,7 +2225,8 @@ public sealed partial class Game
         int waterbend = nonMana.Sum(e => e.Waterbend);
         if (waterbend > 0 && cost.Generic > 0)
         {
-            var helped = await ChooseWaterbendHelpersAsync(player.Id, cardId, cost, waterbend, cardId, SpellManaUsable(card, player.Id, choices),
+            if (SpellManaUsable(card, player.Id, choices, cost, waterbend, ExtraPicksKept.Of(extraPicks.ToArray())) is not { } waterbendUsable) return false;
+            var helped = await ChooseWaterbendHelpersAsync(player.Id, cardId, cost, waterbend, cardId, waterbendUsable,
                 UnitUsableFor(card, isAbility: false, costHasX: card.Definition.ManaCost.XCount > 0));
             if (helped is null) return false;
             choices = choices with { Improvised = choices.Improvised.Concat(helped).ToList() };
@@ -2320,11 +2268,13 @@ public sealed partial class Game
         for (int s = 0; s < snowPaid; s++)
             if (!await PaySnowManaAsync(player, card, null)) { card.Convokers = new(); return false; }
         cost = cost.WithoutSnow();
-        // What an additional cost will tap stays untapped while the mana is paid.
-        var spellUsable = SpellManaUsable(card, player.Id, choices);
-        var keptForTap = TapCostReserveFor(card, player.Id, choices, cost) ?? new HashSet<CardId>();
-        var paidMana = await PayManaTapsAsync(player, cardId, cost, exclude: null,
-            keptForTap.Count == 0 ? spellUsable : (s, o) => !keptForTap.Contains(s.Id) && spellUsable(s, o), UnitUsableFor(card, isAbility: false, costHasX: card.Definition.ManaCost.XCount > 0));
+        // What the additional costs tap, sacrifice, … is kept back while the mana is paid.
+        if (SpellManaUsable(card, player.Id, choices, cost, picks: ExtraPicksKept.Of(extraPicks.ToArray())) is not { } spellUsable)
+        {
+            card.Convokers = new();
+            return false;
+        }
+        var paidMana = await PayManaTapsAsync(player, cardId, cost, exclude: null, spellUsable, UnitUsableFor(card, isAbility: false, costHasX: card.Definition.ManaCost.XCount > 0));
         if (paidMana is null)
         {
             card.Convokers = new();
@@ -2810,7 +2760,7 @@ public sealed partial class Game
         }
         if (announcedX is null && ability.Targets.Any(t => t.Filter?.PowerIsX == true || t.Filter?.ManaValueIsX == true || t.RepeatFrom is not null) && ActivationCost(source, ability, player.Id, null).XCount > 0)
         {
-            int maxX = MaxAffordableX(player.Id, ActivationCost(source, ability, player.Id, null), exclude);
+            int maxX = MaxAffordableX(source, ability, player.Id, ActivationCost(source, ability, player.Id, null));
             // "Target artifact with mana value X": when only some values have a target, those are the ones to choose among.
             var withTarget = new List<int>();
             if (ability.Targets.Any(t => t.Filter?.PowerIsX == true || t.Filter?.ManaValueIsX == true) && ability.Targets.All(t => t.RepeatFrom is null))
@@ -2916,7 +2866,7 @@ public sealed partial class Game
         // A reduction that depends on what the ability targets ("the first ability that targets a creature you control"): only targets that make it payable.
         if (affordable is null && ability is { Targets.Count: 1 } && (ability.Cost.Mana.ManaValue > 0
             && State.PermanentsControlledBy(player.Id).Any(r => r.Abilities.OfType<AbilityCostReduction>().Any(a => a.FirstTargetingYourCreatureOnYourTurn)) || AnyTargetingTax()))
-            affordable = t => Payable(player.Id, ActivationCost(source, ability, player.Id, new[] { new ChosenTarget(t, VersionOf(t)) }).WithX(0), exclude, AbilityManaUsable(source, ability, player.Id));
+            affordable = t => AbilityManaUsable(source, ability, player.Id, ActivationCost(source, ability, player.Id, new[] { new ChosenTarget(t, VersionOf(t)) }).WithX(0)) is not null;
         var targets = HasLegalTargets(ability, player.Id, source.Id) // rule 602.2b → 601.2c, as for a spell
             ? await ChooseTargetsAsync(player.Id, ability, source.Id, ability.Text, canCancel: true, affordable)
             : null;
@@ -2925,7 +2875,7 @@ public sealed partial class Game
         var division = await ChooseDivisionAsync(player.Id, ability, source.Id, targets); // rule 602.2b → 601.2d
         // The free first equip is an alternative cost the player may choose (or not).
         bool free = ((ability.IsEquip && FreeEquipAvailable(player.Id)) || (ability.PowerUp && FreePowerUpAvailable(player.Id)))
-                    && (!Payable(player.Id, ActivationCost(source, ability, player.Id, targets, useFreeEquip: false).WithX(0), exclude, AbilityManaUsable(source, ability, player.Id))
+                    && (AbilityManaUsable(source, ability, player.Id, ActivationCost(source, ability, player.Id, targets, useFreeEquip: false).WithX(0)) is null
                         || await ControllerOf(player.Id).ChooseYesNoAsync(ViewFor(player.Id), new YesNoRequest($"Pay {{0}} rather than the {(ability.PowerUp ? "power-up" : "equip")} cost of {source.Name}?", source.Id)));
 
         var cost = ActivationCost(source, ability, player.Id, targets, useFreeEquip: free);
@@ -2939,7 +2889,7 @@ public sealed partial class Game
         }
         if (cost.XCount > 0 && announcedX is null)
         {
-            int max = MaxAffordableX(player.Id, cost, exclude);
+            int max = MaxAffordableX(source, ability, player.Id, cost);
             if (max < ability.MinX) return false;
             x = await ControllerOf(player.Id).ChooseNumberAsync(ViewFor(player.Id), new NumberRequest($"{source.Name}: choose X", source.Id, ability.MinX, max) { CanCancel = true });
             if (x == NumberRequest.Cancelled)
@@ -3042,8 +2992,7 @@ public sealed partial class Game
         {
             payingFor = ability with { Cost = ability.Cost with { Extra = extraCost } };
             if (!ability.TapCreaturesForMana && !ability.Waterbend && ability.Cost.SnowMana == 0
-                && !LifeAffordable(player.Id, cost).Any(m => m.Variants().Any(v => ManaPayment.FindPlan(State, player.Id, v, exclude, AbilityManaUsable(source, payingFor, player.Id),
-                    UnitUsableFor(source, isAbility: true, ability.IsEquip, ability.Cost.Mana?.XCount > 0, ability.PowerUp, ability.Cost.ExileFaceDown)) is not null)))
+                && AbilityManaUsable(source, payingFor, player.Id, cost) is null)
             {
                 _playerCancels++;
                 return false;
@@ -3058,11 +3007,11 @@ public sealed partial class Game
         if (ability.TapCreaturesForMana && cost.ManaValue > 0)
         {
             var creatures = State.PermanentsControlledBy(player.Id).Where(c => c.IsCreature && !c.Tapped && c.Id != source.Id).ToList();
-            var usable = AbilityManaUsable(source, ability, player.Id);
+            bool RestPayable(int tapped) => AbilityManaUsable(source, payingFor, player.Id, TapForManaReduced(cost, tapped)) is not null;
             // Creatures that add no mana can't make the rest harder to pay, so the fewest of them that leave a payable rest is the least to tap.
             var plain = creatures.Where(c => c.ManaOptions.Count == 0).ToList();
             int most = Math.Min(creatures.Count, cost.Generic + cost.Pips.Count);
-            int least = Enumerable.Range(0, Math.Min(plain.Count, most) + 1).FirstOrDefault(k => Payable(player.Id, TapForManaReduced(cost, k), exclude, usable));
+            int least = Enumerable.Range(0, Math.Min(plain.Count, most) + 1).FirstOrDefault(RestPayable);
             async Task<IReadOnlyList<CardId>?> TapAsync(List<Card> among)
             {
                 var picked = await ControllerOf(player.Id).ChooseCardsAsync(ViewFor(player.Id), new CardChoiceRequest(
@@ -3071,7 +3020,7 @@ public sealed partial class Game
                 Require(picked.Count >= least && picked.Count <= most && picked.Distinct().Count() == picked.Count && picked.All(id => among.Any(c => c.Id == id)),
                     "Choose among your untapped creatures.");
                 foreach (var id in picked) Tap(State.GetCard(id));
-                if (Payable(player.Id, TapForManaReduced(cost, picked.Count), exclude, usable)) return picked;
+                if (RestPayable(picked.Count)) return picked;
                 foreach (var id in picked) Untap(State.GetCard(id));
                 return null;
             }
@@ -3084,13 +3033,19 @@ public sealed partial class Game
             }
         }
         ManaPaid? manaPaid;
+        // The picks stay for their part of the cost when the mana can be paid without them; if it can't, they're picked again as they're paid.
+        if (AbilityManaUsable(source, payingFor, player.Id, cost, ExtraPicksKept.Of(extraPicks)) is not { } manaUsable)
+        {
+            _playerCancels++;
+            return false;
+        }
         if (ability.Waterbend)
         {
             // "Waterbend {N}": artifacts and creatures tapped while paying pay for {1} each (not the source when {T} is also a cost).
-            if ((manaPaid = await PayWaterbendAsync(player, source.Id, cost, cost.Generic, ability.Cost.Tap ? source.Id : exclude, AbilityManaUsable(source, payingFor, player.Id),
+            if ((manaPaid = await PayWaterbendAsync(player, source.Id, cost, cost.Generic, ability.Cost.Tap ? source.Id : exclude, manaUsable,
                     UnitUsableFor(source, isAbility: true, ability.IsEquip, ability.Cost.Mana?.XCount > 0, ability.PowerUp, ability.Cost.ExileFaceDown))) is null) return false;
         }
-        else if ((manaPaid = await PayManaTapsAsync(player, source.Id, cost, exclude, AbilityManaUsable(source, payingFor, player.Id), UnitUsableFor(source, isAbility: true, ability.IsEquip, ability.Cost.Mana?.XCount > 0, ability.PowerUp, ability.Cost.ExileFaceDown))) is null) return false;
+        else if ((manaPaid = await PayManaTapsAsync(player, source.Id, cost, exclude, manaUsable, UnitUsableFor(source, isAbility: true, ability.IsEquip, ability.Cost.Mana?.XCount > 0, ability.PowerUp, ability.Cost.ExileFaceDown))) is null) return false;
         int manaTimes = ability.Cost.Tap ? source.ManaMultiplier : 1; // "if you tap a permanent for mana, it produces twice as much", as it is when tapped
         if (ability.Cost.Tap)
         {
@@ -3356,6 +3311,14 @@ public sealed partial class Game
     {
         int x = 0;
         while (x < 99 && Payable(player, cost.WithX(x + 1), exclude)) x++;
+        return x;
+    }
+
+    /// <summary>The largest X an ability's mana cost can be paid with, what the rest of its cost needs kept back.</summary>
+    private int MaxAffordableX(Card source, ActivatedAbility ability, PlayerId player, ManaCost cost)
+    {
+        int x = 0;
+        while (x < 99 && AbilityManaUsable(source, ability, player, cost.WithX(x + 1)) is not null) x++;
         return x;
     }
 

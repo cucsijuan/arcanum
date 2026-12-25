@@ -102,19 +102,20 @@ public partial class OnlineScreen : Control
         };
         int deckIndex = int.TryParse(OS.GetEnvironment("ARCANUM_ONLINE_DECK"), out int d) ? d % _decks.Count : 0;
         var deck = _decks[deckIndex];
+        if (join.Length > 0 || code.Length > 0 || browse) _lastDeckName = deck.Name; // the room sends it once it is seen to take one (an event doesn't)
         if (join.Length > 0)
         {
-            Online.Join($"Guest {OS.GetProcessId() % 100}", join, deck);
+            Online.Join($"Guest {OS.GetProcessId() % 100}", join);
             return;
         }
         if (code.Length > 0)
         {
-            Online.JoinByCode($"Guest {OS.GetProcessId() % 100}", code, deck);
+            Online.JoinByCode($"Guest {OS.GetProcessId() % 100}", code);
             return;
         }
         if (browse)
         {
-            BrowseAndJoin(deck);
+            BrowseAndJoin();
             return;
         }
         string? printedCode = null;
@@ -150,11 +151,11 @@ public partial class OnlineScreen : Control
         };
     }
 
-    private async void BrowseAndJoin(DeckInfo deck)
+    private async void BrowseAndJoin()
     {
         var found = await Online.SearchLobbiesAsync();
         GD.Print($"ONLINE browser found {found.Count}: {string.Join("; ", found.Select(l => $"{l.HostName} {l.Format} {l.OpenSeats}/{l.Seats}"))}");
-        if (found.FirstOrDefault() is { } first) Online.JoinListing($"Guest {OS.GetProcessId() % 100}", first, deck);
+        if (found.FirstOrDefault() is { } first) Online.JoinListing($"Guest {OS.GetProcessId() % 100}", first);
     }
 
     public override void _ExitTree()
@@ -521,14 +522,17 @@ public partial class OnlineScreen : Control
         if (_searching) return;
         _searching = true;
         if (IsInsideTree() && _kind == PageKind.Join) Rebuild();
+        string? problem = null;
         try { _found = await Online.SearchLobbiesAsync(); }
         catch (Exception e)
         {
             _found = Array.Empty<LobbyListing>();
-            ShowStatus(Loc.T($"Couldn't look for rooms: {Loc.Said(e.Message)}"));
+            problem = e.Message;
         }
         _searching = false;
-        if (IsInstanceValid(this) && IsInsideTree() && _kind == PageKind.Join) Rebuild(); // the screen may be gone by now
+        if (!IsInstanceValid(this) || !IsInsideTree()) return; // the screen was closed while it looked
+        if (problem is not null) ShowStatus(Loc.T($"Couldn't look for rooms: {Loc.Said(problem)}"));
+        if (_kind == PageKind.Join) Rebuild();
     }
 
     // ------------------------------------------------------------------ the room

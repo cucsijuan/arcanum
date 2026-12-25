@@ -157,6 +157,8 @@ public partial class PlaySetup : Control
     private void Rebuild()
     {
         if (!IsInsideTree()) return;
+        int boostersAt = _boosterScroll is { } shown && IsInstanceValid(shown) ? shown.ScrollVertical : 0;
+        _boosterScroll = null;
         RoundStyle.SetSwitch(_frame.OpponentTabs, (int)_opponents, RoundStyle.Text);
         var online = _opponents == PlayFrame.Opponents.Online
             ? new PlayFrame.OnlineChoices(false, () => { }, () => { OnlineScreen.BackToPlay = true; App.Instance.GoTo(App.OnlineScene); })
@@ -168,7 +170,11 @@ public partial class PlaySetup : Control
         _frame.FooterHint.Visible = true;
         if (Limited) BuildLimited();
         else BuildConstructed();
+        if (_boosterScroll is { } boosters) MenuKit.KeepScroll(boosters, boostersAt); // choosing a booster doesn't take the list back to its top
     }
+
+    /// <summary>The list of boosters on screen, while a draft or a sealed event is set up.</summary>
+    private ScrollContainer? _boosterScroll;
 
     private void BuildConstructed()
     {
@@ -370,6 +376,7 @@ public partial class PlaySetup : Control
             margin.AddChild(BoosterGrid(sources));
             scroll.AddChild(margin);
             f.Center.AddChild(scroll);
+            _boosterScroll = scroll;
         }
 
         var row = new HBoxContainer();
@@ -820,7 +827,8 @@ public partial class PackArt : Control
         // The whole width, the name's band in the middle of the tile (never past the pack's bottom).
         float width = Size.X * Overscan;
         float height = width * texture.GetHeight() / texture.GetWidth();
-        float y = Mathf.Clamp(Size.Y / 2 - NameAt * height, Size.Y - height, 0);
+        // A picture shorter than the tile (or a tile that has no size yet) goes in its middle.
+        float y = height <= Size.Y ? (Size.Y - height) / 2 : Mathf.Clamp(Size.Y / 2 - NameAt * height, Size.Y - height, 0);
         _picture.Position = new Vector2((Size.X - width) / 2, y);
         _picture.Size = new Vector2(width, height);
     }

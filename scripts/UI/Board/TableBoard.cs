@@ -415,7 +415,7 @@ public partial class TableBoard : BoardScreen
             Placed Numbered(TableCard card) => new(card.Id >= 0 ? card.Id : -1000 * (seat + 1) - unseen++, card);
             var row = player.Zones.Where(z => z.Place == TablePlace.Front)
                 .SelectMany(z => z.Cards.Where(c => c.Id < 0 || !fighting.Contains(c.Id)) is var cards && z.Gathers ? Heaps(cards.ToList(), choices) : cards.Select(Numbered)).ToList();
-            DrawRow(row, arena, rowTop, left, rowRight, seat, seen);
+            DrawField(row, arena, rowTop, left, rowRight, seat, seen);
 
             float aside = left;
             foreach (var zone in player.Zones.Where(z => z.Place == TablePlace.Aside))
@@ -558,6 +558,28 @@ public partial class TableBoard : BoardScreen
     }
 
     private CardNode? OnTable(int id) => _cards.GetValueOrDefault(id) ?? (_nodeOf.TryGetValue(id, out int other) ? _cards.GetValueOrDefault(other) : null);
+
+    /// <summary>
+    /// The cards in play, side by side so none hides the numbers on another: when they don't fit they are drawn smaller, in one line
+    /// or two, whichever leaves them bigger. Only when they would be too small to tell apart do they go over each other.
+    /// </summary>
+    private void DrawField(IReadOnlyList<Placed> cards, Vector2 size, float y, float left, float right, int seat, HashSet<int> seen)
+    {
+        const float gap = 8, between = 6, smallest = 0.4f;
+        float Fits(int inLine) => ((right - left + gap) / Math.Max(1, inLine) - gap) / size.X;
+        int half = (cards.Count + 1) / 2;
+        float one = Math.Min(1, Fits(cards.Count)), two = Math.Min((size.Y - between) / 2 / size.Y, Fits(half));
+        if (one >= two)
+        {
+            var whole = size * Math.Max(one, smallest);
+            DrawRow(cards, whole, y + (size.Y - whole.Y) / 2, left, right, seat, seen);
+            return;
+        }
+        var small = size * Math.Max(two, smallest);
+        float top = y + (size.Y - between - 2 * small.Y) / 2;
+        DrawRow(cards.Take(half).ToList(), small, top, left, right, seat, seen);
+        DrawRow(cards.Skip(half).ToList(), small, top + small.Y + between, left, right, seat, seen);
+    }
 
     /// <summary>A row of cards from the left, closer together when they don't fit.</summary>
     private void DrawRow(IReadOnlyList<Placed> cards, Vector2 size, float y, float left, float right, int seat, HashSet<int> seen)

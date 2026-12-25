@@ -326,17 +326,7 @@ public partial class LimitedScreen : Control
         var scrolls = ScrollsIn(_content).ToList();
         for (int i = 0; i < Math.Min(scrolls.Count, positions.Count); i++)
         {
-            var (scroll, position) = (scrolls[i], positions[i]);
-            if (position <= 0) continue;
-            var bar = scroll.GetVScrollBar();
-            void Apply()
-            {
-                if (!IsInstanceValid(scroll)) return;
-                scroll.ScrollVertical = position;
-                if (scroll.ScrollVertical >= position) bar.Changed -= Apply;
-            }
-            bar.Changed += Apply;
-            GetTree().CreateTimer(0.5).Timeout += () => { if (IsInstanceValid(bar)) bar.Changed -= Apply; };
+            MenuKit.KeepScroll(scrolls[i], positions[i]);
         }
     }
 

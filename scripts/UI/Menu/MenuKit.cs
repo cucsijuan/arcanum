@@ -8,6 +8,21 @@ namespace Arcanum.UI.Menu;
 /// <summary>Shared building blocks for the menu screens so they look consistent.</summary>
 public static class MenuKit
 {
+    /// <summary>Scrolls a list made anew back to where the one before it was, once its content has its size.</summary>
+    public static void KeepScroll(ScrollContainer scroll, int position)
+    {
+        if (position <= 0) return;
+        var bar = scroll.GetVScrollBar();
+        void Apply()
+        {
+            if (!GodotObject.IsInstanceValid(scroll)) return;
+            scroll.ScrollVertical = position;
+            if (scroll.ScrollVertical >= position) bar.Changed -= Apply;
+        }
+        bar.Changed += Apply;
+        scroll.GetTree().CreateTimer(0.5).Timeout += () => { if (GodotObject.IsInstanceValid(bar)) bar.Changed -= Apply; };
+    }
+
     /// <summary>A card as the menus show it (outside a game), with its other face when it is double-faced.</summary>
     public static Arcanum.Engine.Views.CardView CardViewOf(Arcanum.Engine.Cards.CardDefinition d, int id = -1) => new()
     {

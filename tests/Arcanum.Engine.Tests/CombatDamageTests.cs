@@ -3,6 +3,7 @@ using Arcanum.Cards;
 using Arcanum.Engine.Core;
 using Arcanum.Engine.Events;
 using Arcanum.Engine.Players;
+using Arcanum.Engine.State;
 
 namespace Arcanum.Engine.Tests;
 
@@ -50,7 +51,10 @@ public class CombatDamageTests
         var game = Decks.NewGame(31, (Wurms, attacker), (Decks.ForestCubs, DoubleBlocker()));
         var died = new List<CardId>();
         game.EventRaised += e => { if (e is CreatureDied d) died.Add(d.Card); };
-        await game.RunWithTimeout(20);
+        // Only that combat matters: the rest of the game isn't played out.
+        using var done = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        game.EventRaised += e => { if (first is not null && e is StepBegan { Step: Step.EndCombat }) done.Cancel(); };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => game.RunAsync(done.Token));
 
         Assert.NotNull(first);
         Assert.Contains(first!.Blockers[1], died);
