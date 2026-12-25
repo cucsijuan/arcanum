@@ -293,7 +293,12 @@ public partial class App : Node
             {
                 await OfferModuleZipsAsync();
                 bool added = GameCode.Load(); // what was just installed
-                if (added && OnlyGame() is { } only) _loaded = _games[only.Id] = Unloaded(only);
+                // A game this program has already may have got its module just now, without bringing any code.
+                if (OnlyGame() is { } only && (added || only.Id != Game.Id))
+                {
+                    _loaded = _games[only.Id] = Unloaded(only);
+                    added = true;
+                }
                 // The menu was already on screen: it shows what can be played now.
                 if (added && GetTree().CurrentScene?.SceneFilePath == MainMenuScene) GoTo(MainMenuScene);
             }
