@@ -711,7 +711,7 @@ public sealed partial class Game
                 if (search.FaceDown && to == Zone.Exile) Look(who, new[] { id });
             }
             EndEnteringTogether();
-            Shuffle(player);
+            if (!search.NoShuffle) Shuffle(player);
             // "Put those cards on top in any order": the searcher orders them (the first one picked ends up on top).
             foreach (var id in (await OrderAsync(who, onTop, "Choose the card to put on top next", source)).Reverse()) { player.Library.Remove(id); player.Library.Insert(0, id); }
             // The cards found are put on top after the shuffle: the searcher knows them (everyone, when they were revealed).
@@ -727,7 +727,7 @@ public sealed partial class Game
                 await MoveCardAsync(exiledId, Zone.Battlefield, controller: who);
             EndEnteringTogether();
         }
-        Shuffle(player);
+        if (!search.NoShuffle) Shuffle(player);
         return Array.Empty<CardId>();
     }
 
@@ -876,6 +876,7 @@ public sealed partial class Game
         : cost.ProcessOpponentsExiled ? "Put a card an opponent owns from exile into that player's graveyard"
         : cost.CollectEvidence > 0 ? $"Collect evidence {cost.CollectEvidence} (exile cards with total mana value {cost.CollectEvidence} or more from your graveyard)"
         : cost.ExileYouControl is not null ? "Exile a permanent you control"
+        : cost.ExileSpell is not null ? "Exile a spell you control"
         : cost.Craft is { } craft ? $"Craft with {craft.Text}"
         : cost.ExileFromHand is { } fromHand ? $"Exile {(fromHand.Colors is { Count: 1 } colors ? (colors[0] switch { "W" => "a white", "U" => "a blue", "B" => "a black", "R" => "a red", "G" => "a green", _ => "a" }) : "a")} card from your hand"
         : cost.Blight > 0 ? $"Blight {cost.Blight} (put {CountersText(cost.Blight)} on a creature you control)"
@@ -1297,7 +1298,7 @@ public sealed partial class Game
         var ctx = new EffectContext(controller, source, Array.Empty<ChosenTarget>(), Array.Empty<bool>(), x) { Trigger = info };
         var targets = ability.Targets.SelectMany(t => t.PerPlayer
             // "For each player, choose target … that player controls": one requirement for each player who has a legal choice, in turn order.
-            ? State.ApnapOrder().Select(p => t with { PerPlayer = false, OnlyControlledBy = p }).Where(spec => LegalTargets(spec, controller, source.Id).Any()).ToList()
+            ? State.ApnapOrder().Select(p => t with { PerPlayer = false, OnlyControlledBy = p }).Where(spec => LegalTargets(spec, controller, source.Id).Any(target => !target.IsNone)).ToList()
             : t.RepeatFrom is { } count
                 ? Enumerable.Repeat(t with { RepeatFrom = null, Optional = !t.RepeatExactly }, Math.Max(0, Eval(count, ctx)))
                 : new[] { t }).ToList();

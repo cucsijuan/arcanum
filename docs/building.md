@@ -191,6 +191,7 @@ The computer player measures are tests, not game options. They need `ARCANUM_MOD
 | `ARCANUM_MATCHUP_SAME=1` | Both seats get the same bot (the measure's own noise) |
 | `ARCANUM_MATCHUP_GUESS=set\|seen\|none` | Which cards the searching bot imagines in an opponent's hidden cards (see [engine-map.md](engine-map.md), *Computer players*): `set` the set in the deck prefix (the part before a dash), as in a limited game; `seen` the sets of the cards seen (default); `none` only the cards seen |
 | `ARCANUM_MATCHUP_PARTS=<names>` | The `PlanParts` in use (for example `Lands`), to measure each part alone (default `All`) |
+| `ARCANUM_MATCHUP_OTHER_PARTS=<parts>` | The other bot plays by its plan too, with only these `PlanParts` (names or a number), to measure one part against the bot without it |
 | `ARCANUM_MATCHUP_PLANS=1` | Prints each deck's plan (`DeckPlan.ToString`) |
 | `ARCANUM_MATCHUP_LOG=<folder>` | Writes a readable log of each game into that folder |
 | `ARCANUM_MATCHUP_SEARCH=<rollouts>x<horizon>` | The plan bot also searches, with that many rollouts and turns (for example `4x4`) |

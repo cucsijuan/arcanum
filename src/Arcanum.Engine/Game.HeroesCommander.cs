@@ -24,7 +24,7 @@ public sealed partial class Game
     {
         Trigger = TriggerEvent.CreatureEnters,
         Condition = new Evolves(),
-        Effects = new Effect[] { new AddCounters(1, Subject.Self) },
+        Effects = new Effect[] { new EvolveSource() },
         Text = "Evolve: put a +1/+1 counter on this creature.",
     };
 

@@ -891,7 +891,7 @@ public sealed partial class Game
                     Require(picked.Count >= least && picked.Count <= n && picked.Distinct().Count() == picked.Count && picked.All(hand.Contains), "Choose cards from your hand.");
                     foreach (var id in picked)
                     {
-                        await MoveCardAsync(id, Zone.Exile);
+                        await MoveCardAsync(id, Zone.Exile, faceDown: eh.FaceDown);
                         if (State.GetCard(id).Zone != Zone.Exile) continue;
                         ctx.Results.Exiled.Add(id);
                         if (eh.Linked) State.GetCard(id).ExiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
@@ -1081,15 +1081,21 @@ public sealed partial class Game
             case MillUntil mu:
                 foreach (var player in PlayersFor(mu.Who, ctx).ToList())
                 {
-                    var library = State.GetPlayer(player).Library;
-                    while (library.Count > 0)
+                    // "Reveals cards … until they reveal N [filter] cards, then puts all cards revealed this way into their graveyard."
+                    int wanted = Eval(mu.Count, ctx), matching = 0;
+                    var shown = new List<CardId>();
+                    foreach (var id in State.GetPlayer(player).Library)
                     {
-                        var top = State.GetCard(library[0]);
-                        bool found = Matches(mu.Until with { Controller = ControllerFilter.Any }, top, player, ctx.Source, ctx.Controller);
-                        ctx.Results.RevealedCount++;
-                        await MoveCardAsync(top.Id, Zone.Graveyard);
-                        if (found) break;
+                        if (matching >= wanted) break;
+                        shown.Add(id);
+                        if (Matches(mu.Until with { Controller = ControllerFilter.Any }, State.GetCard(id), player, ctx.Source, ctx.Controller)) matching++;
                     }
+                    if (shown.Count == 0) continue;
+                    ctx.Results.RevealedCount += shown.Count;
+                    Emit(new CardsRevealed(player, shown));
+                    BeginSimultaneous();
+                    foreach (var id in shown) await MoveCardAsync(id, Zone.Graveyard);
+                    EndSimultaneous();
                 }
                 break;
             case ExileGraveyard eg:
@@ -1537,14 +1543,7 @@ public sealed partial class Game
                 var second = CardsFor(f.Second, ctx).FirstOrDefault();
                 // If either creature is gone (or no longer a creature), no damage is dealt (rule 701.14b).
                 if (first is null || second is null || !first.IsCreature || !second.IsCreature) break;
-                int firstPower = first.Power, secondPower = second.Power;
-                // Both creatures deal their damage at the same time (one damage event).
-                var fightParts = new List<DamagePart> { new(first, second, null, firstPower, false) { Report = ctx.Results } };
-                if (first.Id != second.Id) fightParts.Add(new DamagePart(second, first, null, secondPower, false));
-                ctx.Results.Fought.Add((first.Id, first.Version));
-                if (first.Id != second.Id) ctx.Results.Fought.Add((second.Id, second.Version));
-                QueueFighters(first, second);
-                await DealDamageEventAsync(fightParts);
+                await FightAsync(first, second, ctx);
                 break;
             }
             case TokensFightOpponentsCreatures tf:

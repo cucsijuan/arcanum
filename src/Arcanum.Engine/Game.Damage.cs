@@ -108,6 +108,7 @@ public sealed partial class Game
                     { SourceTransforms = delayed.SourceTransforms, SourceVersion = delayed.SourceVersion ?? -1 });
             Queue(source.Id, TriggerEvent.DealsDamage, source.Zone == Zone.Battlefield ? source.Controller : source.LastKnownInfo?.Controller ?? source.Controller,
                 new TriggerInfo(source.Id, source.Version, Amount: bySource.Sum(p => p.Amount)));
+            QueueYourSpellDealsDamage(source, bySource.Sum(p => p.Amount));
             // "Whenever this creature deals damage to one or more creatures": once for all of them.
             if (bySource.Any(p => p.ToCard is { IsCreature: true }))
                 Queue(source.Id, TriggerEvent.DealsDamageToCreatures, source.Zone == Zone.Battlefield ? source.Controller : source.LastKnownInfo?.Controller ?? source.Controller,
@@ -628,6 +629,8 @@ public sealed partial class Game
         if (combat)
         {
             if ((source.Replaces & Replacements.PreventCombatDamageToAndBySelf) != 0) return source.Name;
+            if (targetCard is { HasTextAbilities: true } shieldedOne && shieldedOne.Definition.PreventsCombatDamageToSelfFrom is { } fromThese
+                && Matches(fromThese with { Controller = ControllerFilter.Any }, source, SourceController(source), shieldedOne, shieldedOne.Controller)) return shieldedOne.Name;
             if (targetCard is not null && ((targetCard.Replaces & Replacements.PreventCombatDamageToAndBySelf) != 0
                                            || State.CombatDamagePrevented.Contains((targetCard.Id, targetCard.Version)))) return targetCard.Name;
             // "Prevent all combat damage that would be dealt to attacking creatures you control."

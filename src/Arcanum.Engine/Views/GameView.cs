@@ -99,6 +99,7 @@ public sealed record CardView
     /// <summary>Counters other than +1/+1, -1/-1 and loyalty, by kind.</summary>
     public IReadOnlyDictionary<string, int> OtherCounters { get; init; } = new Dictionary<string, int>();
     public string? ChosenColor { get; init; }
+    public IReadOnlyList<string> ChosenColors { get; init; } = Array.Empty<string>();
     public string? ChosenType { get; init; }
 
     /// <summary>An adventurer card's Adventure: its name, mana cost and rules text.</summary>

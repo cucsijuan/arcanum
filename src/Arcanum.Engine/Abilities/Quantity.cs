@@ -37,6 +37,10 @@ public enum QuantityKind
     AttackersOfAffectedPlayer,
     /// <summary>The toughness of the creatures destroyed this way, as they last existed.</summary>
     DestroyedToughness,
+    /// <summary>How many of the two colors chosen for the source the triggering spell is.</summary>
+    TriggeredChosenColors,
+    /// <summary>The number of creatures the source is blocking.</summary>
+    CreaturesBlockedBySource,
     /// <summary>The controller's experience counters.</summary>
     ExperienceCounters,
     /// <summary>The controller's energy counters.</summary>

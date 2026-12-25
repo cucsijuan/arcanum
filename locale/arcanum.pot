@@ -1674,6 +1674,7 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
+#: src/Arcanum.Engine/Game.Guilds.cs
 #: src/Arcanum.Engine/Game.Heroes.cs
 #: src/Arcanum.Engine/Game.Skald.cs
 #, csharp-format
@@ -2436,6 +2437,11 @@ msgstr ""
 #: scripts/UI/Board/CardStatusPanel.cs
 #, csharp-format
 msgid "Chosen color: {0}"
+msgstr ""
+
+#: scripts/UI/Board/CardStatusPanel.cs
+#, csharp-format
+msgid "Chosen colors: {0}"
 msgstr ""
 
 #: scripts/UI/Board/CardStatusPanel.cs
@@ -3298,6 +3304,11 @@ msgstr ""
 
 #: src/Arcanum.Engine/Game.Priority.cs
 msgctxt "phrase"
+msgid "Discard cards with the same name."
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Priority.cs
+msgctxt "phrase"
 msgid "Discard from your hand."
 msgstr ""
 
@@ -3331,6 +3342,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "Discard {0} cards at random"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Discard {0} cards with the same name to pay the cost"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Priority.cs
@@ -3852,6 +3869,16 @@ msgctxt "phrase"
 msgid "Exile a permanent you control to pay the cost"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Helpers.cs
+msgctxt "phrase"
+msgid "Exile a spell you control"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Priority.cs
+msgctxt "phrase"
+msgid "Exile a spell you control to pay the cost"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
 msgid "Exile any number of cards from your graveyard"
@@ -3985,6 +4012,11 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Priority.cs
 msgctxt "phrase"
 msgid "Exile one of the listed cards."
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Priority.cs
+msgctxt "phrase"
+msgid "Exile one of the listed spells."
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Priority.cs
@@ -8148,6 +8180,7 @@ msgid "Sacrifice permanents with different names."
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
+#: src/Arcanum.Engine/Game.Guilds.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Sacrifice {0}"
@@ -8387,6 +8420,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "Search your library: choose any number to put {0}"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Guilds.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Search your library: choose up to {0} cards to reveal; with {1} different names, one of them at random goes to your hand"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
@@ -15688,6 +15727,12 @@ msgctxt "phrase"
 msgid "{0}: choose a nonbasic land type"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a noncreature, nonland card name"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Academy.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15755,6 +15800,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose an exiled card to play this turn without paying its mana cost"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Guilds.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose an exiled card to return to its owner's hand"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
@@ -15990,6 +16041,12 @@ msgctxt "phrase"
 msgid "{0}: choose the creature type to replace with {1} in the text of {2}"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the first color"
+msgstr ""
+
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
 msgid "{0}: choose the mana to add"
@@ -16060,6 +16117,24 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose the player who protects it"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the second color"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Guilds.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the word that replaces {1}"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Guilds.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the word to replace in the text of {1}"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Almanac.cs
@@ -17263,6 +17338,7 @@ msgid "{0}: you may put one of these into your hand"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
+#: src/Arcanum.Engine/Game.Guilds.cs
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 #, csharp-format
 msgctxt "phrase"

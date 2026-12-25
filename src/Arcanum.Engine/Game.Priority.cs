@@ -219,6 +219,22 @@ public sealed partial class Game
                 Require(i >= 0 && i < names.Count, "Choose one of the colors.");
                 card.ChosenColor = letters[i];
             }
+            else if (card.Definition.ChooseOnEnter == EnterChoice.TwoColors)
+            {
+                var picked = new List<string>();
+                while (picked.Count < 2)
+                {
+                    var letters = ColorLetters.Where(l => !picked.Contains(l)).ToList();
+                    var names = letters.Select(l => ColorNames[Array.IndexOf(ColorLetters, l)]).ToList();
+                    int i = await ControllerOf(who).ChooseOptionAsync(ViewFor(who), new OptionRequest(picked.Count == 0 ? $"{card.Name}: choose the first color" : $"{card.Name}: choose the second color", id, names, OptionKind.Color));
+                    Require(i >= 0 && i < names.Count, "Choose one of the colors.");
+                    picked.Add(letters[i]);
+                    Emit(new ChoiceMade(id, names[i]));
+                }
+                card.ChosenColors = picked;
+                RecomputeContinuousEffects();
+                continue;
+            }
             else if (card.Definition.ChooseOnEnter == EnterChoice.PayLifeOrTapped)
             {
                 // "As this enters, you may pay N life. If you don't, it enters tapped."
@@ -394,7 +410,8 @@ public sealed partial class Game
                 await ChooseRevealedNonlandNameAsync(card, who);
                 continue;
             }
-            else if (card.Definition.ChooseOnEnter is EnterChoice.CardName or EnterChoice.LookAtOpponentsHandThenCardName or EnterChoice.NonbasicLandCardName or EnterChoice.NonlandCardName)
+            else if (card.Definition.ChooseOnEnter is EnterChoice.CardName or EnterChoice.LookAtOpponentsHandThenCardName or EnterChoice.NonbasicLandCardName or EnterChoice.NonlandCardName
+                     or EnterChoice.NoncreatureNonlandCardName)
             {
                 // "Look at an opponent's hand, then choose any card name" / "choose a card name".
                 var seen = new List<string>();
@@ -407,8 +424,10 @@ public sealed partial class Game
                 }
                 bool nonbasicLand = card.Definition.ChooseOnEnter == EnterChoice.NonbasicLandCardName;
                 bool nonland = card.Definition.ChooseOnEnter == EnterChoice.NonlandCardName;
-                if (await ChooseCardNameAsync(who, card.Id, $"{card.Name}: choose a {(nonbasicLand ? "nonbasic land " : nonland ? "nonland " : "")}card name", seen, nonbasicLand,
-                        nonland: nonland) is not { } name) continue;
+                bool noncreature = card.Definition.ChooseOnEnter == EnterChoice.NoncreatureNonlandCardName;
+                if (await ChooseCardNameAsync(who, card.Id, noncreature ? $"{card.Name}: choose a noncreature, nonland card name"
+                        : $"{card.Name}: choose a {(nonbasicLand ? "nonbasic land " : nonland ? "nonland " : "")}card name", seen, nonbasicLand,
+                        nonland: nonland || noncreature, noncreature: noncreature) is not { } name) continue;
                 card.ChosenName = name;
                 Emit(new ChoiceMade(id, name));
                 continue;
@@ -435,7 +454,7 @@ public sealed partial class Game
     /// </summary>
     /// <param name="nonbasicLand">"Choose a nonbasic land card name": only names of nonbasic land cards.</param>
     private async Task<string?> ChooseCardNameAsync(PlayerId who, CardId? source, string prompt, IReadOnlyList<string>? first = null, bool nonbasicLand = false,
-        bool landOnly = false, bool nonland = false)
+        bool landOnly = false, bool nonland = false, bool noncreature = false)
     {
         var names = landOnly ? LandCardNameOptions(who) : CardNameOptions(who, first, nonbasicLand);
         // "A nonland card name": every name but the land ones (nonbasic land names and the basic land names).
@@ -443,6 +462,11 @@ public sealed partial class Game
         {
             var landNames = LandCardNameOptions(who).ToHashSet(StringComparer.OrdinalIgnoreCase);
             names = names.Where(n => !landNames.Contains(n)).ToList();
+        }
+        if (noncreature)
+        {
+            var creatureNames = NamesOfCardsMatching(who, new ObjectFilter(CardType.Creature, Controller: ControllerFilter.Any)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            names = names.Where(n => !creatureNames.Contains(n)).ToList();
         }
         if (names.Count == 0) return null;
         int i = await ControllerOf(who).ChooseOptionAsync(ViewFor(who), new OptionRequest(prompt, source, names, OptionKind.CardName));
@@ -1135,6 +1159,7 @@ public sealed partial class Game
                     Text = $"Unearth {cost}",
                 });
             }
+        GrantScavenge(player);
         var granters = State.PermanentsControlledBy(player.Id).Where(c => c.HasTextAbilities && c.Definition.GraveyardCardsHaveEncore is not null).ToList();
         if (granters.Count == 0) return;
         foreach (var card in player.Graveyard.Select(State.GetCard).ToList())
@@ -1237,7 +1262,12 @@ public sealed partial class Game
                 anyTargets = false;
                 for (_announcedX = ability.MinX; _announcedX <= most && !anyTargets; _announcedX++) anyTargets = HasLegalTargets(ability, player, source.Id);
             }
-            else anyTargets = HasLegalTargets(ability, player, source.Id);
+            else
+            {
+                // "Power X or less" with X counters or permanents given up as a cost: the greatest X reaches the most targets.
+                if (_announcedX < 0 && ability.Targets.Any(BoundedByX) && MostXFromCost(ability, player, source) is { } greatestX) _announcedX = greatestX;
+                anyTargets = HasLegalTargets(ability, player, source.Id);
+            }
         }
         finally { _abilityTargeting = targetingBefore; _announcedX = announcedBefore; }
         if (!anyTargets) return false;
@@ -1672,7 +1702,7 @@ public sealed partial class Game
         var payable = withPriority ? PayableNow(card, player.Id, timing: !flashExtra) : PayableCastingWays(card, player.Id, flashExtra: false);
         if (payable.Count == 0) return false;
         bool flashback = exileAfter || IsFlashbackCast(card);
-        bool fromGraveyard = card.Zone == Zone.Graveyard, fromExile = card.Zone == Zone.Exile;
+        bool fromGraveyard = card.Zone == Zone.Graveyard, fromExile = card.Zone == Zone.Exile, fromLibrary = card.Zone == Zone.Library;
         // "A spell from among those cards": casting one of a group ends the permission for the others.
         int permissionGroup = fromGraveyard ? State.PlayableFromGraveyard.FirstOrDefault(p => p.Card == cardId && p.Version == card.Version && p.Player == player.Id)?.Group ?? 0 : 0;
         bool viaArtifactsPermission = CastWithGraveyardArtifactsPermission(card) && GraveyardCost(card) is { PayLife: > 0 };
@@ -1976,8 +2006,8 @@ public sealed partial class Game
                 var text = splicedCard.Definition.Spell ?? new SpellAbility();
                 int start = splicedTargets.Count;
                 splicedEffects.Add(new ModeEffects(start, text.Effects));
-                splicedTargets.AddRange(text.TargetRule == TargetRule.None ? text.Targets.Select(t => t.ModeRule == TargetRule.None ? t : t with { ModeStart = t.ModeStart + start })
-                    : text.Targets.Select(t => t with { ModeRule = text.TargetRule, ModeStart = start }));
+                splicedTargets.AddRange(text.TargetRule == TargetRule.None ? text.Targets.Select(t => t with { Word = start * 100 + t.Word, ModeStart = t.ModeRule == TargetRule.None ? t.ModeStart : t.ModeStart + start })
+                    : text.Targets.Select(t => t with { Word = start * 100 + t.Word, ModeRule = text.TargetRule, ModeStart = start }));
             }
             ability = own with { Targets = splicedTargets, Effects = splicedEffects, TargetRule = TargetRule.None };
         }
@@ -2017,6 +2047,8 @@ public sealed partial class Game
                 }
                 finally { _announcedX = -1; }
             }
+            // "Target creature with power X or less": an X without a legal target isn't offered.
+            if (ability is not null && ability.Targets.Any(BoundedByX) && max > minX) minX = LeastXWithTargets(minX, max, () => HasLegalTargets(ability, player.Id, cardId));
             var prompt = choices.Way.Mana.XCount > 0 || kickerX ? $"{card.Name}: choose X"
                 : card.Definition.PayXLife ? $"{card.Name}: choose X (pay X life)"
                 : blightsX && (card.Definition.AdditionalCost?.DiscardX == true || card.Definition.FlashbackExtra?.DiscardX == true) ? $"{card.Name}: choose X (discard X cards)"
@@ -2447,6 +2479,7 @@ public sealed partial class Game
         if (oneSpellRightExiled is not null) State.ExiledWithPlayRights.Remove(oneSpellRightExiled);
         if (oneSpellExiledHolder is not null) State.ExiledWithSpellsCast.Add((oneSpellExiledHolder.Id, oneSpellExiledHolder.Version, State.TurnNumber));
         card.CastFromExile = fromExile;
+        card.CastFromLibrary = fromLibrary;
         card.AsCastConditionHeld = card.Definition.AsCastCondition is { } asCast && Holds(asCast, player.Id, card);
         card.AsCastQuantityValue = card.Definition.AsCastQuantity is { } asCastQuantity
             ? Eval(asCastQuantity, new EffectContext(player.Id, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>())) : 0;
@@ -2796,20 +2829,22 @@ public sealed partial class Game
             _announcedX = announcedX.Value;
         }
         // "Sacrifice X creatures: return X target cards", "Remove X counters: tap X target creatures": the same.
-        if (announcedX is null && ability.Targets.Any(t => t.RepeatFrom is not null)
+        // "… target creature with power X or less" needs it too (rule 602.2b → 601.2b).
+        if (announcedX is null && ability.Targets.Any(t => t.RepeatFrom is not null || BoundedByX(t))
             && (ability.Cost.RemoveSelfCountersX || (ability.Cost.SacrificeX && ability.Cost.Extra?.Sacrifice is not null)))
         {
             int most = ability.Cost.RemoveSelfCountersX ? source.CounterCount(ability.Cost.RemoveCounterKind)
                 : SacrificeCandidates(player.Id, ability.Cost.Extra!.Sacrifice!, source.Id).Count;
             if (most < ability.MinX) return false;
+            int least = ability.Targets.Any(BoundedByX) ? LeastXWithTargets(ability.MinX, most, () => HasLegalTargets(ability, player.Id, source.Id)) : ability.MinX;
             announcedX = ability.Cost.RemoveSelfCountersAll ? most : await ControllerOf(player.Id).ChooseNumberAsync(ViewFor(player.Id), new NumberRequest(
-                ability.Cost.RemoveSelfCountersX ? $"{source.Name}: choose X (remove X counters)" : $"{source.Name}: choose X (sacrifice X)", source.Id, ability.MinX, most) { CanCancel = true });
+                ability.Cost.RemoveSelfCountersX ? $"{source.Name}: choose X (remove X counters)" : $"{source.Name}: choose X (sacrifice X)", source.Id, least, most) { CanCancel = true });
             if (announcedX == NumberRequest.Cancelled)
             {
                 _playerCancels++;
                 return false;
             }
-            Require(announcedX >= ability.MinX && announcedX <= most, $"X must be between {ability.MinX} and {most}.");
+            Require(announcedX >= least && announcedX <= most, $"X must be between {least} and {most}.");
             _announcedX = announcedX.Value;
         }
         // "Up to N target …": N optional targets, N known now that X is announced (602.2b → 601.2b-c).
@@ -3256,6 +3291,7 @@ public sealed partial class Game
                          && (!a.ActivatedTargetsCreatureOrPlayer || State.Stack[^1].Targets.Any(t => t.Target.Player is not null
                              || t.Target.Card is { } tc && State.GetCard(tc) is { Zone: Zone.Battlefield, IsCreature: true }))))
                 AddPending(observer.Id, watching, observer.Controller, new TriggerInfo(source.Id, source.Version, player.Id, State.Stack[^1].Id));
+        QueueEquippedAbilityActivated(source, player.Id, State.Stack[^1].Id);
         // "Whenever you / an opponent activates a loyalty ability" (amount: the loyalty counters removed to activate it).
         if (ability.Cost.Loyalty is not null || ability.Cost.LoyaltyX)
         {
@@ -3399,6 +3435,8 @@ public sealed partial class Game
         if (extra.DiscardIncluding is not null && !player.Hand.Any(id => id != source && DiscardIncludes(extra, id, playerId, source))) return false;
         if (extra.DiscardDifferentNames && player.Hand.Where(id => id != source && DiscardableFor(extra, id, playerId, source))
                 .Select(id => State.GetCard(id).Name).Distinct().Count() < extra.Discard) return false;
+        if (extra.DiscardSameName && !player.Hand.Any(id => id != source && DiscardableFor(extra, id, playerId, source) && SameNameInHand(playerId, extra, source, id).Count >= extra.Discard)) return false;
+        if (extra.ExileSpell is { } spellFilter && ExilableSpells(playerId, spellFilter, source).Count == 0) return false;
         int life = LifeToPay(extra, playerId);
         if (life > player.Life || (life > 0 && (player.CantLoseLifeNow(State.TurnNumber) || CostBan))) return false; // rule 119.8
         if (ExilableFromGraveyard(player, extra, source).Count < extra.ExileFromGraveyard) return false;
@@ -3560,7 +3598,7 @@ public sealed partial class Game
     /// <summary>What the last behold cost chose or revealed.</summary>
     private readonly List<CardId> _lastBeheld = new();
 
-    private enum ExtraChoice { Exile, Tap, Discard, Return, Sacrifice, Behold, Blight, ExileFromHand, ExilePermanent, Craft, RevealFromHand }
+    private enum ExtraChoice { Exile, Tap, Discard, Return, Sacrifice, Behold, Blight, ExileFromHand, ExilePermanent, Craft, RevealFromHand, ExileSpell }
 
     /// <summary>The permanents a player may exile for "exile a creature you control" (not the source).</summary>
     private List<Card> ExilablePermanents(PlayerId player, ObjectFilter filter, CardId source) =>
@@ -3651,12 +3689,14 @@ public sealed partial class Game
             }
             case ExtraChoice.Discard when extra.Discard > 0:
             {
-                var hand = player.Hand.Where(id => id != source && DiscardableFor(extra, id, playerId, source)).ToList();
-                return (new CardChoiceRequest($"Discard {extra.Discard} to pay the cost", source, Views(hand), extra.Discard, extra.Discard, CardChoicePurpose.Discard),
+                var hand = player.Hand.Where(id => id != source && DiscardableFor(extra, id, playerId, source)
+                    && (!extra.DiscardSameName || SameNameInHand(playerId, extra, source, id).Count >= extra.Discard)).ToList();
+                return (new CardChoiceRequest(extra.DiscardSameName ? $"Discard {extra.Discard} cards with the same name to pay the cost" : $"Discard {extra.Discard} to pay the cost", source, Views(hand), extra.Discard, extra.Discard, CardChoicePurpose.Discard),
                     c => c.Count == extra.Discard && Distinct(c) && c.All(hand.Contains)
                          && (!extra.DiscardDifferentNames || c.Select(id => State.GetCard(id).Name).Distinct().Count() == c.Count)
+                         && (!extra.DiscardSameName || c.All(id => HasName(State.GetCard(id), State.GetCard(c[0]).Name)))
                          && (extra.DiscardIncluding is null || c.Any(id => DiscardIncludes(extra, id, playerId, source))),
-                    extra.DiscardDifferentNames ? "Discard cards with different names." : extra.DiscardIncluding is { Subtype: { } including } ? $"One of the cards discarded must be: {including}." : "Discard from your hand.");
+                    extra.DiscardDifferentNames ? "Discard cards with different names." : extra.DiscardSameName ? "Discard cards with the same name." : extra.DiscardIncluding is { Subtype: { } including } ? $"One of the cards discarded must be: {including}." : "Discard from your hand.");
             }
             case ExtraChoice.Behold when extra.Behold is { } beholding:
             {
@@ -3698,6 +3738,12 @@ public sealed partial class Game
                 return (new CardChoiceRequest(n == 1 ? "Exile a permanent you control to pay the cost" : $"Exile {n} permanents you control to pay the cost", source,
                         Views(exilable.Select(c => c.Id)), n, n, CardChoicePurpose.Sacrifice),
                     c => c.Count == n && Distinct(c) && c.All(id => exilable.Any(x => x.Id == id)), "Exile the listed permanents.");
+            }
+            case ExtraChoice.ExileSpell when extra.ExileSpell is { } exileSpell:
+            {
+                var spells = ExilableSpells(playerId, exileSpell, source);
+                return (new CardChoiceRequest("Exile a spell you control to pay the cost", source, Views(spells), 1, 1, CardChoicePurpose.Sacrifice),
+                    c => c.Count == 1 && spells.Contains(c[0]), "Exile one of the listed spells.");
             }
             case ExtraChoice.Craft when extra.Craft is { } craft:
             {
@@ -3952,6 +3998,13 @@ public sealed partial class Game
                     State.GetCard(beheld[0]).ExiledWith = (source, sourceCard.Version + (sourceCard.Zone == Zone.Stack ? 1 : 0));
                 _lastExiledForCost.AddRange(beheld);
             }
+        }
+        if (extra.ExileSpell is not null)
+        {
+            var spell = (await Choose(ExtraChoice.ExileSpell))[0];
+            State.Stack.RemoveAll(s => s is SpellOnStack onStack && onStack.Card == spell);
+            await MoveCardAsync(spell, Zone.Exile);
+            _lastExiledForCost.Add(spell);
         }
         if (extra.ExileYouControl is not null)
         {

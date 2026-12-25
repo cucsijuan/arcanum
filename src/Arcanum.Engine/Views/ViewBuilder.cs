@@ -205,6 +205,7 @@ public static class ViewBuilder
                     && !(kv.Key == Abilities.CounterKind.Defense && card.Is(Cards.CardType.Battle)))
                 .ToDictionary(kv => kv.Key.ToString(), kv => kv.Value),
             ChosenColor = card.ChosenColor,
+            ChosenColors = card.ChosenColors,
             ChosenType = card.ChosenTypeSecret && card.Controller != viewer ? null : card.ChosenType,
             AdventureName = card.PrintedDefinition.Adventure?.Name,
             AdventureCost = card.PrintedDefinition.Adventure?.ManaCost.ToString(),

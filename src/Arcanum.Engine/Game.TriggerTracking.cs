@@ -24,6 +24,18 @@ public sealed partial class Game
 
     /// <summary>"Whenever a creature you control becomes blocked": once for each attacker as it becomes blocked (rule 509.3c).</summary>
     /// <summary>Two creatures fight (rule 701.14): "whenever a creature [you control] fights" sees each of them (a creature fighting itself once).</summary>
+    private async Task FightAsync(Card first, Card second, EffectContext ctx)
+    {
+        int firstPower = first.Power, secondPower = second.Power;
+        // Both creatures deal their damage at the same time (one damage event).
+        var fightParts = new List<DamagePart> { new(first, second, null, firstPower, false) { Report = ctx.Results } };
+        if (first.Id != second.Id) fightParts.Add(new DamagePart(second, first, null, secondPower, false));
+        ctx.Results.Fought.Add((first.Id, first.Version));
+        if (first.Id != second.Id) ctx.Results.Fought.Add((second.Id, second.Version));
+        QueueFighters(first, second);
+        await DealDamageEventAsync(fightParts);
+    }
+
     private void QueueFighters(Card first, Card second)
     {
         QueueObservers(TriggerEvent.CreatureFights, first, first.Controller);

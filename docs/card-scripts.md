@@ -39,7 +39,8 @@ companion" only decide which two cards can be commanders together.
   `"entersWithCounters": "X"`. Kicker, flashback, ward and "can't be countered" are also read from the rules text.
   More card-wide keys: `"doublesCountersYouPut": true` (counters you put are doubled), `"damageCantBePrevented": true`,
   `"ignoresOpponentsHexproof": true` (while you control it, your spells and abilities can target your opponents and their hexproof permanents
-  as though they didn't have hexproof), `"revealsFirstDrawEachTurn": true` (the first card you draw on each of your turns is revealed; see `youRevealFirstDraw`),
+  as though they didn't have hexproof), `"ignoresOpponentsHexproof": "creatures"` (API 65: the same, for creature cards only),
+  `"revealsFirstDrawEachTurn": true` (the first card you draw on each of your turns is revealed; see `youRevealFirstDraw`),
   `"additionalSacrificeAny": filter` (an additional cost: sacrifice any number of matching permanents, {1} less for each),
   `"castFromGraveyard": filter` with `"castFromGraveyardCost"` (an extra cost) and `"castFromGraveyardWhile"` (a condition),
   `"entersAsCopyAddSubtypes": [...]`, `"entersAsCopyAddKeywords": [...]` and `"entersAsCopyAddAbilities": [ability, …]` (the copy also
@@ -600,7 +601,9 @@ Triggers: `dealtNoncombatDamage`, `becomesBlocked`, `youScry`, `combatDamageToYo
   permanent left before its exile ability resolved, the card stays exiled.
 - `{ "returnLinkedExiled": true, "to": "hand" }`: the exiled card goes into its owner's hand instead of the battlefield, e.g. a
   hideaway card put into hand when the source leaves.
-- `{ "cantBlockThisTurn": filter }`: a rules effect for the turn (creatures that arrive later are affected too).
+- `{ "cantBlockThisTurn": filter }`: a rules effect for the turn (creatures that arrive later are affected too). With
+  `"otherThanTarget": true` (API 65), the creatures that match except the target; with `"controlledByTargetController": true` (API 65),
+  only those the target's controller controls.
 - `{ "unblockableByMostLifePlayer": "target" }`: choose a player with the most life or tied (you included); the
   creature can't be blocked by creatures that player controls this turn.
 - Conditions `{ "triggered": filter }` (the object the trigger was about, checked on resolution); subject
@@ -877,8 +880,9 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   the spell and controls the copy. `{ "copySpell": "self" }` copies this spell while it resolves.
 - **Visibility (card-wide)**: `"opponentsPlayWithHandsRevealed": true` (its controller sees its opponents' hands) and
   `"playWithTopCardRevealed": true` (every player sees the top card of its controller's library).
-- **Triggers**: `enchantedControllersUpkeep` ("at the beginning of the upkeep of enchanted creature's controller"; that player is
-  `"triggeredPlayer"`). **Filters**: `"notColors": ["B"]` ("nonblack"); with `cantBeBlockedBy` it reads "can't be blocked except by black
+- **Triggers**: `enchantedControllersUpkeep` ("at the beginning of the upkeep of enchanted creature's controller") and
+  `enchantedControllersDrawStep` (API 65, the same at the draw step). That player is `"triggeredPlayer"`, and the enchanted
+  permanent is the `"triggered"` object. **Filters**: `"notColors": ["B"]` ("nonblack"); with `cantBeBlockedBy` it reads "can't be blocked except by black
   creatures".
 - **Tokens** take `"powerFrom"` / `"toughnessFrom"` (a characteristic-defining ability, e.g. "equal to your life total"). Such abilities
   work in every zone (rule 604.3): a card in a hand, library, graveyard or exile, or a spell, has the power and toughness they define.
@@ -1731,7 +1735,8 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - Emblem with `"grantsRetraceInGraveyard": filter`, `"abilities": []` and `"emblemText"`: the cards in its owner's graveyard that match
   have retrace (rule 702.81), so each can be cast from there by discarding a land card as well as paying its other costs.
 - Copy with `"attackingTriggeredPlayer": true`: the copy's target is the player attacked by the triggering creature.
-- `{ "counterAllOfOpponents": true }`: counter every spell and ability your opponents control.
+- `{ "counterAllOfOpponents": true }`: counter every spell and ability your opponents control. With `"spellsOnly": true` (API 65),
+  only the spells that you don't control.
 - `{ "sacrificeNotSharingTypeWithChosen": true }`: for each player, you choose a creature that player controls. Then each player
   sacrifices the other creatures they control that don't share a creature type with that creature.
 - `{ "revealFromHandYouChooseExile": 2, "who": "target" }`: the player reveals that many cards from their hand. You choose one, and
@@ -2819,7 +2824,7 @@ Each of these flags is read from the card while it is on the battlefield, and ap
   whenever a creature matching the filter deals combat damage to a player, the effects happen. `"to"` limits it to that player.
 - `lookAtTop` with `"rest": "mayBottom"`: for each card left over, you may put it on the bottom of the library. The others stay on top.
 - `exileFromOwnHand` with `"filter"` and `"upTo": true`: exile cards from your hand that match the filter. With `"upTo"` you may
-  choose fewer.
+  choose fewer. With `"faceDown": true` (API 65), they are exiled face down.
 - `exileFromGraveyardChosen` with `"upToOneFromAnyGraveyard": true`: you may exile one card from any graveyard, or none.
 - `becomeCopy` with `"ofExiledCard": true`: the copy is of a card exiled by an earlier part of the same effect.
 - `{ "plotOnResolution": "triggered" }`: a nonpermanent spell that would go to the graveyard as it resolves is exiled instead, and
@@ -3250,7 +3255,8 @@ Keys used by the starship set's cards, its commander decks and its bonus sheet t
 - `{ "playerCantAttackThisTurn": subject }`: that player can't attack this turn (no creature they control can attack).
 - `"creaturesCantAttackYouUntilYourNextTurn": true`: creatures can't attack you until your next turn.
 - `{ "extraTriggersWhileTapped": subject }`: for as long as this source stays tapped, a triggered ability of the subject triggers one more time.
-- `{ "lookAtHand": subject }`: you look at that player's hand. Nothing else happens.
+- `{ "lookAtHand": subject }`: you look at that player's hand. Nothing else happens. With `"reveal": true` (API 65), every player
+  sees that hand.
 - `{ "controlPlayerNextCombat": subject }`: you control that player during that player's next combat phase only.
 - `{ "lifeCantChangeThisTurn": subject }`: that player's life total can't change this turn. It is cleared at cleanup.
 - `{ "lockAndPlayFromHand": subject }`: that player can't cast spells or activate abilities this turn, and their hand is revealed to all.
@@ -5289,3 +5295,106 @@ These keys need content API 56 or later. Keys marked "(API 57)" need content API
   record's colors. No script key is needed.
 - A card that enters face down (a morph or manifest) is not asked for its `"entersAsCopy"` choice (API 60). It can still make that
   choice later with `"copyAsTurnedFaceUp"`.
+
+## Guilds vocabulary
+
+Keys marked "(API 65)" need content API 65 or later.
+
+### Root keys
+- `"preventsCombatDamageToSelfFrom": filter` (API 65): prevent all combat damage that would be dealt to this creature by a source
+  matching the filter. Combat damage from other sources is not prevented.
+- `"graveyardCardsHaveScavenge": filter` (API 65): each card in your graveyard that matches the filter has scavenge (rule 702.97a).
+  Its scavenge cost is its mana cost, with an X counted as 0. A card with no mana cost gets none. The ability is sorcery speed
+  and puts +1/+1 counters on a target creature, equal to the power of the card.
+- `"mayLookAtExiledWithThis": true` (API 65): you may look at the cards exiled with this.
+
+### Static abilities
+- `"grantsUntapDuringOthersUntapSteps": true` (API 65): the permanents the static ability affects have "Untap this during each other
+  player's untap step".
+
+### Triggers
+- `"trigger": "equippedAbilityActivated"` (API 65): whenever an ability of the equipped creature is activated, if it isn't a mana
+  ability. The triggered object is that creature, the triggered player is the player who activated the ability, and the amount is
+  the ability's id on the stack. The equipment's own abilities don't count.
+- `"trigger": "yourSpellDealsDamage"` (API 65), with `"filter"` on the spell: once for the damage a spell you control deals at one
+  time. The triggered object is the spell, the triggered player is its controller, and the amount is all the damage it dealt in that
+  event. Without a filter, any spell counts.
+- `"trigger": "creatureCombatDamageToThis"` (API 65): whenever a creature deals combat damage to this creature. The triggered object
+  is that creature, the triggered player is its controller, and the amount is the damage.
+- `"trigger": "evolves"` (API 65): whenever this creature evolves (rule 702.100b), that is, its evolve ability put one or more
+  +1/+1 counters on it. The evolve keyword itself is built in.
+- `"trigger": "youTapThisForMana"` (API 65): whenever you tap this permanent for mana. Only its controller's taps count, and the
+  triggered player is that controller.
+
+### Chosen colors and names
+- `"chooseOnEnter": "twoColors"` (API 65): as it enters, choose two colors. The source keeps them for `"chosenColors"` filters and
+  `"triggeredChosenColors"` quantities.
+- `"chooseOnEnter": "noncreatureNonlandCardName"` (API 65): as it enters, choose the name of a noncreature, nonland card.
+- Filters `"chosenColors": true` (API 65): the object has one or more of the colors the source chose. `"castFromLibrary": true`
+  (API 65): a spell cast from a library. `"blockingOrBlockedBySource": true` (API 65): a creature blocking or blocked by the source.
+- Quantities `"triggeredChosenColors"` (API 65): how many of the source's chosen colors the triggering spell has. `"creaturesBlockedBySource"`
+  (API 65): the number of creatures the source is blocking.
+
+### Counter kinds
+- `Filibuster` and `Muster` are counter kinds too (`"filibuster"` and `"muster"` where the script takes a kind) (API 65). The engine
+  gives them no rules of their own.
+
+### Costs
+- `"exileSpell": filter` (API 65), next to `"cost"` on an activated ability: exile an instant or sorcery spell you control that
+  matches the filter and is on the stack, as the cost. It can't be the source card.
+- `"discardSameName": true` (API 65), next to `"cost"` with `discard:N`: the N discarded cards have the same name. A `"discardFilter"`
+  limits which cards may be discarded.
+- An X in `removeCounters:X` or in a `sacrifice:…*X` cost (API 65), with a target `"filter": { "maxPowerFrom": "X" }` ("power X or
+  less"): X is announced when the ability is activated, before its targets are chosen. Only the X values with a legal target are
+  offered: from the smallest of those up to the most the cost allows (the counters on the source, or the permanents that can be
+  sacrificed). With `"removeCounters:all"` (and an optional kind) the most is taken, with no choice.
+
+### Targets
+- `"lostLifeThisTurn": true` (API 65) on a player target: the player lost life this turn.
+- `"word": N` (API 65) on a target: which "target" word of the text the requirement belongs to. Two requirements that are the same
+  (same kind, filter and word) can't choose the same object (rule 115.3). Requirements with another word may. Modes, the two halves
+  of a fused spell and spliced text get their own words by themselves, so their targets don't need a `"word"`. A second "target" word
+  that may choose the same object as the first is written with its own number, for example `{ "kind": "creature", "word": 2 }`.
+- `"targetRule": "allDifferent"` is the rule for "another target …" on a spell or ability with several targets. Never write it as
+  `"other": true`: that filter means "other than this object".
+
+### Effects
+- `{ "revealTopMayPut": quantity, "filter": filter, "who": subject }` (API 65): each player in the subject, in turn order (default
+  you), reveals that many cards from the top of their library. They may put one matching card onto the battlefield under their
+  control, then the other revealed cards go to their graveyard.
+- `"enteredFightEachOther": true` (API 65): after an effect that put creatures onto the battlefield in the same ability (such as
+  `revealTopMayPut`), if exactly two creatures entered, they fight each other.
+- `{ "exiledWithThisToHand": filter }` (API 65): you choose one card exiled with this that matches, and it goes to its owner's hand.
+  With one matching card there is no choice. A face-down card is shown to you only if you may look at it.
+- `{ "yourCreaturesEnterWithCountersThisTurn": quantity }` (API 65): this turn, each creature you control enters with that many more
+  +1/+1 counters. The number is worked out as the effect resolves, and it is at least 0.
+- `{ "forEachTarget": [ effects ] }` (API 65): the effects run once for each target that is still legal, and "target" in them is
+  that target.
+- `{ "revealTopLoseLifeToHand": subject }` (API 65): each player in the subject, in turn order, reveals the top card of their library
+  and loses life equal to its mana value. Then those cards go to their owners' hands at the same time.
+- `"shuffleSelfAndTargetsIntoLibraries": true` (API 65): this source and the targets go into their owners' libraries at the same
+  time, then each of those libraries is shuffled.
+- `{ "searchRevealRandomToHand": filter, "count": N }` (API 65): search your library for up to N matching cards and reveal them. If
+  they have N different names, one of them at random goes to your hand. Then the library is shuffled.
+- `{ "sacrificeOneOfEach": [ kind, … ], "who": subject }` (API 65): each player in the subject, in turn order, chooses one permanent
+  for each entry, as many different permanents as they can. A kind is a card type name (`"artifact"`) or a filter. All the chosen
+  permanents are sacrificed at the same time. `who` defaults to you.
+- `"exileForSharedTypeCastFree": true` (API 65), in a trigger about a spell: that spell is exiled from the stack, then cards are
+  exiled from the top of its caster's library until one shares a card type with it. The caster may cast that card without paying
+  its mana cost. Then the cards exiled this way go to the bottom of the library in a random order.
+- `{ "changeColorOrLandTypeText": subject }` (API 65): until end of turn, the text of each permanent on the battlefield that the subject
+  matches changes: one color word, or one basic land type, is replaced with another (rule 612). You choose the words, from those its
+  text mentions.
+- `{ "cantAttackThisCombat": subject }` (API 65): each creature the subject matches on the battlefield can't attack this combat.
+- `{ "blocksThisCombat": subject }` (API 65): each creature the subject matches on the battlefield blocks this combat if able. This is
+  not `blocksThisCombatIfAble`, which names an attacker.
+- `{ "cantCastNoncreatureSpellsThisTurn": subject }` (API 65): the players the subject matches can't cast noncreature spells this turn.
+- Two damage effects in a row, one to each creature and one to each player, with the same amount and source (the text "deals N damage
+  to each creature and each player" written as two effects), are one damage event (rule 120.3). The parser joins them in one
+  `simultaneously`, so "whenever a spell deals damage" sees it once (API 65).
+- `{ "millUntil": filter, "who": subject, "count": quantity }` (API 65): "until they reveal X cards that match": the quantity is how many
+  matching cards stop it (default 1).
+- `{ "sacrificeIt": subject, "by": subject }` (API 65): with `"by"`, the permanent is sacrificed only while that player controls it.
+- `{ "discardChosen": subject, "countFrom": quantity }` (API 65): the number of cards chosen is the quantity worked out as it happens,
+  instead of `"count"`.
+- `"search"` with `"noShuffle": true` (API 65): the library isn't shuffled yet; another part of the same search follows.

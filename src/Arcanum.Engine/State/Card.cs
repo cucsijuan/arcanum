@@ -27,8 +27,14 @@ public sealed class Card
     /// <summary>Its characteristics now: those of its Adventure while it is cast as one (rule 715.3), otherwise the printed card's.</summary>
     public CardDefinition Definition => TextChanges.Count == 0 || TurnedFaceDown ? UnchangedDefinition : TextChanged(UnchangedDefinition);
 
-    /// <summary>Text-changing effects on it (rule 612), in timestamp order: each replaces one creature type with another.</summary>
-    public List<(string From, string To)> TextChanges { get; } = new();
+    /// <summary>Text-changing effects on it (rule 612), in timestamp order: each replaces one word (a creature type, a color word, a basic land type) with another.</summary>
+    public List<Rules.TextReplacement> TextChanges { get; } = new();
+
+    /// <summary>"Until end of turn" text changes are over.</summary>
+    internal void EndTurnTextChanges()
+    {
+        if (TextChanges.RemoveAll(c => c.UntilEndOfTurn) > 0) _textChangedFrom = null;
+    }
 
     private CardDefinition? _textChangedFrom;
     private CardDefinition? _textChangedResult;
@@ -264,6 +270,9 @@ public sealed class Card
 
     /// <summary>As a spell: cast from exile ("if this spell was cast from exile").</summary>
     public bool CastFromExile { get; set; }
+
+    /// <summary>This spell was cast from a library.</summary>
+    public bool CastFromLibrary { get; set; }
 
     /// <summary>The turn this card was foretold (exiled face down from its owner's hand, rule 702.143a); -1 when it wasn't, as this object.</summary>
     public int ForetoldTurn { get; set; } = -1;
@@ -567,6 +576,9 @@ public sealed class Card
 
     /// <summary>A static ability of another permanent says it can't be sacrificed (recomputed with continuous effects).</summary>
     internal bool StaticCantBeSacrificed { get; set; }
+
+    /// <summary>An effect gives it "Untap this during each other player's untap step" (recomputed with continuous effects).</summary>
+    internal bool UntapsDuringOthersUntapSteps { get; set; }
 
     /// <summary>Players whose opponents can't target this permanent, from static abilities ("your opponents control"; recomputed with continuous effects).</summary>
     internal List<Core.PlayerId> StaticUntargetableByOpponentsOf { get; } = new();
@@ -920,6 +932,9 @@ public sealed class Card
 
     /// <summary>Color chosen as it entered ("As this enters, choose a color"): W, U, B, R or G.</summary>
     public string? ChosenColor { get; set; }
+
+    /// <summary>The two colors chosen as it entered ("As this enters, choose two colors").</summary>
+    public IReadOnlyList<string> ChosenColors { get; set; } = Array.Empty<string>();
 
     /// <summary>Creature type chosen as it entered.</summary>
     public string? ChosenType { get; set; }
@@ -1371,6 +1386,7 @@ public sealed class Card
         RegenerationShields = 0;
         CantRegenerateTurn = -1;
         ChosenColor = null;
+        ChosenColors = Array.Empty<string>();
         ChosenType = null;
         NamesChosen.Clear();
         ChosenTypeSecret = false;
@@ -1410,12 +1426,14 @@ public sealed class Card
         ChosenNumber = null;
         CastFromGraveyard = false;
         CastFromExile = false;
+        CastFromLibrary = false;
         ForetoldTurn = -1;
         ForetoldCost = null;
         PlottedTurn = -1;
         DiscardedTurn = -1;
         FromLibraryToGraveyardTurn = -1;
         TextChanges.Clear();
+        _textChangedFrom = null;
         ManaSpent = 0;
         Delved.Clear();
         Devoured.Clear();

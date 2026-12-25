@@ -97,6 +97,7 @@ public partial class CardStatusPanel : VBoxContainer
         var heldCards = view.Players.SelectMany(p => p.Exile).Where(e => e.HeldUnder == c.Id).Select(e => e.IsHidden ? Loc.T("a face-down card") : e.Name ?? "?").ToList();
         if (heldCards.Count > 0) yield return (Loc.T($"Exiled under it: {string.Join(", ", heldCards)}"), State);
         if (c.ChosenColor is { } color) yield return (Loc.T($"Chosen color: {ColorWords(new[] { color })}"), Neutral);
+        if (c.ChosenColors.Count > 0) yield return (Loc.T($"Chosen colors: {ColorWords(c.ChosenColors)}"), Neutral);
         if (c.ChosenType is { } type) yield return (Loc.T($"Chosen type: {type}"), Neutral);
         if (c.IsCommander) yield return (Loc.T("Commander"), Neutral);
         if (c.IsToken) yield return (Loc.T("Token"), Neutral);

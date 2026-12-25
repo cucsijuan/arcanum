@@ -600,7 +600,7 @@ public sealed partial class Game
                         : Payable(player, cost, null)
                           && await ControllerOf(player).ChooseYesNoAsync(ViewFor(player), new YesNoRequest($"{ctx.Source.Name}: pay {cost}?", ctx.Source.Id))
                           && await PayManaAsync(State.GetPlayer(player), ctx.Source.Id, cost, null);
-                    if (!paid) await ApplyAllAsync(pmp.IfNot, ctx with { Trigger = new TriggerInfo(Player: player) });
+                    if (!paid) await ApplyAllAsync(pmp.IfNot, ctx with { Trigger = (ctx.Trigger ?? new TriggerInfo()) with { Player = player } });
                 }
                 break;
             case PreventDamageThisTurn { To: { } shielded } pdt:
@@ -1228,7 +1228,8 @@ public sealed partial class Game
                 foreach (var player in PlayersFor(lh.Whose, ctx).ToList())
                 {
                     var hand = State.GetPlayer(player).Hand.ToList();
-                    Emit(new HandLookedAt(ctx.Controller, player, hand));
+                    if (lh.Reveal) Emit(new HandRevealed(player, hand));
+                    else Emit(new HandLookedAt(ctx.Controller, player, hand));
                 }
                 break;
             case DrawUpTo du:

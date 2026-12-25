@@ -407,9 +407,9 @@ public sealed partial class Game
                 EndSimultaneous();
                 break;
             }
-            case CounterAllOfOpponents:
+            case CounterAllOfOpponents counterAll:
                 // "Counter all spells your opponents control and all abilities your opponents control" (rule 701.6).
-                foreach (var item in State.Stack.Where(s => State.OpponentsOf(ctx.Controller).Contains(s.Controller)).ToList())
+                foreach (var item in State.Stack.Where(s => counterAll.SpellsOnly ? s is SpellOnStack && s.Controller != ctx.Controller : State.OpponentsOf(ctx.Controller).Contains(s.Controller)).ToList())
                 {
                     if (!State.Stack.Contains(item)) continue;
                     if (item is SpellOnStack spell && State.GetCard(spell.Card) is { Zone: Zone.Stack } spellCard && CanBeCountered(spellCard))
@@ -684,7 +684,7 @@ public sealed partial class Game
                     int pick = types.Count == 1 ? 0 : await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller), new OptionRequest(
                         $"{ctx.Source.Name}: choose the creature type to replace with {ctt.To} in the text of {changed.Name}", ctx.Source.Id, types, OptionKind.CreatureType));
                     Require(pick >= 0 && pick < types.Count, "Choose one of the creature types.");
-                    changed.TextChanges.Add((types[pick], ctt.To));
+                    changed.TextChanges.Add(new Rules.TextReplacement(types[pick], ctt.To));
                     Emit(new ChoiceMade(ctx.Source.Id, types[pick]));
                 }
                 break;
@@ -756,8 +756,16 @@ public sealed partial class Game
                 break;
             case CantBlockThisTurn cb:
                 // "Creatures with mana value of the chosen quality can't block this turn": the quality chosen now, kept for the turn.
-                State.CantBlockThisTurn.Add((cb.Filter.ManaValueParityChosen ? cb.Filter with { ManaValueParityChosen = false, ManaValueParity = ctx.Source.ChosenParity ?? "none" } : cb.Filter,
-                    ctx.Controller, State.TurnNumber));
+            {
+                var cantBlock = cb.Filter.ManaValueParityChosen ? cb.Filter with { ManaValueParityChosen = false, ManaValueParity = ctx.Source.ChosenParity ?? "none" } : cb.Filter;
+                if (cb.OtherThanTarget || cb.ControlledByTargetController)
+                {
+                    if (ctx.TargetAt(0)?.Card is not { } spared) break;
+                    if (cb.OtherThanTarget) cantBlock = cantBlock with { NotObject = (spared, State.GetCard(spared).Version) };
+                    if (cb.ControlledByTargetController) cantBlock = cantBlock with { OfPlayer = State.GetCard(spared).Controller };
+                }
+                State.CantBlockThisTurn.Add((cantBlock, ctx.Controller, State.TurnNumber));
+            }
                 break;
             case UnblockableByMostLifePlayer ub:
             {

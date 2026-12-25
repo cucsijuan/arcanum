@@ -503,8 +503,8 @@ public sealed partial class Game
                         }
                 }
                 // "Untap this artifact during each other player's untap step."
-                foreach (var self in State.Battlefield.Select(State.GetCard).Where(c => c.Controller != State.ActivePlayer && c.Tapped && c.HasTextAbilities
-                             && c.Definition.UntapSelfDuringOthersUntapSteps && !c.Has(Cards.Keyword.CantBecomeUntapped)).ToList())
+                foreach (var self in State.Battlefield.Select(State.GetCard).Where(c => c.Controller != State.ActivePlayer && c.Tapped
+                             && (c.HasTextAbilities && c.Definition.UntapSelfDuringOthersUntapSteps || c.UntapsDuringOthersUntapSteps) && !c.Has(Cards.Keyword.CantBecomeUntapped)).ToList())
                 {
                     if (self.CounterCount(Abilities.CounterKind.Stun) > 0) RemoveCountersFrom(self, Abilities.CounterKind.Stun, 1);
                     else Untap(self);
@@ -735,6 +735,10 @@ public sealed partial class Game
         State.CombatDamagePrevented.Clear();
         State.NoCombatDamageThisCombat.Clear();
         State.CantBlockThisCombat.Clear();
+        State.CreaturesCantAttackThisCombat.Clear();
+        State.BlocksThisCombat.Clear();
+        State.CreaturesEnterWithCountersThisTurn.Clear();
+        foreach (var permanent in State.Battlefield.Select(State.GetCard)) permanent.EndTurnTextChanges();
         foreach (var emblem in State.EmblemsUntilEndOfTurn)
         {
             State.Emblems.Remove(emblem);

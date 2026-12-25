@@ -5,27 +5,73 @@ using Arcanum.Engine.Cards;
 
 namespace Arcanum.Engine.Rules;
 
+/// <summary>One text change: every instance of a word replaced with another; for good, or until end of turn.</summary>
+public sealed record TextReplacement(string From, string To, bool UntilEndOfTurn = false);
+
 /// <summary>
 /// Text-changing effects (rule 612): "change the text of that creature by replacing all instances of one creature type with
 /// another". Every word naming that creature type in the object's characteristics and abilities (its subtypes, the filters and
-/// tokens of its abilities, its rules text) is replaced; its name is not (rule 612.2a).
+/// tokens of its abilities, its rules text) is replaced; its name is not (rule 612.2a). "One color word with another or one basic land type
+/// with another" works the same way: color words also stand in filters and tokens as letters ("W") and in keywords ("protection from white");
+/// a basic land type also stands in landwalk and landcycling, and gives the land its mana ability (rule 305.6). The object's own colors and
+/// mana symbols aren't text.
 /// </summary>
 public static class TextChange
 {
     /// <summary>The definition with each change applied in order, or the same definition when none applies.</summary>
-    public static CardDefinition Apply(CardDefinition definition, IReadOnlyList<(string From, string To)> changes)
+    public static CardDefinition Apply(CardDefinition definition, IReadOnlyList<TextReplacement> changes)
     {
         var result = definition;
-        foreach (var (from, to) in changes)
+        foreach (var (from, to, _) in changes)
         {
             var name = definition.Name;
             var memo = new Dictionary<object, object>(ReferenceEqualityComparer.Instance);
-            string Words(string s) => s.Length == 0 ? s : string.Join(name, s.Split(name).Select(part => ReplaceWord(part, from, to)));
-            var changed = (CardDefinition)Rewrite(result, Words, memo, isRoot: true);
+            bool color = Letters.ContainsKey(from), land = LandMana.ContainsKey(from);
+            Func<string, string, string, string> replace = color ? ReplaceColor : land ? ReplaceLandType : ReplaceWord;
+            string Words(string s) => s.Length == 0 ? s
+                : color && s == Letters[from] ? Letters[to]
+                // A card named with the word itself (a basic land, a token): the word in its subtypes and text is still that word.
+                : name == from ? replace(s, from, to)
+                : string.Join(name, s.Split(name).Select(part => replace(part, from, to)));
+            // Keywords such as "protection from white" or "islandwalk" given by an ability.
+            Keyword Keywords(Keyword k) => (color || land) && k.ToString() is var text && text.Contains(from, StringComparison.Ordinal)
+                && Enum.TryParse<Keyword>(text.Replace(from, to), out var other) ? other : k;
+            var changed = (CardDefinition)Rewrite(result, new Rewriter(Words, Keywords, color || land), memo, isRoot: true);
+            if (land && !ReferenceEquals(changed, result) && result.Is(CardType.Land) && result.Subtypes.Contains(from))
+            {
+                // The mana ability the land type gave goes with it.
+                var (lost, gained) = (LandMana[from], LandMana[to]);
+                changed = changed with { TapForMana = result.TapForMana.Select(m => m == lost ? gained : m).Distinct().ToList(), Subtypes = changed.Subtypes.Distinct().ToList() };
+            }
             result = changed;
         }
         return result;
     }
+
+    /// <summary>Whether replacing this word would change anything in the definition's text.</summary>
+    public static bool Mentions(CardDefinition definition, string word, string other) =>
+        !ReferenceEquals(Apply(definition, new[] { new TextReplacement(word, other) }), definition);
+
+    private static readonly Dictionary<string, string> Letters = new() { ["White"] = "W", ["Blue"] = "U", ["Black"] = "B", ["Red"] = "R", ["Green"] = "G" };
+
+    private static readonly Dictionary<string, Mana.ManaType> LandMana = new()
+    {
+        ["Plains"] = Mana.ManaType.White, ["Island"] = Mana.ManaType.Blue, ["Swamp"] = Mana.ManaType.Black, ["Mountain"] = Mana.ManaType.Red, ["Forest"] = Mana.ManaType.Green,
+    };
+
+    /// <summary>How a value is rewritten: its strings, its keywords, and whether names are left alone (a color word or land type that is part of a card's name).</summary>
+    private sealed record Rewriter(Func<string, string> Words, Func<Keyword, Keyword> Keywords, bool KeepsNames);
+
+    /// <summary>"White", "nonwhite", "protection from white": the case of the word stays.</summary>
+    private static string ReplaceColor(string s, string from, string to) =>
+        !s.Contains(from, StringComparison.OrdinalIgnoreCase) || s.StartsWith("http", StringComparison.Ordinal) ? s
+            : Regex.Replace(s, $@"\b(non-?)?({from})\b", m => m.Groups[1].Value + (char.IsUpper(m.Groups[2].Value[0]) ? to : to.ToLowerInvariant()), RegexOptions.IgnoreCase);
+
+    /// <summary>"Island", "Islands", "islandwalk", "Islandcycling".</summary>
+    private static string ReplaceLandType(string s, string from, string to) =>
+        !s.Contains(from, StringComparison.OrdinalIgnoreCase) || s.StartsWith("http", StringComparison.Ordinal) ? s
+            : Regex.Replace(Regex.Replace(s, $@"\b{from}(s?)\b", m => to + (to == "Plains" ? "" : m.Groups[1].Value)),
+                $@"\b({from})(walk|cycling|home)\b", m => (char.IsUpper(m.Value[0]) ? to : to.ToLowerInvariant()) + m.Groups[2].Value.ToLowerInvariant(), RegexOptions.IgnoreCase);
 
     /// <summary>The creature types the text of this definition mentions (its subtypes and any word of its abilities), among <paramref name="known"/>.</summary>
     public static IReadOnlyList<string> CreatureTypesMentioned(CardDefinition definition, IEnumerable<string> known)
@@ -41,12 +87,14 @@ public static class TextChange
 
     private static bool IsRecord(Type type) => type.GetMethod("<Clone>$") is not null;
 
-    private static object Rewrite(object value, Func<string, string> words, Dictionary<object, object> memo, bool isRoot = false)
+    private static object Rewrite(object value, Rewriter words, Dictionary<object, object> memo, bool isRoot = false)
     {
         switch (value)
         {
             case string s:
-                return words(s);
+                return words.Words(s);
+            case Keyword k:
+                return words.Keywords(k) is var other && other == k ? value : other;
             case null:
                 return null!;
         }
@@ -102,6 +150,9 @@ public static class TextChange
             if (property.GetIndexParameters().Length > 0 || property.SetMethod is null || property.GetMethod is null) continue;
             if (property.Name == "EqualityContract") continue;
             if (isRoot && property.Name == "Name") continue; // its name doesn't change (612.2a)
+            if (words.KeepsNames && property.Name is "Name" or "SetName") continue; // nor a word that is part of a card's name
+            // A card's own colors aren't text; a token's are ("create a white Soldier").
+            if (words.KeepsNames && value is CardDefinition { IsToken: false } && property.Name is "Colors" or "ColorIdentity") continue;
             var item = property.GetValue(value);
             if (item is null) continue;
             var rewritten = Rewrite(item, words, memo);

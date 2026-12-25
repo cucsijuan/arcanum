@@ -149,7 +149,11 @@ public sealed record RevealNonlandExileOnePerColor : Effect;
 public sealed record Champion(ObjectFilter Filter) : Effect;
 
 /// <summary>"Counter all spells your opponents control and all abilities your opponents control."</summary>
-public sealed record CounterAllOfOpponents : Effect;
+public sealed record CounterAllOfOpponents : Effect
+{
+    /// <summary>"Counter each spell you don't control": no abilities.</summary>
+    public bool SpellsOnly { get; init; }
+}
 
 public sealed record CounterSpell(Subject What) : Effect
 {
@@ -289,7 +293,7 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
 }
 
 public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divinity, Revival, Page, Wish, Soul, Incubation, Fellowship, Bait, Stash, Lore, Hone, Quest, Trample, Indestructible, Lifelink, Shadow, Hope, Influence, Burden,
-    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform, Knowledge, Petrification, Defense, Invitation, Omen, Plot, Manifestation }
+    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform, Knowledge, Petrification, Defense, Invitation, Omen, Plot, Manifestation, Filibuster, Muster }
 
 /// <summary>Look at the top N cards of your library; put any number on the bottom, the rest back on top (rule 701.22).</summary>
 public sealed record Scry(int Count) : Effect
@@ -408,6 +412,9 @@ public sealed record PutOntoBattlefield(Subject What, bool Tapped = false, bool 
 /// </summary>
 public sealed record SearchLibrary(ObjectFilter Filter, int Count, State.Zone To, bool Tapped = false) : Effect
 {
+    /// <summary>The library isn't shuffled yet: another part of the same search follows ("Then repeat this process for… Then shuffle").</summary>
+    public bool NoShuffle { get; init; }
+
     /// <summary>"… that shares a creature type with the sacrificed creature" (as it last existed on the battlefield).</summary>
     public bool SharesCreatureTypeWithSacrificed { get; init; }
 
@@ -710,7 +717,11 @@ public sealed record RevealTopPutAny(Quantity Count, ObjectFilter Filter) : Effe
 public sealed record NoteCreatureType : Effect;
 
 /// <summary>Sacrifice the subject (usually the source itself).</summary>
-public sealed record SacrificeIt(Subject What) : Effect;
+public sealed record SacrificeIt(Subject What) : Effect
+{
+    /// <summary>"That player sacrifices it": only while that player controls it (rule 701.21a).</summary>
+    public Subject? By { get; init; }
+}
 
 /// <summary>If the subject would die this turn, exile it instead.</summary>
 public sealed record ExileIfDiesThisTurn(Subject What) : Effect;
@@ -860,6 +871,9 @@ public sealed record LookAtTopTake(int Count, ObjectFilter? Filter, int Take, St
 /// <summary>"[Player] reveals their hand; you choose a [filter] card from it; they discard it."</summary>
 public sealed record DiscardChosenByYou(Subject Who, ObjectFilter? Filter, int Count = 1) : Effect
 {
+    /// <summary>"Choose X nonland cards from it": the number worked out as it happens, instead of <see cref="Count"/>.</summary>
+    public Quantity? CountFrom { get; init; }
+
     /// <summary>"A nonland card with mana value 3 or less and a card with mana value 4 or greater": also a second card, another one matching this.</summary>
     public ObjectFilter? And { get; init; }
 
@@ -1434,7 +1448,11 @@ public sealed record ExtraTriggersWhileSourceTapped(Subject What) : Effect;
 public sealed record PlayerCantAttackThisTurn(Subject Who) : Effect;
 
 /// <summary>"Look at target opponent's hand": the controller sees the cards; nothing else happens.</summary>
-public sealed record LookAtHand(Subject Whose) : Effect;
+public sealed record LookAtHand(Subject Whose) : Effect
+{
+    /// <summary>"Target player reveals their hand": every player sees it.</summary>
+    public bool Reveal { get; init; }
+}
 
 /// <summary>"Until your next turn, creatures can't attack you."</summary>
 public sealed record CreaturesCantAttackYouUntilYourNextTurn : Effect;
@@ -1526,7 +1544,11 @@ public sealed record EachPlayerDiscardsHandDrawsOneFewer : Effect;
 public sealed record SkipCombatPhasesNextTurn(Subject Who) : Effect;
 
 /// <summary>"[Players] reveal cards from the top of their library until they reveal a [filter] card, then put those cards into their graveyard."</summary>
-public sealed record MillUntil(Subject Who, ObjectFilter Until) : Effect;
+public sealed record MillUntil(Subject Who, ObjectFilter Until) : Effect
+{
+    /// <summary>"Until they reveal X land cards": how many matching cards stop it.</summary>
+    public Quantity Count { get; init; } = 1;
+}
 
 /// <summary>Create an emblem for the controller: an object in the command zone with these abilities.</summary>
 public sealed record CreateEmblem(string Name, IReadOnlyList<AbilityDefinition> Abilities) : Effect
@@ -2885,7 +2907,14 @@ public sealed record PutFromHandOfAttacking(Subject Whose, ObjectFilter Filter) 
 public sealed record LinkedExiledOwnerCreatesToken(Cards.CardDefinition Token) : Effect;
 
 /// <summary>"[Filter] creatures can't block this turn" (a rules effect: creatures that come later are affected too, rule 611.2c).</summary>
-public sealed record CantBlockThisTurn(ObjectFilter Filter) : Effect;
+public sealed record CantBlockThisTurn(ObjectFilter Filter) : Effect
+{
+    /// <summary>"Other creatures": every one but the target.</summary>
+    public bool OtherThanTarget { get; init; }
+
+    /// <summary>"Creatures that player controls": the target creature's controller.</summary>
+    public bool ControlledByTargetController { get; init; }
+}
 
 /// <summary>"Target creature attacks this turn if able": in the first combat this turn in which it's able to.</summary>
 public sealed record AttacksThisTurnIfAble(Subject What) : Effect;
@@ -3980,6 +4009,9 @@ public sealed record TopCardToHand(Subject Who) : Effect;
 /// <summary>"Target opponent exiles a card from their hand": each of those players chooses that many cards from their hand and exiles them.</summary>
 public sealed record ExileFromOwnHand(Quantity Count, Subject Who) : Effect
 {
+    /// <summary>"Exile a card from your hand face down."</summary>
+    public bool FaceDown { get; init; }
+
     /// <summary>"Exile a nonland card with mana value 3 or less from your hand": only matching cards can be chosen.</summary>
     public ObjectFilter? Filter { get; init; }
 

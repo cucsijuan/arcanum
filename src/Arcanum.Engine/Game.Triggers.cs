@@ -103,6 +103,8 @@ public sealed partial class Game
         if (e is DamageDealt anyHit && State.GetCard(anyHit.Source) is { } hitter && (hitter.Zone == Zone.Battlefield ? hitter.IsCreature : WasCreature(hitter))
             && (anyHit.TargetPlayer ?? (anyHit.TargetCard is { } hitCard && State.GetCard(hitCard).Is(CardType.Planeswalker) ? State.GetCard(hitCard).Controller : null)) is { } hitPlayer)
             QueueObservers(TriggerEvent.CreatureDealsDamageToPlayerOrPlaneswalker, hitter, hitter.Controller, About(hitter, hitPlayer, anyHit.Amount));
+        if (e is TappedForMana ownTap && State.GetCard(ownTap.Source) is var tappedOne && tappedOne.Controller == ownTap.Player)
+            Queue(tappedOne.Id, TriggerEvent.YouTapThisForMana, ownTap.Player, new TriggerInfo(tappedOne.Id, tappedOne.Version, ownTap.Player));
         if (e is DamageDealt { TargetPlayer: { } batchVictim } toAPlayer && State.GetCard(toAPlayer.Source) is { } batchDealer)
         {
             _damageToPlayersBatch.Add((batchDealer.Id, batchDealer.Version, SourceController(batchDealer), batchVictim));
@@ -487,6 +489,10 @@ public sealed partial class Game
             case StepBegan { Step: Step.Draw } s:
                 foreach (var card in State.Battlefield.Select(State.GetCard).ToList())
                     Queue(card.Id, TriggerEvent.EachDrawStep, card.Controller, new TriggerInfo(Player: s.ActivePlayer));
+                // "At the beginning of the draw step of enchanted creature's controller."
+                foreach (var aura in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo is { } host && State.GetCard(host) is { Zone: Zone.Battlefield } h
+                                                                                       && h.Controller == s.ActivePlayer).ToList())
+                    Queue(aura.Id, TriggerEvent.EnchantedControllersDrawStep, aura.Controller, new TriggerInfo(aura.AttachedTo, State.GetCard(aura.AttachedTo!.Value).Version, s.ActivePlayer));
                 break;
             case CountersPlaced { Kind: CounterKind.Lore } lore when State.GetCard(lore.Card).Zone == Zone.Battlefield:
             {
@@ -823,6 +829,7 @@ public sealed partial class Game
                 var source = State.GetCard(cd2.Source);
                 NoteCombatDamage(source, null, cd2.Amount);
                 var damaged = State.GetCard(dealtTo);
+                QueueCombatDamageToThis(damaged, source, cd2.Amount);
                 // "Whenever this creature deals combat damage to a creature": that creature is "triggered".
                 if (damaged.IsCreature)
                 {
@@ -933,7 +940,7 @@ public sealed partial class Game
                 // "At the beginning of the upkeep of enchanted creature's controller."
                 foreach (var aura in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo is { } host && State.GetCard(host) is { Zone: Zone.Battlefield } h
                                                                                        && h.Controller == s.ActivePlayer).ToList())
-                    Queue(aura.Id, TriggerEvent.EnchantedControllersUpkeep, aura.Controller, new TriggerInfo(Player: s.ActivePlayer));
+                    Queue(aura.Id, TriggerEvent.EnchantedControllersUpkeep, aura.Controller, new TriggerInfo(aura.AttachedTo, State.GetCard(aura.AttachedTo!.Value).Version, s.ActivePlayer));
                 // "At the beginning of enchanted player's first upkeep each turn."
                 if (_upkeepsThisTurn == 1)
                     foreach (var aura in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedPlayer == s.ActivePlayer).ToList())
@@ -1060,7 +1067,7 @@ public sealed partial class Game
             if (ability.Trigger == trigger && !(ability.Filter is { } filter && trigger is TriggerEvent.BlocksCreature or TriggerEvent.BlocksOrBecomesBlockedByCreature or TriggerEvent.BecomesBlockedByCreature or TriggerEvent.OpponentDiscards or TriggerEvent.DealsCombatDamageToCreature
                     && info?.Subject is { } other && !Matches(filter with { Controller = ControllerFilter.Any }, State.GetCard(other), State.GetCard(other).Controller, State.GetCard(source), controller))
                 // "Whenever a Human deals damage to you" / "blocks or becomes blocked by a Vampire": that creature, as it last existed if it left.
-                && !(ability.Filter is { } about && trigger is TriggerEvent.CreatureDealsDamageToYou or TriggerEvent.EquippedBlocksOrBecomesBlocked
+                && !(ability.Filter is { } about && trigger is TriggerEvent.CreatureDealsDamageToYou or TriggerEvent.CreatureDealsCombatDamageToThis or TriggerEvent.EquippedBlocksOrBecomesBlocked
                     && info?.Subject is { } creature && !Matches(about with { Controller = ControllerFilter.Any }, State.GetCard(creature), State.GetCard(creature).Controller, State.GetCard(source), controller, lastKnown: true)))
                 AddPending(source, ability, controller, info); // "blocks a creature with flying" / "discards a creature card": the filter is about the other card
     }

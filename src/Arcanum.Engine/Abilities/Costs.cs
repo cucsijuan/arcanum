@@ -36,6 +36,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>"Discard three cards with different names": the discarded cards must have different names.</summary>
     public bool DiscardDifferentNames { get; init; }
 
+    /// <summary>"Discard two nonland cards with the same name": the discarded cards must share a name.</summary>
+    public bool DiscardSameName { get; init; }
+
     /// <summary>"Tap N untapped [filter] you control" (e.g. ten Elves).</summary>
     public ObjectFilter? TapCreatures { get; init; }
     public int TapCount { get; init; }
@@ -60,6 +63,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
 
     /// <summary>"Exile … four other artifact creatures and/or Vehicles you control": how many <see cref="ExileYouControl"/> takes.</summary>
     public int ExileYouControlCount { get; init; } = 1;
+
+    /// <summary>"Exile an instant or sorcery spell you control": one such spell on the stack (not the one being paid for).</summary>
+    public ObjectFilter? ExileSpell { get; init; }
 
     /// <summary>"Behold a [filter] and exile it": the beheld card is exiled, linked to the permanent the spell becomes (rule 607.2).</summary>
     public bool BeholdExile { get; init; }

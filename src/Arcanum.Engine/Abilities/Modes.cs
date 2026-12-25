@@ -16,11 +16,18 @@ public static class Modes
         {
             effects.Add(new ModeEffects(targets.Count, modes[i].Effects));
             int start = targets.Count;
-            targets.AddRange(modes[i].TargetRule == TargetRule.None ? modes[i].Targets
-                : modes[i].Targets.Select(t => t with { ModeRule = modes[i].TargetRule, ModeStart = start }));
+            targets.AddRange(SideBySide(modes[i].Targets, modes[i].TargetRule, start));
         }
         return ability with { Modes = null, Targets = targets, Effects = effects, Text = string.Join(" / ", chosen.Select(i => modes[i].Text)) };
     }
+
+    /// <summary>Targets of a mode (or a fused half) put after <paramref name="start"/> others: their rule only among them, their "target" words their own (rule 115.3).</summary>
+    public static IEnumerable<TargetSpec> SideBySide(IReadOnlyList<TargetSpec> targets, TargetRule rule, int start) => targets.Select(t => t with
+    {
+        Word = start * 100 + t.Word,
+        ModeRule = rule == TargetRule.None ? t.ModeRule : rule,
+        ModeStart = rule == TargetRule.None ? t.ModeStart : start,
+    });
 
     /// <summary>One mode on its own, as an ability (for evaluating it).</summary>
     public static SpellAbility AsAbility(this Mode mode) => new() { Targets = mode.Targets, Effects = mode.Effects, Text = mode.Text };

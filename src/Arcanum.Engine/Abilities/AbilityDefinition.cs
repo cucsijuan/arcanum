@@ -910,6 +910,18 @@ public enum TriggerEvent
     CrewsOrSaddles,
     /// <summary>"At the beginning of the upkeep of enchanted creature's controller" (that player is the triggered player).</summary>
     EnchantedControllersUpkeep,
+    /// <summary>"At the beginning of the draw step of enchanted creature's controller" (that player is the triggered player).</summary>
+    EnchantedControllersDrawStep,
+    /// <summary>"Whenever an ability of equipped creature is activated, if it isn't a mana ability" (amount: the ability's id on the stack, for "copy that ability").</summary>
+    EquippedAbilityActivated,
+    /// <summary>"Whenever [an instant or sorcery] spell you control deals damage": once for the damage it deals at one time (amount: all of it).</summary>
+    YourSpellDealsDamage,
+    /// <summary>"Whenever a creature deals combat damage to [this]" (that creature is "triggered").</summary>
+    CreatureDealsCombatDamageToThis,
+    /// <summary>"Whenever this creature evolves" (rule 702.100b).</summary>
+    ThisEvolves,
+    /// <summary>"Whenever you tap this creature for mana".</summary>
+    YouTapThisForMana,
     /// <summary>"Whenever this creature deals damage to an opponent" (combat or noncombat; player: that opponent, amount: the damage).</summary>
     DealsDamageToOpponent,
     /// <summary>"When this becomes the target of a spell or ability" (anyone's; player: that spell or ability's controller).</summary>
@@ -1129,6 +1141,9 @@ public sealed record TriggeredAbility : AbilityDefinition
 
     /// <summary>For <see cref="TriggerEvent.YouExpend"/>: N of "whenever you expend N".</summary>
     public int Expend { get; init; }
+
+    /// <summary>An ability an effect gives "until your next turn" about its own source: the object it is about.</summary>
+    public int? OnlyForVersion { get; init; }
 
     /// <summary>For <see cref="TriggerEvent.CountersPlaced"/>: only counters put on the source itself.</summary>
     public bool OnSelf { get; init; }
@@ -1859,6 +1874,17 @@ public sealed record ObjectFilter(
     public IReadOnlyList<string>? AllSubtypes { get; init; }
     /// <summary>Has devoid (rule 702.114): "a spell with devoid".</summary>
     public bool Devoid { get; init; }
+
+    /// <summary>Isn't this object ("other creatures" than the one an effect chose).</summary>
+    public (Core.CardId Card, int Version)? NotObject { get; init; }
+    /// <summary>Is controlled by this player ("creatures that player controls", the player settled as the effect happened).</summary>
+    public Core.PlayerId? OfPlayer { get; init; }
+    /// <summary>Is one or both of the two colors chosen for the source ("choose two colors").</summary>
+    public bool ChosenColors { get; init; }
+    /// <summary>A spell cast from a library.</summary>
+    public bool CastFromLibrary { get; init; }
+    /// <summary>"Creatures blocking or blocked by [this]".</summary>
+    public bool BlockingOrBlockedBySource { get; init; }
 
     public static readonly ObjectFilter Anything = new(Controller: ControllerFilter.Any);
 

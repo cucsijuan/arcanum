@@ -223,6 +223,7 @@ public sealed partial class Game
     {
         var who = ctx.Controller;
         string name;
+        var moreNames = new List<string>();
         IEnumerable<PlayerId> searched;
         if (ne.FromTargetPermanent)
         {
@@ -240,6 +241,8 @@ public sealed partial class Game
             // "Search that player's graveyard, hand, and library": the player the ability is about, for the exiled card's name.
             if (ctx.Results.Exiled.Count == 0) return;
             name = State.GetCard(ctx.Results.Exiled[^1]).Name;
+            // "For each card exiled this way, search …": every name among them.
+            moreNames = ctx.Results.Exiled.Select(id => State.GetCard(id).Name).Where(n => n != name).Distinct().ToList();
             searched = InTurnOrder(ne.Whose, ctx);
         }
         else if (ne.FromRevealedHand)
@@ -309,7 +312,8 @@ public sealed partial class Game
             if (player.Hand.Count > 0) Emit(new HandLookedAt(who, p, player.Hand.ToList()));
             Look(who, player.Hand);
             bool canSearch = await BeginSearchAsync(who, player, ctx.Source.Id);
-            var namesakes = player.Graveyard.Concat(player.Hand).Concat(canSearch ? player.Library : new List<CardId>()).Where(id => HasName(State.GetCard(id), name)).ToList();
+            var namesakes = player.Graveyard.Concat(player.Hand).Concat(canSearch ? player.Library : new List<CardId>())
+                .Where(id => HasName(State.GetCard(id), name) || moreNames.Any(n => HasName(State.GetCard(id), n))).ToList();
             // "All cards with the same name": the public graveyard's namesakes are all found.
             var forced = ne.All ? namesakes.Where(id => State.GetCard(id).Zone == Zone.Graveyard).ToList() : new List<CardId>();
             if (namesakes.Count > 0)
@@ -317,7 +321,7 @@ public sealed partial class Game
                 // "Any number": the searcher may leave some (rule 701.19b).
                 var choosable = namesakes.Except(forced).ToList();
                 var found = choosable.Count == 0 ? new List<CardId>() : (await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
-                    $"{ctx.Source.Name}: exile any number of the cards named {name} from {player.Name}'s {(ne.All ? "hand and library" : "graveyard, hand and library")}", ctx.Source.Id,
+                    $"{ctx.Source.Name}: exile any number of the cards named {string.Join(", ", moreNames.Prepend(name))} from {player.Name}'s {(ne.All ? "hand and library" : "graveyard, hand and library")}", ctx.Source.Id,
                     choosable.Select(id => ViewBuilder.Card(State, id, who, reveal: true)).ToList(), 0, Math.Min(choosable.Count, ne.MaxCount ?? choosable.Count), CardChoicePurpose.Keep))).ToList();
                 Require(found.Distinct().Count() == found.Count && found.All(choosable.Contains) && found.Count <= (ne.MaxCount ?? choosable.Count), "Choose among the cards with that name.");
                 found = forced.Concat(found).ToList();

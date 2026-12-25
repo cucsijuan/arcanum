@@ -17,6 +17,7 @@ public sealed partial class Game
         OthersGivingEnterCounters(entering).Where(c => c.Definition.OthersEnterCounterKind is null or CounterKind.PlusOnePlusOne)
             .Sum(c => c.Definition.OthersEnterManaValueAbove is { } above && entering.ManaValue > above ? c.Definition.OthersEnterCountersAbove
                 : Math.Max(0, Eval(c.Definition.OthersEnterWithCounters!, new EffectContext(c.Controller, c, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))))
+        + (!entering.IsCreature ? 0 : State.CreaturesEnterWithCountersThisTurn.Where(e => e.Player == entering.Controller && e.Turn == State.TurnNumber).Sum(e => e.Count))
         + (!entering.IsCreature ? 0 : State.GetPlayer(entering.Controller).Graveyard.Select(State.GetCard)
             .Count(g => g.Definition.GraveyardEnterBonus is { } bonus && Matches(bonus with { Controller = ControllerFilter.Any }, entering, entering.Controller, g, entering.Controller))
         // "Each creature you control enters with an additional +1/+1 counter on it for each mana from an artifact source spent to cast it."

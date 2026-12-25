@@ -56,6 +56,12 @@ public sealed record TargetSpec(TargetKind Kind, ControllerFilter Controller = C
     /// <summary>"Any number of target ..." (only as the last requirement): the player picks as many different ones as they like (at least one unless optional).</summary>
     public bool AnyNumber { get; init; }
 
+    /// <summary>
+    /// Which "target" word of the text this requirement belongs to, when others are written the same way ("target creature gets +3/+0. Target
+    /// creature gets +0/+3"; another mode; the other half of a fused spell): only requirements of one word need different objects (rule 115.3).
+    /// </summary>
+    public int Word { get; init; }
+
     /// <summary>The rule between this mode's targets (a mode's own "targetRule"), from <see cref="ModeStart"/> on.</summary>
     public TargetRule ModeRule { get; init; }
 
@@ -98,6 +104,10 @@ public sealed record TargetSpec(TargetKind Kind, ControllerFilter Controller = C
 
     /// <summary>"Target player who was dealt combat damage by [this] this turn".</summary>
     public bool CombatDamagedBySourceThisTurn { get; init; }
+
+    /// <summary>"Target player who lost life this turn".</summary>
+    public bool LostLifeThisTurn { get; init; }
+
     /// <summary>Only the player whose turn it is ("target opponent whose turn it is").</summary>
     public bool ActivePlayerOnly { get; init; }
 

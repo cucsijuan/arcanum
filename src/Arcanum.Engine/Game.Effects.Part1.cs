@@ -998,6 +998,9 @@ public sealed partial class Game
             case CrossoverEffect crossover:
                 await ApplyCrossoverAsync(crossover, ctx);
                 break;
+            case GuildsEffect guilds:
+                await ApplyGuildsAsync(guilds, ctx);
+                break;
             case HeroesCommanderEffect heroesCommander:
                 await ApplyHeroesCommanderAsync(heroesCommander, ctx);
                 break;
@@ -1247,6 +1250,7 @@ public sealed partial class Game
                 foreach (var card in (si.What.Kind == SubjectKind.Self ? (SourceOnBattlefield(ctx) && ctx.Source.Controller == ctx.Controller ? new[] { ctx.Source } : Array.Empty<Card>()) : CardsFor(si.What, ctx)).ToList())
                 {
                     if (card.Zone != Zone.Battlefield) continue;
+                    if (si.By is { } sacrificer && !PlayersFor(sacrificer, ctx).Contains(card.Controller)) continue;
                     bool yours = card.Controller == ctx.Controller;
                     await SacrificePermanentAsync(card.Id);
                     ctx.Results.Sacrificed.Add(card.Id);
@@ -1446,7 +1450,7 @@ public sealed partial class Game
                     else Emit(new HandRevealed(player, hand.Select(c => c.Id).ToList(), Chooser: ctx.Controller));
                     var options = hand.Where(c => dc.Filter is null || Matches(dc.Filter with { Controller = ControllerFilter.Any }, c, player, ctx.Source, ctx.Controller))
                         .Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList();
-                    int n = Math.Min(dc.Count, options.Count);
+                    int n = Math.Min(dc.CountFrom is { } discardCount ? Math.Max(0, Eval(discardCount, ctx)) : dc.Count, options.Count);
                     int least = dc.Optional ? 0 : n;
                     // "You may choose …. If you do, …. If you don't, …": with nothing chosen (or nothing to choose) the "else" happens.
                     var chosen = n == 0 ? Array.Empty<CardId>() : await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller),

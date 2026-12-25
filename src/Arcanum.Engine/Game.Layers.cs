@@ -199,6 +199,12 @@ public sealed partial class Game
         if (filter.LessManaValueThanSourcePower && source is not null
             && obj.ManaValue >= (source.Zone == Zone.Battlefield || source.LastKnownInfo is null ? source.Power : source.LastKnownInfo.Power)) return false;
         if (filter.ChosenColor && (source?.ChosenColor is not { } color || !colors.Contains(color))) return false;
+        if (filter.NotObject is { } notObject && notObject == (obj.Id, obj.Version)) return false;
+        if (filter.OfPlayer is { } ofPlayer && objController != ofPlayer) return false;
+        if (filter.ChosenColors && (source is null || !source.ChosenColors.Any(colors.Contains))) return false;
+        if (filter.CastFromLibrary && !(obj.Zone == Zone.Stack && obj.CastFromLibrary)) return false;
+        if (filter.BlockingOrBlockedBySource && (source is null || State.Combat is not { } clash
+            || !((clash.FindAttack(source.Id)?.Blockers.Contains(obj.Id) ?? false) || (clash.FindAttack(obj.Id)?.Blockers.Contains(source.Id) ?? false)))) return false;
         if (filter.ChosenType && ((source?.ChosenType ?? (source is { Zone: not Zone.Battlefield } ? source.LastKnownInfo?.ChosenType : null)) is not { } type || !HasSubtype(type))) return false;
         if (filter.ChosenCardType && !(source?.ChosenType is { } chosenCardType && Enum.TryParse<CardType>(chosenCardType, out var cardType) && (types & cardType) != 0)) return false;
         if (filter.AnyOf is { Count: > 0 } anyOf && !anyOf.Any(f => Matches(f with { Controller = ControllerFilter.Any }, obj, objController, source, sourceController, lastKnown))) return false;
@@ -866,7 +872,7 @@ public sealed partial class Game
                 (int Power, int Toughness) Bonus(Card? affected)
                 {
                     var ctx = new EffectContext(source.Controller, source, Array.Empty<ChosenTarget>(), Array.Empty<bool>());
-                    if (affected is not null) ctx = ctx with { AffectedCard = affected };
+                    if (affected is not null) ctx = ctx with { AffectedCard = affected, AffectedPlayer = affected.Controller }; // "each card in its controller's hand"
                     return (ability.Power + (ability.PowerBonus is { } pb ? Eval(pb, ctx) : 0), ability.Toughness + (ability.ToughnessBonus is { } tb ? Eval(tb, ctx) : 0));
                 }
                 (int Power, int Toughness) once = default;
@@ -1119,6 +1125,7 @@ public sealed partial class Game
             card.PreventsFromEachSource = 0;
             card.AbilitiesCantBeActivated = false;
             card.StaticCantBeSacrificed = false;
+            card.UntapsDuringOthersUntapSteps = false;
             card.StaticUntargetableByOpponentsOf.Clear();
         }
         foreach (var effect in effects.Where(e => e.UnblockableBy is not null)) State.GetCard(effect.Card).UnblockableBy.Add(effect.UnblockableBy!.Value);
@@ -1205,7 +1212,7 @@ public sealed partial class Game
         foreach (var candidate in StaticCandidates(context, a => a.LosesAllAbilities || a.Keywords is { Count: > 0 } || a.GrantedKeywords.Count > 0 || a.KeywordsFromExiled is not null
                                                        || a.GrantsAbilities is not null || a.GrantsMana is not null || a.GrantsWard is not null || a.GrantsWardLife > 0
                                                        || a.GrantsGraveyardAbilities is not null || a.GrantsYourCreaturesAbilities is not null || a.GrantsOtherPlaneswalkersLoyaltyAbilities || a.GrantsExiledCreatureAbilities || a.GrantsExiledCardAbilities is not null || a.GrantsChosenLinkedCardAbilities || a.CantAttackYou || a.CantAttackYouOrPlaneswalkers || a.CantBlockYourCreatures || a.Goads || a.ProtectionFromRingBearers || a.ProtectionFromSubtypes is not null || a.LandwalkChosenType || a.ProtectionFromChosenPlayer || a.ProtectionFromTypes != 0 || a.ProtectionFromChosenColor || a.ProtectionFromOwnColors || a.ProtectionFromColorsAmongYourPermanents || a.ProtectionFromEachColor || a.ProtectionFromColorsOutsideCommanderIdentity
-                                                       || a.LosesKeywords is not null || a.PreventsFromEachSource > 0 || a.PreventsDamage != StaticDamagePrevention.None || a.CantActivateAbilities || a.CantBeSacrificed || a.UntargetableByOpponents
+                                                       || a.LosesKeywords is not null || a.PreventsFromEachSource > 0 || a.PreventsDamage != StaticDamagePrevention.None || a.CantActivateAbilities || a.CantBeSacrificed || a.GrantsUntapDuringOthersUntapSteps || a.UntargetableByOpponents
                                                        || a.GrantsCantBeBlockedBy is not null || a.GrantsMustBeBlockedBy is not null || a.GrantsCantBlock is not null || a.GrantsDyingTriggerBonus || a.GrantsReplaces != Cards.Replacements.None, locks))
         {
             var (source, ability, _) = candidate;
@@ -1238,6 +1245,7 @@ public sealed partial class Game
                 card.PreventsFromEachSource += ability.PreventsFromEachSource;
                 if (ability.CantActivateAbilities) card.AbilitiesCantBeActivated = true;
                 if (ability.CantBeSacrificed) card.StaticCantBeSacrificed = true;
+                if (ability.GrantsUntapDuringOthersUntapSteps) card.UntapsDuringOthersUntapSteps = true;
                 if (ability.UntargetableByOpponents) card.StaticUntargetableByOpponentsOf.Add(source.Controller);
                 if (ability.GrantsAbilities is { } granted) card.GrantedAbilities.AddRange(granted.Select(g => g with { GrantedBy = source.Id }));
                 if (ability.GrantsMana is { } mana) card.GrantedManaOptions.Add(new ManaOption(mana, ability.GrantsManaAmount, ability.GrantsManaOnlyFor) { LifeCost = ability.GrantsManaLifeCost, SacrificeSelf = ability.GrantsManaSacrifice, AbilitiesToo = ability.GrantsManaAbilitiesToo });
@@ -1364,7 +1372,7 @@ public sealed partial class Game
     private sealed class AbilitySnapshot(Card card)
     {
         private readonly bool _losesAbilities = card.LosesAbilities, _cantAttackOwner = card.CantAttackOwner, _fromRingBearers = card.ProtectedFromRingBearers,
-            _cantActivate = card.AbilitiesCantBeActivated, _cantBeSacrificed = card.StaticCantBeSacrificed;
+            _cantActivate = card.AbilitiesCantBeActivated, _cantBeSacrificed = card.StaticCantBeSacrificed, _untapsDuringOthers = card.UntapsDuringOthersUntapSteps;
         private readonly PlayerId[] _untargetableByOpponentsOf = card.StaticUntargetableByOpponentsOf.ToArray();
         private readonly int _dyingTriggerBonus = card.DyingTriggerBonus;
         private readonly CardType _protectionFromTypes = card.ProtectionFromTypes;
@@ -1388,6 +1396,7 @@ public sealed partial class Game
             card.ProtectedFromRingBearers = _fromRingBearers;
             card.AbilitiesCantBeActivated = _cantActivate;
             card.StaticCantBeSacrificed = _cantBeSacrificed;
+            card.UntapsDuringOthersUntapSteps = _untapsDuringOthers;
             Put(card.StaticUntargetableByOpponentsOf, _untargetableByOpponentsOf);
             card.DyingTriggerBonus = _dyingTriggerBonus;
             card.ProtectionFromTypes = _protectionFromTypes;

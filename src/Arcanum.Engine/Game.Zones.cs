@@ -1335,6 +1335,9 @@ public sealed partial class Game
         foreach (var player in State.Players)
             if (player.Library.Count > 0 && ViewBuilder.MayLookAtLibraryTop(State, player.Id))
                 State.GetCard(player.Library[0]).KnownTo.Add(player.Id);
+        // "You may look at cards exiled with this": once allowed, a player goes on seeing them (rule 406.3).
+        foreach (var keeper in State.Battlefield.Select(State.GetCard).Where(c => c.Definition.MayLookAtCardsExiledWithThis && c.HasTextAbilities).ToList())
+            foreach (var card in State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith == (keeper.Id, keeper.Version))) card.KnownTo.Add(keeper.Controller);
         // Cards an effect keeps revealed (an opponent's hand, the top card of a library) are known to those who see them.
         foreach (var viewer in State.Players)
             foreach (var player in State.Players)

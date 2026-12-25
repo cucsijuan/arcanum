@@ -400,6 +400,7 @@ public sealed partial class Game
     private bool CanAttack(Card c) =>
         c.IsCreature && !c.Tapped && !c.IsSummoningSick && (!c.Has(Keyword.Defender) || c.Has(Keyword.CanAttackWithDefender) || AttacksDespiteDefenderSometimes(c))
         && !c.Has(Keyword.CantAttack)
+        && !State.CreaturesCantAttackThisCombat.Contains((c.Id, c.Version, State.CombatSerial))
         && !AttackForbiddenByCasting(c.Controller)
         && (AttackReturnOf(c) is not { } returned || AttackReturnOptions(c, returned).Any()) // a cost that can't be paid
         && State.GetPlayer(c.Controller).CantAttackTurn != State.TurnNumber // "they can't attack this turn"
@@ -532,7 +533,7 @@ public sealed partial class Game
                             ? State.Battlefield.Select(State.GetCard).Count(e => e.AttachedTo == c.Id && e.HasSubtype("Equipment")) : 0)))
                     .Where(x => x.Extra > 0).Select(x => new ExtraBlock(x.Id, x.Extra)).ToList(),
                 CantBlockAlone = possible.Where(id => State.GetCard(id).Has(Keyword.CantBlockAlone)).ToList(),         // 506.5
-                MustBlock = possible.Where(id => State.GetCard(id).Has(Keyword.BlocksEachCombat) || AllCreaturesBlock() || BlocksForcedFor(defender) is not null).ToList(), // 509.1c
+                MustBlock = possible.Where(id => State.GetCard(id).Has(Keyword.BlocksEachCombat) || State.BlocksThisCombat.Contains((id, State.GetCard(id).Version, State.CombatSerial)) || AllCreaturesBlock() || BlocksForcedFor(defender) is not null).ToList(), // 509.1c
                 OneBlockingCreature = State.OneBlockerThisCombat.Any(o => o.Player == defender && o.Combat == State.CombatSerial),
                 MustBlockPairs = State.BlockRequirementsThisCombat.Where(r => (r.Combat == State.CombatSerial || r.Combat == -State.TurnNumber) && possible.Contains(r.Blocker)
                         && State.GetCard(r.Blocker).Version == r.BlockerVersion && attackers.Any(a => a.Id == r.Attacker && a.Version == r.AttackerVersion))

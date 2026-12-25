@@ -26,7 +26,11 @@ public enum EnterChoice { None, Color, CreatureType, CardName, OddOrEven, PayLif
     /// <summary>"As this enters, choose a card type."</summary>
     CardType,
     /// <summary>"As this enters, choose a nonland card name."</summary>
-    NonlandCardName, LandType }
+    NonlandCardName, LandType,
+    /// <summary>"As this enters, choose two colors" (<see cref="State.Card.ChosenColors"/>).</summary>
+    TwoColors,
+    /// <summary>"As this enters, choose a noncreature, nonland card name."</summary>
+    NoncreatureNonlandCardName }
 
 /// <summary>Replacement and rule-changing effects a permanent has while on the battlefield (rule 614).</summary>
 [Flags]

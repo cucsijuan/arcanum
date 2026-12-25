@@ -116,6 +116,7 @@ public sealed partial class Game
         if (spec.Kind is TargetKind.Any or TargetKind.Player or TargetKind.PlayerOrPlaneswalker or TargetKind.PermanentOrPlayer)
             foreach (var p in State.LivingPlayers.Where(p => ControllerOk(p.Id) && !(spec.NotTriggeredPlayer && p.Id == _triggeredPlayer)
                 && (!spec.PlayerMustBeOpponent || State.OpponentsOf(controller).Contains(p.Id))
+                && (!spec.LostLifeThisTurn || p.LifeLostThisTurn > 0)
                 && (!spec.OpponentOfTriggeredPlayer || _triggeredPlayer is { } them && State.OpponentsOf(them).Contains(p.Id))
                 && (!spec.MoreCardsInHandThanTriggeredPlayer || _triggeredPlayer is { } fewer && p.Hand.Count > State.GetPlayer(fewer).Hand.Count)
                 && (!spec.CombatDamagedBySourceThisTurn || p.CombatDamageSourcesThisTurn.Contains((sourceCard.Id,
@@ -196,7 +197,8 @@ public sealed partial class Game
             if (!ControllerOk(card.Controller) || !MatchesKind(card, spec.Kind) || !FilterOk(card)) continue;
             // "As though they didn't have hexproof": a hexproof opponent's creature can be targeted (the abilities still stop other things).
             bool ignoresHexproof = card.Controller != controller && (IgnoresHexproof(controller)
-                || (card.IsCreature && State.OpponentsOf(controller).Contains(card.Controller) && HasRule(controller, ExtraRules.OpponentsCreaturesTargetableAndWardless)));
+                || (card.IsCreature && State.OpponentsOf(controller).Contains(card.Controller) && (HasRule(controller, ExtraRules.OpponentsCreaturesTargetableAndWardless)
+                    || State.PermanentsControlledBy(controller).Any(c => c.HasTextAbilities && c.Definition.IgnoresOpponentsCreaturesHexproof))));
             if (card.Has(Keyword.Shroud) || (card.Has(Keyword.Hexproof) && card.Controller != controller && !ignoresHexproof)) continue; // 702.18, 702.11
             if (card.Controller != controller && !ignoresHexproof && (HexproofFrom(card, sourceCard) || (_abilityTargeting && card.Has(Keyword.HexproofFromAbilities)))) continue;
             if (card.Controller != controller && !ignoresHexproof && card.HexproofFromColorsThisTurn.Turn == State.TurnNumber

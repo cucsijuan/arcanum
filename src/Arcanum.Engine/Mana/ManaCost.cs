@@ -50,6 +50,9 @@ public sealed record ManaCost
     /// </summary>
     public int Snow { get; init; }
 
+    /// <summary>The cost with X chosen as 0 for good.</summary>
+    public ManaCost WithoutX() => XCount == 0 ? this : new ManaCost(Generic, Pips, Hybrid) { Phyrexian = Phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, ColorlessPaysColored = ColorlessPaysColored, Snow = Snow };
+
     /// <summary>The cost with its {S} symbols taken out (paid separately, from snow sources).</summary>
     public ManaCost WithoutSnow() => Snow == 0 ? this : new ManaCost(Generic - Snow, Pips, Hybrid, XCount) { Phyrexian = Phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, ColorlessPaysColored = ColorlessPaysColored };
 

@@ -281,6 +281,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>"Can't be sacrificed": the affected permanents can't be sacrificed (by any player or effect).</summary>
     public bool CantBeSacrificed { get; init; }
 
+    /// <summary>The affected permanents have "Untap this during each other player's untap step".</summary>
+    public bool GrantsUntapDuringOthersUntapSteps { get; init; }
+
     /// <summary>"Enchanted creature can't be the target of spells or abilities your opponents control": the opponents of the
     /// controller of this ability's source can't target the affected permanents.</summary>
     public bool UntargetableByOpponents { get; init; }

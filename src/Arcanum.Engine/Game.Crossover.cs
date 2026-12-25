@@ -45,7 +45,7 @@ public sealed partial class Game
                 break;
             }
             case UntilYourNextTurnWhenever later:
-                State.UntilYourNextTurnTriggers.Add((ctx.Source.Id, ctx.Controller, later.Ability));
+                State.UntilYourNextTurnTriggers.Add((ctx.Source.Id, ctx.Controller, later.Ability with { OnlyForVersion = ctx.SourceVersion ?? ctx.Source.Version }));
                 break;
             case OpponentsBlockThisTurnYouChoose:
                 State.BlocksChosenThisTurn.Add((ctx.Controller, State.TurnNumber, ctx.Source.Id));
