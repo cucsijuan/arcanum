@@ -503,7 +503,7 @@ public sealed partial class BotController : IPlayerController
         foreach (var cast in legal.OfType<CastSpell>())
         {
             var rules = SpellRules(view, cast);
-            if (rules?.Spell is { } spell && spell.Effects.Any(e => e is CounterSpell) && CounterCostWorthIt(view, cast, rules, top)) return cast;
+            if (rules?.Spell is { } spell && (spell.Effects.Any(e => e is CounterSpell) || WeighsSpells && CountersUnpaid(view, spell, top)) && CounterCostWorthIt(view, cast, rules, top)) return cast;
         }
         return null;
     }
@@ -556,6 +556,10 @@ public sealed partial class BotController : IPlayerController
                 _x = cost?.Contains("{X}") == true ? AffordableX(view, cost) : null;
                 _judgedCard = cast.Card;
                 score = SpellScore(view, spell);
+                double? aimed = WeighsSpells ? AimedScore(view, spell, mainPhase) : null;
+                CardId? finisher = WeighsSpells && mainPhase && spell.Targets.Count == 1 && spell.Targets[0].Kind == TargetKind.Creature
+                    && spell.Effects.OfType<PumpUntilEndOfTurn>().FirstOrDefault(p => RefersToTarget(p, 0) && !IsHarmful(p)) is { } finishing
+                    ? FinishingPump(view, finishing) : null;
                 _x = null;
                 _judgedCard = null;
                 // Tricks (pump our own creature) are for combat, not the main phase.
@@ -563,6 +567,13 @@ public sealed partial class BotController : IPlayerController
                 // Neither is a fight, removal that puts a permanent into a library, nor a target player's draw.
                 if (spell.Effects.All(e => !IsHarmful(e)) && spell.Targets.Count > 0 && !IsReanimation(spell) && FightPairs(spell).Count == 0
                     && !DrawsForTargetPlayer(spell) && !Enumerable.Range(0, spell.Targets.Count).Any(i => TargetIsHarmed(spell, i))) score = 0;
+                // What the spells those rules don't know are worth, and a pump that wins the game this turn.
+                if (aimed is { } known) score = known;
+                if (finisher is { } winner)
+                {
+                    score = 100;
+                    _plannedHelp[card.Id] = winner;
+                }
                 // A flashback cast from the graveyard that sacrifices permanents gives up what it sacrifices.
                 if (card.Zone == Zone.Graveyard && rules.FlashbackExtra is { Sacrifice: { } fodder } flashbackExtra && score > 0)
                 {
@@ -696,7 +707,7 @@ public sealed partial class BotController : IPlayerController
             double value = 0;
             // What stays in hand as the spell goes on: the other cards' worth, then a fresh card's for each one drawn.
             var hand = HandWorths(view);
-            foreach (var effect in spell.Effects)
+            foreach (var effect in spell.Effects.SelectMany(e => e is Simultaneously together ? together.Effects : new[] { e }))
             {
                 if (effect is DrawCards { Who.Kind: SubjectKind.You } draw) hand.AddRange(Enumerable.Repeat(DrawnCardWorth, draw.Count.Estimate));
                 value += effect switch
@@ -713,8 +724,7 @@ public sealed partial class BotController : IPlayerController
                         c => !Has(c, "Indestructible") && Amount(d.Amount) >= RemainingToughness(c)),
                     PumpUntilEndOfTurn { What.Kind: SubjectKind.Each } p when IsHarmful(p) => EachKillValue(view, p.What.Filter!,
                         c => (c.Toughness ?? 0) + Amount(p.Toughness) is var t && (t <= 0 || t <= c.Damage && !Has(c, "Indestructible"))),
-                    PumpUntilEndOfTurn { What.Kind: SubjectKind.Each } => 0.5,
-                    _ => 0.2,
+                    _ => UntargetedValue(view, effect),
                 };
             }
             return value;
@@ -895,8 +905,17 @@ public sealed partial class BotController : IPlayerController
         {
             var spell = SpellRules(view, cast)?.Spell;
             if (spell is null || spell.Targets.Count != 1) continue;
-            var pump = spell.Effects.OfType<PumpUntilEndOfTurn>().FirstOrDefault(p => p.Power.Estimate + p.Toughness.Estimate > 0);
-            if (pump is not null && FightToWin(view, pump) is not null) return cast;
+            var pump = spell.Effects.OfType<PumpUntilEndOfTurn>().FirstOrDefault(p => p.Power.Estimate + p.Toughness.Estimate > 0
+                                                                                   || WeighsSpells && !IsHarmful(p) && p.Keywords is { Count: > 0 });
+            if (pump is not null && WeighsSpells && spell.Targets[0].Kind == TargetKind.Creature && spell.Targets[0].Controller != ControllerFilter.Opponent)
+            {
+                if (PumpToWin(view, pump) is { } winner)
+                {
+                    _plannedHelp[cast.Card] = winner.Id;
+                    return cast;
+                }
+            }
+            else if (pump is not null && FightToWin(view, pump) is not null) return cast;
             if (OnlyLethalHarm(spell, 0) && ShrinkToWin(view, spell) is { } victim)
             {
                 _plannedHarm[cast.Card] = victim.Id;
@@ -1053,7 +1072,14 @@ public sealed partial class BotController : IPlayerController
             else
             {
                 var pump = part?.Effects.OfType<PumpUntilEndOfTurn>().FirstOrDefault(p => RefersToTarget(p, at));
-                pick = (pump is not null ? FightToWin(view, pump) is { } fighter && real.Contains(Target.Of(fighter.Id)) ? Target.Of(fighter.Id) : (Target?)null : null)
+                if (_plannedHelp.Remove(request.Source, out var helped) && real.Contains(Target.Of(helped))) pick = Target.Of(helped);
+                // A copy: of the best creature there, whoever controls it. A card back from a graveyard: the one worth most in hand.
+                else if (WeighsSpells && part is not null && Unwrapped(part.Effects).Any(e => e is CreateTokenCopy { ForItsController: false } copy && IsTarget(copy.Of, at)))
+                    pick = real.OrderByDescending(t => t.Card is { } c && view.FindCard(c) is { } copied ? PermanentValue(copied) : 0).First();
+                else if (WeighsSpells && part is not null && at < part.Targets.Count && part.Targets[at].Kind == TargetKind.GraveyardCard
+                         && Unwrapped(part.Effects).Any(e => e is ReturnToHand back && IsTarget(back.What, at)))
+                    pick = real.Where(t => !chosen.Contains(t)).DefaultIfEmpty(real[0]).OrderByDescending(t => t.Card is { } c && view.FindCard(c) is { } card ? HandWorth(view, card) + 0.1 * ManaValue(card.ManaCost) : 0).First();
+                else pick = (pump is not null ? FightToWin(view, pump) is { } fighter && real.Contains(Target.Of(fighter.Id)) ? Target.Of(fighter.Id) : (Target?)null : null)
                        ?? BestHelpTarget(view, real) ?? real[0];
             }
             if (!request.IsAllowed(i, pick, chosen)) pick = real[0];

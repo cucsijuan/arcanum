@@ -249,5 +249,7 @@ public enum PlanParts
     Mulligan = 64,
     /// <summary>Spells that take a creature: kept for the turn they win, or worth twice the creature for good.</summary>
     Steal = 128,
-    All = Casting | Cards | Targets | Style | Curve | Lands | Mulligan | Steal,
+    /// <summary>Discard, sacrifice, returned cards, counters, copies and pumps judged by what they do (used without a plan too).</summary>
+    Spells = 256,
+    All = Casting | Cards | Targets | Style | Curve | Lands | Mulligan | Steal | Spells,
 }
