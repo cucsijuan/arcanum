@@ -33,8 +33,17 @@ public sealed partial class GameState
     /// <summary>"Activated abilities of sources with the chosen name can't be activated": those names, kept up to date with the continuous effects.</summary>
     public List<string> NamesThatCantActivate { get; } = new();
 
-    /// <summary>"Players can't pay life or sacrifice nonland permanents to cast spells or activate abilities" (worked out again with the continuous effects).</summary>
-    public bool CostsCantTakeLifeOrNonlands { get; set; }
+    /// <summary>"Players can't pay life … to cast spells or activate abilities" (worked out again with the continuous effects, like the two below).</summary>
+    public bool CostsCantTakeLife { get; set; }
+
+    /// <summary>"Players can't … sacrifice nonland permanents to cast spells or activate abilities."</summary>
+    public bool CostsCantSacrificeNonlands { get; set; }
+
+    /// <summary>"Players can't … sacrifice creatures to cast spells or activate abilities."</summary>
+    public bool CostsCantSacrificeCreatures { get; set; }
+
+    /// <summary>Whether sacrificing the permanent can't be part of the cost of a spell or ability.</summary>
+    public bool CostsCantSacrifice(Card card) => (CostsCantSacrificeNonlands && !card.Is(Arcanum.Engine.Cards.CardType.Land)) || (CostsCantSacrificeCreatures && card.IsCreature);
 
     /// <summary>"Creatures can't be blocked this turn": what it applies to (rule 611.2c: creatures that arrive later too), with the effect's controller.</summary>
     public List<(Abilities.ObjectFilter Filter, PlayerId Controller, int Turn)> CantBeBlockedThisTurn { get; } = new();

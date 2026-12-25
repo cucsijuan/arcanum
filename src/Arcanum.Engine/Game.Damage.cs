@@ -81,6 +81,7 @@ public sealed partial class Game
         foreach (var (miller, count) in _preventedDamageMills.ToList())
             await ApplyAsync(new Mill(new Quantity(count), Subject.EachOpponent), new EffectContext(miller.Controller, miller, Array.Empty<ChosenTarget>(), Array.Empty<bool>()));
         _preventedDamageMills.Clear();
+        await ExileLibraryForDamageAsync();
         // "Instead that player mills that many cards": all of one player's at once.
         var milledInstead = _millsInsteadOfDamage.GroupBy(m => m.Player).Select(g => (Player: g.Key, Count: g.Sum(m => m.Count), g.First().By)).ToList();
         _millsInsteadOfDamage.Clear();
@@ -266,6 +267,9 @@ public sealed partial class Game
     /// <summary>"If damage is prevented this way, [effects]" owed by prevention shields, done once the damage event is over.</summary>
     private readonly List<(CardId Shield, PlayerId Controller, IReadOnlyList<Effect> Effects, TriggerInfo About, IReadOnlyList<ChosenTarget> Targets)> _preventedDamageEffects = new();
 
+    /// <summary>"Damage that would be dealt by this creature can't be prevented", as it is or last was on the battlefield.</summary>
+    private static bool DealsUnpreventableDamage(Card source) => source.Definition.DamageBySelfCantBePrevented && (source.Zone != Zone.Battlefield || source.HasTextAbilities);
+
     /// <summary>The replacement and prevention effects that apply to this part of a damage event.</summary>
     private List<DamageModifier> DamageModifiers(DamagePart part, Dictionary<int, int>? redirectAllowance, List<DamagePart> redirected,
         HashSet<string> applied, Action<int> notePrevented)
@@ -277,6 +281,7 @@ public sealed partial class Game
         }
         var source = part.Source;
         bool preventable = State.DamageCantBePreventedTurn != State.TurnNumber && !part.Unpreventable // "damage can't be prevented (this turn)"
+                           && !DealsUnpreventableDamage(source)
                            && !State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && (c.Definition.DamageCantBePrevented || (part.Combat && c.Definition.CombatDamageCantBePrevented)
                                || (part.Combat && source.IsCreature && source.Controller == c.Controller && (c.Definition.ExtraRules & ExtraRules.YourCreaturesCombatDamageUnpreventable) != 0)));
         if (preventable)
@@ -398,6 +403,16 @@ public sealed partial class Game
                     return 0;
                 }));
         }
+        // "If combat damage would be dealt to this creature, prevent that damage and exile that many cards from the top of your library": damage
+        // that can't be prevented is dealt, and the cards are still exiled (rule 615.12).
+        if (part is { Combat: true, ToCard: { Zone: Zone.Battlefield, HasTextAbilities: true } surgeon } && surgeon.Definition.CombatDamageToSelfExilesLibrary)
+            Add(new DamageModifier("exileLibrary", $"exileLibrary:{surgeon.Id}", $"Prevent it and exile that many cards from the top of your library ({surgeon.Name})", n =>
+            {
+                if (n > 0) _damageExilesLibrary.Add((surgeon.Controller, n));
+                if (!preventable) return n;
+                notePrevented(n);
+                return 0;
+            }));
         // "If this creature would be dealt damage, prevent that damage and remove a +1/+1 counter from it": one counter however many sources
         // deal it damage at once; damage that can't be prevented is dealt, and the counter is still removed (rule 615.12).
         if (part.ToCard is { Zone: Zone.Battlefield, HasTextAbilities: true } horde && horde.Definition.PreventsDamageToSelfRemovingCounter)
@@ -661,6 +676,7 @@ public sealed partial class Game
         if (shield.SourceOpponentsOf is { } opponentsOf && !State.OpponentsOf(opponentsOf).Contains(SourceController(source))) return false;
         if (shield.ToObject is { } to && !(targetCard is not null && targetCard.Id == to.Card && targetCard.Version == to.Version)) return false;
         if (shield.SourceFilter is { } f && !Matches(f with { Controller = ControllerFilter.Any }, source, source.Controller, null, shield.FilterController)) return false;
+        if (shield.ExceptSource is { } spared && spared.Card == source.Id && spared.Version == source.Version) return false;
         if (shield.SourceNotControlledBy is { } notBy && SourceController(source) == notBy) return false;
         if (shield.ToPlayersOnly && targetPlayer is null) return false;
         if (shield.ToPlayer is not null || shield.ToCreaturesOf is not null || shield.ToPlaneswalkersOf is not null || shield.ToPermanentsOf is not null)

@@ -609,6 +609,10 @@ public sealed record CardScript(
     public bool PreventsDamageToSelfWhileCountered { get; init; }
     public ObjectFilter? PreventsCombatDamageToSelfFrom { get; init; }
     public ObjectFilter? GraveyardCardsHaveScavenge { get; init; }
+    public bool DamageBySelfCantBePrevented { get; init; }
+    public bool CombatDamageToSelfExilesLibrary { get; init; }
+    public bool NontokenCreaturesEnterAsEnchanted { get; init; }
+    public bool TapAnyNoReduction { get; init; }
     public bool MayLookAtCardsExiledWithThis { get; init; }
     public bool IgnoresOpponentsCreaturesHexproof { get; init; }
     public bool YouCastOnlyDuringYourTurn { get; init; }
@@ -1217,6 +1221,10 @@ public sealed record CardScript(
         PreventsDamageToSelfWhileCountered = PreventsDamageToSelfWhileCountered || d.PreventsDamageToSelfWhileCountered,
         PreventsCombatDamageToSelfFrom = PreventsCombatDamageToSelfFrom ?? d.PreventsCombatDamageToSelfFrom,
         GraveyardCardsHaveScavenge = GraveyardCardsHaveScavenge ?? d.GraveyardCardsHaveScavenge,
+        DamageBySelfCantBePrevented = DamageBySelfCantBePrevented || d.DamageBySelfCantBePrevented,
+        CombatDamageToSelfExilesLibrary = CombatDamageToSelfExilesLibrary || d.CombatDamageToSelfExilesLibrary,
+        NontokenCreaturesEnterAsEnchanted = NontokenCreaturesEnterAsEnchanted || d.NontokenCreaturesEnterAsEnchanted,
+        TapAnyNoReduction = TapAnyNoReduction || d.TapAnyNoReduction,
         MayLookAtCardsExiledWithThis = MayLookAtCardsExiledWithThis || d.MayLookAtCardsExiledWithThis,
         IgnoresOpponentsCreaturesHexproof = IgnoresOpponentsCreaturesHexproof || d.IgnoresOpponentsCreaturesHexproof,
         YouCastOnlyDuringYourTurn = YouCastOnlyDuringYourTurn || d.YouCastOnlyDuringYourTurn,
@@ -2158,6 +2166,10 @@ public static partial class CardScriptParser
             PreventsDamageToSelfWhileCountered = Bool(root, "preventsDamageToSelfWhileCountered"),
             PreventsCombatDamageToSelfFrom = root.TryGetProperty("preventsCombatDamageToSelfFrom", out var pcds) ? ParseFilter(pcds, ControllerFilter.Any) : null,
             GraveyardCardsHaveScavenge = root.TryGetProperty("graveyardCardsHaveScavenge", out var gchs) ? ParseFilter(gchs, ControllerFilter.Any) : null,
+            DamageBySelfCantBePrevented = Bool(root, "damageBySelfCantBePrevented"),
+            CombatDamageToSelfExilesLibrary = Bool(root, "combatDamageToSelfExilesLibrary"),
+            NontokenCreaturesEnterAsEnchanted = Bool(root, "nontokenCreaturesEnterAsEnchanted"),
+            TapAnyNoReduction = Bool(root, "tapAnyNoReduction"),
             MayLookAtCardsExiledWithThis = Bool(root, "mayLookAtExiledWithThis"),
             IgnoresOpponentsCreaturesHexproof = root.TryGetProperty("ignoresOpponentsHexproof", out var iohc) && iohc.ValueKind == JsonValueKind.String && iohc.GetString() == "creatures",
             YouCastOnlyDuringYourTurn = Bool(root, "youCastOnlyDuringYourTurn"),
@@ -2413,6 +2425,7 @@ public static partial class CardScriptParser
             ProtectionFromSubtypes = s.TryGetProperty("protectionFromSubtypes", out var spfs) ? spfs.EnumerateArray().Select(t => t.GetString()!).ToList() : null,
             ProtectionFromTypes = s.TryGetProperty("protectionFromTypes", out var pft) ? ParseTypes(pft) : 0,
             ProtectionFromChosenColor = Bool(s, "protectionFromChosenColor"),
+            ProtectionFromCreaturesOfChosenType = Bool(s, "protectionFromCreaturesOfChosenType"),
             ProtectionFromOwnColors = Bool(s, "protectionFromOwnColors"),
             ProtectionFromColorsAmongYourPermanents = Bool(s, "protectionFromColorsAmongYourPermanents"),
             ProtectionFromEachColor = Bool(s, "protectionFromEachColor"),
@@ -2558,6 +2571,7 @@ public static partial class CardScriptParser
         "triggeredPlayer" => Subject.TriggeredPlayer,
         "triggeredPlayers" => Subject.TriggeredPlayers,
         "attached" => Subject.Attached,
+        "pairedWithTarget" => new Subject(SubjectKind.PairedWithTarget),
         "attachedHost" => new Subject(SubjectKind.AttachedHost),
         "eachTarget" => new Subject(SubjectKind.EachTarget),
         "granter" => new Subject(SubjectKind.Granter),
@@ -2879,6 +2893,7 @@ public static partial class CardScriptParser
         "becomesTargetOfAny" => TriggerEvent.BecomesTarget,
         "becomesTargetFirstTimeEachTurn" => TriggerEvent.BecomesTargetFirstTimeEachTurn,
         "attachedBecomesTarget" => TriggerEvent.AttachedBecomesTarget,
+        "attachedBecomesTargetOfSpell" => TriggerEvent.AttachedBecomesTargetOfSpell,
         "counterRemoved" => TriggerEvent.CounterRemoved,
         "playerTapsLandForMana" => TriggerEvent.PlayerTapsLandForMana,
         "spellCausesYouToGainLife" => TriggerEvent.SpellCausesYouToGainLife,
@@ -3162,6 +3177,9 @@ public static partial class CardScriptParser
             ControlledByChosenPlayer = Bool(f, "controlledByChosenPlayer"),
             HasDisguise = Bool(f, "hasDisguise"),
             TargetsYou = Bool(f, "targetsYou"),
+            TargetsAPlayer = Bool(f, "targetsAPlayer"),
+            OnlyCreatureOfItsController = Bool(f, "onlyCreatureOfItsController"),
+            SpellNumberOfTurn = f.TryGetProperty("spellNumberOfTurn", out var snot) ? snot.GetInt32() : null,
             TargetsYouOrYourPermanent = Bool(f, "targetsYouOrYourPermanent"),
             TargetsYourPermanent = Bool(f, "targetsYourPermanent"),
             MaxManaValueCountYouControl = f.TryGetProperty("maxManaValueCount", out var mvcy) ? ParseFilter(mvcy) : null,
@@ -3251,6 +3269,7 @@ public static partial class CardScriptParser
                 "sourceEnteredThisTurn" => new SourceEnteredThisTurn(),
                 "primeLandCount" => new PrimeLandCount(),
                 "coven" => new Coven(),
+                "pairedWithSoulbond" => new PairedWithKeyword(Engine.Cards.Keyword.Soulbond),
                 "milledShareAllTypes" => new MilledShareAllTypes(),
                 "sourcePowerEven" => new SourcePowerParity(false),
                 "sourcePowerOdd" => new SourcePowerParity(true),
@@ -3611,6 +3630,7 @@ public static partial class CardScriptParser
                     "timesDescendedThisTurn" => new Quantity(0, QuantityKind.TimesDescendedThisTurn),
                     "surveilKeptOnTop" => new Quantity(0, QuantityKind.SurveilKeptOnTop),
                     "tappedPower" => new Quantity(0, QuantityKind.TappedForCostPower),
+                    "tappedForCost" => new Quantity(0, QuantityKind.TappedForCostCount),
                     "lifeLostThisWay" => new Quantity(0, QuantityKind.LifeLostThisWay),
                     "destroyedThisWay" => new Quantity(0, QuantityKind.DestroyedThisWay),
                     "nonartifactCreaturesDestroyedThisWay" => new Quantity(0, QuantityKind.NonartifactCreaturesDestroyedThisWay),
@@ -3676,6 +3696,7 @@ public static partial class CardScriptParser
                     "convokedCount" => new Quantity(0, QuantityKind.ConvokedCount),
                     "partySize" => new Quantity(0, QuantityKind.PartySize),
                     "highestLifeTotal" => new Quantity(0, QuantityKind.HighestLifeTotal),
+                    "highestOpponentLifeTotal" => new Quantity(0, QuantityKind.HighestOpponentLifeTotal),
                     "plusOneCountersPutOnYourCreaturesThisTurn" => new Quantity(0, QuantityKind.PlusOneCountersPutOnYourCreaturesThisTurn),
                     "greatestToughness" => new Quantity(0, QuantityKind.GreatestToughness),
                     "otherSpellsManaValue" => new Quantity(0, QuantityKind.ManaValueOfOtherSpellsThisTurn),
@@ -4187,6 +4208,7 @@ public static partial class CardScriptParser
 
         if (ParseCrossoverEffect(e) is { } crossover) return crossover;
         if (ParseGuildsEffect(e) is { } guilds) return guilds;
+        if (ParseAngelsEffect(e) is { } angels) return angels;
         if (ParseOriginsEffect(e) is { } origins) return origins;
         if (ParseHorizonsEffect(e) is { } horizons) return horizons;
         if (ParseCursesEffect(e) is { } curses) return curses;
@@ -5109,6 +5131,7 @@ public static partial class CardScriptParser
                 ToPlayersOnly = pdm.ValueKind == JsonValueKind.String && pdm.GetString() == "toPlayers",
                 ToYourPlaneswalkers = Flag("toYourPlaneswalkers"),
                 ToYourPermanents = Flag("toYourPermanents"),
+                ExceptTarget = Flag("exceptTarget"),
                 SourcesNotYours = Flag("fromOthers"),
                 Immediately = Flag("immediately"),
                 UntilYourNextTurn = Flag("untilYourNextTurn"),

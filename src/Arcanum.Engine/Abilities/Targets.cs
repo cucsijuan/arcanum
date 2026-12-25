@@ -373,6 +373,8 @@ public enum SubjectKind
     NontokenAttachedToTriggered,
     /// <summary>"For each creature card in your graveyard": the cards in the controller's graveyard matching the filter.</summary>
     InYourGraveyard,
+    /// <summary>"If it's paired with a creature, that creature": the partner of the first target (soulbond).</summary>
+    PairedWithTarget,
 }
 
 public sealed record Subject(SubjectKind Kind, int Index = 0, ObjectFilter? Filter = null)

@@ -30,7 +30,7 @@ public static class ManaPayment
         (source, option) => (usable ?? Unrestricted)(source, option) && option.LifeCost <= state.GetPlayer(source.Controller).Life
                             && !(option.OncePerTurn && source.ManaOptionsUsedThisTurn.Contains(option))
                             && (option.LifeCost == 0 || state.GetPlayer(source.Controller).CantLoseLifeTurn != state.TurnNumber) // rule 119.8
-                            && !(state.CostsCantTakeLifeOrNonlands && (option.LifeCost > 0 || ((option.SacrificeSelf || source.Definition.SacrificeForMana) && !source.Is(CardType.Land))));
+                            && !(state.CostsCantTakeLife && option.LifeCost > 0) && !((option.SacrificeSelf || source.Definition.SacrificeForMana) && state.CostsCantSacrifice(source));
 
     /// <summary>Indices of the source's mana abilities usable here.</summary>
     public static List<int> UsableOptions(Card source, OptionUsable? usable) =>

@@ -479,7 +479,7 @@ public sealed partial class Game
         int perTargetLess = State.PermanentsControlledBy(caster).Count(p => p.HasTextAbilities && p.Definition.YourSpellsCostLessPerTarget);
         if (perTargetLess > 0)
             perTargetLess *= targets is not null ? targets.Count(t => !t.Target.IsNone) : CastingTargets(card.Definition)?.Targets.Count(spec => !IsUpTo(spec)) ?? 0;
-        cost = MinusColoredReductions(cost.MinusGeneric(CostReductionFor(card, caster, targets) + perTargetLess + ifPaid + (card.Definition.SacrificeAnyNoReduction ? 0 : c.SacrificeAnyCount * card.Definition.SacrificeAnyReductionEach) + c.ExileFromHandAnyCount * card.Definition.ExileFromHandAnyReductionEach + c.TapAnyCount + harmonized), card, caster, targets);
+        cost = MinusColoredReductions(cost.MinusGeneric(CostReductionFor(card, caster, targets) + perTargetLess + ifPaid + (card.Definition.SacrificeAnyNoReduction ? 0 : c.SacrificeAnyCount * card.Definition.SacrificeAnyReductionEach) + c.ExileFromHandAnyCount * card.Definition.ExileFromHandAnyReductionEach + (card.Definition.TapAnyNoReduction ? 0 : c.TapAnyCount) + harmonized), card, caster, targets);
         // "Spend only black mana on X": the X part of the generic mana (what reductions left of it) is paid with that type only.
         if (card.Definition.XManaType is { } xType && c.X > 0 && c.Way.Mana.XCount > 0)
         {
@@ -621,7 +621,7 @@ public sealed partial class Game
         var extras = NonManaCastingCosts(card, c);
         if (!extras.All(e => CanPayExtra(caster, e, card.Id))) return false;
         int life = c.Way.Life + extras.Sum(e => e.PayLife) + (card.Definition.PayXLife ? c.X : 0) + targetingLife;
-        if (life > 0 && (life > player.Life || player.CantLoseLifeNow(State.TurnNumber) || State.CostsCantTakeLifeOrNonlands)) return false; // rule 119.4, 119.8
+        if (life > 0 && (life > player.Life || player.CantLoseLifeNow(State.TurnNumber) || State.CostsCantTakeLife)) return false; // rule 119.4, 119.8
         int graveyard = player.Graveyard.Count(id => id != card.Id) - extras.Sum(e => e.ExileFromGraveyard);
         if (graveyard < 0) return false;
         if (c.ConspireCount > 0 && ConspireCandidates(card, caster).Count < 2 * c.ConspireCount) return false;
@@ -659,7 +659,7 @@ public sealed partial class Game
     /// The mana costs a player could pay this cost with: each way of paying its Phyrexian symbols with life they can pay (rules 107.4f, 119.4).
     /// </summary>
     private IEnumerable<ManaCost> LifeAffordable(PlayerId player, ManaCost cost) =>
-        AnyColorRule(player, cost).LifeOptions().Where(o => o.Life == 0 || (o.Life <= State.GetPlayer(player).Life && State.GetPlayer(player).CantLoseLifeTurn != State.TurnNumber && !State.CostsCantTakeLifeOrNonlands)).Select(o => o.Mana);
+        AnyColorRule(player, cost).LifeOptions().Where(o => o.Life == 0 || (o.Life <= State.GetPlayer(player).Life && State.GetPlayer(player).CantLoseLifeTurn != State.TurnNumber && !State.CostsCantTakeLife)).Select(o => o.Mana);
 
     /// <summary>"You may spend mana as though it were mana of any color" (the payer's permanents, or "players may …" on any permanent): colored symbols become generic, {C} stays.</summary>
     private ManaCost AnyColorRule(PlayerId payer, ManaCost cost)

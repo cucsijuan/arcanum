@@ -40,7 +40,12 @@ public sealed partial class Game
     /// <summary>The permanents of the player with "creatures you control enter as a copy of this creature", but those entering at the same time.</summary>
     private List<Card> MoldsForCreatures(Card entering, PlayerId controller) =>
         State.PermanentsControlledBy(controller).Where(c => c.Id != entering.Id && c.HasTextAbilities && c.Definition.YourCreaturesEnterAsCopies
-                                                            && !(_enteringTogether?.Contains(c.Id) ?? false)).ToList();
+                                                            && !(_enteringTogether?.Contains(c.Id) ?? false))
+            // "Nontoken creatures you control enter as a copy of enchanted creature."
+            .Concat(entering.PrintedDefinition.IsToken ? Array.Empty<Card>()
+                : State.PermanentsControlledBy(controller).Where(c => c.Id != entering.Id && c.HasTextAbilities && c.Definition.NontokenCreaturesEnterAsEnchanted
+                      && !(_enteringTogether?.Contains(c.Id) ?? false) && c.AttachedTo is not null)
+                    .Select(c => State.GetCard(c.AttachedTo!.Value)).Where(c => c.Zone == Zone.Battlefield && c.IsCreature)).Distinct().ToList();
 
     /// <summary>The mold's copiable values (rule 707.2) for that card or token.</summary>
     private static CardDefinition CastFromMold(Card entering, Card mold) =>

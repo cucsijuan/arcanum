@@ -199,6 +199,22 @@ public static partial class CardFactory
             Dredge = KeywordLineNumber(record.OracleText, DredgeLine()) ?? 0,
             SpliceOntoArcane = record.OracleText.Contains("Splice onto Arcane", StringComparison.Ordinal),
             Casualty = KeywordLineNumber(record.OracleText, CasualtyLine()) ?? 0,
+            // Keywords the text states in full: a script may still give its own.
+            Storm = KeywordInstances(record.OracleText, "Storm") > 0,
+            Delve = KeywordInstances(record.OracleText, "Delve") > 0,
+            Improvise = KeywordInstances(record.OracleText, "Improvise") > 0,
+            Undaunted = KeywordInstances(record.OracleText, "Undaunted") > 0,
+            Conspire = KeywordInstances(record.OracleText, "Conspire") > 0,
+            Devour = KeywordLineNumber(record.OracleText, DevourLine()) ?? 0,
+            Dash = KeywordLineCost(record.OracleText, DashLine()),
+            Miracle = KeywordLineCost(record.OracleText, MiracleLine()),
+            Madness = KeywordLineCost(record.OracleText, MadnessLine()),
+            Replicate = KeywordLineCost(record.OracleText, ReplicateLine()),
+            Spectacle = KeywordLineCost(record.OracleText, SpectacleLine()),
+            Overload = KeywordLineCost(record.OracleText, OverloadLine()),
+            Emerge = KeywordLineCost(record.OracleText, EmergeLine()),
+            Splice = KeywordLineCost(record.OracleText, SpliceLine()),
+            Escalate = KeywordLineCost(record.OracleText, EscalateLine()),
             Devoid = record.Keywords.Contains("Devoid", StringComparer.OrdinalIgnoreCase),
             // A color indicator (rule 204) or "this creature is all colors" (604.3): the colors aren't those of the mana cost.
             Colors = record.Faces.Count == 0 && !new HashSet<string>(ManaCost.Parse(record.ManaCost ?? "").Colors()).SetEquals(record.Colors) ? record.Colors : Array.Empty<string>(),
@@ -246,6 +262,8 @@ public static partial class CardFactory
                          & Note(!MissesItsRenown(record, definition), record, "renown missing from the script")
                          & Note(!record.Keywords.Contains("Offering", StringComparer.OrdinalIgnoreCase) || definition.Offering is not null, record, "offering missing from the script")
                          & Note(!MissesItsAffinity(record, definition), record, "affinity missing from the script")
+                         & Note(KeywordInstances(record.OracleText, "Retrace") == 0 || definition.GraveyardCastCost is not null, record, "retrace missing from the script (\"graveyardCastCost\")")
+                         & Note(!AfflictLine().IsMatch(record.OracleText) || definition.Abilities.Any(a => a.Text.StartsWith("Afflict", StringComparison.Ordinal)), record, "afflict missing from the script")
                          & Note(!MissesItsBuyback(record, definition), record, "buyback cost missing from the script (\"buybackCost\")")
                          & Note(!MissesItsBestowExtra(record, definition), record, "bestow cost part missing from the script (\"bestowExtra\")");
         return (definition, supported ? CardSupport.Full : CardSupport.Unsupported);
@@ -1351,6 +1369,39 @@ public static partial class CardFactory
           "effects": [ { "copy": "self", "setPower": 1, "setToughness": 1 } ],
           "text": "Offspring — When this creature enters, if its offspring cost was paid, create a token that's a copy of it, except it's 1/1." } ] }
         """).Abilities[0];
+
+    [GeneratedRegex(@"^Afflict \d+", RegexOptions.Multiline)]
+    private static partial Regex AfflictLine();
+
+    [GeneratedRegex(@"^Dash (?<cost>(\{[0-9WUBRGCXP/]+\})+)$")]
+    private static partial Regex DashLine();
+
+    [GeneratedRegex(@"^Miracle (?<cost>(\{[0-9WUBRGCXP/]+\})+)$")]
+    private static partial Regex MiracleLine();
+
+    [GeneratedRegex(@"^Madness (?<cost>(\{[0-9WUBRGCXP/]+\})+)$")]
+    private static partial Regex MadnessLine();
+
+    [GeneratedRegex(@"^Replicate (?<cost>(\{[0-9WUBRGCXP/]+\})+)$")]
+    private static partial Regex ReplicateLine();
+
+    [GeneratedRegex(@"^Spectacle (?<cost>(\{[0-9WUBRGCXP/]+\})+)$")]
+    private static partial Regex SpectacleLine();
+
+    [GeneratedRegex(@"^Overload (?<cost>(\{[0-9WUBRGCXP/]+\})+)$")]
+    private static partial Regex OverloadLine();
+
+    [GeneratedRegex(@"^Emerge (?<cost>(\{[0-9WUBRGCXP/]+\})+)$")]
+    private static partial Regex EmergeLine();
+
+    [GeneratedRegex(@"^Splice onto (?:Arcane|instant or sorcery) (?<cost>(\{[0-9WUBRGCXP/]+\})+)$")]
+    private static partial Regex SpliceLine();
+
+    [GeneratedRegex(@"^Escalate (?<cost>(\{[0-9WUBRGCXP/]+\})+)$")]
+    private static partial Regex EscalateLine();
+
+    [GeneratedRegex(@"^Devour (?<n>\d+)$")]
+    private static partial Regex DevourLine();
 
     [GeneratedRegex(@"^Evoke (?<cost>(\{[0-9WUBRGC/]+\})+)$")]
     private static partial Regex EvokeLine();

@@ -221,6 +221,7 @@ public sealed partial class Game
             EnchantmentPutIntoYourGraveyardFromBattlefieldThisTurn => player.EnchantmentPutIntoGraveyardFromBattlefieldThisTurn,
             CreatureSpellCounteredByOpponentThisTurn => player.CreatureSpellCounteredByOpponentThisTurn,
             CreaturesAttackingAtLeast ca => (State.Combat?.Attacks.Count ?? 0) >= ca.AtLeast,
+            PairedWithKeyword paired => source is not null && PartnerOf(source)?.Has(paired.Keyword) == true,
             OpponentCastSpellsThisTurnAtLeast oc => State.OpponentsOf(controller).Any(o => State.GetPlayer(o).SpellsCastThisTurn.Count >= oc.Count),
             NoSpellFromHandThisTurn => State.GetPlayer(controller).SpellsCastFromHandThisTurn == 0,
             PlayedOrCastNotFromHandThisTurn => State.GetPlayer(controller).PlayedOrCastNotFromHandThisTurn,

@@ -328,6 +328,9 @@ public sealed record PreventionShield(int Turn, bool CombatOnly)
     /// <summary>"By sources you don't control": only damage from sources this player doesn't control.</summary>
     public PlayerId? SourceNotControlledBy { get; init; }
 
+    /// <summary>"By creatures other than target creature": the one whose damage isn't prevented.</summary>
+    public (CardId Card, int Version)? ExceptSource { get; init; }
+
     /// <summary>Identifies the shield among the others (a replacement option is applied once per damage part).</summary>
     public long Id { get; init; }
 

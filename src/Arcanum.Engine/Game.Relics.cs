@@ -49,13 +49,14 @@ public sealed partial class Game
     private void RefreshLocks()
     {
         State.NamesThatCantActivate.Clear();
-        State.CostsCantTakeLifeOrNonlands = false;
+        State.CostsCantTakeLife = State.CostsCantSacrificeNonlands = State.CostsCantSacrificeCreatures = false;
         foreach (var player in State.Players) player.LifeLockedByPermanent = false;
         foreach (var card in State.Battlefield.Select(State.GetCard).Where(c => c.Definition.ExtraRules != ExtraRules.None && c.HasTextAbilities))
         {
             if ((card.Definition.ExtraRules & ExtraRules.YourLifeTotalCantChange) != 0) State.GetPlayer(card.Controller).LifeLockedByPermanent = true;
             if ((card.Definition.ExtraRules & ExtraRules.ChosenNameCantBeActivated) != 0 && card.ChosenName is { Length: > 0 } name) State.NamesThatCantActivate.Add(name);
-            if ((card.Definition.ExtraRules & ExtraRules.NoLifeOrNonlandSacrificeForCosts) != 0) State.CostsCantTakeLifeOrNonlands = true;
+            if ((card.Definition.ExtraRules & ExtraRules.NoLifeOrNonlandSacrificeForCosts) != 0) State.CostsCantTakeLife = State.CostsCantSacrificeNonlands = true;
+            if ((card.Definition.ExtraRules & ExtraRules.NoLifeOrCreatureSacrificeForCosts) != 0) State.CostsCantTakeLife = State.CostsCantSacrificeCreatures = true;
         }
     }
 

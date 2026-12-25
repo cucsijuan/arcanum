@@ -930,6 +930,8 @@ public enum TriggerEvent
     BecomesTargetFirstTimeEachTurn,
     /// <summary>"When enchanted/equipped creature becomes the target of a spell or ability" (subject: that creature).</summary>
     AttachedBecomesTarget,
+    /// <summary>"When enchanted creature becomes the target of a spell."</summary>
+    AttachedBecomesTargetOfSpell,
     /// <summary>"Whenever a [kind] counter is removed from this": once for each counter removed.</summary>
     CounterRemoved,
     /// <summary>"Whenever a player taps a land for mana" (player: that player, subject: the land).</summary>
@@ -1822,6 +1824,15 @@ public sealed record ObjectFilter(
 
     /// <summary>A spell or ability on the stack with the ability's controller among its targets ("spell that targets you").</summary>
     public bool TargetsYou { get; init; }
+
+    /// <summary>"Spell that targets a player."</summary>
+    public bool TargetsAPlayer { get; init; }
+
+    /// <summary>"Its controller controls no other creatures."</summary>
+    public bool OnlyCreatureOfItsController { get; init; }
+
+    /// <summary>"Spell that's the Nth spell cast this turn", whoever cast the others.</summary>
+    public int? SpellNumberOfTurn { get; init; }
 
     /// <summary>"Spell that targets you or a permanent you control": a spell on the stack with that player or one of their permanents among its targets.</summary>
     public bool TargetsYouOrYourPermanent { get; init; }

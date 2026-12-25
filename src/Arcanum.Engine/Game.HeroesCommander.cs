@@ -905,6 +905,9 @@ public sealed partial class Game
                 if (target is null && becomeCopy.Target.Kind == SubjectKind.Target && ctx.ChosenAt(becomeCopy.Target.Index)?.Card is { } leftId
                     && State.GetCard(leftId).LastKnownOf(ctx.ChosenVersionAt(becomeCopy.Target.Index) ?? 0) is { CopiableValues: { } leftValues })
                     (target, sourceWas) = (State.GetCard(leftId), leftValues);
+                // "Becomes a copy of that creature", about what an Aura was attached to, with the Aura gone: the creature as it is, or last was (rule 608.2h).
+                if (target is null && becomeCopy.Target.Kind == SubjectKind.Attached && ctx.Source.LastKnownOf(ctx.SourceVersion ?? ctx.Source.Version - 1) is { AttachedTo: { } hostId })
+                    (target, sourceWas) = (State.GetCard(hostId), State.GetCard(hostId).Zone == Zone.Battlefield ? null : State.GetCard(hostId).LastKnownInfo?.CopiableValues);
                 if (target is null) break;
                 // "Until this leaves the battlefield" with the source already gone: the effect does nothing (rule 610.3c).
                 if (becomeCopy.UntilSourceLeaves && !SourceOnBattlefield(ctx)) break;

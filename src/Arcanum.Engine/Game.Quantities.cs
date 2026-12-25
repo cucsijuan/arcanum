@@ -103,6 +103,8 @@ public sealed partial class Game
             QuantityKind.Either => Eval(q.Parts![HoldsIn(q.When!, ctx) ? 0 : 1], ctx),
             QuantityKind.ConvokedCount => ctx.Source.Convokers.Count,
             QuantityKind.ManaSpentToCastSource => ctx.Source.ManaSpent,
+            QuantityKind.HighestOpponentLifeTotal => State.OpponentsOf(ctx.Controller).Select(o => State.GetPlayer(o).Life).DefaultIfEmpty(0).Max(),
+            QuantityKind.TappedForCostCount => ctx.Results.TappedForCost.Count,
             QuantityKind.HighestLifeTotal => State.LivingPlayers.Select(p => p.Life).DefaultIfEmpty(0).Max(),
             QuantityKind.PlusOneCountersPutOnYourCreaturesThisTurn => State.GetPlayer(ctx.Controller).PlusOneCountersPutOnYourCreaturesThisTurn,
             QuantityKind.GreatestPower => State.PermanentsControlledBy(ctx.Controller).Where(c => c.IsCreature).Select(c => c.Power).DefaultIfEmpty(0).Max(),
@@ -420,7 +422,7 @@ public sealed partial class Game
         q is not null && (q.Kind is QuantityKind.AffectedColors or QuantityKind.AffectedHandSize or QuantityKind.OtherCreaturesSharingTypeWithAffected or QuantityKind.OtherCreaturesYouControlNamedLikeAffected or QuantityKind.EquipmentAttachedToAffected or QuantityKind.AffectedAttacksThisTurn or QuantityKind.AffectedCreatureTypes or QuantityKind.AffectedManaValue || (q.Parts?.Any(DependsOnAffected) ?? false));
 
     private static bool DependsOnTargets(Quantity q) => q.Kind is QuantityKind.TargetPower or QuantityKind.TargetToughness or QuantityKind.TargetManaValue or QuantityKind.TargetColors
-        or QuantityKind.X or QuantityKind.TriggerAmount or QuantityKind.TriggeredPower or QuantityKind.TriggeredToughness or QuantityKind.SacrificedPower or QuantityKind.SacrificedToughness or QuantityKind.TappedForCostPower
+        or QuantityKind.X or QuantityKind.TriggerAmount or QuantityKind.TriggeredPower or QuantityKind.TriggeredToughness or QuantityKind.SacrificedPower or QuantityKind.SacrificedToughness or QuantityKind.TappedForCostPower or QuantityKind.TappedForCostCount
         or QuantityKind.LifeLostThisWay or QuantityKind.MilledThisWay or QuantityKind.DestroyedThisWay or QuantityKind.ExcessDamage or QuantityKind.ExiledThisWay
         or QuantityKind.DiscardedThisWay or QuantityKind.ReturnedThisWay or QuantityKind.EnteredThisWay or QuantityKind.GreatestDiscardedByAPlayerThisWay or QuantityKind.GreatestManaValueDiscardedThisWay or QuantityKind.EvidenceX or QuantityKind.TargetsTotalPower or QuantityKind.MilledManaValue or QuantityKind.TappedThisWay or QuantityKind.ManaSpent
         || q.ControlledByTarget || q.ControlledByEachTarget || q.ControlledByTriggeredPlayer;

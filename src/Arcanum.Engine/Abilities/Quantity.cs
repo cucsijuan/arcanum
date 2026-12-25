@@ -103,6 +103,8 @@ public enum QuantityKind
     /// as each is when the ability resolves, or as it last existed on the battlefield if it left (rule 608.2h).
     /// </summary>
     TappedForCostPower,
+    /// <summary>"The number of creatures tapped this way" to pay the cost.</summary>
+    TappedForCostCount,
     /// <summary>Life lost by players through this effect ("life lost this way").</summary>
     LifeLostThisWay,
     /// <summary>Cards put into graveyards from libraries by this effect that match the filter.</summary>
@@ -196,6 +198,8 @@ public enum QuantityKind
     ManaSpentToCastSource,
     /// <summary>The highest life total among all players.</summary>
     HighestLifeTotal,
+    /// <summary>"The highest life total among your opponents."</summary>
+    HighestOpponentLifeTotal,
     /// <summary>The +1/+1 counters the controller put this turn on creatures that were then under their control.</summary>
     PlusOneCountersPutOnYourCreaturesThisTurn,
     /// <summary>Counters of <see cref="Quantity.Counter"/> kind among permanents matching the filter.</summary>

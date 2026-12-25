@@ -702,6 +702,12 @@ msgstr ""
 msgid "At the table"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Angels.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Attach any number of Auras to {0}"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Heroes.cs
 #, csharp-format
 msgctxt "phrase"
@@ -7277,6 +7283,12 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Damage.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "Prevent it and exile that many cards from the top of your library ({0})"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Damage.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "Prevent it and put a counter on {0}"
 msgstr ""
 
@@ -7444,6 +7456,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "Put another {0} counter on it"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Angels.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Put any number of Auras from your graveyard and hand onto the battlefield attached to {0}"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
@@ -7692,6 +7710,7 @@ msgctxt "phrase"
 msgid "Put {0} onto the battlefield under your control?"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Angels.cs
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16556,6 +16575,12 @@ msgctxt "phrase"
 msgid "{0}: exile {1} cards from your graveyard"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Angels.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: exile {1} of your permanents and cards in hand"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16998,6 +17023,12 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "{0}: tap how many untapped creatures?"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "{0}: tap up to {1} untapped creatures you control, each paying for one mana"
 msgstr ""
 
@@ -17109,6 +17140,18 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: which door?"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Angels.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: which permanents does each player sacrifice first (one of them)?"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Angels.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: which permanents does each player sacrifice next (two of them)?"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Priority.cs

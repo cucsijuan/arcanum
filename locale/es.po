@@ -706,6 +706,12 @@ msgstr "En la tienda"
 msgid "At the table"
 msgstr "En la mesa"
 
+#: src/Arcanum.Engine/Game.Angels.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Attach any number of Auras to {0}"
+msgstr "Anexa cualquier cantidad de auras a {0}"
+
 #: src/Arcanum.Engine/Game.Heroes.cs
 #, csharp-format
 msgctxt "phrase"
@@ -7281,6 +7287,12 @@ msgstr "Prevenir la mitad, redondeando hacia arriba ({0})"
 #: src/Arcanum.Engine/Game.Damage.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "Prevent it and exile that many cards from the top of your library ({0})"
+msgstr "Prevenirlo y exiliar esa cantidad de cartas de la parte superior de tu biblioteca ({0})"
+
+#: src/Arcanum.Engine/Game.Damage.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "Prevent it and put a counter on {0}"
 msgstr "Prevenirlo y poner un contador en {0}"
 
@@ -7449,6 +7461,12 @@ msgstr "Poner todas en el fondo"
 msgctxt "phrase"
 msgid "Put another {0} counter on it"
 msgstr "Ponerle otro contador {0}"
+
+#: src/Arcanum.Engine/Game.Angels.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Put any number of Auras from your graveyard and hand onto the battlefield attached to {0}"
+msgstr "Pon en el campo de batalla cualquier cantidad de auras de tu cementerio y de tu mano, anexadas a {0}"
 
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 msgctxt "phrase"
@@ -7696,6 +7714,7 @@ msgctxt "phrase"
 msgid "Put {0} onto the battlefield under your control?"
 msgstr "¿Poner {0} en el campo de batalla bajo tu control?"
 
+#: src/Arcanum.Engine/Game.Angels.cs
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16560,6 +16579,12 @@ msgctxt "phrase"
 msgid "{0}: exile {1} cards from your graveyard"
 msgstr "{0}: exilia {1} cartas de tu cementerio"
 
+#: src/Arcanum.Engine/Game.Angels.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: exile {1} of your permanents and cards in hand"
+msgstr "{0}: exilia {1} entre tus permanentes y las cartas de tu mano"
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #, csharp-format
 msgctxt "phrase"
@@ -17002,6 +17027,12 @@ msgstr "{0}: ¿cuántas criaturas enderezadas giras ({{1}} menos por cada una)?"
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "{0}: tap how many untapped creatures?"
+msgstr "{0}: ¿cuántas criaturas enderezadas giras?"
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "{0}: tap up to {1} untapped creatures you control, each paying for one mana"
 msgstr "{0}: gira hasta {1} criaturas enderezadas que controles; cada una paga un maná"
 
@@ -17114,6 +17145,18 @@ msgstr "{0}: vota por un jugador (en secreto)"
 msgctxt "phrase"
 msgid "{0}: which door?"
 msgstr "{0}: ¿qué puerta?"
+
+#: src/Arcanum.Engine/Game.Angels.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: which permanents does each player sacrifice first (one of them)?"
+msgstr "{0}: ¿qué permanentes sacrifica primero cada jugador (uno)?"
+
+#: src/Arcanum.Engine/Game.Angels.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: which permanents does each player sacrifice next (two of them)?"
+msgstr "{0}: ¿qué permanentes sacrifica después cada jugador (dos)?"
 
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format

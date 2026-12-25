@@ -64,6 +64,10 @@ public sealed partial class Game
         if (filter.MaxToughnessX && (_announcedX < 0 || obj.Toughness > _announcedX)) return false;
         if (filter.TargetsYou && !(obj.Zone == Zone.Stack && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == obj.Id) is { } spell
                                    && spell.Targets.Any(t => t.Target.Player == sourceController))) return false;
+        if (filter.OnlyCreatureOfItsController && State.PermanentsControlledBy(obj.Controller).Any(c => c.Id != obj.Id && c.IsCreature)) return false;
+        if (filter.TargetsAPlayer && !(obj.Zone == Zone.Stack && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == obj.Id) is { } atPlayer
+                                       && atPlayer.Targets.Any(t => t.Target.Player is not null))) return false;
+        if (filter.SpellNumberOfTurn is { } nth && !(obj.Zone == Zone.Stack && obj.WasCast && obj.SpellNumberOfTurn == nth)) return false;
         if (filter.TargetsYourPermanent && !(obj.Zone == Zone.Stack && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == obj.Id) is { } atYours
                                    && atYours.Targets.Any(t => t.Target.Card is { } yc && State.GetCard(yc) is { Zone: Zone.Battlefield } yp && yp.Controller == sourceController))) return false;
         if (filter.TargetsYouOrYourPermanent && !(obj.Zone == Zone.Stack && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == obj.Id) is { } yours

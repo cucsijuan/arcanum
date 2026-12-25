@@ -151,6 +151,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>"Cats you control have protection from Rats": protection from the creature types listed (rule 702.16).</summary>
     public IReadOnlyList<string>? ProtectionFromSubtypes { get; init; }
 
+    /// <summary>"[They] have protection from creatures of the chosen type": the type chosen for the source.</summary>
+    public bool ProtectionFromCreaturesOfChosenType { get; init; }
+
     /// <summary>"Enchanted creature has landwalk of the chosen type" (rule 702.14): the land type chosen for the source.</summary>
     public bool LandwalkChosenType { get; init; }
 

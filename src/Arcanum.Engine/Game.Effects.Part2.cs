@@ -400,7 +400,7 @@ public sealed partial class Game
                     if (revealedHit is { } free && HasLegalTargets(CastingTargets(State.GetCard(free).Definition), ctx.Controller, free)
                         && (!ru.CastByDiscarding || State.GetPlayer(ctx.Controller).Hand.Count > 0)
                         && (!ru.CastForEnergy || State.GetPlayer(ctx.Controller).Energy >= State.GetCard(free).ManaValue)
-                        && (!ru.CastForLife || State.GetCard(free).ManaValue == 0 || (State.GetPlayer(ctx.Controller).Life >= State.GetCard(free).ManaValue && !State.CostsCantTakeLifeOrNonlands)) // rule 119.4
+                        && (!ru.CastForLife || State.GetCard(free).ManaValue == 0 || (State.GetPlayer(ctx.Controller).Life >= State.GetCard(free).ManaValue && !State.CostsCantTakeLife)) // rule 119.4
                         && await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest(ru.CastByDiscarding
                             ? $"Cast {State.GetCard(free).Name} by discarding a card rather than paying its mana cost?"
                             : ru.CastForEnergy ? $"Cast {State.GetCard(free).Name} by paying {State.GetCard(free).ManaValue} energy rather than its mana cost?"

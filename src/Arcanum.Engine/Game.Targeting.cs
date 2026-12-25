@@ -245,6 +245,8 @@ public sealed partial class Game
         // Protection from a creature type ("from Demons and from Dragons"): sources with that subtype, as they last existed.
         if ((card.HasTextAbilities ? card.Definition.ProtectionFromSubtypes.Concat(card.GrantedProtectionFromSubtypes) : card.GrantedProtectionFromSubtypes).Any(t =>
                 source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lks ? lks.HasSubtype(t) : source.HasSubtype(t))) return true;
+        if (card.GrantedProtectionFromMatching.Any(f => Matches(f with { Controller = ControllerFilter.Any }, source, sourceController, card, card.Controller,
+                lastKnown: source.Zone is not (Zone.Battlefield or Zone.Stack)))) return true;
         // "Protection from mana value 3 or greater": a spell's X counts on the stack (rule 202.3e).
         if ((card.HasTextAbilities && card.Definition.ProtectionFromManaValueAtLeast is { } ownLeast ? Math.Min(ownLeast, card.GrantedProtectionFromManaValueAtLeast ?? ownLeast)
                 : card.GrantedProtectionFromManaValueAtLeast) is { } leastValue
@@ -594,7 +596,10 @@ public sealed partial class Game
             State.TargetedThisTurn.Add((aimed.Id, aimed.Version, item.Controller, State.TurnNumber));
             QueueTargetedByController(item, aimed);
             foreach (var attached in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo == aimed.Id).ToList())
+            {
                 Queue(attached.Id, TriggerEvent.AttachedBecomesTarget, attached.Controller, new TriggerInfo(aimed.Id, aimed.Version, item.Controller));
+                if (item is SpellOnStack) Queue(attached.Id, TriggerEvent.AttachedBecomesTargetOfSpell, attached.Controller, new TriggerInfo(aimed.Id, aimed.Version, item.Controller));
+            }
         }
     }
 

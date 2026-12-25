@@ -796,11 +796,8 @@ public sealed partial class Game
     /// <summary>A cost being paid as an effect resolves (ward, "unless they pay", "you may pay"), not to cast a spell or activate an ability.</summary>
     private bool _effectCost;
 
-    /// <summary>"Players can't pay life or sacrifice nonland permanents to cast spells or activate abilities", for the cost being worked out now.</summary>
-    private bool CostBan => State.CostsCantTakeLifeOrNonlands && !_effectCost;
-
     /// <summary>Whether the permanent can be sacrificed to pay the cost being worked out now.</summary>
-    private bool CanBeSacrificedForCost(Card card, PlayerId player) => CanBeSacrificedBy(card, player) && (card.Is(CardType.Land) || !CostBan);
+    private bool CanBeSacrificedForCost(Card card, PlayerId player) => CanBeSacrificedBy(card, player) && (_effectCost || !State.CostsCantSacrifice(card));
 
     /// <summary><see cref="CanPayExtra"/> for a cost paid as an effect resolves.</summary>
     private bool CanPayEffectCost(PlayerId player, ExtraCost? extra, CardId source)

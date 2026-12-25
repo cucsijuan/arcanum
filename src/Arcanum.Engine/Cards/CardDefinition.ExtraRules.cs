@@ -133,6 +133,8 @@ public enum ExtraRules : long
     DoublesDamageOfYourRedInstantsAndSorceries = 1L << 61,
     /// <summary>"Players can't pay life or sacrifice nonland permanents to cast spells or activate abilities."</summary>
     NoLifeOrNonlandSacrificeForCosts = 1L << 62,
+    /// <summary>"Players can't pay life or sacrifice creatures to cast spells or activate abilities."</summary>
+    NoLifeOrCreatureSacrificeForCosts = 1L << 63,
 }
 
 public sealed partial record CardDefinition

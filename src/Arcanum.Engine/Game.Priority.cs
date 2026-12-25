@@ -1849,7 +1849,7 @@ public sealed partial class Game
         if (card.Definition.CastTapAny is not null && TapAnyCounts(card, player.Id, choices) is { Count: > 0 } tapCounts && tapCounts.Max() > 0)
         {
             int n = await ControllerOf(player.Id).ChooseNumberAsync(ViewFor(player.Id), new NumberRequest(
-                $"{card.Name}: tap how many untapped creatures ({{1}} less each)?", cardId, tapCounts.Min(), tapCounts.Max()));
+                card.Definition.TapAnyNoReduction ? $"{card.Name}: tap how many untapped creatures?" : $"{card.Name}: tap how many untapped creatures ({{1}} less each)?", cardId, tapCounts.Min(), tapCounts.Max()));
             Require(tapCounts.Contains(n), "That many creatures can't be tapped and still pay for the spell.");
             choices = choices with { TapAnyCount = n };
         }
@@ -2361,6 +2361,7 @@ public sealed partial class Game
         var costSacrificed = new List<CardId>();
         var costDiscarded = new List<CardId>();
         var costExiled = new List<CardId>(); // "the exiled card's power"
+        _lastTappedForCost.Clear();
         _lastRevealedForCostManaValue = 0; // "the revealed card's mana value"
         card.Beheld = Array.Empty<(CardId, int)>();
         foreach (var (extra, picked) in nonMana.Zip(extraPicks))
@@ -2569,8 +2570,10 @@ public sealed partial class Game
             State.ToHandOnResolution.Add((cardId, card.Version));
         if (!card.Is(CardType.Creature)) player.NoncreatureSpellsCastThisTurn++;
         int castBefore = State.SpellsCastThisTurnCount++;
+        card.SpellNumberOfTurn = State.SpellsCastThisTurnCount;
         PushStack(new SpellOnStack(cardId, player.Id, targets)
         {
+            TappedForCost = _lastTappedForCost.ToList(),
             Ability = ability != CastingTargets(card.Definition) ? ability : null,
             X = x, Kicked = kicked, BuybackPaid = choices.BuybackPaid, Flashback = flashback || choices.Way.Kind is CastingWayKind.Harmonize or CastingWayKind.BeamMeUp, GiftTo = giftTo, SacrificedForCost = costSacrificed, DiscardedForCost = costDiscarded, ExiledForCost = costExiled, RevealedForCostManaValue = _lastRevealedForCostManaValue, Division = division, KickCount = choices.KickCount, SquadCount = choices.SquadCount, Dashed = choices.Way.Kind == CastingWayKind.Dash, Warped = choices.Way.Kind == CastingWayKind.Warp, Blitzed = choices.Way.Kind == CastingWayKind.Blitz, Evoked = choices.Way.Kind == CastingWayKind.Evoke, CompleatedFewer = compleatedFewer,
             WebSlung = choices.Way.Kind == CastingWayKind.WebSlinging, WebSlungReturnedManaValue = choices.Way.Kind == CastingWayKind.WebSlinging ? _lastReturnedForCostManaValue : 0,
@@ -3438,7 +3441,7 @@ public sealed partial class Game
         if (extra.DiscardSameName && !player.Hand.Any(id => id != source && DiscardableFor(extra, id, playerId, source) && SameNameInHand(playerId, extra, source, id).Count >= extra.Discard)) return false;
         if (extra.ExileSpell is { } spellFilter && ExilableSpells(playerId, spellFilter, source).Count == 0) return false;
         int life = LifeToPay(extra, playerId);
-        if (life > player.Life || (life > 0 && (player.CantLoseLifeNow(State.TurnNumber) || CostBan))) return false; // rule 119.8
+        if (life > player.Life || (life > 0 && (player.CantLoseLifeNow(State.TurnNumber) || (State.CostsCantTakeLife && !_effectCost)))) return false; // rule 119.8
         if (ExilableFromGraveyard(player, extra, source).Count < extra.ExileFromGraveyard) return false;
         if (extra.CollectEvidence > 0 && ExilableFromGraveyard(player, extra, source).Sum(id => State.GetCard(id).ManaValue) < extra.CollectEvidence) return false;
         if (extra.ExileBlackSymbols > 0 && ExilableFromGraveyard(player, extra, source).Sum(id => BlackSymbols(State.GetCard(id))) < extra.ExileBlackSymbols) return false;
@@ -4144,7 +4147,7 @@ public sealed partial class Game
         int phyrexianLife = 0;
         if (cost.HasLifeSymbols)
         {
-            var ways = cost.LifeOptions().Where(o => (o.Life == 0 || (o.Life <= player.Life && player.CantLoseLifeTurn != State.TurnNumber && !State.CostsCantTakeLifeOrNonlands))
+            var ways = cost.LifeOptions().Where(o => (o.Life == 0 || (o.Life <= player.Life && player.CantLoseLifeTurn != State.TurnNumber && !State.CostsCantTakeLife))
                 && o.Mana.Variants().Any(v => ManaPayment.FindPlan(State, player.Id, v, exclude, usable, unitUsable) is not null))
                 .GroupBy(o => o.Life).Select(g => g.First()).OrderBy(o => o.Life).ToList();
             if (ways.Count == 0) throw new InvalidOperationException($"Legal action became unpayable: {State.GetCard(source).Name} costing {cost}.");

@@ -1882,6 +1882,10 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 ## Keywords, costs, triggers, conditions, quantities and special effects
 
 ### Keywords read from the card data or rules text
+- **Storm, Delve, Improvise, Undaunted, Conspire, Devour N, Dash, Miracle, Madness, Replicate, Spectacle, Overload, Emerge, Splice onto ...
+  and Escalate with a mana cost** (API 67): read from the card's printed keyword line (`CardFactory`). A script gives them only to
+  override the printed line, or when the cost isn't mana. A card with **Retrace** or **Afflict** whose script lacks it is reported as
+  unsupported: Retrace needs `"graveyardCastCost"`, and Afflict needs a script ability whose text starts with "Afflict".
 - **Decayed**, **Flanking**, **Battle cry**, **Mentor** and **Hexproof from monocolored**: keywords read from the card data, no
   script. Decayed: it can't block; when it attacks, it is sacrificed at end of combat (a trigger). Flanking: each blocker without
   flanking gets -1/-1 until end of turn (one trigger per blocker). Battle cry: when it attacks, each other attacking creature gets
@@ -5398,3 +5402,63 @@ Keys marked "(API 65)" need content API 65 or later.
 - `{ "discardChosen": subject, "countFrom": quantity }` (API 65): the number of cards chosen is the quantity worked out as it happens,
   instead of `"count"`.
 - `"search"` with `"noShuffle": true` (API 65): the library isn't shuffled yet; another part of the same search follows.
+
+## Angels vocabulary
+
+Keys for a set of angels and creatures that are paired (soulbond). All are API 67.
+
+### Effects
+- `{ "gatherAuras": "self" }` (API 67): the subject creature is the host. Its controller may attach to it any number of Auras on the
+  battlefield that could enchant it, then put onto the battlefield attached to it any number of Aura cards from their graveyard and
+  hand that could enchant it.
+- `{ "eachPlayerExilesPermanentsOrHand": quantity }` (API 67): each player, in turn order from the active player, chooses that many
+  permanents they control and/or cards in hand (all of them when they have fewer). The chosen cards are exiled at the same time.
+- `{ "sacrificeTypesInChosenOrder": ["artifact", "creature", "land"] }` (API 67): the controller of the spell or ability orders the
+  listed card types. Each player sacrifices one permanent of the first type, two of the second, and so on, chosen by that player.
+- `{ "sacrificeAtRandomUntilLand": "target" }` (API 67): the subject, in turn order, sacrifices a permanent it controls chosen at
+  random. If that permanent isn't a land, the process repeats; it stops after a land.
+- `"exileTopPutPermanentRepeat": true` (API 67): exile the top card of your library. If it's a permanent card and you put it onto the
+  battlefield, repeat. A card that isn't a permanent, or one you don't put onto the battlefield, ends the process.
+
+### Card-wide rules
+- `"damageBySelfCantBePrevented": true` (API 67): damage that would be dealt by this creature can't be prevented, as it is or last was
+  on the battlefield.
+- `"combatDamageToSelfExilesLibrary": true` (API 67): if combat damage would be dealt to this creature, it is prevented, and its
+  controller exiles that many cards from the top of their library. Damage that can't be prevented is still dealt, and the cards are
+  still exiled.
+- `"nontokenCreaturesEnterAsEnchanted": true` (API 67): while this Aura is attached to a creature, nontoken creatures its controller
+  controls enter as a copy of that creature.
+- `"tapAnyNoReduction": true` (API 67), with `"additionalTapAny"`: the creatures tapped for that additional cost don't reduce the
+  spell's cost.
+- `"rules": ["NoLifeOrCreatureSacrificeForCosts"]` (API 67): while this permanent is on the battlefield, players can't pay life or
+  sacrifice creatures to cast spells or activate abilities.
+
+### Prevention and static abilities
+- `{ "preventDamage": true, "to": "you" }` (API 67): prevents damage dealt to you. Add `"toYourPermanents": true` to prevent damage
+  dealt to permanents you control as well.
+- `"exceptTarget": true` (API 67), on `preventDamage` with `"sources"`: the prevention doesn't cover damage from the first target.
+  It covers damage from the other sources that match.
+- Static `"protectionFromCreaturesOfChosenType": true` (API 67): the affected creatures have protection from creatures of the type
+  chosen for the source (`"chooseOnEnter": "creatureType"`).
+
+### Filters
+- `"targetsAPlayer": true` (API 67): a spell on the stack that targets a player.
+- `"spellNumberOfTurn": N` (API 67): a spell that is the Nth spell cast this turn, whoever cast the others.
+- `"onlyCreatureOfItsController": true` (API 67): its controller controls no other creatures. Use it in an `"attachedIs"` condition,
+  for example `"while": { "attachedIs": { "onlyCreatureOfItsController": true } }`.
+
+### Triggers and subjects
+- `"trigger": "attachedBecomesTargetOfSpell"` (API 67): whenever a spell targets the creature this Aura is attached to.
+- Subject `"pairedWithTarget"` (API 67): the creature paired with the first target (soulbond). No creature when the target isn't paired
+  or its partner has left the battlefield.
+
+### Quantities and conditions
+- `"highestOpponentLifeTotal"` (API 67): the highest life total among your opponents. For half of it, rounded up, use
+  `{ "halfUp": "highestOpponentLifeTotal" }`, for example in `powerFrom`.
+- `"tappedForCost"` (API 67): the number of creatures tapped for the spell's `"additionalTapAny"` cost.
+- Condition `"pairedWithSoulbond"` (API 67): this creature is paired with a creature that has soulbond, for example
+  `"while": { "not": "pairedWithSoulbond" }`.
+
+### Copies
+- `becomeCopy` with `"target": "attached"` (API 67) also works when the Aura is gone. It copies the creature the Aura was last attached
+  to, as it is, or as it last was on the battlefield.

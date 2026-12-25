@@ -1125,6 +1125,12 @@ public sealed class Card
     /// <summary>Protection from creature types and from mana value N or greater that effects gave it (layer 6), besides its own.</summary>
     public List<string> GrantedProtectionFromSubtypes { get; } = new();
 
+    /// <summary>"Protection from creatures of the chosen type" and the like: what the sources must match.</summary>
+    public List<Abilities.ObjectFilter> GrantedProtectionFromMatching { get; } = new();
+
+    /// <summary>Which spell of the turn it was as it was last cast, counting every player's.</summary>
+    public int SpellNumberOfTurn { get; set; }
+
     /// <summary>Landwalk of these land types that effects gave it (layer 6), such as "landwalk of the chosen type".</summary>
     public List<string> GrantedLandwalks { get; } = new();
     public int? GrantedProtectionFromManaValueAtLeast { get; set; }

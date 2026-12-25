@@ -613,7 +613,7 @@ public sealed partial class Game
                 if ((shielded.Kind == SubjectKind.You ? ctx.Controller : shielded.Kind == SubjectKind.Target ? ctx.TargetAt(shielded.Index)?.Player : null) is { } shieldedPlayer)
                 {
                     State.PreventionShields.Add(new PreventionShield(State.TurnNumber, pdt.CombatOnly)
-                        { ToPlayer = shieldedPlayer, SourceFilter = bySources, FilterController = ctx.Controller, Remaining = next, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp(),
+                        { ToPlayer = shieldedPlayer, ToPermanentsOf = pdt.ToYourPermanents ? ctx.Controller : null, SourceFilter = bySources, FilterController = ctx.Controller, Remaining = next, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp(),
                           // "If damage is prevented this way, this creature deals that much damage to target player."
                           WhenPrevented = pdt.WhenPrevented is { } toPlayerPrevented
                               ? new TriggeredAbility { Trigger = TriggerEvent.Reflexive, Effects = toPlayerPrevented, Text = pdt.WhenPreventedText ?? "If damage is prevented this way" } : null,
@@ -649,6 +649,7 @@ public sealed partial class Game
                     SourceFilter = pdt.Sources, FilterController = ctx.Controller, ToPlayer = pdt.ToYou ? ctx.Controller : null, ToCreaturesOf = pdt.ToYourCreatures ? ctx.Controller : null,
                     ToPlaneswalkersOf = pdt.ToYourPlaneswalkers ? ctx.Controller : null, SourceNotControlledBy = pdt.SourcesNotYours ? ctx.Controller : null,
                     ToPermanentsOf = pdt.ToYourPermanents ? ctx.Controller : null, ToPlayersOnly = pdt.ToPlayersOnly,
+                    ExceptSource = pdt.ExceptTarget && ctx.TargetAt(0)?.Card is { } spared ? (spared, State.GetCard(spared).Version) : null,
                     WhenPreventedImmediately = pdt.Immediately, Targets = ctx.Targets.Skip(ctx.TargetOffset).ToList(),
                     SourceOpponentsOf = pdt.SourcesOfOpponents ? ctx.Controller : null, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp(),
                     WhenCreatureDamagePrevented = pdt.WhenCreatureDamagePrevented is { } prevented
@@ -2016,7 +2017,11 @@ public sealed partial class Game
                 var leasts = yours.Select(c => c.HasTextAbilities && c.Definition.ProtectionFromManaValueAtLeast is { } own ? Math.Min(own, c.GrantedProtectionFromManaValueAtLeast ?? own) : c.GrantedProtectionFromManaValueAtLeast)
                     .OfType<int>().ToList();
                 bool ringBearers = yours.Any(c => c.ProtectedFromRingBearers);
-                if (shared.Count == 0 && types == CardType.None && players.Count == 0 && subtypes.Count == 0 && leasts.Count == 0 && !ringBearers) break;
+                var fromMatching = yours.SelectMany(c => c.GrantedProtectionFromMatching).Distinct().ToList();
+                if (shared.Count == 0 && types == CardType.None && players.Count == 0 && subtypes.Count == 0 && leasts.Count == 0 && !ringBearers && fromMatching.Count == 0) break;
+                foreach (var from in fromMatching)
+                    foreach (var creature in yours)
+                        State.UntilEndOfTurn.Add(new UntilEndOfTurnEffect(creature.Id, creature.Version, 0, 0, Array.Empty<Keyword>()) { ProtectionFrom = from, Timestamp = NewTimestamp() });
                 foreach (var creature in yours)
                     State.UntilEndOfTurn.Add(new UntilEndOfTurnEffect(creature.Id, creature.Version, 0, 0, shared)
                     {
