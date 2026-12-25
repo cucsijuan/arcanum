@@ -19,6 +19,9 @@ public sealed record TableAsk
     /// <summary>The cards that can be used or picked.</summary>
     public IReadOnlyList<TableChoice> Cards { get; init; } = Array.Empty<TableChoice>();
 
+    /// <summary>The lanes that can be chosen: clicking one answers. Since version 3.</summary>
+    public IReadOnlyList<TableLaneChoice> Lanes { get; init; } = Array.Empty<TableLaneChoice>();
+
     /// <summary>How many cards are picked. When it is exactly one, clicking it answers; otherwise the picks are the answer of a button that has none of its own.</summary>
     public int Min { get; init; }
     public int Max { get; init; } = int.MaxValue;
@@ -57,6 +60,15 @@ public sealed record TableChoice
 
     /// <summary>What can be done with it, each an answer by itself. None: the card is picked.</summary>
     public IReadOnlyList<TableUse> Uses { get; init; } = Array.Empty<TableUse>();
+}
+
+/// <summary>A lane a question offers. Since version 3.</summary>
+public sealed record TableLaneChoice
+{
+    /// <summary>Its place in <see cref="TableView.Lanes"/>.</summary>
+    public int Lane { get; init; }
+
+    public IReadOnlyList<int> Answer { get; init; } = Array.Empty<int>();
 }
 
 public sealed record TableUse

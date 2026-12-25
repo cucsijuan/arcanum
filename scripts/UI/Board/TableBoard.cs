@@ -261,11 +261,11 @@ public partial class TableBoard : BoardScreen
         if (news.TurnOf is { } began)
         {
             _view = Described();
-            Log($"\n[b]{Loc.T($"Turn {_view.Turn}: {SeatName(began)}")}[/b]");
+            Log($"\n[b]{(_view.TurnName.Length > 0 ? $"{_view.TurnName}: {SeatName(began)}" : Loc.T($"Turn {_view.Turn}: {SeatName(began)}"))}[/b]");
             if (_session.IsReplaying) return;
             Refresh();
             _announcer.Enqueue(new Announcer.Announcement(TurnName(began), null, 1.1,
-                Turn: new Announcer.TurnInfo(Loc.T($"Turn {_view.Turn}"), BoardStyle.PlayerColor(began)), OnShown: began == _session.Seat ? _chime.Chime : null));
+                Turn: new Announcer.TurnInfo(_view.TurnName.Length > 0 ? _view.TurnName : Loc.T($"Turn {_view.Turn}"), BoardStyle.PlayerColor(began)), OnShown: began == _session.Seat ? _chime.Chime : null));
             return;
         }
         if (news.Line is { } line)
@@ -363,7 +363,8 @@ public partial class TableBoard : BoardScreen
         var fighting = _view.Middle.SelectMany(g => g.Against.Append(g.Lead)).Select(c => c.Id).Where(id => id >= 0).ToHashSet();
         var choices = _view.Ask?.Cards.Select(c => c.Card).ToHashSet() ?? new HashSet<int>();
 
-        for (int seat = 0; seat < 2; seat++)
+        if (_view.Lanes.Count > 0) DrawLanes(choices, seen);
+        else for (int seat = 0; seat < 2; seat++)
         {
             var side = _sides[seat];
             var player = _view.Sides[seat];
@@ -402,11 +403,7 @@ public partial class TableBoard : BoardScreen
                 node.SetCardSize(pile);
                 node.Position = new Vector2(x + piles % 2 * (pile.X + 1.5f * pad), first + piles / 2 * (pile.Y + label + 4));
                 if (piles++ == 0) side.Source = new Rect2(node.Position, pile);
-                int count = Math.Max(zone.Count, zone.Cards.Count);
-                node.Refresh(count, zone.Cards.Count > 0 ? TableFaces.Of(zone.Cards[^1]) : count > 0 ? TableFaces.Of(TableCard.Hidden) : null);
-                if (zone.Cards.Count > 0) PadFocus.Reachable(node.TopCard);
-                // A pile with something to use or choose in it shines.
-                if (zone.Cards.Any(c => choices.Contains(c.Id))) node.TopCard.SetHighlight(CardHighlight.Playable);
+                FillPile(node, zone, choices);
             }
 
             var arena = CardSize(h * 0.158f);
@@ -435,7 +432,7 @@ public partial class TableBoard : BoardScreen
             if (!own) DrawHiddenHand(held.Count > 0 ? 0 : hand.Sum(z => z.Count), CardSize(h * 0.17f), left, right - StackWidth);
         }
 
-        DrawMiddle(left, DrawShared(left, seen), right, seen);
+        if (_view.Lanes.Count == 0) DrawMiddle(left, DrawShared(left, seen), right, seen);
         DrawStack(choices, right);
 
         foreach (var (id, node) in _cards.Where(c => !seen.Contains(c.Key)).ToList())
@@ -448,6 +445,15 @@ public partial class TableBoard : BoardScreen
         if (_uses >= 0) OnTable(_uses)?.SetHighlight(CardHighlight.Selected);
         _arrows.SetArrows(_view.Arrows.Select(a => (From: PlaceOf(a.From), To: PlaceOf(a.To), a.Kind)).Where(a => a.From is not null && a.To is not null)
             .Select(a => new ArrowLayer.Arrow(a.From!, a.To, ColorOf(a.Kind))).ToList());
+    }
+
+    private static void FillPile(ZonePile node, TableZone zone, HashSet<int> choices)
+    {
+        int count = Math.Max(zone.Count, zone.Cards.Count);
+        node.Refresh(count, zone.Cards.Count > 0 ? TableFaces.Of(zone.Cards[^1]) : count > 0 ? TableFaces.Of(TableCard.Hidden) : null);
+        if (zone.Cards.Count > 0) PadFocus.Reachable(node.TopCard);
+        // A pile with something to use or choose in it shines.
+        if (zone.Cards.Any(c => choices.Contains(c.Id))) node.TopCard.SetHighlight(CardHighlight.Playable);
     }
 
     /// <summary>Puts a label's text in the middle of a place's height: a font's lines are taller than its letters.</summary>
@@ -499,20 +505,7 @@ public partial class TableBoard : BoardScreen
     private void DrawMiddle(float left, float from, float right, HashSet<int> seen)
     {
         float h = Size.Y, top = h * 0.297f;
-        string turn = _view.Active >= 0 ? TurnName(_view.Active) : "";
-        _moment.Text = string.Join(" · ", new[] { turn, _view.Moment }.Where(t => t.Length > 0));
-        _moment.AddThemeFontSizeOverride("font_size", (int)(h * 0.02f));
-        _note.Visible = _view.Note.Length > 0;
-        _note.AddThemeFontSizeOverride("font_size", (int)Math.Max(13, h * 0.0185f));
-        _note.Text = _view.Note;
-
-        float said = _moment.GetCombinedMinimumSize().X, noted = _note.Visible ? _note.GetCombinedMinimumSize().X + 24 : 0;
-        var line = new Rect2(left, h * 0.253f, said, h * 0.032f);
-        Center(_moment, line);
-        Center(_note, line with { Position = line.Position + new Vector2(said + 24, 0) });
-        _momentShade.Visible = _moment.Text.Length > 0 || _note.Visible;
-        _momentShade.Position = line.Position - new Vector2(10, 0);
-        _momentShade.Size = new Vector2(said + noted + 20, line.Size.Y);
+        DrawMoment(left, h * 0.253f);
 
         const float behind = 0.52f;
         Vector2 big = CardSize(h * 0.228f), small = CardSize(h * 0.17f);
@@ -532,6 +525,26 @@ public partial class TableBoard : BoardScreen
             }
             x += Width(group) * k;
         }
+    }
+
+    /// <summary>Whose turn it is, which part of it, and the note beside it.</summary>
+    private void DrawMoment(float left, float y)
+    {
+        float h = Size.Y;
+        string turn = _view.Active >= 0 ? TurnName(_view.Active) : "";
+        _moment.Text = string.Join(" · ", new[] { turn, _view.Moment }.Where(t => t.Length > 0));
+        _moment.AddThemeFontSizeOverride("font_size", (int)(h * 0.02f));
+        _note.Visible = _view.Note.Length > 0;
+        _note.AddThemeFontSizeOverride("font_size", (int)Math.Max(13, h * 0.0185f));
+        _note.Text = _view.Note;
+
+        float said = _moment.GetCombinedMinimumSize().X, noted = _note.Visible ? _note.GetCombinedMinimumSize().X + 24 : 0;
+        var line = new Rect2(left, y, said, h * 0.032f);
+        Center(_moment, line);
+        Center(_note, line with { Position = line.Position + new Vector2(said + 24, 0) });
+        _momentShade.Visible = _moment.Text.Length > 0 || _note.Visible;
+        _momentShade.Position = line.Position - new Vector2(10, 0);
+        _momentShade.Size = new Vector2(said + noted + 20, line.Size.Y);
     }
 
     private void DrawStack(HashSet<int> choices, float right)
@@ -557,16 +570,17 @@ public partial class TableBoard : BoardScreen
         return null;
     }
 
-    private CardNode? OnTable(int id) => _cards.GetValueOrDefault(id) ?? (_nodeOf.TryGetValue(id, out int other) ? _cards.GetValueOrDefault(other) : null);
+    private CardNode? OnTable(int id) => _cards.GetValueOrDefault(id) ?? LaneCard(id) ?? (_nodeOf.TryGetValue(id, out int other) ? _cards.GetValueOrDefault(other) : null);
 
     /// <summary>A row of cards from the left, closer together when they don't fit.</summary>
-    private void DrawRow(IReadOnlyList<Placed> cards, Vector2 size, float y, float left, float right, int seat, HashSet<int> seen)
+    /// <param name="fromRight">From the right edge instead.</param>
+    private void DrawRow(IReadOnlyList<Placed> cards, Vector2 size, float y, float left, float right, int seat, HashSet<int> seen, bool fromRight = false)
     {
         float step = Math.Min(size.X + 8, cards.Count > 1 ? (right - left - size.X) / (cards.Count - 1) : 0);
         for (int i = 0; i < cards.Count; i++)
         {
-            var node = Place(cards[i].Id, cards[i].Card, new Vector2(left + i * step, y), size, seat, seen);
-            node.ZIndex = i;
+            var node = Place(cards[i].Id, cards[i].Card, new Vector2(fromRight ? right - size.X - i * step : left + i * step, y), size, seat, seen);
+            node.ZIndex = fromRight ? cards.Count - i : i;
             node.SetStack(cards[i].Heap, behind: false);
         }
     }

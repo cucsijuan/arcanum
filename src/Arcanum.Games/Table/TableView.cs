@@ -9,7 +9,7 @@ namespace Arcanum.Games.Table;
 public static class TableApi
 {
     /// <summary>Raised when something is added. A module built for a later one than the program's isn't loaded.</summary>
-    public const int Version = 2;
+    public const int Version = 3;
 }
 
 /// <summary>What a seat sees of a match: everything its board shows. No sizes, places in pixels or colors of the board: those are the platform's.</summary>
@@ -17,6 +17,9 @@ public sealed record TableView
 {
     /// <summary>1 is the first turn.</summary>
     public int Turn { get; init; }
+
+    /// <summary>What the turn is called, when it isn't "Turn" and its number ("Round 3"). Since version 3.</summary>
+    public string TurnName { get; init; } = "";
 
     /// <summary>The seat whose turn it is; -1: nobody's.</summary>
     public int Active { get; init; } = -1;
@@ -36,6 +39,13 @@ public sealed record TableView
     /// <summary>Cards in play that are nobody's, or everybody's: they lie between the players. Since version 2.</summary>
     public IReadOnlyList<TableCard> Shared { get; init; } = Array.Empty<TableCard>();
 
+    /// <summary>
+    /// Places the players fight over, each a lane across the table with the cards of both at its sides, from top to bottom
+    /// (three fit). A table with lanes is laid out around them: it has no <see cref="Middle"/> and no <see cref="Shared"/>,
+    /// and the cards of <see cref="TablePlace.Front"/> are small ones beside the player's piles (four fit). Since version 3.
+    /// </summary>
+    public IReadOnlyList<TableLane> Lanes { get; init; } = Array.Empty<TableLane>();
+
     /// <summary>What waits to resolve; the last one is on top.</summary>
     public IReadOnlyList<TableItem> Stack { get; init; } = Array.Empty<TableItem>();
 
@@ -49,6 +59,24 @@ public sealed record TableView
 
     /// <summary>Why it ended ("Ana has no life left").</summary>
     public string Ending { get; init; } = "";
+}
+
+/// <summary>A place the players fight over. Since version 3.</summary>
+public sealed record TableLane
+{
+    /// <summary>The place itself, as a card in the middle of the lane.</summary>
+    public TableCard Card { get; init; } = new();
+
+    public string Name { get; init; } = "";
+
+    /// <summary>How it goes there, a line each ("Power: you 3, them 2").</summary>
+    public IReadOnlyList<string> Lines { get; init; } = Array.Empty<string>();
+
+    /// <summary>The seat that has it now: it takes their color; -1: nobody.</summary>
+    public int Holder { get; init; } = -1;
+
+    /// <summary>Each seat's cards on it, in the order they got there: from the middle outwards.</summary>
+    public IReadOnlyList<IReadOnlyList<TableCard>> Sides { get; init; } = Array.Empty<IReadOnlyList<TableCard>>();
 }
 
 /// <summary>One player's half of the table.</summary>
@@ -122,7 +150,7 @@ public sealed record TableCard
     /// <summary>Its face is seen; otherwise its back is.</summary>
     public bool FaceUp { get; init; } = true;
 
-    /// <summary>The picture, as the module's picture sources name it ("id:" and a printing's id); null: it has none, and the frame says what it is.</summary>
+    /// <summary>The picture, as the module's picture sources name it ("id:" and a printing's id), or a file of the module ("file:" and its whole path); null: it has none, and the frame says what it is.</summary>
     public string? Picture { get; init; }
 
     /// <summary>A shiny copy.</summary>
@@ -181,6 +209,9 @@ public sealed record TableNumber
 {
     public string Text { get; init; } = "";
     public TableNumberKind Kind { get; init; }
+
+    /// <summary>The life that goes after an attack, in a color of its own ("2" and then "3": 2 / 3); empty: none. Since version 3.</summary>
+    public string Life { get; init; } = "";
 
     /// <summary>It isn't the printed one.</summary>
     public bool Changed { get; init; }

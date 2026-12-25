@@ -79,6 +79,32 @@ public class ExampleGameTests
         Assert.Contains(wrong, w => w.Contains("no button takes them"));
     }
 
+    [Fact]
+    public async Task TheTableCheckLooksAtTheLanes()
+    {
+        TableLane lane = new() { Name = "Pier", Sides = new[] { Array.Empty<TableCard>(), Array.Empty<TableCard>() } };
+        Assert.Empty(await TableCheck.PlayAsync(LanternGame.Instance, new Laned(lane, new TableLaneChoice { Lane = 0 }), Computers(1)));
+        Assert.Contains(await TableCheck.PlayAsync(LanternGame.Instance, new Laned(lane, new TableLaneChoice { Lane = 1 }), Computers(1)), w => w.Contains("there is no lane 1"));
+        Assert.Contains(await TableCheck.PlayAsync(LanternGame.Instance, new Laned(lane, new TableLaneChoice { Answer = new[] { -5 } }), Computers(1)), w => w.Contains("'lane 0' isn't an answer"));
+        Assert.Contains(await TableCheck.PlayAsync(LanternGame.Instance, new Laned(lane with { Sides = new[] { Array.Empty<TableCard>() } }), Computers(1)), w => w.Contains("1 sides for 2 players"));
+    }
+
+    /// <summary>A table with a lane, which its turns let be chosen for ending them.</summary>
+    private sealed class Laned(TableLane lane, TableLaneChoice? choice = null) : ITable
+    {
+        private static ITable Whole => LanternTable.Instance;
+        public TableView Describe(TableMoment moment)
+        {
+            var view = Whole.Describe(moment) with { Lanes = new[] { lane }, Middle = Array.Empty<TableGroup>() };
+            return view.Ask is { } ask && choice is not null && (choice.Answer.Count > 0 || Whole.Takes(moment.Question!, choice.Answer)) ? view with { Ask = ask with { Lanes = new[] { choice } } } : view;
+        }
+        public TableNews? Tell(object happened, object view, int seat) => Whole.Tell(happened, view, seat);
+        public bool Takes(object question, IReadOnlyList<int> answer) => Whole.Takes(question, answer);
+        public object Input(Func<object, Task<IReadOnlyList<int>>> answer) => Whole.Input(answer);
+        public IReadOnlyList<int> Computer(object view, object question) => Whole.Computer(view, question);
+        public TableCard Listed(CardListing card, string? set, string? number) => Whole.Listed(card, set, number);
+    }
+
     /// <summary>A table that forgets the buttons of its questions.</summary>
     private sealed class Shy : ITable
     {
