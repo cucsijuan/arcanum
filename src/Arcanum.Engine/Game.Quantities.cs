@@ -14,7 +14,7 @@ public sealed partial class Game
 {
     /// <summary>The cards in exile that this object (as it is now) exiled, rule 607.2a; for a crafted permanent, the cards used to craft it.</summary>
     private IEnumerable<Card> CardsExiledWith(Card source) =>
-        State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == source.Id && w.Version == source.Version);
+        State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith == (source.Id, LinkedVersion(source)));
 
     /// <summary>Works out a quantity as the effect happens.</summary>
     /// <summary>"The greatest number of creatures you control that have a creature type in common" (a changeling has them all).</summary>
@@ -237,9 +237,9 @@ public sealed partial class Game
             QuantityKind.OwnedInExile => State.Cards.Values.Count(c => c.Zone == Zone.Exile && c.Owner == ctx.Controller
                 && (q.Filter is null || Matches(q.Filter with { Controller = ControllerFilter.Any }, c, ctx.Controller, ctx.Source, ctx.Controller))),
             QuantityKind.CardTypesExiledWithSource => Enum.GetValues<CardType>().Count(t => State.Cards.Values.Any(c => c.Zone == Zone.Exile
-                && c.ExiledWith is { } w && w.Source == ctx.Source.Id && w.Version == ctx.Source.Version && (c.Definition.Types & t) != 0)),
+                && c.ExiledWith == (ctx.Source.Id, LinkedVersion(ctx.Source)) && (c.Definition.Types & t) != 0)),
             QuantityKind.DifferentlyNamedTokens => State.PermanentsControlledBy(ctx.Controller).Where(c => c.Definition.IsToken).Select(c => c.Name).Distinct(StringComparer.Ordinal).Count(),
-            QuantityKind.CardsExiledWithSource => State.Cards.Values.Count(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == ctx.Source.Id && w.Version == ctx.Source.Version
+            QuantityKind.CardsExiledWithSource => State.Cards.Values.Count(c => c.Zone == Zone.Exile && c.ExiledWith == (ctx.Source.Id, LinkedVersion(ctx.Source))
                 && (q.Filter is not { } exiledFilter || Matches(exiledFilter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller))),
             QuantityKind.ToughnessExiledWithSource => CardsExiledWith(ctx.Source).Sum(c => c.Definition.Toughness ?? 0),
             QuantityKind.PowerExiledWithSource => CardsExiledWith(ctx.Source).Sum(c => c.Definition.Power ?? 0),
@@ -379,6 +379,7 @@ public sealed partial class Game
                 => EvalHeroesCommander(q, ctx),
             QuantityKind.HalfRoundedUp => (Math.Max(0, Eval(q.Parts![0], ctx)) + 1) / 2, // rule 107.1a
             QuantityKind.HalfRoundedDown => Math.Max(0, Eval(q.Parts![0], ctx)) / 2,
+            QuantityKind.DividedRoundedDown => Math.Max(0, Eval(q.Parts![0], ctx)) / q.Index,
             QuantityKind.Devotion => DevotionTo(ctx.Controller, q.Filter?.Colors ?? Array.Empty<string>()),
             QuantityKind.PlayersWhoDrewThisWay => ctx.Results.PlayersWhoDrew.Count(p => q.Filter?.Controller != ControllerFilter.Opponent || p != ctx.Controller),
             QuantityKind.OpponentsWithFewer => State.OpponentsOf(ctx.Controller).Count(o => OpponentMeasure(q.Measure!, o) < OpponentMeasure(q.Measure!, ctx.Controller)),

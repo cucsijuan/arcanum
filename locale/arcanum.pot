@@ -7511,6 +7511,12 @@ msgctxt "phrase"
 msgid "Put the discarded {0} on top of your library instead of into your graveyard?"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Academy.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Put the revealed cards into their owners' graveyards? ({0}) (No: each player draws a card)"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
 msgid "Put those cards on the bottom of your library in any order?"

@@ -543,6 +543,7 @@ public sealed partial class Game
             var declared = WithBandBlocks(combat, await DeclarePaidBlocksAsync(defender, request));
 
             var newlyBlocked = new List<CardId>();
+            BeginSimultaneous(); // the blocks are declared at the same time: "one or more" triggers see them once
             foreach (var b in declared)
             {
                 var attack = combat.FindAttack(b.Attacker)!;
@@ -572,6 +573,7 @@ public sealed partial class Game
                 // The Ring, level 3: the blocker's controller sacrifices it at end of combat.
                 if (IsRingBearer(State.GetCard(b.Attacker), 3)) State.SacrificeAtEndOfCombat.Add((b.Blocker, State.GetCard(b.Blocker).Version));
             }
+            EndSimultaneous();
             foreach (var attacker in newlyBlocked)
             {
                 Queue(attacker, Abilities.TriggerEvent.BecomesBlocked, State.GetCard(attacker).Controller);

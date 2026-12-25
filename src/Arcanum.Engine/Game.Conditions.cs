@@ -335,9 +335,9 @@ public sealed partial class Game
             SameColorSpentToCast sc => source is not null && MostManaOfOneColorSpent(source) >= sc.Count,
             ManaSpentToCast ms => source is not null && source.SpentManaTypes.Count(t => t == ms.Type) >= ms.Count,
             CreatureCardExiledWithSource => source is not null && LastCreatureExiledWith(source) is not null,
-            CardsExiledWithSource => source is not null && State.Cards.Values.Any(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == source.Id && w.Version == source.Version),
+            CardsExiledWithSource => source is not null && State.Cards.Values.Any(c => c.Zone == Zone.Exile && c.ExiledWith == (source.Id, LinkedVersion(source))),
             CardsExiledWithSourceShareType => source is not null
-                && State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == source.Id && w.Version == source.Version).ToList() is { Count: > 0 } linked
+                && State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith == (source.Id, LinkedVersion(source))).ToList() is { Count: > 0 } linked
                 && linked.Aggregate(~(Cards.CardType)0, (common, c) => common & c.Types) != 0,
             OpponentsControlTotal ot => State.OpponentsOf(controller).Sum(o => State.PermanentsControlledBy(o)
                 .Count(c => Matches(ot.Filter with { Controller = ControllerFilter.Any }, c, o, source, controller))) >= ot.AtLeast,

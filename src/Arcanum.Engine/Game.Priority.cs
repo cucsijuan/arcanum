@@ -746,7 +746,10 @@ public sealed partial class Game
 
     /// <summary>Whether some permanent makes spells cost less for what they target.</summary>
     private bool AnyTargetingDiscount(PlayerId caster) => State.Battlefield.Select(State.GetCard).Any(p => p.Abilities.OfType<SpellCostReduction>()
-        .Any(r => r.OpponentsSpellsTargetingThis && p.Controller != caster || r.IfTargetsEnchantedPlayer && p.Controller == caster));
+        .Any(r => r.OpponentsSpellsTargetingThis && p.Controller != caster || (r.IfTargetsEnchantedPlayer || r.PerTarget is not null) && p.Controller == caster));
+
+    private bool AnyDiscountPerTarget(PlayerId caster) =>
+        State.PermanentsControlledBy(caster).Any(p => p.Abilities.OfType<SpellCostReduction>().Any(r => r.PerTarget is not null));
 
     private bool ReductionApplies(SpellCostReduction reduction, Card permanent, Card card, PlayerId caster) =>
         (!reduction.OpponentsSpellsTargetingThis || permanent.Controller != caster) &&
@@ -2124,7 +2127,7 @@ public sealed partial class Game
                                                    && (card.Definition.SelfCostReduction?.IfTargets is not null || card.Definition.CostIncreaseIfTargetsFilter is not null
                                                        || State.Battlefield.Any(id => State.GetCard(id).Definition.OpponentSpellsTargetingThisCostLife > 0) || AnyTargetingTax() || AnyTargetingDiscount(player.Id))
                                                    || ability is { Targets.Count: > 1 } && card.Definition.SelfCostReduction?.IfTargets is null
-                                                      && !State.PermanentsControlledBy(player.Id).Any(p => p.HasTextAbilities && p.Definition.YourSpellsCostLessPerTarget)
+                                                      && !State.PermanentsControlledBy(player.Id).Any(p => p.HasTextAbilities && p.Definition.YourSpellsCostLessPerTarget) && !AnyDiscountPerTarget(player.Id)
                                                       && (State.Battlefield.Any(id => State.GetCard(id).Definition.OpponentSpellsTargetingThisCostLife > 0) || AnyTargetingTax())
             ? t => CanPayToCast(card, player.Id, choices, new[] { new ChosenTarget(t, VersionOf(t)) })
             : null;
@@ -2140,8 +2143,13 @@ public sealed partial class Game
         if (card.Definition.ExtraTargetCost > 0 || card.Definition.ExtraTargetCostMana is not null)
         {
             static IReadOnlyList<ChosenTarget> Some(int n) => Enumerable.Repeat(new ChosenTarget(Abilities.Target.Of(new PlayerId(0)), 0), n).ToList();
+            // "Costs {1} less for each creature it targets": counted with the targets there are, those that cost the least first.
+            var cheapest = !AnyDiscountPerTarget(player.Id) || ability is null ? null
+                : ability.Targets.SelectMany(spec => LegalTargets(spec, player.Id, card.Id)).Distinct().Select(t => new ChosenTarget(t, VersionOf(t)))
+                    .OrderBy(t => TargetingTax(player.Id, new[] { t }, spells: true) - CostReductionFor(card, player.Id, new[] { t })).ToList();
+            IReadOnlyList<ChosenTarget> First(int n) => cheapest is null ? Some(n) : cheapest.Take(n).ToList();
             int most = 1;
-            while (most < 100 && CanPayToCast(card, player.Id, choices, Some(most + 1))) most++;
+            while (most < (cheapest?.Count ?? 100) && CanPayToCast(card, player.Id, choices, First(most + 1))) most++;
             maxTargets = most;
         }
         // "Collect evidence X, where X is the total mana value of the permanents this spell targets": no targets whose total is
@@ -4481,8 +4489,22 @@ public sealed partial class Game
             foreach (var reduction in abilities.OfType<SpellCostReduction>().Where(r => r.Color is null && r.Colors is null))
                 if (ReductionApplies(reduction, permanent, card, caster) && (reduction.IfTargets is not { } wantedTarget || ReducedByTargets(card, caster, targets, wantedTarget))
                     && TargetsWhatReduces(reduction, permanent, card, caster, targets))
-                    total += ReductionAmount(reduction, permanent, caster);
+                    total += ReductionAmount(reduction, permanent, caster) * (reduction.PerTarget is { } each ? TargetsReducing(each, permanent, card, caster, targets) : 1);
         return total;
+    }
+
+    /// <summary>
+    /// How many different targets of the spell match a "for each [creature] it targets" reduction. Before targets are chosen, the best case: one
+    /// for each of its targets, or as many as there are for a spell with any number of them at no extra cost.
+    /// </summary>
+    private int TargetsReducing(ObjectFilter filter, Card permanent, Card card, PlayerId caster, IReadOnlyList<ChosenTarget>? targets)
+    {
+        bool Counts(Target t) => t.Card is { } id && State.GetCard(id) is var aimed && Matches(filter, aimed, aimed.Controller, permanent, permanent.Controller);
+        if (targets is not null) return targets.Select(t => t.Target).Where(Counts).Distinct().Count();
+        if (CastingTargets(card.Definition) is not { } ability) return 0;
+        bool dearer = card.Definition.ExtraTargetCost > 0 || card.Definition.ExtraTargetCostMana is not null;
+        var legal = ability.Targets.Select(spec => (Spec: spec, Matching: LegalTargets(spec, caster, card.Id).Where(Counts).ToList())).ToList();
+        return Math.Min(legal.Sum(l => l.Spec.AnyNumber && !dearer ? l.Matching.Count : Math.Min(1, l.Matching.Count)), legal.SelectMany(l => l.Matching).Distinct().Count());
     }
 
     private int ReductionAmount(SpellCostReduction reduction, Card permanent, PlayerId caster) =>

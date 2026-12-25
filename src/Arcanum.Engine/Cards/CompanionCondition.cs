@@ -17,6 +17,8 @@ public enum LandManaBonusKind
 {
     /// <summary>One mana of any color.</summary>
     AnyColor,
+    /// <summary>Two mana in any combination of colors.</summary>
+    TwoAnyColors,
     /// <summary>One mana of the permanent's chosen color.</summary>
     ChosenColor,
     /// <summary>One mana of any type the land produced (any basic land, any player).</summary>

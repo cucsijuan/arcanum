@@ -96,6 +96,12 @@ public sealed record PermanentPilesSacrifice(Subject Who) : AcademyEffect;
 public sealed record EachPlayerSacrificesRandomPile(int Piles) : AcademyEffect;
 
 /// <summary>
+/// "Each player reveals the top card of their library. You may put the revealed cards into their owners' graveyards. If you don't, each
+/// player draws a card."
+/// </summary>
+public sealed record EachRevealsTopGraveyardOrDraw : AcademyEffect;
+
+/// <summary>
 /// "As many times as you choose, you may exile the top card of your library. If the total mana value of the cards exiled this way is N or
 /// less, you may cast any number of spells from among those cards without paying their mana costs."
 /// </summary>

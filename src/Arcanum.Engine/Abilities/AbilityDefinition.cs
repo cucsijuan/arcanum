@@ -530,6 +530,9 @@ public sealed record SpellCostReduction(ObjectFilter Spells, int Amount) : Abili
 
     /// <summary>"Spells you cast that target enchanted player cost {1} less to cast."</summary>
     public bool IfTargetsEnchantedPlayer { get; init; }
+
+    /// <summary>"Costs {1} less to cast for each creature it targets": the amount once for each different target matching this filter.</summary>
+    public ObjectFilter? PerTarget { get; init; }
 }
 
 public enum TriggerEvent

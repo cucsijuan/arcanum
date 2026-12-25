@@ -225,6 +225,7 @@ public sealed record CardScript(
     public bool DoublesPlusOneCountersOnAnyCreature { get; init; }
     public bool TriplesDamageOfYourSources { get; init; }
     public bool DoublesDamageOfYourSources { get; init; }
+    public bool DoublesAllDamage { get; init; }
     public bool DoublesDamageToOpponents { get; init; }
     public int SurveilExtraCards { get; init; }
     public bool PlaySurveilledForLife { get; init; }
@@ -561,6 +562,7 @@ public sealed record CardScript(
 
     /// <summary>"If you would draw a card, draw two cards instead" (<c>"drawTwoInstead": true</c> or a condition).</summary>
     public bool DrawTwoInstead { get; init; }
+    public int DrawTwoInsteadLoseLife { get; init; }
     public bool DrawRevealKindInstead { get; init; }
     public bool PlayersPlayWithTopCardRevealed { get; init; }
     public IReadOnlyList<Effect>? DrawInstead { get; init; }
@@ -833,6 +835,7 @@ public sealed record CardScript(
         DoublesPlusOneCountersOnAnyCreature = DoublesPlusOneCountersOnAnyCreature,
         TriplesDamageOfYourSources = TriplesDamageOfYourSources,
         DoublesDamageOfYourSources = DoublesDamageOfYourSources,
+        DoublesAllDamage = DoublesAllDamage || d.DoublesAllDamage,
         DoublesDamageToOpponents = DoublesDamageToOpponents || DoublesDamageToOpponentsPermanents,
         SurveilExtraCards = SurveilExtraCards,
         PlaySurveilledForLife = PlaySurveilledForLife,
@@ -1166,6 +1169,7 @@ public sealed record CardScript(
         OpponentSpellsCostMorePerTarget = OpponentSpellsCostMorePerTarget || d.OpponentSpellsCostMorePerTarget,
         DamageBonuses = DamageBonuses ?? d.DamageBonuses,
         DrawTwoInstead = DrawTwoInstead || d.DrawTwoInstead,
+        DrawTwoInsteadLoseLife = Math.Max(DrawTwoInsteadLoseLife, d.DrawTwoInsteadLoseLife),
         DrawRevealKindInstead = DrawRevealKindInstead || d.DrawRevealKindInstead,
         PlayersPlayWithTopCardRevealed = PlayersPlayWithTopCardRevealed || d.PlayersPlayWithTopCardRevealed,
         DrawInstead = DrawInstead ?? d.DrawInstead,
@@ -1327,6 +1331,7 @@ public static partial class CardScriptParser
                         AllPlayers = Bool(sc, "everyone"),
                         IfTargets = sc.TryGetProperty("ifTargets", out var scit) ? ParseFilter(scit, ControllerFilter.Any) : null,
                         OpponentsSpellsTargetingThis = Bool(sc, "opponentsSpellsTargetingThis"),
+                        PerTarget = sc.TryGetProperty("perTarget", out var scpt) ? ParseFilter(scpt, ControllerFilter.Any) : null,
                         IfTargetsEnchantedPlayer = Bool(sc, "ifTargetsEnchantedPlayer"),
                         While = sc.TryGetProperty("while", out var scw) ? ParseCondition(scw) : null,
                     });
@@ -1732,6 +1737,7 @@ public static partial class CardScriptParser
             DoublesPlusOneCountersOnAnyCreature = Bool(root, "doublesPlusOneCountersOnAnyCreature"),
             TriplesDamageOfYourSources = Bool(root, "triplesDamageOfYourSources"),
             DoublesDamageOfYourSources = Bool(root, "doublesDamageOfYourSources"),
+            DoublesAllDamage = Bool(root, "doublesAllDamage"),
             DoublesDamageToOpponents = Bool(root, "doublesDamageToOpponents"),
             SurveilExtraCards = root.TryGetProperty("surveilExtraCards", out var sxc) ? sxc.GetInt32() : 0,
             PlaySurveilledForLife = Bool(root, "playSurveilledForLife"),
@@ -2015,10 +2021,11 @@ public static partial class CardScriptParser
             AllDamageWither = Bool(root, "allDamageWither"),
             PlayersCantDraw = Bool(root, "playersCantDraw"),
             DrawsOneMoreWithOneOrFewerInHand = Bool(root, "drawsOneMoreWithOneOrFewerInHand"),
-            // "landManaBonus": "enchantedAnyColor" | "enchantedChosenColor" | "basicSameType" | "anyLandSameType"
+            // "landManaBonus": "enchantedAnyColor" | "enchantedTwoAnyColors" | "enchantedChosenColor" | "basicSameType" | "anyLandSameType"
             LandManaBonus = (root.TryGetProperty("landManaBonus", out var lmb) ? lmb.GetString() : null) switch
             {
                 "enchantedAnyColor" => new LandManaBonus(true, LandManaBonusKind.AnyColor),
+                "enchantedTwoAnyColors" => new LandManaBonus(true, LandManaBonusKind.TwoAnyColors),
                 "enchantedChosenColor" => new LandManaBonus(true, LandManaBonusKind.ChosenColor),
                 "basicSameType" => new LandManaBonus(false, LandManaBonusKind.SameTypeFromBasic),
                 "anyLandSameType" => new LandManaBonus(false, LandManaBonusKind.SameTypeFromAnyLand),
@@ -2097,6 +2104,7 @@ public static partial class CardScriptParser
             YourSpellsCostLessPerTarget = Bool(root, "yourSpellsCostLessPerTarget"),
             SacrificeToSaveEnchanted = Bool(root, "sacrificeToSaveEnchanted"),
             OpponentSpellsCostMorePerTarget = Bool(root, "opponentSpellsCostMorePerTarget"),
+            DrawTwoInsteadLoseLife = root.TryGetProperty("drawTwoInsteadLoseLife", out var dtll) ? dtll.GetInt32() : 0,
             DrawTwoInstead = root.TryGetProperty("drawTwoInstead", out var dti) && dti.ValueKind != JsonValueKind.False,
             DrawRevealKindInstead = Bool(root, "drawRevealKindInstead"),
             PlayersPlayWithTopCardRevealed = Bool(root, "playersPlayWithTopCardRevealed"),
@@ -3676,6 +3684,8 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("opponentsWithFewer", out var owf)) return new Quantity(0, QuantityKind.OpponentsWithFewer) { Measure = owf.GetString() };
         if (e.TryGetProperty("opponentsWithMore", out var owm)) return new Quantity(0, QuantityKind.OpponentsWithMore) { Measure = owm.GetString() };
         if (e.TryGetProperty("halfDown", out var halfDown)) return new Quantity(0, QuantityKind.HalfRoundedDown) { Parts = new[] { ParseQuantity(halfDown) } };
+        if (e.TryGetProperty("dividedDown", out var dividedDown))
+            return new Quantity(0, QuantityKind.DividedRoundedDown, Index: e.GetProperty("by").GetInt32()) { Parts = new[] { ParseQuantity(dividedDown) } };
         if (e.TryGetProperty("devotion", out var devotion))
             return new Quantity(0, QuantityKind.Devotion, new ObjectFilter(Colors: devotion.ValueKind == JsonValueKind.Array
                 ? devotion.EnumerateArray().Select(c => c.GetString()!).ToList() : new[] { devotion.GetString()! }));
@@ -4344,7 +4354,8 @@ public static partial class CardScriptParser
         if (Value("toGraveyard") is { } toGraveyard) return new PutIntoGraveyard(toGraveyard);
         if (e.TryGetProperty("lifeBecomes", out _)) return new LifeTotalBecomes(Qty("lifeBecomes"), Subj("who", "you"));
         if (Value("toLibrary") is { } toLibrary)
-            return new PutIntoLibrary(toLibrary, Flag("bottom")) { Top = Flag("top"), Position = e.TryGetProperty("position", out var pos) ? pos.GetInt32() : 0, OrBottom = Flag("orBottom") };
+            return new PutIntoLibrary(toLibrary, Flag("bottom")) { Top = Flag("top"), Position = e.TryGetProperty("position", out var pos) && pos.ValueKind == JsonValueKind.Number ? pos.GetInt32() : 0,
+                PositionFrom = pos.ValueKind == JsonValueKind.Object ? ParseQuantity(pos) : null, OrBottom = Flag("orBottom") };
         if (e.TryGetProperty("counterChoice", out var cch))
             return new AddChosenCounter(cch.EnumerateArray().Select(k => ParseCounterKind(k.GetString())).ToList(), Subj("what", "self"));
         if (Value("countersOfTriggeredKinds") is { } coktk) return new AddCountersOfTriggeredKinds(coktk) { SameNumber = Flag("sameNumber") };

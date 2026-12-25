@@ -343,6 +343,8 @@ public enum QuantityKind
     TriggeredToughness,
     /// <summary>Half of <see cref="Quantity.Parts"/>' single quantity, rounded down ("half the number of Zombies you control, rounded down").</summary>
     HalfRoundedDown,
+    /// <summary><see cref="Quantity.Parts"/>' single quantity divided by <see cref="Quantity.Index"/>, rounded down ("for each five counters removed this way").</summary>
+    DividedRoundedDown,
     /// <summary>Devotion to the color in <see cref="Quantity.Filter"/>: the mana symbols of that color among the mana costs of permanents you control (rule 700.5).</summary>
     Devotion,
     /// <summary>Players who drew a card in an earlier draw effect of this spell or ability (opponents only with an opponent <see cref="Quantity.Filter"/>).</summary>

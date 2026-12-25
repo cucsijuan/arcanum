@@ -1977,6 +1977,9 @@ public sealed partial record CardDefinition
     /// <summary>"If a source you control would deal damage to a permanent or player, it deals double that damage to that permanent or player instead."</summary>
     public bool DoublesDamageOfYourSources { get; init; }
 
+    /// <summary>"If a source would deal damage to a permanent or player, it deals double that damage … instead" (every source).</summary>
+    public bool DoublesAllDamage { get; init; }
+
     /// <summary>"If a source would deal damage to an opponent, it deals double that damage to that player instead" (any source).</summary>
     public bool DoublesDamageToOpponents { get; init; }
 

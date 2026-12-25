@@ -29,11 +29,14 @@ public sealed partial class Game
                 _ => colors,
             };
             if (choices.Count == 0) continue;
-            int pick = choices.Count == 1 ? 0 : await ControllerOf(player.Id).ChooseOptionAsync(ViewFor(player.Id), new OptionRequest(
-                $"{giver.Name}: add one more mana of which type?", giver.Id, choices.Select(k => k.ToString()).ToList(), OptionKind.Other));
-            Require(pick >= 0 && pick < choices.Count, "Choose one of the types.");
-            AddPoolMana(player, choices[pick], giver);
-            Emit(new ManaAdded(player.Id, choices[pick], giver.Id));
+            for (int left = bonus.Kind == Cards.LandManaBonusKind.TwoAnyColors ? 2 : 1; left > 0; left--)
+            {
+                int pick = choices.Count == 1 ? 0 : await ControllerOf(player.Id).ChooseOptionAsync(ViewFor(player.Id), new OptionRequest(
+                    $"{giver.Name}: add one more mana of which type?", giver.Id, choices.Select(k => k.ToString()).ToList(), OptionKind.Other));
+                Require(pick >= 0 && pick < choices.Count, "Choose one of the types.");
+                AddPoolMana(player, choices[pick], giver);
+                Emit(new ManaAdded(player.Id, choices[pick], giver.Id));
+            }
         }
     }
 

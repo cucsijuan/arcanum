@@ -22,7 +22,7 @@ public sealed partial class Game
 
     /// <summary>The last creature card exiled with this permanent (as the object it is now) that is still in exile ("imprint").</summary>
     private State.Card? LastCreatureExiledWith(State.Card source) =>
-        State.Cards.Values.Where(c => c.Zone == Arcanum.Engine.State.Zone.Exile && c.ExiledWith is { } with && with.Source == source.Id && with.Version == source.Version
+        State.Cards.Values.Where(c => c.Zone == Arcanum.Engine.State.Zone.Exile && c.ExiledWith == (source.Id, LinkedVersion(source))
                                       && c.Definition.IsCreature())
             .OrderByDescending(c => c.ExiledWithOrder).FirstOrDefault();
 }

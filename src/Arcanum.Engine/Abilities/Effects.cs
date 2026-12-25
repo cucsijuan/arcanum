@@ -521,6 +521,9 @@ public sealed record PutIntoLibrary(Subject What, bool Bottom = false) : Effect
     /// <summary>"Second from the top" (2), "fifth from the top" (5): that position, or the bottom of a shorter library.</summary>
     public int Position { get; init; }
 
+    /// <summary>The position as a quantity ("just beneath the top X cards of that library": X plus one), instead of <see cref="Position"/>.</summary>
+    public Quantity? PositionFrom { get; init; }
+
     /// <summary>"Second from the top or on the bottom": its owner chooses between <see cref="Position"/> and the bottom.</summary>
     public bool OrBottom { get; init; }
 }

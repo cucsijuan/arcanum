@@ -53,6 +53,9 @@ public sealed partial record CardDefinition
     /// <summary>"If you would draw a card, draw two cards instead" (a replacement effect of its controller's draws).</summary>
     public bool DrawTwoInstead { get; init; }
 
+    /// <summary>"… instead you draw two cards and you lose 1 life": the life lost with <see cref="DrawTwoInstead"/>.</summary>
+    public int DrawTwoInsteadLoseLife { get; init; }
+
     /// <summary>
     /// "If you would draw a card, you may instead choose land or nonland and reveal cards from the top of your library until you
     /// reveal a card of the chosen kind. Put that card into your hand and the rest on the bottom of your library in a random order."

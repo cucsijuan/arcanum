@@ -549,7 +549,7 @@ Activated abilities: `"equip": true` marks equip abilities written in a script (
 Static abilities: `"grantsWard": "{1}"`, `"extraTriggers": true` (triggered abilities of affected permanents trigger an
 additional time), `"graveyardAbilities": filter` (has the activated abilities of matching cards in your graveyard; `"allGraveyards": true` is every
 graveyard, mana abilities included).
-`spellCost` also takes a quantity as `amount`, `"firstOfTurn"` and `"grantsFlash"`.
+`spellCost` also takes a quantity as `amount`, `"firstOfTurn"` and `"grantsFlash"`. `"perTarget": filter` (API 64): the amount is taken once for each different target of the spell that matches the filter ("costs {1} less for each creature it targets"). With `"extraTargetCost"`, only the targets that can be paid for are counted.
 
 Card-wide rules: `"gift": "Treasure"` (or a token), `"flashIf": condition`, `"attackTax": "{1}"` with `"attackTaxIf"`,
 `"additionalLandPlayIf"`, `"entersTappedUnless"`, `"equipDiscount": 2`, `"freeFirstEquipIf"`, `"manaOnlyForAbilitiesToo"`,
@@ -627,6 +627,8 @@ Triggers: `dealtNoncombatDamage`, `becomesBlocked`, `youScry`, `combatDamageToYo
   `{ "revealTopPutAny": quantity, "filter": f }`, `lookAtTop` with a quantity.
 - **Name and reveal**: `{ "nameNonlandRevealTop": 4 }`: choose a nonland card name, reveal the top N cards of your library, put those
   with the chosen name into your hand and the rest into your graveyard.
+- **Reveal each top card**: `{ "eachRevealsTopGraveyardOrDraw": true }` (API 64): each player reveals the top card of their library. You may
+  put those cards into their owners' graveyards; if you don't, each player draws a card.
 - **Damage**: `damage` with `"excessToController": true`, `{ "damageCantBePrevented": true }`; triggers
   `excessNoncombatDamage` (amount: the excess) and `dealsDamageTo` (this creature dealt damage to a `filter` creature; a planeswalker
   filter works too, and the triggered object is the damaged permanent).
@@ -1229,7 +1231,7 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   `sacrificeAtYourNextEndStep`, `sacrificeAtEndOfCombat` on copies; search `differentNames`; `bite` `times`.
 - **Quantities**: `manaSpent` (on the triggering spell), `{ "manaValueSum": f }`, `controlGainedThisWay`, `foundManaValue`,
   `{ "found": f }`, `discardedManaValue`, `discardedPower`, `cardTypesAmongDiscarded`, `creaturesDiedThisTurn`, `countersRemovedThisWay`, `rolled`,
-  `opponentsDealtCombatDamage`.
+  `opponentsDealtCombatDamage`, `{ "dividedDown": q, "by": N }` (API 64): q divided by N, rounded down ("for each five counters removed this way").
 - **Subjects**: `defendingPlayer`, `{ "milled": f }`, `enteredThisWay`, `exceptChosen`.
 - **Filters**: `notSubtypes`, `zone`, `hasFlashback`; target kinds `ability`, graveyard-or-exiled card; `targetsTotalManaValueAtMost`.
 - **Triggers**: `youSurveil`, `dealsDamage` (once per event, the total), `attachedDealtDamage`, `equippedAttacks`,
@@ -1649,6 +1651,7 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   listed types. Without the list, any creature type.
 - `"spellsHaveConvoke": filter` and `"spellsHaveConspire": filter`: spells you cast that match the filter have convoke or conspire.
 - `"landManaBonus"`: `"enchantedAnyColor"` (an enchanted land adds one more mana of any color when tapped for mana),
+  `"enchantedTwoAnyColors"` (API 64: it adds two more mana in any combination of colors, each color chosen as the mana is added),
   `"enchantedChosenColor"` (one more mana of the permanent's chosen color) or `"basicSameType"` (whenever a player taps a basic
   land for mana, that player adds one more mana of any type that land produced), or `"anyLandSameType"` (whenever any land is
   tapped for mana, its controller adds one more mana of a type that land produced).
@@ -1761,6 +1764,8 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - `{ "takeMilled": f, "to": "top" }`: the milled cards go on top of the library instead of into the hand.
 - `{ "lookAtTop": 1, "to": "graveyard" }`: the card taken from the top goes into the graveyard. It is not a mill.
 - `{ "toLibrary": "target", "position": 2, "orBottom": true }`: second from the top, or on the bottom. The owner chooses between them.
+- `{ "toLibrary": "target", "position": { "sum": [<count>, 1] } }` (API 64): just beneath the top `<count>` cards. The count is worked out
+  before anything moves. In a shorter library, the card goes on the bottom.
 - `{ "exileTopPlayable": N, "untilTotalManaValue": 10 }`: exile cards until they have a total mana value of at least that much.
   `"onceEachTurnThisTurn": true` allows one cast per turn among the cards exiled this way. `"maxManaValue": quantity` allows only
   spells with mana value at most that, checked when the spell would be cast.
@@ -2588,6 +2593,8 @@ Each is one flag or one value, in the effect list. Where each one runs is in doc
 - `"doublesCountersOnYour": filter`: if counters would be put on a permanent you control that matches the filter, twice that many
   of each kind are put on it instead. Like `doublesCountersYouPut`, but for the filter.
 - `"drawsOneMoreWithOneOrFewerInHand": true`: while you have one or fewer cards in hand, you draw one more card whenever you draw.
+- `"drawTwoInstead": condition` with `"drawTwoInsteadLoseLife": N` (API 64): "if you would draw a card while …, instead you draw two cards and you
+  lose N life" (once for the replaced draw; the two draws can be replaced by other effects).
 - `"chooseCardTypeFrom": ["artifact", "creature", …]`: the card types offered by `"chooseOnEnter": "cardType"`.
 - `"entersAsCopyAddTypes": [ … ]`: card types the copy also has. `"entersAsCopyFromGraveyards": true`: the copy is of a card in a
   graveyard, not on the battlefield. `"entersTappedAsCopy": true`: the copy enters tapped.
@@ -2865,6 +2872,8 @@ Keys that are not listed in the earlier sections of this file.
 - `"entersAsCopy": filter` with `"entersAsCopyExilingTwo": true`: as it enters, you may exile two cards from graveyards that match the
   filter. If you do, it enters as a copy of one of them, with +1/+1 counters equal to the power of the other.
 - `"doublesDamageOfYourSources": true`: damage dealt by sources you control is doubled (card-wide).
+- `"doublesAllDamage": true` (API 64): if a source would deal damage to a permanent or player, it deals double that damage instead. Every
+  source counts, whoever controls it.
 - `"cantAttackPlayerAttackedThisTurn": true`: the creature can't attack a player it already attacked this turn. The record is kept
   per creature and cleared at the start of each turn.
 - `"allCreaturesBlockIfAble": true` (card-wide): while this permanent is on the battlefield, every creature that can block must
@@ -4544,6 +4553,9 @@ These keys need content API 50 or later.
 - `"cardPutIntoAnyGraveyard"` honours `"fromZone"` and `"notFromZone"`.
 - `"creatureDealsDamageToYou"` and `"equippedBlocksOrBlocked"` honour `"filter"`, which matches the other creature: the one that dealt the
   damage, or the one that blocked or was blocked by the equipped creature.
+- `"equippedBlocksOrBlocked"` with `"batched": true` (API 64): "blocks or becomes blocked by one or more creatures", once. The creatures
+  are the subject `"batch"`, e.g. `{ "choose": { "types": ["creature"] }, "among": "batch", "optional": true }` then
+  `{ "exile": "chosen", "linked": true }` for "you may exile one of those creatures".
 - At the beginning of the enchanted player's upkeep: `{ "trigger": "eachUpkeep", "when": "enchantedPlayersTurn" }`, with the subject
   `"activePlayer"` in its effects.
 

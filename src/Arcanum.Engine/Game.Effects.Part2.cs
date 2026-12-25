@@ -1401,26 +1401,27 @@ public sealed partial class Game
             }
             case PutIntoLibrary pl:
             {
+                int position = pl.PositionFrom is { } from ? Math.Max(1, Eval(from, ctx)) : pl.Position; // counted before anything moves
                 var placed = new List<(CardId Card, PlayerId Owner, bool Bottom)>();
                 var pending = new List<(CardId Card, PlayerId Owner, bool Bottom)>();
                 foreach (var card in (pl.What.Kind == SubjectKind.Self && (SourceIn(ctx, Zone.Graveyard) || SourceIn(ctx, Zone.Exile)) ? new[] { ctx.Source } : CardsFor(pl.What, ctx)).ToList())
                 {
                     if (pl.What.Kind == SubjectKind.Found && card.Zone == Zone.Stack) continue;
-                    if (pl.Position > 0 && pl.OrBottom && await ControllerOf(card.Owner).ChooseYesNoAsync(ViewFor(card.Owner),
-                            new YesNoRequest($"Put {card.Name} on the bottom of your library? (No: {OrdinalPosition(pl.Position)} from the top)", card.Id)))
+                    if (position > 0 && pl.OrBottom && await ControllerOf(card.Owner).ChooseYesNoAsync(ViewFor(card.Owner),
+                            new YesNoRequest($"Put {card.Name} on the bottom of your library? (No: {OrdinalPosition(position)} from the top)", card.Id)))
                     {
                         await MoveCardAsync(card.Id, Zone.Library, toBottom: true);
                         if (card.Zone == Zone.Library) ctx.Results.PutIntoLibrary.Add(card.Id);
                         placed.Add((card.Id, card.Owner, true));
                         continue;
                     }
-                    if (pl.Position > 0)
+                    if (position > 0)
                     {
                         // "Second from the top": below that many cards, or at the bottom of a shorter library.
                         await MoveCardAsync(card.Id, Zone.Library);
                         var library = State.GetPlayer(card.Owner).Library;
                         if (!library.Remove(card.Id)) continue; // a replacement effect put it elsewhere
-                        library.Insert(Math.Min(pl.Position - 1, library.Count), card.Id);
+                        library.Insert(Math.Min(position - 1, library.Count), card.Id);
                         ctx.Results.PutIntoLibrary.Add(card.Id);
                         continue;
                     }

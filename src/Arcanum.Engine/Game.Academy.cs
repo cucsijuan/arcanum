@@ -359,6 +359,22 @@ public sealed partial class Game
                 EndEnteringTogether();
                 break;
             }
+            case EachRevealsTopGraveyardOrDraw:
+            {
+                var tops = State.ApnapOrder().Where(p => State.GetPlayer(p).Library.Count > 0).Select(p => (Player: p, Card: State.GetPlayer(p).Library[0])).ToList();
+                RevealToAll(tops.Select(t => t.Card).ToArray());
+                foreach (var (who, card) in tops) Emit(new CardsRevealed(who, new[] { card }));
+                string names = string.Join(", ", tops.Select(t => State.GetCard(t.Card).Name));
+                if (tops.Count > 0 && await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller),
+                        new YesNoRequest($"Put the revealed cards into their owners' graveyards? ({names}) (No: each player draws a card)", ctx.Source.Id)))
+                {
+                    BeginSimultaneous();
+                    foreach (var (_, card) in tops) await MoveCardAsync(card, Zone.Graveyard);
+                    EndSimultaneous();
+                }
+                else await ApplyAsync(new DrawCards(1, new Subject(SubjectKind.EachPlayer)), ctx);
+                break;
+            }
             case EachPlayerSacrificesRandomPile random:
             {
                 var order = State.ApnapOrder().ToList();

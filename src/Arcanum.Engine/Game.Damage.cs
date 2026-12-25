@@ -705,6 +705,8 @@ public sealed partial class Game
                 result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
         foreach (var c in State.PermanentsControlledBy(controller).Where(c => c.HasTextAbilities && c.Definition.DoublesDamageOfYourSources))
             result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
+        foreach (var c in State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities && c.Definition.DoublesAllDamage))
+            result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
         // "If a source would deal damage to the chosen player or a permanent they control, it deals double that damage instead."
         foreach (var c in State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities && c.Definition.DoublesDamageToChosenPlayer && c.ChosenPlayer == victim))
             result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));

@@ -1252,6 +1252,8 @@ public sealed partial class Game
             }
             else
                 for (int n = 0, draws = quadruplers.Contains(chosen) ? 4 : 2; n < draws; n++) await DrawOneAsync(playerId, depth + 1, nowApplied);
+            if (doublers.Contains(chosen) && chosen.Definition.DrawTwoInsteadLoseLife is > 0 and var lost)
+                await ApplyAsync(new Abilities.LoseLife(lost, Abilities.Subject.You), new EffectContext(playerId, chosen, Array.Empty<ChosenTarget>(), Array.Empty<bool>()));
             return;
         }
         {
