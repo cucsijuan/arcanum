@@ -307,7 +307,7 @@ public partial class CareerScreen
             var kind = kinds.Count == 1 ? kinds[0] : Loc.T("deck");
             return ofSet.Count > 0 ? Loc.T($"a free {World.SetName(set)} {kind} (one of {ofSet.Count}, at random)") : Loc.T($"a free {kind} of another set (at random)");
         }
-        List<string> Prizes(IReadOnlyList<PrizeSpec> list) => list.Select(p => (p.Wins >= 0 ? Loc.T($"{p.Wins} wins") : p.Place switch { 0 => Loc.T("everyone else"), 1 => Loc.T("1st"), _ => Loc.T($"top {p.Place}") })
+        List<string> Prizes(IReadOnlyList<PrizeSpec> list) => list.Select(p => (p.Wins >= 0 ? Loc.C("prize", $"{p.Wins} wins") : p.Place switch { 0 => Loc.T("everyone else"), 1 => Loc.T("1st"), _ => Loc.T($"top {p.Place}") })
             + (p.MinPlayers > 0 ? " (" + Loc.T($"with {p.MinPlayers}+ players") + ")" : "") + ": "
             + string.Join(", ", new[]
             {

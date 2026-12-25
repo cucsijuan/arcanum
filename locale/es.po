@@ -14810,9 +14810,14 @@ msgid "{0} waterbends"
 msgstr "{0} hace control del agua"
 
 #: scripts/UI/Board/TableBoard.cs
-#: scripts/UI/Career/CareerScreen.Forum.cs
 #: src/Arcanum.Games.Example/LanternTable.cs
 #, csharp-format
+msgid "{0} wins"
+msgstr "{0} gana"
+
+#: scripts/UI/Career/CareerScreen.Forum.cs
+#, csharp-format
+msgctxt "prize"
 msgid "{0} wins"
 msgstr "{0} victorias"
 
