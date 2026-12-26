@@ -12,6 +12,7 @@ the program's game, with its own decks, rooms, draft and sealed (see [docs/makin
 
 ### Available modules
 - [arcanum-classic](https://github.com/cucsijuan/arcanum-classic): download `arcanum-classic-vX.Y.Z.zip` from its [latest release](https://github.com/cucsijuan/arcanum-classic/releases/latest), then install it from the game: it offers to at the first start, or use **Extras → Install module from zip…**.
+- [arcanum-fab](https://github.com/cucsijuan/arcanum-fab): another card game with its own rules, cards, boosters, ready decks and table (its page says which one; an unofficial fan project). Download `arcanum-fab-X.Y.Z.zip` from its [releases](https://github.com/cucsijuan/arcanum-fab/releases) and install it with **Extras → Install module from zip…**. It needs Arcanum 0.74.0 or later.
 
 ## Game modes
 Game modes are Lua plugins that add rules to a game and are shared with the players of online games. See
