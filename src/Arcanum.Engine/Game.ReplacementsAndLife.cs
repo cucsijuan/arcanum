@@ -127,8 +127,9 @@ public sealed partial class Game
                 yield return new DamageModifier(n == int.MaxValue ? "preventAll" : $"prevent{n}", $"preventYou:{c.Id.Value}:{i}", n == int.MaxValue ? $"Prevent all of it ({c.Name})" : $"Prevent {n} of it ({c.Name})", d =>
                 {
                     notePrevented(Math.Min(n, d));
+                    if (r.Then is { } then && d > 0) _preventedDamageEffects.Add((c.Id, c.Controller, then, new TriggerInfo(Player: player, Amount: Math.Min(n, d)), Array.Empty<ChosenTarget>()));
                     return Math.Max(0, d - n);
-                }) { PlainPrevention = true };
+                }) { PlainPrevention = r.Then is null };
             }
     }
 

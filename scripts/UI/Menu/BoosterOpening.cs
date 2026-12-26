@@ -72,6 +72,9 @@ public partial class BoosterOpening : Control
     private float _cutFrom = -1, _cutTo = -1;
     private int _direction = 1;
 
+    /// <summary>The pack's front is made from parts of the picture, instead of being the whole picture.</summary>
+    public Arcanum.Data.Limited.PackFront? Front { get; init; }
+
     /// <param name="imageUrl">The set's booster picture (an address or a file), or null for a plain pack labelled <paramref name="label"/>.</param>
     /// <param name="automatic">Tear by itself straight away instead of waiting for a swipe.</param>
     public BoosterOpening(string? imageUrl, (double Top, double Bottom) seals, string label, bool automatic)
@@ -174,7 +177,8 @@ public partial class BoosterOpening : Control
 
     private void SetPicture(Image? photo)
     {
-        var texture = PackTexture(photo, _seals, BoardStyle.CardBackColors(BoardStyle.CardBack));
+        bool made = photo is not null && Front is not null;
+        var texture = PackTexture(made ? PackFronts.Compose(photo!, Front!) : photo, made ? PackFronts.Seals : _seals, BoardStyle.CardBackColors(BoardStyle.CardBack));
         _material.AlbedoTexture = texture;
         _stripMaterial.AlbedoTexture = texture;
         _name.Visible = photo is null;

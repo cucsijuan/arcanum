@@ -263,7 +263,8 @@ public partial class CareerScreen
             else
                 CardImageCache.Request(CardImageCache.PictureKey(url), texture =>
                 {
-                    var trimmed = TrimmedPacks[url] = Trimmed(texture);
+                    var trimmed = TrimmedPacks[url] = definition.BoosterOf(kind)?.PackFront is { } front && texture.GetImage() is { } photo
+                        ? ImageTexture.CreateFromImage(PackFronts.Compose(photo, front)) : Trimmed(texture);
                     if (IsInstanceValid(picture)) picture.Texture = trimmed;
                 });
         }

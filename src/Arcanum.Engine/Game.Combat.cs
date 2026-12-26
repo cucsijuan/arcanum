@@ -402,6 +402,7 @@ public sealed partial class Game
     private bool CanAttack(Card c) =>
         c.IsCreature && !c.Tapped && !c.IsSummoningSick && (!c.Has(Keyword.Defender) || c.Has(Keyword.CanAttackWithDefender) || AttacksDespiteDefenderSometimes(c))
         && !c.Has(Keyword.CantAttack)
+        && !State.OnlyMayAttackThisTurn.Any(only => only.Turn == State.TurnNumber && (only.Card != c.Id || only.Version != c.Version)) // "other creatures can't attack this turn"
         && !State.CreaturesCantAttackThisCombat.Contains((c.Id, c.Version, State.CombatSerial))
         && !AttackForbiddenByCasting(c.Controller)
         && (AttackReturnOf(c) is not { } returned || AttackReturnOptions(c, returned).Any()) // a cost that can't be paid
@@ -561,6 +562,9 @@ public sealed partial class Game
                     foreach (var equipment in State.Battlefield.Select(State.GetCard).Where(e => e.AttachedTo == equippedOne).ToList())
                         Queue(equipment.Id, Abilities.TriggerEvent.EquippedBlocksOrBecomesBlocked, equipment.Controller,
                             new TriggerInfo(other, State.GetCard(other).Version, State.GetCard(other).Controller));
+                foreach (var equipment in State.Battlefield.Select(State.GetCard).Where(e => e.AttachedTo == b.Blocker).ToList())
+                    Queue(equipment.Id, Abilities.TriggerEvent.EquippedBlocksCreature, equipment.Controller,
+                        new TriggerInfo(b.Attacker, State.GetCard(b.Attacker).Version, State.GetCard(b.Attacker).Controller));
                 foreach (var equipment in State.Battlefield.Select(State.GetCard).Where(e => e.AttachedTo == b.Attacker).ToList())
                     Queue(equipment.Id, Abilities.TriggerEvent.EquippedBecomesBlockedByCreature, equipment.Controller,
                         new TriggerInfo(b.Blocker, State.GetCard(b.Blocker).Version, State.GetCard(b.Blocker).Controller));

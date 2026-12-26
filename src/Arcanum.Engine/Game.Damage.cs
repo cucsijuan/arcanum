@@ -679,6 +679,7 @@ public sealed partial class Game
         if (shield.ExceptSource is { } spared && spared.Card == source.Id && spared.Version == source.Version) return false;
         if (shield.SourceNotControlledBy is { } notBy && SourceController(source) == notBy) return false;
         if (shield.ToPlayersOnly && targetPlayer is null) return false;
+        if (shield.ToMatching is { } struck && !(targetCard is { Zone: Zone.Battlefield } && Matches(struck, targetCard, targetCard.Controller, null, shield.FilterController))) return false;
         if (shield.ToPlayer is not null || shield.ToCreaturesOf is not null || shield.ToPlaneswalkersOf is not null || shield.ToPermanentsOf is not null)
         {
             if (shield.ToPermanentsOf is { } permanentsOf && targetCard is { Zone: Zone.Battlefield } && targetCard.Controller == permanentsOf) return true;

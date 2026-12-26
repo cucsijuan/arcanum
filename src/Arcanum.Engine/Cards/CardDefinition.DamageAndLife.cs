@@ -37,6 +37,9 @@ public sealed record DamageToYouReduction(ObjectFilter Sources, int Amount)
 {
     /// <summary>"During your turn, prevent …": only while this holds.</summary>
     public Condition? While { get; init; }
+
+    /// <summary>"Prevent that damage. [Effects] for each 1 damage prevented this way": the amount prevented is the event's amount.</summary>
+    public IReadOnlyList<Effect>? Then { get; init; }
 }
 
 public sealed partial record CardDefinition

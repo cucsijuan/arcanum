@@ -115,6 +115,12 @@ public sealed partial class Game
         card.Definition.KeywordAbilities.Count(k => k == Keyword.Unleash)
         + State.PermanentsControlledBy(card.Controller).Count(c => c.Id != card.Id && c.HasTextAbilities && c.Definition.OtherSubtypeHaveUnleash is { } dogs && card.HasSubtype(dogs));
 
+    /// <summary>A permanent, a card or a token, whose controller chooses something as it enters (rule 614.12): a color, what it devours, riot …</summary>
+    private bool ChoosesAsItEnters(Card card) =>
+        card.Is(CardType.Battle) || card.Definition.ChooseOnEnter != EnterChoice.None || card.Definition.Devour > 0 || card.Definition.EntersRemovingCountersFrom is not null
+        || RiotInstances(card) > 0 || card.Definition.EntersDiscardingForKeywordCounters is not null || UnleashInstances(card) > 0 || card.Definition.Amplify > 0
+        || card.Definition.EntersRevealingForCounters is not null;
+
     /// <summary>"As this enters, choose a color / creature type" (rule 614.12), made before anything else happens.</summary>
     private async Task ResolveEnterChoicesAsync()
     {
@@ -163,6 +169,7 @@ public sealed partial class Game
                 }
                 Emit(new ChoiceMade(card.Id, $"amplified with {shown.Count} card{(shown.Count == 1 ? "" : "s")}"));
             }
+            if (card.Definition.EntersRevealingForCounters is { } revealing) await RevealForCountersAsync(card, who, revealing);
             await ResolvePendingCountersAsync();
             if (card.Definition.ChooseOnEnter == EnterChoice.None && card.Definition.Devour == 0 && card.Definition.EntersRemovingCountersFrom is null
                 && card.Definition.EntersDiscardingForKeywordCounters is null) continue;
@@ -683,7 +690,8 @@ public sealed partial class Game
     {
         bool timing = TimingAllows(card, playerId, sorcerySpeed);
         if (!timing && card.Definition.FlashExtraCost is null && card.Definition.FlashExtraCostExtra is null && SneakCosts(card, playerId).Count == 0
-            && card.Definition.Offering is null && !SpellsForEnergyGrants(card, playerId).Any(g => g.AsThoughFlash)) return false;
+            && card.Definition.Offering is null && !SpellsForEnergyGrants(card, playerId).Any(g => g.AsThoughFlash)
+            && card.Definition.AlternativeCost is not { AsThoughFlash: true }) return false;
         return CanBeCastWith(card, playerId, PayableNow(card, playerId, timing));
     }
 

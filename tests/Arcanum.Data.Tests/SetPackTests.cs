@@ -81,4 +81,27 @@ public class SetPackTests
     [InlineData("""{"code":"abc","name":"Sample","scenes":[{"name":"X","columns":2,"cards":[]}]}""")]
     [InlineData("""{"code":"abc","name":"Sample","scenes":[{"name":"X","columns":0,"cards":["1"]}]}""")]
     public void AMalformedSceneIsAnError(string json) => Assert.Throws<FormatException>(() => SetDefinition.Parse(json));
+
+    private static string WithFront(string front) =>
+        """{"code":"abc","name":"Sample","boosters":{"premium":{"name":"Premium Booster","sheets":{"all":{"set":"abc"}},"slots":[{"count":1,"sheets":{"all":1}}],"pack":{"image":"https://example.invalid/card.jpg","front":FRONT}}}}""".Replace("FRONT", front);
+
+    /// <summary>A booster sold on a hanging card says which parts of its picture make the pack's front.</summary>
+    [Fact]
+    public void ABoosterKindMayMakeItsPackFromPartsOfThePicture()
+    {
+        var front = SetDefinition.Parse(WithFront("""{"color":"#583a2c","parts":[{"from":[0.3,0.2,0.4,0.5],"to":[0,0.25,1,0.5],"fade":0.08},{"from":[0,0,1,0.1],"to":[0,0.8,1,0.1]}]}"""))
+            .Boosters["premium"].PackFront;
+
+        Assert.NotNull(front);
+        Assert.Equal("#583a2c", front.Color);
+        Assert.Equal(new[] { new PackPart((0.3, 0.2, 0.4, 0.5), (0, 0.25, 1, 0.5), 0.08), new PackPart((0, 0, 1, 0.1), (0, 0.8, 1, 0.1), 0) }, front.Parts);
+    }
+
+    [Theory]
+    [InlineData("""{"parts":[]}""")]
+    [InlineData("""{"color":"brown","parts":[]}""")]
+    [InlineData("""{"color":"#583a2c","parts":[{"from":[0,0,1],"to":[0,0,1,1]}]}""")]
+    [InlineData("""{"color":"#583a2c","parts":[{"from":[0,0,355,326],"to":[0,0,1,1]}]}""")]
+    public void APackFrontThatDoesNotMakeSenseIsAnError(string front) =>
+        Assert.Throws<FormatException>(() => SetDefinition.Parse(WithFront(front)));
 }

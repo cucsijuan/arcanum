@@ -18,10 +18,11 @@ public sealed partial class Game
         switch (effect)
         {
             case LoseGame lg:
-                foreach (var loser in (lg.Who is { } who ? PlayersFor(who, ctx) : new[] { ctx.Controller }).ToList())
-                    if (!CantLose(loser) && (lg.UnlessControls is not { } spared
+                // All of them at the same time (rule 104.4a).
+                await LoseAllOrInsteadAsync((lg.Who is { } losing ? PlayersFor(losing, ctx) : new[] { ctx.Controller }).Distinct()
+                    .Where(loser => !State.GetPlayer(loser).HasLost && !CantLose(loser) && (lg.UnlessControls is not { } spared
                             || !State.PermanentsControlledBy(loser).Any(c => Matches(spared, c, loser, ctx.Source, ctx.Controller))))
-                        Lose(loser, $"{ctx.Source.Name}");
+                    .Select(loser => (loser, ctx.Source.Name)).ToList());
                 break;
             case NameNonlandRevealTop nrt:
             {
@@ -471,7 +472,7 @@ public sealed partial class Game
                     bool toYourBattlefield = c.BattlefieldInsteadIf is { } bif && countered.Zone == Zone.Stack && !countered.Definition.IsToken
                                              && Matches(bif with { Controller = ControllerFilter.Any }, countered, countered.Controller, ctx.Source, ctx.Controller);
                     if (toYourBattlefield) State.BattlefieldInsteadOfGraveyard[(spellCard, countered.Version)] = ctx.Controller;
-                    bool? toBottom = null;
+                    bool? toBottom = c.TopIfCountered ? false : null;
                     if (c.TopOrBottomIfCountered && countered.Zone == Zone.Stack)
                     {
                         int end = await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller), new OptionRequest(

@@ -79,7 +79,22 @@ public sealed record BoosterSpec(string Name, string Description, IReadOnlyDicti
 
     /// <summary>The sealed ends of <see cref="PackImage"/> (top, then bottom), when given with it.</summary>
     public (double Top, double Bottom)? PackImageSeals { get; init; }
+
+    /// <summary>
+    /// How the pack's front is made from parts of <see cref="PackImage"/> ("front"), when the booster was sold in another shape
+    /// (a hanging card) and its picture can't be the front as it is.
+    /// </summary>
+    public PackFront? PackFront { get; init; }
 }
+
+/// <summary>A pack's front made from parts of a picture, laid in order over a color (hexadecimal).</summary>
+public sealed record PackFront(string Color, IReadOnlyList<PackPart> Parts);
+
+/// <summary>
+/// A part of the picture and its place on the front, each as fractions (left, top, width, height) of the picture and of the front.
+/// </summary>
+/// <param name="Fade">How far in its edges fade into what's behind, as a fraction of the front's width.</param>
+public sealed record PackPart((double X, double Y, double W, double H) From, (double X, double Y, double W, double H) To, double Fade);
 
 /// <summary>
 /// A scene: cards of a set whose art joins edge to edge into one picture, laid out in rows.
@@ -255,7 +270,24 @@ public sealed record SetDefinition
             Variants = variants,
             PackImage = b.TryGetProperty("pack", out var pk) && pk.ValueKind == JsonValueKind.Object ? Str(pk, "image") : null,
             PackImageSeals = b.TryGetProperty("pack", out var pack) && pack.ValueKind == JsonValueKind.Object ? Seals(pack) : null,
+            PackFront = pack.ValueKind == JsonValueKind.Object && pack.TryGetProperty("front", out var front) ? ParseFront(front) : null,
         };
+    }
+
+    private static PackFront ParseFront(JsonElement front)
+    {
+        (double, double, double, double) Area(JsonElement part, string key)
+        {
+            if (!part.TryGetProperty(key, out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 4)
+                throw new FormatException($"A part of a pack's front needs \"{key}\": [left, top, width, height].");
+            var n = a.EnumerateArray().Select(v => v.GetDouble()).ToList();
+            if (n.Any(v => v is < 0 or > 1) || n[2] == 0 || n[3] == 0) throw new FormatException($"\"{key}\" of a pack's front is in fractions, from 0 to 1.");
+            return (n[0], n[1], n[2], n[3]);
+        }
+        var color = Str(front, "color") ?? throw new FormatException("A pack's front needs its \"color\".");
+        if (color.TrimStart('#') is not { Length: 6 } hex || !hex.All(char.IsAsciiHexDigit)) throw new FormatException($"'{color}' isn't a color (six hexadecimal digits).");
+        return new PackFront(color, front.GetProperty("parts").EnumerateArray()
+            .Select(p => new PackPart(Area(p, "from"), Area(p, "to"), p.TryGetProperty("fade", out var f) ? f.GetDouble() : 0)).ToList());
     }
 
     private static List<SlotSpec> ParseSlots(JsonElement list, Dictionary<string, SheetSpec> sheets)

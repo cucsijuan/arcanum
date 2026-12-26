@@ -89,7 +89,8 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("nameAndExile", out var nae))
             return new NameThenExileFromAllZones(ParseSubject(nae),
                 e.TryGetProperty("nameFilter", out var nf) ? ParseFilter(nf, ControllerFilter.Any) : ObjectFilter.Anything)
-                { MaxCount = e.TryGetProperty("upTo", out var nau) ? nau.GetInt32() : null, DrawForHandExiled = Flag("drawForHand") };
+                { MaxCount = e.TryGetProperty("upTo", out var nau) ? nau.GetInt32() : null, DrawForHandExiled = Flag("drawForHand"),
+                    All = Flag("all"), DamagePerRevealed = e.TryGetProperty("damagePerRevealed", out var nad) ? nad.GetInt32() : 0 };
         return null;
     }
 }

@@ -334,6 +334,9 @@ public sealed partial class Game
         if (to == Zone.Battlefield && card.Zone is Zone.Graveyard or Zone.Library && !card.PrintedDefinition.Is(Cards.CardType.Land) && Cards.CardTypeExtensions.IsPermanent(card.PrintedDefinition.Types)
             && State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.NonlandPermanentCardsInGraveyardsAndLibrariesCantEnter))
             return;
+        // "They enter under your control instead": before anything else that changes how it enters (rule 616.1b).
+        if (to == Zone.Battlefield && card.Zone != Zone.Battlefield && State.EnterUnderYourControl.Count > 0)
+            controller = await EnteringControllerAsync(card, transformed, controller ?? card.Owner);
         // If something exiles it instead of letting it enter, it makes none of the choices for entering (rule 614.1).
         if (to == Zone.Battlefield && card.Zone != Zone.Battlefield && UncastEnteringExiled().Any())
             _movePlans[(id, card.Version)] = (to, await PlanMoveAsync(card, to, transformed: transformed, enteringController: controller));
@@ -458,6 +461,11 @@ public sealed partial class Game
         var card = State.GetCard(id);
         if (card.CeasedToExist) return; // a token that left the battlefield stays where it is (rule 111.8)
         transformed &= to == Zone.Battlefield && card.Zone != Zone.Battlefield && card.IsDoubleFaced;
+        if (to == Zone.Battlefield && card.Zone != Zone.Battlefield && State.EnterUnderYourControl.Count > 0 && EntersUnderAnother(card, transformed, controller ?? card.Owner))
+        {
+            _deferredEnters.Add((id, card.Version, controller ?? card.Owner, transformed));
+            return;
+        }
         if (to == Zone.Battlefield && card.Zone != Zone.Battlefield && attachTo is null)
         {
             // Entering needs a choice that can't be asked here (a copy, or what an Aura enchants): it enters as soon as the
@@ -958,9 +966,7 @@ public sealed partial class Game
                 if (ExtraEnterCounters(card) is var extraCounters and > 0) enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, extraCounters));
                 enterCounters.AddRange(CounterKindsFromOthers(card));
                 AddEnterSubtypes(card);
-                if (card.Is(Cards.CardType.Battle) || card.Definition.ChooseOnEnter != Cards.EnterChoice.None || card.Definition.Devour > 0 || card.Definition.EntersRemovingCountersFrom is not null || RiotInstances(card) > 0
-                    || card.Definition.EntersDiscardingForKeywordCounters is not null || UnleashInstances(card) > 0 || card.Definition.Amplify > 0)
-                    State.PendingEnterChoices.Add((id, card.Version));
+                if (ChoosesAsItEnters(card)) State.PendingEnterChoices.Add((id, card.Version));
                 break;
             case Zone.Stack:
                 card.Controller = controller ?? card.Owner;

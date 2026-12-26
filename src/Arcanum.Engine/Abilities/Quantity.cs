@@ -480,6 +480,8 @@ public enum QuantityKind
     ColorsSpentToCast,
     /// <summary>"If that player has more cards in hand than you, … equal to the difference" (the chosen player; 0 otherwise).</summary>
     ChosenPlayerExtraCardsInHand,
+    /// <summary>"The number of cards in the chosen player's hand": the player chosen as the source entered (none once they've left the game).</summary>
+    ChosenPlayerHandSize,
     /// <summary>"The difference between its power and toughness" (the creature the trigger is about).</summary>
     TriggeredPowerToughnessDifference,
     /// <summary>"The difference between the chosen creatures' powers" (two chosen this way).</summary>

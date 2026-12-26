@@ -187,7 +187,7 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     public bool SetChosenLandType { get; init; }
 
     /// <summary>"Nonbasic lands are Mountains": sets the land type of the lands it affects to this basic land type (rule 305.7).</summary>
-    public string? SetLandType { get; init; }
+    public IReadOnlyList<string>? SetLandType { get; init; }
 
     /// <summary>"Loses all land types" (layer 4).</summary>
     public bool LosesLandTypes { get; init; }
@@ -206,6 +206,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
 
     /// <summary>"Has all activated abilities of all [filter] cards in your graveyard."</summary>
     public ObjectFilter? GrantsGraveyardAbilities { get; init; }
+
+    /// <summary>"As long as the top card of your library is [a matching card], has all activated abilities of that card" (mana abilities included).</summary>
+    public ObjectFilter? GrantsTopOfLibraryAbilities { get; init; }
 
     /// <summary>With <see cref="GrantsGraveyardAbilities"/>: "… cards in all graveyards" (mana abilities included).</summary>
     public bool GraveyardAbilitiesFromAllGraveyards { get; init; }

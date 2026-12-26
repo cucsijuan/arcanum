@@ -336,7 +336,7 @@ public sealed partial class Game
         if (card.PrintedDefinition.Bestow is { } bestow && !card.TurnedFaceDown) ways.Add(new(CastingWayKind.Bestow, bestow)); // 702.103a
         if (card.PrintedDefinition.Prototype is { } prototype && !card.TurnedFaceDown) ways.Add(new(CastingWayKind.Prototype, prototype.Cost)); // 702.160a
         if (card.Zone == Zone.Hand && card.PrintedDefinition.TurnFaceUpCost is not null) ways.Add(new(CastingWayKind.FaceDown, FaceDownCastCost)); // 702.37c, 702.168a
-        if (card.Definition.AlternativeCost is { } alt && (alt.If is null || Holds(alt.If, caster, card))) ways.Add(new(CastingWayKind.Alternative, alt.Cost));
+        if (card.Definition.AlternativeCost is { } alt && (alt.If is null || Holds(alt.If, caster, card))) ways.Add(new(CastingWayKind.Alternative, alt.Cost) { AsThoughFlash = alt.AsThoughFlash });
         // "You may pay eight {E} rather than pay the mana cost for permanent spells you cast": one way per amount (the cheapest is enough).
         if (card.Types.IsPermanent() && !card.Definition.NoManaCost
             && State.PermanentsControlledBy(caster).Where(p => p.HasTextAbilities && p.Definition.PermanentSpellsForEnergy > 0)

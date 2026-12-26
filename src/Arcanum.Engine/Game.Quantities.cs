@@ -60,6 +60,8 @@ public sealed partial class Game
             QuantityKind.YourUnlockedDoors => UnlockedDoorsOf(ctx.Controller).Doors,
             QuantityKind.YourUnlockedDoorNames => UnlockedDoorsOf(ctx.Controller).Names,
             QuantityKind.ColorsSpentToCast => ctx.Source.SpentManaTypes.Where(t => t is Mana.ManaType.White or Mana.ManaType.Blue or Mana.ManaType.Black or Mana.ManaType.Red or Mana.ManaType.Green).Distinct().Count(),
+            QuantityKind.ChosenPlayerHandSize => (ctx.Source.ChosenPlayer ?? ctx.Results.ChosenPlayer) is { } handOfChosen && !State.GetPlayer(handOfChosen).HasLost
+                ? State.GetPlayer(handOfChosen).Hand.Count : 0,
             QuantityKind.ChosenPlayerExtraCardsInHand => ctx.Results.ChosenPlayer is { } chosenOne
                 ? Math.Max(0, State.GetPlayer(chosenOne).Hand.Count - State.GetPlayer(ctx.Controller).Hand.Count) : 0,
             QuantityKind.GreatestPowerInYourGraveyard => State.GetPlayer(ctx.Controller).Graveyard.Select(State.GetCard)

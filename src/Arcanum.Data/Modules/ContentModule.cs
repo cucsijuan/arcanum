@@ -95,7 +95,7 @@ public sealed record ModuleSources(string UserAgent, CardSource Cards, ImageSour
 public sealed class ContentModule
 {
     /// <summary>Engine API version this build understands; modules declaring a newer one are rejected.</summary>
-    public const int SupportedApiVersion = 68;
+    public const int SupportedApiVersion = 69;
 
     public string Directory { get; }
     public ModuleManifest Manifest { get; }
@@ -366,10 +366,17 @@ public sealed class ContentModule
         return (sets, errors);
     }
 
+    /// <summary>
+    /// A set's code as a file name (sets/, ratings/): in lower case, and with an underscore after the names Windows keeps for its devices
+    /// ("con" is con_.json), which can't name a file there whatever its extension.
+    /// </summary>
+    public static string FileNameOf(string set) =>
+        set.ToLowerInvariant() is var code && code is "con" or "prn" or "aux" or "nul" ? code + "_" : code;
+
     /// <summary>A set's draft statistics (ratings/&lt;set&gt;.json), or null when the module has none for it.</summary>
     public Limited.DraftRatings? LoadDraftRatings(string set, List<string>? errors = null)
     {
-        var file = Path.Combine(Directory, "ratings", set.ToLowerInvariant() + ".json");
+        var file = Path.Combine(Directory, "ratings", FileNameOf(set) + ".json");
         if (!File.Exists(file)) return null;
         try { return Limited.DraftRatings.Parse(File.ReadAllText(file)); }
         catch (Exception e) when (e is FormatException or JsonException or KeyNotFoundException or InvalidOperationException) { errors?.Add($"{Path.GetFileName(file)}: {e.Message}"); return null; }

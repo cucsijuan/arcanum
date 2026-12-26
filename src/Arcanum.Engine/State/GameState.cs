@@ -63,6 +63,9 @@ public sealed record UntilEndOfTurnEffect(CardId Card, int Version, int Power, i
     /// <summary>Ends once the permanent has no counter of this kind ("for as long as that land has a blight counter on it").</summary>
     public Abilities.CounterKind? WhileCounter { get; init; }
 
+    /// <summary>The basic land type it was set to (layer 4, rule 305.7), if it's a land.</summary>
+    public string? SetLandType { get; init; }
+
     /// <summary>It loses all land types (layer 4).</summary>
     public bool LosesLandTypes { get; init; }
 
@@ -316,6 +319,9 @@ public sealed record PreventionShield(int Turn, bool CombatOnly)
     public Abilities.ObjectFilter? SourceFilter { get; init; }
     public PlayerId FilterController { get; init; }
     public PlayerId? ToPlayer { get; init; }
+
+    /// <summary>Only damage to permanents matching this as it would be dealt ("artifact creatures").</summary>
+    public Abilities.ObjectFilter? ToMatching { get; init; }
 
     /// <summary>"… and creatures you control": also damage to creatures this player controls when it would be dealt.</summary>
     public PlayerId? ToCreaturesOf { get; init; }
@@ -1111,6 +1117,12 @@ public sealed partial class GameState
 
     /// <summary>"Creatures that player controls can't attack you or planeswalkers you control until your next turn": ends as the protected player's turn begins.</summary>
     public List<(PlayerId Attacker, PlayerId Protected)> CantAttackUntilProtectedsTurn { get; } = new();
+
+    /// <summary>"Creatures other than [it] can't attack this turn": every other creature, whenever it entered.</summary>
+    public List<(CardId Card, int Version, int Turn)> OnlyMayAttackThisTurn { get; } = new();
+
+    /// <summary>"If [matching permanents] would enter under an opponent's control this turn, they enter under your control instead."</summary>
+    public List<(long Id, PlayerId Controller, Abilities.ObjectFilter Filter, int Turn, CardId Source)> EnterUnderYourControl { get; } = new();
 
     /// <summary>"Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead."</summary>
     public List<(PlayerId Controller, CardId Card, int Version, int Turn)> RedirectToChosenThisTurn { get; } = new();

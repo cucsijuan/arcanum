@@ -110,12 +110,16 @@ public sealed partial class Game
 
     /// <summary>"Unless they pay {2} before that step": one action for each source with a payable delayed ability about this player.</summary>
     private IEnumerable<PlayerAction> AvoidDelayedTriggerActions(PlayerId playerId) =>
-        State.AtNextUpkeep.Where(d => d.About == playerId && d.AvoidCost is { } cost && ManaPayment.FindPlan(State, playerId, cost) is not null)
+        State.AtNextUpkeep.Where(d => AvoiderOf(d) == playerId && d.AvoidCost is { } cost && ManaPayment.FindPlan(State, playerId, cost) is not null)
             .Select(d => d.Source).Distinct().Select(source => new PayToAvoidDelayedTrigger(source)).ToList();
+
+    /// <summary>"Unless that player or that planeswalker's controller pays": who may pay, the controller of the permanent it's about as of now.</summary>
+    private PlayerId? AvoiderOf(DelayedTrigger delayed) =>
+        delayed.AboutCard is { } about && State.GetCard(about.Card) is { Zone: Zone.Battlefield } card && card.Version == about.Version ? card.Controller : delayed.About;
 
     private async Task<bool> PayToAvoidDelayedTriggerAsync(Player player, PayToAvoidDelayedTrigger action)
     {
-        var delayed = State.AtNextUpkeep.FirstOrDefault(d => d.About == player.Id && d.AvoidCost is not null && d.Source == action.Source);
+        var delayed = State.AtNextUpkeep.FirstOrDefault(d => AvoiderOf(d) == player.Id && d.AvoidCost is not null && d.Source == action.Source);
         Require(delayed is not null, "Nothing to pay for there.");
         if (!await PayManaAsync(player, action.Source, delayed!.AvoidCost!, null)) return false;
         State.AtNextUpkeep.Remove(delayed);

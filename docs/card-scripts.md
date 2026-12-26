@@ -5482,3 +5482,76 @@ Keys for a set of angels and creatures that are paired (soulbond). All are API 6
 ### Copies
 - `becomeCopy` with `"target": "attached"` (API 67) also works when the Aura is gone. It copies the creature the Aura was last attached
   to, as it is, or as it last was on the battlefield.
+
+## Shards vocabulary
+
+Keys for a block of five three-colored worlds. All are API 69.
+
+### Costs
+- `"cost": "{T}, sacrificeEachColor:W+U+B"`: sacrifice a white creature, a blue creature and a black creature, one of each color,
+  all different creatures. The colors are letters, joined with `+`.
+
+### Effects
+- `{ "onlyMayAttackThisTurn": subject }`: no creature other than the subject can attack this turn. That includes creatures that enter
+  later. Once the subject has left the battlefield, no creature can attack this turn.
+- `{ "enterUnderYourControlThisTurn": filter }`: matching permanents that would enter under an opponent's control this turn enter
+  under your control instead. When several such effects apply, the player the permanent would enter under chooses which one.
+- `{ "revealTopCards": quantity }`: reveal that many cards from the top of your library. They stay there. They are the cards "found"
+  for the effects that follow, for example `{ "bounce": "found" }`.
+- `{ "searchNamesakesOfChosen": N, "tapped": true }`: choose N permanents you control (all of them when you control fewer). One search
+  of your library: for each name of those permanents, you may find up to as many permanent cards with that name as there are
+  permanents with it. All the cards found enter the battlefield together, tapped with `"tapped": true`. Then the library is shuffled.
+- `{ "exilePilesPlayOne": N }`: exile the top N cards of your library. An opponent separates them into two piles, and you choose one.
+  You may play lands and cast spells from that pile without paying their mana costs, in any order. The cards you don't play stay exiled.
+- `counter` with `"topIfCountered": true`: if the spell is countered this way, it goes on top of its owner's library instead of into
+  its owner's graveyard.
+- `{ "bounceAll": filter, "andGraveyards": true }`: also return the matching creature cards in graveyards to their owners' hands.
+- `{ "become": subject, "setLandType": "choice" }`: the land becomes the basic land type of the controller's choice, made as the
+  effect resolves. A type name works too, for example `"setLandType": "Island"`. The land loses its other land types and the
+  abilities of its rules text.
+- Static `"setLandType": ["Mountain", "Forest", "Plains"]`: the affected land has these land types and loses its other land types.
+  A single type name works too.
+- `{ "nameAndExile": subject, "all": true, "damagePerRevealed": N }`: `"all": true` exiles every card with the chosen name, not just
+  one. `damagePerRevealed` deals N damage to that player for each card with the chosen name in their revealed hand, before the cards
+  are exiled.
+- A token's `"devour": N` (in its `token` object): as it enters, its controller may sacrifice any number of creatures, and it enters
+  with N +1/+1 counters for each one.
+- `{ "preventDamage": true, "toMatching": filter }`: prevents all damage that would be dealt to matching permanents this turn. The
+  filter is checked as the damage would be dealt.
+- `{ "exileFromGraveyardChosen": filter, "count": quantity }`: the number of cards exiled is the quantity, worked out as it happens.
+  A number works as before.
+- `{ "atNextUpkeep": { … }, "player": subject, "unlessPaid": "{U}" }`: the player who may pay the mana cost to avoid the delayed ability
+  is the current controller of the `about` permanent, while that permanent is still the same one on the battlefield. Otherwise it is
+  the player given by `"player"`.
+
+### Card roots
+- `"loseGameInstead": [effects]`: if you would lose the game, these effects happen instead. They are done by the player who would lose,
+  who doesn't lose the game. Conceding doesn't count, and neither does an opponent winning the game. A `shuffleIntoLibraries` with
+  `"permanents": true` in the list: permanents owned by that player that go to the graveyard at the same time are shuffled into their
+  library, except those their controller chooses to put into the graveyard.
+- `"entersRevealingForCounters": filter`: as it enters, its controller may reveal any number of other cards matching the filter from
+  their hand. It enters with a +1/+1 counter for each card revealed. Cards that enter from the hand with it still count.
+- `"preventDamageToYou"` with `"then": [effects]`: after the damage is prevented, the effects happen once for each 1 damage prevented.
+- `"alternativeCost"` with `"flash": true` (in the alternative cost object): paying it, the spell can be cast any time its caster
+  could cast an instant.
+
+### Static abilities and counters
+- Static `"topOfLibraryAbilities": filter`: while the top card of your library matches, the permanent has all the activated
+  abilities of that card, mana abilities included.
+- `"landManaBonus": "anyLandSameType:Mountain+Forest+Plains"`: as `anyLandSameType`, but only for lands with one of the listed land
+  types.
+- Counter kind `"bribery"` (for example `"counters": 1, "kind": "bribery"`): a counter kind of its own. Its effect comes from the cards
+  that use it, through `"hasCounterKind": "bribery"` in a filter.
+
+### Filters, conditions and quantities
+- `leastPowerOnBattlefield: true` (filter): a creature with the least power among the creatures on the battlefield. Tied creatures all match.
+- `damagedByAttached: true` (filter): a permanent dealt damage this turn by the creature this is attached to.
+- `{ "triggeredPlayerCastSpellThisTurn": filter }` (condition): the player the trigger is about cast a spell matching the filter this turn.
+- `chosenPlayerHandSize` (quantity): the number of cards in the chosen player's hand. Zero once that player has left the game.
+
+### Triggers
+- `"trigger": "equippedBlocksCreature"`: whenever the equipped creature blocks a creature. The triggered object is the creature it blocks.
+- `"trigger": "opponentSourceDamagesYou"`: whenever a source an opponent controls deals damage to you. The triggered object is the
+  source, and `triggerAmount` is the damage dealt.
+- `"trigger": "attachedDealsDamageToPlayer"`: whenever the enchanted or equipped creature deals damage to a player. That player is the
+  `triggeredPlayer`.

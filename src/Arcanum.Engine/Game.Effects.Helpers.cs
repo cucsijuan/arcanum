@@ -365,6 +365,10 @@ public sealed partial class Game
         if (token.ImageKey is null && !token.ImageByName && PictureForToken(token) is { } picture) token = token with { ImageKey = picture };
         var id = new CardId(State.Cards.Keys.Max(k => k.Value) + 1);
         var card = new Card(id, token, controller) { Zone = Zone.Battlefield, Transformed = backFaceUp && token.BackFace is not null };
+        // The player who creates a token owns it (rule 111.2), even if it enters under another player's control.
+        var creator = controller;
+        if (State.EnterUnderYourControl.Count > 0 && await EnteringControllerAsync(card, card.Transformed, controller) is var taker && taker != controller)
+            card.Controller = card.BaseController = controller = taker;
         // "If a creature would enter and it wasn't cast, exile it instead": the token is exiled and ceases to exist (rule 111.7).
         if (TokenExiledInsteadOfEntering(card)) return null;
         card.Tapped = (tapped || card.Definition.EntersTapped || (card.Definition.IsCreature() && OpponentsCreaturesEnterTapped(controller))
@@ -385,7 +389,7 @@ public sealed partial class Game
                 || (card.HasSubtype("Aura") && (card.Definition.EnchantTarget is not { } enchantSpec || CanEnchant(card, enchantSpec, enterHostCard)))))
             BecomeAttached(card, enterHost);
         EnterAttackingIfReplaced(card);
-        State.GetPlayer(controller).CreatedTokenThisTurn = true;
+        State.GetPlayer(creator).CreatedTokenThisTurn = true;
         // It enters with the counters other permanents give it (rule 614.1c), so they are there when its enters triggers are collected.
         var entering = new List<(CounterKind Kind, int Count)>();
         if (enterCounters > 0) entering.Add((CounterKind.PlusOnePlusOne, enterCounters)); // "a token with N +1/+1 counters on it"
@@ -400,9 +404,10 @@ public sealed partial class Game
         if (ExtraEnterCounters(card) is var extra and > 0) entering.Add((CounterKind.PlusOnePlusOne, extra));
         entering.AddRange(CounterKindsFromOthers(card));
         AddEnterSubtypes(card);
+        if (ChoosesAsItEnters(card)) State.PendingEnterChoices.Add((id, card.Version));
         var placed = PlaceEnterCounters(card, entering, await OrderEnterCountersAsync(card, entering));
-        Emit(new TokenCreated(id, controller));
-        Emit(new CardMoved(id, controller, Zone.Exile, Zone.Battlefield, controller));
+        Emit(new TokenCreated(id, creator));
+        Emit(new CardMoved(id, creator, Zone.Exile, Zone.Battlefield, controller));
         if (_pendingCopyOrigins.Remove((id, card.Version), out var copyOrigin))
             _pendingTriggers.Add(new PendingTrigger(id, CopyExileOriginalTrigger, controller, new TriggerInfo(copyOrigin.Original, copyOrigin.Version)));
         AnnounceEnterCounters(card, placed);

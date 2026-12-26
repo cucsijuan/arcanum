@@ -235,6 +235,15 @@ public sealed partial class Game
             && SourceController(State.GetCard(anyDamage.Source)) is var hurtBy && State.OpponentsOf(hurtSide).Contains(hurtBy))
             foreach (var card in PermanentsAndEmblemsOf(hurtSide).ToList())
                 Queue(card.Id, TriggerEvent.OpponentSourceDamagesYouOrYours, hurtSide, new TriggerInfo(anyDamage.Source, State.GetCard(anyDamage.Source).Version, hurtBy, anyDamage.Amount));
+        if (e is DamageDealt { Amount: > 0, TargetPlayer: { } struckPlayer } atPlayer && SourceController(State.GetCard(atPlayer.Source)) is var struckBy)
+        {
+            if (State.OpponentsOf(struckPlayer).Contains(struckBy))
+                foreach (var card in PermanentsAndEmblemsOf(struckPlayer).ToList())
+                    Queue(card.Id, TriggerEvent.OpponentSourceDamagesYou, struckPlayer, new TriggerInfo(atPlayer.Source, State.GetCard(atPlayer.Source).Version, struckBy, atPlayer.Amount));
+            if (State.GetCard(atPlayer.Source) is { Zone: Zone.Battlefield } wearer)
+                foreach (var worn in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo == wearer.Id).ToList())
+                    Queue(worn.Id, TriggerEvent.AttachedDealsDamageToPlayer, worn.Controller, new TriggerInfo(wearer.Id, wearer.Version, struckPlayer, atPlayer.Amount));
+        }
         // "Whenever a source you control deals damage to you."
         if (e is DamageDealt { TargetPlayer: { } selfHurt } ownDamage && ownDamage.Amount > 0 && SourceController(State.GetCard(ownDamage.Source)) == selfHurt)
             foreach (var card in PermanentsAndEmblemsOf(selfHurt).ToList())
@@ -1409,6 +1418,9 @@ public sealed partial class Game
     /// their enter triggers wait until all of them are there, so they see each other enter (rule 603.6a).
     /// </summary>
     private List<CardId>? _enteringTogether;
+
+    /// <summary>The permanents that entered together the last time several did.</summary>
+    private List<CardId> _enteredTogether = new();
     private int _enteringTogetherDepth;
 
     /// <summary>"The next time … enter" bonuses used by permanents entering together: spent once they have all entered.</summary>
@@ -1429,6 +1441,7 @@ public sealed partial class Game
         _nextCopiesUsed.Clear();
         var entered = _enteringTogether;
         _enteringTogether = null;
+        _enteredTogether = entered ?? new List<CardId>();
         foreach (var id in entered ?? new List<CardId>())
             if (State.GetCard(id).Zone == Zone.Battlefield) QueueEnterTriggers(id);
     }

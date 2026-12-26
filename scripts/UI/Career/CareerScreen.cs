@@ -1932,7 +1932,7 @@ public partial class CareerScreen : Control
             var spec = definition.BoosterOf(kind);
             opening = new BoosterOpening(spec?.PackImage ?? definition.PackImage,
                 spec?.PackImage is not null ? spec.PackImageSeals ?? (0.07, 0.06) : definition.PackImageSeals,
-                World.BoosterName(key), automatic: Settings.Current.BoosterOpening == "auto");
+                World.BoosterName(key), automatic: Settings.Current.BoosterOpening == "auto") { Front = spec?.PackFront };
         }
         ShowOpened(World.BoosterName(key), cards, opening, Loc.T($"Open another ({left} left)"), left > 0 ? () => OpenBooster(key) : null);
     }

@@ -68,7 +68,7 @@ public sealed record MartSpec
     /// </summary>
     public IReadOnlyDictionary<string, double> BoosterListed { get; init; } = new Dictionary<string, double>
     {
-        ["booster"] = 0.6, ["set"] = 0.4, ["collector"] = 0.25, ["jumpstart"] = 0.4,
+        ["booster"] = 0.6, ["set"] = 0.4, ["collector"] = 0.25, ["jumpstart"] = 0.4, ["premium"] = 0.25,
     };
 
     /// <summary>Where a seller says their boosters came from (one each).</summary>

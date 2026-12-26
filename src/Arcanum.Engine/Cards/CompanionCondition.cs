@@ -11,7 +11,11 @@ public enum CompanionCondition
 }
 
 /// <summary>Which lands tapped for mana give the bonus, and what it adds (<see cref="CardDefinition.LandManaBonus"/>).</summary>
-public sealed record LandManaBonus(bool EnchantedLand, LandManaBonusKind Kind);
+public sealed record LandManaBonus(bool EnchantedLand, LandManaBonusKind Kind)
+{
+    /// <summary>"Whenever a player taps a Mountain, Forest, or Plains for mana": only lands with one of these types.</summary>
+    public IReadOnlyList<string>? Subtypes { get; init; }
+}
 
 public enum LandManaBonusKind
 {

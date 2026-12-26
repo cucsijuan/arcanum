@@ -2283,6 +2283,12 @@ msgctxt "phrase"
 msgid "Choose the player {0} attacks"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose the player {0} enters under the control of"
+msgstr ""
+
 #: scripts/UI/Career/DeckDesk.cs
 #, csharp-format
 msgid "Choose the {0} your deck plays · {1} unlocked · page {2} of {3} · click the land again to go back"
@@ -6925,6 +6931,7 @@ msgstr ""
 
 #: src/Arcanum.Engine/Game.Academy.cs
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
+#: src/Arcanum.Engine/Game.Shards.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Pile 1 ({0}): {1}"
@@ -6932,6 +6939,7 @@ msgstr ""
 
 #: src/Arcanum.Engine/Game.Academy.cs
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
+#: src/Arcanum.Engine/Game.Shards.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Pile 2 ({0}): {1}"
@@ -7026,6 +7034,12 @@ msgstr ""
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
 msgid "Play {0} ({1}'s hand)"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Play {0} as a land? (No: cast it.)"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Horizons.cs
@@ -8459,7 +8473,7 @@ msgctxt "phrase"
 msgid "Search your library: choose up to {0} to exile"
 msgstr ""
 
-#: src/Arcanum.Engine/Game.Almanac.cs
+#: src/Arcanum.Engine/Game.Shards.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Search your library: choose up to {0} to put onto the battlefield"
@@ -8608,6 +8622,12 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
 msgctxt "phrase"
 msgid "Separate the revealed cards into two piles: choose the first pile"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Separate {0}'s exiled cards into two piles: choose the first pile"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
@@ -12602,6 +12622,12 @@ msgstr ""
 msgid "pack {0} of {1}, pick {2}"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "pile {0}"
+msgstr ""
+
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
 msgid "playing first"
 msgstr ""
@@ -13446,6 +13472,12 @@ msgid_plural "{0} cards of mana value {1} or more"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} card revealed"
+msgstr ""
+
 #: scripts/UI/Career/CareerScreen.Drops.cs
 #: scripts/UI/Career/DeckDesk.cs
 #: scripts/UI/Decks/DeckPicker.cs
@@ -13481,6 +13513,12 @@ msgid "{0} cards of {1}, with {2} land"
 msgid_plural "{0} cards of {1}, with {2} lands"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} cards revealed"
+msgstr ""
 
 #: scripts/UI/Career/DeckDesk.cs
 #, csharp-format
@@ -13747,6 +13785,13 @@ msgstr ""
 msgid "{0} does nothing: its targets are no longer legal"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Shards.cs
+#: src/Arcanum.Engine/Game.StateBasedActions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} doesn't lose the game"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Zones.cs
 #, csharp-format
 msgctxt "phrase"
@@ -13800,6 +13845,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} endures {1}: put {2} +1/+1 counters on it? (No: create a {3}/{4} Spirit token.)"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} enters under {1}'s control"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Priority.cs
@@ -15552,6 +15603,7 @@ msgctxt "phrase"
 msgid "{0}: choose a Room"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Part2.cs
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16130,6 +16182,12 @@ msgctxt "phrase"
 msgid "{0}: choose the opponent who picks the cards"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the opponent who separates the piles"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Horizons.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16146,6 +16204,18 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose the permanent to put a counter on"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the permanents put into the graveyard (the rest are shuffled into {1}'s library)"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the pile you may play cards from"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Battles.cs
@@ -16338,6 +16408,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose {1} modes?"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose {1} permanents you control"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
@@ -16870,6 +16946,12 @@ msgctxt "phrase"
 msgid "{0}: reveal a card from your hand, or choose none to pay {{{1}}}"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: reveal any number of cards (a +1/+1 counter for each)"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Academy.cs
 #, csharp-format
 msgctxt "phrase"
@@ -17351,6 +17433,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: you may pair it with another unpaired creature you control"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: you may play a card from the pile without paying its mana cost"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs

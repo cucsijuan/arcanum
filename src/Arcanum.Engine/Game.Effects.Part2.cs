@@ -1038,6 +1038,16 @@ public sealed partial class Game
             case Become { SetChosenColor: true } chosenColored:
                 if (ctx.Source.ChosenColor is { } became) await ApplyAsync(chosenColored with { SetChosenColor = false, SetColors = new[] { became } }, ctx);
                 break;
+            case Become { SetLandType: "choice" } typed:
+            {
+                if (!CardsFor(typed.What, ctx).Any()) break;
+                int picked = await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller),
+                    new OptionRequest($"{ctx.Source.Name}: choose a basic land type", ctx.Source.Id, BasicLandTypes, OptionKind.Other));
+                Require(picked >= 0 && picked < BasicLandTypes.Length, "Choose a basic land type.");
+                Emit(new ChoiceMade(ctx.Source.Id, BasicLandTypes[picked]));
+                await ApplyAsync(typed with { SetLandType = BasicLandTypes[picked] }, ctx);
+                break;
+            }
             case Become b:
             {
                 // "For as long as this remains on the battlefield": nothing happens if it already left (or left and came back as a new object).
@@ -1068,7 +1078,7 @@ public sealed partial class Game
                         WhileControlledBy = b.WhileYouControlSource ? ctx.Controller : null,
                         LosesAbilities = b.LosesAbilities, AddsEveryCreatureType = b.EveryCreatureType, SetTypes = b.SetTypes,
                         WhileCounter = b.WhileCounter,
-                        LosesLandTypes = b.LosesLandTypes, LosesCreatureTypes = b.LosesCreatureTypes,
+                        LosesLandTypes = b.LosesLandTypes, SetLandType = b.SetLandType, LosesCreatureTypes = b.LosesCreatureTypes,
                         GrantsMana = b.GrantsMana,
                         GrantsReplaces = b.GrantsReplaces,
                         Timestamp = NewTimestamp(),
@@ -1230,9 +1240,10 @@ public sealed partial class Game
             {
                 var relative = ba.RelativeTo is { } rel ? PlayersFor(rel, ctx).FirstOrDefault() : ctx.Controller;
                 BeginSimultaneous(); // all of them return at once: leaves-the-battlefield abilities see each other leave (rule 603.10a)
-                foreach (var card in State.Battlefield.Select(State.GetCard)
-                             .Where(c => Matches(ba.Filter, c, c.Controller, ctx.Source, relative)).ToList())
-                    await MoveCardAsync(card.Id, Zone.Hand);
+                var returning = State.Battlefield.Select(State.GetCard).Where(c => Matches(ba.Filter, c, c.Controller, ctx.Source, relative)).ToList();
+                if (ba.AndGraveyards)
+                    returning.AddRange(State.Players.SelectMany(p => p.Graveyard).Select(State.GetCard).Where(c => Matches(ba.Filter, c, c.Owner, ctx.Source, relative)));
+                foreach (var card in returning) await MoveCardAsync(card.Id, Zone.Hand);
                 EndSimultaneous();
                 break;
             }

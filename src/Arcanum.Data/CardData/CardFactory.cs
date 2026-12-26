@@ -264,6 +264,7 @@ public static partial class CardFactory
                          & record.Keywords.Aggregate(true, (ok, k) => Note(SupportedKeywords.Contains(k) || IsCycling(k) || IsLabel(record.OracleText.Replace(record.Name, "~"), k, record.Keywords, record.Name), record, $"keyword {k}") && ok)
                          & Note(script is not null || RulesTextIsCovered(record), record, "needs a script")
                          & Note(!MissesItsOwnProtection(record.OracleText, definition), record, "protection missing from the script")
+                         & Note(!MissesItsCycling(record.OracleText, definition), record, "cycling missing")
                          & Note(!MissesItsRenown(record, definition), record, "renown missing from the script")
                          & Note(!record.Keywords.Contains("Offering", StringComparer.OrdinalIgnoreCase) || definition.Offering is not null, record, "offering missing from the script")
                          & Note(!MissesItsAffinity(record, definition), record, "affinity missing from the script")
@@ -473,7 +474,7 @@ public static partial class CardFactory
             if (TapForManaLine().IsMatch(line) || AnyColorManaLine().IsMatch(line)) continue;
             if (EntersTappedLine().IsMatch(line)) continue;
             if (KickerLine().IsMatch(line) || FlashbackLine().IsMatch(line) || WardLine().IsMatch(line) || line == "This spell can't be countered") continue;
-            if (CyclingLine().IsMatch(line)) continue;
+            if (CyclingParts(line).Count > 0) continue;
             if (line == "Bargain" || MayhemLine().IsMatch(line) || (line == "Mayhem" && record.TypeLine.Contains("Land")) || TeamworkLine().IsMatch(line) || UnearthLine().IsMatch(line) || ForetellLine().IsMatch(line) || PlotLine().IsMatch(line) || MorphLine().IsMatch(line) || MorphRevealLine().IsMatch(line) || MorphReturnLine().IsMatch(line) || MegamorphLine().IsMatch(line) || DisguiseLine().IsMatch(line) || ImpendingLine().IsMatch(line) || OffspringLine().IsMatch(line)) continue;
             if (EvokeLine().IsMatch(line) || EvokeExileLine().IsMatch(line) || EncoreLine().IsMatch(line) || MobilizeLine().IsMatch(line) || HarmonizeLine().IsMatch(line) || BeamMeUpLine().IsMatch(line)) continue;
             if (FabricateLine().IsMatch(line) || EternalizeLine().IsMatch(line) || EmbalmLine().IsMatch(line) || SuspendLine().IsMatch(line) || DredgeLine().IsMatch(line) || line == "Demonstrate") continue;
@@ -616,7 +617,7 @@ public static partial class CardFactory
                     Effects = new Engine.Abilities.Effect[] { new Engine.Abilities.BecomeSaddled() },
                     Text = labelled,
                 });
-            if (CyclingAbility(line) is { } cycling) abilities.Add(cycling);
+            abilities.AddRange(CyclingParts(line).Select(part => CyclingAbility(part)!));
             if (UnearthAbility(line) is { } unearth) abilities.Add(unearth);
             // A keyword list ("Flying, protection from …, annihilator 6"): each keyword on its own.
             foreach (var keyword in line.Contains(',') ? line.Split(',').Select(k => k.Trim()).Where(k => k.Length > 0).Select(k => char.ToUpperInvariant(k[0]) + k[1..]) : new[] { line })
@@ -789,6 +790,21 @@ public static partial class CardFactory
 
     /// <summary>Cycling and typecycling keywords ("Cycling", "Mountaincycling", "Landcycling"): derived from their rules text.</summary>
     private static bool IsCycling(string keyword) => keyword.EndsWith("cycling", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The cycling abilities of a keyword line, each on its own: "Swampcycling {2}, mountaincycling {2}" is two (rule 702.29). Empty for a line
+    /// that isn't only cycling abilities.
+    /// </summary>
+    private static IReadOnlyList<string> CyclingParts(string line)
+    {
+        var parts = line.Split(", ").Select(p => p.Length == 0 ? p : char.ToUpperInvariant(p[0]) + p[1..]).ToList();
+        return parts.All(p => CyclingLine().IsMatch(p)) ? parts : Array.Empty<string>();
+    }
+
+    /// <summary>A card printed with cycling abilities the definition doesn't have (a cost or a wording the reader doesn't know and the script leaves out).</summary>
+    private static bool MissesItsCycling(string oracleText, CardDefinition definition) =>
+        ReminderText().Replace(oracleText, "").Split('\n').Select(l => WithoutLabel(l.Trim().TrimEnd('.')))
+            .Where(l => PrintedCycling().IsMatch(l)).Sum(l => l.Split(", ").Count(p => PrintedCycling().IsMatch(p))) > definition.Abilities.Count(a => a is Engine.Abilities.ActivatedAbility { IsCycling: true });
 
     /// <summary>
     /// "Cycling {2}" ({2}, discard this card: draw a card), "Cycling—Pay 2 life", and "[Type]cycling {2}" ({2}, discard this card: search your
@@ -1207,6 +1223,10 @@ public static partial class CardFactory
 
     [GeneratedRegex(@"^(?<type>(?:(?:[Bb]asic|[Aa]rtifact) )?[A-Za-z]*?)[Cc]ycling(?: (?<cost>(\{[0-9WUBRGCX/P]+\})+)|\u2014Pay (?<life>[0-9]+) life)$")]
     private static partial Regex CyclingLine();
+
+    /// <summary>The start of any cycling ability on a keyword line, whatever its cost.</summary>
+    [GeneratedRegex(@"^(?:[A-Za-z]+ )?[A-Za-z]*[Cc]ycling(?: \{|\u2014)")]
+    private static partial Regex PrintedCycling();
 
     /// <summary>"Kicker {2}", "Flashback {1}{R}", "Ward {2}" / "Ward—Pay 2 life" / "Ward—{3}, Pay 3 life", "This spell can't be countered".</summary>
     private static (ManaCost? Kicker, ManaCost? Kicker2, ManaCost? Flashback, ManaCost? WardMana, int WardLife, bool CantBeCountered) DeriveCosts(string oracleText)

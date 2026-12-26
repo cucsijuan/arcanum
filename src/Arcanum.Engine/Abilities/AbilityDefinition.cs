@@ -1091,6 +1091,12 @@ public enum TriggerEvent
     EquippedBecomesBlocked,
     /// <summary>"Whenever equipped creature becomes blocked by a creature": once for each blocker, about it.</summary>
     EquippedBecomesBlockedByCreature,
+    /// <summary>"Whenever equipped creature blocks a creature": about the creature it blocks.</summary>
+    EquippedBlocksCreature,
+    /// <summary>"Whenever a source an opponent controls deals damage to you": about the source, the amount dealt.</summary>
+    OpponentSourceDamagesYou,
+    /// <summary>"Whenever enchanted creature deals damage to a player".</summary>
+    AttachedDealsDamageToPlayer,
 }
 
 /// <summary>"When/Whenever/At [event], [effect]." (rule 603).</summary>
@@ -1477,6 +1483,12 @@ public sealed record ObjectFilter(
 
     /// <summary>Attacking the filter's controller, not a planeswalker ("creatures attacking you").</summary>
     public bool AttackingYouDirectly { get; init; }
+
+    /// <summary>"With the least power among creatures on the battlefield" (tied creatures all match).</summary>
+    public bool LeastPowerOnBattlefield { get; init; }
+
+    /// <summary>"Dealt damage this turn by equipped creature": by the creature the source is attached to now.</summary>
+    public bool DamagedByAttached { get; init; }
 
     /// <summary>"That's attacking one of your opponents": attacking an opponent of the source's controller (not a planeswalker or battle).</summary>
     public bool AttackingYourOpponent { get; init; }

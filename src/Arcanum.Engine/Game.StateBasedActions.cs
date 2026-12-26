@@ -13,6 +13,7 @@ public sealed partial class Game
     /// <summary>Performs state-based actions until none apply (rule 704.3).</summary>
     private async Task CheckStateBasedActionsAsync()
     {
+        _lossesReplacedInARow = 0;
         while (!State.IsGameOver && await ApplyStateBasedActionsOnceAsync()) { }
     }
 
@@ -36,6 +37,11 @@ public sealed partial class Game
         }
         // 704.5b looks only at draws attempted since the last check: a player who couldn't lose then doesn't lose later for it.
         foreach (var player in State.Players) player.AttemptedDrawFromEmptyLibrary = false;
+        losers.AddRange(_owedLosses.Where(o => losers.All(l => l.Player != o.Player) && !State.GetPlayer(o.Player).HasLost && !CantLose(o.Player)));
+        _owedLosses.Clear();
+        // "If you would lose the game, instead …": the others lose; one replacement covers every reason that player would lose for.
+        var lossesReplaced = losers.Select(l => (l.Player, By: LossReplacementOf(l.Player))).Where(r => r.By is not null).Select(r => (r.Player, By: r.By!)).ToList();
+        losers.RemoveAll(l => lossesReplaced.Any(r => r.Player == l.Player));
         if (losers.Count > 0) { LoseAll(losers); any = true; }
         if (State.IsGameOver) return any;
         if (StartEngines()) any = true; // 704.5z
@@ -164,6 +170,20 @@ public sealed partial class Game
         }
         if (unattach.Count > 0) { RecomputeContinuousEffects(); any = true; }
 
+        if (lossesReplaced.Count > 0)
+        {
+            any = true;
+            if (++_lossesReplacedInARow > MostLossesReplacedInARow)
+            {
+                State.IsGameOver = true;
+                State.Winner = null;
+                State.PriorityPlayer = null;
+                Emit(new GameEnded(null));
+                return true;
+            }
+            await ChooseBetweenDeathAndShuffleAsync(lossesReplaced, died, toGraveyard, sagasDone);
+        }
+        var lossContexts = lossesReplaced.Select(r => (Context: LossContext(r.Player, r.By), Instead: r.By.Definition.LoseGameInstead!)).ToList();
         foreach (var survivor in permanents) survivor.DamagedByDeathtouch = false;
         await PlanMovesAsync(died.Concat(toGraveyard).Where(c => c.Zone == Zone.Battlefield).Select(c => c.Id).Distinct(), Zone.Graveyard);
         BeginSimultaneous(); // all at once (rule 704.3)
@@ -179,7 +199,12 @@ public sealed partial class Game
             await SacrificePermanentAsync(saga.Id);
             any = true;
         }
+        // What replaces a loss happens with the rest of the check; the parts after its first (drawing, the life total) follow it.
+        foreach (var (player, by) in lossesReplaced) Emit(new ChoiceMade(by.Id, $"{State.GetPlayer(player).Name} doesn't lose the game") { Sentence = true });
+        foreach (var (context, instead) in lossContexts) await ApplyAllAsync(instead.Take(1).ToList(), context);
         EndSimultaneous();
+        _notShuffledAway.Clear();
+        foreach (var (context, instead) in lossContexts) await ApplyAllAsync(instead.Skip(1).ToList(), context);
         return any;
     }
 

@@ -199,27 +199,8 @@ public sealed partial class Game
     private async Task SearchNamesakesOfYoursAsync(SearchNamesakesOfYours s, EffectContext ctx)
     {
         var who = ctx.Controller;
-        var player = State.GetPlayer(who);
         var yours = State.PermanentsControlledBy(who).Where(c => Matches(s.Yours, c, c.Controller, ctx.Source, who)).ToList();
-        var found = new List<CardId>();
-        if (yours.Count > 0 && await BeginSearchAsync(who, player, ctx.Source.Id))
-            foreach (var name in yours.Select(c => c.Name).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList())
-            {
-                int most = yours.Count(c => HasName(c, name));
-                var options = player.Library.Where(id => !found.Contains(id) && HasName(State.GetCard(id), name)
-                    && Matches(s.Card with { Controller = ControllerFilter.Any }, State.GetCard(id), who, ctx.Source, who)).ToList();
-                if (options.Count == 0) continue;
-                most = Math.Min(most, options.Count);
-                var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest($"Search your library: choose up to {most} to put onto the battlefield",
-                    ctx.Source.Id, options.Select(id => ViewBuilder.Card(State, id, who, reveal: true)).ToList(), 0, most, CardChoicePurpose.ToBattlefield));
-                Require(pick.Count <= most && pick.Distinct().Count() == pick.Count && pick.All(options.Contains), "Choose among the cards with that name.");
-                found.AddRange(pick);
-            }
-        BeginEnteringTogether();
-        foreach (var id in found) await MoveCardAsync(id, Zone.Battlefield, controller: who);
-        EndEnteringTogether();
-        ctx.Results.Found.AddRange(found);
-        Shuffle(player);
+        await PutNamesakesOntoBattlefieldAsync(yours, c => Matches(s.Card with { Controller = ControllerFilter.Any }, c, who, ctx.Source, who), tapped: false, ctx);
     }
 
     /// <summary>The planeswalkers dealt combat damage in the current damage step, with who controlled each.</summary>

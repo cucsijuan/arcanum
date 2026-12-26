@@ -86,6 +86,7 @@ public sealed partial class Game
             if (s.Graveyard) ids.AddRange(player.Graveyard);
             if (s.Permanents) ids.AddRange(State.Battlefield.Where(b => State.GetCard(b).Owner == p
                 && (s.PermanentFilter is not { } pf || Matches(pf with { Controller = ControllerFilter.Any }, State.GetCard(b), State.GetCard(b).Controller, ctx.Source, ctx.Controller))));
+            ids.RemoveAll(id => _notShuffledAway.Contains((id, State.GetCard(id).Version)));
             return ids.Select(id => (Id: id, From: State.GetCard(id).Zone, State.GetCard(id).Version)).ToList();
         });
         var all = moving.Values.SelectMany(x => x).ToList();
@@ -303,6 +304,14 @@ public sealed partial class Game
             name = names[i];
             Emit(new ChoiceMade(ctx.Source.Id, name));
             searched = InTurnOrder(ne.Whose, ctx);
+            if (ne.DamagePerRevealed > 0)
+                foreach (var shown in InTurnOrder(ne.Whose, ctx))
+                {
+                    var revealed = State.GetPlayer(shown).Hand.ToList();
+                    Emit(new HandRevealed(shown, revealed));
+                    if (revealed.Count(id => HasName(State.GetCard(id), name)) is > 0 and var named)
+                        await DealDamageAsync(ctx.Source, null, shown, named * ne.DamagePerRevealed);
+                }
         }
         foreach (var p in searched)
         {
@@ -375,9 +384,14 @@ public sealed partial class Game
         var known = State.Cards.Values.Where(c => !c.PrintedDefinition.IsToken && !c.PrintedDefinition.IsEmblem
                                                   && (c.Owner == who || c.IsVisibleTo(who) || ViewBuilder.RevealedByEffect(State, c, who)))
             .SelectMany(c => c.PrintedDefinition.BackFace is { } back ? new[] { c.PrintedDefinition, back } : new[] { c.PrintedDefinition })
-            .Where(face => (face.Types & filter.Types) != 0 || filter.Types == 0)
+            .Where(face => ((face.Types & filter.Types) != 0 || filter.Types == 0) && (face.Types & filter.ExcludedTypes) == 0)
             .Select(face => face.Name);
-        IEnumerable<string> all = creatures && Config.CreatureCardNames is { } listed ? listed : filter.Types == 0 && Config.CardNames is { } any ? any : known;
+        IEnumerable<string> all = creatures && filter.ExcludedTypes == 0 && Config.CreatureCardNames is { } listed ? listed
+            : filter.Types == 0 && filter.ExcludedTypes == 0 && Config.CardNames is { } any ? any
+            // "Choose a nonland card name": every name but those of lands.
+            : filter.Types == 0 && filter.ExcludedTypes == CardType.Land && Config is { CardNames: { } listedNames, NonbasicLandNames: { } landNames }
+                ? listedNames.Except(landNames, StringComparer.OrdinalIgnoreCase).Except(BasicLandCardNames, StringComparer.OrdinalIgnoreCase)
+            : known;
         return all.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
     }
 

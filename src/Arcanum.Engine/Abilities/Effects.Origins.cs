@@ -92,6 +92,9 @@ public sealed record AtEndOfCombatDelayed(TriggeredAbility Ability) : OriginsEff
 /// </summary>
 public sealed record NameThenExileFromAllZones(Subject Whose, ObjectFilter NameFilter) : OriginsEffect
 {
+    /// <summary>"[Player] reveals their hand. [This] deals N damage to that player for each card with the chosen name revealed this way", before the search.</summary>
+    public int DamagePerRevealed { get; init; }
+
     /// <summary>"That player reveals their hand. You choose a [filter] card from it": its name is the one searched for (<see cref="NameFilter"/>: which cards).</summary>
     public bool FromRevealedHand { get; init; }
 

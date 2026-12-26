@@ -187,6 +187,8 @@ public sealed partial class Game
         if (filter.AttachedToSource && (source is null
                 || (source.Zone == Zone.Battlefield || source.LastKnownInfo is null ? source.AttachedTo : source.LastKnownInfo.AttachedTo) != obj.Id)) return false;
         if (filter.DamagedBySource && (source is null || !DamagedThisTurnBy(obj, lastKnown, (r, _) => r.Source == source.Id && r.SourceVersion == DamageSourceVersion(source)))) return false;
+        if (filter.DamagedByAttached && !(source?.AttachedTo is { } wearerId && State.GetCard(wearerId) is var wearer
+                && DamagedThisTurnBy(obj, lastKnown, (r, _) => r.Source == wearerId && r.SourceVersion == DamageSourceVersion(wearer)))) return false;
         if (filter.Attached is { } attached && (attachedTo is not null) != attached) return false;
         if (filter.TargetsMatching is { } targeted && !(obj.Zone == Zone.Stack && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == obj.Id) is { } targeting
                 && targeting.Targets.Any(t => t.Target.Card is { } tc && State.GetCard(tc) is { Zone: Zone.Battlefield } tcard
@@ -222,6 +224,7 @@ public sealed partial class Game
         if (filter.NotChosenType && source?.ChosenType is { } notType && HasSubtype(notType)) return false;
         if (filter.LeastPower && obj.IsCreature
             && State.PermanentsControlledBy(objController).Where(c => c.IsCreature).Any(c => c.Power < power)) return false;
+        if (filter.LeastPowerOnBattlefield && !(obj.IsCreature && !State.Battlefield.Select(State.GetCard).Any(c => c.IsCreature && c.Power < power))) return false;
         if (filter.GreatestPowerAmongItsController && obj.IsCreature
             && State.PermanentsControlledBy(objController).Where(c => c.IsCreature).Any(c => c.Power > power)) return false;
         // A creature that just left is compared with the creatures its controller had then, those that left with it included (603.10a).
@@ -491,6 +494,8 @@ public sealed partial class Game
             if (LandTypeSetBy(source, ability) is not null && !source.LosesTextAbilities)
                 foreach (var affected in AffectedBy(source, ability).Where(a => a.Is(CardType.Land) || ((ability.SetTypes ?? 0) & CardType.Land) != 0).ToList())
                     affected.LosesTextAbilities = true;
+        foreach (var effect in effects.Where(e => e.SetLandType is not null))
+            if (State.GetCard(effect.Card) is { Zone: Zone.Battlefield } typedLand && typedLand.Is(CardType.Land)) typedLand.LosesTextAbilities = true;
 
         // Which abilities are granted decides which static abilities apply at all in the layers before the ability layer, so that
         // layer is worked out first with printed characteristics, then again once types and colors are settled. Abilities it takes
@@ -640,9 +645,9 @@ public sealed partial class Game
                         t.Subtypes = t.Subtypes.Where(s => Card.SubtypeFits(s, types)).ToList();
                     }
                     if (ability.LosesLandTypes) t.Subtypes = t.Subtypes.Where(s => !Card.IsLandType(s)).ToList();
-                    if (LandTypeSetBy(source, ability) is { } landType && (t.Types & CardType.Land) != 0)
+                    if (LandTypeSetBy(source, ability) is { } landTypes && (t.Types & CardType.Land) != 0)
                     {
-                        t.Subtypes = t.Subtypes.Where(s => !Card.IsLandType(s)).Append(landType).ToList();
+                        t.Subtypes = t.Subtypes.Where(s => !Card.IsLandType(s)).Concat(landTypes).ToList();
                         t.LandTypeSet = true;
                     }
                     if (ability.EveryCreatureType) t.EveryCreatureType = true;
@@ -665,10 +670,15 @@ public sealed partial class Game
             for (int i = 0; i < effects.Count; i++)
             {
                 var effect = effects[i];
-                if (effect.AddTypes == 0 && effect.AddSubtypes is null && effect.SetSubtypes is null && effect.SetTypes is null && !effect.LosesLandTypes && !effect.LosesCreatureTypes && !effect.AddsEveryCreatureType) continue;
+                if (effect.AddTypes == 0 && effect.AddSubtypes is null && effect.SetSubtypes is null && effect.SetTypes is null && effect.SetLandType is null && !effect.LosesLandTypes && !effect.LosesCreatureTypes && !effect.AddsEveryCreatureType) continue;
                 changes.Add(LastingTypeEffect(i, Aspect.Types, t =>
                 {
                     if (effect.LosesLandTypes) t.Subtypes = t.Subtypes.Where(s => !Card.IsLandType(s)).ToList();
+                    if (effect.SetLandType is { } setLand && (t.Types & CardType.Land) != 0)
+                    {
+                        t.Subtypes = t.Subtypes.Where(s => !Card.IsLandType(s)).Append(setLand).ToList();
+                        t.LandTypeSet = true;
+                    }
                     if (effect.LosesCreatureTypes) { t.Subtypes = t.Subtypes.Where(s => !Card.IsCreatureType(s)).ToList(); t.EveryCreatureType = false; t.LostCreatureTypes = true; }
                     if (effect.SetTypes is { } types) t.Types = types;
                     if (effect.SetSubtypes is { } subtypes) { t.Subtypes = Card.ReplaceSubtypes(t.Subtypes, subtypes); t.EveryCreatureType = false; }
@@ -1214,13 +1224,13 @@ public sealed partial class Game
         var changes = new List<LayerEffect>();
         foreach (var candidate in StaticCandidates(context, a => a.LosesAllAbilities || a.Keywords is { Count: > 0 } || a.GrantedKeywords.Count > 0 || a.KeywordsFromExiled is not null
                                                        || a.GrantsAbilities is not null || a.GrantsMana is not null || a.GrantsWard is not null || a.GrantsWardLife > 0
-                                                       || a.GrantsGraveyardAbilities is not null || a.GrantsYourCreaturesAbilities is not null || a.GrantsOtherPlaneswalkersLoyaltyAbilities || a.GrantsExiledCreatureAbilities || a.GrantsExiledCardAbilities is not null || a.GrantsChosenLinkedCardAbilities || a.CantAttackYou || a.CantAttackYouOrPlaneswalkers || a.CantBlockYourCreatures || a.Goads || a.ProtectionFromRingBearers || a.ProtectionFromSubtypes is not null || a.LandwalkChosenType || a.ProtectionFromChosenPlayer || a.ProtectionFromCreaturesOfChosenType || a.ProtectionFromTypes != 0 || a.ProtectionFromChosenColor || a.ProtectionFromOwnColors || a.ProtectionFromColorsAmongYourPermanents || a.ProtectionFromEachColor || a.ProtectionFromColorsOutsideCommanderIdentity
+                                                       || a.GrantsGraveyardAbilities is not null || a.GrantsTopOfLibraryAbilities is not null || a.GrantsYourCreaturesAbilities is not null || a.GrantsOtherPlaneswalkersLoyaltyAbilities || a.GrantsExiledCreatureAbilities || a.GrantsExiledCardAbilities is not null || a.GrantsChosenLinkedCardAbilities || a.CantAttackYou || a.CantAttackYouOrPlaneswalkers || a.CantBlockYourCreatures || a.Goads || a.ProtectionFromRingBearers || a.ProtectionFromSubtypes is not null || a.LandwalkChosenType || a.ProtectionFromChosenPlayer || a.ProtectionFromCreaturesOfChosenType || a.ProtectionFromTypes != 0 || a.ProtectionFromChosenColor || a.ProtectionFromOwnColors || a.ProtectionFromColorsAmongYourPermanents || a.ProtectionFromEachColor || a.ProtectionFromColorsOutsideCommanderIdentity
                                                        || a.LosesKeywords is not null || a.PreventsFromEachSource > 0 || a.PreventsDamage != StaticDamagePrevention.None || a.CantActivateAbilities || a.CantBeSacrificed || a.GrantsUntapDuringOthersUntapSteps || a.UntargetableByOpponents
                                                        || a.GrantsCantBeBlockedBy is not null || a.GrantsMustBeBlockedBy is not null || a.GrantsCantBlock is not null || a.GrantsDyingTriggerBonus || a.GrantsReplaces != Cards.Replacements.None, locks))
         {
             var (source, ability, _) = candidate;
             var writes = Aspect.Other;
-            if (ability.LosesAllAbilities || ability.GrantsAbilities is not null || ability.GrantsGraveyardAbilities is not null || ability.GrantsYourCreaturesAbilities is not null || ability.GrantsOtherPlaneswalkersLoyaltyAbilities
+            if (ability.LosesAllAbilities || ability.GrantsAbilities is not null || ability.GrantsGraveyardAbilities is not null || ability.GrantsTopOfLibraryAbilities is not null || ability.GrantsYourCreaturesAbilities is not null || ability.GrantsOtherPlaneswalkersLoyaltyAbilities
                 || ability.GrantsExiledCreatureAbilities || ability.GrantsExiledCardAbilities is not null || ability.GrantsChosenLinkedCardAbilities) writes |= Aspect.Abilities;
             if (ability.LosesAllAbilities || ability.GrantedKeywords.Count > 0 || ability.LosesKeywords is not null || ability.KeywordsFromExiled is not null
                 || ability.LandwalkChosenType) writes |= Aspect.Keywords;
@@ -1283,6 +1293,14 @@ public sealed partial class Game
                     var identity = CommanderIdentityTypes(source.Controller);
                     foreach (var letter in ColorLetters)
                         if (Mana.ManaTypeExtensions.TryParse(letter[0], out var type) && !identity.Contains(type)) card.AuraColorProtections.Add((letter, source.Id));
+                }
+                // "As long as the top card of your library is an artifact or creature card, this has all activated abilities of that card."
+                if (ability.GrantsTopOfLibraryAbilities is { } fromTop && State.GetPlayer(source.Controller).Library is [var topId, ..] && State.GetCard(topId) is var topCard
+                    && Matches(fromTop with { Controller = ControllerFilter.Any }, topCard, topCard.Owner, source, source.Controller))
+                {
+                    card.GrantedAbilities.AddRange(topCard.Definition.Abilities.OfType<ActivatedAbility>().Where(a => !a.Cost.FromGraveyard && !a.Cost.FromHand)
+                        .Select(a => a with { GrantedBy = source.Id }));
+                    card.GrantedManaOptions.AddRange(topCard.PrintedManaOptions());
                 }
                 // "Has all activated abilities of all [filter] cards in your graveyard."
                 if (ability.GrantsGraveyardAbilities is { } fromGraveyard)
@@ -1475,7 +1493,7 @@ public sealed partial class Game
         return candidates;
     }
 
-    /// <summary>The basic land type a "[lands] are [type]" ability sets (rule 305.7): its fixed type, or the one chosen as its source entered.</summary>
-    private static string? LandTypeSetBy(Card source, StaticAbility ability) =>
-        ability.SetLandType ?? (ability.SetChosenLandType ? source.ChosenType : null);
+    /// <summary>The basic land types a "[lands] are [type]" ability sets (rule 305.7): its fixed ones, or the one chosen as its source entered.</summary>
+    private static IReadOnlyList<string>? LandTypeSetBy(Card source, StaticAbility ability) =>
+        ability.SetLandType ?? (ability.SetChosenLandType && source.ChosenType is { } chosen ? new[] { chosen } : null);
 }

@@ -184,6 +184,9 @@ public sealed record CounterSpell(Subject What) : Effect
     /// <summary>"If that spell is countered this way, put that card on your choice of the top or bottom of its owner's library instead of into that player's graveyard."</summary>
     public bool TopOrBottomIfCountered { get; init; }
 
+    /// <summary>"If that spell is countered this way, put it on top of its owner's library instead of into that player's graveyard."</summary>
+    public bool TopIfCountered { get; init; }
+
     /// <summary>"If an artifact or creature spell is countered this way, put that card onto the battlefield under your control instead of into its owner's graveyard."</summary>
     public ObjectFilter? BattlefieldInsteadIf { get; init; }
 }
@@ -293,7 +296,7 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
 }
 
 public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divinity, Revival, Page, Wish, Soul, Incubation, Fellowship, Bait, Stash, Lore, Hone, Quest, Trample, Indestructible, Lifelink, Shadow, Hope, Influence, Burden, Despair,
-    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform, Knowledge, Petrification, Defense, Invitation, Omen, Plot, Manifestation, Filibuster, Muster }
+    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform, Knowledge, Petrification, Defense, Invitation, Omen, Plot, Manifestation, Filibuster, Muster, Bribery }
 
 /// <summary>Look at the top N cards of your library; put any number on the bottom, the rest back on top (rule 701.22).</summary>
 public sealed record Scry(int Count) : Effect
@@ -1210,7 +1213,11 @@ public sealed record ReanimateAll(Subject Who, ObjectFilter Filter) : Effect
 public sealed record AurasOntoCreated : Effect;
 
 /// <summary>Return every permanent matching the filter to its owner's hand (filter controller relative to <paramref name="RelativeTo"/>).</summary>
-public sealed record BounceAll(ObjectFilter Filter, Subject? RelativeTo = null) : Effect;
+public sealed record BounceAll(ObjectFilter Filter, Subject? RelativeTo = null) : Effect
+{
+    /// <summary>"Return all creatures on the battlefield and all creature cards in graveyards to their owners' hands."</summary>
+    public bool AndGraveyards { get; init; }
+}
 
 /// <summary>"You may [pay a cost]. If you do, [effects]."</summary>
 public sealed record MayPay(string Prompt, Mana.ManaCost? Mana, ExtraCost? Extra, IReadOnlyList<Effect> Effects) : Effect
@@ -1780,6 +1787,12 @@ public sealed record Become(Subject What, int? Power = null, int? Toughness = nu
 
     /// <summary>Only creatures among the affected objects get the base power and toughness ("If it's a creature, it also has base power and toughness 2/2").</summary>
     public bool PowerOnlyIfCreature { get; init; }
+
+    /// <summary>
+    /// "Becomes an Island" / "becomes the basic land type of your choice" ("choice", chosen as this happens): a land's type is set, so it loses its
+    /// other land types and the abilities of its rules text (rule 305.7).
+    /// </summary>
+    public string? SetLandType { get; init; }
 
     /// <summary>"Loses all land types" (layer 4; its other subtypes stay).</summary>
     public bool LosesLandTypes { get; init; }
@@ -2942,6 +2955,9 @@ public sealed record PlayerMayPay(Subject Who, Quantity Generic, IReadOnlyList<E
 /// </summary>
 public sealed record PreventDamageThisTurn(bool CombatOnly, Subject? DealtBy = null, ObjectFilter? Sources = null, bool ToYou = false) : Effect
 {
+    /// <summary>"Prevent all damage that would be dealt to [artifact creatures] this turn": judged as the damage would be dealt.</summary>
+    public ObjectFilter? ToMatching { get; init; }
+
     /// <summary>"Prevent the next N damage that would be dealt to [it] this turn" (with <see cref="To"/>; the target may be a player).</summary>
     public Quantity? Next { get; init; }
 
@@ -3430,6 +3446,9 @@ public sealed record DestroyPowerAbove(Subject What) : Effect;
 /// <summary>"Exile a [filter] card from your graveyard" (chosen as this happens): it is "the exiled card" for the effects after it.</summary>
 public sealed record ExileChosenFromGraveyard(ObjectFilter Filter) : Effect
 {
+    /// <summary>"For each 1 damage prevented this way, exile a card from your graveyard": that many, or as many as there are.</summary>
+    public Quantity? CountFrom { get; init; }
+
     /// <summary>"You may exile one or more [filter] cards from your graveyard": any number, none included.</summary>
     public bool AnyNumber { get; init; }
 

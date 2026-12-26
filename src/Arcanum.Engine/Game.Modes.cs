@@ -134,7 +134,8 @@ public sealed partial class Game
         public void Lose(PlayerId player, string reason)
         {
             if (State.IsGameOver || State.GetPlayer(player).HasLost || _game.CantLose(player)) return;
-            _game.Lose(player, reason);
+            if (_game.LossReplacementOf(player) is not null) _game._owedLosses.Add((player, reason)); // replaced at the next check
+            else _game.Lose(player, reason);
         }
 
         /// <summary>The player wins the game: all their opponents lose at once (unless an effect says they can't win, or those can't lose).</summary>

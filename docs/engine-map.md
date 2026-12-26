@@ -36,7 +36,7 @@ The game knows no module by name. It finds a module by its folder (one with `man
 | Card data a zip brings already made (`card-data.bin`, `OracleJsonl.PreparedFileName`): the card records in the card cache's binary encoding (`CardCache.WriteRecords`, `ReadRecords`, `IsRecordsFile`), under the import-rules version `OracleJsonl.CompactFormat`. Made by `tools/PrepareCardData` (`OracleJsonl.Prepare`, then `ReadCompact`) | `src/Arcanum.Data/CardData/OracleJsonl.cs`, `src/Arcanum.Data/CardData/CardCache.cs` |
 | A module's sets (`LoadSets`, read the first time they're asked for, with their errors), deck names (`DeckNames`) and deck texts (`ReadDeck`, each file read once). `SharedDeck(name)` parses a starter deck once and shares it, only to look at (`DeckStore.Peek` uses it). `App.PrepareAhead` runs on a lowest-priority thread once content is loaded: `CardDatabase.PrepareLists` (card names, search words), then every starter deck and its cards' definitions | `src/Arcanum.Data/Modules/ContentModule.cs`, `scripts/Client/App.cs`, `src/Arcanum.Data/CardData/CardDatabase.cs` |
 | `manifest.json` fields (`ModuleManifest`, `ContentModule.ReadManifest`), including the optional `updates`, `game` and `code` (a program library, `ModuleCode`, loaded for its game by `GameCode.Load`; see [making-a-game.md](making-a-game.md)) | `src/Arcanum.Data/Modules/ContentModule.cs`, `scripts/Client/GameCode.cs` |
-| The content API version a module's `apiVersion` must match (`ContentModule.SupportedApiVersion`, currently 67) | `src/Arcanum.Data/Modules/ContentModule.cs` |
+| The content API version a module's `apiVersion` must match (`ContentModule.SupportedApiVersion`, currently 69) | `src/Arcanum.Data/Modules/ContentModule.cs` |
 | Update checks: the game's newest release (`NewerGameAsync`), and the installed module's newest release at its `updates` URL (`NewerModuleAsync`; no `updates` field, no check). The channel (`Channel.Current`) picks the releases: the public ones (the latest release document), or with the development channel the newest of the first 50 releases, pre-releases included. A development build set to Public is offered the public release even when it is older than its own version. A module's development releases are checked only by a development build on the development channel. A connection that can't be made is tried up to 4 times, 2, 4 and 6 s apart (`LatestAsync`). Both read GitHub's releases API format and compare versions with `ReleaseVersion` | `scripts/Client/Updater.cs`, `src/Arcanum.Data/ReleaseVersion.cs` |
 | Public and development channels (`Channel`): the Version choice under Settings → Updates (`Settings.UpdateChannel`; empty means the kind of this build). A development build (its version has `-dev.N`) plays a copy of the career in `user://career-dev`, made once from the device's `user://career` and read from the cloud when the device has no career; it never sends anything to the cloud or the career service. Its modules go to `user://modules-dev` (it also reads `user://modules`). `Channel.CareerFolder` makes the copy, `Channel.ModuleFolders` lists the folders to read | `scripts/Client/Channel.cs`, `scripts/Client/Updater.cs`, `src/Arcanum.Data/ReleaseVersion.cs` |
 | `Updater.StoreManaged` (a `.itch` folder next to the game, left by the itch app): `CanUpdateGame` is false then, so the game doesn't replace its own files; the itch app updates them. Module updates are not affected | `scripts/Client/Updater.cs` |
@@ -157,6 +157,12 @@ The guild cards' group follows the same pattern: `CardScript.Guilds.cs` (`ParseG
 `MostXFromCost`, `LeastXWithTargets`, `RevealTopMayPutAsync`, `ChooseOneOfEachAsync`, `ExileForSharedTypeCastFreeAsync`, `ChangeColorOrLandTypeTextAsync`,
 `QueueEquippedAbilityActivated`, `QueueYourSpellDealsDamage`, `QueueCombatDamageToThis` and `GrantScavenge`) and `CardDefinition.Guilds.cs` (the
 card-wide flags). Its other keys are read in `CardScript.cs`.
+
+The shards block follows the same pattern: `CardScript.Shards.cs` (`ParseShardsEffect`, tried by `ParseEffect`), `Effects.Shards.cs`
+(the `ShardsEffect` records, and the `TriggeredPlayerCastSpellThisTurn` condition), `Game.Shards.cs` (`ApplyShardsAsync`, called from
+`Game.Effects.Part1.cs`, and the helpers `LossReplacementOf`, `LoseAllOrInsteadAsync`, `ReplaceLossAsync`, `ChooseBetweenDeathAndShuffleAsync`,
+`EnteringControllerAsync`, `EntersUnder`, `RevealForCountersAsync`, `SearchNamesakesOfChosenAsync`, `ExilePilesPlayOneAsync` and
+`PlayAnyNumberFreeAsync`) and `CardDefinition.Shards.cs` (`LoseGameInstead`, `EntersRevealingForCounters`). Its other keys are read in `CardScript.cs`.
 
 `Replacements` is a `long` flag set and is full; new card-wide rules are `bool` (or value) properties on `CardDefinition`, parsed in
 `CardScript` and merged in its `Merge`.
@@ -342,6 +348,7 @@ card-wide flags). Its other keys are read in `CardScript.cs`.
 | Prototype (rule 702.160: cast and played with the prototype cost, power and toughness) | `CardDefinition.Prototype` and `AsPrototyped()` (`Cards/CardDefinition.Prototype.cs`), set from the rules text by `CardFactory`; `CastingWayKind.Prototype` (`Game.CastingCosts.cs`) and `Card.Prototyped` (`State/Card.cs`) in the cast in `Game.Priority.cs`. A free cast asks yes or no |
 | Alternative cost that exiles a card from hand (`alternativeCost` `"extra"` with `exileFromHand`, with `life`) | `ExileFromHand` on `ExtraCost` (`Abilities/Costs.cs`), added to the costs in `Game.CastingCosts.cs` |
 | Cycling with a life cost (`Cycling—Pay N life`): the cycling ability costs no mana and pays the life, from the hand | `CyclingAbility` (`Arcanum.Data/CardData/CardFactory.cs`): an `AbilityCost` with `ManaCost.Zero` and `ExtraCost` `PayLife` (`Abilities/Costs.cs`) |
+| Several cycling abilities on one keyword line (`Swampcycling {2}, mountaincycling {2}`): each is read on its own; a printed cycling with no ability behind it makes the card unsupported (`cycling missing`) | `CyclingParts` and `MissesItsCycling` (`Arcanum.Data/CardData/CardFactory.cs`) |
 | Counters you put are doubled (`doublesCountersYouPut`) | `CountersYouPutDoublings` (`Game.Counters.cs`) |
 | Sacrifice any number as an additional cost (`additionalSacrificeAny`) | `SacrificeAnyCounts` (`Game.CastingCosts.cs`, used in `Game.Priority.cs`); the filter is `CardDefinition.CastSacrificeAny` (`Cards/CardDefinition.cs`); the reduction per sacrifice (`sacrificeAnyReduction`) is `SacrificeAnyReductionEach` (`Cards/CardDefinition.cs`), applied in `Game.CastingCosts.cs` |
 | Emerge (rule 702.119: sacrifice a creature as the spell is cast, the cost less its mana value) | `CastingWayKind.Emerge` and `EmergeSacrifices` (`Game.CastingCosts.cs`); the creature is chosen in `Game.Priority.cs`; the reduction is `EmergeSacrificed` in the cost (`Game.CastingCosts.cs`) |
@@ -363,6 +370,11 @@ card-wide flags). Its other keys are read in `CardScript.cs`.
 | Amplify N (rule 702.38a: creatures in hand that share a creature type are revealed as it enters, then counters for each) | The root `amplify` (`CardScript.cs` into `CardDefinition.Amplify`); the reveal and counters in `Game.Priority.cs`, the choice queued in `Game.Zones.cs` (`PendingEnterChoices`) |
 | Enter bonuses by condition (`entersWithIf`: counters, keywords and abilities as the permanent enters) | `EnterBonus` (`Cards/CardDefinition.cs`), read into `CardDefinition.EntersWithIf` by `CardScript.cs`; applied in `Game.Zones.cs` as the permanent enters |
 | As it enters, exile one matching card from your graveyard (`asEntersExileFromGraveyard` with `"oneFromYourGraveyard"`) | `CardDefinition.AsEntersExileOneFromYourGraveyard` (`Cards/CardDefinition.cs`), read in `Game.Zones.cs` as the card enters |
+| Choices a card or token makes as it enters (a color, devour, riot, and the others) | `ChoosesAsItEnters` (`Game.Priority.cs`) decides which cards and tokens queue an entry choice in `State.PendingEnterChoices`. It's checked in `CreateTokenAsync` (`Game.Effects.Helpers.cs`), so a token copy chooses as it enters too, and in `Game.Zones.cs` as a card enters |
+| Losing the game replaced (`loseGameInstead`: the player who would lose does the effects and doesn't lose) | `CardDefinition.LoseGameInstead` (`Cards/CardDefinition.Shards.cs`); `LossReplacementOf`, `LoseAllOrInsteadAsync` and `ReplaceLossAsync` (`Game.Shards.cs`), used by the state-based checks in `Game.StateBasedActions.cs`, and losses owed by a mode (`_owedLosses`, `Game.Modes.cs`). `ChooseBetweenDeathAndShuffleAsync` (`Game.Shards.cs`) lets each controller choose which permanents that die at the same time go to the graveyard, and shuffles the rest |
+| Entering under another player's control (`enterUnderYourControlThisTurn`) | `State.EnterUnderYourControl` (`State/GameState.cs`); `EnteringControllerAsync` and `EntersUnder` (`Game.Shards.cs`), called as a permanent enters (`Game.Zones.cs`, `Game.Effects.Helpers.cs`) |
+| Piles and namesakes (`exilePilesPlayOne`, `searchNamesakesOfChosen`) | `ExilePilesPlayOneAsync` and `PlayAnyNumberFreeAsync` (`Game.Shards.cs`): the cards not played stay exiled. `SearchNamesakesOfChosenAsync` and `PutNamesakesOntoBattlefieldAsync` (`Game.Shards.cs`): one search, and the cards enter together |
+| Reveal for counters as it enters (`entersRevealingForCounters`) | `RevealForCountersAsync` (`Game.Shards.cs`), called from `Game.Priority.cs` as the card enters; the counters are put on it there |
 | Flip cards (layout `flip`, rule 710: the bottom half, flipping, and the picture) | `CreateFlipCard` (`Arcanum.Data/CardData/CardFactory.cs`) builds the card with `CardDefinition.FlippedFace`; `Card.Flipped` (`State/Card.cs`), reset outside the battlefield; `FlipPermanent` (`Game.Transform.cs`), called by the `Flip` effect (`Abilities/Effects.Heroes.cs`, `Game.Heroes.cs`); `PermanentFlipped` (`Events/GameEvent.cs`) in the log (`EventLogFormatter.cs`) and on the board (`GameBoard.cs`); the turned picture in `CardNode.cs` |
 | Unleash on other creatures of a subtype (`otherSubtypeHaveUnleash`) | `OtherSubtypeHaveUnleash` (`Cards/CardDefinition.cs`), counted by `UnleashInstances` (`Game.Priority.cs`) when a creature enters |
 | Counters from other permanents as a creature enters (`othersEnterWithCounterKindsOfThis`) | `CounterKindsFromOthers` (`Game.Counters.cs`), added to the enter counters in `Game.Zones.cs` and `Game.Effects.Helpers.cs` |
@@ -1301,7 +1313,7 @@ never reads them as rules. A set without the file drafts on the bots' own rating
 | Piece | Where |
 |-------|-------|
 | Parsing the file, `Stats` (`CardDraftStats.Rank`), `Deviation`, `Score`, `Grade`, `MinGames` (500); a pick order's place as spreads from the average (`RankDeviation`), its trust (`RankConfidence`, 0.9) and `Ranked` (how many cards it has) | `Arcanum.Data/Limited/DraftRatings.cs` |
-| `LoadDraftRatings(set)` | `Arcanum.Data/Modules/ContentModule.cs` |
+| `LoadDraftRatings(set)`, which reads `ratings/<file>.json` with `FileNameOf(set)`: the code in lower case, and an underscore after `con`, `prn`, `aux` and `nul` (`con_.json`) | `Arcanum.Data/Modules/ContentModule.cs` |
 | Opponent `Skill` per seat (0–1, saved as `skill`, `DefaultSkill` 0.6) | `Arcanum.Data/Limited/LimitedEvent.cs` |
 | Community value blended into the bot's own rating by skill × confidence (`DraftOption.Community`, `Confidence`) | `Arcanum.Bots/Limited/CardRating.cs`, `Arcanum.Bots/Limited/DraftPicker.cs` |
 | Misjudgment noise by skill, colour choice, deck build by skill | `Arcanum.Bots/Limited/DraftPicker.cs`, `Arcanum.Bots/Limited/LimitedDeckBuilder.cs` |
@@ -1394,9 +1406,15 @@ the height that are the sealed ends of the 3D pack). All of a set's pictures sha
 (`PackImage`). Each booster a draft opens shows the next picture in turn (`PackImageOf`). A game that doesn't read `images`
 shows a plain pack.
 
+A booster sold in another shape than a pack (a hanging card) may give `pack.front` instead: a `color` and `parts`, each part a
+`from` area of the picture and a `to` area of the pack's front, with a `fade`. The game lays the parts over the color, so the
+front is made from parts of the picture rather than the whole picture. The pack's crimped ends are drawn by the game. `seals`
+isn't used with a `front`. The set file keys are described in the content module's `docs/set-workflow.md`, section 4.
+
 | Piece | Where |
 |-------|-------|
-| `pack` in the set file, `PackImages`, `PackImage`, `PackImageOf`, `PackImageSeals` | `Arcanum.Data/Limited/SetDefinition.cs` |
+| `pack` in the set file, `PackImages`, `PackImage`, `PackImageOf`, `PackImageSeals`, `PackFront`, `PackPart` | `Arcanum.Data/Limited/SetDefinition.cs` |
+| Front made from parts of a picture (`PackFronts.Compose`) | `scripts/UI/Menu/PackFronts.cs` (used by `BoosterOpening` and the market's booster pictures, `CareerScreen.Mart.cs`) |
 | Picture key of an address or a file (`CardImageCache.PictureKey`) | `scripts/Client/CardImageCache.cs` |
 | Play screen and draft boosters | `scripts/UI/Menu/PlaySetup.cs`, `scripts/UI/Menu/DraftBooster.cs` |
 

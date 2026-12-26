@@ -648,7 +648,7 @@ public sealed partial class Game
                     UntilTurnOf = pdt.UntilYourNextTurn ? ctx.Controller : null,
                     SourceFilter = pdt.Sources, FilterController = ctx.Controller, ToPlayer = pdt.ToYou ? ctx.Controller : null, ToCreaturesOf = pdt.ToYourCreatures ? ctx.Controller : null,
                     ToPlaneswalkersOf = pdt.ToYourPlaneswalkers ? ctx.Controller : null, SourceNotControlledBy = pdt.SourcesNotYours ? ctx.Controller : null,
-                    ToPermanentsOf = pdt.ToYourPermanents ? ctx.Controller : null, ToPlayersOnly = pdt.ToPlayersOnly,
+                    ToPermanentsOf = pdt.ToYourPermanents ? ctx.Controller : null, ToPlayersOnly = pdt.ToPlayersOnly, ToMatching = pdt.ToMatching,
                     ExceptSource = pdt.ExceptTarget && ctx.TargetAt(0)?.Card is { } spared ? (spared, State.GetCard(spared).Version) : null,
                     WhenPreventedImmediately = pdt.Immediately, Targets = ctx.Targets.Skip(ctx.TargetOffset).ToList(),
                     SourceOpponentsOf = pdt.SourcesOfOpponents ? ctx.Controller : null, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp(),
@@ -1035,10 +1035,12 @@ public sealed partial class Game
                 var graveyards = ecg.UpToOneFromAnyGraveyard || ecg.OneFromAnyGraveyard ? State.Players.SelectMany(p => p.Graveyard) : State.GetPlayer(who).Graveyard;
                 var options = graveyards.Select(State.GetCard).Where(c => Matches(ecg.Filter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, who)).ToList();
                 if (options.Count == 0) break;
-                if (ecg.Count > 1)
+                int exiling = ecg.CountFrom is { } counted ? Eval(counted, ctx) : ecg.Count;
+                if (exiling <= 0) break;
+                if (exiling > 1)
                 {
                     // "Exiles two cards from their graveyard": all at once, as many as there are.
-                    int take = Math.Min(ecg.Count, options.Count);
+                    int take = Math.Min(exiling, options.Count);
                     var several = take == options.Count ? options.Select(c => c.Id).ToList() : (await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
                         $"{ctx.Source.Name}: exile {take} cards from your graveyard", ctx.Source.Id, options.Select(c => ViewBuilder.Card(State, c.Id, who)).ToList(), take, take, CardChoicePurpose.Discard))).ToList();
                     Require(several.Count == take && several.Distinct().Count() == take && several.All(id => options.Any(c => c.Id == id)), "Choose cards from your graveyard.");

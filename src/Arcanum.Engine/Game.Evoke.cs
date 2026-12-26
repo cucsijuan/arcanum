@@ -22,6 +22,7 @@ public sealed partial class Game
             var bonus = giver.Definition.LandManaBonus!;
             if (bonus.EnchantedLand ? giver.AttachedTo != land.Id
                 : bonus.Kind == Cards.LandManaBonusKind.SameTypeFromBasic && (land.Supertypes & Cards.Supertype.Basic) == 0) continue;
+            if (bonus.Subtypes is { } kinds && !kinds.Any(land.HasSubtype)) continue;
             IReadOnlyList<Mana.ManaType> choices = bonus.Kind switch
             {
                 Cards.LandManaBonusKind.ChosenColor => giver.ChosenColor is { } c && Mana.ManaTypeExtensions.TryParse(c[0], out var chosen) ? new[] { chosen } : Array.Empty<Mana.ManaType>(),

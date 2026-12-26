@@ -71,7 +71,7 @@ public class BotDraftTests
         var rates = stats.Where(kv => !basics.Contains(kv.Key) && kv.Value.Games >= DraftRatings.MinGames).Select(kv => kv.Value.Wins / (double)kv.Value.Games).ToList();
         Assert.True(rates.Count > 1, $"{played} games are too few: no card was in hand in {DraftRatings.MinGames} of them");
         double mean = rates.Average(), sd = Math.Sqrt(rates.Average(r => (r - mean) * (r - mean)));
-        var output = Environment.GetEnvironmentVariable("ARCANUM_BOT_RATINGS_OUT") is { Length: > 0 } path ? path : Path.Combine(module.Directory, "ratings", code + ".json");
+        var output = Environment.GetEnvironmentVariable("ARCANUM_BOT_RATINGS_OUT") is { Length: > 0 } path ? path : Path.Combine(module.Directory, "ratings", Arcanum.Data.Modules.ContentModule.FileNameOf(code) + ".json");
         File.WriteAllText(output, JsonSerializer.Serialize(new Dictionary<string, object>
         {
             ["credit"] = "Card grades: games between the computer players (not people's results)",

@@ -266,6 +266,9 @@ public sealed record CostOption(Mana.ManaCost? Mana, ExtraCost? Extra);
 /// <summary>"You may pay [cost] rather than pay this spell's mana cost if [condition]".</summary>
 public sealed record AlternativeCost(Mana.ManaCost Cost, Condition? If = null)
 {
+    /// <summary>"… and as though it had flash": paying it, the spell can be cast any time its caster could cast an instant.</summary>
+    public bool AsThoughFlash { get; init; }
+
     /// <summary>Non-mana parts of the alternative cost ("pay {W} and tap four untapped creatures you control with flying").</summary>
     public ExtraCost? Extra { get; init; }
 }
