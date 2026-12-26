@@ -55,6 +55,9 @@ public sealed class CombatState
     /// <summary>Every creature declared as an attacker this combat, as the object it was (it "attacked" even if it left combat since).</summary>
     public List<(CardId Card, int Version)> Declared { get; } = new();
 
+    /// <summary>Every creature that blocked this combat, as the object it was, even if it left combat since.</summary>
+    public HashSet<(CardId Card, int Version)> Blocked { get; } = new();
+
     /// <summary>
     /// Players attacked this combat, with the controller of a creature that attacked them (attacking a planeswalker isn't attacking
     /// its controller): melee counts "each opponent you attacked with a creature this combat" (rule 702.121a).

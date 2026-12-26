@@ -537,6 +537,7 @@ public sealed partial class Game
                     Require(keep.Count == 1 && oneCreature.Any(c => c.Id == keep[0]), "Choose one of the oneCreature.");
                     untapping.RemoveAll(c => oneCreature.Contains(c) && c.Id != keep[0]);
                 }
+                await KeepUntapLimitAsync(untapping);
                 foreach (var permanent in untapping)
                 {
                     // A stun counter is removed instead of untapping (rule 122.1d).
@@ -674,27 +675,8 @@ public sealed partial class Game
     private async Task CleanupAsync()
     {
         var active = State.GetPlayer(State.ActivePlayer);
-        // "Your maximum hand size is five" (the smallest such limit; no maximum hand size wins, rule 402.2).
-        int maxHand = State.PermanentsControlledBy(active.Id).Where(c => c.HasTextAbilities && c.Definition.YourMaximumHandSize is not null)
-            .Select(c => c.Definition.YourMaximumHandSize!.Value)
-            // "Delirium — … each opponent's maximum hand size is equal to seven minus the number of those card types."
-            .Concat(State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities && State.OpponentsOf(c.Controller).Contains(active.Id)
-                        && (c.Definition.ExtraRules & Cards.ExtraRules.OpponentsHandSizeSevenMinusCardTypes) != 0 && CardTypesIn(c.Controller) >= 4)
-                .Select(c => 7 - CardTypesIn(c.Controller)))
-            .DefaultIfEmpty(Config.MaxHandSize).Min();
-        // "Each opponent's maximum hand size is reduced by seven": applied with the "is N" effects in timestamp order (a later
-        // "your maximum hand size is N" sets it again); a maximum below zero is zero.
-        var reducers = State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities && c.Definition.OpponentsMaximumHandSizeReduction > 0
-            && State.OpponentsOf(c.Controller).Contains(active.Id)).ToList();
-        if (reducers.Count > 0)
-        {
-            var setters = State.PermanentsControlledBy(active.Id).Where(c => c.HasTextAbilities && c.Definition.YourMaximumHandSize is not null).ToList();
-            var latestSet = setters.OrderBy(c => c.Timestamp).LastOrDefault();
-            int reduction = reducers.Where(r => latestSet is null || r.Timestamp > latestSet.Timestamp).Sum(r => r.Definition.OpponentsMaximumHandSizeReduction);
-            maxHand = Math.Max(0, maxHand - reduction);
-        }
-        int excess = Has(active.Id, Cards.Replacements.NoMaximumHandSize) || active.NoMaximumHandSize || active.NoMaximumHandSizeUntilNextTurn
-            || State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.PlayersHaveNoMaximumHandSize) ? 0 : active.Hand.Count - maxHand;
+        // Rule 402.2: down to the maximum hand size, if there is one.
+        int excess = MaximumHandSizeOf(active.Id) is { } maxHand ? active.Hand.Count - maxHand : 0;
         if (excess > 0)
         {
             var chosen = await ControllerOf(active.Id).ChooseDiscardAsync(ViewFor(active.Id), excess);

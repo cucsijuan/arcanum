@@ -56,8 +56,14 @@ public sealed class Player
     /// <summary>"You have no maximum hand size for the rest of the game."</summary>
     public bool NoMaximumHandSize { get; set; }
 
+    /// <summary>The timestamp of <see cref="NoMaximumHandSize"/>: a later "your maximum hand size is N" wins.</summary>
+    public long NoMaximumHandSizeSince { get; set; }
+
     /// <summary>"You have no maximum hand size until your next turn" (cleared as their next turn begins).</summary>
     public bool NoMaximumHandSizeUntilNextTurn { get; set; }
+
+    /// <summary>The timestamp of <see cref="NoMaximumHandSizeUntilNextTurn"/>.</summary>
+    public long NoMaximumHandSizeUntilNextTurnSince { get; set; }
 
     /// <summary>Spells this player has cast this game.</summary>
     public int SpellsCastThisGame { get; set; }

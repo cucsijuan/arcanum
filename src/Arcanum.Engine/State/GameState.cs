@@ -908,6 +908,9 @@ public sealed partial class GameState
     /// <summary>Cast creature spells (card, version on the stack) that enter with additional +1/+1 counters.</summary>
     public Dictionary<(CardId Card, int Version), int> ExtraCountersOnEnter { get; } = new();
 
+    /// <summary>Counters of other kinds a spell's permanent enters with ("that planeswalker enters with an additional loyalty counter").</summary>
+    public List<(CardId Card, int Version, Abilities.CounterKind Kind, int Count)> OtherExtraCountersOnEnter { get; } = new();
+
     /// <summary>Creature spells (card, version on the stack) that gained bloodthirst N: the total N, checked as they enter.</summary>
     public Dictionary<(CardId Card, int Version), int> GrantedBloodthirst { get; } = new();
 

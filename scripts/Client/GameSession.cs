@@ -166,6 +166,7 @@ public sealed class GameSession : IBoardSession
                 CardNames = App.Instance?.Cards?.Names,
                 NonbasicLandNames = App.Instance?.Cards?.NonbasicLandNames,
                 CreatureCardNames = App.Instance?.Cards?.CreatureCardNames,
+                ArtifactCardNames = App.Instance?.Cards?.ArtifactCardNames,
             }),
             seats, policy ?? new AutoPassPolicy(), replay: null, setup) { ConfirmManaPayment = confirmManaPayment, LimitedSet = limitedSet, ModeSource = mode?.Source, FormatId = format?.Id };
 

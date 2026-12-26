@@ -124,6 +124,8 @@ to them as `"target"` (first), `"target2"`, `"target3"`, ...
 
 A target can also be an object: `{ "kind": "permanent", "controller": "opponent", "filter": { "types": ["artifact", "enchantment"] }, "optional": true }`.
 `filter` adds requirements (see Filters); `optional` makes it "up to one" (the player may choose none).
+"You may [do something to] target X" is a required target plus a `may` effect, decided on resolution (`{ "may": "…", "effects": [ … ] }`),
+not `"optional": true`, which is only for "up to one target X".
 With `"onlyIfGiftNotPromised": true` the target is used only when no gift was promised (`"onlyIfGiftPromised"` is the reverse).
 With `"onlyIfKicked": true` the spell has the target only when it was kicked (rule 601.2c).
 With `"chosenByOpponent": true` on a target object, an opponent you choose picks that target after your targets are chosen.
@@ -173,6 +175,8 @@ that many (no limit when 0). A creature with every creature type makes the count
 effects can use it. `"triggeredTimesKicked"` (in a trigger about a spell) is the same count for the spell the trigger is about:
 its multikicker count, or the number of kicker costs paid for a spell with a plain or second kicker. `"unspentGreenMana"` is the
 green mana in your mana pool. `{ "graveyard": filter, "of": "targetController" }` counts the graveyard of the first target's controller.
+`"offset": n` works on any quantity, counts included: `{ "count": { "types": ["creature"], "controller": "you" }, "offset": 2 }` is the
+number of creatures you control plus 2, and `{ "damage": { "count": …, "offset": 2 }, "to": "opponents" }` deals that much.
 
 ## Effects
 
@@ -1228,7 +1232,7 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   `"cantBeCopied"` on abilities; mana options `exileSelf`, `copyNextInstantOrSorcery` (`copies`), `equipOnly`, `addsCounter`, `times`,
   `abilitiesToo`, `onlyFor`.
 - **Counters**: stun counters stop any untap (one is removed instead, 122.1d); finality counters exile instead of the graveyard;
-  `blight` and `point` kinds. `"countersUpTo"`, `"removeCounterFromAnyNumber"`, `"putSourceCountersOn"`, `"entersWithAdditionalCounters"`.
+  `blight` and `point` kinds. `"countersUpTo"`, `"removeCounterFromAnyNumber"`, `"putSourceCountersOn"`, `"entersWithAdditionalCounters"` (with `"kind"`, API 70: the kind of counter; +1/+1 without it).
 - **Licid** (`"becomeLicidAura": "<cost>"`, with `"curse": true` when the Aura hurts the creature it enchants, so computer players aim it
   at an opponent's creature): the source loses this ability and becomes an Aura enchantment with enchant creature, attached to the
   ability's target. Its activating player may pay the cost as a special action any time they have priority, to end the effect: the
@@ -4188,8 +4192,9 @@ Keys that the earlier sections don't list. The engine side of each is in [engine
   that gives poison, by proliferate or by doubling counters. A cost that needs you to get poison counters can't be paid.
 - `"extraManaOfChosenColorFromLands": true` (with `"chooseOnEnter": "color"`): when a land you control adds mana of the chosen color,
   it adds one more mana of that color (rule 605.1b).
-- `"opponentsMaximumHandSizeReduction": N`: each opponent's maximum hand size is reduced by N, at the cleanup step. A reduction counts
-  only when it is newer than the latest `"yourMaximumHandSize"` effect, and the maximum is never below 0. Several reductions add up.
+- `"opponentsMaximumHandSizeReduction": N`: each opponent's maximum hand size is reduced by N, at the cleanup step. The maximum hand size
+  effects (`"yourMaximumHandSize"`, `"yourMaximumHandSizeFrom"`, the reductions, "no maximum hand size") apply in timestamp order, so a
+  reduction counts only when it is newer than the latest setter, and the maximum is never below 0. Several reductions add up.
 
 ### Triggers
 - `"opponentTapsLandForMana"`: whenever an opponent taps a land for mana. It works like `"playerTapsLandForMana"` (not a mana ability).
@@ -5526,7 +5531,8 @@ Keys for a block of five three-colored worlds. All are API 69.
 
 ### Card roots
 - `"loseGameInstead": [effects]`: if you would lose the game, these effects happen instead. They are done by the player who would lose,
-  who doesn't lose the game. Conceding doesn't count, and neither does an opponent winning the game. A `shuffleIntoLibraries` with
+  who doesn't lose the game. Conceding doesn't count, and neither does an opponent winning the game. If several of the player's permanents
+  would replace the loss, the player chooses which one applies, and the others' effects don't happen. A `shuffleIntoLibraries` with
   `"permanents": true` in the list: permanents owned by that player that go to the graveyard at the same time are shuffled into their
   library, except those their controller chooses to put into the graveyard.
 - `"entersRevealingForCounters": filter`: as it enters, its controller may reveal any number of other cards matching the filter from
@@ -5555,3 +5561,64 @@ Keys for a block of five three-colored worlds. All are API 69.
   source, and `triggerAmount` is the damage dealt.
 - `"trigger": "attachedDealsDamageToPlayer"`: whenever the enchanted or equipped creature deals damage to a player. That player is the
   `triggeredPlayer`.
+
+## Inventions vocabulary
+
+Keys for a block about inventors and vehicles. All are API 70.
+
+### Costs
+- `"cost": "removeLoyaltyInsteadOfCrew"` (on a Vehicle's crew ability): you may remove a loyalty counter from a planeswalker you control
+  rather than pay the crew cost. The ability crews the Vehicle when it resolves, like any crew ability.
+
+### Effects
+- `{ "anotherCounterOfChosenKind": subject }`: for each permanent the subject matches that has counters, you choose one kind of counter
+  it has and it gets another counter of that kind. For each player the subject matches that has player counters, you choose one kind
+  and that player gets another. With only one kind there is no choice.
+- `{ "moveAnyNumberOfCounters": { "from": subject, "to": subject }, "kind": "lore" }`: you may move any number of counters of the kind
+  (`"kind"` is +1/+1 when left out) from the permanent the first subject matches onto the one the second subject matches. You choose the
+  number, zero included. Nothing moves when either permanent isn't on the battlefield, when they are the same permanent, or when the
+  other one can't have counters of that kind.
+- `"exchangeHandCardsWithLibraryTop": true`: you exile any number of cards from your hand face down (zero is allowed). Then that many
+  cards from the top of your library go into your hand (as many as there are, when the library is shorter). They aren't drawn. Then the
+  exiled cards go on top of your library, one at a time, in an order you choose: the last one put back is on top.
+- `{ "opponentMayTakeOneOfExiled": subject }`: after the effects before it exiled or found cards, the first player the subject matches
+  (an opponent) may choose one of those cards to put onto the battlefield under their control. The rest go onto the battlefield under
+  your control, together. When the subject matches no player, all of them go under your control.
+- `"playExiledThisTurn": true`: you may play the cards the effects before it exiled, until the end of this turn, paying their costs.
+- `{ "payEnergyOrElse": 2, "else": [ effects ] }`: if you have at least that much energy, you pay it. Otherwise the `else` effects
+  happen. This is not a choice.
+- `"changeTarget": "triggered", "to": "attached", "must": true` (in an Aura's trigger, for example on an opponent's spell): the spell's
+  target becomes the permanent the Aura is attached to, when that permanent is a legal target for it. Otherwise nothing changes.
+- `entersWithAdditionalCounters` takes `"kind"` (API 70), for example `{ "entersWithAdditionalCounters": "triggered", "count": 1, "kind": "loyalty" }`.
+
+### Card roots
+- `"yourMaximumHandSizeFrom": quantity`: your maximum hand size is that quantity, for example `{ "counters": "hour" }`, never below 0.
+  It is one of the maximum hand size effects, applied in timestamp order (see `"opponentsMaximumHandSizeReduction"`).
+- `"untapAtMost": N`: players can't untap more than N permanents during their untap steps. The active player chooses which ones untap.
+  With several such limits, the smallest one holds. With `"untapAtMostWhileUntapped": true`, the limit applies only while this permanent
+  is untapped, as the untap step's permanents are decided.
+- `"opponentsUntapAtMost": N` (root): your opponents can't untap more than N permanents during their untap steps. The same key works on an
+  emblem: `{ "emblem": "…", "opponentsUntapAtMost": 2, "abilities": [], "emblemText": "…" }`. The smallest limit holds.
+- `"countersPlusOneByAnyone": true` (with `"plusOneCountersPlusOneOn"` and `"countersPlusOneAnyKind": true`): the plus-one applies to
+  counters of any kind put on those permanents by anyone, not only by you.
+- `"yourPlayerCountersPlusOne": true`: when you would get one or more player counters (energy, poison, experience), you get that many
+  plus one of each of those kinds instead. Getting two energy gives three.
+- `"landManaBonus": "basicChosenColor"` (with `"chooseOnEnter": "color"`): each basic land, whoever controls it, adds one more mana of
+  the chosen color when it is tapped for that color.
+- `"landManaBonus": "namesakeOfExiledSameType"`: a land with the name of a face-up card exiled with this permanent adds one more mana of
+  each type it produces when it is tapped for mana. Use it with an enter trigger that exiles a land with `"linked": true`.
+- Spell cost increase in `"abilities"`: `{ "spellCostIncrease": { "spells": {}, "amount": 3, "exceptOnCastersTurn": true } }` adds nothing
+  to a spell cast during its caster's own turn.
+
+### Conditions and quantities
+- Condition `"attackedOrBlockedThisCombat"` (as `"if"`): this permanent attacked or blocked this combat, for example an `endOfCombat`
+  trigger that puts a counter on it.
+- Condition `"triggeredPlayerIsChosen"` (as `"when"`): the player the trigger is about is the player this permanent chose as it entered
+  (`"chooseOnEnter": "opponent"`).
+- Quantity `"revealedUntilThisWay"`: the cards revealed by the `revealUntil` effect before it, for example
+  `[ { "revealUntil": { "types": ["artifact"] }, "to": "battlefield" }, { "damage": "revealedUntilThisWay", "to": "you" } ]`.
+- A name choice for a nonartifact, nonland card offers no artifact card names and no land names, basic lands included.
+
+### Counters
+- Counter kind `"velocity"` (for example `"kind": "velocity"`): a counter kind of its own, with no rule of its own. The cards that use it
+  give it its meaning.

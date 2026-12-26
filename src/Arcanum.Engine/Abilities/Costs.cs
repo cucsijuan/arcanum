@@ -85,6 +85,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>Crew N: tap untapped creatures you control with total power N or greater (rule 702.122).</summary>
     public int CrewPower { get; init; }
 
+    /// <summary>"You may remove a loyalty counter from a planeswalker you control rather than pay this Vehicle's crew cost": paying this activates its crew ability.</summary>
+    public bool InsteadOfCrew { get; init; }
+
     /// <summary>Remove N counters from among creatures you control (or, with <see cref="RemoveCountersFrom"/>, among those permanents).</summary>
     public int RemoveCountersFromYourCreatures { get; init; }
 

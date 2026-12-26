@@ -1926,12 +1926,6 @@ msgctxt "phrase"
 msgid "Choose a {0} and {1} card to put into your hand"
 msgstr "Elige una carta {0} y {1} para ponerla en tu mano"
 
-#: src/Arcanum.Engine/Game.Effects.Part1.cs
-#, csharp-format
-msgctxt "phrase"
-msgid "Choose a {0} to keep"
-msgstr "Elige un {0} para conservar"
-
 #: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
 msgctxt "phrase"
 msgid "Choose among the cards shown."
@@ -2057,6 +2051,12 @@ msgctxt "phrase"
 msgid "Choose one of the options."
 msgstr "Elige una de las opciones."
 
+#: src/Arcanum.Engine/Game.Effects.Part1.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose one {0} to keep"
+msgstr "Elige un {0} para conservar"
+
 #: scripts/UI/Menu/Extras.Mesh.cs
 msgid "Choose the bridge node"
 msgstr "Elige el nodo puente"
@@ -2098,6 +2098,7 @@ msgid "Choose the card to put on top of your library next"
 msgstr "Elige la próxima carta para poner arriba de tu biblioteca"
 
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
+#: src/Arcanum.Engine/Game.Inventions.cs
 msgctxt "phrase"
 msgid "Choose the card to put on top of your library next (the last one ends on top)"
 msgstr "Elige la próxima carta para poner arriba de tu biblioteca (la última queda primera)"
@@ -4135,6 +4136,12 @@ msgstr "Exiliar {0} que controlas"
 msgctxt "phrase"
 msgid "Exile {0}."
 msgstr "Exiliar {0}."
+
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Exile {0}? (No: it goes to the graveyard.)"
+msgstr "¿Exiliar {0}? (No: va al cementerio)."
 
 #: scripts/UI/Board/CardStatusPanel.cs
 #, csharp-format
@@ -11622,6 +11629,11 @@ msgctxt "phrase"
 msgid "You would gain {0} life: which effect applies next?"
 msgstr "Ganarías {0} vidas: ¿qué efecto se aplica primero?"
 
+#: src/Arcanum.Engine/Game.Shards.cs
+msgctxt "phrase"
+msgid "You would lose the game: choose the permanent whose effect applies instead"
+msgstr "Perderías la partida: elige el permanente cuyo efecto se aplica en su lugar"
+
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "You · host"
 msgstr "Tú · anfitrión"
@@ -13447,6 +13459,12 @@ msgid_plural "{0} cards"
 msgstr[0] "{0} carta"
 msgstr[1] "{0} cartas"
 
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} card exchanged"
+msgstr "{0} carta intercambiada"
+
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
 #: scripts/UI/Menu/PlayFrame.cs
 #, csharp-format
@@ -13495,6 +13513,12 @@ msgstr "{0} cartas"
 #, csharp-format
 msgid "{0} cards + a bonus card"
 msgstr "{0} cartas + una carta extra"
+
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} cards exchanged"
+msgstr "{0} cartas intercambiadas"
 
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
 #, csharp-format
@@ -16414,6 +16438,12 @@ msgctxt "phrase"
 msgid "{0}: choose {1} modes?"
 msgstr "{0}: ¿elegir {1} modos?"
 
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose {1} permanents to untap"
+msgstr "{0}: elige {1} permanentes para enderezar"
+
 #: src/Arcanum.Engine/Game.Shards.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16583,6 +16613,12 @@ msgctxt "phrase"
 msgid "{0}: exile another one (X = {1} so far; choose none to stop)"
 msgstr "{0}: exilia otro (X = {1} por ahora; no elijas ninguno para terminar)"
 
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: exile any number of cards from your hand face down"
+msgstr "{0}: exilia boca abajo cualquier cantidad de cartas de tu mano"
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16673,6 +16709,12 @@ msgctxt "phrase"
 msgid "{0}: find {1} cards with different names?"
 msgstr "{0}: ¿buscar {1} cartas con nombres distintos?"
 
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: give {1} another counter of which kind?"
+msgstr "{0}: ¿de qué tipo es el contador adicional para {1}?"
+
 #: src/Arcanum.Engine/Game.Almanac.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16759,6 +16801,12 @@ msgstr "{0}: manifiesta una carta de tu mano"
 msgctxt "phrase"
 msgid "{0}: manifest {1} cards from your hand"
 msgstr "{0}: manifiesta {1} cartas de tu mano"
+
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: move how many {1} counters from {2} to {3}?"
+msgstr "{0}: ¿cuántos contadores {1} mover de {2} a {3}?"
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
@@ -17480,6 +17528,12 @@ msgstr "{0}: puedes poner una carta de tierra en el campo de batalla"
 msgctxt "phrase"
 msgid "{0}: you may put any number of these onto the battlefield"
 msgstr "{0}: puedes poner cualquier cantidad de estas en el campo de batalla"
+
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: you may put one of these cards onto the battlefield under your control ({1} gets the rest)"
+msgstr "{0}: puedes poner una de estas cartas en el campo de batalla bajo tu control ({1} recibe el resto)"
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 #: src/Arcanum.Engine/Game.HeroesCommander.cs

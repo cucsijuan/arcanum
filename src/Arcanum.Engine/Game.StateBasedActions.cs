@@ -41,6 +41,7 @@ public sealed partial class Game
         _owedLosses.Clear();
         // "If you would lose the game, instead …": the others lose; one replacement covers every reason that player would lose for.
         var lossesReplaced = losers.Select(l => (l.Player, By: LossReplacementOf(l.Player))).Where(r => r.By is not null).Select(r => (r.Player, By: r.By!)).ToList();
+        for (int i = 0; i < lossesReplaced.Count; i++) lossesReplaced[i] = (lossesReplaced[i].Player, await ChooseLossReplacementAsync(lossesReplaced[i].Player, lossesReplaced[i].By));
         losers.RemoveAll(l => lossesReplaced.Any(r => r.Player == l.Player));
         if (losers.Count > 0) { LoseAll(losers); any = true; }
         if (State.IsGameOver) return any;

@@ -25,6 +25,10 @@ public enum LandManaBonusKind
     TwoAnyColors,
     /// <summary>One mana of the permanent's chosen color.</summary>
     ChosenColor,
+    /// <summary>"Whenever a basic land is tapped for mana of the chosen color": one more mana of that color (any player).</summary>
+    ChosenColorFromBasic,
+    /// <summary>One mana of any type the land produced, for a land with the same name as a card exiled with the permanent (any player).</summary>
+    SameTypeFromNamesakeOfExiled,
     /// <summary>One mana of any type the land produced (any basic land, any player).</summary>
     SameTypeFromBasic,
     /// <summary>One mana of any type the land produced (any land, any player).</summary>

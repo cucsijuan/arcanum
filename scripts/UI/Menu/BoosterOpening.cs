@@ -104,8 +104,9 @@ public partial class BoosterOpening : Control
         _hint.HorizontalAlignment = HorizontalAlignment.Center;
         _hint.SetAnchorsPreset(LayoutPreset.CenterBottom);
         _hint.GrowHorizontal = GrowDirection.Both;
-        _hint.OffsetTop = -96;
-        _hint.OffsetBottom = -64;
+        // The pack reaches lower on a small screen, where everything is drawn larger: the hint goes under it.
+        _hint.OffsetTop = Settings.SmallScreen ? -62 : -96;
+        _hint.OffsetBottom = _hint.OffsetTop + 32;
         _hint.Visible = !_automatic;
         if (PadFocus.UsingButtons) _hint.Text = Loc.T("Press the confirm button to open your booster");
         AddChild(_hint);

@@ -226,7 +226,18 @@ public sealed partial class Game
         var lost = losers.Where(l => replaced.All(r => r.Player != l.Player)).ToList();
         if (lost.Count > 0) LoseAll(lost);
         foreach (var (player, by) in replaced)
-            if (!State.IsGameOver) await ReplaceLossAsync(player, by!);
+            if (!State.IsGameOver) await ReplaceLossAsync(player, await ChooseLossReplacementAsync(player, by!));
+    }
+
+    /// <summary>Several "if you would lose the game, instead …": the player chooses which one applies, and then nothing is left to replace (rule 616.1).</summary>
+    private async Task<Card> ChooseLossReplacementAsync(PlayerId player, Card first)
+    {
+        var all = State.PermanentsControlledBy(player).Where(c => c.HasTextAbilities && c.Definition.LoseGameInstead is not null).ToList();
+        if (all.Count < 2) return first;
+        var pick = await ControllerOf(player).ChooseCardsAsync(ViewFor(player), new CardChoiceRequest("You would lose the game: choose the permanent whose effect applies instead", first.Id,
+            all.Select(c => ViewBuilder.Card(State, c.Id, player)).ToList(), 1, 1, CardChoicePurpose.Keep));
+        Require(pick.Count == 1 && all.Any(c => c.Id == pick[0]), "Choose one of those permanents.");
+        return State.GetCard(pick[0]);
     }
 
     private EffectContext LossContext(PlayerId player, Card by) => new(player, by, Array.Empty<ChosenTarget>(), Array.Empty<bool>());
@@ -246,6 +257,10 @@ public sealed partial class Game
     {
         foreach (var (player, by) in replaced)
         {
+            // "If you would lose the game, instead exile this and …" while this dies: it's exiled or put into the graveyard, as its controller chooses.
+            if (by.Definition.LoseGameInstead!.OfType<ExileIt>().Any(e => e.What.Kind == SubjectKind.Self) && leaving.Any(l => l.Contains(by))
+                && await ControllerOf(by.Controller).ChooseYesNoAsync(ViewFor(by.Controller), new YesNoRequest($"Exile {by.Name}? (No: it goes to the graveyard.)", by.Id)))
+                foreach (var list in leaving) list.RemoveAll(c => c.Id == by.Id);
             if (by.Definition.LoseGameInstead!.OfType<ShuffleIntoLibraries>().FirstOrDefault(s => s.Permanents) is null) continue;
             var both = leaving.SelectMany(l => l).Distinct().Where(c => c.Zone == Zone.Battlefield && c.Owner == player).ToList();
             foreach (var controller in State.ApnapOrder().ToList())

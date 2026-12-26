@@ -1922,12 +1922,6 @@ msgctxt "phrase"
 msgid "Choose a {0} and {1} card to put into your hand"
 msgstr ""
 
-#: src/Arcanum.Engine/Game.Effects.Part1.cs
-#, csharp-format
-msgctxt "phrase"
-msgid "Choose a {0} to keep"
-msgstr ""
-
 #: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
 msgctxt "phrase"
 msgid "Choose among the cards shown."
@@ -2053,6 +2047,12 @@ msgctxt "phrase"
 msgid "Choose one of the options."
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Part1.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose one {0} to keep"
+msgstr ""
+
 #: scripts/UI/Menu/Extras.Mesh.cs
 msgid "Choose the bridge node"
 msgstr ""
@@ -2094,6 +2094,7 @@ msgid "Choose the card to put on top of your library next"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
+#: src/Arcanum.Engine/Game.Inventions.cs
 msgctxt "phrase"
 msgid "Choose the card to put on top of your library next (the last one ends on top)"
 msgstr ""
@@ -4130,6 +4131,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "Exile {0}."
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Exile {0}? (No: it goes to the graveyard.)"
 msgstr ""
 
 #: scripts/UI/Board/CardStatusPanel.cs
@@ -11618,6 +11625,11 @@ msgctxt "phrase"
 msgid "You would gain {0} life: which effect applies next?"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Shards.cs
+msgctxt "phrase"
+msgid "You would lose the game: choose the permanent whose effect applies instead"
+msgstr ""
+
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "You · host"
 msgstr ""
@@ -13443,6 +13455,12 @@ msgid_plural "{0} cards"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} card exchanged"
+msgstr ""
+
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
 #: scripts/UI/Menu/PlayFrame.cs
 #, csharp-format
@@ -13490,6 +13508,12 @@ msgstr ""
 #: scripts/UI/Career/CareerScreen.Drops.cs
 #, csharp-format
 msgid "{0} cards + a bonus card"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} cards exchanged"
 msgstr ""
 
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
@@ -16410,6 +16434,12 @@ msgctxt "phrase"
 msgid "{0}: choose {1} modes?"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose {1} permanents to untap"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Shards.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16579,6 +16609,12 @@ msgctxt "phrase"
 msgid "{0}: exile another one (X = {1} so far; choose none to stop)"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: exile any number of cards from your hand face down"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16669,6 +16705,12 @@ msgctxt "phrase"
 msgid "{0}: find {1} cards with different names?"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: give {1} another counter of which kind?"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Almanac.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16754,6 +16796,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: manifest {1} cards from your hand"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: move how many {1} counters from {2} to {3}?"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
@@ -17475,6 +17523,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: you may put any number of these onto the battlefield"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: you may put one of these cards onto the battlefield under your control ({1} gets the rest)"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs

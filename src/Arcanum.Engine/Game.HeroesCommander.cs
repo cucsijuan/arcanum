@@ -835,19 +835,7 @@ public sealed partial class Game
                     foreach (var kind in card.Counters.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToList())
                         PutCounters(card, kind, 1, ctx.Controller);
                 EndSimultaneous();
-                foreach (var player in PlayersFor(another.What, ctx).Distinct().Select(State.GetPlayer).ToList())
-                {
-                    int kinds = PlayerCounterKinds(player).Count;
-                    if (kinds == 0) continue;
-                    if (player.Poison > 0 && !PoisonBanned(player.Id))
-                    {
-                        player.Poison++;
-                        Emit(new PoisonGiven(player.Id, 1));
-                    }
-                    if (player.Experience > 0) player.Experience++;
-                    if (player.Energy > 0) player.Energy++;
-                    Emit(new PlayerCountersPut(player.Id, kinds, ctx.Controller));
-                }
+                foreach (var player in PlayersFor(another.What, ctx).Distinct().ToList()) GiveAnotherOfEachKind(player, ctx.Controller, ctx.Source.Id);
                 break;
             }
             case RemoveACounter removeOne:

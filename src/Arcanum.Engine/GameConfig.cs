@@ -38,6 +38,9 @@ public sealed record GameConfig
     /// <summary>The names among <see cref="CardNames"/> of creature cards ("choose a creature card name"). Null: those the chooser knows of.</summary>
     public IReadOnlyList<string>? CreatureCardNames { get; init; }
 
+    /// <summary>The names among <see cref="CardNames"/> of artifact cards (left out of "choose a nonartifact, nonland card name"). Null: those the chooser knows of.</summary>
+    public IReadOnlyList<string>? ArtifactCardNames { get; init; }
+
     /// <summary>
     /// Makes the game mode adding its own rules to the game (a plugin); null for none. Each game makes its own (a game
     /// played again from the start, to undo or resume, starts with a fresh mode).

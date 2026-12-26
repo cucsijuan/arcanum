@@ -453,6 +453,9 @@ public sealed record SpellCostIncrease(ObjectFilter Spells, int Amount) : Abilit
     /// <summary>"Costs {1} more to cast for each other spell that player has cast this turn": <see cref="Amount"/> times that count.</summary>
     public bool PerOtherSpellThisTurn { get; init; }
 
+    /// <summary>"… except during its controller's turn": only spells cast on another player's turn cost more.</summary>
+    public bool ExceptOnCastersTurn { get; init; }
+
     /// <summary>"During your turn, …": the increase applies only while this holds for the source's controller.</summary>
     public Condition? While { get; init; }
 }

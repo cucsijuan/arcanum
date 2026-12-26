@@ -391,6 +391,9 @@ public sealed partial class Game
             // "Choose a nonland card name": every name but those of lands.
             : filter.Types == 0 && filter.ExcludedTypes == CardType.Land && Config is { CardNames: { } listedNames, NonbasicLandNames: { } landNames }
                 ? listedNames.Except(landNames, StringComparer.OrdinalIgnoreCase).Except(BasicLandCardNames, StringComparer.OrdinalIgnoreCase)
+            // "Choose a nonartifact, nonland card name".
+            : filter.Types == 0 && filter.ExcludedTypes == (CardType.Land | CardType.Artifact) && Config is { CardNames: { } everyName, NonbasicLandNames: { } lands, ArtifactCardNames: { } artifacts }
+                ? everyName.Except(lands.Concat(artifacts).Concat(BasicLandCardNames), StringComparer.OrdinalIgnoreCase)
             : known;
         return all.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
     }

@@ -133,6 +133,7 @@ public sealed partial class Game
         attack.BlockedBy.Add(blocker.Id);
         attack.IsBlocked = true;
         State.BlocksThisTurn.Add((blocker.Id, blocker.Version, attackerId, attacker.Version));
+        State.Combat.Blocked.Add((blocker.Id, blocker.Version));
         var about = new TriggerInfo(blocker.Id, blocker.Version, blocker.Controller);
         Queue(attackerId, Abilities.TriggerEvent.BlocksOrBecomesBlockedByCreature, attacker.Controller, about);
         Queue(attackerId, Abilities.TriggerEvent.BecomesBlockedByCreature, attacker.Controller, about);
@@ -556,6 +557,7 @@ public sealed partial class Game
                 if (!attack.IsBlocked) newlyBlocked.Add(b.Attacker);
                 attack.IsBlocked = true;
                 State.BlocksThisTurn.Add((b.Blocker, State.GetCard(b.Blocker).Version, b.Attacker, State.GetCard(b.Attacker).Version));
+                combat.Blocked.Add((b.Blocker, State.GetCard(b.Blocker).Version));
                 Emit(new BlockerDeclared(b.Blocker, b.Attacker));
                 // "Whenever equipped creature blocks or becomes blocked by a creature": once for each creature on the other side.
                 foreach (var (equippedOne, other) in new[] { (b.Blocker, b.Attacker), (b.Attacker, b.Blocker) })

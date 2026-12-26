@@ -75,7 +75,8 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("flip", out var flp) && flp.ValueKind == JsonValueKind.String) return new Flip(ParseSubject(flp.GetString()));
         if (e.TryGetProperty("bothSecretlyChooseCreatureToSacrifice", out var bsc)) return new BothSecretlyChooseCreatureToSacrifice(ParseSubject(bsc));
         if (e.TryGetProperty("gainsBloodthirst", out var gbt)) return new GainsBloodthirst(ParseSubject(e.GetProperty("what")), gbt.GetInt32());
-        if (e.TryGetProperty("entersWithAdditionalCounters", out var ewac)) return new EntersWithAdditionalCounters(ParseSubject(ewac), ParseQuantity(e.GetProperty("count")));
+        if (e.TryGetProperty("entersWithAdditionalCounters", out var ewac)) return new EntersWithAdditionalCounters(ParseSubject(ewac), ParseQuantity(e.GetProperty("count")))
+            { Kind = ParseCounterKind(e.TryGetProperty("kind", out var ewk) ? ewk.GetString() : null) };
         if (e.TryGetProperty("thisSpellOntoBattlefieldTransformed", out var tsb))
             return new ThisSpellOntoBattlefieldTransformed(tsb.ValueKind == JsonValueKind.String ? ParseCounterKind(tsb.GetString()) : null);
         if (e.TryGetProperty("unattachAtNextEndStep", out _)) return new UnattachAtNextEndStep();

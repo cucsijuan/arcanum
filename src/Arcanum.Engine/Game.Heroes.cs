@@ -260,7 +260,8 @@ public sealed partial class Game
                 if (n <= 0) break;
                 foreach (var spell in (ewc.What.Kind == SubjectKind.Triggered && ctx.Trigger?.Subject is { } tid ? new[] { State.GetCard(tid) } : CardsFor(ewc.What, ctx))
                              .Where(c => c.Zone == Zone.Stack).ToList())
-                    State.ExtraCountersOnEnter[(spell.Id, spell.Version)] = State.ExtraCountersOnEnter.GetValueOrDefault((spell.Id, spell.Version)) + n;
+                    if (ewc.Kind != CounterKind.PlusOnePlusOne) State.OtherExtraCountersOnEnter.Add((spell.Id, spell.Version, ewc.Kind, n));
+                    else State.ExtraCountersOnEnter[(spell.Id, spell.Version)] = State.ExtraCountersOnEnter.GetValueOrDefault((spell.Id, spell.Version)) + n;
                 break;
             }
             case ThisSpellOntoBattlefieldTransformed sb:

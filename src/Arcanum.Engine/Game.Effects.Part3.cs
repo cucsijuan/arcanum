@@ -511,7 +511,8 @@ public sealed partial class Game
                         var each = ctx with { Trigger = (ctx.Trigger ?? new TriggerInfo()) with { Subject = card.Id } };
                         (power, toughness) = (Eval(p.Power, each), Eval(p.Toughness, each));
                     }
-                    if (!(card.IsCreature || (power == 0 && toughness == 0))) continue;
+                    // A permanent that isn't a creature gets it too, to no effect until it becomes one (rule 208.3a): a Vehicle before its crew ability resolves.
+                    if (!(card.IsCreature || card.Zone == Zone.Battlefield || (power == 0 && toughness == 0))) continue;
                     (p.WhileSourceRemains || p.UntilYourNextTurn || p.Permanent ? State.LastingEffects : State.UntilEndOfTurn).Add(new UntilEndOfTurnEffect(card.Id, card.Version, power, toughness,
                         granted)
                     {

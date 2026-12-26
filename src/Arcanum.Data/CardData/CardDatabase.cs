@@ -450,6 +450,14 @@ public sealed class CardDatabase : ICardDatabase, ICardCatalog
         .Where(f => f.Is(CardType.Creature))
         .Select(f => f.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
 
+    private IReadOnlyList<string>? _artifactCardNames;
+
+    /// <summary>The names of artifact cards (faces), left out of "choose a nonartifact, nonland card name". Read from the type lines: no definition is made.</summary>
+    public IReadOnlyList<string> ArtifactCardNames => _artifactCardNames ??= _sorted
+        .SelectMany(e => e.Record.Faces.Count > 0 ? e.Record.Faces.Select(f => (f.Name, f.TypeLine)) : new[] { (e.Record.Name, e.Record.TypeLine) })
+        .Where(f => f.TypeLine.Split('—')[0].Contains("Artifact", StringComparison.Ordinal))
+        .Select(f => f.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+
     public bool TryGet(string name, out CardDefinition definition)
     {
         if (_byName.TryGetValue(name, out var entry)) { definition = entry.Definition; return true; }

@@ -132,10 +132,15 @@ public sealed partial class Game
     /// The counters a player gets after "twice that many" and "half that many" effects on the counters <paramref name="placedBy"/> puts. Where both
     /// apply, the player getting them would choose the order: the smaller result for poison, the larger one for the rest.
     /// </summary>
-    private int PlayerCounters(PlayerId placedBy, int count, bool poison = false)
+    private int PlayerCounters(PlayerId placedBy, int count, PlayerId receiver, bool poison = false)
     {
+        if (count <= 0) return 0;
         int doublings = CountersYouPutDoublings(placedBy), halvings = CounterHalvings(placedBy);
-        return poison ? (count >> halvings) << doublings : (count << doublings) >> halvings;
+        // "If you would get one or more counters, you get that many plus one of each of those kinds of counters instead."
+        int plusOnes = State.PermanentsControlledBy(receiver).Count(c => c.HasTextAbilities && c.Definition.YourPlayerCountersPlusOne);
+        if (!poison) return ((count + plusOnes) << doublings) >> halvings;
+        count >>= halvings;
+        return count == 0 ? 0 : (count << doublings) + plusOnes;
     }
 
     // ------------------------------------------------------------------ excess damage (120.4a)

@@ -69,7 +69,7 @@ public sealed partial class Game
             case GetExperienceCounter gec:
             {
                 int gained = gec.Count is { } gecCount ? Math.Max(0, Eval(gecCount, ctx)) : 1;
-                gained = PlayerCounters(ctx.Controller, gained);
+                gained = PlayerCounters(ctx.Controller, gained, ctx.Controller);
                 if (gained == 0) break;
                 State.GetPlayer(ctx.Controller).Experience += gained;
                 Emit(new PlayerCountersPut(ctx.Controller, gained, ctx.Controller));
@@ -86,14 +86,9 @@ public sealed partial class Game
                 foreach (var pid in PlayersFor(dpc.Who, ctx).ToList())
                 {
                     var p = State.GetPlayer(pid);
-                    if (p.Poison > 0 && !PoisonBanned(pid))
-                    {
-                        int more = p.Poison;
-                        p.Poison += more;
-                        Emit(new PoisonGiven(pid, more));
-                    }
-                    if (p.Experience > 0) p.Experience *= 2;
-                    if (p.Energy > 0) GiveEnergy(pid, p.Energy, ctx.Source.Id);
+                    int given = PlayerCounterKinds(p).Sum(kind =>
+                        GivePlayerCounters(pid, kind, kind switch { "poison" => p.Poison, "experience" => p.Experience, _ => p.Energy }, ctx.Controller, ctx.Source.Id));
+                    if (given > 0) Emit(new PlayerCountersPut(pid, given, ctx.Controller));
                 }
                 break;
             case IncreaseSpeed:
@@ -998,6 +993,9 @@ public sealed partial class Game
             case CrossoverEffect crossover:
                 await ApplyCrossoverAsync(crossover, ctx);
                 break;
+            case InventionsEffect inventions:
+                await ApplyInventionsAsync(inventions, ctx);
+                break;
             case ShardsEffect shards:
                 await ApplyShardsAsync(shards, ctx);
                 break;
@@ -1355,8 +1353,8 @@ public sealed partial class Game
                 break;
             }
             case NoMaximumHandSizeForever nmh:
-                if (nmh.UntilYourNextTurn) State.GetPlayer(ctx.Controller).NoMaximumHandSizeUntilNextTurn = true;
-                else State.GetPlayer(ctx.Controller).NoMaximumHandSize = true;
+                if (nmh.UntilYourNextTurn) (State.GetPlayer(ctx.Controller).NoMaximumHandSizeUntilNextTurn, State.GetPlayer(ctx.Controller).NoMaximumHandSizeUntilNextTurnSince) = (true, NewTimestamp());
+                else (State.GetPlayer(ctx.Controller).NoMaximumHandSize, State.GetPlayer(ctx.Controller).NoMaximumHandSizeSince) = (true, NewTimestamp());
                 break;
             case IgnoreHexproofThisTurn:
                 State.GetPlayer(ctx.Controller).IgnoresHexproofTurn = State.TurnNumber;
@@ -1517,11 +1515,11 @@ public sealed partial class Game
                     // that spell's name and colors as the source of what it does.
                     // Shown with its printing's picture, or the picture of the card that made it when the emblem was never printed.
                     var emblem = new Card(id, new CardDefinition { Name = ce.Name, Abilities = ce.Abilities, IsEmblem = true, IsToken = true, Replaces = ce.Replaces, GrantsRetraceInGraveyard = ce.GrantsRetraceInGraveyard,
-                        PreventAllButOneToYouAnd = ce.PreventAllButOneToYouAnd, OpponentsCantCastNoncreatureSpells = ce.OpponentsCantCastNoncreatureSpells,
+                        PreventAllButOneToYouAnd = ce.PreventAllButOneToYouAnd, OpponentsCantCastNoncreatureSpells = ce.OpponentsCantCastNoncreatureSpells, OpponentsUntapAtMost = ce.OpponentsUntapAtMost,
                         ImageKey = ce.ImageKey ?? (ctx.Source.Definition.IsEmblem ? ctx.Source.Definition.ImageKey : ctx.Source.PrintedDefinition.ImageKey),
                         Colors = ce.UntilEndOfYourNextTurn ? ctx.Source.Colors.ToList() : Array.Empty<string>(),
                         OracleText = ce.EmblemText ?? string.Join("\n", ce.Abilities.Select(a => a.Text)) }, emblemOwner)
-                        { Zone = Zone.Command, Remembered = emblemAbout, ChosenType = ctx.Source.ChosenType }; // "choose a creature type; you get an emblem with '… of the chosen type …'"
+                        { Zone = Zone.Command, Timestamp = NewTimestamp(), Remembered = emblemAbout, ChosenType = ctx.Source.ChosenType }; // "choose a creature type; you get an emblem with '… of the chosen type …'"
                     State.Cards.Add(id, emblem);
                     State.Emblems.Add(id);
                     if (ce.UntilEndOfTurn) State.EmblemsUntilEndOfTurn.Add(id);
@@ -1688,7 +1686,7 @@ public sealed partial class Game
                         if (ofType.Count == 0) continue;
                         var options = ofType.Select(c => ViewBuilder.Card(State, c.Id, chooser)).ToList();
                         var pick = ofType.Count == 1 ? new[] { ofType[0].Id } : await ControllerOf(chooser).ChooseCardsAsync(ViewFor(chooser),
-                            new CardChoiceRequest(chooser == player ? $"Choose a {type.ToString().ToLowerInvariant()} to keep"
+                            new CardChoiceRequest(chooser == player ? $"Choose one {type.ToString().ToLowerInvariant()} to keep"
                                 : $"Choose the {type.ToString().ToLowerInvariant()} {State.GetPlayer(player).Name} keeps", ctx.Source.Id, options, 1, 1, CardChoicePurpose.Keep));
                         Require(pick.Count == 1 && ofType.Any(c => c.Id == pick[0]), "Choose one to keep.");
                         keep.Add(pick[0]);

@@ -23,8 +23,14 @@ public sealed partial class Game
             if (bonus.EnchantedLand ? giver.AttachedTo != land.Id
                 : bonus.Kind == Cards.LandManaBonusKind.SameTypeFromBasic && (land.Supertypes & Cards.Supertype.Basic) == 0) continue;
             if (bonus.Subtypes is { } kinds && !kinds.Any(land.HasSubtype)) continue;
+            if (bonus.Kind == Cards.LandManaBonusKind.ChosenColorFromBasic && (land.Supertypes & Cards.Supertype.Basic) == 0) continue;
+            if (bonus.Kind == Cards.LandManaBonusKind.SameTypeFromNamesakeOfExiled && !State.Players.SelectMany(p => p.Exile).Select(State.GetCard)
+                    .Any(e => e.ExiledWith == (giver.Id, giver.Version) && !e.FaceDown && HasName(land, e.Name))) continue;
             IReadOnlyList<Mana.ManaType> choices = bonus.Kind switch
             {
+                Cards.LandManaBonusKind.ChosenColorFromBasic => giver.ChosenColor is { } basicColor && Mana.ManaTypeExtensions.TryParse(basicColor[0], out var tappedFor) && produced.Contains(tappedFor)
+                    ? new[] { tappedFor } : Array.Empty<Mana.ManaType>(),
+                Cards.LandManaBonusKind.SameTypeFromNamesakeOfExiled => produced.Distinct().ToList(),
                 Cards.LandManaBonusKind.ChosenColor => giver.ChosenColor is { } c && Mana.ManaTypeExtensions.TryParse(c[0], out var chosen) ? new[] { chosen } : Array.Empty<Mana.ManaType>(),
                 Cards.LandManaBonusKind.SameTypeFromBasic or Cards.LandManaBonusKind.SameTypeFromAnyLand => produced.Distinct().ToList(),
                 _ => colors,

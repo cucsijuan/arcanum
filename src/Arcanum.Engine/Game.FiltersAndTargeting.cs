@@ -86,8 +86,14 @@ public sealed partial class Game
     private async Task ChangeTargetToSourceAsync(ChangeTarget ct, EffectContext ctx)
     {
         var source = ctx.Source;
-        if (!SourceOnBattlefield(ctx)) return;
+        if (ct.ToAttached)
+        {
+            if (CardsFor(new Subject(SubjectKind.Attached), ctx).FirstOrDefault() is not { Zone: Zone.Battlefield } host) return;
+            source = host;
+        }
+        else if (!SourceOnBattlefield(ctx)) return;
         var target = ct.What.Kind == SubjectKind.Target ? ctx.TargetAt(ct.What.Index) : null;
+        if (ct.What.Kind == SubjectKind.Triggered && ctx.Trigger?.Subject is { } triggeredSpell) target = Target.Of(triggeredSpell);
         var item = target is { StackObject: { } so } ? State.Stack.FirstOrDefault(s => s.Id == so)
             : target is { Card: { } targetedSpell } ? State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == targetedSpell) : null;
         if (item is null || item.Targets.Count == 0) return;

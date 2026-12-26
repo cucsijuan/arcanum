@@ -3858,8 +3858,8 @@ public sealed partial class Game
         if (extra is null) return Array.Empty<CardId>();
         if (extra.GetPoison > 0)
         {
-            State.GetPlayer(playerId).Poison += extra.GetPoison;
-            Emit(new PoisonGiven(playerId, extra.GetPoison));
+            int given = GivePlayerCounters(playerId, "poison", extra.GetPoison, playerId, source);
+            if (given > 0) Emit(new PlayerCountersPut(playerId, given, playerId));
         }
         if (extra.OpponentGainsLife > 0
             && await ChooseOpponentAsync(playerId, State.GetCard(source), $"Choose the opponent who gains {extra.OpponentGainsLife} life",
@@ -4835,7 +4835,7 @@ public sealed partial class Game
                 }
                 Emit(new AbilityResolved(ability.Source, ability.Ability.Text));
                 // The crew ability resolved: the Vehicle became crewed (rule 702.122d).
-                if (ability.Ability is ActivatedAbility { Cost.Extra: { CrewPower: > 0, Teamwork: false, Saddle: false } }
+                if (IsCrewAbility(ability.Ability)
                     && State.GetCard(ability.Source) is { Zone: Zone.Battlefield } crewedVehicle)
                 {
                     State.Crewed.Add((crewedVehicle.Id, crewedVehicle.Version, State.TurnNumber));
@@ -4865,6 +4865,11 @@ public sealed partial class Game
             counters.Add((CounterKind.PlusOnePlusOne, spell.WebSlungReturnedManaValue));
         // "That creature enters with N additional +1/+1 counters on it" (from abilities that saw it cast).
         if (State.ExtraCountersOnEnter.Remove((spell.Card, card.Version), out var extra) && extra > 0) counters.Add((CounterKind.PlusOnePlusOne, extra));
+        foreach (var other in State.OtherExtraCountersOnEnter.Where(o => o.Card == spell.Card && o.Version == card.Version).ToList())
+        {
+            State.OtherExtraCountersOnEnter.Remove(other);
+            counters.Add((other.Kind, other.Count));
+        }
         // A granted bloodthirst N: if an opponent was dealt damage this turn, N +1/+1 counters (each instance on its own, 702.54c).
         if (State.GrantedBloodthirst.Remove((spell.Card, card.Version), out var bloodthirst) && bloodthirst > 0
             && State.OpponentsOf(spell.Controller).Any(o => State.GetPlayer(o).DamageTakenThisTurn > 0))

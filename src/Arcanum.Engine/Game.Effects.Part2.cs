@@ -75,8 +75,8 @@ public sealed partial class Game
                 }
                 break;
             }
-            case ChangeTarget { ToSource: true } toSource:
-                await ChangeTargetToSourceAsync(toSource, ctx);
+            case ChangeTarget { ToSource: true } or ChangeTarget { ToAttached: true }:
+                await ChangeTargetToSourceAsync((ChangeTarget)effect, ctx);
                 break;
             case GainControlOfSpell gcs:
             {
@@ -436,6 +436,7 @@ public sealed partial class Game
                         else revealed.Add(id);
                     }
                 Emit(new CardsRevealed(player.Id, revealed.Concat(hits).ToList()));
+                ctx.Results.RevealedCount += revealed.Count + hits.Count; // "damage equal to the number of cards revealed this way"
                 // "Exiles cards from the top of their library until they exile a creature card": every card is exiled, one at a time,
                 // the hit staying there; the rest go from exile to the bottom of that library in a random order.
                 bool exiling = ru.To == Zone.Exile;
@@ -627,7 +628,7 @@ public sealed partial class Game
             case AddPoison ap:
                 foreach (var player in PlayersFor(ap.Who, ctx).Where(p => !PoisonBanned(p)))
                 {
-                    int poison = ap.UpTo > 0 ? Math.Max(0, ap.UpTo - State.GetPlayer(player).Poison) : PlayerCounters(ctx.Controller, ap.Count, poison: true);
+                    int poison = ap.UpTo > 0 ? PlayerCounters(ctx.Controller, Math.Max(0, ap.UpTo - State.GetPlayer(player).Poison), player, poison: true) : PlayerCounters(ctx.Controller, ap.Count, player, poison: true);
                     if (poison == 0) continue;
                     State.GetPlayer(player).Poison += poison;
                     Emit(new PoisonGiven(player, poison));

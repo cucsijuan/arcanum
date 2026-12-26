@@ -49,16 +49,7 @@ public sealed partial class Game
         EndSimultaneous();
         foreach (var player in poisoned)
         {
-            var p = State.GetPlayer(player);
-            int kinds = PlayerCounterKinds(p).Count;
-            if (p.Poison > 0 && !PoisonBanned(player))
-            {
-                p.Poison++;
-                Emit(new PoisonGiven(player, 1));
-            }
-            if (p.Experience > 0) p.Experience++;
-            if (p.Energy > 0) p.Energy++;
-            Emit(new PlayerCountersPut(player, kinds, ctx.Controller));
+            GiveAnotherOfEachKind(player, ctx.Controller, ctx.Source.Id);
         }
     }
 

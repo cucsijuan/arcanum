@@ -451,6 +451,7 @@ public sealed partial class Game
             foreach (var increase in taxer.Abilities.OfType<SpellCostIncrease>())
                 // "Spells your opponents cast cost {1} more": only an opponent of the taxer's controller pays it.
                 if (Matches(increase.Spells with { Controller = ControllerFilter.Any }, card, caster, taxer, taxer.Controller)
+                    && !(increase.ExceptOnCastersTurn && State.ActivePlayer == caster)
                     && (increase.While is not { } taxWhile || Holds(taxWhile, taxer.Controller, taxer))
                     && (increase.Spells.Controller != ControllerFilter.Opponent || State.OpponentsOf(taxer.Controller).Contains(caster)))
                     // The spell being cast is counted once its casting is done (Game.Priority), so these are the other ones.

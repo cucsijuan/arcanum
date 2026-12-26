@@ -828,7 +828,7 @@ public sealed partial class Game
             {
                 if (!PoisonBanned(player))
                 {
-                    int poison = PlayerCounters(source.Controller, amount, poison: true);
+                    int poison = PlayerCounters(source.Controller, amount, player, poison: true);
                     State.GetPlayer(player).Poison += poison;
                     if (poison > 0) Emit(new PlayerCountersPut(player, poison, source.Controller));
                 }
@@ -837,7 +837,7 @@ public sealed partial class Game
             if (part.Combat) RecordCommanderDamage(source, player, amount);
             if (part.Combat && source.Definition.Toxic > 0 && !PoisonBanned(player)) // rule 702.164c
             {
-                int toxic = PlayerCounters(source.Controller, source.Definition.Toxic, poison: true);
+                int toxic = PlayerCounters(source.Controller, source.Definition.Toxic, player, poison: true);
                 State.GetPlayer(player).Poison += toxic;
                 if (toxic > 0) Emit(new PlayerCountersPut(player, toxic, source.Controller));
             }
