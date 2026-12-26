@@ -1829,10 +1829,13 @@ public partial class GameBoard : BoardScreen
     /// <summary>Every combination of mana a "in any combination" source can add.</summary>
     private static List<IReadOnlyList<ManaType>> Combinations(ManaSourceOption source, ManaCost remaining)
     {
-        if (!source.AnyAmount) return new Arcanum.Engine.Cards.ManaOption(source.Types, source.Amount) { Combination = true }.Combinations().ToList();
+        // Too many for a list: those that differ in what they leave to pay.
+        List<IReadOnlyList<ManaType>> Listed(int amount) => new Arcanum.Engine.Cards.ManaOption(source.Types, amount) { Combination = true } is var mana
+            && mana.CombinationCount <= Arcanum.Engine.Cards.ManaOption.MostListedCombinations ? mana.Combinations().ToList() : mana.CombinationsFor(remaining).ToList();
+        if (!source.AnyAmount) return Listed(source.Amount);
         // "Remove X counters: add X mana in any combination": as many as still help (no more than it has), without floating any when possible.
         int n = Math.Max(1, Math.Min(source.Amount, remaining.ManaValue));
-        var all = new Arcanum.Engine.Cards.ManaOption(source.Types, n) { Combination = true }.Combinations().ToList();
+        var all = Listed(n);
         var exact = all.Where(m => ManaPayment.Apply(remaining, m).Excess == 0).ToList();
         return exact.Count > 0 ? exact : all;
     }

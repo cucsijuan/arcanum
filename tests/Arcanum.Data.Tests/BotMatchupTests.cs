@@ -234,7 +234,11 @@ public class BotMatchupTests
                     {
                         var bots = Enumerable.Range(0, 4).Select(i => new BotController(new PlayerId(i)) { UsePlan = i == planSeat, Parts = parts }).ToList();
                         var setups = bots.Select((bot, i) => new PlayerSetup($"P{i}", bot, table[i].Main, table[i].Commander)).ToArray();
+                        // ARCANUM_MATCHUP_SLOW: write down what takes long (see SlowDecisions).
+                        var slow = SlowDecisions.FromEnvironment($"table {seed}:{planSeat}");
+                        if (slow is not null) setups = setups.Select(p => p with { Controller = slow.Watch(p.Controller) }).ToArray();
                         var game = new Game(new GameConfig { Seed = seed, StartingLife = 40, Commander = new CommanderRules() }, setups);
+                        if (slow is not null) slow.Game = () => game;
                         Func<CardId, CardDefinition?> rules = id => game.State.Cards.TryGetValue(id, out var c) ? c.Definition : null;
                         for (int i = 0; i < 4; i++) { bots[i].UseCardRules(rules); bots[i].KnowDeck(table[i].Main, table[i].Commander); }
                         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(150));

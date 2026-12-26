@@ -207,12 +207,18 @@ public sealed partial class Game
                 foreach (var set in Of(group + 1, size - n, kept.Concat(groups[group].Take(n).Select(c => c.Id)).ToHashSet())) yield return set;
         }
         for (int size = 1; size <= rest.Count; size++)
+        {
+            // Once every set of a size is enough or holds a smaller one that is, every bigger set holds one of them.
+            bool open = false;
             foreach (var set in Of(0, size, start))
             {
-                if (found.Any(f => f.IsSubsetOf(set)) || !need.Enough(set)) continue;
+                if (found.Any(f => f.IsSubsetOf(set))) continue;
+                if (!need.Enough(set)) { open = true; continue; }
                 found.Add(set);
                 yield return set;
             }
+            if (!open) yield break;
+        }
     }
 
     /// <summary>

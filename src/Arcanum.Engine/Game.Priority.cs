@@ -23,7 +23,11 @@ public sealed partial class Game
         bool resuming = _resume == ResumePoint.Priority;
         _resume = ResumePoint.None;
         var player = resuming ? State.PriorityPlayer!.Value : State.ActivePlayer;
-        if (!resuming) _passesInARow = 0;
+        if (!resuming)
+        {
+            _passesInARow = 0;
+            _forcedResolutions.Clear();
+        }
 
         while (true)
         {
@@ -40,7 +44,7 @@ public sealed partial class Game
             resuming = false;
             // A seat replaying a recorded game gives back an action that was legal in this same position: the legal
             // actions aren't worked out for it.
-            var controller = ControllerOf(player);
+            var controller = _controllers[DeciderFor(player).Value];
             bool replaying = controller is IReplayingController { Replaying: true };
             var legal = replaying ? Array.Empty<PlayerAction>() : GetLegalActions(player);
             _waiting = ResumePoint.Priority; // a copy point (see Copy)
@@ -54,7 +58,7 @@ public sealed partial class Game
                 _passesInARow++;
                 if (_passesInARow >= State.LivingPlayers.Count())
                 {
-                    if (State.Stack.Count == 0) break;
+                    if (State.Stack.Count == 0 || EndsInEndlessLoop()) break;
                     await ResolveTopOfStackAsync();
                     _passesInARow = 0;
                     player = State.ActivePlayer; // rule 117.3b
@@ -66,6 +70,7 @@ public sealed partial class Game
                 continue;
             }
 
+            _forcedResolutions.Clear();
             if (await PerformAsync(player, action)) _passesInARow = 0; // rule 117.3c
         }
         State.PriorityPlayer = null;
@@ -1553,21 +1558,15 @@ public sealed partial class Game
                         new NumberRequest($"{source.Name}: remove how many counters (one mana each)?", source.Id, 0, removingAny.Amount));
                     Require(removed >= 0 && removed <= removingAny.Amount, $"Remove between 0 and {removingAny.Amount} counters.");
                     if (removed == 0) { await TapForManaAsync(player, new ManaTap(mana.Source, mana.Type, mana.Option) { Amount = 0 }); return true; }
-                    var someCombinations = (removingAny with { Amount = removed }).Combinations().ToList();
-                    int somePick = await ControllerOf(playerId).ChooseOptionAsync(ViewFor(playerId), new OptionRequest($"{source.Name}: choose the mana to add", source.Id,
-                        someCombinations.Select(c => string.Concat(c.Select(t => $"{{{t.ToSymbol()}}}"))).ToList(), OptionKind.Other));
-                    Require(somePick >= 0 && somePick < someCombinations.Count, "Choose one of the combinations.");
-                    await TapForManaAsync(player, new ManaTap(mana.Source, someCombinations[somePick][0], mana.Option, someCombinations[somePick]) { Amount = removed });
+                    var some = await ChooseCombinationAsync(playerId, source, removingAny with { Amount = removed });
+                    await TapForManaAsync(player, new ManaTap(mana.Source, some[0], mana.Option, some) { Amount = removed });
                     return true;
                 }
                 if (mana.Option < source.ManaOptions.Count && source.ManaOptions[mana.Option].Combination)
                 {
                     // "Add two mana in any combination of …": the player chooses the mana.
-                    var combinations = source.ManaOptions[mana.Option].Combinations().ToList();
-                    int pick = await ControllerOf(playerId).ChooseOptionAsync(ViewFor(playerId), new OptionRequest($"{source.Name}: choose the mana to add", source.Id,
-                        combinations.Select(c => string.Concat(c.Select(t => $"{{{t.ToSymbol()}}}"))).ToList(), OptionKind.Other));
-                    Require(pick >= 0 && pick < combinations.Count, "Choose one of the combinations.");
-                    await TapForManaAsync(player, new ManaTap(mana.Source, combinations[pick][0], mana.Option, combinations[pick]));
+                    var combination = await ChooseCombinationAsync(playerId, source, source.ManaOptions[mana.Option]);
+                    await TapForManaAsync(player, new ManaTap(mana.Source, combination[0], mana.Option, combination));
                     return true;
                 }
                 if (mana.Option < source.ManaOptions.Count && source.ManaOptions[mana.Option] is { RemovesCounters: not null } removing)
@@ -3382,6 +3381,37 @@ public sealed partial class Game
         || (isAbility && option.AnyAbility)
         || (use is not null && (!isAbility || (option.AbilitiesToo && !option.EquipOnly))
             && Matches(only with { Controller = ControllerFilter.Any }, use, use.Controller, source, source.Controller));
+
+    /// <summary>
+    /// "Add N mana in any combination of …": the player picks one of the combinations, or, when they are too many for a list, how much
+    /// of each type.
+    /// </summary>
+    private async Task<IReadOnlyList<ManaType>> ChooseCombinationAsync(PlayerId playerId, Card source, ManaOption option)
+    {
+        if (option.CombinationCount <= ManaOption.MostListedCombinations)
+        {
+            var combinations = option.Combinations().ToList();
+            int pick = await ControllerOf(playerId).ChooseOptionAsync(ViewFor(playerId), new OptionRequest($"{source.Name}: choose the mana to add", source.Id,
+                combinations.Select(c => string.Concat(c.Select(t => $"{{{t.ToSymbol()}}}"))).ToList(), OptionKind.Other));
+            Require(pick >= 0 && pick < combinations.Count, "Choose one of the combinations.");
+            return combinations[pick];
+        }
+        var types = option.Types.Distinct().OrderBy(t => t).ToList();
+        var mana = new List<ManaType>();
+        for (int i = 0; i < types.Count; i++)
+        {
+            int left = option.Amount - mana.Count;
+            int n = left;
+            if (left > 0 && i < types.Count - 1)
+            {
+                n = await ControllerOf(playerId).ChooseNumberAsync(ViewFor(playerId),
+                    new NumberRequest($"{source.Name}: how much of the {left} mana is {{{types[i].ToSymbol()}}}?", source.Id, 0, left));
+                Require(n >= 0 && n <= left, $"Choose between 0 and {left}.");
+            }
+            mana.AddRange(Enumerable.Repeat(types[i], n));
+        }
+        return mana;
+    }
 
     private int MaxAffordableX(PlayerId player, ManaCost cost, CardId? exclude)
     {

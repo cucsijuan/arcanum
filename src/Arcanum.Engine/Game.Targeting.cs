@@ -39,8 +39,7 @@ public sealed partial class Game
         // a whole choice of the required targets that follows them (rule 601.2c), not just a legal choice for each alone.
         var legal = ability.Targets.Select(spec => LegalTargets(spec, controller, source).ToList()).ToList();
         // All different: no more required targets than different candidates (spares the search below a hopeless case).
-        if (ability.TargetRule == TargetRule.AllDifferent
-            && ability.Targets.Count(t => !IsUpTo(t)) > legal.SelectMany(l => l).Where(t => !t.IsNone).Distinct().Count()) return false;
+        if (ability.TargetRule == TargetRule.AllDifferent && !EachHasItsOwn(legal.Where((_, i) => !IsUpTo(ability.Targets[i])).ToList())) return false;
         bool Choose(int index, List<Target> before)
         {
             if (index == legal.Count) return true;
@@ -62,6 +61,24 @@ public sealed partial class Game
             return false;
         }
         return Choose(0, new List<Target>());
+    }
+
+    /// <summary>Whether each list can give a target of its own (a bipartite matching: no need to try every order).</summary>
+    private static bool EachHasItsOwn(IReadOnlyList<IReadOnlyList<Target>> lists)
+    {
+        var takenBy = new Dictionary<Target, int>();
+        bool Take(int list, HashSet<Target> seen)
+        {
+            foreach (var target in lists[list])
+            {
+                if (target.IsNone || !seen.Add(target)) continue;
+                if (takenBy.TryGetValue(target, out int other) && !Take(other, seen)) continue;
+                takenBy[target] = list;
+                return true;
+            }
+            return false;
+        }
+        return Enumerable.Range(0, lists.Count).All(i => Take(i, new HashSet<Target>()));
     }
 
     /// <summary>The cards a reflexive trigger carries ("target creature card exiled this way"), while its targets are chosen and checked.</summary>
@@ -389,7 +406,9 @@ public sealed partial class Game
         }
         // "Of that player's choice": another player picks among the targets legal for the ability's controller.
         var picker = chooser ?? player;
+        bool asked = _asked;
         var chosen = await ControllerOf(picker).ChooseTargetsAsync(ViewFor(picker), request);
+        if (!asked && request.SoleChoice() is not null) _asked = false; // nothing to choose
         if (chosen is null)
         {
             Require(canCancel, "These targets must be chosen.");

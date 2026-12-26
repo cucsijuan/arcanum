@@ -128,7 +128,7 @@ public sealed partial class Game
     /// </summary>
     public GameView ViewFor(PlayerId player, bool revealAll = false)
     {
-        if (!revealAll && _controllers.Count > 0 && ControllerOf(player) is IReplayingController { Replaying: true })
+        if (!revealAll && _controllers.Count > 0 && _controllers[DeciderFor(player).Value] is IReplayingController { Replaying: true })
             return _replayView ??= BuildView(player, revealAll);
         return BuildView(player, revealAll);
     }
@@ -151,7 +151,11 @@ public sealed partial class Game
         };
 
     /// <summary>Who makes <paramref name="player"/>'s decisions: themselves, or the player controlling them this turn (rule 722.4).</summary>
-    private IPlayerController ControllerOf(PlayerId player) => _controllers[DeciderFor(player).Value];
+    private IPlayerController ControllerOf(PlayerId player)
+    {
+        _asked = true; // see EndsInEndlessLoop
+        return _controllers[DeciderFor(player).Value];
+    }
 
     /// <summary>The player making <paramref name="player"/>'s choices and decisions now (rule 722.4).</summary>
     public PlayerId DeciderFor(PlayerId player) =>

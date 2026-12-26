@@ -32,6 +32,41 @@ public sealed record ManaOption(IReadOnlyList<ManaType> Types, int Amount = 1, O
         return From(0, Amount);
     }
 
+    /// <summary>The most combinations offered as a list; past it the player says how much of each type.</summary>
+    public const int MostListedCombinations = 60;
+
+    /// <summary>How many <see cref="Combinations"/> there are, without making them.</summary>
+    public double CombinationCount
+    {
+        get
+        {
+            double count = 1;
+            int types = Types.Distinct().Count();
+            for (int i = 1; i < types; i++) count = count * (Amount + i) / i;
+            return count;
+        }
+    }
+
+    /// <summary>
+    /// The combinations that matter to pay <paramref name="cost"/>, in the order of <see cref="Combinations"/>: only the first of those
+    /// that leave the same to pay. A type past its symbols in the cost is as good as any other, so the mana with no symbol to pay is all of
+    /// one type. (30 mana of five colors has 46,376 combinations; for a cost of {4}{G}{G} three of them matter.)
+    /// </summary>
+    public IEnumerable<IReadOnlyList<ManaType>> CombinationsFor(ManaCost cost)
+    {
+        var types = Types.Distinct().OrderBy(t => t).ToList();
+        var needed = types.Select(t => cost.Pips.Count(p => p == t)).ToList();
+        IEnumerable<List<ManaType>> From(int index, int left, bool spare)
+        {
+            if (index == types.Count) return left == 0 ? new[] { new List<ManaType>() } : Array.Empty<List<ManaType>>();
+            // Most of this type first (the order of Combinations). Past its symbols it takes the spare mana, if no earlier type could have.
+            int most = spare ? Math.Min(left, needed[index]) : left;
+            return Enumerable.Range(0, most + 1).Select(i => most - i).SelectMany(n => From(index + 1, left - n, spare || n >= needed[index])
+                .Select(rest => Enumerable.Repeat(types[index], n).Concat(rest).ToList()));
+        }
+        return From(0, Amount, false);
+    }
+
     /// <summary>Besides the spells it may pay for, it may pay for foretelling a card from hand.</summary>
     public bool ForForetell { get; init; }
 

@@ -12895,6 +12895,11 @@ msgstr ""
 msgid "then a top {0}"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.EndlessLoops.cs
+msgctxt "phrase"
+msgid "these abilities would go on forever: the game is a draw"
+msgstr ""
+
 #: scripts/Client/MeshRelay.cs
 msgid "too many actions for one message. Check the career online."
 msgstr ""
@@ -16726,6 +16731,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: have it deal {1} damage to you?"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: how much of the {1} mana is {{{2}}}?"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Damage.cs
