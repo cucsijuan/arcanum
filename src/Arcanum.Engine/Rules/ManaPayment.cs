@@ -141,33 +141,43 @@ public static class ManaPayment
             .ThenBy(c => SingleTypes(c, usable).Count)
             .ThenBy(c => c.Id.Value)
             .ToList();
-        return SolveMulti(multi, 0, rest, new List<ManaTap>(), single, usable) is { } taps ? new PaymentPlan(fromPool, taps) : null;
+        return SolveMulti(multi, 0, rest, new List<ManaTap>(), single, usable, new HashSet<(int, int, int, string)>()) is { } taps ? new PaymentPlan(fromPool, taps) : null;
     }
 
     /// <summary>Every mana type a one-mana source can add here, with the ability that adds it.</summary>
     private static List<(ManaType Type, int Option)> SingleTypes(Card source, OptionUsable? usable) =>
         UsableOptions(source, usable).SelectMany(i => source.ManaOptions[i].Types.Select(t => (t, i))).GroupBy(x => x.t).Select(g => g.First()).ToList();
 
-    private static List<ManaTap>? SolveMulti(List<Card> multi, int index, ManaCost remaining, List<ManaTap> chosen, List<Card> single, OptionUsable? usable)
+    /// <param name="failed">
+    /// The costs already found impossible from each source on. What the remaining sources can pay doesn't depend on how the
+    /// earlier ones were used, so each is worked out once: a cost out of reach (the largest X, asked for by paying one more)
+    /// would otherwise try every use of every source, twice as many for each one more.
+    /// </param>
+    private static List<ManaTap>? SolveMulti(List<Card> multi, int index, ManaCost remaining, List<ManaTap> chosen, List<Card> single, OptionUsable? usable,
+        HashSet<(int Index, int ManaValue, int Generic, string Pips)> failed)
     {
         if (remaining.ManaValue == 0) return chosen.ToList();
+        var key = (index, remaining.ManaValue, remaining.Generic, string.Join(',', remaining.Pips.OrderBy(p => p).Select(p => (int)p)));
+        if (failed.Contains(key)) return null;
         if (index == multi.Count)
         {
             var taps = SolveSingle(single, remaining, usable);
+            if (taps is null) failed.Add(key);
             return taps is null ? null : chosen.Concat(taps).ToList();
         }
         // Prefer not to use a big source when the rest can pay (saves it for later), then try each of its abilities and types.
-        if (SolveMulti(multi, index + 1, remaining, chosen, single, usable) is { } without) return without;
+        if (SolveMulti(multi, index + 1, remaining, chosen, single, usable, failed) is { } without) return without;
         var source = multi[index];
         foreach (var option in UsableOptions(source, usable))
             foreach (var tap in TapsOf(source, option, usable))
             {
                 var (left, _) = source.ManaOptions[option].CantPayGeneric ? Apply(remaining, Array.Empty<ManaType>(), Produced(source, tap)) : Apply(remaining, Produced(source, tap));
                 chosen.Add(tap);
-                var result = SolveMulti(multi, index + 1, left, chosen, single, usable);
+                var result = SolveMulti(multi, index + 1, left, chosen, single, usable, failed);
                 chosen.RemoveAt(chosen.Count - 1);
                 if (result is not null) return result;
             }
+        failed.Add(key);
         return null;
     }
 
