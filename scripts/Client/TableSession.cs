@@ -161,16 +161,21 @@ public sealed class TableOnlineSession : OnlineSession, ITableSession
     private static IWatchedRemote MatchOf(GameClient client) => (IWatchedRemote)client.Match;
 
     /// <summary>Makes the session once the first view of the match arrives.</summary>
-    public static void WhenReady(ITable table, GameClient client, Action<IOnlineSession> ready)
+    public static void WhenReady(ITable table, GameClient client, Action<IOnlineSession> ready) =>
+        FirstViewOf(client, () => ready(new TableOnlineSession(table, client)));
+
+    private static void FirstViewOf(GameClient client, Action then)
     {
         var match = MatchOf(client);
         void First()
         {
             match.ViewChanged -= First;
-            ready(new TableOnlineSession(table, client));
+            then();
         }
         match.ViewChanged += First;
     }
+
+    protected override void OnFirstView(GameClient client, Action then) => FirstViewOf(client, then);
 
     private TableOnlineSession(ITable table, GameClient client) : base(client)
     {
@@ -192,6 +197,7 @@ public sealed class TableOnlineSession : OnlineSession, ITableSession
         var match = MatchOf(client);
         match.Follow(e => Happened?.Invoke(e), AnswerAsync);
         match.ViewChanged += OnView;
+        See(match);
     }
 
     protected override void Unwire(GameClient client)
@@ -203,9 +209,14 @@ public sealed class TableOnlineSession : OnlineSession, ITableSession
 
     private void OnView()
     {
-        _view = MatchOf(Client).Seen ?? _view;
-        _over = _table.Describe(new TableMoment(_view, null, Seat, Array.Empty<int>())).Winners is not null;
+        See(MatchOf(Client));
         RaiseChanged();
+    }
+
+    private void See(IWatchedRemote match)
+    {
+        _view = match.Seen ?? _view;
+        _over = _table.Describe(new TableMoment(_view, null, Seat, Array.Empty<int>())).Winners is not null;
     }
 
     protected override void QuestionWithdrawn()

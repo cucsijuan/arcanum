@@ -6,7 +6,7 @@ namespace Arcanum.Client;
 
 /// <summary>
 /// A seat in a match run by a host, whatever the game: what its board (<see cref="UI.Board.BoardScreen"/>) and the online
-/// service need besides the match itself. A new connection (after a drop) is attached without the board noticing.
+/// service need besides the match itself. A new connection (after a drop) takes the old one's place once its first view arrives.
 /// </summary>
 public interface IOnlineSession : IMatchSession
 {
@@ -15,7 +15,10 @@ public interface IOnlineSession : IMatchSession
     /// <summary>The match has ended.</summary>
     bool IsOver { get; }
 
-    /// <summary>Continues on a new connection to the same seat (the host sends the current view and question again).</summary>
+    /// <summary>
+    /// Continues on a new connection to the same seat, once its first view arrives (the host sends the current view and question
+    /// again); until then the board keeps showing what the old one saw. A later call drops a connection still waiting for its view.
+    /// </summary>
     void Attach(GameClient client);
 
     /// <summary>Who plays each seat now.</summary>
@@ -64,8 +67,21 @@ public abstract class OnlineSession : IOnlineSession
         Wire(Client);
     }
 
+    /// <summary>Calls <paramref name="then"/> once, when a connection's first view arrives.</summary>
+    protected abstract void OnFirstView(GameClient client, Action then);
+
+    private GameClient? _attaching;
+
     public void Attach(GameClient client)
     {
+        _attaching = client;
+        OnFirstView(client, () => { if (_attaching == client) Replace(client); });
+    }
+
+    private void Replace(GameClient client)
+    {
+        _attaching = null;
+        QuestionWithdrawn(); // the host asks again, or the computer answered it meanwhile
         Client.SeatChanged -= OnSeat;
         Client.AnswerRefused -= OnRefused;
         Client.Disconnected -= OnDisconnected;
@@ -74,7 +90,9 @@ public abstract class OnlineSession : IOnlineSession
         Unwire(Client);
         Client = client;
         WireConnection();
+        foreach (var status in client.Seats.Values.ToList()) SeatChanged?.Invoke(status);
         ConnectionChanged?.Invoke(true);
+        RaiseChanged();
     }
 
     private void OnRefused(string reason) => Notice?.Invoke(Loc.Said(reason));

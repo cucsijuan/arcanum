@@ -554,17 +554,21 @@ public partial class OnlineService : Node
         });
     }
 
-    /// <summary>A joined player lost the host: try the same address again with the seat's token.</summary>
+    /// <summary>
+    /// A player lost the host: try the same address again with the seat's token. The host's own seat (closed after too many answers
+    /// that couldn't be taken) goes back in from inside.
+    /// </summary>
     private async void Reconnect()
     {
-        if (_connecting || _identity is null || IsHosting || Session is { IsOver: true }) return;
+        if (_connecting || _identity is null || (IsHosting && _loopback is null) || Session is { IsOver: true }) return;
         _connecting = true;
         try
         {
-            var connection = await ConnectToHostAsync(TimeSpan.FromSeconds(5));
+            var connection = IsHosting ? _loopback!.Connect() : await ConnectToHostAsync(TimeSpan.FromSeconds(5));
             if (Session is null) { connection.Close(); return; }
             var client = new GameClient(connection, _identity, JoinMatch());
             _gameClient = client;
+            _nextRetry = DateTime.UtcNow + RetryEvery; // unless its first view arrives before
             Session.Attach(client);
         }
         catch (Exception)

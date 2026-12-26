@@ -86,7 +86,7 @@ public sealed class ClassicRemote : IRemoteMatch
             BottomQuestion q => _codec.Write(await c.ChooseCardsToBottomAsync(view, q.Count)),
             ActionQuestion q => _codec.Write(await c.ChooseActionAsync(view, q.Legal)),
             ManaQuestion q => _codec.Write(await c.ChooseManaPaymentAsync(view, q.Request)),
-            TargetsQuestion q => _codec.Write(await c.ChooseTargetsAsync(view, q.Request)),
+            TargetsQuestion q => _codec.Write(await c.ChooseTargetsAsync(view, q.WithRules())),
             AttackQuestion q => _codec.Write(await c.DeclareAttackersAsync(view, q.PossibleAttackers, q.Defenders)),
             BlockQuestion q => _codec.Write(await c.DeclareBlockersAsync(view, q.Request)),
             DamageQuestion q => _codec.Write(await c.AssignCombatDamageAsync(view, q.Request)),

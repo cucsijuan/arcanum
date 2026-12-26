@@ -108,12 +108,12 @@ public partial class OnlineService
     /// <summary>Whether this build has internet lobbies, and whether they're ready.</summary>
     public string InternetStatus => Internet is null ? RelayStatus
         : Internet.IsAvailable ? Loc.T("Internet lobbies are on.")
-        : _internetError is { } error ? Loc.T($"Internet lobbies are off: {error}")
+        : _internetError is { } error ? Loc.T($"Internet lobbies are off: {Loc.Said(error)}")
         : Loc.T("Connecting to internet lobbies…");
 
     /// <summary>The relay's state, where it's the only way onto the internet (a console).</summary>
     private string RelayStatus => Relay.IsAvailable ? Loc.T("Internet lobbies are on.")
-        : _relayError is { } error ? Loc.T($"Internet lobbies are off: {error}")
+        : _relayError is { } error ? Loc.T($"Internet lobbies are off: {Loc.Said(error)}")
         : _signIn is { IsCompleted: false } ? Loc.T("Connecting to internet lobbies…")
         : Loc.T("Sign in (Settings, Account) to play on the internet.");
 

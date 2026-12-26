@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Arcanum.Bots;
+using Arcanum.Cards;
+using Arcanum.Engine.Abilities;
+using Arcanum.Engine.Cards;
 using Arcanum.Engine.Core;
 using Arcanum.Engine.Events;
+using Arcanum.Engine.Mana;
 using Arcanum.Engine.Players;
 using Arcanum.Engine.State;
 using Arcanum.Engine.Views;
@@ -340,6 +344,82 @@ public class HostedGameTests
         Assert.True(host.ClassicGame().State.TurnNumber >= 4 || host.ClassicGame().State.IsGameOver);
         Assert.All(clients, c => Assert.True(c.IsWelcomed));
         Assert.All(clients, c => c.Close());
+    }
+
+    /// <summary>Answers as another player does, but for what a test changes.</summary>
+    private class DelegatingController(IPlayerController inner) : IPlayerController
+    {
+        public virtual Task<bool> KeepHandAsync(GameView view, int mulligansTaken) => inner.KeepHandAsync(view, mulligansTaken);
+        public virtual Task<IReadOnlyList<CardId>> ChooseCardsToBottomAsync(GameView view, int count) => inner.ChooseCardsToBottomAsync(view, count);
+        public virtual Task<PlayerAction> ChooseActionAsync(GameView view, IReadOnlyList<PlayerAction> legalActions) => inner.ChooseActionAsync(view, legalActions);
+        public virtual Task<IReadOnlyList<ManaTap>?> ChooseManaPaymentAsync(GameView view, ManaPaymentRequest request) => inner.ChooseManaPaymentAsync(view, request);
+        public virtual Task<IReadOnlyList<Engine.Abilities.Target>?> ChooseTargetsAsync(GameView view, TargetRequest request) => inner.ChooseTargetsAsync(view, request);
+        public virtual Task<IReadOnlyList<AttackDeclaration>> DeclareAttackersAsync(GameView view, IReadOnlyList<CardId> possibleAttackers, IReadOnlyList<PlayerId> defenders) =>
+            inner.DeclareAttackersAsync(view, possibleAttackers, defenders);
+        public virtual Task<IReadOnlyList<BlockDeclaration>> DeclareBlockersAsync(GameView view, BlockRequest request) => inner.DeclareBlockersAsync(view, request);
+        public virtual Task<DamageAssignment> AssignCombatDamageAsync(GameView view, DamageAssignmentRequest request) => inner.AssignCombatDamageAsync(view, request);
+        public virtual Task<bool> ChooseYesNoAsync(GameView view, YesNoRequest request) => inner.ChooseYesNoAsync(view, request);
+        public virtual Task<IReadOnlyList<CardId>> ChooseDiscardAsync(GameView view, int count) => inner.ChooseDiscardAsync(view, count);
+        public virtual Task<IReadOnlyList<CardId>> ChooseCardsAsync(GameView view, CardChoiceRequest request) => inner.ChooseCardsAsync(view, request);
+        public virtual Task<IReadOnlyList<int>?> ChooseModesAsync(GameView view, ModeRequest request) => inner.ChooseModesAsync(view, request);
+        public virtual Task<int> ChooseNumberAsync(GameView view, NumberRequest request) => inner.ChooseNumberAsync(view, request);
+        public virtual Task<int> ChooseOptionAsync(GameView view, OptionRequest request) => inner.ChooseOptionAsync(view, request);
+    }
+
+    /// <summary>Casts the named spell whenever it can and takes the first target offered for each requirement, as someone clicking what lights up.</summary>
+    private sealed class FirstOffered(IPlayerController inner, string spell) : DelegatingController(inner)
+    {
+        public int Asked { get; private set; }
+
+        public override Task<PlayerAction> ChooseActionAsync(GameView view, IReadOnlyList<PlayerAction> legalActions) =>
+            legalActions.OfType<CastSpell>().FirstOrDefault(c => view.FindCard(c.Card)?.Name == spell) is { } cast
+                ? Task.FromResult<PlayerAction>(cast)
+                : base.ChooseActionAsync(view, legalActions);
+
+        public override Task<IReadOnlyList<Engine.Abilities.Target>?> ChooseTargetsAsync(GameView view, TargetRequest request)
+        {
+            Asked++;
+            var picks = new List<Engine.Abilities.Target>();
+            for (int i = 0; i < request.Specs.Count; i++)
+            {
+                if (request.LegalAt(i).Where(t => request.IsAllowed(i, t, picks)).ToList() is not [var first, ..]) return Task.FromResult<IReadOnlyList<Engine.Abilities.Target>?>(null);
+                picks.Add(first);
+            }
+            return Task.FromResult<IReadOnlyList<Engine.Abilities.Target>?>(picks);
+        }
+    }
+
+    [Fact]
+    public void ThePlayerKnowsWhichTargetsCanBeChosenTogether()
+    {
+        // The two requirements are worded differently, so only the rule between them says that they need different creatures.
+        var knots = new CardDefinition
+        {
+            Name = "Knots", Types = CardType.Instant, ManaCost = ManaCost.Parse("{G}"),
+            Spell = new SpellAbility
+            {
+                Targets = new[] { new TargetSpec(TargetKind.Creature), new TargetSpec(TargetKind.Creature) { Text = "another target creature" } },
+                TargetRule = TargetRule.AllDifferent,
+                Effects = new Effect[] { new PumpUntilEndOfTurn(1, 1, Subject.TargetAt(0)), new PumpUntilEndOfTurn(1, 1, Subject.TargetAt(1)) },
+            },
+        };
+        var deck = NetTable.Deck((GenericCards.Forest, 16), (GenericCards.GladeCub, 12), (knots, 12));
+        var table = new NetTable(seats: new[] { new HostSeat("Player 1", deck), new HostSeat("Player 2", deck) });
+        var players = new List<FirstOffered>();
+        for (int seat = 0; seat < 2; seat++)
+        {
+            var id = new PlayerId(seat);
+            table.Connect(id, client =>
+            {
+                var player = new FirstOffered(table.ClientBot(client, id), knots.Name);
+                players.Add(player);
+                return player;
+            });
+        }
+        table.Host.Start();
+        Assert.True(table.RunUntil(() => table.GameOver), "game did not finish");
+        Assert.True(players.Sum(p => p.Asked) > 0, "no targets were chosen");
+        Assert.DoesNotContain(table.Wires.SelectMany(w => w!.Received).Select(WireFormat.Read), m => m is Ask { Error: not null });
     }
 
     /// <summary>A player who never answers anything (until <see cref="WakeUp"/>, which drops every question).</summary>

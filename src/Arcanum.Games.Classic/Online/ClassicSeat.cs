@@ -130,13 +130,13 @@ internal sealed class ClassicSeat : IPlayerController
 
     public Task<IReadOnlyList<Target>?> ChooseTargetsAsync(GameView view, TargetRequest request)
     {
-        // Rules between targets stay on the host (they need the game); the player's choice is checked against them.
+        // Rules between targets stay on the host (they need the game): the player gets the sets they leave, and the choice is checked here too.
         var sent = request with
         {
             Specs = request.Specs.Select(s => s with { Filter = null, Text = s.Describe() }).ToList(),
             Allowed = null,
         };
-        return Ask(view, new TargetsQuestion(sent), (IReadOnlyList<Target>? chosen) =>
+        return Ask(view, new TargetsQuestion(sent, TargetsQuestion.SetsOf(request)), (IReadOnlyList<Target>? chosen) =>
         {
             if (chosen is null) return request.CanCancel ? null : "These targets must be chosen.";
             if (!request.IsComplete(chosen.Count) || (!request.LastIsAnyNumber && chosen.Count != request.Legal.Count))

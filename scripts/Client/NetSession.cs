@@ -19,16 +19,21 @@ public sealed class NetSession : OnlineSession, IBoardSession
     private static ClassicRemote MatchOf(GameClient client) => (ClassicRemote)client.Match;
 
     /// <summary>Makes the session once the first view of the game arrives.</summary>
-    public static void WhenReady(GameClient client, Action<IOnlineSession> ready)
+    public static void WhenReady(GameClient client, Action<IOnlineSession> ready) =>
+        FirstViewOf(client, () => ready(new NetSession(client, PolicyFromSettings(), Settings.Current.ConfirmManaPayment)));
+
+    private static void FirstViewOf(GameClient client, Action then)
     {
         var match = MatchOf(client);
         void First(GameView _)
         {
             match.ViewChanged -= First;
-            ready(new NetSession(client, PolicyFromSettings(), Settings.Current.ConfirmManaPayment));
+            then();
         }
         match.ViewChanged += First;
     }
+
+    protected override void OnFirstView(GameClient client, Action then) => FirstViewOf(client, then);
 
     private static AutoPassPolicy PolicyFromSettings()
     {
