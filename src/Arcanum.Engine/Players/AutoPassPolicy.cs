@@ -85,6 +85,7 @@ public sealed class AutoPassPolicy
 
         if (FullControl) return false;
         if (!canAct) return true;
+        if (legal.Any(a => a is RepeatLoop)) return false; // in the middle of a loop that can be repeated at once
         if (view.Stack.Count > 0) return !opponentOnTop; // let our own spells resolve
         // After blocks, with our creatures fighting: the last chance for tricks before combat damage.
         if (view.Step == Step.DeclareBlockers && InCombat(view)) return false;

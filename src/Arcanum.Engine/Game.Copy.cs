@@ -76,7 +76,9 @@ public sealed partial class Game
         return field.Name switch
         {
             nameof(_controllers) or nameof(_ct) or nameof(EventRaised) or nameof(KnowledgeLost) or nameof(_replayView) or nameof(_modeHost) or nameof(_mode)
+                or nameof(_loopNotes) or nameof(_loopMarks) or nameof(_loopRun)
                 => FieldRule.Clear,
+            _ when field.Name == $"<{nameof(Breathe)}>k__BackingField" => FieldRule.Clear,
             _ when field.Name == $"<{nameof(Config)}>k__BackingField" || field.Name == $"<{nameof(TokenPicture)}>k__BackingField" => FieldRule.Keep,
             _ => FieldRule.Copy,
         };

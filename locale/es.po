@@ -3602,6 +3602,7 @@ msgstr "ENTRAR AL DROP"
 msgid "Each game shows a token with one of the pictures chosen for it, at random; with none chosen, any of its pictures."
 msgstr "En cada partida, una ficha usa al azar una de las imágenes elegidas; si no hay ninguna, cualquiera de las suyas."
 
+#: src/Arcanum.Engine/Game.LoopShortcuts.cs
 #: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
 msgctxt "phrase"
 msgid "Each source can be tapped only once."
@@ -4856,6 +4857,11 @@ msgstr "EN {0} DÍAS"
 msgctxt "phrase"
 msgid "Illegal blocks."
 msgstr "Esos bloqueos no son legales."
+
+#: src/Arcanum.Engine/Game.LoopShortcuts.cs
+msgctxt "phrase"
+msgid "Illegal mana source."
+msgstr "Fuente de maná no válida."
 
 #: scripts/UI/Menu/DeckBuilder.Search.cs
 msgid "Images"
@@ -6930,11 +6936,17 @@ msgctxt "phrase"
 msgid "Pay {{W/B}} to extort (each opponent loses 1 life and you gain that much)?"
 msgstr "¿Pagar {{W/B}} para extorsionar (cada oponente pierde 1 vida y tú ganas esa cantidad)?"
 
+#: src/Arcanum.Engine/Game.LoopShortcuts.cs
 #: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Payment is short by {0}."
 msgstr "Al pago le falta {0}."
+
+#: src/Arcanum.Engine/Game.LoopShortcuts.cs
+msgctxt "phrase"
+msgid "Payment taps more mana than the cost."
+msgstr "El pago gira más maná del que hace falta."
 
 #: src/Arcanum.Games.Classic/ClassicLimited.cs
 msgid "Pick the best two colors and build a 40-card deck automatically"
@@ -7897,6 +7909,11 @@ msgstr "Quitar una"
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "Remove whoever sits here"
 msgstr "Quitar a quien esté sentado aquí"
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
+msgid "Repeat the loop: {0}"
+msgstr "Repetir el bucle: {0}"
 
 #: scripts/UI/Career/DeckDesk.cs
 msgid "Replace the main deck with the average deck of the suggestions (or the deck chosen beside), with the cards you have"
@@ -14032,6 +14049,22 @@ msgstr "Empieza {0}."
 msgid "{0} goes home with {1}."
 msgstr "{1} se lleva {0} a su casa."
 
+#: src/Arcanum.Engine/Game.LoopShortcuts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} goes infinite with {1} and repeats it {2} times. Respond?"
+msgstr "{0} se va al infinito con {1} y lo repite {2} veces. ¿Responder?"
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0} goes infinite with {1}: {2} times."
+msgstr "{0} se va al infinito con {1}: {2} veces."
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
+msgid "{0} goes infinite!\n{1}, {2} times"
+msgstr "¡{0} se va al infinito!\n{1}, {2} veces"
+
 #: src/Arcanum.Games.Example/LanternTable.cs
 #, csharp-format
 msgid "{0} guards with {1}"
@@ -14849,6 +14882,30 @@ msgstr "{0} se resuelve."
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
+msgid "{0} responds after {1} time"
+msgid_plural "{0} responds after {1} times"
+msgstr[0] "{0} responde después de {1} vez"
+msgstr[1] "{0} responde después de {1} veces"
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0} responds after {1} time."
+msgid_plural "{0} responds after {1} times."
+msgstr[0] "{0} responde después de {1} vez."
+msgstr[1] "{0} responde después de {1} veces."
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
+msgid "{0} responds to the first repetition"
+msgstr "{0} responde a la primera repetición"
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0} responds to the first repetition."
+msgstr "{0} responde a la primera repetición."
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
 msgid "{0} restarts the game!\nA new game begins; {1} goes first."
 msgstr "¡{0} reinicia la partida!\nEmpieza una partida nueva; comienza {1}."
 
@@ -15513,6 +15570,12 @@ msgstr "{0}: ¿de qué tipo agregas un maná más?"
 msgctxt "phrase"
 msgid "{0}: add {1} mana of which color?"
 msgstr "{0}: ¿de qué color agregas {1} manás?"
+
+#: src/Arcanum.Engine/Game.LoopShortcuts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: after how many times do you want to respond?"
+msgstr "{0}: ¿después de cuántas veces quieres responder?"
 
 #: scripts/UI/Career/CareerScreen.Spotlight.cs
 #, csharp-format
@@ -16991,6 +17054,19 @@ msgctxt "phrase"
 msgid "{0}: remove which counter from {1}?"
 msgstr "{0}: ¿qué contador quitas de {1}?"
 
+#: src/Arcanum.Engine/Game.LoopShortcuts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: repeat the loop how many times?"
+msgstr "{0}: ¿cuántas veces repites el bucle?"
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
+msgid "{0}: repeated {1} time"
+msgid_plural "{0}: repeated {1} times"
+msgstr[0] "{0}: repetido {1} vez"
+msgstr[1] "{0}: repetido {1} veces"
+
 #: src/Arcanum.Engine/Game.Combat.cs
 #, csharp-format
 msgctxt "phrase"
@@ -17204,6 +17280,13 @@ msgstr "{0}: la primera carta que revelas de fuera de la partida"
 #, csharp-format
 msgid "{0}: the id \"{1}\" is taken already"
 msgstr "{0}: el id \"{1}\" ya está en uso"
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0}: the loop was repeated {1} time."
+msgid_plural "{0}: the loop was repeated {1} times."
+msgstr[0] "{0}: el bucle se repitió {1} vez."
+msgstr[1] "{0}: el bucle se repitió {1} veces."
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 #, csharp-format

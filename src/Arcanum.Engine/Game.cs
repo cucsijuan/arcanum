@@ -128,7 +128,7 @@ public sealed partial class Game
     /// </summary>
     public GameView ViewFor(PlayerId player, bool revealAll = false)
     {
-        if (!revealAll && _controllers.Count > 0 && _controllers[DeciderFor(player).Value] is IReplayingController { Replaying: true })
+        if (!revealAll && _controllers.Count > 0 && (_loopRun is not null || _controllers[DeciderFor(player).Value] is IReplayingController { Replaying: true }))
             return _replayView ??= BuildView(player, revealAll);
         return BuildView(player, revealAll);
     }
@@ -154,7 +154,7 @@ public sealed partial class Game
     private IPlayerController ControllerOf(PlayerId player)
     {
         _asked = true; // see EndsInEndlessLoop
-        return _controllers[DeciderFor(player).Value];
+        return new LoopSeat(this, player, _controllers[DeciderFor(player).Value]);
     }
 
     /// <summary>The player making <paramref name="player"/>'s choices and decisions now (rule 722.4).</summary>

@@ -49,6 +49,29 @@ public class BotSpellTests
     private static readonly (int, int)[] None = Array.Empty<(int, int)>();
 
     [Fact]
+    public async Task StopsALoopThatPaysForItself()
+    {
+        // "{0}: Create a 1/1 token": nothing ever stops it but its player, who chooses how many times (732.2a).
+        var maker = Scenario.Creature("Endless Workshop", 1, 1) with
+        {
+            Abilities = new AbilityDefinition[]
+            {
+                new ActivatedAbility { Cost = new AbilityCost(ManaCost.Parse("{0}")), Text = "{0}: Create a 1/1 token.",
+                    Effects = new Effect[] { new CreateTokens(Scenario.Creature("Trinket", 1, 1) with { IsToken = true }, 1, Subject.You) } },
+            },
+        };
+        int activated = 0;
+        var (game, _, _, _) = await Run(Sorcery(Array.Empty<TargetSpec>(), new GainLife(1, Subject.You)), None, None, setup: g =>
+        {
+            g.SetupPermanent(Scenario.P0, maker);
+            g.SetupPermanent(Scenario.P0, maker); // another copy isn't another forty
+            g.EventRaised += e => { if (e is AbilityActivated) activated++; };
+        });
+        Assert.Equal(2 + 40, activated); // two rounds, then the loop's shortcut (LoopShortcutTests)
+        Assert.Equal(2, game.State.TurnNumber);
+    }
+
+    [Fact]
     public async Task MakesTheOpponentDiscard()
     {
         var (game, spell, _, _) = await Run(Sorcery(new[] { new TargetSpec(TargetKind.Player) }, new Discard(2, Subject.TargetAt(0))), None, None);

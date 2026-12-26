@@ -257,6 +257,7 @@ public sealed partial class BotController : IPlayerController
     public Task<int> ChooseNumberAsync(GameView view, NumberRequest request)
     {
         if (view.Viewer != _me) return For(view).ChooseNumberAsync(view, request);
+        if (request.Suggested is { } suggested) return Task.FromResult(Math.Clamp(suggested, request.Min, request.Max));
         // Assist: another player's spell; no help for an opponent.
         if (request.Prompt.StartsWith("Assist:", StringComparison.Ordinal)) return Task.FromResult(request.Min);
         int chosen = request.Prompt.Contains("loyalty counters", StringComparison.Ordinal) ? Math.Max(request.Min, request.Max - 1) : request.Max;
@@ -417,9 +418,15 @@ public sealed partial class BotController : IPlayerController
         else if (_lastAction is { } previous && previous is not PassPriority) _backedOut.Add(previous);
         _lastSignature = signature;
         if (_backedOut.Count > 0) legal = legal.Where(a => !_backedOut.Contains(a)).ToList();
+        if (_takenThisTurn.Values.Any(t => t.Turn == view.TurnNumber && t.Count >= LoopLimit)) legal = legal.Where(a => !TakenTooOften(view, a)).ToList();
+        var loop = legal.OfType<RepeatLoop>().FirstOrDefault();
+        if (loop is not null) legal = legal.Where(a => a is not RepeatLoop).ToList();
         var action = Decide(view, legal);
-        if (Search is not null) action = await SearchActionAsync(view, legal, action);
+        // It would go around once more: say at once how many times (rule 732.2a).
+        if (loop is not null && (loop.Passing ? action is PassPriority : LoopKey(view, action) is { } again && again == LoopKey(view, loop))) action = loop;
+        else if (Search is not null) action = await SearchActionAsync(view, legal, action);
         _lastAction = action;
+        CountTaken(view, action);
         if (action is not PassPriority) await PaceAsync();
         return action;
     }
@@ -427,6 +434,32 @@ public sealed partial class BotController : IPlayerController
     private object? _lastSignature;
     private PlayerAction? _lastAction;
     private readonly HashSet<PlayerAction> _backedOut = new();
+
+    /// <summary>How many times this turn the bot cast a card of that name (no index) or activated that ability of one.</summary>
+    private readonly Dictionary<(string Name, int? Ability), (int Turn, int Count)> _takenThisTurn = new();
+
+    private (string Name, int? Ability)? LoopKey(GameView view, PlayerAction action) => action switch
+    {
+        CastSpell cast when Rules(view, cast.Card) is { } card => (card.Name, null),
+        ActivateAbility act when Rules(view, act.Source) is { } card => (card.Name, act.Index),
+        RepeatLoop loop when Rules(view, loop.Source) is { } card => (card.Name, loop.Ability),
+        _ => null,
+    };
+
+    private void CountTaken(GameView view, PlayerAction action)
+    {
+        if (LoopKey(view, action) is not { } key) return;
+        var (turn, count) = _takenThisTurn.GetValueOrDefault(key);
+        // A loop repeated as many times as it wanted isn't gone through again this turn.
+        _takenThisTurn[key] = (view.TurnNumber, action is RepeatLoop ? LoopLimit : turn == view.TurnNumber ? count + 1 : 1);
+    }
+
+    /// <summary>
+    /// A spell or ability that pays for itself could be used without end; the player taking it chooses how many times (rule 732.2a):
+    /// after <see cref="LoopLimit"/> in one turn, counted by card name (each time around it may be another copy), the bot stops.
+    /// </summary>
+    private bool TakenTooOften(GameView view, PlayerAction action) =>
+        LoopKey(view, action) is { } key && _takenThisTurn.TryGetValue(key, out var taken) && taken.Turn == view.TurnNumber && taken.Count >= LoopLimit;
 
     private void RememberAttacks(GameView view)
     {
@@ -836,7 +869,8 @@ public sealed partial class BotController : IPlayerController
             if (ability.Targets.Count == 0)
             {
                 // A Class's next level: its new section is the point of the card.
-                if (ability.Effects.Any(e => e is DrawCards or CreateTokens or BecomeClassLevel)) return activate;
+                if (ability.Effects.Any(e => e is DrawCards or CreateTokens or BecomeClassLevel
+                        or LoseLife { Who.Kind: SubjectKind.EachOpponent } or DealDamage { To.Kind: SubjectKind.EachOpponent })) return activate;
                 continue;
             }
             if (!TargetIsHarmed(ability, 0)) continue;
@@ -1613,6 +1647,8 @@ public sealed partial class BotController : IPlayerController
     /// sacrifice that isn't worth its payoff (see <see cref="PaymentWorthIt"/>).
     /// </summary>
     public Task<bool> ChooseYesNoAsync(GameView view, YesNoRequest request) => view.Viewer != _me ? For(view).ChooseYesNoAsync(view, request) : request.Suggested is { } suggested ? Task.FromResult(suggested) :
+        // Another player goes infinite: it looks at the first round if it holds something to answer with, and lets it go on if it doesn't use it.
+        request.Prompt.EndsWith(" times. Respond?", StringComparison.Ordinal) ? Task.FromResult(CanAnswer(view)) :
         // Asked only when the full cost can be paid too: a card with morph is cast face up then (face down only when that's all it can afford),
         // and a card with evoke is cast to stay rather than evoked.
         Task.FromResult(!EndsALoop(view, request) && !request.Prompt.Contains(" face down as a 2/2", StringComparison.Ordinal)
@@ -1620,6 +1656,11 @@ public sealed partial class BotController : IPlayerController
                         && !(request.Card is { } source && HurtsOwnTarget(view, source, request.Prompt))
                         && !(request.Card is { } payer && FindMayPay(view, payer, request.Prompt) is { Options: null } pay && !PaymentWorthIt(view, payer, pay, pay.Extra))
                         && !(request.Card is { } looter && FindMayDo(view, looter, request.Prompt) is { } may && !MayDiscardWorthIt(view, may)));
+
+    /// <summary>An instant (or a card with flash) in hand, and mana for something.</summary>
+    private bool CanAnswer(GameView view) =>
+        view.Battlefield.Any(c => c.Controller == _me && !c.Tapped && (c.Types & CardType.Land) != 0)
+        && view.Self.Hand.Any(c => Rules(view, c.Id) is { } card && (card.Types.HasFlag(CardType.Instant) || card.KeywordAbilities.Contains(Keyword.Flash)));
 
     /// <summary>The "you may …" of a source with this prompt, if any.</summary>
     private MayDo? FindMayDo(GameView view, CardId source, string prompt)
@@ -1656,7 +1697,7 @@ public sealed partial class BotController : IPlayerController
     /// <summary>How many times this turn the same "you may" of the same source was asked.</summary>
     private readonly Dictionary<(CardId? Source, string Prompt), (int Turn, int Count)> _askedThisTurn = new();
 
-    /// <summary>The most times in one turn the bot says yes to the same optional action of the same source.</summary>
+    /// <summary>The most times in one turn the bot says yes to the same optional action of the same source, casts the same card or activates the same ability.</summary>
     private const int LoopLimit = 40;
 
     /// <summary>

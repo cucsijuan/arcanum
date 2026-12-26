@@ -783,7 +783,7 @@ public partial class GameBoard : BoardScreen
             _wardConfirm = null;
             _chosenTargets.Clear();
             _chosenModes.Clear();
-            _number = decision is ChooseNumberDecision nd ? nd.Request.Max : 0;
+            _number = decision is ChooseNumberDecision nd ? nd.Request.Suggested ?? nd.Request.Max : 0;
             _staged.Clear();
             _comboSource = null;
             if (decision is ManaPaymentDecision pay) _staged.AddRange(pay.Request.SuggestedTaps);
@@ -1457,12 +1457,21 @@ public partial class GameBoard : BoardScreen
             case ChooseNumberDecision nd:
             {
                 _prompt.Text = $"{who}: {Loc.Said(nd.Request.Prompt)} ({nd.Request.Min}–{nd.Request.Max})";
-                var less = AddButton("\u2212", () => { _number = Math.Max(nd.Request.Min, _number - 1); Refresh(); });
-                less.CustomMinimumSize = new Vector2(52, 44);
-                less.Disabled = _number <= nd.Request.Min;
-                var more = AddButton("+", () => { _number = Math.Min(nd.Request.Max, _number + 1); Refresh(); });
-                more.CustomMinimumSize = new Vector2(52, 44);
-                more.Disabled = _number >= nd.Request.Max;
+                // A wide range has bigger steps too.
+                int range = nd.Request.Max - nd.Request.Min;
+                var steps = new[] { 100, 10, 1 }.Where(s => s == 1 || range > s * 3).ToList();
+                foreach (int step in steps)
+                {
+                    var less = AddButton(step == 1 ? "\u2212" : $"\u2212{step}", () => { _number = Math.Max(nd.Request.Min, _number - step); Refresh(); });
+                    less.CustomMinimumSize = new Vector2(52, 44);
+                    less.Disabled = _number <= nd.Request.Min;
+                }
+                foreach (int step in Enumerable.Reverse(steps))
+                {
+                    var more = AddButton(step == 1 ? "+" : $"+{step}", () => { _number = Math.Min(nd.Request.Max, _number + step); Refresh(); });
+                    more.CustomMinimumSize = new Vector2(52, 44);
+                    more.Disabled = _number >= nd.Request.Max;
+                }
                 AddButton($"X = {_number}", () => nd.Answer(_number), primary: true);
                 if (nd.Request.CanCancel) AddButton(Loc.T("Cancel"), () => nd.Answer(NumberRequest.Cancelled));
                 break;
@@ -1579,6 +1588,7 @@ public partial class GameBoard : BoardScreen
                             => (a.Source, $"{g.Name}: {Shorten(a.Index < g.AbilityTexts.Count ? g.AbilityTexts[a.Index] : Loc.T("activate"))}"),
                         ActivateAbility a when view.FindCard(a.Source) is { Zone: Arcanum.Engine.State.Zone.Exile } x
                             => (a.Source, Loc.T($"{x.Name} (exile): {Shorten(a.Index < x.AbilityTexts.Count ? x.AbilityTexts[a.Index] : Loc.T("activate"))}")),
+                        RepeatLoop rl => (rl.Source, Loc.T($"Repeat the loop: {view.FindCard(rl.Source)?.Name}")),
                         // The companion waits outside the game, not on the board.
                         PutCompanionIntoHand pc => (pc.Card, Loc.T($"Companion: {view.FindCard(pc.Card)?.Name} into your hand ({{3}})")),
                         EndLicidEffect ele => (ele.Card, Loc.T($"Pay to end the effect: {view.FindCard(ele.Card)?.Name} becomes a creature again")),
@@ -2427,13 +2437,20 @@ public partial class GameBoard : BoardScreen
 
     private bool _refreshQueued;
 
+    /// <summary>A loop's shortcut is being taken (<see cref="LoopProposed"/> to <see cref="LoopEnded"/>).</summary>
+    private bool _inLoop;
+
     private void OnGameEvent(EventView ev)
     {
         var e = ev.Event;
         if (e is PlayerLost lost) _lost.Add(lost);
+        // Between the players' answers to a loop and its end nothing is shown or written round by round: only what came of it.
+        if (e is LoopEnded or GameEnded or StepBegan) _inLoop = false;
+        bool quiet = _inLoop && e is not (PlayerLost or LoopAnswered);
+        if (e is LoopProposed) _inLoop = true;
         if (!_session.IsReplaying)
         {
-            PlayEffect(ev);
+            if (!quiet) PlayEffect(ev);
             // The board also follows actions taken without a local decision (the computer's turn): redraw once per frame.
             if (_session.FollowsOthers && !_refreshQueued)
             {
@@ -2441,6 +2458,7 @@ public partial class GameBoard : BoardScreen
                 Callable.From(() => { _refreshQueued = false; Refresh(); }).CallDeferred();
             }
         }
+        if (quiet) return;
         var line = EventLogFormatter.Format(ev, PlayerName, _session.RevealAll, LogLink);
         if (line is null) return;
         if (_autoplay && e is TurnBegan or PlayerLost or GameEnded) GD.Print(line); // smoke tests follow the game in the console
@@ -2725,6 +2743,19 @@ public partial class GameBoard : BoardScreen
                 break;
             case CardsRevealed { Cards.Count: > 0 } rv:
                 _announcer.Enqueue(new(Loc.T($"{PlayerName(rv.Player)} reveals {RevealedNames(ev, rv.Cards)}"), FaceOf(ev, rv.Cards[^1]), 2.0));
+                break;
+            case LoopProposed lp:
+                // The whole loop in one announcement; its rounds aren't shown one by one (see _inLoop).
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(lp.Player)} goes infinite!\n{ev.Name(lp.Source)}, {lp.Times} times"), FaceOf(ev, lp.Source), 3));
+                Hold(3);
+                break;
+            case LoopAnswered la:
+                _announcer.Enqueue(new(la.After == 0 ? Loc.T($"{PlayerName(la.Player)} responds to the first repetition") : Loc.N(la.After, $"{PlayerName(la.Player)} responds after {la.After} time", $"{PlayerName(la.Player)} responds after {la.After} times"),
+                    FaceOf(ev, la.Source), 2.5));
+                Hold(2.5);
+                break;
+            case LoopEnded le:
+                _announcer.Enqueue(new(Loc.N(le.Times, $"{ev.Name(le.Source)}: repeated {le.Times} time", $"{ev.Name(le.Source)}: repeated {le.Times} times"), FaceOf(ev, le.Source), 2.5));
                 break;
             case ChoiceMade cm:
                 _announcer.Enqueue(new(cm.Sentence ? Loc.Said(cm.Choice) : Loc.T($"{ev.Name(cm.Card)}: {Loc.Said(cm.Choice)} chosen"), FaceOf(ev, cm.Card), 1.5));

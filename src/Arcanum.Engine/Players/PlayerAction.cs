@@ -54,4 +54,14 @@ public sealed record EndLicidEffect(CardId Card) : PlayerAction;
 /// <summary>Pay {3} and put your companion from outside the game into your hand (a special action, rules 702.139a, 116.2g).</summary>
 public sealed record PutCompanionIntoHand(CardId Card) : PlayerAction;
 
+/// <summary>
+/// Repeat the loop the player has just gone through twice (a shortcut, rule 732.2): they are asked how many times, and the other players
+/// whether they respond. <paramref name="Source"/> is what the round begins with, <paramref name="Ability"/> the index of its activated ability (null: a spell, a land).
+/// </summary>
+public sealed record RepeatLoop(CardId Source, int? Ability = null) : PlayerAction
+{
+    /// <summary>The loop goes on by the player saying yes to abilities that trigger, without an action of theirs.</summary>
+    public bool Passing { get; init; }
+}
+
 public sealed record ActivateManaAbility(CardId Source, Mana.ManaType Type, int Option = 0) : PlayerAction;

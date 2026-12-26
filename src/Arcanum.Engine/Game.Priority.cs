@@ -27,6 +27,7 @@ public sealed partial class Game
         {
             _passesInARow = 0;
             _forcedResolutions.Clear();
+            ForgetLoops();
         }
 
         while (true)
@@ -40,18 +41,30 @@ public sealed partial class Game
 
                 State.PriorityPlayer = player;
                 Emit(new PriorityGiven(player));
+                await RestInLoopAsync();
             }
             resuming = false;
             // A seat replaying a recorded game gives back an action that was legal in this same position: the legal
             // actions aren't worked out for it.
             var controller = _controllers[DeciderFor(player).Value];
             bool replaying = controller is IReplayingController { Replaying: true };
-            var legal = replaying ? Array.Empty<PlayerAction>() : GetLegalActions(player);
-            _waiting = ResumePoint.Priority; // a copy point (see Copy)
-            PlayerAction action;
-            try { action = await controller.ChooseActionAsync(ViewFor(player), legal); }
-            finally { _waiting = ResumePoint.None; }
-            if (!replaying) Require(legal.Contains(action), $"Illegal action {action} for {player}.");
+            // During a loop's shortcut the answer is known (see LoopAnswers).
+            if (!LoopAnswers<PlayerAction>(player, AnswerKind.Action, a => a is PassPriority || GetLegalActions(player).Contains(a), out var action))
+            {
+                if (_loopRun is null) MarkLoop(player);
+                var legal = replaying ? Array.Empty<PlayerAction>() : WithLoop(player, GetLegalActions(player));
+                _waiting = ResumePoint.Priority; // a copy point (see Copy)
+                try { action = await controller.ChooseActionAsync(ViewFor(player), legal); }
+                finally { _waiting = ResumePoint.None; }
+                if (!replaying) Require(legal.Contains(action), $"Illegal action {action} for {player}.");
+                if (action is RepeatLoop loop)
+                {
+                    await ProposeLoopAsync(player, loop);
+                    continue;
+                }
+                if (_loopRun is null) NoteAnswer(player, AnswerKind.Action, action);
+                else LoopLetsPass(player, action);
+            }
 
             if (action is PassPriority)
             {
@@ -73,6 +86,7 @@ public sealed partial class Game
             _forcedResolutions.Clear();
             if (await PerformAsync(player, action)) _passesInARow = 0; // rule 117.3c
         }
+        EndLoop();
         State.PriorityPlayer = null;
     }
 
@@ -4250,12 +4264,8 @@ public sealed partial class Game
             return null;
         }
 
-        Require(taps.Select(t => t.Source).Distinct().Count() == taps.Count, "Each source can be tapped only once.");
-        Require(taps.All(t => ManaPayment.Offered(sources, State.GetCard(t.Source), t) && ManaPayment.IsValid(State.GetCard(t.Source), t)), "Illegal mana source.");
-        var (owed, excess) = ManaPayment.ApplyTaps(State, remaining, taps);
-        Require(owed.ManaValue == 0, $"Payment is short by {owed}.");
-        // No pointless taps: surplus is only allowed when a source adds more mana than is still needed.
-        Require(excess == 0 || taps.Any(t => ManaPayment.AmountOf(State.GetCard(t.Source), t.Option) > 1), "Payment taps more mana than the cost.");
+        var wrong = PaymentError(request, taps);
+        Require(wrong is null, wrong ?? "");
 
         foreach (var tap in taps) await TapForManaAsync(player, tap);
         // Pay the whole cost from the pool; any surplus keeps floating (rule 106.4).

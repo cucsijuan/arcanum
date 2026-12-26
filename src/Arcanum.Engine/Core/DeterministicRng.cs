@@ -21,6 +21,9 @@ public sealed class DeterministicRng
         if ((_s0 | _s1 | _s2 | _s3) == 0) _s0 = 1;
     }
 
+    /// <summary>Where the sequence is: the same while no number is drawn.</summary>
+    internal (uint, uint, uint, uint) Position => (_s0, _s1, _s2, _s3);
+
     private static ulong SplitMix(ref ulong x)
     {
         ulong z = x += 0x9E3779B97F4A7C15UL;

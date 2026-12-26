@@ -63,7 +63,7 @@ public sealed partial class Game
             or nameof(_modeHost) or nameof(_gameCards)
         || field.Name == $"<{nameof(Config)}>k__BackingField" || field.Name == $"<{nameof(State)}>k__BackingField"
         || field.Name == $"<{nameof(Rng)}>k__BackingField" || field.Name == $"<{nameof(TokenPicture)}>k__BackingField"
-        || field.Name == $"<{nameof(TimeCalledAt)}>k__BackingField";
+        || field.Name == $"<{nameof(TimeCalledAt)}>k__BackingField" || field.Name == $"<{nameof(Breathe)}>k__BackingField";
 
     /// <summary>"Then put those cards onto the battlefield under your control": after the restarted game's opening hands, before its first turn.</summary>
     private async Task PutRestartCardsOntoBattlefieldAsync()

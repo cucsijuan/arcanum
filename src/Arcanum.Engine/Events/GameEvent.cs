@@ -189,6 +189,15 @@ public sealed record PermanentFlipped(CardId Card, string FromName) : GameEvent;
 /// <summary>A player became the monarch (rule 724).</summary>
 public sealed record MonarchChanged(PlayerId Player) : GameEvent;
 
+/// <summary>A player goes infinite: they want to repeat a loop <paramref name="Times"/> times, beginning with <paramref name="Source"/> (rule 732.2a).</summary>
+public sealed record LoopProposed(PlayerId Player, CardId Source, int Times) : GameEvent;
+
+/// <summary>Another player acts after <paramref name="After"/> rounds of the loop, as they had said (rule 732.2b).</summary>
+public sealed record LoopAnswered(PlayerId Player, CardId Source, int After) : GameEvent;
+
+/// <summary>The loop's shortcut is over: <paramref name="Times"/> whole rounds were played.</summary>
+public sealed record LoopEnded(PlayerId Player, CardId Source, int Times) : GameEvent;
+
 public sealed record PlayerLost(PlayerId Player, string Reason) : GameEvent;
 public sealed record GameEnded(PlayerId? Winner) : GameEvent;
 

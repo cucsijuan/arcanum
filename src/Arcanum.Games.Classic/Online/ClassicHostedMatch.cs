@@ -54,7 +54,7 @@ public sealed class ClassicHostedMatch : IHostedMatch
             (Recording, var recorded) = GameRecording.Record(setup.Config, setups, setup.Prepare, search.Candidates);
             setups = recorded;
         }
-        Game = new Game(setup.Config, setups) { TokenPicture = setup.TokenPicture };
+        Game = new Game(setup.Config, setups) { TokenPicture = setup.TokenPicture, Breathe = async () => await Task.Yield() };
         if (Recording is not null) Recording.Live = () => Game;
         foreach (var seat in _seats) seat.Play(Game);
         Game.EventRaised += OnEvent;
@@ -82,10 +82,16 @@ public sealed class ClassicHostedMatch : IHostedMatch
         if (codec.Read<Stops>(message) is { OwnTurn: not null, OpponentTurn: not null } stops) _seats[seat].ApplyStops(stops);
     }
 
+    private bool _inLoop;
+
     private void OnEvent(GameEvent e)
     {
         int tax = Game.Config.Commander?.TaxPerCast ?? 0;
-        _table.Happened((seat, codec) => codec.Write(EventViews.Build(Game.State, e, new PlayerId(seat), revealAll: false, tax)));
+        // The rounds of a loop's shortcut aren't told one by one (the board doesn't show them): the view tells what came of them.
+        if (e is LoopEnded or GameEnded or StepBegan) _inLoop = false;
+        bool told = !_inLoop || e is PlayerLost or LoopAnswered;
+        if (e is LoopProposed) _inLoop = true;
+        if (told) _table.Happened((seat, codec) => codec.Write(EventViews.Build(Game.State, e, new PlayerId(seat), revealAll: false, tax)));
         ForgetHiddenLibraryCards();
     }
 
