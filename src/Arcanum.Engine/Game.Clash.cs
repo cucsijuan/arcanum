@@ -22,7 +22,16 @@ public sealed partial class Game
     {
         if (with is { } w && State.GetPlayer(w).HasLost) return false;
         if (with is null && !State.OpponentsOf(ctx.Controller).Any()) return false;
-        var opponent = with ?? await ChooseOpponentAsync(ctx.Controller, ctx.Source, "Choose the opponent to clash with") ?? State.OpponentsOf(ctx.Controller).First();
+        // A process that goes around in circles: another opponent has to be chosen, one with cards to reveal if there is any (rule 732.3).
+        IReadOnlyList<PlayerId>? among = null;
+        if (with is null && ctx.Process.MustChange)
+        {
+            var others = State.OpponentsOf(ctx.Controller).Where(o => o != ctx.Process.LastClash).ToList();
+            var revealing = State.OpponentsOf(ctx.Controller).Where(o => State.GetPlayer(o).Library.Count > 0).ToList();
+            among = others.Where(revealing.Contains).ToList() is { Count: > 0 } best ? best : revealing.Count > 0 ? revealing : null;
+        }
+        var opponent = with ?? await ChooseOpponentAsync(ctx.Controller, ctx.Source, "Choose the opponent to clash with", among) ?? State.OpponentsOf(ctx.Controller).First();
+        ctx.Process.LastClash = opponent;
         var clashers = new[] { ctx.Controller, opponent };
         var revealed = clashers.ToDictionary(p => p, p => State.GetPlayer(p).Library.Count > 0 ? State.GetPlayer(p).Library[0] : (CardId?)null);
         foreach (var (player, card) in revealed)
@@ -34,6 +43,11 @@ public sealed partial class Game
         foreach (var player in State.ApnapOrder().Where(clashers.Contains))
         {
             if (revealed[player] is not { } card) continue;
+            if (player == ctx.Controller && ctx.Process.MustChange) // keeping it on top is what goes around in circles
+            {
+                toBottom.Add(card);
+                continue;
+            }
             var pick = await ControllerOf(player).ChooseCardsAsync(ViewFor(player), new CardChoiceRequest(
                 "Clash: choose it to put it on the bottom of your library (otherwise it stays on top)", ctx.Source.Id,
                 new[] { ViewBuilder.Card(State, card, player, reveal: true) }, 0, 1, CardChoicePurpose.ScryToBottom));

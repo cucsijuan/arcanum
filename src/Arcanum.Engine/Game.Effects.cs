@@ -64,7 +64,7 @@ public sealed partial class Game
         // A promised gift is given before the spell's other effects (rule 702.174b).
         if (item is SpellOnStack { GiftTo: { } giftee } && (source.Is(CardType.Instant) || source.Is(CardType.Sorcery))) await GiveGiftAsync(giftee, source);
         if (item is AbilityOnStack { Ability: var counted }) source.ResolvedThisTurn[counted] = source.ResolvedThisTurn.GetValueOrDefault(counted) + 1;
-        await ApplyAllAsync(ability.Effects, context);
+        await ApplyProcessAsync(ability.Effects, context);
         _announcedX = -1;
         RecomputeContinuousEffects();
         // "Whenever the final chapter ability of a Saga you control resolves."
@@ -124,6 +124,9 @@ public sealed partial class Game
         public AbilityDefinition? Ability { get; init; }
         /// <summary>The spell or ability resolving, for "repeat this process" (its effects happen again from the start).</summary>
         public AbilityDefinition? Resolving { get; init; }
+
+        /// <summary>How the process being repeated goes ("repeat this process"): shared by all the resolution's effects.</summary>
+        public ProcessRounds Process { get; init; } = new();
 
         /// <summary>For an activated ability: its index among its source's abilities.</summary>
         public int? ActivatedIndex { get; init; }

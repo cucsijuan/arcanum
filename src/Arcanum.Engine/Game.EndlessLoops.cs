@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Arcanum.Engine.Abilities;
 using Arcanum.Engine.Core;
 using Arcanum.Engine.Events;
 using Arcanum.Engine.State;
@@ -42,11 +43,7 @@ public sealed partial class Game
         for (int length = 1; length <= LongestLoop && length * LoopRepetitions < count; length++)
             if (Repeats(length))
             {
-                Emit(new ChoiceMade(ability.Source, "these abilities would go on forever: the game is a draw") { Sentence = true });
-                State.IsGameOver = true;
-                State.Winner = null;
-                State.PriorityPlayer = null;
-                Emit(new GameEnded(null));
+                EndInADraw(ability.Source);
                 return true;
             }
         if (count > LongestLoop * LoopRepetitions) _forcedResolutions.RemoveAt(0);
@@ -61,6 +58,55 @@ public sealed partial class Game
                 for (int k = 0; k < now.Left.Count; k++) if (now.Left[k] < before.Left[k]) return false;
             }
             return true;
+        }
+    }
+
+    /// <summary>The game ends in a draw: what is happening would go on forever (rules 104.4b, 732.4).</summary>
+    private void EndInADraw(CardId source)
+    {
+        Emit(new ChoiceMade(source, "these abilities would go on forever: the game is a draw") { Sentence = true });
+        State.IsGameOver = true;
+        State.Winner = null;
+        State.PriorityPlayer = null;
+        Emit(new GameEnded(null));
+    }
+
+    /// <summary>The rounds of a process a resolving spell or ability repeats.</summary>
+    private sealed class ProcessRounds
+    {
+        /// <summary>"Repeat this process" was carried out: the effects happen again from the start.</summary>
+        public bool Again { get; set; }
+
+        /// <summary>The rounds in a row that used up no card anywhere, so that nothing they do brings the end closer.</summary>
+        public int Idle { get; set; }
+
+        /// <summary>The process goes around in circles: who repeats it has to choose something else (rule 732.3).</summary>
+        public bool MustChange => Idle >= LoopRepetitions;
+
+        /// <summary>The opponent of the last clash.</summary>
+        public PlayerId? LastClash { get; set; }
+    }
+
+    /// <summary>
+    /// Carries out a spell's or ability's effects, and again each time they say "repeat this process". The rounds follow one another
+    /// instead of nesting, however many they are. Life doesn't end them (a player at 0 loses only after the resolution), only cards
+    /// do: when no round uses up any, different choices are required, and if every card has had its turn since, the game is a draw.
+    /// </summary>
+    private async Task ApplyProcessAsync(IReadOnlyList<Effect> effects, EffectContext ctx)
+    {
+        var process = ctx.Process;
+        List<int>? before = null;
+        while (true)
+        {
+            process.Again = false;
+            await ApplyAllAsync(effects, ctx);
+            if (!process.Again || State.IsGameOver) return;
+            var now = State.Players.SelectMany(p => new[] { p.Library.Count, p.Hand.Count, p.Graveyard.Count, State.PermanentsControlledBy(p.Id).Count() }).ToList();
+            process.Idle = before is not null && now.Zip(before).All(x => x.First >= x.Second) ? process.Idle + 1 : 0;
+            before = now;
+            if (process.Idle < LoopRepetitions + 2 * State.Players.Max(p => p.Library.Count)) continue;
+            EndInADraw(ctx.Source.Id);
+            return;
         }
     }
 

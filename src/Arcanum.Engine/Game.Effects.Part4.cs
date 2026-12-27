@@ -1867,10 +1867,10 @@ public sealed partial class Game
                         if (count > 0 && !State.GetPlayer(drawer).HasLost) await DrawAsync(drawer, count);
                 break;
             }
-            case RepeatProcess when ctx.Resolving is { } repeated:
+            case RepeatProcess when ctx.Resolving is not null:
                 ctx.Results.Milled.Clear(); // "if an Insect card was milled this way": each time through the process counts only its own
                 ctx.Results.Found.Clear(); // "reveal the top card … If it's a land card, put it into your graveyard and repeat": the next card is the one revealed
-                await ApplyAllAsync(repeated.Effects, ctx);
+                ctx.Process.Again = true; // it begins again once this time through is over (ApplyProcessAsync)
                 break;
             case CreatureSpellsUncounterableThisTurn:
                 // It covers the creature spells already cast this turn too, not only later ones.
