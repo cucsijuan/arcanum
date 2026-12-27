@@ -40,13 +40,13 @@ public sealed partial class Game
         }
         _forcedResolutions.Add(new ForcedResolution($"{ability.Controller.Value}|{State.GetCard(ability.Source).Name}|{ability.Ability.Text}", WhatIsLeft()));
         int count = _forcedResolutions.Count;
-        for (int length = 1; length <= LongestLoop && length * LoopRepetitions < count; length++)
+        for (int length = 1; length <= LongestLoop && length * (LoopRepetitions + 1) <= count; length++)
             if (Repeats(length))
             {
                 EndInADraw(ability.Source);
                 return true;
             }
-        if (count > LongestLoop * LoopRepetitions) _forcedResolutions.RemoveAt(0);
+        if (count > LongestLoop * (LoopRepetitions + 1)) _forcedResolutions.RemoveAt(0);
         return false;
 
         bool Repeats(int length)

@@ -403,6 +403,16 @@ msgstr "Agregar un cubo…"
 msgid "Add one"
 msgstr "Agregar una"
 
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
+msgid "Add {0}"
+msgstr "Agregar {0}"
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
+msgid "Add {0} mana in any combination"
+msgstr "Agregar {0} manás en cualquier combinación"
+
 #: src/Arcanum.Engine/Game.Heroes.cs
 #, csharp-format
 msgctxt "phrase"
@@ -3530,7 +3540,6 @@ msgstr "Draftea y arma su propio mazo"
 
 #: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Board/EventLogFormatter.cs
-#: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Draw"
 msgstr "Robar"
@@ -9847,6 +9856,7 @@ msgstr "El juego con el que empezó Arcanum: construido, Commander, draft, sella
 msgid "The game can start when they are taken or filled with the computer"
 msgstr "La partida puede empezar cuando se ocupen o los tome la computadora"
 
+#: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Board/TableBoard.cs
 msgid "The game is a draw"
 msgstr "La partida termina en empate"

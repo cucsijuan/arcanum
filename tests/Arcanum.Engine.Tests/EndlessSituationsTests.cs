@@ -48,6 +48,23 @@ public class EndlessSituationsTests
     }
 
     [Fact]
+    public async Task ALoopOfSeveralAbilitiesIsADrawToo()
+    {
+        var two = await GainLifeWith(null,
+            Enchantment("Spark", TriggerEvent.YouGainLife, new GetEnergy(1)),
+            Enchantment("Return", TriggerEvent.YouGetEnergy, new GainLife(1, Subject.You)));
+        Assert.True(two.Game.State.IsGameOver);
+        Assert.Null(two.Game.State.Winner);
+
+        var three = await GainLifeWith(null,
+            Enchantment("Spark", TriggerEvent.YouGainLife, new GetEnergy(1)),
+            Enchantment("Hatchery", TriggerEvent.YouGetEnergy, new CreateTokens(Creature("Trinket", 1, 1) with { IsToken = true }, 1, Subject.You)),
+            Enchantment("Welcome", TriggerEvent.PermanentEnters, new GainLife(1, Subject.You)));
+        Assert.True(three.Game.State.IsGameOver);
+        Assert.Null(three.Game.State.Winner);
+    }
+
+    [Fact]
     public async Task AMandatoryLoopThatDrainsAPlayerGoesOnUntilTheyLose()
     {
         var s = await GainLifeWith(s => s.Game.State.GetPlayer(P1).Life = 90,

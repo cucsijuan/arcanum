@@ -160,7 +160,7 @@ public sealed class GameSession : IBoardSession
             {
                 Seed = seed,
                 StartingLife = startingLife,
-                StartingPlayer = setup is null ? null : new PlayerId(0),
+                StartingPlayer = setup is null ? null : new PlayerId(OS.GetEnvironment("ARCANUM_SANDBOX_LOOP") == "1" ? 1 : 0),
                 Commander = !commander ? null : format is { Commander: true } ? new CommanderRules { CommanderDamageToLose = format.CommanderDamage } : new CommanderRules(),
                 FreeFirstMulligan = format?.FreeMulligan,
                 CardNames = App.Instance?.Cards?.Names,

@@ -23,6 +23,9 @@ public partial class GameBoard : BoardScreen
     private IBoardSession _session = null!;
     /// <summary>Players who lost so far, and why (shown when the game ends).</summary>
     private readonly List<PlayerLost> _lost = new();
+
+    /// <summary>What was said just before the game ended with no winner (a loop that nothing ends): the final screen says it too.</summary>
+    private string? _drawReason, _lastSaid;
     /// <summary>One area per player: seat 0 across the bottom half, opponents side by side across the top half.</summary>
     private readonly List<PlayerArea> _areas = new();
 
@@ -300,6 +303,22 @@ public partial class GameBoard : BoardScreen
                         },
                     },
                 });
+            // ARCANUM_SANDBOX_LOOP=1: player two has an ability that costs nothing and can go on forever , and begins (a computer going infinite).
+            if (OS.GetEnvironment("ARCANUM_SANDBOX_LOOP") == "1")
+                game.SetupPermanent(p2, new Arcanum.Engine.Cards.CardDefinition
+                {
+                    Name = "Endless Engine", Types = Arcanum.Engine.Cards.CardType.Artifact, ManaCost = Arcanum.Engine.Mana.ManaCost.Parse("{4}"),
+                    OracleText = "{0}: Each opponent loses 1 life.",
+                    Abilities = new Arcanum.Engine.Abilities.AbilityDefinition[]
+                    {
+                        new Arcanum.Engine.Abilities.ActivatedAbility
+                        {
+                            Cost = new Arcanum.Engine.Abilities.AbilityCost(Arcanum.Engine.Mana.ManaCost.Zero),
+                            Effects = new Arcanum.Engine.Abilities.Effect[] { new Arcanum.Engine.Abilities.LoseLife(1, Arcanum.Engine.Abilities.Subject.EachOpponent) },
+                            Text = "{0}: Each opponent loses 1 life.",
+                        },
+                    },
+                });
             // ARCANUM_SANDBOX_CARDS=<name>;<name>: those cards of the card data on player one's battlefield too (a card's choices on screen);
             // <name>|<set>|<number> for one printing, in foil if it was made in it.
             if (App.Instance.Cards is { } cardData)
@@ -315,8 +334,11 @@ public partial class GameBoard : BoardScreen
             game.SetupInHand(p1, Arcanum.Cards.GenericCards.MightySurge);
             game.SetupInHand(p1, Arcanum.Cards.GenericCards.Rend);
 
-            Put(p2, Arcanum.Cards.GenericCards.Mountain, 3);
-            Put(p2, Arcanum.Cards.GenericCards.Island, 2);
+            if (OS.GetEnvironment("ARCANUM_SANDBOX_LOOP") != "1") // nothing else to do first
+            {
+                Put(p2, Arcanum.Cards.GenericCards.Mountain, 3);
+                Put(p2, Arcanum.Cards.GenericCards.Island, 2);
+            }
             Put(p2, Arcanum.Cards.GenericCards.OgreBrute, 2);
             Put(p2, Arcanum.Cards.GenericCards.StoneElemental);
             // A warded creature: targeting it asks first (the ward warning).
@@ -421,6 +443,7 @@ public partial class GameBoard : BoardScreen
                 .OrderBy(c => c.Owner == Bottom ? 0 : 1)
                 .SelectMany(c => CardImageCache.KeysFor(c.PrintedDefinition)));
         _lost.Clear();
+        _drawReason = _lastSaid = null;
         _announcer.Clear();
         _holdUntilMs = 0;
         session.Presentation = PresentationAsync;
@@ -839,8 +862,9 @@ public partial class GameBoard : BoardScreen
         {
             PadPlayReport(view);
             // Say why everyone else lost, so a sudden defeat is never a mystery.
-            var winner = view.Winner is { } w ? Loc.T($"{view.Players[w.Value].Name} wins!") : Loc.T("Draw");
+            var winner = view.Winner is { } w ? Loc.T($"{view.Players[w.Value].Name} wins!") : Loc.T("The game is a draw");
             var reasons = _lost.Select(l => Loc.T($"{view.Players[l.Player.Value].Name} lost: {Loc.Said(l.Reason)}"));
+            if (view.Winner is null && _drawReason is { } why) reasons = reasons.Append(char.ToUpper(why[0]) + why[1..] + ".");
             ReportWinner(view.Winner?.Value);
             ShowGameOver(winner + "\n" + string.Join("\n", reasons));
             // Automatic play of a whole event (smoke tests): go back to the event on its own.
@@ -1297,6 +1321,8 @@ public partial class GameBoard : BoardScreen
                         CastSpell { Half: { } half } when card?.SplitHalves is { } halves && half < halves.Count => Loc.T($"Cast {halves[half]}"),
                         CastSpell { Half: Arcanum.Engine.Cards.CardDefinition.FusedHalves } when card?.SplitHalves is { Count: 2 } both => Loc.T($"Fuse: cast {both[0]} and {both[1]}"),
                         CastSpell => Loc.T($"Cast {card?.Name}"),
+                        ActivateManaAbility { AnyCombination: > 1 } m => Loc.T($"Add {m.AnyCombination} mana in any combination"),
+                        ActivateManaAbility { AllOf: { } all } => Loc.T($"Add {all}"),
                         ActivateManaAbility m => Loc.T($"Add {{{m.Type.ToSymbol()}}}"),
                         TurnFaceUp { ForManaCost: true } => Loc.T($"Turn face up for {card?.FaceDownCard?.ManaCost} ({card?.FaceDownCard?.Name})"),
                         TurnFaceUp => Loc.T($"Turn face up ({card?.FaceDownCard?.Name})"),
@@ -2444,6 +2470,8 @@ public partial class GameBoard : BoardScreen
     {
         var e = ev.Event;
         if (e is PlayerLost lost) _lost.Add(lost);
+        if (e is GameEnded { Winner: null }) _drawReason = _lastSaid;
+        _lastSaid = e is ChoiceMade { Sentence: true } said ? Loc.Said(said.Choice) : null;
         // Between the players' answers to a loop and its end nothing is shown or written round by round: only what came of it.
         if (e is LoopEnded or GameEnded or StepBegan) _inLoop = false;
         bool quiet = _inLoop && e is not (PlayerLost or LoopAnswered);

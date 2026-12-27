@@ -399,6 +399,16 @@ msgstr ""
 msgid "Add one"
 msgstr ""
 
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
+msgid "Add {0}"
+msgstr ""
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
+msgid "Add {0} mana in any combination"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Heroes.cs
 #, csharp-format
 msgctxt "phrase"
@@ -3526,7 +3536,6 @@ msgstr ""
 
 #: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Board/EventLogFormatter.cs
-#: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Draw"
 msgstr ""
@@ -9843,6 +9852,7 @@ msgstr ""
 msgid "The game can start when they are taken or filled with the computer"
 msgstr ""
 
+#: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Board/TableBoard.cs
 msgid "The game is a draw"
 msgstr ""

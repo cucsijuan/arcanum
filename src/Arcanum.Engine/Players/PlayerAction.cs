@@ -64,4 +64,11 @@ public sealed record RepeatLoop(CardId Source, int? Ability = null) : PlayerActi
     public bool Passing { get; init; }
 }
 
-public sealed record ActivateManaAbility(CardId Source, Mana.ManaType Type, int Option = 0) : PlayerAction;
+public sealed record ActivateManaAbility(CardId Source, Mana.ManaType Type, int Option = 0) : PlayerAction
+{
+    /// <summary>"Add N mana in any combination of …": N (which mana is asked as it's activated; <see cref="Type"/> is only its first type). 0 for others.</summary>
+    public int AnyCombination { get; init; }
+
+    /// <summary>"Add one mana of each …": the symbols of all it adds at once. Null for others.</summary>
+    public string? AllOf { get; init; }
+}

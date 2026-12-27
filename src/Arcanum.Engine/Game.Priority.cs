@@ -690,7 +690,11 @@ public sealed partial class Game
                 // "One mana of each color" is a single activation, not a choice of type.
                 // "One mana of each color" and "in any combination" are single activations (the combination is chosen as it's activated).
                 foreach (var type in source.ManaOptions[option].OneOfEach || source.ManaOptions[option].Combination ? source.ManaOptions[option].Types.Take(1) : source.ManaOptions[option].Types.Distinct())
-                    actions.Add(new ActivateManaAbility(source.Id, type, option));
+                    actions.Add(new ActivateManaAbility(source.Id, type, option)
+                    {
+                        AnyCombination = source.ManaOptions[option] is { Combination: true, OneOfEach: false } any ? any.Amount : 0,
+                        AllOf = source.ManaOptions[option] is { OneOfEach: true } each ? string.Concat(each.Types.Select(t => $"{{{t.ToSymbol()}}}")) : null,
+                    });
         // Turning a face-down permanent face up is a special action, any time the player has priority (116.2b), even under split second.
         actions.AddRange(TurnFaceUpActions(playerId));
         if (sorcerySpeed) actions.AddRange(UnlockActions(playerId));
