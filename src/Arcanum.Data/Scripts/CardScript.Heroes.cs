@@ -20,6 +20,7 @@ public static partial class CardScriptParser
             return new FlipCoin(e.TryGetProperty("won", out var won) ? EffectList(won) : Array.Empty<Effect>(), e.TryGetProperty("lost", out var lost) ? EffectList(lost) : Array.Empty<Effect>());
         if (e.TryGetProperty("chooseNumber", out var chn)) return new ChooseNumber(chn[0].GetInt32(), chn[1].GetInt32());
         if (e.TryGetProperty("castFromHandFreeThisTurn", out _)) return new CastFromHandFreeThisTurn();
+        if (e.TryGetProperty("cantBlockThisCombat", out var cbtc)) return new CantBlockThisCombat(ParseSubject(cbtc));
         if (e.TryGetProperty("assignsNoCombatDamageThisCombat", out _)) return new AssignsNoCombatDamageThisCombat();
         if (e.TryGetProperty("extraLoyaltyActivationEachPlaneswalker", out _)) return new ExtraLoyaltyActivationEachPlaneswalker();
         if (e.TryGetProperty("copyAbility", out var cab))
@@ -47,6 +48,7 @@ public static partial class CardScriptParser
             return new NextCreatureSpell(ncs.TryGetProperty("haste", out var nh) && nh.GetBoolean(), ncs.TryGetProperty("counters", out var nc) ? nc.GetInt32() : 0)
             {
                 Type = ncs.TryGetProperty("type", out var nt) ? nt.GetString() : null,
+                Uncounterable = ncs.TryGetProperty("uncounterable", out var nun) && nun.GetBoolean(),
                 Flash = ncs.TryGetProperty("flash", out var nfl) && nfl.GetBoolean(),
             };
         if (e.TryGetProperty("eachExilesTopPlayLesser", out _)) return new EachExilesTopPlayLesser();
@@ -73,7 +75,8 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("flip", out var flp) && flp.ValueKind == JsonValueKind.String) return new Flip(ParseSubject(flp.GetString()));
         if (e.TryGetProperty("bothSecretlyChooseCreatureToSacrifice", out var bsc)) return new BothSecretlyChooseCreatureToSacrifice(ParseSubject(bsc));
         if (e.TryGetProperty("gainsBloodthirst", out var gbt)) return new GainsBloodthirst(ParseSubject(e.GetProperty("what")), gbt.GetInt32());
-        if (e.TryGetProperty("entersWithAdditionalCounters", out var ewac)) return new EntersWithAdditionalCounters(ParseSubject(ewac), ParseQuantity(e.GetProperty("count")));
+        if (e.TryGetProperty("entersWithAdditionalCounters", out var ewac)) return new EntersWithAdditionalCounters(ParseSubject(ewac), ParseQuantity(e.GetProperty("count")))
+            { Kind = ParseCounterKind(e.TryGetProperty("kind", out var ewk) ? ewk.GetString() : null) };
         if (e.TryGetProperty("thisSpellOntoBattlefieldTransformed", out var tsb))
             return new ThisSpellOntoBattlefieldTransformed(tsb.ValueKind == JsonValueKind.String ? ParseCounterKind(tsb.GetString()) : null);
         if (e.TryGetProperty("unattachAtNextEndStep", out _)) return new UnattachAtNextEndStep();
@@ -133,6 +136,7 @@ public static partial class CardScriptParser
             {
                 "controlGainedThisWay" => new Quantity(0, QuantityKind.ControlGainedThisWay),
                 "foundManaValue" => new Quantity(0, QuantityKind.FoundManaValue),
+                "discardedPower" => new Quantity(0, QuantityKind.DiscardedPower),
                 "discardedManaValue" => new Quantity(0, QuantityKind.DiscardedManaValue),
                 "cardTypesAmongDiscarded" => new Quantity(0, QuantityKind.CardTypesAmongDiscarded),
                 "cardTypesAmongSpellsCastThisTurn" => new Quantity(0, QuantityKind.CardTypesAmongSpellsCastThisTurn),

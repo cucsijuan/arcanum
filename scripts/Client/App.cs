@@ -2,6 +2,9 @@
 using Arcanum.Data.CardData;
 using Arcanum.Data.Formats;
 using Arcanum.Data.Modules;
+using Arcanum.Data.Play;
+using Arcanum.Games.Classic;
+using Arcanum.Games.Example;
 using Godot;
 
 namespace Arcanum.Client;
@@ -12,6 +15,9 @@ public sealed record MatchSetup(IReadOnlyList<GameSession.Seat> Seats, int Start
 {
     /// <summary>A game that is part of an event: who won is reported back, and the game ends with a way back to it.</summary>
     public EventHook? Event { get; init; }
+
+    /// <summary>The format played, whose rules the game follows (its commander rules, its free mulligan); null: only what the setup itself says.</summary>
+    public Arcanum.Data.Formats.FormatRules? Format { get; init; }
 
     /// <summary>The game mode (a plugin) whose rules the game adds; null for none.</summary>
     public Arcanum.Data.GameModes.GameModeScript? Mode { get; init; }
@@ -67,7 +73,6 @@ public partial class App : Node
     public const string DeckBuilderScene = "res://scenes/deck_builder/DeckBuilder.tscn";
     public const string SettingsScene = "res://scenes/settings/SettingsScreen.tscn";
     public const string ExtrasScene = "res://scenes/extras/Extras.tscn";
-    public const string GameBoardScene = "res://scenes/game_board/GameBoard.tscn";
     public const string LimitedScene = "res://scenes/limited/Limited.tscn";
     public const string OnlineScene = "res://scenes/online/Online.tscn";
     public const string CareerScene = "res://scenes/career/Career.tscn";
@@ -78,14 +83,14 @@ public partial class App : Node
 
     public static App Instance { get; private set; } = null!;
 
-    private readonly TaskCompletionSource<bool> _contentReady = new();
+    private TaskCompletionSource<bool> _contentReady = new();
 
     public ContentLoader Content { get; } = new();
-    public DeckStore Decks { get; } = new();
+    public DeckStore Decks => _loaded.Decks;
     public LimitedService Limited { get; } = new();
     public OnlineService Online { get; } = new();
     public CareerService Career { get; } = new();
-    public List<FormatRules> Formats { get; } = new();
+    public List<FormatRules> Formats => _loaded.Formats;
 
     /// <summary>Latest content loading message, for screens that open while loading is still going on.</summary>
     public string ContentStatus { get; private set; } = "";
@@ -106,8 +111,85 @@ public partial class App : Node
     /// <summary>Whether a question about content modules is on screen at start (test scripts may answer it).</summary>
     public bool AskingAtStart { get; private set; }
 
-    public ContentModule? Module => Content.Module;
-    public CardDatabase? Cards => Content.Cards;
+    /// <summary>A game's content on this device, kept while others are played.</summary>
+    /// <param name="Folder">Where the player's files of the game are (decks, interrupted games).</param>
+    private sealed record LoadedGame(IPlayableGame Game, string Folder, DeckStore Decks)
+    {
+        public ContentModule? Module { get; set; }
+        public IGameContent? Content { get; set; }
+        public List<FormatRules> Formats { get; } = new();
+
+        /// <summary>What <see cref="ContentStatus"/> said once it was loaded; null: not loaded yet.</summary>
+        public string? Status { get; set; }
+    }
+
+    private readonly Dictionary<string, LoadedGame> _games = new();
+    private LoadedGame _loaded = Unloaded(ClassicGame.Instance);
+
+    private static LoadedGame Unloaded(IPlayableGame game)
+    {
+        // The game Arcanum started with keeps its files where they always were.
+        string folder = game.Id == ClassicGame.GameId ? "user://" : $"user://games/{game.Id}/";
+        return new(game, folder, new DeckStore(folder + "decks"));
+    }
+
+    public ContentModule? Module => _loaded.Module;
+
+    /// <summary>The game being played and built for: its cards, formats and decks, and its matches, come from it.</summary>
+    public static IPlayableGame Game => Instance?._loaded.Game ?? ClassicGame.Instance;
+
+    /// <summary>The game being played is the one Arcanum started with (its career, its limited events, its sandbox).</summary>
+    public static bool PlaysClassic => Game.Id == ClassicGame.GameId;
+
+    /// <summary>The active game's content; null while it loads, or without the cards it needs.</summary>
+    public IGameContent? Play => _loaded.Content;
+
+    /// <summary>The folder ("user://…/") of the player's files of the active game.</summary>
+    public static string GameFolder => Instance._loaded.Folder;
+
+    /// <summary>The board of the game being played.</summary>
+    public static string GameBoardScene => GameScreens.BoardOf(Game);
+
+    /// <summary>The classic game's cards; null without them, and while another game is played.</summary>
+    public CardDatabase? Cards => PlaysClassic ? Content.Cards : null;
+
+    /// <summary>The games that can be chosen: those with what they need on this device, and the one being played.</summary>
+    public static List<IPlayableGame> PlayableGames => Arcanum.Games.GameRegistry.All.OfType<IPlayableGame>()
+        .Where(g => g == Game || g is not LanternGame && (g is not IContentGame { NeedsModule: true } || ContentLoader.HasModuleFor(g.Id)))
+        .OrderBy(g => g is not ClassicGame).ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList(); // the modules' folders come in any order
+
+    /// <summary>Without cards for the classic game, the game there is a module for is played at the start; null: the one chosen is fine.</summary>
+    private static IContentGame? OnlyGame() => !PlaysClassic || ContentLoader.HasModule ? null
+        : Arcanum.Games.GameRegistry.All.OfType<IContentGame>().FirstOrDefault(g => g.NeedsModule && ContentLoader.HasModuleFor(g.Id));
+
+    /// <summary>Plays another game from now on: the menu shows, and its content loads if it hasn't yet.</summary>
+    public async Task ChooseGameAsync(IPlayableGame game)
+    {
+        await ContentReady;
+        if (game.Id != Game.Id)
+        {
+            Online.Leave();
+            PendingMatch = null;
+            PendingSetup = null;
+            PendingEvent = null;
+            Limited.Forget();
+            Settings.Current.Game = game.Id;
+            Settings.Save();
+            _contentReady = new TaskCompletionSource<bool>();
+            _loaded = _games.TryGetValue(game.Id, out var known) ? known : _games[game.Id] = Unloaded(game);
+        }
+        GoTo(MainMenuScene);
+        if (!ContentReady.IsCompleted) await LoadGameAsync();
+    }
+
+    /// <summary>
+    /// The match another game's board should start (<see cref="PendingMatch"/> is the classic game's): its people have no
+    /// <see cref="Arcanum.Games.MatchSeat.Input"/> yet, the board's session gives it.
+    /// </summary>
+    public Arcanum.Games.MatchSetup? PendingSetup { get; set; }
+
+    /// <summary>The event <see cref="PendingSetup"/>'s match is part of; null: none.</summary>
+    public EventHook? PendingEvent { get; set; }
 
     /// <summary>The match the game board should start; null starts the default demo.</summary>
     public MatchSetup? PendingMatch { get; set; }
@@ -115,11 +197,21 @@ public partial class App : Node
     public override async void _Ready()
     {
         Instance = this;
+        Arcanum.Games.GameRegistry.Register(ClassicGame.Instance);
+        Arcanum.Games.GameRegistry.Register(LanternGame.Instance);
+        GameScreens.RegisterBrought();
+        GameCode.Load();
         GetTree().AutoAcceptQuit = false; // closing the window goes through QuitGame (the career's last change reaches the cloud)
         // The console's sockets refuse no-delay on accepted connections (and are then unusable).
         Arcanum.Net.Transport.TcpConnection.UseNoDelay = OS.GetName() != "Switch";
         AddSymbolFallbacks();
         Settings.Load();
+        // The game played last (ARCANUM_GAME=<id> plays another, for testing); one that is gone gives way to the classic one.
+        var chosen = OS.GetEnvironment("ARCANUM_GAME") is { Length: > 0 } asked ? asked : Settings.Current.Game;
+        if (Arcanum.Games.GameRegistry.Find(chosen) is IPlayableGame game && (game is not IContentGame { NeedsModule: true } || ContentLoader.HasModuleFor(game.Id)))
+            _loaded = Unloaded(game);
+        if (OnlyGame() is { } only) _loaded = Unloaded(only);
+        _games[Game.Id] = _loaded;
         Languages.Apply();
         ContentStatus = Loc.T("Starting…");
         Settings.Apply();
@@ -184,36 +276,97 @@ public partial class App : Node
             ContentStatus = message;
             ContentProgress?.Invoke(message);
         };
+        await LoadGameAsync(starting: true);
+    }
+
+    /// <summary>Loads the active game's content (or takes it up again when it was loaded before) and completes <see cref="ContentReady"/>.</summary>
+    /// <param name="starting">The app is starting: the questions about content modules come first.</param>
+    private async Task LoadGameAsync(bool starting = false)
+    {
+        void Show(string status)
+        {
+            ContentStatus = status;
+            ContentProgress?.Invoke(status);
+        }
         try
         {
-            await OfferModuleZipsAsync();
-            await AskForModuleAsync();
-            _moduleQuestions.TrySetResult();
-            bool loaded = await Content.LoadAsync();
-            if (Module is not null)
+            if (starting)
             {
-                var errors = new List<string>();
-                Formats.AddRange(Module.LoadFormats(errors));
-                foreach (var error in errors) GD.PushWarning($"Format: {error}");
+                await OfferModuleZipsAsync();
+                bool added = GameCode.Load(); // what was just installed
+                // A game this program has already may have got its module just now, without bringing any code.
+                if (OnlyGame() is { } only && (added || only.Id != Game.Id))
+                {
+                    _loaded = _games[only.Id] = Unloaded(only);
+                    added = true;
+                }
+                // The menu was already on screen: it shows what can be played now.
+                if (added && GetTree().CurrentScene?.SceneFilePath == MainMenuScene) GoTo(MainMenuScene);
             }
-            if (Formats.Count == 0) Formats.Add(FormatRules.Casual);
-            LoadGameModes();
-            if (loaded) await Career.InitAsync(Module!, Cards!);
-            ContentStatus = loaded ? Loc.T($"{Cards!.Count:N0} cards ready")
-                : Module is not null ? Loc.T("The card data couldn't be downloaded (is the device online?): generic demo only")
-                : Loc.T("No content module: generic demo only");
-            ContentProgress?.Invoke(ContentStatus);
-            _contentReady.TrySetResult(loaded);
-            if (loaded) PrepareAhead(Module!, Cards!);
+            var loading = _loaded;
+            if (PlaysClassic) await AskForModuleAsync();
+            _moduleQuestions.TrySetResult();
+            if (loading.Status is null)
+            {
+                if (loading.Game is IContentGame game) await LoadContentAsync(loading, game);
+                else await LoadClassicAsync(loading);
+            }
+            if (loading.Module is { } module) CardImageCache.Configure(module);
+            Languages.UseModule(loading.Module);
+            UI.Board.BoardStyle.SetModuleCardBacks(loading.Module?.Sources.CardBacks ?? Array.Empty<CardBackSource>());
+            Show(loading.Status!);
+            _contentReady.TrySetResult(loading.Content is not null);
         }
         catch (Exception e)
         {
             GD.PushError($"Could not load content: {e}");
-            ContentStatus = Loc.T("Card data could not be loaded");
-            ContentProgress?.Invoke(ContentStatus);
+            if (Formats.Count == 0) Formats.Add(FormatRules.Casual);
+            Show(Loc.T("Card data could not be loaded"));
             _contentReady.TrySetResult(false);
             _moduleQuestions.TrySetResult();
         }
+    }
+
+    private async Task LoadClassicAsync(LoadedGame loading)
+    {
+        bool loaded = await Content.LoadAsync();
+        loading.Module = Content.Module;
+        if (Module is not null)
+        {
+            var errors = new List<string>();
+            Formats.AddRange(Module.LoadFormats(errors));
+            foreach (var error in errors) GD.PushWarning($"Format: {error}");
+        }
+        if (Formats.Count == 0) Formats.Add(FormatRules.Casual);
+        LoadGameModes();
+        if (loaded)
+        {
+            // The computer seats this device hosts think ahead as offline.
+            loading.Content = new ClassicContent(Cards!, Formats, () => GameSession.SearchSettings(() => null));
+            await Career.InitAsync(Module!, Cards!);
+            PrepareAhead(Module!, Cards!);
+        }
+        loading.Status = loaded ? Loc.T($"{Cards!.Count:N0} cards ready")
+            : Module is not null ? Loc.T("The card data couldn't be downloaded (is the device online?): generic demo only")
+            : Loc.T("No content module: generic demo only");
+    }
+
+    private async Task LoadContentAsync(LoadedGame loading, IContentGame game)
+    {
+        var folder = ContentLoader.ModuleFor(game.Id);
+        IProgress<string> progress = new Progress<string>(message =>
+        {
+            if (loading.Status is not null) return; // told after the end
+            ContentStatus = message;
+            ContentProgress?.Invoke(message);
+        });
+        (loading.Module, loading.Content) = await Task.Run(() =>
+        {
+            var module = folder is null ? null : ContentModule.Load(folder);
+            return (module, game.Load(module, progress.Report));
+        });
+        Formats.AddRange(loading.Content!.Formats);
+        loading.Status = Loc.T($"{loading.Content.Cards.Count:N0} cards ready");
     }
 
     /// <summary>
@@ -235,7 +388,8 @@ public partial class App : Node
             Arcanum.UI.Menu.MenuKit.Modal(screen, Loc.T("Content module found"),
                 Loc.T($"{name} is next to the game ({System.IO.Path.GetFileName(found.Path)}).") +
                 (found.Installed is { } installed ? " " + Loc.T($"It replaces the installed {installed}.") : "") + "\n" + Loc.T("Install it?") +
-                (ModuleInstaller.BringsCardData(found.Path) ? "" : "\n\n" + Loc.T("The first start with it downloads its card data, which takes a few minutes.")),
+                GameCode.Notice(found.Manifest) +
+                (found.Manifest.Game != ModuleManifest.DefaultGame || ModuleInstaller.BringsCardData(found.Path) ? "" : "\n\n" + Loc.T("The first start with it downloads its card data, which takes a few minutes.")),
                 null, (Loc.T("Don't install"), () => answer.TrySetResult(false)), (Loc.T("Install"), () => answer.TrySetResult(true)));
             if (!await answer.Task)
             {
@@ -282,7 +436,7 @@ public partial class App : Node
                 {
                     int percent = total == 0 ? 100 : done * 100 / total;
                     if (Interlocked.Exchange(ref shown, percent) != percent) report.Report(Loc.T($"Installing {name}… {percent}%"));
-                }));
+                }, acceptCode: true)); // each way here has said so
             GD.Print($"Installed {name} in {(DateTime.UtcNow - started).TotalSeconds:F0} s.");
             return true;
         }
@@ -327,6 +481,13 @@ public partial class App : Node
                     Loc.T($"{System.IO.Path.GetFileName(path)} has no content module in it."), null, ("OK", () => closed.TrySetResult()));
                 await closed.Task;
                 continue;
+            }
+            if (manifest.Code is not null)
+            {
+                var trusted = new TaskCompletionSource<bool>();
+                Arcanum.UI.Menu.MenuKit.Modal(screen, Loc.T("Install a content module"), $"{manifest.Name} {manifest.Version}" + GameCode.Notice(manifest), null,
+                    (Loc.T("Don't install"), () => trusted.TrySetResult(false)), (Loc.T("Install"), () => trusted.TrySetResult(true)));
+                if (!await trusted.Task) continue;
             }
             await InstallZipAsync(screen, path, $"{manifest.Name} {manifest.Version}");
         }

@@ -216,6 +216,32 @@ public class LobbyRelayTests
     }
 
     [Fact]
+    public async Task APlayerCutOffWhilePacketsGoToIt_DoesNotEndTheLobby()
+    {
+        // Its connection breaks as the host's packets are being passed on: again and again, since it is a matter of moments.
+        await using var server = await RelayServer.StartAsync(new LobbyRelayOptions { BurstBytes = 1 << 30 });
+        using var host = await Host(server, Lobby());
+        using var stays = await server.ConnectAsync("/play/join?lobby=lobby-1", "stays");
+        uint staying = (await ReceiveJson(host)).GetProperty("peer").GetUInt32();
+        var packet = WithPeer(0, new string('x', 8000));
+        for (int round = 0; round < 40; round++)
+        {
+            var leaves = await server.ConnectAsync("/play/join?lobby=lobby-1", "leaves");
+            uint leaving = (await ReceiveJson(host)).GetProperty("peer").GetUInt32();
+            BinaryPrimitives.WriteUInt32BigEndian(packet, leaving);
+            for (int i = 0; i < 40; i++)
+            {
+                if (i == 20) leaves.Abort();
+                await SendBinary(host, packet);
+            }
+            leaves.Dispose();
+            Assert.Equal("closed", (await ReceiveJson(host)).GetProperty("type").GetString());
+        }
+        await SendBinary(host, WithPeer(staying, "still here"));
+        Assert.Equal("still here", Encoding.UTF8.GetString((await Receive(stays)).Data));
+    }
+
+    [Fact]
     public async Task TheHostCanClosePlayer()
     {
         await using var server = await RelayServer.StartAsync();

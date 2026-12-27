@@ -813,8 +813,10 @@ public class SpecialVocabularyTests
         CardId? forest = null;
         s.Attacker.Choose = (_, request) =>
         {
+            // One at a time, each among the names not chosen yet.
+            if (forest is not null) return request.Options.Any(o => o.Name == "Forest") ? Array.Empty<CardId>() : new[] { mountain };
             forest = request.Options.First(o => o.Name == "Forest").Id;
-            return new[] { forest.Value, mountain };
+            return new[] { forest.Value };
         };
         bool activated = false;
         s.Attacker.Act = (_, legal) =>
@@ -842,8 +844,10 @@ public class SpecialVocabularyTests
         bool searched = false, put = false;
         s.Attacker.Choose = (_, request) =>
         {
-            forest = request.Options.First(o => o.Name == "Forest").Id;
-            return new[] { forest, mountain };
+            // One at a time, each among the names not chosen yet.
+            if (request.Options.FirstOrDefault(o => o.Name == "Forest") is not { } wood) return new[] { mountain };
+            forest = wood.Id;
+            return new[] { forest };
         };
         s.Attacker.Act = (_, legal) =>
         {

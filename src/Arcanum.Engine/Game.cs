@@ -128,7 +128,7 @@ public sealed partial class Game
     /// </summary>
     public GameView ViewFor(PlayerId player, bool revealAll = false)
     {
-        if (!revealAll && _controllers.Count > 0 && ControllerOf(player) is IReplayingController { Replaying: true })
+        if (!revealAll && _controllers.Count > 0 && (_loopRun is not null || _controllers[DeciderFor(player).Value] is IReplayingController { Replaying: true }))
             return _replayView ??= BuildView(player, revealAll);
         return BuildView(player, revealAll);
     }
@@ -151,7 +151,11 @@ public sealed partial class Game
         };
 
     /// <summary>Who makes <paramref name="player"/>'s decisions: themselves, or the player controlling them this turn (rule 722.4).</summary>
-    private IPlayerController ControllerOf(PlayerId player) => _controllers[DeciderFor(player).Value];
+    private IPlayerController ControllerOf(PlayerId player)
+    {
+        _asked = true; // see EndsInEndlessLoop
+        return new LoopSeat(this, player, _controllers[DeciderFor(player).Value]);
+    }
 
     /// <summary>The player making <paramref name="player"/>'s choices and decisions now (rule 722.4).</summary>
     public PlayerId DeciderFor(PlayerId player) =>
@@ -169,7 +173,17 @@ public sealed partial class Game
         // "as long as you have 30 or more life" change with these events.
         if (e is PermanentTapped or PermanentUntapped or CountersPlaced or LifeChanged or ControlChanged or AttacksDeclared or AttackerDeclared or BlockerDeclared or SpellCast)
             RecomputeContinuousEffects();
-        CollectTriggers(e);
+        if (DeathDoesntTrigger(e))
+        {
+            // Nothing triggers on it, but what the event changes besides is still noted.
+            var pending = _pendingTriggers.ToList();
+            _nothingTriggers = true;
+            CollectTriggers(e);
+            _nothingTriggers = false;
+            _pendingTriggers.Clear();
+            _pendingTriggers.AddRange(pending);
+        }
+        else CollectTriggers(e);
         NoteKnowledge(e);
         if (_mode is not null) _modeEvents.Enqueue(e);
         EventRaised?.Invoke(e);
@@ -308,7 +322,10 @@ public sealed partial class Game
                 if (_lastCounterPlacement != (placed.Card, State.TurnNumber, _counterPlacements)) counted.CounterEventsThisTurn++;
                 _lastCounterPlacement = (placed.Card, State.TurnNumber, _counterPlacements);
                 counted.CounterPutTurn = State.TurnNumber;
+                if (placed.Kind == Abilities.CounterKind.PlusOnePlusOne && counted.Zone == Zone.Battlefield) State.GetPlayer(counted.Controller).PlusOneCounterPutOnPermanentThisTurn = true;
                 if (placed.By is { } placer && counted.IsCreature) State.GetPlayer(placer).PutCounterOnCreatureThisTurn = true;
+                if (placed.By is { } plusOnes && placed.Kind == Abilities.CounterKind.PlusOnePlusOne && counted.IsCreature && counted.Controller == plusOnes)
+                    State.GetPlayer(plusOnes).PlusOneCountersPutOnYourCreaturesThisTurn += placed.Count;
                 break;
             case PermanentSacrificed ps:
                 State.PermanentsSacrificedThisTurn++;
@@ -374,13 +391,21 @@ public sealed partial class Game
                     State.ExtraTurns.RemoveAt(i);
                     State.NoPowerUpExtraTurns.Remove(i);
                     for (int j = 0; j < State.NoPowerUpExtraTurns.Count; j++) if (State.NoPowerUpExtraTurns[j] > i) State.NoPowerUpExtraTurns[j]--;
+                    State.ExtraTurnEndStepTriggers.RemoveAll(t => t.Turn == i);
+                    for (int j = 0; j < State.ExtraTurnEndStepTriggers.Count; j++)
+                        if (State.ExtraTurnEndStepTriggers[j] is { } later && later.Turn > i) State.ExtraTurnEndStepTriggers[j] = (later.Turn - 1, later.Trigger);
                 }
             State.PowerUpsForbidden = false;
+            State.IsExtraTurn = State.ExtraTurns.Count > 0;
             if (State.ExtraTurns.Count > 0)
             {
                 State.ActivePlayer = State.ExtraTurns[^1];
                 State.ExtraTurns.RemoveAt(State.ExtraTurns.Count - 1);
                 State.PowerUpsForbidden = State.NoPowerUpExtraTurns.Remove(State.ExtraTurns.Count);
+                // Its end step abilities wait for the turn about to begin (none happen if the turn is skipped).
+                State.AtNextEndStepTriggers.AddRange(State.ExtraTurnEndStepTriggers.Where(t => t.Turn == State.ExtraTurns.Count)
+                    .Select(t => t.Trigger with { OnlyOnTurn = State.TurnNumber + 1 }));
+                State.ExtraTurnEndStepTriggers.RemoveAll(t => t.Turn == State.ExtraTurns.Count);
                 State.GetPlayer(State.ActivePlayer).BegunExtraTurn = true; // "if you haven't begun an extra turn this game"
                 return true;
             }
@@ -399,7 +424,11 @@ public sealed partial class Game
                     bool extra = NextTurn();
                     // "Skips their next turn" / "if an opponent would begin an extra turn, that player skips that turn instead": that turn
                     // doesn't happen, and the next one is picked the same way (rule 614.10). With both, the player chooses which applies (616.1).
-                    while (!State.IsGameOver && await SkipsTurnAsync(State.ActivePlayer, extra)) extra = NextTurn();
+                    while (!State.IsGameOver && await SkipsTurnAsync(State.ActivePlayer, extra))
+                    {
+                        State.AtNextEndStepTriggers.RemoveAll(t => t.OnlyOnTurn == State.TurnNumber + 1); // "that turn's end step" never comes
+                        extra = NextTurn();
+                    }
                 }
                 _skipDraw = _firstTurn && (Config.StartingPlayerSkipsDraw ?? !IsMultiplayer);
             }
@@ -424,6 +453,7 @@ public sealed partial class Game
         Emit(new GameStarted(startingPlayer, Config.Seed));
         State.ActivePlayer = startingPlayer;
         BeginMode();
+        await CircleColorsAsync();
         await RevealCompanionsAsync();
 
         foreach (var player in State.Players) Shuffle(player);
@@ -525,7 +555,20 @@ public sealed partial class Game
             {
                 // Another mulligan is pointless once keeping would already leave no cards.
                 if (ToBottom(mulligans[playerId]) >= handSize) continue;
-                if (!await ControllerOf(playerId).KeepHandAsync(ViewFor(playerId), mulligans[playerId])) taking.Add(playerId);
+                while (!await ControllerOf(playerId).KeepHandAsync(ViewFor(playerId), mulligans[playerId]))
+                {
+                    // "Any time you could mulligan and this card is in your hand, you may exile all the cards from your hand, then draw that many cards."
+                    var hand = State.GetPlayer(playerId).Hand.ToList();
+                    if (hand.Select(State.GetCard).FirstOrDefault(c => c.Definition.ExileHandInsteadOfMulligan) is not { } powder
+                        || !await ControllerOf(playerId).ChooseYesNoAsync(ViewFor(playerId), new YesNoRequest($"{powder.Name}: exile all the cards from your hand and draw that many, instead of a mulligan?", powder.Id)))
+                    {
+                        taking.Add(playerId);
+                        break;
+                    }
+                    Emit(new ChoiceMade(powder.Id, $"{State.GetPlayer(playerId).Name} exiles their hand and draws that many cards") { Sentence = true });
+                    foreach (var card in hand) await MoveCardAsync(card, Zone.Exile);
+                    await DrawAsync(playerId, hand.Count);
+                }
             }
             foreach (var playerId in taking)
             {

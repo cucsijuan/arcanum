@@ -43,7 +43,7 @@ public sealed partial class Game
 
     private void RecordCommanderDamage(Card source, PlayerId target, int amount)
     {
-        if (Config.Commander is null || !source.IsCommander || amount <= 0) return;
+        if (Config.Commander is not { CommanderDamageToLose: > 0 } || !source.IsCommander || amount <= 0) return;
         var taken = State.GetPlayer(target).CommanderDamageTaken;
         taken[source.Id] = taken.GetValueOrDefault(source.Id) + amount;
     }

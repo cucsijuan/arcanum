@@ -23,6 +23,35 @@ public class LimitedTests
         }
     }
 
+    /// <summary>Boosters of the sizes given, in turn.</summary>
+    private sealed class UnevenBoosters(params int[] sizes) : IBoosterSource
+    {
+        private int _opened;
+        public string Name => "Uneven";
+
+        public List<PoolCard> Open(Random random)
+        {
+            int k = _opened++;
+            return Enumerable.Range(0, sizes[k % sizes.Length]).Select(i => new PoolCard($"{k}-{i}", "", "", "common")).ToList();
+        }
+    }
+
+    [Fact]
+    public void ASeatWithAnEmptyBoosterSitsOutTheLastPick()
+    {
+        var draft = new DraftSession(new UnevenBoosters(3, 2, 2), seats: 3, rounds: 2, new Random(1));
+        int skipped = 0;
+        for (int guard = 0; !draft.IsComplete && guard < 50; guard++)
+            for (int s = 0; s < 3 && !draft.IsComplete; s++)
+            {
+                if (draft.PackFor(s).Count == 0) { Assert.True(draft.HasPicked(s)); skipped++; }
+                if (!draft.HasPicked(s)) draft.Pick(s, 0);
+            }
+        Assert.True(draft.IsComplete);
+        Assert.True(skipped > 0);
+        Assert.Equal(14, draft.Picks.SelectMany(p => p).Select(c => c.Name).Distinct().Count()); // every card was drafted
+    }
+
     [Fact]
     public void BoostersPassLeftThenRightThenLeft()
     {

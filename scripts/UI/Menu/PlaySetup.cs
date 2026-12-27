@@ -3,6 +3,7 @@ using Arcanum.Client;
 using Arcanum.Data.Decks;
 using Arcanum.Data.Formats;
 using Arcanum.Data.Limited;
+using Arcanum.Data.Play;
 using Arcanum.UI.Board;
 using Arcanum.UI.Decks;
 using Godot;
@@ -54,6 +55,7 @@ public partial class PlaySetup : Control
         SetAnchorsPreset(LayoutPreset.FullRect);
         MenuKit.AddBackdrop(this);
         if (OpenOnline) _opponents = PlayFrame.Opponents.Online;
+        if (_opponents == PlayFrame.Opponents.Hotseat && !App.Game.Hotseat) _opponents = PlayFrame.Opponents.Computer;
         OpenOnline = false;
         _frame = PlayFrame.Build(this, Loc.T("Play"), () => App.Instance.GoTo(App.MainMenuScene), ChooseOpponents);
 
@@ -66,7 +68,7 @@ public partial class PlaySetup : Control
         if (App.Instance.Cards is not null) Service.Load(); // an event left unfinished
         for (int i = 0; i < 4; i++) _names.Add(Settings.Current.PlayerNames.ElementAtOrDefault(i) ?? $"Player {i + 1}");
 
-        string mode = Settings.Current.PlayMode;
+        string mode = Settings.PlayMode;
         DeckInfo? preset = WithDeck is { } chosen ? _allDecks.FirstOrDefault(d => d.Path == chosen.Path) : null;
         WithDeck = null;
         if (preset is not null)
@@ -101,10 +103,10 @@ public partial class PlaySetup : Control
     /// <summary>A format offers its legal decks and sets the game's rules; draft and sealed show how to set up their event.</summary>
     private void ChooseMode(string id, DeckInfo? firstSeat = null)
     {
-        if (id is "draft" or "sealed" && App.Instance.Cards is null) id = FormatRules.Casual.Id;
-        if (Settings.Current.PlayMode != id)
+        if (id is "draft" or "sealed" && App.Instance.Play?.Limited is null) id = FormatRules.Casual.Id;
+        if (Settings.PlayMode != id)
         {
-            Settings.Current.PlayMode = id;
+            Settings.PlayMode = id;
             Settings.Save();
         }
         _modeId = id;
@@ -126,16 +128,16 @@ public partial class PlaySetup : Control
         Rebuild();
     }
 
-    private int MinPlayers => Math.Max(2, _format.Mode?.MinPlayers ?? 2);
-    private int MaxPlayers => Math.Min(4, _format.Mode?.MaxPlayers ?? 4);
+    private int MinPlayers => _format.FewestPlayers;
+    private int MaxPlayers => _format.MostPlayers;
 
     /// <summary>The saved and starter decks with no problem in <paramref name="format"/> (all of them without card data to check).</summary>
     private List<DeckInfo> LegalDecks(FormatRules format)
     {
-        if (App.Instance.Cards is not { } cards) return _allDecks;
+        if (App.Instance.Play is not { } play) return _allDecks;
         if (!_legal.TryGetValue(format.Id, out var legal))
             _legal[format.Id] = legal = _allDecks
-                .Where(d => DeckValidator.Validate(App.Instance.Decks.Peek(d), format, cards).All(i => i.Severity != IssueSeverity.Error))
+                .Where(d => play.IsLegal(App.Instance.Decks.Peek(d), format))
                 .ToList();
         return legal;
     }
@@ -155,6 +157,8 @@ public partial class PlaySetup : Control
     private void Rebuild()
     {
         if (!IsInsideTree()) return;
+        int boostersAt = _boosterScroll is { } shown && IsInstanceValid(shown) ? shown.ScrollVertical : 0;
+        _boosterScroll = null;
         RoundStyle.SetSwitch(_frame.OpponentTabs, (int)_opponents, RoundStyle.Text);
         var online = _opponents == PlayFrame.Opponents.Online
             ? new PlayFrame.OnlineChoices(false, () => { }, () => { OnlineScreen.BackToPlay = true; App.Instance.GoTo(App.OnlineScene); })
@@ -166,7 +170,11 @@ public partial class PlaySetup : Control
         _frame.FooterHint.Visible = true;
         if (Limited) BuildLimited();
         else BuildConstructed();
+        if (_boosterScroll is { } boosters) MenuKit.KeepScroll(boosters, boostersAt); // choosing a booster doesn't take the list back to its top
     }
+
+    /// <summary>The list of boosters on screen, while a draft or a sealed event is set up.</summary>
+    private ScrollContainer? _boosterScroll;
 
     private void BuildConstructed()
     {
@@ -183,7 +191,7 @@ public partial class PlaySetup : Control
         f.Center.AddChild(f.TitleBlock(Loc.Content(_format.Name), description, players));
 
         var legal = LegalDecks(_format);
-        if (legal.Count == 0 && App.Instance.Cards is not null)
+        if (legal.Count == 0 && App.Instance.Play is not null)
         {
             var none = RoundStyle.Label(Loc.T($"No deck is legal in {Loc.Content(_format.Name)} yet: build one under Decks, or choose another kind of game."), f.Px(16), RoundStyle.Text);
             RoundStyle.Wrap(none);
@@ -204,9 +212,12 @@ public partial class PlaySetup : Control
             else
             {
                 f.Aside.AddChild(f.Facts(PlayFrame.RulesOf(_format)));
-                f.Aside.AddChild(f.Divider());
-                f.Aside.AddChild(f.Heading(Loc.T("Options")));
-                f.Aside.AddChild(SandboxSwitch());
+                if (App.PlaysClassic)
+                {
+                    f.Aside.AddChild(f.Divider());
+                    f.Aside.AddChild(f.Heading(Loc.T("Options")));
+                    f.Aside.AddChild(SandboxSwitch());
+                }
             }
             f.Aside.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
             f.Aside.AddChild(f.Divider());
@@ -215,7 +226,7 @@ public partial class PlaySetup : Control
             f.Aside.AddChild(note);
         }
 
-        bool startable = legal.Count > 0 || App.Instance.Cards is null;
+        bool startable = legal.Count > 0 || App.Instance.Play is null;
         if (f.Compact)
         {
             if (online) f.SetPadHints(("A", Loc.T("Change deck")), ("X", Loc.T("Room")), ("+", Loc.T("Open room")));
@@ -329,7 +340,7 @@ public partial class PlaySetup : Control
         _sourceIndex = Math.Clamp(_sourceIndex, 0, Math.Max(0, sources.Count - 1));
         var source = sources.ElementAtOrDefault(_sourceIndex);
         int players = _tableIndex + 2;
-        int boosters = source is null ? 0 : mode == LimitedMode.Draft ? source.BoostersPerPlayer : source.SealedBoosters;
+        int boosters = source?.Boosters(mode, players) ?? 0;
         string tableText = online ? Loc.T($"{players} players: you and others, or the computer") : Loc.N(players - 1, $"{players} players: you and {players - 1} computer", $"{players} players: you and {players - 1} computers");
         // On a handheld screen the event's facts go in the line under the title (there is no side panel).
         f.Center.AddChild(f.TitleBlock(mode == LimitedMode.Draft ? Loc.T("Draft") : Loc.T("Sealed"), f.Compact
@@ -365,6 +376,7 @@ public partial class PlaySetup : Control
             margin.AddChild(BoosterGrid(sources));
             scroll.AddChild(margin);
             f.Center.AddChild(scroll);
+            _boosterScroll = scroll;
         }
 
         var row = new HBoxContainer();
@@ -520,7 +532,7 @@ public partial class PlaySetup : Control
         var colors = PackColors[source.Id.Sum(c => c) % PackColors.Length]; // the same colors on every run
         var art = new PackArt(colors[1], colors[0]) { CustomMinimumSize = new Vector2(0, artHeight) };
         if (set?.PackImage is { } url)
-            CardImageCache.Request(CardImageCache.UrlKey(url), texture => { if (IsInstanceValid(art)) art.Pack = texture; });
+            CardImageCache.Request(CardImageCache.PictureKey(url), texture => { if (IsInstanceValid(art)) art.Pack = texture; });
         var code = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Position = new Vector2(6, 6) };
         var badge = new StyleBoxFlat { BgColor = new Color(7 / 255f, 5 / 255f, 13 / 255f, 0.8f), BorderColor = RoundStyle.Line with { A = 0.6f }, ContentMarginLeft = 6, ContentMarginRight = 6 };
         badge.SetBorderWidthAll(1);
@@ -554,6 +566,16 @@ public partial class PlaySetup : Control
             StartEvent(_modeId == "draft" ? LimitedMode.Draft : LimitedMode.Sealed);
             return;
         }
+        if (App.Instance.Play is { } play && !App.PlaysClassic)
+        {
+            if (Enumerable.Range(0, _players).Any(i => _seatDecks.ElementAtOrDefault(i) is null)) return;
+            var players = Enumerable.Range(0, _players).Select(i => IsComputer(i) ? new Arcanum.Games.MatchSeat(Who(i), Arcanum.Games.SeatKind.Computer)
+                : new Arcanum.Games.MatchSeat(_names[i] is { Length: > 0 } named ? named : Loc.T($"Player {i + 1}"), Arcanum.Games.SeatKind.Person)).ToList();
+            App.Instance.PendingSetup = play.Setup(new MatchOrder(_format, (ulong)Random.Shared.NextInt64(), players,
+                Enumerable.Range(0, _players).Select(i => App.Instance.Decks.Load(_seatDecks[i]!).Deck).ToList()));
+            App.Instance.GoTo(App.GameBoardScene);
+            return;
+        }
         if (App.Instance.Cards is not { } cards || Enumerable.Range(0, _players).Any(i => _seatDecks.ElementAtOrDefault(i) is null))
         {
             App.Instance.PendingMatch = null; // generic demo
@@ -574,7 +596,8 @@ public partial class PlaySetup : Control
             string name = bot ? Who(i) : _names[i] is { Length: > 0 } n ? n : Loc.T($"Player {i + 1}");
             seats.Add(new GameSession.Seat(name, definitions, bot, commanders, format.Commander ? deck.ResolveCompanions(cards) : deck.ResolveSideboard(cards)));
         }
-        App.Instance.PendingMatch = new MatchSetup(seats, format.StartingLife, format.Commander, _sandbox) { Label = Loc.T($"{Loc.Content(format.Name)} match"), Mode = format.Mode };
+        App.Instance.PendingMatch = new MatchSetup(seats, format.LifeFor(_players), format.Commander, _sandbox)
+            { Label = Loc.T($"{Loc.Content(format.Name)} match"), Mode = format.Mode, Format = format };
         App.Instance.GoTo(App.GameBoardScene);
     }
 
@@ -631,7 +654,10 @@ public partial class PlaySetup : Control
             bool pressed = trigger.AxisValue > 0.6f && last <= 0.6f;
             last = trigger.AxisValue;
             if (!pressed) return;
-            ChooseOpponents((PlayFrame.Opponents)(((int)_opponents + (trigger.Axis == JoyAxis.TriggerLeft ? 2 : 1)) % 3));
+            int step = trigger.Axis == JoyAxis.TriggerLeft ? 2 : 1;
+            var next = (PlayFrame.Opponents)(((int)_opponents + step) % 3);
+            if (next == PlayFrame.Opponents.Hotseat && !App.Game.Hotseat) next = (PlayFrame.Opponents)(((int)next + step) % 3);
+            ChooseOpponents(next);
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -640,7 +666,7 @@ public partial class PlaySetup : Control
         {
             case JoyButton.LeftShoulder or JoyButton.RightShoulder:
                 var ids = App.Instance.Formats.Where(f => !f.Limited).Select(f => f.Id).ToList();
-                if (App.Instance.Cards is not null) ids.AddRange(new[] { "draft", "sealed" });
+                if (App.Instance.Play?.Limited is not null) ids.AddRange(new[] { "draft", "sealed" });
                 int at = Math.Max(0, ids.IndexOf(_modeId));
                 ChooseMode(ids[(at + (pad.ButtonIndex == JoyButton.LeftShoulder ? ids.Count - 1 : 1)) % ids.Count]);
                 break;
@@ -668,7 +694,7 @@ public partial class PlaySetup : Control
             default:
                 return;
         }
-        GetViewport().SetInputAsHandled();
+        GetViewport()?.SetInputAsHandled();
     }
 
     /// <summary>Asks for the name of a player's seat (the handheld layout has no name fields); a computer's seat says so.</summary>
@@ -699,7 +725,7 @@ public partial class PlaySetup : Control
         var box = new VBoxContainer { CustomMinimumSize = new Vector2(460, 0) };
         box.AddThemeConstantOverride("separation", 10);
         box.AddChild(_frame.Facts(PlayFrame.RulesOf(_format)));
-        if (_opponents != PlayFrame.Opponents.Online) box.AddChild(SandboxSwitch());
+        if (_opponents != PlayFrame.Opponents.Online && App.PlaysClassic) box.AddChild(SandboxSwitch());
         MenuKit.Modal(this, _opponents == PlayFrame.Opponents.Online ? Loc.T("Room") : Loc.T("Rules and options"), "", box, (Loc.T("Close"), () => { }));
     }
 }
@@ -801,7 +827,8 @@ public partial class PackArt : Control
         // The whole width, the name's band in the middle of the tile (never past the pack's bottom).
         float width = Size.X * Overscan;
         float height = width * texture.GetHeight() / texture.GetWidth();
-        float y = Mathf.Clamp(Size.Y / 2 - NameAt * height, Size.Y - height, 0);
+        // A picture shorter than the tile (or a tile that has no size yet) goes in its middle.
+        float y = height <= Size.Y ? (Size.Y - height) / 2 : Mathf.Clamp(Size.Y / 2 - NameAt * height, Size.Y - height, 0);
         _picture.Position = new Vector2((Size.X - width) / 2, y);
         _picture.Size = new Vector2(width, height);
     }

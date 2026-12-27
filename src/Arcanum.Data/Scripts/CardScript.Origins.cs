@@ -51,8 +51,12 @@ public static partial class CardScriptParser
                 PlayOneWhileYouControl = e.TryGetProperty("playOneWhileYouControl", out var powc) && powc.GetBoolean(),
                 All = e.TryGetProperty("all", out var nall) && nall.GetBoolean(),
             };
+        // "That player reveals their hand. You choose a nonland card from it. Search that player's graveyard, hand, and library for all cards with the same name …"
+        if (e.TryGetProperty("namesakesOfChosenFromHand", out var noch))
+            return new NameThenExileFromAllZones(ParseSubject(noch), e.TryGetProperty("filter", out var nochf) ? ParseFilter(nochf, ControllerFilter.Any) : ObjectFilter.Anything) { FromRevealedHand = true, All = true };
         if (e.TryGetProperty("namesakesOfTargetSpell", out var nts) && nts.GetBoolean())
             return new NameThenExileFromAllZones(Subject.TargetAt(0), ObjectFilter.Anything) { FromTargetSpell = true, DrawForHandExiled = Flag("drawForHand") };
+        if (e.TryGetProperty("namesakesOfExiled", out var nox)) return new NameThenExileFromAllZones(ParseSubject(nox), ObjectFilter.Anything) { FromExiled = true };
         if (e.TryGetProperty("exileTargetThenNamesakes", out var etn) && etn.GetBoolean())
             return new NameThenExileFromAllZones(Subject.TargetAt(0), ObjectFilter.Anything) { FromTargetPermanent = true };
         if (e.TryGetProperty("exileFromOpponentsGraveyardThenNamesakes", out var efo) && efo.GetBoolean())
@@ -65,18 +69,28 @@ public static partial class CardScriptParser
                 Targets = e.TryGetProperty("targets", out var anctg) ? anctg.EnumerateArray().Select(ParseTarget).ToList() : Array.Empty<TargetSpec>(),
                 TargetRule = e.TryGetProperty("targetRule", out var anctr) ? Enum.Parse<TargetRule>(anctr.GetString()!, ignoreCase: true) : TargetRule.None,
                 Text = e.TryGetProperty("text", out var anct) ? anct.GetString() ?? "" : "",
-            });
+            })
+            {
+                AnyTurn = Bool(e, "anyTurn"), // "at the beginning of the next combat", with "aboutAll" for "those cards"
+                AboutAll = e.TryGetProperty("aboutAll", out var ancall) ? ParseSubject(ancall) : null,
+            };
         // { "atEndOfCombat": true, "effects": [...], "text": "..." }: "at end of combat, …" (a delayed ability).
         if (e.TryGetProperty("atEndOfCombat", out var aeoc) && aeoc.ValueKind == JsonValueKind.True)
             return new AtEndOfCombatDelayed(new TriggeredAbility
             {
                 Trigger = TriggerEvent.NextUpkeep, Effects = EffectList(e.GetProperty("effects")),
                 Text = e.TryGetProperty("text", out var aeoct) ? aeoct.GetString() ?? "" : "",
-            }) { About = e.TryGetProperty("about", out var aeoca) ? ParseSubject(aeoca) : null };
+            })
+            {
+                About = e.TryGetProperty("about", out var aeoca) ? ParseSubject(aeoca) : null,
+                AboutAll = e.TryGetProperty("aboutAll", out var aeocl) ? ParseSubject(aeocl) : null,
+                ThisTurn = e.TryGetProperty("thisTurn", out var aeocn) && aeocn.GetBoolean(),
+            };
         if (e.TryGetProperty("nameAndExile", out var nae))
             return new NameThenExileFromAllZones(ParseSubject(nae),
                 e.TryGetProperty("nameFilter", out var nf) ? ParseFilter(nf, ControllerFilter.Any) : ObjectFilter.Anything)
-                { MaxCount = e.TryGetProperty("upTo", out var nau) ? nau.GetInt32() : null, DrawForHandExiled = Flag("drawForHand") };
+                { MaxCount = e.TryGetProperty("upTo", out var nau) ? nau.GetInt32() : null, DrawForHandExiled = Flag("drawForHand"),
+                    All = Flag("all"), DamagePerRevealed = e.TryGetProperty("damagePerRevealed", out var nad) ? nad.GetInt32() : 0 };
         return null;
     }
 }

@@ -47,6 +47,9 @@ public sealed record TargetRequest(
     /// <summary>Enough targets chosen: "any number" includes zero (rule 601.2c).</summary>
     public bool IsComplete(int chosen) => (LastIsAnyNumber ? chosen >= Specs.Count - 1 : chosen == Specs.Count) && (MaxCount is not { } max || chosen <= max);
 
+    /// <summary>Candidates <see cref="SoleChoice"/> tries before leaving the choice to the player.</summary>
+    private const int MostTries = 20000;
+
     /// <summary>
     /// The targets when the player has no choice at all: the choice can't be cancelled, each requirement takes exactly one
     /// target (no "any number", no "up to" that allows none), and exactly one complete set of targets is legal. Null otherwise.
@@ -56,11 +59,11 @@ public sealed record TargetRequest(
         if (CanCancel || Specs.Count == 0 || LastIsAnyNumber || Legal.Count != Specs.Count || MaxCount is { } max && max < Specs.Count) return null;
         if (Specs.Any(s => s.Optional || s.RepeatFrom is not null && !s.RepeatExactly) || Legal.Any(options => options.Any(t => t.IsNone))) return null; // zero targets may be chosen there
         IReadOnlyList<Target>? found = null;
-        int sets = 0;
+        int sets = 0, tries = 0;
         var chosen = new List<Target>();
         void Search(int index)
         {
-            if (sets > 1) return;
+            if (sets > 1 || tries > MostTries) return;
             if (index == Specs.Count)
             {
                 if (++sets == 1) found = chosen.ToList();
@@ -68,6 +71,7 @@ public sealed record TargetRequest(
             }
             foreach (var candidate in LegalAt(index).Distinct())
             {
+                if (++tries > MostTries) return;
                 if (!IsAllowed(index, candidate, chosen)) continue;
                 chosen.Add(candidate);
                 Search(index + 1);
@@ -76,6 +80,6 @@ public sealed record TargetRequest(
             }
         }
         Search(0);
-        return sets == 1 ? found : null;
+        return sets == 1 && tries <= MostTries ? found : null; // not worked out in time: the player chooses
     }
 }

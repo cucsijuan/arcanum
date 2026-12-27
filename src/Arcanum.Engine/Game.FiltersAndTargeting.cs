@@ -26,6 +26,9 @@ public sealed partial class Game
         if (filter.InZone is { } zone && obj.Zone != zone) return false;
         if (filter.NotInZone is { } notZone && obj.Zone == notZone) return false;
         if (filter.HasAdventure && (obj.Definition.Adventure is null || obj.Definition.AlternativeSpellKind != "Adventure")) return false;
+        if (filter.HasKicker && !obj.Definition.Keywords.Any(k => k is "Kicker" or "Multikicker")) return false;
+        if (filter.BlockedThisTurn && !State.BlocksThisTurn.Any(b => b.Blocker == obj.Id && b.BlockerVersion == obj.Version)) return false;
+        if (filter.ControllerGraveyardAtLeast is { } buried && State.GetPlayer(obj.Controller).Graveyard.Count < buried) return false;
         if (filter.HasFlashback && obj.Definition.Flashback is null && obj.Definition.FlashbackExtra is null
             && !HasGrantedFlashback(obj)) return false;
         if (filter.PowerNotEqualToughness && power == toughness) return false;
@@ -61,6 +64,10 @@ public sealed partial class Game
         if (filter.MaxToughnessX && (_announcedX < 0 || obj.Toughness > _announcedX)) return false;
         if (filter.TargetsYou && !(obj.Zone == Zone.Stack && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == obj.Id) is { } spell
                                    && spell.Targets.Any(t => t.Target.Player == sourceController))) return false;
+        if (filter.OnlyCreatureOfItsController && State.PermanentsControlledBy(obj.Controller).Any(c => c.Id != obj.Id && c.IsCreature)) return false;
+        if (filter.TargetsAPlayer && !(obj.Zone == Zone.Stack && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == obj.Id) is { } atPlayer
+                                       && atPlayer.Targets.Any(t => t.Target.Player is not null))) return false;
+        if (filter.SpellNumberOfTurn is { } nth && !(obj.Zone == Zone.Stack && obj.WasCast && obj.SpellNumberOfTurn == nth)) return false;
         if (filter.TargetsYourPermanent && !(obj.Zone == Zone.Stack && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == obj.Id) is { } atYours
                                    && atYours.Targets.Any(t => t.Target.Card is { } yc && State.GetCard(yc) is { Zone: Zone.Battlefield } yp && yp.Controller == sourceController))) return false;
         if (filter.TargetsYouOrYourPermanent && !(obj.Zone == Zone.Stack && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == obj.Id) is { } yours
@@ -79,8 +86,14 @@ public sealed partial class Game
     private async Task ChangeTargetToSourceAsync(ChangeTarget ct, EffectContext ctx)
     {
         var source = ctx.Source;
-        if (!SourceOnBattlefield(ctx)) return;
+        if (ct.ToAttached)
+        {
+            if (CardsFor(new Subject(SubjectKind.Attached), ctx).FirstOrDefault() is not { Zone: Zone.Battlefield } host) return;
+            source = host;
+        }
+        else if (!SourceOnBattlefield(ctx)) return;
         var target = ct.What.Kind == SubjectKind.Target ? ctx.TargetAt(ct.What.Index) : null;
+        if (ct.What.Kind == SubjectKind.Triggered && ctx.Trigger?.Subject is { } triggeredSpell) target = Target.Of(triggeredSpell);
         var item = target is { StackObject: { } so } ? State.Stack.FirstOrDefault(s => s.Id == so)
             : target is { Card: { } targetedSpell } ? State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == targetedSpell) : null;
         if (item is null || item.Targets.Count == 0) return;
@@ -139,6 +152,7 @@ public sealed partial class Game
         // "… abilities from artifact sources your opponents control": a spell (its source is on the stack) or a friendly source can still target it.
         && (!card.Definition.CantBeTargetedByOnlyOpponentsAbilities || source.Zone != Zone.Stack && State.OpponentsOf(card.Controller).Contains(source.Controller))
         // "… of blue or black spells": only a spell (being cast, or on the stack) is stopped, not an ability.
+        && (!card.Definition.CantBeTargetedByOnlyOpponents || State.OpponentsOf(card.Controller).Contains(source.Controller))
         && (!card.Definition.CantBeTargetedByOnlySpells || !_abilityTargeting && source.Zone != Zone.Battlefield)
         && Matches(restriction with { Controller = ControllerFilter.Any }, source, source.Controller, card, card.Controller,
             lastKnown: source.Zone is not (Zone.Battlefield or Zone.Stack));

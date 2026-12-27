@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System.IO.Compression;
 using Arcanum.Data.Modules;
+using Arcanum.Games.Table;
 
 namespace Arcanum.Data.Tests;
 
@@ -46,6 +47,51 @@ public class ModuleInstallerTests
         // No staging folder left behind; the replaced copy waits aside for CleanUp.
         Assert.DoesNotContain(Directory.GetDirectories(modules), d => Path.GetFileName(d).StartsWith(".installing-"));
         Assert.Single(Directory.GetDirectories(modules), d => Path.GetFileName(d).StartsWith(".old-"));
+        Directory.Delete(dir, recursive: true);
+    }
+
+    private static string WithCode(int api) => Manifest[..^1] + ",\"game\":\"sample\",\"code\":{\"file\":\"code/Sample.dll\",\"api\":" + api + "}}";
+
+    [Fact]
+    public void AModuleWithAProgramIsInstalledOnlyWhenThePlayerSaidSo()
+    {
+        var dir = TempDir();
+        var modules = Path.Combine(dir, "modules");
+        var zip = Zip(dir, ("manifest.json", WithCode(1)), ("code/Sample.dll", "library"));
+        Assert.Throws<InvalidDataException>(() => ModuleInstaller.InstallFromZip(zip, modules));
+        Assert.False(Directory.Exists(Path.Combine(modules, "sample")));
+
+        Assert.Equal(new ModuleCode("code/Sample.dll", 1), ModuleInstaller.InstallFromZip(zip, modules, acceptCode: true).Code);
+        // Its next versions were accepted with it.
+        ModuleInstaller.InstallFromZip(zip, modules);
+
+        // Content that was installed without a program doesn't bring one later by itself.
+        ModuleInstaller.InstallFromZip(Zip(dir, ("manifest.json", Manifest), ("sources.json", Sources)), modules);
+        Assert.Throws<InvalidDataException>(() => ModuleInstaller.InstallFromZip(zip, modules));
+        Assert.True(File.Exists(Path.Combine(modules, "sample", "sources.json")));
+        Directory.Delete(dir, recursive: true);
+    }
+
+    [Fact]
+    public void AModuleMadeForANewerGameIsRefused()
+    {
+        var dir = TempDir();
+        var zip = Zip(dir, ("manifest.json", WithCode(TableApi.Version + 1)));
+        Assert.Contains("newer Arcanum", Assert.Throws<InvalidDataException>(() => ModuleInstaller.InstallFromZip(zip, Path.Combine(dir, "modules"), acceptCode: true)).Message);
+        Directory.Delete(dir, recursive: true);
+    }
+
+    [Fact]
+    public void AGamesOwnScriptsAreReadFromAFolderAndFromAnInstalledModuleAlike()
+    {
+        var dir = TempDir();
+        var modules = Path.Combine(dir, "modules");
+        var files = new[] { ("top/manifest.json", Manifest), ("top/sources.json", Sources), ("top/scripts/wisp.json", "{\"b\":2}"), ("top/scripts/golem.json", "{\"a\":1}") };
+        ModuleInstaller.InstallFromZip(Zip(dir, files), modules);
+        ZipFile.ExtractToDirectory(Zip(dir, files), dir);
+        var expected = new[] { ("golem", "{\"a\":1}"), ("wisp", "{\"b\":2}") };
+        Assert.Equal(expected, ContentModule.Load(Path.Combine(modules, "sample")).ReadScripts());
+        Assert.Equal(expected, ContentModule.Load(Path.Combine(dir, "top")).ReadScripts());
         Directory.Delete(dir, recursive: true);
     }
 

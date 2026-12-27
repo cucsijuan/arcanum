@@ -68,7 +68,7 @@ public sealed record MartSpec
     /// </summary>
     public IReadOnlyDictionary<string, double> BoosterListed { get; init; } = new Dictionary<string, double>
     {
-        ["booster"] = 0.6, ["set"] = 0.4, ["collector"] = 0.25, ["jumpstart"] = 0.4,
+        ["booster"] = 0.6, ["set"] = 0.4, ["collector"] = 0.25, ["jumpstart"] = 0.4, ["premium"] = 0.25,
     };
 
     /// <summary>Where a seller says their boosters came from (one each).</summary>
@@ -198,7 +198,7 @@ public static class CareerMart
     /// <summary>Whether a printing (foil or not) can be listed at all: a card the game plays fully, not a basic land, in that finish.</summary>
     public static bool Sellable(CareerWorld world, MartPrinting printing, bool foil) =>
         (foil ? printing.EurFoil : printing.Eur) is not null
-        && world.Cards.SupportOf(printing.Name) == CardData.CardSupport.Full && !world.IsBasicLand(printing.Name);
+        && world.Cards.Find(printing.Name) is { IsSupported: true } && !world.IsBasicLand(printing.Name);
 
     /// <summary>Whether a printing is listed on a day, foil or not (cheap: no prices worked out).</summary>
     public static bool IsListed(CareerState state, CareerWorld world, MartPrinting printing, bool foil, DateOnly day)

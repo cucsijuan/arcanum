@@ -1,16 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-using System.Text.Json;
 using System.Text.Json.Serialization;
-using Arcanum.Engine.Core;
-using Arcanum.Engine.Players;
-using Arcanum.Engine.State;
-using Arcanum.Engine.Views;
+using Arcanum.Games.Online;
 
 namespace Arcanum.Net.Protocol;
 
 /// <summary>
 /// Everything sent between a host and its players. The host runs the game; players only ever receive what their
-/// seat may see (their own <see cref="GameView"/>, events filtered for them) and send back answers to questions.
+/// seat may see (their own view, events filtered for them) and send back answers to questions. The game's own part of a message is <see cref="GameData"/>.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$m")]
 [JsonDerivedType(typeof(Hello), "hello")]
@@ -22,7 +18,7 @@ namespace Arcanum.Net.Protocol;
 [JsonDerivedType(typeof(Ask), "ask")]
 [JsonDerivedType(typeof(Answer), "answer")]
 [JsonDerivedType(typeof(AskExpired), "expired")]
-[JsonDerivedType(typeof(Stops), "stops")]
+[JsonDerivedType(typeof(OwnMessage), "own")]
 [JsonDerivedType(typeof(SeatStatus), "seat")]
 [JsonDerivedType(typeof(Joined), "joined")]
 [JsonDerivedType(typeof(LobbyState), "lobby")]
@@ -41,11 +37,12 @@ public abstract record NetMessage;
 /// seat in a lobby.
 /// </summary>
 /// <param name="Content">Identifies the card content (module and card data); both sides must use the same.</param>
+/// <param name="Game">The game they play (<see cref="Games.IGameDefinition.Id"/>); both sides must play the same.</param>
 /// <param name="Playmat">The built-in playmat the player chose for their side of the table, shown to everyone; null for none.</param>
-public sealed record Hello(int Protocol, string Version, string Content, string Name, string Token, string? Playmat = null) : NetMessage;
+public sealed record Hello(int Protocol, string Version, string Content, string Name, string Token, string? Game = null, string? Playmat = null) : NetMessage;
 
 /// <summary>The player sits at <paramref name="Seat"/>; <paramref name="Players"/> are the names of every seat.</summary>
-public sealed record Welcome(PlayerId Seat, IReadOnlyList<string> Players, bool Commander) : NetMessage;
+public sealed record Welcome(int Seat, IReadOnlyList<string> Players) : NetMessage;
 
 public sealed record Rejected(string Reason) : NetMessage;
 
@@ -84,14 +81,14 @@ public sealed record GameStarting(bool Event = false) : NetMessage;
 // ------------------------------------------------------------------ game, host to player
 
 /// <summary>The game as the player sees it now.</summary>
-public sealed record ViewUpdate(GameView View) : NetMessage;
+public sealed record ViewUpdate(GameData View) : NetMessage;
 
 /// <summary>Something happened (in order; the view that follows shows the result).</summary>
-public sealed record Happened(EventView Event) : NetMessage;
+public sealed record Happened(GameData Event) : NetMessage;
 
 /// <summary>A decision the player must make. <paramref name="Error"/> explains why a previous answer was refused.</summary>
 /// <param name="SecondsLeft">Time the player has to answer (the host's decision time limit); -1 when unlimited.</param>
-public sealed record Ask(int Id, Question Question, string? Error = null, int SecondsLeft = -1) : NetMessage;
+public sealed record Ask(int Id, GameData Question, string? Error = null, int SecondsLeft = -1) : NetMessage;
 
 /// <summary>The player took too long to answer question <paramref name="Ask"/>: the computer answered it for them.</summary>
 public sealed record AskExpired(int Ask) : NetMessage;
@@ -102,52 +99,12 @@ public enum SeatState { Connected, Disconnected, Computer }
 /// Who plays a seat now. While <see cref="SeatState.Disconnected"/>, <paramref name="SecondsLeft"/> counts down to the
 /// computer taking over (-1: waiting for the host to decide).
 /// </summary>
-public sealed record SeatStatus(PlayerId Seat, SeatState State, int SecondsLeft = 0) : NetMessage;
+public sealed record SeatStatus(int Seat, SeatState State, int SecondsLeft = 0) : NetMessage;
 
 // ------------------------------------------------------------------ game, player to host
 
 /// <summary>The answer to question <paramref name="Ask"/>, in the type that question expects.</summary>
-public sealed record Answer(int Ask, JsonElement Value) : NetMessage;
+public sealed record Answer(int Ask, GameData Value) : NetMessage;
 
-/// <summary>
-/// The player's priority stops, so the host passes priority for them without asking over the network each time.
-/// </summary>
-public sealed record Stops(IReadOnlyList<Step> OwnTurn, IReadOnlyList<Step> OpponentTurn, bool FullControl, int? PassingTurn, int? ResolvingTurn = null) : NetMessage;
-
-// ------------------------------------------------------------------ questions (one per player decision)
-
-[JsonPolymorphic(TypeDiscriminatorPropertyName = "$q")]
-[JsonDerivedType(typeof(KeepHandQuestion), "keep")]
-[JsonDerivedType(typeof(BottomQuestion), "bottom")]
-[JsonDerivedType(typeof(ActionQuestion), "action")]
-[JsonDerivedType(typeof(ManaQuestion), "mana")]
-[JsonDerivedType(typeof(TargetsQuestion), "targets")]
-[JsonDerivedType(typeof(AttackQuestion), "attack")]
-[JsonDerivedType(typeof(BlockQuestion), "block")]
-[JsonDerivedType(typeof(DamageQuestion), "damage")]
-[JsonDerivedType(typeof(YesNoQuestion), "yesno")]
-[JsonDerivedType(typeof(DiscardQuestion), "discard")]
-[JsonDerivedType(typeof(CardsQuestion), "cards")]
-[JsonDerivedType(typeof(ModesQuestion), "modes")]
-[JsonDerivedType(typeof(NumberQuestion), "number")]
-[JsonDerivedType(typeof(OptionQuestion), "option")]
-public abstract record Question
-{
-    /// <summary>The player this decision is for when it isn't the seat's own: one it controls this turn (rule 722.4).</summary>
-    public PlayerId? For { get; init; }
-}
-
-public sealed record KeepHandQuestion(int MulligansTaken) : Question;
-public sealed record BottomQuestion(int Count) : Question;
-public sealed record ActionQuestion(IReadOnlyList<PlayerAction> Legal) : Question;
-public sealed record ManaQuestion(ManaPaymentRequest Request) : Question;
-public sealed record TargetsQuestion(TargetRequest Request) : Question;
-public sealed record AttackQuestion(IReadOnlyList<CardId> PossibleAttackers, IReadOnlyList<PlayerId> Defenders) : Question;
-public sealed record BlockQuestion(BlockRequest Request) : Question;
-public sealed record DamageQuestion(DamageAssignmentRequest Request) : Question;
-public sealed record YesNoQuestion(YesNoRequest Request) : Question;
-public sealed record DiscardQuestion(int Count) : Question;
-public sealed record CardsQuestion(CardChoiceRequest Request) : Question;
-public sealed record ModesQuestion(ModeRequest Request) : Question;
-public sealed record NumberQuestion(NumberRequest Request) : Question;
-public sealed record OptionQuestion(OptionRequest Request) : Question;
+/// <summary>A message of the game's own from a player: settings the host's side of the game uses, not an answer.</summary>
+public sealed record OwnMessage(GameData Data) : NetMessage;

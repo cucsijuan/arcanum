@@ -33,7 +33,7 @@ public partial class GameBoard
             && last.TargetCard == damage.TargetCard && last.TargetPlayer == damage.TargetPlayer)
             _strikes[^1] = last with { Amount = last.Amount + damage.Amount };
         else
-            _strikes.Add(new Strike(damage.Source, source, source?.View ?? ViewOf(ev, damage.Source),
+            _strikes.Add(new Strike(damage.Source, source, source?.View() ?? ViewOf(ev, damage.Source),
                 source?.GlobalPosition ?? Vector2.Zero, source?.Size ?? Vector2.Zero, source?.Rotation ?? 0,
                 damage.TargetCard, damage.TargetPlayer, damage.Amount));
         // More of the same ability waits on the stack: its blows join this one, played once the last has resolved.

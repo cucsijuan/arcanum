@@ -245,7 +245,7 @@ public class KickerAndLandVocabularyTests
         var bear = s.Add(P0, Vanilla("Test Bear", "{1}", "Bear", 2, 2));
         var other = s.Add(P0, Vanilla("Test Other", "{1}", "Other", 1, 1));
         var veil = s.Add(P0, Make("Test Veil", "Enchantment — Aura", "{0}", null, "Enchanted creature can't be the target of spells or abilities your opponents control.",
-            """{ "abilities": [{ "static": { "affects": "enchanted", "untargetableByOpponents": true }, "text": "Enchanted creature can't be the target of spells or abilities your opponents control." }] }"""));
+            """{ "aura": "creature", "abilities": [{ "static": { "affects": "enchanted", "untargetableByOpponents": true }, "text": "Enchanted creature can't be the target of spells or abilities your opponents control." }] }"""));
         s.Card(veil).AttachedTo = bear;
         var foeSmite = s.InHand(P1, Make("Test Smite", "Instant", "{0}", null, "Destroy target creature.",
             """{ "spell": { "targets": ["creature"], "effects": [{ "destroy": "target" }] } }"""));

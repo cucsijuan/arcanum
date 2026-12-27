@@ -151,6 +151,21 @@ public partial class ArtScene : Control
         UpdateTag();
     }
 
+    /// <summary>Draws a control over a part of the picture (fractions), under the hotspots' glow: it follows the view as it moves.</summary>
+    public void AddInset(Control inset, Rect2 area)
+    {
+        inset.MouseFilter = MouseFilterEnum.Ignore;
+        AddChild(inset);
+        MoveChild(inset, _picture.GetIndex() + 1);
+        void Place()
+        {
+            inset.Position = ToScreen(area.Position);
+            inset.Size = area.Size * _imageSize * Scale();
+        }
+        ViewChanged += Place;
+        Place();
+    }
+
     private float CoverScale() => Math.Max(Size.X / _imageSize.X, Size.Y / _imageSize.Y);
 
     private float Scale() => CoverScale() * _zoom;

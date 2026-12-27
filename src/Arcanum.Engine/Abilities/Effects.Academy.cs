@@ -12,6 +12,9 @@ public sealed record AtYourNextMainPhase(TriggeredAbility Ability, Quantity? Amo
 {
     /// <summary>"At the beginning of your next first main phase": only a precombat main phase.</summary>
     public bool FirstMainOnly { get; init; }
+
+    /// <summary>"At the beginning of your next main phase this turn": nothing if this turn has no more of them.</summary>
+    public bool ThisTurn { get; init; }
 }
 
 /// <summary>
@@ -85,6 +88,18 @@ public sealed record GraveyardPilesOpponentExiles(ObjectFilter Filter) : Academy
 /// the effect's controller separates them, that player picks the pile and sacrifices it.
 /// </summary>
 public sealed record PermanentPilesSacrifice(Subject Who) : AcademyEffect;
+
+/// <summary>
+/// "Starting with you, each player separates all permanents they control into three piles. Then each player chooses one of their piles at
+/// random and sacrifices those permanents" (all of them at the same time).
+/// </summary>
+public sealed record EachPlayerSacrificesRandomPile(int Piles) : AcademyEffect;
+
+/// <summary>
+/// "Each player reveals the top card of their library. You may put the revealed cards into their owners' graveyards. If you don't, each
+/// player draws a card."
+/// </summary>
+public sealed record EachRevealsTopGraveyardOrDraw : AcademyEffect;
 
 /// <summary>
 /// "As many times as you choose, you may exile the top card of your library. If the total mana value of the cards exiled this way is N or

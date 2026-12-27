@@ -211,6 +211,7 @@ public sealed partial class Game
                 State.AtYourNextMainPhase.Add(new DelayedTrigger(ctx.Source.Id, next.Ability, ctx.Controller, next.Amount is { } amount ? Eval(amount, ctx) : 0)
                 {
                     SourceVersion = ExpectedSourceVersion(ctx), SourceTransforms = ctx.Source.TransformCount, FirstMainOnly = next.FirstMainOnly,
+                    OnlyOnTurn = next.ThisTurn ? State.TurnNumber : null,
                 });
                 break;
             case WhenDealsCombatDamageThisCombat whenDamage:
@@ -356,6 +357,59 @@ public sealed partial class Game
                 BeginEnteringTogether();
                 foreach (var id in returned.Where(id => State.GetCard(id).Zone == Zone.Graveyard)) await MoveCardAsync(id, Zone.Battlefield, controller: ctx.Controller);
                 EndEnteringTogether();
+                break;
+            }
+            case EachRevealsTopGraveyardOrDraw:
+            {
+                var tops = State.ApnapOrder().Where(p => State.GetPlayer(p).Library.Count > 0).Select(p => (Player: p, Card: State.GetPlayer(p).Library[0])).ToList();
+                RevealToAll(tops.Select(t => t.Card).ToArray());
+                foreach (var (who, card) in tops) Emit(new CardsRevealed(who, new[] { card }));
+                string names = string.Join(", ", tops.Select(t => State.GetCard(t.Card).Name));
+                if (tops.Count > 0 && await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller),
+                        new YesNoRequest($"Put the revealed cards into their owners' graveyards? ({names}) (No: each player draws a card)", ctx.Source.Id)))
+                {
+                    BeginSimultaneous();
+                    foreach (var (_, card) in tops) await MoveCardAsync(card, Zone.Graveyard);
+                    EndSimultaneous();
+                }
+                else await ApplyAsync(new DrawCards(1, new Subject(SubjectKind.EachPlayer)), ctx);
+                break;
+            }
+            case EachPlayerSacrificesRandomPile random:
+            {
+                var order = State.ApnapOrder().ToList();
+                int you = Math.Max(0, order.IndexOf(ctx.Controller));
+                var piles = new List<(PlayerId Player, List<List<CardId>> Piles)>();
+                foreach (var who in order.Skip(you).Concat(order.Take(you))) // starting with you, in turn order; each sees the piles made before
+                {
+                    var left = State.PermanentsControlledBy(who).Select(c => c.Id).ToList();
+                    var made = new List<List<CardId>>();
+                    for (int n = 1; n < random.Piles; n++)
+                    {
+                        if (left.Count == 0) { made.Add(new()); continue; }
+                        var pile = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
+                            n + 1 < random.Piles ? $"{ctx.Source.Name}: separate your permanents into {random.Piles} piles: choose pile {n}"
+                                : $"{ctx.Source.Name}: choose pile {n} (the rest are the last pile)", ctx.Source.Id,
+                            left.Select(id => ViewBuilder.Card(State, id, who)).ToList(), 0, left.Count, CardChoicePurpose.Keep));
+                        Require(pile.All(left.Contains) && pile.Distinct().Count() == pile.Count, "Choose among your permanents.");
+                        made.Add(pile.ToList());
+                        left = left.Where(id => !pile.Contains(id)).ToList();
+                    }
+                    made.Add(left);
+                    piles.Add((who, made));
+                    for (int n = 0; n < made.Count; n++)
+                        Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(who).Name}'s pile {n + 1} ({made[n].Count}): {string.Join(", ", made[n].Select(id => State.GetCard(id).Name))}"));
+                }
+                var lost = new List<(PlayerId Player, CardId Card)>();
+                foreach (var (who, made) in piles)
+                {
+                    int pick = Rng.Next(made.Count);
+                    Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(who).Name} sacrifices pile {pick + 1}"));
+                    lost.AddRange(made[pick].Select(id => (who, id)));
+                }
+                BeginSimultaneous();
+                foreach (var (who, id) in lost.Where(l => State.GetCard(l.Card) is { Zone: Zone.Battlefield } c && c.Controller == l.Player)) await SacrificePermanentAsync(id);
+                EndSimultaneous();
                 break;
             }
             case PermanentPilesSacrifice pps:
@@ -551,7 +605,8 @@ public sealed partial class Game
                          && (w.Trigger.CreatureNamed is { } named ? source.Name == named : w.Trigger.Controller == source.Controller)).ToList())
                 _pendingTriggers.Add(new PendingTrigger(delayed.Source, delayed.Ability, delayed.Controller,
                     delayed.AboutCard is { } about ? new TriggerInfo(about.Card, about.Version, hurt, amount) : new TriggerInfo(Player: hurt, Amount: amount)));
-        foreach (var (delayed, _) in State.WhenDealsCombatDamageThisCombat.Where(w => (w.Combat == State.CombatSerial || w.Combat == -State.TurnNumber || w.Combat == UntilYourNextTurnCombat) && w.Trigger.AboutCard == (source.Id, source.Version)).ToList())
+        foreach (var (delayed, _) in State.WhenDealsCombatDamageThisCombat.Where(w => (w.Combat == State.CombatSerial || w.Combat == -State.TurnNumber || w.Combat == UntilYourNextTurnCombat) && w.Trigger.AboutCard == (source.Id, source.Version)
+                     && w.Trigger.Ability.Trigger != TriggerEvent.DealsDamage).ToList())
             _pendingTriggers.Add(new PendingTrigger(delayed.Source, delayed.Ability, delayed.Controller, new TriggerInfo(source.Id, source.Version, hurt, amount))
             {
                 SourceTransforms = delayed.SourceTransforms, SourceVersion = delayed.SourceVersion ?? -1,
@@ -561,6 +616,7 @@ public sealed partial class Game
     /// <summary>"At the beginning of your next main phase": the delayed abilities of the player whose main phase begins.</summary>
     private void ReleaseAtYourNextMainPhase(PlayerId active, bool precombat)
     {
+        State.AtYourNextMainPhase.RemoveAll(d => d.OnlyOnTurn is { } only && only != State.TurnNumber);
         foreach (var delayed in State.AtYourNextMainPhase.Where(d => d.Controller == active && (precombat || !d.FirstMainOnly)).ToList())
         {
             State.AtYourNextMainPhase.Remove(delayed);

@@ -99,12 +99,16 @@ public sealed partial class Game
     private async Task GraveyardToLibraryTopAsync(GraveyardToLibraryTop g, EffectContext ctx)
     {
         var who = ctx.Controller;
-        var graveyard = State.GetPlayer(who).Graveyard.ToList();
+        var graveyard = State.GetPlayer(who).Graveyard
+            .Where(id => g.Filter is not { } only || Matches(only with { Controller = ControllerFilter.Any }, State.GetCard(id), who, ctx.Source, who)).ToList();
         int n = Math.Min(g.Count, graveyard.Count);
         if (n == 0) return;
-        var chosen = n == graveyard.Count ? graveyard : (await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
+        var chosen = g.UpTo ? (await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
+            $"{ctx.Source.Name}: choose up to {n} card(s) from your graveyard to put on top of your library", ctx.Source.Id,
+            graveyard.Select(id => ViewBuilder.Card(State, id, who)).ToList(), 0, n, CardChoicePurpose.ToHand))).ToList()
+            : n == graveyard.Count ? graveyard : (await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
             $"{ctx.Source.Name}: choose {n} cards to put on top of your library", ctx.Source.Id, graveyard.Select(id => ViewBuilder.Card(State, id, who)).ToList(), n, n, CardChoicePurpose.Keep))).ToList();
-        Require(chosen.Count == n && chosen.Distinct().Count() == n && chosen.All(graveyard.Contains), $"Choose {n} cards from your graveyard.");
+        Require((g.UpTo ? chosen.Count <= n : chosen.Count == n) && chosen.Distinct().Count() == chosen.Count && chosen.All(graveyard.Contains), $"Choose {n} cards from your graveyard.");
         // The order: the first card chosen ends up on top.
         var order = chosen.Count > 1 ? (await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
             "Order them: the first chosen goes on top", ctx.Source.Id, chosen.Select(id => ViewBuilder.Card(State, id, who)).ToList(), chosen.Count, chosen.Count, CardChoicePurpose.Order))).ToList() : chosen;
@@ -131,17 +135,26 @@ public sealed partial class Game
             await MoveCardAsync(top.Id, Zone.Graveyard);
     }
 
-    /// <summary>The controller chooses a source (a permanent or a spell); the next damage it would deal them this turn is prevented, and the reflexive ability waits.</summary>
-    private async Task PreventNextFromChosenSourceAsync(PreventNextFromChosenSource p, EffectContext ctx)
+    /// <summary>"A source of your choice": a permanent or a spell on the stack (null: there is none).</summary>
+    private async Task<Card?> ChooseDamageSourceAsync(EffectContext ctx, ObjectFilter? only = null)
     {
         var who = ctx.Controller;
-        var sources = State.Battlefield.Concat(State.Stack.OfType<SpellOnStack>().Select(s => s.Card)).Distinct().Where(id => id != ctx.Source.Id).ToList();
-        if (sources.Count == 0) return;
+        var sources = State.Battlefield.Concat(State.Stack.OfType<SpellOnStack>().Select(s => s.Card)).Distinct().Where(id => id != ctx.Source.Id
+            && (only is null || Matches(only with { Controller = ControllerFilter.Any }, State.GetCard(id), State.GetCard(id).Controller, ctx.Source, who))).ToList();
+        if (sources.Count == 0) return null;
         var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
             $"{ctx.Source.Name}: choose a source", ctx.Source.Id, sources.Select(id => ViewBuilder.Card(State, id, who)).ToList(), 1, 1, CardChoicePurpose.DamageSource));
         Require(pick.Count == 1 && sources.Contains(pick[0]), "Choose a source.");
         var source = State.GetCard(pick[0]);
         Emit(new Events.ChoiceMade(ctx.Source.Id, source.Name));
+        return source;
+    }
+
+    /// <summary>The controller chooses a source (a permanent or a spell); the next damage it would deal them this turn is prevented, and the reflexive ability waits.</summary>
+    private async Task PreventNextFromChosenSourceAsync(PreventNextFromChosenSource p, EffectContext ctx)
+    {
+        var who = ctx.Controller;
+        if (await ChooseDamageSourceAsync(ctx) is not { } source) return;
         State.PreventionShields.Add(new PreventionShield(State.TurnNumber, false)
         {
             DealtBy = (source.Id, source.Version), ToPlayer = who, ToPermanentsOf = p.AndYourPermanents ? who : null, NextTimeOnly = p.Amount is null,
@@ -213,12 +226,13 @@ public sealed partial class Game
         if (o.Chooser is not null && named is null) return;
         if ((named ?? await ChooseOpponentAsync(who, ctx.Source, $"{ctx.Source.Name}: choose an opponent to choose the card")) is not { } chooser) return;
         var pick = await ControllerOf(chooser).ChooseCardsAsync(ViewFor(chooser), new CardChoiceRequest(
-            $"{ctx.Source.Name}: choose a card from {State.GetPlayer(who).Name}'s graveyard to return to their hand", ctx.Source.Id,
+            o.ChooseOnly ? $"{ctx.Source.Name}: choose a card from {State.GetPlayer(who).Name}'s graveyard to return to the battlefield"
+                : $"{ctx.Source.Name}: choose a card from {State.GetPlayer(who).Name}'s graveyard to return to their hand", ctx.Source.Id,
             options.Select(c => ViewBuilder.Card(State, c.Id, chooser)).ToList(), 1, 1, CardChoicePurpose.ToHand));
         Require(pick.Count == 1 && options.Any(c => c.Id == pick[0]), "Choose one of the cards.");
         Emit(new Events.ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(chooser).Name} chooses {State.GetCard(pick[0]).Name}"));
         ctx.Results.Found.Add(pick[0]); // "the mana value of that card"
-        await MoveCardAsync(pick[0], Zone.Hand);
+        if (!o.ChooseOnly) await MoveCardAsync(pick[0], Zone.Hand);
     }
 
     /// <summary>The top three: the controller sends one to the hand, one to the bottom and one to exile (playable this turn); fewer cards fill the slots in that order.</summary>

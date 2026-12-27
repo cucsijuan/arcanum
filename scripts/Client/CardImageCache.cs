@@ -167,6 +167,18 @@ public partial class CardImageCache : Node
     public static string UrlKey(string url) => UrlPrefix + url;
 
     /// <summary>
+    /// Marks the key of a picture that is a file on this device ("file:/…"), such as the card faces a game brought by a
+    /// module draws itself and keeps in the module's folder: read from there, never downloaded, cached or deleted.
+    /// </summary>
+    private const string FilePrefix = "file:";
+
+    /// <summary>Image key for a picture in a file on this device (an absolute path).</summary>
+    public static string FileKey(string path) => FilePrefix + path;
+
+    /// <summary>Image key for a picture that is either: an address, or a file on this device.</summary>
+    public static string PictureKey(string picture) => picture.Contains("://") ? UrlKey(picture) : FileKey(picture);
+
+    /// <summary>
     /// Downloads every card's picture (its usual printing, both faces of a double-faced card) in the background, after
     /// the pictures on screen and a game's cards; the ones on disk already are skipped, so it continues where it stopped.
     /// Null stops it.
@@ -233,7 +245,7 @@ public partial class CardImageCache : Node
     {
         if (_instance is not { _module: not null } cache) return;
         // Looking for each file takes long enough on slow devices to freeze the screen: a worker thread does.
-        var wanted = keys.Where(key => !key.StartsWith(UrlPrefix) && cache.MayPrefetch(key)).Distinct()
+        var wanted = keys.Where(key => !key.StartsWith(UrlPrefix) && !key.StartsWith(FilePrefix) && cache.MayPrefetch(key)).Distinct()
             .Select(key => (Key: key, Path: ProjectSettings.GlobalizePath(CachePath(key)))).ToList();
         _ = System.Threading.Tasks.Task.Run(() =>
         {
@@ -269,7 +281,7 @@ public partial class CardImageCache : Node
     private void RequestInternal(string cardName, Action<Texture2D> onLoaded)
     {
         if (_memory.TryGetValue(cardName, out var cached)) { onLoaded(cached); return; }
-        if (_failed.Contains(cardName) || _module is null) return;
+        if (_failed.Contains(cardName) || _module is null && !cardName.StartsWith(FilePrefix)) return;
 
         if (!_waiting.TryGetValue(cardName, out var callbacks)) _waiting[cardName] = callbacks = new List<Action<Texture2D>>();
         callbacks.Add(onLoaded);
@@ -375,6 +387,14 @@ public partial class CardImageCache : Node
         while (Time.GetTicksMsec() - start < TextureBudgetMs && _decoded.TryDequeue(out var done))
         {
             _decoding.Remove(done.Key);
+            if (done.Image is null && done.Key.StartsWith(FilePrefix))
+            {
+                // A file of this device that is missing or broken: there is nowhere else to get it.
+                _failed.Add(done.Key);
+                _waiting.Remove(done.Key);
+                GD.PushWarning($"Could not read the picture '{done.Key[FilePrefix.Length..]}'.");
+                continue;
+            }
             if (done.Image is null)
             {
                 // Not on disk, or a broken file: downloaded (again) if it's still wanted.
@@ -545,7 +565,9 @@ public partial class CardImageCache : Node
     {
         if (bytes.Length == 0) return null;
         var image = new Image();
-        if (image.LoadJpgFromBuffer(bytes) != Error.Ok && image.LoadPngFromBuffer(bytes) != Error.Ok) return null;
+        // By how it begins: a loader given another kind of picture fills the log with errors.
+        var read = bytes.AsSpan().StartsWith("RIFF"u8) ? image.LoadWebpFromBuffer(bytes) : bytes is [0x89, ..] ? image.LoadPngFromBuffer(bytes) : image.LoadJpgFromBuffer(bytes);
+        if (read != Error.Ok) return null;
         if (BlurArt) BlurArtWindow(image);
         image.GenerateMipmaps();
         return image;
@@ -584,7 +606,7 @@ public partial class CardImageCache : Node
         image.BlitRect(part, new Rect2I(Vector2I.Zero, area.Size), area.Position);
     }
 
-    private static string CachePath(string cardName) => $"{CacheDir}/{FileName(cardName)}";
+    private static string CachePath(string cardName) => cardName.StartsWith(FilePrefix) ? cardName[FilePrefix.Length..] : $"{CacheDir}/{FileName(cardName)}";
 
     private static string FileName(string cardName)
     {

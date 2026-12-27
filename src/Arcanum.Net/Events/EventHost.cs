@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Arcanum.Bots.Limited;
 using Arcanum.Data.Decks;
 using Arcanum.Data.Formats;
 using Arcanum.Data.Limited;
+using Arcanum.Games;
 using Arcanum.Engine;
-using Arcanum.Engine.Cards;
+using Arcanum.Games.Online;
 using Arcanum.Net.Host;
 using Arcanum.Net.Protocol;
 using Arcanum.Net.Transport;
@@ -19,8 +19,8 @@ public sealed class EventRules
     /// <summary>Opens boosters; for a draft being resumed, gets its snapshot (a cube leaves out the cards already opened).</summary>
     public required Func<DraftSnapshot?, IBoosterSource> Boosters { get; init; }
 
-    /// <summary>A card as the computer players judge it.</summary>
-    public required Func<PoolCard, DraftOption> Option { get; init; }
+    /// <summary>The card a computer player takes from a booster (its place in it), knowing what it took before.</summary>
+    public required Func<IReadOnlyList<PoolCard>, IReadOnlyList<PoolCard>, Random, double, int> Pick { get; init; }
 
     /// <summary>A deck built from a pool the way the computer players build theirs.</summary>
     public required Func<IReadOnlyList<PoolCard>, DeckList> AutoBuild { get; init; }
@@ -34,8 +34,14 @@ public sealed class EventRules
     /// </summary>
     public Func<DeckList, DeckList, string?>? CheckSideboarding { get; init; }
 
-    /// <summary>The cards of a deck, for a game.</summary>
-    public required Func<DeckList, IReadOnlyList<CardDefinition>> Cards { get; init; }
+    /// <summary>The game the event is played with.</summary>
+    public required IGameDefinition Game { get; init; }
+
+    /// <summary>
+    /// A match between two seats: the seed, who plays and their decks (each with its sideboard). The same ones always give
+    /// the same match, so a game being played can be resumed.
+    /// </summary>
+    public required Func<ulong, IReadOnlyList<MatchSeat>, IReadOnlyList<DeckList>, MatchSetup> Match { get; init; }
 
     /// <summary>How strong a deck is, to settle matches between computer players without playing them.</summary>
     public Func<DeckList, double> Strength { get; init; } = _ => 1;
@@ -59,7 +65,7 @@ public sealed record EventOptions
     /// <summary>Time between the games of a match (sideboarding).</summary>
     public TimeSpan SideboardTime { get; init; } = TimeSpan.FromMinutes(3);
 
-    /// <summary>Options of each game (grace period, computer pace, versions).</summary>
+    /// <summary>Options of each game (grace period, time to decide, versions).</summary>
     public HostOptions Games { get; init; } = new();
 
     /// <summary>
@@ -170,13 +176,13 @@ public sealed class EventHost
     public void Attach(int seat, IConnection connection, IEnumerable<NetMessage>? received = null)
     {
         _peers[seat]?.Close();
-        var peer = new Peer(connection, new WireFormat(), _options.Clock);
+        var peer = new Peer(connection, _options.Clock);
         if (received is not null) peer.Hold(received);
         _peers[seat] = peer;
         MarkChanged();
     }
 
-    public void Accept(IConnection connection) => _greeting.Add(new Peer(connection, new WireFormat(), _options.Clock));
+    public void Accept(IConnection connection) => _greeting.Add(new Peer(connection, _options.Clock));
 
     private void MarkChanged()
     {
@@ -294,7 +300,7 @@ public sealed class EventHost
 
     private void NewPick()
     {
-        _deadline = Now + TimeSpan.FromSeconds(_options.PickSeconds(_draft!.PackFor(0).Count))
+        _deadline = Now + TimeSpan.FromSeconds(_options.PickSeconds(Enumerable.Range(0, _draft!.Seats).Max(s => _draft.PackFor(s).Count)))
                     + (_draft.PickInRound == 0 ? _options.OpeningTime : TimeSpan.Zero);
     }
 
@@ -309,7 +315,7 @@ public sealed class EventHost
     }
 
     private int ComputerPick(int seat) =>
-        DraftPicker.Pick(_draft!.PackFor(seat).Select(_rules.Option).ToList(), _draft.Picks[seat].Select(_rules.Option).ToList(), _random, _ev.Seats[seat].Skill);
+        _rules.Pick(_draft!.PackFor(seat), _draft.Picks[seat], _random, _ev.Seats[seat].Skill);
 
     private void PollDraft()
     {
@@ -402,17 +408,17 @@ public sealed class EventHost
     {
         var order = new[] { match.SeatA, match.SeatB!.Value };
         tokens ??= order.Select(s => IsPerson(s) ? Tokens.New() : null).ToArray();
-        var seats = order.Select((s, i) => new HostSeat(_ev.Seats[s].Name, _rules.Cards(_ev.Seats[s].Deck!), null, !IsPerson(s), tokens[i],
-            _rules.Cards(_ev.Seats[s].SideboardFromPool()))).ToList();
+        var seats = order.Select(s => new MatchSeat(_ev.Seats[s].Name, IsPerson(s) ? SeatKind.Person : SeatKind.Computer)).ToList();
+        var decks = order.Select(s => _ev.Seats[s].PlayedDeck()).ToList();
         seed ??= (ulong)_random.NextInt64();
-        var host = new GameHost(new GameConfig { Seed = seed.Value, CardNames = _options.Games.CardNames, NonbasicLandNames = _options.Games.NonbasicLandNames, CreatureCardNames = _options.Games.CreatureCardNames }, seats, _options.Games with { Clock = _options.Clock, Replay = replay });
+        var host = new GameHost(_rules.Game, _rules.Match(seed.Value, seats, decks), _options.Games with { Clock = _options.Clock, Replay = replay }, tokens);
         _games.Add(new ActiveGame { Match = match, Host = host, Seed = seed.Value, Tokens = tokens });
         _between.Remove(match);
         foreach (var s in order) _ready[s] = false;
         // The round's clock runs from the match's first game.
         match.Started ??= Now;
         // Before the game runs, so a resumed game ends where it would have.
-        if (timeCalled is { } turn) host.Game.CallTime(turn);
+        if (timeCalled is { } turn) host.Match.CallTime(turn);
         host.Start();
         MarkChanged();
     }
@@ -422,11 +428,11 @@ public sealed class EventHost
         foreach (var game in _games.ToList())
         {
             // The round's time is up: the end-of-match procedure begins (the turn in progress, then the additional turns).
-            if (game.Host.Game.TimeCalledAt is null && _ev.TimeUp(game.Match, Now)) game.Host.Game.CallTime();
+            if (game.Host.Match.TimeCalledAt is null && _ev.TimeUp(game.Match, Now)) game.Host.Match.CallTime();
             game.Host.Poll();
             if (game.Host.Running is not { IsCompleted: true } run) continue;
             var match = game.Match;
-            int? winner = run.IsCompletedSuccessfully && game.Host.Game.State.Winner is { } w ? (w.Value == 0 ? match.SeatA : match.SeatB) : null;
+            int? winner = run.IsCompletedSuccessfully && game.Host.Match.Result is { Winners: [var w, ..] } ? (w == 0 ? match.SeatA : match.SeatB) : null;
             game.Host.Poll(); // last views out
             game.Host.Close();
             _games.Remove(game);
@@ -552,7 +558,7 @@ public sealed class EventHost
                 ["seed"] = g.Seed,
                 ["tokens"] = new JsonArray(g.Tokens.Select(t => (JsonNode?)JsonValue.Create(t)).ToArray()),
                 ["answers"] = JsonSerializer.SerializeToNode(g.Host.Answers),
-                ["timeCalled"] = g.Host.Game.TimeCalledAt,
+                ["timeCalled"] = g.Host.Match.TimeCalledAt,
             }).ToArray()),
         };
         return root.ToJsonString();

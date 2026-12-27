@@ -13,8 +13,8 @@ The look of the game's menus and screens: a violet nebula night, panels framed i
 | Deck tiles and the deck picker | `scripts/UI/Decks/DeckTile.cs`, `DeckPicker.cs`, `shaders/deck_tile.gdshader` |
 | Booster tiles | `PackArt` in `scripts/UI/Menu/PlaySetup.cs` |
 | Line heights as the mockups draw them | `RoundStyle.TightLines(root)` / `Tighten(control)`; every other label: `scripts/UI/TextLines.cs` |
-| The board's action panel (prompts, respond, payment) | `scripts/UI/Board/GameBoard.cs` (`BuildActionPanel`), `GameBoard.Compact.cs` (`PlaceActionPanel`, `FitPanelHeight`) |
-| Mana symbols (pips, cost rows, pip colors) | `scripts/UI/Board/BoardStyle.cs` (`MakePip`, `MakeCostRow`, `PipColors`), `scripts/UI/Board/InkCenteredText.cs` (the symbol's centering) |
+| The board's action panel (prompts, respond, payment) | `scripts/UI/Board/GameBoard.cs` (`BuildActionPanel`), `scripts/UI/Board/Kit/BoardScreen.Panel.cs` (`PlaceActionPanel`, `FitPanelHeight`) |
+| Mana symbols (pips, cost rows, pip colors) | `scripts/UI/Board/Kit/BoardStyle.cs` (`MakePip`), `scripts/UI/Board/ManaPips.cs` (`Row`, `Pip`, `Colors`), `scripts/UI/Board/Kit/InkCenteredText.cs` (the symbol's centering) |
 | Career look: pixel font, websites, paper notes, HUD tags | `scripts/UI/Career/CareerStyle.cs`, `CareerScreen*.cs`, `ArtScene.cs`, `CareerGuide.cs` |
 | Mockup sources (HTML boards) | `mockups/play/`, `mockups/deck/` in this folder |
 

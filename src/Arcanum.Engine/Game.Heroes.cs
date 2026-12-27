@@ -66,6 +66,9 @@ public sealed partial class Game
                     walker.ExtraLoyaltyActivationsThisTurn++;
                 Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(ctx.Controller).Name} may activate a loyalty ability of each of their planeswalkers once more this turn"));
                 break;
+            case CantBlockThisCombat cantBlock:
+                foreach (var card in CardsFor(cantBlock.What, ctx).Where(c => c.Zone == Zone.Battlefield)) State.CantBlockThisCombat.Add((card.Id, card.Version, State.CombatSerial));
+                break;
             case AssignsNoCombatDamageThisCombat:
                 if (State.Combat is not null && ctx.Source.Zone == Zone.Battlefield)
                 {
@@ -114,6 +117,7 @@ public sealed partial class Game
                 foreach (var card in CardsFor(ua.What, ctx).ToList())
                     if (card.AttachedTo is { } host && State.GetCard(host) is { Zone: Zone.Battlefield, IsCreature: true } h && h.Controller == ctx.Controller)
                     {
+                        NoteUnattached(card);
                         card.AttachedTo = null;
                         Emit(new ChoiceMade(card.Id, "unattached"));
                         RecomputeContinuousEffects();
@@ -256,7 +260,8 @@ public sealed partial class Game
                 if (n <= 0) break;
                 foreach (var spell in (ewc.What.Kind == SubjectKind.Triggered && ctx.Trigger?.Subject is { } tid ? new[] { State.GetCard(tid) } : CardsFor(ewc.What, ctx))
                              .Where(c => c.Zone == Zone.Stack).ToList())
-                    State.ExtraCountersOnEnter[(spell.Id, spell.Version)] = State.ExtraCountersOnEnter.GetValueOrDefault((spell.Id, spell.Version)) + n;
+                    if (ewc.Kind != CounterKind.PlusOnePlusOne) State.OtherExtraCountersOnEnter.Add((spell.Id, spell.Version, ewc.Kind, n));
+                    else State.ExtraCountersOnEnter[(spell.Id, spell.Version)] = State.ExtraCountersOnEnter.GetValueOrDefault((spell.Id, spell.Version)) + n;
                 break;
             }
             case ThisSpellOntoBattlefieldTransformed sb:
@@ -376,7 +381,7 @@ public sealed partial class Game
                 if (ctx.Source.Zone is not (Zone.Hand or Zone.Command) || !IsSourceObject(ctx) || ctx.Ninja is not { } attack) break;
                 await MoveCardAsync(ctx.Source.Id, Zone.Battlefield, controller: ctx.Controller, tapped: true);
                 if (ctx.Source.Zone == Zone.Battlefield && State.Combat is { } combat)
-                    combat.Attacks.Add(new AttackInfo { Attacker = ctx.Source.Id, Defender = attack.Defender, Planeswalker = attack.Planeswalker });
+                    combat.Attacks.Add(new AttackInfo { Attacker = ctx.Source.Id, Defender = attack.Defender, Planeswalker = attack.Planeswalker, Battle = IsBattleAttack(attack.Defender, attack.Planeswalker) });
                 break;
             }
             case HandToTop ht:
@@ -469,10 +474,10 @@ public sealed partial class Game
             case NextCreatureSpell { Type: { } type }:
                 State.NextCreatureSpellBonus.Add((ctx.Controller, type, State.TurnNumber));
                 break;
-            case NextCreatureSpell { Flash: true }:
-                State.GetPlayer(ctx.Controller).NextCreatureSpellFlashThisTurn = true;
-                break;
             case NextCreatureSpell next:
+                if (next.Flash) State.GetPlayer(ctx.Controller).NextCreatureSpellFlashThisTurn = true;
+                if (next.Uncounterable) State.GetPlayer(ctx.Controller).NextCreatureSpellUncounterableThisTurn = true;
+                if (!next.Haste && next.Counters == 0) break;
                 State.NextCreatureSpell.Add((ctx.Controller, State.TurnNumber, next.Haste, next.Counters));
                 break;
             case EachExilesTopPlayLesser:
@@ -497,6 +502,7 @@ public sealed partial class Game
             case Unattach un:
                 foreach (var card in CardsFor(un.What, ctx).Where(c => c.AttachedTo is not null).ToList())
                 {
+                    NoteUnattached(card);
                     card.AttachedTo = null;
                     Emit(new ChoiceMade(card.Id, "unattached"));
                     RecomputeContinuousEffects();
@@ -1041,6 +1047,7 @@ public sealed partial class Game
             .Where(c => Matches(q.Filter ?? ObjectFilter.Anything, c, c.Controller, ctx.Source, ctx.Controller)).Sum(ManaValueOf),
         QuantityKind.ControlGainedThisWay => ctx.Results.ControlGained.Select(State.GetCard).Count(c => c.Zone == Zone.Battlefield),
         QuantityKind.FoundManaValue => ctx.Results.Found.Count > 0 ? ManaValueOf(State.GetCard(ctx.Results.Found[^1])) : 0,
+        QuantityKind.DiscardedPower => ctx.Results.Discarded.Select(State.GetCard).Sum(c => c.Power),
         QuantityKind.DiscardedManaValue => ctx.Results.Discarded.Select(State.GetCard).Sum(ManaValueOf),
         QuantityKind.CardTypesAmongDiscarded => new[] { CardType.Artifact, CardType.Creature, CardType.Enchantment, CardType.Instant, CardType.Land, CardType.Planeswalker,
             CardType.Sorcery, CardType.Battle, CardType.Kindred }.Count(t => ctx.Results.Discarded.Any(id => State.GetCard(id).Is(t))),

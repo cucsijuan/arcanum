@@ -19,6 +19,10 @@ msgstr "  Chat con {0}"
 msgid "  Nothing matches"
 msgstr "  Sin resultados"
 
+#: src/Arcanum.Games.Example/LanternGuide.cs
+msgid "  t:keeper  kind · o:\"draw a card\"  rules text · cost<=2 power>=4 guard>=3 fuel=2"
+msgstr "  t:keeper  tipo · o:\"draw a card\"  texto de reglas, en inglés · cost<=2 power>=4 guard>=3 fuel=2"
+
 #: scripts/UI/Career/DeckDesk.cs
 msgid "  usd>=2 (or price:, p:)  what the card goes for · qty>=2 (or copies:, owned:)  copies you have (not in decks, with that toggle)"
 msgstr "  usd>=2 (o price:, p:)  lo que vale la carta · qty>=2 (o copies:, owned:)  copias que tienes (fuera de los mazos, con esa opción)"
@@ -59,7 +63,7 @@ msgctxt "phrase"
 msgid " · best of three"
 msgstr " · al mejor de tres"
 
-#: src/Arcanum.Data/CardData/CardSearch.cs
+#: src/Arcanum.Games/Cards/CardSearch.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "\"{0}\" isn't a search keyword the game knows: {1} was ignored."
@@ -170,10 +174,6 @@ msgctxt "phrase"
 msgid "21 combat damage from a commander"
 msgstr "21 de daño de combate de un comandante"
 
-#: scripts/UI/Menu/PlayFrame.cs
-msgid "21 commander damage"
-msgstr "21 de daño de comandante"
-
 #: scripts/UI/Career/CareerScreen.Spotlight.cs
 msgid "2nd place"
 msgstr "2.º puesto"
@@ -228,7 +228,7 @@ msgstr "< Cuarto"
 msgid "<< Back"
 msgstr "<< Volver"
 
-#: src/Arcanum.Data/CardData/CardSearch.cs
+#: src/Arcanum.Games/Cards/CardSearch.cs
 msgctxt "phrase"
 msgid "A \"(\" was never closed."
 msgstr "Quedó un \"(\" sin cerrar."
@@ -253,6 +253,7 @@ msgid "A buyer offers {0}."
 msgstr "Un comprador ofrece {0}."
 
 #: src/Arcanum.Engine/Players/AttackRequest.cs
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
 msgctxt "phrase"
 msgid "A creature can attack only once."
 msgstr "Una criatura solo puede atacar una vez."
@@ -281,6 +282,11 @@ msgstr "Ya hay una partida en curso."
 msgid "A new player?"
 msgstr "¿Jugador nuevo?"
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "A planeswalker can only be attacked through its controller, a battle through its protector."
+msgstr "A un planeswalker solo se lo puede atacar a través de su controlador, y a una batalla, a través de su protector."
+
 #: src/Arcanum.Data/Career/CareerRules.Trade.cs
 msgctxt "phrase"
 msgid "A player"
@@ -294,7 +300,7 @@ msgstr "Una mesa preparada con auras, habilidades estáticas, hechizos con objet
 msgid "A rival: their decks get better every week."
 msgstr "Un rival: sus mazos mejoran cada semana."
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgid "A stop gives you priority after that step's action happens (e.g. at BLK, once blockers are declared).\nCombat damage is dealt as soon as DMG begins, so tricks before damage go at BLK.\nWhen your creatures are in combat, the game also stops at BLK if you can play something."
 msgstr "Una parada te da prioridad después de la acción de ese paso (por ejemplo, en BLQ, cuando ya se declararon los bloqueadores).\nEl daño de combate se hace apenas empieza DAÑ, así que los trucos van en BLQ.\nSi tus criaturas están en combate y puedes jugar algo, el juego también para en BLQ."
 
@@ -327,7 +333,7 @@ msgstr "APUESTA"
 msgid "ARCANUM 486"
 msgstr "ARCANUM 486"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "ATK"
 msgstr "ATQ"
@@ -397,6 +403,16 @@ msgstr "Agregar un cubo…"
 msgid "Add one"
 msgstr "Agregar una"
 
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
+msgid "Add {0}"
+msgstr "Agregar {0}"
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
+msgid "Add {0} mana in any combination"
+msgstr "Agregar {0} manás en cualquier combinación"
+
 #: src/Arcanum.Engine/Game.Heroes.cs
 #, csharp-format
 msgctxt "phrase"
@@ -452,6 +468,10 @@ msgstr "Después de la ronda {0}, solo siguen los jugadores con {1} puntos o má
 #, csharp-format
 msgid "After round {0}, the top {1} play a single-elimination playoff."
 msgstr "Después de la ronda {0}, los mejores {1} juegan una eliminatoria directa."
+
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Against the computer or other people"
+msgstr "Contra la computadora u otras personas"
 
 #: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Decks/DeckPicker.cs
@@ -548,7 +568,7 @@ msgstr "Una partida con apuesta: eliges una de sus cartas y ofreces una tuya; qu
 msgid "An invite code has {0} letters and digits, like {1}."
 msgstr "Un código de invitación tiene {0} letras y números, como {1}."
 
-#: src/Arcanum.Data/CardData/CardSearch.cs
+#: src/Arcanum.Games/Cards/CardSearch.cs
 msgctxt "phrase"
 msgid "An unmatched \")\" was ignored."
 msgstr "Se ignoró un \")\" de más."
@@ -589,7 +609,7 @@ msgid "Any picture"
 msgstr "Cualquier imagen"
 
 #: scripts/UI/Career/DeckDesk.cs
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Any type"
 msgstr "Cualquier tipo"
 
@@ -597,7 +617,7 @@ msgstr "Cualquier tipo"
 msgid "Appearance"
 msgstr "Apariencia"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Arcane (violet)"
 msgstr "Arcano (violeta)"
 
@@ -613,12 +633,12 @@ msgstr "Arcanum es software libre bajo la GNU Affero General Public License v3.0
 msgid "Arcanum is unofficial, non-commercial fan software, not affiliated with or endorsed by any game publisher. Card names, rules text and images belong to their respective owners and are downloaded at runtime."
 msgstr "Arcanum es un programa de fans, no oficial y sin fines comerciales, sin relación con ninguna editorial de juegos ni su respaldo. Los nombres, textos e imágenes de las cartas son de sus dueños y se descargan al usar el juego."
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Artifact"
 msgstr "Artefacto"
 
-#: scripts/UI/CardWords.cs
 #: scripts/UI/Career/DeckDesk.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Artifacts"
 msgstr "Artefactos"
 
@@ -656,6 +676,22 @@ msgstr "Preguntando a la radio…"
 msgid "Asking {0}{1}"
 msgstr "Pide {0}{1}"
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Assign exactly {0} damage."
+msgstr "Asigna exactamente {0} de daño."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Assign lethal damage to every blocker before the player."
+msgstr "Asigna daño letal a todas las bloqueadoras antes que al jugador."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Assign the damage."
+msgstr "Asigna el daño."
+
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
@@ -679,6 +715,12 @@ msgstr "En la tienda"
 #: scripts/UI/Career/EventScreen.cs
 msgid "At the table"
 msgstr "En la mesa"
+
+#: src/Arcanum.Engine/Game.Angels.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Attach any number of Auras to {0}"
+msgstr "Anexa cualquier cantidad de auras a {0}"
 
 #: src/Arcanum.Engine/Game.Heroes.cs
 #, csharp-format
@@ -749,6 +791,11 @@ msgstr "Auto"
 msgid "Automatic"
 msgstr "Automática"
 
+#: src/Arcanum.Games.Example/LanternGuide.cs
+#, csharp-format
+msgid "Average cost {0}"
+msgstr "Coste medio {0}"
+
 #: scripts/UI/Career/DeckDesk.cs
 #: scripts/UI/Menu/DeckBuilder.Search.cs
 msgid "Average deck"
@@ -775,29 +822,41 @@ msgstr "Mazo promedio cargado: {0} cartas. Quedaron afuera:"
 msgid "Average deck: "
 msgstr "Mazo promedio: "
 
-#: scripts/UI/Decks/DeckPicker.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "Average mana value {0:0.00}"
 msgstr "Valor de maná promedio: {0:0.00}"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Games.Example/LanternGuide.cs
+msgid "Average per card"
+msgstr "Media por carta"
+
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "Average {0:0.00} · without lands"
 msgstr "Promedio {0:0.00} · sin tierras"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: src/Arcanum.Engine/Game.CastingCosts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Awaken {0}"
+msgstr "Despertar {0}"
+
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "BC"
 msgstr "IC"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "BLK"
 msgstr "BLQ"
 
 #: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/TableBoard.cs
 #: scripts/UI/Decks/DeckPicker.cs
 #: scripts/UI/Menu/DeckBuilder.cs
+#: scripts/UI/Menu/MainMenu.cs
 #: scripts/UI/Menu/OnlineScreen.cs
 #: scripts/UI/Menu/PlayFrame.cs
 #: scripts/UI/Menu/PlaySetup.cs
@@ -810,7 +869,7 @@ msgid "Back home"
 msgstr "Volver a casa"
 
 #: scripts/Client/App.cs
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Back to event"
 msgstr "Volver al evento"
 
@@ -842,10 +901,15 @@ msgid "Bargain (sacrifice an artifact, enchantment, or token)"
 msgstr "Regatear (sacrifica un artefacto, encantamiento o ficha)"
 
 #: scripts/UI/CardWords.cs
+msgctxt "rarity"
+msgid "Basic"
+msgstr "Básica"
+
+#: scripts/UI/CardWords.cs
 msgid "Basic land"
 msgstr "Tierra básica"
 
-#: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Games.Classic/ClassicLimited.cs
 msgid "Basic lands"
 msgstr "Tierras básicas"
 
@@ -861,11 +925,11 @@ msgstr "Tierras básicas:"
 msgid "Basics (free):"
 msgstr "Básicas (gratis):"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Battle"
 msgstr "Batalla"
 
-#: scripts/UI/CardWords.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Battles"
 msgstr "Batallas"
 
@@ -925,7 +989,7 @@ msgstr "¿Empezar la partida con {0} en el campo de batalla?"
 msgid "Beginning of Combat"
 msgstr "Inicio del combate"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Beginning of combat"
 msgstr "Inicio del combate"
@@ -973,8 +1037,7 @@ msgid "Bestow {0}"
 msgstr "Conferir {0}"
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
-#: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Black"
 msgstr "Negro"
 
@@ -983,7 +1046,7 @@ msgctxt "phrase"
 msgid "Black"
 msgstr "Negro"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Black dragon"
 msgstr "Dragón negro"
 
@@ -1035,8 +1098,7 @@ msgid "Blocking {0}"
 msgstr "Bloquea a {0}"
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
-#: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Blue"
 msgstr "Azul"
 
@@ -1045,7 +1107,7 @@ msgctxt "phrase"
 msgid "Blue"
 msgstr "Azul"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Blue dragon"
 msgstr "Dragón azul"
 
@@ -1077,6 +1139,11 @@ msgstr "Sobres"
 #: scripts/UI/Career/CareerScreen.Mart.cs
 msgid "Boosters bought here go to your sealed products, ready to open in the store's boosters note."
 msgstr "Los sobres que compras aquí van a tus productos sellados, listos para abrir en la nota de sobres de la tienda."
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+msgctxt "phrase"
+msgid "Bottom"
+msgstr "Abajo"
 
 #: src/Arcanum.Data/Career/CareerRules.cs
 #, csharp-format
@@ -1133,9 +1200,19 @@ msgctxt "phrase"
 msgid "Bought {0} from {1} on {2} for {3}."
 msgstr "Compraste {0} a {1} en {2} por {3}."
 
+#: src/Arcanum.Data/Career/CareerRules.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Bought {0}: {1} ({2} cards{3})."
+msgstr "Compraste {0}: {1} ({2} cartas{3})."
+
 #: scripts/UI/Menu/Extras.Mesh.cs
 msgid "Bridge node"
 msgstr "Nodo puente"
+
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Bring the card on its other side"
+msgstr "Llevar la carta por su otra cara"
 
 #: scripts/UI/Menu/Extras.Mesh.cs
 msgid "Bring the latest career"
@@ -1168,6 +1245,10 @@ msgstr "Mirando cartas"
 #: scripts/UI/Menu/DeckBuilder.Search.cs
 msgid "Budget"
 msgstr "Económico"
+
+#: src/Arcanum.Games.Example/LanternLimited.cs
+msgid "Build a deck with the best 25 cards of your pool"
+msgstr "Arma un mazo con las 25 mejores cartas de tu reserva"
 
 #: scripts/UI/Career/DeckDesk.cs
 #: scripts/UI/Menu/LimitedScreen.cs
@@ -1261,6 +1342,7 @@ msgstr "No se puede conectar con la nube. Juegas la carrera guardada en esta com
 #: scripts/UI/Menu/Extras.Mesh.cs
 #: scripts/UI/Menu/PlaySetup.cs
 #: scripts/UI/Menu/SettingsScreen.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -1328,7 +1410,7 @@ msgstr "Las cartas que compras aquí van directo a tu colección."
 msgid "Cards in the deck (commander and main deck) and the least the format asks for"
 msgstr "Cartas del mazo (comandante y mazo principal) y el mínimo del formato"
 
-#: scripts/Client/OnlineService.cs
+#: src/Arcanum.Data/Play/IGameContent.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Cards the host doesn't know: {0}"
@@ -1446,6 +1528,12 @@ msgstr "¿Lanzar {0} con control del agua {{{1}}} en lugar de pagar su coste de 
 msgctxt "phrase"
 msgid "Cast {0} face down as a 2/2 creature for {1}?"
 msgstr "¿Lanzar {0} boca abajo como una criatura 2/2 por {1}?"
+
+#: src/Arcanum.Engine/Game.CastingCosts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Cast {0} for its awaken cost {1}?"
+msgstr "¿Lanzar {0} por su coste de despertar {1}?"
 
 #: src/Arcanum.Engine/Game.CastingCosts.cs
 #, csharp-format
@@ -1603,6 +1691,8 @@ msgctxt "phrase"
 msgid "Cast {0} without paying its mana cost (X = 0)?"
 msgstr "¿Lanzar {0} sin pagar su coste de maná (X = 0)?"
 
+#: src/Arcanum.Engine/Game.Almanac.cs
+#: src/Arcanum.Engine/Game.Battles.cs
 #: src/Arcanum.Engine/Game.CastingCosts.cs
 #: src/Arcanum.Engine/Game.Discover.cs
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
@@ -1610,7 +1700,9 @@ msgstr "¿Lanzar {0} sin pagar su coste de maná (X = 0)?"
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
+#: src/Arcanum.Engine/Game.Guilds.cs
 #: src/Arcanum.Engine/Game.Heroes.cs
+#: src/Arcanum.Engine/Game.Skald.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Cast {0} without paying its mana cost?"
@@ -1678,6 +1770,10 @@ msgstr "¿Cambiar un objetivo de {0} por {1}?"
 msgid "Change deck"
 msgstr "Cambiar mazo"
 
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Change game"
+msgstr "Cambiar de juego"
+
 #: scripts/UI/Menu/PlayFrame.cs
 msgid "Change the deck"
 msgstr "Cambiar el mazo"
@@ -1687,6 +1783,10 @@ msgstr "Cambiar el mazo"
 msgctxt "phrase"
 msgid "Change the target {0} to {1}"
 msgstr "Cambiar el objetivo {0} por {1}"
+
+#: src/Arcanum.Games.Example/LanternGuide.cs
+msgid "Charms"
+msgstr "Hechizos"
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Check for updates at start"
@@ -1723,6 +1823,10 @@ msgstr "Verificando tu carrera primero…"
 msgid "Checking…"
 msgstr "Verificando…"
 
+#: scripts/UI/Board/TableBoard.cs
+msgid "Choose"
+msgstr "Elige"
+
 #: src/Arcanum.Data/Career/CareerRules.cs
 msgctxt "phrase"
 msgid "Choose a Commander deck."
@@ -1743,6 +1847,23 @@ msgstr "Elige una carta exiliada con él para ponerla en el cementerio de su pro
 msgctxt "phrase"
 msgid "Choose a card from your graveyard (total mana value {0} or less, {1} left; choose none to stop)"
 msgstr "Elige una carta de tu cementerio (valor de maná total {0} o menos, quedan {1}; no elijas ninguna para terminar)"
+
+#: src/Arcanum.Engine/Game.Relics.cs
+msgctxt "phrase"
+msgid "Choose a card from your hand to shuffle into your library"
+msgstr "Elige una carta de tu mano para barajarla en tu biblioteca"
+
+#: src/Arcanum.Engine/Game.Origins.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose a card from {0}'s hand"
+msgstr "Elige una carta de la mano de {0}"
+
+#: src/Arcanum.Engine/Game.Fable.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose a card from {0}'s hand or graveyard to exile"
+msgstr "Elige una carta de la mano o del cementerio de {0} para exiliarla"
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
@@ -1799,22 +1920,36 @@ msgctxt "phrase"
 msgid "Choose a deck."
 msgstr "Elige un mazo."
 
+#: scripts/UI/Menu/MainMenu.cs
+msgid "Choose a game"
+msgstr "Elige un juego"
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose a number from {0} to {1}."
+msgstr "Elige un número de {0} a {1}."
+
 #: src/Arcanum.Engine/Game.Heroes.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Choose a {0} and {1} card to put into your hand"
 msgstr "Elige una carta {0} y {1} para ponerla en tu mano"
 
-#: src/Arcanum.Engine/Game.Effects.Part1.cs
-#, csharp-format
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
 msgctxt "phrase"
-msgid "Choose a {0} to keep"
-msgstr "Elige un {0} para conservar"
+msgid "Choose among the cards shown."
+msgstr "Elige entre las cartas que se muestran."
 
 #: src/Arcanum.Engine/Game.Priority.cs
 msgctxt "phrase"
 msgid "Choose among the listed cards."
 msgstr "Elige entre las cartas de la lista."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Choose among the possible modes."
+msgstr "Elige entre los modos posibles."
 
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
 msgctxt "phrase"
@@ -1859,6 +1994,11 @@ msgstr "Elige cualquier cantidad para ponerlas en el campo de batalla"
 msgid "Choose boosters"
 msgstr "Elige los sobres"
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Choose cards from the hand."
+msgstr "Elige cartas de la mano."
+
 #: src/Arcanum.Data/Career/CareerRules.cs
 msgctxt "phrase"
 msgid "Choose cash or a booster as the prize."
@@ -1867,6 +2007,24 @@ msgstr "Elige dinero o un sobre como premio."
 #: scripts/UI/Menu/Extras.cs
 msgid "Choose decks on the Play screen and enable \"Start from the sandbox board\"."
 msgstr "Elige mazos en la pantalla Jugar y activa \"Empezar con la mesa de pruebas\"."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose exactly {0} card."
+msgstr "Elige exactamente {0} carta."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose exactly {0} cards."
+msgstr "Elige exactamente {0} cartas."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose from {0} to {1}."
+msgstr "Elige de {0} a {1}."
 
 #: src/Arcanum.Engine/Game.Heroes.cs
 #, csharp-format
@@ -1893,12 +2051,34 @@ msgstr "¿Elegir nuevos objetivos para {0}?"
 msgid "Choose none"
 msgstr "No elegir ninguna"
 
+#: src/Arcanum.Games.Example/LanternQuestions.cs
+msgctxt "phrase"
+msgid "Choose one card at a time."
+msgstr "Elige las cartas de una en una."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Choose one of the options."
+msgstr "Elige una de las opciones."
+
+#: src/Arcanum.Engine/Game.Effects.Part1.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose one {0} to keep"
+msgstr "Elige un {0} para conservar"
+
 #: scripts/UI/Menu/Extras.Mesh.cs
 msgid "Choose the bridge node"
 msgstr "Elige el nodo puente"
 
+#: src/Arcanum.Engine/Game.Effects.Helpers.cs
+msgctxt "phrase"
+msgid "Choose the card to put into your hand"
+msgstr "Elige la carta que pones en tu mano"
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
 msgid "Choose the card to put on the bottom next"
@@ -1928,6 +2108,7 @@ msgid "Choose the card to put on top of your library next"
 msgstr "Elige la próxima carta para poner arriba de tu biblioteca"
 
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
+#: src/Arcanum.Engine/Game.Inventions.cs
 msgctxt "phrase"
 msgid "Choose the card to put on top of your library next (the last one ends on top)"
 msgstr "Elige la próxima carta para poner arriba de tu biblioteca (la última queda primera)"
@@ -2024,6 +2205,12 @@ msgctxt "phrase"
 msgid "Choose the opponent who gains control of {0}"
 msgstr "Elige el oponente que gana el control de {0}"
 
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose the opponent who gains {0} life"
+msgstr "Elige al oponente que gana {0} vidas"
+
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 msgctxt "phrase"
 msgid "Choose the opponent who gets control of it"
@@ -2065,6 +2252,12 @@ msgctxt "phrase"
 msgid "Choose the opponent whose hand you look at"
 msgstr "Elige el oponente cuya mano miras"
 
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose the permanents to pay {0} life for. The others are sacrificed."
+msgstr "Elige los permanentes por los que pagas {0} vidas cada uno. Los demás se sacrifican."
+
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
 msgctxt "phrase"
 msgid "Choose the pile you put into your hand (the other goes on the bottom of your library)"
@@ -2105,6 +2298,12 @@ msgctxt "phrase"
 msgid "Choose the player {0} attacks"
 msgstr "Elige el jugador al que ataca {0}"
 
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose the player {0} enters under the control of"
+msgstr "Elige bajo el control de qué jugador entra {0}"
+
 #: scripts/UI/Career/DeckDesk.cs
 #, csharp-format
 msgid "Choose the {0} your deck plays · {1} unlocked · page {2} of {3} · click the land again to go back"
@@ -2116,11 +2315,27 @@ msgctxt "phrase"
 msgid "Choose the {0} {1} keeps"
 msgstr "Elige el {0} que conserva {1}"
 
+#: scripts/UI/Menu/Extras.cs
+msgid "Choose this game"
+msgstr "Elegir este juego"
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Choose up to {0} card(s) for {1} to discard"
 msgstr "Elige hasta {0} carta(s) para que {1} las descarte"
+
+#: src/Arcanum.Engine/Game.Effects.Part1.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose up to {0} card(s) for {1} to shuffle into their library"
+msgstr "Elige hasta {0} carta(s) para que {1} las baraje en su biblioteca"
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose up to {0} from any graveyard"
+msgstr "Elige hasta {0} de cualquier cementerio"
 
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #, csharp-format
@@ -2157,6 +2372,7 @@ msgctxt "phrase"
 msgid "Choose what {0} attacks"
 msgstr "Elige a qué ataca {0}"
 
+#: src/Arcanum.Engine/Game.Curses.cs
 #: src/Arcanum.Engine/Game.Zones.cs
 #, csharp-format
 msgctxt "phrase"
@@ -2179,11 +2395,23 @@ msgctxt "phrase"
 msgid "Choose {0} card(s) for {1} to discard"
 msgstr "Elige {0} carta(s) para que {1} las descarte"
 
+#: src/Arcanum.Engine/Game.Effects.Part1.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose {0} card(s) for {1} to shuffle into their library"
+msgstr "Elige {0} carta(s) para que {1} las baraje en su biblioteca"
+
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Choose {0} cards from your hand to cloak"
 msgstr "Elige {0} cartas de tu mano para encubrirlas"
+
+#: src/Arcanum.Engine/Game.Relics.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose {0} cards from your hand to shuffle into your library"
+msgstr "Elige {0} cartas de tu mano para barajarlas en tu biblioteca"
 
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
@@ -2200,8 +2428,32 @@ msgstr "Elige {0} carta(s) exiliada(s) para ponerla(s) en la mano de su propieta
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "Choose {0} from any graveyard"
+msgstr "Elige {0} de cualquier cementerio"
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "Choose {0} from your graveyard"
 msgstr "Elige {0} de tu cementerio"
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose {0} target."
+msgstr "Elige {0} objetivo."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose {0} targets."
+msgstr "Elige {0} objetivos."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Choose {0}."
+msgstr "Elige {0}."
 
 #: scripts/UI/Menu/DeckBuilder.Stacks.cs
 msgid "Choose…"
@@ -2211,10 +2463,19 @@ msgstr "Elegir…"
 msgid "Choosing a game"
 msgstr "Eligiendo una partida"
 
+#: scripts/UI/Menu/Extras.cs
+msgid "Chosen as the game, it has the whole menu: its own decks and deck builder, and rooms online. Change game in the main menu goes back."
+msgstr "Al elegirlo tiene el menú completo: sus propios mazos, su editor de mazos y salas en línea. Con Cambiar de juego, en el menú principal, vuelves al otro."
+
 #: scripts/UI/Board/CardStatusPanel.cs
 #, csharp-format
 msgid "Chosen color: {0}"
 msgstr "Color elegido: {0}"
+
+#: scripts/UI/Board/CardStatusPanel.cs
+#, csharp-format
+msgid "Chosen colors: {0}"
+msgstr "Colores elegidos: {0}"
 
 #: scripts/UI/Board/CardStatusPanel.cs
 #, csharp-format
@@ -2236,6 +2497,10 @@ msgctxt "phrase"
 msgid "Clash: choose it to put it on the bottom of your library (otherwise it stays on top)"
 msgstr "Choque: elígela para ponerla en el fondo de tu biblioteca (si no, queda arriba)"
 
+#: src/Arcanum.Games.Classic/ClassicGame.cs
+msgid "Classic"
+msgstr "Clásico"
+
 #: scripts/UI/Board/EventLogFormatter.cs
 msgid "Cleanup"
 msgstr "Limpieza"
@@ -2250,7 +2515,11 @@ msgctxt "phrase"
 msgid "Cleave {0}"
 msgstr "Hender {0}"
 
-#: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Games.Example/LanternLimited.cs
+msgid "Click a card of your pool to put it in your deck; click a card in the deck list to take it out."
+msgstr "Haz clic en una carta de tu reserva para ponerla en el mazo, o en una de la lista del mazo para sacarla."
+
+#: src/Arcanum.Games.Classic/ClassicLimited.cs
 msgid "Click a card of your pool to put it in your deck; click a card in the deck list to take it out. Basic lands are free."
 msgstr "Haz clic en una carta de tu reserva para ponerla en el mazo, o en una de la lista del mazo para sacarla. Las tierras básicas son gratis."
 
@@ -2270,9 +2539,13 @@ msgstr "Haz clic en la imagen de un mazo para cambiarlo · Todos juegan en este 
 msgid "Click a deck's art to change it · The computer plays the deck of its seat"
 msgstr "Haz clic en la imagen de un mazo para cambiarlo · La computadora juega con el mazo de su lugar"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Games.Classic/ClassicContent.cs
 msgid "Click a legendary creature on the left to make it your commander."
 msgstr "Haz clic en una criatura legendaria de la izquierda para que sea tu comandante."
+
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+msgid "Click a legendary creature or planeswalker on the left to make it your commander."
+msgstr "Haz clic en una criatura o planeswalker legendario de la izquierda para que sea tu comandante."
 
 #: scripts/UI/Menu/DeckBuilder.Search.cs
 msgid "Click cards on the left to add them."
@@ -2317,7 +2590,7 @@ msgid "Click: one more copy · Right-click: one fewer"
 msgstr "Clic: una copia más · Clic derecho: una menos"
 
 #: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Board/ZoneViewer.cs
+#: scripts/UI/Board/Kit/CardsViewer.cs
 #: scripts/UI/Career/CareerScreen.cs
 #: scripts/UI/Decks/DeckPicker.cs
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
@@ -2394,20 +2667,17 @@ msgstr "Colección{0}: {1}/{2} impresiones ({3:P0}) · {4}/{5} cartas"
 msgid "Collector art"
 msgstr "Arte de coleccionista"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Color"
 msgstr "Color"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "Color {0}"
 msgstr "Color {0}"
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/DeckBuilder.Search.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
-#: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Colorless"
 msgstr "Incoloro"
 
@@ -2416,15 +2686,15 @@ msgstr "Incoloro"
 msgid "Colorless (printed {0})"
 msgstr "Incolora (impresa {0})"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Colors"
 msgstr "Colores"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Colors: what they ask for vs. what your lands make"
 msgstr "Colores: lo que piden y lo que dan tus tierras"
 
-#: scripts/UI/Board/StepTrack.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step"
 msgid "Combat"
 msgstr "Combate"
@@ -2433,7 +2703,7 @@ msgstr "Combate"
 msgid "Combat Damage"
 msgstr "Daño de combate"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Combat damage"
 msgstr "Daño de combate"
@@ -2446,11 +2716,12 @@ msgstr "Próximamente"
 #: scripts/UI/Board/PlayerArea.cs
 #: scripts/UI/Career/CareerScreen.Spotlight.cs
 #: scripts/UI/Career/DeckDesk.cs
-#: scripts/UI/Menu/PlayFrame.cs
+#: scripts/UI/Menu/DeckBuilder.cs
+#: src/Arcanum.Games.Classic/ClassicContent.cs
 msgid "Commander"
 msgstr "Comandante"
 
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Games.Classic/ClassicContent.cs
 msgid "Commander damage"
 msgstr "Daño de comandante"
 
@@ -2461,12 +2732,6 @@ msgstr "Sala de Commander"
 #: scripts/UI/Board/GameBoard.cs
 msgid "Commander match"
 msgstr "Partida de Commander"
-
-#: scripts/UI/Menu/DeckBuilder.Search.cs
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
-#, csharp-format
-msgid "Commander {0}"
-msgstr "Comandante {0}"
 
 #: scripts/UI/CardWords.cs
 msgid "Common"
@@ -2479,7 +2744,9 @@ msgstr "Compañero: {0} a tu mano ({{3}})"
 
 #: scripts/Client/OnlineService.cs
 #: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/TableBoard.cs
 #: scripts/UI/Career/CareerScreen.cs
+#: scripts/UI/Menu/Extras.cs
 #: scripts/UI/Menu/OnlineScreen.cs
 #: scripts/UI/Menu/PlayFrame.cs
 #: scripts/UI/Menu/PlaySetup.cs
@@ -2555,7 +2822,7 @@ msgstr "Conectando con la radio…"
 msgid "Connecting to {0}:{1}…"
 msgstr "Conectando con {0}:{1}…"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Online.cs
 msgid "Connection to the host lost — reconnecting…"
 msgstr "Se perdió la conexión con el anfitrión. Reconectando…"
 
@@ -2666,8 +2933,18 @@ msgid "Copy: {0}"
 msgstr "Copia: {0}"
 
 #: scripts/UI/Board/GameBoard.cs
+#: src/Arcanum.Games.Example/LanternGuide.cs
 msgid "Cost"
 msgstr "Coste"
+
+#: src/Arcanum.Games.Example/LanternGuide.cs
+#, csharp-format
+msgid "Cost {0}"
+msgstr "Coste {0}"
+
+#: src/Arcanum.Games.Example/LanternGuide.cs
+msgid "Costs"
+msgstr "Costes"
 
 #: scripts/Client/OnlineService.cs
 #, csharp-format
@@ -2717,12 +2994,12 @@ msgctxt "phrase"
 msgid "Creating {0}: which replacement applies next?"
 msgstr "Al crear {0}: ¿qué reemplazo se aplica primero?"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Creature"
 msgstr "Criatura"
 
-#: scripts/UI/CardWords.cs
 #: scripts/UI/Career/DeckDesk.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Creatures"
 msgstr "Criaturas"
 
@@ -2737,7 +3014,7 @@ msgctxt "phrase"
 msgid "Crew {0}: tap creatures with total power {1} or more"
 msgstr "Tripular {0}: gira criaturas con fuerza total {1} o más"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Crimson"
 msgstr "Carmesí"
 
@@ -2767,7 +3044,7 @@ msgstr "Imagen propia…"
 msgid "DAY {0} / {1}"
 msgstr "DÍA {0} / {1}"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "DMG"
 msgstr "DAÑ"
@@ -2776,7 +3053,7 @@ msgstr "DAÑ"
 msgid "DROP SPECIAL"
 msgstr "ESPECIAL DEL DROP"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "DRW"
 msgstr "ROB"
@@ -2785,13 +3062,23 @@ msgstr "ROB"
 msgid "Daily match"
 msgstr "Partida diaria"
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Damage amounts can't be negative."
+msgstr "El daño no puede ser negativo."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Damage can only be assigned to blocking creatures."
+msgstr "Solo se puede asignar daño a las criaturas bloqueadoras."
+
 #: src/Arcanum.Engine/Game.Damage.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Damage equal to {0}'s power"
 msgstr "Daño igual a la fuerza de {0}"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Dark lord"
 msgstr "Señor oscuro"
 
@@ -2829,7 +3116,8 @@ msgid "Decide later"
 msgstr "Decidir después"
 
 #: scripts/UI/Menu/DeckBuilder.cs
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Data/Play/GameContent.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgid "Deck"
 msgstr "Mazo"
 
@@ -2853,6 +3141,7 @@ msgid "Deck has {0} cards; {1} allows at most {2}."
 msgstr "El mazo tiene {0} cartas; {1} permite {2} como máximo."
 
 #: src/Arcanum.Data/Formats/FormatRules.cs
+#: src/Arcanum.Data/Play/ILimitedGame.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Deck has {0} cards; {1} needs at least {2}."
@@ -2880,6 +3169,7 @@ msgid "Deck sent. Waiting for the other players to finish theirs…"
 msgstr "Mazo enviado. Esperando a que los demás terminen el suyo…"
 
 #: scripts/UI/Career/CareerScreen.cs
+#: scripts/UI/Career/RoomMonitor.cs
 #: scripts/UI/Decks/DeckPicker.cs
 #: scripts/UI/Menu/DeckBuilder.Search.cs
 #: scripts/UI/Menu/MainMenu.cs
@@ -2907,21 +3197,31 @@ msgstr "Declaración de atacantes"
 msgid "Declare Blockers Step"
 msgstr "Declaración de bloqueadores"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Declare attackers"
 msgstr "Declarar atacantes"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Declare attackers."
+msgstr "Declara atacantes."
+
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Declare blockers"
 msgstr "Declarar bloqueadores"
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Declare blockers."
+msgstr "Declara bloqueadoras."
 
 #: scripts/UI/Career/CareerScreen.Forum.cs
 msgid "Decline"
 msgstr "Rechazar"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Deep ocean"
 msgstr "Océano profundo"
 
@@ -2932,6 +3232,11 @@ msgstr "Imagen por defecto"
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Default stops"
 msgstr "Paradas por defecto"
+
+#: scripts/UI/Board/CardStatusPanel.cs
+#, csharp-format
+msgid "Defense: {0}"
+msgstr "Defensa: {0}"
 
 #: scripts/UI/Career/DeckDesk.cs
 #: scripts/UI/Decks/DeckPicker.cs
@@ -2995,14 +3300,12 @@ msgctxt "phrase"
 msgid "Devour: sacrifice any number for {0}"
 msgstr "Devorar: sacrifica cualquier cantidad para {0}"
 
-#: src/Arcanum.Net/Host/GameHost.cs
-#: src/Arcanum.Net/Lobby/LobbyHost.cs
+#: src/Arcanum.Net/Protocol/Greeting.cs
 msgctxt "phrase"
 msgid "Different card content than the host: update your cards."
 msgstr "El contenido de cartas no es el del anfitrión: actualiza tus cartas."
 
-#: src/Arcanum.Net/Host/GameHost.cs
-#: src/Arcanum.Net/Lobby/LobbyHost.cs
+#: src/Arcanum.Net/Protocol/Greeting.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Different game version (host: {0}, yours: {1})."
@@ -3012,15 +3315,30 @@ msgstr "La versión del juego es distinta (anfitrión: {0}, la tuya: {1})."
 msgid "Discard"
 msgstr "Descartar"
 
+#: src/Arcanum.Games.Example/LanternTable.cs
+msgctxt "pile"
+msgid "Discard"
+msgstr "Descarte"
+
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
 msgid "Discard a card"
 msgstr "Descartar una carta"
 
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "Discard cards to pay: fuel {0} of {1}"
+msgstr "Descarta cartas para pagar: combustible {0} de {1}"
+
 #: src/Arcanum.Engine/Game.Priority.cs
 msgctxt "phrase"
 msgid "Discard cards with different names."
 msgstr "Descarta cartas con nombres distintos."
+
+#: src/Arcanum.Engine/Game.Priority.cs
+msgctxt "phrase"
+msgid "Discard cards with the same name."
+msgstr "Descarta cartas con el mismo nombre."
 
 #: src/Arcanum.Engine/Game.Priority.cs
 msgctxt "phrase"
@@ -3062,6 +3380,12 @@ msgstr "Descartar {0} cartas al azar"
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "Discard {0} cards with the same name to pay the cost"
+msgstr "Descarta {0} cartas con el mismo nombre para pagar el coste"
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "Discard {0} to pay the cost"
 msgstr "Descartar {0} para pagar el coste"
 
@@ -3082,7 +3406,12 @@ msgctxt "phrase"
 msgid "Don't change a target"
 msgstr "No cambiar ningún objetivo"
 
+#: src/Arcanum.Games.Example/LanternTable.cs
+msgid "Don't guard"
+msgstr "No cubrirse"
+
 #: scripts/Client/App.cs
+#: scripts/UI/Menu/Extras.cs
 msgid "Don't install"
 msgstr "No instalar"
 
@@ -3093,7 +3422,7 @@ msgid "Don't pay"
 msgstr "No pagar"
 
 #: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 #: scripts/UI/Career/CareerScreen.cs
 #: scripts/UI/Career/DeckDesk.cs
 #: scripts/UI/Menu/DeckBuilder.Search.cs
@@ -3117,7 +3446,7 @@ msgctxt "phrase"
 msgid "Double it ({0})"
 msgstr "Duplicarlo ({0})"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 #, csharp-format
 msgid "Double-faced — [F] see the other face · {0}"
 msgstr "Dos caras — [F] ver la otra · {0}"
@@ -3209,9 +3538,8 @@ msgstr "Drafteando: sobre {0} de {1}, elección {2}"
 msgid "Drafts and builds its own deck"
 msgstr "Draftea y arma su propio mazo"
 
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Board/EventLogFormatter.cs
-#: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Board/PhaseBar.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Draw"
 msgstr "Robar"
@@ -3253,20 +3581,24 @@ msgstr "Abandonar"
 msgid "Drop out?"
 msgstr "¿Abandonar?"
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "Drops"
+msgstr "Drops"
+
 #: scripts/UI/Decks/DeckPicker.cs
 msgid "Duplicate"
 msgstr "Duplicar"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Dwarves"
 msgstr "Enanos"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "EC"
 msgstr "FC"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "END"
 msgstr "FIN"
@@ -3278,6 +3610,12 @@ msgstr "ENTRAR AL DROP"
 #: scripts/UI/Menu/DeckBuilder.Stacks.cs
 msgid "Each game shows a token with one of the pictures chosen for it, at random; with none chosen, any of its pictures."
 msgstr "En cada partida, una ficha usa al azar una de las imágenes elegidas; si no hay ninguna, cualquiera de las suyas."
+
+#: src/Arcanum.Engine/Game.LoopShortcuts.cs
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Each source can be tapped only once."
+msgstr "Cada fuente se puede girar una sola vez."
 
 #: scripts/UI/Career/CareerScreen.Mail.cs
 msgid "Easy"
@@ -3300,11 +3638,11 @@ msgstr "Editar mazo"
 msgid "Effects"
 msgstr "Efectos"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Elves"
 msgstr "Elfos"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Ember (red)"
 msgstr "Brasa (rojo)"
 
@@ -3345,16 +3683,16 @@ msgstr "Vacío."
 msgid "Enchanting {0}"
 msgstr "Encanta a {0}"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Enchantment"
 msgstr "Encantamiento"
 
-#: scripts/UI/CardWords.cs
 #: scripts/UI/Career/DeckDesk.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Enchantments"
 msgstr "Encantamientos"
 
-#: scripts/UI/Board/StepTrack.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step"
 msgid "End"
 msgstr "Final"
@@ -3371,12 +3709,12 @@ msgstr "Terminarla"
 msgid "End of Combat"
 msgstr "Final del combate"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "End of combat"
 msgstr "Final del combate"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "End step"
 msgstr "Paso final"
@@ -3390,6 +3728,7 @@ msgid "End this career?"
 msgstr "¿Terminar esta carrera?"
 
 #: scripts/UI/Board/GameBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgid "End turn"
 msgstr "Terminar turno"
 
@@ -3488,8 +3827,14 @@ msgid "Every table: all players' tables at once. One table at a time: the table 
 msgstr "Todas las mesas: se ven las de todos los jugadores a la vez. Una mesa por vez: la del jugador de turno ocupa la pantalla, con tus cartas abajo, y la lista de jugadores al costado abre cualquier otra. Automática usa una mesa por vez en pantallas chicas (consolas portátiles, teléfonos)."
 
 #: scripts/UI/Menu/LimitedScreen.cs
-msgid "Everyone opens a booster, takes a card and passes the rest: left, then right, then left. Then build a deck of 40 or more cards and play three Swiss rounds against the computer players at your table."
-msgstr "Cada uno abre un sobre, toma una carta y pasa el resto: a la izquierda, a la derecha y otra vez a la izquierda. Después armas un mazo de 40 cartas o más y juegas tres rondas suizas contra la computadora."
+#, csharp-format
+msgid "Everyone opens a booster, takes a card and passes the rest: left, then right, then left. Then build a deck of {0} cards and play three Swiss rounds against the computer players at your table."
+msgstr "Cada uno abre un sobre, toma una carta y pasa el resto: a la izquierda, a la derecha y otra vez a la izquierda. Después armas un mazo de {0} cartas y juegas tres rondas suizas contra la computadora."
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Everyone opens a booster, takes a card and passes the rest: left, then right, then left. Then build a deck of {0} or more cards and play three Swiss rounds against the computer players at your table."
+msgstr "Cada uno abre un sobre, toma una carta y pasa el resto: a la izquierda, a la derecha y otra vez a la izquierda. Después armas un mazo de {0} cartas o más y juegas tres rondas suizas contra la computadora."
 
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "Everyone will be disconnected."
@@ -3505,12 +3850,22 @@ msgctxt "phrase"
 msgid "Evoke {0}"
 msgstr "Evocar {0}"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "Exactly {0} land in the opening hand: {1}"
 msgid_plural "Exactly {0} lands in the opening hand: {1}"
 msgstr[0] "Exactamente {0} tierra en la mano inicial: {1}"
 msgstr[1] "Exactamente {0} tierras en la mano inicial: {1}"
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Example game"
+msgstr "Juego de ejemplo"
+
+#: src/Arcanum.Engine/Game.Effects.Part2.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Exchange control of {0} and {1}?"
+msgstr "¿Intercambiar el control de {0} y {1}?"
 
 #: src/Arcanum.Engine/Game.Combat.cs
 #, csharp-format
@@ -3546,6 +3901,16 @@ msgstr "Exiliar un permanente que controlas"
 msgctxt "phrase"
 msgid "Exile a permanent you control to pay the cost"
 msgstr "Exilia un permanente que controlas para pagar el coste"
+
+#: src/Arcanum.Engine/Game.Effects.Helpers.cs
+msgctxt "phrase"
+msgid "Exile a spell you control"
+msgstr "Exiliar un hechizo que controlas"
+
+#: src/Arcanum.Engine/Game.Priority.cs
+msgctxt "phrase"
+msgid "Exile a spell you control to pay the cost"
+msgstr "Exilia un hechizo que controlas para pagar el coste"
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
@@ -3639,6 +4004,11 @@ msgid "Exile it ({0}, {1})"
 msgstr "Exiliarla ({0}, {1})"
 
 #: src/Arcanum.Engine/Game.Zones.cs
+msgctxt "phrase"
+msgid "Exile it and return it at the beginning of the next end step"
+msgstr "Exiliarlo y regresarlo al comienzo del próximo paso final"
+
+#: src/Arcanum.Engine/Game.Zones.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Exile it and take an extra turn ({0})"
@@ -3655,6 +4025,18 @@ msgctxt "phrase"
 msgid "Exile it with a void counter ({0}, {1})"
 msgstr "Exiliarla con un contador de vacío ({0}, {1})"
 
+#: src/Arcanum.Engine/Game.Zones.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Exile it with a {0} counter ({1}, {2})"
+msgstr "Exiliarlo con un contador de {0} ({1}, {2})"
+
+#: src/Arcanum.Engine/Game.Zones.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Exile it with an {0} counter ({1}, {2})"
+msgstr "Exiliarlo con un contador de {0} ({1}, {2})"
+
 #: scripts/UI/Board/ZoneViewer.cs
 #, csharp-format
 msgid "Exile of {0} ({1})"
@@ -3664,6 +4046,11 @@ msgstr "Exilio de {0} ({1})"
 msgctxt "phrase"
 msgid "Exile one of the listed cards."
 msgstr "Exilia una de las cartas de la lista."
+
+#: src/Arcanum.Engine/Game.Priority.cs
+msgctxt "phrase"
+msgid "Exile one of the listed spells."
+msgstr "Exilia uno de los hechizos de la lista."
 
 #: src/Arcanum.Engine/Game.Priority.cs
 msgctxt "phrase"
@@ -3760,6 +4147,12 @@ msgctxt "phrase"
 msgid "Exile {0}."
 msgstr "Exiliar {0}."
 
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Exile {0}? (No: it goes to the graveyard.)"
+msgstr "¿Exiliar {0}? (No: va al cementerio)."
+
 #: scripts/UI/Board/CardStatusPanel.cs
 #, csharp-format
 msgid "Exiled by {0} until it leaves the battlefield"
@@ -3818,7 +4211,7 @@ msgstr "F3 vista de zonas · puntero en [{0:0.###}, {1:0.###}] · Ctrl+clic lo c
 msgid "FOIL"
 msgstr "FOIL"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 msgctxt "full control, short"
 msgid "FULL"
 msgstr "TOTAL"
@@ -3867,6 +4260,11 @@ msgctxt "phrase"
 msgid "Face-up pile ({0}): {1}"
 msgstr "Pila boca arriba ({0}): {1}"
 
+#: src/Arcanum.Games.Example/LanternQuestions.cs
+msgctxt "phrase"
+msgid "Fewer of those cards are enough."
+msgstr "Basta con menos de esas cartas."
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Fill the whole screen, or play in a window."
 msgstr "Usa toda la pantalla o juega en una ventana."
@@ -3903,12 +4301,16 @@ msgstr "Primero termina tu partida."
 msgid "Finished: your record {0}"
 msgstr "Terminado: tu resultado es {0}"
 
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+msgid "First mulligan"
+msgstr "Primer mulligan"
+
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
 msgid "Flashback {0}"
 msgstr "Flashback de {0}"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 msgid "Flip back"
 msgstr "Dar vuelta"
 
@@ -4005,6 +4407,10 @@ msgstr "Se encontró {0} junto al juego"
 msgid "Four players, {0} life, the last one standing wins the game. {1} games tonight."
 msgstr "Cuatro jugadores, {0} vidas; gana el último en pie. {1} partidas esta noche."
 
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+msgid "Free"
+msgstr "Gratis"
+
 #: scripts/UI/Menu/OnlineScreen.cs
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "Free seat"
@@ -4042,12 +4448,21 @@ msgstr "Del {0:dddd d 'de' MMMM} al {1:dddd d 'de' MMMM}: juega las rondas cualq
 msgid "From: {0}    ·    {1:dddd, MMMM d}"
 msgstr "De: {0}    ·    {1:dddd d 'de' MMMM}"
 
-#: scripts/UI/Board/StopsPanel.cs
+#: src/Arcanum.Games.Example/LanternGuide.cs
+msgid "Fuel"
+msgstr "Combustible"
+
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "Fuel {0}"
+msgstr "Combustible {0}"
+
+#: scripts/UI/Board/Kit/StopsPanel.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Full control"
 msgstr "Control total"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 msgid "Full control: stop at every priority, even with nothing to do"
 msgstr "Control total: parar en cada prioridad, aunque no haya nada que hacer"
 
@@ -4085,7 +4500,7 @@ msgstr "Juego"
 msgid "Game in progress"
 msgstr "Partida en curso"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Game log"
 msgstr "Registro de la partida"
 
@@ -4221,8 +4636,7 @@ msgid "Graveyard of {0} ({1})"
 msgstr "Cementerio de {0} ({1})"
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
-#: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Green"
 msgstr "Verde"
 
@@ -4231,15 +4645,15 @@ msgctxt "phrase"
 msgid "Green"
 msgstr "Verde"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Green dragon"
 msgstr "Dragón verde"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Green felt"
 msgstr "Paño verde"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Grid (default)"
 msgstr "Cuadrícula (por defecto)"
 
@@ -4256,13 +4670,32 @@ msgstr "Grupo: "
 msgid "Groups"
 msgstr "Grupos"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Grove (green)"
 msgstr "Arboleda (verde)"
+
+#: src/Arcanum.Games.Example/LanternGuide.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
+msgid "Guard"
+msgstr "Guardia"
+
+#: src/Arcanum.Games.Example/LanternTable.cs
+msgid "Guard with these"
+msgstr "Cubrirse con estas"
+
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "Guard {0}"
+msgstr "Guardia {0}"
 
 #: scripts/UI/Career/CareerScreen.Drops.cs
 msgid "HOW DROPS WORK"
 msgstr "CÓMO FUNCIONAN LOS DROPS"
+
+#: src/Arcanum.Engine/Game.Counters.cs
+msgctxt "phrase"
+msgid "Half that many, rounded down"
+msgstr "La mitad, redondeando hacia abajo"
 
 #: scripts/UI/Board/GameBoard.Compact.cs
 #: scripts/UI/Board/PlayerArea.cs
@@ -4295,6 +4728,12 @@ msgctxt "phrase"
 msgid "Harmonize: you may tap an untapped creature you control ({0} costs {{X}} less, X its power)"
 msgstr "Armonizar: puedes girar una criatura enderezada que controles ({0} cuesta {{X}} menos, X es su fuerza)"
 
+#: src/Arcanum.Engine/Game.Effects.Helpers.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Have an opponent gain {0} life"
+msgstr "Hacer que un oponente gane {0} vidas"
+
 #: src/Arcanum.Engine/Game.Combat.cs
 #, csharp-format
 msgctxt "phrase"
@@ -4323,7 +4762,7 @@ msgstr "Oculta las cartas cuyas reglas todavía no funcionan"
 msgid "Hide hand"
 msgstr "Ocultar mano"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 msgid "Hide text"
 msgstr "Ocultar texto"
 
@@ -4404,7 +4843,7 @@ msgstr "Cuánto brillan las cartas foil bajo el puntero. Bájalo si cuesta leer 
 msgid "How your booster opens at the start of each draft round: swipe across its tear line yourself (it opens by itself if you wait), let it tear open, or skip straight to the cards."
 msgstr "Cómo se abre tu sobre en cada ronda de draft: lo cortas deslizando sobre la línea (si esperas, se abre solo), se abre solo, o vas directo a las cartas."
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Humans"
 msgstr "Humanos"
 
@@ -4422,6 +4861,16 @@ msgstr "Me la llevo por {0}."
 #, csharp-format
 msgid "IN {0} DAYS"
 msgstr "EN {0} DÍAS"
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Illegal blocks."
+msgstr "Esos bloqueos no son legales."
+
+#: src/Arcanum.Engine/Game.LoopShortcuts.cs
+msgctxt "phrase"
+msgid "Illegal mana source."
+msgstr "Fuente de maná no válida."
 
 #: scripts/UI/Menu/DeckBuilder.Search.cs
 msgid "Images"
@@ -4492,6 +4941,10 @@ msgstr "En su cuarto"
 msgid "In your deck"
 msgstr "En tu mazo"
 
+#: scripts/UI/Menu/Extras.cs
+msgid "In your turn, play cards and discard others to pay for them (their fuel). Keepers stay in play and strike once each turn. When you are struck, discard cards to stop as much as their guard."
+msgstr "En tu turno, juega cartas y descarta otras para pagarlas (su combustible). Los guardianes se quedan en juego y golpean una vez por turno. Cuando te golpean, descarta cartas para detener tanto como su guardia."
+
 #: scripts/UI/Career/DeckDesk.cs
 #: scripts/UI/Menu/DeckBuilder.Search.cs
 #, csharp-format
@@ -4502,12 +4955,18 @@ msgstr "En el {0:P0} de los mazos que podrían jugarla ({1:N0} de {2:N0})."
 msgid "Inbox"
 msgstr "Bandeja de entrada"
 
+#: scripts/UI/Career/RoomMonitor.cs
+msgctxt "computer"
+msgid "Inbox"
+msgstr "Recibidos"
+
 #: scripts/UI/Career/CareerScreen.Mail.cs
 #, csharp-format
 msgid "Inbox  ·  {0} new"
 msgstr "Bandeja de entrada  ·  {0} sin leer"
 
 #: scripts/Client/App.cs
+#: scripts/UI/Menu/Extras.cs
 msgid "Install"
 msgstr "Instalar"
 
@@ -4547,12 +5006,12 @@ msgstr "Instalando {0}… {1}%"
 msgid "Installing… the game restarts by itself."
 msgstr "Instalando… el juego se reinicia solo."
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Instant"
 msgstr "Instantáneo"
 
-#: scripts/UI/CardWords.cs
 #: scripts/UI/Career/DeckDesk.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Instants"
 msgstr "Instantáneos"
 
@@ -4596,6 +5055,11 @@ msgctxt "phrase"
 msgid "It is the chosen kind"
 msgstr "Es de la clase elegida"
 
+#: src/Arcanum.Engine/Game.Almanac.cs
+msgctxt "phrase"
+msgid "It isn't greater"
+msgstr "No es mayor"
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 msgctxt "phrase"
 msgid "It isn't the chosen kind"
@@ -4632,6 +5096,11 @@ msgstr "Suele valer unos {0}."
 #: scripts/UI/Career/CareerScreen.Forum.cs
 msgid "It's by invitation, and you aren't qualified for it."
 msgstr "Es por invitación y no estás clasificado."
+
+#: src/Arcanum.Engine/Game.Almanac.cs
+msgctxt "phrase"
+msgid "It's greater"
+msgstr "Es mayor"
 
 #: scripts/UI/Career/CareerScreen.Forum.cs
 msgid "It's played online only."
@@ -4730,6 +5199,10 @@ msgstr "Quedarme con esta"
 msgid "Keep {0}"
 msgstr "Conservar {0}"
 
+#: src/Arcanum.Games.Example/LanternGuide.cs
+msgid "Keepers"
+msgstr "Guardianes"
+
 #: scripts/Client/CareerService.cs
 msgid "Kept on this computer only: sign in (Settings, Account) to keep it in the cloud."
 msgstr "Se guarda solo en esta computadora: inicia sesión (Ajustes, Cuenta) para tenerla en la nube."
@@ -4744,7 +5217,7 @@ msgstr "¿Estimular {0} ({1})?"
 msgid "LIVE NOW"
 msgstr "EN CURSO"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Land"
 msgstr "Tierra"
 
@@ -4753,24 +5226,26 @@ msgctxt "phrase"
 msgid "Land"
 msgstr "Tierra"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Land chances by turn"
 msgstr "Probabilidad de tierras por turno"
 
-#: scripts/UI/CardWords.cs
 #: scripts/UI/Career/DeckDesk.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
-#: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Lands"
 msgstr "Tierras"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Lands in the opening hand"
 msgstr "Tierras en la mano inicial"
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Language"
 msgstr "Idioma"
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Lantern Duel is a small card game made to show how a game is written for Arcanum. Each player starts with 25 light; the one whose light goes out loses."
+msgstr "Lantern Duel es un pequeño juego de cartas hecho para mostrar cómo se escribe un juego para Arcanum. Cada jugador empieza con 25 de luz; pierde aquel cuya luz se apaga."
 
 #: scripts/UI/Menu/AccountFlow.cs
 #: scripts/UI/Menu/Extras.cs
@@ -4854,10 +5329,17 @@ msgid "Library"
 msgstr "Biblioteca"
 
 #: scripts/UI/Board/GameBoard.Compact.cs
-#: scripts/UI/Menu/OnlineScreen.cs
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Games.Classic/ClassicContent.cs
 msgid "Life"
 msgstr "Vidas"
+
+#: src/Arcanum.Games.Example/LanternContent.cs
+msgid "Light"
+msgstr "Luz"
+
+#: src/Arcanum.Games.Example/LanternTable.cs
+msgid "Light left"
+msgstr "Luz restante"
 
 #: scripts/UI/Menu/LimitedScreen.cs
 #: scripts/UI/Menu/PlayFrame.cs
@@ -4944,7 +5426,7 @@ msgstr "Cerrar {0}"
 msgid "Locked: {0}"
 msgstr "Bloqueada: {0}"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Log"
 msgstr "Registro"
 
@@ -5033,6 +5515,10 @@ msgid "Looking up printings…"
 msgstr "Buscando impresiones…"
 
 #: scripts/UI/Menu/CardSearchBox.cs
+msgid "Loose words search card names. Keywords search the rest:\n  r:rare  rarity · s:abc  set · cn<50 · date>=2020 · year<2010 · f:...  legal in a format · banned: restricted:\n  eur<1 usd>=5  price · a:name  artist · order:eur order:released direction:desc\n  !\"exact name\" · -r:rare  not · r:rare or r:common · (a or b)"
+msgstr "Las palabras sueltas buscan nombres de cartas. Con las claves buscas lo demás:\n  r:rare  rareza · s:abc  set · cn<50 · date>=2020 · year<2010 · f:...  legal en un formato · banned: restricted:\n  eur<1 usd>=5  precio · a:nombre  artista · order:eur order:released direction:desc\n  !\"nombre exacto\" · -r:rare  no · r:rare or r:common · (a or b)"
+
+#: scripts/UI/Menu/CardSearchBox.cs
 msgid "Loose words search card names. Keywords search the rest:\n  t:goblin  type · o:\"draw a card\"  rules text (~ is the card's name) · kw:flying  keyword\n  c:rg  colors (c>=uw, c=2, c:m multicolor, c:c colorless) · id:esper  color identity\n  m:2WW  mana cost · mv<=3  mana value · pow>=4 tou<pow loy=3 · produces:g · devotion:ggg\n  r>=rare  rarity · s:fdn  set · cn<50 · st:core · in:rare · date>=2020 · year<2010\n  f:commander  legal · banned: restricted: · is:commander is:permanent is:vanilla is:foil is:supported...\n  is:fetchland is:shockland is:triome is:dual... · is:fullart is:showcase is:etched is:old is:atypical is:reserved\n  promo kinds: is:prerelease is:serialized is:universesbeyond and the kind naming the story a crossover card comes from...\n  eur<1 usd>=5  price · border:borderless · frame:showcase frame:2015 · order:eur order:usd\n  !\"exact name\" · -t:creature  not · t:elf or t:goblin · (a or b) · o:/regex/ · order:mv direction:desc"
 msgstr "Las palabras sueltas buscan nombres de cartas. Con las claves buscas lo demás:\n  t:goblin  tipo · o:\"draw a card\"  texto de reglas, en inglés (~ es el nombre de la carta) · kw:flying  habilidad\n  c:rg  colores (c>=uw, c=2, c:m multicolor, c:c incoloro) · id:esper  identidad de color\n  m:2WW  coste de maná · mv<=3  valor de maná · pow>=4 tou<pow loy=3 · produces:g · devotion:ggg\n  r>=rare  rareza · s:fdn  set · cn<50 · st:core · in:rare · date>=2020 · year<2010\n  f:commander  legal · banned: restricted: · is:commander is:permanent is:vanilla is:foil is:supported...\n  is:fetchland is:shockland is:triome is:dual... · is:fullart is:showcase is:etched is:old is:atypical is:reserved\n  tipos de promo: is:prerelease is:serialized is:universesbeyond y la clave de la historia de la que viene una carta...\n  eur<1 usd>=5  precio · border:borderless · frame:showcase frame:2015 · order:eur order:usd\n  !\"nombre exacto\" · -t:creature  no · t:elf or t:goblin · (a or b) · o:/regex/ · order:mv direction:desc"
 
@@ -5088,12 +5574,12 @@ msgstr "Precio más bajo"
 msgid "Loyalty: {0}"
 msgstr "Lealtad: {0}"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "M1"
 msgstr "P1"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "M2"
 msgstr "P2"
@@ -5102,24 +5588,28 @@ msgstr "P2"
 msgid "MOST WANTED"
 msgstr "MÁS BUSCADO"
 
-#: scripts/UI/Board/StepTrack.cs
+#: scripts/UI/Career/RoomMonitor.cs
+msgid "Mail"
+msgstr "Correo"
+
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step"
 msgid "Main"
 msgstr "Principal"
 
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Board/EventLogFormatter.cs
-#: scripts/UI/Board/PhaseBar.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Main 1"
 msgstr "Principal 1"
 
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Board/EventLogFormatter.cs
-#: scripts/UI/Board/PhaseBar.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Main 2"
 msgstr "Principal 2"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Main menu"
 msgstr "Menú principal"
 
@@ -5133,26 +5623,24 @@ msgstr "Principal {0}"
 msgid "Make an offer"
 msgstr "Hacer una oferta"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Mana curve"
 msgstr "Curva de maná"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Mana value"
 msgstr "Valor de maná"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Mana value 7 or more"
 msgstr "Valor de maná 7 o más"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "Mana value {0}"
 msgstr "Valor de maná {0}"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "Mana value {0} or more"
 msgstr "Valor de maná {0} o más"
@@ -5161,6 +5649,10 @@ msgstr "Valor de maná {0} o más"
 msgctxt "phrase"
 msgid "Manifest dread: choose the card to manifest (the other goes into your graveyard)"
 msgstr "Manifestar temor: elige la carta que manifiestas (la otra va a tu cementerio)"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "Mart"
+msgstr "Mart"
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Master volume"
@@ -5200,7 +5692,7 @@ msgstr "Miembro"
 msgid "Members play {0} free daily matches every day against the store's regulars, for cash or boosters. New members get {1} and {2} boosters of this week's featured set ({3}). Click a deck to see what it is about:"
 msgstr "Los miembros juegan {0} partidas diarias gratis contra los habituales de la tienda, por dinero o sobres. Los nuevos reciben {1} y {2} sobres del set destacado de la semana ({3}). Haz clic en un mazo para ver cómo es:"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 #: scripts/UI/Menu/PlayFrame.cs
 msgid "Menu"
 msgstr "Menú"
@@ -5208,6 +5700,11 @@ msgstr "Menú"
 #: scripts/UI/Menu/Extras.Mesh.cs
 msgid "Mesh radio (experimental)"
 msgstr "Radio mesh (experimental)"
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Modes must be chosen."
+msgstr "Hay que elegir los modos."
 
 #: scripts/UI/Menu/Extras.cs
 msgid "Module installed"
@@ -5294,14 +5791,17 @@ msgstr[0] "Mulligan {0}: haz clic en {1} carta para ponerla en el fondo."
 msgstr[1] "Mulligan {0}: haz clic en {1} cartas para ponerlas en el fondo."
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
-#: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Multicolor"
 msgstr "Multicolor"
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Music"
 msgstr "Música"
+
+#: scripts/UI/Career/RoomMonitor.cs
+msgid "My PC"
+msgstr "Mi PC"
 
 #: scripts/UI/Career/CareerScreen.cs
 msgid "My cards"
@@ -5359,14 +5859,15 @@ msgstr "PRÓXIMO DROP"
 msgid "NO CARDS MATCH"
 msgstr "NINGUNA CARTA COINCIDE"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
 #: scripts/UI/Menu/DeckBuilder.Stacks.cs
 #: scripts/UI/Menu/PlayFrame.cs
 #: scripts/UI/Menu/PlaySetup.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
+#: src/Arcanum.Games.Example/LanternGuide.cs
 msgid "Name"
 msgstr "Nombre"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Nebula"
 msgstr "Nebulosa"
 
@@ -5391,11 +5892,11 @@ msgstr "Mazo nuevo"
 msgid "New event"
 msgstr "Evento nuevo"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "New game"
 msgstr "Partida nueva"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "New game (same decks)"
 msgstr "Partida nueva (mismos mazos)"
 
@@ -5433,7 +5934,7 @@ msgid "Ninjutsu: return an unblocked attacker you control to its owner's hand"
 msgstr "Ninjutsu: devuelve a la mano de su propietario un atacante no bloqueado que controlas"
 
 #: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Games.Classic/ClassicContent.cs
 msgid "No"
 msgstr "No"
 
@@ -5480,13 +5981,17 @@ msgstr "Ninguna carta coincide"
 msgid "No career."
 msgstr "No hay carrera."
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "No colored mana symbols or colored lands yet."
 msgstr "Todavía no hay símbolos de maná de color ni tierras que den color."
 
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#: src/Arcanum.Games.Classic/ClassicContent.cs
 msgid "No commander yet: choose a legendary creature in Search cards."
 msgstr "Todavía sin comandante: elige una criatura legendaria en Buscar cartas."
+
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+msgid "No commander yet: choose a legendary creature or planeswalker in Search cards."
+msgstr "Todavía sin comandante: elige una criatura o planeswalker legendario en Buscar cartas."
 
 #: scripts/UI/Career/DeckDesk.cs
 #: scripts/UI/Menu/DeckBuilder.Search.cs
@@ -5896,6 +6401,10 @@ msgstr "No es tuya"
 msgid "Nothing is listed today."
 msgstr "Hoy no hay nada publicado."
 
+#: src/Arcanum.Games.Example/LanternTable.cs
+msgid "Nothing left to play"
+msgstr "No queda nada que jugar"
+
 #: scripts/UI/Menu/Extras.Mesh.cs
 msgid "Nothing to send: the career service checked every action."
 msgstr "Nada para enviar: el servicio de carrera ya verificó todo."
@@ -5922,7 +6431,7 @@ msgstr "SALAS ABIERTAS"
 msgid "ORDER  {0}"
 msgstr "PEDIR  {0}"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Obsidian (black)"
 msgstr "Obsidiana (negro)"
 
@@ -5932,7 +6441,7 @@ msgctxt "phrase"
 msgid "Odd"
 msgstr "Impar"
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 #: scripts/UI/Menu/SettingsKit.cs
 msgid "Off"
 msgstr "No"
@@ -5957,7 +6466,7 @@ msgstr "Ofrenda: sacrifica un permanente ({0} cuesta menos según su coste de ma
 msgid "Older boosters turn up on {0} now and then."
 msgstr "De vez en cuando aparecen sobres más viejos en {0}."
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 #: scripts/UI/Menu/SettingsKit.cs
 msgid "On"
 msgstr "Sí"
@@ -5973,6 +6482,12 @@ msgstr "En la red local"
 #: scripts/UI/Career/CareerScreen.cs
 msgid "On the table"
 msgstr "En la mesa"
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "One of the cards discarded must be: {0}."
+msgstr "Una de las cartas descartadas debe ser: {0}."
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "One table at a time"
@@ -6049,6 +6564,11 @@ msgstr "Solo un compañero puede esperar fuera de un mazo de Commander."
 msgid "Only the pictures seen"
 msgstr "Solo las imágenes vistas"
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Only trample can assign damage to the player."
+msgstr "Solo con la habilidad de arrollar se puede asignar daño al jugador."
+
 #: scripts/UI/Career/CareerScreen.cs
 #: scripts/UI/Decks/DeckPicker.cs
 msgid "Open"
@@ -6093,12 +6613,18 @@ msgid "Open sandbox"
 msgstr "Abrir mesa de pruebas"
 
 #: scripts/UI/Menu/PlayFrame.cs
-msgid "Open six boosters, build a deck from what you get and play the event's rounds."
-msgstr "Abre seis sobres, arma un mazo con lo que salga y juega las rondas del evento."
+msgid "Open your boosters, build a deck from what you get and play the event's rounds."
+msgstr "Abre tus sobres, arma un mazo con lo que te toque y juega las rondas del evento."
 
 #: scripts/UI/Menu/LimitedScreen.cs
-msgid "Open your boosters, build a deck of 40 or more cards from them plus any basic lands, and play three Swiss rounds."
-msgstr "Abre tus sobres, arma con ellos un mazo de 40 cartas o más, con las tierras básicas que quieras, y juega tres rondas suizas."
+#, csharp-format
+msgid "Open your boosters, build a deck of {0} cards and play three Swiss rounds."
+msgstr "Abre tus sobres, arma un mazo de {0} cartas y juega tres rondas suizas."
+
+#: scripts/UI/Menu/LimitedScreen.cs
+#, csharp-format
+msgid "Open your boosters, build a deck of {0} or more cards and play three Swiss rounds."
+msgstr "Abre tus sobres, arma un mazo de {0} cartas o más y juega tres rondas suizas."
 
 #: scripts/UI/Career/CareerScreen.Drops.cs
 msgid "Open your pack  >>"
@@ -6159,16 +6685,16 @@ msgstr "¡Pediste {0}! Mañana llega a tu correo."
 msgid "Ordered: it arrives tomorrow"
 msgstr "Pedido: llega mañana"
 
-#: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
+#: src/Arcanum.Games.Example/LanternGuide.cs
 msgid "Other"
 msgstr "Otros"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 msgid "Other face"
 msgstr "Otra cara"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 #, csharp-format
 msgid "Other face of {0} — [F] flip back · {1}"
 msgstr "Otra cara de {0} — [F] volver · {1}"
@@ -6239,6 +6765,7 @@ msgid "Paste the cube's card list: one \"1 Card Name\" per line (a set code and 
 msgstr "Pega la lista del cubo: un \"1 Nombre de la carta\" por línea (con código de set y número eliges la impresión). Se reparten sobres de 15 cartas."
 
 #: scripts/UI/Board/GameBoard.Compact.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgid "Pay"
 msgstr "Pagar"
 
@@ -6384,6 +6911,12 @@ msgctxt "phrase"
 msgid "Pay {0} so {1} isn't countered?"
 msgstr "¿Pagar {0} para que {1} no se contrarreste?"
 
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Pay {0} so {1} isn't sacrificed?"
+msgstr "¿Pagar {0} para que {1} no se sacrifique?"
+
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
 #, csharp-format
 msgctxt "phrase"
@@ -6412,12 +6945,25 @@ msgctxt "phrase"
 msgid "Pay {{W/B}} to extort (each opponent loses 1 life and you gain that much)?"
 msgstr "¿Pagar {{W/B}} para extorsionar (cada oponente pierde 1 vida y tú ganas esa cantidad)?"
 
-#: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Engine/Game.LoopShortcuts.cs
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Payment is short by {0}."
+msgstr "Al pago le falta {0}."
+
+#: src/Arcanum.Engine/Game.LoopShortcuts.cs
+msgctxt "phrase"
+msgid "Payment taps more mana than the cost."
+msgstr "El pago gira más maná del que hace falta."
+
+#: src/Arcanum.Games.Classic/ClassicLimited.cs
 msgid "Pick the best two colors and build a 40-card deck automatically"
 msgstr "Elige los dos mejores colores y arma solo un mazo de 40 cartas"
 
 #: src/Arcanum.Engine/Game.Academy.cs
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
+#: src/Arcanum.Engine/Game.Shards.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Pile 1 ({0}): {1}"
@@ -6425,17 +6971,18 @@ msgstr "Pila 1 ({0}): {1}"
 
 #: src/Arcanum.Engine/Game.Academy.cs
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
+#: src/Arcanum.Engine/Game.Shards.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Pile 2 ({0}): {1}"
 msgstr "Pila 2 ({0}): {1}"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Planeswalker"
 msgstr "Planeswalker"
 
-#: scripts/UI/CardWords.cs
 #: scripts/UI/Career/DeckDesk.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Planeswalkers"
 msgstr "Planeswalkers"
 
@@ -6450,6 +6997,10 @@ msgstr "Jugar"
 msgctxt "main menu"
 msgid "Play"
 msgstr "Jugar"
+
+#: src/Arcanum.Games.Example/LanternTable.cs
+msgid "Play a card or strike with a keeper"
+msgstr "Juega una carta o golpea con un guardián"
 
 #: scripts/UI/Career/EventScreen.Online.cs
 msgid "Play against the computer now (its prizes against the computer)"
@@ -6479,6 +7030,14 @@ msgstr "Jugar partida {0}"
 msgid "Play on the internet"
 msgstr "Jugar por internet"
 
+#: scripts/UI/Menu/Extras.cs
+msgid "Play the Blaze deck"
+msgstr "Jugar con el mazo Blaze"
+
+#: scripts/UI/Menu/Extras.cs
+msgid "Play the Vigil deck"
+msgstr "Jugar con el mazo Vigil"
+
 #: scripts/Client/App.cs
 msgid "Play the demo"
 msgstr "Jugar la demo"
@@ -6489,6 +7048,7 @@ msgid "Play this {0} in your deck (every copy)"
 msgstr "Usar esta {0} en tu mazo (todas las copias)"
 
 #: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/TableBoard.cs
 #, csharp-format
 msgid "Play {0}"
 msgstr "Jugar {0}"
@@ -6507,6 +7067,12 @@ msgstr "Jugar {0} (fuera del juego)"
 #, csharp-format
 msgid "Play {0} ({1}'s hand)"
 msgstr "Jugar {0} (mano de {1})"
+
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Play {0} as a land? (No: cast it.)"
+msgstr "¿Jugar {0} como tierra? (No: lanzarla)."
 
 #: src/Arcanum.Engine/Game.Horizons.cs
 #, csharp-format
@@ -6556,8 +7122,8 @@ msgstr "Jugador {0}"
 
 #: scripts/UI/Menu/LimitedScreen.cs
 #: scripts/UI/Menu/OnlineScreen.cs
-#: scripts/UI/Menu/PlayFrame.cs
 #: scripts/UI/Menu/PlaySetup.cs
+#: src/Arcanum.Data/Play/GameContent.cs
 msgid "Players"
 msgstr "Jugadores"
 
@@ -6667,6 +7233,10 @@ msgstr "¡Publicada! Vuelve a mirar en los próximos días."
 msgid "Posts stay up {0} days. Twice a day (midnight and midday, UTC) a post may sell, get a lower offer, or nothing; the closer the price to what the card goes for, the sooner it sells."
 msgstr "Las publicaciones duran {0} días. Dos veces por día (medianoche y mediodía, UTC) pueden venderse, recibir una oferta más baja o nada. Cuanto más cerca del valor de la carta esté el precio, antes se vende."
 
+#: src/Arcanum.Games.Example/LanternGuide.cs
+msgid "Power"
+msgstr "Fuerza"
+
 #: scripts/Client/CareerService.cs
 msgid "Practice match"
 msgstr "Partida de práctica"
@@ -6759,6 +7329,12 @@ msgstr "Prevenir la mitad, redondeando hacia arriba ({0})"
 #: src/Arcanum.Engine/Game.Damage.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "Prevent it and exile that many cards from the top of your library ({0})"
+msgstr "Prevenirlo y exiliar esa cantidad de cartas de la parte superior de tu biblioteca ({0})"
+
+#: src/Arcanum.Engine/Game.Damage.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "Prevent it and put a counter on {0}"
 msgstr "Prevenirlo y poner un contador en {0}"
 
@@ -6773,6 +7349,18 @@ msgstr "Prevenirlo y poner esa cantidad de contadores +1/+1 en {0}"
 msgctxt "phrase"
 msgid "Prevent it and put that many +1/+1 counters on {0} ({1})"
 msgstr "Prevenirlo y poner esa cantidad de contadores +1/+1 en {0} ({1})"
+
+#: src/Arcanum.Engine/Game.Damage.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Prevent it and put that many -1/-1 counters on {0}"
+msgstr "Prevenirlo y poner esa cantidad de contadores -1/-1 sobre {0}"
+
+#: src/Arcanum.Engine/Game.Damage.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Prevent it and remove a +1/+1 counter ({0})"
+msgstr "Prevenirlo y quitar un contador +1/+1 ({0})"
 
 #: src/Arcanum.Engine/Game.Damage.cs
 #, csharp-format
@@ -6814,11 +7402,11 @@ msgstr "Precio"
 msgid "Price on Cardmarket, for the printings you chose or the cheapest ones"
 msgstr "Precio en Cardmarket, de las impresiones que elegiste o las más baratas"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Price: highest"
 msgstr "Precio: más alto"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Price: lowest"
 msgstr "Precio: más bajo"
 
@@ -6872,6 +7460,11 @@ msgctxt "phrase"
 msgid "Promise an opponent a gift ({0}) for {1}?"
 msgstr "¿Prometer un regalo a un oponente ({0}) por {1}?"
 
+#: scripts/UI/Board/CardStatusPanel.cs
+#, csharp-format
+msgid "Protected by {0}: creatures can attack it"
+msgstr "La protege {0}: las criaturas pueden atacarla"
+
 #: scripts/UI/Board/PlayerArea.cs
 msgid "Protection"
 msgstr "Protección"
@@ -6910,6 +7503,17 @@ msgstr "Poner todas en el fondo"
 msgctxt "phrase"
 msgid "Put another {0} counter on it"
 msgstr "Ponerle otro contador {0}"
+
+#: src/Arcanum.Engine/Game.Angels.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Put any number of Auras from your graveyard and hand onto the battlefield attached to {0}"
+msgstr "Pon en el campo de batalla cualquier cantidad de auras de tu cementerio y de tu mano, anexadas a {0}"
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+msgctxt "phrase"
+msgid "Put any number of cards from your hand on the bottom of your library"
+msgstr "Pon cualquier cantidad de cartas de tu mano en el fondo de tu biblioteca"
 
 #: src/Arcanum.Engine/Game.Heroes.cs
 msgctxt "phrase"
@@ -7028,6 +7632,12 @@ msgctxt "phrase"
 msgid "Put the discarded {0} on top of your library instead of into your graveyard?"
 msgstr "¿Poner la carta descartada {0} arriba de tu biblioteca en lugar de en tu cementerio?"
 
+#: src/Arcanum.Engine/Game.Academy.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Put the revealed cards into their owners' graveyards? ({0}) (No: each player draws a card)"
+msgstr "¿Poner las cartas reveladas en los cementerios de sus dueños? ({0}) (No: cada jugador roba una carta)"
+
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
 msgid "Put those cards on the bottom of your library in any order?"
@@ -7086,6 +7696,12 @@ msgctxt "phrase"
 msgid "Put {0} into your hand instead of exiling it with rebound?"
 msgstr "¿Poner {0} en tu mano en lugar de exiliarla con rebote?"
 
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Put {0} into {1}'s graveyard?"
+msgstr "¿Poner {0} en el cementerio de {1}?"
+
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 #, csharp-format
 msgctxt "phrase"
@@ -7110,6 +7726,18 @@ msgctxt "phrase"
 msgid "Put {0} on the bottom of {1}'s library?"
 msgstr "¿Poner {0} en el fondo de la biblioteca de {1}?"
 
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Put {0} on the top or the bottom of its owner's library?"
+msgstr "¿Poner {0} en la parte superior o en la parte inferior de la biblioteca de su propietario?"
+
+#: src/Arcanum.Engine/Game.Effects.Helpers.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Put {0} onto the battlefield (instead of into your hand)?"
+msgstr "¿Poner {0} en el campo de batalla (en lugar de en tu mano)?"
+
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 #, csharp-format
 msgctxt "phrase"
@@ -7128,6 +7756,7 @@ msgctxt "phrase"
 msgid "Put {0} onto the battlefield under your control?"
 msgstr "¿Poner {0} en el campo de batalla bajo tu control?"
 
+#: src/Arcanum.Engine/Game.Angels.cs
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 #, csharp-format
 msgctxt "phrase"
@@ -7170,6 +7799,7 @@ msgid "Rares and mythics"
 msgstr "Raras y míticas"
 
 #: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Rarity"
 msgstr "Rareza"
 
@@ -7189,6 +7819,10 @@ msgstr "Listo para la partida {0}"
 #: scripts/UI/Career/DeckDesk.cs
 msgid "Ready to play."
 msgstr "Listo para jugar."
+
+#: src/Arcanum.Data/Play/GameContent.cs
+msgid "Ready-made"
+msgstr "Ya armado"
 
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Ready. Waiting for your opponent…"
@@ -7215,8 +7849,7 @@ msgid "Record games (testing)"
 msgstr "Grabar partidas (pruebas)"
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
-#: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Red"
 msgstr "Rojo"
 
@@ -7225,7 +7858,7 @@ msgctxt "phrase"
 msgid "Red"
 msgstr "Rojo"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Red dragon"
 msgstr "Dragón rojo"
 
@@ -7286,6 +7919,11 @@ msgstr "Quitar una"
 msgid "Remove whoever sits here"
 msgstr "Quitar a quien esté sentado aquí"
 
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
+msgid "Repeat the loop: {0}"
+msgstr "Repetir el bucle: {0}"
+
 #: scripts/UI/Career/DeckDesk.cs
 msgid "Replace the main deck with the average deck of the suggestions (or the deck chosen beside), with the cards you have"
 msgstr "Cambia el mazo principal por el promedio de las sugerencias (o el elegido al lado), con las cartas que tienes"
@@ -7339,7 +7977,7 @@ msgstr "Reiniciar ahora"
 msgid "Restart the game"
 msgstr "Reinicia el juego"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Resume"
 msgstr "Continuar"
 
@@ -7372,10 +8010,20 @@ msgctxt "phrase"
 msgid "Return {0} permanents to their owners' hands to pay the cost"
 msgstr "Devuelve {0} permanentes a las manos de sus propietarios para pagar el coste"
 
+#: src/Arcanum.Engine/Game.Effects.Helpers.cs
+msgctxt "phrase"
+msgid "Reveal a card from your hand"
+msgstr "Revela una carta de tu mano"
+
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 msgctxt "phrase"
 msgid "Reveal a card from your hand or the top card of your library"
 msgstr "Revela una carta de tu mano o la primera de tu biblioteca"
+
+#: src/Arcanum.Engine/Game.Priority.cs
+msgctxt "phrase"
+msgid "Reveal a card from your hand to pay the cost"
+msgstr "Revela una carta de tu mano para pagar el coste"
 
 #: src/Arcanum.Engine/Game.Companion.cs
 msgctxt "phrase"
@@ -7398,6 +8046,11 @@ msgctxt "phrase"
 msgid "Reveal it and put it on top of your library ({0})"
 msgstr "Revelarla y ponerla arriba de tu biblioteca ({0})"
 
+#: src/Arcanum.Engine/Game.Priority.cs
+msgctxt "phrase"
+msgid "Reveal one of the listed cards."
+msgstr "Revela una de las cartas de la lista."
+
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
 msgid "Reveal the top card of your library?"
@@ -7408,6 +8061,12 @@ msgstr "¿Revelar la primera carta de tu biblioteca?"
 msgctxt "phrase"
 msgid "Reveal {0} and put it into your hand?"
 msgstr "¿Revelar {0} y ponerla en tu mano?"
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Reveal {0} cards from your hand to pay the cost"
+msgstr "Muestra {0} cartas de tu mano para pagar el coste"
 
 #: src/Arcanum.Engine/Game.Triggers.cs
 #, csharp-format
@@ -7421,13 +8080,19 @@ msgctxt "phrase"
 msgid "Reveal {0} from your opening hand?"
 msgstr "¿Revelar {0} de tu mano inicial?"
 
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Reveal {0} of the listed cards."
+msgstr "Muestra {0} de las cartas de la lista."
+
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Reveal {0}?"
 msgstr "¿Revelar {0}?"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Riders"
 msgstr "Jinetes"
 
@@ -7458,6 +8123,18 @@ msgstr "Portador del Anillo: {0}."
 msgctxt "phrase"
 msgid "Riot: {0} enters with a +1/+1 counter? (No: it has haste.)"
 msgstr "Disturbio: ¿{0} entra con un contador +1/+1? (No: tiene prisa.)"
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Ripple: reveal the top {0} card(s) of your library?"
+msgstr "Ripple: ¿revelar las {0} primeras cartas de tu biblioteca?"
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Ripple: you may cast {0} for free (any number, one at a time)"
+msgstr "Ripple: puedes lanzar {0} gratis (cualquier cantidad, de a una)"
 
 #: scripts/UI/Menu/OnlineScreen.cs
 #: scripts/UI/Menu/PlaySetup.cs
@@ -7524,7 +8201,7 @@ msgstr "Reglas"
 msgid "Rules and options"
 msgstr "Reglas y opciones"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 msgid "Rules text"
 msgstr "Texto de reglas"
 
@@ -7579,6 +8256,7 @@ msgid "Sacrifice permanents with different names."
 msgstr "Sacrifica permanentes con nombres distintos."
 
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
+#: src/Arcanum.Engine/Game.Guilds.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Sacrifice {0}"
@@ -7711,6 +8389,7 @@ msgctxt "phrase"
 msgid "Sealed · {0} · best of three"
 msgstr "Sellado · {0} · al mejor de tres"
 
+#: scripts/UI/Board/TableBoard.cs
 #: scripts/UI/Career/CareerScreen.Mart.cs
 #: scripts/UI/Menu/DeckBuilder.Search.cs
 msgid "Search"
@@ -7767,6 +8446,24 @@ msgstr "Busca en tu biblioteca: elige una carta para lanzarla sin pagar su coste
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "Search your library: choose a card to put {0} (mana value {1} or less left)"
+msgstr "Busca en tu biblioteca: elige una carta para poner {0} (queda valor de maná {1} o menos)"
+
+#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Search your library: choose a card with a different name ({0} of up to {1})"
+msgstr "Busca en tu biblioteca: elige una carta con un nombre distinto ({0} de hasta {1})"
+
+#: src/Arcanum.Engine/Game.Effects.Part2.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Search your library: choose a card with a different name to exile ({0} of up to {1})"
+msgstr "Busca en tu biblioteca: elige una carta con un nombre distinto para exiliarla ({0} de hasta {1})"
+
+#: src/Arcanum.Engine/Game.Effects.Helpers.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "Search your library: choose a card with a different name to put {0} ({1} of up to {2})"
 msgstr "Busca en tu biblioteca: elige una carta con otro nombre para ponerla {0} ({1} de hasta {2})"
 
@@ -7776,6 +8473,7 @@ msgctxt "phrase"
 msgid "Search your library: choose a matching card to put {0}"
 msgstr "Busca en tu biblioteca: elige una carta que coincida para ponerla {0}"
 
+#: src/Arcanum.Engine/Game.Almanac.cs
 #: src/Arcanum.Engine/Game.SpecialEffects.cs
 #, csharp-format
 msgctxt "phrase"
@@ -7788,17 +8486,23 @@ msgctxt "phrase"
 msgid "Search your library: choose a {0} card to put {1}"
 msgstr "Busca en tu biblioteca: elige una carta de {0} para ponerla {1}"
 
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Search your library: choose an {0} card"
+msgstr "Busca en tu biblioteca: elige una carta de {0}"
+
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Search your library: choose any number to put {0}"
 msgstr "Busca en tu biblioteca: elige cualquier cantidad para ponerlas {0}"
 
-#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#: src/Arcanum.Engine/Game.Guilds.cs
 #, csharp-format
 msgctxt "phrase"
-msgid "Search your library: choose up to {0} cards with different names"
-msgstr "Busca en tu biblioteca: elige hasta {0} cartas con nombres distintos"
+msgid "Search your library: choose up to {0} cards to reveal; with {1} different names, one of them at random goes to your hand"
+msgstr "Busca en tu biblioteca: elige hasta {0} cartas para mostrarlas; con {1} nombres distintos, una de ellas al azar va a tu mano"
 
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
 #, csharp-format
@@ -7806,17 +8510,17 @@ msgctxt "phrase"
 msgid "Search your library: choose up to {0} to exile"
 msgstr "Busca en tu biblioteca: elige hasta {0} para exiliarlas"
 
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Search your library: choose up to {0} to put onto the battlefield"
+msgstr "Busca en tu biblioteca: elige hasta {0} para poner en el campo de batalla"
+
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Search your library: choose up to {0} to put {1}"
 msgstr "Busca en tu biblioteca: elige hasta {0} para ponerlas {1}"
-
-#: src/Arcanum.Engine/Game.Effects.Part2.cs
-#, csharp-format
-msgctxt "phrase"
-msgid "Search your library: choose up to {0} with different names to exile"
-msgstr "Busca en tu biblioteca: elige hasta {0} con nombres distintos para exiliarlas"
 
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
 #: src/Arcanum.Engine/Game.Heroes.cs
@@ -7861,11 +8565,13 @@ msgstr "Lugar {0} · Tú"
 msgid "Seat {0} · {1}"
 msgstr "Lugar {0} · {1}"
 
-#: scripts/UI/Board/GameBoard.Compact.cs
 #: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Panel.cs
+#: scripts/UI/Board/TableBoard.cs
 msgid "See table"
 msgstr "Ver la mesa"
 
+#: scripts/UI/Board/TableBoard.cs
 #: scripts/UI/Career/CareerScreen.Drops.cs
 msgid "See the cards"
 msgstr "Ver las cartas"
@@ -7955,6 +8661,12 @@ msgctxt "phrase"
 msgid "Separate the revealed cards into two piles: choose the first pile"
 msgstr "Separa las cartas reveladas en dos pilas: elige la primera"
 
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Separate {0}'s exiled cards into two piles: choose the first pile"
+msgstr "Separa en dos pilas las cartas exiliadas de {0}: elige la primera pila"
+
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
 #, csharp-format
 msgctxt "phrase"
@@ -7996,7 +8708,7 @@ msgstr "Muéstrame el lugar otra vez  >>"
 msgid "Show only the suggested cards you have"
 msgstr "Mostrar solo las cartas sugeridas que tienes"
 
-#: scripts/UI/Board/GameBoard.Compact.cs
+#: scripts/UI/Board/Kit/BoardScreen.Panel.cs
 msgid "Show the question"
 msgstr "Mostrar la pregunta"
 
@@ -8010,11 +8722,10 @@ msgstr "Barajarla en la biblioteca de su propietario ({0})"
 msgid "Shuffling…"
 msgstr "Mezclando…"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
-#, csharp-format
-msgid "Side {0}"
-msgstr "Banquillo {0}"
+#: src/Arcanum.Data/Play/IGameContent.cs
+msgctxt "deck section"
+msgid "Side"
+msgstr "Banquillo"
 
 #: scripts/UI/Career/EventScreen.cs
 #: scripts/UI/Menu/LimitedScreen.cs
@@ -8139,7 +8850,7 @@ msgstr "Saltar el recorrido"
 msgid "Skip this version"
 msgstr "Omitir esta versión"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Slate"
 msgstr "Pizarra"
 
@@ -8245,12 +8956,12 @@ msgctxt "phrase"
 msgid "Someone offered {0} for your {1}."
 msgstr "Alguien ofreció {0} por tu {1}."
 
-#: scripts/UI/CardWords.cs
 #: scripts/UI/Career/DeckDesk.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Sorceries"
 msgstr "Conjuros"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Sorcery"
 msgstr "Conjuro"
 
@@ -8301,11 +9012,8 @@ msgctxt "phrase"
 msgid "Splice {0} onto {1} (pay {2})?"
 msgstr "¿Empalmar {0} en {1} (paga {2})?"
 
-#: scripts/UI/Board/StackView.cs
-msgid "Stack"
-msgstr "Pila"
-
-#: scripts/UI/Board/StackView.cs
+#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/TableBoard.cs
 #, csharp-format
 msgid "Stack ({0})"
 msgstr "Pila ({0})"
@@ -8323,6 +9031,11 @@ msgstr "Posiciones"
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Start"
 msgstr "Empezar"
+
+#: scripts/UI/Career/RoomMonitor.cs
+msgctxt "task bar"
+msgid "Start"
+msgstr "Inicio"
 
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "Start draft"
@@ -8384,7 +9097,7 @@ msgstr "Quedarme con este jugador"
 msgid "Step"
 msgstr "Paso"
 
-#: scripts/UI/Board/StepTrack.cs
+#: scripts/UI/Board/Kit/StepTrack.cs
 msgid "Steps of the turn. Touch to choose where the game stops for you."
 msgstr "Los pasos del turno. Toca para elegir dónde para el juego."
 
@@ -8392,7 +9105,7 @@ msgstr "Los pasos del turno. Toca para elegir dónde para el juego."
 msgid "Still needed"
 msgstr "Falta"
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 msgid "Stop at every priority, even with nothing to do"
 msgstr "Parar en cada prioridad, aunque no haya nada que hacer"
 
@@ -8400,26 +9113,30 @@ msgstr "Parar en cada prioridad, aunque no haya nada que hacer"
 msgid "Stop at every priority, even with nothing to do."
 msgstr "Parar en cada prioridad, aunque no haya nada que hacer."
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 #, csharp-format
 msgid "Stop at {0} during opponents' turns"
 msgstr "Parar en {0} en los turnos rivales"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 #, csharp-format
 msgid "Stop at {0} during your turn"
 msgstr "Parar en {0} en tu turno"
+
+#: src/Arcanum.Games.Example/LanternTable.cs
+msgid "Stopped"
+msgstr "Golpe detenido"
 
 #: scripts/UI/Menu/SettingsScreen.cs
 #, csharp-format
 msgid "Stopped: {0}"
 msgstr "Detenido: {0}"
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 msgid "Stops"
 msgstr "Paradas"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 msgid "Stops: touch to choose where the game stops for you"
 msgstr "Paradas: toca para elegir dónde para el juego"
 
@@ -8430,6 +9147,10 @@ msgstr "Avisos de la tienda y eventos de hoy."
 #: scripts/UI/Career/CareerScreen.Forum.cs
 msgid "Store staff"
 msgstr "Personal de la tienda"
+
+#: src/Arcanum.Games.Example/LanternGuide.cs
+msgid "Strikes"
+msgstr "Golpes"
 
 #: scripts/UI/Career/DeckDesk.cs
 #: scripts/UI/Menu/DeckBuilder.Search.cs
@@ -8494,7 +9215,7 @@ msgstr "HOY"
 msgid "TOMORROW"
 msgstr "MAÑANA"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "TURN"
 msgstr "TURNO"
 
@@ -8598,6 +9319,11 @@ msgstr "Prueba: repite {0} en este dispositivo, con cada decisión grabada en or
 msgid "Text"
 msgstr "Texto"
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "That action isn't possible now."
+msgstr "Esa acción no es posible ahora."
+
 #: src/Arcanum.Engine/Players/BlockRequest.cs
 #, csharp-format
 msgctxt "phrase"
@@ -8616,6 +9342,11 @@ msgctxt "phrase"
 msgid "That attacker can't be blocked except by {0} or more creatures."
 msgstr "Ese atacante solo puede ser bloqueado por {0} o más criaturas."
 
+#: src/Arcanum.Games.Example/LanternQuestions.cs
+msgctxt "phrase"
+msgid "That card can't be chosen now."
+msgstr "Esa carta no se puede elegir ahora."
+
 #: src/Arcanum.Data/Career/CareerRules.Trade.cs
 msgctxt "phrase"
 msgid "That card is sold."
@@ -8625,6 +9356,11 @@ msgstr "Esa carta ya se vendió."
 msgctxt "phrase"
 msgid "That card isn't in the case today."
 msgstr "Esa carta no está hoy en la vitrina."
+
+#: src/Arcanum.Net/Host/Seat.cs
+msgctxt "phrase"
+msgid "That choice is no longer possible."
+msgstr "Esa elección ya no es posible."
 
 #: src/Arcanum.Engine/Players/AttackRequest.cs
 msgctxt "phrase"
@@ -8637,6 +9373,7 @@ msgid "That creature can't attack alone."
 msgstr "Esa criatura no puede atacar sola."
 
 #: src/Arcanum.Engine/Players/AttackRequest.cs
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
 msgctxt "phrase"
 msgid "That creature can't attack that player."
 msgstr "Esa criatura no puede atacar a ese jugador."
@@ -8651,6 +9388,11 @@ msgctxt "phrase"
 msgid "That creature can't block that attacker."
 msgstr "Esa criatura no puede bloquear a ese atacante."
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "That damage can't go to a player."
+msgstr "Ese daño no puede ir a un jugador."
+
 #: src/Arcanum.Data/Career/CareerRules.cs
 msgctxt "phrase"
 msgid "That deck list can't be read."
@@ -8659,6 +9401,16 @@ msgstr "No se puede leer esa lista de mazo."
 #: scripts/Client/OnlineService.cs
 msgid "That game is over: joining as a new player…"
 msgstr "Esa partida terminó: entrando como jugador nuevo…"
+
+#: src/Arcanum.Games.Example/LanternQuestions.cs
+msgctxt "phrase"
+msgid "That isn't an answer to the question."
+msgstr "Eso no responde a la pregunta."
+
+#: src/Arcanum.Games.Example/LanternQuestions.cs
+msgctxt "phrase"
+msgid "That isn't enough fuel."
+msgstr "Ese combustible no alcanza."
 
 #: src/Arcanum.Data/Career/CareerRules.Drops.cs
 #, csharp-format
@@ -8695,6 +9447,11 @@ msgstr "Esa cantidad de copias de la criatura equipada en su lugar"
 msgctxt "phrase"
 msgid "That many copies of {0} instead"
 msgstr "Esa cantidad de copias de {0} en su lugar"
+
+#: src/Arcanum.Engine/Game.Counters.cs
+msgctxt "phrase"
+msgid "That many plus one"
+msgstr "Esa cantidad más uno"
 
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 #, csharp-format
@@ -8748,10 +9505,20 @@ msgctxt "phrase"
 msgid "That seller isn't selling it today."
 msgstr "Ese vendedor no la vende hoy."
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "That source can't pay for this."
+msgstr "Esa fuente no puede pagar esto."
+
 #: src/Arcanum.Data/Career/CareerRules.cs
 msgctxt "phrase"
 msgid "That table can't be."
 msgstr "Esa mesa no es posible."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "That taps more mana than the cost."
+msgstr "Eso gira más maná que el coste."
 
 #: scripts/UI/Menu/AccountFlow.cs
 #, csharp-format
@@ -9000,7 +9767,7 @@ msgstr "No se puede leer el mazo"
 msgid "The deck is checked against this format, and the search shows only its legal cards"
 msgstr "El mazo se verifica con este formato, y la búsqueda muestra solo sus cartas legales"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "The deck is empty."
 msgstr "El mazo está vacío."
 
@@ -9051,6 +9818,10 @@ msgstr "El evento no puede empezar."
 msgid "The event isn't over yet."
 msgstr "El evento todavía no terminó."
 
+#: src/Arcanum.Games.Example/LanternGame.cs
+msgid "The example game: two keepers of lanterns, 20 cards"
+msgstr "El juego de ejemplo: dos guardianes de faroles, 20 cartas"
+
 #: scripts/Client/OnlineService.CareerTable.cs
 #, csharp-format
 msgid "The first day can't be resumed: {0}"
@@ -9077,9 +9848,18 @@ msgctxt "phrase"
 msgid "The forum doesn't take sale posts yet."
 msgstr "El foro todavía no acepta publicaciones de venta."
 
+#: src/Arcanum.Games.Classic/ClassicGame.cs
+msgid "The game Arcanum started with: Constructed, Commander, draft, sealed and career"
+msgstr "El juego con el que empezó Arcanum: construido, Commander, draft, sellado y carrera"
+
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "The game can start when they are taken or filled with the computer"
 msgstr "La partida puede empezar cuando se ocupen o los tome la computadora"
+
+#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/TableBoard.cs
+msgid "The game is a draw"
+msgstr "La partida termina en empate"
 
 #: scripts/UI/Board/EventLogFormatter.cs
 msgid "The game is a draw."
@@ -9107,7 +9887,11 @@ msgctxt "phrase"
 msgid "The game restarts."
 msgstr "La partida se reinicia."
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/TableBoard.cs
+msgid "The game stopped because of an error."
+msgstr "La partida se detuvo por un error."
+
+#: scripts/UI/Board/Kit/StopsPanel.cs
 msgid "The game stops at these steps for you to act; at the others it passes on."
 msgstr "El juego para en estos pasos para que actúes; en los demás sigue de largo."
 
@@ -9130,6 +9914,11 @@ msgstr "El anfitrión le dio tu lugar a la computadora."
 msgctxt "phrase"
 msgid "The host has no card data."
 msgstr "El anfitrión no tiene datos de cartas."
+
+#: src/Arcanum.Net/Protocol/Greeting.cs
+msgctxt "phrase"
+msgid "The host is playing a different game."
+msgstr "El anfitrión está jugando a otro juego."
 
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "The host starts the game; until then you can change your deck."
@@ -9185,10 +9974,7 @@ msgid "The main deck becomes {0}, with the cards you have; the ones you don't ha
 msgstr "El mazo principal pasa a ser {0}, con las cartas que tienes; las que no tienes quedan afuera."
 
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
-msgid "The main deck needs at least seven cards."
-msgstr "El mazo principal necesita al menos siete cartas."
-
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "The main deck needs at least {0} cards."
 msgstr "El mazo principal necesita al menos {0} cartas."
@@ -9295,6 +10081,11 @@ msgstr "Las ofertas de los habituales cambian cada día. Pasa el mouse por una c
 msgid "The router didn't open port {0} automatically. Players outside your network need you to forward TCP port {1} to this device."
 msgstr "El router no abrió solo el puerto {0}. Para jugadores fuera de tu red, tienes que redirigir el puerto TCP {1} a este dispositivo."
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "The same card was chosen twice."
+msgstr "Se eligió la misma carta dos veces."
+
 #: scripts/Client/CareerService.cs
 msgid "The saved career couldn't be read."
 msgstr "No se pudo leer la carrera guardada."
@@ -9316,15 +10107,14 @@ msgstr "No se puede retomar la partida guardada: no se puede leer su modo de jue
 
 #: scripts/Client/OnlineService.cs
 #, csharp-format
-msgid "The saved game can't be resumed: {0}'s deck can't be read."
-msgstr "No se puede retomar la partida guardada: no se puede leer el mazo de {0}."
+msgid "The saved game can't be resumed: {0}"
+msgstr "No se puede retomar la partida guardada: {0}"
 
 #: scripts/UI/Career/DeckDesk.cs
 msgid "The set's scenes: cards whose art joins into one picture, the ones you don't have in grey"
 msgstr "Las escenas del set: cartas cuyo arte forma una sola imagen; las que no tienes, en gris"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#: src/Arcanum.Data/Play/IGameContent.cs
 msgid "The sideboard is empty."
 msgstr "El banquillo está vacío."
 
@@ -9390,6 +10180,10 @@ msgstr "Falló la actualización: {0}"
 msgid "The usual one"
 msgstr "La de siempre"
 
+#: src/Arcanum.Games.Example/LanternLimited.cs
+msgid "The whole shelf"
+msgstr "El estante completo"
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "The window's size when not fullscreen (only sizes that fit this screen). Fullscreen always uses the screen's own resolution; the game scales to any size."
 msgstr "El tamaño de la ventana cuando no usas pantalla completa (solo los que entran en esta pantalla). La pantalla completa usa siempre la resolución de la pantalla."
@@ -9399,11 +10193,11 @@ msgstr "El tamaño de la ventana cuando no usas pantalla completa (solo los que 
 msgid "Their cards are in demand; {0}, this week's featured set, sells a little lower."
 msgstr "Sus cartas están muy pedidas; las de {0}, el set destacado de la semana, se venden un poco más baratas."
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 msgid "Their turn"
 msgstr "Su turno"
 
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
 msgid "Their turns"
 msgstr "Sus turnos"
 
@@ -9439,6 +10233,11 @@ msgstr "No existe ese evento."
 msgctxt "phrase"
 msgid "There is no such order."
 msgstr "No existe ese pedido."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "These targets must be chosen."
+msgstr "Hay que elegir estos objetivos."
 
 #: scripts/UI/Career/CareerScreen.Regulars.cs
 msgid "They like:"
@@ -9532,8 +10331,7 @@ msgctxt "phrase"
 msgid "This event wasn't entered to play online."
 msgstr "En este evento no te inscribiste para jugar en línea."
 
-#: src/Arcanum.Net/Host/GameHost.cs
-#: src/Arcanum.Net/Lobby/LobbyHost.cs
+#: src/Arcanum.Net/Protocol/Greeting.cs
 msgctxt "phrase"
 msgid "This game uses a different version of the network protocol."
 msgstr "Esta partida usa otra versión del protocolo de red."
@@ -9545,6 +10343,10 @@ msgstr "Es una versión de desarrollo. Usa una copia de tu carrera."
 #: scripts/UI/Menu/MainMenu.cs
 msgid "This is the public version. It plays your own career, not this version's copy."
 msgstr "Es la versión pública. Usa tu propia carrera, no la copia de esta versión."
+
+#: scripts/Client/GameCode.cs
+msgid "This module brings a program of its own, which can do anything on this device that the game can. Install it only if you trust whoever made it."
+msgstr "Este módulo trae un programa propio, que puede hacer en este dispositivo todo lo que puede hacer el juego. Instálalo solo si confías en quien lo hizo."
 
 #: scripts/UI/Menu/DeckBuilder.Stacks.cs
 msgid "This printing wasn't made in foil"
@@ -9602,6 +10404,16 @@ msgctxt "phrase"
 msgid "Those aren't the cards of this draft."
 msgstr "Esas no son las cartas de este draft."
 
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Those attacks aren't allowed."
+msgstr "Esos ataques no están permitidos."
+
+#: src/Arcanum.Games.Classic/Online/ClassicSeat.cs
+msgctxt "phrase"
+msgid "Those targets can't be chosen together."
+msgstr "Esos objetivos no se pueden elegir juntos."
+
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 msgctxt "phrase"
 msgid "Those tokens plus a 1/1 Thopter with flying"
@@ -9647,7 +10459,7 @@ msgctxt "phrase"
 msgid "Three times that many creature tokens"
 msgstr "El triple de esa cantidad de fichas de criatura"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "Tide (blue)"
 msgstr "Marea (azul)"
 
@@ -9655,7 +10467,7 @@ msgstr "Marea (azul)"
 msgid "Time per decision"
 msgstr "Tiempo por decisión"
 
-#: scripts/Client/NetSession.cs
+#: scripts/Client/IOnlineSession.cs
 msgid "Time ran out: the computer made that choice for you."
 msgstr "Se acabó el tiempo: la computadora eligió por ti."
 
@@ -9680,6 +10492,10 @@ msgstr "¡Tiempo! Terminó la ronda: no empieza otra partida y el enfrentamiento
 #, csharp-format
 msgid "Time! The round is over: this turn and {0} more turns, then the game is a draw."
 msgstr "¡Tiempo! Terminó la ronda: este turno y {0} más, y después es empate."
+
+#: src/Arcanum.Games.Example/LanternTable.cs
+msgid "Tired"
+msgstr "Cansado"
 
 #: scripts/UI/Menu/DeckBuilder.cs
 msgid "To main"
@@ -9736,7 +10552,12 @@ msgctxt "phrase"
 msgid "Took down your post for {0}."
 msgstr "Quitaste tu publicación de {0}."
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+msgctxt "phrase"
+msgid "Top"
+msgstr "Arriba"
+
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Top bar: the cards' costs. Below: the lands that make that color."
 msgstr "Barra de arriba: los costes de las cartas. Abajo: las tierras que dan ese color."
 
@@ -9761,6 +10582,10 @@ msgstr "Cambiaste tu {0} a {1} por {2}."
 msgctxt "phrase"
 msgid "Transform {0} as it enters?"
 msgstr "¿Transformar {0} al entrar?"
+
+#: scripts/UI/Career/RoomMonitor.cs
+msgid "Trash"
+msgstr "Papelera"
 
 #: src/Arcanum.Engine/Game.Zones.cs
 #, csharp-format
@@ -9799,7 +10624,12 @@ msgstr "Poner boca arriba ({0})"
 msgid "Turn face up for {0} ({1})"
 msgstr "Poner boca arriba por {0} ({1})"
 
+#: scripts/UI/Menu/LimitedScreen.cs
+msgid "Turn over"
+msgstr "Dar vuelta"
+
 #: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/TableBoard.cs
 #, csharp-format
 msgid "Turn {0}"
 msgstr "Turno {0}"
@@ -9827,6 +10657,16 @@ msgstr "¿Poner {0} boca arriba?"
 msgid "Turn {0} · Life {1}"
 msgstr "Turno {0} · Vidas {1}"
 
+#: scripts/UI/Board/TableBoard.cs
+#, csharp-format
+msgid "Turn {0}: {1}"
+msgstr "Turno {0}: {1}"
+
+#: src/Arcanum.Engine/Game.Counters.cs
+msgctxt "phrase"
+msgid "Twice that many"
+msgstr "El doble"
+
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
 msgctxt "phrase"
 msgid "Twice that many tokens"
@@ -9836,7 +10676,8 @@ msgstr "El doble de esa cantidad de fichas"
 msgid "Two careers"
 msgstr "Dos carreras"
 
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
+#: src/Arcanum.Games.Example/LanternGuide.cs
 msgid "Type"
 msgstr "Tipo"
 
@@ -9852,7 +10693,7 @@ msgstr "Escribir la dirección"
 msgid "Type the code"
 msgstr "Escribir el código"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "Types"
 msgstr "Tipos"
 
@@ -9861,7 +10702,7 @@ msgctxt "clock"
 msgid "UNTIMED"
 msgstr "SIN LÍMITE"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/ClassicTurn.cs
 msgctxt "step, short"
 msgid "UPK"
 msgstr "MAN"
@@ -9884,11 +10725,12 @@ msgstr "Armadura umbral: destruir {0}"
 msgid "Uncommon"
 msgstr "Infrecuente"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Undo (Ctrl+Z)"
 msgstr "Deshacer (Ctrl+Z)"
 
 #: src/Arcanum.Data/Formats/FormatRules.cs
+#: src/Arcanum.Data/Play/ILimitedGame.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Unknown card: {0}."
@@ -9941,7 +10783,7 @@ msgstr "Abierta: {0}"
 msgid "Unopened boosters"
 msgstr "Sobres sin abrir"
 
-#: scripts/Client/OnlineService.cs
+#: src/Arcanum.Data/Play/IGameContent.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "Unreadable deck list: {0}"
@@ -9991,8 +10833,8 @@ msgstr "Actualizar"
 msgid "Updates"
 msgstr "Actualizaciones"
 
+#: scripts/UI/Board/ClassicTurn.cs
 #: scripts/UI/Board/EventLogFormatter.cs
-#: scripts/UI/Board/PhaseBar.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Upkeep"
 msgstr "Mantenimiento"
@@ -10219,6 +11061,10 @@ msgctxt "phrase"
 msgid "Waterbend: those permanents are needed for mana; choose again (up to {0})"
 msgstr "Control del agua: esos permanentes hacen falta para maná; elige otra vez (hasta {0})"
 
+#: scripts/UI/Career/RoomMonitor.cs
+msgid "Web"
+msgstr "Web"
+
 #: src/Arcanum.Engine/Game.CastingCosts.cs
 #, csharp-format
 msgctxt "phrase"
@@ -10296,8 +11142,7 @@ msgid "While the Discord app is open on this computer, your Discord profile show
 msgstr "Con la aplicación de Discord abierta en esta computadora, tu perfil muestra qué estás haciendo: la pantalla en la que estás, o el tipo de partida, el turno y cuántos juegan. No hace falta iniciar sesión."
 
 #: scripts/UI/CardWords.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
-#: scripts/UI/Menu/LimitedScreen.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "White"
 msgstr "Blanco"
 
@@ -10306,7 +11151,7 @@ msgctxt "phrase"
 msgid "White"
 msgstr "Blanco"
 
-#: scripts/UI/Board/BoardStyle.cs
+#: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "White dragon"
 msgstr "Dragón blanco"
 
@@ -10360,7 +11205,7 @@ msgstr "TUYO"
 msgid "Yes"
 msgstr "Sí"
 
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Games.Classic/ClassicContent.cs
 msgid "Yes, with commander tax"
 msgstr "Sí, con impuesto de comandante"
 
@@ -10396,6 +11241,11 @@ msgstr "Eres {0}. La reputación viene de las partidas y los desafíos; con cada
 msgctxt "phrase"
 msgid "You are already in an event."
 msgstr "Ya estás en un evento."
+
+#: scripts/UI/Menu/MainMenu.cs
+#, csharp-format
+msgid "You are playing {0}"
+msgstr "Estás jugando a {0}"
 
 #: scripts/UI/Career/CareerScreen.Forum.cs
 #, csharp-format
@@ -10524,6 +11374,11 @@ msgstr "Terminaste en el puesto {0:n} de {1}, con {2}."
 msgid "You finished {0} of {1}, {2}."
 msgstr "Terminaste en el puesto {0:n} de {1}, {2}."
 
+#: scripts/UI/Career/CareerScreen.cs
+#, csharp-format
+msgid "You got {0}"
+msgstr "Te tocaron {0}"
+
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "You have an unfinished draft"
 msgstr "Tienes un draft sin terminar"
@@ -10636,9 +11491,20 @@ msgstr "Te quedas con las cartas."
 msgid "You leave it in last place, without prizes."
 msgstr "Lo dejas en último puesto, sin premios."
 
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "You lose {0} light"
+msgstr "Pierdes {0} de luz"
+
 #: scripts/UI/Career/CareerScreen.cs
 msgid "You lost this card"
 msgstr "Perdiste esta carta"
+
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "You may attach an Equipment you control to {0}"
+msgstr "Puedes anexar un Equipo que controlas a {0}"
 
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 msgctxt "phrase"
@@ -10660,6 +11526,12 @@ msgstr "Puedes lanzar gratis hechizos de tu mano (los que quieras, de a uno)"
 msgctxt "phrase"
 msgid "You may cast a spell that shares a card type with {0} from your hand for free"
 msgstr "Puedes lanzar gratis de tu mano un hechizo que comparta un tipo de carta con {0}"
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "You may cast a spell with mana value {0} from your hand for free"
+msgstr "Puedes lanzar gratis un hechizo con valor de maná {0} de tu mano"
 
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #, csharp-format
@@ -10752,6 +11624,10 @@ msgstr "Ya jugaste esta partida."
 msgid "You were playing a game at {0} that hasn't finished. Get back into it?"
 msgstr "Estabas jugando una partida en {0} que no terminó. ¿Volver a entrar?"
 
+#: scripts/UI/Board/TableBoard.cs
+msgid "You win"
+msgstr "Has ganado"
+
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "You won the draft!"
 msgstr "¡Ganaste el draft!"
@@ -10779,6 +11655,11 @@ msgstr "Ganaste {0}."
 msgctxt "phrase"
 msgid "You would gain {0} life: which effect applies next?"
 msgstr "Ganarías {0} vidas: ¿qué efecto se aplica primero?"
+
+#: src/Arcanum.Engine/Game.Shards.cs
+msgctxt "phrase"
+msgid "You would lose the game: choose the permanent whose effect applies instead"
+msgstr "Perderías la partida: elige el permanente cuyo efecto se aplica en su lugar"
 
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "You · host"
@@ -10999,9 +11880,11 @@ msgid "Your table: {0}."
 msgstr "Tu mesa: {0}."
 
 #: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Board/PhaseBar.cs
-#: scripts/UI/Board/StopsPanel.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
+#: scripts/UI/Board/Kit/StopsPanel.cs
+#: scripts/UI/Board/TableBoard.cs
 #: scripts/UI/Menu/SettingsScreen.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
 msgid "Your turn"
 msgstr "Tu turno"
 
@@ -11009,6 +11892,14 @@ msgstr "Tu turno"
 #, csharp-format
 msgid "Your {0} triggers, but there are no legal targets"
 msgstr "Tu {0} se dispara, pero no hay objetivos legales"
+
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
+msgid "[F] flip back"
+msgstr "[F] volver a girar"
+
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
+msgid "[F] see the other face"
+msgstr "[F] ver la otra cara"
 
 #: scripts/UI/Career/CareerScreen.Spotlight.cs
 #, csharp-format
@@ -11021,11 +11912,11 @@ msgstr "[EN CURSO] {0}, día {1} de {2}"
 msgid "[TODAY!] {0}"
 msgstr "[¡HOY!] {0}"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 msgid "[T] hide text"
 msgstr "[T] ocultar texto"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Preview.cs
 msgid "[T] show text"
 msgstr "[T] ver texto"
 
@@ -11390,6 +12281,15 @@ msgstr "reunió pruebas {0}"
 msgid "colorless"
 msgstr "incoloro"
 
+#: scripts/UI/Board/Kit/BoardScreen.Online.cs
+msgctxt "seat"
+msgid "computer"
+msgstr "computadora"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "confetti foil"
+msgstr "confetti foil"
+
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 msgctxt "phrase"
 msgid "connived"
@@ -11401,20 +12301,41 @@ msgctxt "phrase"
 msgid "convoked with {0}"
 msgstr "convocado con {0}"
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "cosmic foil"
+msgstr "cosmic foil"
+
 #: src/Arcanum.Engine/Game.Crossover.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "creatures {0}'s opponents control block this turn if able, and {1} chooses how they block"
 msgstr "las criaturas de los oponentes de {0} bloquean este turno si pueden, y {1} elige cómo bloquean"
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "dazzle foil"
+msgstr "dazzle foil"
+
 #: scripts/UI/Career/CareerScreen.Forum.cs
 msgid "deck"
 msgstr "mazo"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Online.cs
+msgctxt "seat"
+msgid "disconnected"
+msgstr "desconectado"
+
+#: scripts/UI/Board/Kit/BoardScreen.Online.cs
 #, csharp-format
 msgid "disconnected · computer in {0}:{1:00}"
 msgstr "desconectado · computadora en {0}:{1:00}"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "double rainbow foil"
+msgstr "double rainbow foil"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "dragonscale foil"
+msgstr "dragonscale foil"
 
 #: src/Arcanum.Engine/Game.StateBasedActions.cs
 msgctxt "phrase"
@@ -11426,6 +12347,10 @@ msgstr "robó de una biblioteca vacía"
 msgctxt "phrase"
 msgid "earthbends {0} ({1})"
 msgstr "control de la tierra {0} ({1})"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "embossed foil"
+msgstr "embossed foil"
 
 #: scripts/UI/Career/CareerScreen.Spotlight.cs
 #, csharp-format
@@ -11469,6 +12394,10 @@ msgid "explored: {0} into the hand"
 msgstr "exploró: {0} a la mano"
 
 #: scripts/UI/Career/CareerScreen.cs
+msgid "facet foil"
+msgstr "facet foil"
+
+#: scripts/UI/Career/CareerScreen.cs
 msgid "foil-etched"
 msgstr "foil grabado"
 
@@ -11505,6 +12434,14 @@ msgstr "de tu cementerio"
 msgid "from {0}"
 msgstr "desde {0}"
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "galaxy foil"
+msgstr "galaxy foil"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "gleaming gold foil"
+msgstr "gleaming gold foil"
+
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
 msgid "goaded"
@@ -11514,6 +12451,10 @@ msgstr "incitada"
 #: scripts/UI/Career/CareerScreen.cs
 msgid "green"
 msgstr "verde"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "halo foil"
+msgstr "halo foil"
 
 #: src/Arcanum.Engine/Game.Priority.cs
 msgctxt "phrase"
@@ -11558,6 +12499,10 @@ msgstr "en tu cementerio"
 msgctxt "phrase"
 msgid "into your hand"
 msgstr "en tu mano"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "invisible ink foil"
+msgstr "invisible ink foil"
 
 #: scripts/UI/Board/GameBoard.cs
 msgid "is destroyed"
@@ -11618,6 +12563,18 @@ msgctxt "phrase"
 msgid "life total 0 or less"
 msgstr "0 vidas o menos"
 
+#: src/Arcanum.Games.Example/LanternTable.cs
+msgid "light left"
+msgstr "de luz"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "mana foil"
+msgstr "mana foil"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "neon ink foil"
+msgstr "neon ink foil"
+
 #: scripts/UI/Career/CareerScreen.Regulars.cs
 msgid "newcomer"
 msgstr "principiante"
@@ -11635,12 +12592,11 @@ msgstr "sin comandante"
 msgid "no pictures"
 msgstr "sin imágenes"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#: scripts/UI/Menu/DeckBuilder.cs
 msgid "no price"
 msgstr "sin precio"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "none"
 msgstr "ninguna"
 
@@ -11686,7 +12642,7 @@ msgctxt "phrase"
 msgid "on top of your library"
 msgstr "arriba de tu biblioteca"
 
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Data/Play/GameContent.cs
 msgid "one of each"
 msgstr "una de cada una"
 
@@ -11708,6 +12664,12 @@ msgstr "por radio"
 #, csharp-format
 msgid "pack {0} of {1}, pick {2}"
 msgstr "sobre {0} de {1}, elección {2}"
+
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "pile {0}"
+msgstr "pila {0}"
 
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
 msgid "playing first"
@@ -11753,6 +12715,14 @@ msgstr "pone {0} contador {1} en {2}"
 msgctxt "phrase"
 msgid "puts {0} {1} counters on {2}"
 msgstr "pone {0} contadores {1} en {2}"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "rainbow foil"
+msgstr "rainbow foil"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "raised foil"
+msgstr "raised foil"
 
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 msgctxt "phrase"
@@ -11809,6 +12779,14 @@ msgstr "sacó {0} en un d{1}"
 #, csharp-format
 msgid "round {0} of {1}"
 msgstr "ronda {0} de {1}"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "silver scroll foil"
+msgstr "silver scroll foil"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "singularity foil"
+msgstr "singularity foil"
 
 #: scripts/UI/Career/CareerScreen.Mart.cs
 msgid "sold out"
@@ -11900,6 +12878,10 @@ msgctxt "phrase"
 msgid "ten poison counters"
 msgstr "diez contadores de veneno"
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "textured foil"
+msgstr "textured foil"
+
 #: scripts/UI/Board/GameBoard.cs
 msgid "that planeswalker"
 msgstr "ese planeswalker"
@@ -11917,6 +12899,12 @@ msgstr "la carta exiliada"
 msgctxt "phrase"
 msgid "the materials"
 msgstr "los materiales"
+
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "the next creatures or planeswalkers to enter this turn enter as copies of {0}"
+msgstr "las próximas criaturas o planeswalkers que entren este turno entran como copias de {0}"
 
 #: scripts/Client/MeshRelay.cs
 msgid "the request is too large for one message."
@@ -11937,6 +12925,11 @@ msgstr "{1} de {0}"
 #, csharp-format
 msgid "then a top {0}"
 msgstr "luego los mejores {0}"
+
+#: src/Arcanum.Engine/Game.EndlessLoops.cs
+msgctxt "phrase"
+msgid "these abilities would go on forever: the game is a draw"
+msgstr "estas habilidades se repetirían para siempre: la partida termina en empate"
 
 #: scripts/Client/MeshRelay.cs
 msgid "too many actions for one message. Check the career online."
@@ -11985,6 +12978,7 @@ msgctxt "phrase"
 msgid "umbra armor: {0} is destroyed instead"
 msgstr "armadura umbral: se destruye {0} en su lugar"
 
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
 #: src/Arcanum.Engine/Game.Heroes.cs
 msgctxt "phrase"
 msgid "unattached"
@@ -12007,7 +13001,7 @@ msgctxt "phrase"
 msgid "until {0}'s next turn, attacking them costs {1} for each creature"
 msgstr "hasta el próximo turno de {0}, atacarlo cuesta {1} por criatura"
 
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Data/Play/GameContent.cs
 #, csharp-format
 msgid "up to {0} of each"
 msgstr "hasta {0} de cada una"
@@ -12270,6 +13264,12 @@ msgstr "{0} (impresa {1})"
 msgid "{0} ({1} of your cards)"
 msgstr "{0} ({1} de tus cartas)"
 
+#: src/Arcanum.Engine/Game.Companion.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} ({1} of {2} in your deck): circle two colors ({3} of 2)"
+msgstr "{0} ({1} de {2} en tu mazo): marca dos colores ({3} de 2)"
+
 #: scripts/UI/Career/CareerScreen.cs
 #, csharp-format
 msgid "{0} ({1} reputation)"
@@ -12454,6 +13454,12 @@ msgctxt "phrase"
 msgid "{0} can't be a commander (it isn't a legendary creature, Vehicle or Spacecraft with power and toughness)."
 msgstr "{0} no puede ser comandante (no es una criatura legendaria, ni un Vehículo o Nave espacial con fuerza y resistencia)."
 
+#: src/Arcanum.Data/Formats/FormatRules.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} can't be a commander (it isn't a legendary creature, planeswalker, Vehicle or Spacecraft with power and toughness)."
+msgstr "{0} no puede ser comandante (no es una criatura, planeswalker, Vehículo o Nave espacial legendaria con fuerza y resistencia)."
+
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
@@ -12485,6 +13491,12 @@ msgid_plural "{0} cards"
 msgstr[0] "{0} carta"
 msgstr[1] "{0} cartas"
 
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} card exchanged"
+msgstr "{0} carta intercambiada"
+
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
 #: scripts/UI/Menu/PlayFrame.cs
 #, csharp-format
@@ -12493,24 +13505,38 @@ msgid_plural "{0} cards not fully supported"
 msgstr[0] "{0} carta con soporte parcial"
 msgstr[1] "{0} cartas con soporte parcial"
 
-#: scripts/UI/Decks/DeckPicker.cs
+#: src/Arcanum.Games.Example/LanternGuide.cs
+#, csharp-format
+msgid "{0} card of cost {1}"
+msgid_plural "{0} cards of cost {1}"
+msgstr[0] "{0} carta de coste {1}"
+msgstr[1] "{0} cartas de coste {1}"
+
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "{0} card of mana value {1}"
 msgid_plural "{0} cards of mana value {1}"
 msgstr[0] "{0} carta de valor de maná {1}"
 msgstr[1] "{0} cartas de valor de maná {1}"
 
-#: scripts/UI/Decks/DeckPicker.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "{0} card of mana value {1} or more"
 msgid_plural "{0} cards of mana value {1} or more"
 msgstr[0] "{0} carta de valor de maná {1} o más"
 msgstr[1] "{0} cartas de valor de maná {1} o más"
 
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} card revealed"
+msgstr "{0} carta mostrada"
+
 #: scripts/UI/Career/CareerScreen.Drops.cs
 #: scripts/UI/Career/DeckDesk.cs
 #: scripts/UI/Decks/DeckPicker.cs
 #: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Data/Play/GameContent.cs
 #, csharp-format
 msgid "{0} cards"
 msgstr "{0} cartas"
@@ -12519,6 +13545,17 @@ msgstr "{0} cartas"
 #, csharp-format
 msgid "{0} cards + a bonus card"
 msgstr "{0} cartas + una carta extra"
+
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} cards exchanged"
+msgstr "{0} cartas intercambiadas"
+
+#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#, csharp-format
+msgid "{0} cards in the main deck"
+msgstr "{0} cartas en el mazo principal"
 
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
 #, csharp-format
@@ -12530,12 +13567,18 @@ msgstr "{0} cartas en el mazo principal, {1} en el banquillo"
 msgid "{0} cards in your collection"
 msgstr "{0} cartas en tu colección"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "{0} cards of {1}, with {2} land"
 msgid_plural "{0} cards of {1}, with {2} lands"
 msgstr[0] "{0} cartas de {1}, con {2} tierra"
 msgstr[1] "{0} cartas de {1}, con {2} tierras"
+
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} cards revealed"
+msgstr "{0} cartas mostradas"
 
 #: scripts/UI/Career/DeckDesk.cs
 #, csharp-format
@@ -12544,8 +13587,8 @@ msgstr "{0} cartas · página {1} de {2}"
 
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
 #, csharp-format
-msgid "{0} cards · {1} in the library"
-msgstr "{0} cartas · {1} en la biblioteca"
+msgid "{0} cards · {1} in the deck"
+msgstr "{0} cartas · {1} en el mazo"
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
@@ -12562,7 +13605,7 @@ msgstr "{0} cartas, {1} tuyas · página {2} de {3}"
 msgid "{0} cards, {1}, worth {2}"
 msgstr "{0} cartas, {1}, valor {2}"
 
-#: scripts/UI/Board/MulliganView.cs
+#: scripts/UI/Board/Kit/HandView.cs
 #, csharp-format
 msgid "{0} cards. Scroll to see them all; hover a card to see it large."
 msgstr "{0} cartas. Desplázate para verlas todas; pasa el mouse por una para verla grande."
@@ -12589,6 +13632,12 @@ msgctxt "phrase"
 msgid "{0} chooses the blocks: {1}"
 msgstr "{0} elige los bloqueos: {1}"
 
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} chooses which creatures block this combat and how they block"
+msgstr "{0} elige qué criaturas bloquean en este combate y cómo bloquean"
+
 #: src/Arcanum.Engine/Game.SpecialEffects.cs
 #, csharp-format
 msgctxt "phrase"
@@ -12600,6 +13649,12 @@ msgstr "{0} elige {1}"
 msgctxt "phrase"
 msgid "{0} chooses {1} for the graveyard"
 msgstr "{0} elige {1} para el cementerio"
+
+#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} chooses {1} for the hand"
+msgstr "{0} elige {1} para la mano"
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
@@ -12628,6 +13683,7 @@ msgstr "{0} eligió {1}"
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 #: src/Arcanum.Engine/Game.Heroes.cs
+#: src/Arcanum.Engine/Game.Skald.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} chosen at random"
@@ -12660,6 +13716,11 @@ msgid "{0} commander"
 msgid_plural "{0} commanders"
 msgstr[0] "{0} comandante"
 msgstr[1] "{0} comandantes"
+
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+#, csharp-format
+msgid "{0} commander damage"
+msgstr "{0} de daño de comandante"
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
@@ -12699,7 +13760,7 @@ msgctxt "phrase"
 msgid "{0} copies of {1}; your deck and sideboard have {2}."
 msgstr "{0} copias de {1}; tu mazo y banquillo tienen {2}."
 
-#: src/Arcanum.Data/Formats/FormatRules.cs
+#: src/Arcanum.Data/Play/ILimitedGame.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} copies of {1}; your pool has {2}."
@@ -12764,6 +13825,11 @@ msgstr "{0} mazos"
 msgid "{0} dies."
 msgstr "{0} muere."
 
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "{0} discards {1}"
+msgstr "{0} descarta {1}"
+
 #: scripts/UI/Board/EventLogFormatter.cs
 #, csharp-format
 msgid "{0} discards {1}."
@@ -12778,6 +13844,13 @@ msgstr "{0} no hace nada (sin objetivos legales)."
 #, csharp-format
 msgid "{0} does nothing: its targets are no longer legal"
 msgstr "{0} no hace nada: sus objetivos ya no son legales"
+
+#: src/Arcanum.Engine/Game.Shards.cs
+#: src/Arcanum.Engine/Game.StateBasedActions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} doesn't lose the game"
+msgstr "{0} no pierde la partida"
 
 #: src/Arcanum.Engine/Game.Zones.cs
 #, csharp-format
@@ -12795,6 +13868,11 @@ msgstr "empates: {0}"
 msgid "{0} draws a card."
 msgstr "{0} roba una carta."
 
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "{0} draws {1}"
+msgstr "{0} roba {1}"
+
 #: scripts/UI/Board/EventLogFormatter.cs
 #, csharp-format
 msgid "{0} draws {1}."
@@ -12806,8 +13884,7 @@ msgctxt "phrase"
 msgid "{0} dredges {1}"
 msgstr "{0} draga {1}"
 
-#: scripts/UI/Menu/DeckBuilder.Search.cs
-#: scripts/UI/Menu/DeckBuilder.Stacks.cs
+#: scripts/UI/Menu/DeckBuilder.cs
 #, csharp-format
 msgid "{0} each"
 msgstr "{0} cada una"
@@ -12830,17 +13907,35 @@ msgctxt "phrase"
 msgid "{0} endures {1}: put {2} +1/+1 counters on it? (No: create a {3}/{4} Spirit token.)"
 msgstr "{0} perdura {1}: ¿ponerle {2} contadores +1/+1? (No: crea una ficha de Espíritu {3}/{4}.)"
 
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} enters under {1}'s control"
+msgstr "{0} entra bajo el control de {1}"
+
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} escapes with your choice of counter"
 msgstr "{0} escapa con el contador que elijas"
 
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} exiled a card face down; it became foretold"
+msgstr "{0} exilió una carta boca abajo; quedó predicha"
+
 #: src/Arcanum.Engine/Game.Academy.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} exiles pile {1}"
 msgstr "{0} exilia la pila {1}"
+
+#: src/Arcanum.Engine/Game.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} exiles their hand and draws that many cards"
+msgstr "{0} exilia su mano y roba esa cantidad de cartas"
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
@@ -12922,6 +14017,11 @@ msgstr "¿Contra qué tipo de carta gana protección {0}?"
 msgid "{0} gains {1} life."
 msgstr "{0} gana {1} vidas."
 
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "{0} gains {1} light from {2}"
+msgstr "{0} gana {1} de luz con {2}"
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #, csharp-format
 msgctxt "phrase"
@@ -12958,6 +14058,39 @@ msgstr "Empieza {0}."
 #, csharp-format
 msgid "{0} goes home with {1}."
 msgstr "{1} se lleva {0} a su casa."
+
+#: src/Arcanum.Engine/Game.LoopShortcuts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} goes infinite with {1} and repeats it {2} times. Respond?"
+msgstr "{0} se va al infinito con {1} y lo repite {2} veces. ¿Responder?"
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0} goes infinite with {1}: {2} times."
+msgstr "{0} se va al infinito con {1}: {2} veces."
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
+msgid "{0} goes infinite!\n{1}, {2} times"
+msgstr "¡{0} se va al infinito!\n{1}, {2} veces"
+
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "{0} guards with {1}"
+msgstr "{0} se cubre con {1}"
+
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} guesses right"
+msgstr "{0} acierta"
+
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} guesses wrong"
+msgstr "{0} se equivoca"
 
 #: scripts/UI/Career/EventScreen.cs
 #: scripts/UI/Menu/LimitedScreen.cs
@@ -13188,6 +14321,12 @@ msgstr "{0} no es legal en {1}."
 msgid "{0} is on today! Here are the details:"
 msgstr "¡Hoy hay {0}! Estos son los detalles:"
 
+#: src/Arcanum.Engine/Game.Relics.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} is on top of {1}'s library"
+msgstr "{0} es la primera carta de la biblioteca de {1}"
+
 #: scripts/UI/Career/CareerScreen.Forum.cs
 #, csharp-format
 msgid "{0} is on! Here are the details:"
@@ -13279,6 +14418,7 @@ msgid "{0} isn't connected."
 msgstr "{0} no está conectado."
 
 #: src/Arcanum.Data/Formats/FormatRules.cs
+#: src/Arcanum.Data/Play/ILimitedGame.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} isn't fully supported yet; some of its rules won't work."
@@ -13290,7 +14430,7 @@ msgctxt "phrase"
 msgid "{0} isn't in your deck or sideboard."
 msgstr "{0} no está en tu mazo ni en tu banquillo."
 
-#: src/Arcanum.Data/Formats/FormatRules.cs
+#: src/Arcanum.Data/Play/ILimitedGame.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} isn't in your pool."
@@ -13354,17 +14494,27 @@ msgstr "{0} conserva {1}"
 msgid "{0} keeps {1} cards."
 msgstr "{0} se queda con {1} cartas."
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "{0} land by turn {1}"
 msgid_plural "{0} lands by turn {1}"
 msgstr[0] "{0} tierra en el turno {1}"
 msgstr[1] "{0} tierras en el turno {1}"
 
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Games.Classic/ClassicContent.cs
 #, csharp-format
 msgid "{0} life"
 msgstr "{0} vidas"
+
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+#, csharp-format
+msgid "{0} life ({1} with 3 or more players)"
+msgstr "{0} vidas ({1} con 3 o más jugadores)"
+
+#: src/Arcanum.Games.Example/LanternContent.cs
+#, csharp-format
+msgid "{0} light"
+msgstr "{0} de luz"
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
@@ -13375,6 +14525,11 @@ msgstr "{0} cierra {1}"
 #, csharp-format
 msgid "{0} locks {1}."
 msgstr "{0} cierra {1}."
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0} looks at the top card of {1}'s library."
+msgstr "{0} mira la primera carta de la biblioteca de {1}."
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 #, csharp-format
@@ -13397,6 +14552,11 @@ msgstr "{0} mira la mano de {1}."
 #, csharp-format
 msgid "{0} loses ({1})."
 msgstr "{0} pierde ({1})."
+
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "{0} loses {1} light to {2}"
+msgstr "{0} pierde {1} de luz por {2}"
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
@@ -13457,6 +14617,12 @@ msgctxt "phrase"
 msgid "{0} may cast spells from their hand this turn without paying their mana costs"
 msgstr "{0} puede lanzar hechizos de su mano este turno sin pagar sus costes de maná"
 
+#: src/Arcanum.Engine/Game.Damage.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} mills that many cards instead ({1})"
+msgstr "En su lugar, {0} muele esa cantidad de cartas ({1})"
+
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
 #, csharp-format
 msgid "{0} mulligan"
@@ -13469,11 +14635,18 @@ msgstr[1] "{0} mulligans"
 msgid "{0} mulligans ({1})."
 msgstr "{0} hace mulligan ({1})."
 
+#: src/Arcanum.Engine/Game.Almanac.cs
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} names {1}"
 msgstr "{0} nombra {1}"
+
+#: src/Arcanum.Data/Formats/FormatRules.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} needs a commander with two or more colors."
+msgstr "{0} necesita un comandante de dos o más colores."
 
 #: src/Arcanum.Data/Career/CareerRules.cs
 #, csharp-format
@@ -13486,6 +14659,11 @@ msgstr "{0} necesita reputación de {1}."
 msgid "{0} needs cash and sells {1} for {2} (it's worth {3})."
 msgstr "{0} necesita dinero y vende {1} por {2} (vale {3})."
 
+#: scripts/UI/Career/RoomMonitor.cs
+#, csharp-format
+msgid "{0} new"
+msgstr "{0} sin leer"
+
 #: scripts/UI/Career/CareerScreen.cs
 #, csharp-format
 msgid "{0} new mails"
@@ -13495,6 +14673,11 @@ msgstr "{0} correos nuevos"
 #, csharp-format
 msgid "{0} not in the card pool"
 msgstr "{0} fuera de las cartas disponibles"
+
+#: scripts/UI/Career/CareerScreen.cs
+#, csharp-format
+msgid "{0} of these {1} decks, picked at random:"
+msgstr "{0} de estos {1} mazos, elegidos al azar:"
 
 #: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Menu/DeckBuilder.Stacks.cs
@@ -13584,7 +14767,7 @@ msgstr "{0} sale de fase."
 #: scripts/UI/Career/CareerScreen.Forum.cs
 #: scripts/UI/Career/CareerScreen.Spotlight.cs
 #: scripts/UI/Menu/LimitedScreen.cs
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Data/Play/GameContent.cs
 #, csharp-format
 msgid "{0} players"
 msgstr "{0} jugadores"
@@ -13610,6 +14793,16 @@ msgid "{0} players: you and {1} computer"
 msgid_plural "{0} players: you and {1} computers"
 msgstr[0] "{0} jugadores: tú y {1} de la computadora"
 msgstr[1] "{0} jugadores: tú y {1} de la computadora"
+
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "{0} plays {1}"
+msgstr "{0} juega {1}"
+
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "{0} plays {1}, paid with {2}"
+msgstr "{0} juega {1}, pagada con {2}"
 
 #: scripts/UI/Board/EventLogFormatter.cs
 #, csharp-format
@@ -13699,6 +14892,30 @@ msgstr "{0} se resuelve."
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
+msgid "{0} responds after {1} time"
+msgid_plural "{0} responds after {1} times"
+msgstr[0] "{0} responde después de {1} vez"
+msgstr[1] "{0} responde después de {1} veces"
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0} responds after {1} time."
+msgid_plural "{0} responds after {1} times."
+msgstr[0] "{0} responde después de {1} vez."
+msgstr[1] "{0} responde después de {1} veces."
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
+msgid "{0} responds to the first repetition"
+msgstr "{0} responde a la primera repetición"
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0} responds to the first repetition."
+msgstr "{0} responde a la primera repetición."
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
 msgid "{0} restarts the game!\nA new game begins; {1} goes first."
 msgstr "¡{0} reinicia la partida!\nEmpieza una partida nueva; comienza {1}."
 
@@ -13748,6 +14965,12 @@ msgctxt "phrase"
 msgid "{0} sacrifices pile {1}"
 msgstr "{0} sacrifica la pila {1}"
 
+#: src/Arcanum.Engine/Game.Relics.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} says yes"
+msgstr "{0} dice que sí"
+
 #: scripts/UI/Board/EventLogFormatter.cs
 #, csharp-format
 msgid "{0} scries {1} ({2} to the bottom)."
@@ -13759,6 +14982,11 @@ msgid "{0} seller"
 msgid_plural "{0} sellers"
 msgstr[0] "{0} vendedor"
 msgstr[1] "{0} vendedores"
+
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "{0} shuffles the discard pile into a new deck and loses {1} light"
+msgstr "{0} baraja su descarte para formar un mazo nuevo y pierde {1} de luz"
 
 #: src/Arcanum.Engine/Game.Zones.cs
 #, csharp-format
@@ -13786,7 +15014,7 @@ msgstr "{0} se salta su paso de enderezar"
 msgid "{0} skips their untap step."
 msgstr "{0} se salta su paso de enderezar."
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "{0} source"
 msgid_plural "{0} sources"
@@ -13797,6 +15025,16 @@ msgstr[1] "{0} fuentes"
 #, csharp-format
 msgid "{0} starts their engines: speed 1."
 msgstr "{0} enciende los motores: velocidad 1."
+
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "{0} strikes for {1}"
+msgstr "{0} golpea con {1} de fuerza"
+
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "{0} strikes with {1}"
+msgstr "{0} golpea con {1}"
 
 #: scripts/UI/Board/EventLogFormatter.cs
 #, csharp-format
@@ -13825,12 +15063,18 @@ msgctxt "phrase"
 msgid "{0} suspended {1} with {2} time counters"
 msgstr "{0} suspendió {1} con {2} contadores de tiempo"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "{0} symbol"
 msgid_plural "{0} symbols"
 msgstr[0] "{0} símbolo"
 msgstr[1] "{0} símbolos"
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} takes {1} damage"
+msgstr "{0} recibe {1} de daño"
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
@@ -13847,12 +15091,12 @@ msgstr "{0} al fondo, {1} arriba"
 msgid "{0} to the graveyard, {1} on top"
 msgstr "{0} al cementerio, {1} arriba"
 
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Data/Play/GameContent.cs
 #, csharp-format
 msgid "{0} to {1}"
 msgstr "{0} a {1}"
 
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Data/Play/GameContent.cs
 #, csharp-format
 msgid "{0} to {1} players"
 msgstr "{0} a {1} jugadores"
@@ -13948,7 +15192,7 @@ msgctxt "phrase"
 msgid "{0} was exiled with {1} time counters"
 msgstr "{0} se exilió con {1} contadores de tiempo"
 
-#: src/Arcanum.Data/CardData/CardSearch.cs
+#: src/Arcanum.Games/Cards/CardSearch.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} was ignored: {1}"
@@ -13959,8 +15203,15 @@ msgstr "Se ignoró {0}: {1}"
 msgid "{0} waterbends"
 msgstr "{0} hace control del agua"
 
+#: scripts/UI/Board/TableBoard.cs
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "{0} wins"
+msgstr "{0} gana"
+
 #: scripts/UI/Career/CareerScreen.Forum.cs
 #, csharp-format
+msgctxt "prize"
 msgid "{0} wins"
 msgstr "{0} victorias"
 
@@ -13980,7 +15231,7 @@ msgstr "¡{0} gana la partida!"
 msgid "{0} wins!"
 msgstr "¡{0} gana!"
 
-#: scripts/UI/Menu/DeckBuilder.Stats.cs
+#: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 #, csharp-format
 msgid "{0} with 2–5"
 msgstr "{0} con 2–5"
@@ -14083,6 +15334,18 @@ msgctxt "phrase"
 msgid "{0} {1} boosters"
 msgstr "{0} sobres de {1}"
 
+#: src/Arcanum.Engine/Game.Counters.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} {1} counter on {2}: which replacement applies next?"
+msgstr "{0} contador {1} sobre {2}: ¿qué reemplazo se aplica a continuación?"
+
+#: src/Arcanum.Engine/Game.Counters.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} {1} counters on {2}: which replacement applies next?"
+msgstr "{0} contadores {1} sobre {2}: ¿qué reemplazo se aplica a continuación?"
+
 #: scripts/UI/Menu/MainMenu.cs
 #, csharp-format
 msgid "{0} {1} is installed."
@@ -14184,6 +15447,11 @@ msgctxt "phrase"
 msgid "{0}'s coin came up tails"
 msgstr "la moneda de {0} salió cruz"
 
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "{0}'s discard pile"
+msgstr "Descarte de {0}"
+
 #: scripts/UI/Menu/LimitedScreen.cs
 #, csharp-format
 msgid "{0}'s draft deck"
@@ -14214,6 +15482,11 @@ msgstr "Cementerio de {0}"
 msgid "{0}'s hand"
 msgstr "la mano de {0}"
 
+#: src/Arcanum.Games.Example/LanternTable.cs
+#, csharp-format
+msgid "{0}'s light went out"
+msgstr "La luz de {0} se apagó"
+
 #: scripts/Client/OnlineService.cs
 #, csharp-format
 msgctxt "phrase"
@@ -14225,6 +15498,12 @@ msgstr "Sala de {0}"
 msgctxt "phrase"
 msgid "{0}'s lobby ({1})"
 msgstr "Sala de {0} ({1})"
+
+#: src/Arcanum.Engine/Game.Academy.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}'s pile {1} ({2}): {3}"
+msgstr "Pila {1} de {0} ({2}): {3}"
 
 #: scripts/UI/Menu/LimitedScreen.cs
 #, csharp-format
@@ -14247,7 +15526,8 @@ msgid "{0}'s speed is {1}. It goes up by 1 (once each turn, up to 4) when an opp
 msgstr "La velocidad de {0} es {1}. Sube 1 (una vez por turno, hasta 4) cuando un oponente pierde vidas durante el turno de {2}."
 
 #: scripts/UI/Board/GameBoard.cs
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
+#: scripts/UI/Board/TableBoard.cs
 #, csharp-format
 msgid "{0}'s turn"
 msgstr "Turno de {0}"
@@ -14257,7 +15537,7 @@ msgstr "Turno de {0}"
 msgid "{0}'s {1} triggers, but there are no legal targets"
 msgstr "{1} de {0} se dispara, pero no hay objetivos legales"
 
-#: scripts/UI/Menu/PlayFrame.cs
+#: src/Arcanum.Data/Play/GameContent.cs
 #, csharp-format
 msgid "{0}+ cards"
 msgstr "{0}+ cartas"
@@ -14266,6 +15546,11 @@ msgstr "{0}+ cartas"
 #, csharp-format
 msgid "{0}, online only."
 msgstr "{0}, solo en línea."
+
+#: src/Arcanum.Games.Classic/ClassicContent.cs
+#, csharp-format
+msgid "{0}, or {1} with 3 or more players"
+msgstr "{0}, o {1} con 3 o más jugadores"
 
 #: scripts/UI/Board/CardStatusPanel.cs
 #, csharp-format
@@ -14290,6 +15575,18 @@ msgctxt "phrase"
 msgid "{0}: add one more mana of which type?"
 msgstr "{0}: ¿de qué tipo agregas un maná más?"
 
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: add {1} mana of which color?"
+msgstr "{0}: ¿de qué color agregas {1} manás?"
+
+#: src/Arcanum.Engine/Game.LoopShortcuts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: after how many times do you want to respond?"
+msgstr "{0}: ¿después de cuántas veces quieres responder?"
+
 #: scripts/UI/Career/CareerScreen.Spotlight.cs
 #, csharp-format
 msgid "{0}: an invitation to the {1}, {2:dddd MMMM d}."
@@ -14299,6 +15596,12 @@ msgstr "{0}: una invitación al {1}, {2:dddd d 'de' MMMM}."
 #, csharp-format
 msgid "{0}: an invitation to the {1}."
 msgstr "{0}: una invitación al {1}."
+
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: and {1} mana of which other color?"
+msgstr "{0}: ¿y de qué otro color agregas {1} manás?"
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
@@ -14379,6 +15682,12 @@ msgstr "{0}: elige X (quita X contadores de lealtad)"
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "{0}: choose X (reveal X cards from your hand)"
+msgstr "{0}: elige X (muestra X cartas de tu mano)"
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "{0}: choose X (sacrifice X)"
 msgstr "{0}: elige X (sacrifica X)"
 
@@ -14400,6 +15709,7 @@ msgctxt "phrase"
 msgid "{0}: choose a Room"
 msgstr "{0}: elige una Habitación"
 
+#: src/Arcanum.Engine/Game.Effects.Part2.cs
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
@@ -14426,8 +15736,20 @@ msgstr "{0}: elige una carta de tu cementerio para ponerla en el campo de batall
 #: src/Arcanum.Engine/Game.SpecialEffects.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "{0}: choose a card from {1}'s graveyard to return to the battlefield"
+msgstr "{0}: elige una carta del cementerio de {1} para regresarla al campo de batalla"
+
+#: src/Arcanum.Engine/Game.SpecialEffects.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "{0}: choose a card from {1}'s graveyard to return to their hand"
 msgstr "{0}: elige una carta del cementerio de {1} para devolverla a su mano"
+
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a card in your hand"
+msgstr "{0}: elige una carta de tu mano"
 
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 #, csharp-format
@@ -14436,6 +15758,7 @@ msgid "{0}: choose a card in {1}'s graveyard (it returns to the battlefield unde
 msgstr "{0}: elige una carta del cementerio de {1} (vuelve al campo de batalla bajo su control)"
 
 #: src/Arcanum.Engine/Game.Academy.cs
+#: src/Arcanum.Engine/Game.Almanac.cs
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #: src/Arcanum.Engine/Game.Origins.cs
 #: src/Arcanum.Engine/Game.Priority.cs
@@ -14450,11 +15773,23 @@ msgctxt "phrase"
 msgid "{0}: choose a card name that hasn't been chosen"
 msgstr "{0}: elige un nombre de carta que no se haya elegido"
 
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a card to copy"
+msgstr "{0}: elige una carta para copiar"
+
 #: src/Arcanum.Engine/Game.Academy.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose a card to exile from this hand"
 msgstr "{0}: elige una carta de esta mano para exiliarla"
+
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a card to exile from {1}'s hand"
+msgstr "{0}: elige una carta de la mano de {1} para exiliarla"
 
 #: src/Arcanum.Engine/Game.Heroes.cs
 #, csharp-format
@@ -14469,6 +15804,7 @@ msgid "{0}: choose a card to put onto the battlefield"
 msgstr "{0}: elige una carta para ponerla en el campo de batalla"
 
 #: src/Arcanum.Engine/Game.Priority.cs
+#: src/Arcanum.Engine/Game.Skald.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose a card type"
@@ -14479,6 +15815,12 @@ msgstr "{0}: elige un tipo de carta"
 msgctxt "phrase"
 msgid "{0}: choose a card {1} owns"
 msgstr "{0}: elige una carta de {1}"
+
+#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a card {1} puts into their hand ({2} of {3})"
+msgstr "{0}: elige una carta que {1} pone en su mano ({2} de {3})"
 
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #: src/Arcanum.Engine/Game.Priority.cs
@@ -14578,6 +15920,12 @@ msgctxt "phrase"
 msgid "{0}: choose a nonbasic land type"
 msgstr "{0}: elige un tipo de tierra no básica"
 
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a noncreature, nonland card name"
+msgstr "{0}: elige un nombre de carta que no sea criatura ni tierra"
+
 #: src/Arcanum.Engine/Game.Academy.cs
 #, csharp-format
 msgctxt "phrase"
@@ -14635,13 +15983,26 @@ msgctxt "phrase"
 msgid "{0}: choose a source of damage"
 msgstr "{0}: elige una fuente de daño"
 
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a token to copy ({1} chosen so far, or none to stop)"
+msgstr "{0}: elige una ficha para copiar ({1} elegidas hasta ahora, o ninguna para terminar)"
+
 #: src/Arcanum.Engine/Game.SpecialEffects.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose an exiled card to play this turn without paying its mana cost"
 msgstr "{0}: elige una carta exiliada para jugarla este turno sin pagar su coste de maná"
 
+#: src/Arcanum.Engine/Game.Guilds.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose an exiled card to return to its owner's hand"
+msgstr "{0}: elige una carta exiliada para regresarla a la mano de su propietario"
+
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
+#: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose an opponent"
@@ -14772,6 +16133,12 @@ msgctxt "phrase"
 msgid "{0}: choose one to put onto the battlefield"
 msgstr "{0}: elige una para ponerla en el campo de batalla"
 
+#: src/Arcanum.Engine/Game.Academy.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose pile {1} (the rest are the last pile)"
+msgstr "{0}: elige la pila {1} (el resto forma la última pila)"
+
 #: src/Arcanum.Engine/Game.Voting.cs
 #, csharp-format
 msgctxt "phrase"
@@ -14794,6 +16161,12 @@ msgstr "{0}: elige el coste adicional"
 #, csharp-format
 msgid "{0}: choose the bridge node first."
 msgstr "{0}: primero elige el nodo puente."
+
+#: src/Arcanum.Engine/Game.HeroesCommander.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the card it becomes a copy of"
+msgstr "{0}: elige la carta de la que se convierte en copia"
 
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 #, csharp-format
@@ -14861,6 +16234,12 @@ msgctxt "phrase"
 msgid "{0}: choose the creature type to replace with {1} in the text of {2}"
 msgstr "{0}: elige el tipo de criatura que se reemplaza por {1} en el texto de {2}"
 
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the first color"
+msgstr "{0}: elige el primer color"
+
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
 msgid "{0}: choose the mana to add"
@@ -14909,6 +16288,12 @@ msgctxt "phrase"
 msgid "{0}: choose the opponent who picks the cards"
 msgstr "{0}: elige el oponente que elige las cartas"
 
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the opponent who separates the piles"
+msgstr "{0}: elige al oponente que separa las pilas"
+
 #: src/Arcanum.Engine/Game.Horizons.cs
 #, csharp-format
 msgctxt "phrase"
@@ -14927,6 +16312,48 @@ msgctxt "phrase"
 msgid "{0}: choose the permanent to put a counter on"
 msgstr "{0}: elige el permanente en el que pones un contador"
 
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the permanents put into the graveyard (the rest are shuffled into {1}'s library)"
+msgstr "{0}: elige los permanentes que van al cementerio (el resto se baraja en la biblioteca de {1})"
+
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the pile you may play cards from"
+msgstr "{0}: elige la pila de la que puedes jugar cartas"
+
+#: src/Arcanum.Engine/Game.Battles.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the player who protects it"
+msgstr "{0}: elige qué jugador la protege"
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the second color"
+msgstr "{0}: elige el segundo color"
+
+#: src/Arcanum.Engine/Game.Guilds.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the word that replaces {1}"
+msgstr "{0}: elige la palabra que reemplaza a {1}"
+
+#: src/Arcanum.Engine/Game.Guilds.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the word to replace in the text of {1}"
+msgstr "{0}: elige la palabra que se reemplaza en el texto de {1}"
+
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the {1} to destroy"
+msgstr "{0}: elige la tierra de tipo {1} que se destruirá"
+
 #: src/Arcanum.Engine/Game.Academy.cs
 #, csharp-format
 msgctxt "phrase"
@@ -14944,6 +16371,12 @@ msgstr "{0}: elige hasta un {1} para {2}"
 msgctxt "phrase"
 msgid "{0}: choose up to {1}"
 msgstr "{0}: elige hasta {1}"
+
+#: src/Arcanum.Engine/Game.SpecialEffects.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose up to {1} card(s) from your graveyard to put on top of your library"
+msgstr "{0}: elige hasta {1} carta(s) de tu cementerio para poner arriba de tu biblioteca"
 
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #, csharp-format
@@ -14972,6 +16405,18 @@ msgstr "{0}: elige qué bloquea (cualquier cantidad; haz clic otra vez en ella a
 msgid "{0}: choose what it blocks (up to two; click it again when done)"
 msgstr "{0}: elige qué bloquea (hasta dos; haz clic otra vez en ella al terminar)"
 
+#: src/Arcanum.Engine/Game.Curses.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose what it deals {1} damage to"
+msgstr "{0}: elige a qué hace {1} de daño"
+
+#: src/Arcanum.Engine/Game.Curses.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose what it enters as a copy of"
+msgstr "{0}: elige de qué entra como copia"
+
 #: src/Arcanum.Engine/Game.Zones.cs
 #, csharp-format
 msgctxt "phrase"
@@ -14991,6 +16436,12 @@ msgstr "{0}: elige a qué ataca {1}"
 msgctxt "phrase"
 msgid "{0}: choose {1}"
 msgstr "{0}: elige {1}"
+
+#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose {1} card for {2} to put into their hand (the rest go to their graveyard)"
+msgstr "{0}: elige {1} carta para que {2} la ponga en su mano (el resto va a su cementerio)"
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
@@ -15018,11 +16469,23 @@ msgctxt "phrase"
 msgid "{0}: choose {1} cards for {2} to put into their graveyard (the rest go to their hand)"
 msgstr "{0}: elige {1} cartas para que {2} las ponga en su cementerio (el resto va a su mano)"
 
+#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose {1} cards for {2} to put into their hand (the rest go to their graveyard)"
+msgstr "{0}: elige {1} cartas para que {2} las ponga en su mano (el resto va a su cementerio)"
+
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose {1} cards from your library and graveyard to keep"
 msgstr "{0}: elige {1} cartas de tu biblioteca y cementerio para conservar"
+
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose {1} cards in {2}'s graveyard to shuffle into their library"
+msgstr "{0}: elige {1} cartas del cementerio de {2} para barajarlas en su biblioteca"
 
 #: src/Arcanum.Engine/Game.SpecialEffects.cs
 #, csharp-format
@@ -15053,6 +16516,18 @@ msgctxt "phrase"
 msgid "{0}: choose {1} modes?"
 msgstr "{0}: ¿elegir {1} modos?"
 
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose {1} permanents to untap"
+msgstr "{0}: elige {1} permanentes para enderezar"
+
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose {1} permanents you control"
+msgstr "{0}: elige {1} permanentes que controles"
+
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15064,6 +16539,12 @@ msgstr "{0}: elige {1} para conservar; sacrificas el resto"
 msgctxt "phrase"
 msgid "{0}: choose {1} {2} doesn't control"
 msgstr "{0}: elige {1} que {2} no controle"
+
+#: src/Arcanum.Engine/Game.Effects.Part2.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: copy {1}?"
+msgstr "{0}: ¿copiar {1}?"
 
 #: src/Arcanum.Engine/Game.Horizons.cs
 #, csharp-format
@@ -15162,6 +16643,18 @@ msgctxt "phrase"
 msgid "{0}: exile a card from your graveyard"
 msgstr "{0}: exilia una carta de tu cementerio"
 
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: exile a card from your graveyard and pay its mana cost"
+msgstr "{0}: exilia una carta de tu cementerio y paga su coste de maná"
+
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: exile a card from your hand face down (it becomes foretold)"
+msgstr "{0}: exilia boca abajo una carta de tu mano (queda predicha)"
+
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15186,11 +16679,23 @@ msgctxt "phrase"
 msgid "{0}: exile a creature you control"
 msgstr "{0}: exilia una criatura que controles"
 
+#: src/Arcanum.Engine/Game.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: exile all the cards from your hand and draw that many, instead of a mulligan?"
+msgstr "{0}: ¿exiliar todas las cartas de tu mano y robar esa cantidad, en lugar de un mulligan?"
+
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: exile another one (X = {1} so far; choose none to stop)"
 msgstr "{0}: exilia otro (X = {1} por ahora; no elijas ninguno para terminar)"
+
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: exile any number of cards from your hand face down"
+msgstr "{0}: exilia boca abajo cualquier cantidad de cartas de tu mano"
 
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #, csharp-format
@@ -15258,6 +16763,18 @@ msgctxt "phrase"
 msgid "{0}: exile {1} card(s) from your hand"
 msgstr "{0}: exilia {1} carta(s) de tu mano"
 
+#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: exile {1} cards from your graveyard"
+msgstr "{0}: exilia {1} cartas de tu cementerio"
+
+#: src/Arcanum.Engine/Game.Angels.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: exile {1} of your permanents and cards in hand"
+msgstr "{0}: exilia {1} entre tus permanentes y las cartas de tu mano"
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15270,10 +16787,34 @@ msgctxt "phrase"
 msgid "{0}: find {1} cards with different names?"
 msgstr "{0}: ¿buscar {1} cartas con nombres distintos?"
 
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: give {1} another counter of which kind?"
+msgstr "{0}: ¿de qué tipo es el contador adicional para {1}?"
+
+#: src/Arcanum.Engine/Game.Almanac.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: guess whether the mana value of the card {1} chose is greater than {2}"
+msgstr "{0}: adivina si el valor de maná de la carta que eligió {1} es mayor que {2}"
+
 #: scripts/UI/Board/GameBoard.Compact.cs
 #, csharp-format
 msgid "{0}: hand {1}, library {2}"
 msgstr "{0}: mano {1}, biblioteca {2}"
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: have it deal {1} damage to you?"
+msgstr "{0}: ¿hacer que te haga {1} de daño?"
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: how much of the {1} mana is {{{2}}}?"
+msgstr "{0}: ¿cuántos de los {1} manás son {{{2}}}?"
 
 #: src/Arcanum.Engine/Game.Damage.cs
 #, csharp-format
@@ -15344,6 +16885,12 @@ msgstr "{0}: manifiesta una carta de tu mano"
 msgctxt "phrase"
 msgid "{0}: manifest {1} cards from your hand"
 msgstr "{0}: manifiesta {1} cartas de tu mano"
+
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: move how many {1} counters from {2} to {3}?"
+msgstr "{0}: ¿cuántos contadores {1} mover de {2} a {3}?"
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
@@ -15457,6 +17004,12 @@ msgctxt "phrase"
 msgid "{0}: put how many {1} counters on it?"
 msgstr "{0}: ¿cuántos contadores {1} le pones?"
 
+#: src/Arcanum.Engine/Game.HeroesCommander.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: put one of these onto the battlefield"
+msgstr "{0}: pon una de estas en el campo de batalla"
+
 #: src/Arcanum.Engine/Game.Origins.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15511,6 +17064,25 @@ msgctxt "phrase"
 msgid "{0}: remove which counter from {1}?"
 msgstr "{0}: ¿qué contador quitas de {1}?"
 
+#: src/Arcanum.Engine/Game.LoopShortcuts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: repeat the loop how many times?"
+msgstr "{0}: ¿cuántas veces repites el bucle?"
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
+msgid "{0}: repeated {1} time"
+msgid_plural "{0}: repeated {1} times"
+msgstr[0] "{0}: repetido {1} vez"
+msgstr[1] "{0}: repetido {1} veces"
+
+#: src/Arcanum.Engine/Game.Combat.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: return one of these to its owner's hand to attack"
+msgstr "{0}: regresa uno de estos a la mano de su propietario para atacar"
+
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15522,6 +17094,12 @@ msgstr "{0}: revela una carta de tu mano para que entre enderezada (o ninguna)"
 msgctxt "phrase"
 msgid "{0}: reveal a card from your hand, or choose none to pay {{{1}}}"
 msgstr "{0}: revela una carta de tu mano, o ninguna para pagar {{{1}}}"
+
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: reveal any number of cards (a +1/+1 counter for each)"
+msgstr "{0}: muestra cualquier cantidad de cartas (un contador +1/+1 por cada una)"
 
 #: src/Arcanum.Engine/Game.Academy.cs
 #, csharp-format
@@ -15634,8 +17212,20 @@ msgstr "{0}: separa las cartas en dos pilas: elige la primera (el resto es la se
 #: src/Arcanum.Engine/Game.Academy.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "{0}: separate your permanents into {1} piles: choose pile {2}"
+msgstr "{0}: separa tus permanentes en {1} pilas: elige la pila {2}"
+
+#: src/Arcanum.Engine/Game.Academy.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "{0}: separate {1}'s permanents into two piles: choose the first pile (the rest are the second)"
 msgstr "{0}: separa los permanentes de {1} en dos pilas: elige la primera (el resto es la segunda)"
+
+#: src/Arcanum.Engine/Game.Curses.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: several effects make it enter as a copy. Which one applies last?"
+msgstr "{0}: varios efectos hacen que entre como una copia. ¿Cuál se aplica al final?"
 
 #: src/Arcanum.Engine/Game.Heroes.cs
 #, csharp-format
@@ -15660,6 +17250,12 @@ msgstr "{0}: saltar este robo (roba {1} en su lugar)"
 msgctxt "phrase"
 msgid "{0}: tap how many untapped creatures ({{1}} less each)?"
 msgstr "{0}: ¿cuántas criaturas enderezadas giras ({{1}} menos por cada una)?"
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: tap how many untapped creatures?"
+msgstr "{0}: ¿cuántas criaturas enderezadas giras?"
 
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
@@ -15694,6 +17290,13 @@ msgstr "{0}: la primera carta que revelas de fuera de la partida"
 #, csharp-format
 msgid "{0}: the id \"{1}\" is taken already"
 msgstr "{0}: el id \"{1}\" ya está en uso"
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0}: the loop was repeated {1} time."
+msgid_plural "{0}: the loop was repeated {1} times."
+msgstr[0] "{0}: el bucle se repitió {1} vez."
+msgstr[1] "{0}: el bucle se repitió {1} veces."
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 #, csharp-format
@@ -15776,6 +17379,18 @@ msgstr "{0}: vota por un jugador (en secreto)"
 msgctxt "phrase"
 msgid "{0}: which door?"
 msgstr "{0}: ¿qué puerta?"
+
+#: src/Arcanum.Engine/Game.Angels.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: which permanents does each player sacrifice first (one of them)?"
+msgstr "{0}: ¿qué permanentes sacrifica primero cada jugador (uno)?"
+
+#: src/Arcanum.Engine/Game.Angels.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: which permanents does each player sacrifice next (two of them)?"
+msgstr "{0}: ¿qué permanentes sacrifica después cada jugador (dos)?"
 
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
@@ -15872,6 +17487,7 @@ msgstr "{0}: puedes lanzar una de estas de tu cementerio sin pagar su coste de m
 
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
+#: src/Arcanum.Engine/Game.Skald.cs
 #: src/Arcanum.Engine/Game.SpecialEffects.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15879,6 +17495,7 @@ msgid "{0}: you may cast one of these without paying its mana cost"
 msgstr "{0}: puedes lanzar una de estas sin pagar su coste de maná"
 
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
+#: src/Arcanum.Engine/Game.Relics.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: you may cast one of these without paying its mana cost (or none to stop)"
@@ -15938,6 +17555,12 @@ msgctxt "phrase"
 msgid "{0}: you may exile a {1} card"
 msgstr "{0}: puedes exiliar una carta de {1}"
 
+#: src/Arcanum.Engine/Game.Skald.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: you may exile any number of these until it leaves the battlefield"
+msgstr "{0}: puedes exiliar cualquier cantidad de estas hasta que deje el campo de batalla"
+
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15968,11 +17591,23 @@ msgctxt "phrase"
 msgid "{0}: you may pair it with another unpaired creature you control"
 msgstr "{0}: puedes emparejarla con otra criatura sin pareja que controles"
 
+#: src/Arcanum.Engine/Game.Shards.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: you may play a card from the pile without paying its mana cost"
+msgstr "{0}: puedes jugar una carta de la pila sin pagar su coste de maná"
+
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: you may put a card you own from outside the game into your hand"
 msgstr "{0}: puedes poner en tu mano una carta tuya de fuera de la partida"
+
+#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: you may put a card you own from outside the game on top of your library"
+msgstr "{0}: puedes poner una carta de la que seas propietario de fuera del juego en la parte superior de tu biblioteca"
 
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #, csharp-format
@@ -15992,6 +17627,18 @@ msgctxt "phrase"
 msgid "{0}: you may put a land card onto the battlefield"
 msgstr "{0}: puedes poner una carta de tierra en el campo de batalla"
 
+#: src/Arcanum.Engine/Game.HeroesCommander.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: you may put any number of these onto the battlefield"
+msgstr "{0}: puedes poner cualquier cantidad de estas en el campo de batalla"
+
+#: src/Arcanum.Engine/Game.Inventions.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: you may put one of these cards onto the battlefield under your control ({1} gets the rest)"
+msgstr "{0}: puedes poner una de estas cartas en el campo de batalla bajo tu control ({1} recibe el resto)"
+
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 #, csharp-format
@@ -16000,6 +17647,7 @@ msgid "{0}: you may put one of these into your hand"
 msgstr "{0}: puedes poner una de estas en tu mano"
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
+#: src/Arcanum.Engine/Game.Guilds.cs
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16046,7 +17694,7 @@ msgstr "{0}: tu mazo debe ser legal en {1}."
 msgid "{0}: your move"
 msgstr "{0}: te toca"
 
-#: scripts/UI/Board/PhaseBar.cs
+#: scripts/UI/Board/Kit/PhaseBar.cs
 #, csharp-format
 msgid "{0}: your turn"
 msgstr "{0}: tu turno"
@@ -16217,7 +17865,7 @@ msgstr[1] "✗ {0} problemas para {1}"
 msgid "✦ Foil"
 msgstr "✦ Foil"
 
-#: scripts/UI/Board/GameBoard.cs
+#: scripts/UI/Board/Kit/BoardScreen.Online.cs
 #, csharp-format
 msgid "🤖 Let the computer play for {0} now"
 msgstr "🤖 Que la computadora juegue por {0} ahora"

@@ -50,11 +50,8 @@ public sealed record CareerContent
     /// <summary>A foil-etched card's value as a multiple of the card's.</summary>
     public double EtchedMultiplier { get; init; } = 2;
 
-    /// <summary>A fracture foil's value as a multiple of the card's.</summary>
-    public double FractureMultiplier { get; init; } = 4;
-
-    /// <summary>A ripple foil's value as a multiple of the card's.</summary>
-    public double RippleMultiplier { get; init; } = 4;
+    /// <summary>The value of a foil with a special treatment (fracture, ripple, galaxy, ...) as a multiple of the card's.</summary>
+    public double SpecialFoilMultiplier { get; init; } = 4;
 
     /// <summary>What the store pays for a card, as a fraction of its value.</summary>
     public double SellRate { get; init; } = 0.5;
@@ -526,8 +523,33 @@ public sealed record PreconSpec(string Deck, int Price = 0)
     /// <summary>The set code of <see cref="Boosters"/> (its play or draft booster).</summary>
     public string? BoosterSet { get; init; }
 
-    /// <summary>Every deck the product contains, <see cref="Deck"/> first.</summary>
-    public IEnumerable<string> AllDecks => With.Prepend(Deck);
+    /// <summary>
+    /// How many of <see cref="AllDecks"/> each copy of the product holds, all different and picked at random (a pack with two of
+    /// a set's five small decks); 0: all of them.
+    /// </summary>
+    public int Pick { get; init; }
+
+    /// <summary>
+    /// The ways a product's decks come together, when not every combination exists: each copy holds one of these at random. An
+    /// entry is a deck, or several with '|' between them, one of which is picked at random ("white-a|white-b").
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<string>> Contents { get; init; } = Array.Empty<IReadOnlyList<string>>();
+
+    /// <summary>How many decks a copy holds when they are picked at random; 0 when every copy is the same.</summary>
+    public int RandomDecks => Contents.Count > 0 ? Contents[0].Count : Pick;
+
+    /// <summary>The decks one copy of the product holds.</summary>
+    public IReadOnlyList<string> Draw(Random random)
+    {
+        if (Contents.Count > 0)
+            return Contents[random.Next(Contents.Count)].Select(entry => entry.Split('|') is var any && any.Length > 1 ? any[random.Next(any.Length)] : entry).ToList();
+        var decks = AllDecks.ToList();
+        while (Pick > 0 && decks.Count > Pick) decks.RemoveAt(random.Next(decks.Count));
+        return decks;
+    }
+
+    /// <summary>Every deck the product contains (or may contain, see <see cref="Pick"/> and <see cref="Contents"/>), <see cref="Deck"/> first.</summary>
+    public IEnumerable<string> AllDecks => With.Prepend(Deck).Concat(Contents.SelectMany(c => c).SelectMany(entry => entry.Split('|'))).Distinct();
 }
 
 /// <param name="Id">Stable id (kept in saves).</param>

@@ -76,6 +76,9 @@ public sealed record NumberRequest(string Prompt, CardId? Source, int Min, int M
     /// <summary>The player may back out of the spell or ability being announced: the answer is then <see cref="Cancelled"/>.</summary>
     public bool CanCancel { get; init; }
 
+    /// <summary>The number to start from (a computer takes it); null: the largest.</summary>
+    public int? Suggested { get; init; }
+
     public const int Cancelled = -1;
 }
 

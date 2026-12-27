@@ -56,6 +56,7 @@ public sealed partial class Game
         context.Results.Sacrificed.AddRange(item.SacrificedForCost);
         context.Results.Discarded.AddRange(item.DiscardedForCost);
         context.Results.ExiledForCost.AddRange(item.ExiledForCost);
+        context.Results.RevealedForCostManaValue = item.RevealedForCostManaValue;
         context.Results.TappedForCost.AddRange(item.TappedForCost);
         context.Results.UnattachedForCost.AddRange(item.UnattachedForCost);
         context.Results.ReturnedForCost.AddRange(item.ReturnedForCost);
@@ -63,7 +64,7 @@ public sealed partial class Game
         // A promised gift is given before the spell's other effects (rule 702.174b).
         if (item is SpellOnStack { GiftTo: { } giftee } && (source.Is(CardType.Instant) || source.Is(CardType.Sorcery))) await GiveGiftAsync(giftee, source);
         if (item is AbilityOnStack { Ability: var counted }) source.ResolvedThisTurn[counted] = source.ResolvedThisTurn.GetValueOrDefault(counted) + 1;
-        await ApplyAllAsync(ability.Effects, context);
+        await ApplyProcessAsync(ability.Effects, context);
         _announcedX = -1;
         RecomputeContinuousEffects();
         // "Whenever the final chapter ability of a Saga you control resolves."
@@ -123,6 +124,9 @@ public sealed partial class Game
         public AbilityDefinition? Ability { get; init; }
         /// <summary>The spell or ability resolving, for "repeat this process" (its effects happen again from the start).</summary>
         public AbilityDefinition? Resolving { get; init; }
+
+        /// <summary>How the process being repeated goes ("repeat this process"): shared by all the resolution's effects.</summary>
+        public ProcessRounds Process { get; init; } = new();
 
         /// <summary>For an activated ability: its index among its source's abilities.</summary>
         public int? ActivatedIndex { get; init; }
@@ -207,6 +211,9 @@ public sealed partial class Game
         /// <summary>Controllers of abilities countered by this effect, by stack object id ("its controller draws a card").</summary>
         public Dictionary<int, PlayerId> CounteredAbilityControllers { get; } = new();
         public int Destroyed { get; set; }
+
+        /// <summary>The cards revealed from a library by "reveals cards until …" ("for each card revealed this way").</summary>
+        public int RevealedCount { get; set; }
         /// <summary>The cards this effect destroyed that went to a graveyard ("a creature card put into your graveyard this way").</summary>
         public List<CardId> DestroyedCards { get; } = new();
         /// <summary>The controller of each permanent destroyed, once per permanent ("its controller reveals ...").</summary>
@@ -214,6 +221,8 @@ public sealed partial class Game
         /// <summary>The controller of each permanent destroyed that was put into a graveyard ("for each permanent put into a graveyard this way, its controller …").</summary>
         public List<PlayerId> DestroyedToGraveyardControllers { get; } = new();
         public int ExcessDamage { get; set; }
+        /// <summary>All the damage dealt by this effect ("you gain life equal to the damage dealt this way").</summary>
+        public int DamageDealt { get; set; }
         public List<CardId> Exiled { get; } = new();
 
         /// <summary>The permanents that had a counter put on them by the last proliferate.</summary>
@@ -223,6 +232,9 @@ public sealed partial class Game
         public CardId? Amassed { get; set; }
         public List<CardId> Discarded { get; } = new();
         public List<CardId> ExiledForCost { get; } = new();
+
+        /// <summary>The mana value of the card revealed from hand to pay a cost.</summary>
+        public int RevealedForCostManaValue { get; set; }
         public List<(CardId Card, int Version)> TappedForCost { get; } = new();
         public List<(CardId Card, int Version)> UnattachedForCost { get; } = new();
         /// <summary>The permanents returned to hand to pay its cost.</summary>
@@ -298,6 +310,8 @@ public sealed partial class Game
             .Where(c => subject.Filter is not { } only || Matches(only, c, c.Controller, ctx.Source, ctx.Controller)).ToList(),
         SubjectKind.GranterPermanent when ctx.GrantedBy is { } granter && State.GetCard(granter).Zone == Zone.Battlefield => new[] { State.GetCard(granter) },
         SubjectKind.Attached when SourceOnBattlefield(ctx) && ctx.Source.AttachedTo is { } host => new[] { State.GetCard(host) },
+        SubjectKind.PairedWithTarget when ctx.TargetAt(0)?.Card is { } bonded && PartnerOf(State.GetCard(bonded)) is { } partner => new[] { partner },
+        SubjectKind.AttachedHost when SourceOnBattlefield(ctx) && ctx.Source.AttachedTo is { } worn && State.GetCard(worn).AttachedTo is { } wearer => new[] { State.GetCard(wearer) },
         SubjectKind.Amassed when ctx.Results.Amassed is { } army && State.GetCard(army).Zone == Zone.Battlefield => new[] { State.GetCard(army) },
         SubjectKind.DamagedThisWay => ctx.Results.Damaged.Distinct().Select(State.GetCard)
             .Where(c => c.Zone == Zone.Battlefield && (subject.Filter is null || Matches(subject.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller))).ToList(),
@@ -316,7 +330,9 @@ public sealed partial class Game
             .Where(a => a.Source == ctx.Source.Id && a.SourceVersion == (ctx.SourceVersion ?? ctx.Source.Version)
                         && State.GetCard(a.Card) is { Zone: Zone.Battlefield } c && c.Version == a.Version)
             .Select(a => State.GetCard(a.Card)).Distinct().ToList(),
-        SubjectKind.ExiledWithSource => State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith == (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version)
+        SubjectKind.ExiledWithSource => State.Cards.Values.Where(c => c.Zone == Zone.Exile
+                // "When this dies, … the exiled card": exiled with it as it was on the battlefield (rule 603.10a, 607.2a).
+                && (c.ExiledWith == (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version) || ctx.SourceLeftVersion is { } onBattlefield && c.ExiledWith == (ctx.Source.Id, onBattlefield))
                 && (subject.Filter is null || Matches(subject.Filter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller)))
             .OrderBy(c => c.ExiledWithOrder).ToList(),
         SubjectKind.NontokenAttachedToTriggered => ctx.Trigger?.Subject is { } attachedHost
@@ -335,6 +351,9 @@ public sealed partial class Game
         SubjectKind.FoughtThisWay => ctx.Results.Fought.Where(f => State.GetCard(f.Card) is { Zone: Zone.Battlefield } c && c.Version == f.Version)
             .Select(f => State.GetCard(f.Card)).Distinct().ToList(),
         SubjectKind.Sacrificed => ctx.Results.Sacrificed.Select(State.GetCard).ToList(),
+        SubjectKind.AnyOf => subject.Parts.SelectMany(p => CardsFor(p, ctx)).Distinct().ToList(),
+        SubjectKind.BlockedByBatchThisTurn => State.BlocksThisTurn.Where(b => ctx.Trigger?.Batch?.Contains((b.Blocker, b.BlockerVersion)) == true)
+            .Select(b => (Card: State.GetCard(b.Attacker), Version: b.AttackerVersion)).Where(a => a.Card.Zone == Zone.Battlefield && a.Card.Version == a.Version).Select(a => a.Card).Distinct().ToList(),
         SubjectKind.InYourGraveyard => State.GetPlayer(ctx.Controller).Graveyard.Select(State.GetCard)
             .Where(c => subject.Filter is not { } inGraveyard || Matches(inGraveyard, c, c.Owner, ctx.Source, ctx.Controller)),
         SubjectKind.Milled => ctx.Results.Milled.Select(State.GetCard)
@@ -372,6 +391,7 @@ public sealed partial class Game
         SubjectKind.RandomOpponent => State.OpponentsOf(ctx.Controller).Where(p => !State.GetPlayer(p).HasLost).ToList() is { Count: > 0 } alive
             ? new[] { alive[Rng.Next(alive.Count)] } : Array.Empty<PlayerId>(),
         SubjectKind.SourceOwner => new[] { ctx.Source.Owner },
+        SubjectKind.AttachedController when SourceOnBattlefield(ctx) && ctx.Source.AttachedTo is { } hostOf => new[] { State.GetCard(hostOf).Controller },
         SubjectKind.AttachedOwner when SourceOnBattlefield(ctx) && ctx.Source.AttachedTo is { } attachedHost => new[] { State.GetCard(attachedHost).Owner },
         SubjectKind.ExiledWithSourceOwners => CardsFor(new Subject(SubjectKind.ExiledWithSource), ctx).Select(c => c.Owner).Distinct().ToList(),
         SubjectKind.PlayersOtherThanSourceOwner => State.ApnapOrder().Where(p => p != ctx.Source.Owner).ToList(),
@@ -380,9 +400,11 @@ public sealed partial class Game
         SubjectKind.TriggeredOwner when ctx.Trigger is { Subject: { } towned } => new[] { State.GetCard(towned).Owner },
         SubjectKind.TriggeredControllerOpponents when ctx.Trigger is { Subject: { } toc } tio
             => State.ApnapOrder().Where(p => p != ControllerOrLastKnown(State.GetCard(toc), tio.SubjectVersion)).ToList(),
+        SubjectKind.OtherPlayers => State.ApnapOrder().Where(p => p != ctx.Controller).ToList(),
         SubjectKind.OtherOpponents => State.ApnapOrder().Where(p => p != ctx.Controller && p != ctx.Trigger?.Player).ToList(),
         SubjectKind.TriggeredPlayerOpponents when ctx.Trigger?.Player is { } tpo => State.OpponentsOf(tpo).ToList(),
         SubjectKind.AttackedBySource when State.Combat?.FindAttack(ctx.Source.Id) is { Planeswalker: null } attackedPlayer => new[] { attackedPlayer.Defender },
+        SubjectKind.PlayersAttackedBySourceThisTurn => State.ApnapOrder().Where(ctx.Source.PlayersAttackedThisTurn.Contains),
         SubjectKind.AttackedByTriggered when ctx.Trigger is { AttackedPlaneswalker: null, Defender: { } attackedPlayer2 } => new[] { attackedPlayer2 },
         SubjectKind.DefendingPlayer when State.Combat?.FindAttack(ctx.Trigger?.Subject ?? ctx.Source.Id) is { } attack => new[] { attack.Defender },
         SubjectKind.DefendingPlayer when ctx.Trigger?.Defender is { } defender => new[] { defender },
@@ -406,6 +428,8 @@ public sealed partial class Game
         SubjectKind.ChosenPlayer when ctx.Results.ChosenPlayer is { } picked => new[] { picked },
         // "The chosen player": the player chosen as the source entered ("as this enters, choose a player").
         SubjectKind.ChosenPlayer when ctx.Source.ChosenPlayer is { } enteredChoice => new[] { enteredChoice },
+        // The source has left the battlefield: the player chosen for it while it was there.
+        SubjectKind.ChosenPlayer when ctx.Source.Zone != Zone.Battlefield && ctx.Source.LastKnownInfo?.ChosenPlayer is { } leftChoice => new[] { leftChoice },
         SubjectKind.ControllersOfDestroyed => State.ApnapOrder().Where(ctx.Results.DestroyedControllers.Contains).ToList(),
         SubjectKind.EachDestroyedToGraveyardController => State.ApnapOrder().SelectMany(p => ctx.Results.DestroyedToGraveyardControllers.Where(c => c == p)).ToList(),
         SubjectKind.EachDestroyedController => State.ApnapOrder().SelectMany(p => ctx.Results.DestroyedControllers.Where(c => c == p)).ToList(),
@@ -413,9 +437,13 @@ public sealed partial class Game
         SubjectKind.ControllersOfExiled => ctx.Results.Exiled.Select(State.GetCard).Where(c => c.LastKnownInfo is not null && c.LastKnownInfo.Version == c.Version - 1)
             .Select(c => c.LastKnownInfo!.Controller).OrderBy(p => State.ApnapOrder().ToList().IndexOf(p)).ToList(),
         SubjectKind.PlayersDamagedThisWay => State.ApnapOrder().Where(ctx.Results.DamagedPlayers.Contains).ToList(),
+        SubjectKind.PlayersWithLife => State.ApnapOrder().Where(p => State.GetPlayer(p).Life == subject.Index).ToList(),
+        SubjectKind.OpponentsWhoDiscardedSharingType => ctx.Results.Discarded.Select(State.GetCard).ToList() is var thrown
+            && thrown.Where(c => c.Owner == ctx.Controller).Aggregate((CardType)0, (all, c) => all | c.PrintedDefinition.Types) is var yours
+            ? State.ApnapOrder().Where(p => State.OpponentsOf(ctx.Controller).Contains(p) && thrown.Any(c => c.Owner == p && (c.PrintedDefinition.Types & yours) != 0)).ToList() : Array.Empty<PlayerId>(),
         SubjectKind.PlayersWhoDrewThisWay => State.ApnapOrder().Where(ctx.Results.PlayersWhoDrew.Contains).ToList(),
         SubjectKind.ActivePlayer => new[] { State.ActivePlayer },
-        SubjectKind.EnchantedPlayer => (ctx.Source.Zone == Zone.Battlefield ? ctx.Source.AttachedPlayer : null) is { } enchantedPlayer ? new[] { enchantedPlayer } : Array.Empty<PlayerId>(),
+        SubjectKind.EnchantedPlayer => EnchantedPlayerOf(ctx.Source) is { } enchantedPlayer ? new[] { enchantedPlayer } : Array.Empty<PlayerId>(),
         SubjectKind.OpponentsDamagedBySameName => State.ApnapOrder().Where(o => o != ctx.Controller).Where(o => State.GetPlayer(o).CombatDamagedByNames.Contains(ctx.Source.Name)).ToList(),
         SubjectKind.YouAndChosenPlayer => ctx.Results.ChosenPlayer is { } picked2 ? new[] { ctx.Controller, picked2 } : new[] { ctx.Controller },
         SubjectKind.OpponentsWhoVotedWithYou => OpponentsByVote(ctx, agreeing: true),

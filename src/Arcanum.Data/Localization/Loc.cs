@@ -18,7 +18,7 @@ public static class Loc
     internal const string PhraseContext = "phrase";
 
     /// <summary>The translation of an English word or text of the phrases or of the module; null without one.</summary>
-    internal static string? Word(string text) => _catalog?.Find(PhraseContext, text) ?? _content?.Find(null, text);
+    internal static string? Word(string text) => _catalog?.Find(PhraseContext, text) ?? _content?.Find(PhraseContext, text) ?? _content?.Find(null, text);
 
     private static Catalog? _catalog, _content;
     private static Lazy<Phrases>? _phrases;
@@ -64,16 +64,19 @@ public static class Loc
     /// </summary>
     public static string Said(string text) => text.Length == 0 ? text : Shown(Word(text) ?? _phrases?.Value.Translate(text) ?? text);
 
-    public static string T(string text) => Shown(_catalog?.Find(null, text) ?? text);
-    public static string T(TextTemplate text) => Format(_catalog?.Find(null, text.Template), text);
+    /// <summary>A text's translation: the game's own, or else the module's (a game that comes in a module has its texts there).</summary>
+    private static string? Find(string? context, string text) => _catalog?.Find(context, text) ?? _content?.Find(context, text);
+
+    public static string T(string text) => Shown(Find(null, text) ?? text);
+    public static string T(TextTemplate text) => Format(Find(null, text.Template), text);
 
     /// <summary>A text whose translation depends on where it is ("Play" a game, "Play" a card): <paramref name="context"/> tells them apart.</summary>
-    public static string C(string context, string text) => Shown(_catalog?.Find(context, text) ?? text);
-    public static string C(string context, TextTemplate text) => Format(_catalog?.Find(context, text.Template), text);
+    public static string C(string context, string text) => Shown(Find(context, text) ?? text);
+    public static string C(string context, TextTemplate text) => Format(Find(context, text.Template), text);
 
     /// <summary>A text that changes with a number. Both start with the same values in the same order.</summary>
     public static string N(long count, TextTemplate one, TextTemplate many) =>
-        _catalog?.FindPlural(null, one.Template, count) is { } translation ? Format(translation, many, count == 1 ? one : many) : Format(null, count == 1 ? one : many);
+        (_catalog?.FindPlural(null, one.Template, count) ?? _content?.FindPlural(null, one.Template, count)) is { } translation ? Format(translation, many, count == 1 ? one : many) : Format(null, count == 1 ? one : many);
 
     private static string Format(string? translation, TextTemplate text, TextTemplate? english = null)
     {

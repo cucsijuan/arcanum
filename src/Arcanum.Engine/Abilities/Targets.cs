@@ -56,6 +56,12 @@ public sealed record TargetSpec(TargetKind Kind, ControllerFilter Controller = C
     /// <summary>"Any number of target ..." (only as the last requirement): the player picks as many different ones as they like (at least one unless optional).</summary>
     public bool AnyNumber { get; init; }
 
+    /// <summary>
+    /// Which "target" word of the text this requirement belongs to, when others are written the same way ("target creature gets +3/+0. Target
+    /// creature gets +0/+3"; another mode; the other half of a fused spell): only requirements of one word need different objects (rule 115.3).
+    /// </summary>
+    public int Word { get; init; }
+
     /// <summary>The rule between this mode's targets (a mode's own "targetRule"), from <see cref="ModeStart"/> on.</summary>
     public TargetRule ModeRule { get; init; }
 
@@ -87,7 +93,7 @@ public sealed record TargetSpec(TargetKind Kind, ControllerFilter Controller = C
     /// <summary>"Another target player": not the player the trigger is about (the spell's caster).</summary>
     public bool NotTriggeredPlayer { get; init; }
 
-    /// <summary>"Target player who … is their opponent": an opponent of the player the trigger is about.</summary>
+    /// <summary>"Target player who … is their opponent": an opponent of the player the trigger is about (for a permanent: its controller is one).</summary>
     public bool OpponentOfTriggeredPlayer { get; init; }
 
     /// <summary>"Target permanent or opponent": the player choices are only the controller's opponents.</summary>
@@ -98,6 +104,10 @@ public sealed record TargetSpec(TargetKind Kind, ControllerFilter Controller = C
 
     /// <summary>"Target player who was dealt combat damage by [this] this turn".</summary>
     public bool CombatDamagedBySourceThisTurn { get; init; }
+
+    /// <summary>"Target player who lost life this turn".</summary>
+    public bool LostLifeThisTurn { get; init; }
+
     /// <summary>Only the player whose turn it is ("target opponent whose turn it is").</summary>
     public bool ActivePlayerOnly { get; init; }
 
@@ -199,6 +209,8 @@ public enum SubjectKind
     /// <summary>The controller of the spell or ability ("you").</summary>
     You,
     EachOpponent,
+    /// <summary>"Each other player": everyone but the controller.</summary>
+    OtherPlayers,
     EachPlayer,
     /// <summary>Each player who doesn't have max speed (speed below 4, rule 702.179e).</summary>
     PlayersWithoutMaxSpeed,
@@ -218,6 +230,8 @@ public enum SubjectKind
     TriggeredPlayers,
     /// <summary>The permanent the source Aura/Equipment is attached to ("enchanted creature", "equipped creature").</summary>
     Attached,
+    /// <summary>The creature the enchanted Equipment is attached to ("if enchanted Equipment is attached to a creature, destroy that creature").</summary>
+    AttachedHost,
     /// <summary>Every chosen target (from <see cref="Subject.Index"/> on): "each of those creatures".</summary>
     EachTarget,
     /// <summary>A specific player fixed when an ability was granted ("you" of the spell that granted it).</summary>
@@ -289,6 +303,10 @@ public enum SubjectKind
     Sacrificers,
     /// <summary>The players dealt damage by this spell or ability so far ("each player dealt damage this way"), in turn order.</summary>
     PlayersDamagedThisWay,
+    /// <summary>"Each opponent who discarded a card that shares a card type with the card you discarded" (this way).</summary>
+    OpponentsWhoDiscardedSharingType,
+    /// <summary>"Each player with exactly N life" (N in <see cref="Subject.Index"/>).</summary>
+    PlayersWithLife,
     /// <summary>"For each land destroyed this way, its controller …": the controllers of the permanents destroyed this way, once each destroyed permanent.</summary>
     ControllersOfDestroyed,
     /// <summary>The controller of each permanent destroyed and put into a graveyard this way, once per permanent (APNAP order).</summary>
@@ -323,6 +341,8 @@ public enum SubjectKind
     ActivePlayer,
     /// <summary>"The player or planeswalker that creature is attacking", for the creature of a "whenever a creature attacks" trigger, as it was when it triggered.</summary>
     AttackedByTriggered,
+    /// <summary>"Each player this creature attacked this turn" (not its attacks on planeswalkers).</summary>
+    PlayersAttackedBySourceThisTurn,
     /// <summary>"Each of its controller's opponents": the opponents of the controller of the trigger's object, as it last existed, in turn order.</summary>
     TriggeredControllerOpponents,
     /// <summary>"Each of that player's opponents": the opponents of the trigger's player, in turn order.</summary>
@@ -333,10 +353,16 @@ public enum SubjectKind
     CastThisWay,
     /// <summary>"Creatures that were blocked by that creature this combat": the attackers the first target blocked in the current combat.</summary>
     AttackersBlockedByTarget,
+    /// <summary>"Each creature that was blocked by one of those creatures this turn": blocked by an object of the batch the ability is about (even one that left).</summary>
+    BlockedByBatchThisTurn,
+    /// <summary>"That card and the sacrificed card": the objects of every subject in <see cref="Subject.Parts"/>.</summary>
+    AnyOf,
     /// <summary>"Each creature it blocked this combat": the attackers the source blocked in the current combat (even after it left the battlefield).</summary>
     BlockedBySelfThisCombat,
     /// <summary>"Its owner" of the permanent the source is attached to ("enchanted creature deals 1 damage to its owner").</summary>
     AttachedOwner,
+    /// <summary>The controller of the permanent the source is attached to.</summary>
+    AttachedController,
     /// <summary>"Each player other than its controller": every player except the first target's controller (as it last existed), in turn order.</summary>
     PlayersOtherThanTargetController,
     /// <summary>"That permanent's controller or that player": the target player, or the controller of the target permanent (as it last existed).</summary>
@@ -347,10 +373,15 @@ public enum SubjectKind
     NontokenAttachedToTriggered,
     /// <summary>"For each creature card in your graveyard": the cards in the controller's graveyard matching the filter.</summary>
     InYourGraveyard,
+    /// <summary>"If it's paired with a creature, that creature": the partner of the first target (soulbond).</summary>
+    PairedWithTarget,
 }
 
 public sealed record Subject(SubjectKind Kind, int Index = 0, ObjectFilter? Filter = null)
 {
+    /// <summary>For <see cref="SubjectKind.AnyOf"/>: the subjects joined.</summary>
+    public IReadOnlyList<Subject> Parts { get; init; } = Array.Empty<Subject>();
+
     /// <summary>For <see cref="SubjectKind.Each"/>: only permanents the target player at <see cref="Index"/> controls ("creatures target player controls").</summary>
     public bool ControlledByTarget { get; init; }
 

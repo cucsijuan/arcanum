@@ -65,6 +65,15 @@ day starts (real day, UTC reset)
 - **Intro packs:** a store precon entry may give `"boosters": N` and `"boosterSet": "<code>"`. Such a deck is an intro pack: the deck
   plus N sealed boosters of that set. On purchase the boosters join the player's sealed products, and the store's tooltip for the
   deck names them.
+- **Packs with random decks:** a store precon entry with `"pick": N` holds N different decks of its `deck` and `with` list,
+  picked at random at each purchase. It needs a `name`, and it can carry `boosters` too. The pick comes from the career seed,
+  the product and the count of such products bought (`CareerState.RandomPreconsBought`), so a replayed journal gives the same
+  decks. The career log names the decks, and `CareerResult.Decks` lists them; only those join the player's decks. The store's
+  tooltip lists every possible deck. Code: `PreconSpec.Pick`, `CareerRules.Buy`; test `CareerTests.RandomPrecon.cs`.
+  Instead of `pick`, an entry may give `"contents"`: a list of the combinations the product comes in, one of which each copy
+  holds. An entry of a combination is a deck, or several with `|` between them, one picked at random. Parts that aren't decks
+  to play by themselves live in a folder of the module's decks (`decks/packs/<name>.txt`, named `packs/<name>`). They can be
+  sold and read (`ContentModule.HasDeck`, `ReadDeck`) but aren't listed (`DeckNames`). Code: `PreconSpec.Contents`, `PreconSpec.Draw`.
 - **Gift decks:** the module's `giftDecks` are the stores' free decks (welcome decks). The store does not sell them. A
   prize with `giftDeck` gives one at random: one of the prize's set (the featured set; a draft's set) when that set has
   any, otherwise one of all of them. The pick comes from the career seed, the event and its start day, so a replayed
@@ -377,7 +386,10 @@ shows them and the pointer's position; Ctrl+click copies a point).
   monitor growing from where it stands): the mailbox (the first tab, see *Mailbox*), the store's website with the forum
   (events, the buy and sell board), the regulars, the challenges, the standings and the "my log" page (unopened
   boosters, news), and signing up for a new career. Once the market is open, the browser's second tab is CardMart (see
-  *The market site*). A "N new mails" tag above the computer opens it; clicking the computer opens on the mailbox while
+  *The market site*). On its screen the game draws an old system's desktop (`RoomMonitor.cs`), 174 by 134 big pixels put
+  over the picture's own screen: the browser on the mailbox with the career's newest mails, the unread count, the tabs of
+  the sites open so far and the time. A room picture with another monitor says where its glass is with
+  `"screen": [x, y, width, height]` (fractions) in `room.json`. A "N new mails" tag above the computer opens it; clicking the computer opens on the mailbox while
   there is unread mail. The boxes of cards on the shelf open the decks; the stack on the desk
   opens "my cards", the collection in the desk's collection mode (every owned printing with its copies and price, scenes,
   and right-click to sell on the forum).
@@ -394,7 +406,11 @@ shows them and the pointer's position; Ctrl+click copies a point).
   first, and on the results it closes the computer. Testing: `ARCANUM_OPEN=career` with
   `ARCANUM_CAREER_PAGE=mart` opens the market's results, `mart:<search>` opens a search, and `martcard:<search>` opens
   the first result's card page.
-- **The store:** `store.jpg`. The booster rack, the preconstructed decks and the counter (selling cards) open paper
+- **The store:** `store.jpg`. The rack's two upper rows hold the boosters on sale that day (`StoreRack.cs`): the
+  week's set first, then the newest ones, up to ten, each made from its own photo in the picture's big pixels. The
+  picture has packs of made-up games painted in every place, which show until the photo is there or when fewer sets are
+  sold; a picture with another rack says where those rows are with `"rack": [x, y, width, height]` in `store.json`. The
+  playmats are sold at the shelf with their boxes and tubes. The booster rack, the preconstructed decks and the counter (selling cards) open paper
   notes over the dimmed picture. The playmats on the shelf above the computer (hotspot `mats`) open a note listing
   each mat with a preview, *Buy*, *Use* or *On the table*, and *No playmat*. Esc goes back home.
 - **Hotspots** glow along their outline under the pointer, show their name, and follow the arrow keys and Enter.
@@ -414,7 +430,7 @@ shows them and the pointer's position; Ctrl+click copies a point).
   never covers the crest. At this table the turn border and glow of each player's area leave out their side along the
   line between the players, so they don't cross the crest. The event screen shows this table too. The table an event
   is played at comes from `CareerService.EventTable`; the board draws the mat from `MatchSetup.TournamentMat`
-  (`TournamentMat.cs`).
+  (`scripts/UI/Board/Kit/TournamentMat.cs`).
 - **The broadcast overlay:** on the games of an event with `roundMinutes` or `tournamentMat` (`BroadcastOverlay.cs`). A
   clock tab sits on the line between the two players, at the right edge of the mat, with the event's name above it. The
   tab shows the round's name ("Round 3", or "Quarterfinals" in the playoff) and the time left (mm:ss). After time is
@@ -1105,7 +1121,7 @@ Entry fees and prizes for the qualifier and the championship are set in the modu
 | Calendar / season config | same | parses the module default and the remote file; given a time, lists the open events |
 | Opponent roster and rivals | content module (data) + `Arcanum.Bots` (deck building per tier) | names/portraits generic |
 | Career hub screen | `scenes/career` | the dashboard: day, cash, dailies, today's event, store, collection, decks, news |
-| Store screen with hotspots, table playmat (one image split across both seats) | `scenes/career`, `scripts/UI/Board/Playmat.cs` | art in `ui-art/LGS-1*.jpg` |
+| Store screen with hotspots, table playmat (one image split across both seats) | `scenes/career`, `scripts/UI/Board/Kit/Playmat.cs` | art in `ui-art/LGS-1*.jpg` |
 | Remote config + cloud save | `scripts/Client/CareerService.cs`, `scripts/Client/ServiceCloud.cs`, `scripts/Client/FileTimes.cs`, `scripts/Client/Eos` | season download and server time from the career service; cloud files on the career service (Player Data Storage copies moved once) |
 | Accounts: Discord and Google sign-in, device code, linking/unlinking, Settings → Online | `scripts/Client/Eos` (`EosWebIdentity.cs`, `EosOnlineServices.cs`), `scripts/Client/Account.cs`, `scripts/Client/AccountLinks.cs`, `scripts/UI/Menu/AccountFlow.cs`, `scripts/UI/Menu/AccountPrompt.cs`, `src/Arcanum.Net/Services/DiscordSignIn.cs`, `GoogleSignIn.cs`, `ServiceLink.cs`; career service (`/auth/discord` code exchange, `/auth/google/refresh`, `/auth/link` device code, `GoogleAuth.cs`) | replaces Device ID login |
 | Career rules library (journal replay, derived randomness, limits) | `Arcanum.Data/Career` | the same code runs in the client and in the career service |

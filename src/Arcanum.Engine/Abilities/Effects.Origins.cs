@@ -64,13 +64,26 @@ public sealed record RevealTopCastFree(Subject Whose, int Count, ObjectFilter Fi
 /// "At the beginning of the next combat this turn, [effects about that creature]": a delayed ability (rule 603.7) about each object
 /// <see cref="About"/> names as this resolves ("triggered" in its effects). It lapses if no combat begins before the turn ends.
 /// </summary>
-public sealed record AtNextCombatThisTurn(Subject? About, TriggeredAbility Ability) : OriginsEffect;
+public sealed record AtNextCombatThisTurn(Subject? About, TriggeredAbility Ability) : OriginsEffect
+{
+    /// <summary>"At the beginning of the next combat": whichever turn it comes in.</summary>
+    public bool AnyTurn { get; init; }
+
+    /// <summary>"Return those cards": the delayed ability is about all the objects this names, as its batch.</summary>
+    public Subject? AboutAll { get; init; }
+}
 
 /// <summary>"At end of combat, [effects]": a delayed ability (rule 603.7) that triggers at the beginning of the next end of combat step.</summary>
 public sealed record AtEndOfCombatDelayed(TriggeredAbility Ability) : OriginsEffect
 {
     /// <summary>"It phases out at end of combat": the permanents this names as it resolves ("triggered" in its effects), one delayed ability each.</summary>
     public Subject? About { get; init; }
+
+    /// <summary>One delayed ability about all the objects this names as it resolves (its "batch").</summary>
+    public Subject? AboutAll { get; init; }
+
+    /// <summary>"At this turn's next end of combat": not in a later turn.</summary>
+    public bool ThisTurn { get; init; }
 }
 
 /// <summary>
@@ -79,6 +92,12 @@ public sealed record AtEndOfCombatDelayed(TriggeredAbility Ability) : OriginsEff
 /// </summary>
 public sealed record NameThenExileFromAllZones(Subject Whose, ObjectFilter NameFilter) : OriginsEffect
 {
+    /// <summary>"[Player] reveals their hand. [This] deals N damage to that player for each card with the chosen name revealed this way", before the search.</summary>
+    public int DamagePerRevealed { get; init; }
+
+    /// <summary>"That player reveals their hand. You choose a [filter] card from it": its name is the one searched for (<see cref="NameFilter"/>: which cards).</summary>
+    public bool FromRevealedHand { get; init; }
+
     /// <summary>
     /// "Exile a card from an opponent's graveyard. Then search its owner's graveyard, hand, and library for any number of cards with that
     /// name and exile them. That player shuffles, then draws a card for each card exiled from their hand this way." No name is chosen.
@@ -102,6 +121,9 @@ public sealed record NameThenExileFromAllZones(Subject Whose, ObjectFilter NameF
     /// the target spell (countered earlier by the same effect or not); nothing else is exiled first.
     /// </summary>
     public bool FromTargetSpell { get; init; }
+
+    /// <summary>"With the same name as the exiled card": the card this effect exiled earlier, in its owner's zones.</summary>
+    public bool FromExiled { get; init; }
 
     /// <summary>"That player shuffles, then draws a card for each card exiled from their hand this way" (a named card or a target spell's name).</summary>
     public bool DrawForHandExiled { get; init; }

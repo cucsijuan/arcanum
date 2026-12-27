@@ -16,7 +16,10 @@ public sealed record PaymentPlan(IReadOnlyList<ManaType> FromPool, IReadOnlyList
 /// </summary>
 public static class ManaPayment
 {
-    /// <summary>Which of a source's mana abilities may pay for what is being paid (restricted mana, rule 106.6).</summary>
+    /// <summary>
+    /// Which of a source's mana abilities may pay for what is being paid (restricted mana, rule 106.6). An ability that removes any
+    /// number of counters is asked about with the number it would remove as its <see cref="ManaOption.Amount"/>: fewer may be fine when more aren't.
+    /// </summary>
     public delegate bool OptionUsable(Card source, ManaOption option);
 
     /// <summary>Unrestricted mana abilities only (floating mana, unknown use).</summary>
@@ -26,12 +29,31 @@ public static class ManaPayment
     public static OptionUsable Affordable(GameState state, OptionUsable? usable) =>
         (source, option) => (usable ?? Unrestricted)(source, option) && option.LifeCost <= state.GetPlayer(source.Controller).Life
                             && !(option.OncePerTurn && source.ManaOptionsUsedThisTurn.Contains(option))
-                            && (option.LifeCost == 0 || state.GetPlayer(source.Controller).CantLoseLifeTurn != state.TurnNumber); // rule 119.8
+                            && (option.LifeCost == 0 || state.GetPlayer(source.Controller).CantLoseLifeTurn != state.TurnNumber) // rule 119.8
+                            && !(state.CostsCantTakeLife && option.LifeCost > 0) && !((option.SacrificeSelf || source.Definition.SacrificeForMana) && state.CostsCantSacrifice(source));
 
     /// <summary>Indices of the source's mana abilities usable here.</summary>
     public static List<int> UsableOptions(Card source, OptionUsable? usable) =>
-        Enumerable.Range(0, source.ManaOptions.Count).Where(i => (usable ?? Unrestricted)(source, source.ManaOptions[i]) && source.ManaOptions[i].Produces > 0
+        Enumerable.Range(0, source.ManaOptions.Count).Where(i => source.ManaOptions[i].Produces > 0 && UsableRemoving(source, source.ManaOptions[i], 1, usable)
             && !(source.ManaOptions[i].OncePerTurn && source.ManaOptionsUsedThisTurn.Contains(source.ManaOptions[i]))).ToList();
+
+    private static bool UsableRemoving(Card source, ManaOption option, int counters, OptionUsable? usable) =>
+        (usable ?? Unrestricted)(source, option.RemovesCounters is null ? option : option with { Amount = counters });
+
+    /// <summary>How much one activation can add here: for an ability that removes any number of counters, the most it may remove.</summary>
+    public static int UsableAmount(Card source, int option, OptionUsable? usable)
+    {
+        var mana = source.ManaOptions[option];
+        if (mana.RemovesCounters is null) return mana.Amount;
+        int most = mana.Amount;
+        while (most > 0 && !UsableRemoving(source, mana, most, usable)) most--;
+        return most;
+    }
+
+    /// <summary>Whether a tap is one of those a payment offers, removing no more counters than it allows.</summary>
+    public static bool Offered(IEnumerable<ManaSourceOption> sources, Card source, ManaTap tap) =>
+        sources.Any(s => s.Source == tap.Source && s.Option == tap.Option && s.Types.Contains(tap.Type)
+            && (!s.AnyAmount || (tap.Combination?.Count ?? AmountOf(source, tap)) <= s.Amount));
 
     /// <param name="exclude">A permanent that can't be tapped for mana here (it is tapping for an ability's cost).</param>
     /// <param name="includeTaxed">Also those whose mana abilities cost extra mana (<see cref="Card.ManaAbilityTax"/>): only as an action of their own.</param>
@@ -105,60 +127,73 @@ public static class ManaPayment
     }
 
     public static PaymentPlan? FindPlan(GameState state, PlayerId player, ManaCost cost, CardId? exclude = null, OptionUsable? usable = null,
-        Func<ManaUnit, bool>? unitUsable = null)
+        Func<ManaUnit, bool>? unitUsable = null, bool snowFirst = false)
     {
         var (fromPool, rest) = ApplyPool(cost, state.GetPlayer(player).ManaPool, unitUsable);
         usable = Affordable(state, usable);
         var all = AvailableSources(state, player, exclude, usable).ToList();
+        // Not enough mana whatever its types: nothing to work out.
+        if (all.Sum(c => UsableOptions(c, usable).Max(i => c.ManaOptions[i].Produces)) < rest.ManaValue) return null;
         // Sources with an ability that adds several mana are decided first (skip, or each ability and type); the
         // others (one mana per activation, from any of their usable abilities) pay what is left with the pip solver.
         var multi = all.Where(c => UsableOptions(c, usable).Any(i => c.ManaOptions[i].Produces > 1 || c.ManaOptions[i].CantPayGeneric)).ToList();
         var single = all.Except(multi)
             .OrderBy(c => c.Definition.SacrificeForMana || c.ManaOptions.Any(o => o.ExileSelf || o.SacrificeSelf)) // keep one-shot sources (Treasure) for last
+            .ThenBy(c => snowFirst && (c.Supertypes & Supertype.Snow) == 0) // "for each {S} spent to cast it"
             .ThenBy(c => SingleTypes(c, usable).Count)
             .ThenBy(c => c.Id.Value)
             .ToList();
-        return SolveMulti(multi, 0, rest, new List<ManaTap>(), single, usable) is { } taps ? new PaymentPlan(fromPool, taps) : null;
+        return SolveMulti(multi, 0, rest, new List<ManaTap>(), single, usable, new HashSet<(int, int, int, string)>()) is { } taps ? new PaymentPlan(fromPool, taps) : null;
     }
 
     /// <summary>Every mana type a one-mana source can add here, with the ability that adds it.</summary>
     private static List<(ManaType Type, int Option)> SingleTypes(Card source, OptionUsable? usable) =>
         UsableOptions(source, usable).SelectMany(i => source.ManaOptions[i].Types.Select(t => (t, i))).GroupBy(x => x.t).Select(g => g.First()).ToList();
 
-    private static List<ManaTap>? SolveMulti(List<Card> multi, int index, ManaCost remaining, List<ManaTap> chosen, List<Card> single, OptionUsable? usable)
+    /// <param name="failed">
+    /// The costs already found impossible from each source on. What the remaining sources can pay doesn't depend on how the
+    /// earlier ones were used, so each is worked out once: a cost out of reach (the largest X, asked for by paying one more)
+    /// would otherwise try every use of every source, twice as many for each one more.
+    /// </param>
+    private static List<ManaTap>? SolveMulti(List<Card> multi, int index, ManaCost remaining, List<ManaTap> chosen, List<Card> single, OptionUsable? usable,
+        HashSet<(int Index, int ManaValue, int Generic, string Pips)> failed)
     {
         if (remaining.ManaValue == 0) return chosen.ToList();
+        var key = (index, remaining.ManaValue, remaining.Generic, string.Join(',', remaining.Pips.OrderBy(p => p).Select(p => (int)p)));
+        if (failed.Contains(key)) return null;
         if (index == multi.Count)
         {
             var taps = SolveSingle(single, remaining, usable);
+            if (taps is null) failed.Add(key);
             return taps is null ? null : chosen.Concat(taps).ToList();
         }
         // Prefer not to use a big source when the rest can pay (saves it for later), then try each of its abilities and types.
-        if (SolveMulti(multi, index + 1, remaining, chosen, single, usable) is { } without) return without;
+        if (SolveMulti(multi, index + 1, remaining, chosen, single, usable, failed) is { } without) return without;
         var source = multi[index];
         foreach (var option in UsableOptions(source, usable))
-            foreach (var tap in TapsOf(source, option))
+            foreach (var tap in TapsOf(source, option, usable, remaining))
             {
                 var (left, _) = source.ManaOptions[option].CantPayGeneric ? Apply(remaining, Array.Empty<ManaType>(), Produced(source, tap)) : Apply(remaining, Produced(source, tap));
                 chosen.Add(tap);
-                var result = SolveMulti(multi, index + 1, left, chosen, single, usable);
+                var result = SolveMulti(multi, index + 1, left, chosen, single, usable, failed);
                 chosen.RemoveAt(chosen.Count - 1);
                 if (result is not null) return result;
             }
+        failed.Add(key);
         return null;
     }
 
-    /// <summary>The different ways one activation of the ability can be made: each type, each combination, or all types at once.</summary>
-    private static IEnumerable<ManaTap> TapsOf(Card source, int option)
+    /// <summary>The different ways one activation of the ability can be made: each type, each combination that matters for what is left to pay, or all types at once.</summary>
+    private static IEnumerable<ManaTap> TapsOf(Card source, int option, OptionUsable? usable, ManaCost remaining)
     {
         var mana = source.ManaOptions[option];
         // "Remove X counters: add X mana in any combination of colors": each number of counters, fewest first, and each combination of that many.
         if (mana is { Combination: true, RemovesCounters: not null })
-            return Enumerable.Range(1, mana.Amount).SelectMany(n => (mana with { Amount = n }).Combinations().Select(c => new ManaTap(source.Id, c[0], option, c) { Amount = n }));
-        if (mana.Combination) return mana.Combinations().Select(c => new ManaTap(source.Id, c[0], option, c));
+            return Enumerable.Range(1, UsableAmount(source, option, usable)).SelectMany(n => (mana with { Amount = n }).CombinationsFor(remaining).Select(c => new ManaTap(source.Id, c[0], option, c) { Amount = n }));
+        if (mana.Combination) return mana.CombinationsFor(remaining).Select(c => new ManaTap(source.Id, c[0], option, c));
         // "Remove any number of counters: add one mana for each": each number of counters, fewest first.
         if (mana.RemovesCounters is not null)
-            return mana.Types.Distinct().SelectMany(t => Enumerable.Range(1, mana.Amount).Select(n => new ManaTap(source.Id, t, option) { Amount = n }));
+            return mana.Types.Distinct().SelectMany(t => Enumerable.Range(1, UsableAmount(source, option, usable)).Select(n => new ManaTap(source.Id, t, option) { Amount = n }));
         return (mana.OneOfEach ? mana.Types.Take(1) : mana.Types.Distinct()).Select(t => new ManaTap(source.Id, t, option));
     }
 

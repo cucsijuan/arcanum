@@ -36,7 +36,8 @@ public sealed partial class Game
                 State.AtNextCombatThisTurn.Add((new DelayedTrigger(ctx.Source.Id, unrelated.Ability, ctx.Controller, 0)
                 {
                     SourceVersion = ExpectedSourceVersion(ctx), SourceTransforms = ctx.Source.TransformCount,
-                }, State.TurnNumber));
+                    AboutBatch = unrelated.AboutAll is { } aboutAll ? CardsFor(aboutAll, ctx).Distinct().Select(c => (c.Id, c.Version)).ToList() : null,
+                }, unrelated.AnyTurn ? AnyTurn : State.TurnNumber));
                 break;
             case AtEndOfCombatDelayed { About: { } endOfCombatAbout } aboutEndOfCombat:
                 foreach (var card in CardsFor(endOfCombatAbout, ctx).Where(c => c.Zone == Zone.Battlefield).ToList()) // a creature that left is a new object (rule 400.7)
@@ -48,6 +49,8 @@ public sealed partial class Game
             case AtEndOfCombatDelayed endOfCombat:
                 State.AtEndOfCombat.Add(new DelayedTrigger(ctx.Source.Id, endOfCombat.Ability, ctx.Controller, 0)
                 {
+                    AboutBatch = endOfCombat.AboutAll is { } aboutAllEnd ? CardsFor(aboutAllEnd, ctx).Distinct().Select(c => (c.Id, c.Version)).ToList() : null,
+                    OnlyOnTurn = endOfCombat.ThisTurn ? State.TurnNumber : null,
                     SourceVersion = ExpectedSourceVersion(ctx), SourceTransforms = ctx.Source.TransformCount,
                 });
                 break;
@@ -83,6 +86,7 @@ public sealed partial class Game
             if (s.Graveyard) ids.AddRange(player.Graveyard);
             if (s.Permanents) ids.AddRange(State.Battlefield.Where(b => State.GetCard(b).Owner == p
                 && (s.PermanentFilter is not { } pf || Matches(pf with { Controller = ControllerFilter.Any }, State.GetCard(b), State.GetCard(b).Controller, ctx.Source, ctx.Controller))));
+            ids.RemoveAll(id => _notShuffledAway.Contains((id, State.GetCard(id).Version)));
             return ids.Select(id => (Id: id, From: State.GetCard(id).Zone, State.GetCard(id).Version)).ToList();
         });
         var all = moving.Values.SelectMany(x => x).ToList();
@@ -220,6 +224,7 @@ public sealed partial class Game
     {
         var who = ctx.Controller;
         string name;
+        var moreNames = new List<string>();
         IEnumerable<PlayerId> searched;
         if (ne.FromTargetPermanent)
         {
@@ -231,6 +236,29 @@ public sealed partial class Game
             await MoveCardAsync(aimed.Id, Zone.Exile);
             if (aimed.Zone == Zone.Exile) ctx.Results.Exiled.Add(aimed.Id);
             searched = new[] { controller };
+        }
+        else if (ne.FromExiled)
+        {
+            // "Search that player's graveyard, hand, and library": the player the ability is about, for the exiled card's name.
+            if (ctx.Results.Exiled.Count == 0) return;
+            name = State.GetCard(ctx.Results.Exiled[^1]).Name;
+            // "For each card exiled this way, search …": every name among them.
+            moreNames = ctx.Results.Exiled.Select(id => State.GetCard(id).Name).Where(n => n != name).Distinct().ToList();
+            searched = InTurnOrder(ne.Whose, ctx);
+        }
+        else if (ne.FromRevealedHand)
+        {
+            if (InTurnOrder(ne.Whose, ctx).Cast<PlayerId?>().FirstOrDefault() is not { } revealer) return;
+            var revealedHand = State.GetPlayer(revealer).Hand.ToList();
+            Emit(new HandRevealed(revealer, revealedHand, Chooser: who));
+            var choosableCards = revealedHand.Where(id => Matches(ne.NameFilter with { Controller = ControllerFilter.Any }, State.GetCard(id), revealer, ctx.Source, who)).ToList();
+            if (choosableCards.Count == 0) return;
+            var picked = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest($"Choose a card from {State.GetPlayer(revealer).Name}'s hand", ctx.Source.Id,
+                choosableCards.Select(id => ViewBuilder.Card(State, id, who, reveal: true)).ToList(), 1, 1, CardChoicePurpose.Discard));
+            Require(picked.Count == 1 && choosableCards.Contains(picked[0]), "Choose among the revealed cards.");
+            Emit(new ChosenFromHand(who, revealer, picked.ToList()));
+            name = State.GetCard(picked[0]).Name;
+            searched = new[] { revealer };
         }
         else if (ne.FromTargetSpell)
         {
@@ -276,6 +304,14 @@ public sealed partial class Game
             name = names[i];
             Emit(new ChoiceMade(ctx.Source.Id, name));
             searched = InTurnOrder(ne.Whose, ctx);
+            if (ne.DamagePerRevealed > 0)
+                foreach (var shown in InTurnOrder(ne.Whose, ctx))
+                {
+                    var revealed = State.GetPlayer(shown).Hand.ToList();
+                    Emit(new HandRevealed(shown, revealed));
+                    if (revealed.Count(id => HasName(State.GetCard(id), name)) is > 0 and var named)
+                        await DealDamageAsync(ctx.Source, null, shown, named * ne.DamagePerRevealed);
+                }
         }
         foreach (var p in searched)
         {
@@ -285,7 +321,8 @@ public sealed partial class Game
             if (player.Hand.Count > 0) Emit(new HandLookedAt(who, p, player.Hand.ToList()));
             Look(who, player.Hand);
             bool canSearch = await BeginSearchAsync(who, player, ctx.Source.Id);
-            var namesakes = player.Graveyard.Concat(player.Hand).Concat(canSearch ? player.Library : new List<CardId>()).Where(id => HasName(State.GetCard(id), name)).ToList();
+            var namesakes = player.Graveyard.Concat(player.Hand).Concat(canSearch ? player.Library : new List<CardId>())
+                .Where(id => HasName(State.GetCard(id), name) || moreNames.Any(n => HasName(State.GetCard(id), n))).ToList();
             // "All cards with the same name": the public graveyard's namesakes are all found.
             var forced = ne.All ? namesakes.Where(id => State.GetCard(id).Zone == Zone.Graveyard).ToList() : new List<CardId>();
             if (namesakes.Count > 0)
@@ -293,7 +330,7 @@ public sealed partial class Game
                 // "Any number": the searcher may leave some (rule 701.19b).
                 var choosable = namesakes.Except(forced).ToList();
                 var found = choosable.Count == 0 ? new List<CardId>() : (await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
-                    $"{ctx.Source.Name}: exile any number of the cards named {name} from {player.Name}'s {(ne.All ? "hand and library" : "graveyard, hand and library")}", ctx.Source.Id,
+                    $"{ctx.Source.Name}: exile any number of the cards named {string.Join(", ", moreNames.Prepend(name))} from {player.Name}'s {(ne.All ? "hand and library" : "graveyard, hand and library")}", ctx.Source.Id,
                     choosable.Select(id => ViewBuilder.Card(State, id, who, reveal: true)).ToList(), 0, Math.Min(choosable.Count, ne.MaxCount ?? choosable.Count), CardChoicePurpose.Keep))).ToList();
                 Require(found.Distinct().Count() == found.Count && found.All(choosable.Contains) && found.Count <= (ne.MaxCount ?? choosable.Count), "Choose among the cards with that name.");
                 found = forced.Concat(found).ToList();
@@ -347,9 +384,17 @@ public sealed partial class Game
         var known = State.Cards.Values.Where(c => !c.PrintedDefinition.IsToken && !c.PrintedDefinition.IsEmblem
                                                   && (c.Owner == who || c.IsVisibleTo(who) || ViewBuilder.RevealedByEffect(State, c, who)))
             .SelectMany(c => c.PrintedDefinition.BackFace is { } back ? new[] { c.PrintedDefinition, back } : new[] { c.PrintedDefinition })
-            .Where(face => (face.Types & filter.Types) != 0 || filter.Types == 0)
+            .Where(face => ((face.Types & filter.Types) != 0 || filter.Types == 0) && (face.Types & filter.ExcludedTypes) == 0)
             .Select(face => face.Name);
-        IEnumerable<string> all = creatures && Config.CreatureCardNames is { } listed ? listed : filter.Types == 0 && Config.CardNames is { } any ? any : known;
+        IEnumerable<string> all = creatures && filter.ExcludedTypes == 0 && Config.CreatureCardNames is { } listed ? listed
+            : filter.Types == 0 && filter.ExcludedTypes == 0 && Config.CardNames is { } any ? any
+            // "Choose a nonland card name": every name but those of lands.
+            : filter.Types == 0 && filter.ExcludedTypes == CardType.Land && Config is { CardNames: { } listedNames, NonbasicLandNames: { } landNames }
+                ? listedNames.Except(landNames, StringComparer.OrdinalIgnoreCase).Except(BasicLandCardNames, StringComparer.OrdinalIgnoreCase)
+            // "Choose a nonartifact, nonland card name".
+            : filter.Types == 0 && filter.ExcludedTypes == (CardType.Land | CardType.Artifact) && Config is { CardNames: { } everyName, NonbasicLandNames: { } lands, ArtifactCardNames: { } artifacts }
+                ? everyName.Except(lands.Concat(artifacts).Concat(BasicLandCardNames), StringComparer.OrdinalIgnoreCase)
+            : known;
         return all.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
@@ -363,15 +408,18 @@ public sealed partial class Game
     private bool CastForbiddenByName(Card card, PlayerId caster)
     {
         // "Can't cast spells with the same mana value as that spell": a spell with {X} is checked once X is chosen.
-        if (State.ManaValuesForbiddenUntilYourNextTurn.Count > 0 && card.Definition.ManaCost.XCount == 0)
+        if (card.Definition.ManaCost.XCount == 0 && AnyManaValueForbidden())
         {
             bool Banned(int value) => ManaValueForbidden(caster, value);
             if (card.CastHalf is null && !card.AsAdventure && card.PrintedDefinition.SplitHalves is { } valueHalves
                 ? valueHalves.All(h => Banned(h.ManaCost.ManaValue)) : Banned(ManaValueOf(card))) return true;
         }
+        // "Noncreature spells with mana value 4 or greater can't be cast", "noncreature spells with {X} in their mana costs can't be cast".
+        foreach (var p in State.Battlefield.Select(State.GetCard).Where(p => p.HasTextAbilities && p.Definition.SpellsThatCantBeCast is not null))
+            if (p.Definition.SpellsThatCantBeCast!.Any(f => Matches(f, card, caster, p, p.Controller))) return true;
         var banned = State.Battlefield.Select(State.GetCard)
-            .Where(p => p.Definition.OpponentsCantCastChosenName && p.ChosenName is not null && !p.LosesAbilities && !p.LosesTextAbilities
-                        && State.OpponentsOf(p.Controller).Contains(caster))
+            .Where(p => p.ChosenName is not null && !p.LosesAbilities && !p.LosesTextAbilities
+                        && (p.Definition.ChosenNameCantBeCast || p.Definition.OpponentsCantCastChosenName && State.OpponentsOf(p.Controller).Contains(caster)))
             .Select(p => p.ChosenName!).ToHashSet(StringComparer.OrdinalIgnoreCase);
         // "Your opponents can't cast spells with the same name as the exiled card."
         // "Players can't cast spells with the same name as the exiled card" (every player, its controller too).
@@ -392,7 +440,14 @@ public sealed partial class Game
 
     /// <summary>Whether the player can't cast spells with this mana value now.</summary>
     private bool ManaValueForbidden(PlayerId caster, int value) =>
-        State.ManaValuesForbiddenUntilYourNextTurn.Any(t => t.Player == caster && t.ManaValue == value);
+        State.ManaValuesForbiddenUntilYourNextTurn.Any(t => t.Player == caster && t.ManaValue == value)
+        // "Your opponents can't cast spells with mana value 3 or less."
+        || State.Battlefield.Select(State.GetCard).Any(p => p.HasTextAbilities && p.Definition.OpponentsCantCastManaValueAtMost is { } most && value <= most
+                                                           && State.OpponentsOf(p.Controller).Contains(caster));
+
+    /// <summary>Whether some effect stops players casting spells of certain mana values.</summary>
+    private bool AnyManaValueForbidden() => State.ManaValuesForbiddenUntilYourNextTurn.Count > 0
+        || State.Battlefield.Select(State.GetCard).Any(p => p.Definition.OpponentsCantCastManaValueAtMost is not null);
 
     /// <summary>
     /// "As this enters, each opponent reveals their hand. You choose the name of a nonland card revealed this way." With no nonland
@@ -420,6 +475,7 @@ public sealed partial class Game
 
     private int EvalOrigins(Quantity q, EffectContext ctx) => q.Kind switch
     {
+        QuantityKind.AffectedColors => ctx.AffectedCard is { } painted ? ColorsOf(painted).Count : 0,
         QuantityKind.AffectedManaValue => ctx.AffectedCard is { } affected ? ManaValueOf(affected) : 0,
         QuantityKind.AffectedAttacksThisTurn => ctx.AffectedCard?.AttacksThisTurn ?? 0,
         QuantityKind.AffectedCreatureTypes => ctx.AffectedCard is { } typed ? Math.Min(q.Value, typed.CreatureTypeCount) : 0,

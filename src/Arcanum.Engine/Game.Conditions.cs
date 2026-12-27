@@ -24,6 +24,8 @@ public sealed partial class Game
         TriggeredPlayerIsActive => ctx.Trigger?.Player is { } triggeredPlayer && triggeredPlayer == State.ActivePlayer,
         TriggeredPlayerControls tpc => ctx.Trigger?.Player is { } tpcPlayer && State.Battlefield.Select(State.GetCard)
             .Any(c => c.Controller == tpcPlayer && Matches(tpc.Filter with { Controller = ControllerFilter.Any }, c, tpcPlayer, ctx.Source, ctx.Controller)),
+        TriggeredPlayerCastSpellThisTurn cast => ctx.Trigger?.Player is { } castBy && State.GetPlayer(castBy).SpellsCastThisTurn.Select(State.GetCard)
+            .Any(c => Matches(cast.Filter with { Controller = ControllerFilter.Any }, c, castBy, ctx.Source, ctx.Controller, lastKnown: c.Zone != Zone.Stack)),
         TriggeredBlockedAttackingYourOpponent tb => ctx.Trigger?.Subject is { } attackerId && State.Combat?.FindAttack(attackerId) is { } blockedAttack
             && State.OpponentsOf(ctx.Controller).Contains(blockedAttack.Defender) && blockedAttack.Blockers.Count >= tb.Blockers,
         AttackersMatchChosenNumber => ctx.Source.ChosenNumber is { } n && ctx.Trigger is { Subject: null, Player: { } defending } && State.Combat is { } squallCombat
@@ -68,6 +70,8 @@ public sealed partial class Game
             .All(c => VotesIn(ctx).Count(v => v.Choice == c) < mine) && mine > 0,
         TriggeredPlayerHasMostLife => ctx.Trigger?.Player is { } attacked && State.GetPlayer(attacked).Life >= State.LivingPlayers.Max(p => p.Life),
         TriggeredPlayerIsYou => ctx.Trigger?.Player == ctx.Controller,
+        TriggeredPlayerIsChosen => ctx.Trigger?.Player is { } about && ctx.Source.ChosenPlayer == about,
+        TriggeredPlayerIsEnchanted => ctx.Trigger?.Player is { } aboutPlayer && EnchantedPlayerOf(ctx.Source) == aboutPlayer,
         TriggeredPlayerHasMore thm => ctx.Trigger?.Player is { } morePlayer && OpponentMeasure(thm.What, morePlayer) > OpponentMeasure(thm.What, ctx.Controller),
         TriggeredPlayerIsOpponent => ctx.Trigger?.Player is { } triggeredPlayer && State.OpponentsOf(ctx.Controller).Contains(triggeredPlayer),
         TriggeredNameUnique => ctx.Trigger?.Subject is { } namedId && State.GetCard(namedId) is var named
@@ -81,6 +85,8 @@ public sealed partial class Game
         ControlGreaterManaValueThanTarget gmv => ctx.TargetAt(0)?.Card is { } comparedId && State.GetCard(comparedId) is var compared
             && State.PermanentsControlledBy(ctx.Controller).Any(c => c.ManaValue > ManaValueOf(compared) && Matches(gmv.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller)),
         DefenderIsMonarch => ctx.Trigger is { Defender: { } attackedMonarch, AttackedPlaneswalker: null } && State.Monarch == attackedMonarch,
+        DefenderPoisoned => ctx.Trigger?.Defender is { } poisonedOne && State.GetPlayer(poisonedOne).Poison > 0,
+        TriggeredControllerHadAnotherEnter another => HadAnotherEnter(another.Filter, ctx),
         DefenderHasMoreLifeThanYou => ctx.Trigger?.Defender is { } attackedPlayer && State.GetPlayer(attackedPlayer).Life > State.GetPlayer(ctx.Controller).Life,
         DefenderHasMoreLifeThanAnotherOpponent => ctx.Trigger?.Defender is { } defender
             && State.OpponentsOf(ctx.Controller).Any(o => o != defender && State.GetPlayer(o).Life < State.GetPlayer(defender).Life),
@@ -127,7 +133,7 @@ public sealed partial class Game
             or QuantityKind.TriggeredSpellModeChoices or QuantityKind.TriggeredExcessDamageThisTurn;
         return condition switch
         {
-            TriggeredAttacksPlayerAlone or TriggeredAttacksPlayer or TriggeredMatches or TriggeredInHand or TriggeredInExile or TriggeredInGraveyard or TriggeredPlayerHasMostLife or TriggeredHadCounters or TriggeredPlayerIsYou or TriggeredPlayerIsOpponent or TriggeredNameUnique or TriggeredPlayerHasMore or DefenderHasMoreLifeThanAnotherOpponent or DefenderHasMoreLifeThanYou or DefenderIsOpponentMonarch or DefenderIsMonarch or TriggeredAbilityCostHasX or FoundHas or CreatedHas or TriggeredPlayerFirstLossThisTurn or TriggeredPlayerFirstLossOnTheirTurn or TriggeredCrewedBySource or Evolves or SoulbondCanPair or TriggeredPlayerHasMoreLands or AttackersMatchChosenNumber or TriggeredPlayerIsActive or TriggeredPlayerControls or TriggeredBlockedAttackingYourOpponent or BatchHas or NotTriggeredPlayersTurn or SpellCouldTargetAnotherOpponentsPermanent => HoldsIn(condition, ctx),
+            DefenderPoisoned or TriggeredControllerHadAnotherEnter or TriggeredAttacksPlayerAlone or TriggeredAttacksPlayer or TriggeredMatches or TriggeredInHand or TriggeredInExile or TriggeredInGraveyard or TriggeredPlayerHasMostLife or TriggeredHadCounters or TriggeredPlayerIsYou or TriggeredPlayerIsChosen or TriggeredPlayerIsEnchanted or TriggeredPlayerIsOpponent or TriggeredNameUnique or TriggeredPlayerHasMore or DefenderHasMoreLifeThanAnotherOpponent or DefenderHasMoreLifeThanYou or DefenderIsOpponentMonarch or DefenderIsMonarch or TriggeredAbilityCostHasX or FoundHas or CreatedHas or TriggeredPlayerFirstLossThisTurn or TriggeredPlayerFirstLossOnTheirTurn or TriggeredCrewedBySource or Evolves or SoulbondCanPair or TriggeredPlayerHasMoreLands or AttackersMatchChosenNumber or TriggeredPlayerIsActive or TriggeredPlayerControls or TriggeredPlayerCastSpellThisTurn or TriggeredBlockedAttackingYourOpponent or BatchHas or NotTriggeredPlayersTurn or SpellCouldTargetAnotherOpponentsPermanent => HoldsIn(condition, ctx),
             QuantityAtLeast qa when AboutTrigger(qa.Quantity) => HoldsIn(condition, ctx),
             IncrementHolds => source.Zone == Zone.Battlefield && source.IsCreature && info?.SpellManaSpent is { } spent && (spent > source.Power || spent > source.Toughness),
             // "When this enters, if X is 5 or more": the X it was cast with (107.3m).
@@ -172,12 +178,18 @@ public sealed partial class Game
             Not n => !Holds(n.Inner, controller, source),
             WasKicked => source?.Kicked == true,
             WasKickedWith kw => source is not null && (source.KickedWith & kw.Kicker) != 0,
+            MadnessCostWasPaid => source?.CastForMadness == true,
+            AttachedDealtNoCombatDamageToCreatureThisTurn => source?.AttachedTo is { } hostId && State.GetCard(hostId) is var hostCard
+                && !State.DamageLog.Any(r => r.Turn == State.TurnNumber && r.Combat && r.TargetWasCreature && r.Source == hostCard.Id && r.SourceVersion == hostCard.Version),
+            EachPlayerLifeAtMost each => State.LivingPlayers.All(p => p.Life <= each.Life),
             AlternativeCostWasPaid => source?.CastWithAlternativeCost == true,
             AdditionalCostWasPaid => source?.AdditionalCostPaid == true,
             WasEvoked => source?.Evoked == true,
             Escaped => source?.Escaped == true,
             Prowled => source?.Prowled == true,
             WasForetold => source?.CastForetold == true,
+            SourceWasMatching was => source?.LastKnownInfo is not null && Matches(was.Filter with { Controller = ControllerFilter.Any }, source, source.LastKnownInfo.Controller, source, controller, lastKnown: true),
+            WasNthSpellCast nth => source?.SpellNumberThisTurn == nth.Nth,
             CastUsingWebSlinging => source?.WebSlung == true,
             MayhemCostPaid => source?.CastWithMayhem == true,
             WasSneaked ws => source?.Sneaked == true && (!ws.ThisTurn || source.ZoneChangedTurn == State.TurnNumber),
@@ -185,8 +197,12 @@ public sealed partial class Game
             ClassLevelAtLeast cla => source?.Zone == Zone.Battlefield && source.ClassLevel >= cla.Level,
             TopOfLibrary top => player.Library.Count > 0
                                 && Matches(top.Filter with { Controller = ControllerFilter.Any }, State.GetCard(player.Library[0]), controller, source, controller),
+            LostLifeLastTurn last => (last.Opponent ? State.OpponentsOf(controller) : new[] { controller }).Any(p => State.GetPlayer(p).LifeLostLastTurn > 0),
+            ControlEachGreatestPower => State.Battlefield.Select(State.GetCard).Where(c => c.IsCreature).ToList() is { Count: > 0 } creatures
+                && creatures.Max(c => c.Power) is var top && creatures.Where(c => c.Power == top).All(c => c.Controller == controller),
             OpponentLostLifeThisTurn => State.OpponentsOf(controller).Any(o => State.GetPlayer(o).LifeLostThisTurn > 0),
             YourTurn => State.ActivePlayer == controller,
+            DuringExtraTurn => State.IsExtraTurn,
             PlayersLostAtLeast pl => State.Players.Count(p => p.HasLost) >= pl.Count,
             SourceInExile => source?.Zone == Zone.Exile,
             SourceSuspended => source is { Zone: Zone.Exile, Suspended: true },
@@ -208,6 +224,7 @@ public sealed partial class Game
             EnchantmentPutIntoYourGraveyardFromBattlefieldThisTurn => player.EnchantmentPutIntoGraveyardFromBattlefieldThisTurn,
             CreatureSpellCounteredByOpponentThisTurn => player.CreatureSpellCounteredByOpponentThisTurn,
             CreaturesAttackingAtLeast ca => (State.Combat?.Attacks.Count ?? 0) >= ca.AtLeast,
+            PairedWithKeyword paired => source is not null && PartnerOf(source)?.Has(paired.Keyword) == true,
             OpponentCastSpellsThisTurnAtLeast oc => State.OpponentsOf(controller).Any(o => State.GetPlayer(o).SpellsCastThisTurn.Count >= oc.Count),
             NoSpellFromHandThisTurn => State.GetPlayer(controller).SpellsCastFromHandThisTurn == 0,
             PlayedOrCastNotFromHandThisTurn => State.GetPlayer(controller).PlayedOrCastNotFromHandThisTurn,
@@ -281,9 +298,12 @@ public sealed partial class Game
                 .Count(c => Matches(st.Filter with { Controller = ControllerFilter.Any }, c, controller, source, controller, lastKnown: true)) >= st.AtLeast,
             YourPermanentLeftThisTurn => player.PermanentLeftThisTurn,
             VoidThisTurn => State.NonlandPermanentLeftThisTurn || State.SpellWarpedThisTurn,
+            SourceControlledSinceTurnStart => source is { ControlledSinceTurnStart: true },
             SourceAttackedThisTurn => source is not null && source.AttacksThisTurn > 0,
             SourceAttackedOrBlockedThisTurn => source is not null && (source.AttacksThisTurn > 0
                 || State.BlocksThisTurn.Any(b => b.Blocker == source.Id && b.BlockerVersion == source.Version)),
+            SourceAttackedOrBlockedThisCombat => source is not null && State.Combat is { } thisCombat
+                && (thisCombat.Declared.Contains((source.Id, source.Version)) || thisCombat.Blocked.Contains((source.Id, source.Version))),
             YouControlGreatestPower => State.Battlefield.Select(State.GetCard).Where(c => c.IsCreature).ToList() is { Count: > 0 } all
                                        && all.Where(c => c.Controller == controller).Select(c => c.Power).DefaultIfEmpty(int.MinValue).Max() >= all.Max(c => c.Power),
             YouControlGreatestToughness => State.Battlefield.Select(State.GetCard).Where(c => c.IsCreature).ToList() is { Count: > 0 } allT
@@ -318,18 +338,22 @@ public sealed partial class Game
             YourMainPhase => State.ActivePlayer == controller && State.Step.IsMain(),
             YourEndStep => State.ActivePlayer == controller && State.Step == Step.End,
             YourUpkeep => State.ActivePlayer == controller && State.Step == Step.Upkeep,
+            SameColorSpentToCast sc => source is not null && MostManaOfOneColorSpent(source) >= sc.Count,
             ManaSpentToCast ms => source is not null && source.SpentManaTypes.Count(t => t == ms.Type) >= ms.Count,
             CreatureCardExiledWithSource => source is not null && LastCreatureExiledWith(source) is not null,
-            CardsExiledWithSource => source is not null && State.Cards.Values.Any(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == source.Id && w.Version == source.Version),
+            CardsExiledWithSource => source is not null && State.Cards.Values.Any(c => c.Zone == Zone.Exile && c.ExiledWith == (source.Id, LinkedVersion(source))),
             CardsExiledWithSourceShareType => source is not null
-                && State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == source.Id && w.Version == source.Version).ToList() is { Count: > 0 } linked
+                && State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith == (source.Id, LinkedVersion(source))).ToList() is { Count: > 0 } linked
                 && linked.Aggregate(~(Cards.CardType)0, (common, c) => common & c.Types) != 0,
             OpponentsControlTotal ot => State.OpponentsOf(controller).Sum(o => State.PermanentsControlledBy(o)
                 .Count(c => Matches(ot.Filter with { Controller = ControllerFilter.Any }, c, o, source, controller))) >= ot.AtLeast,
             APlayerControlsNone none => State.Players.Where(p => !p.HasLost).Any(p => !State.PermanentsControlledBy(p.Id)
                 .Any(c => Matches(none.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, source, controller))),
+            OpponentControlsNone ocn => State.OpponentsOf(controller).Any(o => !State.PermanentsControlledBy(o)
+                .Any(c => Matches(ocn.Filter with { Controller = ControllerFilter.Any }, c, o, source, controller))),
             OpponentControls oc => State.OpponentsOf(controller).Any(o => State.PermanentsControlledBy(o)
                 .Count(c => Matches(oc.Filter with { Controller = ControllerFilter.Any }, c, o, source, controller)) >= oc.AtLeast),
+            YouDealtDamageThisTurn yd => State.GetPlayer(controller).DamageTakenThisTurn >= yd.AtLeast,
             OpponentDealtDamageThisTurn od => State.OpponentsOf(controller).Any(o => State.GetPlayer(o).DamageTakenThisTurn >= od.AtLeast),
             YouControlGreatestManaValue gm => State.Battlefield.Select(State.GetCard).Where(c => Matches(gm.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, source, controller)).ToList() is { Count: > 0 } among
                 && among.Where(c => c.Controller == controller).Select(ManaValueOf).DefaultIfEmpty(int.MinValue).Max() >= among.Max(ManaValueOf),
@@ -357,17 +381,18 @@ public sealed partial class Game
             CreatedTokenThisTurn => player.CreatedTokenThisTurn,
             YouControlMostCreatures => State.LivingPlayers.All(o => State.PermanentsControlledBy(o.Id).Count(c => c.IsCreature) <= State.PermanentsControlledBy(controller).Count(c => c.IsCreature)),
             PlayedLandThisTurn => State.ActivePlayer == player.Id && player.LandsPlayedThisTurn > 0, // the count resets only as its owner's turn begins
-            EnchantedPlayersTurn => source?.AttachedPlayer == State.ActivePlayer,
+            EnchantedPlayersTurn => source is not null && EnchantedPlayerOf(source) == State.ActivePlayer,
             OpponentDealtNoncombatDamage od => State.OpponentsOf(controller).Select(State.GetPlayer)
                 .Any(o => od.LastTurn ? o.NoncombatDamageTakenLastTurn > 0 : o.DamageTakenThisTurn > o.CombatDamageTakenThisTurn),
             SourceFrontFaceUp => source is { Zone: Zone.Battlefield, Transformed: false, IsDoubleFaced: true },
             ExertedThisTurn => source is not null && source.ExertedTurn == State.TurnNumber,
-            TriggeredPlayerHasMostLife or TriggeredPlayerIsYou or TriggeredPlayerIsOpponent or TriggeredNameUnique or TriggeredPlayerHasMore or DefenderHasMoreLifeThanAnotherOpponent or TriggeredAbilityCostHasX or FoundHas or CreatedHas or BatchHas or CastThisWay => true, // checked where known
+            DefenderPoisoned or TriggeredControllerHadAnotherEnter or TriggeredPlayerHasMostLife or TriggeredPlayerIsYou or TriggeredPlayerIsChosen or TriggeredPlayerIsEnchanted or TriggeredPlayerIsOpponent or TriggeredNameUnique or TriggeredPlayerHasMore or DefenderHasMoreLifeThanAnotherOpponent or TriggeredAbilityCostHasX or FoundHas or CreatedHas or BatchHas or CastThisWay => true, // checked where known
             EnteredThisTurn et => player.EnteredThisTurn.Count(e => State.GetCard(e.Card) is var c
                 && (c.Version == e.Version && c.Zone == Zone.Battlefield
                     ? Matches(et.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, source, controller)
                     : c.LastKnownInfo is { } lki && lki.Version == e.Version && Matches(et.Filter with { Controller = ControllerFilter.Any }, c, lki.Controller, source, controller, lastKnown: true))) >= et.AtLeast,
             OpponentsAtLeast oa => State.OpponentsOf(controller).Count() >= oa.Count,
+            TriggeredPlayerCastSpellThisTurn => throw new InvalidOperationException("Needs the event it is about."),
             OpponentCastSpellThisTurn oc => State.OpponentsOf(controller).Any(o => State.GetPlayer(o).SpellsCastThisTurn.Select(State.GetCard)
                 .Any(c => Matches(oc.Filter with { Controller = ControllerFilter.Any }, c, o, source, controller, lastKnown: c.Zone != Zone.Stack))),
             OpponentLifeAtMost ol => State.OpponentsOf(controller).Any(o => State.GetPlayer(o).Life <= ol.Life),

@@ -79,7 +79,22 @@ public sealed record BoosterSpec(string Name, string Description, IReadOnlyDicti
 
     /// <summary>The sealed ends of <see cref="PackImage"/> (top, then bottom), when given with it.</summary>
     public (double Top, double Bottom)? PackImageSeals { get; init; }
+
+    /// <summary>
+    /// How the pack's front is made from parts of <see cref="PackImage"/> ("front"), when the booster was sold in another shape
+    /// (a hanging card) and its picture can't be the front as it is.
+    /// </summary>
+    public PackFront? PackFront { get; init; }
 }
+
+/// <summary>A pack's front made from parts of a picture, laid in order over a color (hexadecimal).</summary>
+public sealed record PackFront(string Color, IReadOnlyList<PackPart> Parts);
+
+/// <summary>
+/// A part of the picture and its place on the front, each as fractions (left, top, width, height) of the picture and of the front.
+/// </summary>
+/// <param name="Fade">How far in its edges fade into what's behind, as a fraction of the front's width.</param>
+public sealed record PackPart((double X, double Y, double W, double H) From, (double X, double Y, double W, double H) To, double Fade);
 
 /// <summary>
 /// A scene: cards of a set whose art joins edge to edge into one picture, laid out in rows.
@@ -118,14 +133,30 @@ public sealed record SetDefinition
     /// <summary>Boosters each player opens in a draft.</summary>
     public int BoostersPerPlayer { get; init; } = 3;
 
+    /// <summary>
+    /// The boosters each player opens in a draft of few players, who see fewer cards: up to this many players, this many
+    /// boosters. Null: as many as any other table.
+    /// </summary>
+    public (int Players, int Boosters)? SmallTable { get; init; }
+
+    /// <summary>Boosters each player of a table opens in a draft.</summary>
+    public int DraftBoosters(int players) => SmallTable is { } small && players <= small.Players ? small.Boosters : BoostersPerPlayer;
+
     /// <summary>Boosters in a sealed pool.</summary>
     public int SealedBoosters { get; init; } = 6;
 
     /// <summary>
-    /// Picture of the set's booster pack, front only (downloaded when a pack is opened, never bundled), or null. It is
-    /// pasted on the 3D pack: its top and bottom <see cref="PackImageSeals"/> are the sealed ends.
+    /// Picture of the set's booster pack, front only, or null: an address (downloaded when a pack is opened, never
+    /// bundled) or a file of the module (its whole path). It is pasted on the 3D pack: its top and bottom
+    /// <see cref="PackImageSeals"/> are the sealed ends. The first of <see cref="PackImages"/>.
     /// </summary>
-    public string? PackImage { get; init; }
+    public string? PackImage => PackImages.Count > 0 ? PackImages[0] : null;
+
+    /// <summary>Every picture the set's packs come with, when they aren't all alike ("images"); all have the same sealed ends.</summary>
+    public IReadOnlyList<string> PackImages { get; init; } = Array.Empty<string>();
+
+    /// <summary>The picture of one of several packs opened in a row: each has another one, until all have been seen.</summary>
+    public string? PackImageOf(int pack) => PackImages.Count > 0 ? PackImages[(int)((uint)pack % PackImages.Count)] : null;
 
     /// <summary>The sealed ends of <see cref="PackImage"/> as fractions of its height: top, then bottom.</summary>
     public (double Top, double Bottom) PackImageSeals { get; init; } = (0.07, 0.06);
@@ -133,7 +164,8 @@ public sealed record SetDefinition
     /// <summary>The set's scenes (cards whose art joins into one picture), as the collection shows them.</summary>
     public IReadOnlyList<SceneSpec> Scenes { get; init; } = Array.Empty<SceneSpec>();
 
-    public static SetDefinition Parse(string json)
+    /// <param name="folder">The module's folder: pack pictures that aren't addresses are files in it.</param>
+    public static SetDefinition Parse(string json, string? folder = null)
     {
         using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
         var e = doc.RootElement;
@@ -149,8 +181,10 @@ public sealed record SetDefinition
                 ? more.EnumerateObject().ToDictionary(k => k.Name, k => ParseBooster(k.Value))
                 : new Dictionary<string, BoosterSpec>(),
             BoostersPerPlayer = limited.ValueKind == JsonValueKind.Object && limited.TryGetProperty("boostersPerPlayer", out var bp) ? bp.GetInt32() : 3,
+            SmallTable = limited.ValueKind == JsonValueKind.Object && limited.TryGetProperty("smallTable", out var st)
+                ? (st.GetProperty("players").GetInt32(), st.GetProperty("boostersPerPlayer").GetInt32()) : null,
             SealedBoosters = limited.ValueKind == JsonValueKind.Object && limited.TryGetProperty("sealedBoosters", out var sb) ? sb.GetInt32() : 6,
-            PackImage = Pack(e) is { } p && p.TryGetProperty("image", out var image) && image.ValueKind == JsonValueKind.String ? image.GetString() : null,
+            PackImages = Pictures(Pack(e), folder),
             PackImageSeals = Seals(Pack(e)) ?? (0.07, 0.06),
             Scenes = e.TryGetProperty("scenes", out var scenes) && scenes.ValueKind == JsonValueKind.Array
                 ? scenes.EnumerateArray().Select(ParseScene).ToList()
@@ -170,6 +204,25 @@ public sealed record SetDefinition
         if (columns < 1 || cells.Any(c => c.Count == 0 || c.Any(n => n.Length == 0)))
             throw new FormatException($"Scene '{name}' needs \"columns\" and a collector number in each place.");
         return new SceneSpec(name, columns, cells);
+    }
+
+    /// <summary>A pack's "images", or its only "image". A file outside the module's folder is left out.</summary>
+    private static List<string> Pictures(JsonElement? pack, string? folder)
+    {
+        var found = new List<string>();
+        if (pack is not { } p) return found;
+        if (p.TryGetProperty("images", out var many) && many.ValueKind == JsonValueKind.Array)
+            found.AddRange(many.EnumerateArray().Where(i => i.ValueKind == JsonValueKind.String).Select(i => i.GetString()!));
+        else if (Str(p, "image") is { } one) found.Add(one);
+        return found.Select(i => Located(i, folder)).OfType<string>().ToList();
+    }
+
+    private static string? Located(string picture, string? folder)
+    {
+        if (folder is null || picture.Contains("://")) return picture;
+        var root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
+        var path = Path.GetFullPath(Path.Combine(root, picture));
+        return path.StartsWith(root, StringComparison.Ordinal) ? path : null;
     }
 
     private static JsonElement? Pack(JsonElement set) =>
@@ -217,7 +270,24 @@ public sealed record SetDefinition
             Variants = variants,
             PackImage = b.TryGetProperty("pack", out var pk) && pk.ValueKind == JsonValueKind.Object ? Str(pk, "image") : null,
             PackImageSeals = b.TryGetProperty("pack", out var pack) && pack.ValueKind == JsonValueKind.Object ? Seals(pack) : null,
+            PackFront = pack.ValueKind == JsonValueKind.Object && pack.TryGetProperty("front", out var front) ? ParseFront(front) : null,
         };
+    }
+
+    private static PackFront ParseFront(JsonElement front)
+    {
+        (double, double, double, double) Area(JsonElement part, string key)
+        {
+            if (!part.TryGetProperty(key, out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 4)
+                throw new FormatException($"A part of a pack's front needs \"{key}\": [left, top, width, height].");
+            var n = a.EnumerateArray().Select(v => v.GetDouble()).ToList();
+            if (n.Any(v => v is < 0 or > 1) || n[2] == 0 || n[3] == 0) throw new FormatException($"\"{key}\" of a pack's front is in fractions, from 0 to 1.");
+            return (n[0], n[1], n[2], n[3]);
+        }
+        var color = Str(front, "color") ?? throw new FormatException("A pack's front needs its \"color\".");
+        if (color.TrimStart('#') is not { Length: 6 } hex || !hex.All(char.IsAsciiHexDigit)) throw new FormatException($"'{color}' isn't a color (six hexadecimal digits).");
+        return new PackFront(color, front.GetProperty("parts").EnumerateArray()
+            .Select(p => new PackPart(Area(p, "from"), Area(p, "to"), p.TryGetProperty("fade", out var f) ? f.GetDouble() : 0)).ToList());
     }
 
     private static List<SlotSpec> ParseSlots(JsonElement list, Dictionary<string, SheetSpec> sheets)

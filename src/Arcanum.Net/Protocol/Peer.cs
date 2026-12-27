@@ -5,7 +5,7 @@ using Arcanum.Net.Transport;
 namespace Arcanum.Net.Protocol;
 
 /// <summary>
-/// One end of a game connection: encodes messages with its <see cref="WireFormat"/>, sends heartbeats and notices
+/// One end of a game connection: encodes messages (<see cref="WireFormat"/>), sends heartbeats and notices
 /// a peer that went silent (a dropped network may never close the socket).
 /// </summary>
 public sealed class Peer
@@ -19,12 +19,9 @@ public sealed class Peer
     private DateTime _lastSent;
     private readonly List<NetMessage> _held = new();
 
-    public WireFormat Format { get; }
-
-    public Peer(IConnection connection, WireFormat format, Func<DateTime> clock)
+    public Peer(IConnection connection, Func<DateTime> clock)
     {
         _connection = connection;
-        Format = format;
         _clock = clock;
         _lastReceived = _lastSent = clock();
     }
@@ -33,9 +30,9 @@ public sealed class Peer
 
     public IConnection Connection => _connection;
 
-    public void Send(NetMessage message) => SendRaw(Format.Write(message));
+    public void Send(NetMessage message) => SendRaw(WireFormat.Write(message));
 
-    /// <summary>Sends an already encoded message (encoded with this peer's format).</summary>
+    /// <summary>Sends an already encoded message.</summary>
     public void SendRaw(string json)
     {
         _connection.Send(json);
@@ -63,7 +60,7 @@ public sealed class Peer
             _lastReceived = now;
             try
             {
-                var message = Format.Read(json);
+                var message = WireFormat.Read(json);
                 if (message is not Heartbeat) received.Add(message);
             }
             catch (JsonException)

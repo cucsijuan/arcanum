@@ -67,7 +67,7 @@ public static class CareerMarket
             if (MetaNames(state, world, week - ago).Contains(name))
                 factor *= 1 + MetaDemand[ago];
         var featured = world.FeaturedSet(day);
-        if (world.Cards.Find(name)?.Record.Printings.Any(p => p.Set.Equals(featured, StringComparison.OrdinalIgnoreCase)) == true)
+        if (world.Cards.Find(name)?.Info.Printings.Any(p => p.Set.Equals(featured, StringComparison.OrdinalIgnoreCase)) == true)
             factor *= 0.9;
         return Math.Clamp(factor, 0.5, 3);
     }

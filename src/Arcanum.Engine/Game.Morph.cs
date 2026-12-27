@@ -34,7 +34,7 @@ public sealed partial class Game
         bool Affordable(ManaCost cost, bool morphCost) => AffordableForSpecialAction(playerId, cost, unlock: false, morphCost);
         foreach (var c in State.PermanentsControlledBy(playerId).Where(c => c.TurnedFaceDown && !CantBeTurnedFaceUp(c)).ToList())
         {
-            if (TurnFaceUpCostOf(c) is { } morph && (c.PrintedDefinition.MorphRevealsColor is null || MorphReveals(c).Count > 0) && Affordable(morph, IsMorphCostPayment(c, forManaCost: false))) yield return new TurnFaceUp(c.Id);
+            if (TurnFaceUpCostOf(c) is { } morph && (c.PrintedDefinition.MorphRevealsColor is null || MorphReveals(c).Count > 0) && CanPayEffectCost(playerId, c.PrintedDefinition.MorphExtraCost, c.Id) && Affordable(morph, IsMorphCostPayment(c, forManaCost: false))) yield return new TurnFaceUp(c.Id);
             if (ManifestTurnUpCost(c) is { } cost && Affordable(cost, IsMorphCostPayment(c, forManaCost: true))) yield return new TurnFaceUp(c.Id, ForManaCost: true);
         }
     }
@@ -200,6 +200,13 @@ public sealed partial class Game
             card.TurnedFaceUpX = x;
         }
         if (!await PayForSpecialActionAsync(player, card.Id, cost!, unlock: false, IsMorphCostPayment(card, action.ForManaCost))) return false;
+        if (!action.ForManaCost && card.PrintedDefinition.MorphExtraCost is { } morphExtra)
+        {
+            Require(CanPayEffectCost(player.Id, morphExtra, card.Id), "You can't pay its morph cost.");
+            await PayEffectCostAsync(player.Id, morphExtra, card.Id);
+            if (card.Zone != Zone.Battlefield) return true; // it left as its own cost was paid
+        }
+        await CopyAsTurnedFaceUpAsync(card);
         // Megamorph: as it's turned face up, if its megamorph cost was paid, it gets a +1/+1 counter (702.37b).
         TurnFaceUpNow(card, player.Id, megamorph: !action.ForManaCost && card.PrintedDefinition.Megamorph);
         return true;
@@ -232,7 +239,22 @@ public sealed partial class Game
             Emit(new CardsRevealed(card.Controller, new[] { card.Id }));
             if (!card.PrintedDefinition.IsCreature() || CantBeTurnedFaceUp(card)) continue;
             if (!await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest($"Turn {card.PrintedDefinition.Name} face up?", card.Id))) continue;
+            await CopyAsTurnedFaceUpAsync(card);
             TurnFaceUpNow(card, ctx.Controller);
         }
+    }
+
+    /// <summary>"As this is turned face up, you may choose another creature": it is face up as that copy from the start.</summary>
+    private async Task CopyAsTurnedFaceUpAsync(Card card)
+    {
+        if (!card.TurnedFaceDown || card.CopiedDefinition is not null || !card.PrintedDefinition.CopyAsTurnedFaceUp) return;
+        card.TurnedFaceDown = false;
+        Cards.CardDefinition? copied;
+        try { copied = await ChooseCopyAsync(card, card.Controller); }
+        finally { card.TurnedFaceDown = true; }
+        if (copied is null) return;
+        card.CopiedDefinition = copied;
+        card.CopyEndsAtCleanup = false;
+        card.CopyEndsWhenTurnedFaceDown = true;
     }
 }

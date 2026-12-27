@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Arcanum.Bots;
+using Arcanum.Engine;
 using Arcanum.Engine.Cards;
 using Arcanum.Engine.Core;
 using Arcanum.Net.Client;
@@ -8,6 +9,11 @@ using Arcanum.Net.Lobby;
 using Arcanum.Net.Protocol;
 using Arcanum.Net.Transport;
 
+using Arcanum.Games.Classic;
+using Arcanum.Games.Classic.Online;
+using Arcanum.Games.Online;
+using Arcanum.Net.Classic;
+
 namespace Arcanum.Net.Tests;
 
 public class LobbyTests
@@ -15,28 +21,34 @@ public class LobbyTests
     private static readonly Dictionary<string, CardDefinition> Cards = NetTable.RedGreen().DistinctBy(c => c.Name).ToDictionary(c => c.Name);
 
     /// <summary>"count name" lines; an unknown card makes the deck unplayable.</summary>
-    private static DeckCheck Check(string list)
+    private static (List<CardDefinition> Deck, string? Problem) Read(string list)
     {
         var deck = new List<CardDefinition>();
         foreach (var line in list.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var parts = line.Split(' ', 2);
-            if (!Cards.TryGetValue(parts[1], out var card)) return new DeckCheck(deck, null, $"Unknown card: {parts[1]}");
+            if (!Cards.TryGetValue(parts[1], out var card)) return (deck, $"Unknown card: {parts[1]}");
             deck.AddRange(Enumerable.Repeat(card, int.Parse(parts[0])));
         }
-        return new DeckCheck(deck, null, deck.Count < 40 ? "Fewer than 40 cards." : null);
+        return (deck, deck.Count < 40 ? "Fewer than 40 cards." : null);
     }
+
+    private static string? Check(string list) => Read(list).Problem;
+
+    private static GameHost Start(LobbyHost lobby, FakeClock clock, GameConfig? config = null) =>
+        lobby.Start(new HostOptions { Clock = clock.Func }, ClassicGame.Instance, (seats, lists) => new ClassicSetup(config ?? new GameConfig { Seed = 5 },
+            seats.Select(s => s with { ComputerLevel = BotLevel.Expert }).ToList(), lists.Select(l => new ClassicDeck(Read(l).Deck)).ToList()));
 
     private static string List(IReadOnlyList<CardDefinition> deck) =>
         string.Join("\n", deck.GroupBy(c => c.Name).Select(g => $"{g.Count()} {g.Key}"));
 
-    private static ClientIdentity Identity(string name, string token = "") => new(name, token, "1", "c");
+    private static ClientIdentity Identity(string name, string token = "") => NetTable.Identity(name, token, "1", "c");
 
     [Fact]
     public void ADeckChangedJustAsTheGameStartsDoesntCostThePlayerTheirSeat()
     {
         var clock = new FakeClock();
-        var lobby = new LobbyHost(new LobbySettings("Casual", false, 20, 2, "1", "c"), Check, clock.Func);
+        var lobby = new LobbyHost(new LobbySettings("Casual", false, 2, "1", "c"), Check, clock.Func);
         var listener = new InMemoryListener();
         lobby.AddListener(listener);
         var host = new LobbyClient(listener.Connect(), Identity("Host", lobby.HostToken), clock.Func);
@@ -53,10 +65,10 @@ public class LobbyTests
         for (int i = 0; i < 5; i++) Step();
         Assert.Null(lobby.StartProblem);
 
-        var game = lobby.Start(5, new HostOptions { Clock = clock.Func });
+        var game = Start(lobby, clock);
         guest.SubmitDeck("Red-green", List(NetTable.RedGreen())); // sent before the guest learns the game started
         for (int i = 0; i < 3; i++) Step();
-        var client = guest.JoinGame();
+        var client = guest.JoinGame(ClassicGame.Instance.Online.Join());
         for (int i = 0; i < 10; i++)
         {
             clock.Advance(TimeSpan.FromMilliseconds(50));
@@ -75,7 +87,7 @@ public class LobbyTests
             function on_start(game) game.announce("welcome") end
             """);
         var clock = new FakeClock();
-        var lobby = new LobbyHost(new LobbySettings(mode.Name, false, 33, 2, "1", "c"), Check, clock.Func, mode);
+        var lobby = new LobbyHost(new LobbySettings(mode.Name, false, 2, "1", "c"), Check, clock.Func, mode);
         var listener = new InMemoryListener();
         lobby.AddListener(listener);
         var host = new LobbyClient(listener.Connect(), Identity("Host", lobby.HostToken), clock.Func);
@@ -92,16 +104,16 @@ public class LobbyTests
         Assert.Equal(mode.Source, guest.Mode);
         Assert.Equal(mode.Hash, Arcanum.Data.GameModes.GameModeScript.Parse(guest.Mode!).Hash);
 
-        var game = lobby.Start(5, new HostOptions { Clock = clock.Func });
-        Assert.Equal(33, game.Game.Config.StartingLife);
-        Assert.NotNull(game.Game.Config.Mode);
+        var game = Start(lobby, clock, mode.ApplyTo(new GameConfig { Seed = 5 }));
+        Assert.Equal(33, game.ClassicGame().Config.StartingLife);
+        Assert.NotNull(game.ClassicGame().Config.Mode);
     }
 
     [Fact]
     public void PlayersJoinChooseDecksAndPlayWithTheComputer()
     {
         var clock = new FakeClock();
-        var lobby = new LobbyHost(new LobbySettings("Casual", false, 20, 3, "1", "c"), Check, clock.Func);
+        var lobby = new LobbyHost(new LobbySettings("Casual", false, 3, "1", "c"), Check, clock.Func);
         var listener = new InMemoryListener();
         lobby.AddListener(listener);
 
@@ -136,26 +148,26 @@ public class LobbyTests
         for (int i = 0; i < 3; i++) Step();
         Assert.Null(lobby.StartProblem);
 
-        var game = lobby.Start(5, new HostOptions { Clock = clock.Func });
+        var game = Start(lobby, clock);
         for (int i = 0; i < 3; i++) Step();
         Assert.True(host.Started && guest.Started);
 
-        var clients = new[] { host.JoinGame(), guest.JoinGame() };
+        var clients = new[] { host.JoinGame(ClassicGame.Instance.Online.Join()), guest.JoinGame(ClassicGame.Instance.Online.Join()) };
         for (int seat = 0; seat < 2; seat++)
         {
             var client = clients[seat];
             var bot = new BotController(new PlayerId(seat)) { AlwaysKeep = true };
-            bot.UseCardRules(id => client.View?.FindCard(id) is { IsHidden: false, Name: { } n } ? Cards.GetValueOrDefault(n) : null);
-            client.Controller = bot;
+            bot.UseCardRules(id => client.Classic().View?.FindCard(id) is { IsHidden: false, Name: { } n } ? Cards.GetValueOrDefault(n) : null);
+            client.Classic().Controller = bot;
         }
-        for (int i = 0; i < 200_000 && !game.Game.State.IsGameOver; i++)
+        for (int i = 0; i < 200_000 && !game.ClassicGame().State.IsGameOver; i++)
         {
             clock.Advance(TimeSpan.FromMilliseconds(50));
             lobby.Poll();
             foreach (var c in clients) c.Poll();
         }
-        Assert.True(game.Game.State.IsGameOver);
-        Assert.Equal(SeatState.Computer, game.StateOf(new PlayerId(2)));
+        Assert.True(game.ClassicGame().State.IsGameOver);
+        Assert.Equal(SeatState.Computer, game.StateOf(2));
         Assert.Equal(new[] { "Host", "Guest", "Computer" }, clients[1].Players);
     }
 
@@ -163,7 +175,7 @@ public class LobbyTests
     public void AGuestWhoDropsInTheLobbyCanTakeTheirSeatBack()
     {
         var clock = new FakeClock();
-        var lobby = new LobbyHost(new LobbySettings("Casual", false, 20, 2, "1", "c"), Check, clock.Func);
+        var lobby = new LobbyHost(new LobbySettings("Casual", false, 2, "1", "c"), Check, clock.Func);
         var listener = new InMemoryListener();
         lobby.AddListener(listener);
         var guest = new LobbyClient(listener.Connect(), Identity("Guest"), clock.Func);

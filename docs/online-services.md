@@ -32,7 +32,10 @@ TCP listener and port mapping) and through the services at the same time.
   and free seats are listed; Join uses the chosen deck.
 - **Invite code**: the Join card has an *Invite code* field. The code is looked up in the directory and joined like a browser entry.
 - **Reconnecting**: a player who joined through the services reconnects through them (`ConnectToHostAsync`); one who joined by
-  address reconnects to the address as before.
+  address reconnects to the address as before. The host's own seat, when it is closed after too many answers that can't be taken,
+  goes back in through its in-memory connection (`OnlineService.Reconnect`). A session moves to the new connection only when its
+  first view arrives (`OnlineSession.Attach` and `OnFirstView`, in scripts/Client/IOnlineSession.cs); until then the board keeps
+  showing what the old connection saw.
 
 The providers are built in `MakeServices()` (`OnlineService.Services` is what the screens use), in this order: the local
 network (`LanOnlineServices`), the internet lobby service when the build has it (Epic Online Services, below), and the

@@ -18,6 +18,9 @@
     <ProjectReference Include="src/Arcanum.Cards/Arcanum.Cards.csproj" />
     <ProjectReference Include="src/Arcanum.Data/Arcanum.Data.csproj" />
     <ProjectReference Include="src/Arcanum.Bots/Arcanum.Bots.csproj" />
+    <ProjectReference Include="src/Arcanum.Games/Arcanum.Games.csproj" />
+    <ProjectReference Include="src/Arcanum.Games.Classic/Arcanum.Games.Classic.csproj" />
+    <ProjectReference Include="src/Arcanum.Games.Example/Arcanum.Games.Example.csproj" />
     <ProjectReference Include="src/Arcanum.Net/Arcanum.Net.csproj" />
   </ItemGroup>
   <!-- Internet lobbies and relayed connections: only when the Epic Online Services SDK is next to the repository (see docs/online-services.md). -->
@@ -34,7 +37,24 @@
     <!-- The translations (scripts/Client/Languages.cs reads them). -->
     <EmbeddedResource Include="locale/*.po" LogicalName="locale/%(Filename)%(Extension)" />
   </ItemGroup>
+  <!-- Games that come in content modules next to this checkout: each brings its rules and its screens (see docs/making-a-game.md). -->
+  <Import Project="$(MSBuildThisFileDirectory)../arcanum-*/client/Client.props" />
   <ItemGroup>
     <PackageReference Include="QRCoder" Version="1.6.0" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Arcanum.Games.Cards" />
+  </ItemGroup>
+  <!-- Developing: the rules of games in content modules next to this checkout are built with it, each into its module's code folder, from where the game loads them (see docs/making-a-game.md). -->
+  <Target Name="BuildModuleCode" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug'">
+    <ItemGroup>
+      <ModuleCode Include="$(MSBuildThisFileDirectory)../arcanum-*/src/Arcanum.Games.*/*.csproj" />
+      <!-- One that still has screens of its own is compiled in, above. -->
+      <ModuleCode Remove="@(ModuleCode)" Condition="Exists('%(RootDir)%(Directory)../../client/Client.props')" />
+    </ItemGroup>
+    <MSBuild Projects="@(ModuleCode)" Targets="Restore" Properties="ArcanumDir=$(MSBuildThisFileDirectory);RestoringModuleCode=true" ContinueOnError="WarnAndContinue" />
+    <MSBuild Projects="@(ModuleCode)" Targets="Build" Properties="ArcanumDir=$(MSBuildThisFileDirectory)" ContinueOnError="WarnAndContinue" />
+  </Target>
+
 </Project>

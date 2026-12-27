@@ -9,6 +9,9 @@ namespace Arcanum.Engine;
 public sealed partial class Game
 {
     private bool _skipCombatDamageSteps;
+
+    /// <summary>The combat phase being gone through is skipped ("skips their next combat phase").</summary>
+    private bool _skippingCombatPhase;
     private bool _endTurnRequested;
 
     /// <summary>"End the combat phase": the rest of the combat phase is skipped, straight to the postcombat main phase.</summary>
@@ -99,6 +102,13 @@ public sealed partial class Game
                     _stepIndex = _turnOrder.IndexOf(Step.BeginCombat) - 1;
                     continue;
                 }
+                // "Skips their next combat phase": the whole phase doesn't happen, once for each such effect (rule 614.10).
+                if (step == Step.BeginCombat)
+                {
+                    _skippingCombatPhase = State.GetPlayer(State.ActivePlayer).CombatPhasesToSkip > 0 && State.GetPlayer(State.ActivePlayer).SkipCombatsTurn != State.TurnNumber;
+                    if (_skippingCombatPhase) State.GetPlayer(State.ActivePlayer).CombatPhasesToSkip--;
+                }
+                if (_skippingCombatPhase && step is (Step.BeginCombat or Step.DeclareAttackers or Step.DeclareBlockers or Step.CombatDamage or Step.EndCombat)) continue;
                 // "Skips all combat phases of their next turn."
                 if (step is Step.BeginCombat or Step.DeclareAttackers or Step.DeclareBlockers or Step.CombatDamage or Step.EndCombat
                     && State.GetPlayer(State.ActivePlayer).SkipCombatsTurn == State.TurnNumber) continue;
@@ -206,6 +216,8 @@ public sealed partial class Game
         State.ActivePlayerControlledBy = null;
         var controls = State.PendingPlayerControl.Where(c => c.Controlled == State.ActivePlayer).ToList();
         State.PendingPlayerControl.RemoveAll(c => c.Controlled == State.ActivePlayer);
+        State.ExtraTurns.AddRange(State.ExtraTurnAfterNextTurn.Where(p => p == State.ActivePlayer));
+        State.ExtraTurnAfterNextTurn.RemoveAll(p => p == State.ActivePlayer);
         if (controls.Count > 0 && controls.MaxBy(c => c.Timestamp) is var latest && latest.Controller != State.ActivePlayer && !State.GetPlayer(latest.Controller).HasLost)
         {
             State.ActivePlayerControlledBy = latest.Controller;
@@ -214,6 +226,7 @@ public sealed partial class Game
         State.GetPlayer(State.ActivePlayer).CantCastSpellsUntilNextTurn = false;
         State.OpponentSpellTaxesUntilYourNextTurn.RemoveAll(t => t.Owner == State.ActivePlayer);
         State.ManaValuesForbiddenUntilYourNextTurn.RemoveAll(t => t.Owner == State.ActivePlayer);
+        State.RedirectCreaturesUntilYourNextTurn.RemoveAll(t => t.Controller == State.ActivePlayer);
         State.NextDrawShields.Clear(); // "this turn" only
         State.NoncreatureForbiddenUntilYourNextTurn.RemoveAll(t => t.Owner == State.ActivePlayer);
         State.GetPlayer(State.ActivePlayer).HexproofUntilNextTurn = false;
@@ -270,6 +283,8 @@ public sealed partial class Game
             player.NextSpellMayPayLifeThisTurn = false;
             player.NextSpellOfSubtypeFlashThisTurn.Clear();
             player.NextCreatureSpellFlashThisTurn = false;
+            player.NextCreatureSpellUncounterableThisTurn = false;
+            player.NextSpellFlashThisTurn.Clear();
             player.NextSpellOfTypeFreeThisTurn.Clear();
             player.NextSpellFreeThisTurn.Clear();
             player.SpellCostReductionsThisTurn.RemoveAll(r => !r.UntilYourNextTurn || player.Id == State.ActivePlayer);
@@ -302,17 +317,21 @@ public sealed partial class Game
             player.CreaturesLeftThisTurn = 0;
             player.RedNoncombatDamageThisTurn = 0;
             player.PutCounterOnCreatureThisTurn = false;
+            player.PlusOneCounterPutOnPermanentThisTurn = false;
             player.AttackedThisTurn = false;
             player.ActivatedLoyaltyThisTurn = false;
             player.InstantLoyaltySubtypes.Clear();
             player.LifeGainedThisTurn = 0;
             player.BentThisTurn = Bending.None;
             player.ManaSpentOnSpellsThisTurn = 0;
+            player.LifeLostLastTurn = player.LifeLostThisTurn;
             player.LifeLostThisTurn = 0;
             player.EnergyPaidOrLostThisTurn = 0;
             player.CardsDrawnThisTurn = 0;
             player.DrawnThisTurn.Clear();
             player.LifeGainsThisTurn = 0;
+            player.PlusOneCountersPutOnYourCreaturesThisTurn = 0;
+            player.KickedSpellsCastThisTurn = 0;
             player.SpellsCastLastTurn = player.SpellsCastThisTurn.Count;
             player.SpellsCastThisTurn.Clear();
             player.NoncreatureSpellsCastThisTurn = 0;
@@ -369,6 +388,7 @@ public sealed partial class Game
         State.PlayableFromGraveyard.RemoveAll(p => p.UntilTurn < State.TurnNumber
                                                    || (p.UntilEndOfNextTurnOf is { } owner && State.LastTurnOf.TryGetValue(owner, out var ownerLast) && ownerLast > p.MadeOnTurn
                                                        && ownerLast != State.TurnNumber));
+        State.PlayersGraveyardCastRights.RemoveAll(r => r.Turn < State.TurnNumber);
         State.FlashbackGranted.RemoveAll(p => p.UntilTurn < State.TurnNumber);
         State.EmbalmGranted.RemoveAll(g => g.Turn < State.TurnNumber);
         State.JumpStartGranted.RemoveAll(g => g.Turn < State.TurnNumber);
@@ -483,8 +503,8 @@ public sealed partial class Game
                         }
                 }
                 // "Untap this artifact during each other player's untap step."
-                foreach (var self in State.Battlefield.Select(State.GetCard).Where(c => c.Controller != State.ActivePlayer && c.Tapped && c.HasTextAbilities
-                             && c.Definition.UntapSelfDuringOthersUntapSteps && !c.Has(Cards.Keyword.CantBecomeUntapped)).ToList())
+                foreach (var self in State.Battlefield.Select(State.GetCard).Where(c => c.Controller != State.ActivePlayer && c.Tapped
+                             && (c.HasTextAbilities && c.Definition.UntapSelfDuringOthersUntapSteps || c.UntapsDuringOthersUntapSteps) && !c.Has(Cards.Keyword.CantBecomeUntapped)).ToList())
                 {
                     if (self.CounterCount(Abilities.CounterKind.Stun) > 0) RemoveCountersFrom(self, Abilities.CounterKind.Stun, 1);
                     else Untap(self);
@@ -517,6 +537,7 @@ public sealed partial class Game
                     Require(keep.Count == 1 && oneCreature.Any(c => c.Id == keep[0]), "Choose one of the oneCreature.");
                     untapping.RemoveAll(c => oneCreature.Contains(c) && c.Id != keep[0]);
                 }
+                await KeepUntapLimitAsync(untapping);
                 foreach (var permanent in untapping)
                 {
                     // A stun counter is removed instead of untapping (rule 122.1d).
@@ -654,26 +675,8 @@ public sealed partial class Game
     private async Task CleanupAsync()
     {
         var active = State.GetPlayer(State.ActivePlayer);
-        // "Your maximum hand size is five" (the smallest such limit; no maximum hand size wins, rule 402.2).
-        int maxHand = State.PermanentsControlledBy(active.Id).Where(c => c.HasTextAbilities && c.Definition.YourMaximumHandSize is not null)
-            .Select(c => c.Definition.YourMaximumHandSize!.Value)
-            // "Delirium — … each opponent's maximum hand size is equal to seven minus the number of those card types."
-            .Concat(State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities && State.OpponentsOf(c.Controller).Contains(active.Id)
-                        && (c.Definition.ExtraRules & Cards.ExtraRules.OpponentsHandSizeSevenMinusCardTypes) != 0 && CardTypesIn(c.Controller) >= 4)
-                .Select(c => 7 - CardTypesIn(c.Controller)))
-            .DefaultIfEmpty(Config.MaxHandSize).Min();
-        // "Each opponent's maximum hand size is reduced by seven": applied with the "is N" effects in timestamp order (a later
-        // "your maximum hand size is N" sets it again); a maximum below zero is zero.
-        var reducers = State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities && c.Definition.OpponentsMaximumHandSizeReduction > 0
-            && State.OpponentsOf(c.Controller).Contains(active.Id)).ToList();
-        if (reducers.Count > 0)
-        {
-            var setters = State.PermanentsControlledBy(active.Id).Where(c => c.HasTextAbilities && c.Definition.YourMaximumHandSize is not null).ToList();
-            var latestSet = setters.OrderBy(c => c.Timestamp).LastOrDefault();
-            int reduction = reducers.Where(r => latestSet is null || r.Timestamp > latestSet.Timestamp).Sum(r => r.Definition.OpponentsMaximumHandSizeReduction);
-            maxHand = Math.Max(0, maxHand - reduction);
-        }
-        int excess = Has(active.Id, Cards.Replacements.NoMaximumHandSize) || active.NoMaximumHandSize || active.NoMaximumHandSizeUntilNextTurn ? 0 : active.Hand.Count - maxHand;
+        // Rule 402.2: down to the maximum hand size, if there is one.
+        int excess = MaximumHandSizeOf(active.Id) is { } maxHand ? active.Hand.Count - maxHand : 0;
         if (excess > 0)
         {
             var chosen = await ControllerOf(active.Id).ChooseDiscardAsync(ViewFor(active.Id), excess);
@@ -694,6 +697,10 @@ public sealed partial class Game
         }
         State.UntilEndOfTurn.Clear();
         State.RedirectToChosenThisTurn.Clear();
+        State.DamageMovedThisTurn.Clear();
+        State.NextEnteringAreCopies.Clear();
+        State.DyingPermanentsReturn.Clear();
+        State.AttackPlayerUntilEndOfNextTurn.RemoveAll(r => r.Until == State.ActivePlayer && State.TurnNumber > r.MadeOnTurn);
         State.CantAttackDuringNextTurn.RemoveAll(r => r.Attacker == State.ActivePlayer && State.TurnNumber > r.Made);
         if (State.LastingEffects.RemoveAll(e => e.UntilEndOfNextTurnOf == State.ActivePlayer && State.TurnNumber > e.MadeOnTurn) > 0) RecomputeContinuousEffects();
         // "Become a copy of … until end of turn" as it entered.
@@ -710,12 +717,19 @@ public sealed partial class Game
         State.OpponentsCreaturesExileIfDie.Clear();
         State.CombatDamagePrevented.Clear();
         State.NoCombatDamageThisCombat.Clear();
+        State.CantBlockThisCombat.Clear();
+        State.CreaturesCantAttackThisCombat.Clear();
+        State.BlocksThisCombat.Clear();
+        State.CreaturesEnterWithCountersThisTurn.Clear();
+        foreach (var permanent in State.Battlefield.Select(State.GetCard)) permanent.EndTurnTextChanges();
         foreach (var emblem in State.EmblemsUntilEndOfTurn)
         {
             State.Emblems.Remove(emblem);
             State.GetCard(emblem).Zone = Zone.Exile; // gone (an emblem is no card)
         }
         State.EmblemsUntilEndOfTurn.Clear();
+        State.SpellsForbiddenUntilEndOfNextTurn.RemoveAll(f => f.Until == State.ActivePlayer && State.TurnNumber > f.MadeOnTurn);
+        State.AdaptsAsWithoutCounters.Clear();
         foreach (var lasting in State.EmblemsUntilEndOfOwnersNextTurn.Where(e => State.GetCard(e.Emblem).Owner == State.ActivePlayer && State.TurnNumber > e.MadeOnTurn).ToList())
         {
             State.EmblemsUntilEndOfOwnersNextTurn.Remove(lasting);

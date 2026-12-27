@@ -26,7 +26,7 @@ public sealed partial record CardDefinition
         var right = halves[1].Spell ?? new SpellAbility();
         var spell = new SpellAbility
         {
-            Targets = left.Targets.Concat(right.Targets).ToList(),
+            Targets = Modes.SideBySide(left.Targets, left.TargetRule, 0).Concat(Modes.SideBySide(right.Targets, right.TargetRule, left.Targets.Count)).ToList(),
             Effects = new Effect[] { new ModeEffects(0, left.Effects), new ModeEffects(left.Targets.Count, right.Effects) },
             Text = $"{left.Text}\n{right.Text}",
             ExileAfterResolving = left.ExileAfterResolving || right.ExileAfterResolving,

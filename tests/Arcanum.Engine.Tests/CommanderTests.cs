@@ -27,9 +27,9 @@ public class CommanderTests
         Spell = new SpellAbility { Targets = new[] { new TargetSpec(TargetKind.Creature) }, Effects = new Effect[] { new DealDamage(5, Subject.TargetAt(0)) } },
     };
 
-    private static Game CommanderGame(TestController p0, TestController p1, CardDefinition commander, int lands = 8)
+    private static Game CommanderGame(TestController p0, TestController p1, CardDefinition commander, int lands = 8, CommanderRules? rules = null)
     {
-        var game = new Game(new GameConfig { Seed = 1, StartingPlayer = P0, StartingLife = 40, Commander = new CommanderRules() }, new[]
+        var game = new Game(new GameConfig { Seed = 1, StartingPlayer = P0, StartingLife = 40, Commander = rules ?? new CommanderRules() }, new[]
         {
             new PlayerSetup("A", p0, Decks.Of((GenericCards.Forest, 30)), new[] { commander }),
             new PlayerSetup("B", p1, Decks.Of((GenericCards.Mountain, 30))),
@@ -233,6 +233,18 @@ public class CommanderTests
         Assert.Equal(P1, lost.Player);
         Assert.Equal("21 combat damage from a commander", lost.Reason);
         Assert.Equal(18, game.State.GetPlayer(P1).Life); // well above 0: it was the commander damage
+    }
+
+    [Fact]
+    public async Task AFormatWithoutCommanderDamageDoesntCountIt()
+    {
+        var p1 = new TestController { Act = (_, _) => PassPriority.Instance, Attack = (_, _, _) => Array.Empty<AttackDeclaration>() };
+        var game = CommanderGame(new TestController(), p1, Legend("Titan", 11, 11, "{G}"), rules: new CommanderRules { CommanderDamageToLose = 0 });
+        await RunUntilTurn(game, 6);
+
+        Assert.Empty(game.Log.OfType<PlayerLost>());
+        Assert.Equal(18, game.State.GetPlayer(P1).Life);
+        Assert.Empty(game.State.GetPlayer(P1).CommanderDamageTaken);
     }
 
     [Fact]

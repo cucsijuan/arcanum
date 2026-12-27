@@ -29,7 +29,7 @@ public sealed partial class Game
             finally { _abilityTargeting = true; }
         }
         if (ability.Modes is { } modes)
-            return modes.Count(m => m.TargetRule == TargetRule.None
+            return modes.Where((_, i) => !SpentMode(ability, State.GetCard(source), i)).Count(m => m.TargetRule == TargetRule.None
                     ? m.Targets.All(spec => IsUpTo(spec) || LegalTargets(spec, controller, source).Any())
                     : HasLegalTargets(m.AsAbility() with { TargetRule = m.TargetRule }, controller, source)) // a whole choice that follows the mode's rule
                 >= (ability.UpToModes || ability.ModesMayRepeat ? 1 : ability.ModeCount);
@@ -39,8 +39,7 @@ public sealed partial class Game
         // a whole choice of the required targets that follows them (rule 601.2c), not just a legal choice for each alone.
         var legal = ability.Targets.Select(spec => LegalTargets(spec, controller, source).ToList()).ToList();
         // All different: no more required targets than different candidates (spares the search below a hopeless case).
-        if (ability.TargetRule == TargetRule.AllDifferent
-            && ability.Targets.Count(t => !IsUpTo(t)) > legal.SelectMany(l => l).Where(t => !t.IsNone).Distinct().Count()) return false;
+        if (ability.TargetRule == TargetRule.AllDifferent && !EachHasItsOwn(legal.Where((_, i) => !IsUpTo(ability.Targets[i])).ToList())) return false;
         bool Choose(int index, List<Target> before)
         {
             if (index == legal.Count) return true;
@@ -62,6 +61,24 @@ public sealed partial class Game
             return false;
         }
         return Choose(0, new List<Target>());
+    }
+
+    /// <summary>Whether each list can give a target of its own (a bipartite matching: no need to try every order).</summary>
+    private static bool EachHasItsOwn(IReadOnlyList<IReadOnlyList<Target>> lists)
+    {
+        var takenBy = new Dictionary<Target, int>();
+        bool Take(int list, HashSet<Target> seen)
+        {
+            foreach (var target in lists[list])
+            {
+                if (target.IsNone || !seen.Add(target)) continue;
+                if (takenBy.TryGetValue(target, out int other) && !Take(other, seen)) continue;
+                takenBy[target] = list;
+                return true;
+            }
+            return false;
+        }
+        return Enumerable.Range(0, lists.Count).All(i => Take(i, new HashSet<Target>()));
     }
 
     /// <summary>The cards a reflexive trigger carries ("target creature card exiled this way"), while its targets are chosen and checked.</summary>
@@ -105,6 +122,7 @@ public sealed partial class Game
             _ => true,
         } && (spec.OnlyControlledBy is null || owner == spec.OnlyControlledBy)
           && (!spec.ControlledByTriggeredPlayer || owner == _triggeredPlayer)
+          && (!spec.OpponentOfTriggeredPlayer || _triggeredPlayer is { } facing && State.OpponentsOf(facing).Contains(owner))
           && (!spec.ControlledByDefendingPlayer || DefendingPlayerOfTriggered() == owner);
         var sourceCard = State.GetCard(source);
         bool FilterOk(Card card) => (spec.Filter is not { } f || Matches(f with { Controller = ControllerFilter.Any }, card, card.Controller, sourceCard, controller))
@@ -115,6 +133,7 @@ public sealed partial class Game
         if (spec.Kind is TargetKind.Any or TargetKind.Player or TargetKind.PlayerOrPlaneswalker or TargetKind.PermanentOrPlayer)
             foreach (var p in State.LivingPlayers.Where(p => ControllerOk(p.Id) && !(spec.NotTriggeredPlayer && p.Id == _triggeredPlayer)
                 && (!spec.PlayerMustBeOpponent || State.OpponentsOf(controller).Contains(p.Id))
+                && (!spec.LostLifeThisTurn || p.LifeLostThisTurn > 0)
                 && (!spec.OpponentOfTriggeredPlayer || _triggeredPlayer is { } them && State.OpponentsOf(them).Contains(p.Id))
                 && (!spec.MoreCardsInHandThanTriggeredPlayer || _triggeredPlayer is { } fewer && p.Hand.Count > State.GetPlayer(fewer).Hand.Count)
                 && (!spec.CombatDamagedBySourceThisTurn || p.CombatDamageSourcesThisTurn.Contains((sourceCard.Id,
@@ -195,7 +214,8 @@ public sealed partial class Game
             if (!ControllerOk(card.Controller) || !MatchesKind(card, spec.Kind) || !FilterOk(card)) continue;
             // "As though they didn't have hexproof": a hexproof opponent's creature can be targeted (the abilities still stop other things).
             bool ignoresHexproof = card.Controller != controller && (IgnoresHexproof(controller)
-                || (card.IsCreature && State.OpponentsOf(controller).Contains(card.Controller) && HasRule(controller, ExtraRules.OpponentsCreaturesTargetableAndWardless)));
+                || (card.IsCreature && State.OpponentsOf(controller).Contains(card.Controller) && (HasRule(controller, ExtraRules.OpponentsCreaturesTargetableAndWardless)
+                    || State.PermanentsControlledBy(controller).Any(c => c.HasTextAbilities && c.Definition.IgnoresOpponentsCreaturesHexproof))));
             if (card.Has(Keyword.Shroud) || (card.Has(Keyword.Hexproof) && card.Controller != controller && !ignoresHexproof)) continue; // 702.18, 702.11
             if (card.Controller != controller && !ignoresHexproof && (HexproofFrom(card, sourceCard) || (_abilityTargeting && card.Has(Keyword.HexproofFromAbilities)))) continue;
             if (card.Controller != controller && !ignoresHexproof && card.HexproofFromColorsThisTurn.Turn == State.TurnNumber
@@ -207,6 +227,9 @@ public sealed partial class Game
             // "Can't be the target of spells or abilities your opponents control this turn."
             if (card.UntargetableByOpponentsOf.Any(u => u.Turn == State.TurnNumber && State.OpponentsOf(u.Player).Contains(controller))) continue;
             if (card.StaticUntargetableByOpponentsOf.Any(p => State.OpponentsOf(p).Contains(controller))) continue;
+            // "Creatures you control can't be the targets of blue or black spells this turn", whoever controls the spells.
+            if (!_abilityTargeting && sourceCard.Zone != Zone.Battlefield && card.IsCreature && State.WardedFromSpells.Any(u => u.Turn == State.TurnNumber && u.Player == card.Controller
+                    && Matches(u.Spells with { Controller = ControllerFilter.Any }, sourceCard, controller, sourceCard, controller))) continue;
             // "Permanents you control can't be the targets of blue or black spells your opponents control this turn."
             if (!_abilityTargeting && sourceCard.Zone != Zone.Battlefield && State.PermanentsUntargetableBySpells.Any(u => u.Turn == State.TurnNumber && u.Player == card.Controller
                     && State.OpponentsOf(u.Player).Contains(controller) && Matches(u.Spells with { Controller = ControllerFilter.Any }, sourceCard, controller, sourceCard, controller))) continue;
@@ -232,9 +255,15 @@ public sealed partial class Game
         if (card.ProtectedFromPlayers.Contains(sourceController)) return true;
         if (card.ProtectedFromRingBearers && source.IsRingBearerNow && source.Zone == Zone.Battlefield) return true;
         if ((card.ProtectionFromTypes & (source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lkt ? lkt.Types : source.Types)) != 0) return true;
+        // "Protection from non-Human creatures until end of turn": sources as they last existed.
+        foreach (var effect in State.UntilEndOfTurn)
+            if (effect.ProtectionFrom is { } warded && effect.Card == card.Id && effect.Version == card.Version
+                && Matches(warded with { Controller = ControllerFilter.Any }, source, sourceController, card, card.Controller, lastKnown: source.Zone is not (Zone.Battlefield or Zone.Stack))) return true;
         // Protection from a creature type ("from Demons and from Dragons"): sources with that subtype, as they last existed.
         if ((card.HasTextAbilities ? card.Definition.ProtectionFromSubtypes.Concat(card.GrantedProtectionFromSubtypes) : card.GrantedProtectionFromSubtypes).Any(t =>
                 source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lks ? lks.HasSubtype(t) : source.HasSubtype(t))) return true;
+        if (card.GrantedProtectionFromMatching.Any(f => Matches(f with { Controller = ControllerFilter.Any }, source, sourceController, card, card.Controller,
+                lastKnown: source.Zone is not (Zone.Battlefield or Zone.Stack)))) return true;
         // "Protection from mana value 3 or greater": a spell's X counts on the stack (rule 202.3e).
         if ((card.HasTextAbilities && card.Definition.ProtectionFromManaValueAtLeast is { } ownLeast ? Math.Min(ownLeast, card.GrantedProtectionFromManaValueAtLeast ?? ownLeast)
                 : card.GrantedProtectionFromManaValueAtLeast) is { } leastValue
@@ -250,7 +279,9 @@ public sealed partial class Game
         if (card.Has(Keyword.ProtectionFromCorruptedPermanents)
             && (source.Zone == Zone.Battlefield ? source.CounterCount(CounterKind.Corruption) > 0
                 : source.Zone != Zone.Stack && source.LastKnownInfo is { } lkc2 && lkc2.Counters.GetValueOrDefault(CounterKind.Corruption) > 0)) return true;
-        if (card.AuraColorProtections.Any(p => p.Aura != source.Id && colors.Contains(p.Color))) return true;
+        if (card.AuraColorProtections.Any(p => p.Aura != source.Id && colors.Contains(p.Color)
+            // "This effect doesn't remove Auras": the ones already attached to it.
+            && !(source.AttachedTo == card.Id && source.HasSubtype("Aura") && State.GetCard(p.Aura).Definition.ProtectionDoesntRemoveAuras))) return true;
         return colors.Any(c => Keywords.ProtectionFrom(c) is { } protection && card.Has(protection));
     }
 
@@ -265,7 +296,11 @@ public sealed partial class Game
 
     /// <summary>Whether a player's protection from card types covers this source (as it last existed if it left).</summary>
     private bool PlayerProtectedFromSource(PlayerId player, Card? source) =>
-        source is not null && (PlayerProtectionFromTypes(player) & (source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lk ? lk.Types : source.Types)) != 0;
+        source is not null && State.PermanentsControlledBy(player).Any(c => c.HasTextAbilities && c.Definition.YouHaveProtectionFromChosenName && c.ChosenName is { Length: > 0 } name
+            && (source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } named ? string.Equals(named.Name, name, StringComparison.OrdinalIgnoreCase) : HasName(source, name))) ||
+        source is not null && State.GetPlayer(player).ProtectedFromColorsThisTurn is var (turn, shieldColors) && turn == State.TurnNumber
+            && (source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lkColors ? lkColors.Colors : source.Colors).Any(shieldColors.Contains)
+        || source is not null && (PlayerProtectionFromTypes(player) & (source.Zone is not (Zone.Battlefield or Zone.Stack) && source.LastKnownInfo is { } lk ? lk.Types : source.Types)) != 0;
 
     /// <summary>"As though they didn't have hexproof": this turn (an activated ability) or while the player controls a permanent saying so.</summary>
     private bool IgnoresHexproof(PlayerId targetingPlayer) =>
@@ -302,7 +337,7 @@ public sealed partial class Game
 
     private static bool MatchesKind(Card card, TargetKind kind) => kind switch
     {
-        TargetKind.Any or TargetKind.Creature => card.IsCreature || (kind == TargetKind.Any && card.Is(CardType.Planeswalker)),
+        TargetKind.Any or TargetKind.Creature => card.IsCreature || (kind == TargetKind.Any && (card.Is(CardType.Planeswalker) || card.Is(CardType.Battle))),
         TargetKind.Permanent or TargetKind.SpellOrPermanent or TargetKind.SpellPermanentOrGraveyardCard or TargetKind.PermanentOrPlayer or TargetKind.PermanentOrSuspendedCard => true,
         TargetKind.SpellOrCreature or TargetKind.CreatureOrGraveyardCreatureCard => card.IsCreature,
         TargetKind.Artifact => card.Is(CardType.Artifact),
@@ -346,6 +381,9 @@ public sealed partial class Game
         }
         var legal = ability.Targets.Select(spec => (IReadOnlyList<Target>)LegalTargets(spec, player, source)
             .Where(t => affordable is null || t.IsNone || affordable(t)).ToList()).ToList();
+        // "Two target permanents that share a card type": the first can only be one that leaves a legal second.
+        if (ability.TargetRule != TargetRule.None && legal.Count == 2 && !ability.Targets[0].Optional && !ability.Targets[1].Optional && !ability.Targets[1].AnyNumber)
+            legal[0] = legal[0].Where(first => legal[1].Any(second => TargetAllowed(ability, 1, second, new[] { first }))).ToList();
         // Each target of a division gets at least 1 (rule 601.2d); a copy keeps its number of targets.
         int? max = new[] { maxCount, MaxTargetsForDivision(ability, player, source), exactCount }.Where(m => m is not null).Select(m => m!.Value).DefaultIfEmpty(-1).Min() is var m0 && m0 >= 0 ? m0 : null;
         var request = new TargetRequest(source, text, ability.Targets, legal, canCancel)
@@ -368,7 +406,9 @@ public sealed partial class Game
         }
         // "Of that player's choice": another player picks among the targets legal for the ability's controller.
         var picker = chooser ?? player;
+        bool asked = _asked;
         var chosen = await ControllerOf(picker).ChooseTargetsAsync(ViewFor(picker), request);
+        if (!asked && request.SoleChoice() is not null) _asked = false; // nothing to choose
         if (chosen is null)
         {
             Require(canCancel, "These targets must be chosen.");
@@ -380,7 +420,7 @@ public sealed partial class Game
         Require(exactCount is not { } exact || chosen.Count == exact, $"Choose {exactCount} target(s).");
         // Each choice must be legal, different from earlier ones for the same "target" word (115.3), and follow the rules between targets.
         for (int i = 0; i < chosen.Count; i++)
-            Require(request.IsAllowed(i, chosen[i], chosen.Take(i).ToList()), $"Illegal target {chosen[i]}.");
+            Require(request.IsAllowed(i, chosen[i], chosen.Take(i).ToList()), $"Illegal target {chosen[i]} for {State.GetCard(source).Name}: {text}");
         return chosen.Select(t => new ChosenTarget(t, VersionOf(t))).ToList();
     }
 
@@ -434,6 +474,8 @@ public sealed partial class Game
                 return !earlier.Contains(candidate) && (candidate.Card is not { } sct || earlier.All(t => t.Card is not { } e || SharesCreatureType(State.GetCard(e), State.GetCard(sct))));
             case TargetRule.DifferentNames:
                 return !earlier.Contains(candidate) && (candidate.Card is not { } dn || earlier.All(t => t.Card is not { } e || State.GetCard(e).Name != State.GetCard(dn).Name));
+            case TargetRule.DifferentManaValues:
+                return !earlier.Contains(candidate) && (candidate.Card is not { } dmv || earlier.All(t => t.Card is not { } e || State.GetCard(e).ManaValue != State.GetCard(dmv).ManaValue));
             case TargetRule.ShareCardType: // different objects that share a card type
                 return !earlier.Contains(candidate) && (candidate.Card is not { } s || earlier.All(t => t.Card is not { } e || (State.GetCard(e).Types & State.GetCard(s).Types
                     & (CardType.Artifact | CardType.Creature | CardType.Enchantment | CardType.Land | CardType.Planeswalker | CardType.Battle)) != 0));
@@ -472,8 +514,16 @@ public sealed partial class Game
                 QueueObservers(TriggerEvent.BecomesTargetOfSpell, aimed, aimed.Controller);
                 // "Whenever this becomes the target of a spell an opponent controls."
                 if (State.OpponentsOf(aimed.Controller).Contains(item.Controller))
+                {
                     Queue(aimed.Id, TriggerEvent.BecomesTargetOfOpponentSpell, aimed.Controller, new TriggerInfo(aimed.Id, aimed.Version, item.Controller));
+                    QueueObservers(TriggerEvent.PermanentBecomesTargetOfOpponentSpell, aimed, aimed.Controller, new TriggerInfo(aimed.Id, aimed.Version, item.Controller));
+                }
             }
+        // "Whenever you become the target of a spell": once however often it targets that player.
+        if (item is SpellOnStack)
+            foreach (var aimedPlayer in item.Targets.Select(t => t.Target.Player).OfType<PlayerId>().Distinct().ToList())
+                foreach (var watcher in PermanentsAndEmblemsOf(aimedPlayer).ToList())
+                    Queue(watcher.Id, TriggerEvent.YouBecomeTargetOfSpell, aimedPlayer, new TriggerInfo(Player: item.Controller, Amount: item.Id));
         // "Whenever you become the target of a spell or ability an opponent controls" (rule 603.2): a player targeted, once however often.
         foreach (var targetedPlayer in item.Targets.Select(t => t.Target.Player).OfType<PlayerId>().Distinct().ToList())
         {
@@ -565,7 +615,10 @@ public sealed partial class Game
             State.TargetedThisTurn.Add((aimed.Id, aimed.Version, item.Controller, State.TurnNumber));
             QueueTargetedByController(item, aimed);
             foreach (var attached in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo == aimed.Id).ToList())
+            {
                 Queue(attached.Id, TriggerEvent.AttachedBecomesTarget, attached.Controller, new TriggerInfo(aimed.Id, aimed.Version, item.Controller));
+                if (item is SpellOnStack) Queue(attached.Id, TriggerEvent.AttachedBecomesTargetOfSpell, attached.Controller, new TriggerInfo(aimed.Id, aimed.Version, item.Controller));
+            }
         }
     }
 
@@ -596,6 +649,10 @@ public sealed partial class Game
         return chosen;
     }
 
+    /// <summary>"Choose one that hasn't been chosen [this turn]": whether that mode already was.</summary>
+    private bool SpentMode(AbilityDefinition ability, Card source, int mode) =>
+        (ability.ModesOncePerObject || (ability.ModesOncePerTurn && source.ModesTurn == State.TurnNumber)) && source.ChosenModes.Contains(mode);
+
     private async Task<T?> ChooseModesCoreAsync<T>(PlayerId player, T ability, CardId source, bool canCancel, TriggerInfo? info = null) where T : AbilityDefinition
     {
         if (ability.Modes is not { } modes) return ability;
@@ -617,7 +674,7 @@ public sealed partial class Game
             .Where(i => modes[i].TargetRule == TargetRule.None
                 ? modes[i].Targets.All(spec => IsUpTo(spec) || LegalTargets(spec, player, source).Any())
                 : HasLegalTargets(modes[i].AsAbility() with { TargetRule = modes[i].TargetRule }, player, source))
-            .Where(i => !(ability.ModesOncePerObject || ability.ModesOncePerTurn) || !sourceCard.ChosenModes.Contains(i))
+            .Where(i => !SpentMode(ability, sourceCard, i))
             .ToList();
         int min = ability.ZeroModesAllowed ? 0 : ability.UpToModes ? 1 : Math.Min(ability.ModeCount, possible.Count);
         int max = Math.Min(ability.ModeCount, possible.Count);

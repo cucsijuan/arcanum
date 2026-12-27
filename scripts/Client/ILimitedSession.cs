@@ -2,7 +2,6 @@
 using Arcanum.Data.Decks;
 using Arcanum.Data.Formats;
 using Arcanum.Data.Limited;
-using Arcanum.Engine.Mana;
 
 namespace Arcanum.Client;
 
@@ -62,8 +61,6 @@ public interface ILimitedSession
     void Abandon();
 
     DeckList AutoBuild(IReadOnlyList<PoolCard> pool);
-
-    DeckEntry BasicLand(ManaType color);
 
     List<DeckIssue> Validate(EventSeat seat);
 }

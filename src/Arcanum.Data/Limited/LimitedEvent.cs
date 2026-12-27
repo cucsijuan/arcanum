@@ -67,6 +67,16 @@ public sealed class EventSeat
         }
         return left;
     }
+
+    /// <summary>The deck as it is played: with its sideboard (<see cref="SideboardFromPool"/>) beside it.</summary>
+    public DeckList PlayedDeck()
+    {
+        var played = new DeckList();
+        played.Commander.AddRange(Deck?.Commander ?? new());
+        played.Main.AddRange(Deck?.Main ?? new());
+        played.Sideboard.AddRange(SideboardFromPool().Main);
+        return played;
+    }
 }
 
 /// <summary>A match between two seats; <see cref="SeatB"/> is null for a bye.</summary>

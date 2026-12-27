@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System.Text.Json;
+using Arcanum.Games.Table;
 
 namespace Arcanum.Data.Modules;
 
@@ -8,7 +9,21 @@ namespace Arcanum.Data.Modules;
 /// release" document in the format of GitHub's releases API: tag_name, body, html_url, assets with name,
 /// browser_download_url and size); none, and the game doesn't look for updates of it.
 /// </summary>
-public sealed record ModuleManifest(string Id, string Name, string Version, int ApiVersion, string License, string Description, string? Updates = null);
+public sealed record ModuleManifest(string Id, string Name, string Version, int ApiVersion, string License, string Description, string? Updates = null)
+{
+    /// <summary>The game the module is for (<see cref="Games.IGameDefinition.Id"/>); a manifest without one is for the game Arcanum started with.</summary>
+    public string Game { get; init; } = DefaultGame;
+
+    public const string DefaultGame = "classic";
+
+    /// <summary>The rules of a game of its own that the module brings; null: it is only content.</summary>
+    public ModuleCode? Code { get; init; }
+}
+
+/// <summary>A program library in a module: it runs with everything the game itself can do, so the player is asked before it is installed.</summary>
+/// <param name="File">The library, from the module's folder ("code/My.Game.dll").</param>
+/// <param name="Api">The table API it was made with (<see cref="Games.Table.TableApi.Version"/>).</param>
+public sealed record ModuleCode(string File, int Api);
 
 /// <param name="IncludeIfLegalIn">Keep a card only if it is legal, restricted or banned in one of these formats (empty: keep all).</param>
 /// <param name="ExcludeLayouts">Card layouts that are not playable cards and are skipped on import.</param>
@@ -16,6 +31,9 @@ public sealed record CardSource(
     string Format, string Index, string DownloadField, string UpdatedField,
     IReadOnlyList<string> IncludeIfLegalIn, IReadOnlyList<string> ExcludeLayouts)
 {
+    /// <summary>No source: the module brings its card data.</summary>
+    public static readonly CardSource None = new("", "", "", "", Array.Empty<string>(), Array.Empty<string>());
+
     public Arcanum.Data.CardData.ImportFilter ToFilter() => new(IncludeIfLegalIn, ExcludeLayouts);
 }
 
@@ -30,7 +48,11 @@ public sealed record CardSource(
 /// <param name="FileBackByIdTemplate">The same for a double-faced printing's back face.</param>
 /// <param name="FileMinIntervalMs">How far apart requests to the file host start.</param>
 public sealed record ImageSource(string UrlTemplate, int MinIntervalMs, string? ByIdTemplate = null, string? BackUrlTemplate = null, string? BackByIdTemplate = null,
-    int? ByNameMinIntervalMs = null, string? FileByIdTemplate = null, string? FileBackByIdTemplate = null, int FileMinIntervalMs = 0);
+    int? ByNameMinIntervalMs = null, string? FileByIdTemplate = null, string? FileBackByIdTemplate = null, int FileMinIntervalMs = 0)
+{
+    /// <summary>No source by name or id: each card's data says where its picture is.</summary>
+    public static readonly ImageSource None = new("", 100);
+}
 
 /// <summary>Where every printing of every card comes from (sets, collector numbers, rarities, exact images).</summary>
 public sealed record PrintingSource(string Index, string DownloadField);
@@ -67,12 +89,13 @@ public sealed record ModuleSources(string UserAgent, CardSource Cards, ImageSour
 
 /// <summary>
 /// A content module installed on disk: where card data and images come from, card scripts, formats and decks.
-/// Modules are data only (JSON, text, Lua), so the same module works on every platform.
+/// Modules are data (JSON, text, Lua), so the same module works on every platform; one that brings a game of its own has
+/// its rules too, as a library (<see cref="ModuleManifest.Code"/>).
 /// </summary>
 public sealed class ContentModule
 {
     /// <summary>Engine API version this build understands; modules declaring a newer one are rejected.</summary>
-    public const int SupportedApiVersion = 49;
+    public const int SupportedApiVersion = 70;
 
     public string Directory { get; }
     public ModuleManifest Manifest { get; }
@@ -93,23 +116,35 @@ public sealed class ContentModule
         var m = manifestDoc.RootElement;
         return new ModuleManifest(
             Required(m, "id"), Required(m, "name"), Required(m, "version"),
-            m.GetProperty("apiVersion").GetInt32(), Required(m, "license"), Optional(m, "description") ?? "", Optional(m, "updates"));
+            m.GetProperty("apiVersion").GetInt32(), Required(m, "license"), Optional(m, "description") ?? "", Optional(m, "updates"))
+        {
+            Game = Optional(m, "game") ?? ModuleManifest.DefaultGame,
+            Code = m.TryGetProperty("code", out var code) ? new ModuleCode(Required(code, "file"), code.GetProperty("api").GetInt32()) : null,
+        };
     }
+
+    /// <summary>Why this build can't use a module; null: it can.</summary>
+    public static string? Unusable(ModuleManifest manifest) =>
+        manifest.ApiVersion > SupportedApiVersion ? $"Module '{manifest.Id}' needs engine API {manifest.ApiVersion}; this build supports {SupportedApiVersion}."
+        : manifest.Code is { } code && code.Api > TableApi.Version ? $"Module '{manifest.Id}' was made for a newer Arcanum: update the game to use it."
+        : null;
 
     public static ContentModule Load(string directory)
     {
         var manifest = ReadManifest(File.ReadAllText(Path.Combine(directory, "manifest.json")));
-        if (manifest.ApiVersion > SupportedApiVersion)
-            throw new InvalidDataException($"Module '{manifest.Id}' needs engine API {manifest.ApiVersion}; this build supports {SupportedApiVersion}.");
+        if (Unusable(manifest) is { } why) throw new InvalidDataException(why);
 
-        using var sourcesDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(directory, "sources.json")));
+        // A module of another game may bring its cards made and name each picture's address: it needs no sources.
+        var sourcesFile = Path.Combine(directory, "sources.json");
+        bool classic = manifest.Game == ModuleManifest.DefaultGame;
+        using var sourcesDoc = JsonDocument.Parse(classic || File.Exists(sourcesFile) ? File.ReadAllText(sourcesFile) : "{}");
         var s = sourcesDoc.RootElement;
-        var cards = s.GetProperty("cards");
+        if (!classic && !s.TryGetProperty("images", out _))
+            return new ContentModule(directory, manifest, new ModuleSources(Optional(s, "userAgent") ?? "Arcanum", CardSource.None, ImageSource.None));
         var images = s.GetProperty("images");
         var sources = new ModuleSources(
             Optional(s, "userAgent") ?? "Arcanum",
-            new CardSource(Required(cards, "format"), Required(cards, "index"), Required(cards, "downloadField"), Required(cards, "updatedField"),
-                StringList(cards, "includeIfLegalIn"), StringList(cards, "excludeLayouts")),
+            !classic && !s.TryGetProperty("cards", out _) ? CardSource.None : CardsOf(s.GetProperty("cards")),
             new ImageSource(Required(images, "urlTemplate"), images.TryGetProperty("minIntervalMs", out var ms) ? ms.GetInt32() : 100,
                 Optional(images, "byIdTemplate"), Optional(images, "backUrlTemplate"), Optional(images, "backByIdTemplate"),
                 images.TryGetProperty("byNameMinIntervalMs", out var byName) ? byName.GetInt32() : null,
@@ -135,14 +170,27 @@ public sealed class ContentModule
                 : null);
 
         return new ContentModule(directory, manifest, sources);
+
+        static CardSource CardsOf(JsonElement cards) => new(Required(cards, "format"), Required(cards, "index"), Required(cards, "downloadField"),
+            Required(cards, "updatedField"), StringList(cards, "includeIfLegalIn"), StringList(cards, "excludeLayouts"));
     }
 
     /// <summary>The module's decks by name (looked up once: a module's files don't change while it's loaded).</summary>
+    /// <remarks>Decks in a folder inside it ("packs/name", parts of a product that aren't decks to play by themselves) are read by name, not listed.</remarks>
     public IEnumerable<string> DeckNames() => _deckNames ??= System.IO.Directory.Exists(DecksDirectory)
         ? System.IO.Directory.EnumerateFiles(DecksDirectory, "*.txt").Select(Path.GetFileNameWithoutExtension).OfType<string>().Order().ToList()
         : new List<string>();
 
     private List<string>? _deckNames;
+
+    /// <summary>Whether there is a deck by this name: a listed one, or a part of a product in a folder ("packs/name").</summary>
+    public bool HasDeck(string name) =>
+        (_deckNameSet ??= new(DeckNames().Concat(System.IO.Directory.Exists(DecksDirectory)
+            ? System.IO.Directory.EnumerateDirectories(DecksDirectory).SelectMany(d => System.IO.Directory.EnumerateFiles(d, "*.txt")
+                .Select(f => Path.GetFileName(d) + "/" + Path.GetFileNameWithoutExtension(f)))
+            : Enumerable.Empty<string>()), StringComparer.OrdinalIgnoreCase)).Contains(name);
+
+    private HashSet<string>? _deckNameSet;
 
     /// <summary>A deck's text (its file is read once).</summary>
     public string ReadDeck(string name) => _deckTexts.GetOrAdd(name, n => File.ReadAllText(Path.Combine(DecksDirectory, n + ".txt")));
@@ -221,6 +269,13 @@ public sealed class ContentModule
         }
         return files;
     }
+
+    /// <summary>
+    /// The scripts as they are written, by id (the file's name), in the ids' order: for a game whose scripts are of its own
+    /// kind. Read this way they are found in an installed module too, which keeps them in <see cref="ScriptsArchive"/>.
+    /// </summary>
+    public IReadOnlyList<(string Id, string Json)> ReadScripts() =>
+        ScriptFiles().OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => (Path.GetFileNameWithoutExtension(f.Name), f.Text())).ToList();
 
     /// <summary>
     /// Whether an entry of scripts.zip is a card script: the module's zip kept whole (scripts/name.json, at its root
@@ -305,30 +360,37 @@ public sealed class ContentModule
         if (!System.IO.Directory.Exists(dir)) return (sets, errors);
         foreach (var file in System.IO.Directory.EnumerateFiles(dir, "*.json").Order())
         {
-            try { sets.Add(Limited.SetDefinition.Parse(File.ReadAllText(file))); }
+            try { sets.Add(Limited.SetDefinition.Parse(File.ReadAllText(file), Directory)); }
             catch (Exception e) when (e is FormatException or JsonException or KeyNotFoundException or InvalidOperationException) { errors.Add($"{Path.GetFileName(file)}: {e.Message}"); }
         }
         return (sets, errors);
     }
 
+    /// <summary>
+    /// A set's code as a file name (sets/, ratings/): in lower case, and with an underscore after the names Windows keeps for its devices
+    /// ("con" is con_.json), which can't name a file there whatever its extension.
+    /// </summary>
+    public static string FileNameOf(string set) =>
+        set.ToLowerInvariant() is var code && code is "con" or "prn" or "aux" or "nul" ? code + "_" : code;
+
     /// <summary>A set's draft statistics (ratings/&lt;set&gt;.json), or null when the module has none for it.</summary>
     public Limited.DraftRatings? LoadDraftRatings(string set, List<string>? errors = null)
     {
-        var file = Path.Combine(Directory, "ratings", set.ToLowerInvariant() + ".json");
+        var file = Path.Combine(Directory, "ratings", FileNameOf(set) + ".json");
         if (!File.Exists(file)) return null;
         try { return Limited.DraftRatings.Parse(File.ReadAllText(file)); }
         catch (Exception e) when (e is FormatException or JsonException or KeyNotFoundException or InvalidOperationException) { errors?.Add($"{Path.GetFileName(file)}: {e.Message}"); return null; }
     }
 
     /// <summary>The curated search tags in search/tags.json.gz, or null when the module has none.</summary>
-    public CardData.SearchTags? LoadSearchTags(List<string>? errors = null)
+    public SearchTags? LoadSearchTags(List<string>? errors = null)
     {
         var file = Path.Combine(Directory, "search", "tags.json.gz");
         if (!File.Exists(file)) return null;
         try
         {
             using var input = File.OpenRead(file);
-            return CardData.SearchTags.Parse(input);
+            return SearchTags.Parse(input);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or JsonException or InvalidOperationException) { errors?.Add($"{Path.GetFileName(file)}: {e.Message}"); return null; }
     }

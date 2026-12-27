@@ -44,6 +44,12 @@ public sealed record UntilEndOfTurnEffect(CardId Card, int Version, int Power, i
     /// <summary>"Can't be blocked by creatures that player controls this turn."</summary>
     public PlayerId? UnblockableBy { get; init; }
 
+    /// <summary>"Gains protection from non-Human creatures": from sources matching this.</summary>
+    public Abilities.ObjectFilter? ProtectionFrom { get; init; }
+
+    /// <summary>"Gains all activated abilities of that card": the mana abilities among them.</summary>
+    public IReadOnlyList<Cards.ManaOption>? GrantsManaOptions { get; init; }
+
     /// <summary>Keywords it loses (layer 6).</summary>
     public IReadOnlyList<Cards.Keyword>? LoseKeywords { get; init; }
 
@@ -56,6 +62,9 @@ public sealed record UntilEndOfTurnEffect(CardId Card, int Version, int Power, i
 
     /// <summary>Ends once the permanent has no counter of this kind ("for as long as that land has a blight counter on it").</summary>
     public Abilities.CounterKind? WhileCounter { get; init; }
+
+    /// <summary>The basic land type it was set to (layer 4, rule 305.7), if it's a land.</summary>
+    public string? SetLandType { get; init; }
 
     /// <summary>It loses all land types (layer 4).</summary>
     public bool LosesLandTypes { get; init; }
@@ -174,6 +183,10 @@ public sealed record ExiledWithPlayRight(CardId Source, int SourceVersion, Playe
 
     /// <summary>"You may spend mana as though it were mana of any color to cast those spells".</summary>
     public bool AnyColor { get; init; }
+
+    /// <summary>"You may cast a creature spell from among them": only matching cards, and with <see cref="OneSpell"/> only one spell.</summary>
+    public Abilities.ObjectFilter? Filter { get; init; }
+    public bool OneSpell { get; init; }
 }
 
 /// <summary>A card in exile <paramref name="Player"/> may play until turn <paramref name="UntilTurn"/> ends (free when <paramref name="WithoutPaying"/>).</summary>
@@ -187,6 +200,9 @@ public sealed record PlayableFromExile(CardId Card, int Version, PlayerId Player
 
     /// <summary>A permission kept in step with "play cards in your graveyard you've surveilled this turn" (<see cref="Cards.CardDefinition.PlaySurveilledForLife"/>).</summary>
     public bool FromSurveilled { get; init; }
+
+    /// <summary>A permission kept in step with a <see cref="PlayersGraveyardCastRight"/>.</summary>
+    public bool FromPlayersGraveyard { get; init; }
 
     /// <summary>A permission kept in step with "play a land and cast a spell from among cards put into graveyards from libraries this turn"
     /// (<see cref="Cards.CardDefinition.PlaysMilledCards"/>): the permanent that gives it.</summary>
@@ -239,6 +255,12 @@ public sealed record PlayableFromExile(CardId Card, int Version, PlayerId Player
     /// <summary>"Each spell cast this way costs {N} more to cast."</summary>
     public int CostMore { get; init; }
 
+    /// <summary>"If you do, it enters tapped": whatever is played with this permission.</summary>
+    public bool EntersTapped { get; init; }
+
+    /// <summary>"You may play lands from among those cards."</summary>
+    public bool LandsOnly { get; init; }
+
     /// <summary>"Each land played this way enters tapped."</summary>
     public bool LandEntersTapped { get; init; }
 
@@ -259,6 +281,9 @@ public sealed record PlayableFromExile(CardId Card, int Version, PlayerId Player
 
     /// <summary>"You may cast noncreature spells from among them": not a spell with any of these types (0: none ruled out).</summary>
     public Cards.CardType NotCastTypes { get; init; }
+
+    /// <summary>"You may cast red spells from among them": only a spell matching this (null: any).</summary>
+    public Abilities.ObjectFilter? CastFilter { get; init; }
 
     /// <summary>"When you play a card this way": the source and its ability that triggers then.</summary>
     public (CardId Source, Abilities.TriggeredAbility Ability)? WhenPlayed { get; init; }
@@ -295,14 +320,22 @@ public sealed record PreventionShield(int Turn, bool CombatOnly)
     public PlayerId FilterController { get; init; }
     public PlayerId? ToPlayer { get; init; }
 
+    /// <summary>Only damage to permanents matching this as it would be dealt ("artifact creatures").</summary>
+    public Abilities.ObjectFilter? ToMatching { get; init; }
+
     /// <summary>"… and creatures you control": also damage to creatures this player controls when it would be dealt.</summary>
     public PlayerId? ToCreaturesOf { get; init; }
 
     /// <summary>"… and planeswalkers you control": also damage to planeswalkers this player controls.</summary>
     public PlayerId? ToPlaneswalkersOf { get; init; }
+    /// <summary>"That would be dealt to players": any player, no permanent.</summary>
+    public bool ToPlayersOnly { get; init; }
 
     /// <summary>"By sources you don't control": only damage from sources this player doesn't control.</summary>
     public PlayerId? SourceNotControlledBy { get; init; }
+
+    /// <summary>"By creatures other than target creature": the one whose damage isn't prevented.</summary>
+    public (CardId Card, int Version)? ExceptSource { get; init; }
 
     /// <summary>Identifies the shield among the others (a replacement option is applied once per damage part).</summary>
     public long Id { get; init; }
@@ -372,6 +405,9 @@ public sealed record DelayedTrigger(CardId Source, Abilities.TriggeredAbility Ab
     /// <summary>"Your next first main phase": released only as a precombat main phase begins.</summary>
     public bool FirstMainOnly { get; init; }
 
+    /// <summary>"… this turn": only on this turn.</summary>
+    public int? OnlyOnTurn { get; init; }
+
     /// <summary>Only at this player's upkeep ("your next upkeep").</summary>
     public PlayerId? OnlyAtUpkeepOf { get; init; }
 
@@ -424,6 +460,15 @@ public sealed record DamageRecord(int Turn, CardId Source, int SourceVersion, Ca
 
     /// <summary>The source was a creature as it dealt the damage ("dealt damage by two or more creatures this turn").</summary>
     public bool SourceWasCreature { get; init; }
+
+    /// <summary>The source was a spell on the stack as it dealt the damage.</summary>
+    public bool SourceWasSpell { get; init; }
+
+    /// <summary>It was combat damage.</summary>
+    public bool Combat { get; init; }
+
+    /// <summary>It was dealt to a creature (as the damage was dealt).</summary>
+    public bool TargetWasCreature { get; init; }
 }
 
 /// <summary>
@@ -445,6 +490,9 @@ public sealed record LingeringRestriction(CardId Card, int Version, PlayerId Pla
     public bool WhilePlayerControlsSource { get; init; }
     public Abilities.CounterKind? WhileCounter { get; init; }
 }
+
+/// <summary>"You may cast a [filter] spell from that player's graveyard this turn": one spell, among the cards there as it's cast.</summary>
+public sealed record PlayersGraveyardCastRight(PlayerId Player, PlayerId Of, int Turn, Abilities.ObjectFilter Filter, bool AnyColor, int Group);
 
 public sealed record GraveyardCastRight(PlayerId Player, int Turn, Abilities.ObjectFilter Filter)
 {
@@ -489,8 +537,14 @@ public sealed partial class GameState
     /// <summary>Positions in <see cref="ExtraTurns"/> of extra turns during which power-up abilities can't be activated.</summary>
     public List<int> NoPowerUpExtraTurns { get; } = new();
 
+    /// <summary>"At the beginning of that turn's end step, …": delayed abilities of extra turns still to come, by position in <see cref="ExtraTurns"/>.</summary>
+    public List<(int Turn, DelayedTrigger Trigger)> ExtraTurnEndStepTriggers { get; } = new();
+
     /// <summary>"During that turn, power-up abilities can't be activated": the current turn is such a turn.</summary>
     public bool PowerUpsForbidden { get; set; }
+
+    /// <summary>The current turn is an extra turn ("can't attack during extra turns").</summary>
+    public bool IsExtraTurn { get; set; }
 
     /// <summary>The latest timestamp handed out (rule 613.7).</summary>
     public long LastTimestamp { get; set; }
@@ -554,7 +608,7 @@ public sealed partial class GameState
     public List<(CardId Attachment, int AttachmentVersion, CardId Host, int HostVersion, CardId Copied, long Timestamp)> AttachedCopies { get; } = new();
 
     /// <summary>"When you next cast an instant or sorcery spell this turn, copy that spell" (player, turn; copies -1: one for each time the player cast their commander from the command zone).</summary>
-    public List<(PlayerId Player, int Turn, int Copies, bool AnySpell)> CopyNextInstantOrSorcery { get; } = new();
+    public List<(PlayerId Player, int Turn, int Copies, bool AnySpell, int MaxManaValue)> CopyNextInstantOrSorcery { get; } = new();
 
     /// <summary>"Until your next turn, … damage to that player or a permanent that player controls is doubled": the player, the effect's controller and its source.</summary>
     public List<(PlayerId Victim, PlayerId Until, CardId Source)> DamageDoubledAgainst { get; } = new();
@@ -605,7 +659,13 @@ public sealed partial class GameState
     public List<(CardId Source, int SourceVersion, CardId Card, int Version)> Assimilated { get; } = new();
 
     /// <summary>Attack taxes on attacking a player until that player's next turn.</summary>
-    public List<(PlayerId Protected, Mana.ManaCost Tax)> AttackTaxesUntilNextTurn { get; } = new();
+    public List<(PlayerId Protected, Mana.ManaCost Tax, bool PlaneswalkersToo)> AttackTaxesUntilNextTurn { get; } = new();
+
+    /// <summary>"Players can't cast [filter] spells until the end of your next turn": whose next turn, and the turn it was made.</summary>
+    public List<(Abilities.ObjectFilter Spells, PlayerId Until, int MadeOnTurn)> SpellsForbiddenUntilEndOfNextTurn { get; } = new();
+
+    /// <summary>"The next time target creature adapts this turn, it adapts as though it had no +1/+1 counters on it."</summary>
+    public HashSet<(CardId Card, int Version, int Turn)> AdaptsAsWithoutCounters { get; } = new();
 
     /// <summary>"Until your next turn, your opponents can't cast spells from anywhere other than their hands": the restricted player and whose next turn ends it.</summary>
     public List<(PlayerId Restricted, PlayerId Until)> CastOnlyFromHand { get; } = new();
@@ -667,6 +727,8 @@ public sealed partial class GameState
     /// <summary>"Until end of turn, you may cast [filter] spells from your graveyard": the player, the turn and what they may cast.</summary>
     public List<GraveyardCastRight> GraveyardCastRights { get; } = new();
 
+    public List<PlayersGraveyardCastRight> PlayersGraveyardCastRights { get; } = new();
+
     /// <summary>"Creatures without flying can't block this turn": filters (with the player whose effect it is) for this turn.</summary>
     public List<(Abilities.ObjectFilter Filter, PlayerId Controller, int Turn)> CantBlockThisTurn { get; } = new();
 
@@ -726,6 +788,9 @@ public sealed partial class GameState
 
     /// <summary>"Permanents you control can't be the targets of [blue or black] spells your opponents control this turn": the player, the turn and the spells.</summary>
     public List<(PlayerId Player, int Turn, Abilities.ObjectFilter Spells)> PermanentsUntargetableBySpells { get; } = new();
+
+    /// <summary>"Spells you control can't be countered by [matching] spells this turn, and creatures you control can't be the targets of [matching] spells this turn."</summary>
+    public List<(PlayerId Player, int Turn, Abilities.ObjectFilter Spells)> WardedFromSpells { get; } = new();
 
     /// <summary>Spells (as cast) that go to their owner's hand instead of the graveyard as they resolve.</summary>
     public HashSet<(CardId Card, int Version)> ToHandOnResolution { get; } = new();
@@ -800,6 +865,8 @@ public sealed partial class GameState
     public List<DelayedSpell> DelayedSpells { get; } = new();
 
     /// <summary>Delayed abilities "at the beginning of your next main phase" (precombat or postcombat), for their controller.</summary>
+    public List<(CardId Card, int Version, Mana.ManaCost Cost)> MadnessCosts { get; } = new();
+
     public List<DelayedTrigger> AtYourNextMainPhase { get; } = new();
 
     /// <summary>"When each opponent casts their first spell of the game": delayed abilities from opening-hand reveals, for the whole game.</summary>
@@ -841,6 +908,9 @@ public sealed partial class GameState
     /// <summary>Cast creature spells (card, version on the stack) that enter with additional +1/+1 counters.</summary>
     public Dictionary<(CardId Card, int Version), int> ExtraCountersOnEnter { get; } = new();
 
+    /// <summary>Counters of other kinds a spell's permanent enters with ("that planeswalker enters with an additional loyalty counter").</summary>
+    public List<(CardId Card, int Version, Abilities.CounterKind Kind, int Count)> OtherExtraCountersOnEnter { get; } = new();
+
     /// <summary>Creature spells (card, version on the stack) that gained bloodthirst N: the total N, checked as they enter.</summary>
     public Dictionary<(CardId Card, int Version), int> GrantedBloodthirst { get; } = new();
 
@@ -861,6 +931,18 @@ public sealed partial class GameState
 
     /// <summary>"This creature assigns no combat damage this combat": the creature and the combat (<see cref="CombatSerial"/>).</summary>
     public List<(CardId Card, int Version, int Combat)> NoCombatDamageThisCombat { get; } = new();
+
+    /// <summary>Creatures (as objects) that "can't attack this combat".</summary>
+    public List<(CardId Card, int Version, int Combat)> CreaturesCantAttackThisCombat { get; } = new();
+
+    /// <summary>Creatures (as objects) that "block this combat if able".</summary>
+    public List<(CardId Card, int Version, int Combat)> BlocksThisCombat { get; } = new();
+
+    /// <summary>"This turn, each creature you control enters with N additional +1/+1 counters on it."</summary>
+    public List<(PlayerId Player, int Count, int Turn)> CreaturesEnterWithCountersThisTurn { get; } = new();
+
+    /// <summary>Creatures (as objects) that "can't block this combat".</summary>
+    public List<(CardId Card, int Version, int Combat)> CantBlockThisCombat { get; } = new();
 
     public int TurnNumber { get; set; }
     public PlayerId ActivePlayer { get; set; }
@@ -891,6 +973,9 @@ public sealed partial class GameState
     /// one applies when the player's next turn begins, so a skipped turn doesn't use them up.
     /// </summary>
     public List<(PlayerId Controlled, PlayerId Controller, long Timestamp)> PendingPlayerControl { get; } = new();
+
+    /// <summary>"After that turn, that player takes an extra turn": the players who will, once the next turn they actually take is over (one entry for each such turn).</summary>
+    public List<PlayerId> ExtraTurnAfterNextTurn { get; } = new();
 
     /// <summary>The player controlling the active player during this turn (rule 722), or null: the active player controls themselves.</summary>
     public PlayerId? ActivePlayerControlledBy { get; set; }
@@ -930,6 +1015,9 @@ public sealed partial class GameState
 
     /// <summary>"[Creature] attacks [player] this turn if able": the creature (card, version), the player and the turn.</summary>
     public List<(CardId Card, int Version, PlayerId Player, int Turn)> AttackPlayerRequirements { get; } = new();
+
+    /// <summary>"Until the end of your next turn, [creature] attacks that player each combat if able": over once the next turn of Until ends.</summary>
+    public List<(CardId Card, int Version, PlayerId Player, PlayerId Until, int MadeOnTurn)> AttackPlayerUntilEndOfNextTurn { get; } = new();
 
     /// <summary>"Attacks that player this combat if able": the creature, the player and the combat (<see cref="CombatSerial"/>).</summary>
     public List<(CardId Card, int Version, PlayerId Player, int Combat)> AttackPlayerThisCombat { get; } = new();
@@ -1033,8 +1121,29 @@ public sealed partial class GameState
     /// <summary>"Creatures that player controls can't attack you or planeswalkers you control until your next turn": ends as the protected player's turn begins.</summary>
     public List<(PlayerId Attacker, PlayerId Protected)> CantAttackUntilProtectedsTurn { get; } = new();
 
+    /// <summary>"Creatures other than [it] can't attack this turn": every other creature, whenever it entered.</summary>
+    public List<(CardId Card, int Version, int Turn)> OnlyMayAttackThisTurn { get; } = new();
+
+    /// <summary>"If [matching permanents] would enter under an opponent's control this turn, they enter under your control instead."</summary>
+    public List<(long Id, PlayerId Controller, Abilities.ObjectFilter Filter, int Turn, CardId Source)> EnterUnderYourControl { get; } = new();
+
     /// <summary>"Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead."</summary>
     public List<(PlayerId Controller, CardId Card, int Version, int Turn)> RedirectToChosenThisTurn { get; } = new();
+
+    /// <summary>"All damage that would be dealt to it this turn is dealt to target creature instead": from which object, to which one.</summary>
+    public List<(CardId From, int FromVersion, CardId To, int ToVersion)> DamageMovedThisTurn { get; } = new();
+
+    /// <summary>"Until your next turn, all damage that would be dealt to creatures you control is dealt to that creature instead."</summary>
+    public List<(PlayerId Controller, CardId Card, int Version)> RedirectCreaturesUntilYourNextTurn { get; } = new();
+
+    /// <summary>"If a permanent you control would be put into a graveyard from the battlefield this turn, exile it instead. Return it … at the beginning of the next end step."</summary>
+    public List<(PlayerId Controller, int Turn)> DyingPermanentsReturn { get; } = new();
+
+    /// <summary>Abilities cards gained as they were exiled ("Exile this. If you do, it gains …"), while they stay that object in exile.</summary>
+    public List<(CardId Card, int Version, Abilities.TriggeredAbility Ability)> ExiledCardAbilities { get; } = new();
+
+    /// <summary>"The next time one or more creatures or planeswalkers enter this turn, they enter as copies of the chosen creature": the creature, and the turn.</summary>
+    public List<(CardId Card, int Version, int Turn, int Id)> NextEnteringAreCopies { get; } = new();
 
     /// <summary>"That player can't attack you or permanents you control during their next turn": the attacker's next turn after <c>Made</c>.</summary>
     public List<(PlayerId Attacker, PlayerId Protected, int Made)> CantAttackDuringNextTurn { get; } = new();
@@ -1073,6 +1182,7 @@ public sealed partial class GameState
     /// <summary><paramref name="player"/> can't activate this permanent's abilities now (an artifact, creature or enchantment, during the turn of a player who forbids it).</summary>
     public bool ActivationLockedFor(Card source, PlayerId player) =>
         AbilitiesForbiddenFor.Contains((player, TurnNumber)) ||
+        (NamesThatCantActivate.Count > 0 && NamesThatCantActivate.Any(n => HasName(source, n))) ||
         source.Zone == Zone.Battlefield && (source.IsArtifact || source.IsCreature || source.Is(global::Arcanum.Engine.Cards.CardType.Enchantment)) && OpponentLockedDuringActiveTurn(player);
 
     /// <summary>Next living player after <paramref name="from"/> in turn order.</summary>

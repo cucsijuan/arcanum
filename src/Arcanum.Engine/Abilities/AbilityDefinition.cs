@@ -133,6 +133,8 @@ public enum TargetRule
     ShareCreatureType,
     /// <summary>Different objects with different names ("up to six target creature cards with different names").</summary>
     DifferentNames,
+    /// <summary>Different objects with different mana values ("any number of target creature cards that each have a different mana value").</summary>
+    DifferentManaValues,
 }
 
 /// <summary>One mode of a modal spell or ability.</summary>
@@ -199,11 +201,23 @@ public sealed record AbilityCost(ManaCost Mana, bool Tap = false, bool Sacrifice
     /// <summary>"Remove X counters from an artifact or creature you control": X is announced and X counters are removed from one permanent matching <see cref="Extra"/>'s filter.</summary>
     public bool RemoveCountersX { get; init; }
 
+    /// <summary>"Remove all [kind] counters from this": X is how many it has, with nothing to choose.</summary>
+    public bool RemoveSelfCountersAll { get; init; }
+
+    /// <summary>
+    /// "Exile a creature card from your graveyard and pay its mana cost": the mana to pay is the mana cost of the card exiled for the
+    /// <see cref="Extra"/> cost, which is chosen first. A card with no mana cost can't be exiled for it (rule 118.6).
+    /// </summary>
+    public bool PaysExiledCardsManaCost { get; init; }
+
     /// <summary>"Remove any number of +1/+1 counters from this creature": X of <see cref="RemoveCounterKind"/>, chosen as it's activated.</summary>
     public bool RemoveSelfCountersX { get; init; }
 
     /// <summary>"Tap X untapped tokens you control" as a cost: X is announced and that many matching permanents (<see cref="Extra"/>'s tap filter) are tapped.</summary>
     public bool TapX { get; init; }
+
+    /// <summary>"Reveal X white cards from your hand" as a cost: X is announced and that many matching cards (<see cref="Extra"/>'s reveal filter) are revealed.</summary>
+    public bool RevealX { get; init; }
 
     /// <summary>Ninjutsu (rule 702.49): activated from the hand (or, for commander ninjutsu, the command zone) by returning an unblocked attacker you control to its owner's hand.</summary>
     public bool Ninjutsu { get; init; }
@@ -313,6 +327,9 @@ public sealed record ActivatedAbility : AbilityDefinition
     /// <summary>An exhaust ability (rule 702.177a): activated only once (<see cref="OnlyOnce"/>), and "exhaust ability" for the cards that refer to them.</summary>
     public bool Exhaust { get; init; }
 
+    /// <summary>A boast ability (rule 702.142a): "Activate only if this creature attacked this turn and only once each turn."</summary>
+    public bool Boast { get; init; }
+
     /// <summary>
     /// Power-up: "This ability costs {X} less to activate, where X is this permanent's mana cost, if it entered the battlefield this turn.
     /// Activate only once." (with <see cref="OnlyOnce"/>).
@@ -405,6 +422,9 @@ public sealed record AbilityCostReduction(ObjectFilter Sources, int Amount, bool
     /// <summary>"Exhaust abilities of other permanents you control cost {2} less to activate": only exhaust abilities.</summary>
     public bool ExhaustOnly { get; init; }
 
+    /// <summary>"Boast abilities you activate cost {1} less": only boast abilities.</summary>
+    public bool BoastOnly { get; init; }
+
     /// <summary>"Power-up abilities of other creatures you control cost {3} less to activate": only power-up abilities.</summary>
     public bool PowerUpOnly { get; init; }
 
@@ -432,6 +452,9 @@ public sealed record SpellCostIncrease(ObjectFilter Spells, int Amount) : Abilit
 {
     /// <summary>"Costs {1} more to cast for each other spell that player has cast this turn": <see cref="Amount"/> times that count.</summary>
     public bool PerOtherSpellThisTurn { get; init; }
+
+    /// <summary>"… except during its controller's turn": only spells cast on another player's turn cost more.</summary>
+    public bool ExceptOnCastersTurn { get; init; }
 
     /// <summary>"During your turn, …": the increase applies only while this holds for the source's controller.</summary>
     public Condition? While { get; init; }
@@ -504,6 +527,15 @@ public sealed record SpellCostReduction(ObjectFilter Spells, int Amount) : Abili
 
     /// <summary>"Spells you cast that target a creature cost {2} less": only spells with a target matching this filter.</summary>
     public ObjectFilter? IfTargets { get; init; }
+
+    /// <summary>"Spells your opponents cast that target this creature cost {1} less to cast": the reduction is for its controller's opponents.</summary>
+    public bool OpponentsSpellsTargetingThis { get; init; }
+
+    /// <summary>"Spells you cast that target enchanted player cost {1} less to cast."</summary>
+    public bool IfTargetsEnchantedPlayer { get; init; }
+
+    /// <summary>"Costs {1} less to cast for each creature it targets": the amount once for each different target matching this filter.</summary>
+    public ObjectFilter? PerTarget { get; init; }
 }
 
 public enum TriggerEvent
@@ -651,6 +683,18 @@ public enum TriggerEvent
     YourSourceDealsDamageToYou,
     /// <summary>"Whenever a creature deals damage to you" (combat or not): about that creature.</summary>
     CreatureDealsDamageToYou,
+
+    /// <summary>"Whenever a permanent deals damage to you" (about the permanent, as it last existed if it left).</summary>
+    PermanentDealsDamageToYou,
+
+    /// <summary>"Whenever this becomes unattached from a permanent": about the permanent it was attached to (rule 701.3d: leaving the battlefield too).</summary>
+    BecomesUnattached,
+
+    /// <summary>"Whenever this creature blocks or becomes blocked": once a combat, however many creatures there are.</summary>
+    BlocksOrBecomesBlocked,
+
+    /// <summary>"Whenever you become the target of a spell" (anyone's).</summary>
+    YouBecomeTargetOfSpell,
     /// <summary>"Whenever you expend N": as you spend your Nth total mana to cast spells this turn.</summary>
     YouExpend,
     /// <summary>"When this Class becomes level N" (rule 716.2d): N is the ability's own <see cref="AbilityDefinition.ClassLevel"/>.</summary>
@@ -661,6 +705,8 @@ public enum TriggerEvent
     NextUpkeep,
     /// <summary>"Whenever this is dealt noncombat damage" (amount: the damage).</summary>
     DealtNoncombatDamage,
+    /// <summary>"Whenever this creature is dealt combat damage" (once for each source; "batched" with "sumAmounts": once for all of it).</summary>
+    DealtCombatDamage,
     /// <summary>"Whenever this creature becomes blocked".</summary>
     BecomesBlocked,
     /// <summary>"Whenever you scry" (amount: cards looked at).</summary>
@@ -723,6 +769,8 @@ public enum TriggerEvent
     ChosenCreatureLeaves,
     /// <summary>"When the chosen player loses the game."</summary>
     ChosenPlayerLoses,
+    /// <summary>"Whenever a player loses the game".</summary>
+    PlayerLoses,
     /// <summary>"At the beginning of each of your postcombat main phases."</summary>
     YourPostcombatMain,
     /// <summary>"At the beginning of each of your main phases" (precombat and postcombat).</summary>
@@ -739,6 +787,10 @@ public enum TriggerEvent
     EquippedCombatDamageToPlayer,
     /// <summary>"Whenever one or more creatures deal combat damage to you".</summary>
     CombatDamageToYou,
+    /// <summary>"When this card is put into your hand from your graveyard."</summary>
+    PutIntoHandFromGraveyard,
+    /// <summary>"Whenever combat damage is dealt to you or a planeswalker you control": once for each of them in a combat damage step, however many creatures deal it.</summary>
+    CombatDamageToYouOrPlaneswalker,
     /// <summary>"When one or more of your opponents are dealt combat damage during your turn": once per combat damage step.</summary>
     OpponentsDealtCombatDamageDuringYourTurn,
     /// <summary>"Whenever your opponents are dealt combat damage" (any turn): once per combat damage step; batch: the creatures that dealt it.</summary>
@@ -834,6 +886,19 @@ public enum TriggerEvent
     YourCreatureAttackingTriggersItsAbility,
     /// <summary>"Whenever you activate an exhaust ability" (mana abilities too; the trigger's amount is the ability's stack object, 0 for a mana ability).</summary>
     YouActivateExhaust,
+
+    /// <summary>"Whenever you activate a boast ability."</summary>
+    YouActivateBoast,
+
+    /// <summary>"Whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield"
+    /// (with "batched"; the batch is those cards and permanents).</summary>
+    YouExileFromHandOrBattlefield,
+
+    /// <summary>"Whenever you foretell a card" (the subject is the exiled card).</summary>
+    YouForetell,
+
+    /// <summary>"Whenever a [filter] is dealt excess damage", combat damage too (the amount is the excess), once for each permanent in a damage event.</summary>
+    ExcessDamage,
     /// <summary>"Whenever you activate a ninjutsu ability" (commander ninjutsu too).</summary>
     YouActivateNinjutsu,
     /// <summary>"Whenever you activate a power-up ability".</summary>
@@ -848,6 +913,18 @@ public enum TriggerEvent
     CrewsOrSaddles,
     /// <summary>"At the beginning of the upkeep of enchanted creature's controller" (that player is the triggered player).</summary>
     EnchantedControllersUpkeep,
+    /// <summary>"At the beginning of the draw step of enchanted creature's controller" (that player is the triggered player).</summary>
+    EnchantedControllersDrawStep,
+    /// <summary>"Whenever an ability of equipped creature is activated, if it isn't a mana ability" (amount: the ability's id on the stack, for "copy that ability").</summary>
+    EquippedAbilityActivated,
+    /// <summary>"Whenever [an instant or sorcery] spell you control deals damage": once for the damage it deals at one time (amount: all of it).</summary>
+    YourSpellDealsDamage,
+    /// <summary>"Whenever a creature deals combat damage to [this]" (that creature is "triggered").</summary>
+    CreatureDealsCombatDamageToThis,
+    /// <summary>"Whenever this creature evolves" (rule 702.100b).</summary>
+    ThisEvolves,
+    /// <summary>"Whenever you tap this creature for mana".</summary>
+    YouTapThisForMana,
     /// <summary>"Whenever this creature deals damage to an opponent" (combat or noncombat; player: that opponent, amount: the damage).</summary>
     DealsDamageToOpponent,
     /// <summary>"When this becomes the target of a spell or ability" (anyone's; player: that spell or ability's controller).</summary>
@@ -856,10 +933,15 @@ public enum TriggerEvent
     BecomesTargetFirstTimeEachTurn,
     /// <summary>"When enchanted/equipped creature becomes the target of a spell or ability" (subject: that creature).</summary>
     AttachedBecomesTarget,
+    /// <summary>"When enchanted creature becomes the target of a spell."</summary>
+    AttachedBecomesTargetOfSpell,
     /// <summary>"Whenever a [kind] counter is removed from this": once for each counter removed.</summary>
     CounterRemoved,
     /// <summary>"Whenever a player taps a land for mana" (player: that player, subject: the land).</summary>
     PlayerTapsLandForMana,
+
+    /// <summary>A spell matching the filter causes its controller's life total to rise ("whenever a white instant or sorcery spell causes you to gain life"): its effect or its own lifelink.</summary>
+    SpellCausesYouToGainLife,
     /// <summary>"Whenever an opponent taps a land for mana" (uses the stack when it adds no mana, rule 605.1b); the land is the triggered card.</summary>
     OpponentTapsLandForMana,
     /// <summary>"Whenever this creature blocks or becomes blocked by a creature": once per such creature (subject: that creature).</summary>
@@ -925,6 +1007,8 @@ public enum TriggerEvent
     CreatureExiledFromBattlefield,
     /// <summary>"Whenever this becomes the target of a spell an opponent controls" (player: that opponent).</summary>
     BecomesTargetOfOpponentSpell,
+    /// <summary>"Whenever a creature you control … becomes the target of a spell an opponent controls" (an opponent of the permanent's controller; it matches the filter).</summary>
+    PermanentBecomesTargetOfOpponentSpell,
     /// <summary>"Whenever a player draws a card" (subject player: the drawer).</summary>
     AnyPlayerDraws,
     /// <summary>"When this is put into a graveyard from anywhere" (it triggers from the graveyard).</summary>
@@ -977,6 +1061,14 @@ public enum TriggerEvent
     YouSolveCase,
     /// <summary>"Whenever this creature attacks a player and isn't blocked" (Player = the defending player).</summary>
     AttacksPlayerUnblocked,
+    /// <summary>"Whenever a [creature] you control attacks and isn't blocked" (it matches the filter; its attacks on planeswalkers too).</summary>
+    CreatureAttacksUnblocked,
+    /// <summary>"Whenever this deals damage to one or more creatures": once per damage event.</summary>
+    DealsDamageToCreatures,
+    /// <summary>"Whenever a source an opponent controls deals damage to you or a permanent you control": once for each; "that player" is the source's controller.</summary>
+    OpponentSourceDamagesYouOrYours,
+    /// <summary>"When you sacrifice this creature while casting a spell with emerge."</summary>
+    SacrificedForEmerge,
     /// <summary>Haunt: "when the creature it haunts dies" (of the exiled card haunting it, rule 702.55c).</summary>
     HauntedCreatureDies,
     /// <summary>"Whenever a player cycles a card" on a permanent (Player = who cycled; Card = the card cycled). "You cycle" adds the
@@ -988,14 +1080,26 @@ public enum TriggerEvent
     YourSpellOrAbilityCountersSpell,
     /// <summary>"Whenever a source you control deals damage to an opponent" (each source and each opponent; Subject = that source, Player = that opponent).</summary>
     YourSourceDealsDamageToOpponent,
+    /// <summary>"Whenever [a filtered source] you control deals damage to a player" (each source and each player; Subject = that source, Player = that player).</summary>
+    YourSourceDealsDamageToPlayer,
     /// <summary>"Whenever a creature you control deals combat damage to a creature" (Filter = the creature dealing it; Subject = that creature).</summary>
     CreatureDealsCombatDamageToCreature,
+    /// <summary>"Whenever a creature you control deals combat damage to a planeswalker" (the creature matches the filter; that planeswalker is "triggered").</summary>
+    CreatureDealsCombatDamageToPlaneswalker,
     /// <summary>"At the beginning of each of enchanted player's postcombat main phases" (player: that player).</summary>
     EnchantedPlayersPostcombatMain,
     /// <summary>"Whenever this Vehicle becomes crewed": its crew ability resolved (rule 702.122d).</summary>
     BecomesCrewed,
     /// <summary>"Whenever equipped creature becomes blocked": once however many creatures block it; about that creature.</summary>
     EquippedBecomesBlocked,
+    /// <summary>"Whenever equipped creature becomes blocked by a creature": once for each blocker, about it.</summary>
+    EquippedBecomesBlockedByCreature,
+    /// <summary>"Whenever equipped creature blocks a creature": about the creature it blocks.</summary>
+    EquippedBlocksCreature,
+    /// <summary>"Whenever a source an opponent controls deals damage to you": about the source, the amount dealt.</summary>
+    OpponentSourceDamagesYou,
+    /// <summary>"Whenever enchanted creature deals damage to a player".</summary>
+    AttachedDealsDamageToPlayer,
 }
 
 /// <summary>"When/Whenever/At [event], [effect]." (rule 603).</summary>
@@ -1049,8 +1153,14 @@ public sealed record TriggeredAbility : AbilityDefinition
     /// <summary>For <see cref="TriggerEvent.YouExpend"/>: N of "whenever you expend N".</summary>
     public int Expend { get; init; }
 
+    /// <summary>An ability an effect gives "until your next turn" about its own source: the object it is about.</summary>
+    public int? OnlyForVersion { get; init; }
+
     /// <summary>For <see cref="TriggerEvent.CountersPlaced"/>: only counters put on the source itself.</summary>
     public bool OnSelf { get; init; }
+
+    /// <summary>For "becomes the target of …" triggers of any permanent: only of a spell matching this ("of an instant or sorcery spell").</summary>
+    public ObjectFilter? TargetedBySpell { get; init; }
 
     /// <summary>For <see cref="TriggerEvent.CountersPlaced"/>: once for each counter ("whenever a +1/+1 counter is put on …"), not once per event.</summary>
     public bool PerCounter { get; init; }
@@ -1260,6 +1370,24 @@ public sealed record ObjectFilter(
     /// <summary>Only this object.</summary>
     public Core.CardId? OnlyCard { get; init; }
 
+    /// <summary>With <see cref="OnlyCard"/>: only that object, this version of it (rule 400.7).</summary>
+    public int? OnlyCardVersion { get; init; }
+
+    /// <summary>Controlled by the player the source Aura enchants ("creatures enchanted player controls").</summary>
+    public bool ControlledByEnchantedPlayer { get; init; }
+
+    /// <summary>Attached to the player the source Aura enchants ("the number of Curses attached to them").</summary>
+    public bool AttachedToEnchantedPlayer { get; init; }
+
+    /// <summary>Attached to the ability's controller ("all Curses attached to you").</summary>
+    public bool AttachedToYou { get; init; }
+
+    /// <summary>"That doesn't have the same name as a Curse attached to enchanted player".</summary>
+    public bool NotNamedLikeCursesOnEnchantedPlayer { get; init; }
+
+    /// <summary>"That shares a creature type with enchanted creature": the permanent the source is attached to.</summary>
+    public bool SharesCreatureTypeWithHost { get; init; }
+
     /// <summary>Not this object.</summary>
     public Core.CardId? NotCard { get; init; }
 
@@ -1280,6 +1408,27 @@ public sealed record ObjectFilter(
 
     /// <summary>Dealt damage this turn by a Spider its controller controlled.</summary>
     public bool DamagedThisTurnByYourSpider { get; init; }
+
+    /// <summary>A source its controller controlled that matched this (as it last existed if it's gone), or a spell they controlled, dealt damage to it this turn.</summary>
+    public ObjectFilter? DamagedThisTurnByYourPermanentOrSpell { get; init; }
+
+    /// <summary>"If {S} of any of that spell's colors was spent to cast it."</summary>
+    public bool SnowManaOfItsColorsSpent { get; init; }
+
+    /// <summary>It is a spell (on the stack), not a card or permanent.</summary>
+    public bool IsSpell { get; init; }
+
+    /// <summary>"An Adventure instant or sorcery spell": cast as its Adventure (rule 715.3).</summary>
+    public bool AsAdventure { get; init; }
+
+    /// <summary>Shares a creature type with this object, as it last existed on the battlefield (set as an effect happens).</summary>
+    public Core.CardId? SharesCreatureTypeWith { get; init; }
+
+    /// <summary>"A card with foretell."</summary>
+    public bool HasForetell { get; init; }
+
+    /// <summary>"Equipment attached to this creature": it is attached to the source.</summary>
+    public bool AttachedToThis { get; init; }
 
     /// <summary>Historic: an artifact, a legendary or a Saga (rule 700.6).</summary>
     public bool Historic { get; init; }
@@ -1332,8 +1481,17 @@ public sealed record ObjectFilter(
     /// <summary>Attacking the filter's controller or a planeswalker they control ("a creature attacks you or a planeswalker you control").</summary>
     public bool AttackingYou { get; init; }
 
+    /// <summary>"A creature [that] attacks enchanted player": the player, not their planeswalkers (the source is the Aura).</summary>
+    public bool AttackingEnchantedPlayer { get; init; }
+
     /// <summary>Attacking the filter's controller, not a planeswalker ("creatures attacking you").</summary>
     public bool AttackingYouDirectly { get; init; }
+
+    /// <summary>"With the least power among creatures on the battlefield" (tied creatures all match).</summary>
+    public bool LeastPowerOnBattlefield { get; init; }
+
+    /// <summary>"Dealt damage this turn by equipped creature": by the creature the source is attached to now.</summary>
+    public bool DamagedByAttached { get; init; }
 
     /// <summary>"That's attacking one of your opponents": attacking an opponent of the source's controller (not a planeswalker or battle).</summary>
     public bool AttackingYourOpponent { get; init; }
@@ -1503,6 +1661,9 @@ public sealed record ObjectFilter(
     /// <summary>Mana value exactly the amount the trigger is about ("with mana value X" once X was paid for a reflexive ability).</summary>
     public bool ManaValueIsTriggerAmount { get; init; }
 
+    /// <summary>"With the same name as that spell": as the object the ability triggered about (as it was then, if it has moved since).</summary>
+    public bool SameNameAsTriggered { get; init; }
+
     /// <summary>Only the source itself ("sacrifice this enchantment").</summary>
     public bool IsSource { get; init; }
 
@@ -1640,6 +1801,15 @@ public sealed record ObjectFilter(
     /// <summary>"With the same name as the exiled card": shares a name with a card exiled with the source.</summary>
     public bool SameNameAsExiledWithSource { get; init; }
 
+    /// <summary>"That share a card type with the exiled card": a card type of a face-up card exiled with the source.</summary>
+    public bool SharesCardTypeWithExiledWithSource { get; init; }
+
+    /// <summary>"If it has the same name as a permanent": a permanent anyone controls (not the object itself).</summary>
+    public bool SharesNameWithAPermanent { get; init; }
+
+    /// <summary>"With three or more level counters on it."</summary>
+    public (CounterKind Kind, int Count)? CountersAtLeast { get; init; }
+
     /// <summary>"With no abilities": no rules text in other zones; on the battlefield, none left (lost) or none at all.</summary>
     public bool NoAbilities { get; init; }
 
@@ -1669,6 +1839,15 @@ public sealed record ObjectFilter(
 
     /// <summary>A spell or ability on the stack with the ability's controller among its targets ("spell that targets you").</summary>
     public bool TargetsYou { get; init; }
+
+    /// <summary>"Spell that targets a player."</summary>
+    public bool TargetsAPlayer { get; init; }
+
+    /// <summary>"Its controller controls no other creatures."</summary>
+    public bool OnlyCreatureOfItsController { get; init; }
+
+    /// <summary>"Spell that's the Nth spell cast this turn", whoever cast the others.</summary>
+    public int? SpellNumberOfTurn { get; init; }
 
     /// <summary>"Spell that targets you or a permanent you control": a spell on the stack with that player or one of their permanents among its targets.</summary>
     public bool TargetsYouOrYourPermanent { get; init; }
@@ -1703,6 +1882,15 @@ public sealed record ObjectFilter(
     /// <summary>Has flashback (printed or given by an effect).</summary>
     public bool HasFlashback { get; init; }
 
+    /// <summary>"With a kicker ability".</summary>
+    public bool HasKicker { get; init; }
+
+    /// <summary>"That blocked this turn".</summary>
+    public bool BlockedThisTurn { get; init; }
+
+    /// <summary>"Whose controller has eight or more cards in their graveyard": at least this many.</summary>
+    public int? ControllerGraveyardAtLeast { get; init; }
+
     /// <summary>"A card that has an Adventure" (rule 715.1: an adventurer card; an Omen card doesn't count).</summary>
     public bool HasAdventure { get; init; }
 
@@ -1712,6 +1900,19 @@ public sealed record ObjectFilter(
     public IReadOnlyList<string>? AllSubtypes { get; init; }
     /// <summary>Has devoid (rule 702.114): "a spell with devoid".</summary>
     public bool Devoid { get; init; }
+
+    /// <summary>Isn't this object ("other creatures" than the one an effect chose).</summary>
+    public (Core.CardId Card, int Version)? NotObject { get; init; }
+    /// <summary>Is controlled by this player ("creatures that player controls", the player settled as the effect happened).</summary>
+    public Core.PlayerId? OfPlayer { get; init; }
+    /// <summary>"With a counter on it" (true) or "with no counters on it" (false): counters of any kind, unlike <see cref="HasCounters"/> (+1/+1 only).</summary>
+    public bool? HasAnyCounters { get; init; }
+    /// <summary>Is one or both of the two colors chosen for the source ("choose two colors").</summary>
+    public bool ChosenColors { get; init; }
+    /// <summary>A spell cast from a library.</summary>
+    public bool CastFromLibrary { get; init; }
+    /// <summary>"Creatures blocking or blocked by [this]".</summary>
+    public bool BlockingOrBlockedBySource { get; init; }
 
     public static readonly ObjectFilter Anything = new(Controller: ControllerFilter.Any);
 

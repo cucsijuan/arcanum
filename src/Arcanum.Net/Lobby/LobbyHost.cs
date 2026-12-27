@@ -1,24 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Arcanum.Data.GameModes;
-using Arcanum.Engine;
-using Arcanum.Engine.Cards;
+using Arcanum.Games;
 using Arcanum.Net.Host;
 using Arcanum.Net.Protocol;
 using Arcanum.Net.Transport;
 
 namespace Arcanum.Net.Lobby;
 
-/// <summary>A deck list read by the host: the cards, or why it can't be played in this game.</summary>
-public sealed record DeckCheck(IReadOnlyList<CardDefinition> Deck, IReadOnlyList<CardDefinition>? Commanders, string? Problem,
-    IReadOnlyList<CardDefinition>? Sideboard = null);
-
 /// <summary>How a seat was set up, to save a hosted game and resume it later.</summary>
 public sealed record SeatSetup(string Name, string? DeckName, string DeckList, bool IsComputer, string Token);
 
 /// <param name="Format">Name of the format, shown to the players.</param>
+/// <param name="Commander">The format is the classic game's Commander (rooms are listed with it).</param>
 /// <param name="Seats">Number of players, the host included.</param>
 /// <param name="Event">A limited event (draft, sealed) described for the players; they bring no deck.</param>
-public sealed record LobbySettings(string Format, bool Commander, int StartingLife, int Seats, string Version, string Content, string? Event = null);
+public sealed record LobbySettings(string Format, bool Commander, int Seats, string Version, string Content, string? Event = null)
+{
+    /// <summary>The game being played (<see cref="Games.IGameDefinition.Id"/>).</summary>
+    public string Game { get; init; } = Games.Classic.ClassicGame.GameId;
+}
 
 /// <summary>
 /// Gathers the players of a hosted game: people take free seats (the host's own player takes seat 0 with
@@ -35,11 +35,13 @@ public sealed class LobbyHost
         public Peer? Peer;
         public string? DeckName;
         public string DeckList = "";
-        public DeckCheck? Deck;
+        /// <summary>A deck was chosen; <see cref="Problem"/> says why it can't be played (null: it can).</summary>
+        public bool HasDeck;
+        public string? Problem;
     }
 
     private readonly LobbySettings _settings;
-    private readonly Func<string, DeckCheck> _checkDeck;
+    private readonly Func<string, string?> _checkDeck;
     private readonly Func<DateTime> _clock;
     private readonly List<Slot> _slots;
     private readonly List<IConnectionListener> _listeners = new();
@@ -47,8 +49,9 @@ public sealed class LobbyHost
 
     private readonly GameModeScript? _mode;
 
+    /// <param name="checkDeck">Why a deck list can't be played in this game, or null when it can.</param>
     /// <param name="mode">The game mode (plugin) the game is played with: sent to every player who joins, run by the host.</param>
-    public LobbyHost(LobbySettings settings, Func<string, DeckCheck> checkDeck, Func<DateTime>? clock = null, GameModeScript? mode = null)
+    public LobbyHost(LobbySettings settings, Func<string, string?> checkDeck, Func<DateTime>? clock = null, GameModeScript? mode = null)
     {
         _settings = settings;
         _mode = mode;
@@ -76,7 +79,7 @@ public sealed class LobbyHost
 
     public LobbyState State => new(_settings.Format, _settings.Commander, _slots.Select(s => new LobbySeat(
         s.Name, s.Kind, s.Kind == LobbySeatKind.Computer || s.Peer is not null, s.DeckName,
-        s.Kind == LobbySeatKind.Open || _settings.Event is not null ? null : s.Deck is null ? "No deck chosen yet." : s.Deck.Problem)).ToList(),
+        s.Kind == LobbySeatKind.Open || _settings.Event is not null ? null : !s.HasDeck ? "No deck chosen yet." : s.Problem)).ToList(),
         _settings.Event);
 
     /// <summary>Every seat as set up now (names, deck lists, tokens).</summary>
@@ -102,7 +105,8 @@ public sealed class LobbyHost
         slot.Token = Tokens.New();
         slot.DeckName = deckName;
         slot.DeckList = list;
-        slot.Deck = _settings.Event is null ? _checkDeck(list) : null; // an event's decks come from its boosters
+        slot.HasDeck = _settings.Event is null; // an event's decks come from its boosters
+        slot.Problem = slot.HasDeck ? _checkDeck(list) : null;
         Broadcast();
     }
 
@@ -129,30 +133,21 @@ public sealed class LobbyHost
                 if (s.Kind == LobbySeatKind.Open) return $"Seat {i + 1} is free: wait for a player or add the computer.";
                 if (s.Kind == LobbySeatKind.Person && s.Peer is null) return $"{who} isn't connected.";
                 if (_settings.Event is not null) continue; // decks come from the event's boosters
-                if (s.Deck is null) return $"{who} hasn't chosen a deck.";
-                if (s.Deck.Problem is { } problem) return $"{who}: {problem}";
+                if (!s.HasDeck) return $"{who} hasn't chosen a deck.";
+                if (s.Problem is { } problem) return $"{who}: {problem}";
             }
             return null;
         }
     }
 
     /// <summary>Starts the game with every seat as it is now (check <see cref="StartProblem"/> first).</summary>
-    public GameHost Start(ulong seed, HostOptions options)
+    /// <param name="setup">The match of these seats and their deck lists, as <paramref name="game"/> makes it.</param>
+    public GameHost Start(HostOptions options, IGameDefinition game, Func<IReadOnlyList<MatchSeat>, IReadOnlyList<string>, MatchSetup> setup)
     {
         if (StartProblem is { } problem) throw new InvalidOperationException(problem);
-        var config = new GameConfig
-        {
-            Seed = seed,
-            StartingLife = _settings.StartingLife,
-            Commander = _settings.Commander ? new CommanderRules() : null,
-            CardNames = options.CardNames,
-            NonbasicLandNames = options.NonbasicLandNames,
-            CreatureCardNames = options.CreatureCardNames,
-        };
-        if (_mode is not null) config = _mode.ApplyTo(config);
-        var seats = _slots.Select(s => new HostSeat(s.Name, s.Deck!.Deck, s.Deck.Commanders, s.Kind == LobbySeatKind.Computer, Sideboard: s.Deck.Sideboard, Token:
-            s.Kind == LobbySeatKind.Person ? s.Token : null)).ToList();
-        Game = new GameHost(config, seats, options with { Version = _settings.Version, Content = _settings.Content });
+        var seats = _slots.Select(s => new MatchSeat(s.Name, s.Kind == LobbySeatKind.Computer ? SeatKind.Computer : SeatKind.Person)).ToList();
+        Game = new GameHost(game, setup(seats, _slots.Select(s => s.DeckList).ToList()), options with { Version = _settings.Version, Content = _settings.Content },
+            _slots.Select(s => s.Kind == LobbySeatKind.Person ? s.Token : null).ToList());
         foreach (var listener in _listeners) Game.AddListener(listener);
         foreach (var slot in _slots.Where(s => s.Peer is not null))
         {
@@ -213,7 +208,7 @@ public sealed class LobbyHost
             return;
         }
         foreach (var listener in _listeners)
-            while (listener.TryAccept(out var connection)) _greeting.Add(new Peer(connection, new WireFormat(), _clock));
+            while (listener.TryAccept(out var connection)) _greeting.Add(new Peer(connection, _clock));
 
         foreach (var peer in _greeting.ToList())
         {
@@ -237,7 +232,8 @@ public sealed class LobbyHost
                 {
                     slot.DeckName = deck.Name;
                     slot.DeckList = deck.List;
-                    slot.Deck = _checkDeck(deck.List);
+                    slot.HasDeck = true;
+                    slot.Problem = _checkDeck(deck.List);
                     changed = true;
                 }
             }
@@ -252,11 +248,7 @@ public sealed class LobbyHost
 
     private void Join(Peer peer, Hello hello)
     {
-        string? refusal =
-            hello.Protocol != WireFormat.ProtocolVersion ? "This game uses a different version of the network protocol." :
-            hello.Version != _settings.Version ? $"Different game version (host: {_settings.Version}, yours: {hello.Version})." :
-            hello.Content != _settings.Content ? "Different card content than the host: update your cards." :
-            null;
+        string? refusal = Greeting.Refusal(hello, _settings.Game, _settings.Version, _settings.Content);
         // A token takes back a seat (rejoining, or the host's own player); without one, the first free seat.
         var slot = hello.Token.Length > 0
             ? _slots.FirstOrDefault(s => s.Kind == LobbySeatKind.Person && Tokens.Same(s.Token, hello.Token))

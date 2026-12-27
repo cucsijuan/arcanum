@@ -365,6 +365,10 @@ public sealed partial class Game
         if (token.ImageKey is null && !token.ImageByName && PictureForToken(token) is { } picture) token = token with { ImageKey = picture };
         var id = new CardId(State.Cards.Keys.Max(k => k.Value) + 1);
         var card = new Card(id, token, controller) { Zone = Zone.Battlefield, Transformed = backFaceUp && token.BackFace is not null };
+        // The player who creates a token owns it (rule 111.2), even if it enters under another player's control.
+        var creator = controller;
+        if (State.EnterUnderYourControl.Count > 0 && await EnteringControllerAsync(card, card.Transformed, controller) is var taker && taker != controller)
+            card.Controller = card.BaseController = controller = taker;
         // "If a creature would enter and it wasn't cast, exile it instead": the token is exiled and ceases to exist (rule 111.7).
         if (TokenExiledInsteadOfEntering(card)) return null;
         card.Tapped = (tapped || card.Definition.EntersTapped || (card.Definition.IsCreature() && OpponentsCreaturesEnterTapped(controller))
@@ -376,6 +380,7 @@ public sealed partial class Game
             card.CopyEndsAtCleanup = card.Definition.EntersAsCopyUntilEndOfTurn;
             card.CopiedDefinition = copiedAs;
         }
+        if (await EnterAsYourMoldAsync(card, card.CopiedDefinition ?? card.Definition, controller, faceDown: false) is { } moldedToken) card.CopiedDefinition = moldedToken;
         State.Cards.Add(id, card);
         State.Battlefield.Add(id);
         // "A token that's a copy of that Aura attached to that creature": it enters attached (rule 303.4f / 301.5c).
@@ -384,17 +389,25 @@ public sealed partial class Game
                 || (card.HasSubtype("Aura") && (card.Definition.EnchantTarget is not { } enchantSpec || CanEnchant(card, enchantSpec, enterHostCard)))))
             BecomeAttached(card, enterHost);
         EnterAttackingIfReplaced(card);
-        State.GetPlayer(controller).CreatedTokenThisTurn = true;
+        State.GetPlayer(creator).CreatedTokenThisTurn = true;
         // It enters with the counters other permanents give it (rule 614.1c), so they are there when its enters triggers are collected.
         var entering = new List<(CounterKind Kind, int Count)>();
         if (enterCounters > 0) entering.Add((CounterKind.PlusOnePlusOne, enterCounters)); // "a token with N +1/+1 counters on it"
+        AddOwnEnterCounters(card, entering); // "enters with", loyalty, vanishing: a token copy has them too (rule 707.5)
+        if (card.Definition.FinalChapter > 0)
+        {
+            card.ReadAheadChapter = 1;
+            entering.Add((CounterKind.Lore, 1)); // 714.3a
+        }
         if (_pendingCopyCounters.Remove((id, card.Version), out int copyCounters)) entering.Add((CounterKind.PlusOnePlusOne, copyCounters));
         if (_pendingCopyCounterKinds.Remove((id, card.Version), out var copiedKinds)) entering.AddRange(copiedKinds);
         if (ExtraEnterCounters(card) is var extra and > 0) entering.Add((CounterKind.PlusOnePlusOne, extra));
         entering.AddRange(CounterKindsFromOthers(card));
+        AddEnterSubtypes(card);
+        if (ChoosesAsItEnters(card)) State.PendingEnterChoices.Add((id, card.Version));
         var placed = PlaceEnterCounters(card, entering, await OrderEnterCountersAsync(card, entering));
-        Emit(new TokenCreated(id, controller));
-        Emit(new CardMoved(id, controller, Zone.Exile, Zone.Battlefield, controller));
+        Emit(new TokenCreated(id, creator));
+        Emit(new CardMoved(id, creator, Zone.Exile, Zone.Battlefield, controller));
         if (_pendingCopyOrigins.Remove((id, card.Version), out var copyOrigin))
             _pendingTriggers.Add(new PendingTrigger(id, CopyExileOriginalTrigger, controller, new TriggerInfo(copyOrigin.Original, copyOrigin.Version)));
         AnnounceEnterCounters(card, placed);
@@ -574,6 +587,23 @@ public sealed partial class Game
                 }
                 chosen = picked;
             }
+            else if (search.TotalManaValueAtMost is { } total)
+            {
+                // "Any number … with total mana value N or less": one at a time, each within what is left of the total.
+                var picked = new List<CardId>();
+                while (picked.Count < search.Count)
+                {
+                    int leftOver = total - picked.Sum(id => State.GetCard(id).ManaValue);
+                    var left = options.Where(o => !picked.Contains(o.Id) && State.GetCard(o.Id).ManaValue <= leftOver).ToList();
+                    if (left.Count == 0) break;
+                    var one = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
+                        $"Search your library: choose a card to put {where} (mana value {leftOver} or less left)", source.Id, left, 0, 1, purpose));
+                    Require(one.Count <= 1 && one.All(id => left.Any(o => o.Id == id)), "Choose among the matching cards.");
+                    if (one.Count == 0) break;
+                    picked.Add(one[0]);
+                }
+                chosen = picked;
+            }
             else if (search.DifferentNames && search.Count > 1)
             {
                 // "With different names": one at a time, each among the names not chosen yet.
@@ -624,9 +654,9 @@ public sealed partial class Game
                 }
             }
             if (search.MayBattlefieldIf is { } mayIf && chosen.Count > 0 && Holds(mayIf, who, source)
-                && await ControllerOf(who).ChooseYesNoAsync(ViewFor(who), new YesNoRequest($"Put {State.GetCard(chosen[0]).Name} onto the battlefield tapped (instead of into your hand)?", chosen[0])))
+                && await ControllerOf(who).ChooseYesNoAsync(ViewFor(who), new YesNoRequest(search.MayBattlefieldUntapped ? $"Put {State.GetCard(chosen[0]).Name} onto the battlefield (instead of into your hand)?" : $"Put {State.GetCard(chosen[0]).Name} onto the battlefield tapped (instead of into your hand)?", chosen[0])))
                 toBattlefield = chosen[0];
-            bool untappedInstead = false;
+            bool untappedInstead = search.MayBattlefieldUntapped && toBattlefield is not null;
             if (search.BattlefieldInsteadIf is { } insteadIf && chosen.Count > 0 && Holds(insteadIf, who, source)
                 && (search.BattlefieldInsteadIfFound is not { } insteadFilter || Matches(insteadFilter with { Controller = ControllerFilter.Any }, State.GetCard(chosen[0]), who, source, who)))
             {
@@ -634,6 +664,13 @@ public sealed partial class Game
                 untappedInstead = !search.Tapped;
             }
             var toGraveyard = new HashSet<CardId>();
+            if (search.OneToHandRestToGraveyard && chosen.Count > 1)
+            {
+                var kept = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest("Choose the card to put into your hand", source.Id,
+                    chosen.Select(id => ViewBuilder.Card(State, id, who, reveal: true)).ToList(), 1, 1, CardChoicePurpose.ToHand));
+                Require(kept.Count == 1 && chosen.Contains(kept[0]), "Choose one of the cards found.");
+                toGraveyard.UnionWith(chosen.Where(id => id != kept[0]));
+            }
             if (search.OpponentChoosesToGraveyard > 0 && chosen.Count > 0)
             {
                 int n = Math.Min(search.OpponentChoosesToGraveyard, chosen.Count);
@@ -663,16 +700,23 @@ public sealed partial class Game
                     if (found.Definition.EnchantTarget is not { } enchant || !AuraHosts(found, found.Definition, enchant, who).Contains(attachHost)) continue;
                     searchHost = attachHost;
                 }
+                if (search.AttachToPlayer is { } cursedPlayer && to == Zone.Battlefield)
+                {
+                    var found = State.GetCard(id);
+                    if (!PlayersAuraMayEnchant(found, found.Definition, who).Contains(cursedPlayer)) continue; // it stays in the library
+                    _enteringAttachedPlayer = (id, cursedPlayer);
+                }
                 if (search.HandOrGraveyard)
                     to = await ControllerOf(who).ChooseOptionAsync(ViewFor(who), new OptionRequest($"{source.Name}: put {State.GetCard(id).Name} into your hand or graveyard?",
                         id, new[] { "Hand", "Graveyard" }, OptionKind.Other)) == 1 ? Zone.Graveyard : Zone.Hand;
                 await MoveCardAsync(id, to, controller: who, attachTo: searchHost, tapped: search.Tapped || (toBattlefield is not null && !untappedInstead),
                     withCounters: search.EntersWithCounter is { } enterKind && to == Zone.Battlefield ? new[] { (enterKind, search.EntersWithCounterCount) } : null,
                     faceDown: search.FaceDown && to == Zone.Exile);
+                if (search.AttachToPlayer is not null) _enteringAttachedPlayer = null;
                 if (search.FaceDown && to == Zone.Exile) Look(who, new[] { id });
             }
             EndEnteringTogether();
-            Shuffle(player);
+            if (!search.NoShuffle) Shuffle(player);
             // "Put those cards on top in any order": the searcher orders them (the first one picked ends up on top).
             foreach (var id in (await OrderAsync(who, onTop, "Choose the card to put on top next", source)).Reverse()) { player.Library.Remove(id); player.Library.Insert(0, id); }
             // The cards found are put on top after the shuffle: the searcher knows them (everyone, when they were revealed).
@@ -688,7 +732,7 @@ public sealed partial class Game
                 await MoveCardAsync(exiledId, Zone.Battlefield, controller: who);
             EndEnteringTogether();
         }
-        Shuffle(player);
+        if (!search.NoShuffle) Shuffle(player);
         return Array.Empty<CardId>();
     }
 
@@ -721,11 +765,62 @@ public sealed partial class Game
         return chosen;
     }
 
+    /// <summary>
+    /// "Sacrifices a creature and a planeswalker of their choice": one of each kind, two objects if able, so a permanent of both kinds is
+    /// only the one or the other, and can't be picked so that nothing is left for the other kind when it could be.
+    /// </summary>
+    private async Task<IReadOnlyList<CardId>> ChooseSacrificePairAsync(PlayerId who, ObjectFilter first, ObjectFilter second, Card source)
+    {
+        List<CardId> Candidates(ObjectFilter f) => State.PermanentsControlledBy(who)
+            .Where(c => Matches(f with { Controller = ControllerFilter.Any }, c, who, source, who) && CanBeSacrificedBy(c, who)).Select(c => c.Id).ToList();
+        async Task<CardId> Pick(List<CardId> from)
+        {
+            if (from.Count == 1) return from[0];
+            var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who),
+                new CardChoiceRequest($"Sacrifice {1}", source.Id, from.Select(id => ViewBuilder.Card(State, id, who)).ToList(), 1, 1, CardChoicePurpose.Sacrifice));
+            Require(pick.Count == 1 && from.Contains(pick[0]), $"Sacrifice exactly {1} of the listed permanents.");
+            return pick[0];
+        }
+        var firsts = Candidates(first);
+        var seconds = Candidates(second);
+        if (firsts.Count == 0 && seconds.Count == 0) return Array.Empty<CardId>();
+        if (firsts.Count == 0) return new[] { await Pick(seconds) };
+        if (seconds.Count == 0) return new[] { await Pick(firsts) };
+        var leavingOne = firsts.Where(id => seconds.Any(other => other != id)).ToList();
+        if (leavingOne.Count == 0) return new[] { await Pick(firsts) }; // a single permanent of both kinds
+        var one = await Pick(leavingOne);
+        return new[] { one, await Pick(seconds.Where(id => id != one).ToList()) };
+    }
+
     /// <summary>Whether a player can sacrifice the permanent ("this artifact can't be sacrificed", "you can't sacrifice those creatures this turn").</summary>
     private bool CanBeSacrificedBy(Card card, PlayerId player) =>
         !(card.Definition.CantBeSacrificed && card.HasTextAbilities) && !card.StaticCantBeSacrificed
-        && !(card.Controller == player && ShieldedFromOpponentsDiscardOrSacrifice(player))
+        && !(card.Controller == player && (ShieldedFromOpponentsDiscardOrSacrifice(player) || ShieldedFromOpponentsSacrifice(player)))
         && !State.CantSacrificeThisTurn.Any(r => r.Card == card.Id && r.Version == card.Version && r.Player == player && r.Turn == State.TurnNumber);
+
+    /// <summary>A cost being paid as an effect resolves (ward, "unless they pay", "you may pay"), not to cast a spell or activate an ability.</summary>
+    private bool _effectCost;
+
+    /// <summary>Whether the permanent can be sacrificed to pay the cost being worked out now.</summary>
+    private bool CanBeSacrificedForCost(Card card, PlayerId player) => CanBeSacrificedBy(card, player) && (_effectCost || !State.CostsCantSacrifice(card));
+
+    /// <summary><see cref="CanPayExtra"/> for a cost paid as an effect resolves.</summary>
+    private bool CanPayEffectCost(PlayerId player, ExtraCost? extra, CardId source)
+    {
+        bool before = _effectCost;
+        _effectCost = true;
+        try { return CanPayExtra(player, extra, source); }
+        finally { _effectCost = before; }
+    }
+
+    /// <summary><see cref="PayExtraAsync"/> for a cost paid as an effect resolves.</summary>
+    private async Task<IReadOnlyList<CardId>> PayEffectCostAsync(PlayerId player, ExtraCost? extra, CardId source, PlayerId? causedBy = null)
+    {
+        bool before = _effectCost;
+        _effectCost = true;
+        try { return await PayExtraAsync(player, extra, source, causedBy); }
+        finally { _effectCost = before; }
+    }
 
     private async Task SacrificePermanentAsync(CardId id)
     {
@@ -769,18 +864,21 @@ public sealed partial class Game
 
     internal static string DescribeCost(ExtraCost cost) =>
         cost.GetPoison > 0 ? $"Get {cost.GetPoison} poison counter{(cost.GetPoison > 1 ? "s" : "")}"
+        : cost.OpponentGainsLife > 0 ? $"Have an opponent gain {cost.OpponentGainsLife} life"
         : cost.Bargain ? "Bargain (sacrifice an artifact, enchantment, or token)"
         : cost.Teamwork ? $"Teamwork {cost.CrewPower} (tap creatures you control with total power {cost.CrewPower} or more)"
         : cost.Discard > 0 ? $"Discard {cost.Discard} card{(cost.Discard > 1 ? "s" : "")}{(cost.DiscardAtRandom ? " at random" : "")}"
         : cost.Sacrifice is { } s ? $"Sacrifice {SacrificeNoun(s, cost.SacrificeCount)}"
         : cost.PayLife > 0 ? $"Pay {cost.PayLife} life"
         : cost.Energy > 0 ? $"Pay {EnergyText(cost.Energy)}"
+        : cost.RevealFromHand is not null ? "Reveal a card from your hand"
         : cost.ExileTopmostFromGraveyard ? "Exile the top matching card of your graveyard"
         : cost.ExileFromGraveyard > 0 ? $"Exile {cost.ExileFromGraveyard} cards from your graveyard"
         : cost.ExileCardTypes > 0 ? $"Exile cards from your graveyard with {cost.ExileCardTypes} or more card types among them"
         : cost.ProcessOpponentsExiled ? "Put a card an opponent owns from exile into that player's graveyard"
         : cost.CollectEvidence > 0 ? $"Collect evidence {cost.CollectEvidence} (exile cards with total mana value {cost.CollectEvidence} or more from your graveyard)"
         : cost.ExileYouControl is not null ? "Exile a permanent you control"
+        : cost.ExileSpell is not null ? "Exile a spell you control"
         : cost.Craft is { } craft ? $"Craft with {craft.Text}"
         : cost.ExileFromHand is { } fromHand ? $"Exile {(fromHand.Colors is { Count: 1 } colors ? (colors[0] switch { "W" => "a white", "U" => "a blue", "B" => "a black", "R" => "a red", "G" => "a green", _ => "a" }) : "a")} card from your hand"
         : cost.Blight > 0 ? $"Blight {cost.Blight} (put {CountersText(cost.Blight)} on a creature you control)"
@@ -804,7 +902,7 @@ public sealed partial class Game
         // resolved (its card has moved on since).
         definition = (definition ?? card.Definition) with { IsToken = true };
         if (notLegendary) definition = definition with { Supertypes = definition.Supertypes & ~Supertype.Legendary }; // "except the copy isn't legendary"
-        var copy = new Card(id, definition, controller) { Zone = Zone.Stack, Controller = controller, Kicked = original.Kicked, KickedWith = original.KickedWith, AdditionalCostPaid = card.AdditionalCostPaid };
+        var copy = new Card(id, definition, controller) { Zone = Zone.Stack, Controller = controller, Kicked = original.Kicked, KickedWith = original.KickedWith, AdditionalCostPaid = card.AdditionalCostPaid, CastForMadness = card.CastForMadness };
         State.Cards.Add(id, copy);
         var ability = original.Ability ?? CastingTargets(card.Definition);
         IReadOnlyList<ChosenTarget> targets = fixedTargets ?? original.Targets;
@@ -825,7 +923,12 @@ public sealed partial class Game
         && !(spell.Definition.CantBeCounteredIfXAtLeast is { } xLimit && State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == spell.Id)?.X >= xLimit) // "if X is 5 or more, this spell can't be countered"
         && !((spell.Is(CardType.Instant) || spell.Is(CardType.Sorcery)) && Has(spell.Controller, Replacements.YourInstantsAndSorceriesCantBeCountered))
         && !State.PermanentsControlledBy(spell.Controller).Any(p => p.HasTextAbilities && (p.Definition.YourSpellsCantBeCountered || (spell.IsCreature && p.Definition.YourCreatureSpellsCantBeCountered) || (spell.Is(CardType.Enchantment) && p.Definition.YourEnchantmentSpellsCantBeCountered)))
+        && !State.PermanentsControlledBy(spell.Controller).Any(p => p.HasTextAbilities && p.Definition.YourSpellsCantBeCounteredFilter is { } uncounterable
+             && Matches(uncounterable with { Controller = ControllerFilter.Any }, spell, spell.Controller, p, p.Controller)) // "Green spells you control can't be countered."
         && !State.Battlefield.Select(State.GetCard).Any(p => p.HasTextAbilities && p.Definition.SpellsCantBeCountered) // "Spells can't be countered."
+        // "Spells you control can't be countered by blue or black spells this turn": while such a spell is resolving.
+        && !(_resolvingSpell is { } countering && State.WardedFromSpells.Any(w => w.Turn == State.TurnNumber && w.Player == spell.Controller
+             && Matches(w.Spells with { Controller = ControllerFilter.Any }, State.GetCard(countering.Card), countering.Controller, null, w.Player)))
         && State.GetPlayer(spell.Controller).SpellsCantBeCounteredTurn != State.TurnNumber; // "Spells you control can't be countered this turn."
 
     private async Task LookAtTopTakeAsync(PlayerId who, LookAtTopTake look, Card source, EffectResults? results = null, Func<Task<ObjectFilter?>>? beforeTake = null,
@@ -880,10 +983,12 @@ public sealed partial class Game
             }
             chosen = picked;
         }
+        else if (look.RevealAll && look.Required && eligible.Count > 0 && eligible.Count <= look.Take)
+            chosen = eligible.ToList(); // "put all creature cards revealed this way into your hand": nothing to choose
         else if (eligible.Count > 0 && look.Take > 0)
         {
             var purpose = look.TakeTo == Zone.Battlefield ? CardChoicePurpose.ToBattlefield : CardChoicePurpose.ToHand; // exiled cards are chosen the same way as cards taken into hand
-            var request = new CardChoiceRequest($"Look at the top {top.Count}: choose {(look.Required ? "" : "up to ")}{look.Take}", source.Id,
+            var request = new CardChoiceRequest($"Look at the top {top.Count}: choose {(look.Required ? "" : "up to ")}{Math.Min(look.Take, eligible.Count)}", source.Id,
                 options.Where(o => eligible.Contains(o.Id)).ToList(), look.Required ? Math.Min(look.Take, eligible.Count) : 0, Math.Min(look.Take, eligible.Count), purpose);
             chosen = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), request);
             Require(chosen.Count <= look.Take && chosen.Distinct().Count() == chosen.Count && chosen.All(eligible.Contains), "Choose among the matching cards.");
@@ -924,7 +1029,9 @@ public sealed partial class Game
             }
             bool enterTransformed = look.MayTransform && look.TakeTo == Zone.Battlefield && State.GetCard(id) is { PrintedDefinition: { BackFace: not null, IsModalDoubleFaced: false } } twoFaced
                 && await ControllerOf(who).ChooseYesNoAsync(ViewFor(who), new YesNoRequest($"Transform {twoFaced.Name} as it enters?", source.Id));
-            await MoveCardAsync(id, look.TakeTo, controller: who, tapped: look.Tapped || look.Attacking, transformed: enterTransformed, faceDown: look.FaceDown && look.TakeTo == Zone.Exile);
+            await MoveCardAsync(id, look.TakeTo, controller: who, tapped: look.Tapped || look.Attacking, transformed: enterTransformed, faceDown: look.FaceDown && look.TakeTo == Zone.Exile,
+                withCounters: look.EnterCountersIf is { } extraCounters && look.TakeTo == Zone.Battlefield && Matches(extraCounters.If with { Controller = ControllerFilter.Any }, State.GetCard(id), who, source, who)
+                    ? new List<(CounterKind, int)> { (extraCounters.Kind, extraCounters.Count) } : null);
             if (look.TakeTo == Zone.Exile && State.GetCard(id) is { Zone: Zone.Exile } exiledNow)
             {
                 if (look.FaceDown) Look(who, new[] { id });
@@ -1030,7 +1137,7 @@ public sealed partial class Game
     /// Removes a spell from the stack to its owner's graveyard (exile if it was cast with flashback). <paramref name="by"/> controls the
     /// spell or ability that counters it.
     /// </summary>
-    private async Task CounterSpellOnStackAsync(CardId spellCard, PlayerId by, bool toHand = false)
+    private async Task CounterSpellOnStackAsync(CardId spellCard, PlayerId by, bool toHand = false, bool? toLibraryBottom = null)
     {
         var item = State.Stack.OfType<SpellOnStack>().FirstOrDefault(sp => sp.Card == spellCard);
         var spell = State.GetCard(spellCard);
@@ -1054,7 +1161,8 @@ public sealed partial class Game
             State.GetPlayer(item.Controller).CreatureSpellCounteredByOpponentThisTurn = true;
         State.Stack.RemoveAll(s => s is SpellOnStack sp && sp.Card == spellCard);
         // "Put it into its owner's hand instead of into that player's graveyard"; flashback's exile still applies to that move (rule 702.34a).
-        await MoveCardAsync(spellCard, item?.Flashback == true ? Zone.Exile : toHand ? Zone.Hand : Zone.Graveyard);
+        await MoveCardAsync(spellCard, item?.Flashback == true ? Zone.Exile : toHand ? Zone.Hand : toLibraryBottom is not null ? Zone.Library : Zone.Graveyard,
+            toBottom: item?.Flashback != true && !toHand && toLibraryBottom == true);
         Emit(new SpellCountered(spellCard, by));
         foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == by))
             foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.YourSpellOrAbilityCountersSpell))
@@ -1106,6 +1214,7 @@ public sealed partial class Game
         bool byOpponent = causedBy is { } cause && State.OpponentsOf(who).Contains(cause);
         // "If an effect causes you to discard a card, … you may put it on top of your library instead of into your graveyard."
         bool madness = false;
+        Mana.ManaCost? madnessCost = null;
         if (byEffect && HasRule(who, Cards.ExtraRules.EffectDiscardsMayGoOnTop)
             && await ControllerOf(who).ChooseYesNoAsync(ViewFor(who), new YesNoRequest($"Put the discarded {discarded.Name} on top of your library instead of into your graveyard?", card)))
         {
@@ -1116,9 +1225,12 @@ public sealed partial class Game
             var plan = await PlanMoveAsync(discarded, Zone.Graveyard, discardedByOpponent: byOpponent, discarded: true);
             _movePlans[(card, discarded.Version)] = (Zone.Graveyard, plan);
             madness = plan.Applied.Any(r => r.Kind == ZoneReplacementKind.Madness);
+            madnessCost = plan.Applied.FirstOrDefault(r => r.Kind == ZoneReplacementKind.Madness).MadnessCost;
         }
         await MoveCardAsync(card, Zone.Graveyard);
         // Madness (rule 702.35a): "When this card is exiled this way, its owner may cast it by paying [cost] rather than paying its mana cost."
+        // The cost is the one it had as it was discarded, even if what gave it madness is gone by then.
+        if (madness && discarded.Zone == Zone.Exile && madnessCost is not null) State.MadnessCosts.Add((card, discarded.Version, madnessCost));
         if (madness && discarded.Zone == Zone.Exile) AddPending(card, MadnessTrigger, discarded.Owner, new TriggerInfo(card, discarded.Version, discarded.Owner));
         if (discarded.Zone == Zone.Graveyard) discarded.DiscardedTurn = State.TurnNumber;
         Emit(new CardDiscarded(who, card));
@@ -1130,7 +1242,8 @@ public sealed partial class Game
         foreach (var ability in discarded.Definition.Abilities.OfType<TriggeredAbility>().Where(a => a.Trigger == TriggerEvent.DiscardedThis))
             AddPending(card, ability, who, new TriggerInfo(card, discarded.Version, who));
         foreach (var (observer, abilities) in Observers())
-            foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.PlayerDiscards))
+            foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.PlayerDiscards
+                         && (a.Filter is not { } wanted || Matches(wanted, discarded, who, observer, observer.Controller)))) // "a creature card", "one or more land cards"
                 AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(card, discarded.Version, who));
     }
 
@@ -1154,7 +1267,7 @@ public sealed partial class Game
     {
         var player = State.GetPlayer(who);
         count = Math.Min(count, player.Hand.Count);
-        if (count == 0 || ShieldedFromOpponentsDiscardOrSacrifice(who, causedBy)) return Array.Empty<CardId>();
+        if (count <= 0 || ShieldedFromOpponentsDiscardOrSacrifice(who, causedBy)) return Array.Empty<CardId>();
         var chosen = await ControllerOf(who).ChooseDiscardAsync(ViewFor(who), count);
         Require(chosen.Count == count && chosen.Distinct().Count() == count && chosen.All(player.Hand.Contains),
             $"Must discard exactly {count} distinct cards from hand.");
@@ -1187,7 +1300,7 @@ public sealed partial class Game
         var ctx = new EffectContext(controller, source, Array.Empty<ChosenTarget>(), Array.Empty<bool>(), x) { Trigger = info };
         var targets = ability.Targets.SelectMany(t => t.PerPlayer
             // "For each player, choose target … that player controls": one requirement for each player who has a legal choice, in turn order.
-            ? State.ApnapOrder().Select(p => t with { PerPlayer = false, OnlyControlledBy = p }).Where(spec => LegalTargets(spec, controller, source.Id).Any()).ToList()
+            ? State.ApnapOrder().Select(p => t with { PerPlayer = false, OnlyControlledBy = p }).Where(spec => LegalTargets(spec, controller, source.Id).Any(target => !target.IsNone)).ToList()
             : t.RepeatFrom is { } count
                 ? Enumerable.Repeat(t with { RepeatFrom = null, Optional = !t.RepeatExactly }, Math.Max(0, Eval(count, ctx)))
                 : new[] { t }).ToList();
@@ -1221,9 +1334,8 @@ public sealed partial class Game
 
     private static bool IsCreatureType(string subtype) => !NonCreatureSubtypes.Contains(subtype) || subtype == "Army";
 
-    /// <summary>The player a creature put onto the battlefield attacking attacks: its controller chooses among those being attacked (rule 508.4).</summary>
     /// <summary>
-    /// A creature put onto the battlefield attacking (rule 508.4): its controller chooses an opponent or a planeswalker an opponent controls
+    /// A creature put onto the battlefield attacking (rule 508.4): its controller chooses an opponent, a planeswalker an opponent controls or a battle one protects
     /// for it to attack, whoever the other attackers attack. It was never declared as an attacker.
     /// </summary>
     private async Task<AttackInfo> AttackFor(Card creature, EffectContext ctx)
@@ -1231,6 +1343,7 @@ public sealed partial class Game
         var options = State.OpponentsOf(creature.Controller).Select(p => (Player: p, Planeswalker: (CardId?)null, Label: State.GetPlayer(p).Name))
             .Concat(State.OpponentsOf(creature.Controller).SelectMany(p => State.PermanentsControlledBy(p).Where(c => c.Is(CardType.Planeswalker))
                 .Select(w => (Player: p, Planeswalker: (CardId?)w.Id, Label: $"{w.Name} ({State.GetPlayer(p).Name})"))))
+            .Concat(State.OpponentsOf(creature.Controller).SelectMany(p => BattlesProtectedBy(p).Select(b => (Player: p, Planeswalker: (CardId?)b.Id, Label: $"{b.Name} ({State.GetPlayer(p).Name})"))))
             .ToList();
         int pick = 0;
         if (options.Count > 1)
@@ -1239,7 +1352,7 @@ public sealed partial class Game
                 new OptionRequest($"Choose what {creature.Name} attacks", creature.Id, options.Select(o => o.Label).ToList(), OptionKind.Other));
             Require(pick >= 0 && pick < options.Count, "Choose one of the listed players or planeswalkers.");
         }
-        return new AttackInfo { Attacker = creature.Id, Defender = options[pick].Player, Planeswalker = options[pick].Planeswalker };
+        return new AttackInfo { Attacker = creature.Id, Defender = options[pick].Player, Planeswalker = options[pick].Planeswalker, Battle = IsBattleAttack(options[pick].Player, options[pick].Planeswalker) };
     }
 
     /// <summary>Whether that object is legendary (as it last existed if it left the battlefield).</summary>
@@ -1272,6 +1385,7 @@ public sealed partial class Game
 
     private void BecomeAttached(Card attachment, CardId host)
     {
+        if (attachment.AttachedTo is { } previousHost && previousHost != host) NoteUnattached(attachment);
         attachment.AttachedTo = host;
         attachment.ReconfiguredTo = null; // attached by other means than reconfigure (the reconfigure attach sets it again)
         attachment.Timestamp = 0;

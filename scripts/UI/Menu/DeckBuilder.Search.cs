@@ -12,31 +12,8 @@ namespace Arcanum.UI.Menu;
 /// <summary>The "Search cards" view: the filters, the results to add, and the deck's list beside them.</summary>
 public partial class DeckBuilder
 {
-    /// <summary>The cards' colors as the mockups draw them (frames, the color filter): W U B R G, colorless, multicolor.</summary>
-    private static readonly Dictionary<string, Color> CardColors = new()
-    {
-        ["W"] = new("e9dfb8"), ["U"] = new("3f7fc4"), ["B"] = new("5c5260"), ["R"] = new("c44a30"), ["G"] = new("3a8a4f"),
-        ["C"] = new("8d8e96"), ["M"] = new("c79a2e"),
-    };
-
-    /// <summary>A card's frame color: its one color, gold for several, gray for none.</summary>
-    private static Color FrameColor(CardDefinition d) =>
-        d.ColorList.Count switch { 0 => CardColors["C"], 1 => CardColors.GetValueOrDefault(d.ColorList[0].ToUpperInvariant(), CardColors["C"]), _ => CardColors["M"] };
-
-    private static (string Label, CardType Type)[] TypeFilters => new[]
-    {
-        (Loc.T("Any type"), CardType.None), (Loc.T("Creature"), CardType.Creature), (Loc.T("Instant"), CardType.Instant), (Loc.T("Sorcery"), CardType.Sorcery),
-        (Loc.T("Artifact"), CardType.Artifact), (Loc.T("Enchantment"), CardType.Enchantment), (Loc.T("Planeswalker"), CardType.Planeswalker), (Loc.T("Land"), CardType.Land),
-        (Loc.T("Battle"), CardType.Battle),
-    };
-
-    private static (string Label, string Terms)[] Sorts => new[]
-    {
-        (Loc.T("Name"), ""), (Loc.T("Mana value"), "order:mv"), (Loc.T("Color"), "order:color"), (Loc.T("Rarity"), "order:rarity dir:desc"),
-        (Loc.T("Price: lowest"), "order:eur"), (Loc.T("Price: highest"), "order:eur dir:desc"),
-    };
-
-    private static readonly (string Key, string Name)[] Rarities = { ("C", "common"), ("U", "uncommon"), ("R", "rare"), ("M", "mythic") };
+    /// <summary>What the game says of its cards: the filters, orders, piles and statistics.</summary>
+    private static ICardGuide Guide => App.Game.Cards;
 
     /// <summary>The size of a result's card now, and how many columns and rows of them a page has.</summary>
     private Vector2 _tile = new(168, 234);
@@ -45,18 +22,16 @@ public partial class DeckBuilder
     private readonly Control _gridArea = new() { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipContents = true };
     private readonly GridContainer _grid = new() { Columns = 6 };
     private readonly VBoxContainer _resultList = new() { Visible = false };
-    private List<(CardEntry Entry, Printing? Printing)> _results = new();
+    private List<(CardListing Entry, Printing? Printing)> _results = new();
     private int _page;
 
     // Filters
     private readonly VBoxContainer _filterBox = new();
     private readonly VBoxContainer _filterBody = new();
     private readonly LineEdit _search = RoundStyle.Field(CardSearchBox.Placeholder, 17);
-    private readonly Dictionary<string, Button> _colorToggles = new();
-    private readonly Dictionary<int, Button> _mvToggles = new();
+    private readonly List<(CardFacet Facet, Func<IReadOnlyList<CardOption>> Chosen)> _facets = new();
     private readonly Dictionary<string, Button> _rarityToggles = new();
-    private readonly OptionButton _typeFilter = MenuKit.Options(TypeFilters.Select(t => t.Label));
-    private readonly OptionButton _sort = MenuKit.Options(Sorts.Select(s => Loc.T("Sort: ") + s.Label));
+    private readonly OptionButton _sort = MenuKit.Options(Guide.Sorts.Select(s => Loc.T("Sort: ") + s.Name));
     private readonly SearchPicker _setFilter = new();
     private IReadOnlyList<SetInfo> _sets = Array.Empty<SetInfo>();
     private readonly RoundSwitch _supportedOnly = new(Loc.T("Playable only"), true, 18);
@@ -77,7 +52,7 @@ public partial class DeckBuilder
     private readonly PanelContainer _focusFrame = new();
     private readonly VBoxContainer _focusPanel = new();
     private readonly HBoxContainer _focusCurve = new();
-    private (CardEntry Entry, Printing? Printing)? _focused;
+    private (CardListing Entry, Printing? Printing)? _focused;
 
     // The deck beside the results.
     private readonly VBoxContainer _rail = new();
@@ -179,34 +154,20 @@ public partial class DeckBuilder
         search.AddChild(_search);
         _filterBody.AddChild(search);
 
-        var colors = new HBoxContainer();
-        colors.AddThemeConstantOverride("separation", Px(6));
-        foreach (var color in new[] { "W", "U", "B", "R", "G", "C" })
+        // The game's filters; those chosen from a list go together beside the set's.
+        var menus = new List<Button>();
+        foreach (var facet in Guide.Facets)
         {
-            var disc = ColorDisc(color);
-            _colorToggles[color] = disc;
-            colors.AddChild(disc);
+            if (facet.Look == FacetLook.Menu) menus.Add(MenuFilter(facet));
+            else _filterBody.AddChild(Filter(facet.Name, ToggleFilter(facet)));
         }
-        _filterBody.AddChild(Filter(Loc.T("Colors"), colors));
-
-        var values = new HBoxContainer();
-        values.AddThemeConstantOverride("separation", Px(3));
-        for (int mv = 0; mv <= 7; mv++)
-        {
-            var toggle = Toggle(mv == 7 ? "7+" : mv.ToString(), mv == 7 ? Loc.T("Mana value 7 or more") : Loc.T($"Mana value {mv}"));
-            _mvToggles[mv] = toggle;
-            values.AddChild(toggle);
-        }
-        _filterBody.AddChild(Filter(Loc.T("Mana value"), values));
 
         var pickers = new GridContainer { Columns = 2 };
         pickers.AddThemeConstantOverride("h_separation", Px(6));
-        RoundStyle.StyleOption(_typeFilter, Px(14));
-        _typeFilter.ItemSelected += _ => RunSearch();
         _setFilter.ItemSelected += _ => RunSearch();
         _setFilter.TooltipText = Loc.T("Only cards printed in this set, with that set's art");
         RoundStyle.StyleOption(_setFilter, Px(14));
-        foreach (var option in new Button[] { _typeFilter, _setFilter })
+        foreach (var option in menus.Append(_setFilter))
         {
             option.ClipText = true;
             option.CustomMinimumSize = new Vector2(0, Px(44));
@@ -217,15 +178,15 @@ public partial class DeckBuilder
 
         var rarities = new HBoxContainer();
         rarities.AddThemeConstantOverride("separation", Px(3));
-        foreach (var (key, name) in Rarities)
+        foreach (var rarity in Guide.Search.Rarities.Where(r => r.Ranked))
         {
-            var toggle = Toggle(key, Loc.T($"Printed at {CardWords.Rarity(name).ToLowerInvariant()}"));
-            var letter = key switch { "U" => new Color("c9d3e0"), "R" => RoundStyle.Gold, "M" => new Color("ffa66b"), _ => RoundStyle.Text };
+            var toggle = Toggle(rarity.Short.ToUpperInvariant(), Loc.T($"Printed at {CardWords.Rarity(rarity.Id).ToLowerInvariant()}"));
+            var letter = rarity.Color is { } tint ? new Color(tint) : RoundStyle.Text;
             foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color" }) toggle.AddThemeColorOverride(state, letter);
-            _rarityToggles[name] = toggle;
+            _rarityToggles[rarity.Id] = toggle;
             rarities.AddChild(toggle);
         }
-        _filterBody.AddChild(Filter(Loc.T("Rarity"), rarities));
+        if (_rarityToggles.Count > 0) _filterBody.AddChild(Filter(Loc.T("Rarity"), rarities));
 
         var switches = new VBoxContainer();
         switches.AddThemeConstantOverride("separation", Px(4));
@@ -253,18 +214,64 @@ public partial class DeckBuilder
         return box;
     }
 
-    /// <summary>A color of the filter: a disc of that color, its letter on it; faded when off, a gold ring and glow when on.</summary>
-    private Button ColorDisc(string color)
+    /// <summary>A filter whose options are chosen from a list, one at a time.</summary>
+    private OptionButton MenuFilter(CardFacet facet)
+    {
+        var menu = MenuKit.Options(facet.Options.Select(o => o.Label));
+        RoundStyle.StyleOption(menu, Px(14));
+        menu.ItemSelected += _ => RunSearch();
+        _facets.Add((facet, () => menu.Selected > 0 ? new[] { facet.Options[menu.Selected] } : Array.Empty<CardOption>()));
+        return menu;
+    }
+
+    /// <summary>A filter whose options are turned on and off, any number of them: discs of their colors or small buttons.</summary>
+    private Control ToggleFilter(CardFacet facet)
+    {
+        bool discs = facet.Look == FacetLook.Discs;
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", Px(discs ? 6 : 3));
+        var toggles = new List<(CardOption Option, Button Button)>();
+        foreach (var option in facet.Options)
+        {
+            var toggle = discs ? ColorDisc(option) : Toggle(option.Label, option.Tip);
+            toggles.Add((option, toggle));
+            row.AddChild(toggle);
+        }
+        foreach (var (option, button) in toggles)
+        {
+            // An option that stands alone and the others exclude each other. (A small button already searches when pressed.)
+            button.Toggled += on =>
+            {
+                bool others = false;
+                if (on)
+                    foreach (var (other, toggle) in toggles)
+                        if (other != option && (option.Alone || other.Alone) && toggle.ButtonPressed)
+                        {
+                            toggle.SetPressedNoSignal(false);
+                            others = true;
+                        }
+                if (discs)
+                    foreach (var (_, toggle) in toggles) toggle.SelfModulate = new Color(1, 1, 1, toggle.ButtonPressed ? 1 : 0.5f);
+                if (discs || others) RunSearch();
+            };
+        }
+        _facets.Add((facet, () => toggles.Where(x => x.Button.ButtonPressed).Select(x => x.Option).ToList()));
+        return row;
+    }
+
+    /// <summary>An option of the filter with a color: a disc of that color, its letter on it; faded when off, a gold ring and glow when on.</summary>
+    private Button ColorDisc(CardOption option)
     {
         float size = Px(34);
-        var disc = new Button { Text = color, ToggleMode = true, FocusMode = FocusModeEnum.All, CustomMinimumSize = new Vector2(size, size), TooltipText = color == "C" ? Loc.T("Colorless") : Loc.T($"Color {CardWords.Color(color)}") };
+        var disc = new Button { Text = option.Label, ToggleMode = true, FocusMode = FocusModeEnum.All, CustomMinimumSize = new Vector2(size, size), TooltipText = option.Tip };
         disc.AddThemeFontSizeOverride("font_size", Px(14));
         if (RoundStyle.BoldFont is { } bold) disc.AddThemeFontOverride("font", bold);
-        var text = color == "W" ? new Color("222222") : Colors.White;
+        var text = option.Color is { DarkText: true } ? new Color("222222") : Colors.White;
+        var fill = option.Color is { } color ? new Color(color.Frame) : RoundStyle.Dim;
         foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color" }) disc.AddThemeColorOverride(state, text);
         StyleBoxFlat Box(bool on, bool hover)
         {
-            var box = new StyleBoxFlat { BgColor = CardColors[color], BorderColor = on ? RoundStyle.Gold : new Color("e2b04a") with { A = hover ? 0.6f : 0.25f }, AntiAliasing = true };
+            var box = new StyleBoxFlat { BgColor = fill, BorderColor = on ? RoundStyle.Gold : new Color("e2b04a") with { A = hover ? 0.6f : 0.25f }, AntiAliasing = true };
             box.SetBorderWidthAll(2);
             box.SetCornerRadiusAll(99);
             if (on) { box.ShadowColor = RoundStyle.Gold with { A = 0.55f }; box.ShadowSize = 8; }
@@ -275,17 +282,7 @@ public partial class DeckBuilder
         disc.AddThemeStyleboxOverride("pressed", Box(true, false));
         disc.AddThemeStyleboxOverride("hover_pressed", Box(true, true));
         disc.AddThemeStyleboxOverride("focus", Box(true, true));
-        void Fade() => disc.SelfModulate = new Color(1, 1, 1, disc.ButtonPressed ? 1 : 0.5f);
-        Fade();
-        disc.Toggled += on =>
-        {
-            // The colors chosen must all be on a card, so colorless and a color exclude each other.
-            if (on)
-                foreach (var (other, toggle) in _colorToggles)
-                    if (other != color && (color == "C" || other == "C") && toggle.ButtonPressed) toggle.SetPressedNoSignal(false);
-            foreach (var toggle in _colorToggles.Values) toggle.SelfModulate = new Color(1, 1, 1, toggle.ButtonPressed ? 1 : 0.5f);
-            RunSearch();
-        };
+        disc.SelfModulate = new Color(1, 1, 1, 0.5f);
         return disc;
     }
 
@@ -448,13 +445,10 @@ public partial class DeckBuilder
         RoundStyle.Clear(_chips);
         if (_suggesting) return;
         var chips = new List<string>();
-        var colors = _colorToggles.Where(kv => kv.Value.ButtonPressed).Select(kv => kv.Key == "C" ? Loc.T("Colorless") : ColorName(kv.Key)).ToList();
-        if (colors.Count > 0) chips.Add(string.Join(" · ", colors));
-        var mvs = _mvToggles.Where(kv => kv.Value.ButtonPressed).Select(kv => kv.Key).OrderBy(k => k).ToList();
-        if (mvs.Count > 0) chips.Add("MV " + (mvs.Count > 1 && mvs[^1] - mvs[0] == mvs.Count - 1 ? $"{mvs[0]}–{(mvs[^1] == 7 ? "7+" : mvs[^1].ToString())}" : string.Join(",", mvs.Select(k => k == 7 ? "7+" : k.ToString()))));
-        if (_typeFilter.Selected > 0) chips.Add(TypeFilters[_typeFilter.Selected].Label);
+        foreach (var (facet, chosen) in _facets)
+            if (chosen() is { Count: > 0 } options) chips.Add(facet.Describe(options));
         if (SelectedSet is { } set) chips.Add(set.Code.ToUpperInvariant());
-        var rarities = _rarityToggles.Where(kv => kv.Value.ButtonPressed).Select(kv => kv.Key[..1].ToUpperInvariant()).ToList();
+        var rarities = Guide.Search.Rarities.Where(r => _rarityToggles.TryGetValue(r.Id, out var on) && on.ButtonPressed).Select(r => r.Short.ToUpperInvariant()).ToList();
         if (rarities.Count > 0) chips.Add(string.Join("", rarities));
         foreach (var chip in chips.Take(3))
         {
@@ -499,7 +493,7 @@ public partial class DeckBuilder
         return box;
     }
 
-    private void ShowFocused(CardEntry entry, Printing? printing)
+    private void ShowFocused(CardListing entry, Printing? printing)
     {
         _focused = (entry, printing);
         RefreshFocusPanel();
@@ -507,9 +501,9 @@ public partial class DeckBuilder
 
     private void RefreshFocusPanel()
     {
-        if (!_compact || App.Instance.Cards is null) return;
+        if (!_compact || App.Instance.Play is null) return;
         RoundStyle.Clear(_focusCurve);
-        var curve = DeckPicker.MiniCurve(DeckSummaries.StatCards(_deck.Main, Cards), 40);
+        var curve = DeckPicker.MiniCurve(Guide.Glance(DeckPicker.LinesOf(_deck.Main, Cards)), 40);
         curve.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _focusCurve.AddChild(curve);
         if (_focused is not { } f)
@@ -521,9 +515,9 @@ public partial class DeckBuilder
         }
         string? set = f.Printing?.Set.ToUpperInvariant(), number = f.Printing?.CollectorNumber;
         _focusFrame.Visible = true;
-        _focusCard.Setup(ViewOf(DefinitionOf(f.Entry.Name, set, number), -5), showCostPips: false);
+        _focusCard.Setup(FaceOf(f.Entry.Name, set, number, id: -5), showCostPips: false);
         _focusCount.Text = Loc.T($"In the deck: {Section.Where(e => e.Name.Equals(f.Entry.Name, StringComparison.OrdinalIgnoreCase)).Sum(e => e.Count)}");
-        _focusPrice.Text = PriceOf(f.Entry, set, number) is { } price ? Loc.T($"{Euros(price)} each") : Loc.T("no price");
+        _focusPrice.Text = PriceText(f.Entry, set, number);
     }
 
     // ---------------------------------------------------------------- the deck beside the results
@@ -554,7 +548,6 @@ public partial class DeckBuilder
     private void FillSectionTabs(HBoxContainer holder, bool stretch)
     {
         RoundStyle.Clear(holder);
-        bool commanderFormat = App.Instance.Formats.Count > 0 && Format.Commander;
         var tokens = DeckTokens();
         var labels = new List<string>();
         var choices = new List<Action>();
@@ -565,13 +558,14 @@ public partial class DeckBuilder
             labels.Add(text);
             choices.Add(choose);
         }
-        if (commanderFormat || _deck.Commander.Count > 0)
-            Tab(Loc.T($"Commander {_deck.Commander.Sum(e => e.Count)}"), _editingCommander && !_editingTokens,
+        if (Leaders is { } leaders)
+            Tab($"{leaders.Title} {_deck.Commander.Sum(e => e.Count)}", _editingCommander && !_editingTokens,
                 () => (_editingTokens, _editingCommander, _editingSideboard) = (false, true, false));
         Tab(Loc.T($"Main {_deck.Main.Sum(e => e.Count)}"), !_editingSideboard && !_editingCommander && !_editingTokens,
             () => (_editingTokens, _editingCommander, _editingSideboard) = (false, false, false));
-        Tab(Loc.T($"Side {_deck.Sideboard.Sum(e => e.Count)}"), _editingSideboard && !_editingCommander && !_editingTokens,
-            () => (_editingTokens, _editingCommander, _editingSideboard) = (false, false, true));
+        if (Side is { } side)
+            Tab($"{side.Title} {_deck.Sideboard.Sum(e => e.Count)}", _editingSideboard && !_editingCommander && !_editingTokens,
+                () => (_editingTokens, _editingCommander, _editingSideboard) = (false, false, true));
         if (tokens.Count > 0) Tab(Loc.T($"Tokens {tokens.Count}"), _editingTokens, () => _editingTokens = true);
         int size = _compact ? 17 : Px(14);
         var (strip, options) = RoundStyle.Switch(labels, size, i => { choices[i](); RefreshDeck(); UpdateHints(); }, height: _compact ? 40 : Px(36));
@@ -596,7 +590,7 @@ public partial class DeckBuilder
         FillSectionTabs(_sectionTabs, stretch: true);
         RoundStyle.Clear(_list);
         RoundStyle.Clear(_railCurve);
-        var curve = DeckPicker.MiniCurve(DeckSummaries.StatCards(_deck.Main, Cards), Px(40));
+        var curve = DeckPicker.MiniCurve(Guide.Glance(DeckPicker.LinesOf(_deck.Main, Cards)), Px(40));
         curve.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _railCurve.AddChild(curve);
         if (_editingTokens)
@@ -604,32 +598,39 @@ public partial class DeckBuilder
             ShowTokens(_list, DeckTokens());
             return;
         }
-        var groups = Section.Select(e => (Entry: e, Card: Cards.Find(e.Name)))
-            .GroupBy(x => GroupName(x.Card?.Definition))
-            .OrderBy(g => Array.IndexOf(DeckSummaries.GroupOrder, g.Key));
+        var piles = Guide.Groupings[0];
+        var groups = Section.Select(e => (Entry: e, Card: Cards.Find(e.Name))).GroupBy(x => piles.GroupOf(x.Card)).OrderBy(g => g.Key.Order);
         foreach (var group in groups)
         {
-            var heading = RoundStyle.RuleHeading(CardWords.Group(group.Key), group.Sum(x => x.Entry.Count).ToString(), Px(15));
+            var heading = RoundStyle.RuleHeading(group.Key.Title, group.Sum(x => x.Entry.Count).ToString(), Px(15));
             heading.CustomMinimumSize = new Vector2(0, Px(26) + Px(9));
             _list.AddChild(heading);
-            foreach (var (entry, card) in group.OrderBy(x => x.Card?.ManaValue ?? 99).ThenBy(x => x.Entry.Name))
+            foreach (var (entry, card) in group.OrderBy(x => x.Card is { } c ? Guide.Cost.Of(c) : 99).ThenBy(x => x.Entry.Name))
                 _list.AddChild(RailRow(entry, card));
         }
         if (Section.Count == 0)
         {
-            var hint = RoundStyle.Label(_editingCommander ? Loc.T("Click a legendary creature on the left to make it your commander.")
-                : _editingSideboard ? Loc.T("The sideboard is empty.") : Loc.T("Click cards on the left to add them."), Px(14), RoundStyle.Dim);
+            var hint = RoundStyle.Label(_editingCommander ? Leaders!.Hint
+                : _editingSideboard ? Side!.Hint : Loc.T("Click cards on the left to add them."), Px(14), RoundStyle.Dim);
             RoundStyle.Wrap(hint);
             _list.AddChild(hint);
         }
     }
 
-    /// <summary>A mana cost written plainly, as the rail shows it: "{2}{G}{R/W}" reads "2G(R/W)".</summary>
+    /// <summary>What a card costs written plainly, as the rail shows it ("" for a card that has no cost).</summary>
+    private static string CostText(CardListing card) => card is not CardEntry { Definition: var definition }
+        ? string.Concat(FaceOf(card.Name, null, null).Cost.Select(p => p.Symbol))
+        : definition.Is(CardType.Land) || definition.NoManaCost ? "" : CostText(definition.ManaCost.ToString());
+
+    /// <summary>The badges of a card's cost in a line of a list.</summary>
+    private static Control CostRow(CardListing card) => BoardStyle.MakeCost(FaceOf(card.Name, null, null).Cost, 18, 11);
+
+    /// <summary>"{2}{G}{R/W}" reads "2G(R/W)".</summary>
     private static string CostText(string cost) =>
         string.Concat(System.Text.RegularExpressions.Regex.Matches(cost, @"\{([^}]*)\}").Select(m => m.Groups[1].Value.Contains('/') ? $"({m.Groups[1].Value})" : m.Groups[1].Value));
 
     /// <summary>A line of the rail: count, name and cost. Click adds a copy, right-click takes one out; pointed at, the card shows large.</summary>
-    private Control RailRow(DeckEntry entry, CardEntry? card)
+    private Control RailRow(DeckEntry entry, CardListing? card)
     {
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Stop, FocusMode = FocusModeEnum.All, TooltipText = Loc.T("Click: one more copy · Right-click: one fewer") };
         row.AddThemeConstantOverride("separation", Px(8));
@@ -637,13 +638,12 @@ public partial class DeckBuilder
         if (RoundStyle.BoldFont is { } bold) count.AddThemeFontOverride("font", bold);
         count.CustomMinimumSize = new Vector2(Px(18), 0);
         row.AddChild(count);
-        var name = RoundStyle.Label(entry.Name + (entry.Foil ? " ✦" : ""), Px(14), card is null ? BoardStyle.Attacking : card.Support == CardSupport.Full ? RoundStyle.Text : new Color("e0b050"));
+        var name = RoundStyle.Label(entry.Name + (entry.Foil ? " ✦" : ""), Px(14), card is null ? BoardStyle.Attacking : card.IsSupported ? RoundStyle.Text : new Color("e0b050"));
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         name.ClipText = true;
         name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         row.AddChild(name);
-        if (card is not null && !card.Definition.Is(CardType.Land) && !card.Definition.NoManaCost)
-            row.AddChild(RoundStyle.Label(CostText(card.Definition.ManaCost.ToString()), Px(13), RoundStyle.Dim));
+        if (card is not null && CostText(card) is { Length: > 0 } cost) row.AddChild(RoundStyle.Label(cost, Px(13), RoundStyle.Dim));
         row.GuiInput += e =>
         {
             if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right } click)
@@ -655,7 +655,7 @@ public partial class DeckBuilder
         {
             void Show()
             {
-                ShowPreviewOf(ViewOf(DefinitionOf(entry.Name, entry.Set, entry.Number, entry.Foil), -2), row.GetGlobalRect());
+                ShowPreviewOf(FaceOf(entry.Name, entry.Set, entry.Number, entry.Foil, id: -2), row.GetGlobalRect());
                 _preview.ShineFoil(true);
             }
             row.MouseEntered += Show;
@@ -689,6 +689,7 @@ public partial class DeckBuilder
         average.CustomMinimumSize = new Vector2(0, 38);
         average.TooltipText = Loc.T("Replace the main deck with the average deck of the suggestions (or with the deck chosen above)");
         average.Pressed += AskAverageDeck;
+        _useAverage = average;
         _suggestBar.AddThemeConstantOverride("separation", 8);
         _suggestBar.AddChild(Heading(Loc.T("Group")));
         _suggestBar.AddChild(_suggestSection);
@@ -709,7 +710,7 @@ public partial class DeckBuilder
     /// Whether suggestions can be shown: in a commander format, with a commander chosen and the module's commander
     /// statistics; in another format (not limited), with the module's deck search for it.
     /// </summary>
-    private bool CanSuggest => App.Instance.Formats.Count > 0 && (Format.Commander
+    private bool CanSuggest => App.PlaysClassic && App.Instance.Formats.Count > 0 && (Format.Commander
         ? _deck.Commander.Count > 0 && CommanderInsightsSource.Available(App.Instance.Module)
         : SimilarDecksSource.Available(App.Instance.Module, Format.Id));
 
@@ -719,10 +720,14 @@ public partial class DeckBuilder
     // Decks like this one are looked for again on the next load (opening suggestions).
     private bool _refind;
 
+    // "Use the average deck": the commander statistics are of 100-card decks, so it isn't offered in a commander format of another size.
+    private Button? _useAverage;
+
     /// <summary>Shows or hides the Search / Suggestions switch as the deck changes, and reloads suggestions for a new commander.</summary>
     private void RefreshSuggestMode()
     {
         _modeRow.Visible = CanSuggest;
+        if (_useAverage is not null) _useAverage.Visible = !Format.Commander || Format.MinDeckSize == 100;
         // Choosing a commander is done from the search.
         if ((!CanSuggest || _editingCommander) && _suggesting) SetSuggesting(false);
         else if (_suggesting && SuggestKey() != _insightsSlug) LoadInsights();
@@ -791,7 +796,7 @@ public partial class DeckBuilder
         }
         _insightsKey = key;
         _insights = null;
-        _results = new List<(CardEntry, Printing?)>();
+        _results = new List<(CardListing, Printing?)>();
         ShowPage(0);
         _resultInfo.Text = commander ? Loc.T("Loading suggestions…") : Loc.T("Looking for decks like yours…");
         _suggestInfo.Text = "";
@@ -799,7 +804,7 @@ public partial class DeckBuilder
         _refind = false;
         var insights = commander
             ? await CommanderInsightsSource.PageAsync(module, slug, variant)
-            : await SimilarDecksSource.SuggestAsync(module, Cards, Format.Id, Format.MinDeckSize, _deck, variant, refind);
+            : await SimilarDecksSource.SuggestAsync(module, App.Instance.Cards!, Format.Id, Format.MinDeckSize, _deck, variant, refind);
         if (_insightsKey != key || !IsInsideTree()) return; // the commander, format or theme changed while loading
         _insights = insights;
         if (insights is null)
@@ -846,14 +851,14 @@ public partial class DeckBuilder
             : insights.Sections[section - 1].Cards;
         cards = _suggestSort.Selected == 1 ? cards.OrderByDescending(c => c.Synergy) : cards.OrderByDescending(c => c.Inclusion);
         _suggestStats.Clear();
-        var results = new List<(CardEntry, Printing?)>();
+        var results = new List<(CardListing, Printing?)>();
         int missing = 0, hidden = 0;
         string? legality = _legalOnly.ButtonPressed ? Format.Legality : null;
         foreach (var suggestion in cards)
         {
             if (Cards.Find(suggestion.Name) is not { } entry) { missing++; continue; }
-            if (_supportedOnly.ButtonPressed && entry.Support != CardSupport.Full) { hidden++; continue; }
-            if (legality is not null && !(entry.Record.Legalities.TryGetValue(legality, out var status) && status is "legal" or "restricted")) { hidden++; continue; }
+            if (_supportedOnly.ButtonPressed && !entry.IsSupported) { hidden++; continue; }
+            if (legality is not null && !(entry.Info.Legalities.TryGetValue(legality, out var status) && status is "legal" or "restricted")) { hidden++; continue; }
             if (!_suggestStats.TryAdd(entry.Name, suggestion)) continue;
             results.Add((entry, null));
         }
@@ -878,7 +883,7 @@ public partial class DeckBuilder
     private void RefreshSuggestInfo()
     {
         if (_insights is not { } insights) return;
-        var mine = _deck.Main.GroupBy(e => GroupName(Cards.Find(e.Name)?.Definition)).ToDictionary(g => g.Key, g => g.Sum(e => e.Count));
+        var mine = _deck.Main.GroupBy(e => GroupName((Cards.Find(e.Name) as CardEntry)?.Definition)).ToDictionary(g => g.Key, g => g.Sum(e => e.Count));
         var parts = CommunityTypes.Where(t => insights.AverageTypes.GetValueOrDefault(t.Key) > 0)
             .Select(t => Loc.T($"{insights.AverageTypes[t.Key]} {CardWords.Group(t.Group).ToLowerInvariant()} (yours {mine.GetValueOrDefault(t.Group)})"));
         _suggestInfo.Text = (Format.Commander
@@ -931,7 +936,7 @@ public partial class DeckBuilder
         foreach (var line in average.Main)
         {
             if (Cards.Find(line.Name) is not { } entry) { missing.Add(line.Name); continue; }
-            if (_supportedOnly.ButtonPressed && entry.Support != CardSupport.Full) { unsupported.Add(entry.Name); continue; }
+            if (_supportedOnly.ButtonPressed && !entry.IsSupported) { unsupported.Add(entry.Name); continue; }
             DeckList.Adjust(_deck.Main, entry.Name, line.Count);
         }
         _editingCommander = false;
@@ -955,37 +960,26 @@ public partial class DeckBuilder
 
     private void RunSearch()
     {
-        if (App.Instance.Cards is null) return;
+        if (App.Instance.Play is null) return;
         RefreshChips();
         if (_suggesting)
         {
             ShowSuggestions();
             return;
         }
-        var colors = _colorToggles.Where(kv => kv.Key != "C" && kv.Value.ButtonPressed).Select(kv => kv.Key).ToHashSet();
-        // Mana values, rarities and the order are terms of the search language added to what was typed.
+        // Rarities and the order are terms of the search language added to what was typed.
         var terms = new List<string>();
-        var mvs = _mvToggles.Where(kv => kv.Value.ButtonPressed).Select(kv => kv.Key == 7 ? "mv>=7" : $"mv={kv.Key}").ToList();
-        if (mvs.Count > 0) terms.Add("(" + string.Join(" or ", mvs) + ")");
         var rarities = _rarityToggles.Where(kv => kv.Value.ButtonPressed).Select(kv => "r:" + kv.Key).ToList();
         if (rarities.Count > 0) terms.Add("(" + string.Join(" or ", rarities) + ")");
-        if (Sorts[Math.Max(0, _sort.Selected)].Terms is { Length: > 0 } order) terms.Add(order);
-        var query = new CardQuery
-        {
-            Text = string.Join(" ", terms.Prepend(_search.Text)),
-            Colors = colors,
-            Colorless = _colorToggles["C"].ButtonPressed,
-            Types = TypeFilters[Math.Max(0, _typeFilter.Selected)].Type,
-            SupportedOnly = _supportedOnly.ButtonPressed,
-            LegalIn = _legalOnly.ButtonPressed ? Format.Legality : null,
-            Set = SelectedSet?.Code,
-        };
+        if (Guide.Sorts[Math.Max(0, _sort.Selected)].Terms is { Length: > 0 } order) terms.Add(order);
+        var query = new CardCriteria(string.Join(" ", terms.Prepend(_search.Text)), _facets.Select(f => f.Facet.Test(f.Chosen())).OfType<Func<CardListing, bool>>().ToList(),
+            _supportedOnly.ButtonPressed, _legalOnly.ButtonPressed ? Format.Legality : null, SelectedSet?.Code);
         CardSearchBox.Read(_search, Cards);
         var found = Cards.Search(query);
         _results = SelectedSet is { } set
-            ? found.SelectMany(e => e.Record.Printings.Where(p => p.Set == set.Code && (rarities.Count == 0 || _rarityToggles.TryGetValue(p.Rarity.ToLowerInvariant(), out var on) && on.ButtonPressed))
+            ? found.SelectMany(e => e.Info.Printings.Where(p => p.Set == set.Code && (rarities.Count == 0 || _rarityToggles.TryGetValue(p.Rarity.ToLowerInvariant(), out var on) && on.ButtonPressed))
                     .Select(p => (e, (Printing?)p)))
-                .OrderBy(x => x.Item2!.CollectorNumber, Comparer<string>.Create(OracleJsonl.CompareNumbers)).ToList()
+                .OrderBy(x => x.Item2!.CollectorNumber, Comparer<string>.Create(CollectorNumbers.Compare)).ToList()
             : found.Select(e => (e, (Printing?)null)).ToList();
         ShowPage(0);
     }
@@ -1051,21 +1045,20 @@ public partial class DeckBuilder
     /// A result: the card in a frame of its color (gold with a violet ring when the deck has it), its price at the bottom
     /// left and the copies in the deck at the bottom right.
     /// </summary>
-    private Control Tile(CardEntry entry, Printing? printing)
+    private Control Tile(CardListing entry, Printing? printing)
     {
         var tile = new Control { CustomMinimumSize = _tile };
         string? set = printing?.Set.ToUpperInvariant(), number = printing?.CollectorNumber;
-        var definition = DefinitionOf(entry.Name, set, number);
         int copies = CopiesOf(entry.Name);
         var frame = new Panel { MouseFilter = MouseFilterEnum.Ignore };
         frame.SetAnchorsPreset(LayoutPreset.FullRect);
         frame.AddThemeStyleboxOverride("panel", copies > 0
             ? new RoundFrame { Fill = new Color("0d0a14"), Line = RoundStyle.Gold, LineWidth = 2, Radius = 11, Glow = RoundStyle.Highlight with { A = 0.95f } }
-            : new RoundFrame { Fill = new Color("0d0a14"), Line = FrameColor(definition), LineWidth = 2, Radius = 11 });
+            : new RoundFrame { Fill = new Color("0d0a14"), Line = new Color(Guide.ColorOf(entry).Frame), LineWidth = 2, Radius = 11 });
         tile.AddChild(frame);
         var card = new CardNode { Size = _tile - new Vector2(6, 6), Position = new Vector2(3, 3) };
         tile.AddChild(card);
-        card.Setup(ViewOf(definition, -1), showCostPips: false);
+        card.Setup(FaceOf(entry.Name, set, number), showCostPips: false);
         card.SetMeta("card", entry.Name);
         card.SetMeta("set", set ?? "");
         card.SetMeta("number", number ?? "");
@@ -1090,7 +1083,7 @@ public partial class DeckBuilder
             card.HoverEnded += _ => HidePreview();
         }
         else card.HoverStarted += _ => ShowFocused(entry, printing);
-        if (entry.Support != CardSupport.Full)
+        if (!entry.IsSupported)
         {
             card.Modulate = new Color(1, 1, 1, 0.6f);
             card.TooltipText = (card.TooltipText.Length > 0 ? card.TooltipText + "\n" : "") + Loc.T("Not fully supported yet: some of its rules won't work in games.");
@@ -1137,7 +1130,7 @@ public partial class DeckBuilder
     }
 
     /// <summary>A result as a line of the list: name, cost, type, price and the copies in the deck.</summary>
-    private Control ResultRow(CardEntry entry, Printing? printing)
+    private Control ResultRow(CardListing entry, Printing? printing)
     {
         string? set = printing?.Set.ToUpperInvariant(), number = printing?.CollectorNumber;
         var row = new PanelContainer { MouseFilter = MouseFilterEnum.Stop, FocusMode = FocusModeEnum.All, CustomMinimumSize = new Vector2(0, 36) };
@@ -1149,12 +1142,12 @@ public partial class DeckBuilder
         var count = RoundStyle.Label(copies > 0 ? $"×{copies}" : "", 15, RoundStyle.Gold);
         count.CustomMinimumSize = new Vector2(30, 0);
         line.AddChild(count);
-        var name = RoundStyle.Label(entry.Name, 16, entry.Support == CardSupport.Full ? RoundStyle.Text : new Color("e0b050"));
+        var name = RoundStyle.Label(entry.Name, 16, entry.IsSupported ? RoundStyle.Text : new Color("e0b050"));
         name.CustomMinimumSize = new Vector2(280, 0);
         name.ClipText = true;
         line.AddChild(name);
-        line.AddChild(BoardStyle.MakeCostRow(entry.Definition.ManaCost.ToString(), 18, 11));
-        var type = RoundStyle.Label(entry.Record.TypeLine, 15, RoundStyle.Dim);
+        line.AddChild(CostRow(entry));
+        var type = RoundStyle.Label(FaceOf(entry.Name, set, number).Text?.TypeLine ?? "", 15, RoundStyle.Dim);
         type.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         type.ClipText = true;
         line.AddChild(type);
@@ -1166,7 +1159,7 @@ public partial class DeckBuilder
             if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right } click)
                 Add(entry.Name, click.ButtonIndex == MouseButton.Left ? 1 : -1, set, number);
         };
-        void Show() => ShowPreviewOf(ViewOf(DefinitionOf(entry.Name, set, number), -1), row.GetGlobalRect() with { Size = new Vector2(row.Size.X * 0.45f, row.Size.Y) });
+        void Show() => ShowPreviewOf(FaceOf(entry.Name, set, number, id: -1), row.GetGlobalRect() with { Size = new Vector2(row.Size.X * 0.45f, row.Size.Y) });
         row.MouseEntered += Show;
         row.MouseExited += HidePreview;
         row.FocusEntered += () => { if (PadFocus.UsingButtons) Show(); };
@@ -1176,15 +1169,15 @@ public partial class DeckBuilder
     }
 
     /// <summary>The printings of a result to add a copy of (handheld, the controller's X): foil or not, each printing.</summary>
-    private void PrintingsToAdd(CardEntry entry, Control at)
+    private void PrintingsToAdd(CardListing entry, Control at)
     {
-        if (entry.Record.Printings.Count == 0) return;
+        if (entry.Info.Printings.Count == 0) return;
         const int foilId = 1000000;
         bool foil = false;
         var menu = new PopupMenu();
         menu.AddCheckItem(Loc.T("Foil  ✦"), foilId);
         menu.AddSeparator();
-        var printings = entry.Record.Printings.Reverse().ToList(); // newest first
+        var printings = entry.Info.Printings.Reverse().ToList(); // newest first
         for (int i = 0; i < printings.Count; i++)
         {
             var p = printings[i];

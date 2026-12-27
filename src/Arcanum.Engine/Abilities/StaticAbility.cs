@@ -31,7 +31,12 @@ public enum AffectedScope
 /// <summary>Damage a static ability prevents to the permanents it affects.</summary>
 /// <summary>Which damage a static ability prevents to the affected permanents ("prevent all combat damage that would be dealt to this creature").</summary>
 [Flags]
-public enum StaticDamagePrevention { None = 0, Noncombat = 1, Combat = 2, All = Noncombat | Combat }
+public enum StaticDamagePrevention
+{
+    None = 0, Noncombat = 1, Combat = 2, All = Noncombat | Combat,
+    /// <summary>"Prevent all damage that would be dealt by [it]": the damage the affected permanents deal, not the damage dealt to them.</summary>
+    DealtBy = 4,
+}
 
 /// <summary>Filter for a static ability: scope, "other" (excludes the source) and an optional subtype.</summary>
 public sealed record AffectedFilter(AffectedScope Scope, bool Other = false, string? Subtype = null);
@@ -86,6 +91,8 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     public Cards.CardType? SetTypes { get; init; }
     public IReadOnlyList<string>? SetSubtypes { get; init; }
     public IReadOnlyList<string>? SetColors { get; init; }
+    /// <summary>"Is a black Zombie in addition to its other colors and types": colors added (layer 5).</summary>
+    public IReadOnlyList<string>? AddColors { get; init; }
     public string? SetName { get; init; }
 
     /// <summary>Card types added ("is an artifact in addition").</summary>
@@ -106,6 +113,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
 
     /// <summary>"… is legendary in addition to its other types" (a type-changing effect, layer 4).</summary>
     public bool AddLegendary { get; init; }
+
+    /// <summary>"Enchanted land is snow": it has that supertype too.</summary>
+    public bool AddSnow { get; init; }
 
     /// <summary>The granted mana ability also sacrifices the permanent as part of its cost ("{T}, Sacrifice this creature: Add …").</summary>
     public bool GrantsManaSacrifice { get; init; }
@@ -143,6 +153,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>"Cats you control have protection from Rats": protection from the creature types listed (rule 702.16).</summary>
     public IReadOnlyList<string>? ProtectionFromSubtypes { get; init; }
 
+    /// <summary>"[They] have protection from creatures of the chosen type": the type chosen for the source.</summary>
+    public bool ProtectionFromCreaturesOfChosenType { get; init; }
+
     /// <summary>"Enchanted creature has landwalk of the chosen type" (rule 702.14): the land type chosen for the source.</summary>
     public bool LandwalkChosenType { get; init; }
 
@@ -158,6 +171,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>"Has protection from each color among permanents you control. This effect doesn't remove this Aura."</summary>
     public bool ProtectionFromColorsAmongYourPermanents { get; init; }
 
+    /// <summary>"Has protection from each color. This effect doesn't remove Auras."</summary>
+    public bool ProtectionFromEachColor { get; init; }
+
     /// <summary>"Has protection from each color that's not in your commander's color identity" (with no commander, from each color, rule 903.4f).</summary>
     public bool ProtectionFromColorsOutsideCommanderIdentity { get; init; }
 
@@ -171,7 +187,13 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     public bool SetChosenLandType { get; init; }
 
     /// <summary>"Nonbasic lands are Mountains": sets the land type of the lands it affects to this basic land type (rule 305.7).</summary>
-    public string? SetLandType { get; init; }
+    public IReadOnlyList<string>? SetLandType { get; init; }
+
+    /// <summary>"Loses all land types" (layer 4).</summary>
+    public bool LosesLandTypes { get; init; }
+
+    /// <summary>The life each use of the mana ability it grants costs ("{T}, Pay 1 life: Add …").</summary>
+    public int GrantsManaLifeCost { get; init; }
 
     /// <summary>Grants ward with this cost ("artifacts and creatures you control have ward {1}").</summary>
     public Mana.ManaCost? GrantsWard { get; init; }
@@ -184,6 +206,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
 
     /// <summary>"Has all activated abilities of all [filter] cards in your graveyard."</summary>
     public ObjectFilter? GrantsGraveyardAbilities { get; init; }
+
+    /// <summary>"As long as the top card of your library is [a matching card], has all activated abilities of that card" (mana abilities included).</summary>
+    public ObjectFilter? GrantsTopOfLibraryAbilities { get; init; }
 
     /// <summary>With <see cref="GrantsGraveyardAbilities"/>: "… cards in all graveyards" (mana abilities included).</summary>
     public bool GraveyardAbilitiesFromAllGraveyards { get; init; }
@@ -221,11 +246,17 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>"Prevent all [noncombat] damage that would be dealt to [affected permanents]".</summary>
     public StaticDamagePrevention PreventsDamage { get; init; }
 
+    /// <summary>"If a source would deal damage to you or a creature you control, prevent N of that damage" (as an ability of the affected permanent).</summary>
+    public int PreventsFromEachSource { get; init; }
+
     /// <summary>"Enchanted creature is a copy of the chosen creature": a continuous copy effect (layer 1) of the creature chosen as the source entered.</summary>
     public bool CopiesChosenCreature { get; init; }
 
     /// <summary>The affected creatures can't be blocked by creatures matching this ("Juggernauts you control can't be blocked by Walls").</summary>
     public ObjectFilter? GrantsCantBeBlockedBy { get; init; }
+
+    /// <summary>"[Equipped creature] must be blocked by a Horror if able": one creature matching this has to block it (rule 509.1c).</summary>
+    public ObjectFilter? GrantsMustBeBlockedBy { get; init; }
 
     /// <summary>"[Affected] can't block Detectives": attackers matching this it can't block.</summary>
     public ObjectFilter? GrantsCantBlock { get; init; }
@@ -257,6 +288,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
 
     /// <summary>"Can't be sacrificed": the affected permanents can't be sacrificed (by any player or effect).</summary>
     public bool CantBeSacrificed { get; init; }
+
+    /// <summary>The affected permanents have "Untap this during each other player's untap step".</summary>
+    public bool GrantsUntapDuringOthersUntapSteps { get; init; }
 
     /// <summary>"Enchanted creature can't be the target of spells or abilities your opponents control": the opponents of the
     /// controller of this ability's source can't target the affected permanents.</summary>
@@ -300,7 +334,11 @@ public sealed record NoncombatDamageBonusThisTurn(Quantity Amount) : Effect;
 public sealed record CopyExiledWhileAttached : Effect;
 
 /// <summary>"You may put a face-up exiled card they own into their graveyard": the controller picks one (or none) of the player's face-up exiled cards.</summary>
-public sealed record PutExiledCardIntoGraveyard(Subject Owner) : Effect;
+public sealed record PutExiledCardIntoGraveyard(Subject Owner) : Effect
+{
+    /// <summary>"A card that has an Adventure": only the matching exiled cards.</summary>
+    public ObjectFilter? Filter { get; init; }
+}
 
 /// <summary>"Exile target spell. It becomes plotted.": the spell leaves the stack for exile without being countered (a copy ceases to exist).</summary>
 public sealed record ExileSpell(Subject What) : Effect

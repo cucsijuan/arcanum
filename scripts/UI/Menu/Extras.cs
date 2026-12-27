@@ -8,6 +8,18 @@ namespace Arcanum.UI.Menu;
 /// <summary>Sandbox, card data maintenance, the mesh radio and about/license information.</summary>
 public partial class Extras : Control
 {
+    /// <summary>A match of the example game, whatever game is chosen in the menu.</summary>
+    public static void PlayExample(bool vigil)
+    {
+        var game = Arcanum.Games.Example.LanternGame.Instance;
+        var content = game.Load(null);
+        var decks = content.ReadyDecks.Select(d => Arcanum.Data.Decks.DeckList.Parse(d.Text)).ToList();
+        if (vigil) decks.Reverse();
+        Arcanum.UI.Board.TableBoard.Next = (game, content, content.Setup(new Arcanum.Data.Play.MatchOrder(content.Formats[0], (ulong)Random.Shared.NextInt64(),
+            new[] { new Arcanum.Games.MatchSeat(Settings.PlayerName, Arcanum.Games.SeatKind.Person), new Arcanum.Games.MatchSeat(Loc.T("Computer"), Arcanum.Games.SeatKind.Computer) }, decks)));
+        App.Instance.GoTo(Arcanum.UI.Board.TableBoard.Scene);
+    }
+
     public override void _Ready()
     {
         SetAnchorsPreset(LayoutPreset.FullRect);
@@ -62,7 +74,37 @@ public partial class Extras : Control
         start.Pressed += () => App.Instance.GoTo(App.PlaySetupScene);
         sandbox.AddChild(MenuKit.Hint(Loc.T("Choose decks on the Play screen and enable \"Start from the sandbox board\".")));
         sandbox.AddChild(start);
-        root.AddChild(MenuKit.Card(sandbox));
+        if (App.PlaysClassic) root.AddChild(MenuKit.Card(sandbox));
+        else sandbox.QueueFree();
+
+        var example = new VBoxContainer();
+        example.AddThemeConstantOverride("separation", 10);
+        example.AddChild(MenuKit.SectionTitle(Loc.T("Example game")));
+        example.AddChild(MenuKit.Hint(Loc.T("Lantern Duel is a small card game made to show how a game is written for Arcanum. Each player starts with 25 light; the one whose light goes out loses.")));
+        example.AddChild(MenuKit.Hint(Loc.T("In your turn, play cards and discard others to pay for them (their fuel). Keepers stay in play and strike once each turn. When you are struck, discard cards to stop as much as their guard.")));
+        var decks = new HBoxContainer();
+        decks.AddThemeConstantOverride("separation", 12);
+        foreach (var (text, vigil) in new[] { (Loc.T("Play the Blaze deck"), false), (Loc.T("Play the Vigil deck"), true) })
+        {
+            var play = BoardStyle.MakeButton(text, 16);
+            play.CustomMinimumSize = new Vector2(300, 44);
+            play.Pressed += () =>
+            {
+                PlayExample(vigil);
+            };
+            decks.AddChild(play);
+        }
+        example.AddChild(decks);
+        if (App.Game is not Arcanum.Games.Example.LanternGame)
+        {
+            example.AddChild(MenuKit.Hint(Loc.T("Chosen as the game, it has the whole menu: its own decks and deck builder, and rooms online. Change game in the main menu goes back.")));
+            var choose = BoardStyle.MakeButton(Loc.T("Choose this game"), 16);
+            choose.CustomMinimumSize = new Vector2(300, 44);
+            choose.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+            choose.Pressed += () => _ = App.Instance.ChooseGameAsync(Arcanum.Games.Example.LanternGame.Instance);
+            example.AddChild(choose);
+        }
+        root.AddChild(MenuKit.Card(example));
 
         root.AddChild(MeshRadioCard());
 
@@ -112,10 +154,19 @@ public partial class Extras : Control
 
     private void InstallModule(string zipPath)
     {
+        // One that brings a program is installed only after saying so.
+        if (Arcanum.Data.Modules.ModuleInstaller.PeekManifest(zipPath) is { Code: not null } asked)
+            MenuKit.Modal(this, Loc.T("Install a content module"), $"{asked.Name} {asked.Version}" + GameCode.Notice(asked), null,
+                (Loc.T("Don't install"), () => { }), (Loc.T("Install"), () => InstallModule(zipPath, acceptCode: true)));
+        else InstallModule(zipPath, acceptCode: false);
+    }
+
+    private void InstallModule(string zipPath, bool acceptCode)
+    {
         Arcanum.Data.Modules.ModuleManifest manifest;
         try
         {
-            manifest = Arcanum.Data.Modules.ModuleInstaller.InstallFromZip(zipPath, Channel.ModulesFolder);
+            manifest = Arcanum.Data.Modules.ModuleInstaller.InstallFromZip(zipPath, Channel.ModulesFolder, acceptCode: acceptCode);
         }
         catch (Exception e)
         {
@@ -126,7 +177,7 @@ public partial class Extras : Control
         // Card data is read when the app starts: restart to use the new module.
         MenuKit.Modal(this, Loc.T("Module installed"),
             Loc.T($"{manifest.Name} {manifest.Version} is installed. Restart Arcanum to use it?") +
-            (Arcanum.Data.Modules.ModuleInstaller.BringsCardData(zipPath) ? ""
+            (manifest.Game != Arcanum.Data.Modules.ModuleManifest.DefaultGame || Arcanum.Data.Modules.ModuleInstaller.BringsCardData(zipPath) ? ""
                 : "\n\n" + Loc.T("The first start downloads its card data, which takes a few minutes.")),
             null, (Loc.T("Later"), () => { }), (Loc.T("Restart now"), () =>
             {

@@ -257,6 +257,7 @@ public sealed partial class BotController : IPlayerController
     public Task<int> ChooseNumberAsync(GameView view, NumberRequest request)
     {
         if (view.Viewer != _me) return For(view).ChooseNumberAsync(view, request);
+        if (request.Suggested is { } suggested) return Task.FromResult(Math.Clamp(suggested, request.Min, request.Max));
         // Assist: another player's spell; no help for an opponent.
         if (request.Prompt.StartsWith("Assist:", StringComparison.Ordinal)) return Task.FromResult(request.Min);
         int chosen = request.Prompt.Contains("loyalty counters", StringComparison.Ordinal) ? Math.Max(request.Min, request.Max - 1) : request.Max;
@@ -350,6 +351,9 @@ public sealed partial class BotController : IPlayerController
             CardChoicePurpose.ToHand or CardChoicePurpose.ToBattlefield or CardChoicePurpose.Keep => request.Options.OrderByDescending(Value).Take(request.Max),
             // "A source of your choice": the opponents' most dangerous creature.
             // -1/-1 counters: on the least valuable creature that survives them, else on the least valuable one.
+            // Life for creatures: the most valuable ones, keeping half the life.
+            CardChoicePurpose.PayLife => request.Options.OrderByDescending(Value)
+                .Take(request.Amount <= 0 ? request.Max : Math.Min(request.Max, view.Self.Life / 2 / request.Amount)),
             CardChoicePurpose.Weaken => request.Options.OrderByDescending(c => c.Toughness is { } t && t > request.Amount).ThenBy(Value).Take(request.Min),
             CardChoicePurpose.DamageSource => request.Options.OrderByDescending(c => c.Controller != _me).ThenByDescending(c => c.Power ?? 0).ThenByDescending(Value).Take(request.Min),
             _ => request.Options.OrderBy(Value).Take(request.Min),
@@ -414,9 +418,15 @@ public sealed partial class BotController : IPlayerController
         else if (_lastAction is { } previous && previous is not PassPriority) _backedOut.Add(previous);
         _lastSignature = signature;
         if (_backedOut.Count > 0) legal = legal.Where(a => !_backedOut.Contains(a)).ToList();
+        if (_takenThisTurn.Values.Any(t => t.Turn == view.TurnNumber && t.Count >= LoopLimit)) legal = legal.Where(a => !TakenTooOften(view, a)).ToList();
+        var loop = legal.OfType<RepeatLoop>().FirstOrDefault();
+        if (loop is not null) legal = legal.Where(a => a is not RepeatLoop).ToList();
         var action = Decide(view, legal);
-        if (Search is not null) action = await SearchActionAsync(view, legal, action);
+        // It would go around once more: say at once how many times (rule 732.2a).
+        if (loop is not null && (loop.Passing ? action is PassPriority : LoopKey(view, action) is { } again && again == LoopKey(view, loop))) action = loop;
+        else if (Search is not null) action = await SearchActionAsync(view, legal, action);
         _lastAction = action;
+        CountTaken(view, action);
         if (action is not PassPriority) await PaceAsync();
         return action;
     }
@@ -424,6 +434,32 @@ public sealed partial class BotController : IPlayerController
     private object? _lastSignature;
     private PlayerAction? _lastAction;
     private readonly HashSet<PlayerAction> _backedOut = new();
+
+    /// <summary>How many times this turn the bot cast a card of that name (no index) or activated that ability of one.</summary>
+    private readonly Dictionary<(string Name, int? Ability), (int Turn, int Count)> _takenThisTurn = new();
+
+    private (string Name, int? Ability)? LoopKey(GameView view, PlayerAction action) => action switch
+    {
+        CastSpell cast when Rules(view, cast.Card) is { } card => (card.Name, null),
+        ActivateAbility act when Rules(view, act.Source) is { } card => (card.Name, act.Index),
+        RepeatLoop loop when Rules(view, loop.Source) is { } card => (card.Name, loop.Ability),
+        _ => null,
+    };
+
+    private void CountTaken(GameView view, PlayerAction action)
+    {
+        if (LoopKey(view, action) is not { } key) return;
+        var (turn, count) = _takenThisTurn.GetValueOrDefault(key);
+        // A loop repeated as many times as it wanted isn't gone through again this turn.
+        _takenThisTurn[key] = (view.TurnNumber, action is RepeatLoop ? LoopLimit : turn == view.TurnNumber ? count + 1 : 1);
+    }
+
+    /// <summary>
+    /// A spell or ability that pays for itself could be used without end; the player taking it chooses how many times (rule 732.2a):
+    /// after <see cref="LoopLimit"/> in one turn, counted by card name (each time around it may be another copy), the bot stops.
+    /// </summary>
+    private bool TakenTooOften(GameView view, PlayerAction action) =>
+        LoopKey(view, action) is { } key && _takenThisTurn.TryGetValue(key, out var taken) && taken.Turn == view.TurnNumber && taken.Count >= LoopLimit;
 
     private void RememberAttacks(GameView view)
     {
@@ -500,7 +536,7 @@ public sealed partial class BotController : IPlayerController
         foreach (var cast in legal.OfType<CastSpell>())
         {
             var rules = SpellRules(view, cast);
-            if (rules?.Spell is { } spell && spell.Effects.Any(e => e is CounterSpell) && CounterCostWorthIt(view, cast, rules, top)) return cast;
+            if (rules?.Spell is { } spell && (spell.Effects.Any(e => e is CounterSpell) || WeighsSpells && CountersUnpaid(view, spell, top)) && CounterCostWorthIt(view, cast, rules, top)) return cast;
         }
         return null;
     }
@@ -553,6 +589,10 @@ public sealed partial class BotController : IPlayerController
                 _x = cost?.Contains("{X}") == true ? AffordableX(view, cost) : null;
                 _judgedCard = cast.Card;
                 score = SpellScore(view, spell);
+                double? aimed = WeighsSpells ? AimedScore(view, spell, mainPhase) : null;
+                CardId? finisher = WeighsSpells && mainPhase && spell.Targets.Count == 1 && spell.Targets[0].Kind == TargetKind.Creature
+                    && spell.Effects.OfType<PumpUntilEndOfTurn>().FirstOrDefault(p => RefersToTarget(p, 0) && !IsHarmful(p)) is { } finishing
+                    ? FinishingPump(view, finishing) : null;
                 _x = null;
                 _judgedCard = null;
                 // Tricks (pump our own creature) are for combat, not the main phase.
@@ -560,6 +600,13 @@ public sealed partial class BotController : IPlayerController
                 // Neither is a fight, removal that puts a permanent into a library, nor a target player's draw.
                 if (spell.Effects.All(e => !IsHarmful(e)) && spell.Targets.Count > 0 && !IsReanimation(spell) && FightPairs(spell).Count == 0
                     && !DrawsForTargetPlayer(spell) && !Enumerable.Range(0, spell.Targets.Count).Any(i => TargetIsHarmed(spell, i))) score = 0;
+                // What the spells those rules don't know are worth, and a pump that wins the game this turn.
+                if (aimed is { } known) score = known;
+                if (finisher is { } winner)
+                {
+                    score = 100;
+                    _plannedHelp[card.Id] = winner;
+                }
                 // A flashback cast from the graveyard that sacrifices permanents gives up what it sacrifices.
                 if (card.Zone == Zone.Graveyard && rules.FlashbackExtra is { Sacrifice: { } fodder } flashbackExtra && score > 0)
                 {
@@ -693,7 +740,7 @@ public sealed partial class BotController : IPlayerController
             double value = 0;
             // What stays in hand as the spell goes on: the other cards' worth, then a fresh card's for each one drawn.
             var hand = HandWorths(view);
-            foreach (var effect in spell.Effects)
+            foreach (var effect in spell.Effects.SelectMany(e => e is Simultaneously together ? together.Effects : new[] { e }))
             {
                 if (effect is DrawCards { Who.Kind: SubjectKind.You } draw) hand.AddRange(Enumerable.Repeat(DrawnCardWorth, draw.Count.Estimate));
                 value += effect switch
@@ -710,8 +757,7 @@ public sealed partial class BotController : IPlayerController
                         c => !Has(c, "Indestructible") && Amount(d.Amount) >= RemainingToughness(c)),
                     PumpUntilEndOfTurn { What.Kind: SubjectKind.Each } p when IsHarmful(p) => EachKillValue(view, p.What.Filter!,
                         c => (c.Toughness ?? 0) + Amount(p.Toughness) is var t && (t <= 0 || t <= c.Damage && !Has(c, "Indestructible"))),
-                    PumpUntilEndOfTurn { What.Kind: SubjectKind.Each } => 0.5,
-                    _ => 0.2,
+                    _ => UntargetedValue(view, effect),
                 };
             }
             return value;
@@ -823,7 +869,8 @@ public sealed partial class BotController : IPlayerController
             if (ability.Targets.Count == 0)
             {
                 // A Class's next level: its new section is the point of the card.
-                if (ability.Effects.Any(e => e is DrawCards or CreateTokens or BecomeClassLevel)) return activate;
+                if (ability.Effects.Any(e => e is DrawCards or CreateTokens or BecomeClassLevel
+                        or LoseLife { Who.Kind: SubjectKind.EachOpponent } or DealDamage { To.Kind: SubjectKind.EachOpponent })) return activate;
                 continue;
             }
             if (!TargetIsHarmed(ability, 0)) continue;
@@ -892,8 +939,17 @@ public sealed partial class BotController : IPlayerController
         {
             var spell = SpellRules(view, cast)?.Spell;
             if (spell is null || spell.Targets.Count != 1) continue;
-            var pump = spell.Effects.OfType<PumpUntilEndOfTurn>().FirstOrDefault(p => p.Power.Estimate + p.Toughness.Estimate > 0);
-            if (pump is not null && FightToWin(view, pump) is not null) return cast;
+            var pump = spell.Effects.OfType<PumpUntilEndOfTurn>().FirstOrDefault(p => p.Power.Estimate + p.Toughness.Estimate > 0
+                                                                                   || WeighsSpells && !IsHarmful(p) && p.Keywords is { Count: > 0 });
+            if (pump is not null && WeighsSpells && spell.Targets[0].Kind == TargetKind.Creature && spell.Targets[0].Controller != ControllerFilter.Opponent)
+            {
+                if (PumpToWin(view, pump) is { } winner)
+                {
+                    _plannedHelp[cast.Card] = winner.Id;
+                    return cast;
+                }
+            }
+            else if (pump is not null && FightToWin(view, pump) is not null) return cast;
             if (OnlyLethalHarm(spell, 0) && ShrinkToWin(view, spell) is { } victim)
             {
                 _plannedHarm[cast.Card] = victim.Id;
@@ -1050,7 +1106,14 @@ public sealed partial class BotController : IPlayerController
             else
             {
                 var pump = part?.Effects.OfType<PumpUntilEndOfTurn>().FirstOrDefault(p => RefersToTarget(p, at));
-                pick = (pump is not null ? FightToWin(view, pump) is { } fighter && real.Contains(Target.Of(fighter.Id)) ? Target.Of(fighter.Id) : (Target?)null : null)
+                if (_plannedHelp.Remove(request.Source, out var helped) && real.Contains(Target.Of(helped))) pick = Target.Of(helped);
+                // A copy: of the best creature there, whoever controls it. A card back from a graveyard: the one worth most in hand.
+                else if (WeighsSpells && part is not null && Unwrapped(part.Effects).Any(e => e is CreateTokenCopy { ForItsController: false } copy && IsTarget(copy.Of, at)))
+                    pick = real.OrderByDescending(t => t.Card is { } c && view.FindCard(c) is { } copied ? PermanentValue(copied) : 0).First();
+                else if (WeighsSpells && part is not null && at < part.Targets.Count && part.Targets[at].Kind == TargetKind.GraveyardCard
+                         && Unwrapped(part.Effects).Any(e => e is ReturnToHand back && IsTarget(back.What, at)))
+                    pick = real.Where(t => !chosen.Contains(t)).DefaultIfEmpty(real[0]).OrderByDescending(t => t.Card is { } c && view.FindCard(c) is { } card ? HandWorth(view, card) + 0.1 * ManaValue(card.ManaCost) : 0).First();
+                else pick = (pump is not null ? FightToWin(view, pump) is { } fighter && real.Contains(Target.Of(fighter.Id)) ? Target.Of(fighter.Id) : (Target?)null : null)
                        ?? BestHelpTarget(view, real) ?? real[0];
             }
             if (!request.IsAllowed(i, pick, chosen)) pick = real[0];
@@ -1280,10 +1343,11 @@ public sealed partial class BotController : IPlayerController
         }
         var byThreat = defenders.OrderByDescending(d => Threat(view, d)).ToList();
         var declarations = new List<AttackDeclaration>();
-        // Opposing planeswalkers: attack one with enough safe power to finish it.
-        foreach (var walker in view.Battlefield.Where(c => (c.Types & CardType.Planeswalker) != 0 && defenders.Contains(c.Controller)).OrderByDescending(c => c.Loyalty))
+        // Opposing planeswalkers and its own battles: attack one with enough safe power to finish it.
+        foreach (var walker in view.Battlefield.Where(c => c.CanBeAttacked && defenders.Contains(c.AttackedThrough)
+                     && (c.Protector is null || c.Controller == _me)).OrderByDescending(c => c.Loyalty))
         {
-            var safe = candidates.Where(a => SafeToAttack(a, BlockersOf(walker.Controller), TradeMargin(view, walker.Controller))).OrderByDescending(a => a.Power ?? 0).ToList();
+            var safe = candidates.Where(a => SafeToAttack(a, BlockersOf(walker.AttackedThrough), TradeMargin(view, walker.AttackedThrough))).OrderByDescending(a => a.Power ?? 0).ToList();
             var sent = new List<CardView>();
             foreach (var a in safe)
             {
@@ -1293,7 +1357,7 @@ public sealed partial class BotController : IPlayerController
             if (sent.Sum(x => x.Power ?? 0) < walker.Loyalty) continue;
             foreach (var a in sent)
             {
-                declarations.Add(new AttackDeclaration(a.Id, walker.Controller, walker.Id));
+                declarations.Add(new AttackDeclaration(a.Id, walker.AttackedThrough, walker.Id));
                 candidates.Remove(a);
             }
         }
@@ -1583,6 +1647,8 @@ public sealed partial class BotController : IPlayerController
     /// sacrifice that isn't worth its payoff (see <see cref="PaymentWorthIt"/>).
     /// </summary>
     public Task<bool> ChooseYesNoAsync(GameView view, YesNoRequest request) => view.Viewer != _me ? For(view).ChooseYesNoAsync(view, request) : request.Suggested is { } suggested ? Task.FromResult(suggested) :
+        // Another player goes infinite: it looks at the first round if it holds something to answer with, and lets it go on if it doesn't use it.
+        request.Prompt.EndsWith(" times. Respond?", StringComparison.Ordinal) ? Task.FromResult(CanAnswer(view)) :
         // Asked only when the full cost can be paid too: a card with morph is cast face up then (face down only when that's all it can afford),
         // and a card with evoke is cast to stay rather than evoked.
         Task.FromResult(!EndsALoop(view, request) && !request.Prompt.Contains(" face down as a 2/2", StringComparison.Ordinal)
@@ -1590,6 +1656,11 @@ public sealed partial class BotController : IPlayerController
                         && !(request.Card is { } source && HurtsOwnTarget(view, source, request.Prompt))
                         && !(request.Card is { } payer && FindMayPay(view, payer, request.Prompt) is { Options: null } pay && !PaymentWorthIt(view, payer, pay, pay.Extra))
                         && !(request.Card is { } looter && FindMayDo(view, looter, request.Prompt) is { } may && !MayDiscardWorthIt(view, may)));
+
+    /// <summary>An instant (or a card with flash) in hand, and mana for something.</summary>
+    private bool CanAnswer(GameView view) =>
+        view.Battlefield.Any(c => c.Controller == _me && !c.Tapped && (c.Types & CardType.Land) != 0)
+        && view.Self.Hand.Any(c => Rules(view, c.Id) is { } card && (card.Types.HasFlag(CardType.Instant) || card.KeywordAbilities.Contains(Keyword.Flash)));
 
     /// <summary>The "you may …" of a source with this prompt, if any.</summary>
     private MayDo? FindMayDo(GameView view, CardId source, string prompt)
@@ -1626,7 +1697,7 @@ public sealed partial class BotController : IPlayerController
     /// <summary>How many times this turn the same "you may" of the same source was asked.</summary>
     private readonly Dictionary<(CardId? Source, string Prompt), (int Turn, int Count)> _askedThisTurn = new();
 
-    /// <summary>The most times in one turn the bot says yes to the same optional action of the same source.</summary>
+    /// <summary>The most times in one turn the bot says yes to the same optional action of the same source, casts the same card or activates the same ability.</summary>
     private const int LoopLimit = 40;
 
     /// <summary>

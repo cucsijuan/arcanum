@@ -11,13 +11,30 @@ public sealed class Card
     public CardId Id { get; }
 
     /// <summary>The card as printed (for an adventurer card, the card itself rather than its Adventure).</summary>
-    public CardDefinition PrintedDefinition { get; }
+    public CardDefinition PrintedDefinition { get; private set; }
+
+    /// <summary>
+    /// "As you create your deck, circle two of the colors below": the circled colors become part of the card, so its mana ability, its
+    /// color identity and its copies have them.
+    /// </summary>
+    internal void CircleColors(IReadOnlyList<string> letters) => PrintedDefinition = PrintedDefinition with
+    {
+        CirclesTwoColors = false, ColorIdentity = letters.ToList(),
+        TapForMana = letters.Select(l => Mana.ManaTypeExtensions.TryParse(l[0], out var type) ? type : throw new ArgumentException($"{l} isn't a color")).ToList(),
+        OracleText = $"{PrintedDefinition.OracleText}\nCircled: {string.Join(" ", letters.Select(l => $"{{{l}}}"))}",
+    };
 
     /// <summary>Its characteristics now: those of its Adventure while it is cast as one (rule 715.3), otherwise the printed card's.</summary>
     public CardDefinition Definition => TextChanges.Count == 0 || TurnedFaceDown ? UnchangedDefinition : TextChanged(UnchangedDefinition);
 
-    /// <summary>Text-changing effects on it (rule 612), in timestamp order: each replaces one creature type with another.</summary>
-    public List<(string From, string To)> TextChanges { get; } = new();
+    /// <summary>Text-changing effects on it (rule 612), in timestamp order: each replaces one word (a creature type, a color word, a basic land type) with another.</summary>
+    public List<Rules.TextReplacement> TextChanges { get; } = new();
+
+    /// <summary>"Until end of turn" text changes are over.</summary>
+    internal void EndTurnTextChanges()
+    {
+        if (TextChanges.RemoveAll(c => c.UntilEndOfTurn) > 0) _textChangedFrom = null;
+    }
 
     private CardDefinition? _textChangedFrom;
     private CardDefinition? _textChangedResult;
@@ -41,6 +58,7 @@ public sealed class Card
         : Zone != Zone.Battlefield && PrintedDefinition.CreatureOffBattlefield is not null ? PrintedDefinition.AsOffBattlefield()
         : Bestowed && PrintedDefinition.Bestow is not null ? PrintedDefinition.AsBestowed()
         : Prototyped && PrintedDefinition.Prototype is not null ? PrintedDefinition.AsPrototyped()
+        : ReturnedAura is not null && Zone == Zone.Battlefield ? ReturnedAura
         : LicidEnd is not null && Zone == Zone.Battlefield ? PrintedDefinition.AsLicidAura()
         : PrintedDefinition);
 
@@ -113,6 +131,9 @@ public sealed class Card
     /// <summary>Its <see cref="CopiedDefinition"/> lasts until this object leaves the battlefield ("until this Aura leaves the battlefield").</summary>
     internal (CardId Card, int Version)? CopyEndsWhenLeaves { get; set; }
 
+    /// <summary>Its <see cref="CopiedDefinition"/> lasts until it is turned face down.</summary>
+    internal bool CopyEndsWhenTurnedFaceDown { get; set; }
+
     /// <summary>The copiable values an earlier, lasting copy effect gave it, back in force once an "until end of turn" one ends.</summary>
     internal CardDefinition? CopiedBeforeEndOfTurn { get; set; }
 
@@ -130,6 +151,9 @@ public sealed class Card
 
     /// <summary>A player chosen by one of its abilities or as it transformed ("the chosen player").</summary>
     public PlayerId? ChosenPlayer { get; set; }
+
+    /// <summary>The player protecting this battle (rule 310.8): the defending player for creatures attacking it.</summary>
+    public PlayerId? Protector { get; set; }
 
     /// <summary>The copiable values the chosen creature last had on the battlefield (kept when it leaves, rule 608.2h).</summary>
     internal CardDefinition? ChosenCreatureValues { get; set; }
@@ -247,6 +271,9 @@ public sealed class Card
     /// <summary>As a spell: cast from exile ("if this spell was cast from exile").</summary>
     public bool CastFromExile { get; set; }
 
+    /// <summary>This spell was cast from a library.</summary>
+    public bool CastFromLibrary { get; set; }
+
     /// <summary>The turn this card was foretold (exiled face down from its owner's hand, rule 702.143a); -1 when it wasn't, as this object.</summary>
     public int ForetoldTurn { get; set; } = -1;
 
@@ -277,6 +304,18 @@ public sealed class Card
     /// <summary>As a spell: how much of the mana spent to cast it was from Deserts.</summary>
     public int DesertManaSpent { get; set; }
 
+    /// <summary>The mana from snow sources spent to cast it, by type: as a spell, and kept as it becomes a permanent ("for each {S} spent to cast it").</summary>
+    public IReadOnlyList<Mana.ManaType> SnowManaSpent { get; set; } = Array.Empty<Mana.ManaType>();
+
+    /// <summary>Which spell of its caster's this turn it was as it was cast (1: the first), kept as it becomes a permanent; 0 when it wasn't cast.</summary>
+    public int SpellNumberThisTurn { get; set; }
+
+    /// <summary>A foretold card in exile: what it costs to cast it on a later turn.</summary>
+    public Mana.ManaCost? ForetoldCost { get; set; }
+
+    /// <summary>"Return it to the battlefield. It's an Aura enchantment with …": what it is while it stays on the battlefield (not copiable).</summary>
+    public CardDefinition? ReturnedAura { get; internal set; }
+
     /// <summary>As a spell: how much of the mana spent to cast it was from Caves.</summary>
     public int CaveManaSpent { get; set; }
 
@@ -288,6 +327,12 @@ public sealed class Card
 
     /// <summary>The spell it was (version) and its mana value with X, as it last existed on the stack.</summary>
     public (int Version, int ManaValue)? LastOnStack { get; set; }
+
+    /// <summary>The name of the spell it was as it left the stack ("a different name than that spell").</summary>
+    public string? LastStackName { get; set; }
+
+    /// <summary>What copies of it copy (rule 707.2): its characteristics without an effect that made it an Aura as it returned.</summary>
+    public CardDefinition CopiableDefinition => ReturnedAura is null || Zone != Zone.Battlefield ? Definition : CopiedDefinition ?? PrintedDefinition;
 
     /// <summary>The X chosen when this permanent was cast (its enters abilities use it, rule 107.3m).</summary>
     public int CastX { get; set; }
@@ -462,6 +507,9 @@ public sealed class Card
     /// <summary>Damage static abilities prevent to it ("prevent all noncombat damage that would be dealt to equipped creature").</summary>
     public StaticDamagePrevention StaticDamagePrevention { get; internal set; }
 
+    /// <summary>"If a source would deal damage to you or a creature you control, prevent N of that damage": how much its static abilities prevent now.</summary>
+    public int PreventsFromEachSource { get; internal set; }
+
     /// <summary>"Its activated abilities can't be activated" applies to it (mana abilities too).</summary>
     public bool AbilitiesCantBeActivated { get; internal set; }
 
@@ -482,6 +530,9 @@ public sealed class Card
 
     /// <summary>Blockers matching one of these can't block it ("can't be blocked by creatures with power 2 or less"), from effects.</summary>
     internal List<Abilities.ObjectFilter> BlockRestrictions { get; } = new();
+
+    /// <summary>What must block it if able ("must be blocked by a Horror if able").</summary>
+    internal List<Abilities.ObjectFilter> BlockDemands { get; } = new();
 
     /// <summary>Attackers matching one of these it can't block ("can't block Detectives"), from static abilities.</summary>
     internal List<Abilities.ObjectFilter> CantBlockMatching { get; } = new();
@@ -526,6 +577,9 @@ public sealed class Card
     /// <summary>A static ability of another permanent says it can't be sacrificed (recomputed with continuous effects).</summary>
     internal bool StaticCantBeSacrificed { get; set; }
 
+    /// <summary>An effect gives it "Untap this during each other player's untap step" (recomputed with continuous effects).</summary>
+    internal bool UntapsDuringOthersUntapSteps { get; set; }
+
     /// <summary>Players whose opponents can't target this permanent, from static abilities ("your opponents control"; recomputed with continuous effects).</summary>
     internal List<Core.PlayerId> StaticUntargetableByOpponentsOf { get; } = new();
 
@@ -534,10 +588,11 @@ public sealed class Card
 
     /// <summary>Its supertypes now.</summary>
     public Supertype Supertypes => (Definition.NotLegendaryIfToken && (Definition.IsToken || PrintedDefinition.IsToken) ? Definition.Supertypes & ~Supertype.Legendary : Definition.Supertypes)
-                                   | GrantedSupertypes | (StaticLegendary ? Supertype.Legendary : 0);
+                                   | GrantedSupertypes | (StaticLegendary ? Supertype.Legendary : 0) | (StaticSnow ? Supertype.Snow : 0);
 
     /// <summary>A static ability makes it legendary ("is a legendary Soldier in addition to its other types"), set with its other type changes (layer 4).</summary>
     internal bool StaticLegendary { get; set; }
+    internal bool StaticSnow { get; set; }
     internal HashSet<string> GrantedSubtypes { get; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Base power/toughness from a characteristic-defining ability (rule 604.3).</summary>
     internal int? BasePowerOverride { get; set; }
@@ -878,6 +933,9 @@ public sealed class Card
     /// <summary>Color chosen as it entered ("As this enters, choose a color"): W, U, B, R or G.</summary>
     public string? ChosenColor { get; set; }
 
+    /// <summary>The two colors chosen as it entered ("As this enters, choose two colors").</summary>
+    public IReadOnlyList<string> ChosenColors { get; set; } = Array.Empty<string>();
+
     /// <summary>Creature type chosen as it entered.</summary>
     public string? ChosenType { get; set; }
 
@@ -891,6 +949,7 @@ public sealed class Card
     private ManaOption Resolve(ManaOption o)
     {
         var resolved = o.ColorsAmongYourPermanents ? o with { Types = ColorsAmongYourPermanents }
+            : o.ColorsAmongGraveyardCards ? o with { Types = ColorsAmongGraveyardCards }
             : o.ColorsAmongLegendaryCreatureCardsInGraveyard ? o with { Types = ColorsAmongGraveyardLegends }
             : o.ColorsAmongExiledWithThis ? o with { Types = ColorsAmongExiledWithThis }
             : o.CommanderIdentity ? o with { Types = CommanderIdentityTypes }
@@ -961,7 +1020,7 @@ public sealed class Card
                         options[i] = options[i] with
                         {
                             Types = new[] { Mana.ManaType.Black }, Amount = 1, Times = 1, OneOfEach = false, Combination = false, ChosenColorMana = false,
-                            ColorsAmongYourPermanents = false, ColorsAmongMatching = null, ColorsAmongLegendaryCreatureCardsInGraveyard = false,
+                            ColorsAmongYourPermanents = false, ColorsAmongMatching = null, ColorsAmongLegendaryCreatureCardsInGraveyard = false, ColorsAmongGraveyardCards = false,
                             ColorsAmongExiledWithThis = false, CommanderIdentity = false, ColorsOpponentsLandsCouldProduce = false,
                             TypesYourLandsCouldProduce = false, ColorsYourBasicLandsCouldProduce = false,
                         };
@@ -973,7 +1032,7 @@ public sealed class Card
                         options[i] = options[i] with
                         {
                             Types = new[] { Mana.ManaType.Colorless }, Amount = 1, Times = 1, OneOfEach = false, Combination = false, ChosenColorMana = false,
-                            ColorsAmongYourPermanents = false, ColorsAmongMatching = null, ColorsAmongLegendaryCreatureCardsInGraveyard = false,
+                            ColorsAmongYourPermanents = false, ColorsAmongMatching = null, ColorsAmongLegendaryCreatureCardsInGraveyard = false, ColorsAmongGraveyardCards = false,
                             ColorsAmongExiledWithThis = false, CommanderIdentity = false, ColorsOpponentsLandsCouldProduce = false,
                             TypesYourLandsCouldProduce = false, ColorsYourBasicLandsCouldProduce = false,
                         };
@@ -1018,7 +1077,7 @@ public sealed class Card
                     if (o is not { Produces: 1, Amount: 1, Times: 1, Combination: false, OneOfEach: false, OnlyFor: null, Rider: ManaRider.None, RemovesCounters: null,
                                    EquipOnly: false, AbilitiesOnly: false, AnyAbility: false, ForUnlock: false, ForFaceUp: false, CantPayGeneric: false,
                                    XCostsOnly: false, ChosenColorMana: false, ColorsAmongYourPermanents: false, ColorsAmongMatching: null,
-                                   ColorsAmongLegendaryCreatureCardsInGraveyard: false, CommanderIdentity: false, ColorsOpponentsLandsCouldProduce: false,
+                                   ColorsAmongLegendaryCreatureCardsInGraveyard: false, ColorsAmongGraveyardCards: false, CommanderIdentity: false, ColorsOpponentsLandsCouldProduce: false,
                                    TypesYourLandsCouldProduce: false, ColorsYourBasicLandsCouldProduce: false, WhenNextCast: null } || o.Types.Count != 1) continue;
                     var types = new List<Mana.ManaType> { o.Types[0] };
                     if (o.Types[0] != Mana.ManaType.Red) types.AddRange(Enumerable.Repeat(Mana.ManaType.Red, ExtraRed));
@@ -1051,6 +1110,9 @@ public sealed class Card
     /// <summary>Colors among legendary creature cards in its controller's graveyard (worked out with continuous effects).</summary>
     internal IReadOnlyList<Mana.ManaType> ColorsAmongGraveyardLegends { get; set; } = Array.Empty<Mana.ManaType>();
 
+    /// <summary>The colors of the cards in its controller's graveyard, for mana abilities that say so.</summary>
+    internal IReadOnlyList<Mana.ManaType> ColorsAmongGraveyardCards { get; set; } = Array.Empty<Mana.ManaType>();
+
     /// <summary>The colors of the cards exiled with it, for a "mana of any of the exiled card's colors" ability (worked out with the layers).</summary>
     internal IReadOnlyList<Mana.ManaType> ColorsAmongExiledWithThis { get; set; } = Array.Empty<Mana.ManaType>();
 
@@ -1062,6 +1124,12 @@ public sealed class Card
 
     /// <summary>Protection from creature types and from mana value N or greater that effects gave it (layer 6), besides its own.</summary>
     public List<string> GrantedProtectionFromSubtypes { get; } = new();
+
+    /// <summary>"Protection from creatures of the chosen type" and the like: what the sources must match.</summary>
+    public List<Abilities.ObjectFilter> GrantedProtectionFromMatching { get; } = new();
+
+    /// <summary>Which spell of the turn it was as it was last cast, counting every player's.</summary>
+    public int SpellNumberOfTurn { get; set; }
 
     /// <summary>Landwalk of these land types that effects gave it (layer 6), such as "landwalk of the chosen type".</summary>
     public List<string> GrantedLandwalks { get; } = new();
@@ -1145,6 +1213,9 @@ public sealed class Card
     /// <summary>Cast for its own alternative cost (<see cref="Cards.CardDefinition.AlternativeCost"/>), for "if the {1}{B} cost was paid".</summary>
     public bool CastWithAlternativeCost { get; set; }
 
+    /// <summary>The spell was cast by paying its madness cost ("if this spell's madness cost was paid", rule 702.35).</summary>
+    public bool CastForMadness { get; set; }
+
     /// <summary>Which of its additional cost alternatives was paid to cast it (index into the definition's options; null: none).</summary>
     public int? AdditionalCostOptionPaid { get; set; }
 
@@ -1163,6 +1234,9 @@ public sealed class Card
 
     /// <summary>Regeneration shields on it this turn (rule 701.19).</summary>
     public int RegenerationShields { get; set; }
+
+    /// <summary>The turn in which "it can't be regenerated this turn" applies.</summary>
+    public int CantRegenerateTurn { get; set; } = -1;
 
     /// <summary>Times its multikicker / squad cost was paid as it was cast (kept as the spell becomes a permanent).</summary>
     public int TimesKicked { get; set; }
@@ -1219,6 +1293,7 @@ public sealed class Card
             {
                 Name = Name,
                 ChosenType = ChosenType,
+                ChosenPlayer = ChosenPlayer,
                 Colors = Colors.ToList(),
                 Keywords = Enum.GetValues<Keyword>().Where(Has).ToHashSet(),
                 Tapped = Tapped,
@@ -1226,10 +1301,11 @@ public sealed class Card
                 Blocking = WasBlocking,
                 Supertypes = Supertypes,
                 AttachedTo = AttachedTo,
+                AttachedPlayer = AttachedPlayer,
                 Version = Version,
                 ManaValue = ManaValue,
                 // Its copiable values (rule 707.2): a double-faced card's whole card, with the face that was up.
-                CopiableValues = !IsCopy && IsDoubleFaced ? PrintedDefinition : Definition,
+                CopiableValues = !IsCopy && IsDoubleFaced ? PrintedDefinition : CopiableDefinition,
                 CopiableBackFaceUp = !IsCopy && IsDoubleFaced && Transformed,
                 Renowned = Renowned,
                 Suspected = Suspected,
@@ -1269,11 +1345,13 @@ public sealed class Card
         CopiedDefinition = null;
         CopyEndsAtCleanup = false;
         CopyEndsAtTurnOf = null;
+        CopyEndsWhenTurnedFaceDown = false;
         CopyEndsWhenLeaves = null;
         CopiedBeforeEndOfTurn = null;
         EffectCopy = null;
         ChosenCreature = null;
         ChosenPlayer = null;
+        Protector = null;
         ChosenCreatureValues = null;
         Transformed = false; // it leaves the battlefield and is front face up again (712.8a)
         Flipped = false; // a flip card is unflipped anywhere but the battlefield (710.2)
@@ -1293,6 +1371,7 @@ public sealed class Card
         CastWithMayhem = false;
         CastAtInstantSpeed = false;
         CastWithAlternativeCost = false;
+        CastForMadness = false;
         AdditionalCostOptionPaid = null;
         RevealedOrControlledAsCast = false;
         TributePaid = false;
@@ -1311,7 +1390,9 @@ public sealed class Card
         ExertedTurn = -1;
         SkipsNextUntap = false;
         RegenerationShields = 0;
+        CantRegenerateTurn = -1;
         ChosenColor = null;
+        ChosenColors = Array.Empty<string>();
         ChosenType = null;
         NamesChosen.Clear();
         ChosenTypeSecret = false;
@@ -1351,17 +1432,23 @@ public sealed class Card
         ChosenNumber = null;
         CastFromGraveyard = false;
         CastFromExile = false;
+        CastFromLibrary = false;
         ForetoldTurn = -1;
+        ForetoldCost = null;
         PlottedTurn = -1;
         DiscardedTurn = -1;
         FromLibraryToGraveyardTurn = -1;
         TextChanges.Clear();
+        _textChangedFrom = null;
         ManaSpent = 0;
         Delved.Clear();
         Devoured.Clear();
         ArtifactManaSpent = 0;
         ManaSourcesSpent.Clear();
         DesertManaSpent = 0;
+        SnowManaSpent = Array.Empty<Mana.ManaType>();
+        SpellNumberThisTurn = 0;
+        ReturnedAura = null;
         CaveManaSpent = 0;
         SpentManaTypes = Array.Empty<Mana.ManaType>();
         Prototyped = false;
@@ -1401,6 +1488,9 @@ public sealed record LastKnown(int Power, int Toughness, Core.PlayerId Controlle
     /// <summary>The object (version) this describes.</summary>
     public int Version { get; init; }
 
+    /// <summary>The player chosen for it ("that player" in an ability that triggers as it leaves).</summary>
+    public Core.PlayerId? ChosenPlayer { get; init; }
+
     public int ManaValue { get; init; }
 
     public string Name { get; init; } = "";
@@ -1434,6 +1524,9 @@ public sealed record LastKnown(int Power, int Toughness, Core.PlayerId Controlle
     public bool HasTextAbilities { get; init; } = true;
     public Supertype Supertypes { get; init; }
     public Core.CardId? AttachedTo { get; init; }
+
+    /// <summary>The player it enchanted (an Aura on a player).</summary>
+    public Core.PlayerId? AttachedPlayer { get; init; }
 
     /// <summary>Its copiable values as it last existed on the battlefield ("create a token that's a copy of that creature", rule 707.4).</summary>
     public CardDefinition? CopiableValues { get; init; }

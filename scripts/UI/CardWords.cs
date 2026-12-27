@@ -5,12 +5,7 @@ namespace Arcanum.UI;
 public static class CardWords
 {
     /// <summary>A group of a deck's cards (<see cref="Arcanum.Data.Decks.DeckSummaries.GroupOrder"/>).</summary>
-    public static string Group(string group) => group switch
-    {
-        "Creatures" => Loc.T("Creatures"), "Planeswalkers" => Loc.T("Planeswalkers"), "Instants" => Loc.T("Instants"), "Sorceries" => Loc.T("Sorceries"),
-        "Artifacts" => Loc.T("Artifacts"), "Enchantments" => Loc.T("Enchantments"), "Battles" => Loc.T("Battles"), "Lands" => Loc.T("Lands"), "Other" => Loc.T("Other"),
-        _ => group,
-    };
+    public static string Group(string group) => Arcanum.Data.CardData.ClassicCardGuide.GroupName(group);
 
     /// <summary>A color by its letter (W, U, B, R, G; C colorless, M multicolor).</summary>
     public static string Color(string letter) => letter switch
@@ -20,9 +15,10 @@ public static class CardWords
     };
 
     /// <summary>A rarity by its English word ("mythic").</summary>
-    public static string Rarity(string rarity) => rarity.ToLowerInvariant() switch
+    public static string Rarity(string rarity) => Client.App.Game.Cards.Search.Rarities.FirstOrDefault(r => r.Id.Equals(rarity, StringComparison.OrdinalIgnoreCase))?.Name
+        ?? rarity.ToLowerInvariant() switch
     {
-        "common" => Loc.T("Common"), "uncommon" => Loc.T("Uncommon"), "rare" => Loc.T("Rare"), "mythic" => Loc.T("Mythic"), "special" => Loc.T("Special"),
+        "basic" => Loc.C("rarity", "Basic"), "common" => Loc.T("Common"), "uncommon" => Loc.T("Uncommon"), "rare" => Loc.T("Rare"), "mythic" => Loc.T("Mythic"), "special" => Loc.T("Special"),
         "land" => Loc.T("Basic land"), { Length: > 0 } other => char.ToUpperInvariant(other[0]) + other[1..], _ => "",
     };
 }

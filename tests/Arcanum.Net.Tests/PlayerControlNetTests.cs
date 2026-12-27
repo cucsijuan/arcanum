@@ -6,6 +6,11 @@ using Arcanum.Engine.Players;
 using Arcanum.Engine.Views;
 using Arcanum.Net.Protocol;
 
+using Arcanum.Games.Classic;
+using Arcanum.Games.Classic.Online;
+using Arcanum.Games.Online;
+using Arcanum.Net.Classic;
+
 namespace Arcanum.Net.Tests;
 
 /// <summary>
@@ -47,16 +52,15 @@ public class PlayerControlNetTests
     }
 
     /// <summary>The questions a client was sent, each with the turn it was asked on (the last view the client had been sent).</summary>
-    private static IEnumerable<(int Turn, Ask Ask)> Asks(RecordingConnection wire)
+    private static IEnumerable<(int Turn, Seen.Asked Ask)> Asks(RecordingConnection wire)
     {
-        var format = new WireFormat();
         int turn = 0;
-        foreach (var message in wire.Received.Select(format.Read))
+        foreach (var message in Seen.By(wire))
         {
             switch (message)
             {
-                case ViewUpdate { View: var view }: turn = view.TurnNumber; break;
-                case Ask ask: yield return (turn, ask); break;
+                case Seen.View { Of: var view }: turn = view.TurnNumber; break;
+                case Seen.Asked ask: yield return (turn, ask); break;
             }
         }
     }
@@ -67,15 +71,15 @@ public class PlayerControlNetTests
         // Seed 1: player 0 takes turn 1, so turn 2 is player 1's turn.
         var table = new NetTable(seed: 1);
         // Player 1's next turn (turn 2) is controlled by player 0; the engine takes this at the start of that turn.
-        table.Host.Game.State.PendingPlayerControl.Add((P1, P0, 0L));
+        table.Host.ClassicGame().State.PendingPlayerControl.Add((P1, P0, 0L));
         var client = table.Clients[0]!;
         var decided = new List<Decided>();
-        client.Controller = new Watching(table.ClientBot(client, P0), () => client.View, decided);
+        client.Classic().Controller = new Watching(table.ClientBot(client, P0), () => client.Classic().View, decided);
         table.Host.Start();
-        Assert.True(table.RunUntil(() => table.Host.Game.State.TurnNumber >= 3), "game did not reach turn 3");
+        Assert.True(table.RunUntil(() => table.Host.ClassicGame().State.TurnNumber >= 3), "game did not reach turn 3");
         for (int i = 0; i < 50; i++) table.Step(); // let the clients take in the last messages
 
-        Assert.Equal(new PlayerControlled(P1, P0), Assert.Single(table.Host.Game.Log.OfType<PlayerControlled>()));
+        Assert.Equal(new PlayerControlled(P1, P0), Assert.Single(table.Host.ClassicGame().Log.OfType<PlayerControlled>()));
 
         // Player 1's client is asked nothing on turn 2: that player's decisions are made by the controller.
         Assert.DoesNotContain(Asks(table.Wires[1]!), a => a.Turn == 2);

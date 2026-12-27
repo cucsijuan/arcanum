@@ -131,6 +131,28 @@ public class LocalizationTests : IDisposable
     }
 
     [Fact]
+    public void AGameThatComesInAModuleHasItsTextsThere()
+    {
+        Use("\nmsgid \"Cost\"\nmsgstr \"Coste\"\n");
+        Loc.UseContent(Catalog.Parse(Header
+            + "\nmsgid \"Cost\"\nmsgstr \"Otro\"\n"
+            + "\nmsgid \"Light: {0}\"\nmsgstr \"Luz: {0}\"\n"
+            + "\nmsgctxt \"card\"\nmsgid \"Play\"\nmsgstr \"Jugar\"\n"
+            + "\nmsgctxt \"phrase\"\nmsgid \"No lantern.\"\nmsgstr \"Falta un farol.\"\n"
+            + "\nmsgctxt \"phrase\"\nmsgid \"{0} isn't for {1}.\"\nmsgstr \"{0} no es para {1}.\"\n"
+            + "\nmsgid \"{0} lantern\"\nmsgid_plural \"{0} lanterns\"\nmsgstr[0] \"{0} farol\"\nmsgstr[1] \"{0} faroles\"\n"));
+        int n = 2;
+        Assert.Equal("Luz: 2", Loc.T($"Light: {n}"));
+        Assert.Equal("Jugar", Loc.C("card", "Play"));
+        Assert.Equal("2 faroles", Loc.N(n, $"{n} lantern", $"{n} lanterns"));
+        Assert.Equal("Falta un farol.", Loc.Said("No lantern."));
+        Assert.Equal("Aceite no es para Ana.", Loc.Said("Aceite isn't for Ana."));
+        Assert.Equal("Coste", Loc.T("Cost")); // the program's own text wins
+        Loc.UseContent(null);
+        Assert.Equal("Light: 2", Loc.T($"Light: {n}"));
+    }
+
+    [Fact]
     public void ALanguageOfferedToPlayersHasEveryText()
     {
         var folder = AppContext.BaseDirectory;

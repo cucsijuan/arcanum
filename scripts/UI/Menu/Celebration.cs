@@ -46,7 +46,7 @@ public partial class Celebration : Control
     public event Action? Finished;
 
     /// <param name="cards">The cards to throw, in order (pictures still loading join as they arrive).</param>
-    public Celebration(IEnumerable<CardView> cards, string title)
+    public Celebration(IEnumerable<CardFace> cards, string title)
     {
         MouseFilter = MouseFilterEnum.Stop;
         SetAnchorsPreset(LayoutPreset.FullRect);
@@ -86,7 +86,7 @@ public partial class Celebration : Control
 
         foreach (var view in cards)
         {
-            if (CardImageCache.KeyFor(view) is not { } key) continue;
+            if (view.ImageKey is not { } key) continue;
             _waiting++;
             CardImageCache.Request(key, texture =>
             {

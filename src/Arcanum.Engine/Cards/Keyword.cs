@@ -72,6 +72,8 @@ public enum Keyword
     SplitSecond,
     /// <summary>Can't be blocked by creatures with greater power (rule 702.118).</summary>
     Skulk,
+    /// <summary>Can't be blocked except by creatures with horsemanship (rule 702.31).</summary>
+    Horsemanship,
     /// <summary>Whenever a creature you control attacks alone, it gets +1/+1 until end of turn (rule 702.83).</summary>
     Exalted,
     /// <summary>"All creatures able to block this creature do so" (a blocking requirement for each of them, rule 509.1c).</summary>
@@ -169,6 +171,10 @@ public enum Keyword
     ProtectionFromCorruptedPermanents,
     /// <summary>"Can block an additional ninety-nine creatures each combat" (rule 509.1a): it can block up to one hundred attackers.</summary>
     CanBlockAdditionalNinetyNine,
+    /// <summary>"This creature can block an additional seven creatures each combat."</summary>
+    CanBlockAdditionalSeven,
+    /// <summary>"Enchanted creature can't transform" (rule 701.27: whatever would transform it does nothing).</summary>
+    CantTransform,
     /// <summary>"Can only attack alone" (rule 506.5): it can't attack while other creatures attack.</summary>
     CanOnlyAttackAlone,
     /// <summary>Soulbond (rule 702.95): pairs with another unpaired creature you control when either enters.</summary>
@@ -256,6 +262,8 @@ public static class Keywords
         Keyword.CanAttackWithDefender => "Can attack as though it didn't have defender",
         Keyword.CanBlockAdditional => "Can block an additional creature each combat",
         Keyword.CanBlockOnlyFlyers => "Can block only creatures with flying",
+        Keyword.CanBlockAdditionalSeven => "Can block an additional seven creatures each combat",
+        Keyword.CantTransform => "Can't transform",
         Keyword.CanBlockAdditionalNinetyNine => "Can block an additional ninety-nine creatures each combat",
         Keyword.CanOnlyAttackAlone => "Can only attack alone",
         Keyword.Soulbond => "Soulbond",

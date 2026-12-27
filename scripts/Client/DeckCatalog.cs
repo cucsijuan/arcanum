@@ -22,8 +22,7 @@ public static class DeckCatalog
     /// </summary>
     public static Task DescribeAsync(IEnumerable<DeckInfo> decks)
     {
-        if (App.Instance.Cards is not { } cards) return Task.CompletedTask;
-        var formats = App.Instance.Formats.Where(f => !f.Limited).ToList();
+        if (App.Instance.Play is not { } play) return Task.CompletedTask;
         var wanted = decks.Where(d => Get(d) is null)
             .Select(d => (Info: d, Stamp: Stamp(d), Deck: TryPeek(d)))
             .Where(x => x.Deck is not null)
@@ -34,7 +33,7 @@ public static class DeckCatalog
             foreach (var (info, stamp, deck) in wanted)
             {
                 var file = info.IsStarter ? System.IO.Path.GetFileNameWithoutExtension(info.Path) : null;
-                Known[info.Path] = (stamp, DeckSummaries.Describe(deck!, file, cards, formats));
+                Known[info.Path] = (stamp, play.Describe(deck!, file));
             }
         });
     }
@@ -51,7 +50,7 @@ public static class DeckCatalog
     /// <summary>What changes when the deck does: the module's version for a ready-made deck, the file's time and size for the player's.</summary>
     private static string Stamp(DeckInfo info)
     {
-        if (info.IsStarter) return App.Instance.Module?.Manifest.Version ?? "";
+        if (info.IsStarter) return $"{App.Game.Id} {App.Instance.Module?.Manifest.Version}";
         var file = new FileInfo(info.Path);
         return file.Exists ? $"{file.LastWriteTimeUtc.Ticks}:{file.Length}" : "";
     }

@@ -44,7 +44,7 @@ public partial class CareerScreen : Control
         Hotspot.Rect("precons", Loc.T("Preconstructed decks"), 0.29f, 0.56f, 0.17f, 0.31f),
         Hotspot.Rect("counter", Loc.T("Sell cards"), 0.25f, 0.87f, 0.6f, 0.13f),
         Hotspot.Rect("offers", Loc.T("Today's offers"), 0.83f, 0.45f, 0.14f, 0.21f),
-        Hotspot.Rect("mats", Loc.T("Playmats"), 0.80f, 0.24f, 0.19f, 0.18f),
+        Hotspot.Rect("mats", Loc.T("Playmats"), 0.808f, 0.205f, 0.185f, 0.168f),
     };
 
     /// <summary>Set before coming back to this screen: what to show first ("store", or a website page).</summary>
@@ -115,11 +115,16 @@ public partial class CareerScreen : Control
         _room = new ArtScene(Picture("room.jpg"), Hotspot.Load(Kit + "room.json", RoomSpots));
         _room.Activated += OnRoom;
         _room.BackRequested += Back;
+        if (_room.Spot("computer") is not null) _room.AddInset(_desktop, Hotspot.LoadArea(Kit + "room.json", "screen", RoomMonitor.Area));
         AddChild(_room);
+        var clock = new Godot.Timer { WaitTime = 5, Autostart = true }; // the task bar's clock
+        clock.Timeout += UpdateDesktop;
+        AddChild(clock);
 
         _store = new ArtScene(Picture("store.jpg"), Hotspot.Load(Kit + "store.json", StoreSpots)) { Visible = false };
         _store.Activated += OnStore;
         _store.BackRequested += Back;
+        if (_store.Spot("boosters") is not null) _store.AddInset(_rack, Hotspot.LoadArea(Kit + "store.json", "rack", StoreRack.Area));
         AddChild(_store);
 
         BuildHud();
@@ -262,9 +267,8 @@ public partial class CareerScreen : Control
                 OpenWeb(WebPage.Forum, instant: true);
                 return true;
             case var buy when buy.StartsWith("buy:"):
-                var precon = World.Deck(test[4..]);
-                Career.Do(new BuyPrecon(Career.Now, test[4..]));
-                Career.Decks.Save(UniqueDeckName(DeckTitle(test[4..])), precon.Commander.Count > 0 ? CareerRules.Commander : "casual", precon);
+                foreach (var name in Career.Do(new BuyPrecon(Career.Now, test[4..])).Decks)
+                    Career.Decks.Save(UniqueDeckName(DeckTitle(name)), World.Deck(name).Commander.Count > 0 ? CareerRules.Commander : "casual", World.Deck(name));
                 OpenWeb(WebPage.Events, instant: true);
                 return true;
             case var special when special.StartsWith("surge:") || special.StartsWith("fracture:"):
@@ -277,7 +281,7 @@ public partial class CareerScreen : Control
                     Career.Do(new BuyBooster(Career.Now, set, "collector"));
                     var key = CareerRules.SealedKey(set, "collector");
                     var peek = CareerRandom.For(State.Seed, "booster", State.BoostersOpened);
-                    if (World.Generator(set, "collector").Open(peek).Any(c => fracture ? c.Foil && World.Cards.IsFracture(c.Name, c.Set, c.Number) : c.Surge))
+                    if (World.Generator(set, "collector").Open(peek).Any(c => fracture ? c.Foil && Cards.SpecialFoil(c.Name, c.Set, c.Number) == "fracture" : c.Surge))
                     {
                         OpenBooster(key);
                         return true;
@@ -445,8 +449,37 @@ public partial class CareerScreen : Control
         viewport.SetInputAsHandled();
     }
 
+    private readonly RoomMonitor _desktop = new();
+
+    /// <summary>The room's computer shows the career's mailbox and the time.</summary>
+    private void UpdateDesktop()
+    {
+        if (!_room.Visible) return;
+        var day = CareerRules.DayOf(Career.Now);
+        var tabs = new List<(MonitorSite, string)> { (MonitorSite.Mail, World.Content.Mail.Service), (MonitorSite.Store, World.Content.StoreName.Split(' ')[0]) };
+        if (Career.HasCareer && CareerMart.Open(World, day)) tabs.Add((MonitorSite.Mart, Loc.T("Mart")));
+        if (DropsOpen) tabs.Add((MonitorSite.Drops, Loc.T("Drops")));
+        var mails = Mails().Select(m => (m.From.Split(' ')[0], m.Subject, !IsRead(m.Id))).ToList();
+        _desktop.Show(new MonitorDesktop(World.Content.Mail.Service, tabs, mails.Take(5).ToList(), mails.Count(m => m.Item3), Career.Now.ToLocalTime().ToString("HH:mm")));
+    }
+
+    private readonly StoreRack _rack = new();
+
+    /// <summary>The store's rack holds what it sells today: the week's set first, then the newest ones.</summary>
+    private void UpdateRack()
+    {
+        if (!_store.Visible) return;
+        var day = CareerRules.DayOf(Career.Now);
+        var featured = World.FeaturedSet(day);
+        _rack.Show(World.Content.Sets.Where(s => World.StoreSellsBoosters(s, day)).Select(s => (Code: s, Set: World.Sets[s])).Where(s => s.Set.PackImage is not null)
+            .OrderByDescending(s => s.Code.Equals(featured, StringComparison.OrdinalIgnoreCase)).ThenByDescending(s => s.Set.Released, StringComparer.Ordinal)
+            .Take(StoreRack.Places).Select(s => s.Set.PackImage!).ToList());
+    }
+
     private void UpdateHud()
     {
+        UpdateDesktop();
+        UpdateRack();
         Presence.ShowCareer(_web is not null ? Loc.T("Looking at the PC") : _place == Place.Store ? Loc.T("At the LGS") : Loc.T("In their room"));
         _back.Text = _note is not null || _web is not null ? Loc.T("Close") : _place == Place.Store ? Loc.T("Back home") : Loc.T("Exit");
         if (_mailTag is not null)
@@ -1561,9 +1594,31 @@ public partial class CareerScreen : Control
         box.AddChild(Scrolled(grid));
     }
 
-    /// <summary>"foil", "surge foil", "foil-etched", "fracture foil" or "ripple foil".</summary>
-    private string FoilWord(CardKey card) => card.Surge ? Loc.T("surge foil") : card.Etched ? Loc.T("foil-etched") : World.Cards.IsFracture(card.Name, card.Set, card.Number) ? Loc.T("fracture foil")
-        : World.Cards.IsRipple(card.Name, card.Set, card.Number) ? Loc.T("ripple foil") : "foil";
+    /// <summary>"foil", "surge foil", "foil-etched" or the special treatment's name ("galaxy foil").</summary>
+    private string FoilWord(CardKey card) => card.Surge ? Loc.T("surge foil") : card.Etched ? Loc.T("foil-etched") : Cards.SpecialFoil(card.Name, card.Set, card.Number) switch
+    {
+        "fracture" => Loc.T("fracture foil"),
+        "ripple" => Loc.T("ripple foil"),
+        "galaxy" => Loc.T("galaxy foil"),
+        "halo" => Loc.T("halo foil"),
+        "confetti" => Loc.T("confetti foil"),
+        "dazzle" => Loc.T("dazzle foil"),
+        "mana" => Loc.T("mana foil"),
+        "dragonscale" => Loc.T("dragonscale foil"),
+        "textured" => Loc.T("textured foil"),
+        "raised" => Loc.T("raised foil"),
+        "embossed" => Loc.T("embossed foil"),
+        "double rainbow" => Loc.T("double rainbow foil"),
+        "rainbow" => Loc.T("rainbow foil"),
+        "neon ink" => Loc.T("neon ink foil"),
+        "invisible ink" => Loc.T("invisible ink foil"),
+        "facet" => Loc.T("facet foil"),
+        "silver scroll" => Loc.T("silver scroll foil"),
+        "gleaming gold" => Loc.T("gleaming gold foil"),
+        "cosmic" => Loc.T("cosmic foil"),
+        "singularity" => Loc.T("singularity foil"),
+        _ => "foil",
+    };
 
     /// <summary>"Foil", "Special art", "Special art · foil" (collector-only arts say so), or null for a plain card.</summary>
     private string? ArtTag(CardKey card, CardArt art)
@@ -1642,7 +1697,8 @@ public partial class CareerScreen : Control
             row.AddThemeConstantOverride("separation", 12);
             var name = CareerStyle.Text(precon.Name ?? DeckTitle(precon.Deck), 20);
             name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            name.TooltipText = string.Join("\n\n", decks.Select(d => decks.Count > 1 ? $"{DeckTitle(d.Name)}\n{DeckSummary(d.Deck)}" : DeckSummary(d.Deck)))
+            name.TooltipText = (precon.RandomDecks > 0 ? Loc.T($"{precon.RandomDecks} of these {decks.Count} decks, picked at random:") + "\n\n" : "")
+                               + string.Join("\n\n", decks.Select(d => decks.Count > 1 ? $"{DeckTitle(d.Name)}\n{DeckSummary(d.Deck)}" : DeckSummary(d.Deck)))
                                + (precon.Boosters > 0 && precon.BoosterSet is { } packed ? "\n\n" + Loc.N(precon.Boosters, $"With {precon.Boosters} {World.BoosterName(CareerRules.SealedKey(packed, null))}.", $"With {precon.Boosters} {World.BoosterName(CareerRules.SealedKey(packed, null))}s.") : "");
             name.MouseFilter = MouseFilterEnum.Pass;
             row.AddChild(name);
@@ -1650,10 +1706,11 @@ public partial class CareerScreen : Control
             {
                 Try(() =>
                 {
-                    Career.Do(new BuyPrecon(Career.Now, precon.Deck));
-                    foreach (var (deckName, deck) in decks)
+                    var bought = Career.Do(new BuyPrecon(Career.Now, precon.Deck)).Decks;
+                    foreach (var (deckName, deck) in decks.Where(d => bought.Contains(d.Name)))
                         Career.Decks.Save(UniqueDeckName(DeckTitle(deckName)), deck.Commander.Count > 0 ? CareerRules.Commander : "casual", deck);
-                    MenuKit.Toast(this, precon.Boosters > 0 ? Loc.T("Added to your collection and your decks, the boosters to your sealed products") : Loc.T("Added to your collection and your decks"));
+                    MenuKit.Toast(this, precon.RandomDecks > 0 ? Loc.T($"You got {string.Join(", ", bought.Select(d => DeckTitle(d).Split(" (")[0]))}")
+                        : precon.Boosters > 0 ? Loc.T("Added to your collection and your decks, the boosters to your sealed products") : Loc.T("Added to your collection and your decks"));
                 });
                 RefreshNote();
             }, 18, primary: true);
@@ -1875,7 +1932,7 @@ public partial class CareerScreen : Control
             var spec = definition.BoosterOf(kind);
             opening = new BoosterOpening(spec?.PackImage ?? definition.PackImage,
                 spec?.PackImage is not null ? spec.PackImageSeals ?? (0.07, 0.06) : definition.PackImageSeals,
-                World.BoosterName(key), automatic: Settings.Current.BoosterOpening == "auto");
+                World.BoosterName(key), automatic: Settings.Current.BoosterOpening == "auto") { Front = spec?.PackFront };
         }
         ShowOpened(World.BoosterName(key), cards, opening, Loc.T($"Open another ({left} left)"), left > 0 ? () => OpenBooster(key) : null);
     }

@@ -52,7 +52,7 @@ public static class Presence
             App.OnlineScene => Lobby(app.Online.Lobby?.State),
             App.CareerScene or App.DeckDeskScene => new(Loc.T("Career"), _careerState),
             App.EventScene => new(Loc.T("Career"), app.Career.CurrentEvent() is ({ } spec, _, _) ? Loc.Content(spec.Name) : Loc.T("At an event")),
-            App.GameBoardScene => _shown, // the board says which game once it starts
+            _ when GameScreens.IsBoard(scene) => _shown, // the board says which game once it starts
             _ => new(Loc.T("In the menus")),
         };
         Show(activity);

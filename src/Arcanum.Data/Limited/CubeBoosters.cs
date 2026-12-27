@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-using Arcanum.Data.CardData;
 using Arcanum.Data.Decks;
+using Arcanum.Games.Cards;
 
 namespace Arcanum.Data.Limited;
 
@@ -31,14 +31,14 @@ public sealed class CubeBoosters : IBoosterSource
     }
 
     /// <summary>The cube's cards from a deck list (main section; counts are copies), with each line's printing when known.</summary>
-    public static List<PoolCard> CardsFrom(DeckList list, CardDatabase cards, List<string>? unknown = null)
+    public static List<PoolCard> CardsFrom(DeckList list, ICardCatalog cards, List<string>? unknown = null)
     {
         var result = new List<PoolCard>();
         foreach (var entry in list.Main)
         {
             if (cards.Find(entry.Name) is not { } card) { unknown?.Add(entry.Name); continue; }
-            var printing = entry.Set is { } set ? card.Record.FindPrinting(set, entry.Number) : null;
-            printing ??= card.Record.Printings.LastOrDefault();
+            var printing = entry.Set is { } set ? card.Info.FindPrinting(set, entry.Number) : null;
+            printing ??= card.Info.Printings.LastOrDefault();
             var pc = printing is null ? new PoolCard(card.Name, "", "", "") : PoolCard.Of(card, printing);
             result.AddRange(Enumerable.Repeat(pc, entry.Count));
         }

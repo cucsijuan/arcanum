@@ -7,7 +7,7 @@ using Arcanum.Engine.Cards;
 namespace Arcanum.Data.Formats;
 
 /// <summary>
-/// Deck construction rules of a format, loaded from a content module's formats/*.json. The engine knows nothing
+/// A kind of game and the rules of its decks, loaded from a content module's formats/*.json; any game's. The engine knows nothing
 /// about specific formats; it only applies these generic rules.
 /// </summary>
 public sealed record FormatRules
@@ -41,7 +41,44 @@ public sealed record FormatRules
     /// <summary>Starting life total for games in this format.</summary>
     public int StartingLife { get; init; } = 20;
 
+    /// <summary>Starting life total with three or more players; null: the same as with two.</summary>
+    public int? MultiplayerLife { get; init; }
+
+    /// <summary>The life each player starts a game of <paramref name="players"/> players with.</summary>
+    public int LifeFor(int players) => players > 2 ? MultiplayerLife ?? StartingLife : StartingLife;
+
+    /// <summary>With <see cref="Commander"/>: combat damage from one commander that makes a player lose (rule 704.6c); 0: no such rule (903.12h).</summary>
+    public int CommanderDamage { get; init; } = 21;
+
+    /// <summary>With <see cref="Commander"/>: a legendary planeswalker can be the commander too (rule 903.12d).</summary>
+    public bool PlaneswalkerCommanders { get; init; }
+
+    /// <summary>With <see cref="Commander"/>: a deck whose commander has no colors in its color identity may hold basic lands of one basic land type (rule 903.12f).</summary>
+    public bool ColorlessCommanderBasics { get; init; }
+
+    /// <summary>The first mulligan is free (rule 103.5c); null: only with three or more players.</summary>
+    public bool? FreeMulligan { get; init; }
+
+    /// <summary>The fewest players a game of the format has.</summary>
+    public int MinPlayers { get; init; } = 2;
+
+    /// <summary>The most players; null: as many as the platform seats.</summary>
+    public int? MaxPlayers { get; init; }
+
+    /// <summary>The most players a table seats.</summary>
+    public const int TableSeats = 4;
+
+    /// <summary>The players a game of it takes, its game mode's when it has one.</summary>
+    public int FewestPlayers => Mode?.MinPlayers ?? MinPlayers;
+    public int MostPlayers => Math.Min(TableSeats, Mode?.MaxPlayers ?? MaxPlayers ?? TableSeats);
+
     public string Description { get; init; } = "";
+
+    /// <summary>
+    /// The whole description of the format, for what a game reads of its own (a hero's life, the equipment allowed); null
+    /// for one written in code.
+    /// </summary>
+    public string? Source { get; init; }
 
     /// <summary>The game mode these are the deck rules of (a plugin, modes/*.lua); null for a plain format.</summary>
     public GameModes.GameModeScript? Mode { get; init; }
@@ -64,8 +101,16 @@ public sealed record FormatRules
             BasicLandsUnlimited = !e.TryGetProperty("basicLandsUnlimited", out var b) || b.GetBoolean(),
             StartingLife = Int("startingLife") ?? 20,
             Commander = e.TryGetProperty("commander", out var c) && c.GetBoolean(),
+            MultiplayerLife = Int("multiplayerLife"),
+            CommanderDamage = Int("commanderDamage") ?? 21,
+            PlaneswalkerCommanders = e.TryGetProperty("planeswalkerCommanders", out var pc) && pc.GetBoolean(),
+            ColorlessCommanderBasics = e.TryGetProperty("colorlessCommanderBasics", out var ccb) && ccb.GetBoolean(),
+            FreeMulligan = e.TryGetProperty("freeMulligan", out var fm) ? fm.GetBoolean() : null,
             Limited = e.TryGetProperty("limited", out var l) && l.GetBoolean(),
             Description = Str("description") ?? "",
+            MinPlayers = Int("minPlayers") ?? 2,
+            MaxPlayers = Int("maxPlayers"),
+            Source = json,
         };
     }
 
@@ -143,27 +188,8 @@ public static class DeckValidator
     /// A limited deck (rule 100.2b): at least the format's minimum size, made of cards from <paramref name="pool"/>
     /// (no more copies than the pool has) plus any number of basic lands.
     /// </summary>
-    public static List<DeckIssue> ValidateLimited(DeckList deck, FormatRules format, IReadOnlyList<Limited.PoolCard> pool, CardDatabase cards)
-    {
-        var issues = new List<DeckIssue>();
-        int main = deck.Main.Sum(e => e.Count);
-        if (main < format.MinDeckSize) issues.Add(new(IssueSeverity.Error, $"Deck has {main} cards; {format.Name} needs at least {format.MinDeckSize}."));
-        var available = pool.GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
-        foreach (var group in deck.Main.GroupBy(e => e.Name, StringComparer.OrdinalIgnoreCase))
-        {
-            var name = group.First().Name;
-            var entry = cards.Find(name);
-            if (entry is null) { issues.Add(new(IssueSeverity.Error, $"Unknown card: {name}.", name)); continue; }
-            bool basic = entry.IsBasicLand;
-            int copies = group.Sum(e => e.Count);
-            int have = available.GetValueOrDefault(name);
-            if (!basic && copies > have)
-                issues.Add(new(IssueSeverity.Error, have == 0 ? $"{name} isn't in your pool." : $"{copies} copies of {name}; your pool has {have}.", name));
-            if (entry.Support != CardSupport.Full)
-                issues.Add(new(IssueSeverity.Warning, $"{name} isn't fully supported yet; some of its rules won't work.", name));
-        }
-        return issues;
-    }
+    public static List<DeckIssue> ValidateLimited(DeckList deck, FormatRules format, IReadOnlyList<Limited.PoolCard> pool, CardDatabase cards) =>
+        Play.LimitedDecks.Check(deck, format, pool, cards, c => c is CardEntry { IsBasicLand: true });
 
     /// <summary>
     /// A constructed deck changed between the games of a match (rule 100.4a): its main deck made only of the cards
@@ -227,19 +253,29 @@ public static class DeckValidator
             bool legendaryVehicle = (c.Definition.Supertypes & Supertype.Legendary) != 0
                 && (c.Definition.Subtypes.Contains("Vehicle") || c.Definition.Subtypes.Contains("Spacecraft") && c.Record.Power is not null);
             bool allowed = legendaryCreature || legendaryVehicle || c.Record.OracleText.Contains("can be your commander", StringComparison.OrdinalIgnoreCase)
+                           || (format.PlaneswalkerCommanders && (c.Definition.Supertypes & Supertype.Legendary) != 0 && c.Definition.Is(CardType.Planeswalker))
                            || (pair && IsBackground(c)); // a Background is a commander only beside one that chooses it (rule 702.124k)
-            if (!allowed) issues.Add(new(IssueSeverity.Error, $"{c.Name} can't be a commander (it isn't a legendary creature, Vehicle or Spacecraft with power and toughness).", c.Name));
+            if (!allowed)
+                issues.Add(new(IssueSeverity.Error, format.PlaneswalkerCommanders
+                    ? $"{c.Name} can't be a commander (it isn't a legendary creature, planeswalker, Vehicle or Spacecraft with power and toughness)."
+                    : $"{c.Name} can't be a commander (it isn't a legendary creature, Vehicle or Spacecraft with power and toughness).", c.Name));
         }
 
         // Color identity (rule 903.4): every card's mana symbols must fit the commanders' combined identity.
         var identity = commanders.SelectMany(c => c.Record.ColorIdentity).ToHashSet();
         if (commanders.Count == 0) return;
+        // "If a player's commander has no colors in its color identity, that player's deck may contain any number of basic lands of one basic land type."
+        string? freeBasic = format.ColorlessCommanderBasics && identity.Count == 0
+            ? deck.Main.Select(e => cards.Find(e.Name)).OfType<CardEntry>().FirstOrDefault(c => c.IsBasicLand && c.Record.ColorIdentity.Count > 0)?.Record.ColorIdentity[0] : null;
         foreach (var entry in deck.Main.Concat(deck.Sideboard)) // the sideboard holds at most the companion here
         {
             if (cards.Find(entry.Name) is not { } card) continue;
-            var outside = card.Record.ColorIdentity.Where(color => !identity.Contains(color)).ToList();
+            var outside = card.Record.ColorIdentity.Where(color => !identity.Contains(color) && !(card.IsBasicLand && color == freeBasic)).ToList();
             if (outside.Count > 0)
                 issues.Add(new(IssueSeverity.Error, $"{card.Name} is outside your commander's color identity ({string.Join("", outside)}).", card.Name));
+            // Its color identity is the two colors circled on it, so the commander needs two or more.
+            if (card.Definition.CirclesTwoColors && identity.Count < 2)
+                issues.Add(new(IssueSeverity.Error, $"{card.Name} needs a commander with two or more colors.", card.Name));
         }
     }
 

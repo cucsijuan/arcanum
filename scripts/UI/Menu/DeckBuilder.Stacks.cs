@@ -17,14 +17,13 @@ public partial class DeckBuilder
 {
     private enum StackMode { Stacks, List, Text }
 
-    private static string[] StackGroupings => new[] { Loc.T("Type"), Loc.T("Mana value"), Loc.T("Color") };
-    private static string[] StackSorts => new[] { Loc.T("Mana value"), Loc.T("Name"), Loc.T("Price") };
+    private static string[] StackSorts => new[] { Guide.Cost.Name, Loc.T("Name"), Loc.T("Price") };
 
     private StackMode _stackMode = StackMode.Stacks;
     private readonly HBoxContainer _stackTabs = new();
     private List<Button> _stackModeButtons = new();
     private readonly OptionButton _stackModeOption = MenuKit.Options(new[] { Loc.T("Stacks"), Loc.T("List"), Loc.T("Text") });
-    private readonly OptionButton _stackGroup = MenuKit.Options(StackGroupings.Select(g => Loc.T("Group: ") + g));
+    private readonly OptionButton _stackGroup = MenuKit.Options(Guide.Groupings.Select(g => Loc.T("Group: ") + g.Name));
     private readonly OptionButton _stackSort = MenuKit.Options(StackSorts.Select(g => Loc.T("Sort: ") + g));
     private readonly LineEdit _addByName = RoundStyle.Field(Loc.T("Add a card by name…"), 18);
     private readonly ScrollContainer _stackScroll = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, FollowFocus = true };
@@ -132,8 +131,8 @@ public partial class DeckBuilder
     private void AddByName(string text)
     {
         text = text.Trim();
-        if (text.Length == 0 || App.Instance.Cards is null) return;
-        var card = Cards.Find(text) ?? Cards.Search(new CardQuery { Text = text, SupportedOnly = false })
+        if (text.Length == 0 || App.Instance.Play is null) return;
+        var card = Cards.Find(text) ?? Cards.Search(new CardCriteria(text))
             .OrderBy(c => c.Name.StartsWith(text, StringComparison.OrdinalIgnoreCase) ? 0 : 1).ThenBy(c => c.Name.Length).FirstOrDefault();
         if (card is null)
         {
@@ -149,7 +148,7 @@ public partial class DeckBuilder
     /// <summary>The view shown again: the section's tabs, its stacks (or list, or text) and the line beside.</summary>
     private void RefreshStacks()
     {
-        if (App.Instance.Cards is null) return;
+        if (App.Instance.Play is null) return;
         _stacksStale = false;
         FillSectionTabs(_stackTabs, stretch: false);
         if (_stackModeButtons.Count > 0) RoundStyle.SetSwitch(_stackModeButtons, (int)_stackMode);
@@ -179,36 +178,19 @@ public partial class DeckBuilder
     }
 
     /// <summary>The section's lines grouped and sorted as chosen.</summary>
-    private List<(string Group, List<(DeckEntry Entry, CardEntry? Card)> Lines)> StackGroups()
+    private List<(CardGroup Group, List<(DeckEntry Entry, CardListing? Card)> Lines)> StackGroups()
     {
         var lines = Section.Select(e => (Entry: e, Card: Cards.Find(e.Name))).ToList();
-        string GroupOf((DeckEntry Entry, CardEntry? Card) line)
-        {
-            var d = line.Card?.Definition;
-            if (_stackGroup.Selected == 0 || d is null) return GroupName(d);
-            if (d.Is(CardType.Land)) return Loc.T("Lands");
-            if (_stackGroup.Selected == 1) return line.Card!.ManaValue >= DeckStatistics.CurveTop ? "7+" : line.Card.ManaValue.ToString();
-            return d.ColorList.Count switch { 0 => Loc.T("Colorless"), 1 => ColorName(d.ColorList[0]), _ => Loc.T("Multicolor") };
-        }
-        int Order(string group) => _stackGroup.Selected switch
-        {
-            0 => Array.IndexOf(DeckSummaries.GroupOrder, group),
-            1 => group == Loc.T("Lands") ? 99 : group == "7+" ? 7 : int.TryParse(group, out int value) ? value : 98,
-            _ => Array.IndexOf(new[] { Loc.T("White"), Loc.T("Blue"), Loc.T("Black"), Loc.T("Red"), Loc.T("Green"), Loc.T("Multicolor"), Loc.T("Colorless"), Loc.T("Lands") }, group),
-        };
-        IEnumerable<(DeckEntry Entry, CardEntry? Card)> Sorted(IEnumerable<(DeckEntry Entry, CardEntry? Card)> group) => _stackSort.Selected switch
+        var piles = Guide.Groupings[Math.Max(0, _stackGroup.Selected)];
+        var cost = Guide.Cost;
+        IEnumerable<(DeckEntry Entry, CardListing? Card)> Sorted(IEnumerable<(DeckEntry Entry, CardListing? Card)> group) => _stackSort.Selected switch
         {
             1 => group.OrderBy(x => x.Entry.Name, StringComparer.OrdinalIgnoreCase),
             2 => group.OrderByDescending(x => x.Card is { } c ? PriceOf(c, x.Entry.Set, x.Entry.Number, x.Entry.Foil) ?? -1 : -1).ThenBy(x => x.Entry.Name),
-            _ => group.OrderBy(x => x.Card?.ManaValue ?? 99).ThenBy(x => x.Entry.Name, StringComparer.OrdinalIgnoreCase),
+            _ => group.OrderBy(x => x.Card is { } c ? cost.Of(c) : 99).ThenBy(x => x.Entry.Name, StringComparer.OrdinalIgnoreCase),
         };
-        return lines.GroupBy(GroupOf).OrderBy(g => Order(g.Key)).Select(g => (g.Key, Sorted(g).ToList())).ToList();
+        return lines.GroupBy(x => piles.GroupOf(x.Card)).OrderBy(g => g.Key.Order).Select(g => (g.Key, Sorted(g).ToList())).ToList();
     }
-
-    private static string ColorName(string color) => color.ToUpperInvariant() switch
-    {
-        "W" => Loc.T("White"), "U" => Loc.T("Blue"), "B" => Loc.T("Black"), "R" => Loc.T("Red"), "G" => Loc.T("Green"), _ => Loc.T("Colorless"),
-    };
 
     /// <summary>
     /// A column per group under its rule heading ("CREATURES —— 22"), its cards overlapping so each one's name shows,
@@ -225,8 +207,7 @@ public partial class DeckBuilder
         {
             var column = new VBoxContainer { CustomMinimumSize = new Vector2(size.X, 0) };
             column.AddThemeConstantOverride("separation", _compact ? 6 : Px(8));
-            string title = (_stackGroup.Selected == 1 && group != Loc.T("Lands") ? Loc.T("Mana value") + " " : "") + CardWords.Group(group);
-            column.AddChild(RoundStyle.RuleHeading(title, lines.Sum(l => l.Entry.Count).ToString(), _compact ? 16 : Px(19), countAtEnd: true));
+            column.AddChild(RoundStyle.RuleHeading(group.Title, lines.Sum(l => l.Entry.Count).ToString(), _compact ? 16 : Px(19), countAtEnd: true));
             var stack = new Control { CustomMinimumSize = new Vector2(size.X, (lines.Count - 1) * overlap + size.Y) };
             for (int i = 0; i < lines.Count; i++)
             {
@@ -234,18 +215,18 @@ public partial class DeckBuilder
                 var frame = new Panel { MouseFilter = MouseFilterEnum.Ignore, Position = new Vector2(0, i * overlap), Size = size };
                 frame.AddThemeStyleboxOverride("panel", new RoundFrame
                 {
-                    Fill = new Color("0d0a14"), Line = card is null ? BoardStyle.Attacking : FrameColor(card.Definition), LineWidth = 2, Radius = 10,
+                    Fill = new Color("0d0a14"), Line = card is null ? BoardStyle.Attacking : new Color(Guide.ColorOf(card).Frame), LineWidth = 2, Radius = 10,
                 });
                 stack.AddChild(frame);
                 var node = new CardNode { Size = size - new Vector2(4, 4), Position = new Vector2(2, i * overlap + 2) };
                 stack.AddChild(node);
                 if (card is null)
                 {
-                    node.Setup(MenuKit.CardViewOf(new CardDefinition { Name = entry.Name }, -3), showCostPips: false);
+                    node.Setup(new CardFace { Id = -3, Name = entry.Name, FaceUp = true, Text = new CardText(BoardStyle.Attacking) }, showCostPips: false);
                     node.Modulate = new Color(1, 0.6f, 0.6f);
                 }
-                else node.Setup(ViewOf(DefinitionOf(entry.Name, entry.Set, entry.Number, entry.Foil), -3), showCostPips: false);
-                if (card is { Support: not CardSupport.Full }) node.Modulate = new Color(1, 1, 1, 0.65f);
+                else node.Setup(FaceOf(entry.Name, entry.Set, entry.Number, entry.Foil, id: -3), showCostPips: false);
+                if (card is { IsSupported: false }) node.Modulate = new Color(1, 1, 1, 0.65f);
                 var line = entry;
                 node.Clicked += _ => Add(line.Name, 1, line.Set, line.Number, line.Foil);
                 node.RightClicked += _ =>
@@ -282,8 +263,8 @@ public partial class DeckBuilder
 
     private Control EmptyHint()
     {
-        var hint = RoundStyle.Label(_editingCommander ? Loc.T("No commander yet: choose a legendary creature in Search cards.")
-            : _editingSideboard ? Loc.T("The sideboard is empty.") : Loc.T("The deck is empty: add cards in Search cards."), 17, RoundStyle.Dim);
+        var hint = RoundStyle.Label(_editingCommander ? Leaders!.Empty
+            : _editingSideboard ? Side!.Empty : Loc.T("The deck is empty: add cards in Search cards."), 17, RoundStyle.Dim);
         RoundStyle.Wrap(hint);
         hint.CustomMinimumSize = new Vector2(420, 0);
         return hint;
@@ -299,12 +280,12 @@ public partial class DeckBuilder
         {
             var box = new VBoxContainer { CustomMinimumSize = new Vector2(_compact ? 430 : 520, 0) };
             box.AddThemeConstantOverride("separation", 2);
-            box.AddChild(Heading($"{CardWords.Group(group)}  {lines.Sum(l => l.Entry.Count)}", 16));
+            box.AddChild(Heading($"{group.Title}  {lines.Sum(l => l.Entry.Count)}", 16));
             foreach (var (entry, card) in lines) box.AddChild(DeckRow(entry, card));
             flow.AddChild(box);
         }
         if (Section.Count == 0) flow.AddChild(EmptyHint());
-        else
+        else if (HasPrices)
         {
             var prices = Section.Select(e => (e.Count, Price: Cards.Find(e.Name) is { } c ? PriceOf(c, e.Set, e.Number, e.Foil) : null)).ToList();
             int unpriced = prices.Where(p => p.Price is null).Sum(p => p.Count);
@@ -363,9 +344,9 @@ public partial class DeckBuilder
             _stackDetail.AddChild(help);
             return;
         }
-        preview.Setup(ViewOf(DefinitionOf(line.Name, line.Set, line.Number, line.Foil), -6), showCostPips: false);
+        preview.Setup(FaceOf(line.Name, line.Set, line.Number, line.Foil, id: -6), showCostPips: false);
         preview.ShineFoil(line.Foil);
-        var each = RoundStyle.Label(PriceOf(card, line.Set, line.Number, line.Foil) is { } price ? Loc.T($"{Euros(price)} each") : Loc.T("no price"), _compact ? 16 : Px(15), RoundStyle.Dim);
+        var each = RoundStyle.Label(PriceText(card, line.Set, line.Number, line.Foil), _compact ? 16 : Px(15), RoundStyle.Dim);
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", Px(8));
         if (_compact)
@@ -412,12 +393,12 @@ public partial class DeckBuilder
         row.AddChild(each);
         _stackDetail.AddChild(row);
 
-        if (card.Record.Printings.Count > 0)
+        if (card.Info.Printings.Count > 0)
         {
             var printingBox = new VBoxContainer();
             printingBox.AddThemeConstantOverride("separation", Px(6));
             if (!_compact) printingBox.AddChild(FilterHeading(Loc.T("Printing")));
-            var printing = line.Set is null ? null : card.Record.FindPrinting(line.Set, line.Number);
+            var printing = line.Set is null ? null : card.Info.FindPrinting(line.Set, line.Number);
             var choose = RoundStyle.Button((printing is null ? Loc.T("Default art") : $"{printing.SetName} · {printing.CollectorNumber}") + (line.Foil ? "  ✦" : "") + "  ▾", RoundKind.Button, _compact ? 16 : Px(15));
             choose.CustomMinimumSize = new Vector2(0, _compact ? 40 : Px(44));
             choose.Alignment = HorizontalAlignment.Left;
@@ -437,6 +418,8 @@ public partial class DeckBuilder
             foil.Pressed += () => { if (!_readOnly) MoveLine(line, line.Set, line.Number, !line.Foil); };
             var move = RoundStyle.Button(_editingSideboard || _editingCommander ? Loc.T("Move to the main deck") : Loc.T("Move to the side"), RoundKind.Button, Px(15));
             move.Pressed += () => MoveToOtherSection(line);
+            foil.Visible = HasPrintings;
+            move.Visible = _editingSideboard || _editingCommander || Side is not null;
             foreach (var button in new[] { foil, move })
             {
                 button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -465,6 +448,7 @@ public partial class DeckBuilder
     private void MoveToOtherSection(DeckEntry line)
     {
         if (_readOnly) { MenuKit.Toast(this, Loc.T("Press Edit to change this deck.")); return; }
+        if (!_editingSideboard && !_editingCommander && Side is null) return;
         var from = Section;
         var to = _editingSideboard ? _deck.Main : _editingCommander ? _deck.Main : _deck.Sideboard;
         DeckList.Adjust(from, line.Name, -1, line.Set, line.Number, line.Foil);
@@ -478,9 +462,9 @@ public partial class DeckBuilder
     private void StepSection(int step)
     {
         var sections = new List<(bool Tokens, bool Commander, bool Side)>();
-        if (Format.Commander || _deck.Commander.Count > 0) sections.Add((false, true, false));
+        if (Leaders is not null) sections.Add((false, true, false));
         sections.Add((false, false, false));
-        sections.Add((false, false, true));
+        if (Side is not null) sections.Add((false, false, true));
         if (DeckTokens().Count > 0) sections.Add((true, false, false));
         int at = sections.FindIndex(s => s == (_editingTokens, _editingCommander && !_editingTokens, _editingSideboard && !_editingTokens && !_editingCommander));
         (_editingTokens, _editingCommander, _editingSideboard) = sections[((at < 0 ? 0 : at) + step + sections.Count) % sections.Count];
@@ -492,7 +476,7 @@ public partial class DeckBuilder
     /// A deck line with its printing: count, name, cost and its set (a ✦ when foil). Click the line to add a copy,
     /// right-click to take one out; the set opens a menu of printings and the foil finish.
     /// </summary>
-    private Control DeckRow(DeckEntry entry, CardEntry? card)
+    private Control DeckRow(DeckEntry entry, CardListing? card)
     {
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Stop, FocusMode = FocusModeEnum.All, TooltipText = Loc.T("Click: one more copy · Right-click: one fewer") };
         row.AddThemeConstantOverride("separation", 8);
@@ -500,7 +484,7 @@ public partial class DeckBuilder
         count.CustomMinimumSize = new Vector2(26, 0);
         count.HorizontalAlignment = HorizontalAlignment.Right;
         row.AddChild(count);
-        var name = RoundStyle.Label(entry.Name, 15, card is null ? BoardStyle.Attacking : card.Support == CardSupport.Full ? RoundStyle.Text : new Color("e0b050"));
+        var name = RoundStyle.Label(entry.Name, 15, card is null ? BoardStyle.Attacking : card.IsSupported ? RoundStyle.Text : new Color("e0b050"));
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         name.ClipText = true;
         row.GuiInput += e =>
@@ -511,12 +495,12 @@ public partial class DeckBuilder
         row.MouseEntered += () => { _stackLine = entry; ShowStackLine(); };
         row.FocusEntered += () => { _stackLine = entry; ShowStackLine(); };
         row.AddChild(name);
-        if (card is not null) row.AddChild(BoardStyle.MakeCostRow(card.Definition.ManaCost.ToString(), 18, 11));
-        if (card is { Record.Printings.Count: > 0 })
+        if (card is not null) row.AddChild(CostRow(card));
+        if (card is { Info.Printings.Count: > 0 })
         {
             var button = RoundStyle.Button((entry.Set ?? Loc.T("Any")) + (entry.Foil ? " ✦" : ""), entry.Foil ? RoundKind.SmallOn : RoundKind.Small, 13);
             button.CustomMinimumSize = new Vector2(60, 0);
-            var printing = entry.Set is null ? null : card.Record.FindPrinting(entry.Set, entry.Number);
+            var printing = entry.Set is null ? null : card.Info.FindPrinting(entry.Set, entry.Number);
             button.TooltipText = (printing is null ? Loc.T("Default art") : $"{printing.SetName} #{entry.Number}") + (entry.Foil ? ", foil" : "") + Loc.T(": choose the printing or the finish");
             button.Pressed += () => OpenPrintingMenu(entry, card, button);
             row.AddChild(button);
@@ -526,7 +510,7 @@ public partial class DeckBuilder
     }
 
     /// <summary>The foil finish (when the printing exists in foil) and the card's printings to switch the line to.</summary>
-    private void OpenPrintingMenu(DeckEntry entry, CardEntry card, Control at)
+    private void OpenPrintingMenu(DeckEntry entry, CardListing card, Control at)
     {
         if (_readOnly) { MenuKit.Toast(this, Loc.T("Press Edit to change this deck.")); return; }
         const int foilId = 1000000;
@@ -535,7 +519,7 @@ public partial class DeckBuilder
         menu.SetItemChecked(0, entry.Foil);
         menu.SetItemDisabled(0, !entry.Foil && !Cards.CanBeFoil(entry.Name, entry.Set, entry.Number));
         menu.AddSeparator();
-        var printings = card.Record.Printings.Reverse().ToList(); // newest first
+        var printings = card.Info.Printings.Reverse().ToList(); // newest first
         menu.AddItem(Loc.T("Default art"), 0);
         // ✦: the printing was also made in foil (the line can then be made foil).
         for (int i = 0; i < printings.Count; i++)
@@ -580,7 +564,7 @@ public partial class DeckBuilder
     /// <summary>The tokens the deck's cards make (commander, main deck and sideboard), one per kind, by name.</summary>
     private List<CardDefinition> DeckTokens() =>
         _deck.Commander.Concat(_deck.Main).Concat(_deck.Sideboard)
-            .Select(e => Cards.Find(e.Name)?.Definition).OfType<CardDefinition>()
+            .Select(e => (Cards.Find(e.Name) as CardEntry)?.Definition).OfType<CardDefinition>()
             .SelectMany(CardDatabase.TokensMadeBy)
             .DistinctBy(CardDatabase.TokenKind)
             .OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ThenBy(CardDatabase.TokenKind)
@@ -596,7 +580,7 @@ public partial class DeckBuilder
         list.AddChild(hint);
         foreach (var token in tokens)
         {
-            var arts = Cards.TokenArts(token);
+            var arts = App.Instance.Cards!.TokenArts(token);
             var chosen = ChosenArts(token).Where(id => arts.Any(a => a.Id == id)).ToList();
             var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Stop };
             row.AddThemeConstantOverride("separation", 8);
@@ -612,7 +596,7 @@ public partial class DeckBuilder
             choose.Pressed += () => OpenTokenPicker(token, arts);
             row.AddChild(choose);
             var shown = chosen.FirstOrDefault() ?? arts.FirstOrDefault()?.Id;
-            row.MouseEntered += () => ShowPreviewOf(ViewOf(token with { ImageKey = shown ?? token.ImageKey }, -2), row.GetGlobalRect() with { Size = new Vector2(0, row.Size.Y) });
+            row.MouseEntered += () => ShowPreviewOf(ClassicFaces.Of(MenuKit.CardViewOf(token with { ImageKey = shown ?? token.ImageKey }, -2)), row.GetGlobalRect() with { Size = new Vector2(0, row.Size.Y) });
             row.MouseExited += HidePreview;
             list.AddChild(row);
         }
@@ -662,7 +646,7 @@ public partial class DeckBuilder
         foreach (var art in arts)
         {
             var node = new CardNode { Size = size, CustomMinimumSize = size, TooltipText = art.SetName };
-            node.Setup(ViewOf(token with { ImageKey = art.Id }, -4), showCostPips: false);
+            node.Setup(MenuKit.CardViewOf(token with { ImageKey = art.Id }, -4), showCostPips: false);
             var id = art.Id;
             node.Clicked += _ =>
             {

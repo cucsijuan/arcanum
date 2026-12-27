@@ -2,7 +2,6 @@
 using Arcanum.Data.Decks;
 using Arcanum.Data.Formats;
 using Arcanum.Data.Limited;
-using Arcanum.Engine.Mana;
 using Arcanum.Net.Events;
 using Arcanum.Net.Protocol;
 
@@ -134,8 +133,6 @@ public sealed class NetEventSession : ILimitedSession
     public void Abandon() => App.Instance.Online.Leave();
 
     public DeckList AutoBuild(IReadOnlyList<PoolCard> pool) => LimitedService.AutoBuild(pool, Current?.Source);
-
-    public DeckEntry BasicLand(ManaType color) => LimitedService.BasicLand(color, Current?.Source);
 
     public List<DeckIssue> Validate(EventSeat seat) => LimitedService.ValidateSeat(seat);
 }

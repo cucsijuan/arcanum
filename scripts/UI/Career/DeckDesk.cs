@@ -51,7 +51,7 @@ public partial class DeckDesk : Control
     {
         var all = registered.Main.Concat(registered.Sideboard).ToList();
         var pool = all.SelectMany(e => Enumerable.Repeat(new PoolCard(e.Name, e.Set ?? "", e.Number ?? "", "", e.Foil, e.Surge) { Etched = e.Etched }, e.Count)).ToList();
-        var basics = LimitedService.Basics.Values.ToDictionary(n => n, n => all.Where(e => e.Name.Equals(n, StringComparison.OrdinalIgnoreCase)).Sum(e => e.Count));
+        var basics = Arcanum.Games.Classic.ClassicLimited.Basics.Values.ToDictionary(n => n, n => all.Where(e => e.Name.Equals(n, StringComparison.OrdinalIgnoreCase)).Sum(e => e.Count));
         List<string> Problems(DeckList d) => DeckValidator.ValidateSideboarding(d, registered, format).Where(i => i.Severity == IssueSeverity.Error).Select(i => Loc.Said(i.Message)).ToList();
         // Leaving with a deck that can't be played keeps the one there was.
         void Kept(DeckList d) => keep(Problems(d).Count == 0 ? DeckValidator.WithSideboardFrom(d, registered) : deck);
@@ -390,7 +390,7 @@ public partial class DeckDesk : Control
             _format.CustomMinimumSize = new Vector2(180, 0);
         }
         row.AddChild(_name);
-        _formats = App.Instance.Formats.Where(f => !f.Limited).ToList();
+        _formats = App.Instance.Formats.Where(f => !f.Limited && (!f.Commander || f.Id == Career.World!.CommanderFormat.Id)).ToList(); // the store has no events for the other commander formats
         if (_formats.Count == 0) _formats = new List<FormatRules> { FormatRules.Casual, Career.World!.CommanderFormat };
         foreach (var format in _formats) _format.AddItem(Loc.T($"{Loc.Content(format.Name)} deck"));
         _format.ItemSelected += i =>
@@ -459,7 +459,7 @@ public partial class DeckDesk : Control
         foreach (char color in "WUBRGC")
         {
             var toggle = new Button { Text = color.ToString(), ToggleMode = true, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(_compact ? 34 : 40, _compact ? 34 : 40) };
-            var (bg, fg) = BoardStyle.PipColors(color);
+            var (bg, fg) = ManaPips.Colors(color);
             toggle.AddThemeStyleboxOverride("normal", CareerStyle.Box(bg with { A = 0.45f }, fg with { A = 0.4f }, 2, 20));
             toggle.AddThemeStyleboxOverride("hover", CareerStyle.Box(bg with { A = 0.7f }, fg, 2, 20));
             toggle.AddThemeStyleboxOverride("pressed", CareerStyle.Box(bg, CareerStyle.Gold, 3, 20));
@@ -554,10 +554,10 @@ public partial class DeckDesk : Control
     {
         var now = CareerRules.DayOf(Career.Now);
         var day = now > Career.State.Day ? now : Career.State.Day;
-        double? Price(CardEntry _, Printing? __, object? item) =>
+        double? Price(CardListing _, Printing? __, object? item) =>
             item is SearchItem s ? CareerMarket.Price(Career.State, Career.World!, s.Key, day) / 100.0 : null;
-        double? Copies(CardEntry _, Printing? __, object? item) => item is SearchItem { Copies: { } n } ? n : null;
-        var numbers = new Dictionary<string, Func<CardEntry, Printing?, object?, double?>>
+        double? Copies(CardListing _, Printing? __, object? item) => item is SearchItem { Copies: { } n } ? n : null;
+        var numbers = new Dictionary<string, Func<CardListing, Printing?, object?, double?>>
         {
             ["usd"] = Price, ["price"] = Price, ["p"] = Price, ["qty"] = Copies, ["copies"] = Copies, ["owned"] = Copies,
         };
@@ -1343,11 +1343,11 @@ public partial class DeckDesk : Control
         foreach (var child in _basics.GetChildren()) child.QueueFree();
         var limit = _pool?.Basics;
         _basics.AddChild(CareerStyle.Text(limit is null ? (_compact ? Loc.T("Basics (free):") : Loc.T("Basic lands (free):")) : Loc.T("Basic lands:"), _compact ? 16 : 18, new Color(1f, 0.95f, 0.85f)));
-        foreach (var (color, name) in LimitedService.Basics)
+        foreach (var (color, name) in Arcanum.Games.Classic.ClassicLimited.Basics)
         {
             int count = InDeck(name);
             if (limit is not null && limit.GetValueOrDefault(name) == 0 && count == 0) continue;
-            var (bg, fg) = BoardStyle.PipColors(ColorLetter(color));
+            var (bg, fg) = ManaPips.Colors(ColorLetter(color));
             var cell = new HBoxContainer();
             cell.AddThemeConstantOverride("separation", 2);
             cell.AddChild(CareerStyle.Button("-", () => { Remove(name); }, _compact ? 16 : 18));
@@ -1519,7 +1519,7 @@ public partial class DeckDesk : Control
 
     private void ShowPreview(CardNode card, Control anchor)
     {
-        if (card.View is not { } view) return;
+        if (card.View() is not { } view) return;
         _preview.Setup(view, false);
         var rect = anchor.GetGlobalRect();
         float x = rect.End.X + 14 + _preview.Size.X < GetViewportRect().Size.X ? rect.End.X + 14 : rect.Position.X - _preview.Size.X - 14;

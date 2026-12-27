@@ -31,7 +31,7 @@ public static class CardCache
     public static string Key(string cardFile, string scriptsDirectory)
     {
         var key = new StringBuilder().Append(Format);
-        foreach (var assembly in new[] { typeof(CardCache).Assembly, typeof(CardDefinition).Assembly })
+        foreach (var assembly in new[] { typeof(CardCache).Assembly, typeof(CardInfo).Assembly, typeof(CardDefinition).Assembly })
             key.Append('|').Append(assembly.ManifestModule.ModuleVersionId);
         var card = new FileInfo(cardFile);
         key.Append('|').Append(card.Name).Append(':').Append(card.Length).Append(':').Append(card.LastWriteTimeUtc.Ticks);

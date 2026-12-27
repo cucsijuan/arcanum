@@ -99,7 +99,7 @@ public class CardSearchTests
     [Fact]
     public void AScreensOwnNumberTermsLookAtTheItemSearched()
     {
-        var terms = new SearchTerms(new Dictionary<string, Func<CardEntry, Printing?, object?, double?>>
+        var terms = new SearchTerms(new Dictionary<string, Func<CardListing, Printing?, object?, double?>>
         {
             ["usd"] = (_, _, item) => item is (double price, int) ? price : null,
             ["qty"] = (_, _, item) => item is (double, int copies) ? copies : null,

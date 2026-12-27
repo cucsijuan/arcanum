@@ -82,7 +82,11 @@ public sealed record TokensCreated(IReadOnlyList<CardId> Cards, PlayerId Control
 /// <param name="By">The controller of the spell or ability that destroyed it (null when a rule or a replacement did).</param>
 public sealed record PermanentDestroyed(CardId Card, PlayerId? By = null) : GameEvent;
 public sealed record CommanderReturned(CardId Card, PlayerId Owner) : GameEvent;
-public sealed record LifeChanged(PlayerId Player, int OldLife, int NewLife) : GameEvent;
+public sealed record LifeChanged(PlayerId Player, int OldLife, int NewLife) : GameEvent
+{
+    /// <summary>The resolving spell whose effect (or lifelink) made the player gain this life.</summary>
+    public CardId? CausingSpell { get; init; }
+}
 
 /// <summary>A player's speed changed (rule 702.179): got speed 1, increased, or was reduced by an effect of <c>Source</c>.</summary>
 public sealed record SpeedChanged(PlayerId Player, int OldSpeed, int NewSpeed, CardId? Source) : GameEvent;
@@ -130,6 +134,8 @@ public sealed record PhasedIn(CardId Card) : GameEvent;
 public sealed record HandRevealed(PlayerId Player, IReadOnlyList<CardId> Cards, PlayerId? Chooser = null) : GameEvent;
 /// <summary><paramref name="Looker"/> looks at <paramref name="Player"/>'s hand: only they (and its owner) see those cards.</summary>
 public sealed record HandLookedAt(PlayerId Looker, PlayerId Player, IReadOnlyList<CardId> Cards) : GameEvent;
+/// <summary><paramref name="Looker"/> looks at the top cards of <paramref name="Player"/>'s library: only they see those cards.</summary>
+public sealed record LibraryTopLookedAt(PlayerId Looker, PlayerId Player, IReadOnlyList<CardId> Cards) : GameEvent;
 /// <summary><paramref name="Chooser"/> chose these cards from <paramref name="Player"/>'s hand (for that player to discard).</summary>
 public sealed record ChosenFromHand(PlayerId Chooser, PlayerId Player, IReadOnlyList<CardId> Cards) : GameEvent;
 public sealed record PermanentSacrificed(CardId Card) : GameEvent;
@@ -182,6 +188,15 @@ public sealed record PermanentFlipped(CardId Card, string FromName) : GameEvent;
 
 /// <summary>A player became the monarch (rule 724).</summary>
 public sealed record MonarchChanged(PlayerId Player) : GameEvent;
+
+/// <summary>A player goes infinite: they want to repeat a loop <paramref name="Times"/> times, beginning with <paramref name="Source"/> (rule 732.2a).</summary>
+public sealed record LoopProposed(PlayerId Player, CardId Source, int Times) : GameEvent;
+
+/// <summary>Another player acts after <paramref name="After"/> rounds of the loop, as they had said (rule 732.2b).</summary>
+public sealed record LoopAnswered(PlayerId Player, CardId Source, int After) : GameEvent;
+
+/// <summary>The loop's shortcut is over: <paramref name="Times"/> whole rounds were played.</summary>
+public sealed record LoopEnded(PlayerId Player, CardId Source, int Times) : GameEvent;
 
 public sealed record PlayerLost(PlayerId Player, string Reason) : GameEvent;
 public sealed record GameEnded(PlayerId? Winner) : GameEvent;

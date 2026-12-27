@@ -67,17 +67,27 @@ public sealed partial class Game
             _damageBatch.AddRange(parts);
             return;
         }
+        _counterRemovedForDamage.Clear();
         var final = await ReplaceDamageAsync(parts.Where(p => p.Amount > 0 && StillDamageable(p)).ToList());
         bool many = final.Count > 1;
         if (many) BeginSimultaneous();
         // Life gained through lifelink is gained as the damage is dealt (rule 702.15b), after the replacement effects that
         // modify that life gain (rule 616.1), which may need choices.
         var gained = lifelink ?? new Dictionary<PlayerId, int>();
+        _excessDealt.Clear();
         foreach (var part in final) ApplyDamage(part, gained);
+        QueueExcess();
         // "Prevent that damage and each opponent mills that many cards": the mills the prevention asked for.
         foreach (var (miller, count) in _preventedDamageMills.ToList())
             await ApplyAsync(new Mill(new Quantity(count), Subject.EachOpponent), new EffectContext(miller.Controller, miller, Array.Empty<ChosenTarget>(), Array.Empty<bool>()));
         _preventedDamageMills.Clear();
+        await ExileLibraryForDamageAsync();
+        // "Instead that player mills that many cards": all of one player's at once.
+        var milledInstead = _millsInsteadOfDamage.GroupBy(m => m.Player).Select(g => (Player: g.Key, Count: g.Sum(m => m.Count), g.First().By)).ToList();
+        _millsInsteadOfDamage.Clear();
+        foreach (var (miller, count, by) in milledInstead)
+            await ApplyAsync(new Mill(new Quantity(count), Subject.TriggeredPlayer), new EffectContext(State.GetCard(by).Controller, State.GetCard(by), Array.Empty<ChosenTarget>(), Array.Empty<bool>())
+                { Trigger = new TriggerInfo(Player: miller) });
         // "The source's controller draws cards equal to the damage prevented this way."
         foreach (var (drawer, count, swan) in _preventedDamageDraws.ToList())
             await ApplyAsync(new DrawCards(new Quantity(count), Subject.You), new EffectContext(drawer, State.GetCard(swan), Array.Empty<ChosenTarget>(), Array.Empty<bool>()));
@@ -93,17 +103,29 @@ public sealed partial class Game
         foreach (var bySource in final.GroupBy(p => p.Source.Id))
         {
             var source = bySource.First().Source;
+            foreach (var (delayed, _) in State.WhenDealsCombatDamageThisCombat.Where(w => w.Trigger.Ability.Trigger == TriggerEvent.DealsDamage && w.Combat == -State.TurnNumber
+                         && w.Trigger.AboutCard == (source.Id, source.Version)).ToList()) // "whenever that creature deals damage this turn"
+                _pendingTriggers.Add(new PendingTrigger(delayed.Source, delayed.Ability, delayed.Controller, new TriggerInfo(source.Id, source.Version, Amount: bySource.Sum(p => p.Amount)))
+                    { SourceTransforms = delayed.SourceTransforms, SourceVersion = delayed.SourceVersion ?? -1 });
             Queue(source.Id, TriggerEvent.DealsDamage, source.Zone == Zone.Battlefield ? source.Controller : source.LastKnownInfo?.Controller ?? source.Controller,
                 new TriggerInfo(source.Id, source.Version, Amount: bySource.Sum(p => p.Amount)));
+            QueueYourSpellDealsDamage(source, bySource.Sum(p => p.Amount));
+            // "Whenever this creature deals damage to one or more creatures": once for all of them.
+            if (bySource.Any(p => p.ToCard is { IsCreature: true }))
+                Queue(source.Id, TriggerEvent.DealsDamageToCreatures, source.Zone == Zone.Battlefield ? source.Controller : source.LastKnownInfo?.Controller ?? source.Controller,
+                    new TriggerInfo(source.Id, source.Version, Amount: bySource.Where(p => p.ToCard is { IsCreature: true }).Sum(p => p.Amount)));
         }
         if (lifelink is null)
-            foreach (var (player, amount) in gained) await GainLifeAsync(player, amount);
+            foreach (var (player, amount) in gained)
+                // Lifelink of the resolving spell itself: life gained by the lifelink of another source isn't caused by the spell.
+                await GainLifeAsync(player, amount, final.Select(p => p.Source).FirstOrDefault(s => s.Id == _resolvingSpell?.Card && s.Controller == player
+                    && (s.Has(Keyword.Lifelink) || SpellHasGrantedLifelink(s))));
         if (many) EndSimultaneous();
     }
 
-    /// <summary>A creature or planeswalker still on the battlefield, or a player still in the game.</summary>
+    /// <summary>A creature, planeswalker or battle still on the battlefield, or a player still in the game.</summary>
     private bool StillDamageable(DamagePart part) => part.ToCard is { } card
-        ? card.Zone == Zone.Battlefield && (card.IsCreature || card.Is(CardType.Planeswalker))
+        ? card.Zone == Zone.Battlefield && (card.IsCreature || card.Is(CardType.Planeswalker) || card.Is(CardType.Battle))
         : part.ToPlayer is { } player && !State.GetPlayer(player).HasLost;
 
     /// <summary>Applies replacement and prevention effects to every part of a damage event; returns the damage actually dealt.</summary>
@@ -187,7 +209,7 @@ public sealed partial class Game
     private bool RedirectTargetValid(RedirectShield shield) => shield.To.Target switch
     {
         { Player: { } player } => !State.GetPlayer(player).HasLost,
-        { Card: { } card } => State.GetCard(card) is { Zone: Zone.Battlefield } c && c.Version == shield.To.Version && (c.IsCreature || c.Is(CardType.Planeswalker)),
+        { Card: { } card } => State.GetCard(card) is { Zone: Zone.Battlefield } c && c.Version == shield.To.Version && (c.IsCreature || c.Is(CardType.Planeswalker) || c.Is(CardType.Battle)),
         _ => false,
     };
 
@@ -233,11 +255,20 @@ public sealed partial class Game
     /// <summary>Mills owed by "prevent that damage and each opponent mills that many cards", done once the damage event is over.</summary>
     private readonly List<(Card Controller, int Count)> _preventedDamageMills = new();
 
+    /// <summary>Mills owed by "instead that player mills that many cards", done once the damage event is over.</summary>
+    private readonly List<(PlayerId Player, int Count, CardId By)> _millsInsteadOfDamage = new();
+
+    /// <summary>The creatures that already lost a counter to "prevent that damage and remove a +1/+1 counter" in this damage event.</summary>
+    private readonly HashSet<CardId> _counterRemovedForDamage = new();
+
     /// <summary>Draws owed by "prevent that damage; the source's controller draws cards equal to the damage prevented", done once the damage event is over.</summary>
     private readonly List<(PlayerId Drawer, int Count, CardId Shield)> _preventedDamageDraws = new();
 
     /// <summary>"If damage is prevented this way, [effects]" owed by prevention shields, done once the damage event is over.</summary>
     private readonly List<(CardId Shield, PlayerId Controller, IReadOnlyList<Effect> Effects, TriggerInfo About, IReadOnlyList<ChosenTarget> Targets)> _preventedDamageEffects = new();
+
+    /// <summary>"Damage that would be dealt by this creature can't be prevented", as it is or last was on the battlefield.</summary>
+    private static bool DealsUnpreventableDamage(Card source) => source.Definition.DamageBySelfCantBePrevented && (source.Zone != Zone.Battlefield || source.HasTextAbilities);
 
     /// <summary>The replacement and prevention effects that apply to this part of a damage event.</summary>
     private List<DamageModifier> DamageModifiers(DamagePart part, Dictionary<int, int>? redirectAllowance, List<DamagePart> redirected,
@@ -250,6 +281,7 @@ public sealed partial class Game
         }
         var source = part.Source;
         bool preventable = State.DamageCantBePreventedTurn != State.TurnNumber && !part.Unpreventable // "damage can't be prevented (this turn)"
+                           && !DealsUnpreventableDamage(source)
                            && !State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && (c.Definition.DamageCantBePrevented || (part.Combat && c.Definition.CombatDamageCantBePrevented)
                                || (part.Combat && source.IsCreature && source.Controller == c.Controller && (c.Definition.ExtraRules & ExtraRules.YourCreaturesCombatDamageUnpreventable) != 0)));
         if (preventable)
@@ -316,6 +348,14 @@ public sealed partial class Game
                     if (selfCounted.Zone == Zone.Battlefield) PutCounters(selfCounted, CounterKind.PlusOnePlusOne, n, selfCounted.Controller);
                     return 0;
                 }));
+            if (part.ToCard is { IsCreature: true } shrinking && shrinking.Zone == Zone.Battlefield && shrinking.HasTextAbilities
+                && (shrinking.Definition.ExtraRules & ExtraRules.PreventsDamageToSelfForMinusCounters) != 0)
+                Add(new DamageModifier("preventMinusCounters", $"preventMinusCountersSelf:{shrinking.Id}", $"Prevent it and put that many -1/-1 counters on {shrinking.Name}", n =>
+                {
+                    notePrevented(n);
+                    if (shrinking.Zone == Zone.Battlefield) PutCounters(shrinking, CounterKind.MinusOneMinusOne, n, shrinking.Controller);
+                    return 0;
+                }));
             // "If a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards."
             if (part.ToPlayer is { } milled && State.OpponentsOf(SourceController(source)).Contains(milled))
                 foreach (var skinner in State.PermanentsControlledBy(SourceController(source)).Where(c => c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.YourDamageToOpponentsMillsInstead) != 0))
@@ -363,6 +403,45 @@ public sealed partial class Game
                     return 0;
                 }));
         }
+        // "If combat damage would be dealt to this creature, prevent that damage and exile that many cards from the top of your library": damage
+        // that can't be prevented is dealt, and the cards are still exiled (rule 615.12).
+        if (part is { Combat: true, ToCard: { Zone: Zone.Battlefield, HasTextAbilities: true } surgeon } && surgeon.Definition.CombatDamageToSelfExilesLibrary)
+            Add(new DamageModifier("exileLibrary", $"exileLibrary:{surgeon.Id}", $"Prevent it and exile that many cards from the top of your library ({surgeon.Name})", n =>
+            {
+                if (n > 0) _damageExilesLibrary.Add((surgeon.Controller, n));
+                if (!preventable) return n;
+                notePrevented(n);
+                return 0;
+            }));
+        // "If this creature would be dealt damage, prevent that damage and remove a +1/+1 counter from it": one counter however many sources
+        // deal it damage at once; damage that can't be prevented is dealt, and the counter is still removed (rule 615.12).
+        if (part.ToCard is { Zone: Zone.Battlefield, HasTextAbilities: true } horde && horde.Definition.PreventsDamageToSelfRemovingCounter)
+            Add(new DamageModifier("removeOneCounter", $"removeOneCounter:{horde.Id}", $"Prevent it and remove a +1/+1 counter ({horde.Name})", n =>
+            {
+                if (_counterRemovedForDamage.Add(horde.Id)) RemoveCountersFrom(horde, CounterKind.PlusOnePlusOne, 1);
+                if (!preventable) return n;
+                notePrevented(n);
+                return 0;
+            }));
+        // "… while it has a +1/+1 counter on it, prevent that damage and remove a +1/+1 counter": still so for the rest of the damage dealt to it at once.
+        if (part.ToCard is { Zone: Zone.Battlefield, HasTextAbilities: true } sworn && sworn.Definition.PreventsDamageToSelfWhileCountered
+            && (sworn.CounterCount(CounterKind.PlusOnePlusOne) > 0 || _counterRemovedForDamage.Contains(sworn.Id)))
+            Add(new DamageModifier("removeOneCounter", $"removeOneCounter:{sworn.Id}", $"Prevent it and remove a +1/+1 counter ({sworn.Name})", n =>
+            {
+                if (_counterRemovedForDamage.Add(sworn.Id)) RemoveCountersFrom(sworn, CounterKind.PlusOnePlusOne, 1);
+                if (!preventable) return n;
+                notePrevented(n);
+                return 0;
+            }));
+        // "If a Zombie you control would deal combat damage to a player, instead that player mills that many cards" (not prevention).
+        if (part is { Combat: true, ToPlayer: { } millingPlayer } && source.Zone == Zone.Battlefield)
+            foreach (var alchemist in State.PermanentsControlledBy(source.Controller).Where(c => c.HasTextAbilities && c.Definition.CombatDamageToPlayersMillsInstead is { } mills
+                         && Matches(mills, source, source.Controller, c, c.Controller)).ToList())
+                Add(new DamageModifier("millInstead", $"millInstead:{alchemist.Id}", $"{State.GetPlayer(millingPlayer).Name} mills that many cards instead ({alchemist.Name})", n =>
+                {
+                    _millsInsteadOfDamage.Add((millingPlayer, n, alchemist.Id));
+                    return 0;
+                }));
         // "Is dealt to any target instead" (redirection, rule 614.9).
         foreach (var (shieldId, allowance) in redirectAllowance ?? new Dictionary<int, int>())
         {
@@ -380,6 +459,16 @@ public sealed partial class Game
                 return n - moved;
             }));
         }
+        // "All damage that would be dealt to it this turn is dealt to target creature instead."
+        if (part.ToCard is { Zone: Zone.Battlefield } spared)
+            foreach (var (_, _, toId, toVersion) in State.DamageMovedThisTurn.Where(r => r.From == spared.Id && r.FromVersion == spared.Version).Distinct().ToList())
+                if (State.GetCard(toId) is { Zone: Zone.Battlefield, IsCreature: true } takes && takes.Version == toVersion && takes.Id != spared.Id)
+                    Add(new DamageModifier($"moved:{toId}", $"moved:{spared.Id}:{toId}:{toVersion}", $"Deal it to {takes.Name} instead", n =>
+                    {
+                        if (takes.Zone != Zone.Battlefield || takes.Version != toVersion || !takes.IsCreature) return n;
+                        redirected.Add(new DamagePart(part.Source, takes, null, n, part.Combat) { Applied = new HashSet<string>(applied) { $"moved:{spared.Id}:{toId}:{toVersion}" }, Unpreventable = part.Unpreventable });
+                        return 0;
+                    }));
         // "All damage that would be dealt to you and other permanents you control is dealt to this creature instead."
         var victim = part.ToPlayer ?? part.ToCard!.Controller;
         // "Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead."
@@ -390,6 +479,16 @@ public sealed partial class Game
                     {
                         if (chosenOne.Zone != Zone.Battlefield || chosenOne.Version != chosenVersion) return n;
                         redirected.Add(new DamagePart(part.Source, chosenOne, null, n, part.Combat) { Applied = new HashSet<string>(applied) { $"chosenSponge:{chosenId}:{chosenVersion}" }, Unpreventable = part.Unpreventable });
+                        return 0;
+                    }));
+        // "Until your next turn, all damage that would be dealt to creatures you control is dealt to that creature instead."
+        if (part.ToCard is { IsCreature: true })
+            foreach (var (_, chosenId, chosenVersion) in State.RedirectCreaturesUntilYourNextTurn.Where(r => r.Controller == victim).Distinct().ToList())
+                if (State.GetCard(chosenId) is { Zone: Zone.Battlefield } shelter && shelter.Version == chosenVersion && shelter.Id != part.ToCard.Id && (shelter.IsCreature || shelter.Is(CardType.Planeswalker)))
+                    Add(new DamageModifier($"creatureSponge:{chosenId}", $"creatureSponge:{chosenId}:{chosenVersion}", $"Deal it to {shelter.Name} instead", n =>
+                    {
+                        if (shelter.Zone != Zone.Battlefield || shelter.Version != chosenVersion) return n;
+                        redirected.Add(new DamagePart(part.Source, shelter, null, n, part.Combat) { Applied = new HashSet<string>(applied) { $"creatureSponge:{chosenId}:{chosenVersion}" }, Unpreventable = part.Unpreventable });
                         return 0;
                     }));
         foreach (var sponge in State.PermanentsControlledBy(victim).Where(c => c.IsCreature && (c.Replaces & Replacements.RedirectYourDamageToSelf) != 0 && c.Id != part.ToCard?.Id))
@@ -437,6 +536,18 @@ public sealed partial class Game
                     notePrevented(n - 1);
                     return 1;
                 }) { PlainPrevention = true });
+        // "If a source would deal damage to equipped creature, prevent X of that damage, where X is the number of creatures you control."
+        if (preventable && part.ToCard is { Zone: Zone.Battlefield } wearer)
+            foreach (var shield in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo == wearer.Id && c.HasTextAbilities && c.Definition.PreventsFromEachSourceToEquipped is not null).ToList())
+            {
+                int less = Math.Max(0, Eval(shield.Definition.PreventsFromEachSourceToEquipped!, new EffectContext(shield.Controller, shield, Array.Empty<ChosenTarget>(), Array.Empty<bool>())));
+                if (less > 0)
+                    Add(new DamageModifier($"prevent{less}", $"preventEquipped:{shield.Id.Value}", $"Prevent {less} of it ({shield.Name})", n =>
+                    {
+                        notePrevented(Math.Min(less, n));
+                        return Math.Max(0, n - less);
+                    }) { PlainPrevention = true });
+            }
         // "If a source would deal damage to you or a Hero you control, prevent all but 1 of that damage." (also an emblem's: "… to you or
         // a planeswalker you control …")
         if (preventable && (part.ToPlayer ?? (part.ToCard is { Zone: Zone.Battlefield } toCard ? toCard.Controller : null)) is { } shieldedPlayer)
@@ -523,6 +634,7 @@ public sealed partial class Game
         foreach (var shield in State.PreventionShields.Where(s => s.ActiveOn(State.TurnNumber) && !s.CountersInstead && (combat || !s.CombatOnly)))
             if (!HasCostOrEffect(shield, source) && ShieldPrevents(shield, source, targetCard, targetPlayer)) return "a prevention effect";
         if (State.DamagePreventions.Any(d => d.Card == source.Id && d.Version == source.Version)) return "its damage is prevented";
+        if ((source.StaticDamagePrevention & StaticDamagePrevention.DealtBy) != 0) return "a static ability"; // "all damage that would be dealt by enchanted creature"
         if (targetPlayer is { } protectedPlayer && State.GetPlayer(protectedPlayer).Protected) return "protection"; // protection from everything
         if (targetPlayer is { } shieldedPlayer && PlayerProtectedFrom(shieldedPlayer, SourceController(source))) return "protection from opponents";
         if (targetPlayer is { } typeShielded && PlayerProtectedFromSource(typeShielded, source)) return "protection"; // 702.16e
@@ -532,6 +644,8 @@ public sealed partial class Game
         if (combat)
         {
             if ((source.Replaces & Replacements.PreventCombatDamageToAndBySelf) != 0) return source.Name;
+            if (targetCard is { HasTextAbilities: true } shieldedOne && shieldedOne.Definition.PreventsCombatDamageToSelfFrom is { } fromThese
+                && Matches(fromThese with { Controller = ControllerFilter.Any }, source, SourceController(source), shieldedOne, shieldedOne.Controller)) return shieldedOne.Name;
             if (targetCard is not null && ((targetCard.Replaces & Replacements.PreventCombatDamageToAndBySelf) != 0
                                            || State.CombatDamagePrevented.Contains((targetCard.Id, targetCard.Version)))) return targetCard.Name;
             // "Prevent all combat damage that would be dealt to attacking creatures you control."
@@ -562,7 +676,10 @@ public sealed partial class Game
         if (shield.SourceOpponentsOf is { } opponentsOf && !State.OpponentsOf(opponentsOf).Contains(SourceController(source))) return false;
         if (shield.ToObject is { } to && !(targetCard is not null && targetCard.Id == to.Card && targetCard.Version == to.Version)) return false;
         if (shield.SourceFilter is { } f && !Matches(f with { Controller = ControllerFilter.Any }, source, source.Controller, null, shield.FilterController)) return false;
+        if (shield.ExceptSource is { } spared && spared.Card == source.Id && spared.Version == source.Version) return false;
         if (shield.SourceNotControlledBy is { } notBy && SourceController(source) == notBy) return false;
+        if (shield.ToPlayersOnly && targetPlayer is null) return false;
+        if (shield.ToMatching is { } struck && !(targetCard is { Zone: Zone.Battlefield } && Matches(struck, targetCard, targetCard.Controller, null, shield.FilterController))) return false;
         if (shield.ToPlayer is not null || shield.ToCreaturesOf is not null || shield.ToPlaneswalkersOf is not null || shield.ToPermanentsOf is not null)
         {
             if (shield.ToPermanentsOf is { } permanentsOf && targetCard is { Zone: Zone.Battlefield } && targetCard.Controller == permanentsOf) return true;
@@ -603,11 +720,33 @@ public sealed partial class Game
         // "If a source you control would deal damage to a permanent or player, it deals triple that damage … instead."
         foreach (var c in State.PermanentsControlledBy(controller).Where(c => c.HasTextAbilities && c.Definition.TriplesDamageOfYourSources))
             result.Add(($"triple:{c.Id}", $"Triple it ({c.Name})", 3));
+        if (source.Zone == Zone.Stack && (source.Is(CardType.Instant) || source.Is(CardType.Sorcery)) && source.Colors.Contains("R"))
+            foreach (var c in State.PermanentsControlledBy(controller).Where(c => c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.DoublesDamageOfYourRedInstantsAndSorceries) != 0))
+                result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
         foreach (var c in State.PermanentsControlledBy(controller).Where(c => c.HasTextAbilities && c.Definition.DoublesDamageOfYourSources))
+            result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
+        foreach (var c in State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities && c.Definition.DoublesAllDamage))
             result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
         // "If a source would deal damage to the chosen player or a permanent they control, it deals double that damage instead."
         foreach (var c in State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities && c.Definition.DoublesDamageToChosenPlayer && c.ChosenPlayer == victim))
             result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
+        // "If a source would deal damage to you, it deals double that damage to you instead"; "… to this creature, …".
+        if (targetPlayer is { } doubledPlayer)
+            foreach (var c in State.PermanentsControlledBy(doubledPlayer).Where(c => c.HasTextAbilities && c.Definition.DoublesDamageToYou))
+                result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
+        if (targetCard is { Zone: Zone.Battlefield, HasTextAbilities: true } && targetCard.Definition.DoublesDamageToSelf)
+            result.Add(($"double:{targetCard.Id}", $"Double it ({targetCard.Name})", 2));
+        // "If a source would deal damage to enchanted player, it deals double that damage to that player instead."
+        if (targetPlayer is { } bled)
+            foreach (var c in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedPlayer == bled && c.HasTextAbilities && c.Definition.DoublesDamageToEnchantedPlayer))
+                result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
+        // "If equipped creature would deal combat damage, it deals double that damage instead. If another creature would deal combat damage to
+        // equipped creature, it deals double that damage to equipped creature instead."
+        if (combat && creature && source.Zone == Zone.Battlefield)
+            foreach (var c in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo is not null && c.HasSubtype("Equipment") && c.HasTextAbilities
+                         && (c.Definition.DoublesEquippedCombatDamage && c.AttachedTo == source.Id
+                             || c.Definition.DoublesCombatDamageToEquipped && targetCard is not null && c.AttachedTo == targetCard.Id && source.Id != targetCard.Id)))
+                result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
         // "Double all damage [this creature] would deal."
         if (source.Zone == Zone.Battlefield && source.HasTextAbilities && source.Definition.DoublesOwnDamage)
             result.Add(($"double:{source.Id}", $"Double it ({source.Name})", 2));
@@ -628,6 +767,10 @@ public sealed partial class Game
         bool wizard = lki is not null ? lki.HasSubtype("Wizard") : source.HasSubtype("Wizard") && source.Zone == Zone.Battlefield;
         if (wizard)
             foreach (var c in State.PermanentsControlledBy(controller).Where(c => (c.Replaces & Replacements.DoubleWizardDamage) != 0))
+                result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
+        // "If a [filter] source you control would deal damage to a permanent or player, it deals double that damage instead."
+        foreach (var c in State.PermanentsControlledBy(controller).Where(c => c.HasTextAbilities && c.Definition.DoublesDamageOf is not null))
+            if (Matches(c.Definition.DoublesDamageOf! with { Controller = ControllerFilter.Any }, source, controller, c, c.Controller, lastKnown: lki is not null))
                 result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
         // "Double all damage that sources you control of the chosen type would deal."
         foreach (var c in State.PermanentsControlledBy(controller).Where(c => c.HasTextAbilities && c.Definition.DoublesDamageOfChosenType && c.ChosenType is not null))
@@ -667,6 +810,7 @@ public sealed partial class Game
         int amount = part.Amount;
         if (amount <= 0 || !StillDamageable(part)) return;
         source.HasDealtDamage = true;
+        if (part.Report is { } dealtReport) dealtReport.DamageDealt += amount;
         if (part.Combat) source.HasDealtCombatDamage = true;
         void Lifelink()
         {
@@ -684,16 +828,18 @@ public sealed partial class Game
             {
                 if (!PoisonBanned(player))
                 {
-                    State.GetPlayer(player).Poison += amount;
-                    Emit(new PlayerCountersPut(player, amount, source.Controller));
+                    int poison = PlayerCounters(source.Controller, amount, player, poison: true);
+                    State.GetPlayer(player).Poison += poison;
+                    if (poison > 0) Emit(new PlayerCountersPut(player, poison, source.Controller));
                 }
             }
             else ChangeLife(player, -LifeLostToDamage(player, amount));
             if (part.Combat) RecordCommanderDamage(source, player, amount);
             if (part.Combat && source.Definition.Toxic > 0 && !PoisonBanned(player)) // rule 702.164c
             {
-                State.GetPlayer(player).Poison += source.Definition.Toxic;
-                Emit(new PlayerCountersPut(player, source.Definition.Toxic, source.Controller));
+                int toxic = PlayerCounters(source.Controller, source.Definition.Toxic, player, poison: true);
+                State.GetPlayer(player).Poison += toxic;
+                if (toxic > 0) Emit(new PlayerCountersPut(player, toxic, source.Controller));
             }
             Lifelink();
             return;
@@ -701,11 +847,28 @@ public sealed partial class Game
         var target = part.ToCard!;
         // Damage to a planeswalker removes that many loyalty counters (rule 120.3c); a planeswalker that is also a creature
         // has the damage marked on it too (rule 120.3e).
+        int loyaltyBefore = target.CounterCount(CounterKind.Loyalty);
         if (target.Is(CardType.Planeswalker))
             target.Counters[CounterKind.Loyalty] = Math.Max(0, target.CounterCount(CounterKind.Loyalty) - amount);
+        // Damage to a battle removes that many defense counters (rule 120.3h).
+        if (target.Is(CardType.Battle))
+        {
+            int defense = target.CounterCount(CounterKind.Defense);
+            RemoveCountersFrom(target, CounterKind.Defense, amount);
+            if (amount > defense && !target.IsCreature)
+            {
+                NoteExcess(target, amount - defense, part.Combat);
+                if (part.Report is { } battleReport && part.CountExcess) battleReport.ExcessDamage += amount - defense;
+            }
+        }
         if (!target.IsCreature)
         {
             part.Report?.Damaged.Add(target.Id);
+            if (target.Is(CardType.Planeswalker) && amount > loyaltyBefore) // more than its loyalty (rule 120.4a)
+            {
+                NoteExcess(target, amount - loyaltyBefore, part.Combat);
+                if (part.Report is { } walkerReport && part.CountExcess) walkerReport.ExcessDamage += amount - loyaltyBefore;
+            }
             Emit(new DamageDealt(source.Id, target.Id, null, amount, part.Combat));
             Lifelink();
             return;
@@ -719,6 +882,7 @@ public sealed partial class Game
         // Lethal damage is 1 from a deathtouch source (rule 702.2c).
         int lethalBefore = target.DamagedByDeathtouch ? 0 : Math.Max(0, target.Toughness - target.Damage);
         if (HasDeathtouch(source) && lethalBefore > 0) lethalBefore = 1;
+        if (target.Is(CardType.Planeswalker)) lethalBefore = Math.Min(lethalBefore, loyaltyBefore); // a planeswalker creature: whichever is less (rule 120.4a)
         // Wither and infect: the damage is -1/-1 counters the source's controller puts on the creature instead of marked damage (rule 120.3d).
         // "All damage is dealt as though its source had wither."
         bool wither = source.Has(Keyword.Wither) || source.Has(Keyword.Infect) || State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.AllDamageWither);
@@ -728,6 +892,7 @@ public sealed partial class Game
         if (amount > lethalBefore) // the excess damage it was dealt this turn (rule 120.4a)
             target.ExcessDamageThisTurn = (State.TurnNumber, target.Version, (target.ExcessDamageThisTurn.Turn == State.TurnNumber && target.ExcessDamageThisTurn.Version == target.Version
                 ? target.ExcessDamageThisTurn.Amount : 0) + amount - lethalBefore);
+        NoteExcess(target, amount - lethalBefore, part.Combat);
         if (part.Report is { } report)
         {
             report.Damaged.Add(target.Id);
@@ -737,10 +902,9 @@ public sealed partial class Game
         Queue(target.Id, TriggerEvent.DealtDamage, target.Controller, new TriggerInfo(target.Id, target.Version, source.Controller, amount)); // once for each source (the player: its controller)
         foreach (var attached in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo == target.Id).ToList())
             Queue(attached.Id, TriggerEvent.AttachedDealtDamage, attached.Controller, new TriggerInfo(target.Id, target.Version, Amount: amount));
+        if (part.Combat) Queue(target.Id, TriggerEvent.DealtCombatDamage, target.Controller, new TriggerInfo(target.Id, target.Version, source.Controller, amount));
         if (!part.Combat)
         {
-            // "Is dealt excess noncombat damage": more than lethal damage (rule 120.4a).
-            if (amount > lethalBefore) QueueObservers(TriggerEvent.ExcessNoncombatDamage, target, target.Controller, new TriggerInfo(target.Id, target.Version, target.Controller, amount - lethalBefore));
             Queue(target.Id, TriggerEvent.DealtNoncombatDamage, target.Controller, new TriggerInfo(target.Id, target.Version, Amount: amount));
         }
         Lifelink();
@@ -761,6 +925,9 @@ public sealed partial class Game
         // Vanishing (702.63a): "When the last time counter is removed from this permanent, sacrifice it."
         if (kind == CounterKind.Time && card.CounterCount(kind) == 0 && card.Zone == Zone.Battlefield && card.HasTextAbilities && card.Definition.HasVanishing)
             _pendingTriggers.Add(new PendingTrigger(card.Id, VanishingSacrifice, card.Controller) { SourceVersion = card.Version });
+        // A Siege with no defense counters left is defeated (310.11b).
+        if (kind == CounterKind.Defense && card.CounterCount(kind) == 0 && card.Zone == Zone.Battlefield && card.HasTextAbilities && card.HasSubtype("Siege"))
+            _pendingTriggers.Add(new PendingTrigger(card.Id, SiegeDefeated, card.Controller) { SourceVersion = card.Version });
         // Suspend (702.62b): "When the last time counter is removed from this card, if it's exiled, you may play it", however it's removed.
         if (kind == CounterKind.Time && card.CounterCount(kind) == 0 && card.Zone == Zone.Exile && card.Suspended)
             _pendingTriggers.Add(new PendingTrigger(card.Id, SuspendPlay, card.Owner));

@@ -11,6 +11,11 @@ using Arcanum.Engine.Views;
 using Arcanum.Net.Host;
 using Arcanum.Net.Protocol;
 
+using Arcanum.Games.Classic;
+using Arcanum.Games.Classic.Online;
+using Arcanum.Games.Online;
+using Arcanum.Net.Classic;
+
 namespace Arcanum.Net.Tests;
 
 /// <summary>
@@ -90,7 +95,7 @@ public class HiddenKnowledgeNetTests
         table.Host.Start();
         Assert.True(table.RunUntil(() => table.GameOver), "game did not finish");
         table.Step();
-        var log = table.Host.Game.Log;
+        var log = table.Host.ClassicGame().Log;
         Assert.Contains(log, e => e is HandLookedAt);
         Assert.Contains(log, e => e is CardsRevealed);
         Assert.Contains(log, e => e is LibraryShuffled);
@@ -99,11 +104,10 @@ public class HiddenKnowledgeNetTests
         for (int seat = 0; seat < 2; seat++)
         {
             var me = new PlayerId(seat);
-            var format = new WireFormat();
             var lastSeen = new Dictionary<CardId, CardView>();
             var lost = new HashSet<CardId>(); // ids that must never come back
             bool sawOpponentsHand = false, sawOpponentsLibrary = false;
-            foreach (var message in table.Wires[seat]!.Received.Select(format.Read))
+            foreach (var message in Seen.By(table.Wires[seat]!))
             {
                 var ids = new List<CardId>();
                 var cards = new List<CardView>();
@@ -116,7 +120,7 @@ public class HiddenKnowledgeNetTests
                 }
                 switch (message)
                 {
-                    case ViewUpdate { View: var view }:
+                    case Seen.View { Of: var view }:
                         // A library card known before but no longer shown is unknown now (put back unseen): its id is gone.
                         var known = view.Players.SelectMany(p => p.KnownLibrary).Select(k => k.Card.Id).ToHashSet();
                         foreach (var (id, _) in lastSeen.Where(kv => kv.Value is { Zone: Zone.Library, IsHidden: false } && !known.Contains(kv.Key)).ToList())
@@ -130,10 +134,10 @@ public class HiddenKnowledgeNetTests
                         Assert.All(view.Players.SelectMany(p => p.KnownLibrary), k => Assert.False(k.Card.IsHidden));
                         if (opponent.LibraryTop is { } top) Assert.Contains(opponent.KnownLibrary, k => k.Position == 0 && k.Card.Id == top.Id);
                         break;
-                    case Happened { Event: { Event: CardMoved { To: Zone.Library } moved } ev } when ev.Card(moved.Card) is { IsHidden: true }:
+                    case Seen.Event { Of: { Event: CardMoved { To: Zone.Library } moved } ev } when ev.Card(moved.Card) is { IsHidden: true }:
                         lost.Add(moved.Card); // went in unseen
                         break;
-                    case Happened { Event: { Event: LibraryShuffled shuffled } }:
+                    case Seen.Event { Of: { Event: LibraryShuffled shuffled } }:
                         foreach (var (id, card) in lastSeen.Where(kv => kv.Value.Zone == Zone.Library && kv.Value.Owner == shuffled.Player).ToList())
                         {
                             if (!card.IsHidden) followedThroughShuffles++;

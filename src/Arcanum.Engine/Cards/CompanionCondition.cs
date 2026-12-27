@@ -11,14 +11,24 @@ public enum CompanionCondition
 }
 
 /// <summary>Which lands tapped for mana give the bonus, and what it adds (<see cref="CardDefinition.LandManaBonus"/>).</summary>
-public sealed record LandManaBonus(bool EnchantedLand, LandManaBonusKind Kind);
+public sealed record LandManaBonus(bool EnchantedLand, LandManaBonusKind Kind)
+{
+    /// <summary>"Whenever a player taps a Mountain, Forest, or Plains for mana": only lands with one of these types.</summary>
+    public IReadOnlyList<string>? Subtypes { get; init; }
+}
 
 public enum LandManaBonusKind
 {
     /// <summary>One mana of any color.</summary>
     AnyColor,
+    /// <summary>Two mana in any combination of colors.</summary>
+    TwoAnyColors,
     /// <summary>One mana of the permanent's chosen color.</summary>
     ChosenColor,
+    /// <summary>"Whenever a basic land is tapped for mana of the chosen color": one more mana of that color (any player).</summary>
+    ChosenColorFromBasic,
+    /// <summary>One mana of any type the land produced, for a land with the same name as a card exiled with the permanent (any player).</summary>
+    SameTypeFromNamesakeOfExiled,
     /// <summary>One mana of any type the land produced (any basic land, any player).</summary>
     SameTypeFromBasic,
     /// <summary>One mana of any type the land produced (any land, any player).</summary>

@@ -24,7 +24,7 @@ public sealed partial class Game
     {
         Trigger = TriggerEvent.CreatureEnters,
         Condition = new Evolves(),
-        Effects = new Effect[] { new AddCounters(1, Subject.Self) },
+        Effects = new Effect[] { new EvolveSource() },
         Text = "Evolve: put a +1/+1 counter on this creature.",
     };
 
@@ -194,7 +194,7 @@ public sealed partial class Game
             }
             case Adapt adapt:
                 foreach (var card in CardsFor(adapt.What, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
-                    if (card.CounterCount(CounterKind.PlusOnePlusOne) == 0) PutCounters(card, CounterKind.PlusOnePlusOne, Eval(adapt.Count, ctx), ctx.Controller);
+                    if (State.AdaptsAsWithoutCounters.Remove((card.Id, card.Version, State.TurnNumber)) || card.CounterCount(CounterKind.PlusOnePlusOne) == 0) PutCounters(card, CounterKind.PlusOnePlusOne, Eval(adapt.Count, ctx), ctx.Controller);
                 break;
             case Bolster bolster:
             {
@@ -270,7 +270,7 @@ public sealed partial class Game
                     if (theirs.Count == 0) continue;
                     int most = Math.Min(sab.Keep, theirs.Count);
                     int least = sab.Exactly ? most : 0;
-                    var keep = await ControllerOf(player).ChooseCardsAsync(ViewFor(player), new CardChoiceRequest(
+                    var keep = most == 0 ? Array.Empty<CardId>() : await ControllerOf(player).ChooseCardsAsync(ViewFor(player), new CardChoiceRequest(
                         sab.Exactly ? $"{ctx.Source.Name}: choose {most} to keep; you sacrifice the rest" : $"{ctx.Source.Name}: choose up to {sab.Keep} to keep; you sacrifice the rest", ctx.Source.Id,
                         theirs.Select(c => ViewBuilder.Card(State, c.Id, player)).ToList(), least, most, CardChoicePurpose.Keep));
                     Require(keep.Count >= least && keep.Count <= most && keep.Distinct().Count() == keep.Count && keep.All(id => theirs.Any(c => c.Id == id)), "Choose permanents you control.");
@@ -341,7 +341,7 @@ public sealed partial class Game
                 break;
             }
             case AttackTaxUntilYourNextTurn tax:
-                State.AttackTaxesUntilNextTurn.Add((ctx.Controller, tax.Tax));
+                State.AttackTaxesUntilNextTurn.Add((ctx.Controller, tax.Tax, tax.PlaneswalkersToo));
                 Emit(new ChoiceMade(ctx.Source.Id, $"until {State.GetPlayer(ctx.Controller).Name}'s next turn, attacking them costs {tax.Tax} for each creature"));
                 break;
             case WhenDealtDamageThisTurn wdd:
@@ -403,17 +403,28 @@ public sealed partial class Game
             }
             case PutExiledWithThis pew:
             {
-                var exiled = State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == ctx.Source.Id
-                        && w.Version == (ctx.SourceVersion ?? ctx.Source.Version)
-                        && Matches(pew.Filter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller)).ToList();
+                var exiled = (pew.AnyNumberExiledThisWay ? ctx.Results.Exiled.Distinct().Select(State.GetCard).Where(c => c.Zone == Zone.Exile)
+                        : State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith is { } w && w.Source == ctx.Source.Id && w.Version == (ctx.SourceVersion ?? ctx.Source.Version)))
+                    .Where(c => Matches(pew.Filter with { Controller = ControllerFilter.Any, ManaValueIsX = false }, c, c.Owner, ctx.Source, ctx.Controller)
+                        && (!pew.Filter.ManaValueIsX || ManaValueOf(c) == ctx.X)).ToList(); // "with mana value X"
                 if (exiled.Count == 0) break;
+                int least = pew.Required ? 1 : 0, most = pew.AnyNumberExiledThisWay ? exiled.Count : 1;
                 var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
-                    $"{ctx.Source.Name}: you may put one of these onto the battlefield", ctx.Source.Id,
-                    exiled.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList(), 0, 1, CardChoicePurpose.ToBattlefield));
-                Require(pick.Count <= 1 && pick.All(id => exiled.Any(c => c.Id == id)), "Choose one of the exiled cards.");
+                    pew.AnyNumberExiledThisWay ? $"{ctx.Source.Name}: you may put any number of these onto the battlefield"
+                        : pew.Required ? $"{ctx.Source.Name}: put one of these onto the battlefield" : $"{ctx.Source.Name}: you may put one of these onto the battlefield", ctx.Source.Id,
+                    exiled.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList(), least, most, CardChoicePurpose.ToBattlefield));
+                Require(pick.Count >= least && pick.Count <= most && pick.Distinct().Count() == pick.Count && pick.All(id => exiled.Any(c => c.Id == id)), "Choose one of the exiled cards.");
                 if (pick.Count == 0) break;
-                await MoveCardAsync(pick[0], Zone.Battlefield, controller: ctx.Controller, withCounters: pew.CounterKinds.Select(k => (k, 1)).ToList());
-                if (State.GetCard(pick[0]).Zone == Zone.Battlefield) ctx.Results.Entered.Add(pick[0]);
+                BeginSimultaneous();
+                foreach (var put in pick)
+                {
+                    await MoveCardAsync(put, Zone.Battlefield, controller: ctx.Controller, withCounters: pew.CounterKinds.Select(k => (k, 1)).ToList());
+                    if (State.GetCard(put) is not { Zone: Zone.Battlefield } entered) continue;
+                    ctx.Results.Entered.Add(put);
+                    if (pew.AddSubtypes.Count > 0)
+                        State.LastingEffects.Add(new UntilEndOfTurnEffect(put, entered.Version, 0, 0, Array.Empty<Keyword>()) { AddSubtypes = pew.AddSubtypes, Timestamp = NewTimestamp() });
+                }
+                EndSimultaneous();
                 break;
             }
             case ExileWithSameNameTokens ex:
@@ -645,7 +656,7 @@ public sealed partial class Game
                     });
                 break;
             case PlayExiledWithThisThisTurn playExiled:
-                State.ExiledWithPlayRights.Add(new ExiledWithPlayRight(ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version, ctx.Controller, State.TurnNumber, playExiled.CostLess) { CastOnly = playExiled.CastOnly, AnyColor = playExiled.AnyColor });
+                State.ExiledWithPlayRights.Add(new ExiledWithPlayRight(ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version, ctx.Controller, State.TurnNumber, playExiled.CostLess) { Filter = playExiled.Filter, OneSpell = playExiled.OneSpell, CastOnly = playExiled.CastOnly, AnyColor = playExiled.AnyColor });
                 break;
             case ToughnessAboveAssignsThisTurn:
                 State.GetPlayer(ctx.Controller).ToughnessAboveAssignsTurn = State.TurnNumber;
@@ -824,19 +835,7 @@ public sealed partial class Game
                     foreach (var kind in card.Counters.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToList())
                         PutCounters(card, kind, 1, ctx.Controller);
                 EndSimultaneous();
-                foreach (var player in PlayersFor(another.What, ctx).Distinct().Select(State.GetPlayer).ToList())
-                {
-                    int kinds = PlayerCounterKinds(player).Count;
-                    if (kinds == 0) continue;
-                    if (player.Poison > 0 && !PoisonBanned(player.Id))
-                    {
-                        player.Poison++;
-                        Emit(new PoisonGiven(player.Id, 1));
-                    }
-                    if (player.Experience > 0) player.Experience++;
-                    if (player.Energy > 0) player.Energy++;
-                    Emit(new PlayerCountersPut(player.Id, kinds, ctx.Controller));
-                }
+                foreach (var player in PlayersFor(another.What, ctx).Distinct().ToList()) GiveAnotherOfEachKind(player, ctx.Controller, ctx.Source.Id);
                 break;
             }
             case RemoveACounter removeOne:
@@ -879,19 +878,30 @@ public sealed partial class Game
                         .Where(c => Matches(among with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller, lastKnown: c.Zone != Zone.Battlefield)).ToList();
                     if (choices.Count == 0) break;
                     var picked = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
-                        $"{ctx.Source.Name}: you may have it become a copy of one of these cards until end of turn", ctx.Source.Id,
-                        choices.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList(), 0, 1, CardChoicePurpose.Keep));
+                        becomeCopy.MustChoose ? $"{ctx.Source.Name}: choose the card it becomes a copy of" : $"{ctx.Source.Name}: you may have it become a copy of one of these cards until end of turn", ctx.Source.Id,
+                        choices.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList(), becomeCopy.MustChoose ? 1 : 0, 1, CardChoicePurpose.Keep));
                     if (picked.Count == 0) break;
                     Require(picked.Count == 1 && choices.Any(c => c.Id == picked[0]), "Choose one of the cards.");
                     target = State.GetCard(picked[0]);
                 }
                 else target = CardsFor(becomeCopy.Target, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield || c.Zone == Zone.Stack || (becomeCopy.OfGraveyardCard && c.Zone == Zone.Graveyard) || (becomeCopy.OfExiledCard && c.Zone == Zone.Exile));
+                // "That creature becomes a copy of this creature", which has left since: as it last existed on the battlefield (rule 608.2h).
+                CardDefinition? sourceWas = null;
+                if (target is null && becomeCopy.Target.Kind == SubjectKind.Self && ctx.Source.LastKnownOf(ctx.SourceVersion ?? ctx.Source.Version - 1) is { CopiableValues: { } wasValues })
+                    (target, sourceWas) = (ctx.Source, wasValues);
+                // "Return target creature to its owner's hand. … become copies of that creature": as it last existed on the battlefield.
+                if (target is null && becomeCopy.Target.Kind == SubjectKind.Target && ctx.ChosenAt(becomeCopy.Target.Index)?.Card is { } leftId
+                    && State.GetCard(leftId).LastKnownOf(ctx.ChosenVersionAt(becomeCopy.Target.Index) ?? 0) is { CopiableValues: { } leftValues })
+                    (target, sourceWas) = (State.GetCard(leftId), leftValues);
+                // "Becomes a copy of that creature", about what an Aura was attached to, with the Aura gone: the creature as it is, or last was (rule 608.2h).
+                if (target is null && becomeCopy.Target.Kind == SubjectKind.Attached && ctx.Source.LastKnownOf(ctx.SourceVersion ?? ctx.Source.Version - 1) is { AttachedTo: { } hostId })
+                    (target, sourceWas) = (State.GetCard(hostId), State.GetCard(hostId).Zone == Zone.Battlefield ? null : State.GetCard(hostId).LastKnownInfo?.CopiableValues);
                 if (target is null) break;
                 // "Until this leaves the battlefield" with the source already gone: the effect does nothing (rule 610.3c).
                 if (becomeCopy.UntilSourceLeaves && !SourceOnBattlefield(ctx)) break;
                 // A creature exiled just before: its copiable values as it last existed on the battlefield (rule 707.2).
-                var copiable = target.Zone == Zone.Exile && becomeCopy.OfExiledCard && target.LastKnownInfo?.CopiableValues is { } lastValues && target.LastKnownInfo.Version == target.Version - 1
-                    ? lastValues : target.Definition;
+                var copiable = sourceWas ?? (target.Zone == Zone.Exile && becomeCopy.OfExiledCard && target.LastKnownInfo?.CopiableValues is { } lastValues && target.LastKnownInfo.Version == target.Version - 1
+                    ? lastValues : target.CopiableDefinition);
                 copiable = copiable with
                 {
                     Name = becomeCopy.ExceptName ?? copiable.Name,
@@ -1153,7 +1163,7 @@ public sealed partial class Game
     /// </summary>
     private async Task<bool> ReboundAsync(Card spell)
     {
-        if (!spell.CastFromHand || !(spell.GainedRebound || spell.Definition.Keywords.Contains("Rebound", StringComparer.OrdinalIgnoreCase))) return false;
+        if (!spell.CastFromHand || !HasRebound(spell)) return false;
         var caster = spell.Controller;
         await MoveCardAsync(spell.Id, Zone.Exile);
         if (spell.Zone == Zone.Exile)
@@ -1226,7 +1236,7 @@ public sealed partial class Game
 
     /// <summary>A card its owner foretold on an earlier turn, still that object in exile: it can be cast for its foretell cost.</summary>
     private bool Foretold(Card card) =>
-        card.Zone == Zone.Exile && card.ForetoldTurn >= 0 && card.ForetoldTurn < State.TurnNumber && card.Definition.Foretell is not null && !card.Is(CardType.Land);
+        card.Zone == Zone.Exile && card.ForetoldTurn >= 0 && card.ForetoldTurn < State.TurnNumber && card.ForetoldCost is not null && !card.Is(CardType.Land);
 
     /// <summary>A card with mayhem its owner discarded this turn, still that object in the graveyard.</summary>
     private bool MayhemCastable(Card card) =>
@@ -1262,11 +1272,17 @@ public sealed partial class Game
     /// <summary>Foretelling (702.143a, a special action): the card goes from its owner's hand into exile face down; only its owner may look at it.</summary>
     private async Task ForetellAsync(PlayerId player, Card card)
     {
+        var cost = ForetellCostOf(card, player);
+        State.GetPlayer(player).ForetoldACardTurn = State.TurnNumber;
         await MoveCardAsync(card.Id, Zone.Exile, faceDown: true);
         if (card.Zone != Zone.Exile) return;
         card.KnownTo.Add(card.Owner);
         card.ForetoldTurn = State.TurnNumber;
+        card.ForetoldCost = cost;
         Emit(new ChoiceMade(card.Id, $"{State.GetPlayer(player).Name} foretold a card"));
+        foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == player).ToList())
+            foreach (var watching in abilities.Where(a => a.Trigger == TriggerEvent.YouForetell))
+                AddPending(observer.Id, watching, player, new TriggerInfo(card.Id, card.Version, player));
     }
 
     /// <summary>"Whenever one or more creatures an opponent controls attack you and aren't blocked", after blockers are declared (rule 509.4).</summary>
@@ -1278,6 +1294,9 @@ public sealed partial class Game
             foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == defender))
                 foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.AttackedUnblockedByOpponent))
                     AddPending(observer.Id, ability, observer.Controller, new TriggerInfo(Player: attacker));
+        // "Whenever a Rogue you control attacks and isn't blocked."
+        foreach (var free in combat.Attacks.Where(a => !a.IsBlocked).Select(a => State.GetCard(a.Attacker)).Where(c => c.Zone == Zone.Battlefield).ToList())
+            QueueObservers(TriggerEvent.CreatureAttacksUnblocked, free, free.Controller);
         // "Whenever this creature attacks a player and isn't blocked."
         foreach (var attack in combat.Attacks.Where(a => a.Planeswalker is null && !a.IsBlocked).ToList())
             Queue(attack.Attacker, TriggerEvent.AttacksPlayerUnblocked, State.GetCard(attack.Attacker).Controller, new TriggerInfo(Player: attack.Defender));
@@ -1288,6 +1307,8 @@ public sealed partial class Game
         QuantityKind.Difference => Eval(q.Parts![0], ctx) - Eval(q.Parts![1], ctx),
         QuantityKind.AbsoluteDifference => Math.Abs(Eval(q.Parts![0], ctx) - Eval(q.Parts![1], ctx)),
         QuantityKind.Per => q.Value > 0 ? Math.Max(0, Eval(q.Parts![0], ctx)) / q.Value : 0,
+        QuantityKind.CardTypesAmongPermanentsAndGraveyard => new[] { CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Instant, CardType.Kindred, CardType.Land, CardType.Planeswalker, CardType.Sorcery }
+            .Count(t => State.PermanentsControlledBy(ctx.Controller).Any(c => c.Is(t)) || State.GetPlayer(ctx.Controller).Graveyard.Any(id => State.GetCard(id).Definition.Is(t))),
         QuantityKind.CardTypesInAllGraveyards => new[] { CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Instant, CardType.Kindred, CardType.Land, CardType.Planeswalker, CardType.Sorcery }
             .Count(t => State.Players.Any(p => p.Graveyard.Any(id => State.GetCard(id).Definition.Is(t)))),
         QuantityKind.CardTypesInOpponentsGraveyards => new[] { CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Instant, CardType.Kindred, CardType.Land, CardType.Planeswalker, CardType.Sorcery }
@@ -1370,6 +1391,7 @@ public sealed partial class Game
 
     private bool TurnHappenedHolds(TurnHappened th, EffectContext ctx) => th.Event switch
     {
+        TurnEvent.PlusOneCounterPutOnYourPermanent => State.GetPlayer(ctx.Controller).PlusOneCounterPutOnPermanentThisTurn,
         TurnEvent.YouPutCounterOnCreature => State.GetPlayer(ctx.Controller).PutCounterOnCreatureThisTurn,
         TurnEvent.CounterPutOnSource => ctx.Source.Zone == Zone.Battlefield && ctx.Source.CounterPutTurn == State.TurnNumber,
         TurnEvent.YouPutCounterOnSource => ctx.Source.Zone == Zone.Battlefield && ctx.Source.CounterPutTurn == State.TurnNumber && ctx.Source.CounterPuttersThisTurn.Contains(ctx.Controller),

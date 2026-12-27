@@ -245,12 +245,14 @@ public class ModuleTests
             Assert.Empty(unsupported);
         }
 
-        // Starter decks must be legal in their format (commander decks: the module's commander format).
+        // Starter decks must be legal in their format (the one a "# format:" line names; else, for commander decks, the module's commander format).
         var formats = module.LoadFormats();
         foreach (var name in module.DeckNames())
         {
-            var deck = Arcanum.Data.Decks.DeckList.Parse(module.ReadDeck(name));
-            var format = deck.Commander.Count > 0 ? formats.First(f => f.Commander) : formats.First();
+            var text = module.ReadDeck(name);
+            var deck = Arcanum.Data.Decks.DeckList.Parse(text);
+            var named = text.Split('\n').FirstOrDefault(l => l.StartsWith("# format:"))?["# format:".Length..].Trim();
+            var format = named is not null ? formats.Single(f => f.Id == named) : deck.Commander.Count > 0 ? formats.First(f => f.Commander) : formats.First();
             var problems = Arcanum.Data.Formats.DeckValidator.Validate(deck, format, db);
             var deckErrors = problems.Where(i => i.Severity == Arcanum.Data.Formats.IssueSeverity.Error).Select(i => i.Message).ToList();
             Console.WriteLine($"deck {name} ({format.Name}): {deckErrors.Count} errors, {problems.Count - deckErrors.Count} warnings {string.Join(" | ", deckErrors.Take(3))}");

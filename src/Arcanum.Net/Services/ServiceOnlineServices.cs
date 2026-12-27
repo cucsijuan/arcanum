@@ -54,7 +54,7 @@ public sealed class ServiceOnlineServices : IOnlineServices
 
     public async Task<OnlineIdentity> SignInAsync(string displayName, CancellationToken cancel = default)
     {
-        var headers = await _identity(cancel) ?? throw new InvalidOperationException("Sign in to play on the internet.");
+        var headers = await _identity(cancel) ?? throw new InvalidOperationException("Sign in (Settings, Account) to play on the internet.");
         _signedIn = true;
         return new OnlineIdentity(UserOf(headers), displayName);
     }
@@ -81,7 +81,7 @@ public sealed class ServiceOnlineServices : IOnlineServices
     }
 
     private async Task<IReadOnlyDictionary<string, string>> HeadersAsync(CancellationToken cancel) =>
-        await _identity(cancel) ?? throw new InvalidOperationException("Sign in to play on the internet.");
+        await _identity(cancel) ?? throw new InvalidOperationException("Sign in (Settings, Account) to play on the internet.");
 
     private Uri Socket(string path)
     {

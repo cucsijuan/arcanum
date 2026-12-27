@@ -29,13 +29,17 @@ public sealed partial class Game
         State.PlayersCantGainLifeTurn == State.TurnNumber
         || State.OpponentsCantGainLifeThisTurn.Any(o => o.Turn == State.TurnNumber && State.OpponentsOf(o.Player).Contains(player));
 
-    private async Task GainLifeAsync(PlayerId player, int amount)
-    {
-        if (amount <= 0 || State.GetPlayer(player).HasLost || State.GetPlayer(player).LifeLocked || State.GetPlayer(player).CantGainLifeForRestOfGame
-            || CantGainLifeThisTurn(player)) return;
+    /// <summary>The player can't gain life (rule 119.7), so a cost that has them gain life can't be paid either.</summary>
+    private bool CantGainLife(PlayerId player) =>
+        State.GetPlayer(player).HasLost || State.GetPlayer(player).LifeLocked || State.GetPlayer(player).CantGainLifeForRestOfGame || CantGainLifeThisTurn(player)
         // "Enchanted player can't gain life."
-        if (State.Battlefield.Select(State.GetCard).Any(c => c.AttachedPlayer == player && c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.EnchantedPlayerCantGainLife) != 0)) return;
-        if (State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && (c.Definition.PlayersCantGainLife || (c.Definition.OpponentsCantGainLife && c.Controller != player)))) return;
+        || State.Battlefield.Select(State.GetCard).Any(c => c.AttachedPlayer == player && c.HasTextAbilities && (c.Definition.ExtraRules & ExtraRules.EnchantedPlayerCantGainLife) != 0)
+        || State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && (c.Definition.PlayersCantGainLife || (c.Definition.OpponentsCantGainLife && c.Controller != player)));
+
+    /// <param name="cause">What makes the player gain it: noted when it is the spell resolving now ("whenever a spell causes you to gain life").</param>
+    private async Task GainLifeAsync(PlayerId player, int amount, Card? cause = null)
+    {
+        if (amount <= 0 || CantGainLife(player)) return;
         var applied = new HashSet<string>();
         bool loss = false;
         while (!loss)
@@ -57,7 +61,7 @@ public sealed partial class Game
             loss = next.BecomesLoss;
         }
         if (amount <= 0) return;
-        ChangeLife(player, loss ? -amount : amount);
+        ChangeLife(player, loss ? -amount : amount, causingSpell: !loss && cause is not null && _resolvingSpell?.Card == cause.Id ? cause.Id : null);
     }
 
     /// <summary>The replacement effects that would modify life gain by this player now (one entry per instance).</summary>
@@ -88,19 +92,44 @@ public sealed partial class Game
     /// <summary>"If a [matching] source would deal damage to you, prevent N of that damage" of the permanents the damaged player controls.</summary>
     private IEnumerable<DamageModifier> DamageToYouReductionsFor(DamagePart part, bool preventable, Action<int> notePrevented)
     {
+        // "If a source an opponent controls would deal damage to you or a permanent you control, prevent N of that damage."
+        if (preventable && (part.ToPlayer ?? (part.ToCard is { Zone: Zone.Battlefield } hit ? hit.Controller : null)) is { } sheltered)
+            foreach (var guard in State.PermanentsControlledBy(sheltered).Where(c => c.HasTextAbilities && c.Definition.PreventsFromEachOpponentSource > 0
+                         && State.OpponentsOf(sheltered).Contains(part.Source.Zone is Zone.Battlefield or Zone.Stack || part.Source.LastKnownInfo is null ? part.Source.Controller : part.Source.LastKnownInfo.Controller)).ToList())
+            {
+                int less = guard.Definition.PreventsFromEachOpponentSource;
+                yield return new DamageModifier($"prevent{less}", $"preventOpponents:{guard.Id.Value}", $"Prevent {less} of it ({guard.Name})", d =>
+                {
+                    notePrevented(Math.Min(less, d));
+                    return Math.Max(0, d - less);
+                }) { PlainPrevention = true };
+            }
+        // "If a source would deal damage to you or a creature you control, prevent N of that damage."
+        if (preventable && (part.ToPlayer ?? (part.ToCard is { Zone: Zone.Battlefield, IsCreature: true } theirs ? theirs.Controller : null)) is { } guardedPlayer)
+            foreach (var guard in State.PermanentsControlledBy(guardedPlayer).Where(c => c.PreventsFromEachSource > 0).ToList())
+            {
+                int less = guard.PreventsFromEachSource;
+                yield return new DamageModifier($"prevent{less}", $"preventEach:{guard.Id.Value}", $"Prevent {less} of it ({guard.Name})", d =>
+                {
+                    notePrevented(Math.Min(less, d));
+                    return Math.Max(0, d - less);
+                }) { PlainPrevention = true };
+            }
         if (!preventable || part.ToPlayer is not { } player) yield break;
         var source = part.Source;
         foreach (var c in State.PermanentsControlledBy(player).Where(c => c.HasTextAbilities && c.Definition.DamageToYouReductions is not null).ToList())
             for (int i = 0; i < c.Definition.DamageToYouReductions!.Count; i++)
             {
                 var r = c.Definition.DamageToYouReductions[i];
+                if (r.While is { } only && !Holds(only, c.Controller, c)) continue;
                 if (!Matches(r.Sources, source, SourceController(source), c, c.Controller, lastKnown: SourceLeftBattlefield(source))) continue;
                 int n = r.Amount;
                 yield return new DamageModifier(n == int.MaxValue ? "preventAll" : $"prevent{n}", $"preventYou:{c.Id.Value}:{i}", n == int.MaxValue ? $"Prevent all of it ({c.Name})" : $"Prevent {n} of it ({c.Name})", d =>
                 {
                     notePrevented(Math.Min(n, d));
+                    if (r.Then is { } then && d > 0) _preventedDamageEffects.Add((c.Id, c.Controller, then, new TriggerInfo(Player: player, Amount: Math.Min(n, d)), Array.Empty<ChosenTarget>()));
                     return Math.Max(0, d - n);
-                }) { PlainPrevention = true };
+                }) { PlainPrevention = r.Then is null };
             }
     }
 
@@ -139,8 +168,7 @@ public sealed partial class Game
     /// never enters the battlefield (and, a token outside the battlefield, ceases to exist: rule 111.7).
     /// </summary>
     private bool TokenExiledInsteadOfEntering(Card token) =>
-        State.ExileUncastEntering.Any(r => r.Turn == State.TurnNumber
-            && Matches(r.Filter with { Controller = ControllerFilter.Any }, token, token.Controller, null, r.Controller));
+        UncastEnteringExiled().Any(r => Matches(r.Filter with { Controller = ControllerFilter.Any }, token, token.Controller, null, r.Controller));
 
     // ------------------------------------------------------------------ combat
 
@@ -154,6 +182,12 @@ public sealed partial class Game
     {
         var planeswalker = ctx.Source;
         if (planeswalker.Zone != Zone.Battlefield || (ctx.SourceVersion is { } v && v != planeswalker.Version)) return;
+        // "During target opponent's next turn, creatures that player controls attack [this] if able."
+        if (effect.What.Kind == SubjectKind.Target && ctx.TargetAt(effect.What.Index) is { Player: { } everyCreatureOf })
+        {
+            State.AllAttackPlaneswalkerRequirements.Add(new AllAttackPlaneswalkerRequirement(planeswalker.Id, planeswalker.Version, everyCreatureOf));
+            return;
+        }
         foreach (var card in CardsFor(effect.What, ctx).Where(c => c.Zone == Zone.Battlefield && c.IsCreature).ToList())
             State.AttackPlaneswalkerRequirements.Add(new AttackPlaneswalkerRequirement(card.Id, card.Version, planeswalker.Id, planeswalker.Version, card.Controller));
     }
@@ -163,6 +197,8 @@ public sealed partial class Game
     {
         State.AttackPlaneswalkerRequirements.RemoveAll(r => r.ActiveTurn is { } turn && turn < State.TurnNumber);
         foreach (var r in State.AttackPlaneswalkerRequirements.Where(r => r.Player == active && r.ActiveTurn is null)) r.ActiveTurn = State.TurnNumber;
+        State.AllAttackPlaneswalkerRequirements.RemoveAll(r => r.ActiveTurn is { } turn && turn < State.TurnNumber);
+        foreach (var r in State.AllAttackPlaneswalkerRequirements.Where(r => r.Player == active && r.ActiveTurn is null)) r.ActiveTurn = State.TurnNumber;
     }
 
     /// <summary>The requirements to attack a planeswalker that apply to this creature now (the same objects, that planeswalker still attackable).</summary>
@@ -171,5 +207,9 @@ public sealed partial class Game
             .Where(r => r.ActiveTurn == State.TurnNumber && r.Card == creature.Id && r.Version == creature.Version
                         && State.GetCard(r.Planeswalker) is { Zone: Zone.Battlefield } pw && pw.Version == r.PlaneswalkerVersion && defenders.Contains(pw.Controller))
             .Select(r => new AttackRequirement(creature.Id, AttackRequirementKind.AttacksPlaneswalker, State.GetCard(r.Planeswalker).Controller) { Planeswalker = r.Planeswalker })
+            .Concat(State.AllAttackPlaneswalkerRequirements
+                .Where(r => r.ActiveTurn == State.TurnNumber && r.Player == creature.Controller
+                            && State.GetCard(r.Planeswalker) is { Zone: Zone.Battlefield } pw && pw.Version == r.PlaneswalkerVersion && defenders.Contains(pw.Controller))
+                .Select(r => new AttackRequirement(creature.Id, AttackRequirementKind.AttacksPlaneswalker, State.GetCard(r.Planeswalker).Controller) { Planeswalker = r.Planeswalker }))
             .Distinct();
 }

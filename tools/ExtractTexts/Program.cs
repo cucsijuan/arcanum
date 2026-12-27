@@ -22,11 +22,12 @@ var found = new SortedDictionary<(string Source, string Context), Found>(Compare
     string.CompareOrdinal(a.Item1, b.Item1) is not 0 and var c ? c : string.CompareOrdinal(a.Item2, b.Item2)));
 var problems = new List<string>();
 if (module is not null) ModuleTexts(module);
-else
-foreach (var folder in new[] { "scripts", "src" })
-    foreach (var file in Directory.EnumerateFiles(Path.Combine(root, folder), "*.cs", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+// (a module that brings a game has code of its own)
+var source = module ?? root;
+foreach (var folder in (module is null ? new[] { "scripts", "src" } : new[] { "client", "src" }).Where(f => Directory.Exists(Path.Combine(source, f))))
+    foreach (var file in Directory.EnumerateFiles(Path.Combine(source, folder), "*.cs", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
     {
-        var name = Path.GetRelativePath(root, file).Replace('\\', '/');
+        var name = Path.GetRelativePath(source, file).Replace('\\', '/');
         if (name.Contains("/obj/") || name.Contains("/bin/") || name.Contains("/Localization/")) continue;
         var code = File.ReadAllText(file);
         if (!code.Contains("Loc.")) continue;
@@ -72,17 +73,19 @@ foreach (var folder in new[] { "scripts", "src" })
 // The texts src/ makes in English and the screens show with Loc.Said (the engine's questions, the career's news and refusals):
 // every text with words in these files, but the ones that are card text, internal errors or compared with others. A text with
 // alternatives inside ("card{(n == 1 ? "" : "s")}") is listed once for each.
-if (module is null)
-foreach (var file in new[] { "Arcanum.Engine" }.SelectMany(f => Directory.EnumerateFiles(Path.Combine(root, "src", f), "*.cs", SearchOption.AllDirectories))
+// In a module's game, those are its questions (*Questions.cs) and what it says of decks (*DeckRules.cs).
+foreach (var file in module is not null ? (Directory.Exists(Path.Combine(module, "src")) ? Directory.EnumerateFiles(Path.Combine(module, "src"), "*.cs", SearchOption.AllDirectories) : Array.Empty<string>())
+             .Where(f => f.EndsWith("Questions.cs") || f.EndsWith("DeckRules.cs")).Order(StringComparer.Ordinal) : new[] { "Arcanum.Engine" }.SelectMany(f => Directory.EnumerateFiles(Path.Combine(root, "src", f), "*.cs", SearchOption.AllDirectories))
              .Concat(new[]
              {
                  "Arcanum.Data/Career/CareerRules.cs", "Arcanum.Data/Career/CareerRules.Drops.cs", "Arcanum.Data/Career/CareerRules.Mart.cs",
-                 "Arcanum.Data/Career/CareerRules.Trade.cs", "Arcanum.Data/Career/CareerChecker.cs", "Arcanum.Data/Formats/FormatRules.cs", "Arcanum.Data/CardData/CardSearch.cs",
-                 "Arcanum.Net/Host/GameHost.cs", "Arcanum.Net/Lobby/LobbyHost.cs", "Arcanum.Net/Events/EventHost.cs", "scripts/Client/OnlineService.cs", "scripts/Client/OnlineService.Events.cs",
+                 "Arcanum.Data/Career/CareerRules.Trade.cs", "Arcanum.Data/Career/CareerChecker.cs", "Arcanum.Data/Formats/FormatRules.cs", "Arcanum.Data/Play/IGameContent.cs", "Arcanum.Data/Play/ILimitedGame.cs", "Arcanum.Data/CardData/ClassicCardSearch.cs",
+                 "Arcanum.Games/Cards/CardSearch.cs", "Arcanum.Games/Cards/CardTerm.cs",
+                 "Arcanum.Games.Classic/Online/ClassicSeat.cs", "Arcanum.Games.Example/LanternQuestions.cs", "Arcanum.Net/Host/GameHost.cs", "Arcanum.Net/Host/Seat.cs", "Arcanum.Net/Protocol/Greeting.cs", "Arcanum.Net/Lobby/LobbyHost.cs", "Arcanum.Net/Events/EventHost.cs", "scripts/Client/OnlineService.cs", "scripts/Client/OnlineService.Events.cs",
              }.Select(f => Path.Combine(root, f.StartsWith("scripts") ? "" : "src", f)))
              .Order(StringComparer.Ordinal))
 {
-    var name = Path.GetRelativePath(root, file).Replace('\\', '/');
+    var name = Path.GetRelativePath(source, file).Replace('\\', '/');
     if (name.Contains("/obj/") || name.Contains("/bin/") || name.EndsWith(".g.cs")) continue;
     if (!File.Exists(file)) { problems.Add($"{name}: listed in ExtractTexts, but gone"); continue; }
     foreach (var text in CSharpSyntaxTree.ParseText(File.ReadAllText(file)).GetRoot().DescendantNodes().OfType<ExpressionSyntax>())
@@ -103,7 +106,7 @@ foreach (var file in new[] { "Arcanum.Engine" }.SelectMany(f => Directory.Enumer
 void ModuleTexts(string folder)
 {
     var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-    var asked = new HashSet<string> { "may", "mayPay", "mayPayX", "opponentChooses", "temptingOffer", "label" };
+    var asked = new HashSet<string> { "may", "mayPay", "mayPayX", "opponentChooses", "temptingOffer", "label", "unattachFromYourCreature", "anyOpponentMay" };
     var files = new[] { "career/career.json", "career/season.json" }.Select(f => Path.Combine(folder, f)).Where(File.Exists)
         .Concat(new[] { "formats", "ratings", "sets", "scripts" }.Select(d => Path.Combine(folder, d)).Where(Directory.Exists).SelectMany(d => Directory.EnumerateFiles(d, "*.json").Order(StringComparer.Ordinal)));
     foreach (var file in files)
@@ -114,7 +117,11 @@ void ModuleTexts(string folder)
 
         void Walk(JsonElement e, string path)
         {
-            if (e.ValueKind == JsonValueKind.Object) foreach (var p in e.EnumerateObject()) Walk(p.Value, $"{path}/{p.Name}");
+            if (e.ValueKind == JsonValueKind.Object)
+            {
+                bool question = e.TryGetProperty("may", out var may) && may.ValueKind == JsonValueKind.Array;
+                foreach (var p in e.EnumerateObject()) Walk(p.Value, question && p.Name == "text" ? $"{path}/may" : $"{path}/{p.Name}");
+            }
             else if (e.ValueKind == JsonValueKind.Array) foreach (var x in e.EnumerateArray()) Walk(x, path + "/-");
             else if (e.ValueKind == JsonValueKind.String && e.GetString() is { } text && text.Any(char.IsLetter) && IsShown(path))
             {
@@ -131,6 +138,8 @@ void ModuleTexts(string folder)
             "formats" => path is "/name" or "/description",
             "ratings" => path == "/credit",
             "sets" => Regex.IsMatch(path, "^/(booster|boosters/[^/]+)/description$"),
+            // (a brought game's scripts: a question is the "text" beside what may be done, an optional cost is asked by its name)
+            "scripts" when Regex.IsMatch(path, "/(optionalCosts|insteadOfCost)/-/name$") => true,
             "scripts" => asked.Contains(path[(path.LastIndexOf('/') + 1)..]) || Regex.IsMatch(path, "/(targets/-|aura|chooseEffect/-|options/-|drawInstead)/text$"),
             _ => false,
         };
@@ -194,6 +203,11 @@ static IEnumerable<string> Phrases(ExpressionSyntax text)
         yield return Regex.Replace(made, value, _ => "{" + n++ + "}");
     }
 }
+
+// What the game's own catalog says already isn't asked of a module's (Loc looks there first).
+if (module is not null)
+    foreach (var known in Catalog.Read(File.ReadAllText(Path.Combine(root, "locale", "arcanum.pot"))))
+        if (found.TryGetValue((known.Source, known.Context ?? ""), out var same) && same.Files.All(f => f.EndsWith(".cs"))) found.Remove((known.Source, known.Context ?? ""));
 
 var pot = new StringBuilder(Header(new Dictionary<string, string> { ["Content-Type"] = "text/plain; charset=UTF-8" }));
 foreach (var (key, entry) in found) pot.Append(Write(key, entry, null, Array.Empty<string>()));

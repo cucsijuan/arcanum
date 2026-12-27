@@ -33,7 +33,14 @@ public sealed record DamageBonus(ObjectFilter Sources, int Amount)
 /// "If a [matching] source would deal damage to you, prevent <paramref name="Amount"/> of that damage" (a prevention effect,
 /// rule 615): applies once to each source's damage in each damage event.
 /// </summary>
-public sealed record DamageToYouReduction(ObjectFilter Sources, int Amount);
+public sealed record DamageToYouReduction(ObjectFilter Sources, int Amount)
+{
+    /// <summary>"During your turn, prevent …": only while this holds.</summary>
+    public Condition? While { get; init; }
+
+    /// <summary>"Prevent that damage. [Effects] for each 1 damage prevented this way": the amount prevented is the event's amount.</summary>
+    public IReadOnlyList<Effect>? Then { get; init; }
+}
 
 public sealed partial record CardDefinition
 {
@@ -48,6 +55,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"If you would draw a card, draw two cards instead" (a replacement effect of its controller's draws).</summary>
     public bool DrawTwoInstead { get; init; }
+
+    /// <summary>"… instead you draw two cards and you lose 1 life": the life lost with <see cref="DrawTwoInstead"/>.</summary>
+    public int DrawTwoInsteadLoseLife { get; init; }
 
     /// <summary>
     /// "If you would draw a card, you may instead choose land or nonland and reveal cards from the top of your library until you

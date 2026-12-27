@@ -72,7 +72,10 @@ public partial class BoosterOpening : Control
     private float _cutFrom = -1, _cutTo = -1;
     private int _direction = 1;
 
-    /// <param name="imageUrl">The set's booster picture, or null for a plain pack labelled <paramref name="label"/>.</param>
+    /// <summary>The pack's front is made from parts of the picture, instead of being the whole picture.</summary>
+    public Arcanum.Data.Limited.PackFront? Front { get; init; }
+
+    /// <param name="imageUrl">The set's booster picture (an address or a file), or null for a plain pack labelled <paramref name="label"/>.</param>
     /// <param name="automatic">Tear by itself straight away instead of waiting for a swipe.</param>
     public BoosterOpening(string? imageUrl, (double Top, double Bottom) seals, string label, bool automatic)
     {
@@ -101,8 +104,9 @@ public partial class BoosterOpening : Control
         _hint.HorizontalAlignment = HorizontalAlignment.Center;
         _hint.SetAnchorsPreset(LayoutPreset.CenterBottom);
         _hint.GrowHorizontal = GrowDirection.Both;
-        _hint.OffsetTop = -96;
-        _hint.OffsetBottom = -64;
+        // The pack reaches lower on a small screen, where everything is drawn larger: the hint goes under it.
+        _hint.OffsetTop = Settings.SmallScreen ? -62 : -96;
+        _hint.OffsetBottom = _hint.OffsetTop + 32;
         _hint.Visible = !_automatic;
         if (PadFocus.UsingButtons) _hint.Text = Loc.T("Press the confirm button to open your booster");
         AddChild(_hint);
@@ -155,7 +159,7 @@ public partial class BoosterOpening : Control
         _strip = (MeshInstance3D)model.FindChild("Strip", true, false)!;
         ((MeshInstance3D)_strip).MaterialOverride = _stripMaterial;
         SetPicture(Picture);
-        if (Picture is null && _imageUrl is not null) CardImageCache.Request(CardImageCache.UrlKey(_imageUrl), texture => { if (IsInstanceValid(this)) SetPicture(texture.GetImage()); });
+        if (Picture is null && _imageUrl is not null) CardImageCache.Request(CardImageCache.PictureKey(_imageUrl), texture => { if (IsInstanceValid(this)) SetPicture(texture.GetImage()); });
 
         // A plain pack carries the name of what it holds.
         _name.Text = _label;
@@ -174,7 +178,8 @@ public partial class BoosterOpening : Control
 
     private void SetPicture(Image? photo)
     {
-        var texture = PackTexture(photo, _seals, BoardStyle.CardBackColors(BoardStyle.CardBack));
+        bool made = photo is not null && Front is not null;
+        var texture = PackTexture(made ? PackFronts.Compose(photo!, Front!) : photo, made ? PackFronts.Seals : _seals, BoardStyle.CardBackColors(BoardStyle.CardBack));
         _material.AlbedoTexture = texture;
         _stripMaterial.AlbedoTexture = texture;
         _name.Visible = photo is null;
@@ -363,7 +368,7 @@ public partial class BoosterOpening : Control
     }
 
     /// <summary>The photographed pack inside its white or light gray background (an RGBA8 picture's bytes).</summary>
-    private static Rect2I PackBounds(byte[] data, int w, int h)
+    internal static Rect2I PackBounds(byte[] data, int w, int h)
     {
         int Lightness(int x, int y) { int i = (y * w + x) * 4; return Math.Min(data[i], Math.Min(data[i + 1], data[i + 2])); }
         // A light gray background shows in the four corners: the pack is what's clearly darker than it.

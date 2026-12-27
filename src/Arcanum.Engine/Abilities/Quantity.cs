@@ -37,6 +37,10 @@ public enum QuantityKind
     AttackersOfAffectedPlayer,
     /// <summary>The toughness of the creatures destroyed this way, as they last existed.</summary>
     DestroyedToughness,
+    /// <summary>How many of the two colors chosen for the source the triggering spell is.</summary>
+    TriggeredChosenColors,
+    /// <summary>The number of creatures the source is blocking.</summary>
+    CreaturesBlockedBySource,
     /// <summary>The controller's experience counters.</summary>
     ExperienceCounters,
     /// <summary>The controller's energy counters.</summary>
@@ -99,6 +103,8 @@ public enum QuantityKind
     /// as each is when the ability resolves, or as it last existed on the battlefield if it left (rule 608.2h).
     /// </summary>
     TappedForCostPower,
+    /// <summary>"The number of creatures tapped this way" to pay the cost.</summary>
+    TappedForCostCount,
     /// <summary>Life lost by players through this effect ("life lost this way").</summary>
     LifeLostThisWay,
     /// <summary>Cards put into graveyards from libraries by this effect that match the filter.</summary>
@@ -117,11 +123,18 @@ public enum QuantityKind
 
     /// <summary>Half the starting life total, rounded up.</summary>
     HalfStartingLifeRoundedUp,
+    /// <summary>The starting life total of the game.</summary>
+    StartingLife,
+    /// <summary>The matching cards opponents own in exile ("as long as an opponent owns a card in exile").</summary>
+    OpponentsOwnedInExile,
 
     /// <summary>The source's mana value (as it last existed, when it has left).</summary>
     SourceManaValue,
     /// <summary>Damage dealt beyond lethal to the creature by this effect.</summary>
     ExcessDamage,
+
+    /// <summary>"The damage dealt this way": all the damage this spell or ability dealt so far.</summary>
+    DamageDealtThisWay,
     /// <summary>Cards exiled by this effect that match the filter.</summary>
     ExiledThisWay,
     /// <summary>The number of different mana values among matching permanents you control.</summary>
@@ -173,6 +186,22 @@ public enum QuantityKind
     GreatestToughness,
     /// <summary>The greatest number of permanents matching the filter one opponent controls.</summary>
     GreatestAmongOpponents,
+    /// <summary>The number of creatures in the controller's party (rule 700.8).</summary>
+    PartySize,
+    /// <summary>"For each creature that convoked it", whatever became of those creatures.</summary>
+    ConvokedCount,
+    /// <summary>"The total number of cards in all players' hands".</summary>
+    AllHandSizes,
+    /// <summary>One quantity if a condition holds as it's worked out, another otherwise (<see cref="Quantity.Parts"/>, <see cref="Quantity.When"/>).</summary>
+    Either,
+    /// <summary>"For each mana spent to cast it": the mana spent on the source itself.</summary>
+    ManaSpentToCastSource,
+    /// <summary>The highest life total among all players.</summary>
+    HighestLifeTotal,
+    /// <summary>"The highest life total among your opponents."</summary>
+    HighestOpponentLifeTotal,
+    /// <summary>The +1/+1 counters the controller put this turn on creatures that were then under their control.</summary>
+    PlusOneCountersPutOnYourCreaturesThisTurn,
     /// <summary>Counters of <see cref="Quantity.Counter"/> kind among permanents matching the filter.</summary>
     CountersAmong,
     /// <summary>Total mana value of the other spells the controller cast this turn.</summary>
@@ -213,6 +242,8 @@ public enum QuantityKind
     OpponentsAttackedThisTurn,
     /// <summary>The total mana value of the cards exiled to pay the cost of the resolving ability or spell.</summary>
     ExiledForCostManaValue,
+    /// <summary>The total power of the cards exiled to pay this spell's cost ("damage equal to the exiled card's power").</summary>
+    ExiledForCostPower,
     /// <summary>The counters of kind <see cref="Quantity.Counter"/> on the target at <see cref="Quantity.Index"/> ("the number of +1/+1 counters on that creature").</summary>
     TargetCounters,
     /// <summary>The number of counters of all kinds on the target at <see cref="Quantity.Index"/> (as it last existed on the battlefield).</summary>
@@ -257,6 +288,8 @@ public enum QuantityKind
     CardsExiledWithSource,
     /// <summary>The total power of the cards exiled with the source ("the total power of the exiled cards used to craft it").</summary>
     PowerExiledWithSource,
+    /// <summary>The total toughness of the cards exiled with the source.</summary>
+    ToughnessExiledWithSource,
     /// <summary>The total mana value of the cards exiled with the source ("the mana value of the exiled card used to craft it").</summary>
     ManaValueExiledWithSource,
     /// <summary>The colors among the cards exiled with the source (0 to 5).</summary>
@@ -295,6 +328,8 @@ public enum QuantityKind
     HalfRoundedUp,
     /// <summary>The mana value of the object a static ability is being applied to ("equal to its mana value").</summary>
     AffectedManaValue,
+    /// <summary>The number of colors of the object a static ability is being applied to ("gets +1/+0 for each of its colors").</summary>
+    AffectedColors,
     /// <summary>"For each time it has attacked this turn": of the object a static ability affects.</summary>
     AffectedAttacksThisTurn,
     /// <summary>"Gets +1/+1 for each of its creature types, to a maximum of [Value]": the affected creature's creature types (all of them for a changeling).</summary>
@@ -316,6 +351,8 @@ public enum QuantityKind
     TriggeredToughness,
     /// <summary>Half of <see cref="Quantity.Parts"/>' single quantity, rounded down ("half the number of Zombies you control, rounded down").</summary>
     HalfRoundedDown,
+    /// <summary><see cref="Quantity.Parts"/>' single quantity divided by <see cref="Quantity.Index"/>, rounded down ("for each five counters removed this way").</summary>
+    DividedRoundedDown,
     /// <summary>Devotion to the color in <see cref="Quantity.Filter"/>: the mana symbols of that color among the mana costs of permanents you control (rule 700.5).</summary>
     Devotion,
     /// <summary>Players who drew a card in an earlier draw effect of this spell or ability (opponents only with an opponent <see cref="Quantity.Filter"/>).</summary>
@@ -372,6 +409,8 @@ public enum QuantityKind
     OpponentsWhoDiscardedFewer,
     /// <summary>Colors among permanents the controller controls (W, U, B, R, G: 0 to 5).</summary>
     ColorsAmongYourPermanents,
+    /// <summary>Card types among permanents you control and cards in your graveyard.</summary>
+    CardTypesAmongPermanentsAndGraveyard,
     /// <summary>"For each permanent you own that your opponents control".</summary>
     YourPermanentsOpponentsControl,
     /// <summary>Different kinds of counters on the source ("for each kind of counter on it").</summary>
@@ -433,12 +472,16 @@ public enum QuantityKind
     FoundMatching,
     /// <summary>The total mana value of the cards this effect discarded ("loses life equal to the discarded card's mana value").</summary>
     DiscardedManaValue,
+    /// <summary>The power of the cards discarded this way.</summary>
+    DiscardedPower,
     /// <summary>"The greatest power among [filter]" (0 when nothing matches).</summary>
     GreatestPowerAmong,
     /// <summary>Converge: the number of colors of mana spent to cast the source.</summary>
     ColorsSpentToCast,
     /// <summary>"If that player has more cards in hand than you, … equal to the difference" (the chosen player; 0 otherwise).</summary>
     ChosenPlayerExtraCardsInHand,
+    /// <summary>"The number of cards in the chosen player's hand": the player chosen as the source entered (none once they've left the game).</summary>
+    ChosenPlayerHandSize,
     /// <summary>"The difference between its power and toughness" (the creature the trigger is about).</summary>
     TriggeredPowerToughnessDifference,
     /// <summary>"The difference between the chosen creatures' powers" (two chosen this way).</summary>
@@ -557,6 +600,15 @@ public enum QuantityKind
     CardTypesInOpponentsGraveyards,
     /// <summary>"For each mana from a Desert spent to cast this spell".</summary>
     DesertManaSpentOnSource,
+
+    /// <summary>"Each opponent who controls fewer creatures than you" (<see cref="Quantity.Measure"/>).</summary>
+    OpponentsWithFewer,
+
+    /// <summary>"The amount of {S} spent to cast this spell."</summary>
+    SnowManaSpent,
+
+    /// <summary>"Each foretold card you own in exile."</summary>
+    ForetoldInExile,
     /// <summary>"For each different mana value among instant and sorcery cards in your graveyard".</summary>
     DistinctManaValuesInYourGraveyard,
     /// <summary>"The number of card types among other nonland permanents you control" (<see cref="Quantity.Filter"/>).</summary>
@@ -581,6 +633,12 @@ public enum QuantityKind
     TriggeredExcessDamageThisTurn,
     /// <summary>How many players have lost the game ("for each player who has lost the game").</summary>
     PlayersWhoLostTheGame,
+    /// <summary>"The greatest mana value among the milled cards".</summary>
+    GreatestManaValueMilledThisWay,
+    /// <summary>"For each card revealed this way" (<see cref="MillUntil"/>).</summary>
+    RevealedUntilThisWay,
+    /// <summary>In a token's own abilities: the number of counters on the permanent that created it ("the number of slime counters on [that permanent]").</summary>
+    CountersOnCreator,
     /// <summary>Nontoken creatures that died under the controller's control this turn.</summary>
     YourNontokenCreaturesDiedThisTurn,
     /// <summary>The total power of the objects chosen by this effect ("the total power of those creatures").</summary>
@@ -593,6 +651,10 @@ public enum QuantityKind
     OtherCreaturesYouControlNamedLikeAffected,
     /// <summary>The source spell's <c>AsCastQuantity</c>, as it stood when it was cast.</summary>
     AsCastQuantity,
+    /// <summary>"The revealed card's mana value" (the card revealed from hand as a cost).</summary>
+    RevealedForCostManaValue,
+    /// <summary>"The lowest life total among all players."</summary>
+    LowestLifeTotal,
 }
 
 /// <summary>
@@ -604,6 +666,9 @@ public sealed record Quantity(int Value, QuantityKind Kind = QuantityKind.Fixed,
 {
     /// <summary>For <see cref="QuantityKind.PermanentCount"/>: count only what the target player at <see cref="Index"/> controls.</summary>
     public bool ControlledByTarget { get; init; }
+
+    /// <summary>For <see cref="QuantityKind.CountersOnCreator"/>: the object the text names, fixed as the token is created (rule 201.5a).</summary>
+    public (Core.CardId Card, int Version)? BoundTo { get; init; }
 
     /// <summary>For <see cref="QuantityKind.PermanentCount"/>: count what all the target players control ("the total number of creatures those players control").</summary>
     public bool ControlledByEachTarget { get; init; }
@@ -640,6 +705,9 @@ public sealed record Quantity(int Value, QuantityKind Kind = QuantityKind.Fixed,
 
     /// <summary>For <see cref="QuantityKind.Sum"/>: the quantities added together.</summary>
     public IReadOnlyList<Quantity>? Parts { get; init; }
+
+    /// <summary>For <see cref="QuantityKind.Either"/>: the first of <see cref="Parts"/> if this holds, the second otherwise.</summary>
+    public Condition? When { get; init; }
 
     public static implicit operator Quantity(int value) => new(value);
 

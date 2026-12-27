@@ -56,8 +56,14 @@ public sealed class Player
     /// <summary>"You have no maximum hand size for the rest of the game."</summary>
     public bool NoMaximumHandSize { get; set; }
 
+    /// <summary>The timestamp of <see cref="NoMaximumHandSize"/>: a later "your maximum hand size is N" wins.</summary>
+    public long NoMaximumHandSizeSince { get; set; }
+
     /// <summary>"You have no maximum hand size until your next turn" (cleared as their next turn begins).</summary>
     public bool NoMaximumHandSizeUntilNextTurn { get; set; }
+
+    /// <summary>The timestamp of <see cref="NoMaximumHandSizeUntilNextTurn"/>.</summary>
+    public long NoMaximumHandSizeUntilNextTurnSince { get; set; }
 
     /// <summary>Spells this player has cast this game.</summary>
     public int SpellsCastThisGame { get; set; }
@@ -80,6 +86,15 @@ public sealed class Player
 
     /// <summary>Additional lands this player may play this turn ("you may play an additional land this turn").</summary>
     public int ExtraLandsThisTurn { get; set; }
+
+    /// <summary>"Lands you control enter tapped this turn": the turn that says so.</summary>
+    public int LandsEnterTappedTurn { get; set; } = -1;
+
+    /// <summary>+1/+1 counters this player put this turn on creatures they controlled then.</summary>
+    public int PlusOneCountersPutOnYourCreaturesThisTurn { get; set; }
+
+    /// <summary>Kicked spells this player cast this turn ("the first kicked spell you cast each turn").</summary>
+    public int KickedSpellsCastThisTurn { get; set; }
 
     /// <summary>Equip abilities activated this turn.</summary>
     public int EquipsThisTurn { get; set; }
@@ -138,6 +153,9 @@ public sealed class Player
 
     /// <summary>The last turn this player activated an exhaust ability (-1: never).</summary>
     public int ExhaustActivatedTurn { get; set; } = -1;
+
+    /// <summary>The last turn this player foretold a card (-1: never).</summary>
+    public int ForetoldACardTurn { get; set; } = -1;
 
     /// <summary>"When you next activate an exhaust ability that isn't a mana ability this turn, copy it": the source and the turn.</summary>
     public (Core.CardId Source, int Turn)? CopyNextExhaust { get; set; }
@@ -309,6 +327,9 @@ public sealed class Player
     /// <summary>"Rather than pay the mana cost of the next spell you cast this turn, you may pay life equal to that spell's mana value."</summary>
     public bool NextSpellMayPayLifeThisTurn { get; set; }
 
+    /// <summary>"You can cast only one more spell this turn": the most spells they can have cast in that turn.</summary>
+    public (int Turn, int Spells)? SpellTotalThisTurn { get; set; }
+
     /// <summary>"Until end of turn, you may look at face-down creatures you don't control any time": the turn it applies to (0: none).</summary>
     public int LooksAtFaceDownTurn { get; set; }
 
@@ -321,8 +342,20 @@ public sealed class Player
     /// <summary>"The next creature card you play this turn can be played as though it had flash" (until a creature spell is cast).</summary>
     public bool NextCreatureSpellFlashThisTurn { get; set; }
 
+    /// <summary>The life the player lost during the turn before this one ("if you lost life last turn").</summary>
+    public int LifeLostLastTurn { get; set; }
+
+    /// <summary>"The next [sorcery] spell you cast this turn can be cast as though it had flash": which spells, one entry for each effect.</summary>
+    public List<Abilities.ObjectFilter> NextSpellFlashThisTurn { get; } = new();
+
+    /// <summary>"The next creature spell you cast this turn … can't be countered."</summary>
+    public bool NextCreatureSpellUncounterableThisTurn { get; set; }
+
     /// <summary>"Skips all combat phases of their next turn": waiting for this player's next turn.</summary>
     public bool SkipCombatsNextTurn { get; set; }
+
+    /// <summary>"Skips their next combat phase": how many of this player's combat phases to come are skipped.</summary>
+    public int CombatPhasesToSkip { get; set; }
 
     /// <summary>The turn whose combat phases this player skips (-1: none).</summary>
     public int SkipCombatsTurn { get; set; } = -1;
@@ -373,7 +406,10 @@ public sealed class Player
     public bool LifeCantChangeThisTurn { get; set; }
 
     /// <summary>The player's life total can't change now.</summary>
-    public bool LifeLocked => LifeCantChange || LifeCantChangeThisTurn;
+    public bool LifeLocked => LifeCantChange || LifeCantChangeThisTurn || LifeLockedByPermanent;
+
+    /// <summary>A permanent the player controls says their life total can't change (kept up to date with the continuous effects).</summary>
+    public bool LifeLockedByPermanent { get; set; }
 
     /// <summary>"Until end of turn, whenever you tap a Mountain for mana, add an additional {R}": instances this turn.</summary>
     public int ExtraRedFromMountainsThisTurn { get; set; }
@@ -389,6 +425,9 @@ public sealed class Player
 
     /// <summary>This player put a counter on a creature this turn.</summary>
     public bool PutCounterOnCreatureThisTurn { get; set; }
+
+    /// <summary>A +1/+1 counter was put this turn, by anyone, on a permanent this player controlled then.</summary>
+    public bool PlusOneCounterPutOnPermanentThisTurn { get; set; }
 
     /// <summary>Names of creatures that dealt combat damage to this player this game.</summary>
     public HashSet<string> CombatDamagedByNames { get; } = new();
@@ -411,6 +450,9 @@ public sealed class Player
 
     /// <summary>"You gain hexproof until your next turn": cleared as this player's next turn begins.</summary>
     public bool HexproofUntilNextTurn { get; set; }
+
+    /// <summary>"You gain protection from the color of your choice until end of turn": the colors, and the turn.</summary>
+    public (int Turn, IReadOnlyList<string> Colors) ProtectedFromColorsThisTurn { get; set; } = (-1, Array.Empty<string>());
 
     /// <summary>"You gain hexproof from blue and from black until end of turn": the colors, and the turn.</summary>
     public (int Turn, IReadOnlyList<string> Colors) HexproofFromColorsThisTurn { get; set; } = (-1, Array.Empty<string>());

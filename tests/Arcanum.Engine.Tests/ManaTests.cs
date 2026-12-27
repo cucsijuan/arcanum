@@ -87,6 +87,23 @@ public class ManaTests
     }
 
     [Fact]
+    public void ACostOutOfReachWithManySourcesOfTwoManaFailsQuickly()
+    {
+        // 25 lands that each add two mana of one of three colors: 50 mana can be paid, 51 fails without trying every use of every land.
+        var land = new CardDefinition
+        {
+            Name = "Prism Vale", Types = CardType.Land,
+            ExtraManaOptions = new[] { new ManaOption(new[] { ManaType.Blue, ManaType.Black, ManaType.Red }, 2) },
+        };
+        var state = StateWithLands(Enumerable.Repeat(land, 25).ToArray());
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal(25, ManaPayment.FindPlan(state, new PlayerId(0), ManaCost.Parse("{49}{R}"))?.Taps.Count);
+        Assert.Null(ManaPayment.FindPlan(state, new PlayerId(0), ManaCost.Parse("{50}{R}")));
+        Assert.Null(ManaPayment.FindPlan(state, new PlayerId(0), ManaCost.Parse("{G}")));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"took {watch.Elapsed}");
+    }
+
+    [Fact]
     public void IgnoresTappedSources()
     {
         var state = StateWithLands(GenericCards.Forest, GenericCards.Forest);

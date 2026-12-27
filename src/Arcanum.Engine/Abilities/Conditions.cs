@@ -59,6 +59,12 @@ public sealed record Prowled : Condition;
 
 /// <summary>"If this spell was foretold": cast for its foretell cost.</summary>
 public sealed record WasForetold : Condition;
+
+/// <summary>"If it was a creature": the source as it last existed on the battlefield.</summary>
+public sealed record SourceWasMatching(ObjectFilter Filter) : Condition;
+
+/// <summary>"If it was the second spell you cast this turn": which spell of its caster's turn the source was.</summary>
+public sealed record WasNthSpellCast(int Nth) : Condition;
 /// <summary>"If its sneak cost was paid" (the spell, or the permanent it became); with <see cref="ThisTurn"/>, "… was paid this turn".</summary>
 public sealed record WasSneaked(bool ThisTurn = false) : Condition;
 /// <summary>"If it was cast using web-slinging" (the source, as a spell or as the permanent it became).</summary>
@@ -75,8 +81,17 @@ public sealed record TargetPlayerLostLife(int Index) : Condition;
 /// <summary>"If an opponent lost life this turn".</summary>
 public sealed record OpponentLostLifeThisTurn : Condition;
 
+/// <summary>"If you lost life last turn" / "if an opponent lost life last turn" (the turn before this one, whoever's it was).</summary>
+public sealed record LostLifeLastTurn(bool Opponent) : Condition;
+
+/// <summary>"If you control each creature on the battlefield with the greatest power" (false with no creatures).</summary>
+public sealed record ControlEachGreatestPower : Condition;
+
 /// <summary>"If it's your turn" / "during your turn".</summary>
 public sealed record YourTurn : Condition;
+
+/// <summary>"During extra turns": the current turn is an extra turn (of any player).</summary>
+public sealed record DuringExtraTurn : Condition;
 
 /// <summary>"During each opponent's end step".</summary>
 public sealed record OpponentsEndStep : Condition;
@@ -377,6 +392,9 @@ public sealed record VoidThisTurn : Condition;
 /// <summary>"If this creature attacked this turn".</summary>
 public sealed record SourceAttackedThisTurn : Condition;
 
+/// <summary>The source has been under its controller's control continuously since the turn began (its negation: "it came under your control this turn").</summary>
+public sealed record SourceControlledSinceTurnStart : Condition;
+
 /// <summary>"If this creature attacked or blocked this turn".</summary>
 public sealed record SourceAttackedOrBlockedThisTurn : Condition;
 
@@ -398,6 +416,12 @@ public sealed record BatchHas(ObjectFilter Filter) : Condition;
 
 /// <summary>The player the event happened to is you ("deals combat damage to you").</summary>
 public sealed record TriggeredPlayerIsYou : Condition;
+
+/// <summary>The player the trigger is about is the source's chosen player ("at the beginning of the chosen player's upkeep").</summary>
+public sealed record TriggeredPlayerIsChosen : Condition;
+
+/// <summary>The player the trigger is about is the one the source Aura enchants ("deals combat damage to enchanted player").</summary>
+public sealed record TriggeredPlayerIsEnchanted : Condition;
 
 /// <summary>The player the trigger is about is one of your opponents ("deals combat damage to an opponent").</summary>
 public sealed record TriggeredPlayerIsOpponent : Condition;
@@ -643,6 +667,12 @@ public sealed record NoMonarch : Condition;
 public sealed record DefenderIsOpponentMonarch : Condition;
 /// <summary>"Whenever that creature attacks the monarch": the attacked player is the monarch.</summary>
 public sealed record DefenderIsMonarch : Condition;
+
+/// <summary>"If defending player is poisoned" (rule 702.164: one or more poison counters), about the attack the trigger was for.</summary>
+public sealed record DefenderPoisoned : Condition;
+
+/// <summary>"If that player had another [land] enter the battlefield under their control this turn": the controller of the permanent the trigger was about.</summary>
+public sealed record TriggeredControllerHadAnotherEnter(ObjectFilter Filter) : Condition;
 /// <summary>The source has been harnessed: its infinity (∞) abilities function.</summary>
 public sealed record SourceHarnessed : Condition;
 /// <summary>"If [this] dealt damage to another creature this turn".</summary>
@@ -652,6 +682,9 @@ public sealed record ControlGreaterManaValueThanTarget(ObjectFilter Filter) : Co
 
 /// <summary>"If an opponent was dealt [N] or more damage this turn".</summary>
 public sealed record OpponentDealtDamageThisTurn(int AtLeast) : Condition;
+
+/// <summary>"If you were dealt N or more damage this turn".</summary>
+public sealed record YouDealtDamageThisTurn(int AtLeast) : Condition;
 
 /// <summary>"If you control the [filter] with the greatest mana value or tied for the greatest mana value" (among all such permanents).</summary>
 public sealed record YouControlGreatestManaValue(ObjectFilter Filter) : Condition;
@@ -667,6 +700,9 @@ public sealed record OpponentControls(ObjectFilter Filter, int AtLeast) : Condit
 
 /// <summary>"If a player controls no creatures": some player in the game (you too) controls no matching permanent.</summary>
 public sealed record APlayerControlsNone(ObjectFilter Filter) : Condition;
+
+/// <summary>"If an opponent controls no basic lands": some opponent controls no matching permanent.</summary>
+public sealed record OpponentControlsNone(ObjectFilter Filter) : Condition;
 
 /// <summary>"[Option] — …": the source chose that option as it entered.</summary>
 public sealed record ChoseOption(string Option) : Condition;
@@ -693,3 +729,12 @@ public sealed record YourUpkeep : Condition;
 
 /// <summary>"If {W}{W} was spent to cast it": at least <paramref name="Count"/> mana of that type paid for the source as it was cast.</summary>
 public sealed record ManaSpentToCast(Mana.ManaType Type, int Count) : Condition;
+
+/// <summary>"If this spell's madness cost was paid" (rule 702.35).</summary>
+public sealed record MadnessCostWasPaid : Condition;
+
+/// <summary>"If equipped creature didn't deal combat damage to a creature this turn": the permanent this is attached to now, whatever it was then.</summary>
+public sealed record AttachedDealtNoCombatDamageToCreatureThisTurn : Condition;
+
+/// <summary>"If each player has 10 or less life."</summary>
+public sealed record EachPlayerLifeAtMost(int Life) : Condition;

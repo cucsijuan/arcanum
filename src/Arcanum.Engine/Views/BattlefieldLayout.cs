@@ -45,7 +45,7 @@ public static class BattlefieldLayout
             tapped ? "T" : "U", card.SummoningSick ? "S" : "-", card.AttacksEachCombat ? "A" : "-",
             card.Power, card.Toughness, card.Damage, card.PlusOneCounters, card.MinusOneCounters, card.Loyalty, card.LoreCounters,
             List(card.OtherCounters.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}={kv.Value}")),
-            List(card.Keywords), card.LostAllAbilities ? "L" : "-", List(card.GainedAbilityTexts), card.ChosenColor, card.ChosenType,
+            List(card.Keywords), card.LostAllAbilities ? "L" : "-", List(card.GainedAbilityTexts), card.ChosenColor, List(card.ChosenColors), card.ChosenType,
             card.OracleText);
     }
 

@@ -9,7 +9,7 @@ namespace Arcanum.Data.CardData;
 /// An entry read from the card cache makes its definition the first time it is asked for (on any thread, once), so
 /// startup doesn't have to make every card's.
 /// </remarks>
-public sealed class CardEntry
+public sealed class CardEntry : CardListing
 {
     private readonly Lazy<CardDefinition> _definition;
     private readonly Lazy<CardSupport> _support;
@@ -47,7 +47,20 @@ public sealed class CardEntry
     public CardDefinition Definition => _definition.Value;
     public CardSupport Support => _support.Value;
     public CardRecord Record { get; }
-    public string Name { get; }
+    public override string Name { get; }
+    public override CardInfo Info => Record;
+    public override bool IsSupported => Support == CardSupport.Full;
+
+    public override IEnumerable<string> SearchNames
+    {
+        get
+        {
+            yield return Record.Name;
+            if (Name != Record.Name) yield return Name;
+            foreach (var face in Record.Faces) yield return face.Name;
+        }
+    }
+
     public int ManaValue => ManaCost.ManaValue;
 
     /// <summary>Whether it's the combined face two cards meld into (rule 712.4), known without making the definition.</summary>
@@ -65,7 +78,7 @@ public sealed class CardEntry
     /// Whether the card has the basic supertype. A definition takes its supertypes from the record's type lines, so a card
     /// with no such word in any of them is known not to be basic without making its definition.
     /// </summary>
-    public bool IsBasic => SaysBasic && (Definition.Supertypes & Supertype.Basic) != 0;
+    public override bool IsBasic => SaysBasic && (Definition.Supertypes & Supertype.Basic) != 0;
 
     /// <summary>Whether the card is a basic land (see <see cref="IsBasic"/>).</summary>
     public bool IsBasicLand => IsBasic && Definition.Is(CardType.Land);
@@ -101,6 +114,9 @@ public sealed record CardQuery
     /// <summary>Card types; a card matches if it has any of them.</summary>
     public CardType Types { get; init; }
 
+    /// <summary>What a card must pass besides (the filters a game describes, <see cref="CardFacet.Test"/>).</summary>
+    public IReadOnlyList<Func<CardListing, bool>> Tests { get; init; } = Array.Empty<Func<CardListing, bool>>();
+
     public int? ManaValueMin { get; init; }
     public int? ManaValueMax { get; init; }
     public bool SupportedOnly { get; init; }
@@ -113,7 +129,7 @@ public sealed record CardQuery
 }
 
 /// <summary>All cards known to the client, looked up by name. Built from a module's imported card data.</summary>
-public sealed class CardDatabase : ICardDatabase
+public sealed class CardDatabase : ICardDatabase, ICardCatalog
 {
     private readonly Dictionary<string, CardEntry> _byName;
     private readonly List<CardEntry> _sorted;
@@ -331,6 +347,10 @@ public sealed class CardDatabase : ICardDatabase
         }
     }
 
+    IEnumerable<CardListing> ICardCatalog.Cards => _sorted;
+    CardListing? ICardCatalog.Find(string name) => Find(name);
+    IEnumerable<(CardListing Card, Printing Printing)> ICardCatalog.PrintingsOf(string set) => PrintingsIn(set).Select(x => ((CardListing)x.Card, x.Printing));
+
     private sealed class SetPrintings
     {
         public List<(CardEntry Card, Printing Printing)> List = new();
@@ -364,7 +384,7 @@ public sealed class CardDatabase : ICardDatabase
             if (!_byPrinting.TryGetValue(key, out definition!))
             {
                 definition = printing is null ? entry.Definition : CardFactory.ForPrinting(entry.Definition, printing, Picture(entry.Record, printing));
-                if (foil) definition = definition with { Foil = true, Fracture = printing?.Fracture == true, Ripple = printing?.Ripple == true };
+                if (foil) definition = definition with { Foil = true, SpecialFoil = printing?.SpecialFoil };
                 _byPrinting[key] = definition;
             }
         }
@@ -372,23 +392,32 @@ public sealed class CardDatabase : ICardDatabase
     }
 
     /// <summary>
-    /// The printing whose picture shows a printing: for one made only in foil, a printing of the same artwork that isn't
-    /// (the same set's first), so the foil is drawn by the game on the plain picture; otherwise the printing itself.
+    /// The printing whose picture shows a printing: for one made only in foil, a printing of the same artwork and layout that isn't
+    /// (the same set's first), so the foil is drawn by the game on the plain picture (unless the treatment has inks of its own); otherwise the printing itself.
     /// </summary>
     private static Printing Picture(CardRecord record, Printing printing)
     {
-        if (!printing.FoilOnly || printing.Illustration is null) return printing;
-        return record.Printings.Where(p => !p.FoilOnly && p.Illustration == printing.Illustration)
+        if (!printing.FoilOnly || printing.Illustration is null || SpecialFoils.HasOwnInk(printing.SpecialFoil)) return printing;
+        return record.Printings.Where(p => !p.FoilOnly && p.Illustration == printing.Illustration && SameLayout(p, printing))
             .OrderBy(p => p.Set == printing.Set ? 0 : 1).FirstOrDefault() ?? printing;
     }
 
-    /// <summary>Whether this printing's foils are fracture foils.</summary>
-    public bool IsFracture(string name, string? set, string? collectorNumber) =>
-        set is not null && _byName.TryGetValue(name, out var entry) && entry.Record.FindPrinting(set, collectorNumber)?.Fracture == true;
+    /// <summary>Frame effects and promo kinds that change what is printed on the card, not only how it shines.</summary>
+    private static readonly HashSet<string> LayoutMarks = new()
+    {
+        "showcase", "extendedart", "shatteredglass", "fullart", "scroll", "poster", "concept", "vault", "magnified", "portrait",
+        "upsidedown", "sourcematerial", "moonlitland", "imagine", "dossier",
+    };
 
-    /// <summary>Whether this printing's foils are ripple foils.</summary>
-    public bool IsRipple(string name, string? set, string? collectorNumber) =>
-        set is not null && _byName.TryGetValue(name, out var entry) && entry.Record.FindPrinting(set, collectorNumber)?.Ripple == true;
+    /// <summary>Whether two printings of an artwork look the same: border, frame and layout.</summary>
+    private static bool SameLayout(Printing a, Printing b) =>
+        a.Border == b.Border && a.Frame == b.Frame && a.FullArt == b.FullArt && a.Textless == b.Textless
+        && a.FrameEffects.Concat(a.PromoTypes).Where(LayoutMarks.Contains).ToHashSet()
+            .SetEquals(b.FrameEffects.Concat(b.PromoTypes).Where(LayoutMarks.Contains));
+
+    /// <summary>The special treatment of this printing's foils (see <see cref="SpecialFoils"/>), or null.</summary>
+    public string? SpecialFoil(string name, string? set, string? collectorNumber) =>
+        set is not null && _byName.TryGetValue(name, out var entry) ? entry.Record.FindPrinting(set, collectorNumber)?.SpecialFoil : null;
 
     /// <summary>Whether the card can be a foil copy in this printing (or, without a set, in its default printing).</summary>
     public bool CanBeFoil(string name, string? set, string? collectorNumber) =>
@@ -419,6 +448,14 @@ public sealed class CardDatabase : ICardDatabase
     public IReadOnlyList<string> CreatureCardNames => _creatureCardNames ??= _sorted
         .SelectMany(e => e.Definition.BackFace is { } back ? new[] { e.Definition, back } : new[] { e.Definition })
         .Where(f => f.Is(CardType.Creature))
+        .Select(f => f.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+
+    private IReadOnlyList<string>? _artifactCardNames;
+
+    /// <summary>The names of artifact cards (faces), left out of "choose a nonartifact, nonland card name". Read from the type lines: no definition is made.</summary>
+    public IReadOnlyList<string> ArtifactCardNames => _artifactCardNames ??= _sorted
+        .SelectMany(e => e.Record.Faces.Count > 0 ? e.Record.Faces.Select(f => (f.Name, f.TypeLine)) : new[] { (e.Record.Name, e.Record.TypeLine) })
+        .Where(f => f.TypeLine.Split('—')[0].Contains("Artifact", StringComparison.Ordinal))
         .Select(f => f.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
 
     public bool TryGet(string name, out CardDefinition definition)
@@ -462,7 +499,7 @@ public sealed class CardDatabase : ICardDatabase
     }
 
     /// <summary>Reads a search in the card search language, with this database's sets for release dates.</summary>
-    public CardFilter Filter(string text, SearchTerms? extra = null) => CardSearch.Parse(text, FindSet, extra, Vocabulary);
+    public CardFilter Filter(string text, SearchTerms? extra = null) => CardSearch.Parse(text, ClassicCardSearch.Instance, FindSet, extra, Vocabulary);
 
     public IEnumerable<CardEntry> Search(CardQuery query)
     {
@@ -486,6 +523,7 @@ public sealed class CardDatabase : ICardDatabase
             }
             if (query.LegalIn is { } format && !(r.Legalities.TryGetValue(format, out var status) && status is "legal" or "restricted")) continue;
             if (query.Set is { } set && r.FindPrinting(set) is null) continue;
+            if (query.Tests.Any(test => !test(entry))) continue;
             if (!filter.Matches(entry)) continue;
             yield return entry;
         }

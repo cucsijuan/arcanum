@@ -48,8 +48,12 @@ public sealed partial class Game
         /// <summary>Paying extra to cast it as though it had flash.</summary>
         public bool FlashExtra { get; init; }
         public bool Kicked { get; init; }
+        /// <summary>X is the mana value of the card exiled from hand for the alternative cost.</summary>
+        public bool XFromExiledHandCard { get; init; }
         /// <summary>The second kicker cost (<see cref="CardDefinition.Kicker2"/>) is paid.</summary>
         public bool Kicked2 { get; init; }
+        /// <summary>A kicker cost is paid, whichever it is.</summary>
+        public bool IsKicked => Kicked || Kicked2 || KickCount > 0;
         /// <summary>The buyback cost is paid (rule 702.27a).</summary>
         public bool BuybackPaid { get; init; }
         /// <summary>The optional additional cost (<see cref="CardDefinition.OptionalAdditionalCost"/>) is paid.</summary>
@@ -193,6 +197,8 @@ public sealed partial class Game
             return card.Zone == Zone.Hand && card.PrintedDefinition.TurnFaceUpCost is not null ? new() { new(CastingWayKind.FaceDown, FaceDownCastCost) } : new();
         if ((card.Zone == Zone.Exile && State.PlayableFromExile.Any(p => p.Card == card.Id && p.Version == card.Version && p.WithoutPaying)) || _castFree.Contains(card.Id))
             return new() { new(CastingWayKind.WithoutPaying, ManaCost.Zero) };
+        // Disturb (rule 702.146a): cast from the graveyard with its back face up, for its disturb cost.
+        if (card.Zone == Zone.Graveyard && card.Definition.Disturb is { } disturb) return new() { new(CastingWayKind.ManaCost, disturb) };
         if (PaysLife(card)) return new() { new(CastingWayKind.PayLife, ManaCost.Zero, card.ManaValue) };
         // "You may cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value": the only way
         // through that permission; another permission to cast it from there lets it be paid for normally.
@@ -203,8 +209,11 @@ public sealed partial class Game
             return life;
         }
         if (_miracleCost.TryGetValue(card.Id, out var miracle)) return new() { new(CastingWayKind.ManaCost, miracle) };
+        // "You may spend mana from snow sources as though it were mana of any color to cast those spells."
+        if (OpponentsExiledCastable(card, caster) && !PlayableExile(caster).Contains(card.Id))
+            return card.Definition.NoManaCost ? new() : SnowForColors(card.Definition.ManaCost).Select(m => new CastingWay(CastingWayKind.ManaCost, m)).ToList();
         // A foretold card: cast on a later turn for its foretell cost (702.143a), unless something else lets it be cast from exile.
-        if (Foretold(card) && !PlayableExile(caster).Contains(card.Id)) return new() { new(CastingWayKind.Foretold, card.Definition.Foretell!) };
+        if (Foretold(card) && !PlayableExile(caster).Contains(card.Id)) return new() { new(CastingWayKind.Foretold, card.ForetoldCost!) };
         // Airbend: "its owner may cast it for {2} rather than its mana cost"; another permission to cast it from exile lets it be paid for normally too.
         if (card.Zone == Zone.Exile && ExilePermissions(caster).Where(p => p.Card == card.Id).ToList() is { Count: > 0 } exilePermissions
             && exilePermissions.Where(p => p.AltCost is not null).Select(p => (Cost: p.AltCost!, p.AltWaterbend)).Distinct().ToList() is { Count: > 0 } altCosts)
@@ -298,7 +307,7 @@ public sealed partial class Game
                 return new() { new(CastingWayKind.Escape, escape) };
             ways.Add(new(CastingWayKind.Escape, escape));
         }
-        if (card.Zone == Zone.Graveyard && card.Definition.GraveyardAlternativeCost is { } fromGraveyard)
+        if (card.Zone == Zone.Graveyard && GraveyardAlternative(card, caster) is { } fromGraveyard)
         {
             // Only that way from the graveyard, unless something else lets it be cast from there.
             if (!GraveyardCastByOtherPermission(card) && OncePerTurnGraveyardPermissions(card, caster).Count == 0 && !OwnGraveyardCastAbility(card))
@@ -327,7 +336,7 @@ public sealed partial class Game
         if (card.PrintedDefinition.Bestow is { } bestow && !card.TurnedFaceDown) ways.Add(new(CastingWayKind.Bestow, bestow)); // 702.103a
         if (card.PrintedDefinition.Prototype is { } prototype && !card.TurnedFaceDown) ways.Add(new(CastingWayKind.Prototype, prototype.Cost)); // 702.160a
         if (card.Zone == Zone.Hand && card.PrintedDefinition.TurnFaceUpCost is not null) ways.Add(new(CastingWayKind.FaceDown, FaceDownCastCost)); // 702.37c, 702.168a
-        if (card.Definition.AlternativeCost is { } alt && (alt.If is null || Holds(alt.If, caster, card))) ways.Add(new(CastingWayKind.Alternative, alt.Cost));
+        if (card.Definition.AlternativeCost is { } alt && (alt.If is null || Holds(alt.If, caster, card))) ways.Add(new(CastingWayKind.Alternative, alt.Cost) { AsThoughFlash = alt.AsThoughFlash });
         // "You may pay eight {E} rather than pay the mana cost for permanent spells you cast": one way per amount (the cheapest is enough).
         if (card.Types.IsPermanent() && !card.Definition.NoManaCost
             && State.PermanentsControlledBy(caster).Where(p => p.HasTextAbilities && p.Definition.PermanentSpellsForEnergy > 0)
@@ -343,6 +352,10 @@ public sealed partial class Game
                 .Select(p => p.Definition.SpellsForEvidence).DefaultIfEmpty(0).Min() is > 0 and var evidence)
             ways.Add(new(CastingWayKind.Evidence, ManaCost.Zero) { Evidence = evidence });
         // "You may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast."
+        if (!card.Definition.NoManaCost)
+            foreach (var cost in State.PermanentsControlledBy(caster).Where(p => p.HasTextAbilities && p.Definition.SpellsAlternativeCost is { } offer
+                         && Matches(offer.Spells with { Controller = ControllerFilter.Any }, card, caster, p, caster)).Select(p => p.Definition.SpellsAlternativeCost!.Value.Cost).Distinct())
+                ways.Add(new(CastingWayKind.RuleAlternative, cost)); // "you may pay {1} rather than pay the mana cost for Rune spells you cast"
         if (HasRule(caster, ExtraRules.YourSpellsForFiveColors)) ways.Add(new(CastingWayKind.RuleAlternative, FiveColors));
         // "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast from exile."
         if (card.Zone == Zone.Exile && FreeFromExileSource(caster) is not null) ways.Add(new(CastingWayKind.FreeFromExile, ManaCost.Zero));
@@ -380,6 +393,14 @@ public sealed partial class Game
     /// targets are chosen (<paramref name="targets"/> null), a reduction for what the spell targets assumes the best legal target.
     /// </summary>
     private ManaCost TotalCastingCost(Card card, PlayerId caster, CastingChoices c, IReadOnlyList<ChosenTarget>? targets)
+    {
+        var total = TotalBeforeMinimum(card, caster, c, targets);
+        // "Each spell that would cost less than three mana to cast costs three mana to cast": after every increase and reduction.
+        int least = State.Battlefield.Select(State.GetCard).Where(p => !p.Tapped && p.HasTextAbilities).Select(p => p.Definition.SpellsCostAtLeastWhileUntapped).DefaultIfEmpty(0).Max();
+        return least == 0 ? total : total.AtLeast(least);
+    }
+
+    private ManaCost TotalBeforeMinimum(Card card, PlayerId caster, CastingChoices c, IReadOnlyList<ChosenTarget>? targets)
     {
         // Cast face down, increases and reductions see the face-down spell ("face-down creature spells you cast cost {1} less", 708.4),
         // also when the cost is worked out before the way is chosen.
@@ -430,6 +451,7 @@ public sealed partial class Game
             foreach (var increase in taxer.Abilities.OfType<SpellCostIncrease>())
                 // "Spells your opponents cast cost {1} more": only an opponent of the taxer's controller pays it.
                 if (Matches(increase.Spells with { Controller = ControllerFilter.Any }, card, caster, taxer, taxer.Controller)
+                    && !(increase.ExceptOnCastersTurn && State.ActivePlayer == caster)
                     && (increase.While is not { } taxWhile || Holds(taxWhile, taxer.Controller, taxer))
                     && (increase.Spells.Controller != ControllerFilter.Opponent || State.OpponentsOf(taxer.Controller).Contains(caster)))
                     // The spell being cast is counted once its casting is done (Game.Priority), so these are the other ones.
@@ -458,7 +480,7 @@ public sealed partial class Game
         int perTargetLess = State.PermanentsControlledBy(caster).Count(p => p.HasTextAbilities && p.Definition.YourSpellsCostLessPerTarget);
         if (perTargetLess > 0)
             perTargetLess *= targets is not null ? targets.Count(t => !t.Target.IsNone) : CastingTargets(card.Definition)?.Targets.Count(spec => !IsUpTo(spec)) ?? 0;
-        cost = MinusColoredReductions(cost.MinusGeneric(CostReductionFor(card, caster, targets) + perTargetLess + ifPaid + (card.Definition.SacrificeAnyNoReduction ? 0 : c.SacrificeAnyCount * card.Definition.SacrificeAnyReductionEach) + c.ExileFromHandAnyCount * card.Definition.ExileFromHandAnyReductionEach + c.TapAnyCount + harmonized), card, caster, targets);
+        cost = MinusColoredReductions(cost.MinusGeneric(CostReductionFor(card, caster, targets) + perTargetLess + ifPaid + (card.Definition.SacrificeAnyNoReduction ? 0 : c.SacrificeAnyCount * card.Definition.SacrificeAnyReductionEach) + c.ExileFromHandAnyCount * card.Definition.ExileFromHandAnyReductionEach + (card.Definition.TapAnyNoReduction ? 0 : c.TapAnyCount) + harmonized), card, caster, targets);
         // "Spend only black mana on X": the X part of the generic mana (what reductions left of it) is paid with that type only.
         if (card.Definition.XManaType is { } xType && c.X > 0 && c.Way.Mana.XCount > 0)
         {
@@ -491,6 +513,11 @@ public sealed partial class Game
             int colorless = cost.Pips.Count(p => p == ManaType.Colorless);
             return new ManaCost(Math.Max(0, cost.ManaValue - colorless - cost.Phyrexian.Count - cost.MonoHybrid.Count - cost.PendingGenericReduction), Enumerable.Repeat(ManaType.Colorless, colorless).ToList()) { Phyrexian = cost.Phyrexian };
         }
+        if (card.Zone == Zone.Graveyard && State.PlayableFromGraveyard.Any(p => p.Card == card.Id && p.Version == card.Version && p.AnyManaType && p.AnyColorOnly))
+        {
+            int colorless = cost.Pips.Count(p => p == ManaType.Colorless);
+            return new ManaCost(Math.Max(0, cost.ManaValue - colorless - cost.Phyrexian.Count - cost.MonoHybrid.Count - cost.PendingGenericReduction), Enumerable.Repeat(ManaType.Colorless, colorless).ToList()) { Phyrexian = cost.Phyrexian };
+        }
         // With mana of any type, a {2/W} is best paid as one mana of its color (any mana does).
         if (anyType) return new ManaCost(Math.Max(0, cost.ManaValue - cost.Phyrexian.Count - cost.MonoHybrid.Count - cost.PendingGenericReduction), Array.Empty<ManaType>()) { Phyrexian = cost.Phyrexian };
         // "You may spend colorless mana as though it were mana of any color to cast that spell": each colored symbol may take {C} too.
@@ -498,6 +525,10 @@ public sealed partial class Game
             cost = cost with { ColorlessPaysColored = true };
         return BlackLifeRule(caster, cost);
     }
+
+    /// <summary>"[As long as …,] you may cast this card from your graveyard by paying [cost] rather than paying its mana cost."</summary>
+    private ManaCost? GraveyardAlternative(Card card, PlayerId caster) =>
+        card.Definition.GraveyardAlternativeCost is { } cost && (card.Definition.GraveyardAlternativeCostIf is not { } only || Holds(only, caster, card)) ? cost : null;
 
     /// <summary>
     /// Flashback a card in a graveyard has from an effect (its cost is its mana cost): "target card gains flashback until end of turn",
@@ -537,7 +568,9 @@ public sealed partial class Game
         if (card.Zone == Zone.Exile && StaticExiledWithPermission(card, card.Owner) is { } holder && ExiledWithPlayRightFor(card, card.Owner) is null
             && !State.PlayableFromExile.Any(p => p.Card == card.Id && p.Version == card.Version && p.Player == card.Owner))
             costs.Add(holder.Definition.CastExiledWithThisExtra);
-        if (c.Way.Kind == CastingWayKind.Alternative) costs.Add(card.Definition.AlternativeCost?.Extra);
+        if (c.Way.Kind == CastingWayKind.Alternative)
+            costs.Add(c.XFromExiledHandCard && card.Definition.AlternativeCost?.Extra is { ExileFromHand: { } withX } setsX
+                ? setsX with { ExileFromHand = withX with { MinManaValue = c.X, MaxManaValue = c.X } } : card.Definition.AlternativeCost?.Extra);
         if (c.Way.Energy > 0) costs.Add(new ExtraCost { Energy = c.Way.Energy });
         if (c.Way.Kind == CastingWayKind.Bestow && card.PrintedDefinition.BestowExtra is { } bestowExtra) costs.Add(bestowExtra); // "Bestow—{R}, Collect evidence 6"
         if (c.ReplicateCount > 0 && card.Definition.ReplicateEnergy > 0) costs.Add(new ExtraCost { Energy = c.ReplicateCount * card.Definition.ReplicateEnergy }); // "Replicate—Pay {E}{E}{E}"
@@ -575,6 +608,7 @@ public sealed partial class Game
         // "Blight X": X is announced by now (601.2b), so the cost is that many counters.
         return costs.OfType<ExtraCost>().Select(e => e.BlightX ? e with { BlightX = false, Blight = c.X } : e)
             .Select(e => e.WaterbendX ? e with { WaterbendX = false, Waterbend = c.X } : e)
+            .Select(e => e.ExileGraveyardX ? e with { ExileGraveyardX = false, ExileFromGraveyard = c.X } : e)
             .Select(e => e.DiscardX ? e with { DiscardX = false, Discard = c.X } : e).ToList();
     }
 
@@ -588,7 +622,7 @@ public sealed partial class Game
         var extras = NonManaCastingCosts(card, c);
         if (!extras.All(e => CanPayExtra(caster, e, card.Id))) return false;
         int life = c.Way.Life + extras.Sum(e => e.PayLife) + (card.Definition.PayXLife ? c.X : 0) + targetingLife;
-        if (life > 0 && (life > player.Life || player.CantLoseLifeNow(State.TurnNumber))) return false; // rule 119.4, 119.8
+        if (life > 0 && (life > player.Life || player.CantLoseLifeNow(State.TurnNumber) || State.CostsCantTakeLife)) return false; // rule 119.4, 119.8
         int graveyard = player.Graveyard.Count(id => id != card.Id) - extras.Sum(e => e.ExileFromGraveyard);
         if (graveyard < 0) return false;
         if (c.ConspireCount > 0 && ConspireCandidates(card, caster).Count < 2 * c.ConspireCount) return false;
@@ -620,45 +654,13 @@ public sealed partial class Game
 
     private bool CanPayCastingMana(Card card, PlayerId caster, CastingChoices c, ManaCost mana) =>
         (mana.Snow == 0 || SnowSourcesFor(caster, card.Id) >= mana.Snow) && !(card.Definition.CantSpendManaToCast && (mana.ManaValue > 0 || mana.XCount > 0))
-        && TapCostReserveFor(card, caster, c, mana) is not null;
-
-    /// <summary>
-    /// The permanents to keep untapped while paying the mana so an additional cost "tap N untapped [creatures and/or lands] you control" can
-    /// still be paid after it (601.2g-h): those that add no mana first, then the first set of mana sources the mana can be paid without.
-    /// Null when no such set leaves the mana payable.
-    /// </summary>
-    private HashSet<CardId>? TapCostReserveFor(Card card, PlayerId caster, CastingChoices c, ManaCost mana)
-    {
-        var usable = SpellManaUsable(card, caster, c);
-        bool Payable(HashSet<CardId> reserved) => LifeAffordable(caster, mana).Any(m => m.Variants().Any(v => ManaPayment.FindPlan(State, caster, v,
-            usable: reserved.Count == 0 ? usable : (s, o) => !reserved.Contains(s.Id) && usable(s, o), unitUsable: UnitUsableFor(card, isAbility: false, costHasX: card.Definition.ManaCost.XCount > 0)) is not null));
-        var tapping = new[] { card.Definition.AdditionalCost, c.Option?.Extra }.Where(e => e?.TapCreatures is not null && e.TapCount > 0).ToList();
-        if (tapping.Count == 0) return Payable(new HashSet<CardId>()) ? new HashSet<CardId>() : null;
-        var candidates = tapping.SelectMany(e => TapCandidates(caster, e!.TapCreatures!, card.Id)).DistinctBy(x => x.Id).ToList();
-        int needed = tapping.Sum(e => e!.TapCount) - candidates.Count(x => x.ManaOptions.Count == 0);
-        var sources = candidates.Where(x => x.ManaOptions.Count > 0).Select(x => x.Id).ToList();
-        if (needed <= 0) return Payable(new HashSet<CardId>()) ? new HashSet<CardId>() : null;
-        foreach (var set in Combinations(sources, needed))
-            if (Payable(set)) return set;
-        return null;
-    }
-
-    private static IEnumerable<HashSet<CardId>> Combinations(IReadOnlyList<CardId> items, int k, int start = 0)
-    {
-        if (k == 0) { yield return new HashSet<CardId>(); yield break; }
-        for (int i = start; i <= items.Count - k; i++)
-            foreach (var rest in Combinations(items, k - 1, i + 1))
-            {
-                rest.Add(items[i]);
-                yield return rest;
-            }
-    }
+        && SpellManaUsable(card, caster, c, mana) is not null;
 
     /// <summary>
     /// The mana costs a player could pay this cost with: each way of paying its Phyrexian symbols with life they can pay (rules 107.4f, 119.4).
     /// </summary>
     private IEnumerable<ManaCost> LifeAffordable(PlayerId player, ManaCost cost) =>
-        AnyColorRule(player, cost).LifeOptions().Where(o => o.Life == 0 || (o.Life <= State.GetPlayer(player).Life && State.GetPlayer(player).CantLoseLifeTurn != State.TurnNumber)).Select(o => o.Mana);
+        AnyColorRule(player, cost).LifeOptions().Where(o => o.Life == 0 || (o.Life <= State.GetPlayer(player).Life && State.GetPlayer(player).CantLoseLifeTurn != State.TurnNumber && !State.CostsCantTakeLife)).Select(o => o.Mana);
 
     /// <summary>"You may spend mana as though it were mana of any color" (the payer's permanents, or "players may …" on any permanent): colored symbols become generic, {C} stays.</summary>
     private ManaCost AnyColorRule(PlayerId payer, ManaCost cost)
@@ -677,8 +679,14 @@ public sealed partial class Game
         State.PermanentsControlledBy(payer).Any(c => c.HasTextAbilities && c.Definition.PayLifeForBlackMana) ? cost.PhyrexianFor(ManaType.Black) : cost;
 
     /// <summary>Whether the announcements can be paid for, with the targets chosen (or, before that, the best legal ones).</summary>
-    private bool CanPayToCast(Card card, PlayerId caster, CastingChoices c, IReadOnlyList<ChosenTarget>? targets = null) =>
-        CanPayCastingCost(card, caster, c, TotalCastingCost(card, caster, c, targets), TargetingLifeTax(caster, targets));
+    private bool CanPayToCast(Card card, PlayerId caster, CastingChoices c, IReadOnlyList<ChosenTarget>? targets = null)
+    {
+        // Costs less for a kicked spell, and mana only for kicked spells, see it kicked as these choices would make it.
+        bool kickedBefore = card.Kicked;
+        card.Kicked = c.IsKicked;
+        try { return CanPayCastingCost(card, caster, c, TotalCastingCost(card, caster, c, targets), TargetingLifeTax(caster, targets)); }
+        finally { card.Kicked = kickedBefore; }
+    }
 
     /// <summary>
     /// "Spells your opponents cast that target this creature cost an additional 3 life to cast": the life a spell with these
@@ -750,12 +758,12 @@ public sealed partial class Game
     /// <summary>Permanents the caster could sacrifice for offering (702.48a) with the spell still paid for, greatest mana value first.</summary>
     private List<CardId> OfferingSacrifices(Card card, PlayerId caster, CastingChoices c) =>
         card.Definition.Offering is not { } offering ? new List<CardId>()
-        : State.PermanentsControlledBy(caster).Where(p => p.Id != card.Id && Matches(offering with { Controller = ControllerFilter.Any }, p, caster, card, caster))
+        : State.PermanentsControlledBy(caster).Where(p => p.Id != card.Id && Matches(offering with { Controller = ControllerFilter.Any }, p, caster, card, caster) && CanBeSacrificedForCost(p, caster))
             .OrderByDescending(ManaValueOf).Where(p => CanPayToCast(card, caster, c with { OfferingSacrificed = p.Id })).Select(p => p.Id).ToList();
 
     /// <summary>Creatures the caster could sacrifice for emerge (702.119a) with the spell still paid for, greatest mana value first.</summary>
     private List<CardId> EmergeSacrifices(Card card, PlayerId caster, CastingChoices c) =>
-        State.PermanentsControlledBy(caster).Where(p => (card.Definition.EmergeFromArtifact ? p.Is(CardType.Artifact) : p.IsCreature) && p.Id != card.Id).OrderByDescending(ManaValueOf)
+        State.PermanentsControlledBy(caster).Where(p => (card.Definition.EmergeFromArtifact ? p.Is(CardType.Artifact) : p.IsCreature) && p.Id != card.Id && CanBeSacrificedForCost(p, caster)).OrderByDescending(ManaValueOf)
             .Where(p => CanPayToCast(card, caster, c with { EmergeSacrificed = p.Id })).Select(p => p.Id).ToList();
 
     /// <summary>
@@ -885,6 +893,11 @@ public sealed partial class Game
     private bool TimingAllowsExceptFlashByTargets(Card card, PlayerId caster, bool sorcerySpeed) =>
         card.Is(CardType.Instant) || card.Definition.KeywordAbilities.Contains(Keyword.Flash) || sorcerySpeed
         || Has(caster, Replacements.YourSpellsHaveFlash)
+        // "You may cast noncreature spells from the top of your library. If you cast a spell this way, you may cast it as though it had flash."
+        || (card.Zone == Zone.Library && State.GetPlayer(caster).Library.FirstOrDefault() == card.Id
+            && State.PermanentsControlledBy(caster).Any(p => p.HasTextAbilities && p.Definition.LibraryTopPlayAsThoughFlash && p.Definition.LibraryTopPlay is { } plays
+                && !LibraryTopOnceUsed(p) && (p.Definition.LibraryTopPlayIf is not { } playIf || Holds(playIf, caster, p))
+                && Matches(plays with { Controller = ControllerFilter.Any }, card, caster, p, caster)))
         || (card.Definition.FlashIf is { } flashIf && Holds(flashIf, caster, card))
         || GrantedFlash(card, caster);
 
@@ -912,6 +925,7 @@ public sealed partial class Game
         int most = MaxAffordableX(caster, way.Mana, card.Id);
         // "Target artifact with mana value X": an exact match, so any X it could pay for may be the one that has a target.
         bool exact = CastingTargets(card.Definition)?.Targets.Any(t => t.Filter is { ManaValueIsX: true } or { PowerIsX: true }) == true;
+        if (ReducedByExactXTarget(card)) return Enumerable.Range(card.Definition.MinX, 100).Any(x => PayableWithExactX(card, caster, new CastingChoices(way) { X = x }));
         try
         {
             for (_announcedX = exact ? card.Definition.MinX : most; _announcedX <= most; _announcedX++)
@@ -919,6 +933,23 @@ public sealed partial class Game
             return false;
         }
         finally { _announcedX = -1; }
+    }
+
+    /// <summary>"Costs {3} less to cast if it targets a [filter]" on a spell whose one target has mana value X: the X announced decides whether some target reduces it.</summary>
+    private bool ReducedByExactXTarget(Card card) =>
+        card.Definition.SelfCostReduction?.IfTargets is not null && CastingTargets(card.Definition) is { Targets: [{ Filter: { ManaValueIsX: true } }] };
+
+    /// <summary>Whether, with the X of these choices, there is a legal target the spell can be paid for with.</summary>
+    private bool PayableWithExactX(Card card, PlayerId caster, CastingChoices choices)
+    {
+        int before = _announcedX;
+        _announcedX = choices.X;
+        try
+        {
+            return LegalTargets(CastingTargets(card.Definition)!.Targets[0], caster, card.Id)
+                .Any(t => CanPayToCast(card, caster, choices, new[] { new ChosenTarget(t, VersionOf(t)) }));
+        }
+        finally { _announcedX = before; }
     }
 
     /// <summary>"Your opponents can't cast noncreature spells this turn."</summary>
@@ -946,9 +977,14 @@ public sealed partial class Game
         // "Each player can't cast more than one noncreature spell each turn."
         || !card.Is(CardType.Creature) && State.GetPlayer(caster).NoncreatureSpellsCastThisTurn > 0
            && State.Players.Any(p => HasRule(p.Id, Cards.ExtraRules.EachPlayerOneNoncreatureSpellPerTurn))
+        || SpellLimitReached(caster)
+        || State.SpellsForbiddenUntilEndOfNextTurn.Any(f => Matches(f.Spells with { Controller = ControllerFilter.Any }, card, caster, null, caster))
         // "Each player can't cast more than one spell each turn."
         || State.GetPlayer(caster).SpellsCastThisTurn.Count > 0 && State.Players.Any(p => HasRule(p.Id, Cards.ExtraRules.EachPlayerOneSpellPerTurn))
         || State.GetPlayer(caster).SpellsCastThisTurn.Count > 0 && HasRule(caster, Cards.ExtraRules.YouOneSpellPerTurn)
+        // "Enchanted player can't cast more than one spell each turn."
+        || State.GetPlayer(caster).SpellsCastThisTurn.Count > 0
+           && State.Battlefield.Select(State.GetCard).Any(c => c.AttachedPlayer == caster && c.HasTextAbilities && c.Definition.EnchantedPlayerOneSpellPerTurn)
         // "Noncreature spells with mana value equal to the chosen number can't be cast" (X counts as 0 until announced).
         || (card.CastHalf is null && !card.AsAdventure && card.PrintedDefinition.SplitHalves is { } prelateHalves
             ? prelateHalves.All(h => ManaValueForbidden(card, h.ManaCost.ManaValue, h.Types))
@@ -1006,35 +1042,6 @@ public sealed partial class Game
     private List<Card> ConspireCandidates(Card card, PlayerId caster) =>
         State.PermanentsControlledBy(caster).Where(c => c.IsCreature && !c.Tapped && c.Colors.Any(card.Colors.Contains)).ToList();
 
-    /// <summary>
-    /// Mana sources usable for a spell, keeping back sources that sacrifice themselves for mana (Treasures) when they're
-    /// needed for a sacrifice the spell also costs, and creatures with mana abilities when they're needed for conspire.
-    /// </summary>
-    private ManaPayment.OptionUsable SpellManaUsable(Card card, PlayerId caster, CastingChoices c)
-    {
-        var usable = UsableFor(card, isAbility: false, costHasX: card.Definition.ManaCost.XCount > 0);
-        var reserved = new HashSet<CardId>();
-        foreach (var extra in NonManaCastingCosts(card, c))
-        {
-            if (extra.Sacrifice is not { } filter) continue;
-            var candidates = SacrificeCandidates(caster, filter, card.Id);
-            var selfSacrificing = candidates.Where(s => s.Definition.SacrificeForMana).ToList();
-            if (candidates.Count - selfSacrificing.Count < extra.SacrificeCount) reserved.UnionWith(selfSacrificing.Select(s => s.Id));
-        }
-        if (c.ConspireCount > 0)
-        {
-            var candidates = ConspireCandidates(card, caster);
-            var manaCreatures = candidates.Where(s => s.ManaOptions.Count > 0).ToList();
-            if (candidates.Count - manaCreatures.Count < 2 * c.ConspireCount) reserved.UnionWith(manaCreatures.Select(s => s.Id));
-        }
-        reserved.UnionWith(c.Improvised);
-        reserved.UnionWith(c.Convoked);
-        if (c.HarmonizeTapped is { } harmonizer) reserved.Add(harmonizer);
-        if (c.EmergeSacrificed is { } emergeSacrifice) reserved.Add(emergeSacrifice);
-        if (c.OfferingSacrificed is { } offeringSacrifice) reserved.Add(offeringSacrifice);
-        return reserved.Count == 0 ? usable : (source, o) => !reserved.Contains(source.Id) && usable(source, o);
-    }
-
     /// <summary>Which way to cast the card for (601.2b, 118.9), among those that can be paid.</summary>
     private async Task<CastingWay> ChooseCastingWayAsync(PlayerId player, Card card, IReadOnlyList<CastingWay> ways)
     {
@@ -1049,6 +1056,7 @@ public sealed partial class Game
                 CastingWayKind.Evoke => $"Cast {card.Name} for its evoke cost {EvokeCostText(card, ways[1].Mana)} (it's sacrificed when it enters)?",
                 CastingWayKind.Overload => $"Cast {card.Name} for its overload cost {ways[1].Mana}?",
                 CastingWayKind.Spectacle => $"Cast {card.Name} for its spectacle cost {ways[1].Mana}?",
+                CastingWayKind.Cleave when card.Definition.CleaveIsAwaken => $"Cast {card.Name} for its awaken cost {ways[1].Mana}?",
                 CastingWayKind.Cleave => $"Cast {card.Name} for its cleave cost {ways[1].Mana} (without the words in square brackets)?",
                 CastingWayKind.Impending => $"Cast {card.Name} for its impending cost {ways[1].Mana}?",
                 CastingWayKind.Bestow => $"Cast {card.Name} bestowed (as an Aura) for {ways[1].Mana}?",
@@ -1078,6 +1086,7 @@ public sealed partial class Game
             CastingWayKind.Evoke => $"Evoke {EvokeCostText(card, w.Mana)}",
             CastingWayKind.Foretold => $"Foretell cost {w.Mana}",
             CastingWayKind.Overload => $"Overload {w.Mana}",
+            CastingWayKind.Cleave when card.Definition.CleaveIsAwaken => $"Awaken {w.Mana}",
             CastingWayKind.Cleave => $"Cleave {w.Mana}",
             CastingWayKind.Spectacle => $"Spectacle {w.Mana}",
             CastingWayKind.Impending => $"Impending {w.Mana}",

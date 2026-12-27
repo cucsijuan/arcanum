@@ -12,8 +12,9 @@ public static class ModuleInstaller
     /// scripts (thousands of small files, slow to write one by one on some devices' memory cards) aren't extracted: the
     /// zip itself is kept as scripts.zip (see <see cref="ContentModule.ScriptsArchive"/>).
     /// </summary>
-    /// <exception cref="InvalidDataException">Not a module (no manifest), or a module this build can't use.</exception>
-    public static ModuleManifest InstallFromZip(string zipPath, string modulesDirectory, Action<int, int>? progress = null)
+    /// <param name="acceptCode">The player was told that the module brings a program and wants it (<see cref="ModuleManifest.Code"/>). A copy installed before with one is such a yes too.</param>
+    /// <exception cref="InvalidDataException">Not a module (no manifest), a module this build can't use, or one with a program nobody said yes to.</exception>
+    public static ModuleManifest InstallFromZip(string zipPath, string modulesDirectory, Action<int, int>? progress = null, bool acceptCode = false)
     {
         Directory.CreateDirectory(modulesDirectory);
         var staging = Path.Combine(modulesDirectory, $".installing-{Guid.NewGuid():N}");
@@ -52,6 +53,9 @@ public static class ModuleInstaller
                 throw new InvalidDataException($"Invalid module id '{id}'.");
 
             var destination = Path.Combine(modulesDirectory, id);
+            // Looked at in what was extracted: it is what will run.
+            if (module.Manifest.Code is not null && !acceptCode && !HasCode(destination))
+                throw new InvalidDataException("This module brings a program of its own: install it from its zip file.");
             if (Directory.Exists(destination))
             {
                 // Out of the way at once (deleting thousands of files can take minutes on a memory card); CleanUp
@@ -70,6 +74,13 @@ public static class ModuleInstaller
             // Quietly, so an error that stopped the install isn't hidden by one here; CleanUp tries again later.
             if (Directory.Exists(staging)) DeleteQuietly(staging);
         }
+    }
+
+    /// <summary>Whether the module installed in a folder brings a program.</summary>
+    private static bool HasCode(string folder)
+    {
+        try { return ContentModule.ReadManifest(File.ReadAllText(Path.Combine(folder, "manifest.json"))).Code is not null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or InvalidDataException) { return false; }
     }
 
     /// <summary>

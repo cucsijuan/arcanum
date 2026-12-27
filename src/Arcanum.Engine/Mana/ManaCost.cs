@@ -50,6 +50,9 @@ public sealed record ManaCost
     /// </summary>
     public int Snow { get; init; }
 
+    /// <summary>The cost with X chosen as 0 for good.</summary>
+    public ManaCost WithoutX() => XCount == 0 ? this : new ManaCost(Generic, Pips, Hybrid) { Phyrexian = Phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, ColorlessPaysColored = ColorlessPaysColored, Snow = Snow };
+
     /// <summary>The cost with its {S} symbols taken out (paid separately, from snow sources).</summary>
     public ManaCost WithoutSnow() => Snow == 0 ? this : new ManaCost(Generic - Snow, Pips, Hybrid, XCount) { Phyrexian = Phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, ColorlessPaysColored = ColorlessPaysColored };
 
@@ -69,6 +72,23 @@ public sealed record ManaCost
 
     /// <summary>This cost plus extra generic mana (cost increases such as commander tax).</summary>
     public ManaCost PlusGeneric(int extra) => extra == 0 ? this : new ManaCost(Generic + extra, Pips, Hybrid, XCount) { Phyrexian = Phyrexian, MonoHybrid = MonoHybrid, PendingGenericReduction = PendingGenericReduction, ColorlessPaysColored = ColorlessPaysColored, Snow = Snow };
+
+    /// <summary>
+    /// This cost raised so that paying it takes at least <paramref name="mana"/> mana (each Phyrexian symbol counts as one, also when paid with
+    /// life): more generic mana. A {2/W} symbol paid with {W} is one mana: where that falls short, it's {2} (which {W} and the {1} added pay too).
+    /// </summary>
+    public ManaCost AtLeast(int mana)
+    {
+        var cost = this;
+        while (mana - (cost.Generic + cost.Pips.Count + cost.Hybrid.Count + cost.Phyrexian.Count + cost.MonoHybrid.Count) is > 0 and var missing)
+            cost = cost.MonoHybrid.Count == 0 ? cost.PlusGeneric(missing)
+                : new ManaCost(cost.Generic + 2, cost.Pips, cost.Hybrid, cost.XCount)
+                {
+                    Phyrexian = cost.Phyrexian, MonoHybrid = cost.MonoHybrid.Skip(1).ToList(), PendingGenericReduction = cost.MonoHybrid.Count > 1 ? cost.PendingGenericReduction : 0,
+                    ColorlessPaysColored = cost.ColorlessPaysColored, Snow = cost.Snow,
+                };
+        return cost;
+    }
 
     /// <summary>This cost with up to <paramref name="amount"/> less generic mana (cost reductions; {S} symbols aren't generic, rule 118.7a).</summary>
     public ManaCost MinusGeneric(int amount) => amount <= 0 ? this : new ManaCost(Math.Max(Snow, Generic - amount), Pips, Hybrid, XCount)

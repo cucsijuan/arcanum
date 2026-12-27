@@ -330,7 +330,7 @@ public class HeroesTests
     [Fact]
     public async Task WithTheLifeForBlackRuleEachBlackSymbolCanBePaidWithTwoLife()
     {
-        var host = Make("Blood Host", "Creature — Avatar", """{ "payLifeForBlackMana": true }""", "{1}", "1/1");
+        var host = Make("Crimson Hostess", "Creature — Avatar", """{ "payLifeForBlackMana": true }""", "{1}", "1/1");
         var spell = Make("Dark Price", "Sorcery", """{ "spell": { "effects": [{ "draw": 1 }] } }""", "{B}{B}");
         var s = new Scenario();
         s.Add(P0, host);

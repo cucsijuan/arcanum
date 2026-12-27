@@ -46,6 +46,12 @@ public sealed record ManaUnit(ManaType Type, Core.CardId Source, Abilities.Objec
     /// <summary>Produced by a creature ("spend only mana produced by creatures to cast this spell").</summary>
     public bool FromCreature { get; init; }
 
+    /// <summary>"Spend this mana only to foretell a card from your hand" (besides the spells of <see cref="OnlyFor"/>).</summary>
+    public bool ForForetell { get; init; }
+
+    /// <summary>It doesn't empty between steps until the end of the turn.</summary>
+    public bool UntilEndOfTurn { get; init; }
+
     /// <summary>Produced by a basic land ("spend only mana produced by basic lands to cast this spell").</summary>
     public bool FromBasicLand { get; init; }
 
@@ -120,7 +126,7 @@ public sealed class ManaPool
         if (endOfTurn || endOfCombat) Array.Clear(_untilEndOfCombat);
         for (int i = 0; i < _amounts.Length; i++)
             if (keep is null || !keep.Contains((ManaType)i)) _amounts[i] = Math.Max(_untilEndOfTurn[i] + _untilEndOfCombat[i], 0);
-        _special.RemoveAll(u => keep is null || !keep.Contains(u.Type));
+        _special.RemoveAll(u => (endOfTurn || !u.UntilEndOfTurn) && (keep is null || !keep.Contains(u.Type)));
     }
 
     /// <summary>"If you would lose unspent mana, that mana becomes colorless instead": every mana in the pool becomes {C} (restrictions stay).</summary>

@@ -56,7 +56,7 @@ public static partial class CardScriptParser
                     Effects = EffectList(next.GetProperty("effects")),
                     Text = next.TryGetProperty("text", out var t) ? t.GetString() ?? "" : "",
                 },
-                e.TryGetProperty("amount", out var amount) ? ParseQuantity(amount) : null) { FirstMainOnly = e.TryGetProperty("atYourNextFirstMainPhase", out _) };
+                e.TryGetProperty("amount", out var amount) ? ParseQuantity(amount) : null) { ThisTurn = e.TryGetProperty("thisTurn", out var nmtt) && nmtt.GetBoolean(), FirstMainOnly = e.TryGetProperty("atYourNextFirstMainPhase", out _) };
         // { "whenAttacksThisTurn": subject, "when": condition, "effects": [...], "text": "…" }: "whenever that creature attacks [the monarch] this turn".
         if (e.TryGetProperty("whenAttacksThisTurn", out var wat))
             return new WhenAttacksThisTurn(ParseSubject(wat), new TriggeredAbility
@@ -79,7 +79,8 @@ public static partial class CardScriptParser
             return new WhenDealsCombatDamageThisCombat(ParseSubject(wdtx), new TriggeredAbility
             {
                 // "… to a player or planeswalker this turn" also fires on combat damage to a planeswalker.
-                Trigger = e.TryGetProperty("toPlayerOrPlaneswalker", out var wdtp) && wdtp.GetBoolean() ? TriggerEvent.DealsCombatDamageToPlayerOrPlaneswalker : TriggerEvent.DealsCombatDamageToPlayer,
+                Trigger = e.TryGetProperty("anyDamage", out var wdta) && wdta.GetBoolean() ? TriggerEvent.DealsDamage // "whenever that creature deals damage this turn"
+                    : e.TryGetProperty("toPlayerOrPlaneswalker", out var wdtp) && wdtp.GetBoolean() ? TriggerEvent.DealsCombatDamageToPlayerOrPlaneswalker : TriggerEvent.DealsCombatDamageToPlayer,
                 Effects = EffectList(e.GetProperty("effects")),
                 Text = e.TryGetProperty("text", out var wdtt) ? wdtt.GetString() ?? "" : "",
             }) { ThisTurn = true };
@@ -94,6 +95,8 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("doubleTriggeredSpellX", out _)) return new DoubleTriggeredSpellX();
         if (e.TryGetProperty("exileTopAsYouChooseCastIfTotalAtMost", out var etac)) return new ExileTopAsYouChooseCastIfTotalAtMost(etac.GetInt32());
         if (e.TryGetProperty("eachExilesUntilNonlandOpponentPicks", out var eeun)) return new EachExilesUntilNonlandOpponentPicks(eeun.GetInt32());
+        if (e.TryGetProperty("eachPlayerSacrificesRandomPile", out var eprp)) return new EachPlayerSacrificesRandomPile(eprp.GetInt32());
+        if (e.TryGetProperty("eachRevealsTopGraveyardOrDraw", out _)) return new EachRevealsTopGraveyardOrDraw();
         if (e.TryGetProperty("permanentPilesSacrifice", out var pps)) return new PermanentPilesSacrifice(ParseSubject(pps));
         if (e.TryGetProperty("graveyardPilesOpponentExiles", out var gpoe)) return new GraveyardPilesOpponentExiles(ParseFilter(gpoe, ControllerFilter.Any));
         if (e.TryGetProperty("exiledPilesOpponentChooses", out var epoc)) return new ExiledPilesOpponentChooses(epoc.GetInt32());

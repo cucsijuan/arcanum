@@ -237,7 +237,7 @@ public class OriginsReplacementTests
         var s = new Scenario();
         Lands(s, P0, GenericCards.Mountain, 1);
         s.Add(P0, EmbermawHellion());
-        s.Add(P0, Make("Fire Servant", "Enchantment", """{ "replaces": ["DoubleDamageToOpponents"] }"""));
+        s.Add(P0, Make("Cinder Steward", "Enchantment", """{ "replaces": ["DoubleDamageToOpponents"] }"""));
         s.InHand(P0, Shock());
         Script(s, Cast(s, "Shock"));
         Aim(s, t => t.Player == P1);

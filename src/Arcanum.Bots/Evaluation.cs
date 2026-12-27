@@ -35,14 +35,18 @@ public static class Evaluation
         DealDamage or Destroy or ExileIt or TapIt or CounterSpell or LoseLife or Mill => true,
         ExileIfDiesThisTurn => true, // removal's rider: what would die is lost for good
         DealDamageDivided or DealDamageDividedEvenly or DestroyOneAtRandom => true,
-        Discard => true,
+        Discard or DiscardHand or DiscardChosenByYou or Sacrifice => true,
         ReturnToHand => true,
         GainControl { NewController: null } => true,
-        PumpUntilEndOfTurn p => p.Power.Estimate + p.Toughness.Estimate < 0,
+        PumpUntilEndOfTurn p => p.Power.Estimate + p.Toughness.Estimate is var sum && (sum < 0 || sum == 0 && p.Toughness.Estimate < 0) || KeepsFromCombat(p),
         AddCounters a => a.Kind == CounterKind.MinusOneMinusOne,
         BecomeLicidAura licid => licid.Curse,
         _ => false,
     };
+
+    /// <summary>"Can't attack", "can't block" with no bonus: it's for an opponent's creature.</summary>
+    public static bool KeepsFromCombat(PumpUntilEndOfTurn p) =>
+        p.Power.Estimate <= 0 && p.Toughness.Estimate <= 0 && p.Keywords is { Count: > 0 } given && given.All(k => k is Keyword.CantAttack or Keyword.CantBlock);
 
     /// <summary>Whether a target of this kind is a permanent (not a player, a spell, or a card in a graveyard or exile).</summary>
     public static bool OnBattlefield(TargetKind kind) => kind is TargetKind.Any or TargetKind.Creature or TargetKind.Permanent
@@ -74,6 +78,12 @@ public static class Evaluation
                 continue;
             }
             if (!RefersToTarget(effect, index)) continue;
+            // A card from a graveyard put into a hand is a card gained.
+            if (effect is ReturnToHand && index < ability.Targets.Count && ability.Targets[index].Kind == TargetKind.GraveyardCard)
+            {
+                helpful = true;
+                continue;
+            }
             // Taking it: whatever else the ability does to it (untap it, give it haste) is for our use of it.
             if (effect is GainControl { NewController: null }) return true;
             if (IsHarmful(effect)) harmful = true; else helpful = true;
@@ -109,7 +119,7 @@ public static class Evaluation
         {
             var inner = effect switch
             {
-                MayDo m => m.Effects, MayPay m => m.Effects, MayPayX m => m.Effects,
+                MayDo m => m.Effects, MayPay m => m.Effects, MayPayX m => m.Effects, Simultaneously s => s.Effects,
                 IfThen i => i.Else is { } e ? i.Then.Concat(e) : i.Then,
                 _ => null,
             };
@@ -137,7 +147,8 @@ public static class Evaluation
         DealDamage d => d.To, DrawCards d => d.Who, GainLife g => g.Who, LoseLife l => l.Who, Destroy d => d.What,
         ExileIt x => x.What, ReturnToHand r => r.What, TapIt t => t.What, UntapIt u => u.What, Mill m => m.Who,
         CounterSpell c => c.What, PumpUntilEndOfTurn p => p.What, AddCounters a => a.What, AttachSelf a => a.To,
-        RemoveAllCounters r => r.What, GainControl g => g.What, DestroyOneAtRandom d => d.Among, Discard d => d.Who, _ => null,
+        RemoveAllCounters r => r.What, GainControl g => g.What, DestroyOneAtRandom d => d.Among, Discard d => d.Who,
+        DiscardHand d => d.Who, DiscardChosenByYou d => d.Who, Sacrifice s => s.Who, CreateTokenCopy c => c.Of, _ => null,
     };
 
     /// <summary>Damage an ability deals to target <paramref name="index"/>, if any (<paramref name="x"/>: the X it would have, when known).</summary>

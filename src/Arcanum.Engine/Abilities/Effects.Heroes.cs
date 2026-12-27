@@ -50,6 +50,9 @@ public sealed record CastFromHandFreeThisTurn : HeroesEffect;
 /// <summary>"This creature assigns no combat damage this combat": the source, in the current combat.</summary>
 public sealed record AssignsNoCombatDamageThisCombat : HeroesEffect;
 
+/// <summary>"That creature can't block this combat."</summary>
+public sealed record CantBlockThisCombat(Subject What) : HeroesEffect;
+
 /// <summary>"For each planeswalker you control, you may activate one of its loyalty abilities once this turn as though none of its loyalty abilities have been activated this turn."</summary>
 public sealed record ExtraLoyaltyActivationEachPlaneswalker : HeroesEffect;
 
@@ -124,6 +127,9 @@ public sealed record ExileTop(Quantity Count, Subject Who) : HeroesEffect
 /// </summary>
 public sealed record NextCreatureSpell(bool Haste, int Counters) : HeroesEffect
 {
+    /// <summary>"That spell can't be countered."</summary>
+    public bool Uncounterable { get; init; }
+
     /// <summary>Only the next creature spell of this creature type ("when you next cast a Bird creature spell this turn"): one additional +1/+1 counter.</summary>
     public string? Type { get; init; }
 
@@ -163,7 +169,11 @@ public sealed record EachDealsDamageEqualToPower(Subject Sources, Subject To) : 
 public sealed record MultiplyPower(Subject What, int Factor, bool Toughness) : HeroesEffect;
 
 /// <summary>"That creature enters with an additional +1/+1 counter on it for each …": the spell the trigger is about.</summary>
-public sealed record EntersWithAdditionalCounters(Subject What, Quantity Count) : HeroesEffect;
+public sealed record EntersWithAdditionalCounters(Subject What, Quantity Count) : HeroesEffect
+{
+    /// <summary>The kind of counter ("an additional loyalty counter").</summary>
+    public CounterKind Kind { get; init; } = CounterKind.PlusOnePlusOne;
+}
 
 /// <summary>"It gains bloodthirst N" (a creature spell on the stack, rule 702.54): it enters with N +1/+1 counters if an opponent was dealt damage this turn.</summary>
 public sealed record GainsBloodthirst(Subject What, int Count) : HeroesEffect;

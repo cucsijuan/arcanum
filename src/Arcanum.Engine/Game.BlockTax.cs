@@ -40,7 +40,7 @@ public sealed partial class Game
         while (affordable < request.Blockers.Count && Payable(defender, cost.Plus(tax), null)) { cost = cost.Plus(tax); affordable++; }
         return request with
         {
-            MustBeBlocked = Array.Empty<Core.CardId>(), Lures = Array.Empty<Core.CardId>(), TaxPerBlocker = tax.ToString(), AffordableBlockers = affordable,
+            MustBeBlocked = Array.Empty<Core.CardId>(), MustBeBlockedBy = Array.Empty<BlockDemand>(), Lures = Array.Empty<Core.CardId>(), TaxPerBlocker = tax.ToString(), AffordableBlockers = affordable,
         };
     }
 

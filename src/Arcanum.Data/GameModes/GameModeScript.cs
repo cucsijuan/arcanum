@@ -111,7 +111,7 @@ public sealed partial class GameModeScript
     /// <summary>The game's settings with this mode's: its life, hand sizes, lands per turn, mulligan and first draw, and the mode itself.</summary>
     public GameConfig ApplyTo(GameConfig config) => config with
     {
-        StartingLife = Format.StartingLife,
+        StartingLife = Format.MultiplayerLife is null ? Format.StartingLife : config.StartingLife, // already the one for the players there are
         StartingHandSize = StartingHandSize ?? config.StartingHandSize,
         MaxHandSize = MaxHandSize ?? config.MaxHandSize,
         LandsPerTurn = LandsPerTurn ?? config.LandsPerTurn,
@@ -142,7 +142,10 @@ public sealed partial class GameModeScript
             ["id"] = Id, ["name"] = Name, ["description"] = Description, ["legality"] = based.Legality, ["minDeckSize"] = based.MinDeckSize,
             ["maxDeckSize"] = based.MaxDeckSize, ["maxCopies"] = based.MaxCopies, ["sideboardMax"] = based.SideboardMax,
             ["basicLandsUnlimited"] = based.BasicLandsUnlimited, ["commander"] = based.Commander, ["startingLife"] = startingLife ?? based.StartingLife,
+            ["multiplayerLife"] = startingLife is null ? based.MultiplayerLife : null, ["commanderDamage"] = based.CommanderDamage,
+            ["planeswalkerCommanders"] = based.PlaneswalkerCommanders, ["colorlessCommanderBasics"] = based.ColorlessCommanderBasics,
         };
+        if (based.FreeMulligan is { } free) fields["freeMulligan"] = free;
         if (Section(declaration, "deck", DeckKeys) is { } deck)
             foreach (var pair in deck.Pairs)
             {

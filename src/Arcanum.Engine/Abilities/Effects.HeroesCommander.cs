@@ -85,7 +85,7 @@ public sealed record TriggeredPlayerHasMoreLands : Condition;
 /// this turn", "if you lost life this turn" (with "each player": that player), "if a player lost N or more life this turn".</summary>
 public sealed record TurnHappened(TurnEvent Event, int AtLeast = 1) : Condition;
 
-public enum TurnEvent { YouPutCounterOnCreature, CounterPutOnSource, CardLeftYourGraveyard, YouLostLife, PlayerLostLife,
+public enum TurnEvent { YouPutCounterOnCreature, PlusOneCounterPutOnYourPermanent, CounterPutOnSource, CardLeftYourGraveyard, YouLostLife, PlayerLostLife,
     /// <summary>"If you put a counter on this creature this turn": the ability's controller put one on the source.</summary>
     YouPutCounterOnSource,
     /// <summary>"If you descended this turn": a permanent card was put into your graveyard from anywhere this turn.</summary>
@@ -118,7 +118,11 @@ public sealed record TriggeredPlayerControls(ObjectFilter Filter) : Condition;
 public sealed record OpponentGraveyardAtLeast(int Count) : Condition;
 
 /// <summary>"Until your next turn, creatures can't attack you unless their controller pays [tax] for each of those creatures."</summary>
-public sealed record AttackTaxUntilYourNextTurn(Mana.ManaCost Tax) : HeroesCommanderEffect;
+public sealed record AttackTaxUntilYourNextTurn(Mana.ManaCost Tax) : HeroesCommanderEffect
+{
+    /// <summary>"… can't attack you or planeswalkers you control unless …".</summary>
+    public bool PlaneswalkersToo { get; init; }
+}
 
 /// <summary>
 /// "Whenever that creature is dealt damage this turn, [effects]": a delayed triggered ability (rule 603.7) about that object, which
@@ -165,7 +169,17 @@ public sealed record Firebend(Quantity Count) : HeroesCommanderEffect;
 /// "You may put a [filter] card exiled with [this] onto the battlefield under your control [with a finality counter on it]": one card, chosen
 /// among those this object exiled.
 /// </summary>
-public sealed record PutExiledWithThis(ObjectFilter Filter, IReadOnlyList<CounterKind> CounterKinds) : HeroesCommanderEffect;
+public sealed record PutExiledWithThis(ObjectFilter Filter, IReadOnlyList<CounterKind> CounterKinds) : HeroesCommanderEffect
+{
+    /// <summary>"Put a [filter] card exiled with [this] …" (no "you may").</summary>
+    public bool Required { get; init; }
+
+    /// <summary>"That creature is a Nightmare in addition to its other types."</summary>
+    public IReadOnlyList<string> AddSubtypes { get; init; } = Array.Empty<string>();
+
+    /// <summary>"You may put any number of [filter] cards from among them onto the battlefield": the cards exiled by this same effect, as one event.</summary>
+    public bool AnyNumberExiledThisWay { get; init; }
+}
 
 /// <summary>"Exile target [permanent] and all tokens that player controls with the same name as that permanent" (one event).</summary>
 public sealed record ExileWithSameNameTokens(Subject What) : HeroesCommanderEffect;
@@ -282,6 +296,9 @@ public sealed record BecomeCopy(Subject What, Subject Target, string? ExceptName
 {
     public bool Lasting { get; init; }
 
+    /// <summary>"Choose a creature card exiled with this. It becomes a copy of that card": one must be chosen, if there is any.</summary>
+    public bool MustChoose { get; init; }
+
     /// <summary>"Until your next turn, … becomes a copy of …": the copy effect ends as its controller's next turn begins.</summary>
     public bool UntilYourNextTurn { get; init; }
 
@@ -369,6 +386,10 @@ public sealed record PlayExiledWithThisThisTurn(int CostLess) : HeroesCommanderE
 {
     public bool CastOnly { get; init; }
     public bool AnyColor { get; init; }
+
+    /// <summary>"You may cast a creature spell from among cards exiled with this": what may be cast, and only one of them.</summary>
+    public ObjectFilter? Filter { get; init; }
+    public bool OneSpell { get; init; }
 }
 
 /// <summary>"If this spell was cast from exile" (foretold cards, rule 702.143).</summary>
@@ -386,6 +407,9 @@ public sealed record SpellsHaveReplicate(ObjectFilter Spells, Mana.ManaCost Cost
 
 /// <summary>"Enchantment spells you cast from your hand have cascade."</summary>
 public sealed record SpellsHaveCascade(ObjectFilter Spells) : AbilityDefinition;
+
+/// <summary>"Spells you cast have ripple N" (rule 702.60).</summary>
+public sealed record SpellsHaveRipple(ObjectFilter Spells, int Count) : AbilityDefinition;
 
 /// <summary>"If you would create a Fish token, create a 3/3 blue Shark creature token instead" (a replacement effect, rule 614.1a).</summary>
 public sealed record TokenReplacement(string Subtype, Cards.CardDefinition Instead) : AbilityDefinition;

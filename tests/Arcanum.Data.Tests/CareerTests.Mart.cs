@@ -65,7 +65,7 @@ public partial class CareerTests
         Assert.Empty(CareerMart.Listed(state, world, state.Day));
         Assert.Throws<CareerRuleException>(() => CareerRules.Apply(state, new BuyFromMart(T0.AddMinutes(1), "Card 1|ABC|1", 0), world));
         var (state2, _, world2) = MartCareer();
-        var empty = new CareerWorld(world2.Content, world2.Cards, world2.Sets.Values, name => Decks.GetValueOrDefault(name));
+        var empty = new CareerWorld(world2.Content, Database(), world2.Sets.Values, name => Decks.GetValueOrDefault(name));
         Assert.False(CareerMart.Open(empty, state2.Day));
         Assert.True(CareerMart.Open(world2, state2.Day));
     }

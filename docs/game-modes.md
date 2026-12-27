@@ -39,6 +39,7 @@ A script must call `mode { … }` exactly once. Unknown fields are an error. Onl
 | `emblem` | table | the mode's name and description | Each player's mode emblem (see below). |
 
 - `game.startingLife` also sets the format's life total, which the deck builder shows.
+- A mode built on a commander format keeps its other settings (`multiplayerLife`, `commanderDamage`, `freeMulligan`, `planeswalkerCommanders`, `colorlessCommanderBasics`), and `game.startingLife` replaces both life totals.
 - `deck.legality` is a key into each card's legalities. Without it, every card is allowed.
 - `deck.commander = true` gives commander rules: a commander section and color identity.
 

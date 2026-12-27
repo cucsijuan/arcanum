@@ -94,7 +94,7 @@ public class FlashAndTargetVocabularyTests
         var mine = s.Add(P0, Make("Mine Bear", "Creature — Bear", "{}", "{1}{G}", "2/2"));
         var theirs = s.Add(P1, Make("Their Wolf", "Creature — Wolf", "{}", "{1}{G}", "2/2"));
         var zap = s.InHand(P1, Make("Zap Spell", "Instant", """{ "spell": { "targets": ["creature"], "effects": [{ "destroy": "target" }] } }""", "{R}"));
-        var redirect = s.InHand(P0, Make("Turn Aside", "Instant", """
+        var redirect = s.InHand(P0, Make("Glance Away", "Instant", """
             { "spell": { "targets": [{ "kind": "spellOrAbility" }], "effects": [{ "changeTarget": "target", "allTargets": true }] } }
             """, "{R}"));
         s.Lands(P0, 1);

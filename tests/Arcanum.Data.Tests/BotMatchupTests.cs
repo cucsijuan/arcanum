@@ -27,6 +27,8 @@ public class BotMatchupTests
         int games = int.TryParse(Environment.GetEnvironmentVariable("ARCANUM_MATCHUP_GAMES"), out var n) ? n : 2;
         bool same = Environment.GetEnvironmentVariable("ARCANUM_MATCHUP_SAME") == "1";
         var parts = Enum.TryParse<PlanParts>(Environment.GetEnvironmentVariable("ARCANUM_MATCHUP_PARTS"), out var chosen) ? chosen : PlanParts.All;
+        // ARCANUM_MATCHUP_OTHER_PARTS=<parts>: the other bot plays by its plan too, with these parts of it.
+        PlanParts? otherParts = Enum.TryParse<PlanParts>(Environment.GetEnvironmentVariable("ARCANUM_MATCHUP_OTHER_PARTS"), out var others) ? others : null;
         var cardFile = RealCardData.Require(dir);
         var module = Arcanum.Data.Modules.ContentModule.Load(dir);
         using var file = File.OpenRead(cardFile);
@@ -94,7 +96,7 @@ public class BotMatchupTests
                             {
                                 var (planDeck, plainDeck) = pa ? (decks[ia], decks[ib]) : (decks[ib], decks[ia]);
                                 var plan = new BotController(new PlayerId(pf ? 0 : 1)) { Parts = parts };
-                                var plain = new BotController(new PlayerId(pf ? 1 : 0)) { UsePlan = same };
+                                var plain = new BotController(new PlayerId(pf ? 1 : 0)) { UsePlan = same || otherParts is not null, Parts = otherParts ?? PlanParts.All };
                                 // ARCANUM_MATCHUP_LEVELS=<a>:<b>: the measured bot plays at level a, the other at level b (BotLevel).
                                 if (Environment.GetEnvironmentVariable("ARCANUM_MATCHUP_LEVELS")?.Split(':') is [var la, var lb])
                                 {
@@ -232,7 +234,11 @@ public class BotMatchupTests
                     {
                         var bots = Enumerable.Range(0, 4).Select(i => new BotController(new PlayerId(i)) { UsePlan = i == planSeat, Parts = parts }).ToList();
                         var setups = bots.Select((bot, i) => new PlayerSetup($"P{i}", bot, table[i].Main, table[i].Commander)).ToArray();
+                        // ARCANUM_MATCHUP_SLOW: write down what takes long (see SlowDecisions).
+                        var slow = SlowDecisions.FromEnvironment($"table {seed}:{planSeat}");
+                        if (slow is not null) setups = setups.Select(p => p with { Controller = slow.Watch(p.Controller) }).ToArray();
                         var game = new Game(new GameConfig { Seed = seed, StartingLife = 40, Commander = new CommanderRules() }, setups);
+                        if (slow is not null) slow.Game = () => game;
                         Func<CardId, CardDefinition?> rules = id => game.State.Cards.TryGetValue(id, out var c) ? c.Definition : null;
                         for (int i = 0; i < 4; i++) { bots[i].UseCardRules(rules); bots[i].KnowDeck(table[i].Main, table[i].Commander); }
                         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(150));

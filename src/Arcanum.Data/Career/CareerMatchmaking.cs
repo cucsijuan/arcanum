@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Arcanum.Data.Decks;
-using Arcanum.Engine.Cards;
 
 namespace Arcanum.Data.Career;
 
@@ -263,21 +262,21 @@ public static partial class CareerRules
         var deck = DeckList.Parse(world.Deck(deckName).Export());
         var colors = DeckColors(deck, world);
         var pool = world.Content.Sets.SelectMany(world.Playable)
-            .Where(c => world.Cards.Find(c.Card.Name) is { } e && (e.Types & CardType.Land) == 0
-                && e.ManaCost.ToString().Where(ch => "WUBRG".Contains(ch)).All(colors.Contains))
+            .Where(c => world.Cards.Find(c.Card.Name) is { } e && world.Game.IsSwappable(e)
+                && world.Game.ColorsOf(e).All(colors.Contains))
             .GroupBy(c => c.Card.Name).Select(g => g.First().Card).OrderBy(c => c.Name, StringComparer.Ordinal).ToList();
         var random = CareerRandom.For(seed, "homebrew");
-        var spells = deck.Main.Where(e => world.Cards.Find(e.Name) is { } c && (c.Types & CardType.Land) == 0).ToList();
+        var spells = deck.Main.Where(e => world.Cards.Find(e.Name) is { } c && world.Game.IsSwappable(c)).ToList();
         int swaps = spells.Sum(e => e.Count) / 3;
         for (int n = 0; n < swaps; n++)
         {
-            var current = deck.Main.Where(e => world.Cards.Find(e.Name) is { } c && (c.Types & CardType.Land) == 0)
+            var current = deck.Main.Where(e => world.Cards.Find(e.Name) is { } c && world.Game.IsSwappable(c))
                 .OrderBy(e => e.Name, StringComparer.Ordinal).ToList();
             if (current.Count == 0) break;
             var gone = current[random.Next(current.Count)];
-            int manaValue = world.Cards.Find(gone.Name)!.ManaValue;
-            var options = pool.Where(c => c.Name != gone.Name && Math.Abs(world.Cards.Find(c.Name)!.ManaValue - manaValue) <= 1
-                && deck.Main.Where(e => e.Name == c.Name).Sum(e => e.Count) < 4).ToList();
+            int manaValue = world.Game.CostOf(world.Cards.Find(gone.Name)!);
+            var options = pool.Where(c => c.Name != gone.Name && Math.Abs(world.Game.CostOf(world.Cards.Find(c.Name)!) - manaValue) <= 1
+                && deck.Main.Where(e => e.Name == c.Name).Sum(e => e.Count) < world.Game.Casual.MaxCopies).ToList();
             if (options.Count == 0) continue;
             var chosen = options[random.Next(options.Count)];
             DeckList.Adjust(deck.Main, gone.Name, -1, gone.Set, gone.Number);

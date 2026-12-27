@@ -32,7 +32,7 @@ public static class ModuleZips
         var declined = Settings.Current.DeclinedModuleZips;
         return zips
             .Select(path => (Path: path, Manifest: ModuleInstaller.PeekManifest(path)))
-            .Where(z => z.Manifest is { ApiVersion: <= ContentModule.SupportedApiVersion })
+            .Where(z => z.Manifest is { } manifest && ContentModule.Unusable(manifest) is null)
             .Select(z => new Found(z.Path, z.Manifest!, InstalledVersion(z.Manifest!.Id)))
             .Where(f => Newer(f.Manifest.Version, f.Installed) && !declined.Contains(Key(f.Manifest)))
             .GroupBy(f => f.Manifest.Id)

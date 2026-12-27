@@ -20,8 +20,11 @@ public sealed class AttackInfo
     public required CardId Attacker { get; init; }
     public required PlayerId Defender { get; init; }
 
-    /// <summary>The planeswalker being attacked, if it isn't the player.</summary>
+    /// <summary>The planeswalker (or battle) being attacked, if it isn't the player.</summary>
     public CardId? Planeswalker { get; init; }
+
+    /// <summary><see cref="Planeswalker"/> is a battle: <see cref="Defender"/> is its protector (rule 508.5), who isn't being attacked, nor is a planeswalker.</summary>
+    public bool Battle { get; init; }
 
     /// <summary>Blockers in damage assignment order.</summary>
     public List<CardId> Blockers { get; } = new();
@@ -51,6 +54,9 @@ public sealed class CombatState
 
     /// <summary>Every creature declared as an attacker this combat, as the object it was (it "attacked" even if it left combat since).</summary>
     public List<(CardId Card, int Version)> Declared { get; } = new();
+
+    /// <summary>Every creature that blocked this combat, as the object it was, even if it left combat since.</summary>
+    public HashSet<(CardId Card, int Version)> Blocked { get; } = new();
 
     /// <summary>
     /// Players attacked this combat, with the controller of a creature that attacked them (attacking a planeswalker isn't attacking

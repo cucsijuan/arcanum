@@ -13,6 +13,7 @@ public sealed partial class Game
     /// <summary>Performs state-based actions until none apply (rule 704.3).</summary>
     private async Task CheckStateBasedActionsAsync()
     {
+        _lossesReplacedInARow = 0;
         while (!State.IsGameOver && await ApplyStateBasedActionsOnceAsync()) { }
     }
 
@@ -36,6 +37,12 @@ public sealed partial class Game
         }
         // 704.5b looks only at draws attempted since the last check: a player who couldn't lose then doesn't lose later for it.
         foreach (var player in State.Players) player.AttemptedDrawFromEmptyLibrary = false;
+        losers.AddRange(_owedLosses.Where(o => losers.All(l => l.Player != o.Player) && !State.GetPlayer(o.Player).HasLost && !CantLose(o.Player)));
+        _owedLosses.Clear();
+        // "If you would lose the game, instead …": the others lose; one replacement covers every reason that player would lose for.
+        var lossesReplaced = losers.Select(l => (l.Player, By: LossReplacementOf(l.Player))).Where(r => r.By is not null).Select(r => (r.Player, By: r.By!)).ToList();
+        for (int i = 0; i < lossesReplaced.Count; i++) lossesReplaced[i] = (lossesReplaced[i].Player, await ChooseLossReplacementAsync(lossesReplaced[i].Player, lossesReplaced[i].By));
+        losers.RemoveAll(l => lossesReplaced.Any(r => r.Player == l.Player));
         if (losers.Count > 0) { LoseAll(losers); any = true; }
         if (State.IsGameOver) return any;
         if (StartEngines()) any = true; // 704.5z
@@ -53,7 +60,7 @@ public sealed partial class Game
             {
                 bool legal = enchant.Kind == Abilities.TargetKind.Player
                     // "Enchant player" / "Enchant opponent": a player still in the game, an opponent if it says so, without protection from it.
-                    ? card.AttachedPlayer is { } enchanted && !State.GetPlayer(enchanted).HasLost && !State.GetPlayer(enchanted).Protected
+                    ? card.AttachedPlayer is { } enchanted && !State.GetPlayer(enchanted).HasLost && !State.GetPlayer(enchanted).Protected && !PlayerProtectedFromSource(enchanted, card)
                       && (enchant.Controller != Abilities.ControllerFilter.Opponent || State.OpponentsOf(card.Controller).Contains(enchanted))
                     // "Enchant creature put onto the battlefield with this Aura": only that creature (Animate-style Auras).
                     : card.Animated is { } animated && animated.AuraVersion == card.Version
@@ -89,6 +96,16 @@ public sealed partial class Game
             // A planeswalker with no loyalty goes to its owner's graveyard (704.5i).
             if (card.Is(CardType.Planeswalker) && card.CounterCount(Abilities.CounterKind.Loyalty) <= 0
                 && !State.PermanentsControlledBy(card.Controller).Any(p => p.HasTextAbilities && p.Definition.YourPlaneswalkersSurviveZeroLoyalty)) toGraveyard.Add(card);
+            // A battle with no defense goes to its owner's graveyard, unless an ability it's the source of has triggered and hasn't left the stack (704.5v).
+            if (card.Is(CardType.Battle) && card.CounterCount(Abilities.CounterKind.Defense) <= 0
+                && !State.Stack.Any(i => i is AbilityOnStack { Ability: Abilities.TriggeredAbility } a && a.Source == card.Id)
+                && !_pendingTriggers.Any(t => t.Source == card.Id)) toGraveyard.Add(card);
+            // A battle needs a protector: an opponent of its controller, for a Siege (704.5w, 704.5x).
+            else if (card.Is(CardType.Battle) && !ValidProtector(card))
+            {
+                if (!await ChooseProtectorAsync(card)) toGraveyard.Add(card);
+                any = true;
+            }
             // 704.5f: toughness 0 or less (even if indestructible); 704.5g, 704.5h: lethal damage or deathtouch damage.
             if (card.IsCreature && card.Toughness <= 0) died.Add(card);
             else if (card.IsCreature && !card.Has(Keyword.Indestructible) && (card.Damage >= card.Toughness || card.DamagedByDeathtouch) && !await SurvivesDestructionAsync(card, byEffect: false))
@@ -138,6 +155,7 @@ public sealed partial class Game
 
         foreach (var card in bestowedUnattach)
         {
+            NoteUnattached(card);
             card.AttachedTo = null;
             card.Bestowed = false;
             any = true;
@@ -148,10 +166,25 @@ public sealed partial class Game
             // Unattached because what it was attached to left: remember that object ("an Equipment that was attached to it").
             if (card.AttachedTo is { } formerHost && State.GetCard(formerHost) is { Zone: not Zone.Battlefield } gone)
                 card.FormerHost = (formerHost, gone.LastKnownInfo?.Version ?? gone.Version - 1);
+            NoteUnattached(card);
             card.AttachedTo = null;
         }
         if (unattach.Count > 0) { RecomputeContinuousEffects(); any = true; }
 
+        if (lossesReplaced.Count > 0)
+        {
+            any = true;
+            if (++_lossesReplacedInARow > MostLossesReplacedInARow)
+            {
+                State.IsGameOver = true;
+                State.Winner = null;
+                State.PriorityPlayer = null;
+                Emit(new GameEnded(null));
+                return true;
+            }
+            await ChooseBetweenDeathAndShuffleAsync(lossesReplaced, died, toGraveyard, sagasDone);
+        }
+        var lossContexts = lossesReplaced.Select(r => (Context: LossContext(r.Player, r.By), Instead: r.By.Definition.LoseGameInstead!)).ToList();
         foreach (var survivor in permanents) survivor.DamagedByDeathtouch = false;
         await PlanMovesAsync(died.Concat(toGraveyard).Where(c => c.Zone == Zone.Battlefield).Select(c => c.Id).Distinct(), Zone.Graveyard);
         BeginSimultaneous(); // all at once (rule 704.3)
@@ -167,7 +200,12 @@ public sealed partial class Game
             await SacrificePermanentAsync(saga.Id);
             any = true;
         }
+        // What replaces a loss happens with the rest of the check; the parts after its first (drawing, the life total) follow it.
+        foreach (var (player, by) in lossesReplaced) Emit(new ChoiceMade(by.Id, $"{State.GetPlayer(player).Name} doesn't lose the game") { Sentence = true });
+        foreach (var (context, instead) in lossContexts) await ApplyAllAsync(instead.Take(1).ToList(), context);
         EndSimultaneous();
+        _notShuffledAway.Clear();
+        foreach (var (context, instead) in lossContexts) await ApplyAllAsync(instead.Skip(1).ToList(), context);
         return any;
     }
 

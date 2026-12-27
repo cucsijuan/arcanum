@@ -6,6 +6,8 @@ using Arcanum.Engine.Core;
 using Arcanum.Engine.Events;
 using Arcanum.Engine.Players;
 using Arcanum.Engine.Views;
+using Arcanum.Games;
+using Arcanum.Games.Classic;
 using Godot;
 
 using Sim = Arcanum.Bots.Simulation.Simulator;
@@ -27,7 +29,10 @@ public sealed class GameSession : IBoardSession
     private readonly IReadOnlyList<Seat> _seats;
     private readonly Action<Game>? _setup;
 
-    public Game Game { get; }
+    /// <summary>The match being played, through the game contract.</summary>
+    private readonly ClassicMatch _match;
+
+    public Game Game => _match.Game;
     public DecisionHub Hub { get; } = new();
     public DecisionLog Log { get; }
 
@@ -56,7 +61,7 @@ public sealed class GameSession : IBoardSession
     public void Poll() => SaveRecording();
 
     /// <summary>The answers of every seat, in the order the game asked (with the "Record games" setting).</summary>
-    private readonly List<Arcanum.Net.Host.RecordedAnswer> _recorded = new();
+    private readonly List<Arcanum.Games.Online.RecordedAnswer> _recorded = new();
     private int _savedRecording;
     private ulong _lastRecordingSave;
 
@@ -80,7 +85,7 @@ public sealed class GameSession : IBoardSession
         var save = new OnlineService.HostedSave
         {
             Seed = _config.Seed, Mode = ModeSource, Port = 0, StartingLife = _config.StartingLife, Commander = _config.Commander is not null,
-            Format = App.Instance?.Formats.FirstOrDefault(f => f.Commander == (_config.Commander is not null) && f.Mode is null)?.Id ?? "casual",
+            Format = FormatId ?? App.Instance?.Formats.FirstOrDefault(f => f.Commander == (_config.Commander is not null) && f.Mode is null)?.Id ?? "casual",
         };
         for (int i = 0; i < _seats.Count; i++)
         {
@@ -103,58 +108,36 @@ public sealed class GameSession : IBoardSession
         _setup = setup;
         Policy = policy;
         Log = new DecisionLog(replay);
-        var bots = new List<Arcanum.Bots.BotController>();
-        var setups = seats.Select((s, i) =>
+        var matchSeats = seats.Select((s, i) =>
         {
-            if (s.IsBot)
-            {
-                var bot = new Arcanum.Bots.BotController(new PlayerId(i)) { Pace = BotPaceAsync, AlwaysKeep = setup is not null, Level = s.Level };
-                bot.SeedSlips(config.Seed);
-                bots.Add(bot);
-                bot.KnowDeck(s.Deck, s.Commanders);
-                return new PlayerSetup(s.Name, bot, s.Deck, s.Commanders, s.Sideboard);
-            }
+            if (s.IsBot) return new MatchSeat(s.Name, SeatKind.Computer, ComputerLevel: s.Level);
             var controller = new UiPlayerController(new PlayerId(i), Hub, Log, policy, PresentAsync);
             _controllers.Add(controller);
-            return new PlayerSetup(s.Name, controller, s.Deck, s.Commanders, s.Sideboard);
+            return new MatchSeat(s.Name, SeatKind.Person, controller);
         }).ToList();
-        // Bots that think ahead copy or rebuild this game from every seat's recorded answers to try their options.
-        var search = SearchSettings(() => LimitedSet);
-        bool searching = bots.Any(b => Arcanum.Bots.BotLevel.Searches(b.Level)) && search is not null;
-        Arcanum.Bots.Simulation.GameRecording? recording = null;
-        if (search is not null && searching)
-        {
-            var (made, recorded) = Arcanum.Bots.Simulation.GameRecording.Record(config, setups, setup, search.Candidates);
-            recording = made;
-            setups = recorded.ToList();
-            // Only the levels that think ahead do; the lower of them for half the time and games.
-            foreach (var bot in bots.Where(b => Arcanum.Bots.BotLevel.Searches(b.Level)))
+        var match = (ClassicMatch)App.Game.CreateMatch(
+            new ClassicSetup(config, matchSeats, seats.Select(s => new ClassicDeck(s.Deck, s.Commanders, s.Sideboard)).ToList())
             {
-                double share = Arcanum.Bots.BotLevel.SearchShare(bot.Level);
-                bot.Search = new Arcanum.Bots.Simulation.Simulator(made, bot.Player)
-                {
-                    Budget = search.Budget * share, Rollouts = Math.Max(1, (int)Math.Round(search.Rollouts * share)), Horizon = search.Horizon,
-                };
-            }
-        }
-        // The "Record games" debug setting: every seat's answers, outermost so the computer's own copies of the game skip it.
-        if (Settings.Current.RecordGames && setup is null)
-            setups = setups.Select((s, i) => s with { Controller = new Arcanum.Net.Host.AnswerRecorder(s.Controller, i, _recorded) }).ToList();
-        Game = new Game(config, setups);
-        // Tokens made without a picture of their own (by a replacement) take the card data's first picture of their kind.
-        if (App.Instance?.Cards is { } cardData) Game.TokenPicture = token => cardData.TokenArts(token).FirstOrDefault()?.Id;
-        if (recording is not null) recording.Live = () => Game; // copied at the bots' decisions where it can be
-        // Bots read printed rules only for cards they can see (the controller enforces that).
-        foreach (var bot in bots) bot.UseCardRules(id => Game.State.Cards.TryGetValue(id, out var c) ? c.Definition : null);
-        HasBot = bots.Count > 0;
-        setup?.Invoke(Game); // sandbox: pre-placed permanents and cards, re-applied identically on undo
+                ComputerPace = BotPaceAsync,
+                ComputerAlwaysKeeps = setup is not null,
+                Search = SearchSettings(() => LimitedSet),
+                // The "Record games" debug setting: every seat's answers.
+                WrapController = Settings.Current.RecordGames && setup is null
+                    ? (seat, controller) => new Arcanum.Games.Classic.Online.AnswerRecorder(controller, seat, _recorded)
+                    : null,
+                // Tokens made without a picture of their own (by a replacement) take the card data's first picture of their kind.
+                TokenPicture = App.Instance?.Cards is { } cardData ? token => cardData.TokenArts(token).FirstOrDefault()?.Id : null,
+                Prepare = setup, // sandbox: pre-placed permanents and cards, re-applied identically on undo
+            });
+        _match = match;
+        HasBot = match.Bots.Count > 0;
         Hub.DecisionRequested += _ => Changed?.Invoke();
         Game.EventRaised += e =>
         {
             EventRaised?.Invoke(EventViews.Build(Game.State, e, LocalSeat, RevealAll, config.Commander?.TaxPerCast ?? 0));
             if (e is GameEnded)
             {
-                if (searching) LogSearch();
+                if (match.Searches) LogSearch();
                 Changed?.Invoke();
             }
         };
@@ -169,20 +152,23 @@ public sealed class GameSession : IBoardSession
     /// <summary>A game for any number of seats (people on this device and/or the computer).</summary>
     /// <param name="commander">Use commander rules (command zone, tax, commander damage).</param>
     /// <param name="mode">A game mode (plugin) adding its rules and settings.</param>
+    /// <param name="format">The format played, for its own commander rules and mulligan.</param>
     public static GameSession CreateMatch(ulong seed, IReadOnlyList<Seat> seats, Action<Game>? setup, int startingLife,
         AutoPassPolicy? policy, bool confirmManaPayment, bool commander, Arcanum.Data.GameModes.GameModeScript? mode = null,
-        string? limitedSet = null) =>
+        string? limitedSet = null, Arcanum.Data.Formats.FormatRules? format = null) =>
         new(WithMode(mode, new GameConfig
             {
                 Seed = seed,
                 StartingLife = startingLife,
-                StartingPlayer = setup is null ? null : new PlayerId(0),
-                Commander = commander ? new CommanderRules() : null,
+                StartingPlayer = setup is null ? null : new PlayerId(OS.GetEnvironment("ARCANUM_SANDBOX_LOOP") == "1" ? 1 : 0),
+                Commander = !commander ? null : format is { Commander: true } ? new CommanderRules { CommanderDamageToLose = format.CommanderDamage } : new CommanderRules(),
+                FreeFirstMulligan = format?.FreeMulligan,
                 CardNames = App.Instance?.Cards?.Names,
                 NonbasicLandNames = App.Instance?.Cards?.NonbasicLandNames,
                 CreatureCardNames = App.Instance?.Cards?.CreatureCardNames,
+                ArtifactCardNames = App.Instance?.Cards?.ArtifactCardNames,
             }),
-            seats, policy ?? new AutoPassPolicy(), replay: null, setup) { ConfirmManaPayment = confirmManaPayment, LimitedSet = limitedSet, ModeSource = mode?.Source };
+            seats, policy ?? new AutoPassPolicy(), replay: null, setup) { ConfirmManaPayment = confirmManaPayment, LimitedSet = limitedSet, ModeSource = mode?.Source, FormatId = format?.Id };
 
     /// <summary>
     /// The most time a computer player thinking ahead spends on one decision: longer on devices with few processors (a
@@ -201,6 +187,9 @@ public sealed class GameSession : IBoardSession
                  $"{Sim.OutOfTime} out of time, {Arcanum.Bots.BotController.GaveUp} gave up; {Sim.CopiedRollouts} rollouts copied/{Sim.ReplayedRollouts} rebuilt, " +
                  $"{Sim.Copies} copies {System.Diagnostics.Stopwatch.GetElapsedTime(0, Sim.CopyTicks / Math.Max(1, Sim.Copies)).TotalMilliseconds:0.0} ms each; {System.Environment.ProcessorCount} processors, turn {Game.State.TurnNumber}");
     }
+
+    /// <summary>The format played, for the recording of the game; null: not known.</summary>
+    public string? FormatId { get; init; }
 
     /// <summary>The set of a draft or sealed game: the computer imagines its opponents' hidden cards from it.</summary>
     public string? LimitedSet { get; init; }
@@ -224,7 +213,7 @@ public sealed class GameSession : IBoardSession
     /// one decision may take; ARCANUM_BOT_SEARCH_SHAPE=&lt;rollouts&gt;x&lt;turns&gt;: how many games each option is played on, and for
     /// how many turns (for testing on a device).
     /// </summary>
-    public static Arcanum.Net.Host.ComputerSearch? SearchSettings(Func<string?> limitedSet)
+    public static ClassicSearch? SearchSettings(Func<string?> limitedSet)
     {
         var forced = OS.GetEnvironment("ARCANUM_BOT_SEARCH");
         bool thinks = forced switch { "off" => false, "" => Settings.Current.BotThinksAhead, _ => true };
@@ -234,7 +223,7 @@ public sealed class GameSession : IBoardSession
         // Devices with few processors (a handheld console) play 2 games for 2 turns: most of the strength (measured), in time.
         int fallback = System.Environment.ProcessorCount >= 6 ? 4 : 2;
         int rollouts = int.TryParse(shape[0], out var r) ? r : fallback, horizon = shape.Length > 1 && int.TryParse(shape[1], out var h) ? h : fallback;
-        return new Arcanum.Net.Host.ComputerSearch(budget, rollouts, horizon, Candidates(limitedSet));
+        return new ClassicSearch(budget, rollouts, horizon, Candidates(limitedSet));
     }
 
     private static GameConfig WithMode(Arcanum.Data.GameModes.GameModeScript? mode, GameConfig config) => mode?.ApplyTo(config) ?? config;
@@ -309,6 +298,7 @@ public sealed class GameSession : IBoardSession
             ConfirmManaPayment = ConfirmManaPayment,
             LimitedSet = LimitedSet,
             ModeSource = ModeSource,
+            FormatId = FormatId,
         };
     }
 
@@ -316,7 +306,7 @@ public sealed class GameSession : IBoardSession
     {
         try
         {
-            await Game.RunAsync();
+            await _match.RunAsync();
         }
         catch (Exception e)
         {

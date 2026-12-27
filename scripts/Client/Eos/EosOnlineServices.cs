@@ -93,7 +93,7 @@ internal sealed class EosOnlineServices : IOnlineServices, IPacketLink, ICloudSt
     {
         if (DeviceAccount) return await OnEos<OnlineIdentity>(done => CreateDeviceId(displayName, done));
         var credential = await _credential(cancel)
-            ?? throw new InvalidOperationException("sign in (Settings, Account) to play on the internet.");
+            ?? throw new InvalidOperationException("Sign in (Settings, Account) to play on the internet.");
         return await OnEos<OnlineIdentity>(done => Login(displayName, CredentialType(credential.Provider), credential.Token, done));
     }
 

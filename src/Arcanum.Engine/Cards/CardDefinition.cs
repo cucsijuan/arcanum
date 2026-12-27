@@ -17,6 +17,8 @@ public enum EnterChoice { None, Color, CreatureType, CardName, OddOrEven, PayLif
     OpponentsRevealHandsThenNonlandName,
     /// <summary>"As this creature enters, choose a player" (any player, yourself included): <see cref="State.Card.ChosenPlayer"/>.</summary>
     Player,
+    /// <summary>"As this creature enters, choose an opponent" (<see cref="State.Card.ChosenPlayer"/>); the counters it enters with may count what that player controls.</summary>
+    Opponent,
     /// <summary>"As this enters, choose Khans or Dragons": one of <see cref="CardDefinition.EnterOptions"/>.</summary>
     Option,
     /// <summary>"As this enters, choose a number."</summary>
@@ -24,7 +26,11 @@ public enum EnterChoice { None, Color, CreatureType, CardName, OddOrEven, PayLif
     /// <summary>"As this enters, choose a card type."</summary>
     CardType,
     /// <summary>"As this enters, choose a nonland card name."</summary>
-    NonlandCardName, LandType }
+    NonlandCardName, LandType,
+    /// <summary>"As this enters, choose two colors" (<see cref="State.Card.ChosenColors"/>).</summary>
+    TwoColors,
+    /// <summary>"As this enters, choose a noncreature, nonland card name."</summary>
+    NoncreatureNonlandCardName }
 
 /// <summary>Replacement and rule-changing effects a permanent has while on the battlefield (rule 614).</summary>
 [Flags]
@@ -253,6 +259,15 @@ public sealed partial record CardDefinition
     /// <summary>"Each opponent can't draw more than one card each turn."</summary>
     public bool OpponentsDrawAtMostOne { get; init; }
 
+    /// <summary>"Can't attack unless you return a [filter] you control to its owner's hand": a cost to attack (rule 508.1g).</summary>
+    public Abilities.ObjectFilter? AttackCostReturn { get; init; }
+
+    /// <summary>"Can't be blocked unless all creatures defending player controls block it."</summary>
+    public bool CantBeBlockedUnlessAllBlock { get; init; }
+
+    /// <summary>"Each player can't draw more than one card each turn."</summary>
+    public bool PlayersDrawAtMostOne { get; init; }
+
     /// <summary>"Creatures you control are every creature type", and so are your creature spells and creature cards elsewhere.</summary>
     public bool YourCreaturesAreEveryType { get; init; }
 
@@ -370,11 +385,8 @@ public sealed partial record CardDefinition
     /// <summary>A foil-etched copy (how it looks only).</summary>
     public bool Etched { get; init; }
 
-    /// <summary>A fracture foil copy (how it looks only).</summary>
-    public bool Fracture { get; init; }
-
-    /// <summary>A ripple foil copy (how it looks only).</summary>
-    public bool Ripple { get; init; }
+    /// <summary>The special treatment of a foil copy ("ripple", "galaxy", "halo", ...), or null (how it looks only).</summary>
+    public string? SpecialFoil { get; init; }
 
     /// <summary>"This spell can't be countered."</summary>
     public bool CantBeCountered { get; init; }
@@ -625,6 +637,9 @@ public sealed partial record CardDefinition
     /// <summary>"Morph—Reveal a [color] card in your hand": the color (W, U, B, R, G) of the card revealed to pay it; <see cref="Morph"/> is {0} then.</summary>
     public string? MorphRevealsColor { get; init; }
 
+    /// <summary>"Morph—Return two Islands you control to their owner's hand": what is paid to turn it face up besides <see cref="Morph"/> ({0} then).</summary>
+    public Abilities.ExtraCost? MorphExtraCost { get; init; }
+
     /// <summary>Megamorph (702.37b): <see cref="Morph"/> is its megamorph cost; turned face up for it, it gets a +1/+1 counter.</summary>
     public bool Megamorph { get; init; }
 
@@ -827,6 +842,13 @@ public sealed partial record CardDefinition
     /// <summary>"Except his name is [this card's name]": the copy keeps this card's name (rule 707.9b).</summary>
     public bool EntersAsCopyKeepName { get; init; }
 
+    /// <summary>
+    /// "As this creature enters or is turned face up, you may choose another creature. If you do, until this creature is turned face
+    /// down, it becomes a copy of it": the <see cref="EntersAsCopyOf"/> choice is made too as it's turned face up, and the copy ends as
+    /// it's turned face down.
+    /// </summary>
+    public bool CopyAsTurnedFaceUp { get; init; }
+
     /// <summary>"Except if this creature was embalmed, the token has no mana cost, it's white, and it's a Zombie in addition to its other types."</summary>
     public bool EntersAsCopyIfEmbalmed { get; init; }
 
@@ -845,6 +867,8 @@ public sealed partial record CardDefinition
     public bool AsEntersExileOneFromAnyGraveyard { get; init; }
     /// <summary>"As this creature enters, exile an instant or sorcery card from your graveyard": exactly one, from its controller's graveyard.</summary>
     public bool AsEntersExileOneFromYourGraveyard { get; init; }
+    /// <summary>"As this creature enters, exile any number of creature cards from your graveyard."</summary>
+    public bool AsEntersExileAnyNumber { get; init; }
 
     /// <summary>A token created by an embalm ability (not copiable in practice: a copy of it sets this anew).</summary>
     public bool Embalmed { get; init; }
@@ -905,6 +929,9 @@ public sealed partial record CardDefinition
     /// <summary>"This creature can't attack unless defending player controls [a permanent matching this]" (an Island...).</summary>
     public ObjectFilter? CantAttackUnlessDefenderControls { get; init; }
 
+    /// <summary>"This creature can't be blocked as long as defending player controls an artifact."</summary>
+    public ObjectFilter? CantBeBlockedIfDefenderControls { get; init; }
+
     /// <summary>Protection from these creature types ("protection from Demons and from Dragons", rule 702.16): from sources with any of them.</summary>
     public IReadOnlyList<string> ProtectionFromSubtypes { get; init; } = Array.Empty<string>();
 
@@ -919,6 +946,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"Each creature card in your hand has ninjutsu {2}{U}{B}": the ninjutsu cost given.</summary>
     public Mana.ManaCost? HandCreaturesHaveNinjutsu { get; init; }
+
+    /// <summary>"Each land card in your hand has cycling {R}": which cards, and how they cycle.</summary>
+    public HandCycling? HandCardsHaveCycling { get; init; }
 
     /// <summary>"Each Sliver creature card in your graveyard has unearth {2}": which cards, and the unearth cost.</summary>
     public Abilities.ObjectFilter? GraveyardCardsHaveUnearth { get; init; }
@@ -1224,6 +1254,45 @@ public sealed partial record CardDefinition
     /// <summary>"If a source would deal damage to the chosen player or a permanent they control, it deals double that damage instead."</summary>
     public bool DoublesDamageToChosenPlayer { get; init; }
 
+    /// <summary>"Non-Human Werewolves you control can't transform."</summary>
+    public Abilities.ObjectFilter? CantTransform { get; init; }
+
+    /// <summary>"Each [filter] card you own that isn't on the battlefield has madness. The madness cost is equal to its mana cost."</summary>
+    public Abilities.ObjectFilter? OffBattlefieldMadness { get; init; }
+
+    /// <summary>"If a source would deal damage to you, it deals double that damage to you instead."</summary>
+    public bool DoublesDamageToYou { get; init; }
+
+    /// <summary>"If a source would deal damage to this creature, it deals double that damage to this creature instead."</summary>
+    public bool DoublesDamageToSelf { get; init; }
+
+    /// <summary>"Your opponents can't cast spells with mana value N or less" (0: no such rule).</summary>
+    public int? OpponentsCantCastManaValueAtMost { get; init; }
+
+    /// <summary>"If this creature would be dealt damage, prevent that damage and remove a +1/+1 counter from it": one counter for each damage event.</summary>
+    public bool PreventsDamageToSelfRemovingCounter { get; init; }
+
+    /// <summary>"If another creature would deal combat damage to equipped creature, it deals double that damage to equipped creature instead."</summary>
+    public bool DoublesCombatDamageToEquipped { get; init; }
+
+    /// <summary>"If equipped creature would deal combat damage, it deals double that damage instead."</summary>
+    public bool DoublesEquippedCombatDamage { get; init; }
+
+    /// <summary>"If a [creature] you control would deal combat damage to a player, instead that player mills that many cards."</summary>
+    public Abilities.ObjectFilter? CombatDamageToPlayersMillsInstead { get; init; }
+
+    /// <summary>"Creatures you control enter as a copy of this creature."</summary>
+    public bool YourCreaturesEnterAsCopies { get; init; }
+
+    /// <summary>"Spells with the chosen name can't be cast" (by any player).</summary>
+    public bool ChosenNameCantBeCast { get; init; }
+
+    /// <summary>On an Aura on a player: "Enchanted player can't cast more than one spell each turn."</summary>
+    public bool EnchantedPlayerOneSpellPerTurn { get; init; }
+
+    /// <summary>On an Aura on a player: "If a source would deal damage to enchanted player, it deals double that damage to that player instead."</summary>
+    public bool DoublesDamageToEnchantedPlayer { get; init; }
+
     /// <summary>"If a source would deal damage to you, prevent that damage and put a [kind] counter on this."</summary>
     public Abilities.CounterKind? PreventDamageToYouAddCounter { get; init; }
 
@@ -1373,6 +1442,18 @@ public sealed partial record CardDefinition
     /// <summary>"Spells you control can't be countered."</summary>
     public bool YourSpellsCantBeCountered { get; init; }
 
+    /// <summary>"Green spells you control can't be countered."</summary>
+    public Abilities.ObjectFilter? YourSpellsCantBeCounteredFilter { get; init; }
+
+    /// <summary>With <see cref="LibraryTopPlay"/>: "if you cast a spell this way, you may cast it as though it had flash."</summary>
+    public bool LibraryTopPlayAsThoughFlash { get; init; }
+
+    /// <summary>"Each other creature you control enters … as a Mutant in addition to its other types": the subtypes, with <see cref="OthersEnterWithCounters"/>.</summary>
+    public IReadOnlyList<string>? OthersEnterAddSubtypes { get; init; }
+
+    /// <summary>"As you create your deck, circle two of the colors below": the colors are chosen for each card of the deck before the game begins.</summary>
+    public bool CirclesTwoColors { get; init; }
+
     /// <summary>"Double all damage that sources you control of the chosen type would deal."</summary>
     public bool DoublesDamageOfChosenType { get; init; }
 
@@ -1442,6 +1523,9 @@ public sealed partial record CardDefinition
     /// <summary>"Cleave {cost}" (rule 702.148): cast for this cost, the spell is <see cref="Cleaved"/> (its text without the words in square brackets).</summary>
     public Mana.ManaCost? Cleave { get; init; }
     public Abilities.SpellAbility? Cleaved { get; init; }
+
+    /// <summary><see cref="Cleave"/> is an awaken cost (rule 702.113): the spell as cast for it also puts counters on a land you control, which becomes a creature.</summary>
+    public bool CleaveIsAwaken { get; init; }
 
     /// <summary>
     /// "Madness {cost}" (rule 702.35): discarded, it's exiled instead of put into the graveyard, and its owner may then cast it for this cost
@@ -1641,6 +1725,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"Can't be the target of [blue or black] spells": <see cref="CantBeTargetedBy"/> stops only spells, not abilities.</summary>
     public bool CantBeTargetedByOnlySpells { get; init; }
+
+    /// <summary>"Can't be the target of [black or red] spells your opponents control": <see cref="CantBeTargetedBy"/> stops only what an opponent controls.</summary>
+    public bool CantBeTargetedByOnlyOpponents { get; init; }
 
     /// <summary>"If a spell or ability you control would counter a spell, instead exile that spell and you may play that card without paying its mana cost."</summary>
     public bool CounterBecomesExileAndPlay { get; init; }
@@ -1861,6 +1948,9 @@ public sealed partial record CardDefinition
     /// <summary>"Nonbasic lands enter tapped" (every player's, while this is on the battlefield).</summary>
     public bool NonbasicLandsEnterTapped { get; init; }
 
+    /// <summary>"Nonbasic lands your opponents control enter tapped."</summary>
+    public bool OpponentsNonbasicLandsEnterTapped { get; init; }
+
     /// <summary>"Cards in graveyards can't be the targets of spells or abilities."</summary>
     public bool GraveyardCardsCantBeTargeted { get; init; }
 
@@ -1893,6 +1983,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"If a source you control would deal damage to a permanent or player, it deals double that damage to that permanent or player instead."</summary>
     public bool DoublesDamageOfYourSources { get; init; }
+
+    /// <summary>"If a source would deal damage to a permanent or player, it deals double that damage … instead" (every source).</summary>
+    public bool DoublesAllDamage { get; init; }
 
     /// <summary>"If a source would deal damage to an opponent, it deals double that damage to that player instead" (any source).</summary>
     public bool DoublesDamageToOpponents { get; init; }
@@ -2058,3 +2151,9 @@ public sealed record GraveyardCastOncePerTurn(Abilities.ObjectFilter Filter, boo
 /// <summary>Flashback a permanent gives cards in its controller's graveyard: those matching <paramref name="Filter"/>, for <paramref name="Cost"/>
 /// (null: the card's mana cost), only during that player's turn when <paramref name="YourTurnOnly"/>.</summary>
 public sealed record GraveyardFlashbackGrant(ObjectFilter Filter, ManaCost? Cost, bool YourTurnOnly);
+
+/// <summary>
+/// The cycling a permanent gives to cards in hand (rule 702.29): which cards and for what cost; with <paramref name="Type"/> it is typecycling
+/// ("slivercycling"), and with <paramref name="EachPlayer"/> the cards in every player's hand have it.
+/// </summary>
+public sealed record HandCycling(Abilities.ObjectFilter Filter, Mana.ManaCost Cost, string? Type = null, bool EachPlayer = false);

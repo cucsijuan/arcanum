@@ -21,6 +21,12 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>"Ward—Get five poison counters": the payer gets this many poison counters (always payable).</summary>
     public int GetPoison { get; init; }
 
+    /// <summary>"You may have an opponent gain N life" instead of paying a mana cost: an opponent who can gain life gains it.</summary>
+    public int OpponentGainsLife { get; init; }
+
+    /// <summary>With <see cref="RemoveCountersFromYourCreatures"/>: only counters of these kinds ("remove a +1/+1 counter or a charge counter").</summary>
+    public IReadOnlyList<CounterKind>? RemoveCounterKinds { get; init; }
+
     /// <summary>"Sacrifice half the [filter] you control, rounded up": <see cref="SacrificeCount"/> is worked out when the cost is paid.</summary>
     public bool SacrificeHalfRoundedUp { get; init; }
 
@@ -29,6 +35,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
 
     /// <summary>"Discard three cards with different names": the discarded cards must have different names.</summary>
     public bool DiscardDifferentNames { get; init; }
+
+    /// <summary>"Discard two nonland cards with the same name": the discarded cards must share a name.</summary>
+    public bool DiscardSameName { get; init; }
 
     /// <summary>"Tap N untapped [filter] you control" (e.g. ten Elves).</summary>
     public ObjectFilter? TapCreatures { get; init; }
@@ -55,6 +64,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>"Exile … four other artifact creatures and/or Vehicles you control": how many <see cref="ExileYouControl"/> takes.</summary>
     public int ExileYouControlCount { get; init; } = 1;
 
+    /// <summary>"Exile an instant or sorcery spell you control": one such spell on the stack (not the one being paid for).</summary>
+    public ObjectFilter? ExileSpell { get; init; }
+
     /// <summary>"Behold a [filter] and exile it": the beheld card is exiled, linked to the permanent the spell becomes (rule 607.2).</summary>
     public bool BeholdExile { get; init; }
 
@@ -72,6 +84,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
 
     /// <summary>Crew N: tap untapped creatures you control with total power N or greater (rule 702.122).</summary>
     public int CrewPower { get; init; }
+
+    /// <summary>"You may remove a loyalty counter from a planeswalker you control rather than pay this Vehicle's crew cost": paying this activates its crew ability.</summary>
+    public bool InsteadOfCrew { get; init; }
 
     /// <summary>Remove N counters from among creatures you control (or, with <see cref="RemoveCountersFrom"/>, among those permanents).</summary>
     public int RemoveCountersFromYourCreatures { get; init; }
@@ -155,6 +170,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>"Blight X": the spell's X counters (<see cref="Blight"/> once X is announced).</summary>
     public bool BlightX { get; init; }
 
+    /// <summary>"Exile X cards from your graveyard": the spell's X cards (<see cref="ExileFromGraveyard"/> once X is announced).</summary>
+    public bool ExileGraveyardX { get; init; }
+
     /// <summary>"Discard X land cards": the spell's X cards (<see cref="Discard"/> once X is announced).</summary>
     public bool DiscardX { get; init; }
 
@@ -172,6 +190,18 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
 
     /// <summary>How many such cards ("exile two blue cards from your hand").</summary>
     public int ExileFromHandCount { get; init; } = 1;
+
+    /// <summary>"Reveal a creature card from your hand" (the source isn't one of them).</summary>
+    public ObjectFilter? RevealFromHand { get; init; }
+
+    /// <summary>"Reveal X white cards from your hand": how many are revealed.</summary>
+    public int RevealFromHandCount { get; init; } = 1;
+
+    /// <summary>With <see cref="ExileFromHand"/>: "a blue card with mana value X": the card exiled says what X is (chosen as the spell is cast).</summary>
+    public bool ExileFromHandSetsX { get; init; }
+
+    /// <summary>"Discard an Island card and another card": one of the cards discarded matches this.</summary>
+    public ObjectFilter? DiscardIncluding { get; init; }
 
     /// <summary>"Discard your hand": every card in the hand (an empty hand pays it too).</summary>
     public bool DiscardHand { get; init; }
@@ -239,6 +269,9 @@ public sealed record CostOption(Mana.ManaCost? Mana, ExtraCost? Extra);
 /// <summary>"You may pay [cost] rather than pay this spell's mana cost if [condition]".</summary>
 public sealed record AlternativeCost(Mana.ManaCost Cost, Condition? If = null)
 {
+    /// <summary>"… and as though it had flash": paying it, the spell can be cast any time its caster could cast an instant.</summary>
+    public bool AsThoughFlash { get; init; }
+
     /// <summary>Non-mana parts of the alternative cost ("pay {W} and tap four untapped creatures you control with flying").</summary>
     public ExtraCost? Extra { get; init; }
 }

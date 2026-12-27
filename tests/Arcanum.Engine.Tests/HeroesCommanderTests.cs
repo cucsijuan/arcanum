@@ -448,7 +448,7 @@ public class HeroesCommanderTests
     {
         var s = new Scenario();
         s.Lands(P0, 2);
-        s.Add(P0, Make("Echo Mage", "Creature — Wizard", """{ "abilities": [{ "trigger": "castOrCopy", "filter": { "types": ["instant", "sorcery"] }, "effects": [{ "gainLife": 1 }], "text": "Whenever you cast or copy an instant or sorcery spell, you gain 1 life." }] }""", pt: "1/1"));
+        s.Add(P0, Make("Mirror Adept", "Creature — Wizard", """{ "abilities": [{ "trigger": "castOrCopy", "filter": { "types": ["instant", "sorcery"] }, "effects": [{ "gainLife": 1 }], "text": "Whenever you cast or copy an instant or sorcery spell, you gain 1 life." }] }""", pt: "1/1"));
         var plain = s.InHand(P0, Make("Plain Spell", "Instant", """{ "spell": { "effects": [{ "gainLife": 0 }] } }""", "{R}"));
         var copier = s.InHand(P0, Make("Echo Copy", "Instant", """{ "spell": { "targets": ["spell"], "effects": [{ "copySpell": "target" }] } }""", "{R}"));
         int step = 0;
