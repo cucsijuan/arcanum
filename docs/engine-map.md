@@ -1620,6 +1620,20 @@ over the network.
 | Tests: simulated radios (connecting, node ids, long messages in parts, lost and repeated parts, a relayed check) and relay keys (signed requests, the newest 4 kept) | `tests/Arcanum.Data.Tests/MeshRadioTests.cs`, `tests/Arcanum.Service.Tests/RelayKeyTests.cs` |
 | Tests: latest career (behind, apart, ahead or the same, the state asked for when the merge doesn't match) | `tests/Arcanum.Data.Tests/CareerPullTests.cs` |
 
+## Playmats and pictures
+
+A side's playmat is a built-in id (`BoardStyle.Playmats`) or `custom:<path>` for a picture on this device. `Settings.Playmats`
+holds one per side; `Settings.CustomPlaymats` holds the paths of the added pictures. `Settings.RefreshPlaymats` runs when the
+settings or the picker open: a picture whose file is gone leaves the list, and a side that used it goes back to the default.
+
+| Piece | Where |
+|-------|-------|
+| The custom list: ids, names, adding, refreshing against the files that exist (`CustomPlaymats.IdOf`, `PathOf`, `NameOf`, `Add`, `Refresh`) | `src/Arcanum.Data/Play/CustomPlaymats.cs` |
+| Settings → Appearance → Playmats: a name and a Change button per side, opening the picker | `scripts/UI/Menu/SettingsScreen.cs` (`AppearancePage`, `ShowPlaymats`) |
+| The picker: every playmat as it looks on the table, "+ Add custom playmat" (`CanAddPictures` is false on the console) | `scripts/UI/Menu/PlaymatPicker.cs` |
+| The picture browser: usual folders at the left, folders and thumbnails at the right; `Pictures` reads and keeps pictures and thumbnails on worker threads | `scripts/UI/Menu/ImageBrowser.cs` |
+| The picker and browser windows: `PickerWindow`, `PictureTile` | `scripts/UI/Menu/PickerWindow.cs` |
+
 ## Adding a mechanic
 
 1. Read the rule in the comprehensive rules and decide the exact behaviour, choices and UI it implies (no approximations).

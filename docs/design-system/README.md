@@ -11,6 +11,7 @@ The look of the game's menus and screens: a violet nebula night, panels framed i
 | Palette, fonts, boxes, buttons, switches, pills, keys, dividers | `scripts/UI/RoundStyle.cs` (`RoundStyle`, `RoundFrame`, `RoundSwitch`, `FadeDivider`, `RoundDivider`) |
 | Screen frame: header, nav / center / aside, footer, PC vs handheld sizes | `scripts/UI/Menu/PlayFrame.cs` (`PlayFrame`, `DashedPanel`) |
 | Deck tiles and the deck picker | `scripts/UI/Decks/DeckTile.cs`, `DeckPicker.cs`, `shaders/deck_tile.gdshader` |
+| Picker windows (the playmat picker, the picture browser) | `scripts/UI/Menu/PickerWindow.cs` (`PickerWindow`, `PictureTile`), `PlaymatPicker.cs`, `ImageBrowser.cs` |
 | Booster tiles | `PackArt` in `scripts/UI/Menu/PlaySetup.cs` |
 | Line heights as the mockups draw them | `RoundStyle.TightLines(root)` / `Tighten(control)`; every other label: `scripts/UI/TextLines.cs` |
 | The board's action panel (prompts, respond, payment) | `scripts/UI/Board/GameBoard.cs` (`BuildActionPanel`), `scripts/UI/Board/Kit/BoardScreen.Panel.cs` (`PlaceActionPanel`, `FitPanelHeight`) |

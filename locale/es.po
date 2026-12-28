@@ -121,6 +121,10 @@ msgstr[1] "(quedan {0} ofertas hoy)"
 msgid "({0} to choose from)"
 msgstr "({0} para elegir)"
 
+#: scripts/UI/Menu/PlaymatPicker.cs
+msgid "+ Add custom playmat"
+msgstr "+ Agregar tapete propio"
+
 #: scripts/UI/Decks/DeckPicker.cs
 msgid "+ New deck"
 msgstr "+ Mazo nuevo"
@@ -398,6 +402,10 @@ msgstr "Agrega la lista de un cubo para draftear"
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Add a cube…"
 msgstr "Agregar un cubo…"
+
+#: scripts/UI/Menu/PlaymatPicker.cs
+msgid "Add custom playmat"
+msgstr "Agregar tapete propio"
 
 #: scripts/UI/Menu/DeckBuilder.cs
 msgid "Add one"
@@ -858,6 +866,7 @@ msgstr "BLQ"
 #: scripts/UI/Menu/DeckBuilder.cs
 #: scripts/UI/Menu/MainMenu.cs
 #: scripts/UI/Menu/OnlineScreen.cs
+#: scripts/UI/Menu/PickerWindow.cs
 #: scripts/UI/Menu/PlayFrame.cs
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "Back"
@@ -1759,6 +1768,10 @@ msgstr "Defender: exilia otro que controles, o {0} se sacrifica"
 msgid "Chance to sell each day: {0:0%}."
 msgstr "Probabilidad de venderla cada día: {0:0%}."
 
+#: scripts/UI/Menu/SettingsScreen.cs
+msgid "Change"
+msgstr "Cambiar"
+
 #: src/Arcanum.Engine/Game.FiltersAndTargeting.cs
 #, csharp-format
 msgctxt "phrase"
@@ -1824,6 +1837,8 @@ msgid "Checking…"
 msgstr "Verificando…"
 
 #: scripts/UI/Board/TableBoard.cs
+#: scripts/UI/Menu/ImageBrowser.cs
+#: scripts/UI/Menu/PlaymatPicker.cs
 msgid "Choose"
 msgstr "Elige"
 
@@ -1955,6 +1970,10 @@ msgstr "Elige entre los modos posibles."
 msgctxt "phrase"
 msgid "Choose an exiled card to put into its owner's graveyard"
 msgstr "Elige una carta exiliada para ponerla en el cementerio de su propietario"
+
+#: scripts/UI/Menu/ImageBrowser.cs
+msgid "Choose an image"
+msgstr "Elige una imagen"
 
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 msgctxt "phrase"
@@ -2595,6 +2614,7 @@ msgstr "Clic: una copia más · Clic derecho: una menos"
 #: scripts/UI/Decks/DeckPicker.cs
 #: scripts/UI/Menu/DeckBuilder.Stats.cs
 #: scripts/UI/Menu/MainMenu.cs
+#: scripts/UI/Menu/PickerWindow.cs
 #: scripts/UI/Menu/PlaySetup.cs
 msgid "Close"
 msgstr "Cerrar"
@@ -3035,10 +3055,6 @@ msgstr "Cubo: {0}"
 msgid "Custom"
 msgstr "Personalizado"
 
-#: scripts/UI/Menu/SettingsScreen.cs
-msgid "Custom image…"
-msgstr "Imagen propia…"
-
 #: scripts/UI/Career/CareerScreen.Spotlight.cs
 #, csharp-format
 msgid "DAY {0} / {1}"
@@ -3282,6 +3298,10 @@ msgstr "Demostrar: ¿copiar {0}? (Un oponente que elijas también lo copia.)"
 msgid "Design"
 msgstr "Diseño"
 
+#: scripts/UI/Menu/ImageBrowser.cs
+msgid "Desktop"
+msgstr "Escritorio"
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Development"
 msgstr "Desarrollo"
@@ -3483,6 +3503,10 @@ msgstr "Descargando {0}… {1}%"
 msgid "Downloading… {0:P0}"
 msgstr "Descargando… {0:P0}"
 
+#: scripts/UI/Menu/ImageBrowser.cs
+msgid "Downloads"
+msgstr "Descargas"
+
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Downloads every card picture in the background (about 5 GB). If off, pictures download when you first see a card."
 msgstr "Descarga todas las imágenes de cartas en segundo plano (unos 5 GB). Si está apagado, cada imagen se descarga cuando ves la carta por primera vez."
@@ -3568,6 +3592,10 @@ msgstr "¿Dragar en lugar de robar?"
 msgctxt "phrase"
 msgid "Dredge {0}: {1} (mill {2}, return it to your hand)"
 msgstr "Dragar {0}: {1} (muele {2} y devuélvela a tu mano)"
+
+#: scripts/UI/Menu/ImageBrowser.cs
+msgid "Drives"
+msgstr "Unidades"
 
 #: scripts/UI/Career/EventScreen.cs
 msgid "Drop"
@@ -4797,6 +4825,10 @@ msgstr "Las cartas resaltadas se pueden usar ahora ({0}): haz clic en una."
 #: scripts/UI/Career/EventScreen.cs
 msgid "Home"
 msgstr "Casa"
+
+#: scripts/UI/Menu/ImageBrowser.cs
+msgid "Home folder"
+msgstr "Carpeta personal"
 
 #: scripts/UI/Menu/OnlineScreen.cs
 msgid "Host"
@@ -6653,6 +6685,7 @@ msgctxt "phrase"
 msgid "Opponents can't cast spells with mana value {0} until {1}'s next turn"
 msgstr "Los oponentes no pueden lanzar hechizos con valor de maná {0} hasta el próximo turno de {1}"
 
+#: scripts/UI/Menu/PlaymatPicker.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Opponents' playmat"
 msgstr "Tapete de los rivales"
@@ -6961,6 +6994,10 @@ msgstr "El pago gira más maná del que hace falta."
 msgid "Pick the best two colors and build a 40-card deck automatically"
 msgstr "Elige los dos mejores colores y arma solo un mazo de 40 cartas"
 
+#: scripts/UI/Menu/ImageBrowser.cs
+msgid "Pictures"
+msgstr "Imágenes"
+
 #: src/Arcanum.Engine/Game.Academy.cs
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
 #: src/Arcanum.Engine/Game.Shards.cs
@@ -7163,6 +7200,7 @@ msgid "Playing: round {0} of {1}, your record {2}"
 msgstr "En juego: ronda {0} de {1}, tu resultado es {2}"
 
 #: scripts/UI/Career/CareerScreen.cs
+#: scripts/UI/Menu/PlaymatPicker.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Playmats"
 msgstr "Tapetes"
@@ -7899,6 +7937,10 @@ msgstr "Quitar"
 msgctxt "phrase"
 msgid "Remove a counter ({0} left)"
 msgstr "Quitar un contador (quedan {0})"
+
+#: scripts/UI/Menu/PlaymatPicker.cs
+msgid "Remove a custom one"
+msgstr "Quitar uno propio"
 
 #: src/Arcanum.Engine/Game.Monarch.cs
 msgctxt "phrase"
@@ -9241,6 +9283,10 @@ msgstr "Llevar carta"
 msgid "Take it down"
 msgstr "Quitarla"
 
+#: scripts/UI/Menu/PlaymatPicker.cs
+msgid "Take it off the list. The file stays on your device."
+msgstr "Quitarlo de la lista. El archivo sigue en tu dispositivo."
+
 #: scripts/UI/Menu/Extras.Mesh.cs
 msgid "Take the cloud's"
 msgstr "Usar la de la nube"
@@ -10211,6 +10257,10 @@ msgstr "No hay estadísticas de la comunidad para este comandante (o no se pudie
 msgid "There are no decks like yours yet."
 msgstr "Todavía no hay mazos como el tuyo."
 
+#: scripts/UI/Menu/ImageBrowser.cs
+msgid "There are no images in this folder."
+msgstr "No hay imágenes en esta carpeta."
+
 #: scripts/UI/Career/EventScreen.Online.cs
 msgid "There are no more starts today."
 msgstr "Hoy no hay más horarios."
@@ -10330,6 +10380,14 @@ msgstr "Los mazos y el evento de este dispositivo son más nuevos que los de la 
 msgctxt "phrase"
 msgid "This event wasn't entered to play online."
 msgstr "En este evento no te inscribiste para jugar en línea."
+
+#: scripts/UI/Menu/ImageBrowser.cs
+msgid "This file can't be read as an image."
+msgstr "Este archivo no se puede leer como imagen."
+
+#: scripts/UI/Menu/ImageBrowser.cs
+msgid "This folder can't be opened."
+msgstr "No se puede abrir esta carpeta."
 
 #: src/Arcanum.Net/Protocol/Greeting.cs
 msgctxt "phrase"
@@ -10817,6 +10875,10 @@ msgid_plural "Up for {0} more days."
 msgstr[0] "Publicada por {0} día más."
 msgstr[1] "Publicada por {0} días más."
 
+#: scripts/UI/Menu/ImageBrowser.cs
+msgid "Up one folder"
+msgstr "Subir una carpeta"
+
 #: scripts/Client/CareerService.cs
 msgid "Up to date with the cloud"
 msgstr "Al día con la nube"
@@ -11154,6 +11216,10 @@ msgstr "Blanco"
 #: scripts/UI/Board/Kit/BoardStyle.cs
 msgid "White dragon"
 msgstr "Dragón blanco"
+
+#: scripts/UI/Menu/ImageBrowser.cs
+msgid "Whole computer"
+msgstr "Todo el equipo"
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Window size"
@@ -11798,6 +11864,7 @@ msgstr "Tu oferta:"
 msgid "Your picks ({0})"
 msgstr "Tus elecciones ({0})"
 
+#: scripts/UI/Menu/PlaymatPicker.cs
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Your playmat"
 msgstr "Tu tapete"

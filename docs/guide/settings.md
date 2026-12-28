@@ -59,13 +59,18 @@ The table under the cards, one for each side:
 
 - **Your playmat** is the table under your cards.
 - **Opponents' playmat** is the table under the computer's cards, and under an online opponent's cards when they use a
-  custom image.
+  custom playmat.
 
-Each one is a choice from the built-in playmats, or **Custom image…**. The built-in playmats include a grid, plain
-colored tables and picture playmats. Choose **Custom image…** to pick a picture from your computer. The file dialog
-accepts PNG, JPG, JPEG and WebP files.
+Each one shows its playmat's name and a **Change** button. **Change** opens a window with every playmat as it looks on
+the table. Choose one and it is used at once. The built-in playmats include a grid, plain colored tables and picture
+playmats.
 
-Online, your opponents see your playmat too, unless it is a custom image: a custom image is used only on this device.
+To use your own picture, press **+ Add custom playmat** in that window. A picture browser opens: pick a PNG, JPG, JPEG or
+WebP file from your computer. The picture joins the list, for both sides. To take it off the list, press ✕ on its tile.
+The file itself is never deleted. If a picture's file is moved or deleted, it leaves the list the next time Settings or
+the picker opens, and a side that used it goes back to the default playmat. On a console you can only choose the built-in playmats.
+
+Online, your opponents see your playmat too, unless it is a custom playmat: a custom playmat is used only on this device.
 The opponent's playmat lies turned round, as across a table.
 
 **Card back**

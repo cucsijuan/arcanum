@@ -26,9 +26,8 @@ public partial class SettingsScreen : Control
         "at Declare blockers; when your creatures are in combat the game stops there automatically if you can play something. You can also " +
         "change stops during a game on the phase bar.");
 
-    private readonly FileDialog _fileDialog = new();
-    private int _customPlaymatSeat;
     private readonly PlaymatSwatch[] _playmatPreviews = new PlaymatSwatch[2];
+    private readonly Label[] _playmatNames = new Label[2];
     private CardNode _backPreview = null!;
     private readonly Label _description = BoardStyle.MakeLabel("", 22, UiArt.Gold);
     private readonly List<Control> _pages = new();
@@ -79,18 +78,6 @@ public partial class SettingsScreen : Control
         // Screenshots of the account rows: ARCANUM_SETTINGS_AT=account scrolls the page to them.
         if (OS.GetEnvironment("ARCANUM_SETTINGS_AT") == "account")
             GetTree().CreateTimer(0.5).Timeout += () => (_pages[0] as ScrollContainer)?.EnsureControlVisible(_accountRows.GetParent<Control>().GetChild<Control>(_accountRows.GetIndex() + 1));
-
-        _fileDialog.FileMode = FileDialog.FileModeEnum.OpenFile;
-        _fileDialog.Access = FileDialog.AccessEnum.Filesystem;
-        _fileDialog.Filters = new[] { "*.png, *.jpg, *.jpeg, *.webp ; Images" };
-        _fileDialog.Size = new Vector2I(900, 600);
-        _fileDialog.FileSelected += path =>
-        {
-            S.Playmats[_customPlaymatSeat] = "custom:" + path;
-            Settings.Save();
-            _playmatPreviews[_customPlaymatSeat].SetStyle(S.Playmats[_customPlaymatSeat]);
-        };
-        AddChild(_fileDialog);
     }
 
     // They cover the whole screen, the header and tabs included: clicks go through to what's under them.
@@ -463,22 +450,20 @@ public partial class SettingsScreen : Control
         for (int i = 0; i < 2; i++)
         {
             int seat = i;
-            var current = S.Playmats[seat];
-            int index = Array.FindIndex(BoardStyle.Playmats, p => p.Id == current);
-            var options = BoardStyle.Playmats.Select(p => p.Label).Append(Loc.T("Custom image…")).ToList();
             var preview = _playmatPreviews[seat] = new PlaymatSwatch { Seed = seat, CustomMinimumSize = new Vector2(0, 90) };
-            var picker = SettingsKit.Choice(options, index >= 0 ? index : current.StartsWith("custom:") ? options.Count - 1 : 0, selected =>
-            {
-                if (selected == BoardStyle.Playmats.Length)
-                {
-                    _customPlaymatSeat = seat;
-                    _fileDialog.PopupCentered();
-                    return;
-                }
-                S.Playmats[seat] = BoardStyle.Playmats[selected].Id;
-                Settings.Save();
-                preview.SetStyle(S.Playmats[seat]);
-            });
+            var picker = new HBoxContainer();
+            picker.AddThemeConstantOverride("separation", 12);
+            var name = _playmatNames[seat] = BoardStyle.MakeLabel("", 16);
+            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            name.HorizontalAlignment = HorizontalAlignment.Right;
+            name.VerticalAlignment = VerticalAlignment.Center;
+            name.ClipText = true;
+            name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            picker.AddChild(name);
+            var change = BoardStyle.MakeButton(Loc.T("Change"), 15, compact: true);
+            change.CustomMinimumSize = new Vector2(AccountButtonWidth, 0);
+            change.Pressed += () => PlaymatPicker.Open(this, seat, ShowPlaymats);
+            picker.AddChild(change);
             box.AddChild(Row(seat == 0 ? Loc.T("Your playmat") : Loc.T("Opponents' playmat"), picker, seat == 0
                 ? Loc.T("The table under your cards. Online, your opponents see it too, unless it is a custom image: those are used only on this device.")
                 : Loc.T("The table under the computer's cards, and under an online opponent's when they use a custom image (which stays on their device).")));
@@ -487,8 +472,9 @@ public partial class SettingsScreen : Control
             previewMargin.AddThemeConstantOverride("margin_bottom", 8);
             previewMargin.AddChild(preview);
             box.AddChild(previewMargin);
-            preview.SetStyle(S.Playmats[seat]);
         }
+        Settings.RefreshPlaymats();
+        ShowPlaymats();
 
         box.AddChild(SettingsKit.Section(Loc.T("Card back")));
         var backs = BoardStyle.CardBacks;
@@ -507,6 +493,15 @@ public partial class SettingsScreen : Control
         box.AddChild(Row(Loc.T("Foil shine"), SettingsKit.Slider(0, 1, 0.05, S.FoilShine, v => $"{Math.Round(v * 100)}%", v => { S.FoilShine = v; Settings.Save(); }),
             Loc.T("How strongly foil cards shine under the pointer. Lower it if the shine makes rules text hard to read; 0 turns it off.")));
         return box;
+    }
+
+    private void ShowPlaymats()
+    {
+        for (int seat = 0; seat < _playmatPreviews.Length; seat++)
+        {
+            _playmatNames[seat].Text = PlaymatPicker.NameOf(S.Playmats[seat]);
+            _playmatPreviews[seat].SetStyle(S.Playmats[seat]);
+        }
     }
 
     private void RebuildBackPreview(Control holder)

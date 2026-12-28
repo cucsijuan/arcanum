@@ -103,7 +103,10 @@ public sealed class SettingsData
     public string[] DeclinedModuleZips { get; set; } = Array.Empty<string>();
 
     // Appearance
+    /// <summary>The playmat of the player's side and of the opponents': a built-in one's id, or "custom:&lt;path&gt;" for a picture of <see cref="CustomPlaymats"/>.</summary>
     public string[] Playmats { get; set; } = { "grid", "grid" };
+    /// <summary>The player's own playmats: paths of pictures on this device (see <see cref="Settings.RefreshPlaymats"/>).</summary>
+    public string[] CustomPlaymats { get; set; } = Array.Empty<string>();
     public string CardBack { get; set; } = "arcane";
     /// <summary>How boosters open in draft: "tear" (swipe across the tear line yourself), "auto" or "skip" (no animation).</summary>
     public string BoosterOpening { get; set; } = "tear";
@@ -166,6 +169,15 @@ public static class Settings
             GD.PushWarning($"Settings file unreadable, using defaults: {e.Message}");
             Current = new SettingsData();
         }
+    }
+
+    /// <summary>Takes the pictures whose file is gone off the player's playmats (a side that used one goes back to the default).</summary>
+    public static void RefreshPlaymats()
+    {
+        var (pictures, seats) = Arcanum.Data.Play.CustomPlaymats.Refresh(Current.CustomPlaymats, Current.Playmats, System.IO.File.Exists);
+        if (pictures.SequenceEqual(Current.CustomPlaymats) && seats.SequenceEqual(Current.Playmats)) return;
+        (Current.CustomPlaymats, Current.Playmats) = (pictures, seats);
+        Save();
     }
 
     public static void Save()

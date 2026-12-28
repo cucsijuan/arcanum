@@ -119,10 +119,9 @@ public static class Playmat
         picture.Modulate = new Color(1, 1, 1, 0.55f); // keep cards readable over busy art
         if (id.StartsWith("custom:"))
         {
-            var image = Image.LoadFromFile(id[7..]);
-            if (image is not null && !image.IsEmpty())
+            if (Menu.Pictures.Load(id[7..]) is { } texture)
             {
-                picture.Texture = ImageTexture.CreateFromImage(image);
+                Cover(picture, texture, 0.5f);
                 picture.Visible = true;
             }
             id = "grid";
@@ -172,13 +171,30 @@ public partial class PlaymatSwatch : Control
         _picture.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_surface);
         AddChild(_picture);
-        Resized += () => Playmat.Apply(_surface, _picture, _id, Seed);
+        Resized += Redraw;
     }
 
     public void SetStyle(string id)
     {
-        _id = id;
-        Playmat.Apply(_surface, _picture, id, Seed);
+        (_id, _thumbnail) = (id, null);
+        Redraw();
+    }
+
+    private Texture2D? _thumbnail;
+
+    /// <summary>Shows one of the player's own pictures from a small copy already read (lists of playmats).</summary>
+    public void SetThumbnail(Texture2D picture)
+    {
+        (_id, _thumbnail) = ("grid", picture);
+        Redraw();
+    }
+
+    private void Redraw()
+    {
+        Playmat.Apply(_surface, _picture, _id, Seed);
+        if (_thumbnail is null) return;
+        Playmat.Cover(_picture, _thumbnail, 0.5f);
+        _picture.Visible = true;
     }
 }
 
