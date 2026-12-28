@@ -1,8 +1,8 @@
 # Store page (itch.io)
 
 What to set on the itch.io page. Uploads are made by `tools/itch_push.sh` (run by `tools/release.sh` when
-`ITCH_TARGET` is set and butler is installed). Only the game goes there: never a content module, card data or card
-images, in the uploads, the description or the screenshots.
+`ITCH_TARGET` is set and butler is installed). The uploads hold the game, plus a content module's zip when `ITCH_BUNDLE`
+is set; never card images.
 
 ## Settings
 
