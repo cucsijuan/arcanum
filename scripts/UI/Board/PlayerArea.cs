@@ -506,6 +506,13 @@ public partial class PlayerArea : Control
                 + (bearer is not null ? Loc.T($"Ring-bearer: {bearer}.") : Loc.T("No Ring-bearer right now.")) + "\n\n"
                 + string.Join("\n", RingAbilities.Take(Math.Min(me.RingLevel, 4))));
         }
+        if (me.Dungeon is { } dungeon)
+            AddTag(Loc.T($"Dungeon: {dungeon.Rooms[dungeon.Room].Name}"), new Color("c9a27a"),
+                Loc.T($"{me.Name} is in {dungeon.Name}. Each venture moves them on to the next room.") + "\n\n"
+                + string.Join("\n", dungeon.Rooms.Select((r, i) => (i == dungeon.Room ? "► " : "") + $"{r.Name} — {r.Text}"
+                    + (r.LeadsTo.Count > 0 ? " → " + string.Join(", ", r.LeadsTo.Select(t => dungeon.Rooms[t].Name)) : ""))));
+        if (me.CompletedDungeons.Count > 0)
+            AddTag(Loc.T($"Dungeons completed: {me.CompletedDungeons.Count}"), new Color("c9a27a"), string.Join("\n", me.CompletedDungeons));
         if (view.ActivePlayerControlledBy is { } controller && view.ActivePlayer == me.Id)
             AddTag(Loc.T($"Controlled by {view.Players[controller.Value].Name}"), new Color("ff8c69"),
                 Loc.T($"{view.Players[controller.Value].Name} controls {me.Name} during this turn: they see everything {me.Name} can see and make all of {me.Name}'s choices and decisions."));

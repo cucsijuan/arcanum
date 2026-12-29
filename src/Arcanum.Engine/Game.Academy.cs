@@ -577,7 +577,7 @@ public sealed partial class Game
         var backedOut = new HashSet<CardId>();
         for (int cast = 0; cast < most;)
         {
-            var castable = cards.Select(State.GetCard).Where(c => (c.Zone == Zone.Exile || (c.Zone == Zone.Library && State.GetPlayer(c.Owner).Library.FirstOrDefault() == c.Id)) && !backedOut.Contains(c.Id) && !c.Is(Cards.CardType.Land)
+            var castable = cards.Select(State.GetCard).Where(c => (c.Zone == Zone.Exile || c.Zone == Zone.Hand && c.Owner == ctx.Controller || (c.Zone == Zone.Library && State.GetPlayer(c.Owner).Library.FirstOrDefault() == c.Id)) && !backedOut.Contains(c.Id) && !c.Is(Cards.CardType.Land)
                                                                   && CastableFreeNow(c, ctx.Controller)).ToList();
             if (castable.Count == 0) break;
             var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(

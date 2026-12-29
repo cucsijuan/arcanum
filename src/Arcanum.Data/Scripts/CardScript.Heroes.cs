@@ -109,7 +109,6 @@ public static partial class CardScriptParser
                 UntilEndOfTurn = e.TryGetProperty("untilEndOfTurn", out var amue) && amue.GetBoolean(),
                 Who = e.TryGetProperty("who", out var amw) ? ParseSubject(amw) : null,
             };
-        if (e.TryGetProperty("rollDie", out var rd)) return new RollDie(rd.GetInt32());
         if (e.TryGetProperty("exileUntilLesserCastFree", out var eul))
             return new ExileUntilLesserCastFree(ParseFilter(eul, ControllerFilter.Any)) { UntilEndOfTurn = e.TryGetProperty("untilEndOfTurn", out var eue) && eue.GetBoolean() };
         if (e.TryGetProperty("revealOnePerCardType", out var rop)) return new RevealOnePerCardType(rop.GetInt32());

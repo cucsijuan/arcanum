@@ -994,6 +994,9 @@ public sealed partial class Game
             case CrossoverEffect crossover:
                 await ApplyCrossoverAsync(crossover, ctx);
                 break;
+            case DungeonsEffect dungeons:
+                await ApplyDungeonsAsync(dungeons, ctx);
+                break;
             case TidesEffect tides:
                 await ApplyTidesAsync(tides, ctx);
                 break;

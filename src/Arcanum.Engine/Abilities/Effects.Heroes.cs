@@ -303,9 +303,6 @@ public sealed record AddManaOfOneColor(Quantity Count, bool Optional) : HeroesEf
     public Subject? Who { get; init; }
 }
 
-/// <summary>"Roll a d20" (rule 706): the result is "rolled".</summary>
-public sealed record RollDie(int Sides) : HeroesEffect;
-
 /// <summary>
 /// "Exile cards from the top of your library until you exile a [filter] card with lesser mana value [than the triggering spell]. You may cast that
 /// card without paying its mana cost. Put the rest on the bottom of your library in a random order."

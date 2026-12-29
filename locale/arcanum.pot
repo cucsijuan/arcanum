@@ -85,6 +85,11 @@ msgstr ""
 msgid "(blocked)"
 msgstr ""
 
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "(ignored: {0})"
+msgstr ""
+
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "(in progress)"
 msgstr ""
@@ -3635,6 +3640,16 @@ msgstr ""
 
 #: scripts/UI/Career/CareerScreen.cs
 msgid "Drops"
+msgstr ""
+
+#: scripts/UI/Board/PlayerArea.cs
+#, csharp-format
+msgid "Dungeon: {0}"
+msgstr ""
+
+#: scripts/UI/Board/PlayerArea.cs
+#, csharp-format
+msgid "Dungeons completed: {0}"
 msgstr ""
 
 #: scripts/UI/Decks/DeckPicker.cs
@@ -12602,8 +12617,14 @@ msgid "from among the other exiled cards"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Academy.cs
+#: src/Arcanum.Engine/Game.Dungeons.cs
 msgctxt "phrase"
 msgid "from among them"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Shards.cs
+msgctxt "phrase"
+msgid "from the pile without paying its mana cost"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
@@ -12957,12 +12978,6 @@ msgstr ""
 
 #: scripts/UI/Career/CareerScreen.Regulars.cs
 msgid "rival"
-msgstr ""
-
-#: src/Arcanum.Engine/Game.Heroes.cs
-#, csharp-format
-msgctxt "phrase"
-msgid "rolled {0} on a d{1}"
 msgstr ""
 
 #: scripts/UI/Menu/PlaySetup.cs
@@ -13922,6 +13937,16 @@ msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
+msgid "{0} completes {1}"
+msgstr ""
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0} completes {1}."
+msgstr ""
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
 msgid "{0} controls you this turn and makes your decisions"
 msgstr ""
 
@@ -14115,6 +14140,11 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} enters under {1}'s control"
+msgstr ""
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
+msgid "{0} enters {1} ({2})"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Priority.cs
@@ -14477,6 +14507,11 @@ msgstr ""
 #: scripts/UI/Career/CareerScreen.cs
 #, csharp-format
 msgid "{0} is in your collection now, and you keep your own card."
+msgstr ""
+
+#: scripts/UI/Board/PlayerArea.cs
+#, csharp-format
+msgid "{0} is in {1}. Each venture moves them on to the next room."
 msgstr ""
 
 #: scripts/UI/Career/CareerScreen.cs
@@ -15169,6 +15204,16 @@ msgstr ""
 msgid "{0} reveals {1}."
 msgstr ""
 
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0} rolls a d{1}: {2}"
+msgstr ""
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0} rolls {1} d{2}: {3}"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Academy.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15393,6 +15438,11 @@ msgstr ""
 #: scripts/UI/Career/CareerScreen.cs
 #, csharp-format
 msgid "{0} unopened"
+msgstr ""
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0} ventures into {1}: {2}."
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Voting.cs
@@ -16161,6 +16211,12 @@ msgctxt "phrase"
 msgid "{0}: choose a creature {1} controls"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Dungeons.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a dungeon to enter"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Academy.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16396,6 +16452,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose one of these creatures"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Dungeons.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose one result"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
@@ -17439,6 +17501,12 @@ msgctxt "phrase"
 msgid "{0}: reveal {1} cards from your hand"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Dungeons.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: roll again?"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
@@ -17914,7 +17982,7 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Shards.cs
 #, csharp-format
 msgctxt "phrase"
-msgid "{0}: you may play a card from the pile without paying its mana cost"
+msgid "{0}: you may play a card {1}"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs

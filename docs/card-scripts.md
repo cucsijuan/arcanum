@@ -5965,3 +5965,77 @@ zone. The new keys are API 72. Surge, converge, cohort, rally and awaken use key
 ### Counter kinds
 - Counter kinds `"crystal"` and `"isolation"`: a counter kind of its own, with no rule of its own. The cards that use them give them their
   meaning.
+
+## Dungeons and dice
+
+Keys for a block about dungeons (venturing into them, their rooms and completing them) and dice (rolls, results tables and the abilities
+that trigger on rolls). All are API 73.
+
+### The dungeons file
+Dungeons are not card scripts. A module lists them in `dungeons.json`, in its folder. `ContentModule.LoadDungeons` reads the file. Each
+dungeon is an object with:
+- `"name"`: the dungeon's name.
+- `"image"`: the printing id of its picture.
+- `"rooms"`: the rooms, the topmost one first. Each room has a `"name"`, a `"text"` (shown to the player), `"leadsTo"` (the names of the
+  rooms its arrows lead to), `"targets"` and `"effects"`. The effects are the room's ability, and they work like the effects of a triggered
+  ability. A room without `"leadsTo"` is the bottommost room.
+
+For example `{ "name": "Mine Shaft", "image": "<printing id>", "rooms": [{ "name": "Entrance", "text": "You gain 1 life.", "leadsTo":
+["Tunnel"], "effects": [{ "gainLife": 1 }] }, { "name": "Tunnel", "text": "Draw a card.", "effects": [{ "draw": 1 }] }] }`.
+
+Each room name in `"leadsTo"` must be a room of the same dungeon. A mistake in the file leaves out every dungeon in it, and the error is
+logged. Without a `dungeons.json` (or with no dungeons in it), venturing does nothing. The dungeons are kept in `CardDatabase.Dungeons`
+and `GameConfig.Dungeons`.
+
+The order in the file is the order the computer prefers. It starts the dungeon it has completed the fewest times, and the earlier one in the
+file when they are tied.
+
+### Effects
+- `{ "venture": true }` (rule 701.49): venture into the dungeon. If the marker is on a room with arrows, it moves to one of the rooms those
+  arrows lead to. The player who ventures chooses it, unless there is only one. If the marker is on the bottommost room, or the player has no
+  dungeon, the dungeon is completed first. Then a dungeon is started (the one the computer prefers, or the one the player chooses when there
+  are several), with the marker on its topmost room. The room's ability then triggers.
+- `{ "playExiledNow": true }`, after `{ "exileTop": N }`: the exiled cards are played while this effect resolves, and spells are cast for
+  their costs. The player picks one card at a time from those that can be played now, until they pick none. A land can be played only on your
+  turn and when you have a land play left. A card that can be played either way asks whether to play it as a land.
+- `{ "castFreeNow": "found" }`, after `{ "draw": N, "reveal": true }`: you may cast one of the drawn cards from your hand without
+  paying its mana cost.
+- `{ "rollDie": sides, … }`: roll dice (see Dice below).
+
+### Root keys
+- `"roomAbilitiesTriggerAgain": true`: each room ability of a dungeon you own triggers one more time, for each permanent you control with
+  this key.
+- `"opponentsVentureOncePerTurn": true`: while this permanent is on the battlefield, each opponent of its controller can venture only once
+  each turn. A second venture that turn does nothing.
+- `"rollsExtraDie": true`: when you roll one or more dice, roll that many dice plus one, and ignore one more of the lowest rolls. Each permanent
+  you control with this key adds one die and one more ignored roll.
+
+### Dice
+- `{ "rollDie": sides }` (rule 706): roll dice with that many sides, one die unless `"count"` says more. The keys are:
+  - `"count"`: a quantity, the number of dice. Nothing is rolled when it is zero or less.
+  - `"ignoreLowest"`: the number of the lowest rolls to ignore.
+  - `"add"` and `"subtract"`: quantities added to, or taken from, the result.
+  - `"chooseOne"`: with two dice, the player picks one of the two results (the additions apply to both).
+  - `"table"`: rows of `{ "min", "max", "effects", "mayRollAgain" }`. Both ends of a row are included. A row without `"min"` or `"max"` has no
+    limit on that side. The row that holds the result applies, and a result that no row holds does nothing.
+  - `"mayRollAgain": true` on a row: after the row's effects, the player may roll again (a yes or no question). The whole roll is made again.
+- The result is the total of the kept dice, plus the additions. It is read with the quantity `"rolled"`. With `"chooseOne"`, the quantity
+  `"otherRolled"` is the result of the other die.
+- An ignored roll never happened (rule 706.6). It doesn't trigger anything.
+
+For example `{ "rollDie": 20, "count": 2, "ignoreLowest": 1, "table": [{ "max": 9, "effects": [{ "loseLife": 2, "who": "opponents" }] },
+{ "min": 10, "effects": [{ "gainLife": "rolled" }] }] }`.
+
+### Quantities and conditions
+- Quantity `"rolled"`: the result of the roll (see Dice).
+- Quantity `"otherRolled"`: the result of the die not chosen with `"chooseOne"`.
+- Quantity `"dungeonsCompleted"`: the number of differently named dungeons you have completed. The same dungeon completed twice counts once.
+- Condition `"completedDungeon"` (as `"if"`), or `{ "completedDungeon": "Name" }`: you have completed a dungeon, or the one with that name.
+
+### Triggers
+- `"youRollDice"`: whenever you roll one or more dice. It triggers once for the roll, not once for each die. The trigger amount is the
+  highest kept result, plus the additions.
+- `"youRollNatural20"`: once for each kept die showing 20.
+- `"youRollHighestNatural"`: once for each kept die showing its highest face.
+- `"youCompleteDungeon"`: whenever you complete a dungeon. Add `"fromGraveyard": true` to make it work from the graveyard too, for the
+  player who completed the dungeon.

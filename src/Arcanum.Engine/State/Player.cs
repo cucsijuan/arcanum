@@ -121,6 +121,16 @@ public sealed class Player
     public int RingLevel { get; set; }
     public (Core.CardId Card, int Version)? RingBearer { get; set; }
 
+    /// <summary>The dungeon this player has in the command zone, with the room their venture marker is on (rule 309).</summary>
+    public Core.CardId? Dungeon { get; set; }
+    public int DungeonRoom { get; set; }
+
+    /// <summary>The names of the dungeons this player has completed, one for each time.</summary>
+    public List<string> CompletedDungeons { get; } = new();
+
+    /// <summary>The last turn this player ventured into the dungeon.</summary>
+    public int LastVentureTurn { get; set; }
+
     /// <summary>Protection from everything until the turn with this number begins for them (-1: none).</summary>
     public bool Protected { get; set; }
 

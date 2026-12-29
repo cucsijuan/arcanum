@@ -675,6 +675,10 @@ public enum QuantityKind
     RevealedForCostManaValue,
     /// <summary>"The revealed card's power" (the card revealed from hand as a cost).</summary>
     RevealedForCostPower,
+    /// <summary>"The other result": of two dice, the one not chosen.</summary>
+    OtherRolled,
+    /// <summary>"For each differently named dungeon you've completed".</summary>
+    DungeonsCompleted,
     /// <summary>"The lowest life total among all players."</summary>
     LowestLifeTotal,
 }

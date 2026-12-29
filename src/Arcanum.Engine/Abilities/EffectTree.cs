@@ -42,6 +42,7 @@ public static class EffectTree
             PlayerMayPay pm => pm with { IfNot = List(pm.IfNot) },
             ForEachPlayer f => f with { Effects = List(f.Effects) },
             Repeat rp => rp with { Effects = List(rp.Effects) },
+            RollDie rd => rd with { Table = rd.Table.Select(r => r with { Effects = List(r.Effects) }).ToList() },
             FlipCoin fc => fc with { Won = List(fc.Won), Lost = List(fc.Lost) },
             CastExiledNow ce => ce with { Else = List(ce.Else) },
             CreateTokenCopy tc when tc.AtNextEndStep is { } later => tc with { AtNextEndStep = List(later) },

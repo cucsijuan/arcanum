@@ -41,6 +41,9 @@ public sealed record GameConfig
     /// <summary>The names among <see cref="CardNames"/> of artifact cards (left out of "choose a nonartifact, nonland card name"). Null: those the chooser knows of.</summary>
     public IReadOnlyList<string>? ArtifactCardNames { get; init; }
 
+    /// <summary>The dungeon cards players may bring into the game by venturing (rule 309.2), in the order a computer prefers them.</summary>
+    public IReadOnlyList<Cards.CardDefinition>? Dungeons { get; init; }
+
     /// <summary>
     /// Makes the game mode adding its own rules to the game (a plugin); null for none. Each game makes its own (a game
     /// played again from the start, to undo or resume, starts with a fresh mode).

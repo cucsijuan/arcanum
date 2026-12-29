@@ -450,6 +450,9 @@ public sealed class CardDatabase : ICardDatabase, ICardCatalog
         .Where(f => f.Is(CardType.Creature))
         .Select(f => f.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
 
+    /// <summary>The dungeon cards players may venture into, from the module (<see cref="Modules.ContentModule.LoadDungeons"/>).</summary>
+    public IReadOnlyList<CardDefinition> Dungeons { get; set; } = Array.Empty<CardDefinition>();
+
     private IReadOnlyList<string>? _artifactCardNames;
 
     /// <summary>The names of artifact cards (faces), left out of "choose a nonartifact, nonland card name". Read from the type lines: no definition is made.</summary>

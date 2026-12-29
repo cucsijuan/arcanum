@@ -61,6 +61,8 @@ public enum OptionKind
     Other,
     /// <summary>A card name ("choose a card name"): the options can be every card name, so a chooser should let the player search them.</summary>
     CardName,
+    /// <summary>One of the dungeons of <see cref="GameConfig.Dungeons"/>, by name.</summary>
+    Dungeon,
 }
 
 /// <summary>Choose one of <see cref="Options"/>.</summary>

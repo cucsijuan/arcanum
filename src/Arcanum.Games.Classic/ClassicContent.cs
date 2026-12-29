@@ -62,7 +62,7 @@ public sealed class ClassicContent(CardDatabase cards, IReadOnlyList<FormatRules
         var format = order.Format;
         var config = new GameConfig
         {
-            Seed = order.Seed, CardNames = cards.Names, NonbasicLandNames = cards.NonbasicLandNames, CreatureCardNames = cards.CreatureCardNames, ArtifactCardNames = cards.ArtifactCardNames,
+            Seed = order.Seed, CardNames = cards.Names, NonbasicLandNames = cards.NonbasicLandNames, CreatureCardNames = cards.CreatureCardNames, ArtifactCardNames = cards.ArtifactCardNames, Dungeons = cards.Dungeons,
         };
         config = Rules(config, format, order.Seats.Count);
         if (format.Mode is { } mode) config = mode.ApplyTo(config);

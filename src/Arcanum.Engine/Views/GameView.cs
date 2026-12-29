@@ -206,6 +206,12 @@ public sealed record PlayerView
     /// <summary>Has no maximum hand size for the rest of the game.</summary>
     public bool NoMaximumHandSize { get; init; }
 
+    /// <summary>The dungeon the player is in, with the room their venture marker is on.</summary>
+    public DungeonView? Dungeon { get; init; }
+
+    /// <summary>The names of the dungeons the player has completed, one for each time.</summary>
+    public IReadOnlyList<string> CompletedDungeons { get; init; } = Array.Empty<string>();
+
     /// <summary>Emblems the player owns: name and rules text.</summary>
     public IReadOnlyList<EmblemView> Emblems { get; init; } = Array.Empty<EmblemView>();
 
@@ -215,6 +221,12 @@ public sealed record PlayerView
 
 /// <summary>A library card the viewer knows, <paramref name="Position"/> cards from the top (0 is the top card).</summary>
 public sealed record LibraryCardView(int Position, CardView Card);
+
+/// <summary>A dungeon in the command zone (rule 309): its picture, its rooms and the one the venture marker is on.</summary>
+public sealed record DungeonView(string Name, string? ImageKey, IReadOnlyList<DungeonRoomView> Rooms, int Room);
+
+/// <summary>A room of a dungeon: name, what it does, and the rooms it leads to.</summary>
+public sealed record DungeonRoomView(string Name, string Text, IReadOnlyList<int> LeadsTo);
 
 /// <summary>An emblem in the command zone (rule 114).</summary>
 public sealed record EmblemView(string Name, string Text, bool UntilEndOfTurn);

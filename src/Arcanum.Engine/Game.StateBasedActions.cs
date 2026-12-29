@@ -47,6 +47,7 @@ public sealed partial class Game
         if (losers.Count > 0) { LoseAll(losers); any = true; }
         if (State.IsGameOver) return any;
         if (StartEngines()) any = true; // 704.5z
+        if (CompleteFinishedDungeons()) any = true; // 704.5t
 
         var permanents = State.Battlefield.Select(State.GetCard).ToList();
         var toGraveyard = new List<Card>();

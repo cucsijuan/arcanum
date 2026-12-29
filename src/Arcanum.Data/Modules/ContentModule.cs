@@ -95,7 +95,7 @@ public sealed record ModuleSources(string UserAgent, CardSource Cards, ImageSour
 public sealed class ContentModule
 {
     /// <summary>Engine API version this build understands; modules declaring a newer one are rejected.</summary>
-    public const int SupportedApiVersion = 72;
+    public const int SupportedApiVersion = 73;
 
     public string Directory { get; }
     public ModuleManifest Manifest { get; }
@@ -393,6 +393,16 @@ public sealed class ContentModule
             return SearchTags.Parse(input);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or JsonException or InvalidOperationException) { errors?.Add($"{Path.GetFileName(file)}: {e.Message}"); return null; }
+    }
+
+    /// <summary>The dungeon cards of dungeons.json, none when the module has no such file.</summary>
+    public IReadOnlyList<Arcanum.Engine.Cards.CardDefinition> LoadDungeons(List<string>? errors = null)
+    {
+        var file = Path.Combine(Directory, "dungeons.json");
+        if (!File.Exists(file)) return Array.Empty<Arcanum.Engine.Cards.CardDefinition>();
+        try { return Scripts.CardScriptParser.ParseDungeons(File.ReadAllText(file)); }
+        catch (Exception e) when (e is FormatException or JsonException or KeyNotFoundException or InvalidOperationException)
+        { errors?.Add($"dungeons.json: {e.Message}"); return Array.Empty<Arcanum.Engine.Cards.CardDefinition>(); }
     }
 
     /// <summary>The online market's printings and prices in career/mart.json.gz, or an empty catalog when the module has none.</summary>

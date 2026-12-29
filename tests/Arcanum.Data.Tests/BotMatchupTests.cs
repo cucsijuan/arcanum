@@ -32,7 +32,7 @@ public class BotMatchupTests
         var cardFile = RealCardData.Require(dir);
         var module = Arcanum.Data.Modules.ContentModule.Load(dir);
         using var file = File.OpenRead(cardFile);
-        var db = new CardDatabase(OracleJsonl.Import(file, module.Sources.Cards.ToFilter()), module.LoadScripts());
+        var db = new CardDatabase(OracleJsonl.Import(file, module.Sources.Cards.ToFilter()), module.LoadScripts()) { Dungeons = module.LoadDungeons() };
         List<CardDefinition>? Cards(IEnumerable<Arcanum.Data.Decks.DeckEntry> entries)
         {
             var list = new List<CardDefinition>();
@@ -108,7 +108,7 @@ public class BotMatchupTests
                                 var seats = pf
                                     ? new[] { new PlayerSetup("P", plan, planDeck.Cards), new PlayerSetup("Q", plain, plainDeck.Cards) }
                                     : new[] { new PlayerSetup("Q", plain, plainDeck.Cards), new PlayerSetup("P", plan, planDeck.Cards) };
-                                var config = new GameConfig { Seed = seed };
+                                var config = new GameConfig { Dungeons = db.Dungeons, Seed = seed };
                                 Arcanum.Bots.Simulation.GameRecording? live = null;
                                 if (Environment.GetEnvironmentVariable("ARCANUM_MATCHUP_SEARCH") is { Length: > 0 } search)
                                 {
@@ -191,7 +191,7 @@ public class BotMatchupTests
         var cardFile = RealCardData.Require(dir);
         var module = Arcanum.Data.Modules.ContentModule.Load(dir);
         using var file = File.OpenRead(cardFile);
-        var db = new CardDatabase(OracleJsonl.Import(file, module.Sources.Cards.ToFilter()), module.LoadScripts());
+        var db = new CardDatabase(OracleJsonl.Import(file, module.Sources.Cards.ToFilter()), module.LoadScripts()) { Dungeons = module.LoadDungeons() };
         List<CardDefinition>? Cards(IEnumerable<Arcanum.Data.Decks.DeckEntry> entries)
         {
             var list = new List<CardDefinition>();
@@ -237,7 +237,7 @@ public class BotMatchupTests
                         // ARCANUM_MATCHUP_SLOW: write down what takes long (see SlowDecisions).
                         var slow = SlowDecisions.FromEnvironment($"table {seed}:{planSeat}");
                         if (slow is not null) setups = setups.Select(p => p with { Controller = slow.Watch(p.Controller) }).ToArray();
-                        var game = new Game(new GameConfig { Seed = seed, StartingLife = 40, Commander = new CommanderRules() }, setups);
+                        var game = new Game(new GameConfig { Dungeons = db.Dungeons, Seed = seed, StartingLife = 40, Commander = new CommanderRules() }, setups);
                         if (slow is not null) slow.Game = () => game;
                         Func<CardId, CardDefinition?> rules = id => game.State.Cards.TryGetValue(id, out var c) ? c.Definition : null;
                         for (int i = 0; i < 4; i++) { bots[i].UseCardRules(rules); bots[i].KnowDeck(table[i].Main, table[i].Commander); }

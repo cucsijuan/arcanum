@@ -588,6 +588,16 @@ public enum TriggerEvent
     YouCastOrCopySpell,
     /// <summary>"Whenever you win a coin flip".</summary>
     YouWinCoinFlip,
+    /// <summary>"Whenever you roll one or more dice": once for each roll, the amount being its highest result.</summary>
+    YouRollDice,
+    /// <summary>"When you roll a natural 20" (rule 706.2a: the number on the die, before anything is added).</summary>
+    YouRollNatural20,
+    /// <summary>"Whenever you roll a die's highest natural result": for each such die.</summary>
+    YouRollHighestNatural,
+    /// <summary>"Whenever you complete a dungeon" (rule 309.7).</summary>
+    YouCompleteDungeon,
+    /// <summary>"When you move your venture marker into this room" (rule 309.4c): a dungeon's room abilities.</summary>
+    DungeonRoomEntered,
     /// <summary>"Whenever you get one or more {E}": once for each time its controller gets energy counters.</summary>
     YouGetEnergy,
     /// <summary>"Whenever this creature deals damage to a player" (combat or noncombat; the triggered player is that player, the amount the damage).</summary>

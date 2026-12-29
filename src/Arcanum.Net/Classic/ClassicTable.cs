@@ -44,10 +44,13 @@ public sealed record ClassicTable
     /// <summary>The artifact card names among them (<see cref="GameConfig.ArtifactCardNames"/>).</summary>
     public IReadOnlyList<string>? ArtifactCardNames { get; init; }
 
+    /// <summary>The dungeon cards of the content (<see cref="GameConfig.Dungeons"/>).</summary>
+    public IReadOnlyList<CardDefinition>? Dungeons { get; init; }
+
     /// <summary>A game's settings with this content's names; the format's come on top.</summary>
     public GameConfig Config(ulong seed) => new()
     {
-        Seed = seed, CardNames = CardNames, NonbasicLandNames = NonbasicLandNames, CreatureCardNames = CreatureCardNames, ArtifactCardNames = ArtifactCardNames,
+        Seed = seed, CardNames = CardNames, NonbasicLandNames = NonbasicLandNames, CreatureCardNames = CreatureCardNames, ArtifactCardNames = ArtifactCardNames, Dungeons = Dungeons,
     };
 
     public GameHost Host(GameConfig config, IReadOnlyList<HostSeat> seats, HostOptions? options = null) =>

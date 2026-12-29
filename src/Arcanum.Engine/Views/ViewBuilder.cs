@@ -47,6 +47,9 @@ public static class ViewBuilder
                 CommanderDamage = new Dictionary<CardId, int>(p.CommanderDamageTaken),
                 EnduringStory = p.HasEnduringStory,
                 CitysBlessing = p.HasCitysBlessing,
+                Dungeon = p.Dungeon is { } dungeon && state.GetCard(dungeon).Definition is { Dungeon: { } plan } dungeonCard
+                    ? new DungeonView(dungeonCard.Name, dungeonCard.ImageKey, plan.Rooms.Select(r => new DungeonRoomView(r.Name, r.Ability.Text, r.LeadsTo)).ToList(), p.DungeonRoom) : null,
+                CompletedDungeons = p.CompletedDungeons.ToList(),
                 RingLevel = p.RingLevel,
                 RingBearer = p.RingBearer is { } bearer && state.GetCard(bearer.Card) is { Zone: Zone.Battlefield } b && b.Version == bearer.Version ? bearer.Card : null,
                 Protected = p.Protected,

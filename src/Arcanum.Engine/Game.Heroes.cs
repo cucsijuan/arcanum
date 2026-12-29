@@ -455,13 +455,6 @@ public sealed partial class Game
                 ctx.Source.DoneThisTurn.Add(am);
                 break;
             }
-            case RollDie die:
-            {
-                int result = Rng.Next(die.Sides) + 1;
-                ctx.Results.Rolled = result;
-                Emit(new ChoiceMade(ctx.Source.Id, $"rolled {result} on a d{die.Sides}"));
-                break;
-            }
             case ExileUntilLesserCastFree eu:
                 await ExileUntilLesserCastFreeAsync(eu, ctx);
                 break;

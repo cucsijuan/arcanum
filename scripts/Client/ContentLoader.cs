@@ -85,6 +85,7 @@ public partial class ContentLoader : Node
                 madeNow = true;
             }
             cards.SearchTags = module.LoadSearchTags(tagErrors);
+            cards.Dungeons = module.LoadDungeons(tagErrors);
             return cards;
         });
         foreach (var error in tagErrors) GD.PushWarning($"Search tags: {error}");

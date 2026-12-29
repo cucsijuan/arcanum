@@ -191,6 +191,8 @@ public sealed partial class Game
             QuantityKind.ExiledForCostPower => ctx.Results.ExiledForCost.Select(State.GetCard).Sum(c => c.Power),
             QuantityKind.ExiledForCostManaValue => ctx.Results.ExiledForCost.Select(State.GetCard).Sum(ManaValueOf),
             QuantityKind.RevealedForCostManaValue => ctx.Results.RevealedForCostManaValue,
+            QuantityKind.OtherRolled => ctx.Results.OtherRolled,
+            QuantityKind.DungeonsCompleted => State.GetPlayer(ctx.Controller).CompletedDungeons.Distinct().Count(),
             QuantityKind.RevealedForCostPower => ctx.Results.RevealedForCostPower,
             QuantityKind.LowestLifeTotal => State.LivingPlayers.Min(p => p.Life),
             QuantityKind.TargetCounters => ctx.ChosenAt(q.Index)?.Card is { } countedOn && State.GetCard(countedOn) is { Zone: Zone.Battlefield } counted ? counted.CounterCount(q.Counter) : 0,
@@ -402,7 +404,7 @@ public sealed partial class Game
             QuantityKind.AffectedColors or QuantityKind.AffectedManaValue or QuantityKind.AffectedAttacksThisTurn or QuantityKind.AffectedCreatureTypes or QuantityKind.FoundPower or QuantityKind.FoundToughness => EvalOrigins(q, ctx),
             QuantityKind.ManaValueSum or QuantityKind.ColorsAmongYourPermanentsAndSpellsThisTurn or QuantityKind.BlockersOfTriggered or QuantityKind.UnattachedForCostManaValue or QuantityKind.DiscardedPower or QuantityKind.ControlGainedThisWay or QuantityKind.FoundManaValue or QuantityKind.DiscardedManaValue or QuantityKind.FoundMatching
                 or QuantityKind.CardTypesAmongDiscarded or QuantityKind.CardTypesAmongSpellsCastThisTurn or QuantityKind.CreaturesDiedThisTurn or QuantityKind.CountersRemovedThisWay or QuantityKind.TimesYouCycledThisName
-                or QuantityKind.SpellsAndAbilitiesCounteredThisWay or QuantityKind.Rolled or QuantityKind.OpponentsDealtCombatDamage => EvalHeroes(q, ctx),
+                or QuantityKind.SpellsAndAbilitiesCounteredThisWay or QuantityKind.Rolled or QuantityKind.OtherRolled or QuantityKind.OpponentsDealtCombatDamage => EvalHeroes(q, ctx),
             QuantityKind.PermanentsSacrificedThisTurn => State.PermanentsSacrificedThisTurn,
             QuantityKind.YouSacrificedThisTurn => q.Filter is { } sacrificedKind
                 ? State.GetPlayer(ctx.Controller).SacrificedThisTurn.Select(State.GetCard).Count(c => Matches(sacrificedKind, c, c.Owner, ctx.Source, ctx.Controller))

@@ -390,6 +390,12 @@ public sealed record CardScript(
     public TriggeredAbility? PreventsDamageToSelfRemovingCounters { get; init; }
     public ExtraCost? MadnessExtra { get; init; }
     public bool OpponentsCantCastEvenManaValues { get; init; }
+    /// <summary>"If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll."</summary>
+    public bool RollsExtraDie { get; init; }
+    /// <summary>"Room abilities of dungeons you own trigger an additional time."</summary>
+    public bool RoomAbilitiesTriggerAgain { get; init; }
+    /// <summary>"Each opponent can't venture into the dungeon more than once each turn."</summary>
+    public bool OpponentsVentureOncePerTurn { get; init; }
     public ObjectFilter? OpponentsCantBlockWith { get; init; }
     public EntersMayPay? EntersMayPay { get; init; }
     public bool PlayersCantCastFromGraveyards { get; init; }
@@ -1040,6 +1046,9 @@ public sealed record CardScript(
         PreventsDamageToSelfRemovingCounters = PreventsDamageToSelfRemovingCounters ?? d.PreventsDamageToSelfRemovingCounters,
         MadnessExtra = MadnessExtra ?? d.MadnessExtra,
         OpponentsCantCastEvenManaValues = OpponentsCantCastEvenManaValues || d.OpponentsCantCastEvenManaValues,
+        RollsExtraDie = RollsExtraDie || d.RollsExtraDie,
+        RoomAbilitiesTriggerAgain = RoomAbilitiesTriggerAgain || d.RoomAbilitiesTriggerAgain,
+        OpponentsVentureOncePerTurn = OpponentsVentureOncePerTurn || d.OpponentsVentureOncePerTurn,
         OpponentsCantBlockWith = OpponentsCantBlockWith ?? d.OpponentsCantBlockWith,
         EntersMayPay = EntersMayPay ?? d.EntersMayPay,
         PlayersCantCastFromGraveyards = PlayersCantCastFromGraveyards || d.PlayersCantCastFromGraveyards,
@@ -2003,6 +2012,9 @@ public static partial class CardScriptParser
             PreventsDamageToSelfRemovingCounters = root.TryGetProperty("preventsDamageToSelfRemovingCounters", out var pdrc) ? new TriggeredAbility { Trigger = TriggerEvent.Reflexive, Targets = Targets(pdrc), Effects = Effects(pdrc), Text = Text(pdrc) } : null,
             MadnessExtra = root.TryGetProperty("madnessExtra", out var madx) ? ParseExtraCost(madx) : null,
             OpponentsCantCastEvenManaValues = Bool(root, "opponentsCantCastEvenManaValues"),
+            RollsExtraDie = Bool(root, "rollsExtraDie"),
+            RoomAbilitiesTriggerAgain = Bool(root, "roomAbilitiesTriggerAgain"),
+            OpponentsVentureOncePerTurn = Bool(root, "opponentsVentureOncePerTurn"),
             OpponentsCantBlockWith = root.TryGetProperty("opponentsCantBlockWith", out var ocbw) ? ParseFilter(ocbw, ControllerFilter.Any) : null,
             EntersMayPay = root.TryGetProperty("entersMayPay", out var emp) ? new EntersMayPay(ParseExtraCost(emp.GetProperty("cost")), emp.GetProperty("counters").GetInt32(), (emp.GetProperty("question").GetString()!)) : null,
             PlayersCantCastFromGraveyards = Bool(root, "playersCantCastFromGraveyards"),
@@ -2841,6 +2853,10 @@ public static partial class CardScriptParser
         "attacksPlayerUnblocked" => TriggerEvent.AttacksPlayerUnblocked,
         "hauntedCreatureDies" => TriggerEvent.HauntedCreatureDies,
         "youWinCoinFlip" => TriggerEvent.YouWinCoinFlip,
+        "youRollDice" => TriggerEvent.YouRollDice,
+        "youRollNatural20" => TriggerEvent.YouRollNatural20,
+        "youRollHighestNatural" => TriggerEvent.YouRollHighestNatural,
+        "youCompleteDungeon" => TriggerEvent.YouCompleteDungeon,
         "youGetEnergy" => TriggerEvent.YouGetEnergy,
         "dealsDamageToPlayer" => TriggerEvent.DealsDamageToPlayer,
         "opponentDealtDamage" => TriggerEvent.OpponentDealtDamage,
@@ -3477,6 +3493,7 @@ public static partial class CardScriptParser
                 "itsNight" => new ItIsNight(),
                 "playerDamagedThisWay" => new PlayerDamagedThisWay(),
                 "castAnotherSpellThisTurn" => new CastAnotherSpellThisTurn(),
+                "completedDungeon" => new CompletedDungeon(null),
                 "itsDay" => new ItIsDay(),
                 "attachedToAnotherPlayers" => new AttachedToAnotherPlayers(),
                 "opponentHasMostLife" => new OpponentHasMostLife(),
@@ -3566,6 +3583,7 @@ public static partial class CardScriptParser
         // "if {W}{W} was spent to cast it": { "spentToCast": "{W}{W}" }
         if (c.TryGetProperty("spentToCast", out var stc) && ManaCost.Parse(stc.GetString()!) is { Pips.Count: > 0 } spent)
             return new ManaSpentToCast(spent.Pips[0], spent.Pips.Count);
+        if (c.TryGetProperty("completedDungeon", out var cdn)) return new CompletedDungeon(cdn.GetString());
         if (c.TryGetProperty("ownNamedInEachZone", out var onez)) return new OwnNamedInEachZone(onez.GetString()!);
         if (c.TryGetProperty("castNth", out var castNth)) return new WasNthSpellCast(castNth.GetInt32());
         if (c.TryGetProperty("gainedLife", out var gained)) return new GainedLifeThisTurn(gained.GetInt32());
@@ -3765,6 +3783,8 @@ public static partial class CardScriptParser
                     "exiledForCostPower" => new Quantity(0, QuantityKind.ExiledForCostPower),
                     "exiledForCostManaValue" => new Quantity(0, QuantityKind.ExiledForCostManaValue),
                     "revealedForCostManaValue" => new Quantity(0, QuantityKind.RevealedForCostManaValue),
+                    "otherRolled" => new Quantity(0, QuantityKind.OtherRolled),
+                    "dungeonsCompleted" => new Quantity(0, QuantityKind.DungeonsCompleted),
                     "revealedForCostPower" => new Quantity(0, QuantityKind.RevealedForCostPower),
                     "lowestLifeTotal" => new Quantity(0, QuantityKind.LowestLifeTotal),
                     "cardsInAllHands" => new Quantity(0, QuantityKind.CardsInAllHands),
@@ -4429,6 +4449,7 @@ public static partial class CardScriptParser
         if (ParseMonumentsEffect(e) is { } monuments) return monuments;
         if (ParseMoonsEffect(e) is { } moons) return moons;
         if (ParseTidesEffect(e) is { } tides) return tides;
+        if (ParseDungeonsEffect(e) is { } dungeons) return dungeons;
         if (ParseVoyagesEffect(e) is { } voyages) return voyages;
         if (ParseOriginsEffect(e) is { } origins) return origins;
         if (ParseHorizonsEffect(e) is { } horizons) return horizons;

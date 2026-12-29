@@ -54,6 +54,7 @@ public static partial class CardFactory
         "Meld", // the script's "meld" effect, with "meldsWith" and "meldInto"
         "Boast", "Spectacle", "Surge", "Overload", "Revolt", "Eminence", "Commander ninjutsu", "Ninjutsu", // scripted (activation limits, alternative costs)
         "Renown", // its trigger and the renowned designation come from the script (rule 702.112)
+        "Venture into the dungeon", // the script's "venture" effect (rule 701.49)
         "Support", "Adapt", "Bolster", "Monstrosity", "Explore", "Connive", "Incubate", "Forage", // keyword actions: the script's effects (targets for support)
         "Prepared", "Empower Jace", // the script's "entersPrepared", "becomePrepared" and "empowerJace"
         "Power-up", // an activated ability the script marks "powerUp" (activate only once; cheaper the turn the permanent entered)

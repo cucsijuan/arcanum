@@ -187,6 +187,19 @@ public sealed record PermanentTransformed(CardId Card, bool BackFaceUp) : GameEv
     public bool ByDayNight { get; init; }
 }
 
+/// <summary>A player rolled dice: the results kept (as shown on the dice), those ignored, and what was added to the result.</summary>
+public sealed record DiceRolled(PlayerId Player, CardId Source, int Sides, IReadOnlyList<int> Results, IReadOnlyList<int> Ignored, int Added) : GameEvent
+{
+    /// <summary>What the roll comes to, once the additions are made.</summary>
+    public int Total => Results.Sum() + Added;
+}
+
+/// <summary>A player moved their venture marker into a room of the dungeon (rule 701.49).</summary>
+public sealed record VenturedIntoDungeon(PlayerId Player, CardId Dungeon, string DungeonName, string Room, string RoomText) : GameEvent;
+
+/// <summary>A player completed a dungeon (rule 309.7).</summary>
+public sealed record DungeonCompleted(PlayerId Player, CardId Dungeon, string DungeonName) : GameEvent;
+
 /// <summary>It became day (<paramref name="Day"/>) or night (rule 731); <paramref name="First"/>: it was neither until now.</summary>
 public sealed record DayNightChanged(bool Day, bool First) : GameEvent;
 

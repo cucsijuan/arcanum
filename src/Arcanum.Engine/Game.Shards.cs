@@ -109,14 +109,15 @@ public sealed partial class Game
             new[] { $"Pile 1 ({first.Count}): {Names(first)}", $"Pile 2 ({second.Count}): {Names(second)}" }, OptionKind.Other));
         Require(chosen is 0 or 1, "Choose one of the piles.");
         Emit(new ChoiceMade(ctx.Source.Id, $"pile {chosen + 1}"));
-        await PlayAnyNumberFreeAsync(ctx, chosen == 0 ? first : second);
+        await PlayAnyNumberNowAsync(ctx, chosen == 0 ? first : second, "from the pile without paying its mana cost");
     }
 
     /// <summary>
     /// "You may play lands and cast spells from among [these exiled cards] without paying their mana costs", in any order, during a resolution:
     /// timing by card type doesn't matter for spells (rule 608.2g), but a land is only played on its player's turn with a land play left (rule 305.3).
     /// </summary>
-    private async Task PlayAnyNumberFreeAsync(EffectContext ctx, IReadOnlyList<CardId> cards)
+    /// <param name="paying">"You may play them": spells are cast for their costs.</param>
+    private async Task PlayAnyNumberNowAsync(EffectContext ctx, IReadOnlyList<CardId> cards, string from, bool paying = false)
     {
         var who = ctx.Controller;
         var player = State.GetPlayer(who);
@@ -124,13 +125,27 @@ public sealed partial class Game
         // The land face it may be played with: its own, or the back of a modal double-faced card (rule 712.8).
         bool BackIsLand(Card c) => c.PrintedDefinition.IsModalDoubleFaced && c.PrintedDefinition.BackFace is { } back && back.Is(CardType.Land);
         bool LandNow(Card c) => (c.PrintedDefinition.Is(CardType.Land) || BackIsLand(c)) && State.ActivePlayer == who && player.LandsPlayedThisTurn < LandsAllowed(who);
-        bool SpellNow(Card c) => !backedOut.Contains(c.Id) && !c.PrintedDefinition.Is(CardType.Land) && CastableFreeNow(c, who);
+        bool SpellNow(Card c) => !backedOut.Contains(c.Id) && !c.PrintedDefinition.Is(CardType.Land) && (paying ? CastablePayingNow(c) : CastableFreeNow(c, who));
+        bool CastablePayingNow(Card c)
+        {
+            var permission = new PlayableFromExile(c.Id, c.Version, who, State.TurnNumber) { CastOnly = true };
+            State.PlayableFromExile.Add(permission);
+            try { return !SpellsForbidden(who) && CanBeCastAnyFace(c, who); }
+            finally { State.PlayableFromExile.Remove(permission); }
+        }
+        async Task<bool> CastPayingAsync(Card c)
+        {
+            var permission = new PlayableFromExile(c.Id, c.Version, who, State.TurnNumber) { CastOnly = true };
+            State.PlayableFromExile.Add(permission);
+            try { return await CastSpellAsync(player, c.Id); }
+            finally { State.PlayableFromExile.Remove(permission); }
+        }
         while (!State.IsGameOver)
         {
             var playable = cards.Select(State.GetCard).Where(c => c.Zone == Zone.Exile && (LandNow(c) || SpellNow(c))).ToList();
             if (playable.Count == 0) break;
             var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(
-                $"{ctx.Source.Name}: you may play a card from the pile without paying its mana cost", ctx.Source.Id,
+                $"{ctx.Source.Name}: you may play a card {from}", ctx.Source.Id,
                 playable.Select(c => ViewBuilder.Card(State, c.Id, who, reveal: true)).ToList(), 0, 1, CardChoicePurpose.ToBattlefield));
             if (pick.Count == 0) break;
             Require(pick.Count == 1 && playable.Any(c => c.Id == pick[0]), "Choose one of the cards.");
@@ -143,7 +158,7 @@ public sealed partial class Game
                 await MovePlayedLandAsync(pick[0], who, transformed: !played.PrintedDefinition.Is(CardType.Land));
                 Emit(new LandPlayed(who, pick[0]));
             }
-            else if (!await CastNowWithoutPayingAsync(player, pick[0])) backedOut.Add(pick[0]);
+            else if (!(paying ? await CastPayingAsync(played) : await CastNowWithoutPayingAsync(player, pick[0]))) backedOut.Add(pick[0]);
         }
     }
 

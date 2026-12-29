@@ -64,6 +64,9 @@ public static class EventLogFormatter
             LoopEnded le => Loc.N(le.Times, $"{C(le.Source)}: the loop was repeated {le.Times} time.", $"{C(le.Source)}: the loop was repeated {le.Times} times."),
             ChoiceMade { Sentence: true } cm => $"{Loc.Said(cm.Choice)}.",
             ChoiceMade cm => Loc.T($"{C(cm.Card)}: {Loc.Said(cm.Choice)} chosen."),
+            DiceRolled dr => Dice(P(dr.Player), dr) + $" ({C(dr.Source)}).",
+            VenturedIntoDungeon vd => Loc.T($"{P(vd.Player)} ventures into {vd.DungeonName}: {vd.Room}."),
+            DungeonCompleted dc => Loc.T($"{P(dc.Player)} completes {dc.DungeonName}."),
             CoinsFlipped cf => Loc.T($"{P(cf.Player)} flips {cf.Count} coins for {C(cf.Source)}: {cf.Heads} heads."),
             TurnSkipped ts => Loc.T($"{P(ts.Player)} skips a turn."),
             UntapStepSkipped us => Loc.T($"{P(us.Player)} skips their untap step."),
@@ -118,4 +121,13 @@ public static class EventLogFormatter
         Step.End => Loc.T("End Step"),
         _ => Loc.T("Cleanup"),
     };
+
+    /// <summary>"Ana rolls a d20: 14 + 3 = 17", with the rolls that were ignored.</summary>
+    public static string Dice(string player, DiceRolled roll)
+    {
+        string results = string.Join(", ", roll.Results);
+        if (roll.Added != 0) results += $" {(roll.Added > 0 ? "+" : "−")} {Math.Abs(roll.Added)} = {roll.Total}";
+        string text = roll.Results.Count == 1 ? Loc.T($"{player} rolls a d{roll.Sides}: {results}") : Loc.T($"{player} rolls {roll.Results.Count} d{roll.Sides}: {results}");
+        return roll.Ignored.Count == 0 ? text : text + " " + Loc.T($"(ignored: {string.Join(", ", roll.Ignored)})");
+    }
 }

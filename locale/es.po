@@ -89,6 +89,11 @@ msgstr "(y {0})"
 msgid "(blocked)"
 msgstr "(bloqueada)"
 
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "(ignored: {0})"
+msgstr "(ignorados: {0})"
+
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "(in progress)"
 msgstr "(en curso)"
@@ -3640,6 +3645,16 @@ msgstr "¿Abandonar?"
 #: scripts/UI/Career/CareerScreen.cs
 msgid "Drops"
 msgstr "Drops"
+
+#: scripts/UI/Board/PlayerArea.cs
+#, csharp-format
+msgid "Dungeon: {0}"
+msgstr "Mazmorra: {0}"
+
+#: scripts/UI/Board/PlayerArea.cs
+#, csharp-format
+msgid "Dungeons completed: {0}"
+msgstr "Mazmorras completadas: {0}"
 
 #: scripts/UI/Decks/DeckPicker.cs
 msgid "Duplicate"
@@ -12606,9 +12621,15 @@ msgid "from among the other exiled cards"
 msgstr "de entre las otras cartas exiliadas"
 
 #: src/Arcanum.Engine/Game.Academy.cs
+#: src/Arcanum.Engine/Game.Dungeons.cs
 msgctxt "phrase"
 msgid "from among them"
 msgstr "de entre ellas"
+
+#: src/Arcanum.Engine/Game.Shards.cs
+msgctxt "phrase"
+msgid "from the pile without paying its mana cost"
+msgstr "de la pila sin pagar su coste de maná"
 
 #: src/Arcanum.Engine/Game.HeroesCommander.cs
 msgctxt "phrase"
@@ -12962,12 +12983,6 @@ msgstr "ripple foil"
 #: scripts/UI/Career/CareerScreen.Regulars.cs
 msgid "rival"
 msgstr "rival"
-
-#: src/Arcanum.Engine/Game.Heroes.cs
-#, csharp-format
-msgctxt "phrase"
-msgid "rolled {0} on a d{1}"
-msgstr "sacó {0} en un d{1}"
 
 #: scripts/UI/Menu/PlaySetup.cs
 #, csharp-format
@@ -13926,6 +13941,16 @@ msgstr "{0} de daño de comandante"
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
+msgid "{0} completes {1}"
+msgstr "{0} completa {1}"
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0} completes {1}."
+msgstr "{0} completa {1}."
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
 msgid "{0} controls you this turn and makes your decisions"
 msgstr "{0} te controla este turno y toma tus decisiones"
 
@@ -14120,6 +14145,11 @@ msgstr "{0} perdura {1}: ¿ponerle {2} contadores +1/+1? (No: crea una ficha de 
 msgctxt "phrase"
 msgid "{0} enters under {1}'s control"
 msgstr "{0} entra bajo el control de {1}"
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
+msgid "{0} enters {1} ({2})"
+msgstr "{0} entra en {1} ({2})"
 
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
@@ -14482,6 +14512,11 @@ msgstr "{0} queda enjaezada"
 #, csharp-format
 msgid "{0} is in your collection now, and you keep your own card."
 msgstr "{0} ya está en tu colección, y conservas tu propia carta."
+
+#: scripts/UI/Board/PlayerArea.cs
+#, csharp-format
+msgid "{0} is in {1}. Each venture moves them on to the next room."
+msgstr "{0} está en {1}. Cada vez que se aventura avanza a la siguiente sala."
 
 #: scripts/UI/Career/CareerScreen.cs
 #, csharp-format
@@ -15173,6 +15208,16 @@ msgstr "{0} revela a {1} como su compañero."
 msgid "{0} reveals {1}."
 msgstr "{0} revela {1}."
 
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0} rolls a d{1}: {2}"
+msgstr "{0} tira un d{1}: {2}"
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0} rolls {1} d{2}: {3}"
+msgstr "{0} tira {1} d{2}: {3}"
+
 #: src/Arcanum.Engine/Game.Academy.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15398,6 +15443,11 @@ msgstr "{0} abre {1}: la Habitación está abierta por completo"
 #, csharp-format
 msgid "{0} unopened"
 msgstr "{0} sin abrir"
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0} ventures into {1}: {2}."
+msgstr "{0} se aventura en {1}: {2}."
 
 #: src/Arcanum.Engine/Game.Voting.cs
 #, csharp-format
@@ -16165,6 +16215,12 @@ msgctxt "phrase"
 msgid "{0}: choose a creature {1} controls"
 msgstr "{0}: elige una criatura que controle {1}"
 
+#: src/Arcanum.Engine/Game.Dungeons.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a dungeon to enter"
+msgstr "{0}: elige una mazmorra a la que entrar"
+
 #: src/Arcanum.Engine/Game.Academy.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16401,6 +16457,12 @@ msgstr "{0}: elige uno de ellos"
 msgctxt "phrase"
 msgid "{0}: choose one of these creatures"
 msgstr "{0}: elige una de estas criaturas"
+
+#: src/Arcanum.Engine/Game.Dungeons.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose one result"
+msgstr "{0}: elige un resultado"
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 #, csharp-format
@@ -17443,6 +17505,12 @@ msgctxt "phrase"
 msgid "{0}: reveal {1} cards from your hand"
 msgstr "{0}: revela {1} cartas de tu mano"
 
+#: src/Arcanum.Engine/Game.Dungeons.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: roll again?"
+msgstr "{0}: ¿tirar otra vez?"
+
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
@@ -17918,8 +17986,8 @@ msgstr "{0}: puedes emparejarla con otra criatura sin pareja que controles"
 #: src/Arcanum.Engine/Game.Shards.cs
 #, csharp-format
 msgctxt "phrase"
-msgid "{0}: you may play a card from the pile without paying its mana cost"
-msgstr "{0}: puedes jugar una carta de la pila sin pagar su coste de maná"
+msgid "{0}: you may play a card {1}"
+msgstr "{0}: puedes jugar una carta {1}"
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 #, csharp-format

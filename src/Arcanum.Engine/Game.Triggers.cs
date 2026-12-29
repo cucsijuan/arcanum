@@ -1309,7 +1309,8 @@ public sealed partial class Game
                      + ExtraTriggersFromLandsAndBirds(State.GetCard(source), ability, info) + ExtraTriggersFromDying(State.GetCard(source), ability, info)
                      + ExtraTriggersFromAttack(State.GetCard(source), ability, info) + ExtraTriggersFromDrawing(State.GetCard(source), ability)
                      + ExtraTriggersFromEntering(State.GetCard(source), ability, info) + ExtraTriggersFromTurningFaceUp(State.GetCard(source), ability)
-                     + ExtraTriggersFromCombatDamageToPlayer(State.GetCard(source)) + ExtraTriggersFromYourCreatureDamaged(State.GetCard(source), ability, info); i > 0; i--)
+                     + ExtraTriggersFromCombatDamageToPlayer(State.GetCard(source)) + ExtraTriggersFromYourCreatureDamaged(State.GetCard(source), ability, info)
+                     + ExtraRoomTriggers(ability, controller); i > 0; i--)
             _pendingTriggers.Add(pending);
     }
 

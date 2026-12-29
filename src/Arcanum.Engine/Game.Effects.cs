@@ -258,6 +258,9 @@ public sealed partial class Game
         public List<(CardId Card, CounterKind Kind, int Before)> CountersPutOn { get; } = new();
         public int Rolled { get; set; }
 
+        /// <summary>Of two dice of which one result was chosen: the other one.</summary>
+        public int OtherRolled { get; set; }
+
         /// <summary>Players who drew at least one card in a draw effect of this spell or ability ("for each opponent who drew a card this way").</summary>
         public List<PlayerId> PlayersWhoDrew { get; } = new();
 

@@ -1446,6 +1446,43 @@ public partial class GameBoard : BoardScreen
                 break;
             }
 
+            case ChooseOptionDecision { Request.Kind: OptionKind.Dungeon } enter when App.Instance.Cards is { Dungeons: { Count: > 0 } dungeons }:
+            {
+                // The dungeon cards themselves: which way to go depends on every room.
+                _prompt.Text = $"{who}: {Loc.Said(enter.Request.Prompt)}";
+                var row = new HBoxContainer();
+                row.AddThemeConstantOverride("separation", 10);
+                for (int i = 0; i < enter.Request.Options.Count; i++)
+                {
+                    int option = i;
+                    void Choose()
+                    {
+                        if (_session.CurrentDecision is null) return;
+                        enter.Answer(option);
+                        _actionPanel.Visible = false;
+                    }
+                    var choice = new VBoxContainer();
+                    choice.AddThemeConstantOverride("separation", 6);
+                    if (dungeons.FirstOrDefault(d => d.Name == enter.Request.Options[option]) is { } dungeon)
+                    {
+                        var size = Settings.SmallScreen ? new Vector2(190, 266) : new Vector2(230, 322);
+                        var node = new CardNode { Size = size, CustomMinimumSize = size, TooltipText = dungeon.OracleText };
+                        node.Setup(ClassicFaces.Of(Arcanum.UI.Menu.MenuKit.CardViewOf(dungeon, -5 - option)), showCostPips: false);
+                        node.Clicked += _ => Choose();
+                        choice.AddChild(node);
+                    }
+                    var button = BoardStyle.MakeButton(enter.Request.Options[i], 14);
+                    button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                    button.CustomMinimumSize = new Vector2(0, 40);
+                    button.Pressed += Choose;
+                    choice.AddChild(button);
+                    row.AddChild(choice);
+                }
+                _actionExtra.Visible = true;
+                _actionExtra.AddChild(row);
+                break;
+            }
+
             case ChooseOptionDecision od:
             {
                 _prompt.Text = $"{who}: {Loc.Said(od.Request.Prompt)}";
@@ -2450,7 +2487,7 @@ public partial class GameBoard : BoardScreen
         var other = otherFace ? shown : shown.OtherFace;
         var texts = new List<(string, string)>();
         bool emblem = view.IsToken && view.Zone == Arcanum.Engine.State.Zone.Command;
-        if (emblem || withText) texts.Add((emblem ? Loc.T($"Emblem — {face.Name}") : face.Name, face.OracleText));
+        if (emblem || withText) texts.Add((emblem && App.Instance.Cards?.Dungeons.Any(d => d.Name == face.Name) != true ? Loc.T($"Emblem — {face.Name}") : face.Name, face.OracleText));
         if (other is not null && !emblem) texts.Add((Loc.T($"Other face — {other.Name}"), other.OracleText));
         if (_status.ShowFor(game.FindCard(view.Id) ?? view, game, texts))
             _status.Position = _preview.Position + new Vector2(_preview.Size.X + 12, 0);
@@ -2460,6 +2497,10 @@ public partial class GameBoard : BoardScreen
 
     /// <summary>A card's name in a log line, as a link (see <see cref="EventLogFormatter.Format"/>).</summary>
     private string LogLink(CardView card, string name) => LogLink(ClassicFaces.Of(card), name);
+
+    /// <summary>A dungeon card's picture, by name (dungeons are no cards of the table's zones).</summary>
+    private static CardFace? DungeonFace(string name) =>
+        App.Instance.Cards?.Dungeons.FirstOrDefault(d => d.Name == name) is { } dungeon ? ClassicFaces.Of(Arcanum.UI.Menu.MenuKit.CardViewOf(dungeon, -5)) : null;
 
     private bool _refreshQueued;
 
@@ -2787,6 +2828,18 @@ public partial class GameBoard : BoardScreen
                 break;
             case ChoiceMade cm:
                 _announcer.Enqueue(new(cm.Sentence ? Loc.Said(cm.Choice) : Loc.T($"{ev.Name(cm.Card)}: {Loc.Said(cm.Choice)} chosen"), FaceOf(ev, cm.Card), 1.5));
+                break;
+            case DiceRolled dr:
+                _announcer.Enqueue(new(EventLogFormatter.Dice(PlayerName(dr.Player), dr), FaceOf(ev, dr.Source), 2.0));
+                Hold(2);
+                break;
+            case VenturedIntoDungeon vd:
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(vd.Player)} enters {vd.Room} ({vd.DungeonName})") + "\n" + vd.RoomText, DungeonFace(vd.DungeonName), 3.0));
+                Hold(3);
+                break;
+            case DungeonCompleted dc:
+                _announcer.Enqueue(new(Loc.T($"{PlayerName(dc.Player)} completes {dc.DungeonName}"), DungeonFace(dc.DungeonName), 2.5));
+                Hold(2.5);
                 break;
             case CoinsFlipped cf:
                 _announcer.Enqueue(new(Loc.T($"{PlayerName(cf.Player)} flips {cf.Count} coins: {cf.Heads} heads"), FaceOf(ev, cf.Source), 2.0));
