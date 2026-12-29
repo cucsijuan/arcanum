@@ -99,7 +99,7 @@ public sealed partial class Game
                                              || (card.IsCreature && State.OpponentsCreaturesExileIfDie.Any(p => State.OpponentsOf(p).Contains(card.Controller)))
                                              || (card.IsCreature && State.AllCreaturesExileIfDieTurn == State.TurnNumber)))
                 list.Add(new(ZoneReplacementKind.ExileIfDies));
-            if (from == Zone.Battlefield && card.IsCreature && (card.Replaces & Cards.Replacements.ExileInsteadOfDying) != 0)
+            if (from == Zone.Battlefield && card.IsCreature && ((card.Replaces & Cards.Replacements.ExileInsteadOfDying) != 0 || card.Has(Cards.Keyword.ExiledInsteadOfDying)))
                 list.Add(new(ZoneReplacementKind.ExileInsteadOfDying));
             if (from == Zone.Battlefield && card.IsCreature && card.HasTextAbilities && card.Definition.LibraryBottomInsteadOfDying)
                 list.Add(new(ZoneReplacementKind.LibraryBottomInsteadOfDying));
@@ -121,6 +121,7 @@ public sealed partial class Game
             if (from == Zone.Battlefield && card.IsCreature)
                 list.AddRange(State.Battlefield.Select(State.GetCard)
                     .Where(c => c.Controller != card.Controller && ((c.Replaces & Cards.Replacements.OpponentsCreaturesExiledInsteadOfDying) != 0
+                        || c.HasTextAbilities && c.Definition.ExilesOpponentsDying && State.OpponentsOf(c.Controller).Contains(card.Controller)
                         || (!card.Definition.IsToken && (c.Replaces & (Cards.Replacements.OpponentsNontokenCreaturesExiledInsteadOfDying | Cards.Replacements.OpponentsNontokenCreaturesExiledGainTwoLife)) != 0)))
                     .Select(c => new ZoneReplacement(ZoneReplacementKind.ExiledByOpponentsPermanent, c)));
             if (from == Zone.Battlefield && State.DyingPermanentsReturn.Any(d => d.Controller == card.Controller && d.Turn == State.TurnNumber)) list.Add(new(ZoneReplacementKind.ExiledUntilEndStep));
@@ -147,6 +148,10 @@ public sealed partial class Game
                     .Select(c => new ZoneReplacement(ZoneReplacementKind.ExiledInsteadOfOpponentsGraveyard, c)));
             if (PermanentsAndEmblemsOf(card.Owner).FirstOrDefault(c => (c.Replaces & Cards.Replacements.ExileInsteadOfYourGraveyard) != 0) is { } eld)
                 list.Add(new(ZoneReplacementKind.ExiledByOpponentsPermanent, eld) { YoursToExile = true });
+            // "If a card that has a cycling ability would be put into your graveyard from anywhere and it wasn't cycled, exile it instead."
+            if (!card.Definition.IsToken && _cycled != card.Id && HasCycling(card))
+                list.AddRange(State.PermanentsControlledBy(card.Owner).Where(c => c.HasTextAbilities && c.Definition.YourCyclingCardsExiledUnlessCycled)
+                    .Select(c => new ZoneReplacement(ZoneReplacementKind.ExileAllInsteadOfGraveyard, c)));
             if ((card.Is(Cards.CardType.Instant) || card.Is(Cards.CardType.Sorcery))
                 && State.Battlefield.Any(b => (State.GetCard(b).Replaces & Cards.Replacements.ExileInstantsAndSorceries) != 0))
                 list.Add(new(ZoneReplacementKind.ExileInstantsAndSorceries));
@@ -321,6 +326,7 @@ public sealed partial class Game
             return;
         }
         transformed &= to == Zone.Battlefield && card.Zone != Zone.Battlefield && card.IsDoubleFaced;
+        transformed |= to == Zone.Battlefield && card.Zone != Zone.Battlefield && !faceDown && _enteringFaceDown != id && EntersNightSide(card);
         // A modal double-faced card put onto the battlefield other than as a resolving spell enters with its front face up, and
         // stays where it is when that face isn't a permanent card (rule 712.14b).
         if (to == Zone.Battlefield && card.Zone is not (Zone.Battlefield or Zone.Stack) && card.PrintedDefinition.IsModalDoubleFaced
@@ -461,6 +467,7 @@ public sealed partial class Game
         var card = State.GetCard(id);
         if (card.CeasedToExist) return; // a token that left the battlefield stays where it is (rule 111.8)
         transformed &= to == Zone.Battlefield && card.Zone != Zone.Battlefield && card.IsDoubleFaced;
+        transformed |= to == Zone.Battlefield && card.Zone != Zone.Battlefield && !faceDown && _enteringFaceDown != id && EntersNightSide(card);
         if (to == Zone.Battlefield && card.Zone != Zone.Battlefield && State.EnterUnderYourControl.Count > 0 && EntersUnderAnother(card, transformed, controller ?? card.Owner))
         {
             _deferredEnters.Add((id, card.Version, controller ?? card.Owner, transformed));
@@ -472,7 +479,7 @@ public sealed partial class Game
             // choice can be made, before anything else happens. An Aura with nothing to enchant stays where it is (303.4g).
             var newController = controller ?? card.Owner;
             var entering = EnteringFace(card, transformed);
-            bool copyChoice = entering.EntersAsCopyOf is { } copyFilter && CopyCandidates(card, copyFilter, newController).Count > 0
+            bool copyChoice = entering.EntersAsCopyOf is { } copyFilter && (entering.EntersAsCopyIf is not { } onlyIf || Holds(onlyIf, newController, card)) && CopyCandidates(card, copyFilter, newController).Count > 0
                 || entering.IsCreature() && MoldsForCreatures(card, newController).Count > 1 || NextCopiesFor(entering).Any();
             if (!copyChoice && entering.IsCreature() && MoldsForCreatures(card, newController) is [{ } mold]) _pendingCopies[(id, card.Version)] = CastFromMold(card, mold);
             if (entering.EnchantTarget is { } enchant && entering.Subtypes.Contains("Aura", StringComparer.OrdinalIgnoreCase))
@@ -588,6 +595,7 @@ public sealed partial class Game
     private async Task<Cards.CardDefinition?> ChooseCopyAsync(Card card, PlayerId controller, bool transformed = false)
     {
         if (EnteringFace(card, transformed).EntersAsCopyOf is not { } filter) return null;
+        if (EnteringFace(card, transformed).EntersAsCopyIf is { } onlyIf && !Holds(onlyIf, controller, card)) return null;
         var candidates = CopyCandidates(card, filter, controller);
         if (candidates.Count == 0) return null;
         Card original;
@@ -875,12 +883,16 @@ public sealed partial class Game
         if (to == Zone.Battlefield && _enteringAsAura is { } enteringAura && enteringAura.Card == id) card.ReturnedAura = enteringAura.Aura;
         // "Instead exile it and you gain 2 life": the life is gained as part of the same event, and the card is "exiled with" that permanent.
         foreach (var applied in plan.Applied)
+        {
+            if (applied is { Kind: ZoneReplacementKind.ExiledByOpponentsPermanent, By: { } keeper } && to == Zone.Exile && keeper.Definition.ExilesOpponentsDying)
+                card.ExiledWith = (keeper.Id, keeper.Version); // "creature cards exiled with this"
             if (applied is { Kind: ZoneReplacementKind.ExiledByOpponentsPermanent, By: { } gainer } && to == Zone.Exile
                 && (gainer.Replaces & Cards.Replacements.OpponentsNontokenCreaturesExiledGainTwoLife) != 0)
             {
                 card.ExiledWith = (gainer.Id, gainer.Version);
                 _pendingLifeGains.Add((gainer.Controller, 2));
             }
+        }
         // "Instead exile it with a void counter on it": the counter is put on as it's exiled (rule 614.1c), once per such effect applied.
         foreach (var applied in plan.Applied)
             if (applied.Kind == ZoneReplacementKind.ExiledWithVoidCounter && to == Zone.Exile)
@@ -906,8 +918,11 @@ public sealed partial class Game
                 card.AttachedTo = attachTo;
                 card.AttachedPlayer = _enteringAttachedPlayer is { } enchanting && enchanting.Card == id ? enchanting.Player : null;
                 if (card.AttachedPlayer is not null) _enteringAttachedPlayer = null;
-                // Replacement effects that modify how the permanent enters (rule 614.1c).
-                if (tapped || enteredTappedAsCopy || card.Definition.EntersTapped || (from == Zone.Stack && State.EntersTappedFromStack.Remove((id, card.Version - 1)))) card.Tapped = true;
+                // Replacement effects that modify how the permanent enters (rule 614.1c): its own don't apply when it would have lost them there (614.12).
+                card.EnteredWithoutItsRules = card.Is(Cards.CardType.Land) && EntersWithoutItsRules(card);
+                BringsTheDay(card);
+                card.NotedLifeTotal = card.Definition.NotesLifeAsItEnters && !card.EnteredWithoutItsRules ? State.GetPlayer(card.Controller).Life : null;
+                if (tapped || enteredTappedAsCopy || card.Definition.EntersTapped && !card.EnteredWithoutItsRules || (from == Zone.Stack && State.EntersTappedFromStack.Remove((id, card.Version - 1)))) card.Tapped = true;
                 // "If you do, it gains '…'" (cast with a permission that grants abilities): for as long as it stays on the battlefield.
                 if (from == Zone.Stack && State.SubtypesOnEnter.Remove((id, card.Version - 1), out var typesOnEnter))
                     State.LastingEffects.Add(new UntilEndOfTurnEffect(id, card.Version, 0, 0, Array.Empty<Cards.Keyword>())
@@ -917,7 +932,7 @@ public sealed partial class Game
                     {
                         Abilities = gainedOnEnter.Select(a => BindGranter(a, card.Controller)).ToList(), Timestamp = NewTimestamp(),
                     });
-                if (card.Definition.EntersTappedUnless is { } unless && !Holds(unless, card.Controller, card)) card.Tapped = true;
+                if (!card.EnteredWithoutItsRules && card.Definition.EntersTappedUnless is { } unless && !Holds(unless, card.Controller, card)) card.Tapped = true;
                 if (card.IsCreature && OpponentsCreaturesEnterTapped(card.Controller)) card.Tapped = true;
                 if (State.PermanentsEnterTappedTurn == State.TurnNumber) card.Tapped = true; // permanents enter tapped this turn
                 if (card.Is(Cards.CardType.Land) && State.GetPlayer(card.Controller).LandsEnterTappedTurn == State.TurnNumber) card.Tapped = true; // "lands you control enter tapped this turn"
@@ -927,7 +942,7 @@ public sealed partial class Game
                 if (card.Is(Cards.CardType.Land) && Has(card.Controller, Cards.Replacements.YourLandsEnterUntapped)) card.Tapped = false;
                 EnterAttackingIfReplaced(card);
                 // Counters it enters with (rule 122.6) are on it before it is announced as entered, so its enters triggers see them.
-                AddOwnEnterCounters(card, enterCounters);
+                if (!card.EnteredWithoutItsRules) AddOwnEnterCounters(card, enterCounters);
                 // "The next time one or more enchantment creatures you control enter this turn": all those entering together get the counters.
                 if (card.IsCreature && card.Is(Cards.CardType.Enchantment))
                     foreach (var next in State.NextEnchantmentCreaturesEnterWithCounters.Where(n => n.Player == card.Controller && n.Turn == State.TurnNumber).ToList())

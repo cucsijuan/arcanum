@@ -120,6 +120,8 @@ public static partial class CardScriptParser
             {
                 Lasting = e.TryGetProperty("lasting", out var bcl) && bcl.GetBoolean(),
                 MustChoose = Bool(e, "required"),
+                OfChosenExiledCard = Bool(e, "ofChosenExiledCard"),
+                AddColors = e.TryGetProperty("addColors", out var bcac) ? bcac.EnumerateArray().Select(x => x.GetString()!).ToList() : null,
                 UntilYourNextTurn = e.TryGetProperty("untilYourNextTurn", out var bcu) && bcu.GetBoolean(),
                 UntilSourceLeaves = e.TryGetProperty("untilSourceLeaves", out var bcsl) && bcsl.GetBoolean(),
                 AddLegendary = e.TryGetProperty("addLegendary", out var bcal) && bcal.GetBoolean(),

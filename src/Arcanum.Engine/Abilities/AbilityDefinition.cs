@@ -416,6 +416,9 @@ public sealed record AbilityCostReduction(ObjectFilter Sources, int Amount, bool
     /// <summary>"Plotting cards from your hand costs {2} less": only the plot special action (rule 702.170a).</summary>
     public bool PlotOnly { get; init; }
 
+    /// <summary>"Activated abilities of [creature] cards in your graveyard cost {1} less to activate."</summary>
+    public bool InYourGraveyard { get; init; }
+
     /// <summary>"Ninjutsu abilities you activate cost {1} less to activate": only ninjutsu (and commander ninjutsu) abilities.</summary>
     public bool NinjutsuOnly { get; init; }
 
@@ -450,6 +453,9 @@ public sealed record AbilityCostReduction(ObjectFilter Sources, int Amount, bool
 /// <summary>"[Spells matching the filter] cost {N} more to cast" (every player's, while the source is on the battlefield).</summary>
 public sealed record SpellCostIncrease(ObjectFilter Spells, int Amount) : AbilityDefinition
 {
+    /// <summary>"Spells … enchanted player casts cost {N} more": only that player pays it.</summary>
+    public bool EnchantedPlayerOnly { get; init; }
+
     /// <summary>"Costs {1} more to cast for each other spell that player has cast this turn": <see cref="Amount"/> times that count.</summary>
     public bool PerOtherSpellThisTurn { get; init; }
 
@@ -495,6 +501,9 @@ public sealed record AbilityCostIncrease(int Amount) : AbilityDefinition
 
 public sealed record SpellCostReduction(ObjectFilter Spells, int Amount) : AbilityDefinition
 {
+    /// <summary>"… less to cast for each card type they share with cards exiled with this."</summary>
+    public bool PerTypeSharedWithExiled { get; init; }
+
     /// <summary>"Instant and sorcery spells cost {2} less to cast": every player's spells, not only its controller's.</summary>
     public bool AllPlayers { get; init; }
 
@@ -603,6 +612,16 @@ public enum TriggerEvent
     OpponentLosesLife,
     /// <summary>"Whenever an opponent becomes the monarch" (rule 724): <c>"triggeredPlayer"</c> is that opponent. A player who already is the monarch doesn't become it again.</summary>
     OpponentBecomesMonarch,
+    /// <summary>"Whenever day becomes night or night becomes day."</summary>
+    DayNightChanges,
+    /// <summary>"Whenever this creature trains": its training ability resolved and put one or more +1/+1 counters on it (rule 702.149c).</summary>
+    Trains,
+    /// <summary>"When you play a card exiled with this": a land played or a spell cast from among them.</summary>
+    YouPlayExiledWithThis,
+    /// <summary>"Whenever a permanent you control is dealt damage" (once for each source; the amount is the damage).</summary>
+    PermanentDealtDamage,
+    /// <summary>"Whenever enchanted player … copies a spell."</summary>
+    EnchantedPlayerCopiesSpell,
     /// <summary>"Whenever one or more creatures you control become the target of an activated ability": once for each such ability put on the stack; <c>"triggeredPlayer"</c> is its controller.</summary>
     CreaturesYouControlTargetedByActivatedAbility,
     /// <summary>"Whenever you draw a card" (with <see cref="TriggeredAbility.NthOfTurn"/>: "your second card each turn").</summary>
@@ -903,6 +922,8 @@ public enum TriggerEvent
     YouActivateNinjutsu,
     /// <summary>"Whenever you activate a power-up ability".</summary>
     YouActivatePowerUp,
+    /// <summary>"Whenever you activate an eternalize or embalm ability".</summary>
+    YouActivateEmbalmOrEternalize,
     /// <summary>"Whenever you activate this creature's outlast ability".</summary>
     YouActivateThisOutlast,
     /// <summary>"Whenever this creature becomes tapped to pay a teamwork cost".</summary>
@@ -1105,6 +1126,12 @@ public enum TriggerEvent
 /// <summary>"When/Whenever/At [event], [effect]." (rule 603).</summary>
 public sealed record TriggeredAbility : AbilityDefinition
 {
+    /// <summary>For cast triggers: "a spell other than the first spell they cast each turn".</summary>
+    public bool NotFirstSpellOfTurn { get; init; }
+
+    /// <summary>For "becomes tapped" triggers: "if it isn't being declared as an attacker".</summary>
+    public bool NotAsAttacker { get; init; }
+
     /// <summary>For cast triggers: the spell must target something matching ("a spell that targets a creature you don't control").</summary>
     public ObjectFilter? SpellTargets { get; init; }
 
@@ -1474,6 +1501,18 @@ public sealed record ObjectFilter(
 
     /// <summary>Blocked, or was blocked by, a legendary creature this turn.</summary>
     public bool BlockedOrBlockedByLegendaryThisTurn { get; init; }
+
+    /// <summary>"That blocked or was blocked by a [filter] this turn": looked at as the other creature is, or last was on the battlefield.</summary>
+    public ObjectFilter? BlockedOrBlockedByThisTurn { get; init; }
+
+    /// <summary>"[Cards] with cycling" / "that have a cycling ability" (typecycling counts, rule 702.29e).</summary>
+    public bool HasCycling { get; init; }
+
+    /// <summary>"With eternalize or embalm".</summary>
+    public bool HasEmbalmOrEternalize { get; init; }
+
+    /// <summary>"That you cycled or discarded this turn": a card in a graveyard put there by being discarded this turn.</summary>
+    public bool DiscardedThisTurn { get; init; }
 
     /// <summary>Shares a color with a legendary creature the ability's controller controls.</summary>
     public bool SharesColorWithYourLegendaryCreature { get; init; }
@@ -1881,6 +1920,18 @@ public sealed record ObjectFilter(
 
     /// <summary>Has flashback (printed or given by an effect).</summary>
     public bool HasFlashback { get; init; }
+
+    /// <summary>Has disturb (printed on its front face).</summary>
+    public bool HasDisturb { get; init; }
+
+    /// <summary>A spell being cast for its disturb cost.</summary>
+    public bool CastWithDisturb { get; init; }
+
+    /// <summary>Has (true) or doesn't have (false) a mana ability.</summary>
+    public bool? HasManaAbility { get; init; }
+
+    /// <summary>"That doesn't share a land type with a land you control."</summary>
+    public bool SharesNoLandTypeWithYours { get; init; }
 
     /// <summary>"With a kicker ability".</summary>
     public bool HasKicker { get; init; }

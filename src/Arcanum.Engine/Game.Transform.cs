@@ -15,18 +15,20 @@ public sealed partial class Game
     /// or token doesn't transform (701.27c), nor one whose other face is an instant or sorcery (701.27d).
     /// </summary>
     /// <returns>Whether it transformed.</returns>
-    private bool TransformPermanent(Card card)
+    private bool TransformPermanent(Card card, bool byDayNight = false)
     {
         if (card.Zone != Zone.Battlefield || card.PrintedDefinition.BackFace is not { } back) return false;
         var into = card.Transformed ? card.PrintedDefinition : back;
         if (into.Is(CardType.Instant) || into.Is(CardType.Sorcery)) return false;
         if (card.Has(Keyword.CantTransform)) return false;
+        if (!byDayNight && (card.Has(Keyword.Daybound) || card.Has(Keyword.Nightbound))) return false; // only the day or night turns it over
         // "Non-Human Werewolves you control can't transform."
         if (State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.CantTransform is { } banned && Matches(banned, card, card.Controller, c, c.Controller))) return false;
         card.Transformed = !card.Transformed;
         card.TransformCount++;
         RecomputeContinuousEffects();
-        Emit(new PermanentTransformed(card.Id, card.Transformed));
+        if (card.AttachedPlayer is not null && card.Definition.EnchantTarget is null) card.AttachedPlayer = null; // no longer an Aura
+        Emit(new PermanentTransformed(card.Id, card.Transformed) { ByDayNight = byDayNight });
         return true;
     }
 

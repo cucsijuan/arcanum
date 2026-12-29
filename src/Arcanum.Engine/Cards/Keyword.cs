@@ -121,6 +121,13 @@ public enum Keyword
     HexproofFromItsColors,
     /// <summary>"This creature can't block. When this creature attacks, sacrifice it at end of combat" (rule 702.147a).</summary>
     Decayed,
+    /// <summary>
+    /// "If it is night, this permanent enters transformed", "as it becomes night, if this permanent is front face up, transform it", and "this
+    /// permanent can't transform except due to its daybound ability" (rule 702.145b).
+    /// </summary>
+    Daybound,
+    /// <summary>"As it becomes day, if this permanent is back face up, transform it", and "this permanent can't transform except due to its nightbound ability" (rule 702.145e).</summary>
+    Nightbound,
     /// <summary>"Whenever this creature becomes blocked by a creature without flanking, the blocking creature gets -1/-1 until end of turn" (rule 702.25a).</summary>
     Flanking,
     /// <summary>"Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn" (rule 702.91a).</summary>
@@ -153,6 +160,9 @@ public enum Keyword
     Exploit,
     /// <summary>Start your engines! (rule 702.179a): a player who controls a permanent with it and has no speed gets speed 1 (704.5z).</summary>
     StartYourEngines,
+
+    /// <summary>"If this creature would die, exile it instead", gained from an effect.</summary>
+    ExiledInsteadOfDying,
     /// <summary>"Blocks each combat if able" (rule 509.1c), or "blocks this turn if able" when given until end of turn.</summary>
     BlocksEachCombat,
     /// <summary>"You may have this permanent enter with an additional +1/+1 counter on it" and "This permanent can't block as long as it has a +1/+1 counter on it" (rule 702.98a).</summary>
@@ -278,6 +288,7 @@ public static class Keywords
         Keyword.UmbraArmor => "Umbra armor",
         Keyword.MayAssignDamageAsThoughUnblocked => "May assign combat damage as though it weren't blocked",
         Keyword.StartYourEngines => "Start your engines!",
+        Keyword.ExiledInsteadOfDying => "Exiled instead of dying",
         _ => keyword.ToString(),
     };
 

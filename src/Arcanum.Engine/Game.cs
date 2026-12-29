@@ -144,6 +144,7 @@ public sealed partial class Game
             AttackRestrictions = State.PermanentsControlledBy(player).Where(c => c.IsCreature)
                 .SelectMany(c => State.OpponentsOf(player).Where(d => AttackForbidden(c, d) || AttackForbiddenWithPlaneswalkers(c, d)).Select(d => new AttackRestrictionView(c.Id, d))).ToList(),
             Monarch = State.Monarch,
+            IsDay = State.IsDay,
             AttackRequest = player == State.ActivePlayer ? _attackRequest : null,
             TimeCalledAt = TimeCalledAt,
             ActivePlayerControlledBy = State.ActivePlayerControlledBy is { } by && State.PlayerControlledBy(by) is not null ? by : null,
@@ -390,6 +391,8 @@ public sealed partial class Game
                 {
                     State.ExtraTurns.RemoveAt(i);
                     State.NoPowerUpExtraTurns.Remove(i);
+                    State.UnpreventableExtraTurns.Remove(i);
+                    for (int j = 0; j < State.UnpreventableExtraTurns.Count; j++) if (State.UnpreventableExtraTurns[j] > i) State.UnpreventableExtraTurns[j]--;
                     for (int j = 0; j < State.NoPowerUpExtraTurns.Count; j++) if (State.NoPowerUpExtraTurns[j] > i) State.NoPowerUpExtraTurns[j]--;
                     State.ExtraTurnEndStepTriggers.RemoveAll(t => t.Turn == i);
                     for (int j = 0; j < State.ExtraTurnEndStepTriggers.Count; j++)
@@ -402,6 +405,7 @@ public sealed partial class Game
                 State.ActivePlayer = State.ExtraTurns[^1];
                 State.ExtraTurns.RemoveAt(State.ExtraTurns.Count - 1);
                 State.PowerUpsForbidden = State.NoPowerUpExtraTurns.Remove(State.ExtraTurns.Count);
+                if (State.UnpreventableExtraTurns.Remove(State.ExtraTurns.Count)) State.DamageCantBePreventedTurn = State.TurnNumber + 1; // the turn about to begin
                 // Its end step abilities wait for the turn about to begin (none happen if the turn is skipped).
                 State.AtNextEndStepTriggers.AddRange(State.ExtraTurnEndStepTriggers.Where(t => t.Turn == State.ExtraTurns.Count)
                     .Select(t => t.Trigger with { OnlyOnTurn = State.TurnNumber + 1 }));
@@ -421,6 +425,7 @@ public sealed partial class Game
                 if (!_firstTurn)
                 {
                     // Extra turns come right after the current one, the most recently created first (rule 500.7).
+                    State.PreviousTurnActiveSpells = State.GetPlayer(State.ActivePlayer).SpellsCastThisTurn.Count;
                     bool extra = NextTurn();
                     // "Skips their next turn" / "if an opponent would begin an extra turn, that player skips that turn instead": that turn
                     // doesn't happen, and the next one is picked the same way (rule 614.10). With both, the player chooses which applies (616.1).

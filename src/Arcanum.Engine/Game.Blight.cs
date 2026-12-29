@@ -23,9 +23,9 @@ public sealed partial class Game
     private static string CountersText(int count) => count == 1 ? "a -1/-1 counter" : $"{count} -1/-1 counters";
 
     /// <summary>The player blights: puts the counters on the chosen creature, as counters that player puts.</summary>
-    private void Blight(PlayerId player, int count, CardId creature)
+    private void Blight(PlayerId player, int count, CardId creature, bool unnamed = false)
     {
-        Emit(new Blighted(player, creature, count));
+        if (!unnamed) Emit(new Blighted(player, creature, count));
         PutCounters(State.GetCard(creature), CounterKind.MinusOneMinusOne, count, player);
     }
 

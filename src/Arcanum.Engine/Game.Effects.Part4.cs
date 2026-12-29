@@ -394,8 +394,10 @@ public sealed partial class Game
                 foreach (var who in PlayersFor(exileHand.Who, ctx).Distinct().ToList())
                     foreach (var id in State.GetPlayer(who).Hand.ToList())
                     {
-                        await MoveCardAsync(id, Zone.Exile);
-                        if (State.GetCard(id).Zone == Zone.Exile) ctx.Results.Exiled.Add(id);
+                        await MoveCardAsync(id, Zone.Exile, faceDown: exileHand.FaceDown);
+                        if (State.GetCard(id).Zone != Zone.Exile) continue;
+                        ctx.Results.Exiled.Add(id);
+                        if (exileHand.Linked) State.GetCard(id).ExiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
                     }
                 EndSimultaneous();
                 break;
@@ -514,7 +516,7 @@ public sealed partial class Game
                         foreach (var token in (await CreateTokenEventAsync(ctx.Controller, t.Token, count, true, ctx.Source)).Originals)
                         {
                             ctx.Results.Created.Add(token);
-                            if (State.Combat is not { } eachCombat) continue;
+                            if (State.Combat is not { } eachCombat || State.GetCard(token).Controller != State.ActivePlayer) continue;
                             var walkers = State.PermanentsControlledBy(opponent).Where(c => c.Is(CardType.Planeswalker)).ToList();
                             CardId? walker = null;
                             if (walkers.Count > 0)
@@ -548,12 +550,13 @@ public sealed partial class Game
                         {
                             BecomeAttached(auraToken, host.Id); await ChooseCopiedOnAttachAsync(auraToken); // a new timestamp as it becomes attached (rule 613.7e)
                         }
-                        if (t.AttackingTriggerDefender && State.Combat is { } defenderCombat && ctx.Trigger?.Defender is { } attackedPlayer)
+                        bool attacker = State.GetCard(token).Controller == State.ActivePlayer; // only the attacking player's creatures attack (rule 506.3a)
+                        if (t.AttackingTriggerDefender && attacker && State.Combat is { } defenderCombat && ctx.Trigger?.Defender is { } attackedPlayer)
                             defenderCombat.Attacks.Add(new AttackInfo { Attacker = token, Defender = attackedPlayer });
                         // "Tapped and attacking": attacking what the creature the trigger was about attacks.
-                        else if (t.Attacking && !t.AttackingChosenDefender && State.Combat is { } combat && ctx.Trigger?.Subject is { } attackerId && combat.FindAttack(attackerId) is { } attack)
+                        else if (t.Attacking && !t.AttackingChosenDefender && attacker && State.Combat is { } combat && ctx.Trigger?.Subject is { } attackerId && combat.FindAttack(attackerId) is { } attack)
                             combat.Attacks.Add(new AttackInfo { Attacker = token, Defender = attack.Defender, Planeswalker = attack.Planeswalker, Battle = attack.Battle });
-                        else if (t.Attacking && State.Combat is { } openCombat)
+                        else if (t.Attacking && attacker && State.Combat is { } openCombat)
                             openCombat.Attacks.Add(await AttackFor(State.GetCard(token), ctx));
                         if (t.BlockingTriggered && ctx.Trigger is { Subject: { } blockedOne } about && State.GetCard(blockedOne).Version == about.SubjectVersion) EnterBlocking(State.GetCard(token), blockedOne);
                         if (t.SacrificeAtEndOfCombat) State.SacrificeAtEndOfCombat.Add((token, State.GetCard(token).Version));
@@ -971,7 +974,7 @@ public sealed partial class Game
                 var searcher = State.GetPlayer(ctx.Controller);
                 if (!await BeginSearchAsync(ctx.Controller, searcher, ctx.Source.Id)) break;
                 var filter = scf.Filter with { Controller = ControllerFilter.Any };
-                var options = searcher.Library.Select(State.GetCard).Where(c => Matches(filter, c, ctx.Controller, ctx.Source, ctx.Controller)).ToList();
+                var options = SearchedCards(searcher).Select(State.GetCard).Where(c => Matches(filter, c, ctx.Controller, ctx.Source, ctx.Controller)).ToList();
                 if (options.Count > 0)
                 {
                     var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
@@ -987,7 +990,7 @@ public sealed partial class Game
             {
                 var searcher = State.GetPlayer(ctx.Controller);
                 if (!await BeginSearchAsync(ctx.Controller, searcher, ctx.Source.Id)) break;
-                var library = searcher.Library.Where(id => gifts.Filter is not { } giftFilter || Matches(giftFilter with { Controller = ControllerFilter.Any }, State.GetCard(id), ctx.Controller, ctx.Source, ctx.Controller)).ToList();
+                var library = SearchedCards(searcher).Where(id => gifts.Filter is not { } giftFilter || Matches(giftFilter with { Controller = ControllerFilter.Any }, State.GetCard(id), ctx.Controller, ctx.Source, ctx.Controller)).ToList();
                 var found = await ChooseDifferentNamesAsync(ctx, library.Select(id => ViewBuilder.Card(State, id, ctx.Controller, reveal: true)).ToList(), gifts.Count,
                     n => $"Search your library: choose a card with a different name ({n} of up to {gifts.Count})");
                 if (found.Count > 0 && (!gifts.Exactly || found.Count == gifts.Count))
@@ -1503,7 +1506,7 @@ public sealed partial class Game
                 var player = State.GetPlayer(you);
                 bool canSearch = await BeginSearchAsync(you, player, ctx.Source.Id);
                 bool Fits(Card c) => c.Owner == you && Matches(so.Filter with { Controller = ControllerFilter.Any }, c, you, ctx.Source, you);
-                var candidates = (canSearch ? player.Library : new List<CardId>()).Concat(player.Outside).Select(State.GetCard).Where(Fits).ToList();
+                var candidates = (canSearch ? SearchedCards(player) : new List<CardId>()).Concat(player.Outside).Select(State.GetCard).Where(Fits).ToList();
                 // "Exactly four … with different names": with fewer different names to find, nothing is found.
                 if (candidates.Select(c => c.Name).Distinct().Count() < so.Count
                     || !await ControllerOf(you).ChooseYesNoAsync(ViewFor(you), new YesNoRequest($"{ctx.Source.Name}: find {so.Count} cards with different names?", ctx.Source.Id)))
@@ -1931,8 +1934,7 @@ public sealed partial class Game
                         if (!IsSourceObject(ctx)) continue;
                         if (ctx.SourceTransforms is { } before && before != card.TransformCount) continue;
                     }
-                    if (TransformPermanent(card) && card.Transformed && card.Definition.AsTransformsInto is { } asItTransforms)
-                        await ApplyAllAsync(asItTransforms, new EffectContext(card.Controller, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>()));
+                    if (TransformPermanent(card)) await AsItTransformedAsync(card);
                 }
                 break;
             case Regenerate rg:

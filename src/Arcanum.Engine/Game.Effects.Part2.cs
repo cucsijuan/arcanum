@@ -197,7 +197,7 @@ public sealed partial class Game
                     var owner = State.GetPlayer(p);
                     // Searching another player's library: its cards are looked at, then that player shuffles (rule 701.23).
                     bool canSearch = await BeginSearchAsync(ctx.Controller, owner, ctx.Source.Id);
-                    var options = (canSearch ? owner.Library : new List<CardId>()).Select(State.GetCard).Where(c => Matches(take.Filter with { Controller = ControllerFilter.Any }, c, p, ctx.Source, ctx.Controller))
+                    var options = (canSearch ? SearchedCards(owner) : new List<CardId>()).Select(State.GetCard).Where(c => Matches(take.Filter with { Controller = ControllerFilter.Any }, c, p, ctx.Source, ctx.Controller))
                         .Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList();
                     if (options.Count > 0)
                     {
@@ -314,7 +314,7 @@ public sealed partial class Game
                 var division = await DivisionAtResolutionAsync(ctx, dc.TotalFrom is { } countersTotal ? Math.Max(0, Eval(countersTotal, ctx)) : dc.Total, "Counters");
                 BeginSimultaneous();
                 foreach (var (index, n) in division)
-                    if (ctx.TargetAt(index)?.Card is { } c && n > 0) PutCounters(State.GetCard(c), CounterKind.PlusOnePlusOne, n, ctx.Controller);
+                    if (ctx.TargetAt(index)?.Card is { } c && n > 0) PutCounters(State.GetCard(c), dc.Kind, n, ctx.Controller);
                 EndSimultaneous();
                 break;
             }
@@ -504,19 +504,25 @@ public sealed partial class Game
             case Unless un:
                 foreach (var player in PlayersFor(un.Who, ctx).ToList())
                 {
-                    var payable = un.Options.Where(o => CanPayEffectCost(player, o, ctx.Source.Id)).ToList();
+                    var payable = un.Options
+                        .Select(o => un.NotTheTarget && o.Sacrifice is { } other && ctx.ChosenAt(0)?.Card is { } aimed && ctx.ChosenVersionAt(0) is { } aimedVersion
+                            ? o with { Sacrifice = other with { NotObject = (aimed, aimedVersion) } } : o)
+                        .Where(o => CanPayEffectCost(player, o, ctx.Source.Id)).ToList();
                     int pick = payable.Count;
-                    if (payable.Count > 0)
+                    if (un.Must && payable.Count == 1) pick = 0;
+                    else if (payable.Count > 0)
                     {
-                        var labels = payable.Select(DescribeCost).Append("Neither").ToList();
+                        var labels = payable.Select(DescribeCost).Concat(un.Must ? Array.Empty<string>() : new[] { "Neither" }).ToList();
                         pick = await ControllerOf(player).ChooseOptionAsync(ViewFor(player), new OptionRequest($"{ctx.Source.Name}: pay a cost, or suffer the effect", ctx.Source.Id, labels, OptionKind.Other));
-                        Require(pick >= 0 && pick <= payable.Count, "Choose one of the options.");
+                        Require(pick >= 0 && pick < labels.Count, "Choose one of the options.");
                     }
                     if (pick < payable.Count) await PayEffectCostAsync(player, payable[pick], ctx.Source.Id, causedBy: ctx.Controller);
                     else await ApplyAllAsync(un.Otherwise, ctx with { Trigger = (ctx.Trigger ?? new TriggerInfo()) with { Player = player } });
                 }
                 break;
             case OpponentMaySacrifice os:
+            {
+                bool someone = false;
                 foreach (var player in State.ApnapOrder().Where(p => p != ctx.Controller).ToList())
                 {
                     var candidates = State.PermanentsControlledBy(player).Where(c => Matches(os.Filter with { Controller = ControllerFilter.Any }, c, player, ctx.Source, player) && CanBeSacrificedBy(c, player)).ToList();
@@ -524,10 +530,13 @@ public sealed partial class Game
                     if (!await ControllerOf(player).ChooseYesNoAsync(ViewFor(player), new YesNoRequest($"Sacrifice a creature to {ctx.Source.Name}?", ctx.Source.Id))) continue;
                     var gone = await SacrificeAsync(player, 1, os.Filter, ctx.Source);
                     if (gone.Count == 0) continue;
+                    someone = true;
                     await ApplyAllAsync(os.Effects, ctx);
                     break;
                 }
+                if (!someone) await ApplyAllAsync(os.Otherwise, ctx);
                 break;
+            }
             case Piles { OpponentSeparates: true } pl:
             {
                 // "Choose an opponent. They look at the top four cards of your library and separate them into a face-down pile and
@@ -720,7 +729,7 @@ public sealed partial class Game
                         if (cs.Optional && !await ControllerOf(copier).ChooseYesNoAsync(ViewFor(copier), new YesNoRequest($"{ctx.Source.Name}: copy {State.GetCard(oid).Name}?", oid))) continue;
                         for (int i = 0; i < copies; i++)
                         {
-                            await CopySpellAsync(original, copier, cs.NotLegendary);
+                            await CopySpellAsync(original, copier, cs.NotLegendary, except: cs.SetPower is null && cs.AddSubtypes is null ? null : cs);
                             if (cs.SpellsGain is { } gained && State.Stack.OfType<SpellOnStack>().LastOrDefault() is { } made && made.Card != oid)
                                 State.GetCard(made.Card).GrantedKeywords.UnionWith(gained);
                             if (cs.GainsHasteAndSacrifice && State.Stack.OfType<SpellOnStack>().LastOrDefault() is { } hasty && hasty.Card != oid)
@@ -954,8 +963,14 @@ public sealed partial class Game
                 {
                     // "Return those cards to the battlefield under their owner's control": all at once.
                     BeginSimultaneous();
-                    foreach (var card in exiled) await MoveCardAsync(card.Id, Zone.Battlefield, controller: rew.UnderYourControl ? ctx.Controller : card.Owner);
+                    foreach (var card in exiled)
+                    {
+                        await MoveCardAsync(card.Id, Zone.Battlefield, controller: rew.UnderYourControl ? ctx.Controller : card.Owner);
+                        if (rew.Keywords.Count > 0 && card.Zone == Zone.Battlefield)
+                            State.LastingEffects.Add(new UntilEndOfTurnEffect(card.Id, card.Version, 0, 0, rew.Keywords) { Timestamp = NewTimestamp() });
+                    }
                     EndSimultaneous();
+                    if (rew.Keywords.Count > 0) RecomputeContinuousEffects();
                 }
                 else foreach (var card in exiled) await MoveCardAsync(card.Id, Zone.Hand);
                 break;
@@ -996,7 +1011,7 @@ public sealed partial class Game
             {
                 var player = State.GetPlayer(ctx.Controller);
                 bool canSearch = await BeginSearchAsync(ctx.Controller, player, ctx.Source.Id);
-                var options = (canSearch ? player.Library : new List<CardId>()).Select(State.GetCard).Where(c => Matches(se.Filter with { Controller = ControllerFilter.Any }, c, ctx.Controller, ctx.Source, ctx.Controller))
+                var options = (canSearch ? SearchedCards(player) : new List<CardId>()).Select(State.GetCard).Where(c => Matches(se.Filter with { Controller = ControllerFilter.Any }, c, ctx.Controller, ctx.Source, ctx.Controller))
                     .Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: true)).ToList();
                 if (options.Count > 0)
                 {
@@ -1422,7 +1437,7 @@ public sealed partial class Game
                 int position = pl.PositionFrom is { } from ? Math.Max(1, Eval(from, ctx)) : pl.Position; // counted before anything moves
                 var placed = new List<(CardId Card, PlayerId Owner, bool Bottom)>();
                 var pending = new List<(CardId Card, PlayerId Owner, bool Bottom)>();
-                foreach (var card in (pl.What.Kind == SubjectKind.Self && (SourceIn(ctx, Zone.Graveyard) || SourceIn(ctx, Zone.Exile)) ? new[] { ctx.Source } : CardsFor(pl.What, ctx)).ToList())
+                foreach (var card in (pl.What.Kind == SubjectKind.Self && (SourceIn(ctx, Zone.Graveyard) || SourceIn(ctx, Zone.Exile) || SourceIn(ctx, Zone.Stack)) ? new[] { ctx.Source } : CardsFor(pl.What, ctx)).ToList())
                 {
                     if (pl.What.Kind == SubjectKind.Found && card.Zone == Zone.Stack) continue;
                     if (position > 0 && pl.OrBottom && await ControllerOf(card.Owner).ChooseYesNoAsync(ViewFor(card.Owner),

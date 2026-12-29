@@ -664,6 +664,12 @@ public sealed partial class GameState
     /// <summary>"Players can't cast [filter] spells until the end of your next turn": whose next turn, and the turn it was made.</summary>
     public List<(Abilities.ObjectFilter Spells, PlayerId Until, int MadeOnTurn)> SpellsForbiddenUntilEndOfNextTurn { get; } = new();
 
+    /// <summary>"[A player] can't cast [filter] spells during their next turn": the first turn of theirs after the one it was made on.</summary>
+    public List<(PlayerId Player, Abilities.ObjectFilter Spells, int MadeOnTurn)> CantCastDuringNextTurn { get; } = new();
+
+    /// <summary>"Each token that would be created under an opponent's control this turn is created under your control instead": for whom, and the turn.</summary>
+    public List<(PlayerId Player, int Turn, CardId Source)> TokensCreatedForThisTurn { get; } = new();
+
     /// <summary>"The next time target creature adapts this turn, it adapts as though it had no +1/+1 counters on it."</summary>
     public HashSet<(CardId Card, int Version, int Turn)> AdaptsAsWithoutCounters { get; } = new();
 
@@ -815,6 +821,9 @@ public sealed partial class GameState
 
     /// <summary>"Your opponents can't cast spells with the same mana value as that spell until your next turn": (owner, forbidden player, mana value).</summary>
     public List<(PlayerId Owner, PlayerId Player, int ManaValue)> ManaValuesForbiddenUntilYourNextTurn { get; } = new();
+
+    /// <summary>"Until your next turn, your opponents can't cast spells with the chosen name": whose next turn ends it, who can't cast, and the name.</summary>
+    public List<(PlayerId Owner, PlayerId Player, string Name)> NamesForbiddenUntilYourNextTurn { get; } = new();
 
     /// <summary>"Until your next turn, target player can't cast noncreature spells": (whose next turn ends it, the player).</summary>
     public List<(PlayerId Owner, PlayerId Restricted)> NoncreatureForbiddenUntilYourNextTurn { get; } = new();
@@ -1052,6 +1061,12 @@ public sealed partial class GameState
     /// </summary>
     public List<(CardId Card, int Version, PlayerId? Player)> SkipNextUntap { get; } = new();
 
+    /// <summary>"Creatures target opponent controls attack this turn if able": the player and the turn.</summary>
+    public HashSet<(PlayerId Player, int Turn)> CreaturesAttackThisTurn { get; } = new();
+
+    /// <summary>"[Permanents] you control don't untap during your next untap step": whose step, and which of the permanents they control then.</summary>
+    public List<(PlayerId Player, Abilities.ObjectFilter Filter)> DontUntapNextStep { get; } = new();
+
     /// <summary>"Doesn't untap during its controller's untap step for as long as you control [source]": the permanent, the source and the player who must keep controlling it.</summary>
     public List<(CardId Card, int Version, CardId Source, int SourceVersion, PlayerId Controller)> DoesntUntapWhileControlled { get; } = new();
 
@@ -1101,6 +1116,22 @@ public sealed partial class GameState
 
     /// <summary>The monarch (rule 724), if there is one, and the object standing for the monarch's inherent triggered abilities.</summary>
     public PlayerId? Monarch { get; set; }
+
+    /// <summary>Whether it's day (true) or night (false); null: neither (rule 731.1).</summary>
+    public bool? IsDay { get; set; }
+
+    /// <summary>How many spells the previous turn's active player cast during that turn; null before there is one.</summary>
+    public int? PreviousTurnActiveSpells { get; set; }
+
+    /// <summary>"Until your next turn, you may cast creature spells as though they had flash, and each creature you control enters with an additional +1/+1 counter on it."</summary>
+    public List<(PlayerId Player, int Counters)> CreaturesUntilNextTurn { get; } = new();
+
+    /// <summary>"Your maximum hand size is reduced by three for the rest of the game."</summary>
+    public List<(PlayerId Player, int By, long Timestamp)> MaximumHandSizeReductions { get; } = new();
+
+    /// <summary>The extra turns (their place in <see cref="ExtraTurns"/>) during which damage can't be prevented.</summary>
+    public List<int> UnpreventableExtraTurns { get; } = new();
+
     public CardId? MonarchDesignation { get; set; }
 
     /// <summary>Cards exiled "until an opponent becomes the monarch", with the player whose ability exiled them.</summary>

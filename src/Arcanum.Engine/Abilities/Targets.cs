@@ -204,6 +204,8 @@ public readonly record struct Target(CardId? Card, PlayerId? Player, int? StackO
 /// <summary>Who or what an effect applies to.</summary>
 public enum SubjectKind
 {
+    /// <summary>The targets that weren't chosen by a "choose one of them" of this effect ("return the other …").</summary>
+    TargetsNotChosen,
     /// <summary>The Nth chosen target.</summary>
     Target,
     /// <summary>The controller of the spell or ability ("you").</summary>

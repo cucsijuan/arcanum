@@ -277,6 +277,9 @@ public sealed record GameView
     /// <summary>The monarch (rule 724), if there is one.</summary>
     public PlayerId? Monarch { get; init; }
 
+    /// <summary>Whether it's day (true) or night (false); null: neither (rule 731).</summary>
+    public bool? IsDay { get; init; }
+
     /// <summary>The turn in progress when the round's time was called (a tournament round's end-of-match procedure), or null.</summary>
     public int? TimeCalledAt { get; init; }
 

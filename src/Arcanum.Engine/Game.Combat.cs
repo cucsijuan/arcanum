@@ -88,7 +88,9 @@ public sealed partial class Game
                 if (attacker.IsCommander) State.GetPlayer(attacker.Controller).AttackedWithCommanderThisTurn = true;
                 if (!attacker.Has(Keyword.Vigilance))
                 {
-                    Tap(attacker);
+                    _declaringAttackers = true;
+                    try { Tap(attacker); }
+                    finally { _declaringAttackers = false; }
                 }
                 Emit(new AttackerDeclared(d.Attacker, d.Defender));
                 // The Ring, level 2: "Whenever your Ring-bearer attacks, draw a card, then discard a card."
@@ -100,15 +102,9 @@ public sealed partial class Game
                 var attacker = State.GetCard(d.Attacker);
                 if (!attacker.Definition.Exert || !attacker.HasTextAbilities || (attacker.Definition.ExertIf is { } exertIf && !Holds(exertIf, active, attacker))) continue;
                 if (!await ControllerOf(active).ChooseYesNoAsync(ViewFor(active), new YesNoRequest($"Exert {attacker.Name}? (It won't untap during your next untap step.)", attacker.Id))) continue;
-                attacker.ExertedTurn = State.TurnNumber;
-                attacker.SkipsNextUntap = true;
-                Emit(new ChoiceMade(attacker.Id, "exerted"));
-                var about = new TriggerInfo(attacker.Id, attacker.Version, active);
                 foreach (var ability in TriggerAbilitiesOf(attacker).Where(a => a.Trigger == Abilities.TriggerEvent.Exerted && a.Filter is null))
-                    AddPending(attacker.Id, ability, active, about);
-                foreach (var (observer, abilities) in Observers())
-                    foreach (var ability in abilities.Where(a => a.Trigger == Abilities.TriggerEvent.Exerted && a.Filter is not null))
-                        if (Matches(ability.Filter!, attacker, active, observer, observer.Controller)) AddPending(observer.Id, ability, observer.Controller, about);
+                    AddPending(attacker.Id, ability, active, new TriggerInfo(attacker.Id, attacker.Version, active)); // "When you do, …"
+                Exert(attacker, active);
             }
             var activePlayer = State.GetPlayer(active);
             activePlayer.AttackersThisTurn = Math.Max(activePlayer.AttackersThisTurn, declared.Count);
@@ -262,6 +258,8 @@ public sealed partial class Game
                     requirements.Add(new AttackRequirement(id, AttackRequirementKind.AttacksPlayer, richest));
             }
             if (State.AttacksThisTurnIfAble.Any(r => r.Card == id && r.Version == card.Version && r.Turn == State.TurnNumber)) requirements.Add(new AttackRequirement(id, AttackRequirementKind.Attacks));
+            // "Creatures [that player] controls attack this turn if able": also those that came later (rule 611.2c), until each has attacked.
+            if (card.AttacksThisTurn == 0 && State.CreaturesAttackThisTurn.Contains((card.Controller, State.TurnNumber))) requirements.Add(new AttackRequirement(id, AttackRequirementKind.Attacks));
             // "Each of those creatures attacks that combat if able."
             if (State.NextCombatRules.Any(r => r.Card == id && r.Version == card.Version && r.Turn == State.TurnNumber)) requirements.Add(new AttackRequirement(id, AttackRequirementKind.Attacks));
             // Each goad: "attacks each combat if able and attacks a player other than [the goader] if able" (701.15b-c).
@@ -304,6 +302,8 @@ public sealed partial class Game
             OneAttackerPlaneswalkers = defenders.SelectMany(d => State.PermanentsControlledBy(d).Where(p => p.Is(CardType.Planeswalker) && p.Has(Keyword.OneAttackerAtMost)).Select(p => p.Id)).ToList(),
             OneAttackerPlayers = defenders.Where(d => State.PermanentsControlledBy(d).Any(p => p.HasTextAbilities && p.Definition.OneAttackerAgainstYouWhile is { } one && Holds(one, d, p))).ToList(),
             Requirements = requirements,
+            MustAttackWithOne = defenders.SelectMany(d => State.OpponentsOf(d).Contains(active)
+                ? State.PermanentsControlledBy(d).Where(p => p.HasTextAbilities && p.Definition.OpponentsMustAttackYouWithOne).Select(_ => d) : Array.Empty<PlayerId>()).ToList(),
             Taxed = defenders.Where(d => AttackTax(d) is not null).ToList(),
         };
     }
@@ -472,14 +472,14 @@ public sealed partial class Game
 
     /// <summary>Whether a player can't lose the game now (and so whether an opponent can't win against them).</summary>
     private bool CantLose(PlayerId player) =>
-        Has(player, Cards.Replacements.YouCantLose) || State.GetPlayer(player).CantLoseGameTurn == State.TurnNumber
+        Has(player, Cards.Replacements.YouCantLose) || EmblemKeepsFromLosing(player) || State.GetPlayer(player).CantLoseGameTurn == State.TurnNumber
         || State.OpponentsOf(player).Any(o => Has(o, Cards.Replacements.OpponentsCantLoseYouCantWin));
 
     /// <summary>"You can't win the game": a permanent saying so, or an opponent's "your opponents can't win the game (this turn)".</summary>
     private bool CantWin(PlayerId player) =>
         Has(player, Cards.Replacements.OpponentsCantLoseYouCantWin)
         // "Your opponents can't win the game": any opponent saying so stops the win.
-        || State.OpponentsOf(player).Any(o => Has(o, Cards.Replacements.YouCantLose) || State.GetPlayer(o).CantLoseGameTurn == State.TurnNumber);
+        || State.OpponentsOf(player).Any(o => Has(o, Cards.Replacements.YouCantLose) || EmblemKeepsFromLosing(o) || State.GetPlayer(o).CantLoseGameTurn == State.TurnNumber);
 
     /// <summary>Whether the creature is its controller's Ring-bearer and the Ring has tempted them at least <paramref name="level"/> times.</summary>
     private bool IsRingBearer(Card card, int level) =>
@@ -824,6 +824,7 @@ public sealed partial class Game
                 delta *= 2;
         if (player.LifeLocked) return; // "their life total can't change"
         int old = player.Life;
+        if (delta < 0 && old + delta <= 0 && TransformsInsteadOfZeroLife(playerId) is { } angel) delta = angel - old;
         player.Life += delta;
         Emit(new LifeChanged(playerId, old, player.Life) { CausingSpell = causingSpell });
     }

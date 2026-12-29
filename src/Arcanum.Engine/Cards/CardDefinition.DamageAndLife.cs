@@ -35,6 +35,12 @@ public sealed record DamageBonus(ObjectFilter Sources, int Amount)
 /// </summary>
 public sealed record DamageToYouReduction(ObjectFilter Sources, int Amount)
 {
+    /// <summary>"… to you and permanents you control" / "to a planeswalker you control": which of your permanents it covers too (null: none).</summary>
+    public ObjectFilter? ToYourPermanents { get; init; }
+
+    /// <summary>With <see cref="ToYourPermanents"/>: only damage to those permanents, not to you.</summary>
+    public bool NotToYou { get; init; }
+
     /// <summary>"During your turn, prevent …": only while this holds.</summary>
     public Condition? While { get; init; }
 

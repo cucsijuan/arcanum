@@ -70,7 +70,7 @@ public sealed partial class Game
             foreach (var name in of.Select(c => c.Name).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList())
             {
                 int most = of.Count(c => HasName(c, name));
-                var options = player.Library.Where(id => !found.Contains(id) && HasName(State.GetCard(id), name) && fits(State.GetCard(id))).ToList();
+                var options = SearchedCards(player).Where(id => !found.Contains(id) && HasName(State.GetCard(id), name) && fits(State.GetCard(id))).ToList();
                 if (options.Count == 0) continue;
                 most = Math.Min(most, options.Count);
                 var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest($"Search your library: choose up to {most} to put onto the battlefield",

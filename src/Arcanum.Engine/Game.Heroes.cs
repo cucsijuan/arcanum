@@ -98,7 +98,7 @@ public sealed partial class Game
                 break;
             case OwnerMayCastWhileExiled omc:
                 foreach (var card in CardsFor(omc.What, ctx).Where(c => c.Zone == Zone.Exile && !c.Is(Cards.CardType.Land)).ToList())
-                    State.PlayableFromExile.Add(new PlayableFromExile(card.Id, card.Version, card.Owner, int.MaxValue) { CastOnly = true });
+                    State.PlayableFromExile.Add(new PlayableFromExile(card.Id, card.Version, card.Owner, int.MaxValue, WithoutPaying: omc.Free) { CastOnly = true });
                 break;
             case AdditionalBeginningPhase:
                 _beginningPhasesAfterPhase++;
@@ -609,7 +609,7 @@ public sealed partial class Game
         bool searchLibrary = player.Library.Count > 0 && !CantSearch(ctx.Controller) && await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller),
             new YesNoRequest(inGraveyard.Count > 0 ? "Search your library too (not only your graveyard)?" : "Search your library?", ctx.Source.Id));
         if (searchLibrary) await BeginSearchAsync(ctx.Controller, player, ctx.Source.Id); // searching is looking through the whole library (rule 701.23a)
-        var options = inGraveyard.Concat(searchLibrary ? player.Library.Where(Fits) : Array.Empty<CardId>()).ToList();
+        var options = inGraveyard.Concat(searchLibrary ? SearchedCards(player).Where(Fits) : Array.Empty<CardId>()).ToList();
         if (options.Count > 0)
         {
             // A card in the graveyard (a public zone) must be found if there is one (rule 701.19b covers hidden zones only).

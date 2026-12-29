@@ -287,7 +287,7 @@ public static partial class CardFactory
             Layout = "normal", Name = face.Name, ManaCost = face.ManaCost, TypeLine = face.TypeLine, OracleText = face.OracleText,
             Power = face.Power, Toughness = face.Toughness, Faces = Array.Empty<CardFaceRecord>(),
             // The card source lists the keywords of both faces together: each face keeps those its own text uses.
-            Keywords = record.Keywords.Where(k => face.OracleText.Contains(k, StringComparison.OrdinalIgnoreCase)).ToList(),
+            Keywords = record.Keywords.Where(k => face.OracleText.Contains(k, StringComparison.OrdinalIgnoreCase) && !OnlyMentioned(k, face.OracleText)).ToList(),
         };
         var (card, cardSupport) = Create(FaceRecord(record.Faces[0]), script);
         var (adventure, adventureSupport) = Create(FaceRecord(record.Faces[1]), script?.Adventure);
@@ -313,7 +313,7 @@ public static partial class CardFactory
             Layout = "normal", Name = face.Name, ManaCost = face.ManaCost, TypeLine = face.TypeLine, OracleText = face.OracleText,
             Power = face.Power, Toughness = face.Toughness, Faces = Array.Empty<CardFaceRecord>(),
             // The card source lists the keywords of both faces together: each face keeps those its own text uses.
-            Keywords = record.Keywords.Where(k => face.OracleText.Contains(k, StringComparison.OrdinalIgnoreCase)).ToList(),
+            Keywords = record.Keywords.Where(k => face.OracleText.Contains(k, StringComparison.OrdinalIgnoreCase) && !OnlyMentioned(k, face.OracleText)).ToList(),
         };
         var (card, cardSupport) = Create(FaceRecord(record.Faces[0]), script);
         var (spell, spellSupport) = Create(FaceRecord(record.Faces[1]), script?.Prepare);
@@ -340,7 +340,7 @@ public static partial class CardFactory
             Layout = "normal", Name = face.Name, ManaCost = face.ManaCost, TypeLine = face.TypeLine, OracleText = face.OracleText,
             Power = face.Power, Toughness = face.Toughness, Loyalty = face.Loyalty, Faces = Array.Empty<CardFaceRecord>(),
             // The card source lists the keywords of both faces together: each face keeps those its own text uses.
-            Keywords = record.Keywords.Where(k => face.OracleText.Contains(k, StringComparison.OrdinalIgnoreCase)).ToList(),
+            Keywords = record.Keywords.Where(k => face.OracleText.Contains(k, StringComparison.OrdinalIgnoreCase) && !OnlyMentioned(k, face.OracleText)).ToList(),
         };
         var (front, frontSupport) = Create(FaceRecord(record.Faces[0]), script);
         var (back, backSupport) = Create(FaceRecord(record.Faces[1]), script?.Back);
@@ -362,7 +362,7 @@ public static partial class CardFactory
         {
             Layout = "normal", Name = face.Name, ManaCost = record.Faces[0].ManaCost, TypeLine = face.TypeLine, OracleText = face.OracleText,
             Power = face.Power, Toughness = face.Toughness, Loyalty = face.Loyalty, Faces = Array.Empty<CardFaceRecord>(),
-            Keywords = record.Keywords.Where(k => face.OracleText.Contains(k, StringComparison.OrdinalIgnoreCase)).ToList(),
+            Keywords = record.Keywords.Where(k => face.OracleText.Contains(k, StringComparison.OrdinalIgnoreCase) && !OnlyMentioned(k, face.OracleText)).ToList(),
         };
         var (top, topSupport) = Create(HalfRecord(record.Faces[0]), script);
         var (bottom, bottomSupport) = Create(HalfRecord(record.Faces[1]), script?.Back);
@@ -387,7 +387,7 @@ public static partial class CardFactory
             {
                 Layout = "normal", Name = face.Name, ManaCost = face.ManaCost, TypeLine = face.TypeLine, OracleText = face.OracleText,
                 Power = face.Power, Toughness = face.Toughness, Faces = Array.Empty<CardFaceRecord>(),
-                Keywords = record.Keywords.Where(k => face.OracleText.Contains(k, StringComparison.OrdinalIgnoreCase)).ToList(),
+                Keywords = record.Keywords.Where(k => face.OracleText.Contains(k, StringComparison.OrdinalIgnoreCase) && !OnlyMentioned(k, face.OracleText)).ToList(),
             };
             var (half, halfSupport) = Create(faceRecord, script?.Split is { Count: 2 } split ? split[i] : null);
             supported &= halfSupport == CardSupport.Full;
@@ -550,10 +550,33 @@ public static partial class CardFactory
         // "Hexproof from monocolored", "trample over planeswalkers": the source names only the first word, the printed line all of it.
         var whole = KeywordParts(record.OracleText).Where(k => (k.StartsWith("hexproof from ", StringComparison.OrdinalIgnoreCase)
             || k.StartsWith("trample over ", StringComparison.OrdinalIgnoreCase)) && Engine.Cards.Keywords.TryParse(k, out _)).ToList();
-        IReadOnlyList<string> keywords = whole.Count == 0 ? record.Keywords : record.Keywords.Concat(whole).ToList();
+        var own = record.Keywords.Any(k => OnlyMentioned(k, record.OracleText)) ? record.Keywords.Where(k => !OnlyMentioned(k, record.OracleText)).ToList() : record.Keywords;
+        IReadOnlyList<string> keywords = whole.Count == 0 ? own : own.Concat(whole).ToList();
         bool hexproofFrom = record.Keywords.Contains("Hexproof from", StringComparer.OrdinalIgnoreCase);
         if (!hexproofFrom || PlainHexproof().IsMatch(ReminderText().Replace(record.OracleText, ""))) return keywords;
         return keywords.Where(k => !k.Equals("Hexproof", StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    /// <summary>Keyword abilities other texts often name ("target creature gains lifelink", "the number of abilities from among flying, …").</summary>
+    private static readonly HashSet<string> OftenMentioned = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Flying", "First strike", "Double strike", "Deathtouch", "Haste", "Hexproof", "Indestructible", "Lifelink", "Menace", "Reach", "Trample", "Vigilance", "Defender",
+    };
+
+    /// <summary>
+    /// The source lists the keyword (it lists both faces' together, and the ones a text counts), but this text only names it inside another
+    /// ability: no line lists it as the object's own.
+    /// </summary>
+    private static bool OnlyMentioned(string keyword, string oracleText)
+    {
+        if (!OftenMentioned.Contains(keyword) || !oracleText.Contains(keyword, StringComparison.OrdinalIgnoreCase)) return false;
+        foreach (var line in ReminderText().Replace(oracleText, "").Split('\n'))
+            foreach (var part in line.Trim().TrimEnd('.').Split(new[] { ", ", "; " }, StringSplitOptions.None))
+            {
+                if (part.Split(' ').Length > 6) break; // a sentence, not a list of keywords
+                if (part.Trim().Equals(keyword, StringComparison.OrdinalIgnoreCase) || part.StartsWith(keyword + " from ", StringComparison.OrdinalIgnoreCase)) return false;
+            }
+        return true;
     }
 
     /// <summary>"Hexproof" on its own (a keyword line or list), not followed by "from".</summary>
@@ -984,7 +1007,7 @@ public static partial class CardFactory
     [GeneratedRegex(@"^Fabricate (?<n>[0-9]+)$")]
     private static partial Regex FabricateLine();
 
-    [GeneratedRegex(@"^Eternalize (?<cost>(\{[0-9WUBRGC/]+\})+)$")]
+    [GeneratedRegex(@"^Eternalize(?: |—)(?<cost>(\{[0-9WUBRGC/]+\})+)(?<discard>, Discard a card)?\.?$")]
     private static partial Regex EternalizeLine();
 
     [GeneratedRegex(@"^Embalm (?<cost>(\{[0-9WUBRGC/]+\})+)$")]
@@ -1004,18 +1027,18 @@ public static partial class CardFactory
         if (!m.Success) return null;
         return new Engine.Abilities.ActivatedAbility
         {
-            Cost = new Engine.Abilities.AbilityCost(ManaCost.Parse(m.Groups["cost"].Value), false, true) { FromGraveyard = true },
+            Cost = new Engine.Abilities.AbilityCost(ManaCost.Parse(m.Groups["cost"].Value), false, true) { FromGraveyard = true, Extra = m.Groups["discard"].Success ? new Engine.Abilities.ExtraCost(1) : null },
             SorcerySpeed = true,
             Effects = new Engine.Abilities.Effect[]
             {
                 new Engine.Abilities.CreateTokenCopy(Engine.Abilities.Subject.Self, 1)
                 {
                     SetPower = eternalize ? 4 : null, SetToughness = eternalize ? 4 : null, SetColors = new[] { eternalize ? "B" : "W" },
-                    AddSubtypes = new[] { "Zombie" }, NoManaCost = true, Embalm = !eternalize,
+                    AddSubtypes = new[] { "Zombie" }, NoManaCost = true, Embalm = !eternalize, Eternalize = eternalize,
                 },
             },
             Text = eternalize
-                ? $"{line} ({m.Groups["cost"].Value}, Exile this card from your graveyard: Create a token that's a copy of it, except it's a 4/4 black Zombie with no mana cost. Eternalize only as a sorcery.)"
+                ? $"{line} ({m.Groups["cost"].Value}{m.Groups["discard"].Value}, Exile this card from your graveyard: Create a token that's a copy of it, except it's a 4/4 black Zombie with no mana cost. Eternalize only as a sorcery.)"
                 : $"{line} ({m.Groups["cost"].Value}, Exile this card from your graveyard: Create a token that's a copy of it, except it's a white Zombie in addition to its other types and has no mana cost. Embalm only as a sorcery.)",
         };
     }

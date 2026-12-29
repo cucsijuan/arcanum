@@ -984,6 +984,7 @@ public sealed partial class Game
                 foreach (var player in PlayersFor(et.Who, ctx))
                 {
                     if (et.NoPowerUp) State.NoPowerUpExtraTurns.Add(State.ExtraTurns.Count);
+                    if (et.DamageCantBePrevented) State.UnpreventableExtraTurns.Add(State.ExtraTurns.Count);
                     if (et.AtItsEndStep is { } atItsEnd)
                         State.ExtraTurnEndStepTriggers.Add((State.ExtraTurns.Count, new DelayedTrigger(ctx.Source.Id, atItsEnd, ctx.Controller, 0)
                             { About = player, SourceVersion = ExpectedSourceVersion(ctx), SourceTransforms = ctx.Source.TransformCount }));
@@ -992,6 +993,15 @@ public sealed partial class Game
                 break;
             case CrossoverEffect crossover:
                 await ApplyCrossoverAsync(crossover, ctx);
+                break;
+            case MoonsEffect moons:
+                await ApplyMoonsAsync(moons, ctx);
+                break;
+            case VoyagesEffect voyages:
+                await ApplyVoyagesAsync(voyages, ctx);
+                break;
+            case MonumentsEffect monuments:
+                await ApplyMonumentsAsync(monuments, ctx);
                 break;
             case InventionsEffect inventions:
                 await ApplyInventionsAsync(inventions, ctx);
@@ -1049,13 +1059,16 @@ public sealed partial class Game
             case ReflexiveTrigger:
                 break; // the action didn't happen: no "when you do"
             case CreateTokenCopy tc when tc.Each:
-                foreach (var id in CardsFor(tc.Of, ctx).Select(c => c.Id).ToList())
+                BeginEnteringTogether(); // "for each …, create a token that's a copy of it": one event
+                foreach (var id in CardsFor(tc.Of, ctx).Where(c => tc.OnlyMatching is not { } only || Matches(only with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller))
+                             .Select(c => c.Id).ToList())
                 {
                     var single = ctx with { Results = new EffectResults() };
                     single.Results.Found.Add(id);
                     await ApplyAsync(tc with { Each = false, Of = new Subject(SubjectKind.Found) }, single);
                     ctx.Results.Created.AddRange(single.Results.Created);
                 }
+                EndEnteringTogether();
                 break;
             case CreateTokenCopy { For: { } creators } perCreator when PlayersFor(creators, ctx).Distinct().Count() > 1:
                 // "Each player other than its controller creates a token that's a copy of it": one creation for each, in turn order.
@@ -1133,7 +1146,8 @@ public sealed partial class Game
                         Subtypes = tc.SetSubtypes is { } setSubtypes
                             ? (tc.SetTypes is not null || !copy.IsCreature() ? setSubtypes : setSubtypes.Concat(copy.Subtypes.Where(s => !IsCreatureType(s))).ToList())
                             : copy.Subtypes,
-                        Keywords = tc.AddKeywords is { } addKeywords ? copy.Keywords.Concat(addKeywords).Distinct().ToList() : copy.Keywords,
+                        Keywords = (tc.AddKeywords is { } addKeywords ? copy.Keywords.Concat(addKeywords).Distinct() : copy.Keywords)
+                            .Where(k => !tc.LoseKeywords.Contains(k, StringComparer.OrdinalIgnoreCase)).ToList(),
                         Abilities = tc.AddAbilities is { } addAbilities ? copy.Abilities.Concat(addAbilities).ToList() : copy.Abilities,
                     };
                 }
@@ -1196,9 +1210,9 @@ public sealed partial class Game
                 var who = ctx.Controller;
                 var candidates = State.PermanentsControlledBy(who).Where(c => Matches(san.Filter with { Controller = ControllerFilter.Any }, c, who, ctx.Source, who)).ToList();
                 if (candidates.Count == 0) break;
-                var chosen = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest("Sacrifice any number", ctx.Source.Id,
-                    candidates.Select(c => ViewBuilder.Card(State, c.Id, who)).ToList(), 0, candidates.Count, CardChoicePurpose.Sacrifice));
-                Require(chosen.Distinct().Count() == chosen.Count && chosen.All(id => candidates.Any(c => c.Id == id)), "Sacrifice among the listed permanents.");
+                var chosen = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(san.Max > 0 ? $"Sacrifice up to {san.Max}" : "Sacrifice any number", ctx.Source.Id,
+                    candidates.Select(c => ViewBuilder.Card(State, c.Id, who)).ToList(), 0, san.Max > 0 ? Math.Min(san.Max, candidates.Count) : candidates.Count, CardChoicePurpose.Sacrifice));
+                Require((san.Max == 0 || chosen.Count <= san.Max) && chosen.Distinct().Count() == chosen.Count && chosen.All(id => candidates.Any(c => c.Id == id)), "Sacrifice among the listed permanents.");
                 BeginSimultaneous();
                 foreach (var id in chosen)
                 {
@@ -1516,6 +1530,7 @@ public sealed partial class Game
                     // Shown with its printing's picture, or the picture of the card that made it when the emblem was never printed.
                     var emblem = new Card(id, new CardDefinition { Name = ce.Name, Abilities = ce.Abilities, IsEmblem = true, IsToken = true, Replaces = ce.Replaces, GrantsRetraceInGraveyard = ce.GrantsRetraceInGraveyard,
                         PreventAllButOneToYouAnd = ce.PreventAllButOneToYouAnd, OpponentsCantCastNoncreatureSpells = ce.OpponentsCantCastNoncreatureSpells, OpponentsUntapAtMost = ce.OpponentsUntapAtMost,
+                        YouCantLoseWhileControlling = ce.YouCantLoseWhileControlling, UntapsYoursAndDrawsInOpponentsTurns = ce.UntapsYoursAndDrawsInOpponentsTurns,
                         ImageKey = ce.ImageKey ?? (ctx.Source.Definition.IsEmblem ? ctx.Source.Definition.ImageKey : ctx.Source.PrintedDefinition.ImageKey),
                         Colors = ce.UntilEndOfYourNextTurn ? ctx.Source.Colors.ToList() : Array.Empty<string>(),
                         OracleText = ce.EmblemText ?? string.Join("\n", ce.Abilities.Select(a => a.Text)) }, emblemOwner)

@@ -2808,6 +2808,12 @@ public partial class GameBoard : BoardScreen
             case PermanentFlipped fl when FaceOf(ev, fl.Card) is { } flipped:
                 _announcer.Enqueue(new(Loc.T($"{fl.FromName} flips into {flipped.Name}"), flipped, 1.5));
                 break;
+            case DayNightChanged dn:
+                _announcer.Enqueue(new(dn.Day ? Loc.T("It becomes day") : Loc.T("It becomes night"), null, 2.0));
+                break;
+            case PermanentTransformed { ByDayNight: true } tf when FaceOf(ev, tf.Card) is { } turned:
+                _announcer.Enqueue(Gathered(turned.OtherFace?.Name ?? ev.Name(tf.Card), Loc.T("transforms"), Loc.T("transform"), turned));
+                break;
             case PermanentTransformed tf when FaceOf(ev, tf.Card) is { } turned:
                 _announcer.Enqueue(new(Loc.T($"{turned.OtherFace?.Name ?? ev.Name(tf.Card)} transforms into {turned.Name}"), turned, 1.5));
                 break;

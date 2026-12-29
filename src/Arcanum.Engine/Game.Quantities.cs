@@ -301,6 +301,11 @@ public sealed partial class Game
             QuantityKind.DistinctManaValues => State.PermanentsControlledBy(ctx.Controller)
                 .Where(c => q.Filter is null || Matches(q.Filter, c, c.Controller, ctx.Source, ctx.Controller))
                 .Select(c => c.ManaValue).Distinct().Count(),
+            QuantityKind.DistinctManaValuesOf => CardsFor(q.OfObjects!, ctx).Where(c => !c.FaceDown).Select(c => c.ManaValue).Distinct().Count(),
+            QuantityKind.NotedLifeTotal or QuantityKind.GreatestSacrificedPower or QuantityKind.YourNontokenPermanentsReturned or QuantityKind.CombatKeywordsAmong
+                or QuantityKind.GreatestCountOfAPlayer or QuantityKind.OpponentsControllingEntered or QuantityKind.CountersOnAffected => EvalMoons(q, ctx),
+            QuantityKind.TotalPowerOf => CardsFor(q.OfObjects!, ctx).Sum(c => c.Power),
+            QuantityKind.NotedAmount => ctx.Results.NotedAmount,
             QuantityKind.FoundThisWay => ctx.Results.Found.Count,
             QuantityKind.GreatestManaValue => State.PermanentsControlledBy(ctx.Controller)
                 .Where(c => q.Filter is null || Matches(q.Filter, c, c.Controller, ctx.Source, ctx.Controller))
@@ -422,7 +427,7 @@ public sealed partial class Game
     /// <summary>Quantities that need a resolving spell's targets or results (checked only while it resolves).</summary>
     /// <summary>A quantity worked out for each object a static ability affects.</summary>
     private static bool DependsOnAffected(Quantity? q) =>
-        q is not null && (q.Kind is QuantityKind.AffectedColors or QuantityKind.AffectedHandSize or QuantityKind.OtherCreaturesSharingTypeWithAffected or QuantityKind.OtherCreaturesYouControlNamedLikeAffected or QuantityKind.EquipmentAttachedToAffected or QuantityKind.AffectedAttacksThisTurn or QuantityKind.AffectedCreatureTypes or QuantityKind.AffectedManaValue || (q.Parts?.Any(DependsOnAffected) ?? false));
+        q is not null && (q.Kind is QuantityKind.CountersOnAffected or QuantityKind.AffectedColors or QuantityKind.AffectedHandSize or QuantityKind.OtherCreaturesSharingTypeWithAffected or QuantityKind.OtherCreaturesYouControlNamedLikeAffected or QuantityKind.EquipmentAttachedToAffected or QuantityKind.AffectedAttacksThisTurn or QuantityKind.AffectedCreatureTypes or QuantityKind.AffectedManaValue || (q.Parts?.Any(DependsOnAffected) ?? false));
 
     private static bool DependsOnTargets(Quantity q) => q.Kind is QuantityKind.TargetPower or QuantityKind.TargetToughness or QuantityKind.TargetManaValue or QuantityKind.TargetColors
         or QuantityKind.X or QuantityKind.TriggerAmount or QuantityKind.TriggeredPower or QuantityKind.TriggeredToughness or QuantityKind.SacrificedPower or QuantityKind.SacrificedToughness or QuantityKind.TappedForCostPower or QuantityKind.TappedForCostCount

@@ -3,6 +3,20 @@ namespace Arcanum.Engine.Abilities;
 
 public enum QuantityKind
 {
+    /// <summary>The life total last noted for the source.</summary>
+    NotedLifeTotal,
+    /// <summary>The greatest power among the creatures this effect sacrificed, as they last existed.</summary>
+    GreatestSacrificedPower,
+    /// <summary>The nontoken permanents the controller controlled that this effect returned to hands.</summary>
+    YourNontokenPermanentsReturned,
+    /// <summary>How many of the evergreen abilities (flying … vigilance) are found among the matching permanents.</summary>
+    CombatKeywordsAmong,
+    /// <summary>The greatest number of matching permanents one player controls.</summary>
+    GreatestCountOfAPlayer,
+    /// <summary>The opponents who control one or more of the permanents this effect put onto the battlefield.</summary>
+    OpponentsControllingEntered,
+    /// <summary>The counters of <see cref="Quantity.Counter"/> on the permanent a static ability affects.</summary>
+    CountersOnAffected,
     /// <summary>The total toughness of creatures the controller controls.</summary>
     TotalToughness,
     /// <summary>The life the controller lost this turn.</summary>
@@ -139,6 +153,12 @@ public enum QuantityKind
     ExiledThisWay,
     /// <summary>The number of different mana values among matching permanents you control.</summary>
     DistinctManaValues,
+    /// <summary>Different mana values among <see cref="Quantity.OfObjects"/> ("cards with five or more different mana values are exiled with [this]").</summary>
+    DistinctManaValuesOf,
+    /// <summary>The total power of <see cref="Quantity.OfObjects"/>.</summary>
+    TotalPowerOf,
+    /// <summary>The amount a <see cref="NoteAmount"/> of this spell or ability worked out.</summary>
+    NotedAmount,
     /// <summary>The greatest mana value among the permanents you control matching the filter ("the greatest mana value among artifacts you control").</summary>
     GreatestManaValue,
     /// <summary>Cards this effect found and moved ("when a creature is put onto the battlefield this way"): those taken from the top of the library.</summary>
@@ -689,6 +709,9 @@ public sealed record Quantity(int Value, QuantityKind Kind = QuantityKind.Fixed,
     public bool OfSourceController { get; init; }
 
     /// <summary>A graveyard count of the players a subject names ("defending player's graveyard").</summary>
+    /// <summary>The objects a quantity is about (<see cref="QuantityKind.DistinctManaValuesOf"/>, <see cref="QuantityKind.TotalPowerOf"/>).</summary>
+    public Subject? OfObjects { get; init; }
+
     public Subject? OfPlayers { get; init; }
 
     /// <summary>With <see cref="QuantityKind.CountersAmong"/>: counters of every kind ("the number of counters among creatures you control").</summary>

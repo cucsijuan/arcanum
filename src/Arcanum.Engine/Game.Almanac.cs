@@ -180,7 +180,7 @@ public sealed partial class Game
         if (await BeginSearchAsync(who, player, ctx.Source.Id))
             foreach (var filter in s.Filters)
             {
-                var options = player.Library.Where(id => !found.Contains(id) && Matches(filter with { Controller = ControllerFilter.Any }, State.GetCard(id), who, ctx.Source, who)).ToList();
+                var options = SearchedCards(player).Where(id => !found.Contains(id) && Matches(filter with { Controller = ControllerFilter.Any }, State.GetCard(id), who, ctx.Source, who)).ToList();
                 if (options.Count == 0) continue;
                 var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest($"Search your library: choose {(filter.Subtype is { Length: > 0 } type && "AEIOU".Contains(type[0]) ? "an" : "a")} {filter.Subtype ?? "matching"} card", ctx.Source.Id,
                     options.Select(id => ViewBuilder.Card(State, id, who, reveal: true)).ToList(), 0, 1, s.To == Zone.Battlefield ? CardChoicePurpose.ToBattlefield : CardChoicePurpose.ToHand));

@@ -321,7 +321,7 @@ public sealed partial class Game
             if (player.Hand.Count > 0) Emit(new HandLookedAt(who, p, player.Hand.ToList()));
             Look(who, player.Hand);
             bool canSearch = await BeginSearchAsync(who, player, ctx.Source.Id);
-            var namesakes = player.Graveyard.Concat(player.Hand).Concat(canSearch ? player.Library : new List<CardId>())
+            var namesakes = player.Graveyard.Concat(player.Hand).Concat(canSearch ? SearchedCards(player) : new List<CardId>())
                 .Where(id => HasName(State.GetCard(id), name) || moreNames.Any(n => HasName(State.GetCard(id), n))).ToList();
             // "All cards with the same name": the public graveyard's namesakes are all found.
             var forced = ne.All ? namesakes.Where(id => State.GetCard(id).Zone == Zone.Graveyard).ToList() : new List<CardId>();
@@ -421,6 +421,8 @@ public sealed partial class Game
             .Where(p => p.ChosenName is not null && !p.LosesAbilities && !p.LosesTextAbilities
                         && (p.Definition.ChosenNameCantBeCast || p.Definition.OpponentsCantCastChosenName && State.OpponentsOf(p.Controller).Contains(caster)))
             .Select(p => p.ChosenName!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // "Until your next turn, your opponents can't cast spells with the chosen name."
+        banned.UnionWith(State.NamesForbiddenUntilYourNextTurn.Where(n => n.Player == caster).Select(n => n.Name));
         // "Your opponents can't cast spells with the same name as the exiled card."
         // "Players can't cast spells with the same name as the exiled card" (every player, its controller too).
         foreach (var p in State.Battlefield.Select(State.GetCard).Where(p => !p.LosesAbilities && !p.LosesTextAbilities

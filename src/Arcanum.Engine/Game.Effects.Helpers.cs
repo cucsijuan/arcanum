@@ -133,6 +133,7 @@ public sealed partial class Game
         var originals = new List<CardId>();
         var all = new List<CardId>();
         if (count <= 0) return (originals, all);
+        if (State.TokensCreatedForThisTurn.Count > 0) player = await TokenCreatorAsync(player, count == 1 ? $"{token.Name} token" : $"{count} {token.Name} tokens");
         var batch = new List<(CardDefinition Token, int Count, bool Original)> { (token, count, true) };
         int doublings = Instances(player, Replacements.DoubleTokens) + State.GetPlayer(player).TokenDoublingsThisTurn.Count(t => t == State.TurnNumber)
             + State.Battlefield.Select(State.GetCard).Count(c => c.HasTextAbilities && c.Definition.DoublesEveryonesTokens); // "if one or more tokens would be created"
@@ -364,14 +365,15 @@ public sealed partial class Game
         var token = definition with { IsToken = true };
         if (token.ImageKey is null && !token.ImageByName && PictureForToken(token) is { } picture) token = token with { ImageKey = picture };
         var id = new CardId(State.Cards.Keys.Max(k => k.Value) + 1);
-        var card = new Card(id, token, controller) { Zone = Zone.Battlefield, Transformed = backFaceUp && token.BackFace is not null };
+        var card = new Card(id, token, controller) { Zone = Zone.Battlefield, Transformed = (backFaceUp || EntersNightSide(token)) && token.BackFace is not null };
         // The player who creates a token owns it (rule 111.2), even if it enters under another player's control.
         var creator = controller;
         if (State.EnterUnderYourControl.Count > 0 && await EnteringControllerAsync(card, card.Transformed, controller) is var taker && taker != controller)
             card.Controller = card.BaseController = controller = taker;
         // "If a creature would enter and it wasn't cast, exile it instead": the token is exiled and ceases to exist (rule 111.7).
         if (TokenExiledInsteadOfEntering(card)) return null;
-        card.Tapped = (tapped || card.Definition.EntersTapped || (card.Definition.IsCreature() && OpponentsCreaturesEnterTapped(controller))
+        card.EnteredWithoutItsRules = card.Is(CardType.Land) && EntersWithoutItsRules(card);
+        card.Tapped = (tapped || card.Definition.EntersTapped && !card.EnteredWithoutItsRules || (card.Definition.IsCreature() && OpponentsCreaturesEnterTapped(controller))
                        || EntersTappedByOtherPermanents(id, controller, card.Definition.Is(CardType.Artifact), card.Definition.IsCreature(), card.Definition.Is(CardType.Land)))
                       && !(card.Definition.Is(CardType.Land) && Has(controller, Replacements.YourLandsEnterUntapped));
         // A token that "may enter as a copy of" something chooses as it enters too (a token copy of a clone, an embalmed one).
@@ -388,12 +390,14 @@ public sealed partial class Game
             && ((card.HasSubtype("Equipment") && enterHostCard.IsCreature)
                 || (card.HasSubtype("Aura") && (card.Definition.EnchantTarget is not { } enchantSpec || CanEnchant(card, enchantSpec, enterHostCard)))))
             BecomeAttached(card, enterHost);
+        BringsTheDay(card);
+        card.NotedLifeTotal = card.Definition.NotesLifeAsItEnters ? State.GetPlayer(card.Controller).Life : null;
         EnterAttackingIfReplaced(card);
         State.GetPlayer(creator).CreatedTokenThisTurn = true;
         // It enters with the counters other permanents give it (rule 614.1c), so they are there when its enters triggers are collected.
         var entering = new List<(CounterKind Kind, int Count)>();
         if (enterCounters > 0) entering.Add((CounterKind.PlusOnePlusOne, enterCounters)); // "a token with N +1/+1 counters on it"
-        AddOwnEnterCounters(card, entering); // "enters with", loyalty, vanishing: a token copy has them too (rule 707.5)
+        if (!card.EnteredWithoutItsRules) AddOwnEnterCounters(card, entering); // "enters with", loyalty, vanishing: a token copy has them too (rule 707.5)
         if (card.Definition.FinalChapter > 0)
         {
             card.ReadAheadChapter = 1;
@@ -528,7 +532,8 @@ public sealed partial class Game
             Emit(new ChoiceMade(source, $"{State.GetPlayer(searcher).Name} can't search libraries") { Sentence = true });
             return false;
         }
-        Look(searcher, owner.Library);
+        LimitSearch(searcher, owner);
+        Look(searcher, SearchedCards(owner));
         if (owner.Id == searcher)
         {
             SearchedOwnLibrary(searcher);
@@ -541,7 +546,7 @@ public sealed partial class Game
     private async Task CastWhileSearchingAsync(PlayerId searcher)
     {
         var player = State.GetPlayer(searcher);
-        foreach (var id in player.Library.Where(id => State.GetCard(id).Definition.CastWhileSearchingLibrary).ToList())
+        foreach (var id in SearchedCards(player).Where(id => State.GetCard(id).Definition.CastWhileSearchingLibrary).ToList())
         {
             var card = State.GetCard(id);
             if (card.Zone != Zone.Library || !CanBeCastAnyFace(card, searcher)) continue;
@@ -555,7 +560,7 @@ public sealed partial class Game
         var player = State.GetPlayer(libraryOwner ?? who);
         bool canSearch = await BeginSearchAsync(who, player, source.Id);
         var filter = search.Filter with { Controller = ControllerFilter.Any };
-        var options = (canSearch ? player.Library : new List<CardId>()).Select(State.GetCard).Where(c => Matches(filter, c, who, source, who))
+        var options = (canSearch ? SearchedCards(player) : new List<CardId>()).Select(State.GetCard).Where(c => Matches(filter, c, who, source, who))
             .Select(c => ViewBuilder.Card(State, c.Id, who, reveal: true)).ToList();
         if (options.Count > 0)
         {
@@ -856,7 +861,7 @@ public sealed partial class Game
         string legendary = (s.Supertype & Supertype.Legendary) != 0 ? "legendary " : "";
         var kinds = new[] { CardType.Artifact, CardType.Enchantment, CardType.Creature, CardType.Land, CardType.Planeswalker, CardType.Battle }.Where(k => (s.Types & k) != 0)
             .Select(k => legendary + k.ToString().ToLowerInvariant() + plural).ToList();
-        if (kinds.Count == 0) kinds.Add(legendary + "permanent" + plural);
+        if (kinds.Count == 0) kinds.Add(legendary + (s.ExcludedTypes == CardType.Land ? "nonland " : "") + "permanent" + plural);
         string first = kinds[0];
         string article = count > 1 ? count.ToString() : "aeiou".Contains(first[0]) ? "an" : "a";
         return $"{article} {string.Join(" or ", kinds)}";
@@ -881,6 +886,8 @@ public sealed partial class Game
         : cost.ExileSpell is not null ? "Exile a spell you control"
         : cost.Craft is { } craft ? $"Craft with {craft.Text}"
         : cost.ExileFromHand is { } fromHand ? $"Exile {(fromHand.Colors is { Count: 1 } colors ? (colors[0] switch { "W" => "a white", "U" => "a blue", "B" => "a black", "R" => "a red", "G" => "a green", _ => "a" }) : "a")} card from your hand"
+        : cost.Blight > 0 && cost.BlightUnnamed ? $"Put {CountersText(cost.Blight)} on a creature you control"
+        : cost.ReturnToHand is { } r ? $"Return {SacrificeNoun(r, cost.ReturnToHandCount)} you control to its owner's hand"
         : cost.Blight > 0 ? $"Blight {cost.Blight} (put {CountersText(cost.Blight)} on a creature you control)"
         : cost.Waterbend > 0 ? $"Waterbend {{{cost.Waterbend}}} (tap artifacts and creatures you control to help, each paying for {{1}})"
         : cost.Forage ? "Forage (exile three cards from your graveyard or sacrifice a Food)" : "Pay";
@@ -894,13 +901,20 @@ public sealed partial class Game
     private readonly HashSet<CardId> _copiesGainHaste = new();
 
     private async Task CopySpellAsync(SpellOnStack original, PlayerId controller, bool notLegendary = false, IReadOnlyList<ChosenTarget>? fixedTargets = null,
-        CardDefinition? definition = null)
+        CardDefinition? definition = null, CopySpell? except = null)
     {
         var card = State.GetCard(original.Card);
         var id = new CardId(State.Cards.Keys.Max(k => k.Value) + 1);
         // A copy copies the choices made when casting (rule 707.10): modes, X and whether it was kicked. An epic copy copies the spell as it
         // resolved (its card has moved on since).
         definition = (definition ?? card.Definition) with { IsToken = true };
+        if (except is { } differs)
+            definition = definition with
+            {
+                Power = differs.SetPower ?? definition.Power, Toughness = differs.SetToughness ?? definition.Toughness,
+                PowerFrom = differs.SetPower is null ? definition.PowerFrom : null, ToughnessFrom = differs.SetToughness is null ? definition.ToughnessFrom : null,
+                Subtypes = differs.AddSubtypes is { } gained ? definition.Subtypes.Concat(gained).Distinct().ToList() : definition.Subtypes,
+            };
         if (notLegendary) definition = definition with { Supertypes = definition.Supertypes & ~Supertype.Legendary }; // "except the copy isn't legendary"
         var copy = new Card(id, definition, controller) { Zone = Zone.Stack, Controller = controller, Kicked = original.Kicked, KickedWith = original.KickedWith, AdditionalCostPaid = card.AdditionalCostPaid, CastForMadness = card.CastForMadness };
         State.Cards.Add(id, copy);
@@ -1287,6 +1301,11 @@ public sealed partial class Game
     /// </summary>
     public static bool IsManaAbilityOf(ActivatedAbility ability) =>
         ability.Targets.Count == 0 && ability.Cost.Loyalty is null && !ability.Cost.LoyaltyX && ability.Effects.Count > 0 && ability.Effects.Any(AddsManaOnly);
+
+    /// <summary>A mana ability, activated (rule 605.1a) or triggered (605.1b: from an ability that adds mana, without a target, and could add mana).</summary>
+    internal static bool IsManaAbilityDefinition(AbilityDefinition ability) =>
+        ability is ActivatedAbility activated && IsManaAbilityOf(activated)
+        || ability is TriggeredAbility { Trigger: TriggerEvent.YouTapThisForMana or TriggerEvent.PlayerTapsLandForMana, Targets.Count: 0 } triggered && triggered.Effects.Any(AddsManaOnly);
 
     /// <summary>An effect that only adds mana (or a choice among ways to add mana: "Add {G}{G}, {G}{U}, or {U}{U}").</summary>
     private static bool AddsManaOnly(Effect effect) =>

@@ -683,7 +683,7 @@ public sealed partial class Game
                 var player = State.GetPlayer(ctx.Controller);
                 // A player who can't search libraries searches only the graveyard.
                 bool canSearch = await BeginSearchAsync(ctx.Controller, player, ctx.Source.Id);
-                var pool = (canSearch ? player.Library : new List<CardId>()).Concat(player.Graveyard).ToList();
+                var pool = (canSearch ? SearchedCards(player) : new List<CardId>()).Concat(player.Graveyard).ToList();
                 int n = Math.Min(keep.Count, pool.Count);
                 // A search for cards with no stated quality finds as many as there are (rule 701.23b).
                 var chosen = n == 0 ? new List<CardId>() : (await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
@@ -884,6 +884,7 @@ public sealed partial class Game
                     Require(picked.Count == 1 && choices.Any(c => c.Id == picked[0]), "Choose one of the cards.");
                     target = State.GetCard(picked[0]);
                 }
+                else if (becomeCopy.OfChosenExiledCard) target = ctx.Source.ChosenLinkedCard is { } linkedId && State.GetCard(linkedId) is { Zone: Zone.Exile } linkedCard ? linkedCard : null;
                 else target = CardsFor(becomeCopy.Target, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield || c.Zone == Zone.Stack || (becomeCopy.OfGraveyardCard && c.Zone == Zone.Graveyard) || (becomeCopy.OfExiledCard && c.Zone == Zone.Exile));
                 // "That creature becomes a copy of this creature", which has left since: as it last existed on the battlefield (rule 608.2h).
                 CardDefinition? sourceWas = null;
@@ -905,6 +906,7 @@ public sealed partial class Game
                 copiable = copiable with
                 {
                     Name = becomeCopy.ExceptName ?? copiable.Name,
+                    Colors = becomeCopy.AddColors is { } moreColors ? copiable.ColorList.Concat(moreColors).Distinct().ToList() : copiable.Colors,
                     Supertypes = becomeCopy.AddLegendary ? copiable.Supertypes | Supertype.Legendary
                         : becomeCopy.NotLegendary ? copiable.Supertypes & ~Supertype.Legendary : copiable.Supertypes,
                     Subtypes = becomeCopy.SetSubtypes is { } setSub ? setSub.ToList()
@@ -1201,7 +1203,7 @@ public sealed partial class Game
 
     /// <summary>Another rule lets the card be cast from its owner's graveyard (paying its mana cost or another cost).</summary>
     private bool GraveyardCastByOtherPermission(Card card) =>
-        State.PlayableFromGraveyard.Any(p => p.Card == card.Id && p.Version == card.Version) || HasGraveyardCastRight(card) || HadesPermission(card.Owner)
+        State.PlayableFromGraveyard.Any(p => p.Card == card.Id && p.Version == card.Version) || HasGraveyardCastRight(card) || HadesPermission(card.Owner) || GraveyardFilterPermission(card)
         || Has(card.Owner, Replacements.PermanentsFromGraveyard) || card.Definition.GraveyardCastCost is not null
         || (card.Definition.GraveyardCastIf is { } castIf && Holds(castIf, card.Owner, card)) || CastWithGraveyardArtifactsPermission(card);
 
@@ -1434,7 +1436,7 @@ public sealed partial class Game
     private static readonly TriggeredAbility TrainingTrigger = new()
     {
         Trigger = TriggerEvent.Attacks,
-        Effects = new Effect[] { new AddCounters(1, Subject.Self) },
+        Effects = new Effect[] { new Train() },
         Text = "Training: put a +1/+1 counter on this creature.",
     };
 

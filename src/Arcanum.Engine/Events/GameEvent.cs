@@ -181,7 +181,14 @@ public sealed record CardDiscarded(PlayerId Player, CardId Card) : GameEvent;
 public sealed record LookedAtTop(PlayerId Player, int Looked, int Moved, bool Scry) : GameEvent;
 
 /// <summary>A double-faced permanent transformed (rule 701.27); <paramref name="BackFaceUp"/>: it is transformed now.</summary>
-public sealed record PermanentTransformed(CardId Card, bool BackFaceUp) : GameEvent;
+public sealed record PermanentTransformed(CardId Card, bool BackFaceUp) : GameEvent
+{
+    /// <summary>It was turned over because it became day or night (daybound, nightbound).</summary>
+    public bool ByDayNight { get; init; }
+}
+
+/// <summary>It became day (<paramref name="Day"/>) or night (rule 731); <paramref name="First"/>: it was neither until now.</summary>
+public sealed record DayNightChanged(bool Day, bool First) : GameEvent;
 
 /// <summary>A flip card permanent was flipped (rule 701.20): <paramref name="FromName"/> is the name it had before.</summary>
 public sealed record PermanentFlipped(CardId Card, string FromName) : GameEvent;

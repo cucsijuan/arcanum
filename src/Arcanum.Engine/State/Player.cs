@@ -68,6 +68,9 @@ public sealed class Player
     /// <summary>Spells this player has cast this game.</summary>
     public int SpellsCastThisGame { get; set; }
 
+    /// <summary>The names of the spells cast this game, one entry for each ("if you've cast another spell named … this game").</summary>
+    public List<string> SpellNamesCastThisGame { get; } = new();
+
     /// <summary>The turn during which this player can't become the monarch ("you can't become the monarch this turn").</summary>
     public int CantBecomeMonarchTurn { get; set; } = -1;
 
@@ -347,6 +350,9 @@ public sealed class Player
 
     /// <summary>"The next [sorcery] spell you cast this turn can be cast as though it had flash": which spells, one entry for each effect.</summary>
     public List<Abilities.ObjectFilter> NextSpellFlashThisTurn { get; } = new();
+
+    /// <summary>"You may cast [Goblin] spells this turn as though they had flash": which spells, any number of them.</summary>
+    public List<Abilities.ObjectFilter> SpellsFlashThisTurn { get; } = new();
 
     /// <summary>"The next creature spell you cast this turn … can't be countered."</summary>
     public bool NextCreatureSpellUncounterableThisTurn { get; set; }

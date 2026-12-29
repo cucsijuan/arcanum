@@ -225,7 +225,9 @@ public sealed partial class Game
         }
         State.GetPlayer(State.ActivePlayer).CantCastSpellsUntilNextTurn = false;
         State.OpponentSpellTaxesUntilYourNextTurn.RemoveAll(t => t.Owner == State.ActivePlayer);
+        State.CreaturesUntilNextTurn.RemoveAll(e => e.Player == State.ActivePlayer);
         State.ManaValuesForbiddenUntilYourNextTurn.RemoveAll(t => t.Owner == State.ActivePlayer);
+        State.NamesForbiddenUntilYourNextTurn.RemoveAll(t => t.Owner == State.ActivePlayer);
         State.RedirectCreaturesUntilYourNextTurn.RemoveAll(t => t.Controller == State.ActivePlayer);
         State.NextDrawShields.Clear(); // "this turn" only
         State.NoncreatureForbiddenUntilYourNextTurn.RemoveAll(t => t.Owner == State.ActivePlayer);
@@ -285,6 +287,7 @@ public sealed partial class Game
             player.NextCreatureSpellFlashThisTurn = false;
             player.NextCreatureSpellUncounterableThisTurn = false;
             player.NextSpellFlashThisTurn.Clear();
+            player.SpellsFlashThisTurn.Clear();
             player.NextSpellOfTypeFreeThisTurn.Clear();
             player.NextSpellFreeThisTurn.Clear();
             player.SpellCostReductionsThisTurn.RemoveAll(r => !r.UntilYourNextTurn || player.Id == State.ActivePlayer);
@@ -470,10 +473,13 @@ public sealed partial class Game
                     Emit(new PhasedIn(phased.Card));
                 }
                 RecomputeContinuousEffects();
+                TurnDayOrNight(); // rule 502.2
                 // An exerted permanent doesn't untap during its controller's next untap step (701.39a); nor do permanents
                 // that "don't untap during [its controller's / that player's] next untap step". Those effects end with it.
-                var exerted = State.PermanentsControlledBy(State.ActivePlayer).Where(c => c.SkipsNextUntap).ToList();
-                foreach (var permanent in exerted) permanent.SkipsNextUntap = false;
+                // "Lands you control don't untap during your next untap step": every matching permanent they control now (rule 611.2c).
+                var skipping = State.DontUntapNextStep.Where(s => s.Player == State.ActivePlayer).ToList();
+                var exerted = State.PermanentsControlledBy(State.ActivePlayer).Where(c => skipping.Any(s => Matches(s.Filter, c, c.Controller, null, State.ActivePlayer))).ToList();
+                State.DontUntapNextStep.RemoveAll(s => s.Player == State.ActivePlayer);
                 State.SkipNextUntap.RemoveAll(s => State.GetCard(s.Card) is not { Zone: Zone.Battlefield } c || c.Version != s.Version);
                 foreach (var skip in State.SkipNextUntap.Where(s => s.Player == State.ActivePlayer || (s.Player is null && State.GetCard(s.Card).Controller == State.ActivePlayer)).ToList())
                 {
@@ -486,7 +492,8 @@ public sealed partial class Game
                 // "Untap all artifacts you control during each other player's untap step": artifacts only.
                 foreach (var other in State.ApnapOrder().Where(p => p != State.ActivePlayer).ToList())
                 {
-                    bool all = State.PermanentsControlledBy(other).Any(c => c.HasTextAbilities && c.Definition.UntapDuringOthersUntapSteps);
+                    bool all = State.PermanentsControlledBy(other).Any(c => c.HasTextAbilities && c.Definition.UntapDuringOthersUntapSteps)
+                        || State.OpponentsOf(other).Contains(State.ActivePlayer) && EmblemsUntappingAndDrawing(other).Any();
                     bool creatures = HasRule(other, Cards.ExtraRules.UntapYourCreaturesDuringOthersUntap)
                         || State.PermanentsControlledBy(other).Any(c => c.HasTextAbilities && c.Definition.UntapCreaturesDuringOthersUntapStepsWhile is { } untapWhile && Holds(untapWhile, other, c));
                     bool artifacts = State.PermanentsControlledBy(other).Any(c => c.HasTextAbilities && c.Definition.UntapArtifactsDuringOthersUntapSteps);
@@ -566,6 +573,9 @@ public sealed partial class Game
                 break;
             case Step.Draw:
                 await DrawAsync(State.ActivePlayer);
+                // "You draw a card during each opponent's draw step" (an emblem): right after that player's draw, not using the stack.
+                foreach (var other in State.ApnapOrder().Where(o => State.OpponentsOf(o).Contains(State.ActivePlayer)).ToList())
+                    foreach (var _ in EmblemsUntappingAndDrawing(other).ToList()) await DrawAsync(other);
                 break;
             case Step.PrecombatMain:
                 // As the precombat main phase begins, its player puts a lore counter on each of their Sagas (714.3b).
@@ -729,6 +739,7 @@ public sealed partial class Game
         }
         State.EmblemsUntilEndOfTurn.Clear();
         State.SpellsForbiddenUntilEndOfNextTurn.RemoveAll(f => f.Until == State.ActivePlayer && State.TurnNumber > f.MadeOnTurn);
+        State.CantCastDuringNextTurn.RemoveAll(b => b.Player == State.ActivePlayer && State.TurnNumber > b.MadeOnTurn);
         State.AdaptsAsWithoutCounters.Clear();
         foreach (var lasting in State.EmblemsUntilEndOfOwnersNextTurn.Where(e => State.GetCard(e.Emblem).Owner == State.ActivePlayer && State.TurnNumber > e.MadeOnTurn).ToList())
         {

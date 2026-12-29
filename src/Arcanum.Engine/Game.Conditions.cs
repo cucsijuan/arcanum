@@ -18,6 +18,7 @@ public sealed partial class Game
     private bool HoldsIn(Condition condition, EffectContext ctx) => condition switch
     {
         Evolves => EvolvesHolds(ctx),
+        PlayerDamagedThisWay => ctx.Results.DamagedPlayers.Count > 0,
         SoulbondCanPair => SoulbondPartners(ctx).Count > 0,
         TurnHappened th => TurnHappenedHolds(th, ctx),
         FullParty => PartySize(ctx.Controller) == 4,
@@ -45,6 +46,8 @@ public sealed partial class Game
         ReturnedForCostHadNonbasicLandType => ctx.Results.ReturnedForCost.Any(r => State.GetCard(r.Card).LastKnownOf(r.Version)?.Subtypes.Intersect(Card.NonbasicLandTypes, StringComparer.OrdinalIgnoreCase).Any() == true),
         SpellCouldTargetAnotherOpponentsPermanent => ctx.Trigger is { } aiming && SpellOfTrigger(aiming) is { } aimedSpell && AnotherOpponentsTargets(aimedSpell, ctx.Controller).Count > 0,
         MilledShareAllTypes => ctx.Results.Milled.Count >= 2 && ctx.Results.Milled.Select(id => State.GetCard(id).Definition.Types).Distinct().Count() < ctx.Results.Milled.Count,
+        DiscardedSharingCardType => ctx.Results.Discarded.Select(id => State.GetCard(id).PrintedDefinition.Types).ToList() is var thrownTypes
+            && thrownTypes.SelectMany((t, i) => thrownTypes.Skip(i + 1).Select(o => t & o)).Any(shared => shared != 0),
         YouDiscardedThisWay => ctx.Results.Discarded.Any(id => State.GetCard(id).Owner == ctx.Controller),
         CastThisWay => ctx.Results.CastThisWay,
         CreatedThisWay => ctx.Results.Created.Count > 0,
@@ -90,7 +93,7 @@ public sealed partial class Game
         DefenderHasMoreLifeThanYou => ctx.Trigger?.Defender is { } attackedPlayer && State.GetPlayer(attackedPlayer).Life > State.GetPlayer(ctx.Controller).Life,
         DefenderHasMoreLifeThanAnotherOpponent => ctx.Trigger?.Defender is { } defender
             && State.OpponentsOf(ctx.Controller).Any(o => o != defender && State.GetPlayer(o).Life < State.GetPlayer(defender).Life),
-        EnteredThisWayMatches m => ctx.Results.Entered.Select(State.GetCard).Any(c => c.Zone == Zone.Battlefield && Matches(m.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller)),
+        EnteredThisWayMatches m => ctx.Results.Entered.Select(State.GetCard).Any(c => c.Zone == Zone.Battlefield && Matches(m.Filter, c, c.Controller, ctx.Source, ctx.Controller)),
         NotTriggeredPlayersTurn => ctx.Trigger is { Player: { } triggeredPlayer } && triggeredPlayer != State.ActivePlayer,
         TriggeredPlayerFirstLossThisTurn => ctx.Trigger is { Player: { } firstLoser, Amount: var firstLost } && State.GetPlayer(firstLoser).LifeLostThisTurn == firstLost,
         TriggeredPlayerFirstLossOnTheirTurn => ctx.Trigger is { Player: { } loser, Amount: var lost } && loser == State.ActivePlayer
@@ -240,6 +243,8 @@ public sealed partial class Game
             SourceSaddled => source is not null && IsSaddled(source),
             HasEnduringStory => player.HasEnduringStory,
             HasCitysBlessing => player.HasCitysBlessing,
+            ItIsNight => State.IsDay == false,
+            ItIsDay => State.IsDay == true,
             AdditionalCostOptionPaid acop => source?.AdditionalCostOptionPaid == acop.Index,
             RevealedOrControlledAsCast => source?.RevealedOrControlledAsCast == true,
             TributeNotPaid => source is { Zone: Zone.Battlefield, TributePaid: false },
@@ -302,6 +307,7 @@ public sealed partial class Game
             SourceAttackedThisTurn => source is not null && source.AttacksThisTurn > 0,
             SourceAttackedOrBlockedThisTurn => source is not null && (source.AttacksThisTurn > 0
                 || State.BlocksThisTurn.Any(b => b.Blocker == source.Id && b.BlockerVersion == source.Version)),
+            CastAnotherSpellOfThisNameThisGame => source is not null && player.SpellNamesCastThisGame.Count(n => HasName(source, n)) >= (source.WasCast ? 2 : 1),
             SourceAttackedOrBlockedThisCombat => source is not null && State.Combat is { } thisCombat
                 && (thisCombat.Declared.Contains((source.Id, source.Version)) || thisCombat.Blocked.Contains((source.Id, source.Version))),
             YouControlGreatestPower => State.Battlefield.Select(State.GetCard).Where(c => c.IsCreature).ToList() is { Count: > 0 } all

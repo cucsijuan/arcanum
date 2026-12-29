@@ -71,6 +71,7 @@ public sealed partial class Game
         public int SacrificeAnyCount { get; init; }
         /// <summary>Cards exiled from hand for "you may exile any number of … cards from your hand; it costs {2} less for each".</summary>
         public int ExileFromHandAnyCount { get; init; }
+        public int ExileGraveyardAnyCount { get; init; }
         /// <summary>Creatures tapped for "you may tap any number of untapped creatures you control; it costs {1} less for each".</summary>
         public int TapAnyCount { get; init; }
         /// <summary>Modes chosen beyond the first, each paying the escalate cost (rule 702.120).</summary>
@@ -195,7 +196,8 @@ public sealed partial class Game
         // A land card with morph or disguise can be cast only face down (rule 702.37c, 702.168a); a land is never cast otherwise.
         if (card.Is(CardType.Land) && !card.TurnedFaceDown)
             return card.Zone == Zone.Hand && card.PrintedDefinition.TurnFaceUpCost is not null ? new() { new(CastingWayKind.FaceDown, FaceDownCastCost) } : new();
-        if ((card.Zone == Zone.Exile && State.PlayableFromExile.Any(p => p.Card == card.Id && p.Version == card.Version && p.WithoutPaying)) || _castFree.Contains(card.Id))
+        if ((card.Zone == Zone.Exile && State.PlayableFromExile.Any(p => p.Card == card.Id && p.Version == card.Version && p.WithoutPaying)) || _castFree.Contains(card.Id)
+            || card.Zone == Zone.Exile && StaticExiledWithPermission(card, caster) is { Definition.CastExiledWithThisFree: true })
             return new() { new(CastingWayKind.WithoutPaying, ManaCost.Zero) };
         // Disturb (rule 702.146a): cast from the graveyard with its back face up, for its disturb cost.
         if (card.Zone == Zone.Graveyard && card.Definition.Disturb is { } disturb) return new() { new(CastingWayKind.ManaCost, disturb) };
@@ -431,6 +433,9 @@ public sealed partial class Game
         if (perTargetMore > 0 && targets is not null) cost = cost.PlusGeneric(perTargetMore * targets.Count(t => !t.Target.IsNone));
         if (c.Option?.Mana is { } optionMana) cost = cost.Plus(optionMana);
         // Waterbend {N} as an additional cost: {N} more (artifacts and creatures tapped while paying pay for some of it).
+        // "Reveal a Dinosaur card from your hand or pay {1}" with none to reveal: only the mana is left.
+        foreach (var extra in NonManaCastingCosts(card, c).Where(e => e.RevealFromHandOrPay is not null && RevealableInsteadOfPaying(card, caster, e).Count == 0))
+            cost = cost.PlusGeneric(extra.RevealOrPay);
         if (NonManaCastingCosts(card, c).Sum(e => e.Waterbend) is var waterbend and > 0) cost = cost.PlusGeneric(waterbend);
         if (c.Kicked && card.Definition.Kicker is { } kicker) cost = cost.Plus(kicker.WithX(c.X)); // "Kicker {X}"
         if (c.Kicked2 && card.Definition.Kicker2 is { } kicker2) cost = cost.Plus(kicker2);
@@ -452,6 +457,7 @@ public sealed partial class Game
                 // "Spells your opponents cast cost {1} more": only an opponent of the taxer's controller pays it.
                 if (Matches(increase.Spells with { Controller = ControllerFilter.Any }, card, caster, taxer, taxer.Controller)
                     && !(increase.ExceptOnCastersTurn && State.ActivePlayer == caster)
+                    && !(increase.EnchantedPlayerOnly && taxer.AttachedPlayer != caster)
                     && (increase.While is not { } taxWhile || Holds(taxWhile, taxer.Controller, taxer))
                     && (increase.Spells.Controller != ControllerFilter.Opponent || State.OpponentsOf(taxer.Controller).Contains(caster)))
                     // The spell being cast is counted once its casting is done (Game.Priority), so these are the other ones.
@@ -480,7 +486,7 @@ public sealed partial class Game
         int perTargetLess = State.PermanentsControlledBy(caster).Count(p => p.HasTextAbilities && p.Definition.YourSpellsCostLessPerTarget);
         if (perTargetLess > 0)
             perTargetLess *= targets is not null ? targets.Count(t => !t.Target.IsNone) : CastingTargets(card.Definition)?.Targets.Count(spec => !IsUpTo(spec)) ?? 0;
-        cost = MinusColoredReductions(cost.MinusGeneric(CostReductionFor(card, caster, targets) + perTargetLess + ifPaid + (card.Definition.SacrificeAnyNoReduction ? 0 : c.SacrificeAnyCount * card.Definition.SacrificeAnyReductionEach) + c.ExileFromHandAnyCount * card.Definition.ExileFromHandAnyReductionEach + (card.Definition.TapAnyNoReduction ? 0 : c.TapAnyCount) + harmonized), card, caster, targets);
+        cost = MinusColoredReductions(cost.MinusGeneric(CostReductionFor(card, caster, targets) + perTargetLess + ifPaid + (card.Definition.SacrificeAnyNoReduction ? 0 : c.SacrificeAnyCount * card.Definition.SacrificeAnyReductionEach) + c.ExileFromHandAnyCount * card.Definition.ExileFromHandAnyReductionEach + c.ExileGraveyardAnyCount * (card.Definition.CastExileGraveyardAny?.ReducesEach ?? 0) + (card.Definition.TapAnyNoReduction ? 0 : c.TapAnyCount) + harmonized), card, caster, targets);
         // "Spend only black mana on X": the X part of the generic mana (what reductions left of it) is paid with that type only.
         if (card.Definition.XManaType is { } xType && c.X > 0 && c.Way.Mana.XCount > 0)
         {
@@ -587,6 +593,10 @@ public sealed partial class Game
         foreach (int n in c.CasualtyPaid) costs.Add(new ExtraCost(Sacrifice: new ObjectFilter(CardType.Creature, MinPower: n)));
         if (c.SacrificeAnyCount > 0 && card.Definition.CastSacrificeAny is { } sacrificeAny) costs.Add(new ExtraCost(Sacrifice: sacrificeAny, SacrificeCount: c.SacrificeAnyCount));
         if (c.TapAnyCount > 0 && card.Definition.CastTapAny is { } tapAny) costs.Add(new ExtraCost { TapCreatures = tapAny, TapCount = c.TapAnyCount });
+        if (card.CastForMadness && card.Definition.MadnessExtra is { } madnessExtra && _miracleCost.TryGetValue(card.Id, out var madnessCost) && madnessCost.Equals(card.Definition.Madness))
+            costs.Add(madnessExtra);
+        if (c.ExileGraveyardAnyCount > 0 && card.Definition.CastExileGraveyardAny is { } buriedAny)
+            costs.Add(new ExtraCost { ExileFromGraveyard = c.ExileGraveyardAnyCount, ExileFromGraveyardFilter = buriedAny.Filter, ExileLinked = true });
         if (c.ExileFromHandAnyCount > 0 && card.Definition.CastExileFromHandAny is { } exileAny) costs.Add(new ExtraCost { ExileFromHand = exileAny, ExileFromHandCount = c.ExileFromHandAnyCount });
         if (c.Way.Kind == CastingWayKind.Blitz) costs.Add(card.Definition.BlitzExtra);
         if (c.Way.Kind == CastingWayKind.Evoke && card.Definition.Evoke is { } ownEvoke && ownEvoke.Equals(c.Way.Mana)) costs.Add(card.Definition.EvokeExtra); // not a granted evoke
@@ -609,8 +619,13 @@ public sealed partial class Game
         return costs.OfType<ExtraCost>().Select(e => e.BlightX ? e with { BlightX = false, Blight = c.X } : e)
             .Select(e => e.WaterbendX ? e with { WaterbendX = false, Waterbend = c.X } : e)
             .Select(e => e.ExileGraveyardX ? e with { ExileGraveyardX = false, ExileFromGraveyard = c.X } : e)
+            .Select(e => e.RemoveCountersX ? e with { RemoveCountersX = false, RemoveCountersFromYourCreatures = c.X } : e)
             .Select(e => e.DiscardX ? e with { DiscardX = false, Discard = c.X } : e).ToList();
     }
+
+    /// <summary>The cards a player may reveal to pay a "reveal a [filter] card from your hand or pay {N}" cost.</summary>
+    private List<CardId> RevealableInsteadOfPaying(Card card, PlayerId caster, ExtraCost cost) =>
+        State.GetPlayer(caster).Hand.Where(id => id != card.Id && Matches(cost.RevealFromHandOrPay! with { Controller = ControllerFilter.Any }, State.GetCard(id), caster, card, caster)).ToList();
 
     /// <summary>
     /// Whether the caster can pay everything the announcements commit to (601.2g-h): the total mana cost (delve exiling
@@ -736,7 +751,7 @@ public sealed partial class Game
             .Where(c => c.Way.Kind == CastingWayKind.Emerge && c.EmergeSacrificed is null ? false
                 : c.Way.Kind == CastingWayKind.FaceDown ? AsFaceDown(card, () => CanPayToCast(card, caster, c))
                 : c.Way.Kind == CastingWayKind.Bestow ? CanBeBestowed(card, caster, c)
-                : CanPayToCast(card, caster, c) || SacrificeAnyCounts(card, caster, c).Count > 0 || ExileFromHandAnyCounts(card, caster, c).Count > 0 || TapAnyCounts(card, caster, c).Count > 0).ToList();
+                : CanPayToCast(card, caster, c) || SacrificeAnyCounts(card, caster, c).Count > 0 || ExileFromHandAnyCounts(card, caster, c).Count > 0 || ExileGraveyardAnyCounts(card, caster, c).Count > 0 || TapAnyCounts(card, caster, c).Count > 0).ToList();
     }
 
     /// <summary>
@@ -750,7 +765,7 @@ public sealed partial class Game
         try
         {
             return !NoncreatureForbidden(card, caster) && HasLegalTargets(CastingTargets(card.Definition), caster, card.Id)
-                && (CanPayToCast(card, caster, c) || SacrificeAnyCounts(card, caster, c).Count > 0 || ExileFromHandAnyCounts(card, caster, c).Count > 0 || TapAnyCounts(card, caster, c).Count > 0);
+                && (CanPayToCast(card, caster, c) || SacrificeAnyCounts(card, caster, c).Count > 0 || ExileFromHandAnyCounts(card, caster, c).Count > 0 || ExileGraveyardAnyCounts(card, caster, c).Count > 0 || TapAnyCounts(card, caster, c).Count > 0);
         }
         finally { card.Bestowed = before; }
     }
@@ -791,6 +806,13 @@ public sealed partial class Game
         if (card.Definition.CastTapAny is not { } filter) return new();
         int most = TapCandidates(caster, filter, card.Id).Count;
         return Enumerable.Range(0, most + 1).Where(n => CanPayToCast(card, caster, c with { TapAnyCount = n })).ToList();
+    }
+
+    private List<int> ExileGraveyardAnyCounts(Card card, PlayerId caster, CastingChoices c)
+    {
+        if (card.Definition.CastExileGraveyardAny is not { } any) return new();
+        int most = ExilableFromGraveyard(State.GetPlayer(caster), new ExtraCost { ExileFromGraveyard = 1, ExileFromGraveyardFilter = any.Filter }, card.Id).Count();
+        return Enumerable.Range(0, most + 1).Where(n => CanPayToCast(card, caster, c with { ExileGraveyardAnyCount = n })).ToList();
     }
 
     private List<int> ExileFromHandAnyCounts(Card card, PlayerId caster, CastingChoices c)
@@ -966,6 +988,10 @@ public sealed partial class Game
            && State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.OneNonartifactSpellEachTurn)
         // "Players can't cast spells from graveyards or libraries."
         || card.Zone is Zone.Graveyard or Zone.Library && State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.PlayersCantCastFromGraveyardsOrLibraries)
+        // "Players can't cast spells from graveyards."
+        || card.Zone == Zone.Graveyard && State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.PlayersCantCastFromGraveyards)
+        // "[They] can't cast instant or sorcery spells during that player's next turn."
+        || State.CantCastDuringNextTurn.Any(b => b.Player == caster && State.ActivePlayer == caster && State.TurnNumber > b.MadeOnTurn && Matches(b.Spells, card, caster, null, caster))
         // "Your opponents can't cast spells of the chosen color."
         || State.OpponentsOf(caster).Any(o => State.PermanentsControlledBy(o).Any(c => c.HasTextAbilities && c.Definition.OpponentsCantCastChosenColor
                                                                                        && c.ChosenColor is { } banned && ColorsOf(card).Contains(banned)))

@@ -509,6 +509,11 @@ public partial class PlayerArea : Control
         if (view.ActivePlayerControlledBy is { } controller && view.ActivePlayer == me.Id)
             AddTag(Loc.T($"Controlled by {view.Players[controller.Value].Name}"), new Color("ff8c69"),
                 Loc.T($"{view.Players[controller.Value].Name} controls {me.Name} during this turn: they see everything {me.Name} can see and make all of {me.Name}'s choices and decisions."));
+        if (view.IsDay is { } day && view.ActivePlayer == me.Id)
+            AddTag(day ? Loc.T("Day") : Loc.T("Night"), day ? new Color("ffd98a") : new Color("8a9bff"),
+                (day ? Loc.T("It's day. It becomes night as a turn begins if the player of the previous turn cast no spells during it.")
+                    : Loc.T("It's night. It becomes day as a turn begins if the player of the previous turn cast two or more spells during it.")) + "\n"
+                + Loc.T("Permanents with daybound or nightbound turn over with it."));
         if (view.Monarch == me.Id) AddTag(Loc.T("Monarch"), new Color("ffd166"), Loc.T($"{me.Name} is the monarch: they draw a card at the beginning of their end step. A creature that deals combat damage to them makes its controller the monarch."));
         if (me.EnduringStory) AddTag(Loc.T("Enduring story"), new Color("b48cff"), Loc.T($"{me.Name} has an enduring story for the rest of the game."));
         if (me.CitysBlessing) AddTag(Loc.T("City's blessing"), new Color("6fd08c"), Loc.T($"{me.Name} has the city's blessing for the rest of the game."));

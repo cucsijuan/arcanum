@@ -296,7 +296,7 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
 }
 
 public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divinity, Revival, Page, Wish, Soul, Incubation, Fellowship, Bait, Stash, Lore, Hone, Quest, Trample, Indestructible, Lifelink, Shadow, Hope, Influence, Burden, Despair,
-    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform, Knowledge, Petrification, Defense, Invitation, Omen, Plot, Manifestation, Filibuster, Muster, Bribery, Velocity }
+    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform, Knowledge, Petrification, Defense, Invitation, Omen, Plot, Manifestation, Filibuster, Muster, Bribery, Velocity, Brick, Prey, Valor, Ember, Flame, Ritual, Judgment, Bloodline, Suspect, Croak }
 
 /// <summary>Look at the top N cards of your library; put any number on the bottom, the rest back on top (rule 701.22).</summary>
 public sealed record Scry(int Count) : Effect
@@ -618,6 +618,12 @@ public sealed record ExileAndReturnAtEndStep(Subject What, bool UnderYourControl
 /// <summary>Create token copies of a permanent, optionally with haste and "sacrifice it at the beginning of the next end step".</summary>
 public sealed record CreateTokenCopy(Subject Of, Quantity Count, bool Haste = false, bool SacrificeAtEndStep = false) : Effect
 {
+    /// <summary>With <see cref="Each"/>: only those that match ("for each creature card revealed this way").</summary>
+    public ObjectFilter? OnlyMatching { get; init; }
+
+    /// <summary>"Except it … loses soulbond": keyword abilities the copy doesn't have.</summary>
+    public IReadOnlyList<string> LoseKeywords { get; init; } = Array.Empty<string>();
+
     /// <summary>"Except it enters with an additional +1/+1 counter on it."</summary>
     public int EnterCounters { get; init; }
 
@@ -666,6 +672,9 @@ public sealed record CreateTokenCopy(Subject Of, Quantity Count, bool Haste = fa
     /// <summary>The token is made by embalm ("if this creature was embalmed").</summary>
     public bool Embalm { get; init; }
 
+    /// <summary>The token is made by eternalize.</summary>
+    public bool Eternalize { get; init; }
+
     /// <summary>"Except it's a Nightmare in addition to its other types."</summary>
     public IReadOnlyList<string>? AddSubtypes { get; init; }
 
@@ -711,7 +720,11 @@ public sealed record CreateTokenCopy(Subject Of, Quantity Count, bool Haste = fa
 public sealed record GuessTopCard(int Look, IReadOnlyList<Effect> Right, IReadOnlyList<Effect> Wrong) : Effect;
 
 /// <summary>"Sacrifice any number of [filter]" (the number is counted by "sacrificed this way").</summary>
-public sealed record SacrificeAnyNumber(ObjectFilter Filter) : Effect;
+public sealed record SacrificeAnyNumber(ObjectFilter Filter) : Effect
+{
+    /// <summary>"Up to three": no more than this many (0: any number).</summary>
+    public int Max { get; init; }
+}
 
 /// <summary>
 /// "Reveal the top X cards. Choose any number of [filter] cards revealed this way. Put all nonland cards chosen onto the
@@ -1403,7 +1416,13 @@ public sealed record ProtectionFromColorsOf(Subject Of, Subject What) : Effect;
 public sealed record ExileHandDownTo(int Keep, Subject Who) : Effect;
 
 /// <summary>"Exile your hand": every card in the player's hand, at once (the cards are "exiled this way").</summary>
-public sealed record ExileHand(Subject Who) : Effect;
+public sealed record ExileHand(Subject Who) : Effect
+{
+    public bool FaceDown { get; init; }
+
+    /// <summary>They are "exiled with" the source: another ability of it finds them ("return the exiled cards").</summary>
+    public bool Linked { get; init; }
+}
 
 /// <summary>"Turn the exiled card face up": those exiled face down are turned face up (revealed to all); all of them are "found" for what follows.</summary>
 public sealed record TurnExiledFaceUp(Subject What) : Effect;
@@ -1568,6 +1587,12 @@ public sealed record CreateEmblem(string Name, IReadOnlyList<AbilityDefinition> 
 
     /// <summary>"Your opponents can't untap more than two permanents during their untap steps" (0: no such limit).</summary>
     public int OpponentsUntapAtMost { get; init; }
+
+    /// <summary>"Untap all permanents you control during each opponent's untap step. You draw a card during each opponent's draw step."</summary>
+    public bool UntapsYoursAndDrawsInOpponentsTurns { get; init; }
+
+    /// <summary>An emblem with "As long as you control a [filter], you can't lose the game and your opponents can't win the game."</summary>
+    public ObjectFilter? YouCantLoseWhileControlling { get; init; }
 
     /// <summary>Rule-changing effects of the emblem ("You may cast spells from your hand without paying their mana costs").</summary>
     public Cards.Replacements Replaces { get; init; }
@@ -1816,6 +1841,9 @@ public sealed record DestroySameName(Subject What) : Effect;
 /// <summary>Distribute N +1/+1 counters among the chosen targets (at least one each).</summary>
 public sealed record DistributeCounters(int Total) : Effect
 {
+    /// <summary>The kind of counter distributed ("distribute two -1/-1 counters").</summary>
+    public CounterKind Kind { get; init; } = CounterKind.PlusOnePlusOne;
+
     /// <summary>"Distribute X +1/+1 counters": the total worked out as the division is announced.</summary>
     public Quantity? TotalFrom { get; init; }
 
@@ -1914,10 +1942,21 @@ public sealed record RevealUntil(ObjectFilter Filter, State.Zone To) : Effect
 /// Each subject player may pay one of the options (discard a card, sacrifice a permanent, pay life...);
 /// a player who doesn't suffers <paramref name="Otherwise"/> ("loses 3 life unless they ...").
 /// </summary>
-public sealed record Unless(Subject Who, IReadOnlyList<ExtraCost> Options, IReadOnlyList<Effect> Otherwise) : Effect;
+public sealed record Unless(Subject Who, IReadOnlyList<ExtraCost> Options, IReadOnlyList<Effect> Otherwise) : Effect
+{
+    /// <summary>"That player sacrifices a creature. If the player can't, …": not a choice, one of the costs is paid whenever it can be.</summary>
+    public bool Must { get; init; }
+
+    /// <summary>"Its controller loses 3 life unless they sacrifice another nonland permanent": a permanent other than the target.</summary>
+    public bool NotTheTarget { get; init; }
+}
 
 /// <summary>"Any opponent may sacrifice a [filter]. If a player does, [effects]."</summary>
-public sealed record OpponentMaySacrifice(ObjectFilter Filter, IReadOnlyList<Effect> Effects) : Effect;
+public sealed record OpponentMaySacrifice(ObjectFilter Filter, IReadOnlyList<Effect> Effects) : Effect
+{
+    /// <summary>"If no one does, …"</summary>
+    public IReadOnlyList<Effect> Otherwise { get; init; } = Array.Empty<Effect>();
+}
 
 /// <summary>Look at the top N, split them into a face-down and a face-up pile; an opponent picks the pile you put into your hand, the other goes to your graveyard.</summary>
 public sealed record Piles(int Count) : Effect
@@ -2007,6 +2046,9 @@ public sealed record AdditionalCombatAfterSecondMain(IReadOnlyList<Effect>? AtIt
 /// <summary>"Take an extra turn after this one" for the subject players.</summary>
 public sealed record ExtraTurn(Subject Who) : Effect
 {
+    /// <summary>"During that turn, damage can't be prevented."</summary>
+    public bool DamageCantBePrevented { get; init; }
+
     /// <summary>"During that turn, power-up abilities can't be activated."</summary>
     public bool NoPowerUp { get; init; }
 
@@ -2017,6 +2059,11 @@ public sealed record ExtraTurn(Subject Who) : Effect
 /// <summary>Copy the target spell (or the spell the trigger was about); the copy's controller may choose new targets.</summary>
 public sealed record CopySpell(Subject What, Quantity Count) : Effect
 {
+    /// <summary>"Except the copy is a 1/1 Spirit in addition to its other types."</summary>
+    public int? SetPower { get; init; }
+    public int? SetToughness { get; init; }
+    public IReadOnlyList<string>? AddSubtypes { get; init; }
+
     /// <summary>"Those spells gain [keyword]": the original and its copies, while they are on the stack.</summary>
     public IReadOnlyList<Cards.Keyword>? SpellsGain { get; init; }
 
@@ -2123,6 +2170,9 @@ public sealed record ReturnCrafted : Effect;
 /// <summary>Put cards exiled by this permanent ("with it") into their owners' hands.</summary>
 public sealed record ReturnExiledWithThis : Effect
 {
+    /// <summary>"They gain decayed": keywords the returned permanents have for as long as they stay.</summary>
+    public IReadOnlyList<Cards.Keyword> Keywords { get; init; } = Array.Empty<Cards.Keyword>();
+
     /// <summary>Only this many, chosen ("put a card exiled with this Saga into its owner's hand"); 0: all of them.</summary>
     public int Count { get; init; }
 
@@ -3038,7 +3088,7 @@ public sealed record CantLoseThisTurn : Effect;
 public sealed record OwnersGainControl(ObjectFilter Filter) : Effect;
 
 /// <summary>What players vote for (rule 701.38).</summary>
-public enum VoteFor { Options, Player, Creature, Permanent, AnotherPlayer }
+public enum VoteFor { Options, Player, Creature, Permanent, AnotherPlayer, CardInYourGraveyard }
 
 /// <summary>
 /// "Each opponent secretly chooses silence or snitch, then the choices are revealed" (not a vote): the choices are kept like votes, by option index,

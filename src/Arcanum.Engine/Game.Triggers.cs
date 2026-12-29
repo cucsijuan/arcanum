@@ -105,6 +105,17 @@ public sealed partial class Game
         // "Whenever another permanent you control leaves the battlefield" (judged as it last existed there).
         if (e is CardMoved { From: Zone.Battlefield } leftField) QueueObservers(TriggerEvent.PermanentLeaves, State.GetCard(leftField.Card), leftField.LastController);
         if (e is CardMoved { From: Zone.Battlefield, To: Zone.Hand } bounced) QueueObservers(TriggerEvent.PermanentReturnedToHand, State.GetCard(bounced.Card), bounced.LastController);
+        // "Whenever a permanent you control is dealt damage."
+        if (e is DamageDealt { TargetCard: { } struckId } struck && State.GetCard(struckId) is var struckOne)
+            QueueObservers(TriggerEvent.PermanentDealtDamage, struckOne, struckOne.Controller,
+                new TriggerInfo(struckOne.Id, struckOne.Version, SourceController(State.GetCard(struck.Source)), struck.Amount));
+        // "When you play a card exiled with this."
+        if (_playedExiledWith is { } playedFrom && (e is LandPlayed || e is SpellCast) && (e is LandPlayed lp ? lp.Player : ((SpellCast)e).Player) is var whoPlayed
+            && State.GetCard(playedFrom.Source) is { Zone: Zone.Battlefield } playedHolder && playedHolder.Version == playedFrom.Version && playedHolder.Controller == whoPlayed)
+        {
+            _playedExiledWith = null;
+            Queue(playedHolder.Id, TriggerEvent.YouPlayExiledWithThis, playedHolder.Controller);
+        }
         // "Whenever this creature deals damage to a Goblin or Orc."
         if (e is DamageDealt { TargetCard: { } hurtId } damageToCreature && State.GetCard(damageToCreature.Source) is { } damager)
             foreach (var ability in TriggerAbilitiesOf(damager).Where(a => a.Trigger == TriggerEvent.DealsDamageToCreature))
@@ -367,6 +378,9 @@ public sealed partial class Game
                         if (Matches((ability.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, copy, copied.Controller, observer, observer.Controller))
                             for (int times = 1 + InstantSorceryExtraTriggers(observer, copy, copied.Controller); times > 0; times--)
                                 AddPending(observer.Id, ability, observer.Controller, About(copy, copied.Controller, ManaValueOf(copy)));
+                foreach (var (observer, abilities) in Observers().Where(o => o.Card.Zone == Zone.Battlefield && o.Card.AttachedPlayer == copied.Controller))
+                    foreach (var ability in abilities.Where(a => a.Trigger == TriggerEvent.EnchantedPlayerCopiesSpell))
+                        AddPending(observer.Id, ability, observer.Controller, About(copy, copied.Controller, ManaValueOf(copy)));
                 break;
             }
             case AttackerDeclared a:
@@ -679,7 +693,7 @@ public sealed partial class Game
                 {
                     var tapped = State.GetCard(t.Card);
                     foreach (var (observer, abilities) in Observers().ToList())
-                        foreach (var watching in abilities.Where(a => a.Trigger == TriggerEvent.PermanentBecomesTapped
+                        foreach (var watching in abilities.Where(a => a.Trigger == TriggerEvent.PermanentBecomesTapped && !(a.NotAsAttacker && _declaringAttackers)
                                      && Matches(a.Filter ?? ObjectFilter.Anything, tapped, tapped.Controller, observer, observer.Controller)))
                             AddPending(observer.Id, watching, observer.Controller, new TriggerInfo(tapped.Id, tapped.Version, tapped.Controller));
                     // "Until your next turn, whenever a creature becomes tapped, destroy it."
@@ -693,6 +707,12 @@ public sealed partial class Game
                             AddPending(observer.Id, watching, observer.Controller, new TriggerInfo(tappedCreature.Id, tappedCreature.Version, tappedCreature.Controller));
                 foreach (var attached in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo == t.Card).ToList())
                     Queue(attached.Id, TriggerEvent.AttachedBecomesTapped, attached.Controller, new TriggerInfo(t.Card, State.GetCard(t.Card).Version));
+                break;
+            case DayNightChanged { First: false }:
+                foreach (var card in State.Battlefield.Select(State.GetCard).ToList()) Queue(card.Id, TriggerEvent.DayNightChanges, card.Controller, new TriggerInfo());
+                foreach (var card in State.Players.SelectMany(p => p.Graveyard).Select(State.GetCard).ToList())
+                    foreach (var ability in card.Definition.Abilities.OfType<TriggeredAbility>().Where(a => a.FromGraveyard && a.Trigger == TriggerEvent.DayNightChanges))
+                        AddPending(card.Id, ability, card.Owner, new TriggerInfo());
                 break;
             case PermanentTransformed transformed:
                 CollectTransformTriggers(transformed);
@@ -762,6 +782,7 @@ public sealed partial class Game
                             && (ability.SpellTargets is { } aimed && spellTargets.Any(t => t.Target.Card is { } tc && State.GetCard(tc) is var tcard && Matches(aimed, tcard, tcard.Controller, observer, observer.Controller))
                                 || ability.SpellTargetsOpponent && spellTargets.Any(t => t.Target.Player is { } tp && State.OpponentsOf(observer.Controller).Contains(tp)));
                         if (ability.SpellTargetsOnlyOne && spellTargets?.Select(t => t.Target).Where(t => !t.IsNone).Distinct().Count() != 1) aimedHit = false;
+                        if (ability.NotFirstSpellOfTurn && State.GetPlayer(c.Player).SpellsCastThisTurn.Count <= 1) continue;
                         bool aims = ability.SpellTargets is not null || ability.SpellTargetsOpponent;
                         if (aims && !aimedHit && !ability.FilterOrSpellTargets) continue;
                         if ((ability.Trigger is TriggerEvent.YouCastSpell or TriggerEvent.YouCastOrCopySpell && mine || ability.Trigger == TriggerEvent.OpponentCastsSpell && !mine

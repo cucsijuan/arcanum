@@ -75,7 +75,7 @@ public sealed record AdditionalUpkeepsAfterPhase(Quantity Count) : HeroesEffect;
 public sealed record AdditionalBeginningPhase : HeroesEffect;
 
 /// <summary>"For as long as that card remains exiled, its owner may cast it" (paying its costs as usual).</summary>
-public sealed record OwnerMayCastWhileExiled(Subject What) : HeroesEffect;
+public sealed record OwnerMayCastWhileExiled(Subject What, bool Free = false) : HeroesEffect;
 
 /// <summary>
 /// "When you lose control of [it] this turn, if it's attached to a creature you control, unattach it": a delayed triggered ability

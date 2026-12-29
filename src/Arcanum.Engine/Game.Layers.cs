@@ -288,6 +288,10 @@ public sealed partial class Game
                           || (c.HasEveryCreatureType && (lk?.Subtypes ?? obj.CurrentSubtypes).Any(IsCreatureType)))) return false;
         if (filter.GreaterPowerThanSource && (source is null || power <= SourcePowerOrLastKnown(source))) return false;
         if (filter.GreaterToughnessThanSource && (source is null || toughness <= SourceToughnessOrLastKnown(source))) return false;
+        if (filter.BlockedOrBlockedByThisTurn is { } metInCombat && !BlockedOrBlockedByThisTurn(obj, metInCombat, source, sourceController)) return false;
+        if (filter.HasCycling && !HasCycling(obj)) return false;
+        if (filter.HasEmbalmOrEternalize && !obj.Definition.Abilities.Concat(obj.GrantedAbilities).Any(a => a is ActivatedAbility embalms && IsEmbalmOrEternalize(embalms))) return false;
+        if (filter.DiscardedThisTurn && !(obj.Zone == Zone.Graveyard && obj.DiscardedTurn == State.TurnNumber)) return false;
         if (filter.BlockedOrBlockedByLegendaryThisTurn && !State.BlocksThisTurn.Any(b =>
                 (b.Blocker == obj.Id && b.BlockerVersion == obj.Version && WasLegendary(b.Attacker, b.AttackerVersion))
                 || (b.Attacker == obj.Id && b.AttackerVersion == obj.Version && WasLegendary(b.Blocker, b.BlockerVersion)))) return false;
@@ -593,7 +597,7 @@ public sealed partial class Game
         }
         static bool NamePart(StaticAbility a) => a.SetName is not null;
         static bool TypePart(StaticAbility a) => a.SetTypes is not null || a.SetSubtypes is not null || a.AddTypes != 0 || a.AddSubtypes is not null || a.AddChosenType
-                                                 || a.SetChosenLandType || a.SetLandType is not null || a.CreatureTypesOfLastExiled || a.RemoveTypes != 0 || a.EveryCreatureType || a.EveryLandType || a.AddLegendary || a.AddSnow || a.LosesLandTypes;
+                                                 || a.SetChosenLandType || a.SetLandType is not null || a.CreatureTypesOfLastExiled || a.RemoveTypes != 0 || a.EveryCreatureType || a.LosesCreatureTypes || a.EveryLandType || a.AddLegendary || a.AddSnow || a.LosesLandTypes;
         static bool ColorPart(StaticAbility a) => a.SetColors is not null || a.AddColors is not null || a.SetChosenColor;
         var typeStatics = StaticCandidates(context, a => NamePart(a) || TypePart(a) || ColorPart(a), locks);
         LayerEffect TypeEffect(StaticSource candidate, Aspect writes, Action<TypeState> change, Func<IReadOnlyList<Card>, object?>? does = null, Aspect reads = Aspect.None) =>
@@ -651,6 +655,7 @@ public sealed partial class Game
                         t.LandTypeSet = true;
                     }
                     if (ability.EveryCreatureType) t.EveryCreatureType = true;
+                    if (ability.LosesCreatureTypes) { t.Subtypes = t.Subtypes.Where(s => !Card.IsCreatureType(s)).ToList(); t.EveryCreatureType = false; t.LostCreatureTypes = true; }
                     if (ability.EveryLandType && (t.Types & CardType.Land) != 0) t.Subtypes.AddRange(LandTypes);
                     if (ability.AddLegendary) t.Legendary = true;
                     if (ability.AddSnow) t.Snow = true;
@@ -962,6 +967,7 @@ public sealed partial class Game
             Emit(new CitysBlessingGained(player.Id));
         }
         if (gained) RecomputeContinuousEffects();
+        SettleDayNight();
         // Control changes are announced once the layers are settled (the events may recompute again).
         if (_announcingControl || _controlChanged.Count == 0) return;
         _announcingControl = true;
@@ -1109,6 +1115,7 @@ public sealed partial class Game
         foreach (var card in battlefield)
         {
             card.LosesAbilities = false;
+            card.LosesNonManaAbilities = false;
             card.GrantedKeywords.Clear();
             card.GrantedAbilities.Clear();
             card.GrantedManaOptions.Clear();
@@ -1208,6 +1215,7 @@ public sealed partial class Game
                         card.GrantedKeywords.UnionWith(kept.Keywords);
                     }
                     card.LosesAbilities = false;
+                    card.LosesNonManaAbilities = false;
                     card.LostKeywords.Clear();
                 }
                 _preliminaryLosses = null;
@@ -1222,7 +1230,7 @@ public sealed partial class Game
     private List<LayerEffect> AbilityEffects(LayerContext context, List<UntilEndOfTurnEffect> effects, EffectLocks? locks)
     {
         var changes = new List<LayerEffect>();
-        foreach (var candidate in StaticCandidates(context, a => a.LosesAllAbilities || a.Keywords is { Count: > 0 } || a.GrantedKeywords.Count > 0 || a.KeywordsFromExiled is not null
+        foreach (var candidate in StaticCandidates(context, a => a.LosesAllAbilities || a.LosesNonManaAbilities || a.Keywords is { Count: > 0 } || a.GrantedKeywords.Count > 0 || a.KeywordsFromExiled is not null
                                                        || a.GrantsAbilities is not null || a.GrantsMana is not null || a.GrantsWard is not null || a.GrantsWardLife > 0
                                                        || a.GrantsGraveyardAbilities is not null || a.GrantsTopOfLibraryAbilities is not null || a.GrantsYourCreaturesAbilities is not null || a.GrantsOtherPlaneswalkersLoyaltyAbilities || a.GrantsExiledCreatureAbilities || a.GrantsExiledCardAbilities is not null || a.GrantsChosenLinkedCardAbilities || a.CantAttackYou || a.CantAttackYouOrPlaneswalkers || a.CantBlockYourCreatures || a.Goads || a.ProtectionFromRingBearers || a.ProtectionFromSubtypes is not null || a.LandwalkChosenType || a.ProtectionFromChosenPlayer || a.ProtectionFromCreaturesOfChosenType || a.ProtectionFromTypes != 0 || a.ProtectionFromChosenColor || a.ProtectionFromOwnColors || a.ProtectionFromColorsAmongYourPermanents || a.ProtectionFromEachColor || a.ProtectionFromColorsOutsideCommanderIdentity
                                                        || a.LosesKeywords is not null || a.PreventsFromEachSource > 0 || a.PreventsDamage != StaticDamagePrevention.None || a.CantActivateAbilities || a.CantBeSacrificed || a.GrantsUntapDuringOthersUntapSteps || a.UntargetableByOpponents
@@ -1230,11 +1238,11 @@ public sealed partial class Game
         {
             var (source, ability, _) = candidate;
             var writes = Aspect.Other;
-            if (ability.LosesAllAbilities || ability.GrantsAbilities is not null || ability.GrantsGraveyardAbilities is not null || ability.GrantsTopOfLibraryAbilities is not null || ability.GrantsYourCreaturesAbilities is not null || ability.GrantsOtherPlaneswalkersLoyaltyAbilities
+            if (ability.LosesAllAbilities || ability.LosesNonManaAbilities || ability.GrantsAbilities is not null || ability.GrantsGraveyardAbilities is not null || ability.GrantsTopOfLibraryAbilities is not null || ability.GrantsYourCreaturesAbilities is not null || ability.GrantsOtherPlaneswalkersLoyaltyAbilities
                 || ability.GrantsExiledCreatureAbilities || ability.GrantsExiledCardAbilities is not null || ability.GrantsChosenLinkedCardAbilities) writes |= Aspect.Abilities;
-            if (ability.LosesAllAbilities || ability.GrantedKeywords.Count > 0 || ability.LosesKeywords is not null || ability.KeywordsFromExiled is not null
+            if (ability.LosesAllAbilities || ability.LosesNonManaAbilities || ability.GrantedKeywords.Count > 0 || ability.LosesKeywords is not null || ability.KeywordsFromExiled is not null
                 || ability.LandwalkChosenType) writes |= Aspect.Keywords;
-            if (ability.LosesAllAbilities || ability.GrantedKeywords.Contains(Keyword.Changeling) || ability.LosesKeywords?.Contains(Keyword.Changeling) == true) writes |= Aspect.Changeling;
+            if (ability.LosesAllAbilities || ability.LosesNonManaAbilities || ability.GrantedKeywords.Contains(Keyword.Changeling) || ability.LosesKeywords?.Contains(Keyword.Changeling) == true) writes |= Aspect.Changeling;
             // "Has all activated abilities of [filter] creatures you control that don't have the same name as this creature": the creatures
             // it takes them from now (one that lost its abilities gives none).
             List<Card> Lenders(Card card) => ability.GrantsYourCreaturesAbilities is not { } fromYours ? new List<Card>()
@@ -1243,6 +1251,7 @@ public sealed partial class Game
             changes.Add(StaticEffect(context, candidate, writes, card =>
             {
                 if (ability.LosesAllAbilities) LoseAllAbilities(card);
+                if (ability.LosesNonManaAbilities) LoseAllAbilities(card, exceptMana: true);
                 card.GrantedKeywords.UnionWith(ability.GrantedKeywords);
                 card.LostKeywords.ExceptWith(ability.GrantedKeywords); // a later grant gives back a keyword lost earlier (timestamps, rule 613.7)
                 if (ability.KeywordsFromExiled is { } fromExiled)
@@ -1394,7 +1403,7 @@ public sealed partial class Game
     /// <summary>What layer 6 has written on a permanent, to take a trial application back.</summary>
     private sealed class AbilitySnapshot(Card card)
     {
-        private readonly bool _losesAbilities = card.LosesAbilities, _cantAttackOwner = card.CantAttackOwner, _fromRingBearers = card.ProtectedFromRingBearers,
+        private readonly bool _losesAbilities = card.LosesAbilities, _losesNonManaAbilities = card.LosesNonManaAbilities, _cantAttackOwner = card.CantAttackOwner, _fromRingBearers = card.ProtectedFromRingBearers,
             _cantActivate = card.AbilitiesCantBeActivated, _cantBeSacrificed = card.StaticCantBeSacrificed, _untapsDuringOthers = card.UntapsDuringOthersUntapSteps;
         private readonly PlayerId[] _untargetableByOpponentsOf = card.StaticUntargetableByOpponentsOf.ToArray();
         private readonly int _dyingTriggerBonus = card.DyingTriggerBonus;
@@ -1416,6 +1425,7 @@ public sealed partial class Game
         public void Restore(Card card)
         {
             card.LosesAbilities = _losesAbilities;
+            card.LosesNonManaAbilities = _losesNonManaAbilities;
             card.CantAttackOwner = _cantAttackOwner;
             card.ProtectedFromRingBearers = _fromRingBearers;
             card.AbilitiesCantBeActivated = _cantActivate;
@@ -1452,7 +1462,7 @@ public sealed partial class Game
         }
     }
 
-    private void LoseAllAbilities(Card card)
+    private void LoseAllAbilities(Card card, bool exceptMana = false)
     {
         // Granted before the loss: kept for the layers before 6 when this is the preliminary pass (ApplyAbilityLayer).
         if (_preliminaryLosses is { } kept && !_layerTrial)
@@ -1461,15 +1471,16 @@ public sealed partial class Game
             grants.Abilities.AddRange(card.GrantedAbilities);
             grants.Keywords.UnionWith(card.GrantedKeywords);
         }
-        card.LosesAbilities = true;
+        if (exceptMana) card.LosesNonManaAbilities = true;
+        else card.LosesAbilities = true;
         card.DyingTriggerBonus = 0;
         card.CantAttackOwner = false;
         card.GrantedWards.Clear();
         card.GrantedWardLives.Clear();
         card.GrantedKeywords.Clear();
         card.GrantedLandwalks.Clear();
-        card.GrantedAbilities.Clear();
-        card.GrantedManaOptions.Clear();
+        card.GrantedAbilities.RemoveAll(a => !exceptMana || !IsManaAbilityDefinition(a));
+        if (!exceptMana) card.GrantedManaOptions.Clear();
     }
 
     private IEnumerable<Card> Affected(Card source, AffectedFilter filter, IReadOnlyList<Card> battlefield)

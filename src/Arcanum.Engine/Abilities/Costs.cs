@@ -91,6 +91,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>Remove N counters from among creatures you control (or, with <see cref="RemoveCountersFrom"/>, among those permanents).</summary>
     public int RemoveCountersFromYourCreatures { get; init; }
 
+    /// <summary>"Remove X loyalty counters from among planeswalkers you control": the X announced for the spell (at least 1).</summary>
+    public bool RemoveCountersX { get; init; }
+
     /// <summary>The permanents you control the counters are removed from ("remove a counter from a nonland permanent you control").</summary>
     public ObjectFilter? RemoveCountersFrom { get; init; }
 
@@ -166,6 +169,9 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
 
     /// <summary>Blight N (a keyword action): "put N -1/-1 counters on a creature you control", the creature chosen as the cost is paid.</summary>
     public int Blight { get; init; }
+
+    /// <summary>"Put a -1/-1 counter on a creature you control" without the word blight: the same payment, but nobody blights.</summary>
+    public bool BlightUnnamed { get; init; }
 
     /// <summary>"Blight X": the spell's X counters (<see cref="Blight"/> once X is announced).</summary>
     public bool BlightX { get; init; }
@@ -289,4 +295,6 @@ public enum ManaRider { None, HasteForDragonCreatureSpells, CopyRedInstantOrSorc
     HasteForCreatureSpells,
     /// <summary>"When you spend this mana to cast a spell or activate an ability, copy that spell or ability. You may choose new targets for the copy."</summary>
     CopySpellOrAbility,
+    /// <summary>"When that mana is spent to cast an instant or sorcery spell, copy that spell and you may choose new targets for the copy."</summary>
+    CopyInstantOrSorcery,
 }

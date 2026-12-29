@@ -82,7 +82,7 @@ public sealed partial class Game
         bool canSearch = await BeginSearchAsync(who, player, ctx.Source.Id);
         foreach (var color in canSearch ? s.Colors : Array.Empty<string>())
         {
-            var options = player.Library.Where(id => !found.Contains(id) && State.GetCard(id).Colors.Contains(color)).ToList();
+            var options = SearchedCards(player).Where(id => !found.Contains(id) && State.GetCard(id).Colors.Contains(color)).ToList();
             if (options.Count == 0) continue;
             var name = ColorNames[Array.IndexOf(ColorLetters, color)];
             var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(

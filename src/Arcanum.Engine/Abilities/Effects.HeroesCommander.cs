@@ -294,6 +294,12 @@ public sealed record RedirectYourDamageToThisTurn(Subject What) : HeroesCommande
 
 public sealed record BecomeCopy(Subject What, Subject Target, string? ExceptName = null) : HeroesCommanderEffect
 {
+    /// <summary>"It's a legendary 4/4 blue and black Zombie in addition to its other colors and types."</summary>
+    public IReadOnlyList<string>? AddColors { get; init; }
+
+    /// <summary>What it becomes a copy of is the exiled card chosen by "chooseExiledWithThis".</summary>
+    public bool OfChosenExiledCard { get; init; }
+
     public bool Lasting { get; init; }
 
     /// <summary>"Choose a creature card exiled with this. It becomes a copy of that card": one must be chosen, if there is any.</summary>

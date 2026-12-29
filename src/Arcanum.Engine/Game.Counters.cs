@@ -18,6 +18,7 @@ public sealed partial class Game
             .Sum(c => c.Definition.OthersEnterManaValueAbove is { } above && entering.ManaValue > above ? c.Definition.OthersEnterCountersAbove
                 : Math.Max(0, Eval(c.Definition.OthersEnterWithCounters!, new EffectContext(c.Controller, c, Array.Empty<ChosenTarget>(), Array.Empty<bool>()))))
         + (!entering.IsCreature ? 0 : State.CreaturesEnterWithCountersThisTurn.Where(e => e.Player == entering.Controller && e.Turn == State.TurnNumber).Sum(e => e.Count))
+        + (!entering.IsCreature ? 0 : State.CreaturesUntilNextTurn.Where(e => e.Player == entering.Controller).Sum(e => e.Counters))
         + (!entering.IsCreature ? 0 : State.GetPlayer(entering.Controller).Graveyard.Select(State.GetCard)
             .Count(g => g.Definition.GraveyardEnterBonus is { } bonus && Matches(bonus with { Controller = ControllerFilter.Any }, entering, entering.Controller, g, entering.Controller))
         // "Each creature you control enters with an additional +1/+1 counter on it for each mana from an artifact source spent to cast it."
@@ -32,6 +33,7 @@ public sealed partial class Game
     private IEnumerable<Card> OthersGivingEnterCounters(Card entering) =>
         State.PermanentsControlledBy(entering.Controller).Where(c => c.Id != entering.Id && c.Definition.OthersEnterWithCounters is not null && c.HasTextAbilities
             && (entering.IsCreature || c.Definition.OthersEnterAnyType)
+            && (c.Definition.OthersEnterWithCountersIf is not { } othersIf || Holds(othersIf, c.Controller, c))
             && (c.Definition.OthersEnterWithCountersFilter is not { } only || Matches(only with { Controller = ControllerFilter.Any }, entering, entering.Controller, c, c.Controller)));
 
     /// <summary>"… and as a Mutant in addition to its other types": the subtypes the entering permanent gets for as long as it stays.</summary>
@@ -86,7 +88,10 @@ public sealed partial class Game
     private bool CountersBannedOn(Card? card, PlayerId? player)
     {
         State.CounterBans.RemoveAll(b => State.GetCard(b.Source) is var source && (source.Version != b.SourceVersion || source.Zone != Zone.Battlefield));
-        return State.CounterBans.Any(b => card is not null && b.Card == card.Id && b.CardVersion == card.Version || player is not null && b.Player == player);
+        return State.CounterBans.Any(b => card is not null && b.Card == card.Id && b.CardVersion == card.Version || player is not null && b.Player == player)
+            // "Players can't get counters. Counters can't be put on artifacts, creatures, enchantments, or lands."
+            || (card is null || card.Zone == Zone.Battlefield && (card.IsArtifact || card.IsCreature || card.Is(CardType.Enchantment) || card.Is(CardType.Land)))
+               && State.Battlefield.Select(State.GetCard).Any(c => c.HasTextAbilities && c.Definition.NoCountersOnPlayersOrMostPermanents);
     }
 
     /// <summary>
@@ -120,13 +125,13 @@ public sealed partial class Game
         if (kind == CounterKind.MinusOneMinusOne && card.Zone == Zone.Battlefield && card.IsCreature
             && State.PermanentsControlledBy(card.Controller).Any(p => p.HasTextAbilities && p.Definition.YourCreaturesCantHaveMinusCounters)) return null;
         int plusOnes = ExtraCounterInstances(card, kind, placedBy), doublings = CounterDoublings(card, kind, placedBy);
-        int halvings = CounterHalvings(placedBy ?? card.Controller);
-        if ((plusOnes > 0 ? 1 : 0) + (doublings > 0 ? 1 : 0) + (halvings > 0 ? 1 : 0) > 1)
+        int halvings = CounterHalvings(placedBy ?? card.Controller), minusOnes = MinusCounterReductions(card, kind);
+        if ((plusOnes > 0 ? 1 : 0) + (doublings > 0 ? 1 : 0) + (halvings > 0 ? 1 : 0) + (minusOnes > 0 ? 1 : 0) > 1)
         {
             _pendingCounters.Add((card.Id, card.Version, kind, count, placedBy));
             return null;
         }
-        return (count + plusOnes) << doublings >> halvings is > 0 and var put ? put : null;
+        return ((count + plusOnes) << doublings >> halvings) - minusOnes is > 0 and var put ? put : null;
     }
 
     /// <summary>
@@ -164,7 +169,8 @@ public sealed partial class Game
         for (int i = 0; i < counters.Count; i++)
         {
             var (kind, count) = counters[i];
-            if (count > 0 && (ExtraCounterInstances(card, kind) > 0 ? 1 : 0) + (CounterDoublings(card, kind, card.Controller) > 0 ? 1 : 0) + (CounterHalvings(card.Controller) > 0 ? 1 : 0) > 1)
+            if (count > 0 && (ExtraCounterInstances(card, kind) > 0 ? 1 : 0) + (CounterDoublings(card, kind, card.Controller) > 0 ? 1 : 0) + (CounterHalvings(card.Controller) > 0 ? 1 : 0)
+                + (MinusCounterReductions(card, kind) > 0 ? 1 : 0) > 1)
                 ordered[i] = await OrderedCounterCountAsync(card, kind, count, card.Controller);
         }
         return ordered;
@@ -177,14 +183,15 @@ public sealed partial class Game
     private async Task<int> OrderedCounterCountAsync(Card card, CounterKind kind, int count, PlayerId? placedBy)
     {
         var waiting = Enumerable.Repeat("That many plus one", ExtraCounterInstances(card, kind, placedBy)).Concat(Enumerable.Repeat("Twice that many", CounterDoublings(card, kind, placedBy)))
-            .Concat(Enumerable.Repeat("Half that many, rounded down", CounterHalvings(placedBy ?? card.Controller))).ToList();
+            .Concat(Enumerable.Repeat("Half that many, rounded down", CounterHalvings(placedBy ?? card.Controller)))
+            .Concat(Enumerable.Repeat("That many minus one", MinusCounterReductions(card, kind))).ToList();
         while (waiting.Count > 0 && count > 0)
         {
             var kinds = waiting.Distinct().ToList();
             int i = kinds.Count == 1 ? 0 : await ControllerOf(card.Controller).ChooseOptionAsync(ViewFor(card.Controller),
                 new OptionRequest($"{count} {CounterName(kind)} counter{(count == 1 ? "" : "s")} on {card.Name}: which replacement applies next?", card.Id, kinds, OptionKind.Other));
             Require(i >= 0 && i < kinds.Count, "Choose one of the replacement effects.");
-            count = kinds[i][0] == 'H' ? count / 2 : kinds[i][1] == 'w' ? count * 2 : count + 1;
+            count = kinds[i] switch { "Twice that many" => count * 2, "That many plus one" => count + 1, "That many minus one" => count - 1, _ => count / 2 };
             waiting.Remove(kinds[i]);
         }
         return count;
@@ -246,6 +253,11 @@ public sealed partial class Game
             && (c.Definition.CountersPlusOneAnyKind ? c.Definition.CountersPlusOneByAnyone || (placedBy ?? card.Controller) == c.Controller : kind == (c.Definition.CountersPlusOneKind ?? CounterKind.PlusOnePlusOne))
             && Matches(on, card, card.Controller, c, c.Controller));
 
+    /// <summary>"If one or more -1/-1 counters would be put on a creature you control, that many -1/-1 counters minus one are put on it instead": each such permanent.</summary>
+    private int MinusCounterReductions(Card card, CounterKind kind) =>
+        kind == CounterKind.MinusOneMinusOne && card.IsCreature
+            ? State.PermanentsControlledBy(card.Controller).Count(c => c.HasTextAbilities && c.Definition.YourCreaturesMinusCountersMinusOne) : 0;
+
     /// <summary>Counters waiting for their controller to order the replacement effects that modify them.</summary>
     private readonly List<(CardId Card, int Version, CounterKind Kind, int Count, PlayerId? PlacedBy)> _pendingCounters = new();
 
@@ -298,6 +310,7 @@ public sealed partial class Game
     private bool EntersTappedByOtherPermanents(CardId id, PlayerId controller, bool artifact, bool creature, bool land) =>
         State.Battlefield.Select(State.GetCard).Any(c => c.Id != id && c.HasTextAbilities
             && ((c.Definition.ArtifactsAndLandsEnterTapped && (artifact || land))
+                || (c.Definition.EnchantedPlayersCreaturesEnterTapped && creature && c.AttachedPlayer == controller)
                 || (c.Definition.NonbasicLandsEnterTapped && land && (State.GetCard(id).Supertypes & Cards.Supertype.Basic) == 0)
                 || (c.Definition.OpponentsNonbasicLandsEnterTapped && land && (State.GetCard(id).Supertypes & Cards.Supertype.Basic) == 0
                     && State.OpponentsOf(c.Controller).Contains(controller))

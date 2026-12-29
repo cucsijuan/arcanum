@@ -25,6 +25,7 @@ public sealed partial class Game
     {
         bool any = false;
         RecomputeContinuousEffects();
+        if (_asTransformedByDayNight.Count > 0) await CarryOutTransformedByDayNightAsync();
 
         var losers = new List<(PlayerId Player, string Reason)>();
         foreach (var player in State.LivingPlayers)

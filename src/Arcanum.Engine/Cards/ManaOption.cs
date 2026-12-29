@@ -112,6 +112,9 @@ public sealed record ManaOption(IReadOnlyList<ManaType> Types, int Amount = 1, O
     /// <summary>"You gain 1 life": life its controller gains when it is activated.</summary>
     public int GainLife { get; init; }
 
+    /// <summary>"If you control a [filter], you gain 2 life": <see cref="GainLife"/> only while the condition holds as the mana is made.</summary>
+    public Abilities.Condition? GainLifeIf { get; init; }
+
     /// <summary>The ability adds mana only while this holds ("if it has a luck counter on it, instead …").</summary>
     public Abilities.Condition? While { get; init; }
 

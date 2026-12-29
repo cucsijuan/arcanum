@@ -199,6 +199,7 @@ public sealed partial class Game
             if (opposing && c.Definition.OpponentsMaximumHandSizeReduction is > 0 and var less) changes.Add((c.Timestamp, max => max - less));
             if (c.Definition.PlayersHaveNoMaximumHandSize || yours && (c.Replaces & Cards.Replacements.NoMaximumHandSize) != 0) changes.Add((c.Timestamp, _ => null));
         }
+        foreach (var less in State.MaximumHandSizeReductions.Where(r => r.Player == who)) changes.Add((less.Timestamp, max => max - less.By));
         foreach (var emblem in State.Emblems.Select(State.GetCard).Where(e => e.Owner == who && (e.Replaces & Cards.Replacements.NoMaximumHandSize) != 0))
             changes.Add((emblem.Timestamp, _ => null));
         if (player.NoMaximumHandSize) changes.Add((player.NoMaximumHandSizeSince, _ => null));

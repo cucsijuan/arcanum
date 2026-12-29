@@ -187,6 +187,9 @@ public sealed partial class Game
 
     private sealed class EffectResults
     {
+        /// <summary>What a <see cref="NoteAmount"/> worked out ("their total power", before they are destroyed).</summary>
+        public int NotedAmount { get; set; }
+
         public List<CardId> Sacrificed { get; } = new();
         /// <summary>The X of "collect evidence X" paid by this effect.</summary>
         public int EvidenceX { get; set; }
@@ -338,6 +341,7 @@ public sealed partial class Game
         SubjectKind.NontokenAttachedToTriggered => ctx.Trigger?.Subject is { } attachedHost
             ? State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo == attachedHost && !c.Definition.IsToken).ToList() : new List<Card>(),
         SubjectKind.TappedThisWay => ctx.Results.TappedCards.Select(State.GetCard).Where(c => c.Zone == Zone.Battlefield).ToList(),
+        SubjectKind.TargetsNotChosen => CardsFor(new Subject(SubjectKind.EachTarget), ctx).Where(c => !ctx.Results.Chosen.Contains(c.Id)).ToList(),
         SubjectKind.Chosen => ctx.Results.Chosen.Select(State.GetCard).Where(c => c.Zone == Zone.Battlefield
                                   || ctx.Results.ChosenElsewhere.Contains((c.Id, c.Version))).ToList(),
         SubjectKind.AttackersOfTriggered when State.Combat is { } fight && ctx.Trigger?.Player is { } defender

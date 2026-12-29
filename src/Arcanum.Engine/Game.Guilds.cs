@@ -172,7 +172,7 @@ public sealed partial class Game
         var player = State.GetPlayer(who);
         if (await BeginSearchAsync(who, player, ctx.Source.Id))
         {
-            var options = player.Library.Where(id => Matches(search.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), who, ctx.Source, who)).ToList();
+            var options = SearchedCards(player).Where(id => Matches(search.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), who, ctx.Source, who)).ToList();
             if (options.Count > 0)
             {
                 // The cards have a stated quality, so fewer may be found (rule 701.23b).

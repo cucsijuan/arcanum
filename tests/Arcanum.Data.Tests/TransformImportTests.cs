@@ -109,9 +109,9 @@ public class TransformImportTests
         var frontOnly = CardScriptParser.Parse("""{ "abilities": [{ "cost": "{1}", "effects": [{ "transform": "self" }] }] }""");
         Assert.Equal(CardSupport.Unsupported, CardFactory.Create(pup, frontOnly).Support);
         Assert.Equal(CardSupport.Full, CardFactory.Create(pup, CardScriptParser.Parse(PupScript)).Support);
-        // Day and night (daybound / nightbound) cards are transforming cards the engine doesn't run.
+        // Day and night (daybound / nightbound) cards: the keywords need no script of their own.
         var hound = CardScriptParser.Parse("""{ "back": { } }""");
-        Assert.Equal(CardSupport.Unsupported, CardFactory.Create(records["Dawn Hound // Dusk Hound"], hound).Support);
+        Assert.Equal(CardSupport.Full, CardFactory.Create(records["Dawn Hound // Dusk Hound"], hound).Support);
     }
 
     [Fact]

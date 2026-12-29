@@ -56,6 +56,18 @@ public sealed partial class Game
                     label = State.GetPlayer(players[pick]).Name;
                     break;
                 }
+                case VoteFor.CardInYourGraveyard:
+                {
+                    var cards = State.GetPlayer(ctx.Controller).Graveyard.Select(State.GetCard)
+                        .Where(c => Matches((vote.CreatureFilter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller)).ToList();
+                    if (cards.Count == 0) break;
+                    var pick = await ControllerOf(voter).ChooseCardsAsync(ViewFor(voter), new CardChoiceRequest($"{ctx.Source.Name}: vote for a card in {State.GetPlayer(ctx.Controller).Name}'s graveyard",
+                        ctx.Source.Id, cards.Select(c => ViewBuilder.Card(State, c.Id, voter)).ToList(), 1, 1, CardChoicePurpose.Keep));
+                    Require(pick.Count == 1 && cards.Any(c => c.Id == pick[0]), "Vote for one of the cards.");
+                    choice = $"c{pick[0].Value}";
+                    label = State.GetCard(pick[0]).Name;
+                    break;
+                }
                 case VoteFor.Creature or VoteFor.Permanent:
                 {
                     bool creature = vote.For == VoteFor.Creature;

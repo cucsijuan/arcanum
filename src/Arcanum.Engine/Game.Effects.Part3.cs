@@ -525,7 +525,10 @@ public sealed partial class Game
                         UntilTurnOf = p.UntilYourNextTurn ? ctx.Controller : null,
                         // "Can't be blocked by creatures your opponents control": the opponents of this effect's controller.
                         CantBeBlockedBy = p.CantBeBlockedBy is { Controller: ControllerFilter.Opponent } byOpponents
-                            ? byOpponents with { OpponentOf = ctx.Controller } : p.CantBeBlockedBy,
+                            ? byOpponents with { OpponentOf = ctx.Controller }
+                            // "By creatures of that color": the color chosen for this effect, whatever is chosen later.
+                            : p.CantBeBlockedBy is { ChosenColor: true } ofThatColor && ctx.Source.ChosenColor is { } blockColor ? ofThatColor with { ChosenColor = false, Colors = new[] { blockColor } }
+                            : p.CantBeBlockedBy,
                     });
                 }
             }
@@ -901,6 +904,7 @@ public sealed partial class Game
                     var prompt = cf.AnyNumber ? "You may cast a spell from your hand for free (any number, one at a time)"
                         : shared is not null ? $"You may cast a spell that shares a card type with {shared.Name} from your hand for free"
                         : cf.Exactly ? $"You may cast a spell with mana value {max} from your hand for free"
+                        : max >= 99 ? "You may cast a spell from your hand for free"
                         : $"You may cast a spell with mana value {max} or less from your hand for free";
                     var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(prompt, ctx.Source.Id,
                         options.Select(c => ViewBuilder.Card(State, c.Id, who)).ToList(), 0, 1, CardChoicePurpose.ToBattlefield));
@@ -1403,6 +1407,7 @@ public sealed partial class Game
                             withCounters: bl.EnterCounters > 0 ? new[] { (CounterKind.PlusOnePlusOne, bl.EnterCounters) } : null);
                     }
                     finally { if (bl.FaceDown) _enteringFaceDown = null; }
+                    if (card.Zone == Zone.Battlefield) ctx.Results.Entered.Add(card.Id); // "if it entered under your control"
                     if (bl.Attacking && card.Zone == Zone.Battlefield) await PutIntoCombatAttackingAsync(card, ctx, triggeredPlayer: false);
                 }
                 EndEnteringTogether();
@@ -1526,7 +1531,7 @@ public sealed partial class Game
                     EndSimultaneous();
                     // Searching a hidden zone for cards with a stated quality: the searcher may find fewer than all (rule 701.19b).
                     bool canSearch = await BeginSearchAsync(ctx.Controller, player, ctx.Source.Id);
-                    var namesakes = (canSearch ? player.Library : new List<CardId>()).Where(id => names.Contains(State.GetCard(id).Name)).ToList();
+                    var namesakes = (canSearch ? SearchedCards(player) : new List<CardId>()).Where(id => names.Contains(State.GetCard(id).Name)).ToList();
                     if (namesakes.Count > 0)
                     {
                         var found = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
@@ -1551,12 +1556,12 @@ public sealed partial class Game
                     // Search that player's library for a card: with no stated quality, one is found if there is any (rule 701.19b).
                     bool canSearch = await BeginSearchAsync(ctx.Controller, player, ctx.Source.Id);
                     CardId? found = null;
-                    if (canSearch && player.Library.Count > 0)
+                    if (canSearch && SearchedCards(player).Count > 0)
                     {
-                        var options = player.Library.Select(id => ViewBuilder.Card(State, id, ctx.Controller, reveal: true)).ToList();
+                        var options = SearchedCards(player).Select(id => ViewBuilder.Card(State, id, ctx.Controller, reveal: true)).ToList();
                         var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
                             $"{ctx.Source.Name}: search {player.Name}'s library for a card", ctx.Source.Id, options, 1, 1, CardChoicePurpose.ToBattlefield));
-                        Require(pick.Count == 1 && player.Library.Contains(pick[0]), "Choose one card from the library.");
+                        Require(pick.Count == 1 && options.Any(o => o.Id == pick[0]), "Choose one card from the library.");
                         found = pick[0];
                     }
                     // Then that player chooses a card name, without knowing which card was found.
@@ -1854,8 +1859,8 @@ public sealed partial class Game
                 if (shl.AttachTo is not null && searchHost is null) break;
                 // The library part only for a player who can search it (looked through as it's searched, rule 701.23a).
                 bool canSearch = !CantSearch(who);
-                if (canSearch) { Look(who, player.Library); await CastWhileSearchingAsync(who); }
-                var options = (shl.AlsoGraveyard ? player.Graveyard.Concat(player.Hand) : player.Hand).Concat(canSearch ? player.Library : new List<CardId>()).Select(State.GetCard).Where(c => Matches(filter, c, who, ctx.Source, who)
+                if (canSearch) { LimitSearch(who, player); Look(who, SearchedCards(player)); await CastWhileSearchingAsync(who); }
+                var options = (shl.AlsoGraveyard ? player.Graveyard.Concat(player.Hand) : player.Hand).Concat(canSearch ? SearchedCards(player) : new List<CardId>()).Select(State.GetCard).Where(c => Matches(filter, c, who, ctx.Source, who)
                         && (searchHost is null || c.Definition.EnchantTarget is not { } enchants || CanEnchant(c, enchants, searchHost)))
                     .Select(c => ViewBuilder.Card(State, c.Id, who, reveal: true)).ToList();
                 if (options.Count > 0)

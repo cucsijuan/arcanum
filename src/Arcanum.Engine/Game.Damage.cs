@@ -348,6 +348,20 @@ public sealed partial class Game
                     if (selfCounted.Zone == Zone.Battlefield) PutCounters(selfCounted, CounterKind.PlusOnePlusOne, n, selfCounted.Controller);
                     return 0;
                 }));
+            // "If damage would be dealt to this creature while it has a +1/+1 counter on it, prevent that damage and remove that many +1/+1 counters
+            // from it. When one or more counters are removed from this creature this way, …"
+            if (part.ToCard is { Zone: Zone.Battlefield, HasTextAbilities: true } molten && molten.Definition.PreventsDamageToSelfRemovingCounters is { } whenRemoved
+                && molten.CounterCount(CounterKind.PlusOnePlusOne) > 0)
+                Add(new DamageModifier("preventRemoving", $"preventRemoving:{molten.Id}", $"Prevent it and remove that many +1/+1 counters from {molten.Name}", n =>
+                {
+                    int before = molten.CounterCount(CounterKind.PlusOnePlusOne);
+                    if (molten.Zone != Zone.Battlefield || before == 0) return n;
+                    notePrevented(n);
+                    RemoveCountersFrom(molten, CounterKind.PlusOnePlusOne, n);
+                    int removed = before - molten.CounterCount(CounterKind.PlusOnePlusOne);
+                    if (removed > 0) AddPending(molten.Id, whenRemoved, molten.Controller, new TriggerInfo(molten.Id, molten.Version, molten.Controller, removed));
+                    return 0;
+                }));
             if (part.ToCard is { IsCreature: true } shrinking && shrinking.Zone == Zone.Battlefield && shrinking.HasTextAbilities
                 && (shrinking.Definition.ExtraRules & ExtraRules.PreventsDamageToSelfForMinusCounters) != 0)
                 Add(new DamageModifier("preventMinusCounters", $"preventMinusCountersSelf:{shrinking.Id}", $"Prevent it and put that many -1/-1 counters on {shrinking.Name}", n =>
@@ -559,6 +573,16 @@ public sealed partial class Game
                     notePrevented(n - 1);
                     return 1;
                 }) { PlainPrevention = true });
+        // "If a source you control would deal noncombat damage to a creature an opponent controls, put that many -1/-1 counters on that
+        // creature instead." (A replacement, not prevention: it applies to damage that can't be prevented too.)
+        if (!part.Combat && part.ToCard is { IsCreature: true, Zone: Zone.Battlefield } withered)
+            foreach (var mage in State.PermanentsControlledBy(SourceController(source)).Where(c => c.HasTextAbilities && c.Definition.NoncombatDamageToOpponentsCreaturesAsMinusCounters
+                         && State.OpponentsOf(c.Controller).Contains(withered.Controller)).ToList())
+                Add(new DamageModifier("minusCountersInstead", $"minusCountersInstead:{mage.Id}", $"Put that many -1/-1 counters on {withered.Name} instead ({mage.Name})", n =>
+                {
+                    if (withered.Zone == Zone.Battlefield) PutCounters(withered, CounterKind.MinusOneMinusOne, n, mage.Controller);
+                    return 0;
+                }));
         // "Prevent N of that damage" to you, and "that much damage plus N" (each instance once, rule 614.5).
         foreach (var extra in DamageToYouReductionsFor(part, preventable, notePrevented).Concat(DamageBonusesFor(part))) Add(extra);
         // Replacement effects that double or triple it.
@@ -641,8 +665,10 @@ public sealed partial class Game
         if (targetCard is not null && ProtectedFrom(targetCard, source)) return "protection"; // 702.16e
         if (targetCard is not null && (targetCard.StaticDamagePrevention & (combat ? StaticDamagePrevention.Combat : StaticDamagePrevention.Noncombat)) != 0)
             return "a static ability";
+        if (SpellDamagePreventedBy(source, targetCard, targetPlayer) is { } slayer) return slayer.Name;
         if (combat)
         {
+            if ((source.StaticDamagePrevention & StaticDamagePrevention.CombatDealtBy) != 0) return "a static ability";
             if ((source.Replaces & Replacements.PreventCombatDamageToAndBySelf) != 0) return source.Name;
             if (targetCard is { HasTextAbilities: true } shieldedOne && shieldedOne.Definition.PreventsCombatDamageToSelfFrom is { } fromThese
                 && Matches(fromThese with { Controller = ControllerFilter.Any }, source, SourceController(source), shieldedOne, shieldedOne.Controller)) return shieldedOne.Name;
@@ -749,6 +775,9 @@ public sealed partial class Game
                 result.Add(($"double:{c.Id}", $"Double it ({c.Name})", 2));
         // "Double all damage [this creature] would deal."
         if (source.Zone == Zone.Battlefield && source.HasTextAbilities && source.Definition.DoublesOwnDamage)
+            result.Add(($"double:{source.Id}", $"Double it ({source.Name})", 2));
+        // "If this creature would deal combat damage to a player, it deals double that damage to that player instead."
+        if (combat && targetPlayer is not null && source.Zone == Zone.Battlefield && source.HasTextAbilities && source.Definition.DoublesOwnCombatDamageToPlayers)
             result.Add(($"double:{source.Id}", $"Double it ({source.Name})", 2));
         // "Double all damage equipped creature would deal."
         if (creature && source.Zone == Zone.Battlefield)

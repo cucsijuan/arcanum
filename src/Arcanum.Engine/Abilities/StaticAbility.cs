@@ -36,6 +36,8 @@ public enum StaticDamagePrevention
     None = 0, Noncombat = 1, Combat = 2, All = Noncombat | Combat,
     /// <summary>"Prevent all damage that would be dealt by [it]": the damage the affected permanents deal, not the damage dealt to them.</summary>
     DealtBy = 4,
+    /// <summary>"Prevent all combat damage that would be dealt by [it]."</summary>
+    CombatDealtBy = 8,
 }
 
 /// <summary>Filter for a static ability: scope, "other" (excludes the source) and an optional subtype.</summary>
@@ -67,6 +69,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>"Is all creature types" (layer 4).</summary>
     public bool EveryCreatureType { get; init; }
 
+    /// <summary>"Loses all creature types" (layer 4).</summary>
+    public bool LosesCreatureTypes { get; init; }
+
     /// <summary>"Is every land type in addition to its other types" (layer 4): basic land types bring their mana abilities (rule 305.6).</summary>
     public bool EveryLandType { get; init; }
 
@@ -78,6 +83,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
 
     /// <summary>"Loses all abilities" (layer 6).</summary>
     public bool LosesAllAbilities { get; init; }
+
+    /// <summary>"Loses all abilities except mana abilities" (layer 6).</summary>
+    public bool LosesNonManaAbilities { get; init; }
 
     /// <summary>Sets base power/toughness ("with base power and toughness 1/1", layer 7b).</summary>
     public int? SetPower { get; init; }

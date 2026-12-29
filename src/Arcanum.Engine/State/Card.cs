@@ -358,6 +358,9 @@ public sealed class Card
     /// <summary>The number chosen as it entered ("as this enters, choose a number").</summary>
     public int? ChosenNumber { get; set; }
 
+    /// <summary>"Note your life total": the last life total noted for this object.</summary>
+    public int? NotedLifeTotal { get; set; }
+
     /// <summary>The chapter a read ahead Saga started on: chapters before it don't trigger (rule 702.155c).</summary>
     public int ReadAheadChapter { get; set; }
 
@@ -612,12 +615,21 @@ public sealed class Card
     /// </summary>
     internal bool LosesTextAbilities { get; set; }
 
+    /// <summary>An effect made it lose all abilities except mana abilities: those of its rules text that aren't mana abilities don't count.</summary>
+    internal bool LosesNonManaAbilities { get; set; }
+
+    /// <summary>
+    /// It entered under an effect that takes away the abilities of its rules text (a land whose type is set, "lands lose all abilities"), so
+    /// the ones that change how it enters ("enters tapped", "as this land enters, choose …") didn't apply (rule 614.12).
+    /// </summary>
+    internal bool EnteredWithoutItsRules { get; set; }
+
     /// <summary>
     /// It has the abilities of its rules text: no effect made it lose all its abilities, nor the abilities from its rules text
     /// (a land whose subtype an effect set, rule 305.7). Static rules of the card itself apply only then.
     /// </summary>
     /// <remarks>A Class below the level section its card-wide rules are printed in doesn't have them yet (rule 716.2c).</remarks>
-    public bool HasTextAbilities => !LosesAbilities && !LosesTextAbilities && (Definition.CardRulesClassLevel <= 1 || ClassLevel >= Definition.CardRulesClassLevel);
+    public bool HasTextAbilities => !LosesAbilities && !LosesTextAbilities && !LosesNonManaAbilities && (Definition.CardRulesClassLevel <= 1 || ClassLevel >= Definition.CardRulesClassLevel);
 
     /// <summary>The replacement and prevention effects of its rules text it has now: none once it lost those abilities.</summary>
     public Replacements Replaces => HasTextAbilities ? Definition.Replaces | GrantedReplaces : GrantedReplaces;
@@ -753,6 +765,7 @@ public sealed class Card
         ExileGrantedAbilities.Count > 0 && Zone == Zone.Exile && ExileGrantedAbilities.Any(g => g.Version == Version)
             ? AtClassLevel(Definition.Abilities).Concat(ExileGrantedAbilities.Where(g => g.Version == Version).Select(g => g.Ability)).ToList()
         : LosesAbilities || LosesTextAbilities ? GrantedAbilities
+        : LosesNonManaAbilities ? AtClassLevel(Definition.Abilities).Where(Game.IsManaAbilityDefinition).Concat(GrantedAbilities).ToList()
         : GrantedAbilities.Count == 0 ? AtClassLevel(Definition.Abilities)
         : AtClassLevel(Definition.Abilities).Concat(GrantedAbilities).ToList();
 
@@ -1228,9 +1241,8 @@ public sealed class Card
     /// <summary>As a spell: the creatures tapped to pay for it with convoke (rule 702.51c), as the objects they were.</summary>
     public List<(CardId Card, int Version)> Convokers { get; set; } = new();
 
-    /// <summary>Exerted: the turn it was exerted, and whether it skips its controller's next untap step (rule 701.39).</summary>
+    /// <summary>Exerted: the turn it was exerted (rule 701.39).</summary>
     public int ExertedTurn { get; set; } = -1;
-    public bool SkipsNextUntap { get; set; }
 
     /// <summary>Regeneration shields on it this turn (rule 701.19).</summary>
     public int RegenerationShields { get; set; }
@@ -1275,7 +1287,7 @@ public sealed class Card
     /// <summary>The turn its "the first time you would draw a card each turn" replacement last saw that draw.</summary>
     public int FirstDrawSeenTurn { get; set; }
 
-    public bool Has(Keyword keyword) => !LostKeywords.Contains(keyword) && ((!LosesAbilities && !LosesTextAbilities && Definition.KeywordAbilities.Contains(keyword)) || GrantedKeywords.Contains(keyword));
+    public bool Has(Keyword keyword) => !LostKeywords.Contains(keyword) && ((!LosesAbilities && !LosesTextAbilities && !LosesNonManaAbilities && Definition.KeywordAbilities.Contains(keyword)) || GrantedKeywords.Contains(keyword));
 
     /// <summary>A creature that can't attack or use {T} abilities yet (rule 302.6); haste removes the restriction.</summary>
     public bool IsSummoningSick => IsCreature && !ControlledSinceTurnStart && !Has(Keyword.Haste);
@@ -1342,6 +1354,8 @@ public sealed class Card
         NameOverride = null;
         LosesAbilities = false;
         LosesTextAbilities = false;
+        LosesNonManaAbilities = false;
+        EnteredWithoutItsRules = false;
         CopiedDefinition = null;
         CopyEndsAtCleanup = false;
         CopyEndsAtTurnOf = null;
@@ -1388,7 +1402,6 @@ public sealed class Card
         TapsThisTurn = 0;
         Suspended = false;
         ExertedTurn = -1;
-        SkipsNextUntap = false;
         RegenerationShields = 0;
         CantRegenerateTurn = -1;
         ChosenColor = null;

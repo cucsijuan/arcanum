@@ -29,7 +29,7 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("additionalUpkeepStep", out _)) return new AdditionalUpkeepStep();
         if (e.TryGetProperty("additionalUpkeepsAfterPhase", out var aup)) return new AdditionalUpkeepsAfterPhase(ParseQuantity(aup));
         if (e.TryGetProperty("additionalBeginningPhase", out _)) return new AdditionalBeginningPhase();
-        if (e.TryGetProperty("ownerMayCastWhileExiled", out var omc)) return new OwnerMayCastWhileExiled(ParseSubject(omc));
+        if (e.TryGetProperty("ownerMayCastWhileExiled", out var omc)) return new OwnerMayCastWhileExiled(ParseSubject(omc), Bool(e, "free"));
         if (e.TryGetProperty("unattachWhenControlLost", out var uwc)) return new UnattachWhenControlLost(ParseSubject(uwc));
         if (e.TryGetProperty("revealAndAlternate", out var raa)) return new RevealAndAlternate(raa.GetInt32());
         if (e.TryGetProperty("rememberChosen", out _)) return new RememberChosen();

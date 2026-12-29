@@ -115,12 +115,13 @@ public sealed partial class Game
                     return Math.Max(0, d - less);
                 }) { PlainPrevention = true };
             }
-        if (!preventable || part.ToPlayer is not { } player) yield break;
+        if (!preventable || (part.ToPlayer ?? (part.ToCard is { Zone: Zone.Battlefield } onYours ? onYours.Controller : null)) is not { } player) yield break;
         var source = part.Source;
         foreach (var c in State.PermanentsControlledBy(player).Where(c => c.HasTextAbilities && c.Definition.DamageToYouReductions is not null).ToList())
             for (int i = 0; i < c.Definition.DamageToYouReductions!.Count; i++)
             {
                 var r = c.Definition.DamageToYouReductions[i];
+                if (part.ToPlayer is not null ? r.NotToYou : r.ToYourPermanents is not { } yours || !Matches(yours with { Controller = ControllerFilter.Any }, part.ToCard!, player, c, player)) continue;
                 if (r.While is { } only && !Holds(only, c.Controller, c)) continue;
                 if (!Matches(r.Sources, source, SourceController(source), c, c.Controller, lastKnown: SourceLeftBattlefield(source))) continue;
                 int n = r.Amount;
@@ -151,6 +152,11 @@ public sealed partial class Game
                 if (n <= 0) continue;
                 yield return new DamageModifier($"plus{n}", $"bonus:{c.Id.Value}:{i}", $"That much plus {n} ({c.Name})", d => d + n);
             }
+        // "If a spell would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead" (anyone's spell).
+        if (source.Zone == Zone.Stack)
+            foreach (var c in State.Battlefield.Select(State.GetCard).Where(c => c.HasTextAbilities && c.Definition.SpellDamageToOpponentsPlus > 0
+                         && State.OpponentsOf(c.Controller).Contains(part.ToPlayer ?? part.ToCard!.Controller)).ToList())
+                yield return new DamageModifier($"plus{c.Definition.SpellDamageToOpponentsPlus}", $"spellBonus:{c.Id.Value}", $"That much plus {c.Definition.SpellDamageToOpponentsPlus} ({c.Name})", d => d + c.Definition.SpellDamageToOpponentsPlus.Value);
         // Bonuses from resolved abilities that last this turn: each is its own replacement effect.
         if (!part.Combat)
             for (int i = 0; i < State.NoncombatDamageBonusThisTurn.Count; i++)

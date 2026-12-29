@@ -71,6 +71,7 @@ public static class EventLogFormatter
             PreparedChanged pc => pc.Prepared ? Loc.T($"{C(pc.Card)} becomes prepared.") : Loc.T($"{C(pc.Card)} is no longer prepared."),
             EnduringStoryGained es => Loc.T($"{P(es.Player)} has an enduring story."),
             CitysBlessingGained cb => Loc.T($"{P(cb.Player)} gets the city's blessing."),
+            DayNightChanged dn => dn.Day ? Loc.T("It becomes day.") : Loc.T("It becomes night."),
             MonarchChanged mc => Loc.T($"{P(mc.Player)} becomes the monarch."),
             SpeedChanged { OldSpeed: 0 } sc => Loc.T($"{P(sc.Player)} starts their engines: speed 1."),
             SpeedChanged { NewSpeed: 4 } sc => Loc.T($"{P(sc.Player)} reaches max speed!"),
