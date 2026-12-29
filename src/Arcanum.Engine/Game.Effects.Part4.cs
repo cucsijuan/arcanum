@@ -497,6 +497,15 @@ public sealed partial class Game
                     t = t with { Token = t.Token with { Power = n, Toughness = n } };
                 }
                 if (t.Stats is { } stats) t = t with { Token = t.Token with { Power = Eval(stats.Power, ctx), Toughness = Eval(stats.Toughness, ctx) } };
+                if (t.WithTriggersOfExiledForCost)
+                    t = t with
+                    {
+                        Token = t.Token with
+                        {
+                            Abilities = t.Token.Abilities.Concat(ctx.Results.ExiledForCost.Append(ctx.Source.Id).Distinct().Select(State.GetCard).Where(c => c.Zone == Zone.Exile)
+                                .SelectMany(c => c.PrintedDefinition.Abilities.OfType<TriggeredAbility>())).ToList(),
+                        },
+                    };
                 if (t.ForEachOpponentMustAttack)
                 {
                     foreach (var opponent in State.ApnapOrder().Where(o => State.OpponentsOf(ctx.Controller).Contains(o)).ToList())
@@ -1072,6 +1081,16 @@ public sealed partial class Game
                 }
                 break;
             }
+            case ReturnAllFromGraveyardToHand { ToBattlefield: true } ontoBattlefield:
+                BeginEnteringTogether();
+                foreach (var returner in PlayersFor(ontoBattlefield.Who ?? Subject.You, ctx).ToList())
+                    foreach (var id in State.GetPlayer(returner).Graveyard.Where(id => Matches(ontoBattlefield.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), returner, ctx.Source, ctx.Controller)).ToList())
+                    {
+                        await MoveCardAsync(id, Zone.Battlefield, controller: ctx.Controller);
+                        if (State.GetCard(id).Zone == Zone.Battlefield) ctx.Results.Entered.Add(id);
+                    }
+                EndEnteringTogether();
+                break;
             case ReturnAllFromGraveyardToHand ra2:
                 BeginSimultaneous(); // all of them at once
                 foreach (var returner in PlayersFor(ra2.Who ?? Subject.You, ctx).ToList())
@@ -1197,6 +1216,10 @@ public sealed partial class Game
                     State.AtNextEndStepTargeted.Add((ctx.Source.Id, ctx.Controller, card.Id, card.Version,
                         new TriggeredAbility { Trigger = TriggerEvent.NextUpkeep, Targets = aimed.Targets, Effects = aimed.Effects, Text = aimed.Text ?? "At the beginning of the next end step" },
                         ctx.Source.TransformCount));
+                break;
+            case AtNextEndStepAbout an when ctx.Results.NotedAmount > 0 && !(an.Effects.Count > 0 && an.Effects[0] is NoteAmount):
+                // The later effects read the amount noted now ("half that many"): they begin by noting it again.
+                await ApplyAsync(an with { Effects = an.Effects.Prepend(new NoteAmount(ctx.Results.NotedAmount)).ToList() }, ctx);
                 break;
             case AtNextEndStepAbout an:
                 foreach (var card in CardsFor(an.About, ctx).Concat(an.About.Kind == SubjectKind.Target && ctx.ChosenAt(an.About.Index)?.Card is { } tc2 ? new[] { State.GetCard(tc2) } : Array.Empty<Card>()).Distinct().ToList())
@@ -1328,7 +1351,7 @@ public sealed partial class Game
                     var options = unused.Where(c => ManaValueOf(c) <= left && HasLegalTargets(CastingTargets(c.Definition), ctx.Controller, c.Id)).ToList();
                     if (options.Count == 0) break;
                     var pick = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
-                        $"{ctx.Source.Name}: cast a copy of one of these without paying its mana cost ({left} mana value left), or none", ctx.Source.Id,
+                        $"{ctx.Source.Name}: cast a copy of one of these without paying its mana cost{(left == int.MaxValue ? "" : $" ({left} mana value left)")}, or none", ctx.Source.Id,
                         options.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller)).ToList(), 0, 1, CardChoicePurpose.Keep));
                     if (pick.Count != 1 || options.All(c => c.Id != pick[0])) break;
                     var original = State.GetCard(pick[0]);

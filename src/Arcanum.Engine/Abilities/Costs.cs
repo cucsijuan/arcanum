@@ -46,6 +46,15 @@ public sealed record ExtraCost(int Discard = 0, ObjectFilter? Sacrifice = null, 
     /// <summary>"Pay life equal to the number of colors in your commanders' color identity" (on top of <see cref="ExtraCost.PayLife"/>).</summary>
     public bool LifeFromCommanderColors { get; init; }
 
+    /// <summary>"Pay 1 life for each card in your hand" (on top of <see cref="ExtraCost.PayLife"/>).</summary>
+    public bool LifeFromHandSize { get; init; }
+
+    /// <summary>With <see cref="ExileYouControl"/>: one permanent for each of these, all different ("artifacts you control named A and B").</summary>
+    public IReadOnlyList<ObjectFilter>? ExileYouControlEachOf { get; init; }
+
+    /// <summary>"Roll a d8" as a cost: the result is "rolled" for the ability (0: no roll).</summary>
+    public int RollDie { get; init; }
+
     /// <summary>"Return an artifact you control to its owner's hand": one permanent matching this (the source too).</summary>
     public ObjectFilter? ReturnToHand { get; init; }
 
@@ -256,6 +265,9 @@ public sealed record CostReduction(int Amount, Condition? Condition = null, Obje
 
     /// <summary>"Costs {1}{U} less": also one mana symbol of this color less, when the reduction applies (rule 118.7c).</summary>
     public Mana.ManaType? Color { get; init; }
+
+    /// <summary>"Costs {U} less for each …": <see cref="AmountFrom"/> times <see cref="Color"/>, not generic mana.</summary>
+    public bool ColorTimesAmount { get; init; }
 
     /// <summary>"Costs {X} less, where X is the total power of creatures you control" (those matching <see cref="PowerFilter"/>).</summary>
     public bool ByTotalPower { get; init; }

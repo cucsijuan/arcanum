@@ -1647,6 +1647,11 @@ public partial class GameBoard : BoardScreen
                             => (c.Card, Loc.T($"Cast {h.Name} ({view.Players.FirstOrDefault(pl => pl.Id == h.Owner)?.Name}'s hand)")),
                         PlayLand l when view.FindCard(l.Card) is { Zone: Arcanum.Engine.State.Zone.Hand } h && h.Owner != decision.Player
                             => (l.Card, Loc.T($"Play {h.Name} ({view.Players.FirstOrDefault(pl => pl.Id == h.Owner)?.Name}'s hand)")),
+                        // The top card of another player's library a permission lets this player play.
+                        CastSpell c when view.FindCard(c.Card) is { Zone: Arcanum.Engine.State.Zone.Library } t && t.Owner != decision.Player
+                            => (c.Card, Loc.T($"Cast {t.Name} (top of {view.Players.FirstOrDefault(pl => pl.Id == t.Owner)?.Name}'s library)")),
+                        PlayLand l when view.FindCard(l.Card) is { Zone: Arcanum.Engine.State.Zone.Library } t && t.Owner != decision.Player
+                            => (l.Card, Loc.T($"Play {t.Name} (top of {view.Players.FirstOrDefault(pl => pl.Id == t.Owner)?.Name}'s library)")),
                         ActivateAbility a when view.FindCard(a.Source) is { Zone: Arcanum.Engine.State.Zone.Graveyard } g
                             => (a.Source, $"{g.Name}: {Shorten(a.Index < g.AbilityTexts.Count ? g.AbilityTexts[a.Index] : Loc.T("activate"))}"),
                         ActivateAbility a when view.FindCard(a.Source) is { Zone: Arcanum.Engine.State.Zone.Exile } x

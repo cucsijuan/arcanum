@@ -43,6 +43,12 @@ public sealed record ManaUnit(ManaType Type, Core.CardId Source, Abilities.Objec
     /// <summary>Produced by a Desert ("for each mana from a Desert spent to cast this spell").</summary>
     public bool FromDesert { get; init; }
 
+    /// <summary>Produced by a Treasure ("if mana from a Treasure was spent to cast this spell").</summary>
+    public bool FromTreasure { get; init; }
+
+    /// <summary>"… or to gain a Class level" (besides the spells of <see cref="OnlyFor"/>).</summary>
+    public bool ForClassLevels { get; init; }
+
     /// <summary>Produced by a creature ("spend only mana produced by creatures to cast this spell").</summary>
     public bool FromCreature { get; init; }
 

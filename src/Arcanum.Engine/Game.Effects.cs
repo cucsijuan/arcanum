@@ -52,10 +52,12 @@ public sealed partial class Game
             SourceLeftVersion = (item as AbilityOnStack)?.SourceVersion is { } sv ? LeftBattlefieldVersion(ability, source, sv) : null,
             SourceTransforms = (item as AbilityOnStack)?.SourceTransforms,
             Division = item.Division, ActivatedIndex = (item as AbilityOnStack)?.AbilityIndex, Ninja = (item as AbilityOnStack)?.NinjutsuAttack,
+            TreasureManaSpentToActivate = item is AbilityOnStack { Ability: ActivatedAbility, TreasureManaSpent: var treasure } ? treasure : null,
         };
         context.Results.Sacrificed.AddRange(item.SacrificedForCost);
         context.Results.Discarded.AddRange(item.DiscardedForCost);
         context.Results.ExiledForCost.AddRange(item.ExiledForCost);
+        if (item is AbilityOnStack { Rolled: { } rolledForCost }) context.Results.Rolled = rolledForCost;
         context.Results.RevealedForCostManaValue = item.RevealedForCostManaValue;
         context.Results.RevealedForCostPower = item.RevealedForCostPower;
         context.Results.TappedForCost.AddRange(item.TappedForCost);
@@ -152,6 +154,9 @@ public sealed partial class Game
         /// (version) that left, which "this" means for what it was like (rule 608.2h).
         /// </summary>
         public int? SourceLeftVersion { get; init; }
+
+        /// <summary>For an activated ability: how much of the mana spent to activate it was from Treasures.</summary>
+        public int? TreasureManaSpentToActivate { get; init; }
 
         /// <summary>For ninjutsu: what the returned attacker was attacking.</summary>
         public (PlayerId Defender, CardId? Planeswalker)? Ninja { get; init; }
@@ -288,6 +293,9 @@ public sealed partial class Game
         /// <summary>The players who controlled a permanent returned to a hand this way, tokens included ("each opponent who controlled a creature returned this way").</summary>
         public HashSet<PlayerId> ReturnedFromControllers { get; } = new();
         public int Tapped { get; set; }
+
+        /// <summary>The total power of the creatures tapped by "tap any number of …" ("the tapped creature's power").</summary>
+        public int TappedPower { get; set; }
         public List<CardId> TappedCards { get; } = new();
         public List<CardId> Damaged { get; } = new();
         public int Attached { get; set; }

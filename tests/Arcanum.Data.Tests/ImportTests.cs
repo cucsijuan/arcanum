@@ -19,7 +19,7 @@ public class ImportTests
         {"oracle_id":"o-5","name":"Old Art","layout":"art_series","type_line":"Card","games":["paper"]}
         {"oracle_id":"o-6","name":"Online Only","layout":"normal","type_line":"Creature","power":"1","toughness":"1","games":["digital"],"legalities":{"eternal":"not_legal"}}
         {"oracle_id":"o-7","name":"Twin Paths","layout":"modal_dfc","type_line":"Sorcery // Land","games":["paper"],"card_faces":[{"name":"Twin","mana_cost":"{G}","type_line":"Sorcery","oracle_text":"Draw a card."},{"name":"Paths","type_line":"Land","oracle_text":"{T}: Add {G}."}]}
-        {"oracle_id":"o-8","name":"Wild Shape","layout":"normal","mana_cost":"{2}{G}","type_line":"Creature — Shapeshifter","power":"*","toughness":"*","games":["paper"]}
+        {"oracle_id":"o-8","name":"Feral Guise","layout":"normal","mana_cost":"{2}{G}","type_line":"Creature — Shapeshifter","power":"*","toughness":"*","games":["paper"]}
         {"oracle_id":"o-9","name":"Glade Cub Token","layout":"token","type_line":"Token Creature — Bear","power":"2","toughness":"2","games":["paper"]}
         """;
 
@@ -96,7 +96,7 @@ public class ImportTests
 
         Assert.Equal(CardSupport.Unsupported, CardFactory.Create(records["Ember Sage"]).Support); // needs a script
         Assert.Equal(CardSupport.Unsupported, CardFactory.Create(records["Twin Paths"]).Support); // two faces
-        Assert.Equal(CardSupport.Unsupported, CardFactory.Create(records["Wild Shape"]).Support); // */* stats
+        Assert.Equal(CardSupport.Unsupported, CardFactory.Create(records["Feral Guise"]).Support); // */* stats
     }
 
     [Fact]

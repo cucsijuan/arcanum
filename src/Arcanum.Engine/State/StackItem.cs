@@ -125,6 +125,9 @@ public sealed record AbilityOnStack(CardId Source, AbilityDefinition Ability, Pl
     /// <summary>For a triggered ability: what the trigger event was about.</summary>
     public TriggerInfo? Trigger { get; init; }
 
+    /// <summary>The result of a die rolled to pay its cost.</summary>
+    public int? Rolled { get; init; }
+
     /// <summary>
     /// The source's object version when the ability triggered or was activated: "return it" works only on that same
     /// object (a card that changed zones since then is a new object, rule 400.7).
@@ -133,6 +136,9 @@ public sealed record AbilityOnStack(CardId Source, AbilityDefinition Ability, Pl
 
     /// <summary>For an activated ability: its index among its source's abilities.</summary>
     public int? AbilityIndex { get; init; }
+
+    /// <summary>For an activated ability: how much of the mana spent to activate it was from Treasures.</summary>
+    public int TreasureManaSpent { get; init; }
 
     /// <summary>For ninjutsu: what the returned attacker was attacking (the ninja enters attacking it).</summary>
     public (Core.PlayerId Defender, Core.CardId? Planeswalker)? NinjutsuAttack { get; init; }

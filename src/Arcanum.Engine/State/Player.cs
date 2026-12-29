@@ -99,6 +99,9 @@ public sealed class Player
     /// <summary>Kicked spells this player cast this turn ("the first kicked spell you cast each turn").</summary>
     public int KickedSpellsCastThisTurn { get; set; }
 
+    /// <summary>Spells this player cast from exile this turn.</summary>
+    public int SpellsCastFromExileThisTurn { get; set; }
+
     /// <summary>Equip abilities activated this turn.</summary>
     public int EquipsThisTurn { get; set; }
 

@@ -1162,7 +1162,7 @@ public sealed partial class Game
                 if (creatorOrNone is not { } creator) break;
                 _tokensEnterAttachedTo = tc.AttachTo is { } tokenHost ? CardsFor(tokenHost, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield)?.Id : null;
                 List<CardId> madeCopies;
-                try { madeCopies = (await CreateTokenEventAsync(creator, tokenCopy, count, tc.Tapped, ctx.Source, backFaceUp, tc.EnterCounters)).Originals; }
+                try { madeCopies = (await CreateTokenEventAsync(creator, tokenCopy, count, tc.Tapped, ctx.Source, backFaceUp, tc.EnterCountersFrom is { } enterFrom ? Math.Max(0, Eval(enterFrom, ctx)) : tc.EnterCounters)).Originals; }
                 finally { _tokensEnterAttachedTo = null; }
                 foreach (var made in madeCopies)
                 {
@@ -1173,6 +1173,7 @@ public sealed partial class Game
                             ? new AttackInfo { Attacker = made, Defender = attackedPlayer }
                             : await AttackFor(State.GetCard(made), ctx));
                     if (tc.ExileAtEndOfCombat) State.ExileAtEndOfCombat.Add((made, State.GetCard(made).Version));
+                    if (tc.SacrificeAtEndOfCombat) State.SacrificeAtEndOfCombat.Add((made, State.GetCard(made).Version));
                     if (tc.SacrificeAtYourNextEndStep)
                         State.AtPlayersNextEndStep.Add((new DelayedTrigger(ctx.Source.Id, SacrificeThatToken, ctx.Controller, 0) { AboutCard = (made, State.GetCard(made).Version) },
                             ctx.Controller, State.TurnNumber, State.Step == Step.End));
@@ -1575,6 +1576,7 @@ public sealed partial class Game
                             total += ManaValueOf(State.GetCard(next));
                         }
                     }
+                var exiledBefore = ep.WithExiled ? ctx.Results.Exiled.Where(id => State.GetCard(id).Zone == Zone.Exile).ToList() : new List<CardId>();
                 BeginSimultaneous(); // "exile the top N cards": one event
                 foreach (var id in ep.UntilTotalManaValue > 0 ? new List<CardId>() : top)
                 {
@@ -1585,7 +1587,7 @@ public sealed partial class Game
                     if (ep.Linked) State.GetCard(id).ExiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
                 }
                 EndSimultaneous();
-                IReadOnlyList<CardId> playable = top;
+                IReadOnlyList<CardId> playable = exiledBefore.Concat(top).Where(id => State.GetCard(id).Zone == Zone.Exile).ToList();
                 if (ep.ChooseOnePerOwner is { } perOwner)
                 {
                     // "For each opponent, choose a land card that player owns exiled this way."

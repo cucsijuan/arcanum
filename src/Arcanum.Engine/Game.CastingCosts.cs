@@ -498,6 +498,8 @@ public sealed partial class Game
         }
         // "You may spend mana as though it were mana of any color to cast those spells": colored symbols take any mana, {C} still colorless.
         if ((card.Zone == Zone.Exile && ExiledWithPlayRightFor(card, caster) is { AnyColor: true })
+            || (card.Zone == Zone.Exile && StaticExiledWithPermission(card, caster) is { Definition.CastExiledWithThisAnyColor: true })
+            || PlayableFromAnothersLibraryTop(card, caster) // "… the top card of their library, and mana as though it were mana of any color"
             || State.PermanentsControlledBy(caster).Any(p => p.HasTextAbilities && p.Definition.AnyColorForSpells is { } anyColorFor
                 && Matches(anyColorFor with { Controller = ControllerFilter.Any }, card, caster, p, caster))) // "… to cast Case spells"
         {
@@ -587,7 +589,7 @@ public sealed partial class Game
         // Web-slinging: "if you also return a tapped creature you control to its owner's hand".
         if (c.Way.Kind == CastingWayKind.WebSlinging) costs.Add(new ExtraCost { ReturnToHand = new ObjectFilter(CardType.Creature, Tapped: true) });
         // Cast from the top of the library through a permission with an additional cost (and no other permission for it).
-        if (card.Zone == Zone.Library && LibraryTopCostHolder(card, card.Owner) is { } pit) costs.Add(pit.Definition.LibraryTopExtraCost);
+        if (card.Zone == Zone.Library && !State.PlayFromLibraryTopOf.Any(p => p.Owner == card.Owner && p.Turn == State.TurnNumber) && LibraryTopCostHolder(card, card.Owner) is { } pit) costs.Add(pit.Definition.LibraryTopExtraCost);
         if (c.Way.Kind == CastingWayKind.WithoutPaying && _castFreeExtra.TryGetValue(card.Id, out var freeExtra)) costs.Add(freeExtra);
         // Casualty N: "sacrifice a creature with power N or greater", once for each instance paid.
         foreach (int n in c.CasualtyPaid) costs.Add(new ExtraCost(Sacrifice: new ObjectFilter(CardType.Creature, MinPower: n)));

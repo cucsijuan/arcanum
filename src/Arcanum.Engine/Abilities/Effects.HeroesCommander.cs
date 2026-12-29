@@ -230,6 +230,9 @@ public sealed record CastExiledFreeAnyNumber(bool OwnersLoseLife) : HeroesComman
     /// <summary>"You may cast up to two spells from among them": at most this many (no limit when 0).</summary>
     public int MaxCount { get; init; }
 
+    /// <summary>"… with total mana value X or less": of all the spells cast this way.</summary>
+    public Quantity? TotalManaValueAtMost { get; init; }
+
     /// <summary>Among these cards rather than those exiled earlier by this effect ("from among cards exiled with this artifact").</summary>
     public Subject? Among { get; init; }
 }

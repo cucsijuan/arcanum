@@ -27,6 +27,7 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("searchNamesakesOfYours", out var sny))
             return new SearchNamesakesOfYours(ParseFilter(sny, ControllerFilter.You), ParseFilter(e.GetProperty("card"), ControllerFilter.Any));
         if (e.TryGetProperty("youChooseBlocksThisCombat", out _)) return new YouChooseBlocksThisCombat();
+        if (e.TryGetProperty("youChooseBlocksThisTurn", out _)) return new YouChooseBlocksThisCombat { ThisTurn = true };
         if (e.TryGetProperty("searchOneOfEach", out var soe))
             return new SearchOneOfEach(soe.EnumerateArray().Select(f => ParseFilter(f, ControllerFilter.Any)).ToList(),
                 Enum.Parse<Arcanum.Engine.State.Zone>(e.GetProperty("to").GetString()!, ignoreCase: true), e.TryGetProperty("reveal", out var soer) && soer.GetBoolean());

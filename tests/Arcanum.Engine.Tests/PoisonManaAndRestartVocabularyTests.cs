@@ -364,7 +364,7 @@ public class PoisonManaAndRestartVocabularyTests
     {
         var s = new Scenario();
         var bear = s.Add(P0, Vanilla("Test Shield Bear", "{0}", "Bear", 2, 2));
-        var golem = s.Add(P1, Make("Test Iron Golem", "Artifact Creature — Golem", "{0}", "3/3", "", null));
+        var golem = s.Add(P1, Make("Test Slag Golem", "Artifact Creature — Golem", "{0}", "3/3", "", null));
         var shield = s.InHand(P0, Make("Test Artifact Ward", "Instant", "{0}", null, "Target creature you control gains protection from artifacts until end of turn.",
             """{ "spell": { "targets": [{ "kind": "creature", "controller": "you", "text": "target creature you control" }], "effects": [{ "pump": [0, 0], "what": "target", "protectionFromTypes": ["artifact"] }], "text": "Target creature you control gains protection from artifacts until end of turn." } }"""));
         var cast = false;

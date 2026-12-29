@@ -26,7 +26,11 @@ public sealed record CantBeRegeneratedThisTurn(Subject What) : AlmanacEffect;
 public sealed record SearchNamesakesOfYours(ObjectFilter Yours, ObjectFilter Card) : AlmanacEffect;
 
 /// <summary>"You choose which creatures block this combat and how those creatures block."</summary>
-public sealed record YouChooseBlocksThisCombat : AlmanacEffect;
+public sealed record YouChooseBlocksThisCombat : AlmanacEffect
+{
+    /// <summary>"… which creatures block this turn": every combat of the turn.</summary>
+    public bool ThisTurn { get; init; }
+}
 
 /// <summary>"Search your library for an Island card, a Swamp card, and a Mountain card. Put those cards into your hand, then shuffle": up to one card for each filter.</summary>
 public sealed record SearchOneOfEach(IReadOnlyList<ObjectFilter> Filters, State.Zone To, bool Reveal) : AlmanacEffect;

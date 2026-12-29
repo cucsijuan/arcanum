@@ -10,6 +10,7 @@ namespace Arcanum.Engine;
 /// </summary>
 public sealed partial class Game
 {
-    /// <summary>A target the player may leave unchosen: optional, or an "up to N" requirement not yet expanded.</summary>
-    private static bool IsUpTo(TargetSpec spec) => spec.Optional || spec.RepeatFrom is not null;
+    /// <summary>A target the player may leave unchosen: optional, or an "up to N" requirement not yet expanded ("six target creatures" has to have all of them).</summary>
+    private static bool IsUpTo(TargetSpec spec) =>
+        spec.Optional || spec.RepeatFrom is not null && spec is not { RepeatExactly: true, RepeatFrom: { Kind: QuantityKind.Fixed, Value: > 0 } };
 }

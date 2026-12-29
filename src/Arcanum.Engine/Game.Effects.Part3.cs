@@ -218,7 +218,8 @@ public sealed partial class Game
                 foreach (var id in chosen)
                 {
                     await MoveCardAsync(id, rg.To, controller: who, tapped: rg.Tapped && rg.To == Zone.Battlefield,
-                        withCounters: rg.EntersWithCounter is { } enterKind && rg.To == Zone.Battlefield ? new[] { (enterKind, 1) } : null);
+                        withCounters: rg.EntersWithCounter is { } enterKind && rg.To == Zone.Battlefield ? new[] { (enterKind, 1) }
+                            : rg.EnterCounters is { } enterCounted && rg.To == Zone.Battlefield && Eval(enterCounted, ctx) is var returnedWith and > 0 ? new[] { (CounterKind.PlusOnePlusOne, returnedWith) } : null);
                     if (rg.To == Zone.Battlefield && State.GetCard(id).Zone == Zone.Battlefield) ctx.Results.Entered.Add(id);
                     if (rg.To == Zone.Hand && State.GetCard(id).Zone == Zone.Hand) ctx.Results.Returned.Add(id); // "if you can't, draw a card"
                 }
@@ -922,6 +923,9 @@ public sealed partial class Game
                 int? mvCap = ph.MaxManaValue is { } cap ? Eval(cap, ctx) : null; // "with mana value X or less, where X is …"
                 var options = State.GetPlayer(who).Hand.Concat(ph.OrGraveyard ? State.GetPlayer(who).Graveyard : Enumerable.Empty<CardId>()).Select(State.GetCard)
                     .Where(c => Matches(ph.Filter with { Controller = ControllerFilter.Any }, c, who, ctx.Source, who) && (mvCap is not { } m || c.ManaValue <= m)).ToList();
+                var putHost = ph.AttachTo is { } putHostSubject ? CardsFor(putHostSubject, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield) : null;
+                if (ph.AttachTo is not null)
+                    options = putHost is null ? new List<Card>() : options.Where(c => c.Definition.EnchantTarget is not { } putEnchant || CanEnchant(c, putEnchant, putHost)).ToList();
                 if (options.Count == 0) break;
                 int most = ph.One ? 1 : ph.UpTo is { } upTo ? Math.Min(options.Count, Math.Max(0, Eval(upTo, ctx))) : options.Count;
                 if (most == 0) break;
@@ -941,7 +945,7 @@ public sealed partial class Game
                     if (ph.FaceDownAs is not null) { _enteringFaceDown = id; _enteringFaceDownAs = ph.FaceDownAs; }
                     try
                     {
-                        await MoveCardAsync(id, Zone.Battlefield, controller: who, tapped: ph.Tapped || tappedAttacking,
+                        await MoveCardAsync(id, Zone.Battlefield, controller: who, attachTo: putHost?.Id, tapped: ph.Tapped || tappedAttacking,
                             withCounters: enterCounters.Count > 0 ? enterCounters : null);
                     }
                     finally { if (ph.FaceDownAs is not null) { _enteringFaceDown = null; _enteringFaceDownAs = null; } }
@@ -1044,11 +1048,13 @@ public sealed partial class Game
                 var who = ctx.Controller;
                 var options = State.PermanentsControlledBy(who).Where(c => !c.Tapped && Matches(ta.Filter with { Controller = ControllerFilter.Any }, c, who, ctx.Source, who)).ToList();
                 if (options.Count == 0) break;
-                var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest("Tap any number", ctx.Source.Id,
-                    options.Select(c => ViewBuilder.Card(State, c.Id, who)).ToList(), 0, options.Count, CardChoicePurpose.Sacrifice));
+                var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(ta.Max > 0 ? $"Tap up to {ta.Max}" : "Tap any number", ctx.Source.Id,
+                    options.Select(c => ViewBuilder.Card(State, c.Id, who)).ToList(), 0, ta.Max > 0 ? Math.Min(ta.Max, options.Count) : options.Count, CardChoicePurpose.Sacrifice));
+                Require(ta.Max == 0 || pick.Count <= ta.Max, $"Tap up to {ta.Max}.");
                 foreach (var card in options.Where(c => pick.Contains(c.Id)))
                 {
                     Tap(card);
+                    ctx.Results.TappedPower += Math.Max(0, card.Power);
                     ctx.Results.Tapped++;
                 }
                 break;
@@ -1062,10 +1068,10 @@ public sealed partial class Game
                 await ApplyAllAsync(yes ? oc.IfYes : oc.IfNo, ctx with { Trigger = new TriggerInfo(Player: chooser) });
                 break;
             }
-            case MayExileTriggeredSpellWithSource:
+            case MayExileTriggeredSpellWithSource mayExile:
             {
                 if (ctx.Trigger is { Subject: { } exileSpellId } exileAbout && State.GetCard(exileSpellId) is { Zone: Zone.Stack } exileSpell && exileSpell.Version == exileAbout.SubjectVersion)
-                    State.ExileWithSourceOnResolution[(exileSpellId, exileSpell.Version)] = (ctx.Source.Id, ctx.Source.Version, ctx.Controller);
+                    State.ExileWithSourceOnResolution[(exileSpellId, exileSpell.Version)] = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version, mayExile.Mandatory ? null : ctx.Controller);
                 break;
             }
             case CastEncodedCopy ec:
@@ -1888,7 +1894,11 @@ public sealed partial class Game
                     Require(i >= 0 && i < allowed.Count, "Choose a color.");
                     var type = allowed[i];
                     var pool = State.GetPlayer(ctx.Controller).ManaPool;
-                    if (amc.OnlyFor is { } only) pool.AddSpecial(new ManaUnit(type, ctx.Source.Id, only, amc.AbilitiesToo, ManaRider.None));
+                    if (amc.OnlyFor is { } only) pool.AddSpecial(new ManaUnit(type, ctx.Source.Id, only, amc.AbilitiesToo, ManaRider.None)
+                    {
+                        UntilEndOfTurn = amc.KeepThisTurn, FromTreasure = MadeByTreasure(ctx.Source),
+                    });
+                    else if (amc.KeepThisTurn) pool.AddUntilEndOfTurn(type);
                     else pool.Add(type);
                     Emit(new ManaAdded(ctx.Controller, type, ctx.Source.Id));
                 }

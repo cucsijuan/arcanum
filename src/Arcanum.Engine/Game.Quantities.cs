@@ -79,6 +79,7 @@ public sealed partial class Game
             QuantityKind.ReturnedThisWay => ctx.Results.Returned.Count,
             QuantityKind.EnteredThisWay => ctx.Results.Entered.Count,
             QuantityKind.DesertManaSpentOnSource => ctx.Source.DesertManaSpent,
+            QuantityKind.TreasureManaSpentOnSource => ctx.TreasureManaSpentToActivate ?? ctx.Source.TreasureManaSpent,
             QuantityKind.SnowManaSpent => ctx.Source.SnowManaSpent.Count,
             QuantityKind.ForetoldInExile => State.GetPlayer(ctx.Controller).Exile.Count(id => State.GetCard(id).ForetoldTurn >= 0),
             QuantityKind.DistinctManaValuesInYourGraveyard => State.GetPlayer(ctx.Controller).Graveyard.Select(State.GetCard)
@@ -94,6 +95,9 @@ public sealed partial class Game
             QuantityKind.OpponentsWithTwoLandsEnteredThisTurn => State.OpponentsOf(ctx.Controller).Count(o => State.GetPlayer(o).EnteredThisTurn
                 .Count(e => State.GetCard(e.Card) is var land && (land.Version == e.Version ? land.Is(CardType.Land) : land.LastKnownInfo is { } lk && lk.Version == e.Version && lk.Types.HasFlag(CardType.Land))) >= 2),
             QuantityKind.OpponentsBelowHalfStartingLife => State.OpponentsOf(ctx.Controller).Count(o => State.GetPlayer(o).Life * 2 < Config.StartingLife),
+            QuantityKind.TargetsTotalManaValue => ctx.Targets.Where((t, i) => i < ctx.TargetLegal.Length && ctx.TargetLegal[i]).Select(t => t.Target.Card).OfType<CardId>().Sum(id => ManaValueOf(State.GetCard(id))),
+            QuantityKind.TappedPower => ctx.Results.TappedPower,
+            QuantityKind.YourSacrificedToughness => ctx.Results.Sacrificed.Select(State.GetCard).Where(c => (c.LastKnownInfo?.Controller ?? c.Owner) == ctx.Controller).Sum(c => c.LastKnownInfo?.Toughness ?? c.Toughness),
             QuantityKind.TargetsTotalPower => ctx.Targets.Where((t, i) => i < ctx.TargetLegal.Length && ctx.TargetLegal[i]).Select(t => t.Target.Card).OfType<CardId>()
                 .Distinct().Select(State.GetCard).Where(c => c.Zone == Zone.Battlefield && c.IsCreature).Sum(c => Math.Max(0, c.Power)),
             QuantityKind.ColorPairsAmongYourPermanents => State.PermanentsControlledBy(ctx.Controller).Select(p => p.Colors.Distinct().OrderBy(c => c).ToList())
@@ -435,7 +439,7 @@ public sealed partial class Game
     private static bool DependsOnTargets(Quantity q) => q.Kind is QuantityKind.TargetPower or QuantityKind.TargetToughness or QuantityKind.TargetManaValue or QuantityKind.TargetColors
         or QuantityKind.X or QuantityKind.TriggerAmount or QuantityKind.TriggeredPower or QuantityKind.TriggeredToughness or QuantityKind.SacrificedPower or QuantityKind.SacrificedToughness or QuantityKind.TappedForCostPower or QuantityKind.TappedForCostCount
         or QuantityKind.LifeLostThisWay or QuantityKind.MilledThisWay or QuantityKind.DestroyedThisWay or QuantityKind.ExcessDamage or QuantityKind.ExiledThisWay
-        or QuantityKind.DiscardedThisWay or QuantityKind.ReturnedThisWay or QuantityKind.EnteredThisWay or QuantityKind.GreatestDiscardedByAPlayerThisWay or QuantityKind.GreatestManaValueDiscardedThisWay or QuantityKind.EvidenceX or QuantityKind.TargetsTotalPower or QuantityKind.MilledManaValue or QuantityKind.TappedThisWay or QuantityKind.ManaSpent
+        or QuantityKind.DiscardedThisWay or QuantityKind.ReturnedThisWay or QuantityKind.EnteredThisWay or QuantityKind.GreatestDiscardedByAPlayerThisWay or QuantityKind.GreatestManaValueDiscardedThisWay or QuantityKind.EvidenceX or QuantityKind.TargetsTotalPower or QuantityKind.TargetsTotalManaValue or QuantityKind.TappedPower or QuantityKind.YourSacrificedToughness or QuantityKind.MilledManaValue or QuantityKind.TappedThisWay or QuantityKind.ManaSpent
         || q.ControlledByTarget || q.ControlledByEachTarget || q.ControlledByTriggeredPlayer;
 
     /// <summary>The amount a pending trigger is about, while its targets are chosen and checked ("with equal or lesser mana value than that spell").</summary>

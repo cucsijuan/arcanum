@@ -29,6 +29,8 @@ public enum EnterChoice { None, Color, CreatureType, CardName, OddOrEven, PayLif
     NonlandCardName, LandType,
     /// <summary>"As this enters, choose two colors" (<see cref="State.Card.ChosenColors"/>).</summary>
     TwoColors,
+    /// <summary>"You may reveal a [kind] card from your hand. If you do or if you control a [kind], this enters with a +1/+1 counter on it."</summary>
+    RevealForCounters,
     /// <summary>"As this enters, choose a noncreature, nonland card name."</summary>
     NoncreatureNonlandCardName }
 
@@ -1216,6 +1218,9 @@ public sealed partial record CardDefinition
 
     /// <summary>"Each creature you control enters with an additional +1/+1 counter on it for each mana from an artifact source spent to cast it."</summary>
     public bool CountersPerArtifactManaSpent { get; init; }
+
+    /// <summary>"Other creatures you control enter with an additional +1/+1 counter on them for each mana from a Treasure spent to cast them."</summary>
+    public bool CountersPerTreasureManaSpent { get; init; }
 
     /// <summary>"If a player drawing a card causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."</summary>
     public bool DrawTriggersTwice { get; init; }

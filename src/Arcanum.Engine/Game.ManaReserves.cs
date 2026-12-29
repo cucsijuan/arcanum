@@ -113,7 +113,10 @@ public sealed partial class Game
                     stay.AddOther(candidates.Select(c => c.Id), there => candidates.Where(c => there(c.Id)).Select(c => c.Name).Distinct().Count() >= extra.SacrificeCount);
             }
             if (extra.ReturnToHand is { } returned) stay.Add(ReturnCandidates(player, returned, source, extra.ReturnToHandExcept, extra.ReturnToHandBeam), extra.ReturnToHandCount);
-            if (extra.ExileYouControl is { } exiled) stay.Add(ExilablePermanents(player, exiled, source), extra.ExileYouControlCount);
+            if (extra is { ExileYouControl: { } exiledAny, ExileYouControlEachOf: { } exiledEach })
+                foreach (var filter in exiledEach)
+                    stay.Add(ExilablePermanents(player, exiledAny, source).Where(c => Matches(filter with { Controller = ControllerFilter.Any }, c, player, State.GetCard(source), player)), 1);
+            else if (extra.ExileYouControl is { } exiled) stay.Add(ExilablePermanents(player, exiled, source), extra.ExileYouControlCount);
             if (extra.Blight > 0) stay.AddOther(BlightCandidates(player).Select(c => c.Id), there => BlightCandidates(player).Any(c => there(c.Id)));
             if (extra.Behold is not null || extra.BeholdChooseType)
             {
@@ -253,8 +256,8 @@ public sealed partial class Game
     private ManaPayment.OptionUsable? AbilityManaUsable(Card source, ActivatedAbility ability, PlayerId player, ManaCost cost, ExtraPicksKept? picks = null)
     {
         var exclude = ability.Cost.Tap ? source.Id : (CardId?)null;
-        var usable = UsableFor(source, isAbility: true, ability.IsEquip, ability.Cost.Mana?.XCount > 0, ability.PowerUp, ability.Cost.ExileFaceDown);
-        var units = UnitUsableFor(source, isAbility: true, ability.IsEquip, ability.Cost.Mana?.XCount > 0, ability.PowerUp, ability.Cost.ExileFaceDown);
+        var usable = UsableFor(source, isAbility: true, ability.IsEquip, ability.Cost.Mana?.XCount > 0, ability.PowerUp, ability.Cost.ExileFaceDown, GainsClassLevel(ability));
+        var units = UnitUsableFor(source, isAbility: true, ability.IsEquip, ability.Cost.Mana?.XCount > 0, ability.PowerUp, ability.Cost.ExileFaceDown, GainsClassLevel(ability));
         var extra = TapsOthers(ability.Cost, ability.Cost.Extra);
         var needs = ManaReserveNeeds(player, source.Id, extra is null ? Array.Empty<ExtraCost>() : new[] { extra }, new HashSet<CardId>(), new HashSet<CardId>(), (tap, stay) =>
         {

@@ -72,6 +72,7 @@ public sealed partial class Game
         MoreVotes mv => VotesFor(ctx, mv.Option) is var mine && VotesIn(ctx).Select(v => v.Choice).Distinct().Where(c => c != mv.Option.ToString())
             .All(c => VotesIn(ctx).Count(v => v.Choice == c) < mine) && mine > 0,
         TriggeredPlayerHasMostLife => ctx.Trigger?.Player is { } attacked && State.GetPlayer(attacked).Life >= State.LivingPlayers.Max(p => p.Life),
+        TriggeredPlayerIsGranter byGranter => ctx.Trigger?.Player is { } aboutPlayer && aboutPlayer == byGranter.Granter,
         TriggeredPlayerIsYou => ctx.Trigger?.Player == ctx.Controller,
         TriggeredPlayerIsChosen => ctx.Trigger?.Player is { } about && ctx.Source.ChosenPlayer == about,
         TriggeredPlayerIsEnchanted => ctx.Trigger?.Player is { } aboutPlayer && EnchantedPlayerOf(ctx.Source) == aboutPlayer,
@@ -116,6 +117,7 @@ public sealed partial class Game
         YouAttackedWithCommanderThisTurn => State.GetPlayer(ctx.Controller).AttackedWithCommanderThisTurn,
         BatchHas bh => (ctx.Trigger?.Batch ?? new()).Any(b => State.GetCard(b.Card) is var bc && Matches(bh.Filter, bc, bc.Controller, ctx.Source, ctx.Controller, lastKnown: true)),
         All a => a.Conditions.All(c => HoldsIn(c, ctx)),
+        AnyOf any => any.Conditions.Any(c => HoldsIn(c, ctx)),
         // Any other negation is judged with what the effect knows too ("if that player isn't you").
         Not other => !HoldsIn(other.Inner, ctx),
         SourceDealtDamageThisTurn dd => DamageDealtThisTurnBy(ctx.Source.Id, SourceObjectVersion(ctx.Source, ctx.SourceVersion)) >= dd.AtLeast,
@@ -136,7 +138,7 @@ public sealed partial class Game
             or QuantityKind.TriggeredSpellModeChoices or QuantityKind.TriggeredExcessDamageThisTurn;
         return condition switch
         {
-            DefenderPoisoned or TriggeredControllerHadAnotherEnter or TriggeredAttacksPlayerAlone or TriggeredAttacksPlayer or TriggeredMatches or TriggeredInHand or TriggeredInExile or TriggeredInGraveyard or TriggeredPlayerHasMostLife or TriggeredHadCounters or TriggeredPlayerIsYou or TriggeredPlayerIsChosen or TriggeredPlayerIsEnchanted or TriggeredPlayerIsOpponent or TriggeredNameUnique or TriggeredPlayerHasMore or DefenderHasMoreLifeThanAnotherOpponent or DefenderHasMoreLifeThanYou or DefenderIsOpponentMonarch or DefenderIsMonarch or TriggeredAbilityCostHasX or FoundHas or CreatedHas or TriggeredPlayerFirstLossThisTurn or TriggeredPlayerFirstLossOnTheirTurn or TriggeredCrewedBySource or Evolves or SoulbondCanPair or TriggeredPlayerHasMoreLands or AttackersMatchChosenNumber or TriggeredPlayerIsActive or TriggeredPlayerControls or TriggeredPlayerCastSpellThisTurn or TriggeredBlockedAttackingYourOpponent or BatchHas or NotTriggeredPlayersTurn or SpellCouldTargetAnotherOpponentsPermanent => HoldsIn(condition, ctx),
+            DefenderPoisoned or TriggeredControllerHadAnotherEnter or TriggeredAttacksPlayerAlone or TriggeredAttacksPlayer or TriggeredMatches or TriggeredInHand or TriggeredInExile or TriggeredInGraveyard or TriggeredPlayerHasMostLife or TriggeredHadCounters or TriggeredPlayerIsYou or TriggeredPlayerIsGranter or TriggeredPlayerIsChosen or TriggeredPlayerIsEnchanted or TriggeredPlayerIsOpponent or TriggeredNameUnique or TriggeredPlayerHasMore or DefenderHasMoreLifeThanAnotherOpponent or DefenderHasMoreLifeThanYou or DefenderIsOpponentMonarch or DefenderIsMonarch or TriggeredAbilityCostHasX or FoundHas or CreatedHas or TriggeredPlayerFirstLossThisTurn or TriggeredPlayerFirstLossOnTheirTurn or TriggeredCrewedBySource or Evolves or SoulbondCanPair or TriggeredPlayerHasMoreLands or AttackersMatchChosenNumber or TriggeredPlayerIsActive or TriggeredPlayerControls or TriggeredPlayerCastSpellThisTurn or TriggeredBlockedAttackingYourOpponent or BatchHas or NotTriggeredPlayersTurn or SpellCouldTargetAnotherOpponentsPermanent => HoldsIn(condition, ctx),
             QuantityAtLeast qa when AboutTrigger(qa.Quantity) => HoldsIn(condition, ctx),
             IncrementHolds => source.Zone == Zone.Battlefield && source.IsCreature && info?.SpellManaSpent is { } spent && (spent > source.Power || spent > source.Toughness),
             // "When this enters, if X is 5 or more": the X it was cast with (107.3m).
@@ -146,6 +148,7 @@ public sealed partial class Game
                 => Matches(si.Filter with { Controller = ControllerFilter.Any }, source, source.LastKnownInfo?.Controller ?? source.Owner, source, controller, lastKnown: true),
             Not n => !HoldsAtTrigger(n.Inner, controller, source, info),
             All a => a.Conditions.All(c => HoldsAtTrigger(c, controller, source, info)),
+            AnyOf any => any.Conditions.Any(c => HoldsAtTrigger(c, controller, source, info)),
             _ => Holds(condition, controller, source),
         };
     }
@@ -278,6 +281,7 @@ public sealed partial class Game
             CreatureAttackingYou => State.Combat?.Attacks.Any(a => a.Defender == controller && a.Planeswalker is null) == true,
             LifeAboveStarting l => player.Life >= Config.StartingLife + l.AtLeast,
             All a => a.Conditions.All(c => Holds(c, controller, source)),
+            AnyOf any => any.Conditions.Any(c => Holds(c, controller, source)),
             TotalPowerAtLeast t => State.PermanentsControlledBy(controller).Where(c => c.IsCreature).Sum(c => c.Power) >= t.Amount,
             MoreVotes or ReceivedNoVotes or AllChose or PlayerChose => true, // checked where known (effects)
             TargetMatches or ReturnedForCostHadNonbasicLandType or SpellCouldTargetAnotherOpponentsPermanent or TargetLifeExactly or XAtLeast or YouSacrificedThisWay or CastThisWay or CreatedThisWay or TriggeredWasAttacking or TriggeredExploitedBySource or TriggeredHasCounters or TargetAttachedTo or QuantityAtLeast or TargetControlledByYou or TriggeredMatches or SacrificedMatches => true, // checked where known (effects)
@@ -293,6 +297,7 @@ public sealed partial class Game
             LifeAtMostHalfStarting => player.Life * 2 <= Config.StartingLife,
             FirstCombatPhase => State.CombatsThisTurn == 1,
             FacedDilemmaThisTurn => State.GetPlayer(controller).DilemmasThisTurn > 0,
+            BeforeBlockers => (State.CombatsThisTurn == 0 && State.Step < Step.PostcombatMain) || State.Step is Step.BeginCombat or Step.DeclareAttackers,
             YourTurnBeforeAttackers => State.ActivePlayer == controller && (State.CombatsThisTurn == 0 || (State.CombatsThisTurn == 1 && State.Step == Step.BeginCombat)),
             SourceWasNonlandCreature => source?.LastKnownInfo is { } wasInfo ? (wasInfo.Types & CardType.Creature) != 0 && (wasInfo.Types & CardType.Land) == 0
                 : source is { Zone: Zone.Battlefield, IsCreature: true } && !source.Is(CardType.Land),
@@ -395,7 +400,7 @@ public sealed partial class Game
                 .Any(o => od.LastTurn ? o.NoncombatDamageTakenLastTurn > 0 : o.DamageTakenThisTurn > o.CombatDamageTakenThisTurn),
             SourceFrontFaceUp => source is { Zone: Zone.Battlefield, Transformed: false, IsDoubleFaced: true },
             ExertedThisTurn => source is not null && source.ExertedTurn == State.TurnNumber,
-            DefenderPoisoned or TriggeredControllerHadAnotherEnter or TriggeredPlayerHasMostLife or TriggeredPlayerIsYou or TriggeredPlayerIsChosen or TriggeredPlayerIsEnchanted or TriggeredPlayerIsOpponent or TriggeredNameUnique or TriggeredPlayerHasMore or DefenderHasMoreLifeThanAnotherOpponent or TriggeredAbilityCostHasX or FoundHas or CreatedHas or BatchHas or CastThisWay => true, // checked where known
+            DefenderPoisoned or TriggeredControllerHadAnotherEnter or TriggeredPlayerHasMostLife or TriggeredPlayerIsYou or TriggeredPlayerIsGranter or TriggeredPlayerIsChosen or TriggeredPlayerIsEnchanted or TriggeredPlayerIsOpponent or TriggeredNameUnique or TriggeredPlayerHasMore or DefenderHasMoreLifeThanAnotherOpponent or TriggeredAbilityCostHasX or FoundHas or CreatedHas or BatchHas or CastThisWay => true, // checked where known
             EnteredThisTurn et => player.EnteredThisTurn.Count(e => State.GetCard(e.Card) is var c
                 && (c.Version == e.Version && c.Zone == Zone.Battlefield
                     ? Matches(et.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, source, controller)

@@ -30,6 +30,7 @@ public static partial class CardScriptParser
                 RestToGraveyard = e.TryGetProperty("rest", out var cer) && cer.GetString() == "graveyard",
                 RestToHand = e.TryGetProperty("rest", out var cerh) && cerh.GetString() == "hand",
                 RestToBottomRandom = e.TryGetProperty("rest", out var cerb) && cerb.GetString() == "bottomRandom",
+                TotalManaValueAtMost = e.TryGetProperty("totalManaValueAtMost", out var cetm) ? ParseQuantity(cetm) : null,
                 MaxCount = e.TryGetProperty("max", out var cemx) ? cemx.GetInt32() : 0,
                 Among = e.TryGetProperty("among", out var cea) ? ParseSubject(cea) : null,
             };

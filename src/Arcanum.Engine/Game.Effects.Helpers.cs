@@ -849,7 +849,8 @@ public sealed partial class Game
             LoseLife l => l with { Who = Bind(l.Who) },
             _ => e,
         };
-        return ability with { Effects = ability.Effects.Select(BindEffect).ToList() };
+        var bound = ability with { Effects = ability.Effects.Select(BindEffect).ToList() };
+        return bound is TriggeredAbility { Condition: TriggeredPlayerIsGranter } about ? about with { Condition = new TriggeredPlayerIsGranter(granter) } : bound;
     }
 
     /// <summary>What a sacrifice cost asks for: "a legendary artifact or legendary creature", "2 Food", "a token".</summary>

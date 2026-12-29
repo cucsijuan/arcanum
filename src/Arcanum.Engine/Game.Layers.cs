@@ -169,7 +169,8 @@ public sealed partial class Game
         if (filter.IsSource && (source is null || obj.Id != source.Id)) return false;
         if (!MatchesOriginsFilters(filter, obj, power, toughness, HasKeyword, sourceController)) return false;
         if (filter.MaxPowerFrom is { } maxPowerFrom && (source is null
-            || power > Eval(maxPowerFrom, new EffectContext(sourceController, source, Array.Empty<ChosenTarget>(), Array.Empty<bool>(), Math.Max(0, _announcedX))))) return false;
+            || power > Eval(maxPowerFrom, new EffectContext(sourceController, source, Array.Empty<ChosenTarget>(), Array.Empty<bool>(), Math.Max(0, _announcedX))
+                { Trigger = new TriggerInfo(Amount: _triggeredAmount) }))) return false;
         if (filter.MaxToughnessFrom is { } maxToughnessFrom && (source is null
             || toughness > Eval(maxToughnessFrom, new EffectContext(sourceController, source, Array.Empty<ChosenTarget>(), Array.Empty<bool>())))) return false;
         if (filter.MaxManaValueFrom is { } maxManaValueFrom && (source is null
@@ -1271,7 +1272,7 @@ public sealed partial class Game
                 if (ability.GrantsUntapDuringOthersUntapSteps) card.UntapsDuringOthersUntapSteps = true;
                 if (ability.UntargetableByOpponents) card.StaticUntargetableByOpponentsOf.Add(source.Controller);
                 if (ability.GrantsAbilities is { } granted) card.GrantedAbilities.AddRange(granted.Select(g => g with { GrantedBy = source.Id }));
-                if (ability.GrantsMana is { } mana) card.GrantedManaOptions.Add(new ManaOption(mana, ability.GrantsManaAmount, ability.GrantsManaOnlyFor) { LifeCost = ability.GrantsManaLifeCost, SacrificeSelf = ability.GrantsManaSacrifice, AbilitiesToo = ability.GrantsManaAbilitiesToo });
+                if (ability.GrantsMana is { } mana) card.GrantedManaOptions.Add(new ManaOption(mana, ability.GrantsManaAmount, ability.GrantsManaOnlyFor) { LifeCost = ability.GrantsManaLifeCost, SacrificeSelf = ability.GrantsManaSacrifice, AbilitiesToo = ability.GrantsManaAbilitiesToo, ForClassLevels = ability.GrantsManaForClassLevels });
                 if (ability.GrantsDyingTriggerBonus) card.DyingTriggerBonus++;
                 card.GrantedReplaces |= ability.GrantsReplaces;
                 if (ability.GrantsWard is { } ward) card.GrantedWards.Add(ward);
@@ -1368,7 +1369,7 @@ public sealed partial class Game
         {
             var effect = effects[i];
             if (!effect.LosesAbilities && effect.Keywords.Count == 0 && effect.Abilities is null && effect.LoseKeywords is null && !effect.CantAttackOwner
-                && effect.CantAttackPlayerAndPlaneswalkers is null && effect.GrantsMana is null && effect.GrantsManaOptions is null && !effect.CantActivateAbilities && effect.GrantsReplaces == Replacements.None) continue;
+                && effect.CantAttackPlayerAndPlaneswalkers is null && effect.GrantsMana is null && effect.GrantsManaOptions is null && !effect.CantActivateAbilities && effect.GrantsReplaces == Replacements.None && effect.GrantsWard is null) continue;
             var card = State.GetCard(effect.Card);
             var only = new[] { card };
             var writes = Aspect.Other;
@@ -1392,6 +1393,7 @@ public sealed partial class Game
                     card.LostKeywords.ExceptWith(effect.Keywords);
                     if (effect.LoseKeywords is { } lost) { card.LostKeywords.UnionWith(lost); card.GrantedKeywords.ExceptWith(lost); }
                     if (effect.Abilities is { } abilities) card.GrantedAbilities.AddRange(abilities);
+                    if (effect.GrantsWard is { } ward) card.GrantedWards.Add(ward);
                     if (effect.CantAttackOwner) card.CantAttackOwner = true;
                     if (effect.CantActivateAbilities) card.AbilitiesCantBeActivated = true;
                     if (effect.CantAttackPlayerAndPlaneswalkers is { } barred) card.CantAttackPlayersAndPlaneswalkers.Add(barred);

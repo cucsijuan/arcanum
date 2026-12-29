@@ -13,6 +13,12 @@ public static partial class CardScriptParser
     {
         if (e.TryGetProperty("venture", out _)) return new VentureIntoDungeon();
         if (e.TryGetProperty("playExiledNow", out _)) return new PlayExiledNow();
+        if (e.TryGetProperty("playOneFromOutsideThisTurn", out _)) return new PlayOneFromOutsideThisTurn();
+        if (e.TryGetProperty("lockAndPlayLibraryTop", out var locked)) return new LockAndPlayLibraryTop(ParseSubject(locked));
+        if (e.TryGetProperty("exchangeHandAndLibrary", out _)) return new ExchangeHandAndLibrary();
+        if (e.TryGetProperty("bounceHalfCreaturesOf", out var half)) return new BounceHalfCreaturesOf(ParseSubject(half));
+        if (e.TryGetProperty("eachRollsCantAttackHighest", out var each)) return new EachRollsCantAttackHighest(each.GetInt32());
+        if (e.TryGetProperty("forEachOpponent", out var forEach)) return new ForEachOpponent(EffectList(forEach));
         if (e.TryGetProperty("rollDie", out var die))
             return new RollDie(die.GetInt32())
             {

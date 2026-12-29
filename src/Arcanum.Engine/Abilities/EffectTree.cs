@@ -41,6 +41,7 @@ public static class EffectTree
             OpponentChooses o => o with { IfYes = List(o.IfYes), IfNo = List(o.IfNo) },
             PlayerMayPay pm => pm with { IfNot = List(pm.IfNot) },
             ForEachPlayer f => f with { Effects = List(f.Effects) },
+            ForEachOpponent fo => fo with { Effects = List(fo.Effects) },
             Repeat rp => rp with { Effects = List(rp.Effects) },
             RollDie rd => rd with { Table = rd.Table.Select(r => r with { Effects = List(r.Effects) }).ToList() },
             FlipCoin fc => fc with { Won = List(fc.Won), Lost = List(fc.Lost) },

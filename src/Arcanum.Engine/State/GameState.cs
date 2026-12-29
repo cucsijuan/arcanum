@@ -50,6 +50,9 @@ public sealed record UntilEndOfTurnEffect(CardId Card, int Version, int Power, i
     /// <summary>"Gains all activated abilities of that card": the mana abilities among them.</summary>
     public IReadOnlyList<Cards.ManaOption>? GrantsManaOptions { get; init; }
 
+    /// <summary>Ward it gains (layer 6).</summary>
+    public Mana.ManaCost? GrantsWard { get; init; }
+
     /// <summary>Keywords it loses (layer 6).</summary>
     public IReadOnlyList<Cards.Keyword>? LoseKeywords { get; init; }
 
@@ -811,7 +814,7 @@ public sealed partial class GameState
     public HashSet<(CardId Card, int Version)> ToHandOnResolution { get; } = new();
 
     /// <summary>"You may exile that spell instead of putting it into its owner's graveyard as it resolves": the permanent it's exiled with and who chooses.</summary>
-    public Dictionary<(CardId Card, int Version), (CardId Source, int SourceVersion, PlayerId Chooser)> ExileWithSourceOnResolution { get; } = new();
+    public Dictionary<(CardId Card, int Version), (CardId Source, int SourceVersion, PlayerId? Chooser)> ExileWithSourceOnResolution { get; } = new();
 
     /// <summary>Permanents exiled at end of combat ("exile the token at end of combat").</summary>
     public List<(CardId Card, int Version)> ExileAtEndOfCombat { get; } = new();
@@ -851,6 +854,13 @@ public sealed partial class GameState
 
     /// <summary>"You may play lands and cast spells from that player's hand this turn": who may, whose hand, which turn.</summary>
     public List<(PlayerId Player, PlayerId HandOwner, int Turn)> PlayFromHandOf { get; } = new();
+
+    /// <summary>"You may look at the top card of their library any time, you may play the top card of their library, and you may spend mana as though it
+    /// were mana of any color to cast spells this way": who may, whose library, which turn.</summary>
+    public List<(PlayerId Player, PlayerId Owner, int Turn)> PlayFromLibraryTopOf { get; } = new();
+
+    /// <summary>"You may play a card you own from outside the game this turn": one card for each entry.</summary>
+    public List<(PlayerId Player, int Turn)> PlayOneFromOutside { get; } = new();
 
     /// <summary>"Your opponents can't cast noncreature spells this turn."</summary>
     public List<(PlayerId Player, int Turn)> NoncreatureSpellsForbiddenFor { get; } = new();
@@ -952,6 +962,9 @@ public sealed partial class GameState
 
     /// <summary>Creatures (as objects) that "can't attack this combat".</summary>
     public List<(CardId Card, int Version, int Combat)> CreaturesCantAttackThisCombat { get; } = new();
+
+    /// <summary>"This creature can't attack those players or planeswalkers they control this combat."</summary>
+    public List<(CardId Card, int Version, PlayerId Player, int Combat)> CreatureCantAttackPlayerThisCombat { get; } = new();
 
     /// <summary>Creatures (as objects) that "block this combat if able".</summary>
     public List<(CardId Card, int Version, int Combat)> BlocksThisCombat { get; } = new();

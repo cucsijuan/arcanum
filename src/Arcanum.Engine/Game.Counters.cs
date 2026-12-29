@@ -23,6 +23,8 @@ public sealed partial class Game
             .Count(g => g.Definition.GraveyardEnterBonus is { } bonus && Matches(bonus with { Controller = ControllerFilter.Any }, entering, entering.Controller, g, entering.Controller))
         // "Each creature you control enters with an additional +1/+1 counter on it for each mana from an artifact source spent to cast it."
         + State.PermanentsControlledBy(entering.Controller).Count(c => c.Definition.CountersPerArtifactManaSpent && c.HasTextAbilities) * entering.ArtifactManaSpent
+        // "Other creatures you control enter with an additional +1/+1 counter for each mana from a Treasure spent to cast them."
+        + (!entering.IsCreature ? 0 : State.PermanentsControlledBy(entering.Controller).Count(c => c.Id != entering.Id && c.Definition.CountersPerTreasureManaSpent && c.HasTextAbilities) * entering.TreasureManaSpent)
         // A granted bloodthirst N ("each other colorless creature you control has bloodthirst 2"): each instance on its own (702.54c).
         + (!entering.IsCreature || !State.OpponentsOf(entering.Controller).Any(o => State.GetPlayer(o).DamageTakenThisTurn > 0) ? 0
             : State.PermanentsControlledBy(entering.Controller).Where(c => c.Id != entering.Id && c.HasTextAbilities && c.Definition.OthersBloodthirst > 0

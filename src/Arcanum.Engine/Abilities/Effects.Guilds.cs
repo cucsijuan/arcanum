@@ -16,7 +16,11 @@ public sealed record RevealTopMayPut(Quantity Count, ObjectFilter Filter, Subjec
 public sealed record EnteredFightEachOther : GuildsEffect;
 
 /// <summary>"Return a [filter] card exiled with this to its owner's hand": the controller chooses it.</summary>
-public sealed record ExiledWithThisToHand(ObjectFilter Filter) : GuildsEffect;
+public sealed record ExiledWithThisToHand(ObjectFilter Filter) : GuildsEffect
+{
+    /// <summary>"Return up to X cards": as many as this at most, all at once (exactly one when null).</summary>
+    public Quantity? UpTo { get; init; }
+}
 
 /// <summary>"This turn, each creature you control enters with N additional +1/+1 counters on it."</summary>
 public sealed record YourCreaturesEnterWithCountersThisTurn(Quantity Count) : GuildsEffect;

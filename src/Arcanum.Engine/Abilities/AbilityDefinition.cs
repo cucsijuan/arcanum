@@ -363,6 +363,9 @@ public sealed record ActivatedAbility : AbilityDefinition
     /// <summary>"This ability costs {1} less to activate for each page counter on this artifact": the counter kind on the source.</summary>
     public CounterKind? CostReductionPerSourceCounter { get; init; }
 
+    /// <summary>"This ability costs {X} less to activate, where X is the power of the creature it targets."</summary>
+    public bool CostReductionPerTargetPower { get; init; }
+
     /// <summary>"This ability costs {1} less to activate for each +1/+1 counter on the creature it targets."</summary>
     public bool CostReductionPerTargetCounter { get; init; }
 
@@ -631,6 +634,10 @@ public enum TriggerEvent
     Trains,
     /// <summary>"When you play a card exiled with this": a land played or a spell cast from among them.</summary>
     YouPlayExiledWithThis,
+    /// <summary>"When [a player] does" about playing a card exiled with this, whoever plays it (the triggering player).</summary>
+    PlayerPlaysExiledWithThis,
+    /// <summary>"When you cast [a filter spell] this way" about casting spells from the top of your library through this permanent.</summary>
+    YouCastFromLibraryTopWithThis,
     /// <summary>"Whenever a permanent you control is dealt damage" (once for each source; the amount is the damage).</summary>
     PermanentDealtDamage,
     /// <summary>"Whenever enchanted player … copies a spell."</summary>

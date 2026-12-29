@@ -581,7 +581,7 @@ public class MetalcraftAndSpawnVocabularyTests
     public async Task DamageToACreatureWithThisRuleGivesMinusOneCountersInsteadOfDamage()
     {
         var duel = new Duel();
-        var golem = duel.Add(Duel.P0, Make("Iron Golem", "Creature — Golem", "{0}", "7/7", "If damage would be dealt to this creature, prevent that damage and put that many -1/-1 counters on it instead.",
+        var golem = duel.Add(Duel.P0, Make("Slag Golem", "Creature — Golem", "{0}", "7/7", "If damage would be dealt to this creature, prevent that damage and put that many -1/-1 counters on it instead.",
             """{"rules":["PreventsDamageToSelfForMinusCounters"]}"""));
         var spark = duel.InHand(Duel.P1, Make("Ember Spark", "Instant", "{0}", null, "Ember Spark deals 3 damage to target creature.", """{"spell":{"targets":["creature"],"effects":[{"damage":3,"to":"target"}],"text":"Ember Spark deals 3 damage to target creature."}}"""));
         duel.Defender.Act = (_, legal) => Cast(spark)(legal) ?? PassPriority.Instance;

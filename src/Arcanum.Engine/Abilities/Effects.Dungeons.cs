@@ -13,6 +13,30 @@ public sealed record VentureIntoDungeon : DungeonsEffect;
 /// </summary>
 public sealed record PlayExiledNow : DungeonsEffect;
 
+/// <summary>"You may play a card you own from outside the game this turn": one land play or spell, with its normal timing and costs.</summary>
+public sealed record PlayOneFromOutsideThisTurn : DungeonsEffect;
+
+/// <summary>
+/// "Until end of turn, that player can't cast spells, you may look at the top card of their library any time, you may play the top card of their
+/// library, and you may spend mana as though it were mana of any color to cast spells this way."
+/// </summary>
+public sealed record LockAndPlayLibraryTop(Subject Who) : DungeonsEffect;
+
+/// <summary>"Exchange your hand and library, then shuffle": the cards change places all at once; none is drawn (rule 701.12).</summary>
+public sealed record ExchangeHandAndLibrary : DungeonsEffect;
+
+/// <summary>"Return half the creatures they control to their owner's hand, rounded up": the effect's controller chooses which.</summary>
+public sealed record BounceHalfCreaturesOf(Subject Whose) : DungeonsEffect;
+
+/// <summary>
+/// "Each player rolls a d20. If one or more opponents had the highest result, this creature can't attack those players or planeswalkers they
+/// control this combat."
+/// </summary>
+public sealed record EachRollsCantAttackHighest(int Sides) : DungeonsEffect;
+
+/// <summary>"For each opponent, …": carried out for each in turn order, that opponent being "that player" (the triggering player), each time afresh.</summary>
+public sealed record ForEachOpponent(IReadOnlyList<Effect> Effects) : DungeonsEffect;
+
 /// <summary>
 /// "Roll a d20" (rule 706), with what each result does. The result (the total of several dice, with <see cref="Add"/>) is "rolled".
 /// </summary>

@@ -87,6 +87,7 @@ public static class ViewBuilder
                      || state.HandsRevealedFor.Contains((card.Owner, state.TurnNumber)),
         Zone.Library => state.GetPlayer(card.Owner).Library is { Count: > 0 } library && library[0] == card.Id
                         && (Revealing(state, card.Owner, Cards.Replacements.PlayWithTopCardRevealed)
+                            || state.PlayFromLibraryTopOf.Contains((viewer, card.Owner, state.TurnNumber)) // "you may look at the top card of their library any time"
                             || state.Battlefield.Select(state.GetCard).Any(c => c.HasTextAbilities && c.Definition.PlayersPlayWithTopCardRevealed)),
         // "You may look at face-down creatures your opponents control any time."
         Zone.Battlefield => card.TurnedFaceDown && card.IsCreature && !state.GetPlayer(viewer).HasLost

@@ -1497,6 +1497,11 @@ msgstr "Lanzar {0} (fuera del juego)"
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
+msgid "Cast {0} (top of {1}'s library)"
+msgstr "Lanzar {0} (parte superior de la biblioteca de {1})"
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
 msgid "Cast {0} ({1}'s hand)"
 msgstr "Lanzar {0} (mano de {1})"
 
@@ -7179,6 +7184,11 @@ msgstr "Jugar {0} (fuera del juego)"
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
+msgid "Play {0} (top of {1}'s library)"
+msgstr "Jugar {0} (parte superior de la biblioteca de {1})"
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
 msgid "Play {0} ({1}'s hand)"
 msgstr "Jugar {0} (mano de {1})"
 
@@ -9425,6 +9435,12 @@ msgstr "Quitada."
 msgctxt "phrase"
 msgid "Tap any number"
 msgstr "Gira cualquier cantidad"
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Tap up to {0}"
+msgstr "Gira hasta {0}"
 
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
@@ -15914,6 +15930,12 @@ msgctxt "phrase"
 msgid "{0}: cast a copy of one of these without paying its mana cost ({1} mana value left), or none"
 msgstr "{0}: lanza una copia de una de estas sin pagar su coste de maná (quedan {1} de valor de maná), o ninguna"
 
+#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: cast a copy of one of these without paying its mana cost, or none"
+msgstr "{0}: lanza una copia de una de estas sin pagar su coste de maná, o ninguna"
+
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
 msgid "{0}: cast {1}"
@@ -16890,6 +16912,12 @@ msgctxt "phrase"
 msgid "{0}: choose {1} to keep; you sacrifice the rest"
 msgstr "{0}: elige {1} para conservar; sacrificas el resto"
 
+#: src/Arcanum.Engine/Game.Dungeons.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose {1} to return to their owner's hand"
+msgstr "{0}: elige {1} para regresar a la mano de su propietario"
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #, csharp-format
 msgctxt "phrase"
@@ -17463,11 +17491,23 @@ msgctxt "phrase"
 msgid "{0}: return one of these to its owner's hand to attack"
 msgstr "{0}: regresa uno de estos a la mano de su propietario para atacar"
 
+#: src/Arcanum.Engine/Game.Guilds.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: return up to {1} to their owners' hands"
+msgstr "{0}: regresa hasta {1} a la mano de sus propietarios"
+
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: reveal a card from your hand so it enters untapped (or none)"
 msgstr "{0}: revela una carta de tu mano para que entre enderezada (o ninguna)"
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: reveal a card from your hand so it enters with a counter (or none)"
+msgstr "{0}: muestra una carta de tu mano para que entre con un contador (o ninguna)"
 
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format

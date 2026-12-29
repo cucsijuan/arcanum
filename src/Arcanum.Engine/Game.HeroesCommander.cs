@@ -491,9 +491,10 @@ public sealed partial class Game
             {
                 var cast = new List<(Card Card, PlayerId Owner, int ManaValue)>();
                 int maxValue = cef.MaxManaValue is { } maxQuantity ? Eval(maxQuantity, ctx) : int.MaxValue; // worked out once, as the effect begins
+                int? totalLeft = cef.TotalManaValueAtMost is { } totalQuantity ? Eval(totalQuantity, ctx) : null;
                 while (cef.MaxCount == 0 || cast.Count < cef.MaxCount)
                 {
-                    var castable = (cef.Among is { } among ? CardsFor(among, ctx).ToList() : ctx.Results.Exiled.Select(State.GetCard).ToList()).Where(c => c.Zone == Zone.Exile && !c.Is(CardType.Land) && cast.All(x => x.Card != c) && ManaValueOf(c) <= maxValue
+                    var castable = (cef.Among is { } among ? CardsFor(among, ctx).ToList() : ctx.Results.Exiled.Select(State.GetCard).ToList()).Where(c => c.Zone == Zone.Exile && !c.Is(CardType.Land) && cast.All(x => x.Card != c) && ManaValueOf(c) <= Math.Min(maxValue, totalLeft - cast.Sum(x => x.ManaValue) ?? int.MaxValue)
                         && (cef.Filter is not { } castFilter || Matches(castFilter with { Controller = ControllerFilter.Any }, c, ctx.Controller, ctx.Source, ctx.Controller))
                         && HasLegalTargets(CastingTargets(c.Definition), ctx.Controller, c.Id)).ToList();
                     if (castable.Count == 0) break;

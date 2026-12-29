@@ -608,6 +608,15 @@ public enum QuantityKind
     ColorPairsAmongYourPermanents,
     /// <summary>"The total power of creatures goaded this way": the legal target creatures still on the battlefield.</summary>
     TargetsTotalPower,
+
+    /// <summary>"The total mana value of those targets".</summary>
+    TargetsTotalManaValue,
+
+    /// <summary>The power of the creatures tapped this way ("the tapped creature's power").</summary>
+    TappedPower,
+
+    /// <summary>"The toughness of the creature you sacrificed this way", when every player sacrificed one.</summary>
+    YourSacrificedToughness,
     /// <summary>"For each opponent whose life total is less than half their starting life total".</summary>
     OpponentsBelowHalfStartingLife,
     /// <summary>"For each opponent who drew two or more cards this turn".</summary>
@@ -626,6 +635,8 @@ public enum QuantityKind
 
     /// <summary>"The amount of {S} spent to cast this spell."</summary>
     SnowManaSpent,
+    /// <summary>How much of the mana spent on it was from Treasures: on the activation for an activated ability, else to cast the source.</summary>
+    TreasureManaSpentOnSource,
 
     /// <summary>"Each foretold card you own in exile."</summary>
     ForetoldInExile,

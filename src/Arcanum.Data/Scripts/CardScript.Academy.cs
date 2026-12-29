@@ -119,6 +119,7 @@ public static partial class CardScriptParser
             return new WhenYouNextCastThisTurn(wnc.TryGetProperty("spells", out var wns) ? ParseFilter(wns, ControllerFilter.Any) : ObjectFilter.Anything, new TriggeredAbility
             {
                 Trigger = TriggerEvent.YouCastSpell, Effects = EffectList(wnc.GetProperty("effects")),
+                Targets = wnc.TryGetProperty("targets", out _) ? Targets(wnc) : Array.Empty<TargetSpec>(),
                 Text = wnc.TryGetProperty("text", out var wnt) ? wnt.GetString() ?? "" : "",
             });
         if (e.TryGetProperty("drawTwoPayOrReturnDrawn", out _)) return new DrawTwoPayOrReturnDrawn();

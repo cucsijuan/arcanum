@@ -298,6 +298,9 @@ public sealed class Card
     /// <summary>As a spell, and kept as it becomes a permanent: how much of the mana spent to cast it was from artifact sources.</summary>
     public int ArtifactManaSpent { get; set; }
 
+    /// <summary>How much of the mana spent to cast it was from Treasures: as a spell, and kept as it becomes a permanent.</summary>
+    public int TreasureManaSpent { get; set; }
+
     /// <summary>The artifact and Desert sources whose mana was spent to cast it ("using mana produced by [this]").</summary>
     public HashSet<Core.CardId> ManaSourcesSpent { get; } = new();
 
@@ -1457,6 +1460,7 @@ public sealed class Card
         Delved.Clear();
         Devoured.Clear();
         ArtifactManaSpent = 0;
+        TreasureManaSpent = 0;
         ManaSourcesSpent.Clear();
         DesertManaSpent = 0;
         SnowManaSpent = Array.Empty<Mana.ManaType>();

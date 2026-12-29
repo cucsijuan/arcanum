@@ -194,6 +194,7 @@ public sealed partial class Game
     private bool AttackForbidden(Card attacker, PlayerId defender) =>
         State.CantAttackThisCombat.Any(r => r.Attacker == attacker.Controller && r.Protected == defender && r.Turn == State.TurnNumber && (r.Combat == State.CombatsThisTurn || r.Combat == -1))
         || State.CantAttackUntilProtectedsTurn.Contains((attacker.Controller, defender))
+        || State.CreatureCantAttackPlayerThisCombat.Contains((attacker.Id, attacker.Version, defender, State.CombatSerial))
         || CantAttackThisTurnByNextTurnBan(attacker.Controller, defender)
         || attacker.CantAttackPlayers.Contains(defender) || (attacker.CantAttackOwner && attacker.Owner == defender)
         || (attacker.HasTextAbilities && attacker.Definition.CantAttackPlayerAttackedThisTurn && attacker.PlayersAttackedThisTurn.Contains(defender));

@@ -6039,3 +6039,109 @@ For example `{ "rollDie": 20, "count": 2, "ignoreLowest": 1, "table": [{ "max": 
 - `"youRollHighestNatural"`: once for each kept die showing its highest face.
 - `"youCompleteDungeon"`: whenever you complete a dungeon. Add `"fromGraveyard": true` to make it work from the graveyard too, for the
   player who completed the dungeon.
+
+## Exile, treasure, rolls and blocks vocabulary
+
+Keys for playing cards from exile and from other libraries, Treasure mana, rolls on entering and as a cost, fixed target counts and blocks
+chosen by another player. All are API 74.
+
+### Root keys
+- `"firstExileSpellEachTurnHasCascade": true`: the first spell you cast from exile each turn has cascade. Each permanent you control with
+  this key adds one cascade trigger to that spell.
+- `"exilesYourDying": filter`: "If a [filter] you control would die, exile it instead." The filter is for the card that would die. For
+  example `"exilesYourDying": { "subtype": "Warlock" }`.
+- `"chooseOnEnter": "revealForCounters"` with `"enterReveal": filter` and `"entersWithCounters": N`: as this enters, if you control a
+  matching permanent other than this one, it enters with N counters. Otherwise you may reveal one matching card from your hand (a choice
+  of none or one); if you do, it enters with N counters. Without a reveal it enters without them.
+- `"countersPerTreasureManaSpent": true`: other creatures you control enter with an additional +1/+1 counter for each mana from a Treasure
+  spent to cast them. It works like `"countersPerArtifactManaSpent"`. A creature with the key doesn't count itself.
+
+### Costs
+- `"costReduction": { "amount": 0, "color": "{U}", "colorTimesAmount": true, "amountFrom": quantity }`: the cost is reduced by one {U} for
+  each point of the quantity. Colored symbols of that color come off first, and the generic part comes off for any left over. For example
+  `"amountFrom": { "spellsCast": { "types": ["instant", "sorcery"] } }`.
+- `"costReductionPerTargetPower": true` on an activated ability: it costs {X} less, where X is the power of the creature it targets. Before
+  targets are chosen, X is the greatest power among the creatures it could target (zero when there are none). For example
+  `{ "cost": "{10}", "costReductionPerTargetPower": true, "targets": ["creature:you"], "effects": [{ "destroy": "target" }] }`.
+- `"cost": "life:handSize"`: pay 1 life for each card in your hand. For example `{ "cost": "life:handSize", "effects": [{ "gainLife": 3 }] }`.
+- `"cost": "rolldie:N"` (in a cost string, with the other parts): roll one die with N sides as part of paying the cost. The effects read the
+  result as the quantity `"rolled"`. For example `{ "cost": "{6}, rolldie:8", "effects": [{ "gainLife": "rolled" }] }`.
+- `"cost": "exile, exileEachNamed:A+B"`: exile this permanent, and one artifact you control for each name listed (the names are separated by
+  `+`). A token effect with `"withTriggersOfExiledForCost": true` gets the triggered abilities of the cards exiled for the cost. For example
+  `"cost": "{T}, exile, exileEachNamed:Gear Alpha+Gear Beta"`, and a `"tokens"` effect with `"withTriggersOfExiledForCost": true`.
+
+### Mana for Class levels
+- `"forClassLevels": true` in an `"extraMana"` option: the mana may also be spent to gain a Class level (a level-up ability), whatever the
+  option's `"onlyFor"` says.
+- `"grantsManaForClassLevels": true` on a static ability that grants mana (`"grantsMana"`): the granted mana may also be spent to gain a
+  Class level.
+
+### Triggers
+- `"playerPlaysExiledWithThis"`: whenever a player plays a land or casts a spell from among the cards exiled with this permanent (see
+  `"castExiledWithThis"` below). The trigger is for the player who played it, so its effects can use `"triggeredPlayer"`. The controller of
+  the permanent controls the ability. For example `{ "trigger": "playerPlaysExiledWithThis", "effects": [{ "exileTop": 1, "who":
+  "triggeredPlayer", "linked": true }] }`.
+- `"youCastFromLibraryTopWithThis"`: whenever you cast a spell from the top of your library through a permanent with `"castFromLibraryTop"`.
+  Its `"filter"`, if any, must match the spell. The effects act on that spell, for example `"spellGainsAbilities": "triggered"`.
+
+### Conditions
+- `"castOnlyIf": "beforeBlockers"`: the spell can be cast only before blockers are declared. That is when no combat has started yet this turn
+  and it is before the postcombat main phase, or in the beginning of combat or the declare attackers step.
+- `"if": "triggeredPlayerIsGranter"` on a triggered ability that was granted: the triggered player is the player who made the effect that
+  granted the ability (for example the caster of the spell).
+
+### Quantities
+- `"treasureManaSpent"`: the mana from Treasure spent to cast the source, or to activate the ability.
+- `"targetsTotalManaValue"`: the total mana value of the legal targets of the ability.
+- `"tappedThisWayPower"`: the total power of the creatures tapped by a `"tapAnyNumber"` effect earlier in the same resolution. Power below
+  zero counts as zero.
+- `"yourSacrificedToughness"`: the total toughness of the permanents you controlled that were sacrificed earlier in the same resolution.
+
+### Dice
+- `"entersRollingCounters": { "die": N, "count": quantity }` (root key): as this enters, roll `count` dice with N sides. It enters with
+  +1/+1 counters equal to the total. Nothing is rolled when the count is zero or less. The count is worked out with X as it was cast, so
+  `"count": "X"` works. For example `{ "entersRollingCounters": { "die": 6, "count": "X" } }`.
+
+### Effects
+- `{ "youChooseBlocksThisTurn": true }`: until the end of this turn, the controller of the spell or ability chooses how the creatures of the
+  defending players block, in place of each defending player except the controller. Use it with `"castOnlyIf": "beforeBlockers"`.
+- `{ "playOneFromOutsideThisTurn": true }`: this turn, you may play one card you own from outside the game. Playing one clears the offer for
+  the rest of the turn.
+- `{ "lockAndPlayLibraryTop": subject }`: for each player the subject matches (usually a target opponent), that player can't cast spells this
+  turn. You may play the top card of their library this turn, and spend mana as though it were mana of any color to do so. For example
+  `"targets": ["opponent"]` with `{ "lockAndPlayLibraryTop": "target" }`. You see the top card of that library at any time meanwhile, and the board shows a button to play it.
+- `{ "exchangeHandAndLibrary": true }`: your hand goes into your library and your library goes into your hand, then your library is shuffled.
+- `{ "bounceHalfCreaturesOf": subject }`: the subject's player returns half the creatures they control to their owner's hand, rounded up.
+  The controller of the spell or ability chooses which ones, unless all of them go back.
+- `{ "eachRollsCantAttackHighest": N }`: each player, in turn order, rolls a die with N sides. Each opponent who had the highest result can't
+  be attacked by this creature this combat. The effect does nothing if the creature has left the battlefield.
+- `{ "exileSpellWithThisAsItResolves": true }`: in a trigger for a spell cast (for example `"trigger": "anyPlayerCastsSpell"`), the spell is
+  exiled instead of going to a graveyard as it resolves. It is exiled with this permanent, so `"castExiledFreeAnyNumber"` with `"among":
+  "exiledWithThis"` can cast it later.
+- `"exiledWithThisToHand": filter` with `"upTo": quantity`: you choose up to that many cards exiled with this that match the filter, and they go
+  to their owners' hands.
+- `"tapAnyNumber": filter` with `"max": N`: tap up to N of the matching permanents. Without `"max"` it is any number.
+- `"putFromHand": filter` with `"attachTo": subject`: the card that is put onto the battlefield is attached to the subject when it enters,
+  as an Aura or Equipment is. The subject can be a player, for an Aura that enchants players.
+- `"returnFromGraveyard"` with `"to": "battlefield"` and `"counters": quantity`: each card returned enters with that many +1/+1 counters.
+  `"count"` can also be a quantity.
+- `"returnFromGraveyardAll"` with `"to": "battlefield"`: every matching card goes onto the battlefield instead of into your hand.
+- `"revealUntil"` with `"manaValue": quantity`: reveal until a card with exactly that mana value is found. The quantity is worked out as the
+  effect resolves.
+- `{ "become": subject, "ward": "{1}" }`: the subject has ward with that cost while the effect lasts.
+- `"copy"` (a token copy) with `"enterCounters"`: the number of +1/+1 counters can also be a quantity.
+- `{ "addManaCombination": N, "keepThisTurn": true }`: the mana stays in the pool until the end of the turn, and is not lost when the step or
+  phase ends. It can be combined with `"onlyFor"`.
+- `"castExiledFreeAnyNumber"` with `"totalManaValueAtMost": "X"`: the spells you cast this way have a total mana value of X or less, where X is
+  the value announced for the cost.
+
+### Permissions for cards exiled with a permanent
+- `"castExiledWithThis"` with `"eachPlayer": true`: during each player's turn, the active player may cast the spells from among the cards
+  exiled with this permanent, whoever owns them. Lands need `"play": true`, as with the other permissions.
+- `"castExiledWithThis"` with `"anyColorMana": true`: mana of any color may be spent on those spells, as though it were mana of any color.
+  {C} stays colorless.
+
+### Targets and triggers (rules)
+- A fixed number of targets (`"countOf"` with a number, not `"upTo"`): the spell or ability can be cast or activated only when at least that
+  many legal targets exist.
+- `"trigger": "endOfCombat"` on an emblem: the emblem's end-of-combat triggers trigger, as the triggers of permanents do.

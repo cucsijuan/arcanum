@@ -116,7 +116,7 @@ public class OriginsEffectsTests
             """, "{1}");
         var s = new Scenario();
         s.Lands(P0, 1);
-        var golem = s.Add(P1, Make("Iron Golem", "Artifact Creature — Golem", "{}", "{3}", "3/3"));
+        var golem = s.Add(P1, Make("Slag Golem", "Artifact Creature — Golem", "{}", "{3}", "3/3"));
         var bear = s.Add(P1, Scenario.Creature("Bear", 2, 2));
         var glyphA = s.Add(P1, Glyph("Glyph A"));
         var glyphB = s.Add(P1, Glyph("Glyph B"));
@@ -125,7 +125,7 @@ public class OriginsEffectsTests
         var mine2 = s.Add(P0, Scenario.Creature("Mine Two", 1, 1));
         s.InHand(P0, arrogance);
         // You choose: the golem both as artifact and creature, Glyph B, and your second creature.
-        s.Attacker.Choose = (_, req) => new[] { req.Options.FirstOrDefault(o => o.Name is "Iron Golem" or "Glyph B" or "Mine Two")?.Id ?? req.Options[0].Id };
+        s.Attacker.Choose = (_, req) => new[] { req.Options.FirstOrDefault(o => o.Name is "Slag Golem" or "Glyph B" or "Mine Two")?.Id ?? req.Options[0].Id };
         Script(s, Cast(s, "Proud Ruin"));
         await s.RunUntilTurn();
         Assert.Equal(Zone.Battlefield, s.Card(golem).Zone);

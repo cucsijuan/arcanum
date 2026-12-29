@@ -335,6 +335,7 @@ public sealed partial class Game
             player.LifeGainsThisTurn = 0;
             player.PlusOneCountersPutOnYourCreaturesThisTurn = 0;
             player.KickedSpellsCastThisTurn = 0;
+            player.SpellsCastFromExileThisTurn = 0;
             player.SpellsCastLastTurn = player.SpellsCastThisTurn.Count;
             player.SpellsCastThisTurn.Clear();
             player.NoncreatureSpellsCastThisTurn = 0;
@@ -729,6 +730,7 @@ public sealed partial class Game
         State.NoCombatDamageThisCombat.Clear();
         State.CantBlockThisCombat.Clear();
         State.CreaturesCantAttackThisCombat.Clear();
+        State.CreatureCantAttackPlayerThisCombat.Clear();
         State.BlocksThisCombat.Clear();
         State.CreaturesEnterWithCountersThisTurn.Clear();
         foreach (var permanent in State.Battlefield.Select(State.GetCard)) permanent.EndTurnTextChanges();

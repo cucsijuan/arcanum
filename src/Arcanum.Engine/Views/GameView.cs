@@ -305,5 +305,6 @@ public sealed record GameView
         Battlefield.FirstOrDefault(c => c.Id == id)
         ?? Players.SelectMany(p => p.Hand.Concat(p.Graveyard).Concat(p.Exile).Concat(p.Command).Concat(p.Outside))
             .FirstOrDefault(c => c.Id == id)
+        ?? Players.Select(p => p.LibraryTop).FirstOrDefault(c => c?.Id == id)
         ?? Stack.Select(s => s.Card).FirstOrDefault(c => c.Id == id);
 }

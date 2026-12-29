@@ -14,6 +14,10 @@ public sealed partial class Game
 {
     // ------------------------------------------------------------------ targeting (rule 115)
 
+    /// <summary>"Six target creatures": as many as the text says have to be there (rule 601.2c); any other target needs one.</summary>
+    private static bool Enough(TargetSpec spec, IEnumerable<Target> legal) =>
+        spec is { RepeatExactly: true, RepeatFrom: { Kind: QuantityKind.Fixed, Value: var count } } ? legal.Take(count).Count() == count : legal.Any();
+
     /// <summary>
     /// Whether the ability can be put on the stack: every required target has a legal choice (optional ones always
     /// do), and for a modal ability enough modes are possible.
@@ -30,11 +34,11 @@ public sealed partial class Game
         }
         if (ability.Modes is { } modes)
             return modes.Where((_, i) => !SpentMode(ability, State.GetCard(source), i)).Count(m => m.TargetRule == TargetRule.None
-                    ? m.Targets.All(spec => IsUpTo(spec) || LegalTargets(spec, controller, source).Any())
+                    ? m.Targets.All(spec => IsUpTo(spec) || Enough(spec, LegalTargets(spec, controller, source)))
                     : HasLegalTargets(m.AsAbility() with { TargetRule = m.TargetRule }, controller, source)) // a whole choice that follows the mode's rule
                 >= (ability.UpToModes || ability.ModesMayRepeat ? 1 : ability.ModeCount);
-        if (!ability.Targets.All(spec => IsUpTo(spec) || LegalTargets(spec, controller, source).Any())) return false;
-        if (ability.TargetRule == TargetRule.None && ability.TargetsTotalPowerAtMost is null && ability.Targets.All(t => t.AttachedToTarget is null && t.OwnedByTarget is null && t.ModeRule == TargetRule.None && t.TotalManaValueAtMost is null)) return true;
+        if (!ability.Targets.All(spec => IsUpTo(spec) || Enough(spec, LegalTargets(spec, controller, source)))) return false;
+        if (ability.TargetRule == TargetRule.None && ability.TargetsTotalPowerAtMost is null && ability.Targets.All(t => t.AttachedToTarget is null && t.OwnedByTarget is null && t.ModeRule == TargetRule.None && t.TotalManaValueAtMost is null && !t.TotalManaValueAtMostX)) return true;
         // Rules between targets ("two target lands" must be different ones, "attached to that creature"...): there must be
         // a whole choice of the required targets that follows them (rule 601.2c), not just a legal choice for each alone.
         var legal = ability.Targets.Select(spec => LegalTargets(spec, controller, source).ToList()).ToList();
@@ -390,7 +394,7 @@ public sealed partial class Game
         {
             MaxCount = max,
             Allowed = ability.TargetRule == TargetRule.None && ability.TargetsTotalPowerAtMost is null && ability.TargetsTotalManaValueAtMost is null && !ability.TargetsTotalManaValueAtMostTriggerAmount
-                      && ability.Targets.All(t => t.AttachedToTarget is null && t.OwnedByTarget is null && t.ControlledByPlayerTarget is null && t.ModeRule == TargetRule.None && t.TotalManaValueAtMost is null)
+                      && ability.Targets.All(t => t.AttachedToTarget is null && t.OwnedByTarget is null && t.ControlledByPlayerTarget is null && t.ModeRule == TargetRule.None && t.TotalManaValueAtMost is null && !t.TotalManaValueAtMostX)
                 ? (alsoAllowed is null ? null : (_, candidate, before) => alsoAllowed(candidate, before))
                 : (index, candidate, before) => TargetAllowed(ability, index, candidate, before) && (alsoAllowed?.Invoke(candidate, before) ?? true),
         };
@@ -448,8 +452,8 @@ public sealed partial class Game
             && earlier.Where(t => t.Card is not null).Sum(t => ManaValueOf(State.GetCard(t.Card!.Value))) + ManaValueOf(State.GetCard(counted)) > totalMax)
             return false;
         if (spec.ModeRule != TargetRule.None && !RuleHolds(spec.ModeRule, candidate, before.Skip(spec.ModeStart).Where(t => !t.IsNone).ToList())) return false;
-        if (spec.TotalManaValueAtMost is { } specTotal && candidate.Card is { } specCounted
-            && before.Select((t, i) => (t, i)).Where(p => p.t.Card is not null && ability.Targets[Math.Min(p.i, ability.Targets.Count - 1)].TotalManaValueAtMost is not null)
+        if ((spec.TotalManaValueAtMostX ? Math.Max(0, _announcedX) : spec.TotalManaValueAtMost) is { } specTotal && candidate.Card is { } specCounted
+            && before.Select((t, i) => (t, i)).Where(p => p.t.Card is not null && ability.Targets[Math.Min(p.i, ability.Targets.Count - 1)] is { TotalManaValueAtMost: not null } or { TotalManaValueAtMostX: true })
                 .Sum(p => ManaValueOf(State.GetCard(p.t.Card!.Value))) + ManaValueOf(State.GetCard(specCounted)) > specTotal)
             return false;
         return RuleHolds(ability.TargetRule, candidate, earlier);

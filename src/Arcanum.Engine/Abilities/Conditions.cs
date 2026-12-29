@@ -178,6 +178,15 @@ public sealed record LifeAboveStarting(int AtLeast) : Condition;
 /// <summary>"If [condition A] and [condition B]".</summary>
 public sealed record All(IReadOnlyList<Condition> Conditions) : Condition;
 
+/// <summary>One or another of several conditions ("if the result is greater than the damage dealt or the result is 12").</summary>
+public sealed record AnyOf(IReadOnlyList<Condition> Conditions) : Condition;
+
+/// <summary>"Cast this spell only before combat or during combat before blockers are declared", whoever's turn it is (rule 506.7).</summary>
+public sealed record BeforeBlockers : Condition;
+
+/// <summary>"… deals damage to the player who cast [this]": the triggering player is the one whose effect granted the ability (bound as it's granted).</summary>
+public sealed record TriggeredPlayerIsGranter(Arcanum.Engine.Core.PlayerId? Granter = null) : Condition;
+
 /// <summary>"If creatures you control have total power N or greater".</summary>
 public sealed record TotalPowerAtLeast(int Amount) : Condition;
 

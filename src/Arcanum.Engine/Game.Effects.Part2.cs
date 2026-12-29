@@ -354,6 +354,11 @@ public sealed partial class Game
                 var owners = ru.From is { } revealFrom ? PlayersFor(revealFrom, ctx).ToList() : new List<PlayerId> { ctx.Controller };
                 if (owners.Count == 0) break;
                 var player = State.GetPlayer(owners[0]);
+                if (ru.ManaValue is { } exactValue)
+                {
+                    int wantedValue = Eval(exactValue, ctx); // "with mana value equal to the result"
+                    ru = ru with { ManaValue = null, Filter = ru.Filter with { MinManaValue = wantedValue, MaxManaValue = wantedValue } };
+                }
                 if (ru.CastThisTurn)
                 {
                     // Every card is exiled face up as it goes; only the one found may be cast, and only this turn.
@@ -807,7 +812,7 @@ public sealed partial class Game
                     for (int n = 0; n < count; n++)
                     {
                         if (anyColor.Rider != ManaRider.None || anyColor.OnlyFor is not null)
-                            State.GetPlayer(adder).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, anyColor.OnlyFor, anyColor.OnlyFor is null, anyColor.Rider) { Snow = (ctx.Source.Supertypes & Supertype.Snow) != 0, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
+                            State.GetPlayer(adder).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, anyColor.OnlyFor, anyColor.OnlyFor is null, anyColor.Rider) { Snow = (ctx.Source.Supertypes & Supertype.Snow) != 0, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromTreasure = MadeByTreasure(ctx.Source), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
                         else if (anyColor.UntilEndOfTurn) State.GetPlayer(adder).ManaPool.AddUntilEndOfTurn(type);
                         else AddPoolMana(State.GetPlayer(adder), type, ctx.Source);
                         Emit(new ManaAdded(adder, type, ctx.Source.Id));
@@ -1095,7 +1100,7 @@ public sealed partial class Game
                         LosesAbilities = b.LosesAbilities, AddsEveryCreatureType = b.EveryCreatureType, SetTypes = b.SetTypes,
                         WhileCounter = b.WhileCounter,
                         LosesLandTypes = b.LosesLandTypes, SetLandType = b.SetLandType, LosesCreatureTypes = b.LosesCreatureTypes,
-                        GrantsMana = b.GrantsMana,
+                        GrantsMana = b.GrantsMana, GrantsWard = b.GrantsWard,
                         GrantsReplaces = b.GrantsReplaces,
                         Timestamp = NewTimestamp(),
                     };
@@ -1183,10 +1188,10 @@ public sealed partial class Game
                     foreach (var type in am.Types)
                     {
                         if (am.NotForSpellsFromHand)
-                            State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, false, ManaRider.None) { NotForSpellsFromHand = true, Snow = (ctx.Source.Supertypes & Supertype.Snow) != 0, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
+                            State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, false, ManaRider.None) { NotForSpellsFromHand = true, Snow = (ctx.Source.Supertypes & Supertype.Snow) != 0, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromTreasure = MadeByTreasure(ctx.Source), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
                         else if (am.Rider != ManaRider.None || am.XCostsOnly)
-                            State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, am.AbilitiesToo, am.Rider) { XCostsOnly = am.XCostsOnly, Snow = (ctx.Source.Supertypes & Supertype.Snow) != 0, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
-                        else if (am.OnlyFor is { } only) State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { ForForetell = am.ForForetell, ForUnlock = am.ForUnlock, AnyAbility = am.AnyAbility, Snow = (ctx.Source.Supertypes & Supertype.Snow) != 0, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
+                            State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, am.OnlyFor, am.AbilitiesToo, am.Rider) { XCostsOnly = am.XCostsOnly, Snow = (ctx.Source.Supertypes & Supertype.Snow) != 0, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromTreasure = MadeByTreasure(ctx.Source), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
+                        else if (am.OnlyFor is { } only) State.GetPlayer(manaTo).ManaPool.AddSpecial(new ManaUnit(type, ctx.Source.Id, only, am.AbilitiesToo, ManaRider.None) { ForForetell = am.ForForetell, ForUnlock = am.ForUnlock, AnyAbility = am.AnyAbility, Snow = (ctx.Source.Supertypes & Supertype.Snow) != 0, FromArtifact = ctx.Source.IsArtifact, FromDesert = ctx.Source.HasSubtype("Desert"), FromTreasure = MadeByTreasure(ctx.Source), FromCreature = ctx.Source.IsCreature, FromBasicLand = IsBasicLand(ctx.Source) });
                         else AddPoolMana(State.GetPlayer(manaTo), type, ctx.Source);
                         Emit(new ManaAdded(manaTo, type, ctx.Source.Id));
                     }
@@ -1816,7 +1821,7 @@ public sealed partial class Game
                     if (x.CastableUntilEndOfNextTurn && card.Zone == Zone.Exile)
                         State.PlayableFromExile.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, int.MaxValue)
                         {
-                            CastOnly = true, UntilEndOfNextTurnOf = ctx.Controller, MadeOnTurn = State.TurnNumber,
+                            CastOnly = true, UntilEndOfNextTurnOf = ctx.Controller, MadeOnTurn = State.TurnNumber, AnyManaType = x.CastWithAnyColorMana, AnyColorOnly = x.CastWithAnyColorMana,
                         });
                 }
                 if (x.AlsoSameName) EndSimultaneous();

@@ -81,9 +81,9 @@ public sealed partial class Game
             case CantBeRegeneratedThisTurn no:
                 foreach (var card in CardsFor(no.What, ctx).Where(c => c.Zone == Zone.Battlefield)) card.CantRegenerateTurn = State.TurnNumber;
                 break;
-            case YouChooseBlocksThisCombat:
-                State.BlocksChosenThisCombat.RemoveAll(b => b.Combat != State.CombatSerial);
-                State.BlocksChosenThisCombat.Add((ctx.Controller, State.CombatSerial, ctx.Source.Id));
+            case YouChooseBlocksThisCombat blocksChosen:
+                State.BlocksChosenThisCombat.RemoveAll(b => b.Combat != State.CombatSerial && b.Combat != -State.TurnNumber);
+                State.BlocksChosenThisCombat.Add((ctx.Controller, blocksChosen.ThisTurn ? -State.TurnNumber : State.CombatSerial, ctx.Source.Id));
                 Emit(new ChoiceMade(ctx.Source.Id, $"{State.GetPlayer(ctx.Controller).Name} chooses which creatures block this combat and how they block") { Sentence = true });
                 break;
             case NextSpellFlash flash:

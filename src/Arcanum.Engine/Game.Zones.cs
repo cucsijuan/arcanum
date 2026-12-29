@@ -124,6 +124,11 @@ public sealed partial class Game
                         || c.HasTextAbilities && c.Definition.ExilesOpponentsDying && State.OpponentsOf(c.Controller).Contains(card.Controller)
                         || (!card.Definition.IsToken && (c.Replaces & (Cards.Replacements.OpponentsNontokenCreaturesExiledInsteadOfDying | Cards.Replacements.OpponentsNontokenCreaturesExiledGainTwoLife)) != 0)))
                     .Select(c => new ZoneReplacement(ZoneReplacementKind.ExiledByOpponentsPermanent, c)));
+            // "If a [Warlock] you control would die, exile it instead."
+            if (from == Zone.Battlefield)
+                list.AddRange(State.PermanentsControlledBy(card.Controller).Where(c => c.HasTextAbilities && c.Definition.ExilesYourDying is { } yours
+                        && Matches(yours with { Controller = Abilities.ControllerFilter.Any }, card, card.Controller, c, c.Controller))
+                    .Select(c => new ZoneReplacement(ZoneReplacementKind.ExiledByOpponentsPermanent, c) { YoursToExile = true }));
             if (from == Zone.Battlefield && State.DyingPermanentsReturn.Any(d => d.Controller == card.Controller && d.Turn == State.TurnNumber)) list.Add(new(ZoneReplacementKind.ExiledUntilEndStep));
             if (from == Zone.Battlefield && card.IsCreature && !card.Definition.IsToken)
                 list.AddRange(State.Battlefield.Select(State.GetCard)
@@ -797,6 +802,7 @@ public sealed partial class Game
         var snowSpentToCast = spentToCast is not null ? card.SnowManaSpent : Array.Empty<Mana.ManaType>();
         int spellNumber = spentToCast is not null ? card.SpellNumberThisTurn : 0;
         int artifactManaSpentToCast = spentToCast is not null ? card.ArtifactManaSpent : 0;
+        int treasureManaSpentToCast = spentToCast is not null ? card.TreasureManaSpent : 0;
         var delvedToCast = spentToCast is not null ? card.Delved.ToList() : null; // "exiled with delve to cast it" stays known too
         // Cast bestowed, it's a bestowed Aura spell on the stack, and the bestowed Aura it becomes as it resolves (702.103b).
         bool staysBestowed = card.Bestowed && (to == Zone.Stack || (from == Zone.Stack && to == Zone.Battlefield));
@@ -817,7 +823,7 @@ public sealed partial class Game
         card.CastForMadness = castForMadness;
         if (keptCounters is not null) foreach (var (kind, n) in keptCounters) card.Counters[kind] = n;
         if (castDoor is { } door) card.UnlockedDoors = 1 << door;
-        if (spentToCast is not null) { card.SpentManaTypes = spentToCast; card.ManaSpent = manaSpentToCast; card.ArtifactManaSpent = artifactManaSpentToCast; card.SnowManaSpent = snowSpentToCast; card.SpellNumberThisTurn = spellNumber; card.Delved.AddRange(delvedToCast!); }
+        if (spentToCast is not null) { card.SpentManaTypes = spentToCast; card.ManaSpent = manaSpentToCast; card.ArtifactManaSpent = artifactManaSpentToCast; card.TreasureManaSpent = treasureManaSpentToCast; card.SnowManaSpent = snowSpentToCast; card.SpellNumberThisTurn = spellNumber; card.Delved.AddRange(delvedToCast!); }
         card.Bestowed = staysBestowed;
         card.Prototyped = staysPrototyped;
         card.TurnedFaceDown = staysFaceDown || (to == Zone.Battlefield && _enteringFaceDown == id);
@@ -1002,7 +1008,7 @@ public sealed partial class Game
     private void AddOwnEnterCounters(Card card, List<(Abilities.CounterKind Kind, int Count)> enterCounters)
     {
         var id = card.Id;
-        if (card.Definition.EntersWithCounters > 0
+        if (card.Definition.EntersWithCounters > 0 && card.Definition.ChooseOnEnter != Cards.EnterChoice.RevealForCounters // put as the choice is made
             && (card.Definition.EntersWithCountersIf is not { } cond || Holds(cond, card.Controller, card)))
         {
             enterCounters.Add((card.Definition.EntersWithCounterKind, card.Definition.EntersWithCounters));
@@ -1022,6 +1028,9 @@ public sealed partial class Game
         if (card.Definition.EntersWithCountersFrom is { } countFrom && card.Definition.ChooseOnEnter != Cards.EnterChoice.Opponent && (card.Definition.EntersWithCountersIf is not { } fromCond || Holds(fromCond, card.Controller, card)))
             enterCounters.Add((card.Definition.EntersWithCounterKind, // X is the X it was cast with (rule 107.3m)
                 Math.Max(0, Eval(countFrom, new EffectContext(card.Controller, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>(), card.CastX)))));
+        if (card.Definition.EntersRollingCounters is { } rolling
+            && Eval(rolling.Count, new EffectContext(card.Controller, card, Array.Empty<ChosenTarget>(), Array.Empty<bool>(), card.CastX)) is var dice and > 0)
+            enterCounters.Add((Abilities.CounterKind.PlusOnePlusOne, Roll(card.Controller, card, rolling.Die, dice, 0, 0).Sum()));
         if (card.Definition.Loyalty is { } loyalty) // 306.5b
             enterCounters.Add((Abilities.CounterKind.Loyalty, Math.Max(0, loyalty - (_enteringFewerLoyalty is { } fewer && fewer.Card == id ? fewer.Fewer : 0))));
         if (card.Definition.Defense is { } defense) enterCounters.Add((Abilities.CounterKind.Defense, defense)); // 310.4b

@@ -50,12 +50,25 @@ public sealed partial class Game
             }
             case ExiledWithThisToHand back:
             {
-                var link = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
+                var link = (ctx.Source.Id, LinkedVersion(ctx.Source));
                 var exiled = State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith == link
                     && Matches(back.Filter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller)).ToList();
                 if (exiled.Count == 0) break;
                 // Once a player may look at the cards, they may go on doing so to choose one (rule 406.3).
                 bool seen = exiled.All(c => ViewBuilder.SeenBy(State, c, ctx.Controller) || !c.FaceDown);
+                if (back.UpTo is { } upTo)
+                {
+                    int most = Math.Min(exiled.Count, Math.Max(0, Eval(upTo, ctx)));
+                    if (most == 0) break;
+                    var picks = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
+                        $"{ctx.Source.Name}: return up to {most} to their owners' hands", ctx.Source.Id,
+                        exiled.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: seen)).ToList(), 0, most, CardChoicePurpose.ToHand));
+                    Require(picks.Count <= most && picks.Distinct().Count() == picks.Count && picks.All(id => exiled.Any(c => c.Id == id)), $"Choose up to {most} of the exiled cards.");
+                    BeginSimultaneous();
+                    foreach (var id in picks) await MoveCardAsync(id, Zone.Hand);
+                    EndSimultaneous();
+                    break;
+                }
                 var pick = exiled.Count == 1 ? new[] { exiled[0].Id } : await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
                     $"{ctx.Source.Name}: choose an exiled card to return to its owner's hand", ctx.Source.Id,
                     exiled.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller, reveal: seen)).ToList(), 1, 1, CardChoicePurpose.ToHand));

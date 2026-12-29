@@ -13,7 +13,7 @@ public static partial class CardScriptParser
         Subject Who(string fallback) => e.TryGetProperty("who", out var w) ? ParseSubject(w) : ParseSubject(fallback);
         if (e.TryGetProperty("revealTopMayPut", out var rtmp)) return new RevealTopMayPut(ParseQuantity(rtmp), ParseFilter(e.GetProperty("filter"), ControllerFilter.Any), Who("you"));
         if (Bool(e, "enteredFightEachOther")) return new EnteredFightEachOther();
-        if (e.TryGetProperty("exiledWithThisToHand", out var ewth)) return new ExiledWithThisToHand(ParseFilter(ewth, ControllerFilter.Any));
+        if (e.TryGetProperty("exiledWithThisToHand", out var ewth)) return new ExiledWithThisToHand(ParseFilter(ewth, ControllerFilter.Any)) { UpTo = e.TryGetProperty("upTo", out var ewtu) ? ParseQuantity(ewtu) : null };
         if (e.TryGetProperty("yourCreaturesEnterWithCountersThisTurn", out var ycec)) return new YourCreaturesEnterWithCountersThisTurn(ParseQuantity(ycec));
         if (e.TryGetProperty("forEachTarget", out var fet)) return new ForEachTarget(EffectList(fet));
         if (e.TryGetProperty("revealTopLoseLifeToHand", out var rtll)) return new RevealTopLoseLifeToHand(ParseSubject(rtll));

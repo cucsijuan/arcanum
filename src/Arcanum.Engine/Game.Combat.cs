@@ -190,7 +190,7 @@ public sealed partial class Game
 
     /// <summary>Who chooses the blocks of a defending player's creatures by an effect of this turn or this combat (the latest one of this combat first).</summary>
     private (PlayerId Chooser, CardId Source)? BlocksChosenFor(PlayerId defender) =>
-        State.BlocksChosenThisCombat.LastOrDefault(b => b.Combat == State.CombatSerial && b.Chooser != defender) is { Combat: > 0 } now ? (now.Chooser, now.Source)
+        State.BlocksChosenThisCombat.LastOrDefault(b => (b.Combat == State.CombatSerial || b.Combat == -State.TurnNumber) && b.Chooser != defender) is { Combat: not 0 } now ? (now.Chooser, now.Source)
         : BlocksForcedFor(defender) is { } forced ? (forced.Chooser, forced.Source) : null;
 
     /// <summary>

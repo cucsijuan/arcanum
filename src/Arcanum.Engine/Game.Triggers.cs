@@ -111,10 +111,12 @@ public sealed partial class Game
                 new TriggerInfo(struckOne.Id, struckOne.Version, SourceController(State.GetCard(struck.Source)), struck.Amount));
         // "When you play a card exiled with this."
         if (_playedExiledWith is { } playedFrom && (e is LandPlayed || e is SpellCast) && (e is LandPlayed lp ? lp.Player : ((SpellCast)e).Player) is var whoPlayed
-            && State.GetCard(playedFrom.Source) is { Zone: Zone.Battlefield } playedHolder && playedHolder.Version == playedFrom.Version && playedHolder.Controller == whoPlayed)
+            && State.GetCard(playedFrom.Source) is { Zone: Zone.Battlefield } playedHolder && playedHolder.Version == playedFrom.Version)
         {
             _playedExiledWith = null;
-            Queue(playedHolder.Id, TriggerEvent.YouPlayExiledWithThis, playedHolder.Controller);
+            if (playedHolder.Controller == whoPlayed) Queue(playedHolder.Id, TriggerEvent.YouPlayExiledWithThis, playedHolder.Controller);
+            foreach (var ability in playedHolder.Abilities.OfType<TriggeredAbility>().Where(a => a.Trigger == TriggerEvent.PlayerPlaysExiledWithThis).ToList())
+                AddPending(playedHolder.Id, ability, playedHolder.Controller, new TriggerInfo(Player: whoPlayed));
         }
         // "Whenever this creature deals damage to a Goblin or Orc."
         if (e is DamageDealt { TargetCard: { } hurtId } damageToCreature && State.GetCard(damageToCreature.Source) is { } damager)
@@ -849,7 +851,7 @@ public sealed partial class Game
                         SourceTransforms = delayed.SourceTransforms, SourceVersion = delayed.SourceVersion ?? -1,
                     });
                 }
-                foreach (var card in State.Battlefield.Select(State.GetCard).ToList()) Queue(card.Id, TriggerEvent.EndOfCombat, card.Controller, new TriggerInfo(Player: endCombat.ActivePlayer));
+                foreach (var card in State.Battlefield.Concat(State.Emblems).Select(State.GetCard).ToList()) Queue(card.Id, TriggerEvent.EndOfCombat, card.Controller, new TriggerInfo(Player: endCombat.ActivePlayer));
                 break;
             case DamageDealt { IsCombat: false, TargetPlayer: { } burned } nd when State.GetCard(nd.Source).Controller != burned:
             {

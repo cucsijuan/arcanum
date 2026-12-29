@@ -131,6 +131,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>With <see cref="GrantsManaOnlyFor"/>: "… or activate an ability of an artifact source" (the restriction covers abilities too).</summary>
     public bool GrantsManaAbilitiesToo { get; init; }
 
+    /// <summary>With <see cref="GrantsManaOnlyFor"/>: "… or to gain a Class level".</summary>
+    public bool GrantsManaForClassLevels { get; init; }
+
     /// <summary>The granted mana's spending restriction ("Spend this mana only to cast a creature spell").</summary>
     public ObjectFilter? GrantsManaOnlyFor { get; init; }
 

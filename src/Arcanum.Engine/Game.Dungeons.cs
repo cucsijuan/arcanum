@@ -5,6 +5,7 @@ using Arcanum.Engine.Core;
 using Arcanum.Engine.Events;
 using Arcanum.Engine.Players;
 using Arcanum.Engine.State;
+using Arcanum.Engine.Views;
 
 namespace Arcanum.Engine;
 
@@ -21,6 +22,62 @@ public sealed partial class Game
             case PlayExiledNow:
                 await PlayAnyNumberNowAsync(ctx, ctx.Results.Exiled.ToList(), "from among them", paying: true);
                 break;
+            case ExchangeHandAndLibrary:
+            {
+                var player = State.GetPlayer(ctx.Controller);
+                var (hand, library) = (player.Hand.ToList(), player.Library.ToList());
+                BeginSimultaneous();
+                foreach (var id in hand) await MoveCardAsync(id, Zone.Library);
+                foreach (var id in library) await MoveCardAsync(id, Zone.Hand);
+                EndSimultaneous();
+                Shuffle(player);
+                break;
+            }
+            case BounceHalfCreaturesOf half:
+                foreach (var whose in PlayersFor(half.Whose, ctx).ToList())
+                {
+                    var creatures = State.PermanentsControlledBy(whose).Where(c => c.IsCreature).ToList();
+                    int n = (creatures.Count + 1) / 2;
+                    if (n == 0) continue;
+                    var pick = n == creatures.Count ? creatures.Select(c => c.Id).ToList() : await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
+                        $"{ctx.Source.Name}: choose {n} to return to their owner's hand", ctx.Source.Id, creatures.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller)).ToList(), n, n, whose == ctx.Controller ? CardChoicePurpose.Sacrifice : CardChoicePurpose.Keep));
+                    Require(pick.Count == n && pick.Distinct().Count() == n && pick.All(id => creatures.Any(c => c.Id == id)), $"Choose {n} of the listed creatures.");
+                    BeginSimultaneous();
+                    foreach (var id in pick)
+                    {
+                        await MoveCardAsync(id, Zone.Hand);
+                        if (State.GetCard(id).Zone == Zone.Hand) ctx.Results.Returned.Add(id);
+                    }
+                    EndSimultaneous();
+                }
+                break;
+            case EachRollsCantAttackHighest contest:
+            {
+                var results = new List<(PlayerId Player, int Result)>();
+                foreach (var roller in State.ApnapOrder().Where(p => !State.GetPlayer(p).HasLost).ToList())
+                    if (Roll(roller, ctx.Source, contest.Sides, 1, 0, 0) is { Count: > 0 } kept) results.Add((roller, kept[0]));
+                if (results.Count == 0 || ctx.Source.Zone != Zone.Battlefield || ctx.Source.Version != (ctx.SourceVersion ?? ctx.Source.Version)) break;
+                int highest = results.Max(r => r.Result);
+                foreach (var (opponent, _) in results.Where(r => r.Result == highest && State.OpponentsOf(ctx.Controller).Contains(r.Player)))
+                    State.CreatureCantAttackPlayerThisCombat.Add((ctx.Source.Id, ctx.Source.Version, opponent, State.CombatSerial));
+                break;
+            }
+            case ForEachOpponent each:
+                foreach (var opponent in State.ApnapOrder().Where(State.OpponentsOf(ctx.Controller).Contains).ToList())
+                    await ApplyAllAsync(each.Effects, ctx with { Trigger = new TriggerInfo(Player: opponent), Results = new EffectResults() });
+                break;
+            case PlayOneFromOutsideThisTurn:
+                State.PlayOneFromOutside.RemoveAll(p => p.Turn != State.TurnNumber);
+                State.PlayOneFromOutside.Add((ctx.Controller, State.TurnNumber));
+                break;
+            case LockAndPlayLibraryTop locked:
+                State.PlayFromLibraryTopOf.RemoveAll(p => p.Turn != State.TurnNumber);
+                foreach (var who in PlayersFor(locked.Who, ctx).ToList())
+                {
+                    State.SpellsForbiddenFor.Add((who, State.TurnNumber));
+                    State.PlayFromLibraryTopOf.Add((ctx.Controller, who, State.TurnNumber));
+                }
+                break;
             case RollDie die:
                 await RollDiceAsync(die, ctx);
                 break;
@@ -28,6 +85,11 @@ public sealed partial class Game
     }
 
     // ------------------------------------------------------------------ dungeons
+
+    /// <summary>Whether the player may play that card as the top card of another player's library this turn.</summary>
+    private bool PlayableFromAnothersLibraryTop(Card card, PlayerId player) =>
+        card.Zone == Zone.Library && card.Owner != player && State.PlayFromLibraryTopOf.Contains((player, card.Owner, State.TurnNumber))
+        && State.GetPlayer(card.Owner).Library.FirstOrDefault() == card.Id;
 
     private async Task VentureAsync(PlayerId who, Card source)
     {
@@ -105,6 +167,9 @@ public sealed partial class Game
         ? State.PermanentsControlledBy(owner).Count(c => c.HasTextAbilities && c.Definition.RoomAbilitiesTriggerAgain) : 0;
 
     // ------------------------------------------------------------------ dice
+
+    /// <summary>The result of the die rolled to pay the cost of the ability being activated ("{6}, Roll a d8:").</summary>
+    private int? _lastRolledForCost;
 
     private async Task RollDiceAsync(RollDie die, EffectContext ctx)
     {

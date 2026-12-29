@@ -70,6 +70,9 @@ public sealed record ManaOption(IReadOnlyList<ManaType> Types, int Amount = 1, O
     /// <summary>Besides the spells it may pay for, it may pay for foretelling a card from hand.</summary>
     public bool ForForetell { get; init; }
 
+    /// <summary>Besides the spells it may pay for, it may pay for gaining a Class level.</summary>
+    public bool ForClassLevels { get; init; }
+
     /// <summary>"… or pay a cost that contains {C}" (besides the spells of <see cref="OnlyFor"/>).</summary>
     public bool ForColorlessCosts { get; init; }
 

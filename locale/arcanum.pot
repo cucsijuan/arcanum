@@ -1493,6 +1493,11 @@ msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
+msgid "Cast {0} (top of {1}'s library)"
+msgstr ""
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
 msgid "Cast {0} ({1}'s hand)"
 msgstr ""
 
@@ -7175,6 +7180,11 @@ msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
+msgid "Play {0} (top of {1}'s library)"
+msgstr ""
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
 msgid "Play {0} ({1}'s hand)"
 msgstr ""
 
@@ -9420,6 +9430,12 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 msgctxt "phrase"
 msgid "Tap any number"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Tap up to {0}"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Priority.cs
@@ -15910,6 +15926,12 @@ msgctxt "phrase"
 msgid "{0}: cast a copy of one of these without paying its mana cost ({1} mana value left), or none"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Part4.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: cast a copy of one of these without paying its mana cost, or none"
+msgstr ""
+
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
 msgid "{0}: cast {1}"
@@ -16886,6 +16908,12 @@ msgctxt "phrase"
 msgid "{0}: choose {1} to keep; you sacrifice the rest"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Dungeons.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose {1} to return to their owner's hand"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #, csharp-format
 msgctxt "phrase"
@@ -17459,10 +17487,22 @@ msgctxt "phrase"
 msgid "{0}: return one of these to its owner's hand to attack"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Guilds.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: return up to {1} to their owners' hands"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: reveal a card from your hand so it enters untapped (or none)"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: reveal a card from your hand so it enters with a counter (or none)"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Priority.cs
