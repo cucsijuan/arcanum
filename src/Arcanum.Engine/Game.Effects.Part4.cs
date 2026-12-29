@@ -645,7 +645,8 @@ public sealed partial class Game
                 if (pdt.DealtBy is { } by)
                     foreach (var card in CardsFor(by, ctx).ToList())
                         State.PreventionShields.Add(new PreventionShield(State.TurnNumber, pdt.CombatOnly)
-                            { DealtBy = (card.Id, card.Version), UntilTurnOf = pdt.UntilYourNextTurn ? ctx.Controller : null });
+                            { DealtBy = (card.Id, card.Version), UntilTurnOf = pdt.UntilYourNextTurn ? ctx.Controller : null,
+                              NextTimeOnly = pdt.NextTime, WholeEvent = pdt.NextTime, Controller = ctx.Controller, SourceCard = pdt.NextTime ? ctx.Source.Id : null, Id = pdt.NextTime ? NewTimestamp() : 0 });
                 else State.PreventionShields.Add(new PreventionShield(State.TurnNumber, pdt.CombatOnly)
                 {
                     UntilTurnOf = pdt.UntilYourNextTurn ? ctx.Controller : null,
@@ -654,6 +655,7 @@ public sealed partial class Game
                     ToPermanentsOf = pdt.ToYourPermanents ? ctx.Controller : null, ToPlayersOnly = pdt.ToPlayersOnly, ToMatching = pdt.ToMatching,
                     ExceptSource = pdt.ExceptTarget && ctx.TargetAt(0)?.Card is { } spared ? (spared, State.GetCard(spared).Version) : null,
                     WhenPreventedImmediately = pdt.Immediately, Targets = ctx.Targets.Skip(ctx.TargetOffset).ToList(),
+                    SourceControlledBy = pdt.SourcesControlledBy is { } theirSources ? PlayersFor(theirSources, ctx).Cast<PlayerId?>().FirstOrDefault() : null,
                     SourceOpponentsOf = pdt.SourcesOfOpponents ? ctx.Controller : null, Controller = ctx.Controller, SourceCard = ctx.Source.Id, Id = NewTimestamp(),
                     WhenCreatureDamagePrevented = pdt.WhenCreatureDamagePrevented is { } prevented
                         ? new TriggeredAbility { Trigger = TriggerEvent.Reflexive, Effects = prevented, Text = pdt.WhenPreventedText ?? "Whenever damage from a creature is prevented this way" }

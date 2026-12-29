@@ -515,7 +515,7 @@ public sealed partial class Game
                 // "Whenever this becomes the target of a spell an opponent controls."
                 if (State.OpponentsOf(aimed.Controller).Contains(item.Controller))
                 {
-                    Queue(aimed.Id, TriggerEvent.BecomesTargetOfOpponentSpell, aimed.Controller, new TriggerInfo(aimed.Id, aimed.Version, item.Controller));
+                    Queue(aimed.Id, TriggerEvent.BecomesTargetOfOpponentSpell, aimed.Controller, new TriggerInfo(aimed.Id, aimed.Version, item.Controller, item.Id)); // amount: the stack object
                     QueueObservers(TriggerEvent.PermanentBecomesTargetOfOpponentSpell, aimed, aimed.Controller, new TriggerInfo(aimed.Id, aimed.Version, item.Controller));
                 }
             }

@@ -356,6 +356,15 @@ public sealed record PreventionShield(int Turn, bool CombatOnly)
     /// <summary>"The next time …": the shield is used up by the first damage it prevents.</summary>
     public bool NextTimeOnly { get; init; }
 
+    /// <summary>With <see cref="NextTimeOnly"/>: all the damage of that one event, whoever it would be dealt to ("the next time that creature would deal damage").</summary>
+    public bool WholeEvent { get; init; }
+
+    /// <summary>A <see cref="WholeEvent"/> shield that has prevented damage: it goes before the next damage event.</summary>
+    public bool UsedUp { get; set; }
+
+    /// <summary>Only damage from sources this player controls ("by creatures target opponent controls").</summary>
+    public PlayerId? SourceControlledBy { get; init; }
+
     /// <summary>"Prevent the next N damage …": how much it can still prevent; it goes when this reaches 0 (null: no limit).</summary>
     public int? Remaining { get; set; }
 

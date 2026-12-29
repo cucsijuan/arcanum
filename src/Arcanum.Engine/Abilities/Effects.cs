@@ -296,7 +296,7 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
 }
 
 public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divinity, Revival, Page, Wish, Soul, Incubation, Fellowship, Bait, Stash, Lore, Hone, Quest, Trample, Indestructible, Lifelink, Shadow, Hope, Influence, Burden, Despair,
-    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform, Knowledge, Petrification, Defense, Invitation, Omen, Plot, Manifestation, Filibuster, Muster, Bribery, Velocity, Brick, Prey, Valor, Ember, Flame, Ritual, Judgment, Bloodline, Suspect, Croak }
+    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform, Knowledge, Petrification, Defense, Invitation, Omen, Plot, Manifestation, Filibuster, Muster, Bribery, Velocity, Brick, Prey, Valor, Ember, Flame, Ritual, Judgment, Bloodline, Suspect, Croak, Crystal, Isolation }
 
 /// <summary>Look at the top N cards of your library; put any number on the bottom, the rest back on top (rule 701.22).</summary>
 public sealed record Scry(int Count) : Effect
@@ -3011,6 +3011,12 @@ public sealed record PlayerMayPay(Subject Who, Quantity Generic, IReadOnlyList<E
 /// </summary>
 public sealed record PreventDamageThisTurn(bool CombatOnly, Subject? DealtBy = null, ObjectFilter? Sources = null, bool ToYou = false) : Effect
 {
+    /// <summary>With <see cref="DealtBy"/>: "the next time [it] would deal damage this turn, prevent that damage".</summary>
+    public bool NextTime { get; init; }
+
+    /// <summary>With <see cref="Sources"/>: only those this player controls as the damage would be dealt.</summary>
+    public Subject? SourcesControlledBy { get; init; }
+
     /// <summary>"Prevent all damage that would be dealt to [artifact creatures] this turn": judged as the damage would be dealt.</summary>
     public ObjectFilter? ToMatching { get; init; }
 
@@ -3685,7 +3691,11 @@ public sealed record CantSacrificeThisTurn(Subject What) : Effect;
 public sealed record CantAttackYouThisCombat(Subject Who) : Effect;
 
 /// <summary>"Counter that spell or ability unless its controller pays [mana]": the stack object the trigger is about (amount).</summary>
-public sealed record CounterTriggeringUnlessPays(Mana.ManaCost Mana) : Effect;
+public sealed record CounterTriggeringUnlessPays(Mana.ManaCost Mana) : Effect
+{
+    /// <summary>"… unless its controller discards a card."</summary>
+    public ExtraCost? Extra { get; init; }
+}
 
 /// <summary>"Counter that spell or ability": the spell or ability whose targeting triggered this.</summary>
 public sealed record CounterTriggering : Effect;

@@ -191,6 +191,7 @@ public sealed partial class Game
             QuantityKind.ExiledForCostPower => ctx.Results.ExiledForCost.Select(State.GetCard).Sum(c => c.Power),
             QuantityKind.ExiledForCostManaValue => ctx.Results.ExiledForCost.Select(State.GetCard).Sum(ManaValueOf),
             QuantityKind.RevealedForCostManaValue => ctx.Results.RevealedForCostManaValue,
+            QuantityKind.RevealedForCostPower => ctx.Results.RevealedForCostPower,
             QuantityKind.LowestLifeTotal => State.LivingPlayers.Min(p => p.Life),
             QuantityKind.TargetCounters => ctx.ChosenAt(q.Index)?.Card is { } countedOn && State.GetCard(countedOn) is { Zone: Zone.Battlefield } counted ? counted.CounterCount(q.Counter) : 0,
             QuantityKind.CardsInAllHands => State.LivingPlayers.Sum(p => p.Hand.Count),

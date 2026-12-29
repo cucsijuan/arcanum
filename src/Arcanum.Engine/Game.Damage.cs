@@ -68,6 +68,7 @@ public sealed partial class Game
             return;
         }
         _counterRemovedForDamage.Clear();
+        State.PreventionShields.RemoveAll(s => s.UsedUp);
         var final = await ReplaceDamageAsync(parts.Where(p => p.Amount > 0 && StillDamageable(p)).ToList());
         bool many = final.Count > 1;
         if (many) BeginSimultaneous();
@@ -109,6 +110,8 @@ public sealed partial class Game
                     { SourceTransforms = delayed.SourceTransforms, SourceVersion = delayed.SourceVersion ?? -1 });
             Queue(source.Id, TriggerEvent.DealsDamage, source.Zone == Zone.Battlefield ? source.Controller : source.LastKnownInfo?.Controller ?? source.Controller,
                 new TriggerInfo(source.Id, source.Version, Amount: bySource.Sum(p => p.Amount)));
+            foreach (var aura in State.Battlefield.Select(State.GetCard).Where(c => c.AttachedTo == source.Id && c.HasSubtype("Aura")).ToList())
+                Queue(aura.Id, TriggerEvent.EnchantedDealsDamage, aura.Controller, new TriggerInfo(source.Id, source.Version, Amount: bySource.Sum(p => p.Amount)));
             QueueYourSpellDealsDamage(source, bySource.Sum(p => p.Amount));
             // "Whenever this creature deals damage to one or more creatures": once for all of them.
             if (bySource.Any(p => p.ToCard is { IsCreature: true }))
@@ -644,7 +647,8 @@ public sealed partial class Game
                 _preventedDamageEffects.Add((immediateCard, shield.Controller, immediate.Effects, new TriggerInfo(source.Id, source.Version, SourceController(source), n), shield.Targets));
             else if (shield.WhenPrevented is { } reflexive && shield.SourceCard is { } reflexiveCard)
                 AddPending(reflexiveCard, reflexive, shield.Controller, new TriggerInfo(source.Id, source.Version, SourceController(source), n));
-            if (shield.NextTimeOnly) State.PreventionShields.Remove(shield);
+            if (shield.WholeEvent) shield.UsedUp = true;
+            else if (shield.NextTimeOnly) State.PreventionShields.Remove(shield);
             return 0;
         });
     }
@@ -703,6 +707,7 @@ public sealed partial class Game
         if (shield.ToObject is { } to && !(targetCard is not null && targetCard.Id == to.Card && targetCard.Version == to.Version)) return false;
         if (shield.SourceFilter is { } f && !Matches(f with { Controller = ControllerFilter.Any }, source, source.Controller, null, shield.FilterController)) return false;
         if (shield.ExceptSource is { } spared && spared.Card == source.Id && spared.Version == source.Version) return false;
+        if (shield.SourceControlledBy is { } onlyBy && SourceController(source) != onlyBy) return false;
         if (shield.SourceNotControlledBy is { } notBy && SourceController(source) == notBy) return false;
         if (shield.ToPlayersOnly && targetPlayer is null) return false;
         if (shield.ToMatching is { } struck && !(targetCard is { Zone: Zone.Battlefield } && Matches(struck, targetCard, targetCard.Controller, null, shield.FilterController))) return false;

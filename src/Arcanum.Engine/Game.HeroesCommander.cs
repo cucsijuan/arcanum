@@ -885,7 +885,7 @@ public sealed partial class Game
                     target = State.GetCard(picked[0]);
                 }
                 else if (becomeCopy.OfChosenExiledCard) target = ctx.Source.ChosenLinkedCard is { } linkedId && State.GetCard(linkedId) is { Zone: Zone.Exile } linkedCard ? linkedCard : null;
-                else target = CardsFor(becomeCopy.Target, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield || c.Zone == Zone.Stack || (becomeCopy.OfGraveyardCard && c.Zone == Zone.Graveyard) || (becomeCopy.OfExiledCard && c.Zone == Zone.Exile));
+                else target = CardsFor(becomeCopy.Target, ctx).FirstOrDefault(c => c.Zone == Zone.Battlefield || c.Zone == Zone.Stack || (becomeCopy.OfGraveyardCard && c.Zone == Zone.Graveyard) || (becomeCopy.OfLibraryCard && c.Zone == Zone.Library) || (becomeCopy.OfExiledCard && c.Zone == Zone.Exile));
                 // "That creature becomes a copy of this creature", which has left since: as it last existed on the battlefield (rule 608.2h).
                 CardDefinition? sourceWas = null;
                 if (target is null && becomeCopy.Target.Kind == SubjectKind.Self && ctx.Source.LastKnownOf(ctx.SourceVersion ?? ctx.Source.Version - 1) is { CopiableValues: { } wasValues })
@@ -1322,7 +1322,8 @@ public sealed partial class Game
         QuantityKind.CardTypesYouSacrificedThisTurn => new[] { CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Kindred, CardType.Land, CardType.Planeswalker }
             .Count(t => State.GetPlayer(ctx.Controller).SacrificedThisTurn.Select(State.GetCard).Any(c => ((c.LastKnownInfo?.Types ?? c.Definition.Types) & t) != 0)),
         QuantityKind.YourPermanentsOpponentsControl => State.Battlefield.Select(State.GetCard).Count(c => c.Owner == ctx.Controller && State.OpponentsOf(ctx.Controller).Contains(c.Controller)),
-        QuantityKind.ColorsAmongYourPermanents => State.PermanentsControlledBy(ctx.Controller).SelectMany(c => c.Colors).Distinct().Count(),
+        QuantityKind.ColorsAmongYourPermanents => State.PermanentsControlledBy(ctx.Controller)
+            .Where(c => q.Filter is null || Matches(q.Filter with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller)).SelectMany(c => c.Colors).Distinct().Count(),
         QuantityKind.CounterKindsOnSource => ctx.Source.Counters.Count(kv => kv.Value > 0),
         QuantityKind.ExiledManaValue => ctx.Results.Exiled.Select(State.GetCard).Sum(ManaValueOf),
         QuantityKind.PlayersWhoLostLifeThisTurn => State.Players.Count(p => p.LifeLostThisTurn > 0),

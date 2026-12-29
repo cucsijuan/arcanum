@@ -316,6 +316,9 @@ public sealed record BecomeCopy(Subject What, Subject Target, string? ExceptName
 
     /// <summary>"Become a copy of that card" where the card was exiled by an earlier part of the effect.</summary>
     public bool OfExiledCard { get; init; }
+
+    /// <summary>What it becomes a copy of is a card in a library (one revealed from it).</summary>
+    public bool OfLibraryCard { get; init; }
     public IReadOnlyList<string> Keywords { get; init; } = Array.Empty<string>();
     public bool KeepThisAbility { get; init; }
 

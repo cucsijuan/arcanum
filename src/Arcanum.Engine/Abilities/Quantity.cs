@@ -673,6 +673,8 @@ public enum QuantityKind
     AsCastQuantity,
     /// <summary>"The revealed card's mana value" (the card revealed from hand as a cost).</summary>
     RevealedForCostManaValue,
+    /// <summary>"The revealed card's power" (the card revealed from hand as a cost).</summary>
+    RevealedForCostPower,
     /// <summary>"The lowest life total among all players."</summary>
     LowestLifeTotal,
 }

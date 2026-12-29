@@ -1195,6 +1195,14 @@ public sealed partial class Game
             }
             case DealsDamageEqualToPower dp:
             {
+                // "Each creature you control with a +1/+1 counter on it deals damage equal to its power to that creature": all at once.
+                if (CardsFor(dp.Source, ctx).Where(c => c.IsCreature).ToList() is { Count: > 1 } biters)
+                {
+                    var struck = CardsFor(dp.To, ctx).ToList();
+                    await DealDamageEventAsync(biters.SelectMany(b => struck.Select(c => new DamagePart(b, c, null, b.Power * dp.Times, false) { Report = ctx.Results })
+                        .Concat(PlayersFor(dp.To, ctx).Select(p => new DamagePart(b, null, p, b.Power * dp.Times, false)))).Where(p => p.Amount > 0).ToList());
+                    break;
+                }
                 var biter = CardsFor(dp.Source, ctx).FirstOrDefault();
                 if (biter is null || !biter.IsCreature) break;
                 int power = biter.Power * dp.Times;
@@ -1742,10 +1750,14 @@ public sealed partial class Game
             {
                 int? destroyedManaValue = d.ManaValueIs is { } mvq ? Eval(mvq, ctx) : null;
                 BeginSimultaneous();
+                var doomed = new List<Card>();
                 foreach (var card in CardsFor(d.What, ctx).Where(c => !c.Has(Keyword.Indestructible) && !(d.ExceptCreatedThisWay && ctx.Results.Created.Contains(c.Id))
                                                                       && (destroyedManaValue is not { } mv || ManaValueOf(c) == mv)).ToList())
+                    if (!await SurvivesDestructionAsync(card, !d.CantBeRegenerated)) doomed.Add(card);
+                // They leave at the same time: a replacement effect of one of them applies to the others too.
+                if (doomed.Count > 1) await PlanMovesAsync(doomed.Select(c => c.Id), Zone.Graveyard);
+                foreach (var card in doomed)
                 {
-                    if (await SurvivesDestructionAsync(card, !d.CantBeRegenerated)) continue;
                     bool creature = card.IsCreature;
                     var destroyedController = card.Controller;
                     ctx.Results.DestroyedControllers.Add(destroyedController);

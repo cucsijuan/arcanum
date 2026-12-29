@@ -994,6 +994,9 @@ public sealed partial class Game
             case CrossoverEffect crossover:
                 await ApplyCrossoverAsync(crossover, ctx);
                 break;
+            case TidesEffect tides:
+                await ApplyTidesAsync(tides, ctx);
+                break;
             case MoonsEffect moons:
                 await ApplyMoonsAsync(moons, ctx);
                 break;
@@ -1393,7 +1396,7 @@ public sealed partial class Game
                 }
                 break;
             case CounterTriggeringUnlessPays ctu:
-                if (ctx.Trigger is { } aimedAt) await ApplyAsync(new CounterUnlessPays(aimedAt.Amount, ctu.Mana, 0), ctx); // amount: the stack object
+                if (ctx.Trigger is { } aimedAt) await ApplyAsync(new CounterUnlessPays(aimedAt.Amount, ctu.Mana, 0) { Extra = ctu.Extra }, ctx); // amount: the stack object
                 break;
             case CopyNextInstantOrSorcery { EachThisTurn: true }:
                 State.CopyEachSpellThisTurn.Add((ctx.Controller, State.TurnNumber));

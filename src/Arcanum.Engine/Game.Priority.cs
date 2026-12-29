@@ -138,7 +138,7 @@ public sealed partial class Game
     private bool ChoosesAsItEnters(Card card) => !card.EnteredWithoutItsRules && (
         card.Is(CardType.Battle) || card.Definition.ChooseOnEnter != EnterChoice.None || card.Definition.Devour > 0 || card.Definition.EntersRemovingCountersFrom is not null
         || RiotInstances(card) > 0 || card.Definition.EntersDiscardingForKeywordCounters is not null || UnleashInstances(card) > 0 || card.Definition.Amplify > 0
-        || card.Definition.EntersRevealingForCounters is not null);
+        || card.Definition.EntersRevealingForCounters is not null || card.Definition.EntersMayPay is not null);
 
     /// <summary>"As this enters, choose a color / creature type" (rule 614.12), made before anything else happens.</summary>
     private async Task ResolveEnterChoicesAsync()
@@ -189,6 +189,7 @@ public sealed partial class Game
                 Emit(new ChoiceMade(card.Id, $"amplified with {shown.Count} card{(shown.Count == 1 ? "" : "s")}"));
             }
             if (card.Definition.EntersRevealingForCounters is { } revealing) await RevealForCountersAsync(card, who, revealing);
+            if (card.Definition.EntersMayPay is { } mayPay) await EnterMayPayAsync(card, who, mayPay);
             await ResolvePendingCountersAsync();
             if (card.Definition.ChooseOnEnter == EnterChoice.None && card.Definition.Devour == 0 && card.Definition.EntersRemovingCountersFrom is null
                 && card.Definition.EntersDiscardingForKeywordCounters is null) continue;
@@ -1331,6 +1332,7 @@ public sealed partial class Game
                 anyTargets = false;
                 for (_announcedX = ability.MinX; _announcedX <= most && !anyTargets; _announcedX++) anyTargets = HasLegalTargets(ability, player, source.Id);
             }
+            else if (_announcedX < 0 && ability.XFromDiscardedManaValue) anyTargets = DiscardableManaValues(ability, player, source).Count > 0;
             else
             {
                 // "Power X or less" with X counters or permanents given up as a cost: the greatest X reaches the most targets.
@@ -2444,6 +2446,7 @@ public sealed partial class Game
         var costDiscarded = new List<CardId>();
         var costExiled = new List<CardId>(); // "the exiled card's power"
         _lastTappedForCost.Clear();
+        _lastRevealedForCostPower = 0;
         _lastRevealedForCostManaValue = 0; // "the revealed card's mana value"
         card.Beheld = Array.Empty<(CardId, int)>();
         foreach (var (extra, picked) in nonMana.Zip(extraPicks))
@@ -2661,7 +2664,7 @@ public sealed partial class Game
         {
             TappedForCost = _lastTappedForCost.ToList(),
             Ability = ability != CastingTargets(card.Definition) ? ability : null,
-            X = x, Kicked = kicked, BuybackPaid = choices.BuybackPaid, Flashback = flashback || choices.Way.Kind is CastingWayKind.Harmonize or CastingWayKind.BeamMeUp, GiftTo = giftTo, SacrificedForCost = costSacrificed, DiscardedForCost = costDiscarded, ExiledForCost = costExiled, RevealedForCostManaValue = _lastRevealedForCostManaValue, Division = division, KickCount = choices.KickCount, SquadCount = choices.SquadCount, Dashed = choices.Way.Kind == CastingWayKind.Dash, Warped = choices.Way.Kind == CastingWayKind.Warp, Blitzed = choices.Way.Kind == CastingWayKind.Blitz, Evoked = choices.Way.Kind == CastingWayKind.Evoke, CompleatedFewer = compleatedFewer,
+            X = x, Kicked = kicked, BuybackPaid = choices.BuybackPaid, Flashback = flashback || choices.Way.Kind is CastingWayKind.Harmonize or CastingWayKind.BeamMeUp, GiftTo = giftTo, SacrificedForCost = costSacrificed, DiscardedForCost = costDiscarded, ExiledForCost = costExiled, RevealedForCostManaValue = _lastRevealedForCostManaValue, RevealedForCostPower = _lastRevealedForCostPower, Division = division, KickCount = choices.KickCount, SquadCount = choices.SquadCount, Dashed = choices.Way.Kind == CastingWayKind.Dash, Warped = choices.Way.Kind == CastingWayKind.Warp, Blitzed = choices.Way.Kind == CastingWayKind.Blitz, Evoked = choices.Way.Kind == CastingWayKind.Evoke, CompleatedFewer = compleatedFewer,
             WebSlung = choices.Way.Kind == CastingWayKind.WebSlinging, WebSlungReturnedManaValue = choices.Way.Kind == CastingWayKind.WebSlinging ? _lastReturnedForCostManaValue : 0,
             SneakAttack = sneakAttack,
             Impended = choices.Way.Kind == CastingWayKind.Impending, Escaped = choices.Way.Kind == CastingWayKind.Escape, Prowled = choices.Way.Kind == CastingWayKind.Prowl, KickedWith = (choices.Kicked ? 1 : 0) | (choices.Kicked2 ? 2 : 0), OffspringPaid = choices.OffspringPaid, GrantedOffspringPaid = choices.GrantedOffspringPaid.Count,
@@ -2958,6 +2961,17 @@ public sealed partial class Game
                     : (t.Filter ?? ObjectFilter.Anything) with { MinManaValue = targetValue, MaxManaValue = targetValue } }).ToList(),
                 Cost = ability.Cost with { Extra = ability.Cost.Extra with { Sacrifice = xSacrifice with { MinManaValue = xv, MaxManaValue = xv } } },
             };
+        }
+        if (ability.XFromDiscardedManaValue)
+        {
+            var values = DiscardableManaValues(ability, player.Id, source);
+            if (values.Count == 0) return false;
+            int pick = values.Count == 1 ? 0 : await ControllerOf(player.Id).ChooseOptionAsync(ViewFor(player.Id), new OptionRequest(
+                $"{source.Name}: choose X (the mana value of the card to discard)", source.Id, values.Select(v => $"X = {v}").ToList(), OptionKind.Other));
+            Require(pick >= 0 && pick < values.Count, "Choose one of the values.");
+            announcedX = values[pick];
+            _announcedX = values[pick];
+            ability = ability with { Cost = ability.Cost with { Extra = DiscardingManaValue(ability.Cost.Extra!, values[pick]) } };
         }
         List<CardId>? exiledForX = null;
         if (ability.XFromExiledManaValue && ability.Cost.Extra?.ExileYouControl is { } exileForX)
@@ -4086,6 +4100,7 @@ public sealed partial class Game
             var shown = await Choose(ExtraChoice.RevealFromHand);
             Emit(new CardsRevealed(playerId, shown.ToList()));
             _lastRevealedForCostManaValue = shown.Sum(id => ManaValueOf(State.GetCard(id)));
+            _lastRevealedForCostPower = shown.Sum(id => State.GetCard(id).Power);
         }
         _lastDiscardedForCost.Clear();
         if (extra.DiscardHand)
@@ -4231,6 +4246,7 @@ public sealed partial class Game
 
     /// <summary>The mana value of the card revealed from hand by the last cost paid that way.</summary>
     private int _lastRevealedForCostManaValue;
+    private int _lastRevealedForCostPower;
     private readonly List<(CardId Card, int Version)> _lastTappedForCost = new();
 
     /// <summary>The Equipment unattached to pay the ability being activated.</summary>
@@ -4270,6 +4286,7 @@ public sealed partial class Game
         Func<ManaUnit, bool>? unitUsable)
     {
         if (cost.ManaValue == 0) return new ManaPaid(Array.Empty<ManaTap>(), Array.Empty<ManaUnit>());
+        (usable, unitUsable) = ManaPayment.ForCost(cost, usable, unitUsable);
         cost = AnyColorRule(player.Id, cost);
         // Phyrexian symbols: the player chooses which to pay with 2 life each (rule 107.4f), among the ways that can be paid.
         int phyrexianLife = 0;
@@ -4296,7 +4313,8 @@ public sealed partial class Game
         // Hybrid symbols: pay the first way that works (the payment dialog then works on a concrete cost).
         cost = cost.Variants().FirstOrDefault(v => ManaPayment.FindPlan(State, player.Id, v, exclude, usable, unitUsable) is not null)
                ?? throw new InvalidOperationException($"Legal action became unpayable: {State.GetCard(source).Name} costing {cost}.");
-        var plan = ManaPayment.FindPlan(State, player.Id, cost, exclude, usable, unitUsable, snowFirst: CountsSnowMana(player, State.GetCard(source)))!;
+        var plan = ManaPayment.FindPlan(State, player.Id, cost, exclude, usable, unitUsable, snowFirst: CountsSnowMana(player, State.GetCard(source)),
+            manyColors: CountsColorsSpent(State.GetCard(source)))!;
         var (fromPool, remaining) = ManaPayment.ApplyPool(cost, player.ManaPool, unitUsable);
         // One entry per usable mana ability, bigger ones first (a click picks the first that helps).
         var sources = ManaPayment.AvailableSources(State, player.Id, exclude, usable)
@@ -4392,7 +4410,7 @@ public sealed partial class Game
         {
             if (onlyFor is not null || rider != ManaRider.None || snow || option is { CantPayGeneric: true } || option is { XCostsOnly: true })
                 player.ManaPool.AddSpecial(new ManaUnit(type, source.Id, onlyFor, option?.AbilitiesToo ?? false, rider)
-                    { Snow = snow, ForForetell = option?.ForForetell ?? false, EquipOnly = option?.EquipOnly ?? false, PowerUpOnly = option?.PowerUpOnly ?? false, AbilitiesOnly = option?.AbilitiesOnly ?? false, AnyAbility = option?.AnyAbility ?? false, ForUnlock = option?.ForUnlock ?? false, ForFaceUp = option?.ForFaceUp ?? false, ForMorph = option?.ForMorph ?? false, CantPayGeneric = option?.CantPayGeneric ?? false, XCostsOnly = option?.XCostsOnly ?? false, FromArtifact = source.IsArtifact, FromDesert = source.HasSubtype("Desert"), FromCreature = source.IsCreature, FromBasicLand = IsBasicLand(source) });
+                    { Snow = snow, ForForetell = option?.ForForetell ?? false, ForColorlessCosts = option?.ForColorlessCosts ?? false, EquipOnly = option?.EquipOnly ?? false, PowerUpOnly = option?.PowerUpOnly ?? false, AbilitiesOnly = option?.AbilitiesOnly ?? false, AnyAbility = option?.AnyAbility ?? false, ForUnlock = option?.ForUnlock ?? false, ForFaceUp = option?.ForFaceUp ?? false, ForMorph = option?.ForMorph ?? false, CantPayGeneric = option?.CantPayGeneric ?? false, XCostsOnly = option?.XCostsOnly ?? false, FromArtifact = source.IsArtifact, FromDesert = source.HasSubtype("Desert"), FromCreature = source.IsCreature, FromBasicLand = IsBasicLand(source) });
             else AddPoolMana(player, type, source);
             Emit(new ManaAdded(player.Id, type, tap.Source));
         }

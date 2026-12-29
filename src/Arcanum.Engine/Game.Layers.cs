@@ -55,6 +55,7 @@ public sealed partial class Game
         if (filter.NotNamedLikeCursesOnEnchantedPlayer && source is not null && EnchantedPlayerOf(source) is { } cursed
             && State.Battlefield.Select(State.GetCard).Any(c => c.AttachedPlayer == cursed && c.HasSubtype("Curse") && c.Name == obj.Name)) return false;
         if (filter.SharesCreatureTypeWithHost && ((source?.Zone == Zone.Battlefield ? source.AttachedTo : source?.LastKnownInfo?.AttachedTo) is not { } sharedHost
+            || obj.Id == sharedHost // "each other creature … that shares a creature type with it"
             || !SharesCreatureType(obj, State.GetCard(sharedHost)))) return false;
         if (filter.IsGranter && filter.OnlyCard is null) return false;
         if (filter.HasActivatedAbility && !obj.Abilities.Any(a => a is ActivatedAbility) && !obj.ManaOptions.Any()) return false;

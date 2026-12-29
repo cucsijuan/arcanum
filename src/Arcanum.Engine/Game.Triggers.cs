@@ -1111,7 +1111,7 @@ public sealed partial class Game
             if (ability.Trigger == trigger && !(ability.Filter is { } filter && trigger is TriggerEvent.BlocksCreature or TriggerEvent.BlocksOrBecomesBlockedByCreature or TriggerEvent.BecomesBlockedByCreature or TriggerEvent.OpponentDiscards or TriggerEvent.DealsCombatDamageToCreature
                     && info?.Subject is { } other && !Matches(filter with { Controller = ControllerFilter.Any }, State.GetCard(other), State.GetCard(other).Controller, State.GetCard(source), controller))
                 // "Whenever a Human deals damage to you" / "blocks or becomes blocked by a Vampire": that creature, as it last existed if it left.
-                && !(ability.Filter is { } about && trigger is TriggerEvent.CreatureDealsDamageToYou or TriggerEvent.CreatureDealsCombatDamageToThis or TriggerEvent.EquippedBlocksOrBecomesBlocked
+                && !(ability.Filter is { } about && trigger is TriggerEvent.CreatureDealsDamageToYou or TriggerEvent.CreatureDealsCombatDamageToThis or TriggerEvent.EquippedBlocksOrBecomesBlocked or TriggerEvent.EquippedBecomesBlockedByCreature
                     && info?.Subject is { } creature && !Matches(about with { Controller = ControllerFilter.Any }, State.GetCard(creature), State.GetCard(creature).Controller, State.GetCard(source), controller, lastKnown: true)))
                 AddPending(source, ability, controller, info); // "blocks a creature with flying" / "discards a creature card": the filter is about the other card
     }
@@ -1815,6 +1815,7 @@ public sealed partial class Game
 
     private async Task<bool> PutPendingTriggersOnStackUnwrappedAsync()
     {
+        if (await FinishReplacementsAsync()) return true; // state-based actions are checked again first
         // State triggers (rule 603.8) trigger as soon as their condition is true, and not again while one waits or is on the stack.
         foreach (var watcher in State.Battlefield.Select(State.GetCard).ToList())
             foreach (var ability in TriggerAbilitiesOf(watcher).Where(a => a.Trigger == TriggerEvent.StateTrigger && a.TriggerCondition is not null))

@@ -135,6 +135,7 @@ public static partial class CardScriptParser
                 KeepThisAbility = e.TryGetProperty("keepThisAbility", out var bca) && bca.GetBoolean(),
                 MayChooseAmong = e.TryGetProperty("mayChooseAmong", out var bcm) ? ParseFilter(bcm, ControllerFilter.Any) : null,
                 OfGraveyardCard = e.TryGetProperty("ofGraveyardCard", out var bcg) && bcg.GetBoolean(),
+                OfLibraryCard = e.TryGetProperty("ofLibraryCard", out var bcLib) && bcLib.GetBoolean(),
                 OfExiledCard = e.TryGetProperty("ofExiledCard", out var bce) && bce.GetBoolean(),
                 SetTypes = e.TryGetProperty("setTypes", out var bcstp) ? CardScriptParser.ParseTypes(bcstp) : null,
                 SetSubtypes = e.TryGetProperty("setSubtypes", out var bcsst) ? bcsst.EnumerateArray().Select(x => x.GetString()!).ToList() : null,

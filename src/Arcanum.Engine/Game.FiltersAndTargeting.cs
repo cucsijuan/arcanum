@@ -26,6 +26,8 @@ public sealed partial class Game
         if (!MatchesMoonsFilters(filter, obj, sourceController)) return false;
         if (filter.InZone is { } zone && obj.Zone != zone) return false;
         if (filter.NotInZone is { } notZone && obj.Zone == notZone) return false;
+        if (filter.HasAwaken && !obj.Definition.CleaveIsAwaken) return false;
+        if (filter.EvenManaValue && ManaValueOf(obj) % 2 != 0) return false;
         if (filter.HasAdventure && (obj.Definition.Adventure is null || obj.Definition.AlternativeSpellKind != "Adventure")) return false;
         if (filter.HasKicker && !obj.Definition.Keywords.Any(k => k is "Kicker" or "Multikicker")) return false;
         if (filter.BlockedThisTurn && !State.BlocksThisTurn.Any(b => b.Blocker == obj.Id && b.BlockerVersion == obj.Version)) return false;

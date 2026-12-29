@@ -52,7 +52,7 @@ public static partial class CardFactory
         "Tiered", "Spree", // the script's modes carry their additional costs (rules 702.183, 702.172)
         "Entwine", // the script's "entwine" cost: all modes may be chosen for it (rule 702.42)
         "Meld", // the script's "meld" effect, with "meldsWith" and "meldInto"
-        "Boast", "Spectacle", "Overload", "Revolt", "Eminence", "Commander ninjutsu", "Ninjutsu", // scripted (activation limits, alternative costs)
+        "Boast", "Spectacle", "Surge", "Overload", "Revolt", "Eminence", "Commander ninjutsu", "Ninjutsu", // scripted (activation limits, alternative costs)
         "Renown", // its trigger and the renowned designation come from the script (rule 702.112)
         "Support", "Adapt", "Bolster", "Monstrosity", "Explore", "Connive", "Incubate", "Forage", // keyword actions: the script's effects (targets for support)
         "Prepared", "Empower Jace", // the script's "entersPrepared", "becomePrepared" and "empowerJace"
@@ -83,7 +83,7 @@ public static partial class CardFactory
     /// <summary>Keywords the engine implements. Grows as keyword support lands.</summary>
     /// <remarks>Includes keywords whose rules this factory derives from rules text (Equip, Enchant).</remarks>
     public static ISet<string> SupportedKeywords { get; } =
-        new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Disturb", "Jump-start", "Jump", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Disguise", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Beam me up", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Epic", "Offering", "Casualty", "Devoid", "Echo", "Cumulative upkeep", "Gravestorm", "Bestow", "Station", "Web-slinging", "Sunburst", "Modular", "Saddle", "Cipher", "Reinforce", "Scavenge", "Outlast", "Bushido", "Fading", "Annihilator", "Soulshift", "Recover", "Buyback", "Prototype", "Tribute" }).Concat(ScriptedKeywords),
+        new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Disturb", "Jump-start", "Jump", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Disguise", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Beam me up", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Epic", "Offering", "Casualty", "Devoid", "Echo", "Cumulative upkeep", "Gravestorm", "Bestow", "Station", "Web-slinging", "Sunburst", "Modular", "Saddle", "Cipher", "Reinforce", "Scavenge", "Outlast", "Bushido", "Fading", "Annihilator", "Soulshift", "Recover", "Buyback", "Prototype", "Tribute", "Ingest" }).Concat(ScriptedKeywords),
             StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Why <see cref="Create"/> finds the card unsupported (for tools): each failed requirement, by face.</summary>
@@ -481,7 +481,7 @@ public static partial class CardFactory
             if (CasualtyLine().IsMatch(line) || EchoLine().IsMatch(line) || line == "Echo—Discard a card" || CumulativeUpkeepLine().IsMatch(line) || BestowLine().IsMatch(line) || SaddleLine().IsMatch(line) || PrototypeLine().IsMatch(line)) continue;
             if (EscapeLine().IsMatch(line) || EscapeTypesLine().IsMatch(line) || EscapesWithLine().IsMatch(line.Replace(record.Name, "~")) || ToxicLine().IsMatch(line) || VanishingLine().IsMatch(line) || line == "Vanishing" || ModularLine().IsMatch(line) || line == "Modular—Sunburst") continue;
             if (CommanderPairingLine().IsMatch(line)) continue;
-            if (FadingLine().IsMatch(line) || AnnihilatorLine().IsMatch(line) || SoulshiftLine().IsMatch(line) || RecoverLine().IsMatch(line) || BuybackLine().IsMatch(line)) continue;
+            if (line == "Ingest" || FadingLine().IsMatch(line) || AnnihilatorLine().IsMatch(line) || SoulshiftLine().IsMatch(line) || RecoverLine().IsMatch(line) || BuybackLine().IsMatch(line)) continue;
             if (line.StartsWith("Buyback—", StringComparison.Ordinal)) continue; // the script's "buybackCost" (MissesItsBuyback)
             if (ReinforceLine().IsMatch(line) || ScavengeLine().IsMatch(line) || OutlastLine().IsMatch(line) || BushidoLine().IsMatch(line)) continue;
             // "Proliferate." is an instruction its script carries out, not a keyword the card has.
@@ -1102,6 +1102,14 @@ public static partial class CardFactory
                         new Engine.Abilities.Effect[] { new Engine.Abilities.SacrificeIt(Engine.Abilities.Subject.Self) }),
                 },
                 Text = $"{line} (This permanent enters with {line[7..]} fade counters on it. At the beginning of your upkeep, remove a fade counter from it. If you can't, sacrifice it.)",
+            };
+        // Ingest (rule 702.115a): "Whenever this creature deals combat damage to a player, that player exiles the top card of their library."
+        if (line == "Ingest")
+            yield return new Engine.Abilities.TriggeredAbility
+            {
+                Trigger = Engine.Abilities.TriggerEvent.DealsCombatDamageToPlayer,
+                Effects = new Engine.Abilities.Effect[] { new Engine.Abilities.ExileTopOfLibrary(1, new Engine.Abilities.Subject(Engine.Abilities.SubjectKind.TriggeredPlayer)) },
+                Text = "Ingest (Whenever this creature deals combat damage to a player, that player exiles the top card of their library.)",
             };
         // Annihilator N (rule 702.86a): "Whenever this creature attacks, defending player sacrifices N permanents."
         if (AnnihilatorLine().Match(line) is { Success: true } annihilator)

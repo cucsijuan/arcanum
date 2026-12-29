@@ -216,6 +216,7 @@ translation in the module's `locale/<language>.po` (see [localization.md](locali
 | Value | When |
 |-------|------|
 | `enters` | This permanent enters the battlefield |
+| `"enchantedDealsDamage"` (API 72) | On an Aura: the enchanted creature deals damage. Once for each damage event, and the trigger amount is the total it dealt in it |
 | `dies` | This creature goes from the battlefield to a graveyard |
 | `attacks` | This creature attacks |
 | `upkeep` | At the beginning of your upkeep |
@@ -266,7 +267,7 @@ nothing on resolution unless it still holds.
 { "types": ["instant", "sorcery"], "not": ["creature"], "subtype": "Elf", "controller": "you", "other": true, "minPower": 4, "token": false }
 ```
 
-Also: `hasCounters` (`true` or `false`: has, or has none of, +1/+1 counters), `hasAnyCounters` (`true` or `false`: has, or has none of, counters of any kind; API 68), `maxPower`, `maxPowerFrom` (a quantity: the power is at most that), `minToughness`, `minManaValue`, `maxManaValue`, `colors` (any of), `keyword` / `without`,
+Also: `hasCounters` (`true` or `false`: has, or has none of, +1/+1 counters), `hasAnyCounters` (`true` or `false`: has, or has none of, counters of any kind; API 68), `maxPower`, `maxPowerFrom` (a quantity: the power is at most that), `minToughness`, `minManaValue`, `maxManaValue`, `colors` (any of), `keyword` / `without`, `evenManaValue` (`true`: the mana value is even, zero included; API 72), `hasAwaken` (`true`: a card with awaken; API 72),
 `kicked` (`true`: a spell for which a kicker or multikicker cost was paid), `tapped`, `inCombat` (attacking or blocking), `attacking`, `blocking`, `multicolored`, `colorless`, `enchanted` (an Aura is attached), `equipped`, `commander`, `supertype` (`"basic"`), `notSubtype`, `unblocked` (an attacking creature that isn't blocked; it matches from the declare blockers step
 through the end of combat).
 
@@ -308,6 +309,8 @@ played as a land play, not put onto the battlefield. `"withLevelUp": true` match
 | `"noncreaturePermanentDestroyedByOpponentThisTurn"` | A noncreature permanent you control was destroyed this turn by a spell or ability an opponent controlled |
 | `"creatureSpellCounteredByOpponentThisTurn"` | A creature spell you cast this turn was countered by a spell or ability an opponent controlled |
 | `{ "creaturesAttacking": 3 }` | At least that many creatures are attacking, whoever controls them |
+| `"castAnotherSpellThisTurn"` (API 72) | You have cast a spell this turn other than this one. Used as the `"if"` of an `"alternativeCost"` (surge) |
+| `{ "ownNamedInEachZone": "Name" }` (API 72) | You own a card with that name in exile, in your hand, in your graveyard and on the battlefield. Tokens and face-down cards don't count |
 
 ## Costs
 
@@ -553,7 +556,7 @@ Filters also: `inHand`, `fromBattlefieldThisTurn`, `paidWithTreasure`, `chosenPa
 
 Triggers: `permanentEnters` (any permanent matching `filter`), `leavesGraveyard`, `precombatMain`, `putIntoGraveyard`
 (any permanent), `becomesTarget` (of an opponent's spell or ability), `activateAbility` (you activate an ability of a
-`filter` source), `playerLosesLife`, `youSacrifice`, `creatureExiledInstead` (with the replacement below), `chapter`.
+`filter` source), `playerLosesLife`, `youSacrifice`, `creatureExiledInstead` (with the replacement below; its rest is an ability with `"partOfReplacement": true`), `chapter`.
 Trigger options: `"batched": true` ("whenever one or more …"), `"counterKind": "any"`, and `"nth"` also counts
 another player's draws (`opponentDraws`) and spells (`opponentCastsSpell`).
 
@@ -1171,6 +1174,9 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - **Card-wide**: `"cantCastDuringFirstTurns": 3` ("you can't cast this spell during your first, second, or third turns of the game", for
   every way of casting it), `"graveyardCastIf": condition` ("you may cast this card from your graveyard as long as you control a
   Zombie"), `replaces` `OpponentsNontokenCreaturesExiledInsteadOfDying` (with the `creatureExiledInstead` trigger).
+- Triggered ability flag `"partOfReplacement": true` (on the `creatureExiledInstead` trigger, for the rest of the replacement): "instead
+  exile that card and create a 2/2 token". Its effects happen at once, without the stack, as the move is done. A "When you do, create…" that
+  is a normal trigger has no flag and goes on the stack as usual.
 - Ability words `Lieutenant`, `Enrage`, `Celebration`, `Pack tactics` and `Imprint` only label rules text the script spells out.
 - **Damage from another object**: `damage` takes `"from": subject` ("it deals X damage", "it deals damage equal to its power"): that object
   deals the damage (its deathtouch and lifelink apply); with `"triggered"`, an object that has left the battlefield still deals it as it
@@ -1983,6 +1989,9 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
   exiles this card from your hand.
 - `"costReductionPerTargetColor": true` on an activated ability: it costs {1} less to activate for each color of the creature
   it targets. The cost shown before targets are chosen uses the best legal target.
+- `"xFromDiscardedManaValue": true` (API 72) on an activated ability with a discard cost: X is the mana value of the card discarded, and
+  only cards with that mana value can be discarded. X is announced before the ability is activated, among the values that give it a legal
+  target; with one such value, it is taken without a question.
 - `"xFromSacrificedManaValue": {"targetOffset": 1}` on an activated ability: "Sacrifice a creature you control with mana value X:
   return target creature card with mana value X plus 1". X is announced first, then the sacrificed permanent's mana value must
   be X and the target's must be X plus the offset (the offset defaults to 0).
@@ -4584,7 +4593,7 @@ These keys need content API 50 or later.
 ### Triggers
 - `"playerLoses"`: whenever a player loses the game.
 - `"equippedBlockedByCreature"`: whenever a creature blocks the equipped creature. It triggers once for each blocking creature, and that
-  creature is the triggered object.
+  creature is the triggered object. With `"filter"` (API 72), only the blocking creatures that match the filter trigger it.
 - `"cardPutIntoAnyGraveyard"` honours `"fromZone"` and `"notFromZone"`.
 - `"creatureDealsDamageToYou"` and `"equippedBlocksOrBlocked"` honour `"filter"`, which matches the other creature: the one that dealt the
   damage, or the one that blocked or was blocked by the equipped creature.
@@ -4604,7 +4613,8 @@ These keys need content API 50 or later.
 - `"attachedToEnchantedPlayer": true`: attached to the player the source Aura enchants.
 - `"attachedToYou": true`: attached to you (a player).
 - `"notNamedLikeCursesOnEnchantedPlayer": true`: its name is not the name of a Curse attached to the enchanted player.
-- `"sharesCreatureTypeWithHost": true`: shares a creature type with the permanent the source is attached to.
+- `"sharesCreatureTypeWithHost": true`: shares a creature type with the permanent the source is attached to. That permanent itself is not
+  matched (API 72).
 
 ### Subjects
 - `"enchantedPlayer"` also works as last known information after the Aura has left the battlefield.
@@ -4696,6 +4706,7 @@ These keys need content API 51 or later.
 
 ### Quantities
 - `"revealedForCostManaValue"`: the mana value of the card revealed from hand to pay the cost (see `"revealFromHand"` below).
+- `"revealedForCostPower"` (API 72): the power of the card revealed from hand to pay the cost.
 - `"lowestLifeTotal"`: the lowest life total among the players still in the game.
 
 ### Costs
@@ -4837,6 +4848,8 @@ These keys need content API 53 or later.
   while the permanent is on the battlefield.
 - `"opponentsCantCastManaValueAtMost": N`: your opponents can't cast spells with mana value N or less while this permanent is on the
   battlefield. A spell with {X} is checked with the X it is cast for.
+- `"opponentsCantCastEvenManaValues": true` (API 72): your opponents can't cast spells with an even mana value (zero included) while this
+  permanent is on the battlefield.
 
 ### Mana options
 - `"colorsAmongGraveyard": true` (in an `"extraMana"` option): the option makes one mana of a color of a card in its controller's
@@ -5881,3 +5894,74 @@ Keys for a block about day and night, training, choices from graveyards and libr
 ### Counter kinds
 - Counter kinds `"valor"`, `"ember"`, `"flame"`, `"ritual"`, `"judgment"`, `"bloodline"`, `"suspect"` and `"croak"`: a counter kind of its own,
   with no rule of its own. The cards that use them give them their meaning.
+
+## Tides vocabulary
+
+Keys for a block about surge, converge, cohort, rally, awaken and ingest, even mana values, damage prevention, copies and names in every
+zone. The new keys are API 72. Surge, converge, cohort, rally and awaken use keys that were already there; the notes below say so.
+
+### Keywords
+- **Ingest** (rule 702.115a): read from the card's printed keyword line by `CardFactory`, with no script key. Whenever the creature deals
+  combat damage to a player, that player exiles the top card of their library.
+- **Surge** (rule 702.117a): the script gives the surge cost as an alternative cost, with the condition `"castAnotherSpellThisTurn"` as its
+  `"if"`. For example `"alternativeCost": { "cost": "{1}{R}", "if": "castAnotherSpellThisTurn" }`. The condition is true when you have cast
+  a spell this turn other than this one. Inside the spell, `"alternativeCostPaid"` is true when the surge cost was paid.
+- **Converge**: the quantity `"colorsSpentToCast"` (the colors of mana spent to cast the source). For a spell whose rules text says "color of
+  mana spent" or "colors of mana spent", or that has sunburst, the suggested payment spends as many different colors as it can. The generic
+  part is paid first, with colors that are not spent yet.
+- **Cohort**: an activated ability with the cost `"{T}, tapPermanents:1:Ally"` (the existing `tapPermanents:N:kind` cost): tap this, and tap
+  an untapped Ally you control.
+- **Rally**: the trigger `"permanentEnters"` with a `"filter"` (the existing form): whenever a permanent matching the filter enters.
+- **Awaken**: the existing `"awaken"` cost with the `"awakened"` form (see `"awaken"` earlier in this file). The filter `"hasAwaken": true`
+  matches the cards with awaken.
+
+### Root keys
+- `"opponentsCantCastEvenManaValues": true`: your opponents can't cast spells with an even mana value, zero included, while this permanent is
+  on the battlefield.
+- `"opponentsCantBlockWith": filter`: your opponents can't block with creatures that match the filter. The controller part of the filter is
+  not used: each creature an opponent controls is checked against the rest of it.
+- `"entersMayPay": { "question": "…", "cost": extra cost, "counters": N }`: as this enters, its controller may pay the cost. The question is
+  asked as a yes or no question, with the card's name in front of it. If they pay, it enters with N +1/+1 counters on it. The cost is offered
+  only if it can be paid. For example `"entersMayPay": { "question": "Pay 2 life for a counter?", "cost": { "life": 2 }, "counters": 1 }`.
+
+### Effects
+- `{ "ownerCantCastSameName": subject }`: the owner of each face-up card the subject matches can't cast spells with that card's name until
+  your next turn.
+- `"revealYourHand": true`: you reveal your hand.
+- `"counterTriggeringUnlessCost": extra cost`: counter the triggering spell unless its controller pays the cost, for example by discarding a
+  card. Use it with the trigger `"becomesTargetOfOpponentSpell"`: the spell that targeted the permanent is the one countered.
+- `"becomeCopy"` with `"ofLibraryCard": true`: the copied card can be a card in a library (one revealed from it). It works like
+  `"ofGraveyardCard"`.
+- `"bite"` with several creatures as the subject: they all deal their damage at once, in one damage event, each with its own power.
+- `"preventDamage"` with `"nextTime": true` and `"dealtBy"`: the next damage event from that source this turn is prevented in full, whoever
+  it would be dealt to. The prevention is used up once it has prevented damage.
+- `"preventDamage"` with `"sourcesControlledBy": subject` (and the `"sources"` filter): only damage from the sources that the subject's
+  player controls is prevented.
+
+### Costs and mana
+- `"xFromDiscardedManaValue": true` on an activated ability with a discard cost: X is the mana value of the card discarded (see the activated-ability
+  keys earlier in this file). Only cards with that mana value can be discarded for it.
+- `"extraMana"` entry with `"forColorlessCosts": true`: the mana may also be spent on a cost that contains {C}, as well as the spells it is
+  limited to with `"onlyFor"`.
+
+### Quantities and conditions
+- Quantity `"revealedForCostPower"`: the power of the card revealed from hand to pay the cost.
+- Quantity `{ "colorsAmong": filter }`: the number of colors among your permanents that match the filter. Without a filter it is the same as
+  `"colorsAmongYourPermanents"`.
+- Condition `"castAnotherSpellThisTurn"` (as `"if"`): you have cast a spell this turn other than this one.
+- Condition `{ "ownNamedInEachZone": "Name" }`: you own a card with that name in exile, in your hand, in your graveyard and on the
+  battlefield. Tokens and face-down cards don't count.
+
+### Filters
+- `"evenManaValue": true`: the mana value is even. Zero is even.
+- `"hasAwaken": true`: the card has awaken.
+- `"sharesCreatureTypeWithHost": true` never matches the permanent the source is attached to, only the others that share a creature type with it.
+
+### Triggers
+- `"enchantedDealsDamage"` (on an Aura): whenever the enchanted creature deals damage. It triggers once for each damage event, and the
+  trigger amount is the total the creature dealt in that event.
+- `"equippedBlockedByCreature"` with `"filter"`: only the blocking creatures that match the filter trigger it.
+
+### Counter kinds
+- Counter kinds `"crystal"` and `"isolation"`: a counter kind of its own, with no rule of its own. The cards that use them give them their
+  meaning.

@@ -25,6 +25,12 @@ public static class ManaPayment
     /// <summary>Unrestricted mana abilities only (floating mana, unknown use).</summary>
     public static readonly OptionUsable Unrestricted = (_, option) => option.OnlyFor is null && !option.XCostsOnly;
 
+    /// <summary>"Spend this mana only to … or pay a cost that contains {C}": what else may pay when the cost has a {C} in it.</summary>
+    public static (OptionUsable?, Func<ManaUnit, bool>?) ForCost(ManaCost cost, OptionUsable? usable, Func<ManaUnit, bool>? unitUsable) =>
+        !cost.Pips.Contains(ManaType.Colorless) ? (usable, unitUsable)
+            : ((source, option) => (usable ?? Unrestricted)(source, option) || option.ForColorlessCosts,
+               unit => (unitUsable?.Invoke(unit) ?? (unit.OnlyFor is null && !unit.XCostsOnly)) || unit.ForColorlessCosts);
+
     /// <summary>Mana abilities usable here that their controller can also afford (life costs, rule 119.4).</summary>
     public static OptionUsable Affordable(GameState state, OptionUsable? usable) =>
         (source, option) => (usable ?? Unrestricted)(source, option) && option.LifeCost <= state.GetPlayer(source.Controller).Life
@@ -127,8 +133,9 @@ public static class ManaPayment
     }
 
     public static PaymentPlan? FindPlan(GameState state, PlayerId player, ManaCost cost, CardId? exclude = null, OptionUsable? usable = null,
-        Func<ManaUnit, bool>? unitUsable = null, bool snowFirst = false)
+        Func<ManaUnit, bool>? unitUsable = null, bool snowFirst = false, bool manyColors = false)
     {
+        (usable, unitUsable) = ForCost(cost, usable, unitUsable);
         var (fromPool, rest) = ApplyPool(cost, state.GetPlayer(player).ManaPool, unitUsable);
         usable = Affordable(state, usable);
         var all = AvailableSources(state, player, exclude, usable).ToList();
@@ -143,7 +150,7 @@ public static class ManaPayment
             .ThenBy(c => SingleTypes(c, usable).Count)
             .ThenBy(c => c.Id.Value)
             .ToList();
-        return SolveMulti(multi, 0, rest, new List<ManaTap>(), single, usable, new HashSet<(int, int, int, string)>()) is { } taps ? new PaymentPlan(fromPool, taps) : null;
+        return SolveMulti(multi, 0, rest, new List<ManaTap>(), single, usable, new HashSet<(int, int, int, string)>(), manyColors) is { } taps ? new PaymentPlan(fromPool, taps) : null;
     }
 
     /// <summary>Every mana type a one-mana source can add here, with the ability that adds it.</summary>
@@ -156,26 +163,26 @@ public static class ManaPayment
     /// would otherwise try every use of every source, twice as many for each one more.
     /// </param>
     private static List<ManaTap>? SolveMulti(List<Card> multi, int index, ManaCost remaining, List<ManaTap> chosen, List<Card> single, OptionUsable? usable,
-        HashSet<(int Index, int ManaValue, int Generic, string Pips)> failed)
+        HashSet<(int Index, int ManaValue, int Generic, string Pips)> failed, bool manyColors)
     {
         if (remaining.ManaValue == 0) return chosen.ToList();
         var key = (index, remaining.ManaValue, remaining.Generic, string.Join(',', remaining.Pips.OrderBy(p => p).Select(p => (int)p)));
         if (failed.Contains(key)) return null;
         if (index == multi.Count)
         {
-            var taps = SolveSingle(single, remaining, usable);
+            var taps = SolveSingle(single, remaining, usable, manyColors);
             if (taps is null) failed.Add(key);
             return taps is null ? null : chosen.Concat(taps).ToList();
         }
         // Prefer not to use a big source when the rest can pay (saves it for later), then try each of its abilities and types.
-        if (SolveMulti(multi, index + 1, remaining, chosen, single, usable, failed) is { } without) return without;
+        if (SolveMulti(multi, index + 1, remaining, chosen, single, usable, failed, manyColors) is { } without) return without;
         var source = multi[index];
         foreach (var option in UsableOptions(source, usable))
             foreach (var tap in TapsOf(source, option, usable, remaining))
             {
                 var (left, _) = source.ManaOptions[option].CantPayGeneric ? Apply(remaining, Array.Empty<ManaType>(), Produced(source, tap)) : Apply(remaining, Produced(source, tap));
                 chosen.Add(tap);
-                var result = SolveMulti(multi, index + 1, left, chosen, single, usable, failed);
+                var result = SolveMulti(multi, index + 1, left, chosen, single, usable, failed, manyColors);
                 chosen.RemoveAt(chosen.Count - 1);
                 if (result is not null) return result;
             }
@@ -197,7 +204,7 @@ public static class ManaPayment
         return (mana.OneOfEach ? mana.Types.Take(1) : mana.Types.Distinct()).Select(t => new ManaTap(source.Id, t, option));
     }
 
-    private static List<ManaTap>? SolveSingle(List<Card> sources, ManaCost rest, OptionUsable? usable)
+    private static List<ManaTap>? SolveSingle(List<Card> sources, ManaCost rest, OptionUsable? usable, bool manyColors)
     {
         var types = sources.Select(s => SingleTypes(s, usable)).ToList();
         var used = new bool[sources.Count];
@@ -206,6 +213,17 @@ public static class ManaPayment
         if (!AssignPips(rest.Pips.OrderBy(p => p).ToList(), 0, sources, types, used, taps)) return null;
 
         int generic = rest.Generic;
+        // "For each color of mana spent to cast it": the generic part first with colors not spent yet.
+        var spent = taps.Select(t => t.Type).ToHashSet();
+        for (int i = 0; manyColors && i < sources.Count && generic > 0; i++)
+        {
+            int fresh = used[i] ? -1 : types[i].FindIndex(t => t.Type != ManaType.Colorless && !spent.Contains(t.Type));
+            if (fresh < 0) continue;
+            used[i] = true;
+            spent.Add(types[i][fresh].Type);
+            taps.Add(new ManaTap(sources[i].Id, types[i][fresh].Type, types[i][fresh].Option));
+            generic--;
+        }
         for (int i = 0; i < sources.Count && generic > 0; i++)
         {
             if (used[i]) continue;

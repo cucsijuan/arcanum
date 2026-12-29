@@ -185,6 +185,8 @@ public sealed partial class Game
             AttachedDealtNoCombatDamageToCreatureThisTurn => source?.AttachedTo is { } hostId && State.GetCard(hostId) is var hostCard
                 && !State.DamageLog.Any(r => r.Turn == State.TurnNumber && r.Combat && r.TargetWasCreature && r.Source == hostCard.Id && r.SourceVersion == hostCard.Version),
             EachPlayerLifeAtMost each => State.LivingPlayers.All(p => p.Life <= each.Life),
+            CastAnotherSpellThisTurn => State.GetPlayer(controller).SpellsCastThisTurn.Any(id => source is null || source.Zone != Zone.Stack || id != source.Id),
+            OwnNamedInEachZone named => OwnsNamedInEachZone(controller, named.Name),
             AlternativeCostWasPaid => source?.CastWithAlternativeCost == true,
             AdditionalCostWasPaid => source?.AdditionalCostPaid == true,
             WasEvoked => source?.Evoked == true,

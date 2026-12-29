@@ -49,6 +49,9 @@ public sealed record ManaUnit(ManaType Type, Core.CardId Source, Abilities.Objec
     /// <summary>"Spend this mana only to foretell a card from your hand" (besides the spells of <see cref="OnlyFor"/>).</summary>
     public bool ForForetell { get; init; }
 
+    /// <summary>"… or pay a cost that contains {C}" (besides the spells of <see cref="OnlyFor"/>).</summary>
+    public bool ForColorlessCosts { get; init; }
+
     /// <summary>It doesn't empty between steps until the end of the turn.</summary>
     public bool UntilEndOfTurn { get; init; }
 

@@ -444,12 +444,12 @@ public sealed partial class Game
     private bool ManaValueForbidden(PlayerId caster, int value) =>
         State.ManaValuesForbiddenUntilYourNextTurn.Any(t => t.Player == caster && t.ManaValue == value)
         // "Your opponents can't cast spells with mana value 3 or less."
-        || State.Battlefield.Select(State.GetCard).Any(p => p.HasTextAbilities && p.Definition.OpponentsCantCastManaValueAtMost is { } most && value <= most
+        || State.Battlefield.Select(State.GetCard).Any(p => p.HasTextAbilities && (p.Definition.OpponentsCantCastManaValueAtMost is { } most && value <= most || p.Definition.OpponentsCantCastEvenManaValues && value % 2 == 0)
                                                            && State.OpponentsOf(p.Controller).Contains(caster));
 
     /// <summary>Whether some effect stops players casting spells of certain mana values.</summary>
     private bool AnyManaValueForbidden() => State.ManaValuesForbiddenUntilYourNextTurn.Count > 0
-        || State.Battlefield.Select(State.GetCard).Any(p => p.Definition.OpponentsCantCastManaValueAtMost is not null);
+        || State.Battlefield.Select(State.GetCard).Any(p => p.Definition.OpponentsCantCastManaValueAtMost is not null || p.Definition.OpponentsCantCastEvenManaValues);
 
     /// <summary>
     /// "As this enters, each opponent reveals their hand. You choose the name of a nonland card revealed this way." With no nonland

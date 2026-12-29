@@ -423,6 +423,9 @@ public sealed partial class Game
         // "Creatures your opponents control without flying or reach can't block creatures with power 2 or less."
         && !(attacker.Power <= 2 && !blocker.Has(Keyword.Flying) && !blocker.Has(Keyword.Reach)
              && State.Battlefield.Select(State.GetCard).Any(p => p.HasTextAbilities && p.Definition.OpponentsGroundCantBlockSmall && State.OpponentsOf(p.Controller).Contains(blocker.Controller)))
+        // "Your opponents can't block with creatures with even mana values."
+        && !State.Battlefield.Select(State.GetCard).Any(p => p.HasTextAbilities && p.Definition.OpponentsCantBlockWith is { } unfit && State.OpponentsOf(p.Controller).Contains(blocker.Controller)
+             && Matches(unfit with { Controller = Abilities.ControllerFilter.Any }, blocker, blocker.Controller, p, p.Controller))
         && !attacker.UnblockableBy.Contains(blocker.Controller)
         && !State.CantBlockThisCombat.Contains((blocker.Id, blocker.Version, State.CombatSerial))
         && !blocker.CantBlockCreaturesOf.Contains(attacker.Controller) // "creatures with flying can't block creatures you control"

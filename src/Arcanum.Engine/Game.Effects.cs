@@ -57,6 +57,7 @@ public sealed partial class Game
         context.Results.Discarded.AddRange(item.DiscardedForCost);
         context.Results.ExiledForCost.AddRange(item.ExiledForCost);
         context.Results.RevealedForCostManaValue = item.RevealedForCostManaValue;
+        context.Results.RevealedForCostPower = item.RevealedForCostPower;
         context.Results.TappedForCost.AddRange(item.TappedForCost);
         context.Results.UnattachedForCost.AddRange(item.UnattachedForCost);
         context.Results.ReturnedForCost.AddRange(item.ReturnedForCost);
@@ -110,6 +111,7 @@ public sealed partial class Game
             await ApplyAsync(effect, ctx);
             FollowMovedSource(ctx, wasSourceObject, versionBefore);
             await ResolvePendingCountersAsync();
+            await FinishReplacementsAsync();
             RecomputeContinuousEffects(); // later effects see earlier ones ("then it fights")
         }
     }
@@ -238,6 +240,7 @@ public sealed partial class Game
 
         /// <summary>The mana value of the card revealed from hand to pay a cost.</summary>
         public int RevealedForCostManaValue { get; set; }
+        public int RevealedForCostPower { get; set; }
         public List<(CardId Card, int Version)> TappedForCost { get; } = new();
         public List<(CardId Card, int Version)> UnattachedForCost { get; } = new();
         /// <summary>The permanents returned to hand to pay its cost.</summary>

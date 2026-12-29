@@ -15934,6 +15934,12 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "{0}: choose X (the mana value of the card to discard)"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Priority.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "{0}: choose X (the mana value of the creature to sacrifice)"
 msgstr ""
 

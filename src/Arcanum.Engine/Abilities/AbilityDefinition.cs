@@ -375,6 +375,9 @@ public sealed record ActivatedAbility : AbilityDefinition
     /// </summary>
     public bool XFromSacrificedManaValue { get; init; }
 
+    /// <summary>"Discard a card with mana value X: … target [spell] with mana value X": X is announced first, among the mana values of the cards in hand.</summary>
+    public bool XFromDiscardedManaValue { get; init; }
+
     /// <summary>"Exile one or more other [ExileYouControl] you control with total mana value X": X is the total of the permanents chosen to exile;
     /// its targets have mana value X or less.</summary>
     public bool XFromExiledManaValue { get; init; }
@@ -1058,6 +1061,8 @@ public enum TriggerEvent
     YourSpellDamagesItsOnlyCreatureTarget,
     /// <summary>"Whenever enchanted creature deals damage to an opponent" (combat or noncombat; an opponent of the Aura's controller).</summary>
     EnchantedDealsDamageToOpponent,
+    /// <summary>"Whenever enchanted creature deals damage": once per damage event; the amount is all it dealt in it.</summary>
+    EnchantedDealsDamage,
     /// <summary>"Whenever a creature is dealt damage" (the filter says which; the amount is the damage, the player its controller).</summary>
     CreatureDealtDamage,
     /// <summary>"Whenever a spell or ability an opponent controls destroys a permanent you control" (the filter says which; the player is that opponent).</summary>
@@ -1209,6 +1214,9 @@ public sealed record TriggeredAbility : AbilityDefinition
 
     /// <summary>A batched trigger whose amount is the total of the batch ("that much damage" from one or more creatures).</summary>
     public bool SumBatchAmounts { get; init; }
+
+    /// <summary>Not a triggered ability but the rest of a replacement ("instead exile that card and create a token"): it happens at once, without the stack.</summary>
+    public bool PartOfReplacement { get; init; }
 
     /// <summary>"This ability triggers only once each turn."</summary>
     public bool OncePerTurn { get; init; }
@@ -1944,6 +1952,12 @@ public sealed record ObjectFilter(
 
     /// <summary>"A card that has an Adventure" (rule 715.1: an adventurer card; an Omen card doesn't count).</summary>
     public bool HasAdventure { get; init; }
+
+    /// <summary>"A card with awaken."</summary>
+    public bool HasAwaken { get; init; }
+
+    /// <summary>"With an even mana value" (zero is even).</summary>
+    public bool EvenManaValue { get; init; }
 
     /// <summary>Has none of these subtypes ("each creature that isn't a Kraken, Leviathan, Merfolk, Octopus, or Serpent").</summary>
     public IReadOnlyList<string>? NotSubtypes { get; init; }
