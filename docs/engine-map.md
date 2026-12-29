@@ -36,7 +36,7 @@ The game knows no module by name. It finds a module by its folder (one with `man
 | Card data a zip brings already made (`card-data.bin`, `OracleJsonl.PreparedFileName`): the card records in the card cache's binary encoding (`CardCache.WriteRecords`, `ReadRecords`, `IsRecordsFile`), under the import-rules version `OracleJsonl.CompactFormat`. Made by `tools/PrepareCardData` (`OracleJsonl.Prepare`, then `ReadCompact`) | `src/Arcanum.Data/CardData/OracleJsonl.cs`, `src/Arcanum.Data/CardData/CardCache.cs` |
 | A module's sets (`LoadSets`, read the first time they're asked for, with their errors), deck names (`DeckNames`) and deck texts (`ReadDeck`, each file read once). `SharedDeck(name)` parses a starter deck once and shares it, only to look at (`DeckStore.Peek` uses it). `App.PrepareAhead` runs on a lowest-priority thread once content is loaded: `CardDatabase.PrepareLists` (card names, search words), then every starter deck and its cards' definitions | `src/Arcanum.Data/Modules/ContentModule.cs`, `scripts/Client/App.cs`, `src/Arcanum.Data/CardData/CardDatabase.cs` |
 | `manifest.json` fields (`ModuleManifest`, `ContentModule.ReadManifest`), including the optional `updates`, `game` and `code` (a program library, `ModuleCode`, loaded for its game by `GameCode.Load`; see [making-a-game.md](making-a-game.md)) | `src/Arcanum.Data/Modules/ContentModule.cs`, `scripts/Client/GameCode.cs` |
-| The content API version a module's `apiVersion` must match (`ContentModule.SupportedApiVersion`, currently 74) | `src/Arcanum.Data/Modules/ContentModule.cs` |
+| The content API version a module's `apiVersion` must match (`ContentModule.SupportedApiVersion`, currently 75) | `src/Arcanum.Data/Modules/ContentModule.cs` |
 | Update checks: the game's newest release (`NewerGameAsync`), and the installed module's newest release at its `updates` URL (`NewerModuleAsync`; no `updates` field, no check). The channel (`Channel.Current`) picks the releases: the public ones (the latest release document), or with the development channel the newest of the first 50 releases, pre-releases included. A development build set to Public is offered the public release even when it is older than its own version. A module's development releases are checked only by a development build on the development channel. A connection that can't be made is tried up to 4 times, 2, 4 and 6 s apart (`LatestAsync`). Both read GitHub's releases API format and compare versions with `ReleaseVersion` | `scripts/Client/Updater.cs`, `src/Arcanum.Data/ReleaseVersion.cs` |
 | Public and development channels (`Channel`): the Version choice under Settings → Updates (`Settings.UpdateChannel`; empty means the kind of this build). A development build (its version has `-dev.N`) plays a copy of the career in `user://career-dev`, made once from the device's `user://career` and read from the cloud when the device has no career; it never sends anything to the cloud or the career service. Its modules go to `user://modules-dev` (it also reads `user://modules`). `Channel.CareerFolder` makes the copy, `Channel.ModuleFolders` lists the folders to read | `scripts/Client/Channel.cs`, `scripts/Client/Updater.cs`, `src/Arcanum.Data/ReleaseVersion.cs` |
 | `Updater.StoreManaged` (a `.itch` folder next to the game, left by the itch app): `CanUpdateGame` is false then, so the game doesn't replace its own files; the itch app updates them. Module updates are not affected | `scripts/Client/Updater.cs` |
@@ -1551,13 +1551,15 @@ shows a plain pack.
 
 A booster sold in another shape than a pack (a hanging card) may give `pack.front` instead: a `color` and `parts`, each part a
 `from` area of the picture and a `to` area of the pack's front, with a `fade`. The game lays the parts over the color, so the
-front is made from parts of the picture rather than the whole picture. The pack's crimped ends are drawn by the game. `seals`
+front is made from parts of the picture rather than the whole picture. A part may give `corners` instead of `from` (API 75):
+four `[x, y]` points, top left, top right, bottom right and bottom left, as fractions of the picture, for a face photographed
+at an angle. `PackFronts.Compose` straightens it (perspective) and lays it at `to`. The pack's crimped ends are drawn by the game. `seals`
 isn't used with a `front`. The set file keys are described in the content module's `docs/set-workflow.md`, section 4.
 
 | Piece | Where |
 |-------|-------|
 | `pack` in the set file, `PackImages`, `PackImage`, `PackImageOf`, `PackImageSeals`, `PackFront`, `PackPart` | `Arcanum.Data/Limited/SetDefinition.cs` |
-| Front made from parts of a picture (`PackFronts.Compose`) | `scripts/UI/Menu/PackFronts.cs` (used by `BoosterOpening` and the market's booster pictures, `CareerScreen.Mart.cs`) |
+| Front made from parts of a picture (`PackFronts.Compose`, `Straightened` for a part's `corners`) | `scripts/UI/Menu/PackFronts.cs` (used by `BoosterOpening` and the market's booster pictures, `CareerScreen.Mart.cs`) |
 | Picture key of an address or a file (`CardImageCache.PictureKey`) | `scripts/Client/CardImageCache.cs` |
 | Play screen and draft boosters | `scripts/UI/Menu/PlaySetup.cs`, `scripts/UI/Menu/DraftBooster.cs` |
 

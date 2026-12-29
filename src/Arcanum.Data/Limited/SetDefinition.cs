@@ -94,7 +94,14 @@ public sealed record PackFront(string Color, IReadOnlyList<PackPart> Parts);
 /// A part of the picture and its place on the front, each as fractions (left, top, width, height) of the picture and of the front.
 /// </summary>
 /// <param name="Fade">How far in its edges fade into what's behind, as a fraction of the front's width.</param>
-public sealed record PackPart((double X, double Y, double W, double H) From, (double X, double Y, double W, double H) To, double Fade);
+public sealed record PackPart((double X, double Y, double W, double H) From, (double X, double Y, double W, double H) To, double Fade)
+{
+    /// <summary>
+    /// The corners of a face photographed at an angle (top left, top right, bottom right, bottom left, as fractions of the
+    /// picture), laid on the front as seen straight on; used instead of <see cref="From"/>.
+    /// </summary>
+    public IReadOnlyList<(double X, double Y)>? Corners { get; init; }
+}
 
 /// <summary>
 /// A scene: cards of a set whose art joins edge to edge into one picture, laid out in rows.
@@ -284,10 +291,22 @@ public sealed record SetDefinition
             if (n.Any(v => v is < 0 or > 1) || n[2] == 0 || n[3] == 0) throw new FormatException($"\"{key}\" of a pack's front is in fractions, from 0 to 1.");
             return (n[0], n[1], n[2], n[3]);
         }
+        static IReadOnlyList<(double X, double Y)> Corners(JsonElement list)
+        {
+            if (list.ValueKind != JsonValueKind.Array || list.GetArrayLength() != 4 || list.EnumerateArray().Any(c => c.ValueKind != JsonValueKind.Array || c.GetArrayLength() != 2))
+                throw new FormatException("\"corners\" of a pack's front needs four points: top left, top right, bottom right, bottom left.");
+            var points = list.EnumerateArray().Select(c => (X: c[0].GetDouble(), Y: c[1].GetDouble())).ToList();
+            if (points.Any(c => c.X is < 0 or > 1 || c.Y is < 0 or > 1)) throw new FormatException("\"corners\" of a pack's front is in fractions, from 0 to 1.");
+            return points;
+        }
         var color = Str(front, "color") ?? throw new FormatException("A pack's front needs its \"color\".");
         if (color.TrimStart('#') is not { Length: 6 } hex || !hex.All(char.IsAsciiHexDigit)) throw new FormatException($"'{color}' isn't a color (six hexadecimal digits).");
         return new PackFront(color, front.GetProperty("parts").EnumerateArray()
-            .Select(p => new PackPart(Area(p, "from"), Area(p, "to"), p.TryGetProperty("fade", out var f) ? f.GetDouble() : 0)).ToList());
+            .Select(p => p.TryGetProperty("corners", out var c)
+                ? new PackPart(default, Area(p, "to"), Fade(p)) { Corners = Corners(c) }
+                : new PackPart(Area(p, "from"), Area(p, "to"), Fade(p))).ToList());
+
+        static double Fade(JsonElement part) => part.TryGetProperty("fade", out var f) ? f.GetDouble() : 0;
     }
 
     private static List<SlotSpec> ParseSlots(JsonElement list, Dictionary<string, SheetSpec> sheets)

@@ -97,7 +97,20 @@ public class SetPackTests
         Assert.Equal(new[] { new PackPart((0.3, 0.2, 0.4, 0.5), (0, 0.25, 1, 0.5), 0.08), new PackPart((0, 0, 1, 0.1), (0, 0.8, 1, 0.1), 0) }, front.Parts);
     }
 
+    /// <summary>A hanging box photographed at an angle gives the four corners of its front.</summary>
+    [Fact]
+    public void APartOfThePackFrontMayBeAFaceSeenAtAnAngle()
+    {
+        var part = SetDefinition.Parse(WithFront("""{"color":"#583a2c","parts":[{"corners":[[0.1,0.2],[0.9,0.25],[0.85,0.95],[0.15,0.9]],"to":[0,0.12,1,0.78]}]}"""))
+            .Boosters["premium"].PackFront!.Parts.Single();
+
+        Assert.Equal(new[] { (0.1, 0.2), (0.9, 0.25), (0.85, 0.95), (0.15, 0.9) }, part.Corners);
+        Assert.Equal((0, 0.12, 1, 0.78), part.To);
+    }
+
     [Theory]
+    [InlineData("""{"color":"#583a2c","parts":[{"corners":[[0,0],[1,0],[1,1]],"to":[0,0,1,1]}]}""")]
+    [InlineData("""{"color":"#583a2c","parts":[{"corners":[[0,0],[800,0],[800,900],[0,900]],"to":[0,0,1,1]}]}""")]
     [InlineData("""{"parts":[]}""")]
     [InlineData("""{"color":"brown","parts":[]}""")]
     [InlineData("""{"color":"#583a2c","parts":[{"from":[0,0,1],"to":[0,0,1,1]}]}""")]

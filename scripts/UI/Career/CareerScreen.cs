@@ -199,7 +199,7 @@ public partial class CareerScreen : Control
     /// <summary>
     /// Testing: ARCANUM_CAREER_START=&lt;starting deck&gt; starts a career when there is none; ARCANUM_CAREER_PAGE=&lt;page&gt; opens
     /// store, boosters, precons, counter, a website page (Matches, Practice, Challenges, Events, Market, Cards), opening
-    /// (the first unopened booster), decks (the deck builder), collection (the cards on the desk), daily or ante (plays one), enter or enter:&lt;id&gt; (today's first event, or that one), event (the event entered), buy:&lt;deck&gt; (buys a preconstructed deck), surge:&lt;set&gt; or fracture:&lt;set&gt; (opens collector boosters until a surge or fracture foil comes), chat or chat2 (the ante chat), thread:&lt;id prefix&gt; (a forum thread: pinned, event:, ante:, practice:).
+    /// (the first unopened booster), decks (the deck builder), collection (the cards on the desk), daily or ante (plays one), enter or enter:&lt;id&gt; (today's first event, or that one), event (the event entered), buy:&lt;deck&gt; (buys a preconstructed deck), booster:&lt;set&gt;:&lt;kind&gt; (buys a booster and opens it), surge:&lt;set&gt; or fracture:&lt;set&gt; (opens collector boosters until a surge or fracture foil comes), chat or chat2 (the ante chat), thread:&lt;id prefix&gt; (a forum thread: pinned, event:, ante:, practice:).
     /// </summary>
     private bool RunTestHooks()
     {
@@ -271,6 +271,14 @@ public partial class CareerScreen : Control
                     Career.Decks.Save(UniqueDeckName(DeckTitle(name)), World.Deck(name).Commander.Count > 0 ? CareerRules.Commander : "casual", World.Deck(name));
                 OpenWeb(WebPage.Events, instant: true);
                 return true;
+            case var pack when pack.StartsWith("booster:"):
+            {
+                // booster:<set>:<kind>: buys one and opens it.
+                var (set, kind) = CareerRules.ParseSealed(test[8..]);
+                Career.Do(new BuyBooster(Career.Now, set, kind));
+                OpenBooster(CareerRules.SealedKey(set, kind));
+                return true;
+            }
             case var special when special.StartsWith("surge:") || special.StartsWith("fracture:"):
             {
                 // Buys and opens collector boosters of a set until one has a surge (or fracture) foil, and shows it.
