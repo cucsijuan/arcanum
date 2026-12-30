@@ -1211,6 +1211,18 @@ public sealed class Card
     /// <summary>Its prowl cost was paid (rule 702.76): as a permanent, until it leaves the battlefield.</summary>
     public bool Prowled { get; set; }
 
+    /// <summary>Its spectacle cost was paid (rule 702.137), on the stack and as the permanent it becomes.</summary>
+    public bool SpectaclePaid { get; set; }
+
+    /// <summary>Instances of riot it gained as a spell, as the permanent it became.</summary>
+    public int GainedRiot { get; set; }
+
+    /// <summary>It was cast from its player's library: as the permanent it became.</summary>
+    public bool EnteredCastFromLibrary { get; set; }
+
+    /// <summary>The combat (turn, and which one of it) during which it was put into the graveyard; null when that wasn't during combat.</summary>
+    public (int Turn, int Combat)? GraveyardCombat { get; set; }
+
     /// <summary>Which kicker costs were paid for it (1 the first, 2 the second, 3 both), on the stack and as a permanent.</summary>
     public int KickedWith { get; set; }
 

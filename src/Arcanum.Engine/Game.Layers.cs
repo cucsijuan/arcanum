@@ -1072,6 +1072,9 @@ public sealed partial class Game
             {
                 var opponents = State.OpponentsOf(card.Controller).SelectMany(o => byPlayer[o]).Where(t => t != ManaType.Colorless).Distinct().OrderBy(t => t).ToList();
                 var yours = (card.Definition.ExtraManaOptions.Any(o => o.ColorsYourBasicLandsCouldProduce) ? basicByPlayer : byPlayer)[card.Controller].OrderBy(t => t).ToList();
+                if (card.Definition.ExtraManaOptions.FirstOrDefault(o => o.OfYourLandsWithSubtype is not null)?.OfYourLandsWithSubtype is { } landType)
+                    yours = lands.Where(l => l.Controller == card.Controller && l.HasSubtype(landType)).SelectMany(l => l.ManaOptions.Where(o => o.Produces > 0).SelectMany(o => o.Types))
+                        .Distinct().OrderBy(t => t).ToList();
                 if (!opponents.SequenceEqual(card.OpponentsLandColors) || !yours.SequenceEqual(card.YourLandTypes)) changed = true;
                 card.OpponentsLandColors = opponents;
                 card.YourLandTypes = yours;
@@ -1248,7 +1251,8 @@ public sealed partial class Game
             // "Has all activated abilities of [filter] creatures you control that don't have the same name as this creature": the creatures
             // it takes them from now (one that lost its abilities gives none).
             List<Card> Lenders(Card card) => ability.GrantsYourCreaturesAbilities is not { } fromYours ? new List<Card>()
-                : State.PermanentsControlledBy(source.Controller).Where(c => c.Id != card.Id && c.IsCreature && !c.TurnedFaceDown && !HasName(c, card.Name)
+                : (ability.AbilitiesOfEachOtherCreature ? State.Battlefield.Select(State.GetCard) : State.PermanentsControlledBy(source.Controller)).Where(c => c.Id != card.Id && c.IsCreature && !c.TurnedFaceDown
+                    && (ability.AbilitiesOfEachOtherCreature || !HasName(c, card.Name))
                     && !c.LosesAbilities && Matches(fromYours with { Controller = ControllerFilter.Any }, c, c.Controller, source, source.Controller)).ToList();
             changes.Add(StaticEffect(context, candidate, writes, card =>
             {

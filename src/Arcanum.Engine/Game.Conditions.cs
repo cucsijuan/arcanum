@@ -196,6 +196,9 @@ public sealed partial class Game
             WasEvoked => source?.Evoked == true,
             Escaped => source?.Escaped == true,
             Prowled => source?.Prowled == true,
+            SpectacleCostWasPaid => source?.SpectaclePaid == true,
+            SurveilledThisTurn => State.GetPlayer(controller).SurveilledThisTurn > 0,
+            EnteredOrCastFromLibrary => source is not null && (source.EnteredFrom == Zone.Library || source.EnteredCastFromLibrary),
             WasForetold => source?.CastForetold == true,
             SourceWasMatching was => source?.LastKnownInfo is not null && Matches(was.Filter with { Controller = ControllerFilter.Any }, source, source.LastKnownInfo.Controller, source, controller, lastKnown: true),
             WasNthSpellCast nth => source?.SpellNumberThisTurn == nth.Nth,
@@ -299,6 +302,7 @@ public sealed partial class Game
             FacedDilemmaThisTurn => State.GetPlayer(controller).DilemmasThisTurn > 0,
             BeforeBlockers => (State.CombatsThisTurn == 0 && State.Step < Step.PostcombatMain) || State.Step is Step.BeginCombat or Step.DeclareAttackers,
             YourTurnBeforeAttackers => State.ActivePlayer == controller && (State.CombatsThisTurn == 0 || (State.CombatsThisTurn == 1 && State.Step == Step.BeginCombat)),
+            BeforeAttackers => State.CombatsThisTurn == 0 || (State.CombatsThisTurn == 1 && State.Step == Step.BeginCombat),
             SourceWasNonlandCreature => source?.LastKnownInfo is { } wasInfo ? (wasInfo.Types & CardType.Creature) != 0 && (wasInfo.Types & CardType.Land) == 0
                 : source is { Zone: Zone.Battlefield, IsCreature: true } && !source.Is(CardType.Land),
             FirstTappedThisTurn => source is not null && source.TapTurn == State.TurnNumber && source.TapsThisTurn == 1,
@@ -423,6 +427,11 @@ public sealed partial class Game
             _ => throw new NotSupportedException($"Condition {condition.GetType().Name} is not implemented."),
         };
     }
+
+    /// <summary>Whether there is one creature type that all of these permanents have.</summary>
+    private static bool ShareOneCreatureType(IReadOnlyList<Card> permanents) =>
+        permanents.Where(c => !c.HasEveryCreatureType).ToList() is not [var first, ..] some
+        || first.CurrentSubtypes.Where(Card.IsCreatureType).Any(type => some.All(c => c.CurrentSubtypes.Contains(type, StringComparer.OrdinalIgnoreCase)));
 
     /// <summary>Whether two objects share a creature type (as the second last existed, if it left the battlefield).</summary>
     private static bool SharesCreatureType(Card a, Card b)

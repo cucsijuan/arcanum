@@ -33,6 +33,8 @@ public enum LandManaBonusKind
     SameTypeFromBasic,
     /// <summary>One mana of any type the land produced (any land, any player).</summary>
     SameTypeFromAnyLand,
+    /// <summary>"Whenever you tap a land for mana, add one mana of any type that land produced."</summary>
+    SameTypeFromYourLand,
 }
 
 public static class CompanionConditions

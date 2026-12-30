@@ -459,6 +459,7 @@ public sealed partial class Game
                     && onStack.Version == ctx.Trigger.SubjectVersion && CanBeCountered(onStack))
                 {
                     ctx.Results.Countered.Add((triggeredSpell, onStack.Version));
+                    if (c.ExileIfCountered) State.ExileInsteadOfGraveyard.Add((triggeredSpell, onStack.Version));
                     await CounterSpellOnStackAsync(triggeredSpell, ctx.Controller);
                 }
                 else if (c.What.Kind == SubjectKind.Target && ctx.TargetAt(c.What.Index)?.Card is { } spellCard && CanBeCountered(State.GetCard(spellCard)))
@@ -469,7 +470,7 @@ public sealed partial class Game
                     // "If that spell is countered this way, exile it instead of putting it into its owner's graveyard. You may cast that card without
                     // paying its mana cost for as long as it remains exiled."
                     bool exilePlayable = c.ExilePlayable && !countered.Definition.IsToken;
-                    if (exilePlayable) State.ExileInsteadOfGraveyard.Add((spellCard, countered.Version));
+                    if (exilePlayable || c.ExileIfCountered) State.ExileInsteadOfGraveyard.Add((spellCard, countered.Version));
                     bool toYourBattlefield = c.BattlefieldInsteadIf is { } bif && countered.Zone == Zone.Stack && !countered.Definition.IsToken
                                              && Matches(bif with { Controller = ControllerFilter.Any }, countered, countered.Controller, ctx.Source, ctx.Controller);
                     if (toYourBattlefield) State.BattlefieldInsteadOfGraveyard[(spellCard, countered.Version)] = ctx.Controller;
@@ -765,6 +766,7 @@ public sealed partial class Game
                 // "Creatures with mana value of the chosen quality can't block this turn": the quality chosen now, kept for the turn.
             {
                 var cantBlock = cb.Filter.ManaValueParityChosen ? cb.Filter with { ManaValueParityChosen = false, ManaValueParity = ctx.Source.ChosenParity ?? "none" } : cb.Filter;
+                if (cantBlock.MaxPowerFrom is { } mostPower) cantBlock = cantBlock with { MaxPowerFrom = null, MaxPower = Eval(mostPower, ctx) }; // "that number", counted as this resolves
                 if (cb.OtherThanTarget || cb.ControlledByTargetController)
                 {
                     if (ctx.TargetAt(0)?.Card is not { } spared) break;
@@ -1186,14 +1188,25 @@ public sealed partial class Game
             {
                 // "Create a copy of this card" from an ability of a card in exile: the card stays where it is.
                 bool ownCard = cc.What.Kind == SubjectKind.Self && ctx.Source.Zone != Zone.Battlefield;
-                var original = ownCard ? ctx.Source : CardsFor(cc.What, ctx).FirstOrDefault() ?? (ctx.TargetAt(0)?.Card is { } tc ? State.GetCard(tc) : null);
-                if (original is null || (!ownCard && original.Zone == Zone.Battlefield)) break;
-                if (!ownCard && original.Zone != Zone.Exile) await MoveCardAsync(original.Id, Zone.Exile);
+                var original = ownCard ? ctx.Source : cc is { InPlace: true, What.Kind: SubjectKind.Triggered } && ctx.Trigger?.Subject is { } copiedId ? State.GetCard(copiedId) : CardsFor(cc.What, ctx).FirstOrDefault() ?? (ctx.TargetAt(0)?.Card is { } tc ? State.GetCard(tc) : null);
+                if (original is null || (!ownCard && !cc.InPlace && original.Zone == Zone.Battlefield)) break;
+                if (!ownCard && !cc.InPlace && original.Zone != Zone.Exile) await MoveCardAsync(original.Id, Zone.Exile);
                 var id = new CardId(State.Cards.Keys.Max(k => k.Value) + 1);
-                var copy = new Card(id, original.Definition with { IsToken = true }, ctx.Controller) { Zone = Zone.Exile };
+                var copy = new Card(id, (cc.InPlace ? original.PrintedDefinition : original.Definition) with { IsToken = true }, ctx.Controller) { Zone = Zone.Exile };
                 State.Cards.Add(id, copy);
                 State.GetPlayer(ctx.Controller).Exile.Add(id);
-                if ((cc.PayManaCost ? original.Definition.ManaCost : cc.Cost) is { } instead)
+                if (cc.InPlace)
+                {
+                    _copyCostLess[id] = cc.CostLess;
+                    try
+                    {
+                        if (!copy.Is(CardType.Land) && CanBeCastAnyFace(copy, ctx.Controller)
+                            && await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller), new YesNoRequest($"Cast the copy of {copy.Name}? (It costs {{{cc.CostLess}}} less.)", id)))
+                            await CastSpellAsync(State.GetPlayer(ctx.Controller), id);
+                    }
+                    finally { _copyCostLess.Remove(id); }
+                }
+                else if ((cc.PayManaCost ? original.Definition.ManaCost : cc.Cost) is { } instead)
                 {
                     // "You may cast the copy by paying [cost] rather than paying its mana cost."
                     _miracleCost[id] = instead;

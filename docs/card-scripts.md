@@ -6145,3 +6145,149 @@ chosen by another player. All are API 74.
 - A fixed number of targets (`"countOf"` with a number, not `"upTo"`): the spell or ability can be cast or activated only when at least that
   many legal targets exist.
 - `"trigger": "endOfCombat"` on an emblem: the emblem's end-of-combat triggers trigger, as the triggers of permanents do.
+
+## Precincts vocabulary
+
+Keys for a block about coin flips and rolls, names and sweeps, planeswalkers and graveyards, counters, auras and lands. All are API 76.
+
+### Root keys
+- `"youCantCastNoncreatureSpells": true`: you can't cast noncreature spells.
+- `"youCantPlayFromHand": true`: you can't play lands or cast spells from your hand.
+- `"opponentsNoncreatureSpellsUpToTheirLands": true`: each opponent of the controller can't cast noncreature spells with mana value
+  greater than the number of lands that opponent controls. The limit is checked again once X is announced.
+- `"graveyardCardsUntargetableByOpponents": filter`: cards in graveyards that match the filter can't be the targets of spells or
+  abilities the controller's opponents control. For example `{ "types": ["land"] }`. The filter's controller part is ignored.
+- `"opponentsCantPlayLandsFromGraveyards": true`: the controller's opponents can't play land cards from graveyards.
+- `"mayRevealFirstDrawEachTurn": true`: as you draw your first card each turn, you may reveal it (yes or no). Each permanent you control
+  with this key asks. A card revealed this way fires the permanent's `"youRevealFirstDraw"` triggers, with the card as the trigger's
+  subject. For example `{ "trigger": "youRevealFirstDraw", "filter": { "types": ["instant", "sorcery"] }, "effects": [...] }`.
+- `"preventsDamageRemovingThatManyCounters": true`: damage that would be dealt to this creature while it has a +1/+1 counter on it is
+  prevented, and that many +1/+1 counters are removed from it instead. For example `{ "entersWithCounters": "X",
+  "preventsDamageRemovingThatManyCounters": true }`.
+- `"entersUnderOpponentsControl": true`: as this enters, its controller chooses an opponent, and that opponent controls it.
+- `"yourInstantSorcerySpellsHaveDeathtouch": true`: instant and sorcery spells you control have deathtouch while they are on the stack.
+- `"entersMayReturn": { "filter": filter, "counters": N }`: as this enters, you may return a permanent you control that matches the filter
+  to its owner's hand. If you do, this enters with N +1/+1 counters. For example `{ "entersMayReturn": { "filter": { "not": ["land"] },
+  "counters": 1 } }`.
+- `"combatDamageToPlayersCountersAndMill": true`: if this would deal combat damage to a player, put that many +1/+1 counters on this
+  instead, and that player mills that many cards.
+- `"landManaBonus": "yourLandSameType"`: whenever you tap a land you control for mana, add one mana of any type that land produced.
+
+### Effects
+- `{ "flipCoinForEach": filter, "heads": [effects], "tails": [effects] }`: flip a coin for each permanent that matches the filter. The
+  `"heads"` effects happen once, with the permanents whose coin came up heads as "found"; the `"tails"` effects happen once in the same
+  way. Nobody calls the flips. If you have the replacement that makes the first coin flip each turn come up heads, and this is the turn's
+  first flip, all of these coins come up heads.
+- `{ "flipUntilYouLose": true }`: flip coins until you lose a flip. The flips you won are the quantity `"coinFlipsWon"`.
+- `{ "opponentLeavesInGraveyard": N, "of": subject }`: the subject's cards in graveyards are the cards. If there are more than N, an
+  opponent of the controller's choice chooses N of them to stay in the graveyard, and the rest go to their owners' hands. With N or fewer,
+  all of them stay. For example `{ "opponentLeavesInGraveyard": 2, "of": "eachTarget" }`.
+- `{ "exileOnResolutionThenToHand": true }`: in the effects of a trigger for a spell (such as `"castSpell"`), the spell is exiled instead of
+  going to its graveyard as it resolves, and it returns to its owner's hand at the beginning of the next end step. If the spell also has
+  flashback, buyback or rebound, its controller chooses yes or no.
+- `{ "reanimateOneOfEach": [filter, filter, ...] }`: for each filter in order, the controller chooses one card in their graveyard that
+  matches it. A filter with no card left is skipped, and a card can't be chosen twice. The chosen cards enter the battlefield together. For
+  example one filter for mana value 1, then one for mana value 2, then one for mana value 3, each with `"types": ["creature"]`.
+- `{ "youChooseAttackersThisTurn": true }`: until the end of this turn, the controller of the spell or ability chooses which creatures
+  attack, when that player isn't the active player. The active player still chooses what each attacker attacks, when there are two or more
+  things to attack.
+- `{ "revealTopOpponentChooses": N, "restCounter": "kind" }`: reveal the top N cards of your library. If there are more than one, an
+  opponent of your choice chooses one of them to put into your hand. The others are exiled, each with a counter of that kind. For example
+  `"restCounter": "silver"`.
+- `{ "putExiledIntoHand": filter }`: put a card you own that matches the filter from exile into your hand. You choose when more than one
+  matches. For example `{ "putExiledIntoHand": { "hasCounterKind": "silver" } }`.
+- `{ "revealHandForChosenName": subject, "effects": [effects] }`: each player the subject matches reveals their hand. If a card with the
+  name chosen by this source (`"chooseCardName": true`) is in a hand revealed this way, the effects happen for that player. For example
+  `{ "revealHandForChosenName": "opponents", "effects": [{ "gainLife": 5 }] }`.
+- `{ "redirectDamage": N, "from": "target", "to": "target2" }`: the next N damage that would be dealt to the `"from"` creature this turn,
+  from any source, is dealt to the `"to"` target instead. Without `"from"` the source is chosen as the effect resolves.
+
+### Options of existing effects
+- `{ "castCopy": subject, "inPlace": true, "costLess": N }`: the card copied stays where it is. The copy is cast for its costs, alternative
+  ones included, less N generic mana. For example `{ "castCopy": "triggered", "inPlace": true, "costLess": 2 }`.
+- `{ "exileUntilLeaves": subject, "andSameName": filter, "castable": true }`: the exile lasts until the source leaves the battlefield. The
+  other permanents that match the filter, that the same player controls and that have the same name as the subject, are exiled too. With
+  `"castable"`, the controller of the effect may cast it while it stays exiled, spending mana of any type.
+- `{ "flicker": subject, "withCounter": "+1/+1", "counterIfCreature": true }`: the counter is put on only when the card returns as a
+  creature.
+- `{ "exileGraveyard": subject, "filter": filter, "castableThisTurn": true }`: the exiled cards (those matching the filter, if any) may be
+  cast by you this turn, spending mana of any type. They can't be played as lands.
+- `{ "exileChosenFromHandOrGraveyard": subject, "filter": filter, "noCasting": true }`: the chosen card is exiled, and nobody may cast it.
+  Without `"noCasting"`, you may cast it while it stays exiled, spending mana of any type.
+- `{ "copyForEachOtherCreatureItCouldTarget": filter, "chooseOne": true }`: the filter says which creatures count. With `"chooseOne"`,
+  the controller chooses one of those creatures, and one copy is made that targets it. Without it, a copy is made for each of them.
+- `{ "reanimate": subject, "matching": filter }`: of the cards it puts onto the battlefield, only the ones that match the filter do so.
+- `{ "removeUpToCounters": N, "from": "target" }` with a player as the target: the controller chooses how many poison, energy and
+  experience counters to remove from that player, up to N in all. N can be a quantity.
+- `{ "cantBlockThisTurn": filter }` with `"maxPowerFrom": quantity` in the filter: the matching creatures with power at or below the
+  quantity can't block. The quantity is worked out as the effect resolves. For example `{ "cantBlockThisTurn": { "types": ["creature"],
+  "controller": "opponent", "maxPowerFrom": { "countersAmong": { "types": ["creature"], "controller": "you" }, "kind": "+1/+1" } } }`.
+- `{ "counter": "target", "exileIfCountered": true }`: on a plain counterspell, the countered spell is exiled instead of going to its
+  owner's graveyard.
+- `"extraMana"` option with `"yourLandsWithSubtype": "Gate"` (and `"yourLands": true`): the mana is of any type that one of your lands with
+  that subtype could produce.
+- `"emblem"` effect with `"castFromGraveyardExiling": filter`: the emblem's controller may cast the spells that match the filter from their
+  graveyard. A spell cast this way that would go to the graveyard is exiled instead.
+
+### Quantities
+- `{ "ownedInExile": filter, "by": subject }`: the cards you own in exile that match the filter. With `"by"`, the owner is the first player
+  the subject names.
+- `{ "discarded": filter, "by": subject }`: the cards discarded earlier in the same resolution that match the filter and whose owner is one
+  of the players the subject names.
+- `"totalManaValueOf": subject`: the total mana value of the cards the subject names.
+- `{ "affectedControls": filter }`: the number of permanents that match the filter and that each affected player controls, counted for
+  that player. Combine it with `"halfUp"` or `"halfDown"`, for example `{ "halfUp": { "affectedControls": filter } }`.
+
+### Conditions
+- `"spectaclePaid"`: the spell's spectacle cost was paid (rule 702.137), for the spell and for the permanent it becomes. For example
+  `"if": "spectaclePaid"` on an enters trigger.
+- `"surveilledThisTurn"`: you have surveilled this turn. For example `"while": "surveilledThisTurn"` on a static ability.
+- `"enteredOrCastFromLibrary"`: the card entered from your library or was cast from it. For example `"if": "enteredOrCastFromLibrary"`
+  inside an effect, with `"then"` and `"else"` lists.
+- `"beforeAttackers"`: before attackers are declared, on any player's turn. For example `"castOnlyIf": "beforeAttackers"`.
+
+### Triggers
+- `"permanentDiesOrExiled"`: a permanent that matches the trigger's filter dies, or is put into exile from the battlefield. The filter can
+  use `"attachedToSource": true` for the permanent the source is attached to. For example `{ "trigger": "permanentDiesOrExiled", "filter":
+  { "controller": "any", "attachedToSource": true }, "effects": [{ "reanimate": "triggered" }] }`.
+- `"youPayLife"`: whenever you pay life. `"triggerAmount"` is the life paid.
+- `"opponentAttacksYourPlaneswalker"`: an opponent attacks a planeswalker you control. The attacking player is `"triggeredPlayer"`, and
+  `"triggerAmount"` is the number of creatures attacking that planeswalker.
+- `"playerActivatesAbility"`: whenever any player activates an ability that isn't a mana ability. `"triggeredPlayer"` is that player. For
+  example `{ "trigger": "playerActivatesAbility", "effects": [{ "damage": 1, "to": "triggeredPlayer" }] }`.
+
+### Static abilities and keywords on spells
+- A static with `"otherCreaturesAbilities": filter`, for example `{ "static": { "affects": "self", "otherCreaturesAbilities": { "types":
+  ["creature"], "hasCounterKind": "+1/+1" } } }`: this has all the activated abilities of each other creature that matches the filter, whoever
+  controls it.
+- `{ "spellsHaveReplicate": filter, "cost": "manaCost" }` as an ability: each spell you cast that matches the filter has replicate. With
+  `"cost": "manaCost"` the replicate cost is the spell's own mana cost. Any other `"cost"` is a mana cost.
+
+### Mana riders
+- `"rider": "CreatureGainsRiot"` on an `"extraMana"` option, or on `"addManaAnyColor"` or `"addManaColorsAmong"`: mana spent on a creature
+  spell gives that creature riot.
+- `"rider": "MulticoloredCreatureEntersWithCounter"` on the same places: mana spent on a multicolored creature spell gives that creature an
+  additional +1/+1 counter for each such mana.
+
+### Filters
+- `"notPutThereThisCombat": true`: a card in a graveyard that wasn't put there this combat.
+- `"hasNonManaActivatedAbility": true`: a permanent with an activated ability that isn't a mana ability.
+
+### Targets and subjects
+- `{ "kind": "ability", "activatedOnly": true }`: a target that is an ability. With `"activatedOnly"` it must be an activated ability.
+- `{ "kind": "permanentOrGraveyardCard", "controller": ..., "filter": filter }`: a permanent or a card in a graveyard. The filter applies to
+  both. Creature-or-graveyard-card targets also respect the `"graveyardCardsUntargetableByOpponents"` root key.
+- `"targetRule": "shareCreatureType"`: the targets must all share one creature type. A target that would not share one with the others
+  can't be chosen.
+- A subject `{ "each": filter, "targetAndSharingColor": true }`: the target at that position, and each other permanent that matches the
+  filter and shares a color with it.
+
+### Keywords
+- Afterlife, Spectacle and Transmute do nothing by themselves. The script carries the rule. For Afterlife, the script's dies trigger makes
+  the Spirit tokens. For Spectacle, the root key `"spectacle"` gives the cost, and `"spectaclePaid"` is the condition on the trigger.
+- Transmute is an activated ability from the hand, at sorcery speed, that searches for a card with the same mana value. For example
+  `{ "cost": "{1}{B}{B}, discardThis", "sorcery": true, "effects": [{ "search": filter, "manaValueIs": { "manaValue": "self" } }] }`.
+
+### Counter kinds
+- `"silver"`: a counter kind that has no rule of its own. The card that uses it says what it does, for example the `"restCounter"` of
+  `revealTopOpponentChooses`.

@@ -157,6 +157,10 @@ public enum QuantityKind
     DistinctManaValuesOf,
     /// <summary>The total power of <see cref="Quantity.OfObjects"/>.</summary>
     TotalPowerOf,
+    /// <summary>The total mana value of <see cref="Quantity.OfObjects"/> ("the total mana value of those cards").</summary>
+    TotalManaValueOf,
+    /// <summary>The permanents matching the filter that the player the effect is affecting controls ("for each creature they control").</summary>
+    AffectedControls,
     /// <summary>The amount a <see cref="NoteAmount"/> of this spell or ability worked out.</summary>
     NotedAmount,
     /// <summary>The greatest mana value among the permanents you control matching the filter ("the greatest mana value among artifacts you control").</summary>

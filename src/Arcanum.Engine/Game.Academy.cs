@@ -326,7 +326,15 @@ public sealed partial class Game
                     ? State.Battlefield.Select(State.GetCard).Where(c => !spell.Targets.Any(t => t.Target.Card == c.Id)
                         && Matches(among with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller))
                     : State.PermanentsControlledBy(spell.Controller).Where(c => c.IsCreature && c.Id != ctx.Source.Id);
-                foreach (var other in copyFor.Where(c => legal.Contains(Target.Of(c.Id))).ToList())
+                var copiesFor = copyFor.Where(c => legal.Contains(Target.Of(c.Id))).ToList();
+                if (copyEach.ChooseOne && copiesFor.Count > 1)
+                {
+                    var one = await ControllerOf(ctx.Controller).ChooseCardsAsync(ViewFor(ctx.Controller), new CardChoiceRequest(
+                        $"{ctx.Source.Name}: choose the creature the copy targets", ctx.Source.Id, copiesFor.Select(c => ViewBuilder.Card(State, c.Id, ctx.Controller)).ToList(), 1, 1, CardChoicePurpose.Keep));
+                    Require(one.Count == 1 && copiesFor.Any(c => c.Id == one[0]), "Choose one of the listed creatures.");
+                    copiesFor = copiesFor.Where(c => c.Id == one[0]).ToList();
+                }
+                foreach (var other in copiesFor)
                     await CopySpellAsync(spell, spell.Controller, fixedTargets: new[] { new ChosenTarget(Target.Of(other.Id), other.Version) });
                 break;
             }

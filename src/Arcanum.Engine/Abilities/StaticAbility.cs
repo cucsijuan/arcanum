@@ -227,6 +227,9 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>"Has all activated abilities of [filter] creatures you control that don't have the same name as this creature."</summary>
     public ObjectFilter? GrantsYourCreaturesAbilities { get; init; }
 
+    /// <summary>With <see cref="GrantsYourCreaturesAbilities"/>: "of each other [filter] creature", whoever controls it and whatever its name.</summary>
+    public bool AbilitiesOfEachOtherCreature { get; init; }
+
     /// <summary>"Has all loyalty abilities of all other planeswalkers on the battlefield."</summary>
     public bool GrantsOtherPlaneswalkersLoyaltyAbilities { get; init; }
 

@@ -44,6 +44,21 @@ public sealed partial class Game
         var legal = ability.Targets.Select(spec => LegalTargets(spec, controller, source).ToList()).ToList();
         // All different: no more required targets than different candidates (spares the search below a hopeless case).
         if (ability.TargetRule == TargetRule.AllDifferent && !EachHasItsOwn(legal.Where((_, i) => !IsUpTo(ability.Targets[i])).ToList())) return false;
+        // Sharing a creature type: some type must have enough different candidates; only those are searched, type by type.
+        if (ability.TargetRule == TargetRule.ShareCreatureType)
+        {
+            var all = legal;
+            var types = all.SelectMany(l => l).Where(t => t.Card is not null).Select(t => State.GetCard(t.Card!.Value)).DistinctBy(c => c.Id)
+                .Where(c => !c.HasEveryCreatureType).SelectMany(c => c.CurrentSubtypes.Where(Card.IsCreatureType))
+                .Distinct(StringComparer.OrdinalIgnoreCase).Append(null).ToList(); // null: only creatures with every type
+            foreach (var type in types)
+            {
+                legal = all.Select(l => l.Where(t => t.Card is not { } id || State.GetCard(id) is var card
+                    && (card.HasEveryCreatureType || type is not null && card.CurrentSubtypes.Contains(type, StringComparer.OrdinalIgnoreCase))).ToList()).ToList();
+                if (EachHasItsOwn(legal.Where((_, i) => !IsUpTo(ability.Targets[i])).ToList()) && Choose(0, new List<Target>())) return true;
+            }
+            return false;
+        }
         bool Choose(int index, List<Target> before)
         {
             if (index == legal.Count) return true;
@@ -166,17 +181,22 @@ public sealed partial class Game
                 // Any card in a graveyard ("nonland" is about the permanents).
                 foreach (var player in State.Players)
                     foreach (var id in player.Graveyard)
-                        if (!GraveyardCardsCantBeTargeted()) yield return Target.Of(id);
+                        if (!GraveyardCardsCantBeTargeted() && !GraveyardCardUntargetableBy(State.GetCard(id), controller)) yield return Target.Of(id);
                 break; // and permanents below
             case TargetKind.PermanentOrSuspendedCard:
                 foreach (var player in State.Players)
                     foreach (var id in player.Exile)
                         if (State.GetCard(id) is { Suspended: true } suspended && FilterOk(suspended)) yield return Target.Of(id);
                 break; // and permanents below
+            case TargetKind.PermanentOrGraveyardCard:
+                foreach (var player in State.Players.Where(p => ControllerOk(p.Id)))
+                    foreach (var id in player.Graveyard)
+                        if (FilterOk(State.GetCard(id)) && !GraveyardCardsCantBeTargeted() && !GraveyardCardUntargetableBy(State.GetCard(id), controller)) yield return Target.Of(id);
+                break; // and permanents below
             case TargetKind.CreatureOrGraveyardCreatureCard:
                 foreach (var player in State.Players.Where(p => ControllerOk(p.Id)))
                     foreach (var id in player.Graveyard)
-                        if (State.GetCard(id).Definition.IsCreature() && FilterOk(State.GetCard(id)) && !GraveyardCardsCantBeTargeted()) yield return Target.Of(id);
+                        if (State.GetCard(id).Definition.IsCreature() && FilterOk(State.GetCard(id)) && !GraveyardCardsCantBeTargeted() && !GraveyardCardUntargetableBy(State.GetCard(id), controller)) yield return Target.Of(id);
                 break; // and creatures below
             case TargetKind.SpellOrAbility:
                 foreach (var item in State.Stack.Where(s => ControllerOk(s.Controller) && (!spec.SingleTargetOnly || s.Targets.Count == 1)
@@ -189,7 +209,7 @@ public sealed partial class Game
                 yield break;
             case TargetKind.Ability:
                 // "Target activated or triggered ability you control from a creature source": the filter is about the source.
-                foreach (var item in State.Stack.OfType<AbilityOnStack>().Where(s => ControllerOk(s.Controller) && (!spec.TriggeredAbilitiesOnly || s.Ability is TriggeredAbility)
+                foreach (var item in State.Stack.OfType<AbilityOnStack>().Where(s => ControllerOk(s.Controller) && (!spec.TriggeredAbilitiesOnly || s.Ability is TriggeredAbility) && (!spec.ActivatedAbilitiesOnly || s.Ability is ActivatedAbility)
                              && (!spec.LoyaltyAbilitiesOnly || s.Ability is ActivatedAbility { Cost: { Loyalty: not null } or { LoyaltyX: true } })
                              && (spec.Filter is null || FilterOk(State.GetCard(s.SourceCard)))))
                     yield return Target.OfStack(item.Id);
@@ -199,7 +219,7 @@ public sealed partial class Game
             case TargetKind.GraveyardCard:
                 foreach (var player in State.Players.Where(p => ControllerOk(p.Id)))
                     foreach (var id in player.Graveyard)
-                        if (FilterOk(State.GetCard(id)) && !GraveyardCardsCantBeTargeted()) yield return Target.Of(id);
+                        if (FilterOk(State.GetCard(id)) && !GraveyardCardsCantBeTargeted() && !GraveyardCardUntargetableBy(State.GetCard(id), controller)) yield return Target.Of(id);
                 yield break;
             case TargetKind.ExiledCard:
                 foreach (var player in State.Players.Where(p => ControllerOk(p.Id)))
@@ -209,7 +229,7 @@ public sealed partial class Game
             case TargetKind.GraveyardOrExiledCard:
                 foreach (var player in State.Players.Where(p => ControllerOk(p.Id)))
                     foreach (var id in player.Graveyard.Concat(player.Exile))
-                        if (FilterOk(State.GetCard(id)) && !(State.GetCard(id).Zone == Zone.Graveyard && GraveyardCardsCantBeTargeted())) yield return Target.Of(id);
+                        if (FilterOk(State.GetCard(id)) && !(State.GetCard(id).Zone == Zone.Graveyard && (GraveyardCardsCantBeTargeted() || GraveyardCardUntargetableBy(State.GetCard(id), controller)))) yield return Target.Of(id);
                 yield break;
         }
 
@@ -342,7 +362,7 @@ public sealed partial class Game
     private static bool MatchesKind(Card card, TargetKind kind) => kind switch
     {
         TargetKind.Any or TargetKind.Creature => card.IsCreature || (kind == TargetKind.Any && (card.Is(CardType.Planeswalker) || card.Is(CardType.Battle))),
-        TargetKind.Permanent or TargetKind.SpellOrPermanent or TargetKind.SpellPermanentOrGraveyardCard or TargetKind.PermanentOrPlayer or TargetKind.PermanentOrSuspendedCard => true,
+        TargetKind.Permanent or TargetKind.SpellOrPermanent or TargetKind.SpellPermanentOrGraveyardCard or TargetKind.PermanentOrPlayer or TargetKind.PermanentOrSuspendedCard or TargetKind.PermanentOrGraveyardCard => true,
         TargetKind.SpellOrCreature or TargetKind.CreatureOrGraveyardCreatureCard => card.IsCreature,
         TargetKind.Artifact => card.Is(CardType.Artifact),
         TargetKind.Enchantment => card.Is(CardType.Enchantment),
@@ -475,7 +495,7 @@ public sealed partial class Game
             case TargetRule.SameGraveyard:
                 return candidate.Card is not { } g || earlier.All(t => t.Card is not { } e || State.GetCard(e).Owner == State.GetCard(g).Owner);
             case TargetRule.ShareCreatureType:
-                return !earlier.Contains(candidate) && (candidate.Card is not { } sct || earlier.All(t => t.Card is not { } e || SharesCreatureType(State.GetCard(e), State.GetCard(sct))));
+                return !earlier.Contains(candidate) && (candidate.Card is not { } sct || ShareOneCreatureType(earlier.Where(t => t.Card is not null).Select(t => State.GetCard(t.Card!.Value)).Append(State.GetCard(sct)).ToList()));
             case TargetRule.DifferentNames:
                 return !earlier.Contains(candidate) && (candidate.Card is not { } dn || earlier.All(t => t.Card is not { } e || State.GetCard(e).Name != State.GetCard(dn).Name));
             case TargetRule.DifferentManaValues:

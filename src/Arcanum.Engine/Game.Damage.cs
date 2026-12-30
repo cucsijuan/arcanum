@@ -201,8 +201,10 @@ public sealed partial class Game
 
     /// <summary>Whether a redirection shield applies to this damage: from its source, to its controller or a permanent they control.</summary>
     private bool RedirectApplies(RedirectShield shield, DamagePart part) =>
-        part.Amount > 0 && !part.Applied.Contains($"redirect:{shield.Id}") && IsSameSource(part.Source, shield.Source, shield.SourceVersion)
-        && (part.ToPlayer == shield.Controller || part.ToCard?.Controller == shield.Controller);
+        part.Amount > 0 && !part.Applied.Contains($"redirect:{shield.Id}") && (shield.Protects is { } only
+            ? part.ToCard is { } protectedCard && protectedCard.Id == only.Card && protectedCard.Version == only.Version
+            : IsSameSource(part.Source, shield.Source, shield.SourceVersion)
+        && (part.ToPlayer == shield.Controller || part.ToCard?.Controller == shield.Controller));
 
     /// <summary>The chosen source object: the same object, or the permanent it was if it has just left the battlefield (last known information).</summary>
     private static bool IsSameSource(Card source, CardId id, int version) =>
@@ -450,6 +452,17 @@ public sealed partial class Game
                 notePrevented(n);
                 return 0;
             }));
+        // "… while it has a +1/+1 counter on it, prevent that damage and remove that many +1/+1 counters": still so for the rest of the damage dealt at once.
+        if (part.ToCard is { Zone: Zone.Battlefield, HasTextAbilities: true } hollow && hollow.Definition.Precincts is { PreventsDamageRemovingThatManyCounters: true }
+            && (hollow.CounterCount(CounterKind.PlusOnePlusOne) > 0 || _counterRemovedForDamage.Contains(hollow.Id)))
+            Add(new DamageModifier("removeThatManyCounters", $"removeThatManyCounters:{hollow.Id}", $"Prevent it and remove that many +1/+1 counters ({hollow.Name})", n =>
+            {
+                _counterRemovedForDamage.Add(hollow.Id);
+                if (Math.Min(n, hollow.CounterCount(CounterKind.PlusOnePlusOne)) is > 0 and var removed) RemoveCountersFrom(hollow, CounterKind.PlusOnePlusOne, removed);
+                if (!preventable) return n;
+                notePrevented(n);
+                return 0;
+            }));
         // "If a Zombie you control would deal combat damage to a player, instead that player mills that many cards" (not prevention).
         if (part is { Combat: true, ToPlayer: { } millingPlayer } && source.Zone == Zone.Battlefield)
             foreach (var alchemist in State.PermanentsControlledBy(source.Controller).Where(c => c.HasTextAbilities && c.Definition.CombatDamageToPlayersMillsInstead is { } mills
@@ -459,6 +472,14 @@ public sealed partial class Game
                     _millsInsteadOfDamage.Add((millingPlayer, n, alchemist.Id));
                     return 0;
                 }));
+        // "If this would deal combat damage to a player, instead put that many +1/+1 counters on it and that player mills that many cards."
+        if (part is { Combat: true, ToPlayer: { } drained } && source is { Zone: Zone.Battlefield, HasTextAbilities: true } && source.Definition.Precincts is { CombatDamageToPlayersCountersAndMill: true })
+            Add(new DamageModifier("countersAndMill", $"countersAndMill:{source.Id}", $"Put that many +1/+1 counters on {source.Name}; {State.GetPlayer(drained).Name} mills that many cards instead", n =>
+            {
+                PutCounters(source, CounterKind.PlusOnePlusOne, n, source.Controller);
+                _millsInsteadOfDamage.Add((drained, n, source.Id));
+                return 0;
+            }));
         // "Is dealt to any target instead" (redirection, rule 614.9).
         foreach (var (shieldId, allowance) in redirectAllowance ?? new Dictionary<int, int>())
         {
@@ -835,7 +856,8 @@ public sealed partial class Game
                                                                    && Matches(lifelinkSpells, source, source.Controller, p, p.Controller)));
 
     /// <summary>Deathtouch of a damage source, also one a spell gained on the stack.</summary>
-    private static bool HasDeathtouch(Card source) => source.Has(Keyword.Deathtouch) || (source.Zone == Zone.Stack && source.SpellKeywords.Contains(Keyword.Deathtouch));
+    private bool HasDeathtouch(Card source) => source.Has(Keyword.Deathtouch) || (source.Zone == Zone.Stack && (source.SpellKeywords.Contains(Keyword.Deathtouch)
+        || (source.Is(CardType.Instant) || source.Is(CardType.Sorcery)) && HasPrecinctRule(source.Controller, r => r.YourInstantSorcerySpellsHaveDeathtouch)));
 
     /// <summary>Deals one part of a damage event (after replacement effects): rules 120.3 and 120.4.</summary>
     private void ApplyDamage(DamagePart part, Dictionary<PlayerId, int> lifelink)
@@ -975,6 +997,15 @@ public sealed partial class Game
     private async Task CreateRedirectShieldAsync(RedirectNextDamage effect, EffectContext ctx)
     {
         if (ctx.TargetAt(effect.To.Index) is null) return;
+        if (effect.From is { } from)
+        {
+            foreach (var spared in CardsFor(from, ctx).Where(c => c.Zone == Zone.Battlefield).ToList())
+                State.RedirectShields.Add(new RedirectShield(State.NextRedirectShieldId++, ctx.Controller, ctx.Source.Id, spared.Id, spared.Version, ctx.Targets[ctx.TargetOffset + effect.To.Index], State.TurnNumber)
+                {
+                    Remaining = Eval(effect.Amount, ctx), Protects = (spared.Id, spared.Version),
+                });
+            return;
+        }
         var candidates = State.Battlefield
             .Concat(State.Stack.Select(s => s.SourceCard))
             .Concat(State.Stack.SelectMany(s => s.Targets.Select(t => t.Target.Card).OfType<CardId>()))

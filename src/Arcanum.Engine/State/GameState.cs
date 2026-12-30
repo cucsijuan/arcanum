@@ -391,6 +391,9 @@ public sealed record PreventionShield(int Turn, bool CombatOnly)
 public sealed record RedirectShield(int Id, PlayerId Controller, CardId Card, CardId Source, int SourceVersion, ChosenTarget To, int Turn)
 {
     public int Remaining { get; set; }
+
+    /// <summary>Only damage that would be dealt to this permanent, from any source (instead of from the chosen source to its controller and their permanents).</summary>
+    public (CardId Card, int Version)? Protects { get; init; }
 }
 
 /// <summary>A delayed triggered ability waiting for its moment ("at the beginning of the next upkeep").</summary>
@@ -457,6 +460,9 @@ public sealed record DelayedAction(CardId Card, int Version, bool Return, Player
     /// <summary>Counters it returns with.</summary>
     public (Abilities.CounterKind Kind, int Count)? Counters { get; init; }
 
+    /// <summary><see cref="Counters"/> only if it returns as a creature.</summary>
+    public bool CountersIfCreature { get; init; }
+
     /// <summary>It returns tapped ("return it to the battlefield tapped").</summary>
     public bool Tapped { get; init; }
 
@@ -508,6 +514,9 @@ public sealed record PlayersGraveyardCastRight(PlayerId Player, PlayerId Of, int
 
 public sealed record GraveyardCastRight(PlayerId Player, int Turn, Abilities.ObjectFilter Filter)
 {
+    /// <summary>"If a spell cast this way would be put into your graveyard, exile it instead."</summary>
+    public bool ExileInstead { get; init; }
+
     public Abilities.ExtraCost? Extra { get; init; }
     public bool Finality { get; init; }
 
@@ -812,6 +821,9 @@ public sealed partial class GameState
 
     /// <summary>Spells (as cast) that go to their owner's hand instead of the graveyard as they resolve.</summary>
     public HashSet<(CardId Card, int Version)> ToHandOnResolution { get; } = new();
+
+    /// <summary>Spells exiled as they resolve and returned to their owner's hand at the next end step, with the permanent whose ability does it.</summary>
+    public Dictionary<(CardId Card, int Version), CardId> ExileThenToHandOnResolution { get; } = new();
 
     /// <summary>"You may exile that spell instead of putting it into its owner's graveyard as it resolves": the permanent it's exiled with and who chooses.</summary>
     public Dictionary<(CardId Card, int Version), (CardId Source, int SourceVersion, PlayerId? Chooser)> ExileWithSourceOnResolution { get; } = new();

@@ -68,6 +68,9 @@ public sealed record CopyForEachOtherCreatureItCouldTarget : AcademyEffect
     /// than the one the spell targets (instead of the caster's other creatures).
     /// </summary>
     public ObjectFilter? Among { get; init; }
+
+    /// <summary>"Choose one of those creatures. Copy that spell. The copy targets the chosen creature": one copy.</summary>
+    public bool ChooseOne { get; init; }
 }
 
 /// <summary>

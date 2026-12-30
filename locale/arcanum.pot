@@ -1465,6 +1465,12 @@ msgctxt "phrase"
 msgid "Cast the copy of {0}?"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Effects.Part3.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Cast the copy of {0}? (It costs {{{1}}} less.)"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
@@ -4205,6 +4211,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "Exile {0} with {1} instead of putting it into its owner's graveyard?"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Precincts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Exile {0} with {1}? It returns to your hand at the beginning of the next end step."
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
@@ -7743,6 +7755,12 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
 msgid "Put that card on the bottom of your library in any order?"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Damage.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Put that many +1/+1 counters on {0}; {1} mills that many cards instead"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Damage.cs
@@ -12680,6 +12698,11 @@ msgctxt "phrase"
 msgid "haste"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Precincts.cs
+msgctxt "phrase"
+msgid "heads"
+msgstr ""
+
 #: scripts/UI/Menu/Extras.Mesh.cs
 msgid "heard just now"
 msgstr ""
@@ -13028,6 +13051,11 @@ msgstr ""
 
 #: scripts/UI/Career/CareerScreen.cs
 msgid "surge foil"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Precincts.cs
+msgctxt "phrase"
+msgid "tails"
 msgstr ""
 
 #: src/Arcanum.Engine/Abilities/Targets.cs
@@ -13849,10 +13877,22 @@ msgstr ""
 msgid "{0} casts {1}."
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Precincts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} chooses that no creature attacks"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.BlockTax.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} chooses that no creature of {1} blocks"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Precincts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} chooses the attackers: {1}"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.BlockTax.cs
@@ -13861,12 +13901,19 @@ msgctxt "phrase"
 msgid "{0} chooses the blocks: {1}"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Precincts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} chooses which creatures attack this turn"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Almanac.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0} chooses which creatures block this combat and how they block"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Precincts.cs
 #: src/Arcanum.Engine/Game.SpecialEffects.cs
 #, csharp-format
 msgctxt "phrase"
@@ -14756,6 +14803,12 @@ msgid_plural "{0} lands by turn {1}"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/Arcanum.Engine/Game.Precincts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} leaves {1} in the graveyard"
+msgstr ""
+
 #: src/Arcanum.Games.Classic/ClassicContent.cs
 #, csharp-format
 msgid "{0} life"
@@ -14811,6 +14864,18 @@ msgstr ""
 #: src/Arcanum.Games.Example/LanternTable.cs
 #, csharp-format
 msgid "{0} loses {1} light to {2}"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Precincts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} loses {1} {2} counter"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Precincts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} loses {1} {2} counters"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
@@ -16123,6 +16188,7 @@ msgid "{0}: choose a card to exile from {1}'s hand"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Heroes.cs
+#: src/Arcanum.Engine/Game.Precincts.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose a card to put into your hand"
@@ -16132,6 +16198,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose a card to put onto the battlefield"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Precincts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a card to return to the battlefield"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Priority.cs
@@ -16535,6 +16607,12 @@ msgctxt "phrase"
 msgid "{0}: choose the card that goes to the bottom of {1}'s library (the other returns to the battlefield)"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Precincts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the card that goes to {1}'s hand (the rest are exiled)"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16589,6 +16667,12 @@ msgctxt "phrase"
 msgid "{0}: choose the cost to pay"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Academy.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the creature the copy targets"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16630,10 +16714,28 @@ msgctxt "phrase"
 msgid "{0}: choose the next creature to connive"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Precincts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the opponent who chooses a card"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Targeting.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose the opponent who chooses a target"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Precincts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the opponent who chooses the cards that stay"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Zones.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the opponent who controls it"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
@@ -16797,6 +16899,12 @@ msgctxt "phrase"
 msgid "{0}: choose what {1} attacks"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Precincts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose which creatures attack"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #: src/Arcanum.Engine/Game.Effects.Part2.cs
 #: src/Arcanum.Engine/Game.Priority.cs
@@ -16859,6 +16967,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose {1} cards to keep in your graveyard"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Precincts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose {1} cards to leave in the graveyard (the rest go to their owner's hand)"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.SpecialEffects.cs
@@ -17451,6 +17565,7 @@ msgid "{0}: remove how many counters (one mana each)?"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
+#: src/Arcanum.Engine/Game.Precincts.cs
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: remove how many {1} counters from {2}?"
@@ -17527,6 +17642,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: reveal two cards with different names from outside the game?"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Precincts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: reveal {1} as you draw it?"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
@@ -18098,6 +18219,18 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: you may remove a {1} counter from one of these"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Precincts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: you may return a permanent to its owner's hand (it enters with {1} +1/+1 counter)"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Precincts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: you may return a permanent to its owner's hand (it enters with {1} +1/+1 counters)"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Priority.cs

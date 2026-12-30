@@ -1141,6 +1141,8 @@ public sealed partial class Game
                         if (eg.Linked && card.Zone == Zone.Exile) card.ExiledWith = (ctx.Source.Id, ctx.SourceVersion ?? ctx.Source.Version);
                         if (eg.Playable && card.Zone == Zone.Exile)
                             State.PlayableFromExile.Add(new PlayableFromExile(id, card.Version, ctx.Controller, int.MaxValue) { AnyManaType = true });
+                        if (eg.CastableThisTurn && card.Zone == Zone.Exile)
+                            State.PlayableFromExile.Add(new PlayableFromExile(id, card.Version, ctx.Controller, State.TurnNumber) { AnyManaType = true, CastOnly = true });
                     }
                 EndSimultaneous();
                 break;
@@ -1220,7 +1222,7 @@ public sealed partial class Game
                     foreach (var c in bitten)
                     {
                         int left = Math.Max(0, c.Toughness - c.Damage);
-                        int lethal = left > 0 && biter.Has(Keyword.Deathtouch) ? 1 : left;
+                        int lethal = left > 0 && HasDeathtouch(biter) ? 1 : left;
                         int toCreature = c.IsCreature ? Math.Min(power, lethal) : power;
                         excessParts.Add(new DamagePart(biter, c, null, toCreature, false) { Report = ctx.Results, CountExcess = false });
                         if (power > toCreature) excessParts.Add(new DamagePart(biter, null, c.Controller, power - toCreature, false) { Report = ctx.Results });
@@ -1296,11 +1298,12 @@ public sealed partial class Game
                 foreach (var card in cards)
                 {
                     if (p.Transformed && !card.IsDoubleFaced) continue; // a card that isn't double-faced stays where it is (rule 712.14a)
+                    if (p.Matching is { } among && !Matches(among with { Controller = ControllerFilter.Any }, card, card.Owner, ctx.Source, ctx.Controller)) continue;
                     if (p.PermanentCardsOnly && !card.PrintedDefinition.Types.IsPermanent()) continue;
                     // "With two +1/+1 counters on it", "with a vigilance counter and a lifelink counter on it": counters it enters with
                     // (rule 614.1c), on it before anything sees it enter.
                     var withCounters = new List<(CounterKind Kind, int Count)>();
-                    if (p.Counters > 0) withCounters.Add((p.CounterKind, p.Counters));
+                    if (p.Counters > 0 && (!p.CountersIfCreature || EnteringFace(card, p.Transformed).IsCreature())) withCounters.Add((p.CounterKind, p.Counters));
                     if (p.CountersFrom is { } countersFrom && Eval(countersFrom, ctx) is > 0 and var counted) withCounters.Add((p.CounterKind, counted));
                     if (p.CounterKinds is { } kinds) withCounters.AddRange(kinds.Select(k => (k, 1)));
                     bool faceDown = p.FaceDown || (p.FaceDownChoice && await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller),
@@ -1691,7 +1694,7 @@ public sealed partial class Game
                     dealer = other;
                 }
                 // Lethal damage is 1 from a deathtouch source (rule 702.2c).
-                int LethalFor(Card card) => Math.Max(0, card.Toughness - card.Damage) is var l && dealer.Has(Keyword.Deathtouch) && l > 0 ? 1 : Math.Max(0, card.Toughness - card.Damage);
+                int LethalFor(Card card) => Math.Max(0, card.Toughness - card.Damage) is var l && HasDeathtouch(dealer) && l > 0 ? 1 : Math.Max(0, card.Toughness - card.Damage);
                 // "Dealt damage this way" and excess damage are noted as the damage is dealt (DamagePart.Report): inside
                 // "simultaneously" that's once the whole event has been put together and dealt.
                 foreach (var card in cards)

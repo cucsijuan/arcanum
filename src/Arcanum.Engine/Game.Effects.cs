@@ -389,6 +389,7 @@ public sealed partial class Game
                                                                && (!subject.ControlledByTarget || (ctx.TargetAt(subject.Index)?.Player ?? (ctx.ChosenAt(subject.Index)?.Card is { } held ? ControllerOrLastKnown(State.GetCard(held), ctx.ChosenVersionAt(subject.Index)) : (PlayerId?)null)) == c.Controller)
                                                                && (!subject.OwnedByTarget || ctx.TargetAt(subject.Index)?.Player == c.Owner)
                                                                && (!subject.SameNameAsTarget || (ctx.TargetAt(subject.Index)?.Card is { } named && (c.Id == named || (State.GetCard(named) is { FaceDown: false } namesake && !c.FaceDown && namesake.Name == c.Name))))
+                                                               && (!subject.TargetAndSharingColor || SharesColorWithTarget(c, subject.Index, ctx))
                                                                && (!subject.ExceptTargets || ctx.Targets.All(t => t.Target.Card != c.Id))
                                                                && (!subject.ExceptChosen || !ctx.Results.Chosen.Contains(c.Id))
                                                                && (!subject.ExceptTriggered || ctx.Trigger?.Subject != c.Id)

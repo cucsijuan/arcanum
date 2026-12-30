@@ -62,6 +62,7 @@ public static partial class CardFactory
         "Companion", // the script's "companion" deck condition (revealed before the game, put into the hand for {3})
         "Manifest", // the script's "manifest" effect (face-down 2/2; a creature card turns face up for its mana cost)
         "Manifest dread", // the script's "manifestDread" effect (rule 701.62)
+        "Transmute", // an activated ability from the hand that searches for a card of the same mana value (rule 702.53)
         "Retrace", // the script's "graveyardCastCost": discard a land card (rule 702.81)
         "Graft", // the script's "entersWithCounters" and its "another creature enters" trigger with "moveCounters" (rule 702.58)
         "Eerie", "Survival", // ability words: the script's "youFullyUnlockRoom" / "yourSecondMainPhase" triggers

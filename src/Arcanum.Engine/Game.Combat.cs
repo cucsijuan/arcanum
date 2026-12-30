@@ -37,7 +37,12 @@ public sealed partial class Game
             _attackRequest = request;
             IReadOnlyList<AttackDeclaration> declared;
             _waiting = ResumePoint.Attackers; // a copy point (see Copy)
-            try { declared = await ControllerOf(active).DeclareAttackersAsync(ViewFor(active), possible, defenders); }
+            var chosenBy = AttackersChosenFor(active);
+            try
+            {
+                declared = chosenBy is { } by ? await AttackersChosenByAsync(by.Chooser, by.Source, active, request)
+                    : await ControllerOf(active).DeclareAttackersAsync(ViewFor(active), possible, defenders);
+            }
             finally { _attackRequest = null; _waiting = ResumePoint.None; }
             Require(declared.Select(d => d.Attacker).Distinct().Count() == declared.Count, "A creature can attack only once.");
             Require(declared.All(d => possible.Contains(d.Attacker) && defenders.Contains(d.Defender)), "Illegal attacker or defender.");
@@ -59,7 +64,8 @@ public sealed partial class Game
             if (returning is null || total.ManaValue > 0
                 && !(Payable(active, total, null) && await PayManaAsync(State.GetPlayer(active), declared[0].Attacker, total, null)))
             {
-                if (++_attackRetries < 5)
+                // Creatures another player chose to attack: the cost isn't paid, so they don't attack (the choice isn't made again).
+                if (chosenBy is null && ++_attackRetries < 5)
                 {
                     await DeclareAttackersAsync();
                     return;
@@ -814,6 +820,8 @@ public sealed partial class Game
             return;
         }
         ChangeLife(playerId, -amount, paying: true);
+        // "Whenever you pay life" (amount: that much).
+        foreach (var card in PermanentsAndEmblemsOf(playerId).ToList()) Queue(card.Id, Abilities.TriggerEvent.YouPayLife, playerId, new TriggerInfo(Player: playerId, Amount: amount));
     }
 
     private void ChangeLife(PlayerId playerId, int delta, bool paying = false, CardId? causingSpell = null)

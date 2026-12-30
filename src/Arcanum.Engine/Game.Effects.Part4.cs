@@ -1933,6 +1933,8 @@ public sealed partial class Game
                     }
                     if (ru.Among) leftAmong = left;
                 }
+                if (ru.Kind is null && ru.From.Kind == SubjectKind.Target)
+                    foreach (var player in PlayersFor(ru.From, ctx).Select(State.GetPlayer).ToList()) await RemoveCountersFromPlayerAsync(player, upTo, ctx);
                 break;
             }
             case LoyaltyAbilitiesAtInstantSpeed li:

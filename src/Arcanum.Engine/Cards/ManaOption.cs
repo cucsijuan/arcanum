@@ -106,6 +106,9 @@ public sealed record ManaOption(IReadOnlyList<ManaType> Types, int Amount = 1, O
     /// <summary>Its types are the types (colorless included) a land its controller controls could produce.</summary>
     public bool TypesYourLandsCouldProduce { get; init; }
 
+    /// <summary>With <see cref="TypesYourLandsCouldProduce"/>: only among your lands with this subtype ("any type that a Gate you control could produce").</summary>
+    public string? OfYourLandsWithSubtype { get; init; }
+
     /// <summary>Its types are the colors a basic land its controller controls could produce.</summary>
     public bool ColorsYourBasicLandsCouldProduce { get; init; }
 

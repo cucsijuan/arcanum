@@ -103,7 +103,7 @@ public static partial class CardScriptParser
         if (e.TryGetProperty("copyForEachOtherCreatureItCouldTarget", out _))
             return new CopyForEachOtherCreatureItCouldTarget
             {
-                PayEach = e.TryGetProperty("payEach", out var cpe) ? cpe.GetInt32() : 0,
+                PayEach = e.TryGetProperty("payEach", out var cpe) ? cpe.GetInt32() : 0, ChooseOne = Bool(e, "chooseOne"),
                 Among = e.GetProperty("copyForEachOtherCreatureItCouldTarget") is { ValueKind: JsonValueKind.Object } cfa ? ParseFilter(cfa, ControllerFilter.Any) : null,
             };
         if (e.TryGetProperty("castExiledFreeThisTurnBottomInstead", out var cefb)) return new CastExiledFreeThisTurnBottomInstead(ParseSubject(cefb));

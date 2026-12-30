@@ -356,6 +356,9 @@ public sealed record DuringCombat : Condition;
 /// <summary>"Activate only during your turn, before attackers are declared."</summary>
 public sealed record YourTurnBeforeAttackers : Condition;
 
+/// <summary>"Before attackers are declared", on any player's turn.</summary>
+public sealed record BeforeAttackers : Condition;
+
 /// <summary>"If you faced a dilemma this turn".</summary>
 public sealed record FacedDilemmaThisTurn : Condition;
 

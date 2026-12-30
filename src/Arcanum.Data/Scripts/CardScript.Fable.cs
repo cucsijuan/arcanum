@@ -14,7 +14,7 @@ public static partial class CardScriptParser
     private static Effect? ParseFableEffect(JsonElement e)
     {
         if (e.TryGetProperty("exileChosenFromHandOrGraveyard", out var ehg))
-            return new ExileChosenFromHandOrGraveyard(ParseSubject(ehg), e.TryGetProperty("filter", out var ehf) ? ParseFilter(ehf, ControllerFilter.Any) : ObjectFilter.Anything);
+            return new ExileChosenFromHandOrGraveyard(ParseSubject(ehg), e.TryGetProperty("filter", out var ehf) ? ParseFilter(ehf, ControllerFilter.Any) : ObjectFilter.Anything) { NoCasting = Bool(e, "noCasting") };
         if (e.TryGetProperty("onlyMoreSpellsThisTurn", out var oms)) return new OnlyMoreSpellsThisTurn(oms.GetInt32());
         if (e.TryGetProperty("spellsForbiddenUntilEndOfYourNextTurn", out var sfe)) return new SpellsForbiddenUntilEndOfYourNextTurn(ParseFilter(sfe, ControllerFilter.Any));
         if (e.TryGetProperty("nextAdaptAsWithoutCounters", out var nac)) return new NextAdaptAsWithoutCounters(ParseSubject(nac));

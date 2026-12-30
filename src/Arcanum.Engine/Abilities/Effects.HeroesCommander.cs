@@ -415,7 +415,7 @@ public sealed record SpellsHaveImprovise(ObjectFilter Spells) : AbilityDefinitio
 public sealed record SpellsHaveStorm(ObjectFilter Spells) : AbilityDefinition;
 
 /// <summary>"[Matching] spells you cast have replicate [cost]": one more replicate ability, paid and triggering on its own (rule 702.56b).</summary>
-public sealed record SpellsHaveReplicate(ObjectFilter Spells, Mana.ManaCost Cost) : AbilityDefinition;
+public sealed record SpellsHaveReplicate(ObjectFilter Spells, Mana.ManaCost? Cost) : AbilityDefinition; // no cost: "the replicate cost is equal to its mana cost"
 
 /// <summary>"Enchantment spells you cast from your hand have cascade."</summary>
 public sealed record SpellsHaveCascade(ObjectFilter Spells) : AbilityDefinition;

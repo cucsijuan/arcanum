@@ -69,7 +69,7 @@ public sealed partial class Game
                     await MoveCardAsync(card.Id, Zone.Exile);
                     if (card.Zone != Zone.Exile) continue;
                     ctx.Results.Exiled.Add(card.Id);
-                    State.PlayableFromExile.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, int.MaxValue) { AnyManaType = true, AnyColorOnly = true, CastOnly = true });
+                    if (!ec.NoCasting) State.PlayableFromExile.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, int.MaxValue) { AnyManaType = true, AnyColorOnly = true, CastOnly = true });
                 }
                 break;
             case SpellsForbiddenUntilEndOfYourNextTurn forbidden:

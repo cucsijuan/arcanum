@@ -71,6 +71,7 @@ public sealed partial class Game
         if (e is CardMoved { From: Zone.Battlefield, To: Zone.Exile } exiled)
         {
             Queue(exiled.Card, TriggerEvent.DiesOrExiled, exiled.LastController);
+            QueueObservers(TriggerEvent.PermanentDiesOrExiled, State.GetCard(exiled.Card), exiled.LastController);
             // "When it dies or is exiled" (earthbend): a delayed trigger about that object.
             if (State.GetCard(exiled.Card).LastKnownInfo is { } exiledAs)
                 foreach (var watch in State.WhenDiesThisTurn.Where(w => w.OrExiled && w.Card == exiled.Card && w.Version == exiledAs.Version && (w.Turn == State.TurnNumber || w.Turn < 0)
@@ -350,6 +351,7 @@ public sealed partial class Game
                 Queue(m.Card, TriggerEvent.LeavesBattlefield, m.LastController);
                 Queue(m.Card, TriggerEvent.PutIntoGraveyard, m.LastController);
                 QueueObservers(TriggerEvent.PermanentDies, State.GetCard(m.Card), m.LastController); // any permanent type: "a creature or planeswalker you control dies"
+                QueueObservers(TriggerEvent.PermanentDiesOrExiled, State.GetCard(m.Card), m.LastController);
                 if (!WasCreature(State.GetCard(m.Card))) break;
                 Queue(m.Card, TriggerEvent.Dies, m.LastController);
                 if (State.GetCard(m.Card).LastKnownInfo is { } hauntInfo)
@@ -427,6 +429,12 @@ public sealed partial class Game
                 foreach (var card in State.GetPlayer(a.Player).Graveyard.Select(State.GetCard).ToList())
                     foreach (var ability in card.Definition.Abilities.OfType<TriggeredAbility>().Where(t => t.FromGraveyard && t.Trigger == TriggerEvent.YouAttack))
                         AddPending(card.Id, ability, a.Player, new TriggerInfo(Amount: a.Count));
+                // "Whenever an opponent attacks a planeswalker you control with one or more creatures": once for each planeswalker attacked.
+                if (State.Combat is { } onPlaneswalkers)
+                    foreach (var attacked in onPlaneswalkers.Attacks.Where(x => x.Planeswalker is not null).GroupBy(x => x.Planeswalker!.Value).ToList())
+                        foreach (var (observer, abilities) in Observers().Where(o => o.Card.Controller == State.GetCard(attacked.Key).Controller && State.OpponentsOf(o.Card.Controller).Contains(a.Player)))
+                            foreach (var watching in abilities.Where(x => x.Trigger == TriggerEvent.OpponentAttacksYourPlaneswalker))
+                                AddPending(observer.Id, watching, observer.Controller, new TriggerInfo(Player: a.Player, Amount: attacked.Count()));
                 // "Whenever a player attacks [you]": once per declaration (amount: creatures attacking the observer's controller).
                 if (State.Combat is { } declaredCombat)
                 {
@@ -1040,7 +1048,7 @@ public sealed partial class Game
                     State.AtNextEndStep.Remove(delayed);
                     var delayedAbility = delayed.ToHand ? ReturnToHandAtEndStep
                         : !delayed.Return ? SacrificeAtEndStep
-                        : delayed.Counters is { } c ? ReturnAtEndStep with { Effects = new Effect[] { new PutOntoBattlefield(Subject.Triggered, delayed.Tapped) { Counters = c.Count, CounterKind = c.Kind } } }
+                        : delayed.Counters is { } c ? ReturnAtEndStep with { Effects = new Effect[] { new PutOntoBattlefield(Subject.Triggered, delayed.Tapped) { Counters = c.Count, CounterKind = c.Kind, CountersIfCreature = delayed.CountersIfCreature } } }
                         : delayed.Tapped ? ReturnAtEndStep with { Effects = new Effect[] { new PutOntoBattlefield(Subject.Triggered, Tapped: true) } }
                         : ReturnAtEndStep;
                     _pendingTriggers.Add(new PendingTrigger(delayed.Card, delayedAbility, delayed.Controller, new TriggerInfo(delayed.Card, delayed.Version)));
@@ -1185,7 +1193,7 @@ public sealed partial class Game
     {
         info ??= new TriggerInfo(subject.Id, subject.Version, subjectController);
         // A creature that died is judged as it last existed on the battlefield (rule 603.10a).
-        bool lastKnown = trigger is TriggerEvent.CreatureDies or TriggerEvent.PermanentDies or TriggerEvent.PermanentLeaves or TriggerEvent.PermanentReturnedToHand or TriggerEvent.PermanentLeavesWithoutDying or TriggerEvent.CreatureDiesOrExiled or TriggerEvent.CreatureExiledFromBattlefield or TriggerEvent.CreatureExploits;
+        bool lastKnown = trigger is TriggerEvent.CreatureDies or TriggerEvent.PermanentDies or TriggerEvent.PermanentLeaves or TriggerEvent.PermanentReturnedToHand or TriggerEvent.PermanentLeavesWithoutDying or TriggerEvent.PermanentDiesOrExiled or TriggerEvent.CreatureDiesOrExiled or TriggerEvent.CreatureExiledFromBattlefield or TriggerEvent.CreatureExploits;
         foreach (var (observer, abilities) in Observers())
         {
             // "While this card is in your graveyard": a card that got there in this same event (the dying creature itself, or one leaving the
@@ -1348,7 +1356,7 @@ public sealed partial class Game
     {
         bool selfEvent = ability.Trigger is TriggerEvent.EntersBattlefield or TriggerEvent.LeavesBattlefield or TriggerEvent.LeavesWithoutDying or TriggerEvent.Dies or TriggerEvent.PutIntoGraveyard or TriggerEvent.DiesOrExiled;
         bool observedEvent = ability.Trigger is TriggerEvent.CreatureEnters or TriggerEvent.PermanentEnters or TriggerEvent.LandEnters or TriggerEvent.CreatureDies or TriggerEvent.PermanentDies
-            or TriggerEvent.CreatureDiesOrExiled or TriggerEvent.CreatureExiledFromBattlefield or TriggerEvent.PermanentLeaves or TriggerEvent.PermanentReturnedToHand or TriggerEvent.PermanentLeavesWithoutDying or TriggerEvent.CreatureLeaves;
+            or TriggerEvent.PermanentDiesOrExiled or TriggerEvent.CreatureDiesOrExiled or TriggerEvent.CreatureExiledFromBattlefield or TriggerEvent.PermanentLeaves or TriggerEvent.PermanentReturnedToHand or TriggerEvent.PermanentLeavesWithoutDying or TriggerEvent.CreatureLeaves;
         if (!selfEvent && !observedEvent) return 0;
         var mover = selfEvent ? source : info?.Subject is { } subject ? State.GetCard(subject) : null;
         if (mover is null) return 0;

@@ -925,7 +925,7 @@ public sealed partial class Game
             && await ControllerOf(controller).ChooseYesNoAsync(ViewFor(controller), new YesNoRequest($"Choose new targets for the copy of {card.Name}?", id)))
             targets = await ChooseTargetsAsync(controller, ability, id, card.Name, canCancel: true, exactCount: original.Targets.Count) ?? original.Targets;
         copy.TimesKicked = original.KickCount;
-        PushStack(original with { Card = id, Controller = controller, Targets = targets, Flashback = false, GiftTo = null, Dashed = false, Id = 0 });
+        PushStack(original with { Card = id, Controller = controller, Targets = targets, Flashback = false, GiftTo = null, Dashed = false, GainedRiot = 0, CastFromLibrary = false, Id = 0 });
         Emit(new SpellCopied(id, original.Card, controller));
     }
 

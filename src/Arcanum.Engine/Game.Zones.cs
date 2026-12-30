@@ -288,6 +288,9 @@ public sealed partial class Game
     private CardId? _enteringEvoked;
     private CardId? _enteringEscaped;
     private CardId? _enteringProwled;
+
+    /// <summary>The permanent spell that is resolving: what the permanent it becomes keeps of how it was cast.</summary>
+    private SpellOnStack? _enteringSpell;
     /// <summary>The kicker costs paid for the permanent spell now resolving (<see cref="Card.KickedWith"/>).</summary>
     private (CardId Card, int With)? _enteringKickedWith;
     /// <summary>The spell resolving now that was cast using web-slinging (rule 702.188a).</summary>
@@ -348,6 +351,10 @@ public sealed partial class Game
         // "They enter under your control instead": before anything else that changes how it enters (rule 616.1b).
         if (to == Zone.Battlefield && card.Zone != Zone.Battlefield && State.EnterUnderYourControl.Count > 0)
             controller = await EnteringControllerAsync(card, transformed, controller ?? card.Owner);
+        // "This enters under the control of an opponent of your choice" (rule 616.1b, too).
+        if (to == Zone.Battlefield && card.Zone != Zone.Battlefield && _enteringFaceDown != id && EnteringFace(card, transformed).Precincts is { EntersUnderOpponentsControl: true }
+            && await ChooseOpponentAsync(controller ?? card.Owner, card, $"{card.Name}: choose the opponent who controls it") is { } givenTo)
+            controller = givenTo;
         // If something exiles it instead of letting it enter, it makes none of the choices for entering (rule 614.1).
         if (to == Zone.Battlefield && card.Zone != Zone.Battlefield && UncastEnteringExiled().Any())
             _movePlans[(id, card.Version)] = (to, await PlanMoveAsync(card, to, transformed: transformed, enteringController: controller));
@@ -877,6 +884,11 @@ public sealed partial class Game
         card.Evoked = to == Zone.Battlefield && _enteringEvoked == id;
         card.Escaped = to == Zone.Battlefield && _enteringEscaped == id;
         card.Prowled = to == Zone.Battlefield && _enteringProwled == id;
+        var becoming = to == Zone.Battlefield && _enteringSpell is { } entering && entering.Card == id ? entering : null;
+        card.SpectaclePaid = becoming?.SpectaclePaid == true;
+        card.GainedRiot = becoming?.GainedRiot ?? 0;
+        card.EnteredCastFromLibrary = becoming?.CastFromLibrary == true;
+        if (to == Zone.Graveyard) card.GraveyardCombat = State.Combat is not null ? (State.TurnNumber, State.CombatsThisTurn) : null;
         card.KickedWith = to == Zone.Battlefield && _enteringKickedWith is { } kw && kw.Card == id ? kw.With : 0;
         card.Sneaked = to == Zone.Battlefield && _enteringSneaked == id;
         card.WebSlung = to == Zone.Battlefield && _enteringWebSlung == id;
@@ -1317,6 +1329,7 @@ public sealed partial class Game
                         if (Matches((ability.Filter ?? Abilities.ObjectFilter.Anything) with { Controller = Abilities.ControllerFilter.Any }, State.GetCard(top), playerId, revealer, revealer.Controller))
                             AddPending(revealer.Id, ability, revealer.Controller, new TriggerInfo(top, State.GetCard(top).Version, playerId));
             }
+            await MayRevealFirstDrawAsync(player, top);
             // Miracle: the first card a player draws in a turn may be revealed as it's drawn (702.94a).
             if (MiracleCost(State.GetCard(top)) is not null && player.CardsDrawnThisTurn == 1 && State.GetCard(top).Zone == Zone.Hand)
                 _pendingTriggers.Add(new PendingTrigger(top, MiracleTrigger, playerId, new TriggerInfo(top, State.GetCard(top).Version, playerId)));

@@ -43,6 +43,8 @@ public enum TargetKind
     PermanentOrPlayer,
     /// <summary>"Target permanent or suspended card" (a suspended card is in exile with suspend and time counters, rule 702.62).</summary>
     PermanentOrSuspendedCard,
+    /// <summary>"Target [filter] card in a graveyard or [filter] on the battlefield" (the filter applies to both).</summary>
+    PermanentOrGraveyardCard,
 }
 
 /// <summary>Restriction on who controls the target ("target creature you control", "target opponent"...).</summary>
@@ -80,6 +82,9 @@ public sealed record TargetSpec(TargetKind Kind, ControllerFilter Controller = C
 
     /// <summary>For spells: only ones that target only a single permanent or player (one object, however many times targeted).</summary>
     public bool SinglePermanentOrPlayerTargetOnly { get; init; }
+
+    /// <summary>For abilities on the stack: only activated ones ("counter target activated ability").</summary>
+    public bool ActivatedAbilitiesOnly { get; init; }
 
     /// <summary>For abilities on the stack: only triggered ones ("counter target triggered ability or colorless spell").</summary>
     public bool TriggeredAbilitiesOnly { get; init; }
@@ -401,6 +406,9 @@ public sealed record Subject(SubjectKind Kind, int Index = 0, ObjectFilter? Filt
 
     /// <summary>With <see cref="SubjectKind.Each"/>: only permanents the triggering player ("that player") controls.</summary>
     public bool ControlledByTriggeredPlayer { get; init; }
+
+    /// <summary>For <see cref="SubjectKind.Each"/>: the target at <see cref="Index"/> and each other permanent that shares a color with it (radiance).</summary>
+    public bool TargetAndSharingColor { get; init; }
 
     /// <summary>For <see cref="SubjectKind.Each"/>: leaves out the chosen targets ("each other creature you control").</summary>
     public bool ExceptTargets { get; init; }

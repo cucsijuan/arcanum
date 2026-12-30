@@ -962,7 +962,12 @@ public sealed partial class Game
                 // If the source already left the battlefield, nothing is exiled (it would return at once).
                 if (!SourceOnBattlefield(ctx)) break;
                 BeginSimultaneous(); // "exile all artifacts and creatures with mana value 2 or less until …": one event
-                foreach (var card in CardsFor(eu.What, ctx).ToList())
+                var untilLeaves = CardsFor(eu.What, ctx).ToList();
+                if (eu.AndSameNameOfItsController is { } namesakes)
+                    untilLeaves.AddRange(State.Battlefield.Select(State.GetCard).Where(p => !untilLeaves.Contains(p)
+                        && untilLeaves.Any(first => first.Controller == p.Controller && HasName(p, first.Name))
+                        && Matches(namesakes with { Controller = ControllerFilter.Any }, p, p.Controller, ctx.Source, ctx.Controller)).ToList());
+                foreach (var card in untilLeaves)
                 {
                     await MoveCardAsync(card.Id, Zone.Exile);
                     if (card.Zone == Zone.Exile) { card.ExiledWith = (ctx.Source.Id, ctx.Source.Version); ctx.Results.Exiled.Add(card.Id); } // "each card exiled with this"
@@ -977,7 +982,7 @@ public sealed partial class Game
                 {
                     await MoveCardAsync(card.Id, Zone.Exile);
                     if (!card.Definition.IsToken) State.AtNextEndStep.Add(new DelayedAction(card.Id, card.Version, Return: true, er.UnderYourControl ? ctx.Controller : card.Owner)
-                        { Counters = er.ReturnCounter is { } returnKind ? (returnKind, 1) : null, Tapped = er.ReturnTapped || (er.ReturnLandsTapped && card.Is(CardType.Land)) });
+                        { Counters = er.ReturnCounter is { } returnKind ? (returnKind, 1) : null, CountersIfCreature = er.CounterIfCreature, Tapped = er.ReturnTapped || (er.ReturnLandsTapped && card.Is(CardType.Land)) });
                 }
                 break;
             case ExtraTurn et:
@@ -993,6 +998,9 @@ public sealed partial class Game
                 break;
             case CrossoverEffect crossover:
                 await ApplyCrossoverAsync(crossover, ctx);
+                break;
+            case PrecinctsEffect precincts:
+                await ApplyPrecinctsAsync(precincts, ctx);
                 break;
             case DungeonsEffect dungeons:
                 await ApplyDungeonsAsync(dungeons, ctx);
@@ -1535,7 +1543,7 @@ public sealed partial class Game
                     // A delayed ability of a spell ("until the end of your next turn, whenever you cast a spell, this deals 2 damage …") keeps
                     // that spell's name and colors as the source of what it does.
                     // Shown with its printing's picture, or the picture of the card that made it when the emblem was never printed.
-                    var emblem = new Card(id, new CardDefinition { Name = ce.Name, Abilities = ce.Abilities, IsEmblem = true, IsToken = true, Replaces = ce.Replaces, GrantsRetraceInGraveyard = ce.GrantsRetraceInGraveyard,
+                    var emblem = new Card(id, new CardDefinition { Name = ce.Name, Abilities = ce.Abilities, IsEmblem = true, IsToken = true, Replaces = ce.Replaces, GrantsRetraceInGraveyard = ce.GrantsRetraceInGraveyard, Precincts = ce.CastFromGraveyardExiling is { } castsExiling ? new PrecinctRules { EmblemCastsFromGraveyardExiling = castsExiling } : null,
                         PreventAllButOneToYouAnd = ce.PreventAllButOneToYouAnd, OpponentsCantCastNoncreatureSpells = ce.OpponentsCantCastNoncreatureSpells, OpponentsUntapAtMost = ce.OpponentsUntapAtMost,
                         YouCantLoseWhileControlling = ce.YouCantLoseWhileControlling, UntapsYoursAndDrawsInOpponentsTurns = ce.UntapsYoursAndDrawsInOpponentsTurns,
                         ImageKey = ce.ImageKey ?? (ctx.Source.Definition.IsEmblem ? ctx.Source.Definition.ImageKey : ctx.Source.PrintedDefinition.ImageKey),

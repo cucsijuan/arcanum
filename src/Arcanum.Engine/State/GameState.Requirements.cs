@@ -24,6 +24,9 @@ public sealed partial class GameState
     /// <see cref="BlocksChosenThisTurn"/>, nothing has to block. A negative combat is a whole turn ("this turn").</summary>
     public List<(PlayerId Chooser, int Combat, CardId Source)> BlocksChosenThisCombat { get; } = new();
 
+    /// <summary>"You choose which creatures attack this turn": the players who choose, the latest last.</summary>
+    public List<(PlayerId Chooser, int Turn, CardId Source)> AttackersChosenThisTurn { get; } = new();
+
     /// <summary>Requirements to attack a given planeswalker during a player's next turn.</summary>
     public List<AttackPlaneswalkerRequirement> AttackPlaneswalkerRequirements { get; } = new();
 

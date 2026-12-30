@@ -899,6 +899,8 @@ public enum TriggerEvent
     CastThis,
     /// <summary>"Whenever an opponent activates an ability of a [filter] on the battlefield" (not a mana ability).</summary>
     OpponentActivatesAbility,
+    /// <summary>"Whenever a player activates an ability that isn't a mana ability" (any player, from any zone; the player is the triggering one).</summary>
+    PlayerActivatesAbility,
     /// <summary>"Whenever an opponent activates an ability of a source with the chosen name": any ability, mana abilities too, from any zone.</summary>
     OpponentActivatesAnyAbility,
     /// <summary>"Whenever an opponent taps an artifact for mana" (subject: that artifact).</summary>
@@ -1044,6 +1046,12 @@ public enum TriggerEvent
     YouManifestDread,
     /// <summary>"Whenever a [filter] creature dies or is put into exile" from the battlefield (as it last existed).</summary>
     CreatureDiesOrExiled,
+    /// <summary>"When enchanted permanent dies or is put into exile": any kind of permanent (as it last existed).</summary>
+    PermanentDiesOrExiled,
+    /// <summary>"Whenever you pay life" (amount: that much).</summary>
+    YouPayLife,
+    /// <summary>"Whenever an opponent attacks a planeswalker you control with one or more creatures": once for each planeswalker attacked (player: the opponent).</summary>
+    OpponentAttacksYourPlaneswalker,
     /// <summary>"Whenever a [filter] creature is exiled from the battlefield" (as it last existed).</summary>
     CreatureExiledFromBattlefield,
     /// <summary>"Whenever this becomes the target of a spell an opponent controls" (player: that opponent).</summary>
@@ -1972,6 +1980,12 @@ public sealed record ObjectFilter(
 
     /// <summary>"A card with awaken."</summary>
     public bool HasAwaken { get; init; }
+
+    /// <summary>A card in a graveyard that "wasn't put there this combat".</summary>
+    public bool NotPutThereThisCombat { get; init; }
+
+    /// <summary>"With an activated ability that isn't a mana ability."</summary>
+    public bool HasNonManaActivatedAbility { get; init; }
 
     /// <summary>"With an even mana value" (zero is even).</summary>
     public bool EvenManaValue { get; init; }

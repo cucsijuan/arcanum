@@ -107,6 +107,15 @@ public sealed record SpellOnStack(CardId Card, PlayerId Controller, IReadOnlyLis
     /// <summary>Cast for a prowl cost (rule 702.76).</summary>
     public bool Prowled { get; init; }
 
+    /// <summary>Cast for its spectacle cost (rule 702.137).</summary>
+    public bool SpectaclePaid { get; init; }
+
+    /// <summary>Instances of riot the spell gained ("if that mana is spent on a creature spell, it gains riot").</summary>
+    public int GainedRiot { get; init; }
+
+    /// <summary>It was cast from its player's library.</summary>
+    public bool CastFromLibrary { get; init; }
+
     /// <summary>Which kicker costs were paid: 1 the first, 2 the second (<see cref="Cards.CardDefinition.Kicker2"/>), 3 both.</summary>
     public int KickedWith { get; init; }
 

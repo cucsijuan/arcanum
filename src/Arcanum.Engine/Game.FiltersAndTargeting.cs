@@ -27,6 +27,8 @@ public sealed partial class Game
         if (filter.InZone is { } zone && obj.Zone != zone) return false;
         if (filter.NotInZone is { } notZone && obj.Zone == notZone) return false;
         if (filter.HasAwaken && !obj.Definition.CleaveIsAwaken) return false;
+        if (filter.NotPutThereThisCombat && State.Combat is not null && obj.GraveyardCombat == (State.TurnNumber, State.CombatsThisTurn)) return false;
+        if (filter.HasNonManaActivatedAbility && !obj.Abilities.OfType<ActivatedAbility>().Any(a => !IsManaAbilityOf(a))) return false;
         if (filter.EvenManaValue && ManaValueOf(obj) % 2 != 0) return false;
         if (filter.HasAdventure && (obj.Definition.Adventure is null || obj.Definition.AlternativeSpellKind != "Adventure")) return false;
         if (filter.HasKicker && !obj.Definition.Keywords.Any(k => k is "Kicker" or "Multikicker")) return false;

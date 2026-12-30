@@ -309,4 +309,8 @@ public enum ManaRider { None, HasteForDragonCreatureSpells, CopyRedInstantOrSorc
     CopySpellOrAbility,
     /// <summary>"When that mana is spent to cast an instant or sorcery spell, copy that spell and you may choose new targets for the copy."</summary>
     CopyInstantOrSorcery,
+    /// <summary>"If that mana is spent on a creature spell, it gains riot."</summary>
+    CreatureGainsRiot,
+    /// <summary>"If that mana is spent on a multicolored creature spell, that creature enters with an additional +1/+1 counter on it" (one per such mana).</summary>
+    MulticoloredCreatureEntersWithCounter,
 }

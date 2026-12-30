@@ -302,7 +302,7 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
 }
 
 public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divinity, Revival, Page, Wish, Soul, Incubation, Fellowship, Bait, Stash, Lore, Hone, Quest, Trample, Indestructible, Lifelink, Shadow, Hope, Influence, Burden, Despair,
-    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform, Knowledge, Petrification, Defense, Invitation, Omen, Plot, Manifestation, Filibuster, Muster, Bribery, Velocity, Brick, Prey, Valor, Ember, Flame, Ritual, Judgment, Bloodline, Suspect, Croak, Crystal, Isolation, Enlightened, Harmony, Component }
+    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform, Knowledge, Petrification, Defense, Invitation, Omen, Plot, Manifestation, Filibuster, Muster, Bribery, Velocity, Brick, Prey, Valor, Ember, Flame, Ritual, Judgment, Bloodline, Suspect, Croak, Crystal, Isolation, Enlightened, Harmony, Component, Silver }
 
 /// <summary>Look at the top N cards of your library; put any number on the bottom, the rest back on top (rule 701.22).</summary>
 public sealed record Scry(int Count) : Effect
@@ -353,6 +353,12 @@ public sealed record MayDo(string Prompt, IReadOnlyList<Effect> Effects) : Effec
 /// <summary>Put cards (from a graveyard, usually) onto the battlefield; "under your control" unless <paramref name="UnderOwnersControl"/>.</summary>
 public sealed record PutOntoBattlefield(Subject What, bool Tapped = false, bool UnderOwnersControl = false) : Effect
 {
+    /// <summary>"If it enters as a creature, it enters with an additional +1/+1 counter on it": its counters only then.</summary>
+    public bool CountersIfCreature { get; init; }
+
+    /// <summary>Only the matching cards among them ("put all artifact cards from among them onto the battlefield").</summary>
+    public ObjectFilter? Matching { get; init; }
+
     /// <summary>"It … has no abilities": it loses all abilities from then on (with its new types).</summary>
     public bool NoAbilities { get; init; }
 
@@ -604,6 +610,9 @@ public sealed record ModeEffects(int TargetOffset, IReadOnlyList<Effect> Effects
 /// <summary>Exile until the source leaves the battlefield ("until this enchantment leaves the battlefield").</summary>
 public sealed record ExileUntilSourceLeaves(Subject What) : Effect
 {
+    /// <summary>"… and all other [filter] permanents that player controls with the same name as that permanent."</summary>
+    public ObjectFilter? AndSameNameOfItsController { get; init; }
+
     /// <summary>"You may cast that card for as long as it remains exiled, and mana of any type can be spent to cast that spell."</summary>
     public bool Castable { get; init; }
 }
@@ -616,6 +625,9 @@ public sealed record ExileAndReturnAtEndStep(Subject What, bool UnderYourControl
 
     /// <summary>"Return it to the battlefield tapped".</summary>
     public bool ReturnTapped { get; init; }
+
+    /// <summary>With <see cref="ReturnCounter"/>: "if it enters as a creature, it enters with an additional … counter on it".</summary>
+    public bool CounterIfCreature { get; init; }
 
     /// <summary>"If a land enters this way, it enters tapped."</summary>
     public bool ReturnLandsTapped { get; init; }
@@ -944,6 +956,9 @@ public sealed record ExileGraveyard(Subject Who) : Effect
 
     /// <summary>The cards are exiled with the source ("assimilate a creature card exiled with it").</summary>
     public bool Linked { get; init; }
+
+    /// <summary>"You may cast spells from among those cards this turn, and mana of any type can be spent to cast them."</summary>
+    public bool CastableThisTurn { get; init; }
 }
 
 /// <summary>"Double the number of [kind] counters on it"; with no kind, every kind of counter on it.</summary>
@@ -1295,7 +1310,11 @@ public sealed record Simultaneously(IReadOnlyList<Effect> Effects) : Effect;
 /// "The next N damage that a source of your choice would deal to you and/or permanents you control this turn is dealt to
 /// [target] instead": the source is chosen as it resolves.
 /// </summary>
-public sealed record RedirectNextDamage(Quantity Amount, Subject To) : Effect;
+public sealed record RedirectNextDamage(Quantity Amount, Subject To) : Effect
+{
+    /// <summary>"The next N damage that would be dealt to [this creature] this turn is dealt to [the target] instead", from any source.</summary>
+    public Subject? From { get; init; }
+}
 
 /// <summary>"[Subject] deals X damage divided evenly, rounded down, among [the targets]": among the targets still legal as it resolves.</summary>
 public sealed record DealDamageDividedEvenly(Quantity Total) : Effect;
@@ -1617,6 +1636,9 @@ public sealed record CreateEmblem(string Name, IReadOnlyList<AbilityDefinition> 
 
     /// <summary>"[Cards] in your graveyard have retrace" (rule 702.81): the cards of its owner's graveyard it grants retrace to.</summary>
     public ObjectFilter? GrantsRetraceInGraveyard { get; init; }
+
+    /// <summary>"You may cast [filter] spells from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead."</summary>
+    public ObjectFilter? CastFromGraveyardExiling { get; init; }
 
     /// <summary>"If a source would deal damage to you or a [filter] you control, prevent all but 1 of that damage."</summary>
     public ObjectFilter? PreventAllButOneToYouAnd { get; init; }
@@ -2955,6 +2977,10 @@ public sealed record CastCopyOfExiled(Subject What) : Effect
 
     /// <summary>"Cast the copy if able": not a choice.</summary>
     public bool Must { get; init; }
+
+    /// <summary>The card copied stays where it is ("copy that card"), and the copy is cast for its costs, alternative ones included, less this much.</summary>
+    public bool InPlace { get; init; }
+    public int CostLess { get; init; }
 
     /// <summary>"Copy that card X times. You may cast the copies": this many copies, each offered in turn.</summary>
     public Quantity? Times { get; init; }

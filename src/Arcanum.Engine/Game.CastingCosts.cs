@@ -446,7 +446,7 @@ public sealed partial class Game
         if (c.OffspringPaid && card.Definition.Offspring is { } offspring) cost = cost.Plus(offspring);
         foreach (var granted in c.GrantedOffspringPaid) cost = cost.Plus(granted);
         foreach (var (replicateCost, times) in c.GrantedReplicatePaid)
-            for (int i = 0; i < times; i++) cost = cost.Plus(replicateCost);
+            for (int i = 0; i < times; i++) cost = cost.Plus(replicateCost.WithX(c.X));
         if (card.Definition.Escalate is { } escalate)
             for (int i = 0; i < c.EscalatedModes; i++) cost = cost.Plus(escalate);
         if (c.Entwined && card.Definition.Entwine is { } entwine) cost = cost.Plus(entwine);
@@ -999,6 +999,7 @@ public sealed partial class Game
                                                                                        && c.ChosenColor is { } banned && ColorsOf(card).Contains(banned)))
         // "Players can't play cards from their hand" (until a player's next turn).
         || card.Zone == Zone.Hand && State.NoPlaysFromHandUntil.Count > 0
+        || CastForbiddenByPrecincts(card, caster)
         // "You can't cast permanent spells."
         || (card.Is(CardType.Creature) || card.Is(CardType.Artifact) || card.Is(CardType.Enchantment) || card.Is(CardType.Planeswalker) || card.Is(CardType.Battle))
            && HasRule(caster, Cards.ExtraRules.YouCantCastPermanentSpells)

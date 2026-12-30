@@ -72,7 +72,7 @@ public sealed partial class Game
                 .Where(c => Matches(q.Filter!, c, c.Controller, ctx.Source, ctx.Controller)).Select(c => c.Power).DefaultIfEmpty(0).Max(),
             QuantityKind.PermanentCount => State.Battlefield.Select(State.GetCard)
                 .Count(c => Matches(q.Filter ?? ObjectFilter.YourCreatures, c, c.Controller, ctx.Source, ctx.Controller)),
-            QuantityKind.DiscardedThisWay => ctx.Results.Discarded.Count(id => q.Filter is null
+            QuantityKind.DiscardedThisWay => ctx.Results.Discarded.Where(id => q.OfPlayers is not { } byWhom || PlayersFor(byWhom, ctx).Contains(State.GetCard(id).Owner)).Count(id => q.Filter is null
                 || Matches(q.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), State.GetCard(id).Owner, ctx.Source, ctx.Controller)),
             QuantityKind.GraveyardsWithAtLeast => State.LivingPlayers.Count(p => p.Graveyard.Count >= q.Value),
             QuantityKind.ManaSpent => ctx.Trigger?.SpellManaSpent ?? (ctx.Trigger?.Subject is { } spent ? State.GetCard(spent).ManaSpent : 0),
@@ -246,7 +246,7 @@ public sealed partial class Game
             QuantityKind.YourCreaturesDiedThisTurn => State.GetPlayer(ctx.Controller).CreaturesDiedThisTurn,
             QuantityKind.DamageDealtToSelfThisTurn => DamageDealtThisTurnTo(ctx.Source),
             QuantityKind.CreaturesAttackedThisTurn => State.AttackersThisTurn.Count(a => a.Turn == State.TurnNumber),
-            QuantityKind.OwnedInExile => State.Cards.Values.Count(c => c.Zone == Zone.Exile && c.Owner == ctx.Controller
+            QuantityKind.OwnedInExile => State.Cards.Values.Count(c => c.Zone == Zone.Exile && c.Owner == (q.OfPlayers is { } ofWhom ? PlayersFor(ofWhom, ctx).Cast<PlayerId?>().FirstOrDefault() : ctx.Controller)
                 && (q.Filter is null || Matches(q.Filter with { Controller = ControllerFilter.Any }, c, ctx.Controller, ctx.Source, ctx.Controller))),
             QuantityKind.CardTypesExiledWithSource => Enum.GetValues<CardType>().Count(t => State.Cards.Values.Any(c => c.Zone == Zone.Exile
                 && c.ExiledWith == (ctx.Source.Id, LinkedVersion(ctx.Source)) && (c.Definition.Types & t) != 0)),
@@ -312,6 +312,9 @@ public sealed partial class Game
             QuantityKind.NotedLifeTotal or QuantityKind.GreatestSacrificedPower or QuantityKind.YourNontokenPermanentsReturned or QuantityKind.CombatKeywordsAmong
                 or QuantityKind.GreatestCountOfAPlayer or QuantityKind.OpponentsControllingEntered or QuantityKind.CountersOnAffected => EvalMoons(q, ctx),
             QuantityKind.TotalPowerOf => CardsFor(q.OfObjects!, ctx).Sum(c => c.Power),
+            QuantityKind.AffectedControls => State.PermanentsControlledBy(ctx.AffectedPlayer ?? ctx.Controller)
+                .Count(c => Matches((q.Filter ?? ObjectFilter.Anything) with { Controller = ControllerFilter.Any }, c, c.Controller, ctx.Source, ctx.Controller)),
+            QuantityKind.TotalManaValueOf => CardsFor(q.OfObjects!, ctx).Sum(ManaValueOf),
             QuantityKind.NotedAmount => ctx.Results.NotedAmount,
             QuantityKind.FoundThisWay => ctx.Results.Found.Count,
             QuantityKind.GreatestManaValue => State.PermanentsControlledBy(ctx.Controller)
