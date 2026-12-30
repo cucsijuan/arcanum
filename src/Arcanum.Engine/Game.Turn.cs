@@ -226,6 +226,7 @@ public sealed partial class Game
         State.GetPlayer(State.ActivePlayer).CantCastSpellsUntilNextTurn = false;
         State.OpponentSpellTaxesUntilYourNextTurn.RemoveAll(t => t.Owner == State.ActivePlayer);
         State.CreaturesUntilNextTurn.RemoveAll(e => e.Player == State.ActivePlayer);
+        State.PlayerProtectionsUntilYourNextTurn.RemoveAll(e => e.Player == State.ActivePlayer);
         State.ManaValuesForbiddenUntilYourNextTurn.RemoveAll(t => t.Owner == State.ActivePlayer);
         State.NamesForbiddenUntilYourNextTurn.RemoveAll(t => t.Owner == State.ActivePlayer);
         State.RedirectCreaturesUntilYourNextTurn.RemoveAll(t => t.Controller == State.ActivePlayer);

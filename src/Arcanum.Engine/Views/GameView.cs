@@ -146,6 +146,9 @@ public sealed record CardView
     /// </summary>
     public CardView? OtherFace { get; init; }
 
+    /// <summary>The cards and tokens a merged permanent (one that mutated) is represented by, from top to bottom; null for anything else.</summary>
+    public IReadOnlyList<CardView>? Merged { get; init; }
+
     /// <summary>A face-down spell or permanent (rule 708): shown as a card back with its 2/2 face-down characteristics.</summary>
     public bool FaceDown { get; init; }
 

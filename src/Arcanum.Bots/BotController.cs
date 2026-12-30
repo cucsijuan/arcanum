@@ -119,6 +119,10 @@ public sealed partial class BotController : IPlayerController
         if (request.Suggested is { } suggested) return Task.FromResult(suggested);
         if (request.Kind == OptionKind.CardName) return Task.FromResult(ChooseCardName(view, request));
         if (request.Kind == OptionKind.Other && CostChoice(view, request) is { } way) return Task.FromResult(way);
+        // A creature mutating onto another: the one with the greater power and toughness gives them.
+        if (request.Kind == OptionKind.MutateOver)
+            return Task.FromResult(request.Source is { } mutating && (Rules(view, mutating) ?? _definitions(mutating)) is { } spell && request.About is { } about && view.FindCard(about) is { } under
+                && (spell.Power ?? 0) + (spell.Toughness ?? 0) < (under.BasePower ?? 0) + (under.BaseToughness ?? 0) ? 1 : 0);
         if (TapOrUntapChoice(view, request) is { } tapOrNot) return Task.FromResult(tapOrNot);
         // A card type to have protection from: creatures are what attacks and blocks.
         if (request.Prompt.Contains("card type", StringComparison.OrdinalIgnoreCase)

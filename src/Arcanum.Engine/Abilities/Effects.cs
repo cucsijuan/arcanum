@@ -54,6 +54,9 @@ public sealed record ExileIt(Subject What) : Effect
     /// <summary>"Until the end of your next turn, you may cast that card": the effect's controller may cast it (not play a land).</summary>
     public bool CastableUntilEndOfNextTurn { get; init; }
 
+    /// <summary>With <see cref="CastableUntilEndOfNextTurn"/>: "you may play that card", a land too.</summary>
+    public bool PlayableUntilEndOfNextTurn { get; init; }
+
     /// <summary>"… and you may spend mana as though it were mana of any color to cast that spell" (with <see cref="CastableUntilEndOfNextTurn"/>).</summary>
     public bool CastWithAnyColorMana { get; init; }
 
@@ -302,7 +305,7 @@ public sealed record CreateTokens(CardDefinition Token, Quantity Count, Subject 
 }
 
 public enum CounterKind { PlusOnePlusOne, MinusOneMinusOne, Loyalty, Stun, Divinity, Revival, Page, Wish, Soul, Incubation, Fellowship, Bait, Stash, Lore, Hone, Quest, Trample, Indestructible, Lifelink, Shadow, Hope, Influence, Burden, Despair,
-    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform, Knowledge, Petrification, Defense, Invitation, Omen, Plot, Manifestation, Filibuster, Muster, Bribery, Velocity, Brick, Prey, Valor, Ember, Flame, Ritual, Judgment, Bloodline, Suspect, Croak, Crystal, Isolation, Enlightened, Harmony, Component, Silver }
+    FirstStrike, DoubleStrike, Deathtouch, Flying, Haste, Hexproof, Menace, Reach, Vigilance, Verse, Charge, Ribbon, Luck, Unity, Time, Corpse, Gold, Phylactery, Storage, Finality, Blight, Point, Shield, Vow, Cell, Story, Flood, Supply, Coin, Hoofprint, Ingredient, Acorn, Growth, Dream, Tower, Decayed, MinusZeroMinusOne, Rally, Experience, Void, Possession, Nest, Rev, Slumber, Study, Hatchling, Pressure, Hour, Skewer, Loot, Bounty, Hit, Level, Net, Chorus, Dread, Landmark, Bore, Bloodstain, Unlock, Impostor, Duty, Fire, Conqueror, Ice, Age, Promotion, Peace, Plan, Invasion, Saurian, Incarnation, Film, Ingenuity, Fuse, Corruption, Mining, Blaze, Doom, Training, Strife, Soot, Blood, Feather, Fade, Delay, Eon, Exalted, Collection, Oil, Fate, Everything, Hatching, Ki, Spore, Gem, Slime, Eyeball, Awakening, Night, Voyage, Ghostform, Knowledge, Petrification, Defense, Invitation, Omen, Plot, Manifestation, Filibuster, Muster, Bribery, Velocity, Brick, Prey, Valor, Ember, Flame, Ritual, Judgment, Bloodline, Suspect, Croak, Crystal, Isolation, Enlightened, Harmony, Component, Silver, Foreshadow, Fetch }
 
 /// <summary>Look at the top N cards of your library; put any number on the bottom, the rest back on top (rule 701.22).</summary>
 public sealed record Scry(int Count) : Effect
@@ -438,6 +441,12 @@ public sealed record SearchLibrary(ObjectFilter Filter, int Count, State.Zone To
 
     /// <summary>"Put that card onto the battlefield attached to [this creature]": the Aura's host; one it can't enchant leaves the Aura in the library (303.4g).</summary>
     public Subject? AttachTo { get; init; }
+
+    /// <summary>"Put it onto the battlefield tapped under [that player]'s control."</summary>
+    public Subject? UnderControlOf { get; init; }
+
+    /// <summary>The player <see cref="UnderControlOf"/> names, found as the effect resolves.</summary>
+    public Core.PlayerId? UnderPlayer { get; init; }
 
     /// <summary>"Attached to [that player]": the player <see cref="AttachTo"/> names, found as the effect resolves (a Curse).</summary>
     public Core.PlayerId? AttachToPlayer { get; init; }
@@ -4104,7 +4113,11 @@ public sealed record DiscardAnyNumber : Effect
 public sealed record TokensFightOpponentsCreatures(CardDefinition Token) : Effect;
 
 /// <summary>"You may reselect which player or permanent [target attacking creature] is attacking."</summary>
-public sealed record ReselectAttack(Subject What) : Effect;
+public sealed record ReselectAttack(Subject What) : Effect
+{
+    /// <summary>"Reselect which player [it] is attacking": not a planeswalker or battle.</summary>
+    public bool PlayersOnly { get; init; }
+}
 
 /// <summary>Damage to each opponent, so much for each of the given cards that is still in exile (as the same object).</summary>
 public sealed record DamageForEachStillExiled(int PerCard, IReadOnlyList<(Core.CardId Card, int Version)> Cards) : Effect;

@@ -269,6 +269,8 @@ public enum SubjectKind
     /// <summary>The creatures that fought in an earlier fight of this spell or ability ("a creature that fought this way").</summary>
     FoughtThisWay,
     /// <summary>"That card": the permanents sacrificed by this ability (its cost or an earlier effect), wherever they are now.</summary>
+    /// <summary>The creatures tapped to pay this spell's or ability's cost, while they are still on the battlefield.</summary>
+    TappedForCost,
     Sacrificed,
     /// <summary>One permanent matching <see cref="Subject.Filter"/>, chosen (not targeted) as the effect happens.</summary>
     ChooseOne,

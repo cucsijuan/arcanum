@@ -1625,6 +1625,12 @@ msgstr ""
 #: src/Arcanum.Engine/Game.CastingCosts.cs
 #, csharp-format
 msgctxt "phrase"
+msgid "Cast {0} for its mutate cost {1}?"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.CastingCosts.cs
+#, csharp-format
+msgctxt "phrase"
 msgid "Cast {0} for its overload cost {1}?"
 msgstr ""
 
@@ -2214,6 +2220,11 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 msgctxt "phrase"
 msgid "Choose the next card for the bottom of your library (first goes deepest)"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Mutate.cs
+msgctxt "phrase"
+msgid "Choose the next card from the top"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
@@ -5809,6 +5820,16 @@ msgstr ""
 msgid "Menu"
 msgstr ""
 
+#: scripts/UI/Board/CardStatusPanel.cs
+#, csharp-format
+msgid "Merged under {0}, which has its abilities"
+msgstr ""
+
+#: scripts/UI/Board/CardStatusPanel.cs
+#, csharp-format
+msgid "Merged with: {0} (it has their abilities too)"
+msgstr ""
+
 #: scripts/UI/Menu/Extras.Mesh.cs
 msgid "Mesh radio (experimental)"
 msgstr ""
@@ -5909,6 +5930,12 @@ msgstr ""
 
 #: scripts/UI/Menu/SettingsScreen.cs
 msgid "Music"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.CastingCosts.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Mutate {0}"
 msgstr ""
 
 #: scripts/UI/Career/RoomMonitor.cs
@@ -6597,6 +6624,12 @@ msgstr ""
 
 #: scripts/UI/Career/CareerScreen.cs
 msgid "On the table"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Mutate.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "On top of {0}"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Priority.cs
@@ -7829,6 +7862,7 @@ msgctxt "phrase"
 msgid "Put {0} card(s) from your hand on top of your library"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Mutate.cs
 #: src/Arcanum.Engine/Game.Zones.cs
 #, csharp-format
 msgctxt "phrase"
@@ -7893,6 +7927,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "Put {0} on the top or the bottom of its owner's library?"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Mutate.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Put {0} on top of {1} or under it?"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Helpers.cs
@@ -10941,6 +10981,12 @@ msgstr ""
 msgid "Uncommon"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Mutate.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "Under {0}"
+msgstr ""
+
 #: scripts/UI/Board/Kit/BoardScreen.cs
 msgid "Undo (Ctrl+Z)"
 msgstr ""
@@ -12844,6 +12890,11 @@ msgstr ""
 msgid "no price"
 msgstr ""
 
+#: src/Arcanum.Engine/Cards/CardDefinition.Mutate.cs
+msgctxt "phrase"
+msgid "non-Human creature to mutate onto"
+msgstr ""
+
 #: src/Arcanum.Data/CardData/ClassicCardGuide.cs
 msgid "none"
 msgstr ""
@@ -13142,6 +13193,11 @@ msgstr ""
 #: src/Arcanum.Engine/Game.Effects.Part4.cs
 msgctxt "phrase"
 msgid "the exiled card"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Mutate.cs
+msgctxt "phrase"
+msgid "the face-down creature"
 msgstr ""
 
 #: src/Arcanum.Engine/Abilities/Costs.cs
@@ -14205,6 +14261,12 @@ msgctxt "phrase"
 msgid "{0} enters under {1}'s control"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Apex.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} enters with your choice of counter"
+msgstr ""
+
 #: scripts/UI/Board/GameBoard.cs
 #, csharp-format
 msgid "{0} enters {1} ({2})"
@@ -14955,6 +15017,26 @@ msgstr[1] ""
 msgid "{0} mulligans ({1})."
 msgstr ""
 
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
+msgid "{0} mutates onto {1}: it goes on top"
+msgstr ""
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0} mutates onto {1}: it goes on top."
+msgstr ""
+
+#: scripts/UI/Board/GameBoard.cs
+#, csharp-format
+msgid "{0} mutates onto {1}: it goes under it"
+msgstr ""
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0} mutates onto {1}: it goes under it."
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Almanac.cs
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
 #, csharp-format
@@ -15632,6 +15714,12 @@ msgctxt "phrase"
 msgid "{0} would be destroyed: which applies?"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Mutate.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0} would be put into the graveyard: choose which replacement applies"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Zones.cs
 #, csharp-format
 msgctxt "phrase"
@@ -15901,6 +15989,31 @@ msgstr ""
 msgid "{0}+ cards"
 msgstr ""
 
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0}, merged with it, goes to the command zone."
+msgstr ""
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0}, merged with it, goes to the graveyard too."
+msgstr ""
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0}, merged with it, goes to {1}'s library too."
+msgstr ""
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0}, merged with it, is exiled too."
+msgstr ""
+
+#: scripts/UI/Board/EventLogFormatter.cs
+#, csharp-format
+msgid "{0}, merged with it, returns to {1}'s hand too."
+msgstr ""
+
 #: scripts/UI/Career/CareerScreen.cs
 #, csharp-format
 msgid "{0}, online only."
@@ -16128,6 +16241,12 @@ msgctxt "phrase"
 msgid "{0}: choose a card in your graveyard"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Apex.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a card in your graveyard ({1} puts it onto the battlefield)"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Almanac.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16213,6 +16332,12 @@ msgctxt "phrase"
 msgid "{0}: choose a card type"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Apex.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a card with {1}"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #, csharp-format
 msgctxt "phrase"
@@ -16225,6 +16350,7 @@ msgctxt "phrase"
 msgid "{0}: choose a card {1} puts into their hand ({2} of {3})"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Apex.cs
 #: src/Arcanum.Engine/Game.Effects.Part1.cs
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
@@ -16278,6 +16404,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose a creature to move {1} counters onto (or none to stop)"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Apex.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose a creature to put a {1} counter on"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Effects.Part3.cs
@@ -16629,6 +16761,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: choose the card to manifest"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Apex.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: choose the card to put onto the battlefield (the other chosen cards go to your hand)"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.SpecialEffects.cs
@@ -17203,6 +17341,12 @@ msgctxt "phrase"
 msgid "{0}: exile any number of cards with {1} or more card types among them (or none)"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Apex.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: exile any number of permanents (they return at the beginning of the next end step)"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Origins.cs
 #, csharp-format
 msgctxt "phrase"
@@ -17213,6 +17357,12 @@ msgstr ""
 #, csharp-format
 msgctxt "phrase"
 msgid "{0}: exile any number of the cards named {1} from {2}'s hand and library"
+msgstr ""
+
+#: src/Arcanum.Engine/Game.Zones.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: exile cards until one shares a card type with the cycled card, and you may cast it free"
 msgstr ""
 
 #: src/Arcanum.Engine/Game.Priority.cs
@@ -17322,6 +17472,12 @@ msgctxt "phrase"
 msgid "{0}: have it deal {1} damage to you?"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Apex.cs
+#, csharp-format
+msgctxt "phrase"
+msgid "{0}: have {1} draw a card? (Otherwise {2} returns to its owner's hand.)"
+msgstr ""
+
 #: src/Arcanum.Engine/Game.Priority.cs
 #, csharp-format
 msgctxt "phrase"
@@ -17398,6 +17554,7 @@ msgctxt "phrase"
 msgid "{0}: manifest {1} cards from your hand"
 msgstr ""
 
+#: src/Arcanum.Engine/Game.Apex.cs
 #: src/Arcanum.Engine/Game.Inventions.cs
 #, csharp-format
 msgctxt "phrase"

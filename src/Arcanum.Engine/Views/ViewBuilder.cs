@@ -193,7 +193,7 @@ public static class ViewBuilder
             AttachedToPlayer = card.Zone == Zone.Battlefield ? card.AttachedPlayer : null,
             HeldUnder = HeldUnder(state, card),
             IsCommander = card.IsCommander,
-            CommanderTax = card.IsCommander ? commanderTaxPerCast * state.GetPlayer(card.Owner).CommanderCasts.GetValueOrDefault(card.Id) : 0,
+            CommanderTax = card.IsCommanderCard ? commanderTaxPerCast * state.GetPlayer(card.Owner).CommanderCasts.GetValueOrDefault(card.Id) : 0,
             BasePower = card.Definition.Power,
             BaseToughness = card.Definition.Toughness,
             AbilityTexts = card.Abilities.Select(a => a.Text).ToList(),
@@ -223,12 +223,19 @@ public static class ViewBuilder
             PreparedSpellOf = card.PreparedSpellOf,
             SplitHalves = card.PrintedDefinition.SplitHalves?.Select(h => $"{h.Name} {h.ManaCost}").ToList(),
             DoorsUnlocked = card.Zone == Zone.Battlefield && !faceDown && card.PrintedDefinition.IsRoom ? new[] { card.IsUnlocked(0), card.IsUnlocked(1) } : null,
-            Transformed = card.Transformed,
+            Transformed = card.Transformed && (card.Merged is null || card.Merged[0].Card == card),
             Flipped = card.Flipped && !faceDown,
             IsBackFace = card.Transformed && !card.IsCopy && card.IsDoubleFaced,
             FaceDown = faceDown,
             FaceDownCard = faceDownCard,
         };
+        // A merged permanent shows every card it's represented by, from top to bottom; one that is face down, only to those who may look at it.
+        if (card.Merged is { } merged && card.Zone == Zone.Battlefield)
+            face = face with
+            {
+                Merged = merged.Select(m => m.FaceDown && !SeenBy(state, m.Card, viewer) ? PrintedFace(m.Card, State.Card.FaceDownCreature, isBack: false) with { FaceDown = true }
+                    : PrintedCard(m.Card)).ToList(),
+            };
         // A double-faced card shows its other face on request; a copy of one has only the face it copied (rule 707.8).
         if (!faceDown && card.IsDoubleFaced && !card.IsCopy && card.PrintedDefinition.BackFace is { } back)
             face = face with { OtherFace = PrintedFace(card, card.Transformed ? card.PrintedDefinition : back, isBack: !card.Transformed) };
@@ -253,6 +260,10 @@ public static class ViewBuilder
         wards.AddRange(card.GrantedWards.Select(w => w.ToString()));
         return wards;
     }
+
+    /// <summary>The card itself with the face it has up, apart from anything on it or merged with it.</summary>
+    internal static CardView PrintedCard(State.Card card) =>
+        PrintedFace(card, card.Transformed && card.PrintedDefinition.BackFace is { } back ? back : card.PrintedDefinition, card.Transformed && card.PrintedDefinition.BackFace is not null);
 
     private static CardView PrintedFace(State.Card card, Cards.CardDefinition face, bool isBack) => new()
     {

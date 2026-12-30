@@ -17,6 +17,7 @@ public sealed partial class Game
     /// <returns>Whether it transformed.</returns>
     private bool TransformPermanent(Card card, bool byDayNight = false)
     {
+        if (card.Zone == Zone.Battlefield && card.Merged is not null) return TransformParts(card, byDayNight);
         if (card.Zone != Zone.Battlefield || card.PrintedDefinition.BackFace is not { } back) return false;
         var into = card.Transformed ? card.PrintedDefinition : back;
         if (into.Is(CardType.Instant) || into.Is(CardType.Sorcery)) return false;
@@ -38,9 +39,11 @@ public sealed partial class Game
     /// </summary>
     private bool FlipPermanent(Card card)
     {
-        if (card.Zone != Zone.Battlefield || card.Flipped || card.PrintedDefinition.FlippedFace is null || card.IsCopy) return false;
+        // A merged permanent flips with its flip card's alternative characteristics (rule 731.2h).
+        var flip = card.Merged?.Select(m => m.Card).FirstOrDefault(c => c.PrintedDefinition.FlippedFace is not null) ?? card;
+        if (card.Zone != Zone.Battlefield || flip.Flipped || flip.PrintedDefinition.FlippedFace is null || card.IsCopy) return false;
         string before = card.Name;
-        card.Flipped = true;
+        flip.Flipped = true;
         RecomputeContinuousEffects();
         Emit(new PermanentFlipped(card.Id, before));
         return true;

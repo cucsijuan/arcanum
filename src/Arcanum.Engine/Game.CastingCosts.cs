@@ -20,7 +20,7 @@ public sealed partial class Game
     /// <summary>Airbend's cost (rule 701.65a: "for {2} rather than its mana cost").</summary>
     private static readonly ManaCost AirbendCost = ManaCost.Parse("{2}");
 
-    private enum CastingWayKind { ManaCost, Dash, Warp, Alternative, WithoutPaying, PayLife, Overload, Blitz, Foretold, Impending, FaceDown, Escape, Evoke, Harmonize, RuleAlternative, FreeFromExile, LifeOncePerTurn, Bestow, Sneak, FreeUpToTimeCounters, Cleave, Spectacle, Emerge, Prowl, PayEnergy, Evidence, BeamMeUp, WebSlinging, Prototype }
+    private enum CastingWayKind { ManaCost, Dash, Warp, Alternative, WithoutPaying, PayLife, Overload, Blitz, Foretold, Impending, Mutate, FaceDown, Escape, Evoke, Harmonize, RuleAlternative, FreeFromExile, LifeOncePerTurn, Bestow, Sneak, FreeUpToTimeCounters, Cleave, Spectacle, Emerge, Prowl, PayEnergy, Evidence, BeamMeUp, WebSlinging, Prototype }
 
     /// <summary>
     /// One way to pay for casting a card: the cost it's cast for (its mana cost, or the flashback or miracle cost it's being
@@ -288,6 +288,8 @@ public sealed partial class Game
         // "You may cast this card from your graveyard using its bestow ability": only bestowed, unless something else allows it.
         if (BestowFromGraveyard(card) && !GraveyardCastByOtherPermission(card) && OncePerTurnGraveyardPermissions(card, caster).Count == 0)
             return new() { new(CastingWayKind.Bestow, card.PrintedDefinition.Bestow!) };
+        if (MutateFromGraveyard(card) && !GraveyardCastByOtherPermission(card) && OncePerTurnGraveyardPermissions(card, caster).Count == 0)
+            return new() { new(CastingWayKind.Mutate, card.PrintedDefinition.Mutate!) };
         if (card.Definition.Blitz is { } blitz && (card.Zone == Zone.Hand || BlitzFromGraveyard(card)))
         {
             // 702.152a; "you may cast this card from your graveyard using its blitz ability": only that way, unless something else allows it.
@@ -336,6 +338,7 @@ public sealed partial class Game
             ways.Add(new(CastingWayKind.Spectacle, spectacle));
         if (card.Definition.Impending is { } impending) ways.Add(new(CastingWayKind.Impending, impending)); // 702.176a
         if (card.PrintedDefinition.Bestow is { } bestow && !card.TurnedFaceDown) ways.Add(new(CastingWayKind.Bestow, bestow)); // 702.103a
+        if (card.PrintedDefinition.Mutate is { } mutate && !card.TurnedFaceDown) ways.Add(new(CastingWayKind.Mutate, mutate)); // 702.140a
         if (card.PrintedDefinition.Prototype is { } prototype && !card.TurnedFaceDown) ways.Add(new(CastingWayKind.Prototype, prototype.Cost)); // 702.160a
         if (card.Zone == Zone.Hand && card.PrintedDefinition.TurnFaceUpCost is not null) ways.Add(new(CastingWayKind.FaceDown, FaceDownCastCost)); // 702.37c, 702.168a
         if (card.Definition.AlternativeCost is { } alt && (alt.If is null || Holds(alt.If, caster, card))) ways.Add(new(CastingWayKind.Alternative, alt.Cost) { AsThoughFlash = alt.AsThoughFlash });
@@ -512,6 +515,7 @@ public sealed partial class Game
                        || (card.Zone == Zone.Exile && State.PlayableFromExile.Any(p => p.Card == card.Id && p.Version == card.Version && p.AnyManaType))
                        || (card.Zone == Zone.Graveyard && State.PlayableFromGraveyard.Any(p => p.Card == card.Id && p.Version == card.Version && p.AnyManaType))
                        || ExiledCastableWith(card, caster) is not null
+                       || PlaysCardsYouExiledWithCounter(card, caster) is not null
                        || (card.Zone == Zone.Exile && StaticExiledWithPermission(card, caster) is { Definition.CastExiledWithThisAnyMana: true });
         // "As though it were mana of any color": the colored symbols take any mana, a {C} still takes colorless mana.
         if (anyType && card.Zone == Zone.Exile && !(card.Is(CardType.Creature) && Has(caster, Replacements.CreaturesFromLibraryTop))
@@ -521,7 +525,8 @@ public sealed partial class Game
             int colorless = cost.Pips.Count(p => p == ManaType.Colorless);
             return new ManaCost(Math.Max(0, cost.ManaValue - colorless - cost.Phyrexian.Count - cost.MonoHybrid.Count - cost.PendingGenericReduction), Enumerable.Repeat(ManaType.Colorless, colorless).ToList()) { Phyrexian = cost.Phyrexian };
         }
-        if (card.Zone == Zone.Graveyard && State.PlayableFromGraveyard.Any(p => p.Card == card.Id && p.Version == card.Version && p.AnyManaType && p.AnyColorOnly))
+        if (card.Zone == Zone.Graveyard && State.PlayableFromGraveyard.Any(p => p.Card == card.Id && p.Version == card.Version && p.AnyManaType && p.AnyColorOnly)
+            || PlaysCardsYouExiledWithCounter(card, caster) is not null)
         {
             int colorless = cost.Pips.Count(p => p == ManaType.Colorless);
             return new ManaCost(Math.Max(0, cost.ManaValue - colorless - cost.Phyrexian.Count - cost.MonoHybrid.Count - cost.PendingGenericReduction), Enumerable.Repeat(ManaType.Colorless, colorless).ToList()) { Phyrexian = cost.Phyrexian };
@@ -753,6 +758,7 @@ public sealed partial class Game
             .Where(c => c.Way.Kind == CastingWayKind.Emerge && c.EmergeSacrificed is null ? false
                 : c.Way.Kind == CastingWayKind.FaceDown ? AsFaceDown(card, () => CanPayToCast(card, caster, c))
                 : c.Way.Kind == CastingWayKind.Bestow ? CanBeBestowed(card, caster, c)
+                : c.Way.Kind == CastingWayKind.Mutate ? CanMutate(card, caster, c)
                 : CanPayToCast(card, caster, c) || SacrificeAnyCounts(card, caster, c).Count > 0 || ExileFromHandAnyCounts(card, caster, c).Count > 0 || ExileGraveyardAnyCounts(card, caster, c).Count > 0 || TapAnyCounts(card, caster, c).Count > 0).ToList();
     }
 
@@ -1000,6 +1006,7 @@ public sealed partial class Game
         // "Players can't play cards from their hand" (until a player's next turn).
         || card.Zone == Zone.Hand && State.NoPlaysFromHandUntil.Count > 0
         || CastForbiddenByPrecincts(card, caster)
+        || CastForbiddenByApex(card, caster)
         // "You can't cast permanent spells."
         || (card.Is(CardType.Creature) || card.Is(CardType.Artifact) || card.Is(CardType.Enchantment) || card.Is(CardType.Planeswalker) || card.Is(CardType.Battle))
            && HasRule(caster, Cards.ExtraRules.YouCantCastPermanentSpells)
@@ -1089,6 +1096,7 @@ public sealed partial class Game
                 CastingWayKind.Cleave => $"Cast {card.Name} for its cleave cost {ways[1].Mana} (without the words in square brackets)?",
                 CastingWayKind.Impending => $"Cast {card.Name} for its impending cost {ways[1].Mana}?",
                 CastingWayKind.Bestow => $"Cast {card.Name} bestowed (as an Aura) for {ways[1].Mana}?",
+                CastingWayKind.Mutate => $"Cast {card.Name} for its mutate cost {ways[1].Mana}?",
                 CastingWayKind.Escape => $"Cast {card.Name} for its escape cost {EscapeCostText(card)}?",
                 CastingWayKind.Harmonize => $"Cast {card.Name} for its harmonize cost {ways[1].Mana}?",
                 CastingWayKind.BeamMeUp => $"Cast {card.Name} for its beam me up cost {ways[1].Mana} (returning a creature you control to its owner's hand; then it's exiled)?",
@@ -1120,6 +1128,7 @@ public sealed partial class Game
             CastingWayKind.Spectacle => $"Spectacle {w.Mana}",
             CastingWayKind.Impending => $"Impending {w.Mana}",
             CastingWayKind.Bestow => $"Bestow {w.Mana}",
+            CastingWayKind.Mutate => $"Mutate {w.Mana}",
             CastingWayKind.Escape => $"Escape {EscapeCostText(card)}",
             CastingWayKind.Harmonize => $"Harmonize {w.Mana}",
             CastingWayKind.BeamMeUp => $"Beam me up {w.Mana}, return a creature",

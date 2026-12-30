@@ -138,7 +138,7 @@ public static class DeckValidator
         // Every card's definition, for the companions' conditions alone (without any, none has to be made).
         var startingDeck = companions.Count == 0 ? new List<CardDefinition>()
             : deck.Main.Concat(format.Commander ? deck.Commander : Enumerable.Empty<DeckEntry>())
-                .Select(e => cards.Find(e.Name)?.Definition).OfType<CardDefinition>().ToList();
+                .SelectMany(e => Enumerable.Repeat(cards.Find(e.Name)?.Definition, e.Count)).OfType<CardDefinition>().ToList();
         // Rule 903.11a: in Commander a card from outside the game can't share a name with a card of the starting deck (the
         // commanders included), so a companion that is also a commander or in the deck stays outside: it isn't a second copy.
         var barred = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -147,7 +147,7 @@ public static class DeckValidator
                 if (barred.Add(companion.Name))
                     issues.Add(new(IssueSeverity.Warning, $"{companion.Name} is already in your deck, so it can't also be your companion (a card from outside the game can't share a name with one in your deck).", companion.Name));
         foreach (var companion in companions.Where(e => !barred.Contains(e.Name)).Select(e => cards.Find(e.Name)!).DistinctBy(c => c.Name))
-            if (!companion.Definition.Companion!.Value.FulfilledBy(startingDeck))
+            if (!companion.Definition.Companion!.FulfilledBy(startingDeck, format.MinDeckSize))
                 issues.Add(new(IssueSeverity.Warning, $"Your deck doesn't meet {companion.Name}'s companion condition, so it can't be revealed as your companion.", companion.Name));
         if (main < format.MinDeckSize) issues.Add(new(IssueSeverity.Error, $"Deck has {main} cards; {format.Name} needs at least {format.MinDeckSize}."));
         if (format.MaxDeckSize is { } max && main > max) issues.Add(new(IssueSeverity.Error, $"Deck has {main} cards; {format.Name} allows at most {max}."));

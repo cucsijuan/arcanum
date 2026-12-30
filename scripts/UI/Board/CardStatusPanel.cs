@@ -93,7 +93,10 @@ public partial class CardStatusPanel : VBoxContainer
             if (c.Prepared) yield return (Loc.T($"Prepared: {Player(c.Controller)} may cast a copy of {c.PrepareName} {c.PrepareCost}"), Gained);
             if (c.UnblockableBy.Count > 0) yield return (Loc.T($"Can't be blocked by {string.Join(", ", c.UnblockableBy.Select(Player))}"), Gained);
         }
-        if (c.HeldUnder is { } holder) yield return (Loc.T($"Exiled by {NameOf(holder)} until it leaves the battlefield"), State);
+        if (c.Merged is { Count: > 1 } merged)
+            yield return (Loc.T($"Merged with: {string.Join(", ", merged.Skip(1).Select(m => m.FaceDown ? Loc.T("a face-down card") : m.Name ?? "?"))} (it has their abilities too)"), State);
+        if (c.HeldUnder is { } pile && c.Zone != Arcanum.Engine.State.Zone.Exile) yield return (Loc.T($"Merged under {NameOf(pile)}, which has its abilities"), State);
+        else if (c.HeldUnder is { } holder) yield return (Loc.T($"Exiled by {NameOf(holder)} until it leaves the battlefield"), State);
         var heldCards = view.Players.SelectMany(p => p.Exile).Where(e => e.HeldUnder == c.Id).Select(e => e.IsHidden ? Loc.T("a face-down card") : e.Name ?? "?").ToList();
         if (heldCards.Count > 0) yield return (Loc.T($"Exiled under it: {string.Join(", ", heldCards)}"), State);
         if (c.ChosenColor is { } color) yield return (Loc.T($"Chosen color: {ColorWords(new[] { color })}"), Neutral);

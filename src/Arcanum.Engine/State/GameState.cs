@@ -1160,6 +1160,12 @@ public sealed partial class GameState
     /// <summary>"Until your next turn, you may cast creature spells as though they had flash, and each creature you control enters with an additional +1/+1 counter on it."</summary>
     public List<(PlayerId Player, int Counters)> CreaturesUntilNextTurn { get; } = new();
 
+    /// <summary>"Until your next turn, you … gain protection from that player."</summary>
+    public List<(PlayerId Player, PlayerId From)> PlayerProtectionsUntilYourNextTurn { get; } = new();
+
+    /// <summary>Attachments whose controller chooses a color as they become attached, not asked yet.</summary>
+    public List<(CardId Card, int Version)> PendingAttachChoices { get; } = new();
+
     /// <summary>"Your maximum hand size is reduced by three for the rest of the game."</summary>
     public List<(PlayerId Player, int By, long Timestamp)> MaximumHandSizeReductions { get; } = new();
 

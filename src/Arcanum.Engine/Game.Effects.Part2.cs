@@ -139,7 +139,11 @@ public sealed partial class Game
                 _spellsOnStack[(taken.Id, taken.Version)] = stolen;
                 Emit(new ChoiceMade(taken.Id, $"now controlled by {State.GetPlayer(ctx.Controller).Name}"));
                 int before = State.Stack.Count;
-                if (!taken.Definition.CantBeCopied) await CopySpellAsync(stolen, ctx.Controller, fixedTargets: stolen.Targets);
+                if (!taken.Definition.CantBeCopied) 
+                {
+                    await CopySpellAsync(stolen, ctx.Controller, fixedTargets: stolen.Targets);
+                    await CopySpellAdditionalTimesAsync(stolen, ctx.Controller);
+                }
                 var retarget = new List<SpellOnStack> { stolen };
                 if (State.Stack.Count > before && State.Stack[^1] is SpellOnStack copied) retarget.Add(copied);
                 foreach (var item in retarget) RetargetAtRandom(item, ctx.Controller);
@@ -402,7 +406,7 @@ public sealed partial class Game
                         exiled.Add(top);
                         if (Matches(ru.Filter with { Controller = ControllerFilter.Any }, State.GetCard(top), player.Id, ctx.Source, ctx.Controller)) { revealedHit = top; break; }
                     }
-                    if (revealedHit is { } free && HasLegalTargets(CastingTargets(State.GetCard(free).Definition), ctx.Controller, free)
+                    if (revealedHit is { } free && !State.GetCard(free).Is(CardType.Land) && HasLegalTargets(CastingTargets(State.GetCard(free).Definition), ctx.Controller, free)
                         && (!ru.CastByDiscarding || State.GetPlayer(ctx.Controller).Hand.Count > 0)
                         && (!ru.CastForEnergy || State.GetPlayer(ctx.Controller).Energy >= State.GetCard(free).ManaValue)
                         && (!ru.CastForLife || State.GetCard(free).ManaValue == 0 || (State.GetPlayer(ctx.Controller).Life >= State.GetCard(free).ManaValue && !State.CostsCantTakeLife)) // rule 119.4
@@ -425,9 +429,34 @@ public sealed partial class Game
                     PlacedInUnseenOrder(leftover, null);
                     break;
                 }
+                if (ru.RestStaysExiled)
+                {
+                    // "Exile cards from the top of your library until you exile a [card]. Put that card [somewhere]": the rest stay exiled.
+                    CardId? exiledCard = null;
+                    while (exiledCard is null && player.Library.Count > 0)
+                    {
+                        var top = player.Library[0];
+                        await MoveCardAsync(top, Zone.Exile);
+                        if (State.GetCard(top).Zone != Zone.Exile) continue;
+                        State.GetCard(top).ExiledBy = ctx.Controller;
+                        if (Matches(ru.Filter with { Controller = ControllerFilter.Any }, State.GetCard(top), player.Id, ctx.Source, ctx.Controller)) exiledCard = top;
+                    }
+                    if (exiledCard is not { } put) break;
+                    var onto = ru.MayBattlefield && await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller),
+                        new YesNoRequest($"Put {State.GetCard(put).Name} onto the battlefield? (Otherwise it goes into your hand.)", put)) ? Zone.Battlefield : ru.To;
+                    await MoveCardAsync(put, onto, controller: onto == Zone.Battlefield ? ctx.Controller : null);
+                    if (State.GetCard(put).Zone == Zone.Battlefield) ctx.Results.Entered.Add(put);
+                    break;
+                }
                 var revealed = new List<CardId>();
                 var hits = new List<CardId>();
                 int wanted = ru.CountFrom is { } untilCount ? Eval(untilCount, ctx) : 1;
+                if (ru.Filter.GreaterManaValueThanExiled)
+                {
+                    // "With greater mana value [than the creature exiled]", as it last existed on the battlefield (a token's too). With nothing exiled there's nothing to be greater than.
+                    if (ctx.Results.Exiled.Count == 0) wanted = 0;
+                    else ru = ru with { Filter = ru.Filter with { GreaterManaValueThanExiled = false, MinManaValue = (State.GetCard(ctx.Results.Exiled[^1]) is var gone && gone.LastKnownInfo is { } left ? left.ManaValue : gone.ManaValue) + 1 } };
+                }
                 var sharingWith = ru.SharesCreatureTypeWith is { } shareSubject ? CardsFor(shareSubject, ctx).ToList() : null;
                 if (wanted > 0)
                     foreach (var id in player.Library.ToList())
@@ -707,7 +736,7 @@ public sealed partial class Game
                     // "You may copy the spell countered this way": as it last existed on the stack (rule 707.10).
                     foreach (var (counteredCard, counteredVersion) in ctx.Results.Countered.ToList())
                         if (_spellsOnStack.TryGetValue((counteredCard, counteredVersion), out var countered) && !State.GetCard(counteredCard).Definition.CantBeCopied)
-                            for (int i = Eval(cs.Count, ctx); i > 0; i--) await CopySpellAsync(countered, ctx.Controller, cs.NotLegendary);
+                            for (int i = Eval(cs.Count, ctx) is > 0 and var some ? some + ExtraSpellCopies(ctx.Controller) : 0; i > 0; i--) await CopySpellAsync(countered, ctx.Controller, cs.NotLegendary);
                     break;
                 }
                 var originals = cs.What.Kind == SubjectKind.Triggered ? (ctx.Trigger?.Subject is { } ts ? new[] { ts } : Array.Empty<CardId>())
@@ -732,7 +761,7 @@ public sealed partial class Game
                     foreach (var copier in copiers)
                     {
                         if (cs.Optional && !await ControllerOf(copier).ChooseYesNoAsync(ViewFor(copier), new YesNoRequest($"{ctx.Source.Name}: copy {State.GetCard(oid).Name}?", oid))) continue;
-                        for (int i = 0; i < copies; i++)
+                        for (int i = copies > 0 ? copies + ExtraSpellCopies(copier) : 0; i > 0; i--)
                         {
                             await CopySpellAsync(original, copier, cs.NotLegendary, except: cs.SetPower is null && cs.AddSubtypes is null ? null : cs);
                             if (cs.SpellsGain is { } gained && State.Stack.OfType<SpellOnStack>().LastOrDefault() is { } made && made.Card != oid)
@@ -1221,7 +1250,7 @@ public sealed partial class Game
                     var excessParts = new List<DamagePart>();
                     foreach (var c in bitten)
                     {
-                        int left = Math.Max(0, c.Toughness - c.Damage);
+                        int left = Math.Max(0, LethalThreshold(c) - c.Damage);
                         int lethal = left > 0 && HasDeathtouch(biter) ? 1 : left;
                         int toCreature = c.IsCreature ? Math.Min(power, lethal) : power;
                         excessParts.Add(new DamagePart(biter, c, null, toCreature, false) { Report = ctx.Results, CountExcess = false });
@@ -1287,8 +1316,6 @@ public sealed partial class Game
                             || (ctx.Trigger is not null && ctx.Source.Zone == Zone.Graveyard && ExpectedSourceVersion(ctx) is { } wasThere
                                 && ctx.Source.LastKnownInfo?.Version == wasThere && ctx.Source.Version == wasThere + 1))
                         ? new[] { ctx.Source } : Array.Empty<Card>())
-                    : p.What.Kind == SubjectKind.Triggered && ctx.Trigger is { Subject: { } tid } ti && State.GetCard(tid) is { } tc
-                      && tc.Version == ti.SubjectVersion && tc.Zone != Zone.Battlefield ? new[] { tc }
                     : CardsFor(p.What, ctx).Where(c => c.Zone != Zone.Battlefield).ToArray();
                 var attachTo = p.AttachTo is { } host ? CardsFor(host, ctx).FirstOrDefault()?.Id : null;
                 // "… transformed under your control attached to target opponent": an Aura that enchants players.
@@ -1401,6 +1428,7 @@ public sealed partial class Game
                         else if (PlayersFor(searchHost, ctx).Cast<PlayerId?>().FirstOrDefault() is { } hostPlayer) search = search with { AttachToPlayer = hostPlayer };
                         else continue;
                     }
+                    if (sl.UnderControlOf is { } underWhom) search = search with { UnderPlayer = PlayersFor(underWhom, ctx).Cast<PlayerId?>().FirstOrDefault() };
                     _searchWithExiled = sl.WithExiled ? ctx.Results.Exiled.ToList() : new List<CardId>();
                     // "For each player, search that player's library": every listed library in turn order, each shuffled by its owner.
                     var libraryOwners = sl.LibraryOf is { } libraryOf
@@ -1421,9 +1449,12 @@ public sealed partial class Game
                 // Each player chooses in turn order, then everything chosen is sacrificed at the same time (rule 101.4).
                 var players = PlayersFor(sac.Who, ctx).ToList();
                 var choices = new List<(PlayerId Player, IReadOnlyList<CardId> Chosen)>();
+                // "A creature that's blocking it": the blocked creature the trigger is about.
+                var (sacrificed, about) = sac.Filter.BlockingTriggered && ctx.Trigger?.Subject is { } blockedOne
+                    ? (sac.Filter with { BlockingTriggered = false, BlockingSource = true }, State.GetCard(blockedOne)) : (sac.Filter, ctx.Source);
                 foreach (var player in State.ApnapOrder().Where(players.Contains).ToList())
                     choices.Add((player, sac.And is { } andAlso ? await ChooseSacrificePairAsync(player, sac.Filter, andAlso, ctx.Source)
-                        : await ChooseSacrificesAsync(player, Eval(sac.Count, ctx with { AffectedPlayer = player }), sac.Filter, ctx.Source)));
+                        : await ChooseSacrificesAsync(player, Eval(sac.Count, ctx with { AffectedPlayer = player }), sacrificed, about)));
                 BeginSimultaneous();
                 foreach (var (player, chosen) in choices)
                 {
@@ -1824,7 +1855,7 @@ public sealed partial class Game
                     if (x.CastableUntilEndOfNextTurn && card.Zone == Zone.Exile)
                         State.PlayableFromExile.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, int.MaxValue)
                         {
-                            CastOnly = true, UntilEndOfNextTurnOf = ctx.Controller, MadeOnTurn = State.TurnNumber, AnyManaType = x.CastWithAnyColorMana, AnyColorOnly = x.CastWithAnyColorMana,
+                            CastOnly = !x.PlayableUntilEndOfNextTurn, UntilEndOfNextTurnOf = ctx.Controller, MadeOnTurn = State.TurnNumber, AnyManaType = x.CastWithAnyColorMana, AnyColorOnly = x.CastWithAnyColorMana,
                         });
                 }
                 if (x.AlsoSameName) EndSimultaneous();

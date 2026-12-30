@@ -805,7 +805,7 @@ public sealed partial class Game
                 {
                     chosen.ExiledWith = (ctx.Source.Id, ctx.Source.Version);
                     ctx.Results.Exiled.Add(chosen.Id);
-                    if (!chosen.Definition.IsToken) State.LinkedExiles.Add(new LinkedExile(ctx.Source.Id, ctx.Source.Version, chosen.Id, chosen.Version) { ToHand = fromHand });
+                    foreach (var found in FoundWith(chosen, chosen.Version)) State.LinkedExiles.Add(new LinkedExile(ctx.Source.Id, ctx.Source.Version, found.Id, found.Version) { ToHand = fromHand });
                 }
                 break;
             }
@@ -1193,7 +1193,7 @@ public sealed partial class Game
         card.Zone == Zone.Graveyard && card.Definition.WarpFromGraveyard && card.Definition.Warp is not null && !card.Is(CardType.Land);
 
     /// <summary>The card's own ability lets it be cast from its owner's graveyard (blitz or warp "from your graveyard").</summary>
-    private static bool OwnGraveyardCastAbility(Card card) => BlitzFromGraveyard(card) || WarpFromGraveyard(card) || BestowFromGraveyard(card);
+    private static bool OwnGraveyardCastAbility(Card card) => BlitzFromGraveyard(card) || WarpFromGraveyard(card) || BestowFromGraveyard(card) || MutateFromGraveyard(card);
 
     /// <summary>"You may cast this card from your graveyard using its bestow ability."</summary>
     private static bool BestowFromGraveyard(Card card) =>

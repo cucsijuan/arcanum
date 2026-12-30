@@ -353,6 +353,14 @@ public sealed partial class Game
                     if (selfCounted.Zone == Zone.Battlefield) PutCounters(selfCounted, CounterKind.PlusOnePlusOne, n, selfCounted.Controller);
                     return 0;
                 }));
+            // "If noncombat damage would be dealt to this creature, prevent that damage. Put a +1/+1 counter on this creature for each 1 damage prevented this way."
+            if (!part.Combat && part.ToCard is { IsCreature: true, Zone: Zone.Battlefield, HasTextAbilities: true } fireproof && fireproof.Definition.Apex is { PreventsNoncombatDamageToSelfForCounters: true })
+                Add(new DamageModifier("preventCounters", $"preventNoncombatCountersSelf:{fireproof.Id}", $"Prevent it and put that many +1/+1 counters on {fireproof.Name}", n =>
+                {
+                    notePrevented(n);
+                    if (fireproof.Zone == Zone.Battlefield) PutCounters(fireproof, CounterKind.PlusOnePlusOne, n, fireproof.Controller);
+                    return 0;
+                }));
             // "If damage would be dealt to this creature while it has a +1/+1 counter on it, prevent that damage and remove that many +1/+1 counters
             // from it. When one or more counters are removed from this creature this way, …"
             if (part.ToCard is { Zone: Zone.Battlefield, HasTextAbilities: true } molten && molten.Definition.PreventsDamageToSelfRemovingCounters is { } whenRemoved
@@ -936,7 +944,7 @@ public sealed partial class Game
             target.DamagedByDeathtouch = false;
         }
         // Lethal damage is 1 from a deathtouch source (rule 702.2c).
-        int lethalBefore = target.DamagedByDeathtouch ? 0 : Math.Max(0, target.Toughness - target.Damage);
+        int lethalBefore = target.DamagedByDeathtouch ? 0 : Math.Max(0, LethalThreshold(target) - target.Damage);
         if (HasDeathtouch(source) && lethalBefore > 0) lethalBefore = 1;
         if (target.Is(CardType.Planeswalker)) lethalBefore = Math.Min(lethalBefore, loyaltyBefore); // a planeswalker creature: whichever is less (rule 120.4a)
         // Wither and infect: the damage is -1/-1 counters the source's controller puts on the creature instead of marked damage (rule 120.3d).

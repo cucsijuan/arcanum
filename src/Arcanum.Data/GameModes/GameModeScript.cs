@@ -115,6 +115,7 @@ public sealed partial class GameModeScript
         StartingHandSize = StartingHandSize ?? config.StartingHandSize,
         MaxHandSize = MaxHandSize ?? config.MaxHandSize,
         LandsPerTurn = LandsPerTurn ?? config.LandsPerTurn,
+        MinimumDeckSize = Format.MinDeckSize,
         FreeFirstMulligan = FreeFirstMulligan ?? config.FreeFirstMulligan,
         StartingPlayerSkipsDraw = StartingPlayerSkipsDraw ?? config.StartingPlayerSkipsDraw,
         Commander = Format.Commander ? config.Commander ?? new CommanderRules() : null,

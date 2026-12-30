@@ -6,7 +6,7 @@ using Arcanum.Engine.Core;
 namespace Arcanum.Engine.State;
 
 /// <summary>A card object in a game: its definition plus mutable in-game status.</summary>
-public sealed class Card
+public sealed partial class Card
 {
     public CardId Id { get; }
 
@@ -49,7 +49,10 @@ public sealed class Card
     }
 
     /// <summary>Its characteristics before text-changing effects.</summary>
-    public CardDefinition UnchangedDefinition => TurnedFaceDown ? FaceDownAs ?? FaceDownCreature : EffectCopy ?? CopiedDefinition ?? (MeldPartner is not null && PrintedDefinition.MeldResult is { } melded ? melded
+    public CardDefinition UnchangedDefinition => Merged is not null ? MergedDefinition() : TurnedFaceDown ? FaceDownAs ?? FaceDownCreature : EffectCopy ?? CopiedDefinition ?? OwnDefinition;
+
+    /// <summary>The characteristics of the card itself, with the face or form it has, apart from copy effects and other cards merged with it.</summary>
+    private CardDefinition OwnDefinition => (MeldPartner is not null && PrintedDefinition.MeldResult is { } melded ? melded
         : Transformed && BackFaceDefinition is { } back ? back
         : Flipped && PrintedDefinition.FlippedFace is { } flippedFace ? flippedFace
         : AsAdventure && PrintedDefinition.Adventure is { } adventure ? adventure
@@ -58,6 +61,7 @@ public sealed class Card
         : Zone != Zone.Battlefield && PrintedDefinition.CreatureOffBattlefield is not null ? PrintedDefinition.AsOffBattlefield()
         : Bestowed && PrintedDefinition.Bestow is not null ? PrintedDefinition.AsBestowed()
         : Prototyped && PrintedDefinition.Prototype is not null ? PrintedDefinition.AsPrototyped()
+        : Mutating && Zone is not Zone.Battlefield && PrintedDefinition.Mutate is not null ? PrintedDefinition.AsMutating()
         : ReturnedAura is not null && Zone == Zone.Battlefield ? ReturnedAura
         : LicidEnd is not null && Zone == Zone.Battlefield ? PrintedDefinition.AsLicidAura()
         : PrintedDefinition);
@@ -98,7 +102,7 @@ public sealed class Card
     public int TransformCount { get; internal set; }
 
     /// <summary>A double-faced card or token (rule 712.2): it can transform; a copy of one isn't (701.27c).</summary>
-    public bool IsDoubleFaced => PrintedDefinition.BackFace is not null;
+    public bool IsDoubleFaced => PrintedDefinition.BackFace is not null && Merged is null; // rule 731.2i
 
     private CardDefinition? _backFace;
 
@@ -110,7 +114,9 @@ public sealed class Card
     /// Its mana value (rule 202.3): with its back face up, that of its front face's mana cost (712.8e), or 0 for a copy of a
     /// back face (202.3b) — a double-faced token is one (707.8a); a modal double-faced card's back face, its own. A spell's X is added where it is on the stack.
     /// </summary>
-    public int ManaValue => !IsCopy && MeldPartner is { } partner ? PrintedDefinition.ManaCost.ManaValue + partner.PrintedDefinition.ManaCost.ManaValue // rule 712.8g
+    public int ManaValue => Merged is { } merged && !TurnedFaceDown && !IsCopy ? (merged[0].Card == this ? OwnManaValue : merged[0].Card.ManaValue) : OwnManaValue;
+
+    private int OwnManaValue => !IsCopy && MeldPartner is { } partner ? PrintedDefinition.ManaCost.ManaValue + partner.PrintedDefinition.ManaCost.ManaValue // rule 712.8g
         // A modal double-faced card's back face has its own mana cost (rule 712.8f).
         : !IsCopy && Transformed && PrintedDefinition.BackFace is not null && !PrintedDefinition.IsModalDoubleFaced
         ? (PrintedDefinition.IsToken ? 0 : PrintedDefinition.ManaCost.ManaValue)
@@ -120,7 +126,18 @@ public sealed class Card
     /// The copiable values it has from a copy effect ("enter as a copy of any creature", rule 707): while on the battlefield
     /// its characteristics are those of the copied object (themselves copiable), not its own.
     /// </summary>
-    internal CardDefinition? CopiedDefinition { get; set; }
+    internal CardDefinition? CopiedDefinition
+    {
+        get => _copiedDefinition;
+        set
+        {
+            _copiedDefinition = value;
+            // The copy effect applies to everything merged so far; going back to the earlier copy, to what that one applied to.
+            _copyRound = value is not null && ReferenceEquals(value, _copiedBeforeEndOfTurn) ? _copyRoundBefore : LastMerge;
+        }
+    }
+
+    private CardDefinition? _copiedDefinition;
 
     /// <summary>Its <see cref="CopiedDefinition"/> lasts until end of turn ("become a copy of any creature on the battlefield until end of turn").</summary>
     internal bool CopyEndsAtCleanup { get; set; }
@@ -135,7 +152,13 @@ public sealed class Card
     internal bool CopyEndsWhenTurnedFaceDown { get; set; }
 
     /// <summary>The copiable values an earlier, lasting copy effect gave it, back in force once an "until end of turn" one ends.</summary>
-    internal CardDefinition? CopiedBeforeEndOfTurn { get; set; }
+    internal CardDefinition? CopiedBeforeEndOfTurn
+    {
+        get => _copiedBeforeEndOfTurn;
+        set { _copiedBeforeEndOfTurn = value; _copyRoundBefore = _copyRound; }
+    }
+
+    private CardDefinition? _copiedBeforeEndOfTurn;
 
     /// <summary>
     /// The copiable values a continuous copy effect gives it ("enchanted creature is a copy of the chosen creature", layer 1, rule 613.1a):
@@ -144,7 +167,7 @@ public sealed class Card
     internal CardDefinition? EffectCopy { get; set; }
 
     /// <summary>It is a copy of something, by entering as one or through a copy effect.</summary>
-    public bool IsCopy => CopiedDefinition is not null || EffectCopy is not null;
+    public bool IsCopy => (CopiedDefinition is not null || EffectCopy is not null) && (Merged is null || CopyRound == LastMerge);
 
     /// <summary>The creature chosen as this permanent entered ("as this Aura enters, choose a creature"), card and version.</summary>
     public (CardId Card, int Version)? ChosenCreature { get; set; }
@@ -249,6 +272,12 @@ public sealed class Card
 
     /// <summary>"Odd" or "even", chosen as it entered.</summary>
     public string? ChosenParity { get; set; }
+
+    /// <summary>The player whose effect exiled it from the top of a library ("cards you exiled that have [kind] counters on them"), while it stays there.</summary>
+    public PlayerId? ExiledBy { get; set; }
+
+    /// <summary>"Can't be blocked except by three or more creatures", from a static ability: the most any of them asks for.</summary>
+    public int GrantedMinimumBlockers { get; set; }
 
     /// <summary>As a spell: cast from a graveyard (for "if this spell was cast from a graveyard").</summary>
     public bool CastFromGraveyard { get; set; }
@@ -404,7 +433,18 @@ public sealed class Card
     /// A face-down spell or permanent (cast face down with morph, rule 708): it's a 2/2 creature with no name, text, types besides creature,
     /// or mana cost (708.2), and only its controller (and players in <see cref="KnownTo"/>) may look at it (708.5).
     /// </summary>
-    public bool TurnedFaceDown { get; set; }
+    public bool TurnedFaceDown
+    {
+        get => _turnedFaceDown;
+        set
+        {
+            _turnedFaceDown = value;
+            // Turned over, every card of a merged permanent is (rule 731.2f).
+            if (Merged is { } merged) Merged = merged.Select(m => m with { FaceDown = value }).ToList();
+        }
+    }
+
+    private bool _turnedFaceDown;
 
     /// <summary>Put onto the battlefield face down by a manifest (rule 701.40a): a creature card can be turned face up for its mana cost.</summary>
     public bool Manifested { get; set; }
@@ -496,7 +536,14 @@ public sealed class Card
     public Dictionary<CounterKind, int> Counters { get; } = new();
 
     /// <summary>This card is its owner's commander (the designation follows it across zones, rule 903.3).</summary>
-    public bool IsCommander { get; init; }
+    public bool IsCommander
+    {
+        get => IsCommanderCard || Merged is { } merged && merged.Any(m => m.Card.IsCommanderCard); // rule 903.3: a merged permanent with one is a commander
+        init => IsCommanderCard = value;
+    }
+
+    /// <summary>The card itself is a commander (<see cref="IsCommander"/>: or the permanent it is part of has one).</summary>
+    public bool IsCommanderCard { get; private init; }
 
     /// <summary>The permanent this Aura or Equipment is attached to (rule 701.3).</summary>
     public CardId? AttachedTo { get; set; }
@@ -706,7 +753,15 @@ public sealed class Card
     public (CardId Source, int Version)? ExiledWith
     {
         get => _exiledWith;
-        set { _exiledWith = value; ExiledWithOrder = value is null ? 0 : ++s_exiledWithOrder; }
+        set
+        {
+            _exiledWith = value;
+            ExiledWithOrder = value is null ? 0 : ++s_exiledWithOrder;
+            // The cards that left the battlefield as one permanent with it were exiled with the same thing.
+            if (value is not null && LeftWith is { } left && left.Version == Version)
+                foreach (var (part, version) in left.Others)
+                    if (part.Version == version && part.Zone == Zone.Exile) part.ExiledWith = value;
+        }
     }
 
     private (CardId Source, int Version)? _exiledWith;
@@ -1336,6 +1391,7 @@ public sealed class Card
                 CopiableBackFaceUp = !IsCopy && IsDoubleFaced && Transformed,
                 Renowned = Renowned,
                 Suspected = Suspected,
+                TimesMutated = TimesMutated,
                 TurnedFaceDown = TurnedFaceDown,
                 Blitzed = Blitzed,
                 Evoked = Evoked,
@@ -1482,6 +1538,7 @@ public sealed class Card
         SpentManaTypes = Array.Empty<Mana.ManaType>();
         Prototyped = false;
         Bestowed = false;
+        ClearMerge();
         LicidEnd = null;
         FormerHost = null;
         PaidWithTreasure = false;
@@ -1536,6 +1593,9 @@ public sealed record LastKnown(int Power, int Toughness, Core.PlayerId Controlle
     public string? ChosenType { get; init; }
     public bool Attacking { get; init; }
     public bool Blocking { get; init; }
+
+    /// <summary>How many times it had mutated.</summary>
+    public int TimesMutated { get; init; }
 
     /// <summary>It was renowned (rule 702.112b).</summary>
     public bool Renowned { get; init; }

@@ -40,11 +40,11 @@ public sealed partial class Game
         {
             if (!old.Cards.TryGetValue(id, out var was)) continue;
             var owner = players[was.Owner.Value];
-            var card = new Card(id, was.PrintedDefinition, was.Owner) { IsCommander = was.IsCommander };
+            var card = new Card(id, was.PrintedDefinition, was.Owner) { IsCommander = was.IsCommanderCard };
             fresh.Cards.Add(id, card);
             if (owner.HasLost || was.Zone == Zone.Outside) { card.Zone = Zone.Outside; owner.Outside.Add(id); }
             else if (held.Contains(id)) { card.Zone = Zone.Exile; owner.Exile.Add(id); }
-            else if (was.IsCommander) { card.Zone = Zone.Command; owner.Command.Add(id); }
+            else if (was.IsCommanderCard) { card.Zone = Zone.Command; owner.Command.Add(id); }
             else owner.Library.Add(id);
         }
         // The game's own fields start over too (pending triggers, copy groups, the turn's position), keeping its wiring, its log and its

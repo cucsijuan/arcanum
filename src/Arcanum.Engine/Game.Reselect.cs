@@ -24,6 +24,7 @@ public sealed partial class Game
             foreach (var player in State.OpponentsOf(creature.Controller))
             {
                 choices.Add((State.GetPlayer(player).Name, player, null));
+                if (reselect.PlayersOnly) continue;
                 foreach (var walker in State.PermanentsControlledBy(player).Where(c => c.Is(CardType.Planeswalker)))
                     choices.Add(($"{walker.Name} ({State.GetPlayer(player).Name})", player, walker.Id));
                 foreach (var battle in BattlesProtectedBy(player))

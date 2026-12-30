@@ -330,6 +330,10 @@ public partial class GameBoard : BoardScreen
                         if (extra.Loyalty is { } loyalty) put.Counters[Arcanum.Engine.Abilities.CounterKind.Loyalty] = loyalty;
                         if (extra.Defense is { } defense) put.Counters[Arcanum.Engine.Abilities.CounterKind.Defense] = defense;
                     }
+            // ARCANUM_SANDBOX_HAND=<name>;<name>: those cards of the card data in player one's hand too.
+            if (App.Instance.Cards is { } handData)
+                foreach (var name in OS.GetEnvironment("ARCANUM_SANDBOX_HAND").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    if (handData.TryGet(name, out var held)) game.SetupInHand(p1, held);
             game.SetupInHand(p1, Arcanum.Cards.GenericCards.EmberBolt);
             game.SetupInHand(p1, Arcanum.Cards.GenericCards.MightySurge);
             game.SetupInHand(p1, Arcanum.Cards.GenericCards.Rend);
@@ -1486,7 +1490,7 @@ public partial class GameBoard : BoardScreen
             case ChooseOptionDecision od:
             {
                 _prompt.Text = $"{who}: {Loc.Said(od.Request.Prompt)}";
-                // One column (long texts such as triggered abilities wrap); past six options it scrolls.
+                // One column (long texts such as triggered abilities wrap); past the room of six short options it scrolls.
                 var list = new VBoxContainer();
                 list.AddThemeConstantOverride("separation", 6);
                 var scroll = new ScrollContainer
@@ -1496,6 +1500,11 @@ public partial class GameBoard : BoardScreen
                 };
                 list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
                 scroll.AddChild(list);
+                // As tall as its buttons really are (their frame, a text that wraps), up to the room of six: two options never hide behind a scroll bar.
+                list.MinimumSizeChanged += () =>
+                {
+                    if (IsInstanceValid(scroll) && IsInstanceValid(list)) scroll.CustomMinimumSize = new Vector2(380, Math.Min(list.GetCombinedMinimumSize().Y, 6 * 46));
+                };
                 _actionExtra.Visible = true;
                 _actionExtra.AddChild(scroll);
                 var grid = list;
@@ -2865,6 +2874,10 @@ public partial class GameBoard : BoardScreen
                 break;
             case PermanentFlipped fl when FaceOf(ev, fl.Card) is { } flipped:
                 _announcer.Enqueue(new(Loc.T($"{fl.FromName} flips into {flipped.Name}"), flipped, 1.5));
+                break;
+            case CreatureMutated mu when FaceOf(ev, mu.Creature) is { } mutated:
+                _announcer.Enqueue(new(mu.OnTop ? Loc.T($"{mu.WithName} mutates onto {mu.Before}: it goes on top")
+                    : Loc.T($"{mu.WithName} mutates onto {mu.Before}: it goes under it"), mutated, 2.0));
                 break;
             case DayNightChanged dn:
                 _announcer.Enqueue(new(dn.Day ? Loc.T("It becomes day") : Loc.T("It becomes night"), null, 2.0));

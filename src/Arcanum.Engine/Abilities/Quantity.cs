@@ -282,6 +282,12 @@ public enum QuantityKind
     TargetPlayersGreatestPower,
     /// <summary>The greatest mana value of a commander the controller owns on the battlefield or in the command zone.</summary>
     GreatestCommanderManaValue,
+    /// <summary>The number of times this creature has mutated (as it last was on the battlefield).</summary>
+    TimesMutated,
+    /// <summary>The cards you cycled this turn.</summary>
+    CardsCycledThisTurn,
+    /// <summary>For each player it's worked out for: how many permanents they controlled were destroyed this way.</summary>
+    AffectedDestroyedThisWay,
     /// <summary>Other attacking creatures that share a creature type with the creature a trigger is about.</summary>
     OtherAttackersSharingTypeWithTriggered,
     /// <summary>Times the source's multikicker / squad cost was paid.</summary>

@@ -32,7 +32,7 @@ public sealed partial class Game
         foreach (var playerId in State.ApnapOrder().ToList())
         {
             var player = State.GetPlayer(playerId);
-            var commanders = State.Cards.Values.Where(c => c.IsCommander && c.Owner == playerId).Select(c => c.PrintedDefinition).ToList();
+            var commanders = State.Cards.Values.Where(c => c.IsCommanderCard && c.Owner == playerId).Select(c => c.PrintedDefinition).ToList();
             var allowed = commanders.SelectMany(d => d.ColorIdentity.Count > 0 ? d.ColorIdentity : d.ColorList).ToHashSet();
             var letters = ColorLetters.Where(l => commanders.Count == 0 || allowed.Contains(l)).ToList();
             var cards = player.Library.Where(id => State.GetCard(id).PrintedDefinition.CirclesTwoColors).OrderBy(id => id.Value).ToList();
@@ -66,7 +66,7 @@ public sealed partial class Game
             var player = State.GetPlayer(playerId);
             var deck = StartingDeck(player).ToList();
             var candidates = player.Outside.Where(id => State.GetCard(id).PrintedDefinition is var def
-                && def.Companion is { } condition && condition.FulfilledBy(deck) && MayComeIntoCommanderGame(player.Id, def, deck)).ToList();
+                && def.Companion is { } condition && condition.FulfilledBy(deck, Config.MinimumDeckSize) && MayComeIntoCommanderGame(player.Id, def, deck)).ToList();
             if (candidates.Count == 0) continue;
             var pick = await ControllerOf(playerId).ChooseCardsAsync(ViewFor(playerId), new CardChoiceRequest(
                 "Reveal a companion? (Once during the game you may pay {3} to put it into your hand.)", null,
@@ -90,7 +90,7 @@ public sealed partial class Game
         if (Config.Commander is null) return true;
         if (startingDeck.Any(d => string.Equals(d.Name, card.Name, StringComparison.OrdinalIgnoreCase))) return false;
         static IEnumerable<string> Identity(CardDefinition d) => d.ColorIdentity.Count > 0 ? d.ColorIdentity : d.ColorList;
-        var allowed = State.Cards.Values.Where(c => c.IsCommander && c.Owner == player).SelectMany(c => Identity(c.PrintedDefinition)).ToHashSet();
+        var allowed = State.Cards.Values.Where(c => c.IsCommanderCard && c.Owner == player).SelectMany(c => Identity(c.PrintedDefinition)).ToHashSet();
         return Identity(card).All(allowed.Contains);
     }
 

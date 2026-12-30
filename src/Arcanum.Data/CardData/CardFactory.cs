@@ -24,7 +24,7 @@ public static partial class CardFactory
     };
 
     // A meld card is a card with one face; the combined back face is a record of its own (linked by CardDatabase).
-    private static readonly HashSet<string> SingleFaceLayouts = new(StringComparer.Ordinal) { "normal", "token", "saga", "meld", "class", "case", "leveler", "prototype" };
+    private static readonly HashSet<string> SingleFaceLayouts = new(StringComparer.Ordinal) { "normal", "token", "saga", "meld", "mutate", "class", "case", "leveler", "prototype" };
 
     /// <summary>
     /// Keyword actions and ability words the card source lists as keywords but that only label rules text a card
@@ -85,7 +85,7 @@ public static partial class CardFactory
     /// <summary>Keywords the engine implements. Grows as keyword support lands.</summary>
     /// <remarks>Includes keywords whose rules this factory derives from rules text (Equip, Enchant).</remarks>
     public static ISet<string> SupportedKeywords { get; } =
-        new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Disturb", "Jump-start", "Jump", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Disguise", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Beam me up", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Epic", "Offering", "Casualty", "Devoid", "Echo", "Cumulative upkeep", "Gravestorm", "Bestow", "Station", "Web-slinging", "Sunburst", "Modular", "Saddle", "Cipher", "Reinforce", "Scavenge", "Outlast", "Bushido", "Fading", "Annihilator", "Soulshift", "Recover", "Buyback", "Prototype", "Tribute", "Ingest" }).Concat(ScriptedKeywords),
+        new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Disturb", "Jump-start", "Jump", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Disguise", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Beam me up", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Epic", "Offering", "Casualty", "Devoid", "Echo", "Cumulative upkeep", "Gravestorm", "Bestow", "Mutate", "Station", "Web-slinging", "Sunburst", "Modular", "Saddle", "Cipher", "Reinforce", "Scavenge", "Outlast", "Bushido", "Fading", "Annihilator", "Soulshift", "Recover", "Buyback", "Prototype", "Tribute", "Ingest" }).Concat(ScriptedKeywords),
             StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Why <see cref="Create"/> finds the card unsupported (for tools): each failed requirement, by face.</summary>
@@ -189,6 +189,7 @@ public static partial class CardFactory
             Disguise = KeywordLineCost(record.OracleText, DisguiseLine()),
             Impending = KeywordLineCost(record.OracleText, ImpendingLine()),
             Bestow = KeywordLineCost(record.OracleText, BestowLine()),
+            Mutate = KeywordLineCost(record.OracleText, MutateLine()),
             Prototype = ReminderText().Replace(record.OracleText, "").Split('\n').Select(l => PrototypeLine().Match(l.Trim())).FirstOrDefault(m => m.Success) is { } proto
                 ? new Engine.Cards.PrototypeFace(ManaCost.Parse(proto.Groups["cost"].Value), int.Parse(proto.Groups["p"].Value), int.Parse(proto.Groups["t"].Value)) : null,
             Offspring = KeywordLineCost(record.OracleText, OffspringLine()),
@@ -480,7 +481,7 @@ public static partial class CardFactory
             if (line == "Bargain" || MayhemLine().IsMatch(line) || (line == "Mayhem" && record.TypeLine.Contains("Land")) || TeamworkLine().IsMatch(line) || UnearthLine().IsMatch(line) || ForetellLine().IsMatch(line) || PlotLine().IsMatch(line) || MorphLine().IsMatch(line) || MorphRevealLine().IsMatch(line) || MorphReturnLine().IsMatch(line) || MegamorphLine().IsMatch(line) || DisguiseLine().IsMatch(line) || ImpendingLine().IsMatch(line) || OffspringLine().IsMatch(line)) continue;
             if (EvokeLine().IsMatch(line) || EvokeExileLine().IsMatch(line) || EncoreLine().IsMatch(line) || MobilizeLine().IsMatch(line) || HarmonizeLine().IsMatch(line) || BeamMeUpLine().IsMatch(line)) continue;
             if (FabricateLine().IsMatch(line) || EternalizeLine().IsMatch(line) || EmbalmLine().IsMatch(line) || SuspendLine().IsMatch(line) || DredgeLine().IsMatch(line) || line == "Demonstrate") continue;
-            if (CasualtyLine().IsMatch(line) || EchoLine().IsMatch(line) || line == "Echo—Discard a card" || CumulativeUpkeepLine().IsMatch(line) || BestowLine().IsMatch(line) || SaddleLine().IsMatch(line) || PrototypeLine().IsMatch(line)) continue;
+            if (CasualtyLine().IsMatch(line) || EchoLine().IsMatch(line) || line == "Echo—Discard a card" || CumulativeUpkeepLine().IsMatch(line) || BestowLine().IsMatch(line) || MutateLine().IsMatch(line) || SaddleLine().IsMatch(line) || PrototypeLine().IsMatch(line)) continue;
             if (EscapeLine().IsMatch(line) || EscapeTypesLine().IsMatch(line) || EscapesWithLine().IsMatch(line.Replace(record.Name, "~")) || ToxicLine().IsMatch(line) || VanishingLine().IsMatch(line) || line == "Vanishing" || ModularLine().IsMatch(line) || line == "Modular—Sunburst") continue;
             if (CommanderPairingLine().IsMatch(line)) continue;
             if (line == "Ingest" || FadingLine().IsMatch(line) || AnnihilatorLine().IsMatch(line) || SoulshiftLine().IsMatch(line) || RecoverLine().IsMatch(line) || BuybackLine().IsMatch(line)) continue;
@@ -995,6 +996,9 @@ public static partial class CardFactory
 
     [GeneratedRegex(@"^Bestow(?: |—)(?<cost>(\{[0-9WUBRGCX/]+\})+)(?<extra>, .+)?$")]
     private static partial Regex BestowLine();
+
+    [GeneratedRegex(@"^Mutate (?<cost>(\{[0-9WUBRGCX/]+\})+)$")]
+    private static partial Regex MutateLine();
 
     /// <summary>"Prototype {3}{R} — 2/2" (rule 702.160).</summary>
     [GeneratedRegex(@"^Prototype (?<cost>(\{[0-9WUBRGCX/]+\})+) — (?<p>\d+)/(?<t>\d+)$")]

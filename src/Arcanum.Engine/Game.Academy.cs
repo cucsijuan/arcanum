@@ -313,6 +313,7 @@ public sealed partial class Game
                 foreach (var id in picked)
                     if (State.GetCard(id) is { Zone: Zone.Battlefield } aimed)
                         await CopySpellAsync(paidSpell, ctx.Controller, fixedTargets: new[] { new ChosenTarget(Target.Of(aimed.Id), aimed.Version) });
+                await CopySpellAdditionalTimesAsync(paidSpell, ctx.Controller);
                 break;
             }
             case CopyForEachOtherCreatureItCouldTarget copyEach:
@@ -336,6 +337,7 @@ public sealed partial class Game
                 }
                 foreach (var other in copiesFor)
                     await CopySpellAsync(spell, spell.Controller, fixedTargets: new[] { new ChosenTarget(Target.Of(other.Id), other.Version) });
+                if (copiesFor.Count > 0) await CopySpellAdditionalTimesAsync(spell, spell.Controller);
                 break;
             }
             case GraveyardPilesOpponentExiles gpo:

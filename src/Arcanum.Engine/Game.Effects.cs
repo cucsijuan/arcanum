@@ -314,7 +314,9 @@ public sealed partial class Game
         public List<PlayerId> DamagedPlayers { get; } = new();
     }
 
-    private IEnumerable<Card> CardsFor(Subject subject, EffectContext ctx) => subject.Kind switch
+    private IEnumerable<Card> CardsFor(Subject subject, EffectContext ctx) => WithTheirParts(subject, ctx, CardsNamedBy(subject, ctx));
+
+    private IEnumerable<Card> CardsNamedBy(Subject subject, EffectContext ctx) => subject.Kind switch
     {
         SubjectKind.Target when ctx.TargetAt(subject.Index)?.Card is { } id => new[] { State.GetCard(id) },
         SubjectKind.Self when SourceOnBattlefield(ctx) => new[] { ctx.Source },
@@ -368,6 +370,7 @@ public sealed partial class Game
         SubjectKind.Found => ctx.Results.Found.Select(State.GetCard).ToList(),
         SubjectKind.FoughtThisWay => ctx.Results.Fought.Where(f => State.GetCard(f.Card) is { Zone: Zone.Battlefield } c && c.Version == f.Version)
             .Select(f => State.GetCard(f.Card)).Distinct().ToList(),
+        SubjectKind.TappedForCost => ctx.Results.TappedForCost.Select(t => (Card: State.GetCard(t.Card), t.Version)).Where(t => t.Card.Zone == Zone.Battlefield && t.Card.Version == t.Version).Select(t => t.Card).ToList(),
         SubjectKind.Sacrificed => ctx.Results.Sacrificed.Select(State.GetCard).ToList(),
         SubjectKind.AnyOf => subject.Parts.SelectMany(p => CardsFor(p, ctx)).Distinct().ToList(),
         SubjectKind.BlockedByBatchThisTurn => State.BlocksThisTurn.Where(b => ctx.Trigger?.Batch?.Contains((b.Blocker, b.BlockerVersion)) == true)

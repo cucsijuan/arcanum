@@ -144,7 +144,7 @@ public sealed partial class Game
     {
         if (!ability.IsCycling || ability.CostOptions is not null || ability.Cost.Mana.Equals(ManaCost.Zero) && ability.Cost.Extra is null) return ability;
         int hand = State.GetPlayer(player).Hand.Count;
-        if (!State.PermanentsControlledBy(player).Any(c => c.HasTextAbilities && c.Definition.FreeCyclingWithHandSize is > 0 and var needed && hand >= needed)) return ability;
+        if (!State.PermanentsControlledBy(player).Any(c => c.HasTextAbilities && c.Definition.FreeCyclingWithHandSize is > 0 and var needed && hand >= needed) && !FirstCyclingFree(State.GetPlayer(player))) return ability;
         return ability with
         {
             CostOptions = new[] { (new AbilityCost(ManaCost.Zero) { FromHand = true }, "{0}"), (ability.Cost, ability.Cost.Mana.Equals(ManaCost.Zero) ? "The cycling cost" : ability.Cost.Mana.ToString()) },

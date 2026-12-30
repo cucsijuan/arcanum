@@ -345,6 +345,9 @@ public sealed record ActivatedAbility : AbilityDefinition
     /// <summary>"Any player may activate this ability": its controller and every other player may (rule 602.1b); the player who activates it controls it.</summary>
     public bool AnyPlayer { get; init; }
 
+    /// <summary>"Only the player this creature is attacking may activate this ability."</summary>
+    public bool OnlyAttackedPlayer { get; init; }
+
     /// <summary>"Activate only if [condition]."</summary>
     public Condition? ActivationCondition { get; init; }
 
@@ -430,6 +433,12 @@ public sealed record AbilityCostReduction(ObjectFilter Sources, int Amount, bool
 
     /// <summary>"Exhaust abilities of other permanents you control cost {2} less to activate": only exhaust abilities.</summary>
     public bool ExhaustOnly { get; init; }
+
+    /// <summary>"Cycling abilities you activate cost {2} less": only cycling abilities (typecycling too).</summary>
+    public bool CyclingOnly { get; init; }
+
+    /// <summary>"Abilities you activate that aren't mana abilities cost {2} less."</summary>
+    public bool NotManaAbilities { get; init; }
 
     /// <summary>"Boast abilities you activate cost {1} less": only boast abilities.</summary>
     public bool BoastOnly { get; init; }
@@ -893,6 +902,8 @@ public enum TriggerEvent
     /// right after it transforms (701.27e). Without <c>OnSelf</c>, a filter watches other permanents ("whenever a permanent you control transforms").
     /// </summary>
     Transforms,
+    /// <summary>"Whenever this creature mutates" (rule 702.140d); with a filter: whenever a creature matching it mutates.</summary>
+    Mutates,
     /// <summary>"When you cycle this card" (works from the graveyard it was discarded to; amount: X paid).</summary>
     Cycled,
     /// <summary>"When you cast this spell" (the spell's own ability, from the stack).</summary>
@@ -1748,6 +1759,12 @@ public sealed record ObjectFilter(
     /// <summary>Owned by a player other than the ability's controller ("a permanent owned by another player").</summary>
     public bool NotOwnedByYou { get; init; }
 
+    /// <summary>With the same owner as the source ("with the same owner as this spell").</summary>
+    public bool SameOwnerAsSource { get; init; }
+
+    /// <summary>It has mutate ("creature spell with mutate").</summary>
+    public bool HasMutate { get; init; }
+
     /// <summary>Owned by an opponent of the ability's controller ("a nontoken creature an opponent owns").</summary>
     public bool OwnedByOpponent { get; init; }
 
@@ -1989,6 +2006,18 @@ public sealed record ObjectFilter(
 
     /// <summary>"With an even mana value" (zero is even).</summary>
     public bool EvenManaValue { get; init; }
+
+    /// <summary>"With an odd mana value."</summary>
+    public bool OddManaValue { get; init; }
+
+    /// <summary>"That's blocking it": the creature a "becomes blocked" trigger is about (in sacrifices).</summary>
+    public bool BlockingTriggered { get; init; }
+
+    /// <summary>"Without {X} in its mana cost."</summary>
+    public bool NoXInCost { get; init; }
+
+    /// <summary>"With greater mana value [than the permanent exiled this way]", as it last existed there.</summary>
+    public bool GreaterManaValueThanExiled { get; init; }
 
     /// <summary>Has none of these subtypes ("each creature that isn't a Kraken, Leviathan, Merfolk, Octopus, or Serpent").</summary>
     public IReadOnlyList<string>? NotSubtypes { get; init; }

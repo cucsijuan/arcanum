@@ -13,7 +13,7 @@ public sealed partial class Game
 
     private void NoteCommanderMove(Card card, Zone to)
     {
-        if (Config.Commander is not null && card.IsCommander && to is Zone.Graveyard or Zone.Exile)
+        if (Config.Commander is not null && card.IsCommanderCard && to is Zone.Graveyard or Zone.Exile)
             _commandersToOffer.Add(card.Id);
     }
 
@@ -45,7 +45,9 @@ public sealed partial class Game
     {
         if (Config.Commander is not { CommanderDamageToLose: > 0 } || !source.IsCommander || amount <= 0) return;
         var taken = State.GetPlayer(target).CommanderDamageTaken;
-        taken[source.Id] = taken.GetValueOrDefault(source.Id) + amount;
+        // Damage from a merged permanent is dealt by each commander it is represented by (rule 903.10a).
+        foreach (var commander in source.Merged?.Select(m => m.Card).Where(c => c.IsCommanderCard) ?? new[] { source })
+            taken[commander.Id] = taken.GetValueOrDefault(commander.Id) + amount;
     }
 
     /// <summary>A player dealt 21 or more combat damage by the same commander loses (704.6c).</summary>

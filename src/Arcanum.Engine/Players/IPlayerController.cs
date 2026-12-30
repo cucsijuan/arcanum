@@ -63,6 +63,8 @@ public enum OptionKind
     CardName,
     /// <summary>One of the dungeons of <see cref="GameConfig.Dungeons"/>, by name.</summary>
     Dungeon,
+    /// <summary>Whether a mutating creature spell goes on top of the creature (first option) or under it.</summary>
+    MutateOver,
 }
 
 /// <summary>Choose one of <see cref="Options"/>.</summary>
@@ -70,6 +72,9 @@ public sealed record OptionRequest(string Prompt, CardId? Source, IReadOnlyList<
 {
     /// <summary>The option the asker suggests to the computer (a game mode's question); null: the computer decides.</summary>
     public int? Suggested { get; init; }
+
+    /// <summary>The permanent the question is about, when it isn't <see cref="Source"/> (the creature a spell mutates onto).</summary>
+    public CardId? About { get; init; }
 }
 
 /// <summary>Choose a number from <see cref="Min"/> to <see cref="Max"/>.</summary>

@@ -77,6 +77,14 @@ public sealed class Player
     /// <summary>The names of the cards this player has cycled this game, once per cycle ("if you've cycled a card named ~ four or more times this game").</summary>
     public List<string> CycledNamesThisGame { get; } = new();
 
+    /// <summary>The turn this player last cycled a card, and how many they cycled that turn.</summary>
+    public (int Turn, int Count) Cycled { get; set; }
+
+    /// <summary>The turn this player last created tokens, and how many times they did that turn ("one or more tokens for the first time each turn").</summary>
+    public (int Turn, int Count) TokenBatches { get; set; }
+
+    public int CyclesThisTurn(int turn) => Cycled.Turn == turn ? Cycled.Count : 0;
+
     /// <summary>The last turn a permanent entered the battlefield face down under their control, and the last turn they turned one face up.</summary>
     public int FaceDownEnteredTurn { get; set; } = -1;
 

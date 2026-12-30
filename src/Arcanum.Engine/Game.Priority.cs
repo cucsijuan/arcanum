@@ -139,7 +139,7 @@ public sealed partial class Game
         card.Is(CardType.Battle) || card.Definition.ChooseOnEnter != EnterChoice.None || card.Definition.Devour > 0 || card.Definition.EntersRemovingCountersFrom is not null
         || RiotInstances(card) > 0 || card.Definition.EntersDiscardingForKeywordCounters is not null || UnleashInstances(card) > 0 || card.Definition.Amplify > 0
         || card.Definition.EntersRevealingForCounters is not null || card.Definition.EntersMayPay is not null
-        || card.Definition.Precincts is { EntersMayReturn: not null });
+        || card.Definition.Precincts is { EntersMayReturn: not null } || card.Definition.Apex is { EntersWithCounterChoice: not null });
 
     /// <summary>"As this enters, choose a color / creature type" (rule 614.12), made before anything else happens.</summary>
     private async Task ResolveEnterChoicesAsync()
@@ -147,6 +147,7 @@ public sealed partial class Game
         await EnterDeferredAsync();
         await ResolvePendingCountersAsync();
         await ChooseEnteredAttackersDefendersAsync();
+        await ResolveAttachChoicesAsync();
         while (State.PendingEnterChoices.Count > 0)
         {
             var (id, version) = State.PendingEnterChoices[0];
@@ -155,6 +156,7 @@ public sealed partial class Game
             if (card.Version != version || card.Zone != Zone.Battlefield) continue;
             var who = card.Controller;
             if (card.Is(CardType.Battle)) await ChooseProtectorAsync(card); // rule 310.8a, 310.11a
+            await ChooseEnteringCountersAsync(card, who);
             // Riot (702.136a): a +1/+1 counter or haste, chosen as it enters; each instance is a separate choice (702.136b).
             for (int riot = RiotInstances(card); riot > 0; riot--)
             {
@@ -700,7 +702,7 @@ public sealed partial class Game
         {
             var abilities = permanent.Abilities;
             for (int i = 0; i < abilities.Count; i++)
-                if (abilities[i] is ActivatedAbility ability && (ability.OnlyOpponents || ability.AnyPlayer) && !splitSecond && CanActivate(permanent, ability, i, playerId, sorcerySpeed))
+                if (abilities[i] is ActivatedAbility ability && (ability.OnlyOpponents || ability.AnyPlayer || ability.OnlyAttackedPlayer) && !splitSecond && CanActivate(permanent, ability, i, playerId, sorcerySpeed))
                     actions.Add(new ActivateAbility(permanent.Id, i));
         }
 
@@ -1095,6 +1097,7 @@ public sealed partial class Game
     /// <summary>Exiled cards <paramref name="player"/> may currently play.</summary>
     private IEnumerable<CardId> PlayableExile(PlayerId player) =>
         State.GetPlayer(player).Exile.Where(id => StaticExiledWithPermission(State.GetCard(id), player) is not null).Concat(
+        State.Cards.Values.Where(c => c.ExiledBy == player && PlaysCardsYouExiledWithCounter(c, player) is not null).Select(c => c.Id)).Concat(
         (State.Battlefield.Any(id => State.GetCard(id).Definition is { CastExiledWithThisEachPlayerNotOwned: true } or { CastExiledWithThisAnyOwner: true } or { CastExiledWithThisEachPlayer: true })
             ? State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.Owner != player && StaticExiledWithPermission(c, player) is not null).Select(c => c.Id)
             : Enumerable.Empty<CardId>())).Concat(
@@ -1296,6 +1299,8 @@ public sealed partial class Game
         if (source.Zone == Zone.Battlefield && source.AbilitiesCantBeActivated) return false;
         if (source.Zone == Zone.Battlefield && source.Has(Keyword.CantActivateNonManaAbilities) && !IsManaAbility(ability)) return false;
         if (State.ActivationLockedFor(source, player)) return false;
+        // "Only the player this creature is attacking may activate this ability."
+        if (ability.OnlyAttackedPlayer && !(State.Combat?.FindAttack(source.Id) is { Planeswalker: null } attack && attack.Defender == player)) return false;
         if (OnlyManaAndLoyaltyAbilities(player) && !IsManaAbility(ability) && ability.Cost is { Loyalty: null, LoyaltyX: false, ExileFaceDown: false, Plot: false }) return false;
         if (ability.Cost.UnattachEquipment && !State.Battlefield.Select(State.GetCard).Any(c => c.AttachedTo == source.Id && c.HasSubtype("Equipment"))) return false;
         // "Exile one or more [creature] cards from your graveyard": enough such cards to exile at least MinX of them.
@@ -1411,6 +1416,13 @@ public sealed partial class Game
     {
         var cost = ability.Cost.Mana;
         // "Mana of any type can be spent to activate [this]'s abilities": colored symbols can be paid with any mana.
+        // "As though it were mana of any color": the colored symbols take any mana, a {C} still takes colorless mana.
+        if (source.HasTextAbilities && source.Definition.Apex is { SpendAnyColorOnOwnAbilities: true })
+        {
+            int colorless = cost.Pips.Count(p => p == ManaType.Colorless);
+            cost = new ManaCost(Math.Max(0, cost.Generic + cost.Pips.Count - colorless + cost.Hybrid.Count + cost.MonoHybrid.Count - cost.PendingGenericReduction),
+                Enumerable.Repeat(ManaType.Colorless, colorless).ToList(), null, cost.XCount) { Phyrexian = cost.Phyrexian };
+        }
         if ((source.Replaces & Replacements.AnyManaForItsAbilities) != 0 && cost.Pips.Count > 0)
             cost = new ManaCost(Math.Max(0, cost.Generic + cost.Pips.Count + cost.Hybrid.Count + cost.MonoHybrid.Count - cost.PendingGenericReduction), Array.Empty<ManaType>(), null, cost.XCount);
         // "Abilities your opponents activate cost {1} more to activate unless they're mana abilities" (rule 601.2f, applied before reductions).
@@ -1424,10 +1436,12 @@ public sealed partial class Game
         // "Activated abilities of Foods you control cost {1} less", "Equip abilities you activate cost {1} less".
         foreach (var reducer in State.PermanentsControlledBy(player).Concat(State.OpponentsOf(player).SelectMany(State.PermanentsControlledBy)).ToList())
             foreach (var r in reducer.Abilities.OfType<AbilityCostReduction>())
-                if ((reducer.Controller == player || r.AllPlayers) && (!r.EquipOnly || ability.IsEquip) && (!r.ExhaustOnly || ability.Exhaust) && (!r.BoastOnly || ability.Boast) && (!r.PowerUpOnly || ability.PowerUp) && (!r.PlotOnly || ability.Cost is { Plot: true, FromHand: true }) && (!r.NinjutsuOnly || ability.Cost.Ninjutsu)
+                if ((reducer.Controller == player || r.AllPlayers) && (!r.EquipOnly || ability.IsEquip) && (!r.CyclingOnly || ability.IsCycling)
+                    // Suspending, foretelling and plotting a card aren't activating an ability.
+                    && (!r.NotManaAbilities || !IsManaAbility(ability) && ability.Cost is { ExileFaceDown: false, Plot: false }) && (!r.ExhaustOnly || ability.Exhaust) && (!r.BoastOnly || ability.Boast) && (!r.PowerUpOnly || ability.PowerUp) && (!r.PlotOnly || ability.Cost is { Plot: true, FromHand: true }) && (!r.NinjutsuOnly || ability.Cost.Ninjutsu)
                     // "Of creatures you control" is about permanents; "of creature cards in your graveyard" about those cards.
                     && (r.InYourGraveyard ? source.Zone == Zone.Graveyard && source.Owner == reducer.Controller
-                        : source.Zone == Zone.Battlefield || r.PlotOnly || r.NinjutsuOnly || r.Sources.Equals(ObjectFilter.Anything))
+                        : source.Zone == Zone.Battlefield || r.PlotOnly || r.NinjutsuOnly || r.CyclingOnly || r.Sources.Equals(ObjectFilter.Anything))
                     && Matches(r.Sources with { Controller = ControllerFilter.Any }, source, source.Controller, reducer, player)
                     && (r.While is not { } reduceWhile || Holds(reduceWhile, reducer.Controller, reducer))
                     && (!r.FirstTargetingYourCreatureOnYourTurn || FirstTargetingOwnCreatureApplies(source, ability, player, targets))
@@ -1741,6 +1755,7 @@ public sealed partial class Game
         {
             if (card.Zone != Zone.Stack) card.TurnedFaceDown = false; // a face-down cast backed out of
             if (card.Zone != Zone.Stack) card.Bestowed = false;
+            if (card.Zone != Zone.Stack) card.Mutating = false;
             if (card.Zone != Zone.Stack) card.Prototyped = false;
             card.AsAdventure = false;
             card.CastHalf = null;
@@ -1847,6 +1862,8 @@ public sealed partial class Game
         }
         // Cast bestowed: from here on it's an Aura spell with enchant creature (702.103b), so its target is a creature.
         if (way.Kind == CastingWayKind.Bestow) card.Bestowed = true;
+        // Cast for its mutate cost: from here on it's a mutating creature spell, with a target (702.140a).
+        if (way.Kind == CastingWayKind.Mutate) card.Mutating = true;
         // Cast prototyped (702.160b): from here on it has the prototype's mana cost, color, power and toughness. Cast without paying its
         // mana cost, the caster still chooses whether to cast it prototyped (601.2b).
         if (way.Kind == CastingWayKind.Prototype
@@ -2870,7 +2887,7 @@ public sealed partial class Game
 
     /// <summary>Whether a creature spell shares a creature type with a commander the player owns (in any zone).</summary>
     private bool SharesCreatureTypeWithCommander(Card spell, PlayerId player) =>
-        State.Cards.Values.Where(c => c.IsCommander && c.Owner == player)
+        State.Cards.Values.Where(c => c.IsCommanderCard && c.Owner == player)
             .Any(commander => spell.CurrentSubtypes.Where(Card.IsCreatureType).Any(t => commander.HasSubtype(t)) || (spell.HasEveryCreatureType && commander.CurrentSubtypes.Any(Card.IsCreatureType))
                               || (commander.HasEveryCreatureType && spell.CurrentSubtypes.Any(Card.IsCreatureType)));
 
@@ -3274,7 +3291,11 @@ public sealed partial class Game
         }
         else if (ability.Cost.FromHand)
         {
-            if (ability.IsCycling) player.CycledNamesThisGame.Add(source.Definition.Name); // "if you've cycled a card named ~ ... times this game"
+            if (ability.IsCycling)
+            {
+                player.CycledNamesThisGame.Add(source.Definition.Name); // "if you've cycled a card named ~ ... times this game"
+                player.Cycled = (State.TurnNumber, player.CyclesThisTurn(State.TurnNumber) + 1);
+            }
             _cycled = ability.IsCycling ? source.Id : null;
             await DiscardCardAsync(player.Id, source.Id, null); // cycling (or channel, reinforce): discard this card
             _cycled = null;
@@ -3605,7 +3626,7 @@ public sealed partial class Game
 
     /// <summary>The number of colors in a player's commanders' color identity (none without a commander).</summary>
     private int CommanderColorCount(PlayerId player) =>
-        State.Cards.Values.Where(c => c.IsCommander && c.Owner == player).SelectMany(c => c.Definition.ColorIdentity).Distinct().Count();
+        State.Cards.Values.Where(c => c.IsCommanderCard && c.Owner == player).SelectMany(c => c.Definition.ColorIdentity).Distinct().Count();
 
     /// <summary>Whether the cards can be matched one-to-one to the filters ("a Swamp and a Forest"), each card used once.</summary>
     private bool CoversEachOnce(List<CardId> cards, IReadOnlyList<ObjectFilter> filters, PlayerId player, CardId source)
@@ -4790,7 +4811,7 @@ public sealed partial class Game
 
     /// <summary>What a spell targets when cast: an instant/sorcery's targets, or an Aura's enchant target.</summary>
     private static AbilityDefinition? CastingTargets(CardDefinition definition) =>
-        definition.Spell ?? (definition.EnchantTarget is { } enchant ? new SpellAbility { Targets = new[] { enchant } } : null);
+        definition.Spell ?? ((definition.EnchantTarget ?? definition.MutateTarget) is { } wanted ? new SpellAbility { Targets = new[] { wanted } } : null);
 
     private Task ResolveTopOfStackAsync() => AsAbilityTargeting(State.Stack.Count > 0 && State.Stack[^1] is not SpellOnStack, () =>
         State.Stack.Count == 0 ? Task.FromResult(true) : ActingAsync(new ActingObject(State.Stack[^1].SourceCard, State.Stack[^1].Controller,
@@ -4814,6 +4835,18 @@ public sealed partial class Game
                     && !IsStillLegal(item.Targets[0], bestowedEnchant, item.Controller, card.Id))
                 {
                     card.Bestowed = false; // now a creature spell: no target to check, nothing to attach to
+                    unbestowed = true;
+                }
+                // A mutating creature spell merges with its target instead of entering; with an illegal target it's a creature spell from now on (702.140b, c).
+                if (card.Mutating)
+                {
+                    if (item.Targets is [{ Target.Card: { } mutateOnto }] && card.Definition.MutateTarget is { } mutateTarget
+                        && IsStillLegal(item.Targets[0], mutateTarget, item.Controller, card.Id))
+                    {
+                        await MutateAsync(spell, card, State.GetCard(mutateOnto));
+                        break;
+                    }
+                    card.Mutating = false;
                     unbestowed = true;
                 }
                 _resolvingSpell = spell;
@@ -5024,7 +5057,10 @@ public sealed partial class Game
                 break;
             }
             case AbilityOnStack ability:
-                if (!await ApplyResolutionAsync(item, ability.Ability, State.GetCard(ability.Source)))
+                _resolvingCycling = ability.Ability is ActivatedAbility { IsCycling: true } ? ability.Source : null;
+                bool abilityResolved = await ApplyResolutionAsync(item, ability.Ability, State.GetCard(ability.Source));
+                _resolvingCycling = null;
+                if (!abilityResolved)
                 {
                     Emit(new FizzledOnResolution(ability.Source));
                     break;

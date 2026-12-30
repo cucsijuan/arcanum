@@ -78,10 +78,12 @@ public sealed partial class Game
         if (!await ControllerOf(ctx.Controller).ChooseYesNoAsync(ViewFor(ctx.Controller),
                 new YesNoRequest($"Demonstrate: copy {ctx.Source.Name}? (An opponent you choose also copies it.)", ctx.Source.Id))) return;
         await CopySpellAsync(spell, ctx.Controller);
+        await CopySpellAdditionalTimesAsync(spell, ctx.Controller);
         if (await ChooseOpponentAsync(ctx.Controller, ctx.Source, "Demonstrate: choose an opponent to also copy it") is { } opponent)
         {
             Emit(new ChoiceMade(ctx.Source.Id, State.GetPlayer(opponent).Name));
             await CopySpellAsync(spell, opponent);
+            await CopySpellAdditionalTimesAsync(spell, opponent);
         }
     }
 

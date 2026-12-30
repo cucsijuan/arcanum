@@ -215,13 +215,15 @@ public sealed partial class Game
             if ((left.LastKnownInfo?.Types ?? left.Definition.Types).HasFlag(Cards.CardType.Enchantment))
                 State.GetPlayer(left.Owner).EnchantmentPutIntoGraveyardFromBattlefieldThisTurn = true;
         }
-        if (e is CardMoved { To: Zone.Graveyard } toAnyYard && State.GetCard(toAnyYard.Card) is { Definition.IsToken: false } yardBound)
+        if ((e is CardMoved { To: Zone.Graveyard } toYard ? toYard.Card : e is MergedPartMoved { To: Zone.Graveyard } partToYard ? partToYard.Card : (CardId?)null) is { } toAnyYard
+            && State.GetCard(toAnyYard) is { Definition.IsToken: false } yardBound)
         {
             State.GetPlayer(yardBound.Owner).CardsPutIntoGraveyardThisTurn++;
             if (yardBound.Definition.IsCreature()) State.GetPlayer(yardBound.Owner).CreatureCardsPutIntoGraveyardThisTurn++;
         }
         // Descend: "you descended if a permanent card was put into your graveyard from anywhere" this turn.
-        if (e is CardMoved { To: Zone.Graveyard } descended && State.GetCard(descended.Card) is { Definition.IsToken: false } descender
+        if ((e is CardMoved { To: Zone.Graveyard } descending ? descending.Card : e is MergedPartMoved { To: Zone.Graveyard } partDescending ? partDescending.Card : (CardId?)null) is { } descended
+            && State.GetCard(descended) is { Definition.IsToken: false } descender
             && (descender.Definition.Types & (CardType.Artifact | CardType.Creature | CardType.Enchantment | CardType.Land | CardType.Planeswalker | CardType.Battle)) != 0)
         {
             State.GetPlayer(descender.Owner).DescendedThisTurn = true;
@@ -237,10 +239,10 @@ public sealed partial class Game
             case CardMoved { From: Zone.Battlefield, To: Zone.Graveyard } m when WasCreature(State.GetCard(m.Card)):
                 State.CreaturesDiedThisTurn++;
                 State.CreatureDeathsThisTurn.Add(m.Card);
-                if (!State.GetCard(m.Card).Definition.IsToken) State.NontokenCreaturesDiedThisTurn++;
+                if (!State.GetCard(m.Card).IsOrWasToken) State.NontokenCreaturesDiedThisTurn++;
                 State.GetPlayer(m.LastController).CreaturesDiedThisTurn++;
                 State.GetPlayer(State.GetCard(m.Card).Owner).OwnedCreaturesDiedThisTurn++; // into its owner's graveyard
-                if (!State.GetCard(m.Card).Definition.IsToken) State.GetPlayer(m.LastController).NontokenCreaturesDiedThisTurn++;
+                if (!State.GetCard(m.Card).IsOrWasToken) State.GetPlayer(m.LastController).NontokenCreaturesDiedThisTurn++;
                 State.GetPlayer(m.LastController).CreaturesLeftThisTurn++;
                 State.GetPlayer(m.LastController).PermanentLeftThisTurn = true;
                 break;

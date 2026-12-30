@@ -30,6 +30,8 @@ public sealed partial class Game
         if (filter.NotPutThereThisCombat && State.Combat is not null && obj.GraveyardCombat == (State.TurnNumber, State.CombatsThisTurn)) return false;
         if (filter.HasNonManaActivatedAbility && !obj.Abilities.OfType<ActivatedAbility>().Any(a => !IsManaAbilityOf(a))) return false;
         if (filter.EvenManaValue && ManaValueOf(obj) % 2 != 0) return false;
+        if (filter.OddManaValue && ManaValueOf(obj) % 2 == 0) return false;
+        if (filter.NoXInCost && obj.Definition.ManaCost.XCount > 0) return false;
         if (filter.HasAdventure && (obj.Definition.Adventure is null || obj.Definition.AlternativeSpellKind != "Adventure")) return false;
         if (filter.HasKicker && !obj.Definition.Keywords.Any(k => k is "Kicker" or "Multikicker")) return false;
         if (filter.BlockedThisTurn && !State.BlocksThisTurn.Any(b => b.Blocker == obj.Id && b.BlockerVersion == obj.Version)) return false;
@@ -38,6 +40,7 @@ public sealed partial class Game
             && !HasGrantedFlashback(obj)) return false;
         if (filter.PowerNotEqualToughness && power == toughness) return false;
         if (filter.NotOwnedByYou && obj.Owner == sourceController) return false;
+        if (filter.HasMutate && obj.Definition.Mutate is null) return false;
         if (filter.OwnedByOpponent && !State.OpponentsOf(sourceController).Contains(obj.Owner)) return false;
         if (filter.NotOwnedByItsController && obj.Owner == obj.Controller) return false;
         if (filter.OwnedByYou && obj.Owner != sourceController) return false;

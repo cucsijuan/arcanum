@@ -228,9 +228,10 @@ public sealed partial class Game
                 .Sum(g => State.GetCard(g.Key.Card) is { Zone: Zone.Battlefield } on ? Math.Max(0, on.CounterCount(g.Key.Kind) - g.First().Before) : 0),
             QuantityKind.GreatestCommanderManaValueYouControl => State.PermanentsControlledBy(ctx.Controller).Where(c => c.IsCommander)
                 .Select(c => c.ManaValue).DefaultIfEmpty(0).Max(),
-            QuantityKind.GreatestCommanderManaValueAnywhere => State.Cards.Values.Where(c => c.IsCommander && c.Owner == ctx.Controller)
+            QuantityKind.GreatestCommanderManaValueAnywhere => State.Cards.Values.Where(c => c.IsCommander && c.MergedInto is null && c.Owner == ctx.Controller)
                 .Select(c => c.ManaValue).DefaultIfEmpty(0).Max(),
-            QuantityKind.GreatestCommanderManaValue => State.Cards.Values.Where(c => c.IsCommander && c.Owner == ctx.Controller && c.Zone is Zone.Battlefield or Zone.Command)
+            QuantityKind.TimesMutated => SourceOnBattlefield(ctx) ? ctx.Source.TimesMutated : ctx.Source.LastKnownInfo?.TimesMutated ?? 0,
+            QuantityKind.GreatestCommanderManaValue => State.Cards.Values.Where(c => c.IsCommander && c.MergedInto is null && c.Owner == ctx.Controller && c.Zone is Zone.Battlefield or Zone.Command)
                 .Select(c => c.ManaValue).DefaultIfEmpty(0).Max(),
             QuantityKind.OtherAttackersSharingTypeWithTriggered => ctx.Trigger?.Subject is { } attackerId && State.GetCard(attackerId) is var trig && State.Combat is { } fight
                 ? fight.Attacks.Select(a => State.GetCard(a.Attacker)).Count(o => o.Id != trig.Id && o.CurrentSubtypes.Where(Card.IsCreatureType).Any(trig.HasSubtype)
@@ -277,6 +278,8 @@ public sealed partial class Game
             QuantityKind.MilledThisWay => ctx.Results.Milled.Count(id => q.Filter is null
                 || Matches(q.Filter with { Controller = ControllerFilter.Any }, State.GetCard(id), State.GetCard(id).Owner, ctx.Source, ctx.Controller)),
             QuantityKind.DestroyedThisWay => ctx.Results.Destroyed,
+            QuantityKind.CardsCycledThisTurn => State.GetPlayer(ctx.Controller).CyclesThisTurn(State.TurnNumber),
+            QuantityKind.AffectedDestroyedThisWay => ctx.Results.DestroyedControllers.Count(p => p == (ctx.AffectedPlayer ?? ctx.Controller)),
             QuantityKind.NonartifactCreaturesDestroyedThisWay => ctx.Results.DestroyedCards.Select(State.GetCard)
                 .Count(c => (c.LastKnownInfo?.Types ?? c.Types) is var types && types.HasFlag(Cards.CardType.Creature) && !types.HasFlag(Cards.CardType.Artifact)),
             QuantityKind.ManaValueOwnedInExile => State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.Owner == ctx.Controller).Sum(ManaValueOf),
@@ -437,11 +440,11 @@ public sealed partial class Game
     /// <summary>Quantities that need a resolving spell's targets or results (checked only while it resolves).</summary>
     /// <summary>A quantity worked out for each object a static ability affects.</summary>
     private static bool DependsOnAffected(Quantity? q) =>
-        q is not null && (q.Kind is QuantityKind.CountersOnAffected or QuantityKind.AffectedColors or QuantityKind.AffectedHandSize or QuantityKind.OtherCreaturesSharingTypeWithAffected or QuantityKind.OtherCreaturesYouControlNamedLikeAffected or QuantityKind.EquipmentAttachedToAffected or QuantityKind.AffectedAttacksThisTurn or QuantityKind.AffectedCreatureTypes or QuantityKind.AffectedManaValue || (q.Parts?.Any(DependsOnAffected) ?? false));
+        q is not null && (q.Kind is QuantityKind.CountersOnAffected or QuantityKind.AffectedDestroyedThisWay or QuantityKind.AffectedColors or QuantityKind.AffectedHandSize or QuantityKind.OtherCreaturesSharingTypeWithAffected or QuantityKind.OtherCreaturesYouControlNamedLikeAffected or QuantityKind.EquipmentAttachedToAffected or QuantityKind.AffectedAttacksThisTurn or QuantityKind.AffectedCreatureTypes or QuantityKind.AffectedManaValue || (q.Parts?.Any(DependsOnAffected) ?? false));
 
     private static bool DependsOnTargets(Quantity q) => q.Kind is QuantityKind.TargetPower or QuantityKind.TargetToughness or QuantityKind.TargetManaValue or QuantityKind.TargetColors
         or QuantityKind.X or QuantityKind.TriggerAmount or QuantityKind.TriggeredPower or QuantityKind.TriggeredToughness or QuantityKind.SacrificedPower or QuantityKind.SacrificedToughness or QuantityKind.TappedForCostPower or QuantityKind.TappedForCostCount
-        or QuantityKind.LifeLostThisWay or QuantityKind.MilledThisWay or QuantityKind.DestroyedThisWay or QuantityKind.ExcessDamage or QuantityKind.ExiledThisWay
+        or QuantityKind.LifeLostThisWay or QuantityKind.MilledThisWay or QuantityKind.DestroyedThisWay or QuantityKind.AffectedDestroyedThisWay or QuantityKind.ExcessDamage or QuantityKind.ExiledThisWay
         or QuantityKind.DiscardedThisWay or QuantityKind.ReturnedThisWay or QuantityKind.EnteredThisWay or QuantityKind.GreatestDiscardedByAPlayerThisWay or QuantityKind.GreatestManaValueDiscardedThisWay or QuantityKind.EvidenceX or QuantityKind.TargetsTotalPower or QuantityKind.TargetsTotalManaValue or QuantityKind.TappedPower or QuantityKind.YourSacrificedToughness or QuantityKind.MilledManaValue or QuantityKind.TappedThisWay or QuantityKind.ManaSpent
         || q.ControlledByTarget || q.ControlledByEachTarget || q.ControlledByTriggeredPlayer;
 

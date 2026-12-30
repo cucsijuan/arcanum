@@ -313,7 +313,8 @@ public sealed partial class Game
                 break;
             case ReturnWithCounter rc:
                 if (ctx.Source.Zone == Zone.Graveyard && ctx.SourceVersion is { } persisted && persisted == ctx.Source.Version)
-                    await MoveCardAsync(ctx.Source.Id, Zone.Battlefield, controller: ctx.Source.Owner, withCounters: new[] { (rc.Kind, 1) });
+                    foreach (var found in FoundWith(ctx.Source, persisted).ToList())
+                        await MoveCardAsync(found.Id, Zone.Battlefield, controller: found.Owner, withCounters: new[] { (rc.Kind, 1) });
                 break;
             case ManifestDread md:
                 foreach (var player in (md.Who is { } dreader ? PlayersFor(dreader, ctx) : new[] { ctx.Controller }).ToList())
@@ -774,7 +775,10 @@ public sealed partial class Game
                     {
                         didCast = true;
                         if (State.Stack.OfType<SpellOnStack>().LastOrDefault(sp => sp.Card == pick[0]) is { } castSpell)
+                        {
                             await CopySpellAsync(castSpell, ctx.Controller);
+                            await CopySpellAdditionalTimesAsync(castSpell, ctx.Controller);
+                        }
                     }
                 }
                 if (!didCast) await ApplyAsync(new DrawCards(1, Subject.You), ctx);
@@ -971,7 +975,7 @@ public sealed partial class Game
                 {
                     await MoveCardAsync(card.Id, Zone.Exile);
                     if (card.Zone == Zone.Exile) { card.ExiledWith = (ctx.Source.Id, ctx.Source.Version); ctx.Results.Exiled.Add(card.Id); } // "each card exiled with this"
-                    if (!card.Definition.IsToken) State.LinkedExiles.Add(new LinkedExile(ctx.Source.Id, ctx.Source.Version, card.Id, card.Version));
+                    foreach (var found in FoundWith(card, card.Version)) State.LinkedExiles.Add(new LinkedExile(ctx.Source.Id, ctx.Source.Version, found.Id, found.Version));
                     if (eu.Castable && card.Zone == Zone.Exile)
                         State.PlayableFromExile.Add(new PlayableFromExile(card.Id, card.Version, ctx.Controller, int.MaxValue) { AnyManaType = true, CastOnly = true });
                 }
@@ -981,7 +985,7 @@ public sealed partial class Game
                 foreach (var card in CardsFor(er.What, ctx).ToList())
                 {
                     await MoveCardAsync(card.Id, Zone.Exile);
-                    if (!card.Definition.IsToken) State.AtNextEndStep.Add(new DelayedAction(card.Id, card.Version, Return: true, er.UnderYourControl ? ctx.Controller : card.Owner)
+                    if (CanBeFoundLater(card)) State.AtNextEndStep.Add(new DelayedAction(card.Id, card.Version, Return: true, er.UnderYourControl ? ctx.Controller : card.Owner)
                         { Counters = er.ReturnCounter is { } returnKind ? (returnKind, 1) : null, CountersIfCreature = er.CounterIfCreature, Tapped = er.ReturnTapped || (er.ReturnLandsTapped && card.Is(CardType.Land)) });
                 }
                 break;
@@ -998,6 +1002,9 @@ public sealed partial class Game
                 break;
             case CrossoverEffect crossover:
                 await ApplyCrossoverAsync(crossover, ctx);
+                break;
+            case ApexEffect apex:
+                await ApplyApexAsync(apex, ctx);
                 break;
             case PrecinctsEffect precincts:
                 await ApplyPrecinctsAsync(precincts, ctx);

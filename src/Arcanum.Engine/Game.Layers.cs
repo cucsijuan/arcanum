@@ -70,7 +70,8 @@ public sealed partial class Game
         if (filter.MinToughness is { } minToughness && toughness < minToughness) return false;
         if (filter.MinManaValue is { } minMv && ManaValueOf(obj) < minMv) return false;
         if (filter.MaxManaValue is { } maxMv && ManaValueOf(obj) > maxMv) return false;
-        if (filter.Token is { } token && obj.Definition.IsToken != token) return false;
+        if (filter.Token is { } token && obj.IsOrWasToken != token) return false;
+        if (filter.SameOwnerAsSource && obj.Owner != source?.Owner) return false;
         if (filter.Colors is { Count: > 0 } wanted && !colors.Any(wanted.Contains)) return false;
         if (filter.NotColors is { Count: > 0 } unwanted && colors.Any(unwanted.Contains)) return false;
         if (filter.Keyword is { } keyword && !HasKeyword(keyword)) return false;
@@ -475,7 +476,10 @@ public sealed partial class Game
                     if (!_layerTrial) source.ChosenCreatureValues = values; // remembered once the chosen creature is gone
                     if (values is null) return;
                     foreach (var affected in targets)
+                    {
                         affected.EffectCopy = values with { IsToken = affected.PrintedDefinition.IsToken, Foil = affected.PrintedDefinition.Foil };
+                        affected.EffectCopyTimestamp = source.Timestamp;
+                    }
                 },
             };
         }).Concat(State.AttachedCopies.Select((copy, i) => new LayerEffect
@@ -489,7 +493,10 @@ public sealed partial class Game
             {
                 var values = State.GetCard(copy.Copied).PrintedDefinition;
                 foreach (var affected in targets)
+                {
                     affected.EffectCopy = values with { IsToken = affected.PrintedDefinition.IsToken, Foil = affected.PrintedDefinition.Foil };
+                    affected.EffectCopyTimestamp = copy.Timestamp;
+                }
             },
         })).ToList(), card => card.EffectCopy, (card, saved) => card.EffectCopy = (CardDefinition?)saved);
 
@@ -1143,6 +1150,7 @@ public sealed partial class Game
             card.ProtectionFromTypes = 0;
             card.GrantedProtectionFromSubtypes.Clear();
             card.GrantedProtectionFromMatching.Clear();
+            card.GrantedMinimumBlockers = 0;
             card.GrantedLandwalks.Clear();
             card.GrantedProtectionFromManaValueAtLeast = null;
             card.AuraColorProtections.Clear();
@@ -1239,7 +1247,7 @@ public sealed partial class Game
                                                        || a.GrantsAbilities is not null || a.GrantsMana is not null || a.GrantsWard is not null || a.GrantsWardLife > 0
                                                        || a.GrantsGraveyardAbilities is not null || a.GrantsTopOfLibraryAbilities is not null || a.GrantsYourCreaturesAbilities is not null || a.GrantsOtherPlaneswalkersLoyaltyAbilities || a.GrantsExiledCreatureAbilities || a.GrantsExiledCardAbilities is not null || a.GrantsChosenLinkedCardAbilities || a.CantAttackYou || a.CantAttackYouOrPlaneswalkers || a.CantBlockYourCreatures || a.Goads || a.ProtectionFromRingBearers || a.ProtectionFromSubtypes is not null || a.LandwalkChosenType || a.ProtectionFromChosenPlayer || a.ProtectionFromCreaturesOfChosenType || a.ProtectionFromTypes != 0 || a.ProtectionFromChosenColor || a.ProtectionFromOwnColors || a.ProtectionFromColorsAmongYourPermanents || a.ProtectionFromEachColor || a.ProtectionFromColorsOutsideCommanderIdentity
                                                        || a.LosesKeywords is not null || a.PreventsFromEachSource > 0 || a.PreventsDamage != StaticDamagePrevention.None || a.CantActivateAbilities || a.CantBeSacrificed || a.GrantsUntapDuringOthersUntapSteps || a.UntargetableByOpponents
-                                                       || a.GrantsCantBeBlockedBy is not null || a.GrantsMustBeBlockedBy is not null || a.GrantsCantBlock is not null || a.GrantsDyingTriggerBonus || a.GrantsReplaces != Cards.Replacements.None, locks))
+                                                       || a.MinimumBlockers > 0 || a.ProtectionFromChosenParity || a.GrantsCantBeBlockedBy is not null || a.GrantsMustBeBlockedBy is not null || a.GrantsCantBlock is not null || a.GrantsDyingTriggerBonus || a.GrantsReplaces != Cards.Replacements.None, locks))
         {
             var (source, ability, _) = candidate;
             var writes = Aspect.Other;
@@ -1251,6 +1259,7 @@ public sealed partial class Game
             // "Has all activated abilities of [filter] creatures you control that don't have the same name as this creature": the creatures
             // it takes them from now (one that lost its abilities gives none).
             List<Card> Lenders(Card card) => ability.GrantsYourCreaturesAbilities is not { } fromYours ? new List<Card>()
+                : ability.AbilitiesOfAllLands ? State.Battlefield.Select(State.GetCard).Where(c => c.Id != card.Id && c.Is(CardType.Land) && !c.TurnedFaceDown && !c.LosesAbilities).ToList()
                 : (ability.AbilitiesOfEachOtherCreature ? State.Battlefield.Select(State.GetCard) : State.PermanentsControlledBy(source.Controller)).Where(c => c.Id != card.Id && c.IsCreature && !c.TurnedFaceDown
                     && (ability.AbilitiesOfEachOtherCreature || !HasName(c, card.Name))
                     && !c.LosesAbilities && Matches(fromYours with { Controller = ControllerFilter.Any }, c, c.Controller, source, source.Controller)).ToList();
@@ -1262,11 +1271,21 @@ public sealed partial class Game
                 card.LostKeywords.ExceptWith(ability.GrantedKeywords); // a later grant gives back a keyword lost earlier (timestamps, rule 613.7)
                 if (ability.KeywordsFromExiled is { } fromExiled)
                 {
-                    var had = CardsExiledWith(source).SelectMany(c => c.PrintedDefinition.KeywordAbilities)
-                        .Where(k => fromExiled.Contains(k) || ability.KeywordsFromExiledProtection && (k.ToString().StartsWith("Protection") || k.ToString().StartsWith("Hexproof")))
+                    var lenders = ability.KeywordsFromGraveyards ? State.Players.SelectMany(p => p.Graveyard).Select(State.GetCard).Where(c => c.IsCreature).ToList() : CardsExiledWith(source).ToList();
+                    var had = lenders.SelectMany(c => OwnKeywords(c.PrintedDefinition))
+                        .Where(k => fromExiled.Contains(k) || ability.KeywordsFromExiledLandwalk && k.ToString().EndsWith("walk", StringComparison.Ordinal) || ability.KeywordsFromExiledProtection && (k.ToString().StartsWith("Protection") || !ability.KeywordsFromGraveyards && k.ToString().StartsWith("Hexproof")))
                         .ToList();
                     card.GrantedKeywords.UnionWith(had);
                     card.LostKeywords.ExceptWith(had);
+                    // Protections that aren't a keyword of their own ("protection from Demons").
+                    if (ability.KeywordsFromExiledProtection)
+                        foreach (var lender in lenders)
+                        {
+                            foreach (var own in OwnStatics(lender.PrintedDefinition)) GrantProtections(card, own, card);
+                            card.GrantedProtectionFromSubtypes.AddRange(lender.PrintedDefinition.ProtectionFromSubtypes.Except(card.GrantedProtectionFromSubtypes).ToList());
+                            if (lender.PrintedDefinition.ProtectionFromManaValueAtLeast is { } least)
+                                card.GrantedProtectionFromManaValueAtLeast = Math.Min(least, card.GrantedProtectionFromManaValueAtLeast ?? int.MaxValue);
+                        }
                 }
                 if (ability.LosesKeywords is { } loses) { card.LostKeywords.UnionWith(loses); card.GrantedKeywords.ExceptWith(loses); }
                 card.StaticDamagePrevention |= ability.PreventsDamage;
@@ -1283,6 +1302,9 @@ public sealed partial class Game
                 if (ability.GrantsWardLife > 0) card.GrantedWardLives.Add(ability.GrantsWardLife);
                 if (ability.GrantsCantBeBlockedBy is { } unblockable) card.BlockRestrictions.Add(unblockable);
                 if (ability.GrantsMustBeBlockedBy is { } demanded && !card.BlockDemands.Contains(demanded)) card.BlockDemands.Add(demanded);
+                card.GrantedMinimumBlockers = Math.Max(card.GrantedMinimumBlockers, ability.MinimumBlockers);
+                if (ability.ProtectionFromChosenParity && source.ChosenParity is { } parity)
+                    card.GrantedProtectionFromMatching.Add(new ObjectFilter(Controller: ControllerFilter.Any) { ManaValueParity = parity });
                 if (ability.GrantsCantBlock is { } cantBlock) card.CantBlockMatching.Add(cantBlock);
                 if (ability.CantAttackYou) card.CantAttackPlayers.Add(source.Controller);
                 if (ability.CantBlockYourCreatures) card.CantBlockCreaturesOf.Add(source.Controller);
@@ -1291,24 +1313,7 @@ public sealed partial class Game
                 if (ability.ProtectionFromRingBearers) card.ProtectedFromRingBearers = true;
                 if (ability.ProtectionFromChosenPlayer && source.ChosenPlayer is { } protectedFrom) card.ProtectedFromPlayers.Add(protectedFrom);
                 if (ability.LandwalkChosenType && source.ChosenType is { } walkType && !card.GrantedLandwalks.Contains(walkType)) card.GrantedLandwalks.Add(walkType);
-                if (ability.ProtectionFromSubtypes is { } protSubtypes) card.GrantedProtectionFromSubtypes.AddRange(protSubtypes.Except(card.GrantedProtectionFromSubtypes).ToList());
-                card.ProtectionFromTypes |= ability.ProtectionFromTypes;
-                if (ability.ProtectionFromCreaturesOfChosenType && source.ChosenType is { } feared)
-                    card.GrantedProtectionFromMatching.Add(new ObjectFilter(CardType.Creature, Subtype: feared));
-                if (ability.ProtectionFromChosenColor && source.ChosenColor is { } chosenColor) card.AuraColorProtections.Add((chosenColor, source.Id));
-                if (ability.ProtectionFromOwnColors)
-                    foreach (var ownColor in card.Colors) card.AuraColorProtections.Add((ownColor, source.Id));
-                if (ability.ProtectionFromEachColor)
-                    foreach (var letter in ColorLetters) card.AuraColorProtections.Add((letter, source.Id));
-                if (ability.ProtectionFromColorsAmongYourPermanents)
-                    foreach (var color in State.PermanentsControlledBy(source.Controller).SelectMany(p => p.Colors).Distinct().ToList())
-                        card.AuraColorProtections.Add((color, source.Id));
-                if (ability.ProtectionFromColorsOutsideCommanderIdentity)
-                {
-                    var identity = CommanderIdentityTypes(source.Controller);
-                    foreach (var letter in ColorLetters)
-                        if (Mana.ManaTypeExtensions.TryParse(letter[0], out var type) && !identity.Contains(type)) card.AuraColorProtections.Add((letter, source.Id));
-                }
+                GrantProtections(card, ability, source);
                 // "As long as the top card of your library is an artifact or creature card, this has all activated abilities of that card."
                 if (ability.GrantsTopOfLibraryAbilities is { } fromTop && State.GetPlayer(source.Controller).Library is [var topId, ..] && State.GetCard(topId) is var topCard
                     && Matches(fromTop with { Controller = ControllerFilter.Any }, topCard, topCard.Owner, source, source.Controller))
@@ -1419,6 +1424,7 @@ public sealed partial class Game
         private readonly string[] _protectionFromSubtypes = card.GrantedProtectionFromSubtypes.ToArray(), _landwalks = card.GrantedLandwalks.ToArray();
         private readonly int? _protectionFromManaValue = card.GrantedProtectionFromManaValueAtLeast;
         private readonly StaticDamagePrevention _prevention = card.StaticDamagePrevention;
+        private readonly int _minimumBlockers = card.GrantedMinimumBlockers;
         private readonly Keyword[] _keywords = card.GrantedKeywords.ToArray(), _lostKeywords = card.LostKeywords.ToArray();
         private readonly AbilityDefinition[] _abilities = card.GrantedAbilities.ToArray();
         private readonly ManaOption[] _manaOptions = card.GrantedManaOptions.ToArray();
@@ -1446,6 +1452,7 @@ public sealed partial class Game
             Put(card.GrantedLandwalks, _landwalks);
             card.GrantedProtectionFromManaValueAtLeast = _protectionFromManaValue;
             card.StaticDamagePrevention = _prevention;
+            card.GrantedMinimumBlockers = _minimumBlockers;
             Put(card.GrantedKeywords, _keywords);
             Put(card.LostKeywords, _lostKeywords);
             Put(card.GrantedAbilities, _abilities);
@@ -1468,6 +1475,36 @@ public sealed partial class Game
             foreach (var value in values) into.Add(value);
         }
     }
+
+    /// <summary>The protections a static ability gives an object that aren't a keyword of their own ("protection from Demons", "from each color").</summary>
+    private void GrantProtections(Card card, StaticAbility ability, Card source)
+    {
+        if (ability.ProtectionFromSubtypes is { } protSubtypes) card.GrantedProtectionFromSubtypes.AddRange(protSubtypes.Except(card.GrantedProtectionFromSubtypes).ToList());
+        card.ProtectionFromTypes |= ability.ProtectionFromTypes;
+        if (ability.ProtectionFromCreaturesOfChosenType && source.ChosenType is { } feared)
+            card.GrantedProtectionFromMatching.Add(new ObjectFilter(CardType.Creature, Subtype: feared));
+        if (ability.ProtectionFromChosenColor && source.ChosenColor is { } chosenColor) card.AuraColorProtections.Add((chosenColor, source.Id));
+        if (ability.ProtectionFromOwnColors)
+            foreach (var ownColor in card.Colors) card.AuraColorProtections.Add((ownColor, source.Id));
+        if (ability.ProtectionFromEachColor)
+            foreach (var letter in ColorLetters) card.AuraColorProtections.Add((letter, source.Id));
+        if (ability.ProtectionFromColorsAmongYourPermanents)
+            foreach (var color in State.PermanentsControlledBy(source.Controller).SelectMany(p => p.Colors).Distinct().ToList())
+                card.AuraColorProtections.Add((color, source.Id));
+        if (ability.ProtectionFromColorsOutsideCommanderIdentity)
+        {
+            var identity = CommanderIdentityTypes(source.Controller);
+            foreach (var letter in ColorLetters)
+                if (Mana.ManaTypeExtensions.TryParse(letter[0], out var type) && !identity.Contains(type)) card.AuraColorProtections.Add((letter, source.Id));
+        }
+    }
+
+    /// <summary>The keywords a card has by itself, those written as a static ability of its own included ("protection from black").</summary>
+    private static IEnumerable<Keyword> OwnKeywords(CardDefinition card) =>
+        card.KeywordAbilities.Concat(OwnStatics(card).SelectMany(a => a.GrantedKeywords));
+
+    private static IEnumerable<StaticAbility> OwnStatics(CardDefinition card) =>
+        card.Abilities.OfType<StaticAbility>().Where(a => a.Affects.Scope == AffectedScope.Self && a.While is null);
 
     private void LoseAllAbilities(Card card, bool exceptMana = false)
     {

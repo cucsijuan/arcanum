@@ -51,7 +51,7 @@ public sealed partial class Game
             case ExiledWithThisToHand back:
             {
                 var link = (ctx.Source.Id, LinkedVersion(ctx.Source));
-                var exiled = State.Cards.Values.Where(c => c.Zone == Zone.Exile && c.ExiledWith == link
+                var exiled = State.Cards.Values.Where(c => c.Zone == Zone.Exile && (c.ExiledWith == link || ctx.Source.Delved.Contains((c.Id, c.Version))) // the cards exiled to delve it too
                     && Matches(back.Filter with { Controller = ControllerFilter.Any }, c, c.Owner, ctx.Source, ctx.Controller)).ToList();
                 if (exiled.Count == 0) break;
                 // Once a player may look at the cards, they may go on doing so to choose one (rule 406.3).

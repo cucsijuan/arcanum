@@ -76,8 +76,10 @@ public sealed partial class Game
                             $"{ctx.Source.Name}: copy {tempted.Name}? ({State.GetPlayer(you).Name} copies it an additional time if you do)", ctx.Source.Id))) continue;
                     copied++;
                     await CopySpellAsync(original, opponent);
+                    await CopySpellAdditionalTimesAsync(original, opponent);
                 }
                 for (int i = 0; i <= copied; i++) await CopySpellAsync(original, you);
+                await CopySpellAdditionalTimesAsync(original, you);
                 break;
             }
             case CopyForAnotherOpponentsPermanent:
@@ -91,6 +93,7 @@ public sealed partial class Game
                 Require(picked.Count == 1 && options.Any(c => c.Id == picked[0]), "Choose one of the listed permanents.");
                 var aimed = new ChosenTarget(Target.Of(picked[0]), State.GetCard(picked[0]).Version);
                 await CopySpellAsync(spell, ctx.Controller, fixedTargets: spell.Targets.Select(t => t.Target.IsNone ? t : aimed).ToList());
+                await CopySpellAdditionalTimesAsync(spell, ctx.Controller);
                 break;
             }
             case CopyAllYouControlOnStack:
@@ -98,7 +101,10 @@ public sealed partial class Game
                 var spells = State.Stack.OfType<SpellOnStack>().Where(s => s.Controller == ctx.Controller && !State.GetCard(s.Card).Definition.CantBeCopied).ToList();
                 var abilities = State.Stack.OfType<AbilityOnStack>().Where(a => a.Controller == ctx.Controller && !a.Ability.CantBeCopied).ToList();
                 foreach (var spell in await OrderForStackAsync(spells, s => State.GetCard(s.Card).Name, ctx))
+                {
                     await CopySpellAsync(spell, ctx.Controller);
+                    await CopySpellAdditionalTimesAsync(spell, ctx.Controller);
+                }
                 foreach (var ability in await OrderForStackAsync(abilities, a => $"{State.GetCard(a.Source).Name}: {a.Ability.Text}", ctx))
                     await CopyAbilityAsync(ability, ctx.Controller, ctx.Source.Id);
                 break;

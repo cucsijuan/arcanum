@@ -203,6 +203,12 @@ public sealed record DungeonCompleted(PlayerId Player, CardId Dungeon, string Du
 /// <summary>It became day (<paramref name="Day"/>) or night (rule 731); <paramref name="First"/>: it was neither until now.</summary>
 public sealed record DayNightChanged(bool Day, bool First) : GameEvent;
 
+/// <summary>A mutating creature spell merged with a creature (rule 702.140c): <paramref name="With"/> is the card or copy put on top of it or under it.</summary>
+public sealed record CreatureMutated(CardId Creature, CardId With, bool OnTop, string Before, string WithName) : GameEvent;
+
+/// <summary>Another card of a merged permanent that left the battlefield (the permanent itself is announced with <see cref="CardMoved"/>).</summary>
+public sealed record MergedPartMoved(CardId Card, PlayerId Owner, Zone To, CardId Permanent) : GameEvent;
+
 /// <summary>A flip card permanent was flipped (rule 701.20): <paramref name="FromName"/> is the name it had before.</summary>
 public sealed record PermanentFlipped(CardId Card, string FromName) : GameEvent;
 

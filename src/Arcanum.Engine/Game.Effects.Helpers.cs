@@ -714,7 +714,7 @@ public sealed partial class Game
                 if (search.HandOrGraveyard)
                     to = await ControllerOf(who).ChooseOptionAsync(ViewFor(who), new OptionRequest($"{source.Name}: put {State.GetCard(id).Name} into your hand or graveyard?",
                         id, new[] { "Hand", "Graveyard" }, OptionKind.Other)) == 1 ? Zone.Graveyard : Zone.Hand;
-                await MoveCardAsync(id, to, controller: who, attachTo: searchHost, tapped: search.Tapped || (toBattlefield is not null && !untappedInstead),
+                await MoveCardAsync(id, to, controller: to == Zone.Battlefield && search.UnderPlayer is { } under ? under : who, attachTo: searchHost, tapped: search.Tapped || (toBattlefield is not null && !untappedInstead),
                     withCounters: search.EntersWithCounter is { } enterKind && to == Zone.Battlefield ? new[] { (enterKind, search.EntersWithCounterCount) } : null,
                     faceDown: search.FaceDown && to == Zone.Exile);
                 if (search.AttachToPlayer is not null) _enteringAttachedPlayer = null;
@@ -908,7 +908,7 @@ public sealed partial class Game
         var id = new CardId(State.Cards.Keys.Max(k => k.Value) + 1);
         // A copy copies the choices made when casting (rule 707.10): modes, X and whether it was kicked. An epic copy copies the spell as it
         // resolved (its card has moved on since).
-        definition = (definition ?? card.Definition) with { IsToken = true };
+        definition = (definition ?? card.Definition) with { IsToken = true, MutateTarget = null }; // a copy of a mutating spell mutates too
         if (except is { } differs)
             definition = definition with
             {
@@ -917,7 +917,7 @@ public sealed partial class Game
                 Subtypes = differs.AddSubtypes is { } gained ? definition.Subtypes.Concat(gained).Distinct().ToList() : definition.Subtypes,
             };
         if (notLegendary) definition = definition with { Supertypes = definition.Supertypes & ~Supertype.Legendary }; // "except the copy isn't legendary"
-        var copy = new Card(id, definition, controller) { Zone = Zone.Stack, Controller = controller, Kicked = original.Kicked, KickedWith = original.KickedWith, AdditionalCostPaid = card.AdditionalCostPaid, CastForMadness = card.CastForMadness };
+        var copy = new Card(id, definition, controller) { Zone = Zone.Stack, Mutating = card.Mutating, Controller = controller, Kicked = original.Kicked, KickedWith = original.KickedWith, AdditionalCostPaid = card.AdditionalCostPaid, CastForMadness = card.CastForMadness };
         State.Cards.Add(id, copy);
         var ability = original.Ability ?? CastingTargets(card.Definition);
         IReadOnlyList<ChosenTarget> targets = fixedTargets ?? original.Targets;
@@ -1188,14 +1188,14 @@ public sealed partial class Game
     internal static IReadOnlyList<string> ColorsOf(Card card) => card.Colors;
 
     /// <summary>The player puts cards in order, one pick at a time (first picked comes first).</summary>
-    private async Task<IReadOnlyList<CardId>> OrderAsync(PlayerId who, List<CardId> cards, string prompt, Card source)
+    private async Task<IReadOnlyList<CardId>> OrderAsync(PlayerId who, List<CardId> cards, string prompt, Card source, bool asPrinted = false)
     {
         if (cards.Count < 2) return cards;
         var order = new List<CardId>();
         var left = cards.ToList();
         while (left.Count > 1)
         {
-            var options = left.Select(id => ViewBuilder.Card(State, id, who, reveal: true)).ToList();
+            var options = left.Select(id => asPrinted ? ViewBuilder.PrintedCard(State.GetCard(id)) : ViewBuilder.Card(State, id, who, reveal: true)).ToList();
             var pick = await ControllerOf(who).ChooseCardsAsync(ViewFor(who), new CardChoiceRequest(prompt, source.Id, options, 1, 1, CardChoicePurpose.Order));
             var next = pick.Count == 1 && left.Contains(pick[0]) ? pick[0] : left[0];
             order.Add(next);

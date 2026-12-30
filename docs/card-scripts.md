@@ -1893,8 +1893,13 @@ Quantities: `{ "attackingPower": filter }`, `"cardsInAllHands"`, `{ "damageTaken
 - **Manifest**: effect `{ "manifest": N, "who": subject }` (`who` defaults to `"you"`, e.g. `"targetController"`). The top card
   of that library goes onto the battlefield face down as a 2/2 creature. A manifested creature card can be turned face up
   for its mana cost (X = 0) as a special action, besides morph if it has morph. No other card can be turned face up this way.
-- **Companion**: card-wide `"companion": "noRepeatedManaSymbols"` (the enum `CompanionCondition`: no card in the starting
-  deck has the same mana symbol twice in its mana cost). Before the game, each player in APNAP order may reveal a companion
+- **Companion**: card-wide `"companion"` is either `"noRepeatedManaSymbols"` (the enum `CompanionCondition`: no card in the starting
+  deck has the same mana symbol twice in its mana cost) or an object of conditions that must all hold (API 77): `"among"` (the cards
+  the rest is about, a card description), `"each"` (what each of those cards must be), `"differentNames": true`, `"shareCardType": true`
+  (they all share a card type) and `"extraCards": N` (at least N cards more than the format's minimum deck size). A card description
+  takes `"types"`, `"not"` (none of these card types), `"subtypes"`, `"minManaValue"`, `"maxManaValue"`, `"evenManaValue"` or
+  `"oddManaValue"`, and `"hasActivatedAbility"`. Outside the game a card has its front face's characteristics, and a split card's mana
+  value is that of both halves together. Before the game, each player in APNAP order may reveal a companion
   from outside the game whose condition their starting deck (library and commanders) meets. Once per game, at sorcery
   timing, they may pay {3} to put it into their hand (a button on the board). In Commander, one companion may wait in the
   sideboard, within the color identity; the deck check warns when the deck misses the condition. Commander games pass the
@@ -6291,3 +6296,119 @@ Keys for a block about coin flips and rolls, names and sweeps, planeswalkers and
 ### Counter kinds
 - `"silver"`: a counter kind that has no rule of its own. The card that uses it says what it does, for example the `"restCounter"` of
   `revealTopOpponentChooses`.
+
+## Mutate and merged permanents vocabulary
+
+Mutate (rule 702.140) and permanents made of several cards (rule 731). All are API 77.
+
+### Root keys
+- `"mutateFromGraveyard": true`: you may cast this card from your graveyard using its mutate ability.
+- The mutate cost comes from the printed `Mutate {cost}` line, with no key. The cast is offered only when a non-Human creature with
+  the same owner as the spell can be chosen, and that creature is its target (rule 702.140a).
+
+### Behavior
+- A mutating creature spell that resolves doesn't enter the battlefield. The controller chooses whether it goes on top of the creature
+  or under it. The top card gives the name, types, mana cost, color, power and toughness. Every card keeps its abilities.
+- The creature stays the same permanent, with its counters, damage and attachments. The number of times it has mutated is kept
+  (quantity `"timesMutated"`).
+- When the permanent leaves the battlefield, its other cards go with it, to the same zone (a token part ceases to exist). A
+  commander part may go to the command zone instead. Cards put into a library are put in the order their owner chooses.
+- Transforming a merged permanent turns each of its double-faced cards. A merged permanent with a double-faced card can't be turned
+  face down.
+
+### Triggers, filters and quantities
+- `"mutates"`: whenever this creature mutates. Every card of the merged permanent that has it triggers.
+- `"creatureMutates"` with a `"filter"`: whenever a creature matching the filter mutates, seen by the card with the ability. Without a
+  filter it is the same as `"mutates"`.
+- Filter `"hasMutate": true`: the card has a mutate cost.
+- Quantity `"timesMutated"`: how many times this permanent has mutated.
+
+## Apex vocabulary
+
+Keys for a block about counters, cycling, combat limits, copies and mana spending, flickers, and cards in graveyards. All are API 77.
+
+### Card-wide keys
+- `"entersWithCounterChoice": [kinds]`: as it enters, you choose a counter from among these kinds (rule 614.12). With
+  `"entersWithCounterChoices": N` you choose N different ones (1 when absent).
+- `"preventsNoncombatDamageToSelfForCounters": true`: noncombat damage to it is prevented, and a +1/+1 counter goes on it for each
+  1 damage prevented this way.
+- `"yourCreaturesLethalDamageByPower": true`: lethal damage to creatures you control is decided by their power, not their toughness.
+- `"cyclingDrawsCastSharedTypeInstead": true`: if a cycling ability of another nonland card would draw you a card, instead exile cards
+  from the top of your library until one shares a card type with the cycled card. You may cast that card without paying its mana cost.
+- `"firstCyclingEachTurnFree": true`: you may pay {0} rather than the cycling cost of the first card you cycle each turn.
+- `"playersCantCastChosenCardType": true`: no player can cast spells of the card type chosen as it entered.
+- `"oneAttackerEachCombat": true` and `"oneBlockerEachCombat": true`: no more than one creature can attack, or block, each combat.
+- `"copiesOfYourSpellsPlusOne": true`: when an effect copies one of your spells, it makes one more copy. You may choose new targets
+  for it.
+- `"spendAnyColorOnOwnAbilities": true`: you may spend mana as though it were mana of any color to pay the activation costs of its
+  abilities.
+- `"choosesColorAsAttached": true`: as it becomes attached to a creature, you choose a color.
+- `"playsCardsYouExiledWithCounter": { "kind": "fetch", "spells": filter }`: you may play lands, and cast the spells that match the
+  filter, from among cards you exiled that have a counter of that kind. You may spend mana as though it were mana of any color for them.
+
+### Effects
+- `{ "randomMissingCounter": [kinds], "what": subject }`: choose at random a kind from the list that the subject doesn't have, and
+  put a counter of that kind on it. `"what"` defaults to this card.
+- `{ "flickerAnyNumber": filter }`: exile any number of permanents that match the filter. They return at the beginning of the next end step.
+- `{ "moveAnyCountersFromAmong": filter, "to": subject }`: move any number of counters of any kinds, the number of each chosen, from the
+  matching permanents onto the subject.
+- `{ "revealTopOnePerKeyword": N, "keywords": ["Flying", …] }`: reveal the top N cards. For each keyword in turn, choose a revealed card
+  with it. One chosen card goes onto the battlefield, the other chosen cards go to your hand, and the rest go to your graveyard.
+- `{ "keywordCountersForGraveyard": [kinds] }`: for each keyword counter kind in the list, if a creature card in your graveyard has that
+  keyword, put a counter of that kind on a creature you control, chosen each time.
+- `{ "protectionFromPlayerUntilYourNextTurn": subject }`: you and planeswalkers you control gain protection from the subject player until
+  your next turn.
+- `{ "bounceUnlessControllerHasYouDraw": subject }`: return the subject to its owner's hand unless its controller has you draw a card.
+  Each controller decides in turn order. The draws happen first, then the cards that weren't drawn for return together.
+- `{ "eachChoosesFromGraveyardForYou": filter, "who": subject }`: each player in `"who"` (`"opponents"` when absent) chooses a card in their
+  graveyard that matches the filter, and you put those cards onto the battlefield under your control.
+
+### Counter kinds
+- `"foreshadow"` and `"fetch"`: counter kinds with no rule of their own. The card that uses them says what they do. `"fetch"` is the kind
+  of `"playsCardsYouExiledWithCounter"`.
+
+## Options of existing keys (API 77)
+
+### Filters
+- `"oddManaValue": true`: the mana value is odd (the pair of `"evenManaValue"`).
+- `"noXInCost": true`: the mana cost has no {X}.
+- `"greaterManaValueThanExiled": true` (on the filter of `revealUntil`): the mana value is greater than that of the card the effect
+  before it exiled last, as it last existed. With nothing exiled, nothing is found.
+- `"blockingTriggered": true` (on the filter of `sacrifice`): the creature sacrificed is blocking the attacking creature the trigger is
+  about. On `tokens` it is the token that enters blocking that creature.
+
+### Costs and abilities
+- Reduction `{ "abilityCost": { "sources": filter, "amount": N, "cyclingOnly": true } }`: the reduction applies to cycling only. It also
+  reduces the cycling of cards in your hand, not only the cycling of the permanents that give it.
+- The same reduction with `"notManaAbilities": true`: it doesn't apply to mana abilities, or to suspend, foretell or plot costs.
+- Activated ability `"onlyAttackedPlayer": true`: it can be activated only while its source attacks the player who would activate it
+  (not a planeswalker).
+
+### Statics
+- `"minimumBlockers": N`: the creatures it gives can be blocked only by N or more creatures.
+- `"protectionFromChosenParity": true`: the affected permanents have protection from anything whose mana value has the parity its
+  source chose (`"chooseParity"`).
+- `"keywordsFromGraveyards": true`: the affected creatures have the keywords of the creature cards in all graveyards. The keywords
+  `"Landwalk"` and `"Protection"` of `"keywordsFromExiled"` work here too, for the graveyards' creature cards.
+- `"keywordsFromExiled"` takes `"Landwalk"` (any landwalk keyword) and `"Protection"` (the protection keywords of the cards exiled with
+  the source, and hexproof too unless `"keywordsFromGraveyards"` is set).
+- `"allLandsAbilities": true`: the abilities this static gives go to every other land, whoever controls it.
+
+### Triggers
+- `"nth": N` on `tokensCreated`: the trigger fires only when its controller creates tokens for the Nth time that turn, whatever the
+  tokens were. The filter still has to match one of those tokens.
+- `"fromGraveyard": true` on a `"yourEndStep"` trigger: it works from the graveyard too.
+
+### Effects
+- `{ "revealUntil": filter, "rest": "exile" }`: the other revealed cards stay in exile.
+- `{ "addManaCombination": N, "types": "{C}" }`: `"types"` lists the mana types to choose from, as `"any"` or mana symbols. `"{C}"` is
+  colorless only.
+- `{ "search": filter, "underControlOf": subject }`: the found card enters under the control of the player the subject names.
+- `{ "reselectAttack": subject, "playersOnly": true }`: the new defender must be a player, not a planeswalker.
+- `"mayPlayUntilEndOfNextTurn": true` on `exile`: you may play the card, a land too and not only cast it, until the end of your next turn.
+
+### Subjects and quantities
+- Subject `"tappedForCost"`: the creatures tapped for the spell's or ability's `"additionalTapAny"` cost.
+- Quantity `"cycledThisTurn"`: the number of cards you cycled this turn.
+- Quantity `"destroyedThisWayTheirs"`: how many of the permanents destroyed this way the affected player controlled (you, when no
+  player is affected).

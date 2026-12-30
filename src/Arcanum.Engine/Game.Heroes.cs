@@ -885,7 +885,8 @@ public sealed partial class Game
 
     /// <summary>"You have protection from each of your opponents": nothing they control can target or damage that player (rule 702.16j).</summary>
     private bool PlayerProtectedFrom(PlayerId player, PlayerId other) =>
-        player != other && State.OpponentsOf(player).Contains(other) && Has(player, Replacements.YouHaveProtectionFromOpponents);
+        player != other && (State.OpponentsOf(player).Contains(other) && Has(player, Replacements.YouHaveProtectionFromOpponents)
+            || State.PlayerProtectionsUntilYourNextTurn.Contains((player, other)));
 
     /// <summary>
     /// "If a creature dying causes a triggered ability of this creature or an emblem you own to trigger, that ability triggers an additional

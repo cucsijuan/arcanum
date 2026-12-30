@@ -70,7 +70,11 @@ public sealed partial class Game
     }
 
     /// <summary>Where a card goes once every replacement effect that modifies its zone change has been applied.</summary>
-    private sealed record MovePlan(Zone To, bool Shuffle, IReadOnlyList<ZoneReplacement> Applied);
+    private sealed record MovePlan(Zone To, bool Shuffle, IReadOnlyList<ZoneReplacement> Applied)
+    {
+        /// <summary>For a merged permanent leaving the battlefield: where each card that represents it goes, in the order chosen for them (rule 731.3).</summary>
+        public IReadOnlyList<PartMove>? Parts { get; init; }
+    }
 
     /// <summary>Linked exiles leaving exile now that go back to a hand, not the battlefield (cards exiled from a hand).</summary>
     private readonly HashSet<CardId> _linkedReturnToHand = new();
@@ -87,7 +91,7 @@ public sealed partial class Game
     {
         var list = new List<ZoneReplacement>();
         if (from == Zone.Battlefield && to != Zone.Exile && State.ExileIfLeaves.Contains((card.Id, card.Version))) list.Add(new(ZoneReplacementKind.ExileIfLeaves));
-        if (to is Zone.Hand or Zone.Library && from != to && Config.Commander is not null && card.IsCommander)
+        if (to is Zone.Hand or Zone.Library && from != to && Config.Commander is not null && card.IsCommander && card.Merged is null) // of a merged permanent, only the commander may (PlanPartsAsync)
             list.Add(new(ZoneReplacementKind.CommandZone));
         // "… put it on top of your library instead of putting it anywhere else" (a permanent the discarding player controls).
         if (discardedByOpponent && from == Zone.Hand && to != Zone.Library)
@@ -138,19 +142,7 @@ public sealed partial class Game
             if (State.ExileInsteadOfGraveyard.Contains((card.Id, card.Version))) list.Add(new(ZoneReplacementKind.ExileInsteadOfGraveyard));
             if (State.BattlefieldInsteadOfGraveyard.ContainsKey((card.Id, card.Version))) list.Add(new(ZoneReplacementKind.BattlefieldInsteadOfGraveyard));
             if (State.BottomInsteadOfGraveyard.Contains((card.Id, card.Version))) list.Add(new(ZoneReplacementKind.BottomInsteadOfGraveyard));
-            // A card (not a token or a copy of a spell) going to the graveyard of an opponent of that permanent's controller.
-            if (!card.Definition.IsToken)
-                list.AddRange(State.Battlefield.Select(State.GetCard)
-                    .Where(c => c.HasTextAbilities && c.Definition.OpponentsCardsExiledWithVoidCounter && State.OpponentsOf(c.Controller).Contains(card.Owner))
-                    .Select(c => new ZoneReplacement(ZoneReplacementKind.ExiledWithVoidCounter, c)));
-            // "If a card [you didn't control] would be put into an opponent's graveyard from anywhere, exile it instead."
-            if (!card.Definition.IsToken)
-                list.AddRange(State.Battlefield.Select(State.GetCard)
-                    .Where(c => c.HasTextAbilities && State.OpponentsOf(c.Controller).Contains(card.Owner)
-                                && ((c.Definition.ExtraRules & Cards.ExtraRules.OpponentsCardsExiledInsteadOfGraveyard) != 0
-                                    || ((c.Definition.ExtraRules & Cards.ExtraRules.OpponentsCardsExiledWithThis) != 0
-                                        && (from is Zone.Battlefield or Zone.Stack ? card.Controller : card.Owner) != c.Controller)))
-                    .Select(c => new ZoneReplacement(ZoneReplacementKind.ExiledInsteadOfOpponentsGraveyard, c)));
+            if (!card.Definition.IsToken) list.AddRange(AboutCardsGoingToGraveyard(card.Owner, from, card.Controller));
             if (PermanentsAndEmblemsOf(card.Owner).FirstOrDefault(c => (c.Replaces & Cards.Replacements.ExileInsteadOfYourGraveyard) != 0) is { } eld)
                 list.Add(new(ZoneReplacementKind.ExiledByOpponentsPermanent, eld) { YoursToExile = true });
             // "If a card that has a cycling ability would be put into your graveyard from anywhere and it wasn't cycled, exile it instead."
@@ -176,6 +168,20 @@ public sealed partial class Game
         // A replacement effect gets only one opportunity to affect an event (rule 614.5).
         list.RemoveAll(applied.Contains);
         return list;
+    }
+
+    /// <summary>The replacement effects about a card (not a token or a copy of a spell) going to the graveyard of an opponent of a permanent's controller.</summary>
+    private IEnumerable<ZoneReplacement> AboutCardsGoingToGraveyard(PlayerId owner, Zone from, PlayerId lastController)
+    {
+        foreach (var c in State.Battlefield.Select(State.GetCard))
+            if (c.HasTextAbilities && c.Definition.OpponentsCardsExiledWithVoidCounter && State.OpponentsOf(c.Controller).Contains(owner))
+                yield return new ZoneReplacement(ZoneReplacementKind.ExiledWithVoidCounter, c);
+        // "If a card [you didn't control] would be put into an opponent's graveyard from anywhere, exile it instead."
+        foreach (var c in State.Battlefield.Select(State.GetCard))
+            if (c.HasTextAbilities && State.OpponentsOf(c.Controller).Contains(owner)
+                && ((c.Definition.ExtraRules & Cards.ExtraRules.OpponentsCardsExiledInsteadOfGraveyard) != 0
+                    || ((c.Definition.ExtraRules & Cards.ExtraRules.OpponentsCardsExiledWithThis) != 0 && (from is Zone.Battlefield or Zone.Stack ? lastController : owner) != c.Controller)))
+                yield return new ZoneReplacement(ZoneReplacementKind.ExiledInsteadOfOpponentsGraveyard, c);
     }
 
     private static Zone Destination(ZoneReplacement replacement) => replacement.Kind switch
@@ -262,7 +268,7 @@ public sealed partial class Game
             if (chosen.Kind == ZoneReplacementKind.TopOfLibraryInsteadOfDiscard) Emit(new CardsRevealed(card.Owner, new[] { card.Id }));
             if (chosen.Kind == ZoneReplacementKind.ShuffleIntoLibrary) shuffle = true;
         }
-        return new MovePlan(to, shuffle, applied);
+        return new MovePlan(to, shuffle, applied) { Parts = card.Merged is not null && from == Zone.Battlefield ? await PlanPartsAsync(card, to, shuffle || _shuffledAfterMove, canAsk) : null };
     }
 
     /// <summary>
@@ -791,6 +797,10 @@ public sealed partial class Game
                 break;
         }
 
+        // A merged permanent leaving the battlefield: each card that represents it goes to its own place (rule 731.3).
+        var partsLeaving = from == Zone.Battlefield ? plan.Parts : null;
+        bool leavesAsToken = partsLeaving is not null && card.Definition.IsToken;
+        if (partsLeaving is not null) to = partsLeaving.First(p => p.Card == id).To;
         // A melded permanent leaving the battlefield: its other card goes to the same zone (rule 712.4c).
         var meldPartnerLeaving = from == Zone.Battlefield && card.MeldPartner is { } leavingPartner ? leavingPartner : null;
         // A promised gift stays known to the permanent a spell becomes ("when it enters, they draw a card", rule 702.174).
@@ -825,7 +835,16 @@ public sealed partial class Game
         bool castForMadness = to == Zone.Stack && card.CastForMadness;
         // "If you revealed a Dragon card or controlled a Dragon as you cast this spell": the permanent it becomes knows too.
         bool revealedOrControlled = from == Zone.Stack && to == Zone.Battlefield && card.RevealedOrControlledAsCast;
+        bool staysMutating = card.Mutating && to == Zone.Stack;
         card.ResetStatus();
+        card.Mutating = staysMutating;
+        if (partsLeaving is not null)
+        {
+            var others = partsLeaving.Where(p => p.Card != id).Select(p => State.GetCard(p.Card)).ToList();
+            foreach (var part in others) part.ResetStatus();
+            card.LeftWith = (card.Version, others.Select(o => (o, o.Version)).ToList());
+            foreach (var part in others.Append(card)) part.LeftAsToken = leavesAsToken;
+        }
         card.RevealedOrControlledAsCast = revealedOrControlled;
         card.CastForMadness = castForMadness;
         if (keptCounters is not null) foreach (var (kind, n) in keptCounters) card.Counters[kind] = n;
@@ -915,7 +934,7 @@ public sealed partial class Game
         foreach (var applied in plan.Applied)
             if (applied.Kind == ZoneReplacementKind.ExiledWithVoidCounter && to == Zone.Exile)
                 card.Counters[Abilities.CounterKind.Void] = card.CounterCount(Abilities.CounterKind.Void) + 1;
-        if (to == Zone.Exile && !card.PrintedDefinition.IsToken && plan.Applied.Any(a => a.Kind == ZoneReplacementKind.ExiledUntilEndStep))
+        if (to == Zone.Exile && CanBeFoundLater(card) && plan.Applied.Any(a => a.Kind == ZoneReplacementKind.ExiledUntilEndStep))
             State.AtNextEndStep.Add(new DelayedAction(card.Id, card.Version, Return: true, card.Owner));
         foreach (var applied in plan.Applied)
             if (applied is { Kind: ZoneReplacementKind.ExiledWithCounter, By.Definition.OpponentsNontokenCreaturesExiledWithCounter: { } exileCounter } && to == Zone.Exile)
@@ -1012,7 +1031,12 @@ public sealed partial class Game
                 owner.GetZone(to).Add(id);
                 break;
         }
-        if (meldPartnerLeaving is not null) MovePartnerWithMeld(meldPartnerLeaving, to, toBottom);
+        if (meldPartnerLeaving is not null)
+        {
+            MovePartnerWithMeld(meldPartnerLeaving, to, toBottom);
+            card.LeftWith = (card.Version, (card.LeftWith is { } alsoLeft && alsoLeft.Version == card.Version ? alsoLeft.Others : Array.Empty<(Card, int)>()).Append((meldPartnerLeaving, meldPartnerLeaving.Version)).ToList());
+        }
+        if (partsLeaving is not null) MoveParts(card, partsLeaving, toBottom);
         return new MoveInProgress(card, from, to, lastController, plan, enterCounters);
     }
 
@@ -1066,6 +1090,7 @@ public sealed partial class Game
         RecomputeContinuousEffects();
         int leavingVersion = card.Version - 1;
         Emit(new CardMoved(id, card.Owner, from, to, lastController));
+        if (from == Zone.Battlefield && plan.Parts is not null) AnnouncePartsMoved(card);
         // An Aura or Equipment that enters attached becomes attached as it enters: its own "whenever this becomes attached" abilities see it.
         if (to == Zone.Battlefield && card.Zone == Zone.Battlefield && card.AttachedTo is { } enteringHost) Emit(new BecameAttached(id, enteringHost));
         if (to == Zone.Battlefield && card.TurnedFaceDown) State.GetPlayer(card.Controller).FaceDownEnteredTurn = State.TurnNumber;
@@ -1230,6 +1255,13 @@ public sealed partial class Game
             {
                 others[options.Count] = (c, c.Definition.DrawInstead!, Array.Empty<ChosenTarget>(), c.Definition.DrawInsteadOptional, null);
                 options.Add((c, $"{c.Name}: {c.Definition.DrawInsteadText ?? "instead of drawing"}"));
+            }
+            // "If a cycling ability of another nonland card would cause you to draw a card, instead exile cards until one shares a card type with it."
+            foreach (var cyclone in CyclingDrawReplacers(playerId).Where(c => !applied.Contains(c.Id)).ToList())
+            {
+                var sharing = new Abilities.ObjectFilter(State.GetCard(_resolvingCycling!.Value).Definition.Types, Controller: Abilities.ControllerFilter.Any);
+                others[options.Count] = (cyclone, new Abilities.Effect[] { new Abilities.RevealUntil(sharing, Zone.Exile) { CastFree = true } }, Array.Empty<ChosenTarget>(), false, null);
+                options.Add((cyclone, $"{cyclone.Name}: exile cards until one shares a card type with the cycled card, and you may cast it free"));
             }
             foreach (var shield in State.NextDrawShields.Where(s => s.Player == playerId && s.Turn == State.TurnNumber).ToList())
             {

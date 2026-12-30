@@ -55,6 +55,7 @@ public sealed class ClassicContent(CardDatabase cards, IReadOnlyList<FormatRules
         StartingLife = format.LifeFor(players),
         Commander = format.Commander ? new CommanderRules { CommanderDamageToLose = format.CommanderDamage } : null,
         FreeFirstMulligan = format.FreeMulligan,
+        MinimumDeckSize = format.MinDeckSize,
     };
 
     public MatchSetup Setup(MatchOrder order)

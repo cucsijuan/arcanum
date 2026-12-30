@@ -304,7 +304,8 @@ public sealed partial class Game
                     .SelectMany(id => defenders.Select(d => new AttackForbidden(id, d, true, OnlyPlaneswalkers: true, Battles: true))))
                 .ToList(),
             CantAttackAlone = possible.Where(id => State.GetCard(id).Has(Keyword.CantAttackAlone)).ToList(),
-            OnlyAttackAlone = possible.Where(id => State.GetCard(id).Has(Keyword.CanOnlyAttackAlone)).ToList(),
+            // "No more than one creature can attack each combat": then every creature can only attack alone.
+            OnlyAttackAlone = possible.Where(id => State.GetCard(id).Has(Keyword.CanOnlyAttackAlone) || WithApexRule(null, r => r.OneAttackerEachCombat).Any()).ToList(),
             OneAttackerPlaneswalkers = defenders.SelectMany(d => State.PermanentsControlledBy(d).Where(p => p.Is(CardType.Planeswalker) && p.Has(Keyword.OneAttackerAtMost)).Select(p => p.Id)).ToList(),
             OneAttackerPlayers = defenders.Where(d => State.PermanentsControlledBy(d).Any(p => p.HasTextAbilities && p.Definition.OneAttackerAgainstYouWhile is { } one && Holds(one, d, p))).ToList(),
             Requirements = requirements,
@@ -502,7 +503,7 @@ public sealed partial class Game
         : creature.Power < 0 && creature.Has(Keyword.AssignsNegativePowerAsPositive) ? -creature.Power : creature.Power;
 
     /// <summary>Fewest creatures that can block it: two with menace, or more ("except by three or more creatures").</summary>
-    private int MinimumBlockersOf(Card attacker, PlayerId defender) => Math.Max(attacker.Has(Keyword.Menace) ? 2 : 1, !attacker.HasTextAbilities ? 0
+    private int MinimumBlockersOf(Card attacker, PlayerId defender) => Math.Max(Math.Max(attacker.GrantedMinimumBlockers, attacker.Has(Keyword.Menace) ? 2 : 1), !attacker.HasTextAbilities ? 0
         // "Can't be blocked unless all creatures defending player controls block it": tapped ones count too, so then it can't be blocked.
         : attacker.Definition.CantBeBlockedUnlessAllBlock ? Math.Max(attacker.Definition.MinimumBlockers, State.PermanentsControlledBy(defender).Count(c => c.IsCreature))
         : attacker.Definition.MinimumBlockers);
@@ -527,6 +528,9 @@ public sealed partial class Game
                 b => (IReadOnlyList<CardId>)attackers.Where(a => CanBlock(b, a)).Select(a => a.Id).ToList());
             var possible = blockers.Where(b => canBlock[b.Id].Count > 0).Select(b => b.Id).ToList();
             if (possible.Count == 0) continue;
+            // "No more than one creature can block each combat", whoever controls it.
+            bool oneBlocker = WithApexRule(null, r => r.OneBlockerEachCombat).Any();
+            if (oneBlocker && combat.Attacks.Any(a => a.Blockers.Count > 0)) continue;
 
             var request = new BlockRequest(
                 attackers.Select(a => a.Id).ToList(),
@@ -547,7 +551,7 @@ public sealed partial class Game
                     .Where(x => x.Extra > 0).Select(x => new ExtraBlock(x.Id, x.Extra)).ToList(),
                 CantBlockAlone = possible.Where(id => State.GetCard(id).Has(Keyword.CantBlockAlone)).ToList(),         // 506.5
                 MustBlock = possible.Where(id => State.GetCard(id).Has(Keyword.BlocksEachCombat) || State.BlocksThisCombat.Contains((id, State.GetCard(id).Version, State.CombatSerial)) || AllCreaturesBlock() || BlocksForcedFor(defender) is not null).ToList(), // 509.1c
-                OneBlockingCreature = State.OneBlockerThisCombat.Any(o => o.Player == defender && o.Combat == State.CombatSerial),
+                OneBlockingCreature = oneBlocker || State.OneBlockerThisCombat.Any(o => o.Player == defender && o.Combat == State.CombatSerial),
                 MustBlockPairs = State.BlockRequirementsThisCombat.Where(r => (r.Combat == State.CombatSerial || r.Combat == -State.TurnNumber) && possible.Contains(r.Blocker)
                         && State.GetCard(r.Blocker).Version == r.BlockerVersion && attackers.Any(a => a.Id == r.Attacker && a.Version == r.AttackerVersion))
                     .Select(r => new BlockDeclaration(r.Blocker, r.Attacker)).ToList(),
@@ -772,11 +776,11 @@ public sealed partial class Game
     }
 
     /// <summary>Lethal damage for a blocker: what's left of its toughness, or 1 against deathtouch (702.2c).</summary>
-    private static int LethalDamage(Card blocker, Card source)
+    private int LethalDamage(Card blocker, Card source)
     {
         // A planeswalker in a trample-over-planeswalkers assignment: lethal damage is its loyalty (deathtouch doesn't apply).
         if (!blocker.IsCreature && blocker.Is(CardType.Planeswalker)) return blocker.CounterCount(Abilities.CounterKind.Loyalty);
-        int remaining = Math.Max(0, blocker.Toughness - blocker.Damage);
+        int remaining = Math.Max(0, LethalThreshold(blocker) - blocker.Damage);
         return source.Has(Keyword.Deathtouch) ? Math.Min(1, remaining) : remaining;
     }
 

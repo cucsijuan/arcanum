@@ -312,7 +312,7 @@ public sealed partial class Game
                             if (State.GetPlayer(owner).Library is { Count: > 0 } library && await CloakAsync(player, library[0]) is { } cloaked) ctx.Results.Created.Add(cloaked);
                 break;
             case TurnFaceDown tfd:
-                foreach (var card in CardsFor(tfd.What, ctx).Where(c => c.Zone == Zone.Battlefield && !c.TurnedFaceDown).ToList())
+                foreach (var card in CardsFor(tfd.What, ctx).Where(c => c.Zone == Zone.Battlefield && !c.TurnedFaceDown && !HasDoubleFacedPart(c)).ToList())
                 {
                     card.TurnedFaceDown = true;
                     if (card.CopyEndsWhenTurnedFaceDown) (card.CopiedDefinition, card.CopyEndsWhenTurnedFaceDown) = (null, false);
@@ -930,7 +930,10 @@ public sealed partial class Game
                 if (revealed.Any(c => (c.Definition.Types & spellTypes) != 0))
                 {
                     if (State.Stack.OfType<SpellOnStack>().FirstOrDefault(s => s.Card == spellId) is { } original && !spellCard.Definition.CantBeCopied)
+                    {
                         await CopySpellAsync(original, ctx.Controller);
+                        await CopySpellAdditionalTimesAsync(original, ctx.Controller);
+                    }
                     foreach (var opponent in State.ApnapOrder().Where(p => p != ctx.Controller).ToList()) await DrawAsync(opponent);
                 }
                 else await DrawAsync(ctx.Controller);

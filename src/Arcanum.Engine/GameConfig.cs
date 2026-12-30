@@ -14,6 +14,9 @@ public sealed record GameConfig
     public int MaxHandSize { get; init; } = 7;
     public int LandsPerTurn { get; init; } = 1;
 
+    /// <summary>The fewest cards a deck can have in the format played (a companion may ask for twenty more, rule 702.139a).</summary>
+    public int MinimumDeckSize { get; init; } = 60;
+
     /// <summary>Commander variant rules; null for other games.</summary>
     public CommanderRules? Commander { get; init; }
 

@@ -257,6 +257,21 @@ public sealed record StaticAbility(AffectedFilter Affects, int Power = 0, int To
     /// <summary>Protection (and hexproof from) of any kind is among <see cref="KeywordsFromExiled"/>.</summary>
     public bool KeywordsFromExiledProtection { get; init; }
 
+    /// <summary>With <see cref="KeywordsFromExiled"/>: from the creature cards in all graveyards instead ("as long as a creature card with flying is in a graveyard, …").</summary>
+    public bool KeywordsFromGraveyards { get; init; }
+
+    /// <summary>Every kind of landwalk is among <see cref="KeywordsFromExiled"/>.</summary>
+    public bool KeywordsFromExiledLandwalk { get; init; }
+
+    /// <summary>"Can't be blocked except by [N] or more creatures."</summary>
+    public int MinimumBlockers { get; init; }
+
+    /// <summary>"Protection from each mana value of the chosen quality": odd or even, as chosen for the source.</summary>
+    public bool ProtectionFromChosenParity { get; init; }
+
+    /// <summary>With <see cref="GrantsYourCreaturesAbilities"/>: "all activated abilities of all lands on the battlefield".</summary>
+    public bool AbilitiesOfAllLands { get; init; }
+
     /// <summary>"Prevent all [noncombat] damage that would be dealt to [affected permanents]".</summary>
     public StaticDamagePrevention PreventsDamage { get; init; }
 

@@ -202,10 +202,15 @@ public sealed partial class Game
                 Queue(card.Id, TriggerEvent.TokenCreated, created.Controller, About(State.GetCard(created.Card), created.Controller));
         // "Whenever you create one or more creature tokens": once for the tokens one effect created, if any of them matches.
         if (e is TokensCreated batchCreated)
+        {
+            var creator = State.GetPlayer(batchCreated.Controller);
+            creator.TokenBatches = (State.TurnNumber, creator.TokenBatches.Turn == State.TurnNumber ? creator.TokenBatches.Count + 1 : 1);
             foreach (var card in State.PermanentsControlledBy(batchCreated.Controller).ToList())
-                foreach (var ability in TriggerAbilitiesOf(card).Where(a => a.Trigger == TriggerEvent.TokensCreated))
+                // "For the first time each turn": whatever the tokens were.
+                foreach (var ability in TriggerAbilitiesOf(card).Where(a => a.Trigger == TriggerEvent.TokensCreated && (a.NthOfTurn is not { } nthBatch || nthBatch == creator.TokenBatches.Count)))
                     if (batchCreated.Cards.Any(t => Matches(ability.Filter ?? ObjectFilter.Anything, State.GetCard(t), State.GetCard(t).Controller, card, card.Controller, lastKnown: true)))
                         AddPending(card.Id, ability, card.Controller, new TriggerInfo(Player: batchCreated.Controller, Amount: batchCreated.Cards.Count));
+        }
         // "When this Class becomes level N": the abilities of that level section, which exist from now on.
         if (e is ClassLevelChanged levelled)
         {
@@ -676,6 +681,8 @@ public sealed partial class Game
                 var attachment = State.GetCard(attached.Attachment);
                 var host = State.GetCard(attached.Host);
                 if (attachment.Zone != Zone.Battlefield || host.Zone != Zone.Battlefield) break;
+                if (attachment.HasTextAbilities && attachment.Definition.Apex is { ChoosesColorAsAttached: true } && host.IsCreature)
+                    State.PendingAttachChoices.Add((attachment.Id, attachment.Version));
                 foreach (var (observer, abilities) in Observers())
                     foreach (var watching in abilities.Where(a => a.Trigger == TriggerEvent.BecomesAttached && (!a.OnSelf || observer.Id == attachment.Id)
                                                                   && Matches(a.Filter ?? new ObjectFilter(), attachment, attachment.Controller, observer, observer.Controller)
@@ -723,6 +730,15 @@ public sealed partial class Game
                 foreach (var card in State.Players.SelectMany(p => p.Graveyard).Select(State.GetCard).ToList())
                     foreach (var ability in card.Definition.Abilities.OfType<TriggeredAbility>().Where(a => a.FromGraveyard && a.Trigger == TriggerEvent.DayNightChanges))
                         AddPending(card.Id, ability, card.Owner, new TriggerInfo());
+                break;
+            case CreatureMutated mutated:
+                CollectMutateTriggers(mutated);
+                break;
+            case MergedPartMoved { To: Zone.Graveyard } partMoved:
+                QueueYourGraveyard(State.GetCard(partMoved.Card), Zone.Battlefield);
+                break;
+            case MergedPartMoved { To: Zone.Exile } partMoved:
+                QueueObservers(TriggerEvent.ExiledFromGraveyardOrBattlefield, State.GetCard(partMoved.Card), State.GetCard(partMoved.Permanent).LastKnownInfo?.Controller ?? partMoved.Owner);
                 break;
             case PermanentTransformed transformed:
                 CollectTransformTriggers(transformed);
@@ -1055,6 +1071,11 @@ public sealed partial class Game
                 }
                 foreach (var card in PermanentsAndEmblemsOf(s.ActivePlayer)) Queue(card.Id, TriggerEvent.YourEndStep, s.ActivePlayer);
                 foreach (var card in State.Battlefield.Select(State.GetCard).ToList()) Queue(card.Id, TriggerEvent.EachEndStep, card.Controller, new TriggerInfo(Player: s.ActivePlayer));
+                // "At the beginning of each end step, … return this card from your graveyard": the card's own ability, in its owner's graveyard.
+                foreach (var card in State.Players.SelectMany(p => p.Graveyard).Select(State.GetCard).ToList())
+                    foreach (var ability in card.Definition.Abilities.OfType<TriggeredAbility>().Where(a => a.FromGraveyard && a.Trigger is TriggerEvent.EachEndStep
+                                 || a.FromGraveyard && a.Trigger == TriggerEvent.YourEndStep && card.Owner == s.ActivePlayer))
+                        AddPending(card.Id, ability, card.Owner, new TriggerInfo(Player: s.ActivePlayer));
                 QueueMonarchEndStep(s.ActivePlayer);
                 break;
         }
@@ -1480,7 +1501,7 @@ public sealed partial class Game
 
     /// <summary>The mana types of the colors in a player's commanders' color identity.</summary>
     private List<ManaType> CommanderIdentityTypes(PlayerId player) =>
-        State.Cards.Values.Where(c => c.IsCommander && c.Owner == player)
+        State.Cards.Values.Where(c => c.IsCommanderCard && c.Owner == player)
             .SelectMany(c => c.Definition.ColorIdentity.Count > 0 ? c.Definition.ColorIdentity : c.Definition.ColorList).Distinct()
             .Select(c => Mana.ManaTypeExtensions.TryParse(c[0], out var t) ? t : (ManaType?)null).OfType<ManaType>().OrderBy(t => t).ToList();
 

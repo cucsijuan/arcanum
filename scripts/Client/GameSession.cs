@@ -163,6 +163,7 @@ public sealed class GameSession : IBoardSession
                 StartingPlayer = setup is null ? null : new PlayerId(OS.GetEnvironment("ARCANUM_SANDBOX_LOOP") == "1" ? 1 : 0),
                 Commander = !commander ? null : format is { Commander: true } ? new CommanderRules { CommanderDamageToLose = format.CommanderDamage } : new CommanderRules(),
                 FreeFirstMulligan = format?.FreeMulligan,
+                MinimumDeckSize = format?.MinDeckSize ?? (commander ? 100 : limitedSet is null ? 60 : 40),
                 CardNames = App.Instance?.Cards?.Names,
                 NonbasicLandNames = App.Instance?.Cards?.NonbasicLandNames,
                 CreatureCardNames = App.Instance?.Cards?.CreatureCardNames,

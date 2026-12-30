@@ -451,7 +451,11 @@ public partial class PlayerArea : Control
         var battlefield = view.Battlefield.Where(c => SideOf(c) == Player).ToList();
         // Exiled cards (any owner's) held under a permanent shown on this side are drawn tucked under it.
         var held = view.Players.SelectMany(p => p.Exile)
-            .Where(c => c.HeldUnder is { } host && view.Battlefield.FirstOrDefault(b => b.Id == host) is { } h && SideOf(h) == Player).ToList();
+            .Where(c => c.HeldUnder is { } host && view.Battlefield.FirstOrDefault(b => b.Id == host) is { } h && SideOf(h) == Player)
+            // A merged permanent (one that mutated) shows the cards under its topmost one the same way. The permanent keeps the id it had,
+            // so the topmost card's id stands for the card the permanent was before.
+            .Concat(battlefield.Where(c => c.Merged is { Count: > 1 }).SelectMany(c => c.Merged!.Skip(1)
+                .Select(part => part with { Id = part.Id == c.Id ? c.Merged![0].Id : part.Id, HeldUnder = c.Id }))).ToList();
         var wanted = me.Hand.Concat(battlefield).Concat(held).ToList();
         var wantedIds = wanted.Select(c => c.Id).ToHashSet();
 

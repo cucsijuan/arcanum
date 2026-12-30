@@ -120,6 +120,7 @@ Environment variables useful while developing and testing:
 | `ARCANUM_SANDBOX_RESTART=1` | With `ARCANUM_SANDBOX=1`: player one also has an artifact that restarts the game at the beginning of their upkeep (how a restart is announced and the board is set up again) |
 | `ARCANUM_SANDBOX_LANDS=<n>` | With `ARCANUM_SANDBOX=1`: that many more Mountains on each side (how crowded rows look) |
 | `ARCANUM_SANDBOX_CARDS=<name>;<name>` | With `ARCANUM_SANDBOX=1`: those cards of the card data go on player one's battlefield too (a card's choices on screen); an entry `<name>\|<set>\|<number>` takes one printing, in foil if it was made in it |
+| `ARCANUM_SANDBOX_HAND=<name>;<name>` | With `ARCANUM_SANDBOX=1`: those cards of the card data go into player one's hand on the sandbox board, by name (the sandbox's own hand cards stay) |
 | `ARCANUM_DECKS=<a>,<b>` | Demo game uses these module decks |
 | `ARCANUM_COMMANDER=1` | Demo game is a commander game with the module's commander decks |
 | `ARCANUM_COMMANDER_DECKS=<prefix>` | With `ARCANUM_COMMANDER`: use the module decks whose names start with the prefix |

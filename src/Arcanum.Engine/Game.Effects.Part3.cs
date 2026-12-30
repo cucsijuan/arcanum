@@ -70,7 +70,8 @@ public sealed partial class Game
                     State.UntilEndOfTurn.Add(new UntilEndOfTurnEffect(card.Id, card.Version, 0, 0, Array.Empty<Keyword>()) { LosesAbilities = true, Timestamp = NewTimestamp() });
                 break;
             case ReturnToHand r:
-                if (r.What.Kind == SubjectKind.Self && SourceIn(ctx, Zone.Graveyard)) await MoveCardAsync(ctx.Source.Id, Zone.Hand); // "return this card"
+                if (r.What.Kind == SubjectKind.Self && SourceIn(ctx, Zone.Graveyard)) // "return this card"
+                    foreach (var found in (ctx.SourceLeftVersion is null ? new[] { ctx.Source } : FoundWith(ctx.Source, ctx.Source.Version)).ToList()) await MoveCardAsync(found.Id, Zone.Hand);
                 var returning = CardsFor(r.What, ctx).ToList();
                 // "Return target nonland permanent and all other permanents with the same name as that permanent to their owners' hands."
                 if (r.AlsoSameName)
@@ -267,7 +268,9 @@ public sealed partial class Game
                     foreach (var id in State.GetPlayer(player).Library.Take(Math.Max(0, Eval(et.Count, ctx with { AffectedPlayer = player }))).ToList())
                     {
                         await MoveCardAsync(id, Zone.Exile, faceDown: et.FaceDown);
-                        if (State.GetCard(id).Zone == Zone.Exile) ctx.Results.Exiled.Add(id);
+                        if (State.GetCard(id).Zone != Zone.Exile) continue;
+                        State.GetCard(id).ExiledBy = ctx.Controller; // "cards you exiled that have [kind] counters on them"
+                        ctx.Results.Exiled.Add(id);
                     }
                     EndSimultaneous();
                 }
@@ -1120,7 +1123,7 @@ public sealed partial class Game
                 break;
             }
             case CopyEpicSpell ce:
-                await CopySpellAsync(ce.Epic.Spell, ctx.Controller, definition: ce.Epic.Definition);
+                for (int i = ExtraSpellCopies(ctx.Controller); i >= 0; i--) await CopySpellAsync(ce.Epic.Spell, ctx.Controller, definition: ce.Epic.Definition);
                 break;
             case CastParadigmCopy pc:
             {
@@ -1410,7 +1413,8 @@ public sealed partial class Game
                              .Concat(bl.And is { } also ? CardsFor(also, ctx).Where(c => c.Zone == Zone.Battlefield) : Enumerable.Empty<Card>()).DistinctBy(c => c.Id).ToList())
                 {
                     await MoveCardAsync(card.Id, Zone.Exile);
-                    if (card.Zone == Zone.Exile && !card.Definition.IsToken) blinked.Add(card);
+                    // A merged permanent is found as each of its cards (rule 731.3c); a token doesn't return.
+                    if (card.Zone == Zone.Exile) blinked.AddRange(FoundWith(card, card.Version).Where(c => c.Zone == Zone.Exile && !c.PrintedDefinition.IsToken).ToList());
                 }
                 PlayerId? newController = bl.UnderAnOpponentsControl && blinked.Count > 0 && State.OpponentsOf(ctx.Controller).Any()
                     ? await ChooseOpponentAsync(ctx.Controller, ctx.Source, "Choose the opponent who gets control of it") ?? State.OpponentsOf(ctx.Controller).First()
@@ -1435,7 +1439,9 @@ public sealed partial class Game
             case ShuffleIntoLibrary sil:
                 foreach (var card in (sil.What.Kind == SubjectKind.Self ? (ctx.Source.Zone != Zone.Library && IsSourceObject(ctx) ? new[] { ctx.Source } : Array.Empty<Card>()) : CardsFor(sil.What, ctx)).ToList())
                 {
-                    await MoveCardAsync(card.Id, Zone.Library);
+                    _shuffledAfterMove = true; // the cards of a merged permanent needn't be arranged
+                    try { await MoveCardAsync(card.Id, Zone.Library); }
+                    finally { _shuffledAfterMove = false; }
                     Shuffle(State.GetPlayer(card.Owner));
                 }
                 break;
@@ -1901,7 +1907,7 @@ public sealed partial class Game
                 for (int n = 0, total = Eval(amc.Count, ctx); n < total; n++)
                 {
                     var allowed = amc.Types ?? new[] { ManaType.White, ManaType.Blue, ManaType.Black, ManaType.Red, ManaType.Green };
-                    var names = allowed.Select(t => ColorNames[Array.IndexOf(new[] { ManaType.White, ManaType.Blue, ManaType.Black, ManaType.Red, ManaType.Green }, t)]).ToList();
+                    var names = allowed.Select(t => Array.IndexOf(new[] { ManaType.White, ManaType.Blue, ManaType.Black, ManaType.Red, ManaType.Green }, t) is >= 0 and var color ? ColorNames[color] : "Colorless").ToList();
                     int i = allowed.Count == 1 ? 0 : await ControllerOf(ctx.Controller).ChooseOptionAsync(ViewFor(ctx.Controller),
                         new OptionRequest($"Choose the color of mana {n + 1} of {total}", ctx.Source.Id, names, OptionKind.Color));
                     Require(i >= 0 && i < allowed.Count, "Choose a color.");
