@@ -40,6 +40,12 @@ public sealed record MatchSetup(IReadOnlyList<GameSession.Seat> Seats, int Start
     /// <summary>At a <see cref="Table"/>, a big tournament's mat for both players with this event's name on its crest, instead of <see cref="TableMats"/>.</summary>
     public string? TournamentMat { get; init; }
 
+    /// <summary>
+    /// A file the game is kept in while it's played (see <see cref="GameSession.CreateMatch"/>): if the game closes, the
+    /// same match started again goes on from where it stopped. Null: not kept.
+    /// </summary>
+    public string? KeepIn { get; init; }
+
     /// <summary>A tournament's broadcast overlay on the board: the round's clock and the players' plates.</summary>
     public RoundBroadcast? Broadcast { get; init; }
 }

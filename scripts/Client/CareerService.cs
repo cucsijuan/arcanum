@@ -284,6 +284,8 @@ public sealed partial class CareerService
             File.Move(SavePath, SavePath + ".old");
         }
         foreach (var deck in Decks.List(null)) Decks.Delete(deck);
+        ForgetMatch();
+        GameSession.Forget(PodGamePath);
         File.WriteAllText(EndedPath, DateTime.UtcNow.ToString("O")); // the cloud's copy ends too
         _save = null;
         Problem = null;
@@ -573,11 +575,52 @@ public sealed partial class CareerService
     /// <summary>A deck's cards the collection doesn't have enough of.</summary>
     public List<MissingCard> Missing(DeckList deck) => CareerRules.Missing(deck, State, World!);
 
+    /// <summary>The match in progress as this device keeps it while it's played, to resume it if the game closes (see <see cref="MatchSetup.KeepIn"/>).</summary>
+    private string MatchGamePath => Path.Combine(FolderPath, "match-game.json");
+
+    /// <summary>The deck the match in progress is played with, and the website page to open after it, for resuming it.</summary>
+    private string MatchDeckPath => Path.Combine(FolderPath, "match-deck.json");
+
+    /// <summary>The pod's game in progress, kept the same way.</summary>
+    private string PodGamePath => Path.Combine(FolderPath, "pod-game.json");
+
+    private sealed record KeptMatch(string Deck, string? Back);
+
+    /// <summary>
+    /// The match in progress left unfinished on this device (the game closed while it was played), when it can go on from
+    /// where it was left: the board for it, and the website page to open after it. Null: it can't.
+    /// </summary>
+    public (MatchSetup Setup, string? Back)? ResumableMatch(string playerName)
+    {
+        if (!HasCareer || State.Pending is null || !File.Exists(MatchDeckPath)) return null;
+        try
+        {
+            var kept = System.Text.Json.JsonSerializer.Deserialize<KeptMatch>(File.ReadAllText(MatchDeckPath));
+            if (kept is null) return null;
+            var setup = Match(DeckList.Parse(kept.Deck), playerName, kept.Back);
+            return GameSession.HasKept(setup.KeepIn!, setup.Seats) ? (setup, kept.Back) : null;
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"The unfinished match can't be resumed: {e.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>The files kept to resume the match in progress go (it ended).</summary>
+    private void ForgetMatch()
+    {
+        GameSession.Forget(MatchGamePath);
+        GameSession.Forget(MatchDeckPath);
+    }
+
     /// <summary>
     /// The board for the match just started (daily, practice or ante), on the store's table. In an ante match each
-    /// anted card is out of its deck for the game.
+    /// anted card is out of its deck for the game. The match is kept while it's played, so that it goes on from where it
+    /// was left if the game closes (see <see cref="ResumableMatch"/>).
     /// </summary>
-    public MatchSetup Match(DeckList deck, string playerName)
+    /// <param name="back">The website page to open after the match (kept with it).</param>
+    public MatchSetup Match(DeckList deck, string playerName, string? back = null)
     {
         var world = World!;
         var pending = State.Pending ?? throw new InvalidOperationException("No match started.");
@@ -595,12 +638,22 @@ public sealed partial class CareerService
             RemoveOne(theirs, CardKey.Parse(pending.OpponentAnte).Name);
         }
         var title = pending.Kind switch { CareerRules.Practice => Loc.T("Practice match"), CareerRules.Ante => Loc.T("Ante match"), _ => Loc.T("Daily match") };
+        try
+        {
+            Directory.CreateDirectory(FolderPath);
+            File.WriteAllText(MatchDeckPath, System.Text.Json.JsonSerializer.Serialize(new KeptMatch(deck.Export(), back)));
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"The match's deck can't be kept for resuming: {e.Message}");
+        }
         // Testing: ARCANUM_SANDBOX=1 starts the match from the sandbox board.
         return new MatchSetup(new[] { new GameSession.Seat(playerName, mine, Sideboard: deck.ResolveSideboard(cards)),
                 new GameSession.Seat(opponent.Name, theirs, IsBot: true, Sideboard: theirList.ResolveSideboard(cards), Level: opponent.Level) }, 20,
             Sandbox: OS.GetEnvironment("ARCANUM_SANDBOX") == "1")
         {
             Event = new EventHook(winner => Finish(winner == 0), App.CareerScene, title) { ReturnText = Loc.T("Back home") },
+            KeepIn = MatchGamePath,
             Table = AnyTable(Random.Shared),
             // Testing: ARCANUM_CAREER_MATS=<mine>,<theirs> shows those playmats instead ("none" for none).
             TableMats = OS.GetEnvironment("ARCANUM_CAREER_MATS").Split(',') is [var testMine, var testTheirs]
@@ -823,6 +876,7 @@ public sealed partial class CareerService
             int podPlace = drop ? spec.Players : 1 + Enumerable.Range(1, pod.Names.Count - 1).Count(s => pod.Winners.Count(w => w == s) > mine);
             var podResult = Do(new FinishEvent(Now, mine, pod.Winners.Count - mine - even, even, podPlace));
             if (File.Exists(PodPath)) File.Delete(PodPath);
+            GameSession.Forget(PodGamePath);
             _pod = null;
             return podResult;
         }
@@ -911,6 +965,7 @@ public sealed partial class CareerService
                 pod.Winners.Add(winner ?? -1);
                 SavePod();
             }, App.EventScene, Loc.T($"{Loc.Content(spec.Name)} · game {pod.Winners.Count + 1}")) { ReturnText = Loc.T("Back to the event") },
+            KeepIn = PodGamePath,
         };
     }
 
@@ -922,6 +977,7 @@ public sealed partial class CareerService
     {
         var pending = State.Pending;
         var result = Do(new FinishMatch(Now, won));
+        ForgetMatch();
         if (pending is { Kind: CareerRules.Ante })
             AnteResult = (CardKey.Parse(won ? pending.OpponentAnte : pending.PlayerAnte), won, pending.OpponentId);
         return result;

@@ -2842,6 +2842,10 @@ msgstr "La computadora piensa por adelantado"
 msgid "Computer {0}"
 msgstr "Computadora {0}"
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "Concede"
+msgstr "Conceder"
+
 #: scripts/UI/Board/GameBoard.cs
 msgid "Confirm"
 msgstr "Confirmar"
@@ -4699,6 +4703,10 @@ msgstr "Irse temprano"
 msgid "Go home early?"
 msgstr "¿Irse temprano?"
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "Go on"
+msgstr "Seguir"
+
 #: scripts/UI/Career/CareerScreen.Forum.cs
 msgid "Go to the event"
 msgstr "Ir al evento"
@@ -5788,6 +5796,10 @@ msgstr "Volumen general"
 #: scripts/UI/Board/GameBoard.cs
 msgid "Match"
 msgstr "Partida"
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "Match in progress"
+msgstr "Partida en curso"
 
 #: scripts/UI/Career/CareerScreen.Forum.cs
 msgid "Match offers"
@@ -10105,6 +10117,10 @@ msgid "The game can start when they are taken or filled with the computer"
 msgstr "La partida puede empezar cuando se ocupen o los tome la computadora"
 
 #: scripts/UI/Board/GameBoard.cs
+msgid "The game goes on from where it was left"
+msgstr "La partida sigue desde donde quedó"
+
+#: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Board/TableBoard.cs
 msgid "The game is a draw"
 msgstr "La partida termina en empate"
@@ -12042,6 +12058,11 @@ msgstr "Tu exilio"
 #: scripts/UI/Board/GameBoard.cs
 msgid "Your graveyard"
 msgstr "Tu cementerio"
+
+#: scripts/UI/Career/CareerScreen.cs
+#, csharp-format
+msgid "Your match against {0} wasn't finished. Go on from where you left it, or concede it (it counts as a loss)."
+msgstr "La partida contra {0} no se terminó. Síguela desde donde la dejaste o concédela (cuenta como derrota)."
 
 #: scripts/UI/Menu/LimitedScreen.cs
 msgid "Your match is over. Waiting for the other matches of this round…"

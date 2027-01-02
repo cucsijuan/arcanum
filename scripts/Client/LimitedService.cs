@@ -265,7 +265,11 @@ public sealed class LimitedService : ILimitedSession
     {
         Forget();
         if (File.Exists(SavePath)) File.Delete(SavePath);
+        GameSession.Forget(GamePath);
     }
+
+    /// <summary>The person's game in progress, kept while it's played so that it goes on from where it was left if the game closes.</summary>
+    private string GamePath => SavePath + ".game.json";
 
     /// <summary>A new event (not started) for these seats; null with <paramref name="error"/> if it can't be made.</summary>
     public static LimitedEvent? NewEvent(LimitedMode mode, LimitedSource source, IReadOnlyList<EventSeat> seats, int bestOf, int seed, out string? error)
@@ -434,6 +438,7 @@ public sealed class LimitedService : ILimitedSession
         var ev = Current!;
         if (ev.Stage != EventStage.Playing) return;
         ev.Drop(ev.HumanSeat);
+        GameSession.Forget(GamePath);
         if (ev.Rounds.LastOrDefault()?.All(m => m.Done) ?? true) NextRound();
         Save();
     }
@@ -506,6 +511,7 @@ public sealed class LimitedService : ILimitedSession
             LimitedSet = ev.Source is { } source && source.StartsWith("set:") ? source[4..] : null,
             Label = $"{_eventName() ?? (ev.Mode == LimitedMode.Draft ? Loc.T("Draft match") : Loc.T("Sealed match"))} · {RoundName(ev, round)}",
             Event = Hook(match, human, opponent),
+            KeepIn = GamePath,
             Table = _table(),
             TableMats = _tableMat is null ? null : new[] { human, opponent }.Select(s => _tableMat(ev.Seats[s].Name, ev.Seats[s].IsHuman)).ToList(),
             TournamentMat = _tournamentMat(),

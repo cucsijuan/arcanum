@@ -39,6 +39,14 @@ day starts (real day, UTC reset)
   "booster of the featured set"), so the choice is visible.
 - Missed days are not banked (keeps it a daily habit, not a backlog).
 
+### Unfinished matches
+
+- A career match (daily, practice or ante) is kept on this device while it is played. If the game closes, or the player
+  leaves the board before the match ends, the match goes on from where it was left when the career opens again. The
+  player chooses **Go on** or **Concede**; a conceded match counts as a loss.
+- A match this device didn't keep (for example one played on another device) counts as a loss when the career opens.
+- A commander pod's game and a limited event's game are kept the same way. The kept file goes when the game is over.
+
 ### Grinding (the "a little" part)
 
 - **Practice:** unlimited, rewards decay: first 3 per day pay a small amount, then only reputation/experience. Useful

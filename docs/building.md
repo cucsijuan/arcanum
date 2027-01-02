@@ -49,6 +49,20 @@ because it can contain signing credentials):
 
 Command-line export (after creating the presets): `godot --headless --path . --export-release "Linux" build/linux/Arcanum.x86_64`.
 
+### OpenSSL for the Linux build
+
+.NET 8 uses the system's OpenSSL, and it knows only versions 3, 1.1 and 1.0. On a system that has only OpenSSL 4 (Fedora 45, for
+one) the game stops at start. So the Linux export carries OpenSSL 3. Run `tools/linux_openssl.sh` before a Linux export:
+
+- It downloads a pinned AlmaLinux 9 `openssl-libs` package (the URL is in the script), checks its sha256, and puts
+  `libssl.so.3`, `libcrypto.so.3` and `OPENSSL-LICENSE.txt` in `build/openssl/`. It does nothing when they are there.
+  It needs `rpm2cpio` and `cpio`.
+- `Arcanum.csproj` adds the files to the Linux export when they are in `build/openssl/`, next to the game's data folder.
+- At start, `scripts/Client/OpenSslLoader.cs` loads the carried libraries only when the system has none of the versions
+  .NET knows. When the system has no Red Hat certificate bundle, it sets `SSL_CERT_FILE` to the system's bundle.
+
+Without the files, the loader only prints a message when the system has no OpenSSL 3 or 1.1.
+
 ## Development and public releases
 
 Work goes on the `develop` branch of both repositories, the game and the content module. `main` holds what is public.
@@ -93,7 +107,9 @@ Releases are built by GitHub Actions (`.github/workflows/release.yml`): pushing 
 `config/version` in `project.godot`) runs the tests, exports Linux and Windows with the presets in
 `.github/export/export_presets.cfg` and publishes a release with both zips and the notes in `docs/releases/vX.Y.Z.md`.
 A tag like `0.73.0-dev.1` (no `v`) publishes a pre-release instead, with the commits since the last release as its notes.
-Running the workflow by hand only exports, keeping the zips as workflow artifacts.
+Running the workflow by hand only exports, keeping the zips as workflow artifacts. Before the Linux export the workflow
+installs `rpm2cpio` and `cpio` and runs `tools/linux_openssl.sh`, and it checks that both OpenSSL libraries are in the Linux
+folder (see *OpenSSL for the Linux build*).
 
 `tools/release.sh` does the whole public release. It asks for the version, sets it in `project.godot`, creates the release notes from the last notes' Install section and opens them in `$EDITOR` when they're missing, builds and runs the tests, optionally tests the export on GitHub, commits `Version X.Y.Z` with any changed tracked files (after asking), pushes, and after confirmation pushes the tag and waits for the release. `--merge-develop` first merges `develop` into `main` and, when the release is out, moves `develop` on to `main`.
 

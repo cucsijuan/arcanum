@@ -181,10 +181,10 @@ public partial class GameBoard : BoardScreen
 
     private Func<ulong, GameSession> MatchFactory(IReadOnlyList<GameSession.Seat> seats, int life, bool commander, Action<Arcanum.Engine.Game>? setup,
         Arcanum.Data.GameModes.GameModeScript? mode = null, string? limitedSet = null,
-        Arcanum.Data.Formats.FormatRules? format = null) =>
+        Arcanum.Data.Formats.FormatRules? format = null, string? keepIn = null) =>
         seed =>
         {
-            var session = GameSession.CreateMatch(seed, seats, setup, life, PolicyFromSettings(), Settings.Current.ConfirmManaPayment, commander, mode, limitedSet, format);
+            var session = GameSession.CreateMatch(seed, seats, setup, life, PolicyFromSettings(), Settings.Current.ConfirmManaPayment, commander, mode, limitedSet, format, keepIn);
             // The computer's hand stays hidden; with only people at the table it's the players' choice.
             session.RevealAll = !seats.Any(s => s.IsBot) && Settings.Current.RevealHandsInHotseat;
             return session;
@@ -194,7 +194,7 @@ public partial class GameBoard : BoardScreen
     {
         _match = match;
         var setup = match.Sandbox ? SandboxSetup() : null;
-        _newSession = MatchFactory(match.Seats, match.StartingLife, match.Commander, setup, match.Mode, match.LimitedSet, match.Format);
+        _newSession = MatchFactory(match.Seats, match.StartingLife, match.Commander, setup, match.Mode, match.LimitedSet, match.Format, match.KeepIn);
     }
 
     /// <summary>Hotseat with the module's sample decks; falls back to generic cards if they can't be built.</summary>
@@ -450,6 +450,7 @@ public partial class GameBoard : BoardScreen
         _drawReason = _lastSaid = null;
         _announcer.Clear();
         _holdUntilMs = 0;
+        if (session is GameSession { Resumed: true }) _announcer.Enqueue(new(Loc.T("The game goes on from where it was left"), null, 2.5));
         session.Presentation = PresentationAsync;
         ConfigureAreas(session.PlayerCount);
         _session.Changed += Refresh;

@@ -153,6 +153,8 @@ public abstract partial class BoardScreen : Control
         }
         Item(Loc.T("Resume"), () => { }, primary: true);
         _newGameItem = Item(Loc.T("New game (same decks)"), () => NewGame());
+        // Not in an event's game: its result counts.
+        _menu.VisibilityChanged += () => { if (_menu.Visible && _newGameItem is not null) _newGameItem.Visible = !InEvent && CanStartNewGame && Hosted is null; };
         Item(Loc.T("Main menu"), () => App.Instance.GoTo(App.MainMenuScene));
         panel.AddChild(box);
         _menu.AddChild(panel);

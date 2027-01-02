@@ -138,8 +138,8 @@ counts the entries you have not read yet. The log lists what happened, in order.
 Press Esc, or the ≡ button at the top right, to open the menu:
 
 - **Resume** closes the menu.
-- **New game (same decks)** starts a new game with the same decks. It is not offered in a game run by another
-  player's host.
+- **New game (same decks)** starts a new game with the same decks. It is not offered in an event's game (its result
+  counts), or in a game run by another player's host.
 - **Main menu** leaves the game.
 
 At the end of a game, the screen offers **New game**, **Back to event** (in an event) and **Main menu**.

@@ -94,6 +94,12 @@ jobs:
             echo "::warning::Interface art not available: this build uses the plain panels and buttons."
           fi
 
+      - name: OpenSSL 3 for the Linux build
+        run: |
+          # For systems that have only a newer OpenSSL, which .NET 8 can't use (see tools/linux_openssl.sh).
+          sudo apt-get install -y -qq rpm2cpio cpio
+          tools/linux_openssl.sh
+
       - name: Export
         run: |
           # The presets used by releases (the local export_presets.cfg is not committed: it can hold signing credentials).
@@ -105,6 +111,7 @@ jobs:
           "$GODOT" --headless --path . --export-release "Windows Desktop" build/windows/Arcanum.exe
           test -x build/linux/Arcanum.x86_64 && test -d build/linux/data_Arcanum_linuxbsd_x86_64
           test -f build/windows/Arcanum.exe && test -d build/windows/data_Arcanum_windows_x86_64
+          test -f build/linux/data_Arcanum_linuxbsd_x86_64/libssl.so.3 && test -f build/linux/data_Arcanum_linuxbsd_x86_64/libcrypto.so.3
           if [ -n "$EosSdkDir" ]; then
             test -f build/linux/data_Arcanum_linuxbsd_x86_64/libEOSSDK-Linux-Shipping.so
             test -f build/windows/data_Arcanum_windows_x86_64/EOSSDK-Win64-Shipping.dll

@@ -32,6 +32,13 @@ public sealed class ClassicMatch : IMatch
                 throw new ArgumentException($"Seat {i} ({seat.Name}) is played by a person: its input must be an {nameof(IPlayerController)}.", nameof(setup));
             return new PlayerSetup(seat.Name, person, deck.Cards, deck.Commanders, deck.Sideboard);
         }).ToList();
+        // A record given back first, innermost: the computer's search and any outer recorder see those answers as given.
+        if (setup.Replay is { Count: > 0 } replay)
+        {
+            var answers = new Queue<Arcanum.Games.Online.RecordedAnswer>(replay);
+            setups = setups.Select((s, i) => s with { Controller = new Online.AnswerReplayer(s.Controller, i, answers) }).ToList();
+            _replaying = () => { lock (answers) return answers.Count > 0; };
+        }
         Bots = bots;
         // Bots that think ahead copy or rebuild this game from every seat's recorded answers to try their options.
         var search = setup.Search;
@@ -68,6 +75,11 @@ public sealed class ClassicMatch : IMatch
 
     /// <summary>The computer seats.</summary>
     public IReadOnlyList<BotController> Bots { get; }
+
+    /// <summary>Answers of <see cref="ClassicSetup.Replay"/> are still being given back.</summary>
+    public bool IsReplaying => _replaying();
+
+    private readonly Func<bool> _replaying = () => false;
 
     /// <summary>Some computer seat thinks ahead.</summary>
     public bool Searches { get; }

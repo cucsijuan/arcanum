@@ -2838,6 +2838,10 @@ msgstr ""
 msgid "Computer {0}"
 msgstr ""
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "Concede"
+msgstr ""
+
 #: scripts/UI/Board/GameBoard.cs
 msgid "Confirm"
 msgstr ""
@@ -4695,6 +4699,10 @@ msgstr ""
 msgid "Go home early?"
 msgstr ""
 
+#: scripts/UI/Career/CareerScreen.cs
+msgid "Go on"
+msgstr ""
+
 #: scripts/UI/Career/CareerScreen.Forum.cs
 msgid "Go to the event"
 msgstr ""
@@ -5783,6 +5791,10 @@ msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
 msgid "Match"
+msgstr ""
+
+#: scripts/UI/Career/CareerScreen.cs
+msgid "Match in progress"
 msgstr ""
 
 #: scripts/UI/Career/CareerScreen.Forum.cs
@@ -10101,6 +10113,10 @@ msgid "The game can start when they are taken or filled with the computer"
 msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
+msgid "The game goes on from where it was left"
+msgstr ""
+
+#: scripts/UI/Board/GameBoard.cs
 #: scripts/UI/Board/TableBoard.cs
 msgid "The game is a draw"
 msgstr ""
@@ -12037,6 +12053,11 @@ msgstr ""
 
 #: scripts/UI/Board/GameBoard.cs
 msgid "Your graveyard"
+msgstr ""
+
+#: scripts/UI/Career/CareerScreen.cs
+#, csharp-format
+msgid "Your match against {0} wasn't finished. Go on from where you left it, or concede it (it counts as a loss)."
 msgstr ""
 
 #: scripts/UI/Menu/LimitedScreen.cs

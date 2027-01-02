@@ -98,6 +98,72 @@ public class GameContractTests
         Assert.Equal(1, prepared);
     }
 
+    /// <summary>A computer match with every seat's answers recorded, as a game kept for resuming records them.</summary>
+    private static async Task<(List<Games.Online.RecordedAnswer> Answers, List<string> Events, ClassicMatch Match)> Recorded(ulong seed)
+    {
+        var answers = new List<Games.Online.RecordedAnswer>();
+        var match = Assert.IsType<ClassicMatch>(ClassicGame.Instance.CreateMatch(Setup(seed, Computer("One"), Computer("Two")) with
+        {
+            WrapController = (seat, controller) => new Games.Classic.Online.AnswerRecorder(controller, seat, answers),
+        }));
+        var events = Watch(match.Game);
+        await match.RunAsync();
+        return (answers, events, match);
+    }
+
+    /// <summary>People whose own choices would differ from the recorded ones (the weakest computer, another seed), so a game that matches was replayed.</summary>
+    private static MatchSeat Other(string name, int seat)
+    {
+        var bot = new BotController(new PlayerId(seat)) { Level = BotLevel.Newcomer };
+        bot.SeedSlips(999);
+        bot.KnowDeck(seat == 0 ? Green : Red);
+        return new MatchSeat(name, SeatKind.Person, bot);
+    }
+
+    [Fact]
+    public async Task ARecordGivenBackPlaysTheSameGame()
+    {
+        var (answers, events, original) = await Recorded(13);
+        Assert.True(answers.Count > 30);
+        var resumed = Assert.IsType<ClassicMatch>(ClassicGame.Instance.CreateMatch(Setup(13, Other("One", 0), Other("Two", 1)) with { Replay = answers }));
+        Assert.True(resumed.IsReplaying);
+        var again = Watch(resumed.Game);
+        await resumed.RunAsync();
+        Assert.False(resumed.IsReplaying);
+        Assert.Equal(events, again);
+        Assert.Equal(original.Game.State.Winner, resumed.Game.State.Winner);
+        Assert.Equal(original.Game.State.Players.Select(p => p.Life), resumed.Game.State.Players.Select(p => p.Life));
+    }
+
+    [Fact]
+    public async Task AfterItsRecordAMatchGoesOnWithItsPlayers()
+    {
+        var (answers, _, _) = await Recorded(17);
+        var half = answers.Take(answers.Count / 2).ToList();
+        var now = new List<Games.Online.RecordedAnswer>();
+        var resumed = Assert.IsType<ClassicMatch>(ClassicGame.Instance.CreateMatch(Setup(17, Other("One", 0), Other("Two", 1)) with
+        {
+            Replay = half,
+            WrapController = (seat, controller) => new Games.Classic.Online.AnswerRecorder(controller, seat, now),
+        }));
+        await resumed.RunAsync();
+        Assert.True(resumed.Game.State.IsGameOver);
+        // The record given back is kept as given, and the game went on past it.
+        Assert.True(now.Count > half.Count);
+        Assert.Equal(half.Select(a => (a.Seat, a.Value.Json)), now.Take(half.Count).Select(a => (a.Seat, a.Value.Json)));
+    }
+
+    [Fact]
+    public async Task ARecordOfAnotherMatchIsRefused()
+    {
+        var (answers, _, _) = await Recorded(19);
+        // The other seat's first answer given first: the seat asked first finds the record out of order.
+        var other = answers.First(x => x.Seat != answers[0].Seat);
+        var shuffled = new[] { other }.Concat(answers.Where(x => x != other)).ToList();
+        var match = ClassicGame.Instance.CreateMatch(Setup(19, Other("One", 0), Other("Two", 1)) with { Replay = shuffled });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => match.RunAsync());
+    }
+
     [Fact]
     public void PersonWithoutAControllerIsRefused()
     {

@@ -40,7 +40,9 @@ The computer opens the store's website over the room. Its pages are:
 - Each match is against one of the store's regulars. The page shows their style and the colors of their deck.
 - Before the match, choose the prize for a win: **cash** or **boosters of the featured set**.
 - A win pays more than a loss. A loss pays a smaller amount.
-- Leaving a match before it ends counts as a loss.
+- If the game closes, or you leave the board before a match ends, the match is kept. When you open the career again, choose
+  **Go on** to finish it, or **Concede**, which counts as a loss. A match this device didn't keep, such as one played on
+  another device, counts as a loss.
 - Daily matches you don't play are lost. They don't carry over.
 
 ## Match offers and the forum

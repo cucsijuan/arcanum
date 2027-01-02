@@ -33,6 +33,11 @@
   <ItemGroup Condition="Exists('$(EosSdkDir)/Source/Core/Common.cs')">
     <ProjectReference Include="src/Arcanum.EosSdk/Arcanum.EosSdk.csproj" />
   </ItemGroup>
+  <!-- Linux exports carry OpenSSL 3 for systems that have only a newer one (tools/linux_openssl.sh fetches it,
+       scripts/Client/OpenSslLoader.cs loads it when needed). -->
+  <ItemGroup Condition="'$(GodotTargetPlatform)' == 'linuxbsd' And Exists('$(MSBuildThisFileDirectory)build/openssl/libssl.so.3')">
+    <None Include="build/openssl/libssl.so.3;build/openssl/libcrypto.so.3;build/openssl/OPENSSL-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
   <ItemGroup>
     <!-- The translations (scripts/Client/Languages.cs reads them). -->
     <EmbeddedResource Include="locale/*.po" LogicalName="locale/%(Filename)%(Extension)" />

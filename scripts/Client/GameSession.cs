@@ -56,7 +56,8 @@ public sealed class GameSession : IBoardSession
 
     public bool FollowsOthers => HasBot;
 
-    public bool IsReplaying => Log.IsReplaying;
+    /// <summary>Earlier answers are being given again: an undo's, or those of a kept game being resumed (nothing is shown meanwhile).</summary>
+    public bool IsReplaying => Log.IsReplaying || _match.IsReplaying;
 
     public void Poll() => SaveRecording();
 
@@ -69,41 +70,116 @@ public sealed class GameSession : IBoardSession
     public string? ModeSource { get; init; }
 
     /// <summary>
+    /// The file this game is kept in while it's played (<see cref="CreateMatch"/>'s keepIn), so that it can be resumed
+    /// after the game closed; null: not kept.
+    /// </summary>
+    private readonly string? _keptIn;
+    private bool _keptOnce;
+
+    /// <summary>
     /// Writes the recording (a couple of times a second at most, while answers come in): the seed, the seats with their
     /// decks and every answer, in the hosted games' save format, so it replays like an interrupted hosted game. An undo
-    /// starts the record again from the same answers, so the file always holds the game as it stands.
+    /// starts the record again from the same answers, so the file always holds the game as it stands. A kept game is
+    /// written the same way to its own file (from its start), and that file goes once the game is over.
     /// </summary>
     private void SaveRecording()
     {
         int count;
         lock (_recorded) count = _recorded.Count;
-        if (count == 0 || count == _savedRecording || (Time.GetTicksMsec() - _lastRecordingSave < 500 && !Game.State.IsGameOver)) return;
+        if (_keptIn is not null && Game.State.IsGameOver)
+        {
+            Forget(_keptIn);
+            return;
+        }
+        bool keepNow = _keptIn is not null && !_keptOnce;
+        if (!keepNow && (count == 0 || count == _savedRecording || (Time.GetTicksMsec() - _lastRecordingSave < 500 && !Game.State.IsGameOver))) return;
         _lastRecordingSave = Time.GetTicksMsec();
         _savedRecording = count;
+        var save = RecordOf(_config, _seats, ModeSource, FormatId);
+        lock (_recorded) save.Answers = _recorded.ToList();
+        if (Settings.Current.RecordGames && count > 0) OnlineService.WriteRecording($"game-{_config.Seed}", save);
+        if (_keptIn is not null)
+        {
+            _keptOnce = true;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(_keptIn)!);
+                File.WriteAllText(_keptIn + ".tmp", System.Text.Json.JsonSerializer.Serialize(save));
+                Arcanum.Data.SafeFile.Replace(_keptIn + ".tmp", _keptIn);
+            }
+            catch (Exception e)
+            {
+                GD.PushWarning($"The game can't be kept for resuming: {e.Message}");
+            }
+        }
+    }
+
+    /// <summary>Takes away a kept game's file (its game is over, or it can't be resumed).</summary>
+    public static void Forget(string keptIn)
+    {
+        try
+        {
+            if (File.Exists(keptIn)) File.Delete(keptIn);
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"The kept game {keptIn} can't be removed: {e.Message}");
+        }
+    }
+
+    /// <summary>A game's record without its answers: the seed, the seats with their decks, the rules it's played with.</summary>
+    private static OnlineService.HostedSave RecordOf(GameConfig config, IReadOnlyList<Seat> seats, string? modeSource, string? formatId)
+    {
         static string Lines(IEnumerable<CardDefinition>? cards) =>
             string.Join("\n", (cards ?? Array.Empty<CardDefinition>()).GroupBy(c => c.Name).Select(g => $"{g.Count()} {g.Key}"));
         var save = new OnlineService.HostedSave
         {
-            Seed = _config.Seed, Mode = ModeSource, Port = 0, StartingLife = _config.StartingLife, Commander = _config.Commander is not null,
-            Format = FormatId ?? App.Instance?.Formats.FirstOrDefault(f => f.Commander == (_config.Commander is not null) && f.Mode is null)?.Id ?? "casual",
+            Seed = config.Seed, Mode = modeSource, Port = 0, StartingLife = config.StartingLife, Commander = config.Commander is not null,
+            Format = formatId ?? App.Instance?.Formats.FirstOrDefault(f => f.Commander == (config.Commander is not null) && f.Mode is null)?.Id ?? "casual",
         };
-        for (int i = 0; i < _seats.Count; i++)
+        for (int i = 0; i < seats.Count; i++)
         {
-            var seat = _seats[i];
+            var seat = seats[i];
             var list = (seat.Commanders is { Count: > 0 } ? "Commander\n" + Lines(seat.Commanders) + "\n\n" : "") + "Deck\n" + Lines(seat.Deck)
                        + (seat.Sideboard is { Count: > 0 } ? "\n\nSideboard\n" + Lines(seat.Sideboard) : "");
             save.Seats.Add(new Arcanum.Net.Lobby.SeatSetup(seat.Name, null, list, seat.IsBot, Guid.NewGuid().ToString("N")));
         }
-        lock (_recorded) save.Answers = _recorded.ToList();
-        OnlineService.WriteRecording($"game-{_config.Seed}", save);
+        return save;
     }
+
+    /// <summary>
+    /// The game kept in <paramref name="keepIn"/>, when it's the same match as these seats with these decks: its seed and
+    /// its answers. A kept game of another match is taken away.
+    /// </summary>
+    private static (ulong Seed, IReadOnlyList<Arcanum.Games.Online.RecordedAnswer> Answers)? Kept(string keepIn, IReadOnlyList<Seat> seats)
+    {
+        Arcanum.Data.SafeFile.Recover(keepIn);
+        if (!File.Exists(keepIn)) return null;
+        try
+        {
+            var kept = System.Text.Json.JsonSerializer.Deserialize<OnlineService.HostedSave>(File.ReadAllText(keepIn));
+            var now = RecordOf(new GameConfig(), seats, null, null).Seats;
+            if (kept is not null && kept.Seats.Count == now.Count && kept.Seats.Zip(now).All(p => p.First.DeckList == p.Second.DeckList && p.First.IsComputer == p.Second.IsComputer))
+                return (kept.Seed, kept.Answers);
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"The kept game {keepIn} can't be read: {e.Message}");
+        }
+        Forget(keepIn);
+        return null;
+    }
+
+    /// <summary>A kept game that <see cref="CreateMatch"/> would resume for these seats is there.</summary>
+    public static bool HasKept(string keepIn, IReadOnlyList<Seat> seats) => Kept(keepIn, seats) is not null;
 
     public void Leave() { }
 
     private GameSession(GameConfig config, IReadOnlyList<Seat> seats, AutoPassPolicy policy, IEnumerable<DecisionLog.Entry>? replay,
-        Action<Game>? setup)
+        Action<Game>? setup, string? keepIn = null, IReadOnlyList<Arcanum.Games.Online.RecordedAnswer>? resume = null)
     {
         _config = config;
+        _keptIn = keepIn;
         _seats = seats;
         _setup = setup;
         Policy = policy;
@@ -121,13 +197,14 @@ public sealed class GameSession : IBoardSession
                 ComputerPace = BotPaceAsync,
                 ComputerAlwaysKeeps = setup is not null,
                 Search = SearchSettings(() => LimitedSet),
-                // The "Record games" debug setting: every seat's answers.
-                WrapController = Settings.Current.RecordGames && setup is null
+                // Every seat's answers: for the "Record games" debug setting, and to keep the game for resuming.
+                WrapController = (Settings.Current.RecordGames || keepIn is not null) && setup is null
                     ? (seat, controller) => new Arcanum.Games.Classic.Online.AnswerRecorder(controller, seat, _recorded)
                     : null,
                 // Tokens made without a picture of their own (by a replacement) take the card data's first picture of their kind.
                 TokenPicture = App.Instance?.Cards is { } cardData ? token => cardData.TokenArts(token).FirstOrDefault()?.Id : null,
                 Prepare = setup, // sandbox: pre-placed permanents and cards, re-applied identically on undo
+                Replay = resume,
             });
         _match = match;
         HasBot = match.Bots.Count > 0;
@@ -153,10 +230,21 @@ public sealed class GameSession : IBoardSession
     /// <param name="commander">Use commander rules (command zone, tax, commander damage).</param>
     /// <param name="mode">A game mode (plugin) adding its rules and settings.</param>
     /// <param name="format">The format played, for its own commander rules and mulligan.</param>
+    /// <param name="keepIn">
+    /// A file to keep the game in while it's played, so that it can be resumed if the game closes: when that file holds
+    /// this same match (the same seats with the same decks), the game goes on from where it stopped instead of starting.
+    /// </param>
     public static GameSession CreateMatch(ulong seed, IReadOnlyList<Seat> seats, Action<Game>? setup, int startingLife,
         AutoPassPolicy? policy, bool confirmManaPayment, bool commander, Arcanum.Data.GameModes.GameModeScript? mode = null,
-        string? limitedSet = null, Arcanum.Data.Formats.FormatRules? format = null) =>
-        new(WithMode(mode, new GameConfig
+        string? limitedSet = null, Arcanum.Data.Formats.FormatRules? format = null, string? keepIn = null)
+    {
+        var kept = keepIn is not null && setup is null ? Kept(keepIn, seats) : null;
+        if (kept is { } resumed)
+        {
+            seed = resumed.Seed;
+            GD.Print($"Resuming the game kept in {keepIn}: {resumed.Answers.Count} answers.");
+        }
+        return new(WithMode(mode, new GameConfig
             {
                 Seed = seed,
                 StartingLife = startingLife,
@@ -170,7 +258,12 @@ public sealed class GameSession : IBoardSession
                 ArtifactCardNames = App.Instance?.Cards?.ArtifactCardNames,
                 Dungeons = App.Instance?.Cards?.Dungeons,
             }),
-            seats, policy ?? new AutoPassPolicy(), replay: null, setup) { ConfirmManaPayment = confirmManaPayment, LimitedSet = limitedSet, ModeSource = mode?.Source, FormatId = format?.Id };
+            seats, policy ?? new AutoPassPolicy(), replay: null, setup, setup is null ? keepIn : null, kept?.Answers)
+            { ConfirmManaPayment = confirmManaPayment, LimitedSet = limitedSet, ModeSource = mode?.Source, FormatId = format?.Id, Resumed = kept is not null };
+    }
+
+    /// <summary>The game goes on from a kept game (see <see cref="CreateMatch"/>'s keepIn) instead of starting.</summary>
+    public bool Resumed { get; init; }
 
     /// <summary>
     /// The most time a computer player thinking ahead spends on one decision: longer on devices with few processors (a
@@ -270,12 +363,12 @@ public sealed class GameSession : IBoardSession
 
     public bool IsBot(PlayerId player) => _seats[player.Value].IsBot;
 
-    private Task PresentAsync() => Log.IsReplaying || Presentation is null ? Task.CompletedTask : Presentation();
+    private Task PresentAsync() => IsReplaying || Presentation is null ? Task.CompletedTask : Presentation();
 
     /// <summary>Short pause before each visible bot action (skipped while replaying for undo).</summary>
     private async Task BotPaceAsync()
     {
-        if (Log.IsReplaying || Godot.Engine.GetMainLoop() is not SceneTree tree) return;
+        if (IsReplaying || Godot.Engine.GetMainLoop() is not SceneTree tree) return;
         await PresentAsync(); // let the previous action finish being shown first
         var timer = tree.CreateTimer(0.55 * UI.Board.BoardStyle.AnimationScale);
         await tree.ToSignal(timer, SceneTreeTimer.SignalName.Timeout);

@@ -142,11 +142,34 @@ public partial class CareerScreen : Control
         if (!Career.CloudPending) _ = Career.SyncAsync();
         UpdateCloudTag();
 
-        // A daily match left before it ended counts as lost.
+        // A match left unfinished (the game closed, or the player left the board) goes on from where it was left, or the
+        // player concedes it. One this device didn't keep (played on another device) counts as lost.
         if (Career.HasCareer && State.Pending is { } pending)
         {
-            Career.Finish(won: false);
-            MenuKit.Toast(this, Loc.T($"The match against {OpponentName(pending.OpponentId)} wasn't finished: it counts as a loss."));
+            if (Career.ResumableMatch(Settings.PlayerName) is { } resume)
+            {
+                _askingToResume = true;
+                MenuKit.Modal(this, Loc.T("Match in progress"),
+                    Loc.T($"Your match against {OpponentName(pending.OpponentId)} wasn't finished. Go on from where you left it, or concede it (it counts as a loss)."), null,
+                    (Loc.T("Concede"), () =>
+                    {
+                        Career.Finish(won: false);
+                        _askingToResume = false;
+                        Refresh();
+                        OfferTour();
+                    }),
+                    (Loc.T("Go on"), () =>
+                    {
+                        App.Instance.PendingMatch = resume.Setup;
+                        OpenOn = resume.Back;
+                        App.Instance.GoTo(App.GameBoardScene);
+                    }));
+            }
+            else
+            {
+                Career.Finish(won: false);
+                MenuKit.Toast(this, Loc.T($"The match against {OpponentName(pending.OpponentId)} wasn't finished: it counts as a loss."));
+            }
         }
 
         if (!Career.HasCareer && OS.GetEnvironment("ARCANUM_CAREER_PAGE") is { Length: > 0 } before && OS.GetEnvironment("ARCANUM_CAREER_START").Length == 0)
@@ -175,8 +198,11 @@ public partial class CareerScreen : Control
             Career.AnteResult = null;
             ShowAnteResult(ante.Card, ante.Won, ante.Opponent);
         }
-        else if (open is null) OfferTour();
+        else if (open is null && !_askingToResume) OfferTour();
     }
+
+    /// <summary>The player is asked whether to go on with a match left unfinished (the welcome tour waits).</summary>
+    private bool _askingToResume;
 
     private static Texture2D? Picture(string file) => ScenePictures.Load(Kit + file);
 
@@ -984,7 +1010,7 @@ public partial class CareerScreen : Control
     /// <summary>Goes to the board for the match just started; afterwards the website opens on <paramref name="back"/>.</summary>
     private static void Play(DeckList deck, WebPage back)
     {
-        App.Instance.PendingMatch = Career.Match(deck, Settings.PlayerName);
+        App.Instance.PendingMatch = Career.Match(deck, Settings.PlayerName, back.ToString());
         OpenOn = back.ToString();
         App.Instance.GoTo(App.GameBoardScene);
     }

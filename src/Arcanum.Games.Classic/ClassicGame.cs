@@ -67,6 +67,12 @@ public sealed record ClassicSetup(GameConfig Config, IReadOnlyList<MatchSeat> Se
     /// </summary>
     public Func<int, IPlayerController, IPlayerController>? WrapController { get; init; }
 
+    /// <summary>
+    /// A record of this same match's answers (every seat's, in order, as <see cref="Online.AnswerRecorder"/> keeps them),
+    /// given back before anyone is asked: the match goes on from where the recorded one stopped. Null: none.
+    /// </summary>
+    public IReadOnlyList<Arcanum.Games.Online.RecordedAnswer>? Replay { get; init; }
+
     /// <summary>The picture of a token made without one of its own.</summary>
     public Func<CardDefinition, string?>? TokenPicture { get; init; }
 }
