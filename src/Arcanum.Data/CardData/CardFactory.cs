@@ -83,8 +83,8 @@ public static partial class CardFactory
     };
 
     /// <summary>Keywords the engine implements. Grows as keyword support lands.</summary>
-    /// <remarks>Includes keywords whose rules this factory derives from rules text (Equip, Enchant).</remarks>
-    public static ISet<string> SupportedKeywords { get; } =
+    /// <remarks>Includes keywords whose rules this factory derives from rules text (Equip, Enchant). Read-only: cards are made on several threads at once.</remarks>
+    public static IReadOnlySet<string> SupportedKeywords { get; } =
         new HashSet<string>(Engine.Cards.Keywords.SupportedNames.Concat(new[] { "Equip", "Enchant", "Kicker", "Flashback", "Disturb", "Jump-start", "Jump", "Ward", "Job select", "Convoke", "Unearth", "Rebound", "Foretell", "Plot", "Bargain", "Mayhem", "Teamwork", "Morph", "Megamorph", "Disguise", "Impending", "Offspring", "Evoke", "Encore", "Compleated", "Escape", "Toxic", "Vanishing", "Ravenous", "Mobilize", "Harmonize", "Beam me up", "Fabricate", "Eternalize", "Embalm", "Suspend", "Demonstrate", "Dredge", "Increment", "Paradigm", "Epic", "Offering", "Casualty", "Devoid", "Echo", "Cumulative upkeep", "Gravestorm", "Bestow", "Mutate", "Station", "Web-slinging", "Sunburst", "Modular", "Saddle", "Cipher", "Reinforce", "Scavenge", "Outlast", "Bushido", "Fading", "Annihilator", "Soulshift", "Recover", "Buyback", "Prototype", "Tribute", "Ingest" }).Concat(ScriptedKeywords),
             StringComparer.OrdinalIgnoreCase);
 

@@ -109,22 +109,15 @@ public class ImportTests
         Assert.Equal(ManaCost.Parse("{2}{B}"), definition.Kicker2);
     }
 
+    /// <summary>A card with a keyword the engine doesn't implement is unsupported; the same card with only implemented keywords is supported.</summary>
     [Fact]
-    public void KeywordCardsBecomeSupportedOnceTheKeywordIs()
+    public void KeywordCardsAreSupportedOnlyWhenEveryKeywordIs()
     {
         var lancer = OracleJsonl.Import(Gzip(Fixture)).Single(r => r.Name == "Sky Lancer");
-        bool had = CardFactory.SupportedKeywords.Contains("Flying");
-        try
-        {
-            CardFactory.SupportedKeywords.Remove("Flying");
-            Assert.Equal(CardSupport.Unsupported, CardFactory.Create(lancer).Support);
-            CardFactory.SupportedKeywords.Add("Flying");
-            Assert.Equal(CardSupport.Full, CardFactory.Create(lancer).Support);
-        }
-        finally
-        {
-            if (!had) CardFactory.SupportedKeywords.Remove("Flying");
-        }
+        Assert.Equal(CardSupport.Full, CardFactory.Create(lancer).Support);
+        var unknown = lancer with { OracleText = "Flying\nGloamstride", Keywords = new[] { "Flying", "Gloamstride" } };
+        Assert.False(CardFactory.SupportedKeywords.Contains("Gloamstride"));
+        Assert.Equal(CardSupport.Unsupported, CardFactory.Create(unknown).Support);
     }
 
     [Fact]
