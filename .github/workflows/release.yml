@@ -98,7 +98,7 @@ jobs:
         run: |
           # For systems that have only a newer OpenSSL, which .NET 8 can't use (see tools/linux_openssl.sh).
           sudo apt-get install -y -qq rpm2cpio cpio
-          tools/linux_openssl.sh
+          bash tools/linux_openssl.sh
 
       - name: Export
         run: |
